@@ -3773,7 +3773,7 @@ The camera in the workout (§11.8 steps 3 to 6):
   own), marked as Start workout is pressed (`RunExercise.camera`); a phone without the camera's module marks none.
 - **The question,** as such an exercise starts, every time, nothing remembered (`asking`; the set, or a hold's get-ready, waits
   for it): a box at the foot, in Kd's words, "SQUAT", "Live form check", "Use your camera for automatic rep counts and
-  feedback.", "Your phone processes the camera feed. KWAZO never saves the video or sends it to KWAZO servers or any third
+  feedback.", "Your phone processes the camera feed. KWAZO never saves the video or sends it to servers or any third
   party.", Start with camera, Count manually. An exercise with no form rules has no title, its name alone heading the box, never a
   form check (Kd, of a title "Live rep count": *"remove it"*).
   The camera turned off for the app: "Camera access is off", Open
@@ -3806,6 +3806,8 @@ The camera in the workout (§11.8 steps 3 to 6):
   `test/workoutCamera.test.ts`'s first block (seven ways to do a set without the camera, the camera saying all along that it
   counted) and `test/screens/workoutCamera.test.tsx`'s first block (Count manually turns no camera on; a real set of squats
   saves its numbers and nothing of the body; no camera in the rest).
+- **One privacy sentence** (Kd, 2026-11-28): that sentence is every camera screen's (`CAMERA_PRIVACY`): the question, the
+  camera's box and the first-time screen, in place of 53a's "The video stays on your phone. It is never saved or sent."
 - **Not in 64b-ii:** the form score after the workout and in History (64b-ii-b); the coach's "Rest." and "Next exercise."
   lines, recorded for 64b and not yet said.
 
