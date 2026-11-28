@@ -38,6 +38,7 @@ import { beginLine, guideAdvance, guideDone, guideNextLook, guideSchedule, guide
 import { PAUSE_WORDS, START_HUSH_MS, VOICE_AFTER_LOAD, VOICE_START, heartLine, voiceCheck, type VoiceState } from "./runVoice";
 import { runVoiceNative } from "./runVoiceNative";
 import { runMotionNative } from "./runMotionNative";
+import { runServiceNative } from "./runServiceNative";
 import { judgeClock, type ClockGuess } from "./runClock";
 import { holdHeart, loadMonitor, savedHeartNow, takeHeartReadings } from "../../heart/monitor";
 
@@ -585,9 +586,16 @@ async function keep(run: LiveRun): Promise<void> {
 // ── An indoor run's steps (37q-ii-a) ─────────────────────────────────────────────────────────
 
 /** The counter is looked at four times a second while the app is in front, so the screen shows a step as soon as the
- *  phone hands it over (Kd, 37q-ii-a's walk: the steps lagged); with the screen off the phone's own counter keeps counting,
- *  and the next look takes them in (an Android service of the app's own keeps the run going then: 37q-ii-b). */
+ *  phone hands it over (Kd, 37q-ii-a's walk: the steps lagged). With the screen off Android stops the app's timers: the
+ *  run's own service (37q-ii-b, `modules/run-service`) keeps the phone working and hands the app a beat once a second,
+ *  and each beat is a look, as each batch of location points is outdoors. */
 const STEPS_LOOK_MS = 250;
+/** The run's notification, outdoors (expo-location's service) and indoors (the app's own): one wording for one thing. */
+export const RUN_NOTIFICATION = { title: "Recording your run", body: "Tap to open your run." } as const;
+/** The run's service's beat, listened to from Go (or the app opened on an indoor run going on) until Finish or Discard. */
+let serviceBeat: { remove: () => void } | null = null;
+/** The run's service is started, or cannot be on this phone: not asked again until the run ends. */
+let serviceHeld = false;
 /** What is said, the guide and the writes are looked at once a second at most, unless the steps rose or a pause began or
  *  ended. */
 const FULL_LOOK_MS = 1000;
@@ -620,7 +628,40 @@ function startIndoor(run: LiveRun): void {
       stepsFresh = true;
     }
   }
-  stepsTimer ??= setInterval(() => void takeSteps(), STEPS_LOOK_MS);
+  stepsTimer ??= setInterval(() => {
+    holdRunService();
+    void takeSteps();
+  }, STEPS_LOOK_MS);
+  holdRunService();
+}
+
+/** The run's service started, with its notification, and its beat listened to: once for the run. Started for a run with no
+ *  steps too, so its clock, its voice and its heart rate go on with the screen locked. Android refuses a start from an app
+ *  that is not in front (it opened the app for a notification while a run was kept): started at the next look, which comes
+ *  only while the app is in front. A phone without it (an iPhone, an older copy), or one where it fails, records the run as
+ *  before, looked at while the app is in front. */
+function holdRunService(): void {
+  const native = runServiceNative;
+  if (native === null || serviceHeld) return;
+  try {
+    serviceBeat ??= native.addListener("beat", () => void takeSteps());
+    serviceHeld = native.start(RUN_NOTIFICATION.title, RUN_NOTIFICATION.body, colours.orange);
+  } catch {
+    // It fails on this phone: not asked again for this run.
+    serviceHeld = true;
+  }
+}
+
+/** The run's service stopped (its notification gone, the phone free to sleep) and its beat no longer listened to. */
+function releaseRunService(): void {
+  serviceBeat?.remove();
+  serviceBeat = null;
+  serviceHeld = false;
+  try {
+    runServiceNative?.stop();
+  } catch {
+    // Already stopped.
+  }
 }
 
 function stopIndoor(): void {
@@ -632,6 +673,7 @@ function stopIndoor(): void {
   } catch {
     // Already stopped.
   }
+  releaseRunService();
 }
 
 /** The counter's readings since the last look; none from a phone without it. */
@@ -1291,8 +1333,8 @@ export const RUN_LOCATION_OPTIONS: Location.LocationTaskOptions = {
   pausesUpdatesAutomatically: false,
   activityType: Location.ActivityType.Fitness,
   foregroundService: {
-    notificationTitle: "Recording your run",
-    notificationBody: "Tap to open your run.",
+    notificationTitle: RUN_NOTIFICATION.title,
+    notificationBody: RUN_NOTIFICATION.body,
     notificationColor: colours.orange,
     killServiceOnDestroy: false,
   },

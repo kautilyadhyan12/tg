@@ -539,6 +539,50 @@ jest.mock("../../src/screens/running/runBatteryNative", () => {
     },
   };
 });
+// The indoor run's service (37q-ii-b), modules/run-service's Android code. `on` is whether Android is running it with its
+// notification now, `starts` and `stops` count the calls, `shown` keeps each notification's words and colour, `beat()`
+// hands the app one beat as the Android code does once a second (whether or not the service is on, as the code's beat
+// thread does), `refuses` stands for Android refusing a start (the app not in front), `missing` for a phone with no such
+// code (an iPhone, a copy built before it), `fails` for one that throws.
+jest.mock("../../src/screens/running/runServiceNative", () => {
+  const fresh = () => ({ on: false, starts: 0, stops: 0, shown: [], listeners: [], refuses: false, missing: false, fails: false });
+  const service = { ...fresh() };
+  service.reset = () => Object.assign(service, fresh());
+  service.beat = () => {
+    for (const listener of [...service.listeners]) listener();
+  };
+  const native = {
+    start: (title, body, colour) => {
+      if (service.fails) throw new Error("service");
+      service.starts += 1;
+      if (service.refuses) return false;
+      service.on = true;
+      service.shown.push({ title, body, colour });
+      return true;
+    },
+    stop: () => {
+      if (service.fails) throw new Error("service");
+      service.stops += 1;
+      service.on = false;
+    },
+    addListener: (event, listener) => {
+      if (service.fails) throw new Error("service");
+      if (event !== "beat") throw new Error(`no event ${event}`);
+      service.listeners.push(listener);
+      return {
+        remove: () => {
+          service.listeners = service.listeners.filter((l) => l !== listener);
+        },
+      };
+    },
+  };
+  return {
+    service,
+    get runServiceNative() {
+      return service.missing ? null : native;
+    },
+  };
+});
 // The app's clip player (62b), expo-video's: drawn as a box carrying the clip it was given and whether it plays
 // (`clip-player`, its `uri` and `playing`). Its first frame is drawn at once, or, with `clipPlayer.firstFrame = "held"`,
 // only when a test calls `clipPlayer.release(uri)`, as a real clip that is still loading. A test stands for a copy of the

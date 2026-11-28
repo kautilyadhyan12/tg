@@ -245,6 +245,9 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
       if (me !== null && !runStepBasisKept(me)) {
         await Promise.race([readStepLength(me).catch(() => undefined), new Promise<void>((done) => setTimeout(done, STEP_LENGTH_WAIT_MS))]);
       }
+      // Physical activity first, as Android asks it; then, only on a phone that limits this app, the battery, which takes the
+      // run's service off with the screen off indoors too (37q-ii-b, as 37l outdoors).
+      if (!anyway && batteryLimited()) return "battery";
       setDone(null);
       setShown(true);
       setCounting({ autoPause, guide, indoor: { stepsOff: withoutSteps } });
