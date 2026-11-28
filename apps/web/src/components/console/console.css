@@ -3462,3 +3462,7 @@ button.c-ov-money-who {
 }
 /* A box under its button keeps its title and its X in sight while its list scrolls. */
 .c-pop-head { position: sticky; top: -20px; z-index: 1; margin: -20px -20px 0; padding: 20px 20px 8px; background: var(--sheet); }
+/* A trainer's row opens their week under it (Kd at V8's click-through): its arrow turns when the week is open. */
+.c-pt-who > svg { transition: transform 0.15s; }
+.c-pt-who[aria-expanded='true'] > svg { transform: rotate(90deg); }
+.c-pt-who.c-btn-link { display: inline-flex; align-items: center; gap: 6px; }

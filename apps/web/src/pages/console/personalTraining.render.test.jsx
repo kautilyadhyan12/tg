@@ -146,10 +146,12 @@ describe('the page for whoever runs the timetable', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].textContent).toContain('Sam Reed · 60-minute sessions');
     expect(rows[0].textContent).toContain('Fri · 09:00 – 12:00');
-    expect(within(rows[0]).getByText('Week shown below')).toBeTruthy();
+    expect(within(rows[0]).getByRole('button', { name: "Hide Sam Reed's week" }).getAttribute('aria-expanded')).toBe('true');
     // The owner is not a trainer, and is not drawn as one.
     expect(screen.queryByText(/Harbour Owner \(you\) ·/)).toBeNull();
     expect(await screen.findByRole('heading', { name: 'Sam Reed · Wed 7 Oct – Tue 13 Oct' })).toBeTruthy();
+    // The week is under Sam's own row (Kd at V8's click-through).
+    expect(rows[0].contains(screen.getByLabelText('Sessions'))).toBe(true);
     expect(api.getPtWeek).toHaveBeenCalledWith('g1', SAM, null);
 
     const day = await friday();
@@ -253,13 +255,15 @@ describe('the page for whoever runs the timetable', () => {
       fireEvent.click(names[1]);
       await waitFor(() => expect(api.getPtWeek).toHaveBeenCalledWith('g1', SAM, null));
       expect(await screen.findByRole('heading', { name: /^Sam Reed · / })).toBeTruthy();
-      const week = screen.getByLabelText('Sessions');
-      await waitFor(() => expect(into.mock.instances.some((el) => el === week)).toBe(true));
+      // Sam's row comes into view, his week right under it.
+      const row = screen.getByLabelText('Sessions').closest('li');
+      expect(row.textContent).toContain('Sam Reed');
+      await waitFor(() => expect(into.mock.instances.some((el) => el === row)).toBe(true));
       // View week does the same for the other trainer.
       into.mockClear();
       fireEvent.click(screen.getByRole('button', { name: "View Ana Diaz's week" }));
       await waitFor(() => expect(api.getPtWeek).toHaveBeenLastCalledWith('g1', ANA, null));
-      await waitFor(() => expect(into.mock.instances.some((el) => el === screen.getByLabelText('Sessions'))).toBe(true));
+      await waitFor(() => expect(into.mock.instances.some((el) => el === screen.getByLabelText('Sessions').closest('li'))).toBe(true));
     } finally {
       Element.prototype.scrollIntoView = had;
     }
@@ -403,7 +407,7 @@ describe('the page for whoever runs the timetable', () => {
     fireEvent.change(screen.getByLabelText('Add a trainer'), { target: { value: OWNER } });
     expect(screen.queryByRole('heading', { name: /^Sam Reed · / })).toBeNull();
     expect(screen.queryByTestId('pt-day')).toBeNull();
-    expect(screen.queryByText('Week shown below')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Hide .*week$/ })).toBeNull();
     // And while their hours form is open.
     fireEvent.click(screen.getByRole('button', { name: 'Set their hours' }));
     expect(screen.getByRole('heading', { name: 'Hours for Harbour Owner (you)' })).toBeTruthy();
@@ -418,6 +422,29 @@ describe('the page for whoever runs the timetable', () => {
     // Editing Sam's own hours keeps Sam's week on screen.
     fireEvent.click(screen.getByRole('button', { name: 'Edit hours for Sam Reed' }));
     expect(screen.getAllByTestId('pt-day-tab')).toHaveLength(7);
+  });
+
+  // Kd at V8's click-through: "when clicking on trainer the schedule is shown below not directly under that trainer,
+  // also people will not even know it is clickable".
+  it("a trainer's week opens right under their row, moves under the next trainer pressed, and Hide week puts it away", async () => {
+    const anaSet = { ...ana, offers: true, sessionMinutes: 30, hours: [{ weekday: 1, fromMinute: 600, toMinute: 660 }] };
+    api.getPtTrainers.mockResolvedValue({ data: trainers({ trainers: [anaSet, owner, sam] }) });
+    open(`/console/iron-house/personal-training?trainer=${SAM}`);
+    await screen.findByRole('heading', { name: /^Sam Reed · / });
+    const row = (name) => screen.getAllByTestId('pt-trainer').find((li) => li.textContent.includes(name));
+    expect(row('Sam Reed').contains(screen.getByLabelText('Sessions'))).toBe(true);
+    // Each name says it opens: a button that is expanded or not, beside an arrow.
+    const [anaName] = screen.getAllByTestId('pt-trainer-name');
+    expect(anaName.getAttribute('aria-expanded')).toBe('false');
+    expect(anaName.querySelector('svg')).not.toBeNull();
+    fireEvent.click(anaName);
+    await screen.findByRole('heading', { name: /^Ana Diaz · / });
+    expect(row('Ana Diaz').contains(screen.getByLabelText('Sessions'))).toBe(true);
+    expect(row('Sam Reed').contains(screen.queryByLabelText('Sessions'))).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: "Hide Ana Diaz's week" }));
+    expect(screen.queryByLabelText('Sessions')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: "View Ana Diaz's week" }));
+    expect(await screen.findByRole('heading', { name: /^Ana Diaz · / })).toBeTruthy();
   });
 
   it('View week on another trainer reads theirs', async () => {

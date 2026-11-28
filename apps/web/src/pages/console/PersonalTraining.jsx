@@ -859,10 +859,10 @@ export default function PersonalTraining() {
   // A press on a trainer's name or View week: their week is brought into view once it is
   // drawn, so the press is seen to do something in a short window (Kd, 23d's click-through).
   const weekRef = useRef(null);
-  const [weekAsked, setWeekAsked] = useState(0);
-  useEffect(() => {
-    if (weekAsked > 0) weekRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
-  }, [weekAsked]);
+  // Whose week a press asked for: once it is drawn under their row, the row comes to the top with it under.
+  const scrollFor = useRef(null);
+  // A manager may put the open week away; pressing a trainer opens theirs again (Kd at V8's click-through).
+  const [weekHidden, setWeekHidden] = useState(false);
 
   useEffect(() => {
     if (gymId === undefined) return undefined;
@@ -901,6 +901,13 @@ export default function PersonalTraining() {
       live = false;
     };
   }, [gymId, trainerId, from, weekOf, weekKey]);
+
+  // After the address names the trainer pressed, which comes a moment after the press.
+  useEffect(() => {
+    if (scrollFor.current === null || scrollFor.current !== trainerId || weekRef.current === null) return;
+    scrollFor.current = null;
+    (weekRef.current.closest('li') ?? weekRef.current).scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+  });
 
   const readWeekAgain = () => {
     setBooking(null);
@@ -977,8 +984,13 @@ export default function PersonalTraining() {
     setSearchParams({ trainer: userId });
   };
   const seeWeek = (userId) => {
+    if (!weekHidden && trainer !== null && trainer.userId === userId && !settingUpOther) {
+      setWeekHidden(true);
+      return;
+    }
+    setWeekHidden(false);
     show(userId);
-    setWeekAsked((n) => n + 1);
+    scrollFor.current = userId;
   };
   const openHours = (userId) => {
     setSaveError(null);
@@ -1096,6 +1108,285 @@ export default function PersonalTraining() {
       />
     );
 
+  // The week of the trainer shown: under their row for a manager, under Your hours for anybody else.
+  const weekSection =
+    list !== null && trainer !== null && !settingUpOther && !weekHidden ? (
+      <section ref={weekRef} className="flex flex-col gap-4" aria-label="Sessions" style={{ scrollMarginTop: 16 }}>
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <h2 className="c-h2">
+            {list.canManage ? `${trainerName(trainer)} · ` : ''}
+            {shownWeek?.data ? weekTitle(shownWeek.data) : 'Sessions'}
+          </h2>
+          {shownWeek?.data ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Straight to any day: the calendar offers the days the week can show. */}
+              <div className="w-full md:w-52" data-testid="pt-go-to-date">
+                <DatePick
+                  label="Go to a date"
+                  value={pickDay(shownWeek.data, dayWanted)}
+                  min={shownWeek.data.firstDay ?? shownWeek.data.today}
+                  max={shownWeek.data.lastDay}
+                  today={shownWeek.data.today}
+                  onChange={(date) => {
+                    setBooking(null);
+                    setCancelling(null);
+                    setDayWanted(date);
+                    // A day outside the week on screen starts the week it is read from.
+                    if (date < shownWeek.data.from || date > shownWeek.data.to) setFrom(date);
+                  }}
+                  newLook
+                  floating
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setFrom(addDays(shownWeek.data.from, -7))}
+                disabled={!canGoEarlier(shownWeek.data)}
+                className="c-btn c-btn-s"
+              >
+                <ChevronLeft aria-hidden="true" className="w-4 h-4" /> {PREVIOUS_WEEK}
+              </button>
+              <button
+                type="button"
+                onClick={() => setFrom(addDays(shownWeek.data.from, 7))}
+                disabled={!canGoLater(shownWeek.data)}
+                className="c-btn c-btn-s"
+              >
+                {NEXT_WEEK} <ChevronRight aria-hidden="true" className="w-4 h-4" />
+              </button>
+            </div>
+          ) : null}
+        </div>
+
+        {shownWeek === null ? <ConsoleLoading label="Loading that week…" newLook /> : null}
+        {shownWeek !== null && shownWeek.failed !== null ? <ConsoleFailed message={shownWeek.failed} onRetry={() => setWeekKey((n) => n + 1)} newLook /> : null}
+
+        {shownWeek?.data ? (
+          <>
+            <p className="c-s14 c-t2 m-0">{pastDaysNote(shownWeek.data) ?? bookableUntil(shownWeek.data)}</p>
+            {noTimesNote(shownWeek.data, trainer) !== null ? (
+              <section className="c-card p-5">
+                <p className="c-s15 c-t2 m-0">{noTimesNote(shownWeek.data, trainer)}</p>
+              </section>
+            ) : null}
+            {!list.canBook && !readOnly ? (
+              <p className="c-s14 c-t2 m-0">
+                You can see and cancel these sessions. To book one, ask a manager: booking picks a person from the member list.
+              </p>
+            ) : null}
+            {(() => {
+              const openDate = pickDay(shownWeek.data, dayWanted);
+              const day = shownWeek.data.days.find((d) => d.localDate === openDate);
+              if (day === undefined) return null;
+              const openSlot = booking !== null && booking.localDate === day.localDate ? booking : null;
+              const minutes = shownWeek.data.sessionMinutes;
+              const canBook = list.canBook && !readOnly && minutes !== null;
+              const dayOff = day.timeOff ?? [];
+              const allOfDay = shownAll.day === day.localDate ? shownAll.lists : [];
+              const showAllOf = (what) => setShownAll({ day: day.localDate, lists: [...allOfDay, what] });
+              return (
+                <>
+                  {/* One day at a time: the seven days across, each with what is on it. */}
+                  <div className="flex gap-1.5 md:gap-2" role="group" aria-label="Days of this week" data-testid="pt-days">
+                    {dayTabs(shownWeek.data).map((tab) => {
+                      const on = tab.localDate === day.localDate;
+                      return (
+                        <button
+                          key={tab.localDate}
+                          type="button"
+                          aria-pressed={on}
+                          aria-label={tab.label}
+                          onClick={() => {
+                            setBooking(null);
+                            setCancelling(null);
+                            setDayWanted(tab.localDate);
+                          }}
+                          data-testid="pt-day-tab"
+                          className="flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 rounded-xl border px-1 md:px-2 py-2"
+                          style={{
+                            minHeight: 76,
+                            cursor: 'pointer',
+                            background: on ? 'var(--soft)' : 'var(--card)',
+                            borderColor: on ? 'var(--accent)' : 'var(--card-line)',
+                          }}
+                        >
+                          <span className={on ? 'c-s14 c-w6 c-t1' : 'c-s14 c-w5 c-t2'}>{tab.today ? 'Today' : tab.weekday}</span>
+                          <span className="c-w7 c-t1 c-num" style={{ fontSize: 20, lineHeight: '24px' }}>
+                            {tab.date}
+                          </span>
+                          {/* All seven days fit a phone: there the note is a dot, and the day's own label says it. */}
+                          <span className="hidden md:block c-s14 c-w5 c-num" style={{ color: tab.tone === 'warn' ? 'var(--warn)' : tab.tone === 'on' ? 'var(--t1)' : 'var(--t3)', minHeight: 18 }}>
+                            {tab.note}
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className="md:hidden rounded-full"
+                            style={{ width: 6, height: 6, background: tab.note === '' ? 'transparent' : tab.tone === 'warn' ? 'var(--warn)' : 'var(--accent)' }}
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <section className="c-card p-5 md:p-6 flex flex-col gap-5 min-w-0" data-testid="pt-day">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <h3 className="c-h3 m-0">{dayHeading(day.localDate, shownWeek.data.today)}</h3>
+                      {dayOff.length > 0 ? (
+                        <ul className="m-0 p-0 list-none flex flex-wrap gap-2" data-testid="pt-day-off">
+                          {dayOff.map((o) => (
+                            <li key={o.id} className="c-tag c-tag-warn c-num">
+                              {dayTimeOffRow(o, clockFormat)}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </div>
+
+                    <div className="grid gap-6 lg:grid-cols-2 items-start">
+                      {/* What is on this day, first. */}
+                      <div className="flex flex-col gap-4 min-w-0">
+                        <div className="flex flex-col gap-1">
+                          <span className="c-s14 c-w6 c-t2">Booked</span>
+                          {day.appointments.length === 0 ? (
+                            <span className="c-s15 c-t2">No sessions booked</span>
+                          ) : (
+                            <ul className={day.appointments.length > SESSIONS_FIRST ? 'c-pt-many m-0 p-0 list-none flex flex-col' : 'm-0 p-0 list-none flex flex-col'} data-testid="pt-booked">
+                              {day.appointments.map((appointment, index) => (
+                                <SessionRow
+                                  key={appointment.id}
+                                  later={index >= SESSIONS_FIRST && !allOfDay.includes('booked')}
+                                  appointment={appointment}
+                                  classes={day.classes}
+                                  timeOff={dayOff}
+                                  canBook={list.canBook}
+                                  first={index === 0}
+                                  clockFormat={clockFormat}
+                                  freeCancelMinutes={shownWeek.data.freeCancelMinutes ?? list.freeCancelMinutes}
+                                  currency={shownWeek.data.currency ?? null}
+                                  locked={readOnly}
+                                  asking={cancelling === appointment.id}
+                                  settled={cancelling === appointment.id && cancelSettled}
+                                  onClose={readWeekAgain}
+                                  busy={cancelBusy}
+                                  error={cancelling === appointment.id ? cancelError : null}
+                                  marking={markBusy !== null}
+                                  markError={markFailed?.id === appointment.id ? markFailed.message : null}
+                                  onMark={(status) => void markSession(appointment, status)}
+                                  onAsk={() => {
+                                    setBooking(null);
+                                    setCancelError(null);
+                                    setCancelSettled(false);
+                                    setCancelling(appointment.id);
+                                  }}
+                                  onKeep={() => {
+                                    setCancelling(null);
+                                    setCancelError(null);
+                                  }}
+                                  onCancel={(choice) => void cancelSession(appointment, choice)}
+                                  onOpen={openPerson}
+                                />
+                              ))}
+                            </ul>
+                          )}
+                          {day.appointments.length > SESSIONS_FIRST && !allOfDay.includes('booked') ? (
+                            <button type="button" onClick={() => showAllOf('booked')} className="c-btn c-btn-link c-pt-all self-start">
+                              View all {day.appointments.length} sessions
+                            </button>
+                          ) : null}
+                        </div>
+
+                        {day.classes.length > 0 ? (
+                          <div className="flex flex-col gap-1" data-testid="pt-coaching">
+                            <span className="c-s14 c-w6 c-t2">Coaching a class, so not available</span>
+                            <ul className="m-0 p-0 list-none flex flex-col gap-0.5">
+                              {day.classes.map((coached) => (
+                                <li key={`${String(coached.localStartMinute)}:${coached.name}`} className="flex flex-col">
+                                  <span className="c-s15 c-t2 c-num">{coachedClassRow(coached, clockFormat)}</span>
+                                  {classInTimeOff(coached, dayOff) === null ? null : (
+                                    <>
+                                      <span className="c-s14 c-w5" style={{ color: 'var(--warn)' }}>
+                                        {classInTimeOff(coached, dayOff, calendarFor(null) !== null)}
+                                      </span>
+                                      <PlaceLink to={calendarFor(day.localDate)} className="c-btn c-btn-s c-btn-sm self-start mt-1">
+                                        Open the Calendar
+                                      </PlaceLink>
+                                    </>
+                                  )}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : null}
+                      </div>
+
+                      {/* Then what can still be booked on it. */}
+                      <div className="flex flex-col gap-2 min-w-0">
+                        <span className="c-s14 c-w6 c-t2">{day.free.length > 0 && canBook ? 'Available times. Press one to book it.' : 'Available times'}</span>
+                        {day.free.length === 0 || minutes === null ? (
+                          <span className="c-s15 c-t2">No available times</span>
+                        ) : (
+                          <div className={day.free.length > TIMES_FIRST ? 'c-pt-many grid grid-cols-2 sm:grid-cols-3 gap-2 content-start' : 'grid grid-cols-2 sm:grid-cols-3 gap-2'} data-testid="pt-times">
+                            {day.free.map((minute, index) => {
+                              const later = index >= TIMES_FIRST && !allOfDay.includes('times');
+                              const picked = openSlot !== null && openSlot.startMinute === minute;
+                              const label = freeTimeLabel(minute, minutes, clockFormat);
+                              return canBook ? (
+                                <button
+                                  key={minute}
+                                  type="button"
+                                  aria-pressed={picked}
+                                  aria-label={`Book ${label}`}
+                                  onClick={(e) => {
+                                    setCancelling(null);
+                                    bookAnchor.current = e.currentTarget;
+                                    setBooking(picked ? null : { localDate: day.localDate, startMinute: minute });
+                                  }}
+                                  className={`${picked ? 'c-btn c-btn-sm c-btn-p' : 'c-btn c-btn-sm c-btn-s'} c-num c-pt-time w-full${later ? ' c-pt-later' : ''}`}
+                                >
+                                  <Plus aria-hidden="true" className="w-4 h-4" />
+                                  {label}
+                                </button>
+                              ) : (
+                                <span key={minute} className={`c-tag c-tag-plain c-num justify-center${later ? ' c-pt-later' : ''}`}>
+                                  {label}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        )}
+                        {day.free.length > TIMES_FIRST && minutes !== null && !allOfDay.includes('times') ? (
+                          <button type="button" onClick={() => showAllOf('times')} className="c-btn c-btn-link c-pt-all self-start">
+                            View all {day.free.length} available times
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    {openSlot !== null && minutes !== null ? (
+                      <OpenUnder anchorRef={bookAnchor} label="Book a session" onClose={() => setBooking(null)}>
+                      <BookBox
+                        key={`${openSlot.localDate}:${String(openSlot.startMinute)}`}
+                        gymId={gymId}
+                        trainer={trainer}
+                        slot={openSlot}
+                        minutes={minutes}
+                        clockFormat={clockFormat}
+                        orgType={org.orgType}
+                        membersTo={placeFor(orgSlug, privileges, 'members')}
+                        onBooked={sessionsChanged}
+                        onClose={() => setBooking(null)}
+                      />
+                      </OpenUnder>
+                    ) : null}
+                  </section>
+                </>
+              );
+            })()}
+          </>
+        ) : null}
+      </section>
+    ) : null;
+
   return (
     <div className="c-page c-pt flex flex-col gap-5">
       <header className="flex flex-col gap-1.5 min-w-0">
@@ -1183,25 +1474,29 @@ export default function PersonalTraining() {
           ) : (
             <ul className="m-0 p-0 list-none flex flex-col">
               {groups.setUp.map((t, index) => {
-                const shown = !settingUpOther && trainer !== null && t.userId === trainer.userId;
+                const shown = !settingUpOther && !weekHidden && trainer !== null && t.userId === trainer.userId;
                 return (
                   <li
                     key={t.userId}
-                    className="py-3 flex flex-col gap-3 md:flex-row md:items-center md:justify-between min-w-0"
+                    className="py-3 flex flex-col gap-4 min-w-0"
                     style={index === 0 ? undefined : { borderTop: '1px solid var(--line)' }}
                     data-testid="pt-trainer"
                   >
+                    <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between min-w-0">
                     <div className="flex flex-col gap-0.5 min-w-0">
                       <span className="c-s15 c-w6 c-t1 min-w-0">
-                        {/* Their name opens their week, as View week does. */}
+                        {/* Their name opens their week right under this row, as View week does; the arrow says it opens
+                            (Kd at V8's click-through). */}
                         <button
                           type="button"
                           onClick={() => seeWeek(t.userId)}
-                          className="c-btn c-btn-link"
+                          aria-expanded={shown}
+                          className="c-btn c-btn-link c-pt-who"
                           // A long name wraps rather than running off a phone.
                           style={{ whiteSpace: 'normal', textAlign: 'left' }}
                           data-testid="pt-trainer-name"
                         >
+                          <ChevronRight aria-hidden="true" className="w-4 h-4 flex-shrink-0" />
                           {trainerName(t)}
                         </button>
                         {' · '}
@@ -1214,13 +1509,16 @@ export default function PersonalTraining() {
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
-                      {shown ? (
-                        <span className="c-tag c-tag-soft">Week shown below</span>
-                      ) : (
-                        <button type="button" onClick={() => seeWeek(t.userId)} aria-label={`View ${trainerName(t)}'s week`} className="c-btn c-btn-sm c-btn-s">
-                          View week
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => seeWeek(t.userId)}
+                        aria-expanded={shown}
+                        aria-label={shown ? `Hide ${trainerName(t)}'s week` : `View ${trainerName(t)}'s week`}
+                        className="c-btn c-btn-sm c-btn-s c-pt-who"
+                      >
+                        {shown ? 'Hide week' : 'View week'}
+                        <ChevronRight aria-hidden="true" className="w-4 h-4" />
+                      </button>
                       {!readOnly ? (
                         <button type="button" onClick={() => openHours(t.userId)} aria-label={`Edit hours for ${trainerName(t)}`} className="c-btn c-btn-sm c-btn-s">
                           Edit hours
@@ -1232,6 +1530,8 @@ export default function PersonalTraining() {
                         </button>
                       ) : null}
                     </div>
+                    </div>
+                    {shown ? weekSection : null}
                   </li>
                 );
               })}
@@ -1306,282 +1606,9 @@ export default function PersonalTraining() {
         </section>
       ) : null}
 
-      {list !== null && trainer !== null && !settingUpOther ? (
-        <section ref={weekRef} className="flex flex-col gap-4" aria-label="Sessions" style={{ scrollMarginTop: 16 }}>
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <h2 className="c-h2">
-              {list.canManage ? `${trainerName(trainer)} · ` : ''}
-              {shownWeek?.data ? weekTitle(shownWeek.data) : 'Sessions'}
-            </h2>
-            {shownWeek?.data ? (
-              <div className="flex flex-wrap items-center gap-2">
-                {/* Straight to any day: the calendar offers the days the week can show. */}
-                <div className="w-full md:w-52" data-testid="pt-go-to-date">
-                  <DatePick
-                    label="Go to a date"
-                    value={pickDay(shownWeek.data, dayWanted)}
-                    min={shownWeek.data.firstDay ?? shownWeek.data.today}
-                    max={shownWeek.data.lastDay}
-                    today={shownWeek.data.today}
-                    onChange={(date) => {
-                      setBooking(null);
-                      setCancelling(null);
-                      setDayWanted(date);
-                      // A day outside the week on screen starts the week it is read from.
-                      if (date < shownWeek.data.from || date > shownWeek.data.to) setFrom(date);
-                    }}
-                    newLook
-                    floating
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setFrom(addDays(shownWeek.data.from, -7))}
-                  disabled={!canGoEarlier(shownWeek.data)}
-                  className="c-btn c-btn-s"
-                >
-                  <ChevronLeft aria-hidden="true" className="w-4 h-4" /> {PREVIOUS_WEEK}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFrom(addDays(shownWeek.data.from, 7))}
-                  disabled={!canGoLater(shownWeek.data)}
-                  className="c-btn c-btn-s"
-                >
-                  {NEXT_WEEK} <ChevronRight aria-hidden="true" className="w-4 h-4" />
-                </button>
-              </div>
-            ) : null}
-          </div>
-
-          {shownWeek === null ? <ConsoleLoading label="Loading that week…" newLook /> : null}
-          {shownWeek !== null && shownWeek.failed !== null ? <ConsoleFailed message={shownWeek.failed} onRetry={() => setWeekKey((n) => n + 1)} newLook /> : null}
-
-          {shownWeek?.data ? (
-            <>
-              <p className="c-s14 c-t2 m-0">{pastDaysNote(shownWeek.data) ?? bookableUntil(shownWeek.data)}</p>
-              {noTimesNote(shownWeek.data, trainer) !== null ? (
-                <section className="c-card p-5">
-                  <p className="c-s15 c-t2 m-0">{noTimesNote(shownWeek.data, trainer)}</p>
-                </section>
-              ) : null}
-              {!list.canBook && !readOnly ? (
-                <p className="c-s14 c-t2 m-0">
-                  You can see and cancel these sessions. To book one, ask a manager: booking picks a person from the member list.
-                </p>
-              ) : null}
-              {(() => {
-                const openDate = pickDay(shownWeek.data, dayWanted);
-                const day = shownWeek.data.days.find((d) => d.localDate === openDate);
-                if (day === undefined) return null;
-                const openSlot = booking !== null && booking.localDate === day.localDate ? booking : null;
-                const minutes = shownWeek.data.sessionMinutes;
-                const canBook = list.canBook && !readOnly && minutes !== null;
-                const dayOff = day.timeOff ?? [];
-                const allOfDay = shownAll.day === day.localDate ? shownAll.lists : [];
-                const showAllOf = (what) => setShownAll({ day: day.localDate, lists: [...allOfDay, what] });
-                return (
-                  <>
-                    {/* One day at a time: the seven days across, each with what is on it. */}
-                    <div className="flex gap-1.5 md:gap-2" role="group" aria-label="Days of this week" data-testid="pt-days">
-                      {dayTabs(shownWeek.data).map((tab) => {
-                        const on = tab.localDate === day.localDate;
-                        return (
-                          <button
-                            key={tab.localDate}
-                            type="button"
-                            aria-pressed={on}
-                            aria-label={tab.label}
-                            onClick={() => {
-                              setBooking(null);
-                              setCancelling(null);
-                              setDayWanted(tab.localDate);
-                            }}
-                            data-testid="pt-day-tab"
-                            className="flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 rounded-xl border px-1 md:px-2 py-2"
-                            style={{
-                              minHeight: 76,
-                              cursor: 'pointer',
-                              background: on ? 'var(--soft)' : 'var(--card)',
-                              borderColor: on ? 'var(--accent)' : 'var(--card-line)',
-                            }}
-                          >
-                            <span className={on ? 'c-s14 c-w6 c-t1' : 'c-s14 c-w5 c-t2'}>{tab.today ? 'Today' : tab.weekday}</span>
-                            <span className="c-w7 c-t1 c-num" style={{ fontSize: 20, lineHeight: '24px' }}>
-                              {tab.date}
-                            </span>
-                            {/* All seven days fit a phone: there the note is a dot, and the day's own label says it. */}
-                            <span className="hidden md:block c-s14 c-w5 c-num" style={{ color: tab.tone === 'warn' ? 'var(--warn)' : tab.tone === 'on' ? 'var(--t1)' : 'var(--t3)', minHeight: 18 }}>
-                              {tab.note}
-                            </span>
-                            <span
-                              aria-hidden="true"
-                              className="md:hidden rounded-full"
-                              style={{ width: 6, height: 6, background: tab.note === '' ? 'transparent' : tab.tone === 'warn' ? 'var(--warn)' : 'var(--accent)' }}
-                            />
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <section className="c-card p-5 md:p-6 flex flex-col gap-5 min-w-0" data-testid="pt-day">
-                      <div className="flex flex-wrap items-center gap-3">
-                        <h3 className="c-h3 m-0">{dayHeading(day.localDate, shownWeek.data.today)}</h3>
-                        {dayOff.length > 0 ? (
-                          <ul className="m-0 p-0 list-none flex flex-wrap gap-2" data-testid="pt-day-off">
-                            {dayOff.map((o) => (
-                              <li key={o.id} className="c-tag c-tag-warn c-num">
-                                {dayTimeOffRow(o, clockFormat)}
-                              </li>
-                            ))}
-                          </ul>
-                        ) : null}
-                      </div>
-
-                      <div className="grid gap-6 lg:grid-cols-2 items-start">
-                        {/* What is on this day, first. */}
-                        <div className="flex flex-col gap-4 min-w-0">
-                          <div className="flex flex-col gap-1">
-                            <span className="c-s14 c-w6 c-t2">Booked</span>
-                            {day.appointments.length === 0 ? (
-                              <span className="c-s15 c-t2">No sessions booked</span>
-                            ) : (
-                              <ul className={day.appointments.length > SESSIONS_FIRST ? 'c-pt-many m-0 p-0 list-none flex flex-col' : 'm-0 p-0 list-none flex flex-col'} data-testid="pt-booked">
-                                {day.appointments.map((appointment, index) => (
-                                  <SessionRow
-                                    key={appointment.id}
-                                    later={index >= SESSIONS_FIRST && !allOfDay.includes('booked')}
-                                    appointment={appointment}
-                                    classes={day.classes}
-                                    timeOff={dayOff}
-                                    canBook={list.canBook}
-                                    first={index === 0}
-                                    clockFormat={clockFormat}
-                                    freeCancelMinutes={shownWeek.data.freeCancelMinutes ?? list.freeCancelMinutes}
-                                    currency={shownWeek.data.currency ?? null}
-                                    locked={readOnly}
-                                    asking={cancelling === appointment.id}
-                                    settled={cancelling === appointment.id && cancelSettled}
-                                    onClose={readWeekAgain}
-                                    busy={cancelBusy}
-                                    error={cancelling === appointment.id ? cancelError : null}
-                                    marking={markBusy !== null}
-                                    markError={markFailed?.id === appointment.id ? markFailed.message : null}
-                                    onMark={(status) => void markSession(appointment, status)}
-                                    onAsk={() => {
-                                      setBooking(null);
-                                      setCancelError(null);
-                                      setCancelSettled(false);
-                                      setCancelling(appointment.id);
-                                    }}
-                                    onKeep={() => {
-                                      setCancelling(null);
-                                      setCancelError(null);
-                                    }}
-                                    onCancel={(choice) => void cancelSession(appointment, choice)}
-                                    onOpen={openPerson}
-                                  />
-                                ))}
-                              </ul>
-                            )}
-                            {day.appointments.length > SESSIONS_FIRST && !allOfDay.includes('booked') ? (
-                              <button type="button" onClick={() => showAllOf('booked')} className="c-btn c-btn-link c-pt-all self-start">
-                                View all {day.appointments.length} sessions
-                              </button>
-                            ) : null}
-                          </div>
-
-                          {day.classes.length > 0 ? (
-                            <div className="flex flex-col gap-1" data-testid="pt-coaching">
-                              <span className="c-s14 c-w6 c-t2">Coaching a class, so not available</span>
-                              <ul className="m-0 p-0 list-none flex flex-col gap-0.5">
-                                {day.classes.map((coached) => (
-                                  <li key={`${String(coached.localStartMinute)}:${coached.name}`} className="flex flex-col">
-                                    <span className="c-s15 c-t2 c-num">{coachedClassRow(coached, clockFormat)}</span>
-                                    {classInTimeOff(coached, dayOff) === null ? null : (
-                                      <>
-                                        <span className="c-s14 c-w5" style={{ color: 'var(--warn)' }}>
-                                          {classInTimeOff(coached, dayOff, calendarFor(null) !== null)}
-                                        </span>
-                                        <PlaceLink to={calendarFor(day.localDate)} className="c-btn c-btn-s c-btn-sm self-start mt-1">
-                                          Open the Calendar
-                                        </PlaceLink>
-                                      </>
-                                    )}
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          ) : null}
-                        </div>
-
-                        {/* Then what can still be booked on it. */}
-                        <div className="flex flex-col gap-2 min-w-0">
-                          <span className="c-s14 c-w6 c-t2">{day.free.length > 0 && canBook ? 'Available times. Press one to book it.' : 'Available times'}</span>
-                          {day.free.length === 0 || minutes === null ? (
-                            <span className="c-s15 c-t2">No available times</span>
-                          ) : (
-                            <div className={day.free.length > TIMES_FIRST ? 'c-pt-many grid grid-cols-2 sm:grid-cols-3 gap-2 content-start' : 'grid grid-cols-2 sm:grid-cols-3 gap-2'} data-testid="pt-times">
-                              {day.free.map((minute, index) => {
-                                const later = index >= TIMES_FIRST && !allOfDay.includes('times');
-                                const picked = openSlot !== null && openSlot.startMinute === minute;
-                                const label = freeTimeLabel(minute, minutes, clockFormat);
-                                return canBook ? (
-                                  <button
-                                    key={minute}
-                                    type="button"
-                                    aria-pressed={picked}
-                                    aria-label={`Book ${label}`}
-                                    onClick={(e) => {
-                                      setCancelling(null);
-                                      bookAnchor.current = e.currentTarget;
-                                      setBooking(picked ? null : { localDate: day.localDate, startMinute: minute });
-                                    }}
-                                    className={`${picked ? 'c-btn c-btn-sm c-btn-p' : 'c-btn c-btn-sm c-btn-s'} c-num c-pt-time w-full${later ? ' c-pt-later' : ''}`}
-                                  >
-                                    <Plus aria-hidden="true" className="w-4 h-4" />
-                                    {label}
-                                  </button>
-                                ) : (
-                                  <span key={minute} className={`c-tag c-tag-plain c-num justify-center${later ? ' c-pt-later' : ''}`}>
-                                    {label}
-                                  </span>
-                                );
-                              })}
-                            </div>
-                          )}
-                          {day.free.length > TIMES_FIRST && minutes !== null && !allOfDay.includes('times') ? (
-                            <button type="button" onClick={() => showAllOf('times')} className="c-btn c-btn-link c-pt-all self-start">
-                              View all {day.free.length} available times
-                            </button>
-                          ) : null}
-                        </div>
-                      </div>
-
-                      {openSlot !== null && minutes !== null ? (
-                        <OpenUnder anchorRef={bookAnchor} label="Book a session" onClose={() => setBooking(null)}>
-                        <BookBox
-                          key={`${openSlot.localDate}:${String(openSlot.startMinute)}`}
-                          gymId={gymId}
-                          trainer={trainer}
-                          slot={openSlot}
-                          minutes={minutes}
-                          clockFormat={clockFormat}
-                          orgType={org.orgType}
-                          membersTo={placeFor(orgSlug, privileges, 'members')}
-                          onBooked={sessionsChanged}
-                          onClose={() => setBooking(null)}
-                        />
-                        </OpenUnder>
-                      ) : null}
-                    </section>
-                  </>
-                );
-              })()}
-            </>
-          ) : null}
-        </section>
-      ) : null}
+      {/* Somebody who runs no timetable reads their own week under Your hours; a manager reads each trainer's
+          under that trainer's row. */}
+      {list !== null && (!list.canManage || !groups.setUp.some((t) => t.userId === trainer?.userId)) ? weekSection : null}
 
       {/* A trainer's hours, or their time off, from the right: one at a time. */}
       {hoursForm ?? timeOffPanel}
