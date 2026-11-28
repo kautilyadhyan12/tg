@@ -7,6 +7,7 @@ import { CoverPage } from "../../look/CoverPage";
 import { Icon } from "../../look/Icon";
 import { fonts, Txt } from "../../look/Txt";
 import type { Sex } from "../../library/figure";
+import { PoseCameraView } from "../../camera/poseCameraNative";
 import { applyFilters, choicesOf, countWith, NO_EQUIPMENT, NO_FILTERS, pickedCount, toggle, type FilterGroup, type Filters } from "../../library/filters";
 import { countedWord, equipmentWord, kindWord, levelWord, muscleTitle } from "../../library/words";
 import { FindByMuscle } from "./FindByMuscle";
@@ -63,7 +64,8 @@ export function FiltersPage({
     setShown(open);
     if (open) setDraft(applied);
   }
-  const count = applyFilters(list, draft).length;
+  const here = PoseCameraView !== null;
+  const count = applyFilters(list, draft, here).length;
   const muscle = draft.muscle[0];
 
   return (
@@ -119,9 +121,9 @@ export function FiltersPage({
         <View key={group} style={styles.group}>
           <Txt kind="eyebrow">{title}</Txt>
           <View style={styles.chips}>
-            {choicesOf(list, group, draft[group]).map((v) => {
+            {choicesOf(list, group, here, draft[group]).map((v) => {
               const on = draft[group].includes(v);
-              const n = countWith(list, draft, group, v);
+              const n = countWith(list, draft, group, v, here);
               const word = choiceWord(group, v);
               return (
                 <Pressable
@@ -151,7 +153,7 @@ export function FiltersPage({
         <FindByMuscle
           open={choosing}
           sex={sex}
-          list={applyFilters(list, { ...draft, muscle: [] })}
+          list={applyFilters(list, { ...draft, muscle: [] }, here)}
           first={muscle ?? null}
           act="Use this muscle"
           onAct={(m) => {

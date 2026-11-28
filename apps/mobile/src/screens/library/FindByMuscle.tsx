@@ -10,7 +10,7 @@ import { Icon } from "../../look/Icon";
 import { Modal } from "../../look/Modal";
 import { Txt } from "../../look/Txt";
 import { figureName, muscleAt, type Sex, type Side } from "../../library/figure";
-import { pickedShapes, NO_FILTERS, roleOf, valuesOf } from "../../library/filters";
+import { pickedShapes, NO_FILTERS, roleOf, musclesOf } from "../../library/filters";
 import { DOUBLE_TAP_ZOOM, fitFigure, settle, toDrawing, WHOLE, zoomAbout, type View as Zoom } from "../../library/stage";
 import { levelWord, muscleFamily, muscleTitle, targetLine } from "../../library/words";
 import { MuscleFigure } from "./MuscleFigure";
@@ -62,7 +62,7 @@ export function FindByMuscle({
       setSeen(first !== null);
     }
   }
-  const found = picked === null ? [] : list.filter((e) => valuesOf(e, "muscle").includes(picked));
+  const found = picked === null ? [] : list.filter((e) => musclesOf(e).includes(picked));
   const family = picked === null ? null : muscleFamily(picked);
 
   return (

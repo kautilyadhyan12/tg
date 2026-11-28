@@ -11,6 +11,7 @@ import { Page } from "../../look/Page";
 import { PictureTop } from "../../look/PictureTop";
 import { fonts, Txt } from "../../look/Txt";
 import type { Lit, Sex } from "../../library/figure";
+import { PoseCameraView } from "../../camera/poseCameraNative";
 import { applyFilters, drawnMuscle, FILTER_GROUPS, NO_FILTERS, pickedCount, pickedShapes, toggle, type Filters } from "../../library/filters";
 import { searchExercises } from "../../library/search";
 import { offered, type LibraryFile } from "../../library/store";
@@ -49,7 +50,7 @@ export function LibraryPart({ parts, units, onOpenMine, file }: { parts: ReactNo
   // What search alone shows: Filters counts within it, so its numbers are the list's.
   const searched = useMemo(() => searchExercises(live, search), [live, search]);
   const shown = useMemo(() => {
-    const kept = new Set(applyFilters(searched, filters));
+    const kept = new Set(applyFilters(searched, filters, PoseCameraView !== null));
     return searched.filter((e) => kept.has(e));
   }, [searched, filters]);
   const opened = library?.exercises.find((e) => e.id === open) ?? null;
@@ -188,7 +189,7 @@ export function LibraryPart({ parts, units, onOpenMine, file }: { parts: ReactNo
         <FindByMuscle
           open={finding}
           sex={sex}
-          list={applyFilters(searched, { ...filters, muscle: [] })}
+          list={applyFilters(searched, { ...filters, muscle: [] }, PoseCameraView !== null)}
           first={null}
           act="Show in Library"
           onAct={(m) => {
