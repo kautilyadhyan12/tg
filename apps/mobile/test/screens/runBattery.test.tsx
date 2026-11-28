@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { AppState, Linking } from "react-native";
+import { AppState, Linking, PermissionsAndroid, Platform } from "react-native";
 import { App } from "../../src/App";
 import { BATTERY_ON_WORDS } from "../../src/screens/running/BatteryLimit";
 import { phoneRunFiles, resetRecorder, runNow } from "../../src/screens/running/recorder";
@@ -63,6 +63,7 @@ function runServer() {
     "/v1/users/me": () => ({ status: 200, body: profile(true, RAVI) }),
     "/v1/geo/heart-max": () => ({ status: 200, body: { own: null, fromAge: null, max: null } }),
     "/v1/geo/runs": () => ({ status: 200, body: { items: [], nextCursor: null, months: [], total: { runs: 0, distanceM: 0 } } }),
+    "/v1/geo/runs/step-length": () => ({ status: 200, body: { stepLength: { heightCm: 175, heightKnown: true, factor: 1, learnedFrom: 0 } } }),
   });
 }
 
@@ -252,5 +253,74 @@ describe("what the runner does about it", () => {
     settings.mockClear();
     await fireEvent.press(screen.getByRole("button", { name: "Open this app's battery settings" }));
     expect(settings).toHaveBeenCalledTimes(1);
+  });
+});
+
+// An indoor run (37q-ii-b): the run's own service keeps it going with the screen locked, and the phone's Restricted setting
+// takes that service off as it takes the outdoor run's. The same box, after Physical activity, as outdoors after the location.
+describe("an indoor Start", () => {
+  interface Steps {
+    answer: string;
+    starts: number;
+  }
+  const motion = jest.requireMock<{ motion: { steps: Steps; reset: () => void } }>("../../src/screens/running/runMotionNative").motion;
+  let was: typeof Platform.OS;
+  beforeEach(() => {
+    motion.reset();
+    was = Platform.OS;
+    Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
+    Object.defineProperty(Platform, "Version", { value: 34, configurable: true });
+  });
+  afterEach(() => {
+    Object.defineProperty(Platform, "OS", { value: was, configurable: true });
+  });
+
+  async function pickIndoor() {
+    await fireEvent.press(await screen.findByRole("radio", { name: "Indoor" }));
+  }
+
+  it("on a phone that limits the app, the box comes after Physical activity is allowed, and Start anyway records the run indoors", async () => {
+    battery.restricted = true;
+    jest.spyOn(PermissionsAndroid, "check").mockResolvedValue(false);
+    const request = jest.spyOn(PermissionsAndroid, "request").mockResolvedValue("granted");
+    await openRunning(runServer());
+    await pickIndoor();
+    await pressStart();
+    expect(await screen.findByText(WORDS)).toBeTruthy();
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Start now" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Start anyway" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Start now" }));
+    await waitFor(() => {
+      expect(runNow()?.indoor?.stepsOff).toBe(false);
+    });
+    expect(location.started).toEqual([]);
+  });
+
+  it("Physical activity refused: Start without steps, then the box, and Start anyway records it without steps, never asking again", async () => {
+    battery.restricted = true;
+    jest.spyOn(PermissionsAndroid, "check").mockResolvedValue(false);
+    const request = jest.spyOn(PermissionsAndroid, "request").mockResolvedValue("denied");
+    await openRunning(runServer());
+    await pickIndoor();
+    await pressStart();
+    await fireEvent.press(await screen.findByRole("button", { name: "Start without steps" }));
+    expect(await screen.findByText(WORDS)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Start anyway" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Start now" }));
+    await waitFor(() => {
+      expect(runNow()?.indoor?.stepsOff).toBe(true);
+    });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(motion.steps.starts).toBe(0);
+  });
+
+  it("on a phone that does not limit the app, an indoor Start goes straight to 3, 2, 1", async () => {
+    jest.spyOn(PermissionsAndroid, "check").mockResolvedValue(true);
+    await openRunning(runServer());
+    await pickIndoor();
+    await pressStart();
+    expect(await screen.findByRole("button", { name: "Start now" })).toBeTruthy();
+    expect(screen.queryByText(WORDS)).toBeNull();
   });
 });

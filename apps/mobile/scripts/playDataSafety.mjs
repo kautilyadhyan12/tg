@@ -220,8 +220,12 @@ export const PERMISSIONS = {
   "android.permission.BLUETOOTH_ADMIN": ["Fitness info"],
   // Physical activity (37q-ii-a): the phone's own step counter, for an indoor run's steps.
   "android.permission.ACTIVITY_RECOGNITION": ["Fitness info"],
+  // An indoor run kept going with the screen locked (37q-ii-b): the run's own service, of Android's "health" kind; what it
+  // keeps recording is the run's steps and heart rate.
+  "android.permission.FOREGROUND_SERVICE_HEALTH": ["Fitness info"],
   "com.google.android.c2dm.permission.RECEIVE": ["Device or other IDs"],
-  "android.permission.FOREGROUND_SERVICE": { none: "Keeps a run recording with the screen locked; what it records is under Precise location." },
+  "android.permission.FOREGROUND_SERVICE": { none: "Keeps a run recording with the screen locked; what it records is under Precise location and Fitness info." },
+  "android.permission.HIGH_SAMPLING_RATE_SENSORS": { none: "Lets an indoor run's service start for a run without steps; no sensor is read faster, and nothing leaves the phone." },
   "android.permission.INTERNET": { none: "Reaches KWAZO's server; what is sent is answered by type." },
   "android.permission.ACCESS_NETWORK_STATE": { none: NOTHING_LEAVES },
   "android.permission.ACCESS_WIFI_STATE": { none: NOTHING_LEAVES },

@@ -112,6 +112,15 @@ describe("Google's page never tells people something false about their data", ()
     );
   });
 
+  it("the indoor run's service (37q-ii-b) is answered: its health kind as Fitness info, refused if Fitness info is not ticked", () => {
+    const service = ["android.permission.ACTIVITY_RECOGNITION", "android.permission.FOREGROUND_SERVICE_HEALTH", "android.permission.HIGH_SAMPLING_RATE_SENSORS"];
+    const withService = { ...today(), permissions: [...BUILD_458835, ...service] };
+    expect(dataSafetyFaults(withService)).toEqual([]);
+    expect(dataSafetyFaults(withService, without("Fitness info"))).toContain(
+      "android.permission.FOREGROUND_SERVICE_HEALTH leads to Fitness info, which the answers say is not collected.",
+    );
+  });
+
   it("a new part of the privacy policy, or a new company in it, stops it until it is answered", () => {
     expect(dataSafetyFaults({ ...today(), policyParts: [...policyParts(), "3.16. Contacts From Your Address Book"] })).toEqual([
       `The privacy policy's "3.16. Contacts From Your Address Book" is not answered in Data safety.`,
