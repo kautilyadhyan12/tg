@@ -148,7 +148,7 @@ function ClassForm({ draft, setDraft, orgType, staff, disabled, problem, ask = n
               disabled={disabled}
               aria-label={choice.name}
               aria-pressed={draft.colour === choice.name}
-              className="w-11 h-11 md:w-8 md:h-8 rounded-full"
+              className="c-swatch rounded-full"
               style={{
                 background: choice.swatch ?? 'transparent',
                 outline: draft.colour === choice.name ? '2px solid var(--t1)' : 'none',
@@ -1007,8 +1007,10 @@ export default function Classes() {
                         style={{ background: swatch }}
                       />
                     )}
-                    <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                      <div className="flex flex-col gap-1 min-w-0">
+                    {/* The class's buttons sit beside its name where both fit, and under it otherwise, never squeezing
+                        its description into a narrow column. */}
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="flex flex-col gap-1 min-w-0" style={{ flex: '1 1 220px' }}>
                         <div className="flex flex-wrap items-center gap-2">
                           <h2 className="c-h2">{type.name}</h2>
                           {type.openGym ? <span className="c-tag c-tag-plain">{openSessionName(org?.orgType)}</span> : null}
@@ -1020,7 +1022,7 @@ export default function Classes() {
                       {/* Buttons for the class, words for its time slots, so the
                           two levels never look alike. */}
                       {locked || asking ? null : (
-                        <div className="flex flex-wrap items-center gap-1.5 flex-shrink-0">
+                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                           <button
                             type="button"
                             onClick={() => {

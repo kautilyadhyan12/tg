@@ -99,7 +99,7 @@ export default function BookingsEndBox({ gymId, ending, scope, kind, clockFormat
       {canLoad ? (
         <p className="c-s14 c-t2">
           {more > 0 ? `and ${more.toLocaleString('en')} more · ` : null}
-          <button type="button" onClick={() => void loadMore()} disabled={loading} className="c-btn-link c-w6">
+          <button type="button" onClick={() => void loadMore()} disabled={loading} className="c-btn-link c-touch c-w6">
             {loading ? 'Loading…' : whole === null ? 'View all' : 'Show more'}
           </button>
         </p>

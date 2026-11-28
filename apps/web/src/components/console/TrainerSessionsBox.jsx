@@ -56,7 +56,7 @@ export default function TrainerSessionsBox({ sessions, clockFormat, kind = 'save
           {canOpen ? (
             <>
               {' · '}
-              <button type="button" onClick={() => setAll(true)} className="c-btn-link c-w6">
+              <button type="button" onClick={() => setAll(true)} className="c-btn-link c-touch c-w6">
                 View all
               </button>
             </>

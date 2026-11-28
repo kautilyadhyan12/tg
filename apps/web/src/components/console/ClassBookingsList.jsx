@@ -45,7 +45,8 @@ function People({ heading, help = null, rows, numbered = false, onOpen, list = n
                         type="button"
                         onClick={() => onOpen(booking.entryId)}
                         aria-label={`Open ${row.name}`}
-                        className="c-btn-link c-s15 c-w6 block c-ell text-left max-w-full"
+                        className="c-btn-link c-touch c-s15 c-w6 text-left max-w-full"
+                        style={{ overflowWrap: 'anywhere' }}
                       >
                         {row.name}
                       </button>

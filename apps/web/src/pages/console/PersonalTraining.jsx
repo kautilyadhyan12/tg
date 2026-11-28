@@ -273,7 +273,7 @@ function InTimeOffList({ label, found, kind, clockFormat, today }) {
           {!all && found.shown.length > rows.length ? (
             <>
               {' · '}
-              <button type="button" onClick={() => setAll(true)} className="c-btn-link c-w6">
+              <button type="button" onClick={() => setAll(true)} className="c-btn-link c-touch c-w6">
                 View all
               </button>
             </>
@@ -591,7 +591,7 @@ function BookBox({ gymId, trainer, slot, minutes, clockFormat, orgType, membersT
 
   return (
     <div className="flex flex-col gap-4 min-w-0" role="group" aria-label="Book a session" data-testid="pt-book-box">
-      <div className="flex items-start justify-between gap-3">
+      <div className="c-pop-head flex items-start justify-between gap-3">
         <h3 className="c-h3 m-0">
           Book {trainerName(trainer)} · {dayHeading(slot.localDate, null)} · {freeTimeLabel(slot.startMinute, minutes, clockFormat)}
         </h3>
@@ -727,18 +727,18 @@ function SessionRow({
     <li className={`flex flex-col gap-3 py-3 min-w-0${later ? ' c-pt-later' : ''}`} style={first ? undefined : { borderTop: '1px solid var(--line)' }} data-testid="pt-session">
       <div className="flex items-center justify-between gap-3 min-w-0 min-h-11">
         <div className="flex flex-col min-w-0">
-          <span className="c-s15 c-w6 c-t1 c-ell">
+          <span className="c-s15 c-w6 c-t1" style={{ overflowWrap: 'anywhere' }}>
             <span className="c-num">{row.time}</span> ·{' '}
             {typeof appointment.entryId === 'string' && onOpen !== undefined ? (
               // Their page, where a fee is recorded or waived: for staff who may open it.
-              <button type="button" onClick={() => onOpen(appointment.entryId)} aria-label={`Open ${row.name}`} className="c-btn-link c-s15 c-w6 text-left">
+              <button type="button" onClick={() => onOpen(appointment.entryId)} aria-label={`Open ${row.name}`} className="c-btn-link c-touch c-s15 c-w6 text-left">
                 {row.name}
               </button>
             ) : (
               row.name
             )}
           </span>
-          {row.detail === '' ? null : <span className="c-s14 c-t2 c-ell">{row.detail}</span>}
+          {row.detail === '' ? null : <span className="c-s14 c-t2">{row.detail}</span>}
           {clash === null ? null : (
             <span className="c-s14 c-w5" style={{ color: 'var(--warn)' }}>
               {clash}
@@ -1260,7 +1260,7 @@ export default function PersonalTraining() {
               {canManageStaff(privileges) ? (
                 <span className="c-s14 c-t2">
                   Only people on your staff are listed.{' '}
-                  <PlaceLink to={placeFor(orgSlug, privileges, 'inviteStaff')} className="c-lk c-w6">
+                  <PlaceLink to={placeFor(orgSlug, privileges, 'inviteStaff')} className="c-lk c-w6 whitespace-nowrap">
                     Invite staff
                   </PlaceLink>
                 </span>
@@ -1537,8 +1537,7 @@ export default function PersonalTraining() {
                                       bookAnchor.current = e.currentTarget;
                                       setBooking(picked ? null : { localDate: day.localDate, startMinute: minute });
                                     }}
-                                    className={`${picked ? 'c-btn c-btn-sm c-btn-p' : 'c-btn c-btn-sm c-btn-s'} c-num w-full${later ? ' c-pt-later' : ''}`}
-                                    style={{ height: 'auto', minHeight: 40, whiteSpace: 'normal' }}
+                                    className={`${picked ? 'c-btn c-btn-sm c-btn-p' : 'c-btn c-btn-sm c-btn-s'} c-num c-pt-time w-full${later ? ' c-pt-later' : ''}`}
                                   >
                                     <Plus aria-hidden="true" className="w-4 h-4" />
                                     {label}

@@ -3447,3 +3447,18 @@ button.c-ov-money-who {
 /* A box in the middle opened over a panel from the right (the bookings a change would end) dims the panel too. */
 .c-panel ~ .c-scrim[data-testid='box-outside']:not(.c-pop-scrim) { z-index: 62; }
 .c-panel ~ .c-ask { z-index: 63; }
+/* A day's available times wrap onto two lines rather than run off a narrow column. A link in a line of words
+   (`c-touch`: a person's name, View all) and a class's colour are 44 px to touch. */
+.c-pt-time { height: auto; min-height: 40px; white-space: normal; }
+.c-swatch { width: 32px; height: 32px; }
+@media (pointer: coarse), (max-width: 767px) {
+  .c-pt-time { min-height: 44px; }
+  .c-touch { display: inline-flex; align-items: center; min-height: 44px; white-space: normal; }
+  .c-swatch { width: 44px; height: 44px; }
+  .c-classes .c-utab { height: 44px; }
+}
+@media (pointer: coarse) {
+  .c-pop .c-icon-btn { width: 44px; height: 44px; }
+}
+/* A box under its button keeps its title and its X in sight while its list scrolls. */
+.c-pop-head { position: sticky; top: -20px; z-index: 1; margin: -20px -20px 0; padding: 20px 20px 8px; background: var(--sheet); }
