@@ -596,6 +596,10 @@ export const RUN_NOTIFICATION = { title: "Recording your run", body: "Tap to ope
 let serviceBeat: { remove: () => void } | null = null;
 /** The run's service is started, or cannot be on this phone: not asked again until the run ends. */
 let serviceHeld = false;
+/** When the run's service was last asked for (the phone's clock): a start Android refused is asked again at most once a
+ *  second (round one, L2: at each of the four looks a second, it was four refused calls a second for the whole run). */
+let serviceAskedAt: number | null = null;
+const SERVICE_ASK_EVERY_MS = 1000;
 /** What is said, the guide and the writes are looked at once a second at most, unless the steps rose or a pause began or
  *  ended. */
 const FULL_LOOK_MS = 1000;
@@ -637,12 +641,14 @@ function startIndoor(run: LiveRun): void {
 
 /** The run's service started, with its notification, and its beat listened to: once for the run. Started for a run with no
  *  steps too, so its clock, its voice and its heart rate go on with the screen locked. Android refuses a start from an app
- *  that is not in front (it opened the app for a notification while a run was kept): started at the next look, which comes
- *  only while the app is in front. A phone without it (an iPhone, an older copy), or one where it fails, records the run as
+ *  that is not in front (it opened the app for a notification while a run was kept): asked again from the look, which comes
+ *  only while the app is in front, at most once a second. A phone without it (an iPhone, an older copy), or one where it fails, records the run as
  *  before, looked at while the app is in front. */
-function holdRunService(): void {
+function holdRunService(now: number = Date.now()): void {
   const native = runServiceNative;
   if (native === null || serviceHeld) return;
+  if (serviceAskedAt !== null && Math.abs(now - serviceAskedAt) < SERVICE_ASK_EVERY_MS) return;
+  serviceAskedAt = now;
   try {
     serviceBeat ??= native.addListener("beat", () => void takeSteps());
     serviceHeld = native.start(RUN_NOTIFICATION.title, RUN_NOTIFICATION.body, colours.orange);
@@ -657,6 +663,7 @@ function releaseRunService(): void {
   serviceBeat?.remove();
   serviceBeat = null;
   serviceHeld = false;
+  serviceAskedAt = null;
   try {
     runServiceNative?.stop();
   } catch {

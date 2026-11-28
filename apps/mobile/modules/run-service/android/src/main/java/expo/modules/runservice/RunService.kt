@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.Color
 import android.os.Build
@@ -21,14 +22,18 @@ import android.os.PowerManager
 // notification, keeps the phone working with the screen off (a partial wake lock, never the screen) and so lets the app's
 // own code look at the steps, the heart rate and what is said once a second (RunServiceModule's beat).
 //
-// It never outlives the run. The app stops it at Finish, Discard and sign-out (`end`); the app's code going away stops it
-// (RunServiceModule's OnDestroy); Android never starts it again on its own (START_NOT_STICKY), so a process Android closed
-// leaves no notification behind with nothing recording; and the wake lock lets itself go after a day and a quarter of an
-// hour, past the longest run the app keeps.
+// It never outlives the run. The app stops it at Finish, Discard and sign-out (`end`); the app's code torn down (its React
+// instance: RunServiceModule's OnDestroy) stops it; swiped away from the recent apps, the app's code lives on and the run
+// goes on recording, as outdoors (expo-location's killServiceOnDestroy false); Android never starts it again on its own
+// (START_NOT_STICKY), so a process Android closed leaves no notification behind with nothing recording; and the wake lock
+// lets itself go after a day and a quarter of an hour, past the longest run the app keeps.
 //
 // Android requires a service started with startForegroundService to show its notification within seconds, even when
 // it is stopped first: an `end` that comes before the service has started is kept (`wanted` false), and the service,
-// once it has shown its notification, stops itself.
+// once it has shown its notification, stops itself. For the same reason a start whose notification Android would refuse
+// is never made: Android 14 and later show a "health" service only for an app holding Physical activity or declaring the
+// high-rate sensor permission, and `begin` checks that first (round one, L1): a refusal inside the service would make
+// Android close the app, never let the run go on.
 class RunService : Service() {
   private var awake: PowerManager.WakeLock? = null
 
@@ -39,7 +44,8 @@ class RunService : Service() {
       showNotification(intent?.getStringExtra(TITLE) ?: "", intent?.getStringExtra(BODY) ?: "", intent?.getStringExtra(COLOUR))
       true
     } catch (e: Exception) {
-      // Android refused it (the app is not in front, or a phone that refuses this kind): the run goes on as before.
+      // Not expected, `begin` having checked what Android asks: Android closes an app whose service, started this way,
+      // never shows its notification, and stopping is all that is left to do.
       false
     }
     if (!shown) {
@@ -148,6 +154,7 @@ class RunService : Service() {
     /** Started for a run going on: true when Android took the start (it refuses one from an app not in front). Started
      *  again while it runs, its notification is shown again; it is still one service. */
     fun begin(ctx: Context, title: String, body: String, colour: String?): Boolean {
+      if (!mayShow(ctx)) return false
       synchronized(lock) { wanted = true }
       val start = Intent(ctx, RunService::class.java).putExtra(TITLE, title).putExtra(BODY, body).putExtra(COLOUR, colour)
       return try {
@@ -156,6 +163,15 @@ class RunService : Service() {
       } catch (e: Exception) {
         synchronized(lock) { wanted = false }
         false
+      }
+    }
+
+    /** Android 14 and later show a "health" service only for an app that holds Physical activity or declares the high-rate
+     *  sensor permission (granted once declared, as this app does). */
+    private fun mayShow(ctx: Context): Boolean {
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return true
+      return listOf("android.permission.ACTIVITY_RECOGNITION", "android.permission.HIGH_SAMPLING_RATE_SENSORS").any {
+        ctx.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
       }
     }
 

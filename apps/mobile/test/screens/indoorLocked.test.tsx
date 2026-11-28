@@ -25,6 +25,7 @@ import { colours } from "../../src/look/colours";
 
 interface Service {
   on: boolean;
+  tries: number;
   starts: number;
   stops: number;
   shown: { title: string; body: string; colour: string }[];
@@ -181,15 +182,26 @@ describe("the worst thing: the phone still recording after the run is over", () 
   it.each(rows)("%s: the service stops and nothing listens to its beat", async (_name, before, how) => {
     await startIndoor();
     expect(service.on).toBe(true);
+    // The beat as it was heard while the run went on: Android's last one may still be on its way after the end.
+    const heard = service.listeners[0];
+    if (heard === undefined) throw new Error("no beat heard");
     await before();
     await how();
     nothingLeft();
     expect(service.stops).toBeGreaterThan(0);
     const said = voice.said.length;
     const after = runNow();
-    await beatAt(T0 + 200_000);
+    const kept = after === null ? null : JSON.stringify(after);
+    // A late beat, and a step with it (round one, T2): it looks at nothing, keeps nothing and says nothing.
+    motion.stepTo(T0 + 199_000, 9000);
+    clockAt(T0 + 200_000);
+    heard();
+    await new Promise((done) => {
+      setTimeout(done, 0);
+    });
     expect(voice.said.length).toBe(said);
     expect(runNow()).toBe(after);
+    expect(after === null ? null : JSON.stringify(after)).toBe(kept);
   });
 
   it("a run started without steps (Physical activity refused) has the service too, and Finish stops it", async () => {
@@ -284,6 +296,30 @@ describe("with the screen off, each beat is a look", () => {
     expect(beaten.said.some((line) => line.startsWith("1 kilometre."))).toBe(true);
   }, 60_000);
 
+  it("a beat and the look in front at the same moment (the screen coming on) give what one look gives (round one)", async () => {
+    const lookedAt = await runOf((at) => takeSteps(at));
+    resetRecorder();
+    for (const name of FILES) phoneRunFiles.remove(name);
+    motion.reset();
+    service.reset();
+    looks = [];
+    const both = await runOf(async (at) => {
+      clockAt(at);
+      const look = looks[0];
+      if (look === undefined) throw new Error("no look");
+      // Neither waited for: the beat, then the look in front, then the look again.
+      service.beat();
+      look();
+      look();
+      await new Promise((done) => {
+        setTimeout(done, 0);
+      });
+    });
+    expect(both.run.indoor?.counts).toEqual(lookedAt.run.indoor?.counts);
+    expect(both.run.pauses).toEqual(lookedAt.run.pauses);
+    expect(both.said).toEqual(lookedAt.said);
+  }, 60_000);
+
   it("with neither a beat nor a timer (the app before this job, screen off), the run sees no step until a beat", async () => {
     await startIndoor();
     for (let s = 1; s <= 60; s++) motion.stepTo(T0 + s * 1000, 8016 + 2 * s);
@@ -299,23 +335,39 @@ describe("with the screen off, each beat is a look", () => {
 });
 
 describe("a phone that cannot run the service records the run as before", () => {
-  it("Android refused the start (the app opened for a notification): started at the next look in front", async () => {
+  it("Android refused the start (the app opened for a notification): asked again from the look in front, at most once a second", async () => {
     service.refuses = true;
+    clockAt(T0);
     await startIndoor();
     expect(service.on).toBe(false);
     expect(service.starts).toBe(1);
     expect(service.listeners).toHaveLength(1);
-    // The app in front: its look four times a second asks again, and Android takes it.
-    service.refuses = false;
-    clockAt(T0 + 2_000);
     const look = looks[0];
     if (look === undefined) throw new Error("no look");
+    // Still refused (round one, L2): the look four times a second asks at most once a second, never at each look.
+    for (const ms of [250, 500, 750]) {
+      clockAt(T0 + ms);
+      look();
+    }
+    expect(service.starts).toBe(1);
+    clockAt(T0 + 1_000);
+    look();
+    expect(service.starts).toBe(2);
+    for (const ms of [1_250, 1_500, 1_750]) {
+      clockAt(T0 + ms);
+      look();
+    }
+    expect(service.starts).toBe(2);
+    // The app in front: Android takes it.
+    service.refuses = false;
+    clockAt(T0 + 2_000);
     look();
     expect(service.on).toBe(true);
-    expect(service.starts).toBe(2);
+    expect(service.starts).toBe(3);
     // Started once: the next looks do not start it again.
+    clockAt(T0 + 5_000);
     look();
-    expect(service.starts).toBe(2);
+    expect(service.starts).toBe(3);
     expect(service.listeners).toHaveLength(1);
     await finishRun(T0 + 60_000);
     nothingLeft();
@@ -333,9 +385,19 @@ describe("a phone that cannot run the service records the run as before", () => 
 
   it("the phone's code throws: the run records, and the service is not asked again", async () => {
     service.fails = true;
+    clockAt(T0);
     await startIndoor();
-    motion.stepTo(T0 + 1_000, 8018);
-    await takeSteps(T0 + 1_000);
+    expect(service.tries).toBe(1);
+    const look = looks[0];
+    if (look === undefined) throw new Error("no look");
+    // The look in front, seconds apart (round one, T1): never asked again for this run.
+    for (let s = 1; s <= 5; s++) {
+      clockAt(T0 + s * 1000);
+      look();
+    }
+    expect(service.tries).toBe(1);
+    motion.stepTo(T0 + 6_000, 8018);
+    await takeSteps(T0 + 6_000);
     expect(going().indoor?.steps).toBe(2);
     await finishRun(T0 + 60_000);
     expect(going().phase).toBe("finished");

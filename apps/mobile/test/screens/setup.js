@@ -540,12 +540,13 @@ jest.mock("../../src/screens/running/runBatteryNative", () => {
   };
 });
 // The indoor run's service (37q-ii-b), modules/run-service's Android code. `on` is whether Android is running it with its
-// notification now, `starts` and `stops` count the calls, `shown` keeps each notification's words and colour, `beat()`
+// notification now, `tries` counts every call that asks for it (a call that throws included), `starts` and `stops` count
+// the calls that got through, `shown` keeps each notification's words and colour, `beat()`
 // hands the app one beat as the Android code does once a second (whether or not the service is on, as the code's beat
 // thread does), `refuses` stands for Android refusing a start (the app not in front), `missing` for a phone with no such
 // code (an iPhone, a copy built before it), `fails` for one that throws.
 jest.mock("../../src/screens/running/runServiceNative", () => {
-  const fresh = () => ({ on: false, starts: 0, stops: 0, shown: [], listeners: [], refuses: false, missing: false, fails: false });
+  const fresh = () => ({ on: false, tries: 0, starts: 0, stops: 0, shown: [], listeners: [], refuses: false, missing: false, fails: false });
   const service = { ...fresh() };
   service.reset = () => Object.assign(service, fresh());
   service.beat = () => {
@@ -553,6 +554,7 @@ jest.mock("../../src/screens/running/runServiceNative", () => {
   };
   const native = {
     start: (title, body, colour) => {
+      service.tries += 1;
       if (service.fails) throw new Error("service");
       service.starts += 1;
       if (service.refuses) return false;
@@ -566,6 +568,7 @@ jest.mock("../../src/screens/running/runServiceNative", () => {
       service.on = false;
     },
     addListener: (event, listener) => {
+      service.tries += 1;
       if (service.fails) throw new Error("service");
       if (event !== "beat") throw new Error(`no event ${event}`);
       service.listeners.push(listener);
