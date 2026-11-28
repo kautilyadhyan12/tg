@@ -84,10 +84,10 @@ describe('the box that asks before bookings end', () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
-  it('See all reads the whole list a hundred at a time, for the same classes, until there is no more', async () => {
+  it('View all reads the whole list a hundred at a time, for the same classes, until there is no more', async () => {
     api.getEndingBookings.mockResolvedValueOnce(page(1, 100, bid(100))).mockResolvedValueOnce(page(101, 154, null));
     draw();
-    fireEvent.click(screen.getByRole('button', { name: 'See all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View all' }));
     await waitFor(() => expect(within(screen.getByTestId('ending-people')).getAllByRole('listitem')).toHaveLength(100));
     expect(api.getEndingBookings).toHaveBeenCalledWith('g1', { by: 'slot', id: 's1', from: '2026-10-12', after: undefined });
     expect(screen.getByText(/^and 54 more/)).toBeTruthy();
@@ -108,18 +108,18 @@ describe('the box that asks before bookings end', () => {
     api.getEndingBookings.mockResolvedValueOnce(page(1, 100, bid(100)));
     const props = { gymId: 'g1', scope: { by: 'slot', id: 's1', from: '2026-10-12' }, kind: 'move', clockFormat: '24h', onConfirm: vi.fn(), onCancel: vi.fn() };
     const { rerender } = render(<BookingsEndBox {...props} ending={ENDING} />);
-    fireEvent.click(screen.getByRole('button', { name: 'See all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View all' }));
     await waitFor(() => expect(within(screen.getByTestId('ending-people')).getAllByRole('listitem')).toHaveLength(100));
     rerender(<BookingsEndBox {...props} ending={{ ...ENDING, booked: 151, people: [person(7), person(8), person(9)] }} />);
     expect(within(screen.getByTestId('ending-people')).getAllByRole('listitem').map((li) => li.textContent?.slice(0, 8))).toEqual(['Person 7', 'Person 8', 'Person 9']);
     expect(screen.getByText(/^and 152 more/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'See all' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'View all' })).toBeTruthy();
   });
 
   it('says so when the list cannot be read, and keeps the first names', async () => {
     api.getEndingBookings.mockRejectedValue({ response: { status: 500, data: {} } });
     draw();
-    fireEvent.click(screen.getByRole('button', { name: 'See all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View all' }));
     expect(await screen.findByText("We couldn't load the list.")).toBeTruthy();
     expect(within(screen.getByTestId('ending-people')).getAllByRole('listitem')).toHaveLength(3);
   });

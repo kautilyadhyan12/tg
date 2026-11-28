@@ -172,6 +172,15 @@ const pickDate = (label, day) => {
   fireEvent.click(screen.getByRole('button', { name: dayName }));
 };
 
+/** The panel open from the right (V8). Its X and its foot both say Close; the foot's is pressed,
+ *  and a form holding changes is closed without saving when it asks. */
+const closePanel = () => {
+  const all = within(screen.getByTestId('class-panel')).getAllByRole('button', { name: 'Close' });
+  fireEvent.click(all[all.length - 1]);
+  const lose = screen.queryByRole('button', { name: 'Close without saving' });
+  if (lose !== null) fireEvent.click(lose);
+};
+
 // A time slot's heading: its days as text, its time range in a span of its
 // own that never breaks across lines.
 const slotHeading = (text) =>
@@ -218,21 +227,21 @@ describe('closing and backing out never change the timetable', () => {
     fireEvent.change(screen.getByPlaceholderText('Sunrise Yoga'), { target: { value: 'Spin' } });
     expect(screen.getByRole('button', { name: 'Add class' }).disabled).toBe(false);
     expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    closePanel();
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit Sunrise Yoga' }));
     expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    closePanel();
 
     fireEvent.click(screen.getByRole('button', { name: 'Add time slot' }));
     fireEvent.click(screen.getByRole('button', { name: 'Tue' }));
     expect(screen.getByRole('button', { name: 'Add time slot' }).disabled).toBe(false);
     expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    closePanel();
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit the Mon & Wed 18:30 time slot of Sunrise Yoga' }));
     expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    closePanel();
 
     nothingSent();
     expect(slotHeading('Mon & Wed · 18:30–19:15')).toBeTruthy();
@@ -282,7 +291,7 @@ describe('reading the timetable', () => {
     drawScreen();
     await screen.findByText('Sunrise Yoga');
     expect(screen.getByText('Iron House · Europe/London time')).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Classes' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /^Classes/ })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Calendar' })).toBeTruthy();
     // Struck by Kd on 2026-09-22 and 2026-09-23: nothing explains how dates are
     // written or what a class's numbers are for.
@@ -861,7 +870,7 @@ describe('bulk edit', () => {
     tick(/Tue & Thu/);
     expect(screen.getByText('Tick at least one time slot.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    closePanel();
     expect(screen.queryByLabelText('Update from')).toBeNull();
     expect(api.bulkEditClass).not.toHaveBeenCalled();
   });
@@ -972,7 +981,7 @@ describe('editing, archiving and restoring a class', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Archive class and end 3 bookings' }));
     await waitFor(() => expect(api.archiveClass).toHaveBeenLastCalledWith('g1', 't1', 'b'.repeat(64)));
-    expect(await screen.findByRole('button', { name: /Archived classes/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Archived classes' })).toBeTruthy();
   });
 
   it('cancelling a time slot people have booked names them first, and its button sends their number', async () => {
@@ -1017,7 +1026,7 @@ describe('editing, archiving and restoring a class', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Archive Sunrise Yoga' }));
     fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
     await waitFor(() => expect(api.archiveClass).toHaveBeenCalledWith('g1', 't1'));
-    fireEvent.click(await screen.findByRole('button', { name: /Archived classes/ }));
+    await screen.findByRole('heading', { name: 'Archived classes' });
     expect(screen.getByText('Sunrise Yoga')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Restore Sunrise Yoga' })).toBeTruthy();
     expect(screen.queryByText(/20 places/)).toBeNull();
@@ -1030,13 +1039,13 @@ describe('editing, archiving and restoring a class', () => {
     api.getClasses.mockResolvedValue(timetable({ entries: [], archived: many, archivedTotal: 341 }));
     drawScreen();
     await screen.findByText('341');
-    fireEvent.click(screen.getByRole('button', { name: /Archived classes/ }));
-    expect(screen.getByText('Showing the 200 most recent of 341.')).toBeTruthy();
+    screen.getByRole('heading', { name: 'Archived classes' });
+    expect(screen.getByText("Showing the 200 most recent of 341. Older ones can't be shown here yet.")).toBeTruthy();
     cleanup();
 
     api.getClasses.mockResolvedValue(timetable({ entries: [], archived: [YOGA], archivedTotal: 1 }));
     drawScreen();
-    fireEvent.click(await screen.findByRole('button', { name: /Archived classes/ }));
+    await screen.findByRole('heading', { name: 'Archived classes' });
     expect(screen.queryByText(/most recent of/)).toBeNull();
   });
 
@@ -1046,7 +1055,7 @@ describe('editing, archiving and restoring a class', () => {
     api.getClasses.mockResolvedValue(timetable({ entries: [], archived: [YOGA], archivedTotal: 1 }));
     api.restoreClass.mockResolvedValue(timetable({ entries: [{ type: YOGA, schedules: [] }] }));
     drawScreen();
-    fireEvent.click(await screen.findByRole('button', { name: /Archived classes/ }));
+    await screen.findByRole('heading', { name: 'Archived classes' });
     fireEvent.click(screen.getByRole('button', { name: 'Restore Sunrise Yoga' }));
     await waitFor(() => expect(api.restoreClass).toHaveBeenCalledWith('g1', 't1'));
     await screen.findByText('No time slots yet.');
@@ -1085,7 +1094,7 @@ describe('who may change it', () => {
       data: { orgs: [{ ...ORG, consoleReadOnly: true, subscription: null }], formerOrgs: [] },
     });
     drawScreen();
-    fireEvent.click(await screen.findByRole('button', { name: /Archived classes/ }));
+    await screen.findByRole('heading', { name: 'Archived classes' });
     expect(screen.getByText('Sunrise Yoga')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Restore Sunrise Yoga' })).toBeNull();
   });
@@ -1170,7 +1179,7 @@ describe("a class saved over its coach's personal training sessions", () => {
     expect(screen.getByRole('button', { name: 'Add time slot' })).toBeTruthy();
   });
 
-  it('lists the first three of several, says how many more, and See all lists the rest', async () => {
+  it('lists the first three of several, says how many more, and View all lists the rest', async () => {
     const five = [1, 2, 3, 4, 5].map((n) => overSession(n));
     api.addClassRepeat.mockRejectedValueOnce(overSessions(5, five));
     drawScreen();
@@ -1191,7 +1200,7 @@ describe("a class saved over its coach's personal training sessions", () => {
     expect(screen.queryByRole('link', { name: 'Leave this page' })).toBeNull();
     expect(screen.getByTestId('over-sessions').children).toHaveLength(3);
     expect(screen.getByText(/and 2 more/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'See all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View all' }));
     expect(screen.getByTestId('over-sessions').children).toHaveLength(5);
     expect(screen.queryByText(/and 2 more/)).toBeNull();
     expect(screen.getByText('Member 5')).toBeTruthy();
@@ -1392,5 +1401,79 @@ describe('opened from New (`?open=add`)', () => {
     await waitFor(() => expect(screen.getByTestId('address').textContent).toBe(''));
     expect(screen.queryByText('New class')).toBeNull();
     expect(screen.queryByPlaceholderText('Sunrise Yoga')).toBeNull();
+  });
+});
+
+// V8, THE WORST THING (the plan's line): a box opened for one time slot or class acts on another. With two time
+// slots on one class, Cancel and Edit on the second send only the second's number, from the box or panel opened
+// for it; the bookings a change ends are named for that class, in the middle.
+describe('a box opened for one time slot acts on that time slot only (V8)', () => {
+  const SAT = { ...REPEAT, id: 's2', weekdays: [6], startMinute: 540 };
+  const two = () => timetable({ entries: [{ type: YOGA, schedules: [REPEAT, SAT] }] });
+
+  it('Cancel on the second time slot asks under it, and sends only its number', async () => {
+    api.getClasses.mockResolvedValue(two());
+    drawScreen();
+    await screen.findByText('Sunrise Yoga');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel the Sat 09:00 time slot of Sunrise Yoga' }));
+    const asked = screen.getByText('Cancel the Sat 09:00 time slot? Its upcoming classes come off the calendar.');
+    // The question stands inside the Sat time slot's own box, not the other's.
+    const slots = screen.getAllByTestId('class-slot');
+    expect(slots[1].contains(asked)).toBe(true);
+    expect(slots[0].contains(asked)).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel time slot' }));
+    await waitFor(() => expect(api.stopClassRepeat).toHaveBeenCalledTimes(1));
+    expect(api.stopClassRepeat).toHaveBeenCalledWith('g1', 's2');
+  });
+
+  it('Edit on the second time slot, after the first was opened and closed, saves only the second', async () => {
+    api.getClasses.mockResolvedValue(two());
+    drawScreen();
+    await screen.findByText('Sunrise Yoga');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit the Mon & Wed 18:30 time slot of Sunrise Yoga' }));
+    expect(within(screen.getByTestId('class-panel')).getByText('Sunrise Yoga · Mon & Wed 18:30')).toBeTruthy();
+    closePanel();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit the Sat 09:00 time slot of Sunrise Yoga' }));
+    const panel = within(screen.getByTestId('class-panel'));
+    expect(panel.getByText('Sunrise Yoga · Sat 09:00')).toBeTruthy();
+    fireEvent.change(panel.getByLabelText('Start time hour'), { target: { value: '10' } });
+    fireEvent.click(panel.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.updateClassRepeat).toHaveBeenCalledTimes(1));
+    expect(api.updateClassRepeat.mock.calls[0][1]).toBe('s2');
+  });
+
+  it('archiving with people booked names them in the middle, for that class, and sends that class s number', async () => {
+    api.archiveClass.mockRejectedValueOnce(BOOKED);
+    drawScreen();
+    await screen.findByText('Sunrise Yoga');
+    fireEvent.click(screen.getByRole('button', { name: 'Archive Sunrise Yoga' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    const box = within(await screen.findByTestId('bookings-end'));
+    expect(box.getByRole('heading', { name: 'Archive this class?' })).toBeTruthy();
+    expect(box.getByText('Sunrise Yoga')).toBeTruthy();
+    expect(box.getByText('Asha Rao')).toBeTruthy();
+    fireEvent.click(box.getByRole('button', { name: /^Archive class and end 3 bookings$/ }));
+    await waitFor(() => expect(api.archiveClass).toHaveBeenCalledTimes(2));
+    expect(api.archiveClass.mock.calls[1]).toEqual(['g1', 't1', 'b'.repeat(64)]);
+  });
+});
+
+// CLAUDE.md §4, a busy day never stretches the page: a class of many time slots, and many archived classes,
+// list the first few one under the other until View all; beside another class (CSS) they scroll in their box.
+describe('many time slots and archived classes (V8)', () => {
+  it('a class of 6 time slots shows four until View all; 30 archived classes show ten until View all', async () => {
+    const slots = Array.from({ length: 6 }, (_, i) => ({ ...REPEAT, id: `s${String(i)}`, weekdays: [i + 1] }));
+    const old = Array.from({ length: 30 }, (_, i) => ({ ...YOGA, id: `o${String(i)}`, name: `Old ${String(i)}` }));
+    api.getClasses.mockResolvedValue(timetable({ entries: [{ type: YOGA, schedules: slots }], archived: old, archivedTotal: 30 }));
+    drawScreen();
+    await screen.findByText('Sunrise Yoga');
+    const later = () => screen.getAllByTestId('class-slot').filter((s) => s.classList.contains('c-cls-later'));
+    expect(later()).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'View all 6 time slots' }));
+    expect(later()).toHaveLength(0);
+    const rows = () => [...screen.getByTestId('archived-classes').querySelectorAll('.c-cls-later')];
+    expect(rows()).toHaveLength(20);
+    fireEvent.click(screen.getByRole('button', { name: 'View all 30 archived classes' }));
+    expect(rows()).toHaveLength(0);
   });
 });

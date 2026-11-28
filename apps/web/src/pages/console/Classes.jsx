@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Clock, Loader2, Plus, RotateCcw } from 'lucide-react';
+import { Archive, Clock, Loader2, Pencil, Plus, RotateCcw } from 'lucide-react';
 import { orgService, errorText } from '../../api/orgsApi';
 import {
   ConfirmInline,
   ConsoleFailed,
   ConsoleLoading,
-  ConsoleSection,
 } from '../../components/console/ConsoleStates';
+import { SidePanel } from '../../components/console/ConsoleBoxes';
+import { intoView } from '../../components/console/intoView';
 import BookingRulesLine from '../../components/console/BookingRulesLine';
 import BookingsEndBox from '../../components/console/BookingsEndBox';
 import TrainerSessionsBox from '../../components/console/TrainerSessionsBox';
@@ -77,35 +78,37 @@ import { sessionsAsked } from './trainerSessionsView';
 // the server wrote.
 //
 // "Cancel" on this screen only ever takes classes off the calendar, and it asks
-// first, in place (Kd, 2026-09-22). Forms close with "Close".
+// first, under what was pressed (Kd, 2026-09-22). Add class, Edit class, a new time
+// slot, Edit on a time slot and Bulk edit open from the right with Save at the foot;
+// the bookings a change would end are named in the middle (V8; the boards `Classes`,
+// `ClassAdd`, `ClassTimeSlot`, `ClassSlotEdit`).
 
-// The page is drawn from `console.css` (spec Part 3 §17; ROADMAP R2): a form's Save is
-// its box's one orange button.
-function FormButtons({ saveLabel, onSave, onClose, saving, blocked }) {
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <button type="button" onClick={onSave} disabled={saving || blocked} className="c-btn c-btn-p">
-        {saving ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
-        {saveLabel}
-      </button>
-      <button type="button" onClick={onClose} className="c-btn c-btn-ghost">
-        Close
-      </button>
-    </div>
-  );
-}
+/** Time slots a class shows before View all, one under the other (CLAUDE.md §4, a busy day). */
+const SLOTS_FIRST = 4;
+/** Archived classes shown before View all, one under the other. */
+const ARCHIVED_FIRST = 10;
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 function Problem({ text }) {
   return text === null ? null : (
-    <p className="c-s14 c-w5" style={{ color: 'var(--warn)' }}>
+    <p className="c-s14 c-w5 m-0" style={{ color: 'var(--warn)' }}>
       {text}
     </p>
   );
 }
 
-/** One form for adding a class and for editing one. The parent keys it on the
- *  class id so a draft is never carried from one class to another. */
-function ClassForm({ draft, setDraft, orgType, staff, disabled, onSave, onClose, saving, problem, saveLabel, ask = null }) {
+function SaveFailed({ text }) {
+  return text === null ? null : (
+    <p className="c-s14 c-w5 m-0" role="alert" style={{ color: 'var(--bad)' }}>
+      {text}
+    </p>
+  );
+}
+
+/** One form for adding a class and for editing one, in its panel. The parent keys it on
+ *  the class id so a draft is never carried from one class to another. */
+function ClassForm({ draft, setDraft, orgType, staff, disabled, problem, ask = null }) {
   const set = (patch) => setDraft({ ...draft, ...patch });
   return (
     <div className="flex flex-col gap-5">
@@ -117,6 +120,7 @@ function ClassForm({ draft, setDraft, orgType, staff, disabled, onSave, onClose,
           maxLength={80}
           placeholder="Sunrise Yoga"
           className="c-input"
+          data-autofocus
         />
       </Field>
 
@@ -160,28 +164,18 @@ function ClassForm({ draft, setDraft, orgType, staff, disabled, onSave, onClose,
       </Tick>
 
       <Problem text={problem} />
-      {ask ?? (
-        <FormButtons
-          saveLabel={saveLabel}
-          onSave={onSave}
-          onClose={onClose}
-          saving={saving}
-          blocked={disabled || problem !== null}
-        />
-      )}
+      {ask}
     </div>
   );
 }
 
 /** A new time slot: its days, its start time and dates, and its length, coach
  *  and size, filled in from the class's defaults. */
-function RepeatForm({ draft, setDraft, staff, clockFormat, today, disabled, saving, onSave, onClose, ask = null }) {
+function RepeatForm({ draft, setDraft, staff, clockFormat, today, disabled, ask = null }) {
   const problem = repeatProblem(draft);
   const set = (patch) => setDraft({ ...draft, ...patch });
   return (
     <div className="flex flex-col gap-5">
-      <h3 className="c-h3">New time slot</h3>
-
       <DaysPick
         weekdays={draft.weekdays}
         onToggle={(iso) => setDraft(toggleWeekday(draft, iso))}
@@ -194,8 +188,6 @@ function RepeatForm({ draft, setDraft, staff, clockFormat, today, disabled, savi
         disabled={disabled}
       />
 
-      {/* One above the other: side by side inside a class box, each calendar would be
-          squeezed to half the box. */}
       <div className="grid gap-5">
         <DateField
           label="Start date"
@@ -224,40 +216,15 @@ function RepeatForm({ draft, setDraft, staff, clockFormat, today, disabled, savi
 
       {/* A bad link is said under its own box. */}
       <Problem text={problem === onlineProblem(draft) ? null : problem} />
-      {ask ?? (
-        <FormButtons
-          saveLabel="Add time slot"
-          onSave={onSave}
-          onClose={onClose}
-          saving={saving}
-          blocked={disabled || problem !== null}
-        />
-      )}
+      {ask}
     </div>
   );
 }
 
 /** Editing a time slot from a date: its days, start time, length, coach and
  *  size. When a move would replace classes changed on their own, the server
- *  asks and the question stands where Save was. */
-function RepeatEditForm({
-  schedule,
-  draft,
-  setDraft,
-  bounds,
-  today,
-  staff,
-  clockFormat,
-  disabled,
-  saving,
-  question,
-  endBox,
-  ask = null,
-  onSave,
-  onClose,
-  onMove,
-  onBack,
-}) {
+ *  asks and the question stands where Save was, in the panel's foot. */
+function RepeatEditForm({ schedule, draft, setDraft, bounds, today, staff, clockFormat, disabled, ask = null }) {
   const problem = repeatEditProblem(draft, bounds);
   const set = (patch) => setDraft({ ...draft, ...patch });
   return (
@@ -285,29 +252,7 @@ function RepeatEditForm({
       />
       <p className="c-hint">{repeatEditNote(repeatEditMoves(schedule, draft))}</p>
       <Problem text={problem} />
-      {ask !== null ? (
-        ask
-      ) : endBox !== null ? (
-        endBox
-      ) : question === null ? (
-        <FormButtons
-          saveLabel="Save"
-          onSave={onSave}
-          onClose={onClose}
-          saving={saving}
-          blocked={disabled || problem !== null}
-        />
-      ) : (
-        <ConfirmInline
-          question={question}
-          confirmLabel="Move anyway"
-          cancelLabel="Go back"
-          busy={saving}
-          newLook
-          onConfirm={onMove}
-          onCancel={onBack}
-        />
-      )}
+      {ask}
     </div>
   );
 }
@@ -326,20 +271,7 @@ function BulkChange({ label, on, onToggle, disabled, children }) {
 
 /** BULK EDIT (TeamUp's name): a new length, coach or class size for the ticked
  *  time slots of one class, from an Update-from date. */
-function BulkEditForm({
-  slots,
-  draft,
-  setDraft,
-  bounds,
-  today,
-  staff,
-  clockFormat,
-  disabled,
-  saving,
-  ask = null,
-  onSave,
-  onClose,
-}) {
+function BulkEditForm({ slots, draft, setDraft, bounds, today, staff, clockFormat, disabled, ask = null }) {
   const problem = bulkEditProblem(draft, bounds);
   const set = (patch) => setDraft({ ...draft, ...patch });
   return (
@@ -364,7 +296,7 @@ function BulkEditForm({
               <span className="block c-s14 c-w5 c-t2">{peopleLine(slot)}</span>
               {/* Its dates, so the two halves of a time slot changed from a
                   date can be told apart (round one, L-1). */}
-              <span className="block c-s13 c-w5 c-t3">{repeatDatesLine(slot)}</span>
+              <span className="block c-s14 c-w5 c-t2">{repeatDatesLine(slot)}</span>
             </span>
           </label>
         ))}
@@ -404,15 +336,7 @@ function BulkEditForm({
       />
       <p className="c-hint">{repeatEditNote(false)}</p>
       <Problem text={problem} />
-      {ask ?? (
-        <FormButtons
-          saveLabel="Save"
-          onSave={onSave}
-          onClose={onClose}
-          saving={saving}
-          blocked={disabled || problem !== null}
-        />
-      )}
+      {ask}
     </div>
   );
 }
@@ -428,17 +352,16 @@ export default function Classes() {
   const [staff, setStaff] = useState([]);
   const [busy, setBusy] = useState(null);
   const [actionError, setActionError] = useState(null);
-  const [adding, setAdding] = useState(false);
+  // The one panel open from the right: `{ kind, id, start }`, `kind` one of 'add', 'edit',
+  // 'repeat' (a new time slot), 'repeatEdit' or 'bulk'; `id` the class or time slot it is
+  // of; `start` its form as it opened, so closing with changes asks first.
+  const [panel, setPanel] = useState(null);
   const [addDraft, setAddDraft] = useState(emptyClassDraft);
-  const [editing, setEditing] = useState(null);
   const [editDraft, setEditDraft] = useState(emptyClassDraft);
   // Which row is asking a question — an id, so two rows never ask at once.
   const [confirming, setConfirming] = useState(null);
-  const [repeatFor, setRepeatFor] = useState(null);
   const [repeatDraftState, setRepeatDraftState] = useState(() => repeatDraft(null, ''));
-  // Which time slot is open for editing — an id, for the same reason.
-  const [editingRepeat, setEditingRepeat] = useState(null);
-  // The time slot whose "Online class" form is open.
+  // The time slot whose "Online class" box is open under it.
   const [onlineFor, setOnlineFor] = useState(null);
   const [repeatEditState, setRepeatEditState] = useState(() => repeatEditDraft(null));
   // A move the server asked about: how many classes it would replace, from
@@ -450,9 +373,14 @@ export default function Classes() {
   // Personal training sessions a save would put a class over, when the server asked:
   // which form asked, the sessions, and the body it sent.
   const [sessionAsk, setSessionAsk] = useState(null);
-  // Which class is open for a bulk edit, and its form.
-  const [bulkFor, setBulkFor] = useState(null);
   const [bulkState, setBulkState] = useState(() => bulkEditDraft([], ''));
+  // Classes whose every time slot is listed, and whether every archived class is (one under the other).
+  const [slotsAll, setSlotsAll] = useState([]);
+  const [archivedAll, setArchivedAll] = useState(false);
+
+  const adding = panel?.kind === 'add';
+  const editingRepeat = panel?.kind === 'repeatEdit' ? panel.id : null;
+  const repeatFor = panel?.kind === 'repeat' ? panel.id : null;
 
   const [reloadKey, setReloadKey] = useState(0);
   // Which tab, in the address so a reload or a shared link keeps it.
@@ -512,6 +440,24 @@ export default function Classes() {
     };
   }, [gymId]);
 
+  // A panel opens alone: whatever asked under a row, or another panel, is put away.
+  const openPanel = (kind, id, start) => {
+    setActionError(null);
+    setConfirming(null);
+    setOnlineFor(null);
+    setReplaceAsk(null);
+    setEndAsk(null);
+    setSessionAsk(null);
+    setPanel({ kind, id, start: JSON.stringify(start) });
+  };
+  const closePanel = () => {
+    setReplaceAsk(null);
+    setEndAsk(null);
+    setSessionAsk(null);
+    setActionError(null);
+    setPanel(null);
+  };
+
   // New, in the bar across the top, opens Add class here (`?open=add`), once each time it is
   // pressed, then the address drops it.
   const opening = searchParams.get('open');
@@ -519,8 +465,9 @@ export default function Classes() {
   if (org && opening !== openingSeen) {
     setOpeningSeen(opening);
     if (opening === 'add' && !adding && canManageSchedule(viewerPrivileges(org)) && !consoleIsReadOnly(org)) {
-      setAdding(true);
-      setAddDraft(emptyClassDraft());
+      const start = emptyClassDraft();
+      setAddDraft(start);
+      setPanel({ kind: 'add', id: null, start: JSON.stringify(start) });
     }
   }
   useEffect(() => {
@@ -586,7 +533,7 @@ export default function Classes() {
   };
 
   // Archive a class or cancel a time slot. People booked on what would go are a
-  // question, shown in the row's own box, and `confirmBookings` is its answer.
+  // question, in the middle, and `confirmBookings` is its answer.
   const endOrAsk = async (key, call) => {
     setBusy(key);
     setActionError(null);
@@ -611,7 +558,7 @@ export default function Classes() {
     const body = classRequest(addDraft);
     if (body === null) return;
     if (await run('add', () => orgService.createClass(gymId, body))) {
-      setAdding(false);
+      setPanel(null);
       setAddDraft(emptyClassDraft());
     }
   };
@@ -646,28 +593,30 @@ export default function Classes() {
   const sessionsBox = (key, body, resend) => {
     if (sessionAsk === null || sessionAsk.key !== key || body === null || asked(sessionAsk.body) !== asked(body)) return null;
     return (
-      <TrainerSessionsBox
-        sessions={sessionAsk.sessions}
-        clockFormat={lists.clockFormat}
-        busy={busy !== null}
-        trainingTo={placeTo(orgSlug, 'personalTraining')}
-        onCancel={() => setSessionAsk(null)}
-        onConfirm={() => void resend({ ...sessionAsk.body, confirmTrainerSessions: sessionAsk.sessions.mark })}
-      />
+      <div className="c-cls-ask" ref={intoView}>
+        <TrainerSessionsBox
+          sessions={sessionAsk.sessions}
+          clockFormat={lists.clockFormat}
+          busy={busy !== null}
+          trainingTo={placeTo(orgSlug, 'personalTraining')}
+          onCancel={() => setSessionAsk(null)}
+          onConfirm={() => void resend({ ...sessionAsk.body, confirmTrainerSessions: sessionAsk.sessions.mark })}
+        />
+      </div>
     );
   };
 
   const saveEdit = async (typeId, body = classRequest(editDraft)) => {
     if (body === null) return;
     if (await saveAsking(`edit:${typeId}`, body, (sent) => orgService.updateClass(gymId, typeId, sent))) {
-      setEditing(null);
+      setPanel(null);
     }
   };
 
   const saveRepeat = async (typeId, body = repeatRequest(repeatDraftState)) => {
     if (body === null) return;
     if (await saveAsking(`repeat:${typeId}`, body, (sent) => orgService.addClassRepeat(gymId, typeId, sent))) {
-      setRepeatFor(null);
+      setPanel(null);
     }
   };
 
@@ -686,7 +635,7 @@ export default function Classes() {
       setReplaceAsk(null);
       setEndAsk(null);
       setSessionAsk(null);
-      setEditingRepeat(null);
+      setPanel(null);
     } catch (err) {
       const count = replacesAsked(err);
       const ending = bookingsAsked(err);
@@ -729,7 +678,7 @@ export default function Classes() {
   const saveBulk = async (typeId, slots, body = bulkEditRequest(bulkState, bulkBounds(slots))) => {
     if (body === null) return;
     const saved = await saveAsking(`bulk:${typeId}`, body, (sent) => orgService.bulkEditClass(gymId, typeId, sent));
-    if (saved === true) setBulkFor(null);
+    if (saved === true) setPanel(null);
     if (saved !== false) return;
     // A refusal can mean the list on screen is out of date, as for one time
     // slot's Edit; read it again.
@@ -748,20 +697,218 @@ export default function Classes() {
   const weekShown = view === 'week' && allowed;
 
   const listReady = !loading && failed === null;
-  // The page's one main button, top right (spec Part 3 §17.2 rule 1). It gives way to the
-  // form, whose own button has the same words; from the Calendar it opens the form on the
-  // Classes tab.
+  // The page's one main button, top right (spec Part 3 §17.2 rule 1); from the Calendar it
+  // opens the panel on the Classes tab.
   const showAdd = !locked && !adding && (weekShown || listReady);
   const openAdd = () => {
     showView('list');
-    setAdding(true);
-    setAddDraft(emptyClassDraft());
+    const start = emptyClassDraft();
+    setAddDraft(start);
+    openPanel('add', null, start);
   };
 
+  // What the open panel is of, found again in the timetable as it now is.
+  const panelEntry =
+    panel === null || panel.kind === 'add'
+      ? null
+      : (lists.entries.find((entry) =>
+          panel.kind === 'repeatEdit' ? entry.schedules.some((s) => s.id === panel.id) : entry.type.id === panel.id,
+        ) ?? null);
+  const panelSchedule = panel?.kind === 'repeatEdit' ? (panelEntry?.schedules.find((s) => s.id === panel.id) ?? null) : null;
+  const slotName = (schedule) => `${weekdayLine(schedule.weekdays)} ${clockLabel(schedule.startMinute, lists.clockFormat)}`;
+
+  const panelError = panel === null ? null : actionError;
+  const drawPanel = () => {
+    if (panel === null || locked || !listReady) return null;
+    const common = { onClose: closePanel, cancelLabel: 'Close', testId: 'class-panel' };
+    if (panel.kind === 'add') {
+      const problem = classProblem(addDraft);
+      return (
+        <SidePanel
+          {...common}
+          title="New class"
+          sub="Then add its time slots: the days and times it runs."
+          unsaved={!same(addDraft, JSON.parse(panel.start))}
+          unsavedNote={false}
+          saveLabel="Add class"
+          onSave={() => void saveNew()}
+          busy={busy === 'add'}
+          saveDisabled={problem !== null}
+        >
+          <ClassForm draft={addDraft} setDraft={setAddDraft} orgType={org?.orgType} staff={staff} disabled={locked} problem={problem} />
+          <SaveFailed text={panelError} />
+        </SidePanel>
+      );
+    }
+    if (panelEntry === null) return null;
+    const type = panelEntry.type;
+    if (panel.kind === 'edit') {
+      const problem = classProblem(editDraft);
+      const ask = sessionsBox(`edit:${type.id}`, classRequest(editDraft), (sent) => saveEdit(type.id, sent));
+      return (
+        <SidePanel
+          {...common}
+          title="Edit class"
+          sub={type.name}
+          unsaved={!same(editDraft, JSON.parse(panel.start))}
+          saveLabel={ask === null ? 'Save' : null}
+          onSave={() => void saveEdit(type.id)}
+          busy={busy === `edit:${type.id}`}
+          saveDisabled={problem !== null}
+        >
+          <ClassForm
+            key={type.id}
+            draft={editDraft}
+            setDraft={setEditDraft}
+            orgType={org?.orgType}
+            staff={staff}
+            disabled={locked}
+            problem={problem}
+            ask={ask}
+          />
+          <SaveFailed text={panelError} />
+        </SidePanel>
+      );
+    }
+    if (panel.kind === 'repeat') {
+      const ask = sessionsBox(`repeat:${type.id}`, repeatRequest(repeatDraftState), (sent) => saveRepeat(type.id, sent));
+      return (
+        <SidePanel
+          {...common}
+          title="New time slot"
+          sub={type.name}
+          unsaved={!same(repeatDraftState, JSON.parse(panel.start))}
+          unsavedNote={false}
+          saveLabel={ask === null ? 'Add time slot' : null}
+          onSave={() => void saveRepeat(type.id)}
+          busy={busy === `repeat:${type.id}`}
+          saveDisabled={repeatProblem(repeatDraftState) !== null}
+        >
+          <RepeatForm
+            key={type.id}
+            draft={repeatDraftState}
+            setDraft={setRepeatDraftState}
+            staff={staff}
+            clockFormat={lists.clockFormat}
+            today={today}
+            disabled={locked}
+            ask={ask}
+          />
+          <SaveFailed text={panelError} />
+        </SidePanel>
+      );
+    }
+    if (panel.kind === 'repeatEdit') {
+      if (panelSchedule === null) return null;
+      const schedule = panelSchedule;
+      const moveEnds = endAsk?.key === `move:${schedule.id}` ? endAsk : null;
+      const ask = sessionsBox(`repeatEdit:${schedule.id}`, repeatEditRequest(repeatEditState, editBounds(schedule)), (sent) =>
+        saveRepeatEdit(schedule, null, null, sent),
+      );
+      // A move over classes changed on their own asks where Save was, at the foot.
+      const moveAsk =
+        replaceAsk === null ? null : (
+          <div className="c-callout w-full">
+            <ConfirmInline
+              question={replaceQuestion(replaceAsk.count, replaceAsk.from)}
+              confirmLabel="Move anyway"
+              cancelLabel="Go back"
+              busy={busy === `repeatEdit:${schedule.id}`}
+              newLook
+              onConfirm={() => void saveRepeatEdit(schedule, replaceAsk.count)}
+              onCancel={() => setReplaceAsk(null)}
+            />
+          </div>
+        );
+      return (
+        <>
+          <SidePanel
+            {...common}
+            title="Edit time slot"
+            sub={`${type.name} · ${slotName(schedule)}`}
+            unsaved={!same(repeatEditState, JSON.parse(panel.start))}
+            saveLabel={ask === null && moveAsk === null && moveEnds === null ? 'Save' : null}
+            cancelLabel={moveAsk === null ? 'Close' : null}
+            foot={moveAsk}
+            onSave={() => void saveRepeatEdit(schedule)}
+            busy={busy === `repeatEdit:${schedule.id}`}
+            saveDisabled={repeatEditProblem(repeatEditState, editBounds(schedule)) !== null}
+          >
+            <RepeatEditForm
+              key={schedule.id}
+              schedule={schedule}
+              draft={repeatEditState}
+              setDraft={(next) => {
+                setReplaceAsk(null);
+                setEndAsk(null);
+                setRepeatEditState(next);
+              }}
+              ask={ask}
+              bounds={editBounds(schedule)}
+              today={today}
+              staff={staff}
+              clockFormat={lists.clockFormat}
+              disabled={locked}
+            />
+            <SaveFailed text={panelError} />
+          </SidePanel>
+          {moveEnds === null ? null : (
+            <BookingsEndBox
+              gymId={gymId}
+              ending={moveEnds.ending}
+              scope={{ by: 'slot', id: schedule.id, from: moveEnds.from }}
+              kind="move"
+              sub={`${type.name} · ${slotName(schedule)}`}
+              clockFormat={lists.clockFormat}
+              busy={busy !== null}
+              cancelLabel="Go back"
+              onCancel={() => setEndAsk(null)}
+              onConfirm={() => void saveRepeatEdit(schedule, moveEnds.confirmReplace, endingMark(moveEnds.ending))}
+            />
+          )}
+        </>
+      );
+    }
+    if (panel.kind === 'bulk') {
+      const bulkSlots = bulkEditSlots(panelEntry.schedules, today, lists.horizonDays);
+      const ask = sessionsBox(`bulk:${type.id}`, bulkEditRequest(bulkState, bulkBounds(bulkSlots)), (sent) => saveBulk(type.id, bulkSlots, sent));
+      return (
+        <SidePanel
+          {...common}
+          title="Bulk edit"
+          sub={type.name}
+          unsaved={!same(bulkState, JSON.parse(panel.start))}
+          saveLabel={ask === null ? 'Save' : null}
+          onSave={() => void saveBulk(type.id, bulkSlots)}
+          busy={busy === `bulk:${type.id}`}
+          saveDisabled={bulkEditProblem(bulkState, bulkBounds(bulkSlots)) !== null}
+        >
+          <BulkEditForm
+            key={type.id}
+            slots={bulkSlots}
+            draft={bulkState}
+            setDraft={setBulkState}
+            bounds={bulkBounds(bulkSlots)}
+            today={today}
+            staff={staff}
+            clockFormat={lists.clockFormat}
+            disabled={locked}
+            ask={ask}
+          />
+          <SaveFailed text={panelError} />
+        </SidePanel>
+      );
+    }
+    return null;
+  };
+
+  const archivedNote = archivedPageNote(lists.archived.length, lists.archivedTotal);
+
   return (
-    <div className="c-page">
-      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between md:gap-6">
+    <div className="c-page c-classes flex flex-col gap-5">
+      <header className="c-cls-top">
         <div className="flex flex-col gap-1.5 min-w-0">
+          <p className="c-eyebrow">Today</p>
           <h1 className="c-h1">Classes</h1>
           <p className="c-sub">
             {org.name}
@@ -770,7 +917,7 @@ export default function Classes() {
           {allowed ? <BookingRulesLine org={org} orgSlug={orgSlug} privileges={privileges} /> : null}
         </div>
         {showAdd ? (
-          <button type="button" onClick={openAdd} className="c-btn c-btn-p w-full md:w-auto">
+          <button type="button" onClick={openAdd} className="c-btn c-btn-p c-btn-lg w-full md:w-auto flex-shrink-0">
             <Plus aria-hidden="true" className="w-4 h-4" />
             Add class
           </button>
@@ -805,6 +952,11 @@ export default function Classes() {
               className={view === key ? 'c-utab c-utab-on' : 'c-utab'}
             >
               {label}
+              {key === 'list' && listReady && lists.entries.length > 0 ? (
+                <span className="c-count">
+                  {lists.entries.length}
+                </span>
+              ) : null}
             </button>
           ))}
         </div>
@@ -812,7 +964,7 @@ export default function Classes() {
 
       {weekShown ? <ClassWeek gymId={gymId} org={org} readOnly={readOnly} staff={staff} locked={locked} startDay={startDay} /> : null}
 
-      {!weekShown && actionError !== null ? <ConsoleFailed message={actionError} newLook /> : null}
+      {!weekShown && actionError !== null && panel === null ? <ConsoleFailed message={actionError} newLook /> : null}
 
       {!weekShown && loading ? <ConsoleLoading label="Loading your timetable…" newLook /> : null}
       {!weekShown && !loading && failed !== null ? (
@@ -821,24 +973,6 @@ export default function Classes() {
 
       {!weekShown && listReady ? (
         <>
-          {!locked && adding ? (
-            <section className="c-card c-narrow p-5 md:p-6 flex flex-col gap-5">
-              <h2 className="c-h2">New class</h2>
-              <ClassForm
-                draft={addDraft}
-                setDraft={setAddDraft}
-                orgType={org?.orgType}
-                staff={staff}
-                disabled={locked}
-                saving={busy === 'add'}
-                problem={classProblem(addDraft)}
-                saveLabel="Add class"
-                onSave={() => void saveNew()}
-                onClose={() => setAdding(false)}
-              />
-            </section>
-          ) : null}
-
           {lists.entries.length === 0 ? (
             <section className="c-card p-5 md:p-6">
               <p className="c-s15 c-t2">No classes yet.</p>
@@ -847,21 +981,21 @@ export default function Classes() {
 
           {/* Two columns on a wide screen, as drawn; one below 1280 px, where two would
               leave a class too narrow for its three buttons. */}
-          {lists.entries.length === 0 ? null : (
+          {lists.entries.length === 0 && lists.archived.length === 0 ? null : (
             <div className="grid gap-5 md:gap-6 xl:grid-cols-2 items-start">
               {lists.entries.map((entry) => {
                 const type = entry.type;
                 const swatch = classSwatch(type.colour);
-                const isEditing = editing === type.id;
                 const archiveKey = `archive:${type.id}`;
                 const archiveEnds = endAsk?.key === archiveKey ? endAsk.ending : null;
                 const asking = confirming === archiveKey || archiveEnds !== null;
                 const bulkSlots = bulkEditSlots(entry.schedules, today, lists.horizonDays);
-                const isBulk = bulkFor === type.id;
+                const allSlots = slotsAll.includes(type.id);
                 return (
                   <section
                     key={type.id}
                     className="c-card relative overflow-hidden flex flex-col gap-4 py-5 pr-5 pl-[25px] md:py-6 md:pr-6 md:pl-[29px] min-w-0"
+                    aria-label={type.name}
                   >
                     {/* The class's own colour down its edge, as its classes carry
                         it on the Calendar (Kd, RULINGS 2026-09-23). */}
@@ -885,25 +1019,28 @@ export default function Classes() {
                       </div>
                       {/* Buttons for the class, words for its time slots, so the
                           two levels never look alike. */}
-                      {locked || isEditing || asking || isBulk ? null : (
+                      {locked || asking ? null : (
                         <div className="flex flex-wrap items-center gap-1.5 flex-shrink-0">
                           <button
                             type="button"
                             onClick={() => {
-                              setEditing(type.id);
-                              setEditDraft(classDraft(type));
+                              const start = classDraft(type);
+                              setEditDraft(start);
+                              openPanel('edit', type.id, start);
                             }}
                             aria-label={`Edit ${type.name}`}
                             className="c-btn c-btn-sm c-btn-s"
                           >
+                            <Pencil aria-hidden="true" className="w-4 h-4" />
                             Edit class
                           </button>
                           {bulkSlots.length >= 2 ? (
                             <button
                               type="button"
                               onClick={() => {
-                                setBulkFor(type.id);
-                                setBulkState(bulkEditDraft(bulkSlots, today));
+                                const start = bulkEditDraft(bulkSlots, today);
+                                setBulkState(start);
+                                openPanel('bulk', type.id, start);
                               }}
                               aria-label={`Bulk edit the time slots of ${type.name}`}
                               className="c-btn c-btn-sm c-btn-s"
@@ -913,14 +1050,19 @@ export default function Classes() {
                           ) : null}
                           <button
                             type="button"
-                            onClick={() => setConfirming(`archive:${type.id}`)}
+                            onClick={() => {
+                              setOnlineFor(null);
+                              setConfirming(`archive:${type.id}`);
+                            }}
                             disabled={busy !== null}
                             aria-label={`Archive ${type.name}`}
                             className="c-btn c-btn-sm c-btn-ghost"
                           >
                             {busy === `archive:${type.id}` ? (
                               <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />
-                            ) : null}
+                            ) : (
+                              <Archive aria-hidden="true" className="w-4 h-4" />
+                            )}
                             Archive
                           </button>
                         </div>
@@ -933,6 +1075,7 @@ export default function Classes() {
                         ending={archiveEnds}
                         scope={{ by: 'class', id: type.id }}
                         kind="class"
+                        sub={type.name}
                         clockFormat={lists.clockFormat}
                         busy={busy !== null}
                         onCancel={() => setEndAsk(null)}
@@ -940,263 +1083,175 @@ export default function Classes() {
                           void endOrAsk(archiveKey, () => orgService.archiveClass(gymId, type.id, endingMark(archiveEnds)))
                         }
                       />
-                    ) : asking ? (
-                      <ConfirmInline
-                        question={`Archive ${type.name}? Its time slots are cancelled and its upcoming classes come off the calendar. You can restore the class later and add its time slots again.`}
-                        confirmLabel="Archive"
-                        cancelLabel="Keep it"
-                        busy={busy !== null}
-                        newLook
-                        onCancel={() => setConfirming(null)}
-                        onConfirm={() => {
-                          setConfirming(null);
-                          void endOrAsk(archiveKey, () => orgService.archiveClass(gymId, type.id));
-                        }}
-                      />
+                    ) : null}
+                    {asking && archiveEnds === null ? (
+                      <div className="c-callout c-cls-ask" ref={intoView}>
+                        <ConfirmInline
+                          question={`Archive ${type.name}? Its time slots are cancelled and its upcoming classes come off the calendar. You can restore the class later and add its time slots again.`}
+                          confirmLabel="Archive"
+                          cancelLabel="Keep it"
+                          busy={busy !== null}
+                          newLook
+                          onCancel={() => setConfirming(null)}
+                          onConfirm={() => {
+                            setConfirming(null);
+                            void endOrAsk(archiveKey, () => orgService.archiveClass(gymId, type.id));
+                          }}
+                        />
+                      </div>
                     ) : null}
 
-                    {isEditing ? (
-                      <ClassForm
-                        key={type.id}
-                        draft={editDraft}
-                        setDraft={setEditDraft}
-                        orgType={org?.orgType}
-                        staff={staff}
-                        disabled={locked}
-                        saving={busy === `edit:${type.id}`}
-                        problem={classProblem(editDraft)}
-                        saveLabel="Save"
-                        ask={sessionsBox(`edit:${type.id}`, classRequest(editDraft), (sent) => saveEdit(type.id, sent))}
-                        onSave={() => void saveEdit(type.id)}
-                        onClose={() => setEditing(null)}
-                      />
-                    ) : null}
-
-                    {isBulk ? (
-                      <BulkEditForm
-                        key={type.id}
-                        slots={bulkSlots}
-                        draft={bulkState}
-                        setDraft={setBulkState}
-                        bounds={bulkBounds(bulkSlots)}
-                        today={today}
-                        staff={staff}
-                        clockFormat={lists.clockFormat}
-                        disabled={locked}
-                        saving={busy === `bulk:${type.id}`}
-                        ask={sessionsBox(`bulk:${type.id}`, bulkEditRequest(bulkState, bulkBounds(bulkSlots)), (sent) =>
-                          saveBulk(type.id, bulkSlots, sent),
-                        )}
-                        onSave={() => void saveBulk(type.id, bulkSlots)}
-                        onClose={() => setBulkFor(null)}
-                      />
-                    ) : null}
-
-                    <div className="flex flex-col gap-2">
-                      <span className="c-s13 c-w6 c-t3">Time slots</span>
-                      {entry.schedules.length === 0 ? <p className="c-s14 c-t3">No time slots yet.</p> : null}
-                      {entry.schedules.map((schedule) => {
-                        const days = weekdayLine(schedule.weekdays);
-                        const startsAt = clockLabel(schedule.startMinute, lists.clockFormat);
-                        const editingThis = editingRepeat === schedule.id;
-                        const stopKey = `stop:${schedule.id}`;
-                        const stopEnds = endAsk?.key === stopKey ? endAsk.ending : null;
-                        const askingThis = confirming === stopKey || stopEnds !== null;
-                        const moveEnds = endAsk?.key === `move:${schedule.id}` ? endAsk : null;
-                        const onlineThis = onlineFor === schedule.id;
-                        const online = onlineLine(schedule);
-                        return (
-                          <div
-                            key={schedule.id}
-                            className="rounded-xl px-3 py-3 md:px-3.5 flex flex-col gap-3"
-                            style={{ border: '1px solid var(--card-line)' }}
-                          >
-                            <div className="flex flex-col gap-1 md:flex-row md:items-start md:gap-3">
-                              <div className="min-w-0 flex items-start gap-2.5 md:gap-3 flex-grow">
-                                <Clock
-                                  aria-hidden="true"
-                                  className="w-[18px] h-[18px] mt-0.5 flex-shrink-0"
-                                  style={{ color: swatch ?? 'var(--t3)' }}
-                                />
-                                <div className="min-w-0 flex flex-col gap-0.5">
-                                  <div className="c-s15 c-w6 c-t1">
-                                    {days} ·{' '}
-                                    {/* The time range never breaks across lines. */}
-                                    <span className="whitespace-nowrap">
-                                      {timeRange(schedule.startMinute, schedule.minutes, lists.clockFormat)}
-                                    </span>
-                                  </div>
-                                  <div className="c-s14 c-t2">{peopleLine(schedule)}</div>
-                                  {online === '' ? null : (
-                                    <div className="c-s14 c-w5" style={{ color: onlineNeedsLink(schedule) ? 'var(--warn)' : 'var(--t2)' }}>
-                                      {online}
+                    <div className="flex flex-col gap-2 min-w-0">
+                      <span className="c-s14 c-w6 c-t2">Time slots</span>
+                      {entry.schedules.length === 0 ? <p className="c-s14 c-t2">No time slots yet.</p> : null}
+                      <div className={entry.schedules.length > SLOTS_FIRST ? 'c-cls-many flex flex-col gap-2' : 'flex flex-col gap-2'}>
+                        {entry.schedules.map((schedule, index) => {
+                          const days = weekdayLine(schedule.weekdays);
+                          const startsAt = clockLabel(schedule.startMinute, lists.clockFormat);
+                          const stopKey = `stop:${schedule.id}`;
+                          const stopEnds = endAsk?.key === stopKey ? endAsk.ending : null;
+                          const askingThis = confirming === stopKey || stopEnds !== null;
+                          const onlineThis = onlineFor === schedule.id;
+                          const online = onlineLine(schedule);
+                          const later = index >= SLOTS_FIRST && !allSlots;
+                          return (
+                            <div key={schedule.id} className={later ? 'c-cls-slot c-cls-later' : 'c-cls-slot'} data-testid="class-slot">
+                              <div className="flex flex-col gap-1 md:flex-row md:items-start md:gap-3">
+                                <div className="min-w-0 flex items-start gap-2.5 md:gap-3 flex-grow">
+                                  <Clock
+                                    aria-hidden="true"
+                                    className="w-[18px] h-[18px] mt-0.5 flex-shrink-0"
+                                    style={{ color: swatch ?? 'var(--t3)' }}
+                                  />
+                                  <div className="min-w-0 flex flex-col gap-0.5">
+                                    <div className="c-s15 c-w6 c-t1">
+                                      {days} ·{' '}
+                                      {/* The time range never breaks across lines. */}
+                                      <span className="whitespace-nowrap">
+                                        {timeRange(schedule.startMinute, schedule.minutes, lists.clockFormat)}
+                                      </span>
                                     </div>
-                                  )}
-                                  {editingThis ? null : (
-                                    <div className="c-s13 c-t3">{repeatDatesLine(schedule)}</div>
-                                  )}
+                                    <div className="c-s14 c-t2">{peopleLine(schedule)}</div>
+                                    {online === '' ? null : (
+                                      <div className="c-s14 c-w5" style={{ color: onlineNeedsLink(schedule) ? 'var(--warn)' : 'var(--t2)' }}>
+                                        {online}
+                                      </div>
+                                    )}
+                                    {editingRepeat === schedule.id ? null : (
+                                      <div className="c-s14 c-t2">{repeatDatesLine(schedule)}</div>
+                                    )}
+                                  </div>
                                 </div>
-                              </div>
-                              {locked || editingThis || askingThis || onlineThis ? null : (
-                                <div className="flex flex-wrap items-center gap-5 md:gap-3.5 flex-shrink-0 pl-7 md:pl-0">
-                                  <button
-                                    type="button"
-                                    onClick={() => setOnlineFor(schedule.id)}
-                                    disabled={busy !== null}
-                                    aria-label={`${onlineButton(schedule)}: the ${days} ${startsAt} time slot of ${type.name}`}
-                                    className="c-btn c-btn-link"
-                                  >
-                                    {onlineButton(schedule)}
-                                  </button>
-                                  {/* No date is left to change an ended time slot from. */}
-                                  {slotEditable(schedule, editBounds(schedule)) ? (
+                                {locked || askingThis || onlineThis ? null : (
+                                  <div className="flex flex-wrap items-center gap-5 md:gap-3.5 flex-shrink-0 pl-7 md:pl-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setConfirming(null);
+                                        setOnlineFor(schedule.id);
+                                      }}
+                                      disabled={busy !== null}
+                                      aria-label={`${onlineButton(schedule)}: the ${days} ${startsAt} time slot of ${type.name}`}
+                                      className="c-btn c-btn-link"
+                                    >
+                                      {onlineButton(schedule)}
+                                    </button>
+                                    {/* No date is left to change an ended time slot from. */}
+                                    {slotEditable(schedule, editBounds(schedule)) ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          const start = repeatEditDraft(schedule, editBounds(schedule));
+                                          setRepeatEditState(start);
+                                          openPanel('repeatEdit', schedule.id, start);
+                                        }}
+                                        aria-label={`Edit the ${days} ${startsAt} time slot of ${type.name}`}
+                                        className="c-btn c-btn-link"
+                                      >
+                                        Edit
+                                      </button>
+                                    ) : null}
                                     <button
                                       type="button"
                                       onClick={() => {
                                         setOnlineFor(null);
-                                        setEditingRepeat(schedule.id);
-                                        setReplaceAsk(null);
-                                        setRepeatEditState(repeatEditDraft(schedule, editBounds(schedule)));
+                                        setConfirming(`stop:${schedule.id}`);
                                       }}
-                                      aria-label={`Edit the ${days} ${startsAt} time slot of ${type.name}`}
-                                      className="c-btn c-btn-link"
+                                      disabled={busy !== null}
+                                      aria-label={`Cancel the ${days} ${startsAt} time slot of ${type.name}`}
+                                      className="c-btn c-btn-quiet"
                                     >
-                                      Edit
+                                      {busy === `stop:${schedule.id}` ? 'Cancelling…' : 'Cancel'}
                                     </button>
-                                  ) : null}
-                                  <button
-                                    type="button"
-                                    onClick={() => setConfirming(`stop:${schedule.id}`)}
-                                    disabled={busy !== null}
-                                    aria-label={`Cancel the ${days} ${startsAt} time slot of ${type.name}`}
-                                    className="c-btn c-btn-quiet"
-                                  >
-                                    {busy === `stop:${schedule.id}` ? 'Cancelling…' : 'Cancel'}
-                                  </button>
-                                </div>
-                              )}
-                            </div>
-
-                            {onlineThis ? (
-                              <OnlineBox
-                                key={`online:${schedule.id}`}
-                                holder={schedule}
-                                kind="slot"
-                                busy={busy === `online:${schedule.id}`}
-                                onSave={(body) => run(`online:${schedule.id}`, () => orgService.setClassRepeatOnline(gymId, schedule.id, body))}
-                                onClose={() => setOnlineFor(null)}
-                                readAffected={() => orgService.getClassRepeatOnline(gymId, schedule.id)}
-                              />
-                            ) : null}
-
-                            {editingThis ? (
-                              <RepeatEditForm
-                                key={schedule.id}
-                                schedule={schedule}
-                                draft={repeatEditState}
-                                setDraft={(next) => {
-                                  setReplaceAsk(null);
-                                  setEndAsk(null);
-                                  setRepeatEditState(next);
-                                }}
-                                endBox={
-                                  moveEnds === null ? null : (
-                                    <BookingsEndBox
-                                      gymId={gymId}
-                                      ending={moveEnds.ending}
-                                      scope={{ by: 'slot', id: schedule.id, from: moveEnds.from }}
-                                      kind="move"
-                                      clockFormat={lists.clockFormat}
-                                      busy={busy !== null}
-                                      cancelLabel="Go back"
-                                      onCancel={() => setEndAsk(null)}
-                                      onConfirm={() =>
-                                        void saveRepeatEdit(schedule, moveEnds.confirmReplace, endingMark(moveEnds.ending))
-                                      }
-                                    />
-                                  )
-                                }
-                                ask={sessionsBox(
-                                  `repeatEdit:${schedule.id}`,
-                                  repeatEditRequest(repeatEditState, editBounds(schedule)),
-                                  (sent) => saveRepeatEdit(schedule, null, null, sent),
+                                  </div>
                                 )}
-                                bounds={editBounds(schedule)}
-                                today={today}
-                                staff={staff}
-                                clockFormat={lists.clockFormat}
-                                disabled={locked}
-                                saving={busy === `repeatEdit:${schedule.id}`}
-                                question={
-                                  replaceAsk === null ? null : replaceQuestion(replaceAsk.count, replaceAsk.from)
-                                }
-                                onSave={() => void saveRepeatEdit(schedule)}
-                                onClose={() => {
-                                  setReplaceAsk(null);
-                                  setEndAsk(null);
-                                  setEditingRepeat(null);
-                                }}
-                                onMove={() => {
-                                  if (replaceAsk !== null) void saveRepeatEdit(schedule, replaceAsk.count);
-                                }}
-                                onBack={() => setReplaceAsk(null)}
-                              />
-                            ) : null}
-                            {stopEnds !== null ? (
-                              <BookingsEndBox
-                                gymId={gymId}
-                                ending={stopEnds}
-                                scope={{ by: 'slot', id: schedule.id }}
-                                kind="slot"
-                                clockFormat={lists.clockFormat}
-                                busy={busy !== null}
-                                onCancel={() => setEndAsk(null)}
-                                onConfirm={() =>
-                                  void endOrAsk(stopKey, () => orgService.stopClassRepeat(gymId, schedule.id, endingMark(stopEnds)))
-                                }
-                              />
-                            ) : askingThis ? (
-                              <ConfirmInline
-                                question={`Cancel the ${days} ${startsAt} time slot? Its upcoming classes come off the calendar.`}
-                                confirmLabel="Cancel time slot"
-                                cancelLabel="Keep it"
-                                busy={busy !== null}
-                                newLook
-                                onCancel={() => setConfirming(null)}
-                                onConfirm={() => {
-                                  setConfirming(null);
-                                  void endOrAsk(stopKey, () => orgService.stopClassRepeat(gymId, schedule.id));
-                                }}
-                              />
-                            ) : null}
-                          </div>
-                        );
-                      })}
+                              </div>
 
-                      {locked ? null : repeatFor === type.id ? (
-                        <div className="rounded-xl p-4" style={{ background: 'var(--raise)' }}>
-                          <RepeatForm
-                            key={type.id}
-                            draft={repeatDraftState}
-                            setDraft={setRepeatDraftState}
-                            staff={staff}
-                            clockFormat={lists.clockFormat}
-                            today={today}
-                            disabled={locked}
-                            saving={busy === `repeat:${type.id}`}
-                            ask={sessionsBox(`repeat:${type.id}`, repeatRequest(repeatDraftState), (sent) => saveRepeat(type.id, sent))}
-                            onSave={() => void saveRepeat(type.id)}
-                            onClose={() => setRepeatFor(null)}
-                          />
-                        </div>
-                      ) : (
+                              {onlineThis ? (
+                                <OnlineBox
+                                  key={`online:${schedule.id}`}
+                                  holder={schedule}
+                                  kind="slot"
+                                  busy={busy === `online:${schedule.id}`}
+                                  onSave={(body) => run(`online:${schedule.id}`, () => orgService.setClassRepeatOnline(gymId, schedule.id, body))}
+                                  onClose={() => setOnlineFor(null)}
+                                  readAffected={() => orgService.getClassRepeatOnline(gymId, schedule.id)}
+                                />
+                              ) : null}
+
+                              {stopEnds !== null ? (
+                                <BookingsEndBox
+                                  gymId={gymId}
+                                  ending={stopEnds}
+                                  scope={{ by: 'slot', id: schedule.id }}
+                                  kind="slot"
+                                  sub={`${type.name} · ${days} ${startsAt}`}
+                                  clockFormat={lists.clockFormat}
+                                  busy={busy !== null}
+                                  onCancel={() => setEndAsk(null)}
+                                  onConfirm={() =>
+                                    void endOrAsk(stopKey, () => orgService.stopClassRepeat(gymId, schedule.id, endingMark(stopEnds)))
+                                  }
+                                />
+                              ) : askingThis ? (
+                                <div className="c-callout c-cls-ask" ref={intoView}>
+                                  <ConfirmInline
+                                    question={`Cancel the ${days} ${startsAt} time slot? Its upcoming classes come off the calendar.`}
+                                    confirmLabel="Cancel time slot"
+                                    cancelLabel="Keep it"
+                                    busy={busy !== null}
+                                    newLook
+                                    onCancel={() => setConfirming(null)}
+                                    onConfirm={() => {
+                                      setConfirming(null);
+                                      void endOrAsk(stopKey, () => orgService.stopClassRepeat(gymId, schedule.id));
+                                    }}
+                                  />
+                                </div>
+                              ) : null}
+                            </div>
+                          );
+                        })}
+                      </div>
+                      {entry.schedules.length > SLOTS_FIRST && !allSlots ? (
+                        <button
+                          type="button"
+                          onClick={() => setSlotsAll([...slotsAll, type.id])}
+                          className="c-btn c-btn-link c-cls-all self-start"
+                        >
+                          View all {entry.schedules.length} time slots
+                        </button>
+                      ) : null}
+
+                      {locked || repeatFor === type.id ? null : (
                         <button
                           type="button"
                           onClick={() => {
-                            setRepeatFor(type.id);
                             // Filled in from the class's defaults, here and nowhere
                             // else (Kd, RULINGS 2026-09-22).
-                            setRepeatDraftState(repeatDraft(type, today));
+                            const start = repeatDraft(type, today);
+                            setRepeatDraftState(start);
+                            openPanel('repeat', type.id, start);
                           }}
                           className="c-btn c-btn-link self-start gap-1.5 mt-1"
                         >
@@ -1208,52 +1263,62 @@ export default function Classes() {
                   </section>
                 );
               })}
-            </div>
-          )}
 
-          {lists.archived.length === 0 ? null : (
-            <ConsoleSection
-              title="Archived classes"
-              // The gym's real total, not the length of the page.
-              aside={String(lists.archivedTotal)}
-              newLook
-            >
-              <div className="flex flex-col">
-                {archivedPageNote(lists.archived.length, lists.archivedTotal) === null ? null : (
-                  <p className="c-s13 c-t3 pb-2">{archivedPageNote(lists.archived.length, lists.archivedTotal)}</p>
-                )}
-                {lists.archived.map((type) => (
-                  <div
-                    key={type.id}
-                    className="flex items-center justify-between gap-3 min-h-11 py-1"
-                    style={{ borderTop: '1px solid var(--line)' }}
-                  >
-                    <span className="c-s15 c-t2 min-w-0 truncate">{type.name}</span>
-                    {/* Restore takes nothing away, so it asks nothing (Kd,
-                        2026-09-22, Mindbody's behaviour). */}
-                    {locked ? null : (
-                      <button
-                        type="button"
-                        onClick={() => void run(`restore:${type.id}`, () => orgService.restoreClass(gymId, type.id))}
-                        disabled={busy !== null}
-                        aria-label={`Restore ${type.name}`}
-                        className="c-btn c-btn-link gap-1.5 flex-shrink-0"
-                      >
-                        {busy === `restore:${type.id}` ? (
-                          <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <RotateCcw aria-hidden="true" className="w-4 h-4" />
-                        )}
-                        Restore
-                      </button>
-                    )}
+              {lists.archived.length === 0 ? null : (
+                <section className="c-card flex flex-col min-w-0" aria-label="Archived classes" data-testid="archived-classes">
+                  <div className="flex items-center justify-between gap-3 px-5 pt-5 md:px-6 md:pt-6">
+                    <h2 className="c-h2">Archived classes</h2>
+                    {/* The gym's real total, not the length of the page. */}
+                    <span className="c-count">{lists.archivedTotal}</span>
                   </div>
-                ))}
-              </div>
-            </ConsoleSection>
+                  {archivedNote === null ? null : (
+                    <p className="c-s14 c-t2 px-5 md:px-6 pt-1" data-testid="archived-page">
+                      {archivedNote} Older ones can&apos;t be shown here yet.
+                    </p>
+                  )}
+                  <div className={lists.archived.length > ARCHIVED_FIRST ? 'c-cls-many mt-3' : 'mt-3'}>
+                    {lists.archived.map((type, index) => (
+                      <div
+                        key={type.id}
+                        className={`${index >= ARCHIVED_FIRST && !archivedAll ? 'c-cls-later ' : ''}flex items-center justify-between gap-3 min-h-11 py-1 px-5 md:px-6`}
+                        style={{ borderTop: '1px solid var(--line)' }}
+                      >
+                        <span className="c-s15 c-t2 min-w-0 truncate">{type.name}</span>
+                        {/* Restore takes nothing away, so it asks nothing (Kd,
+                            2026-09-22, Mindbody's behaviour). */}
+                        {locked ? null : (
+                          <button
+                            type="button"
+                            onClick={() => void run(`restore:${type.id}`, () => orgService.restoreClass(gymId, type.id))}
+                            disabled={busy !== null}
+                            aria-label={`Restore ${type.name}`}
+                            className="c-btn c-btn-link gap-1.5 flex-shrink-0"
+                          >
+                            {busy === `restore:${type.id}` ? (
+                              <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <RotateCcw aria-hidden="true" className="w-4 h-4" />
+                            )}
+                            Restore
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  {lists.archived.length > ARCHIVED_FIRST && !archivedAll ? (
+                    <button type="button" onClick={() => setArchivedAll(true)} className="c-btn c-btn-link c-cls-all self-start mx-5 md:mx-6 mt-1">
+                      View all {lists.archived.length} archived classes
+                    </button>
+                  ) : null}
+                  <div className="pb-3" />
+                </section>
+              )}
+            </div>
           )}
         </>
       ) : null}
+
+      {drawPanel()}
     </div>
   );
 }

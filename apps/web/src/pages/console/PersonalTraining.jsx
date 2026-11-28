@@ -4,6 +4,8 @@ import { CheckCircle2, ChevronLeft, ChevronRight, Circle, Loader2, Plus, Search,
 import { aCoach, orgWords } from '@app/shared';
 import { orgService, errorText } from '../../api/orgsApi';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
+import { OpenUnder, SidePanel } from '../../components/console/ConsoleBoxes';
+import { intoView } from '../../components/console/intoView';
 import DatePick from '../../components/console/DatePick';
 import BookingRulesLine from '../../components/console/BookingRulesLine';
 import PlaceLink from '../../components/console/PlaceLink';
@@ -13,6 +15,7 @@ import { useConsoleOrg } from './useConsoleOrg';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
 import { canRemoveMembers, viewerPrivileges } from './consoleView';
 import MemberListPerson from './MemberListPerson';
+import { initialsOf } from './memberListPeople';
 import { canManageStaff } from './staffView';
 import { calendarTo, canOpenPlace, placeFor } from './consolePlaces';
 import { WEEKDAYS, addDays, gymToday } from './hoursView';
@@ -84,15 +87,54 @@ import {
 // times those hours make, and the sessions booked with them. Staff who run the timetable
 // see every trainer; anybody else on staff sees their own hours and sessions. Every time
 // is the gym's own clock; the server works out the free times and decides every booking.
-// Drawn from `console.css` (spec Part 3 §17).
+// Drawn from `console.css` (spec Part 3 §17). A trainer's hours and time off open from the
+// right with their buttons at the foot; Book a session opens under the time pressed, Cancel
+// under the session (V8; the boards `PT`, `PTBook`, `PTHours`, `PTTimeOff`, `PhonePT`).
 
-/** One trainer's hours, as a form. Everything in it waits for Save. */
+/** A day's sessions, and its available times, shown before View all, one under the other
+ *  (CLAUDE.md §4, a busy day). */
+const SESSIONS_FIRST = 5;
+const TIMES_FIRST = 8;
+
+/** One trainer's hours, as a form from the right. Everything in it waits for Save. */
 function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClose }) {
   const [draft, setDraft] = useState(() => hoursDraft(trainer));
   const problem = hoursFormProblem(draft);
+  const closeRef = useRef(null);
   return (
+    <SidePanel
+      title={`Hours for ${trainerName(trainer)}`}
+      avatar={initialsOf(trainer?.name ?? '') || null}
+      onClose={onClose}
+      unsaved={JSON.stringify(draft) !== JSON.stringify(hoursDraft(trainer))}
+      unsavedNote={false}
+      saveLabel={null}
+      busy={saving}
+      closeRef={closeRef}
+      testId="pt-hours-panel"
+      foot={
+        <>
+          <button type="button" onClick={() => onSave(hoursRequest(draft))} disabled={saving || problem !== null} className="c-btn c-btn-p c-btn-lg">
+            {saving ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
+            Save hours
+          </button>
+          <button type="button" onClick={() => closeRef.current?.close()} disabled={saving} className="c-btn c-btn-s c-btn-lg">
+            Close
+          </button>
+          {error !== null ? (
+            <p className="c-s14 c-w5 m-0 w-full" role="alert" style={{ color: 'var(--bad)' }}>
+              {error}
+            </p>
+          ) : null}
+          {problem === null ? (
+            <p className="c-s14 c-t2 m-0 w-full">
+              {draft.offers ? `These hours make ${sessionsAWeek(draft)}.` : 'No new sessions can be booked.'} Sessions already booked stay as they are.
+            </p>
+          ) : null}
+        </>
+      }
+    >
     <div className="flex flex-col gap-5" data-testid="pt-hours-form">
-      <h3 className="c-h3 m-0">Hours for {trainerName(trainer)}</h3>
       <Tick checked={draft.offers} onChange={(on) => setDraft({ ...draft, offers: on })} disabled={saving}>
         Takes personal training sessions
       </Tick>
@@ -126,13 +168,13 @@ function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClo
             </button>
           ))}
         </div>
-        <span className="c-s13 c-t3">{SESSION_LENGTH_HINT}</span>
+        <span className="c-s14 c-t2">{SESSION_LENGTH_HINT}</span>
       </div>
 
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
           <span className="c-label">Hours they are available each week, on {`your ${orgWords(orgType).it}'s`} clock</span>
-          <span className="c-s13 c-t3">A split day? Add a second set of hours, for example a morning and an evening.</span>
+          <span className="c-s14 c-t2">A split day? Add a second set of hours, for example a morning and an evening.</span>
         </div>
         {WEEKDAYS.map((day) => {
           const ranges = draft.days[day.iso] ?? [];
@@ -152,7 +194,7 @@ function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClo
                   </button>
                 ) : null}
               </div>
-              {ranges.length === 0 ? <span className="c-s14 c-t3">Not training this day</span> : null}
+              {ranges.length === 0 ? <span className="c-s14 c-t2">Not training this day</span> : null}
               {ranges.map((range, index) => (
                 <div key={`${String(day.iso)}-${String(index)}`} className="flex flex-wrap items-end gap-3">
                   <div className="c-field">
@@ -195,30 +237,13 @@ function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClo
         })}
       </div>
 
-      {problem === null ? (
-        <p className="c-s14 c-t2 m-0">
-          {draft.offers ? `These hours make ${sessionsAWeek(draft)}.` : 'No new sessions can be booked.'} Sessions already booked stay as they are.
-        </p>
-      ) : (
+      {problem === null ? null : (
         <p className="c-s14 c-w5 m-0" style={{ color: 'var(--warn)' }}>
           {problem}
         </p>
       )}
-      {error !== null ? (
-        <p className="c-s14 c-w5 m-0" role="alert" style={{ color: 'var(--bad)' }}>
-          {error}
-        </p>
-      ) : null}
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => onSave(hoursRequest(draft))} disabled={saving || problem !== null} className="c-btn c-btn-p">
-          {saving ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
-          Save hours
-        </button>
-        <button type="button" onClick={onClose} disabled={saving} className="c-btn c-btn-ghost">
-          Close
-        </button>
-      </div>
     </div>
+    </SidePanel>
   );
 }
 
@@ -230,14 +255,14 @@ function InTimeOffList({ label, found, kind, clockFormat, today }) {
   const more = found.count - rows.length;
   return (
     <div className="flex flex-col gap-2">
-      <span className="c-s13 c-w6 c-t3">{label}</span>
+      <span className="c-s14 c-w6 c-t2">{label}</span>
       <ul className="m-0 p-0 list-none flex flex-col gap-2" style={all ? { maxHeight: 260, overflowY: 'auto', paddingRight: 4 } : undefined}>
         {rows.map((item) => {
           const row = timeOffBoxRow(item, clockFormat, today, kind);
           return (
             <li key={item.id} className="min-w-0">
               <div className="c-s15 c-t1 c-ell">{row.name}</div>
-              <div className="c-s13 c-t3 c-ell c-num">{row.detail}</div>
+              <div className="c-s14 c-t2 c-ell c-num">{row.detail}</div>
             </li>
           );
         })}
@@ -249,7 +274,7 @@ function InTimeOffList({ label, found, kind, clockFormat, today }) {
             <>
               {' · '}
               <button type="button" onClick={() => setAll(true)} className="c-btn-link c-w6">
-                See all
+                View all
               </button>
             </>
           ) : null}
@@ -268,6 +293,7 @@ function TimeOffPanel({ gymId, trainer, clockFormat, orgType, today, locked, can
   const [error, setError] = useState(null);
   // The time off whose Remove was pressed: it is removed only from the box that asks.
   const [removing, setRemoving] = useState(null);
+  const closeRef = useRef(null);
   // One key until it is added: pressing twice, or again after a lost answer, adds once.
   const requestKey = useRef(crypto.randomUUID());
   const coming = Array.isArray(trainer.timeOff) ? trainer.timeOff : [];
@@ -319,14 +345,41 @@ function TimeOffPanel({ gymId, trainer, clockFormat, orgType, today, locked, can
   };
 
   return (
+    <SidePanel
+      title={`Time off for ${trainerName(trainer)}`}
+      sub={TIME_OFF_INTRO}
+      avatar={initialsOf(trainer?.name ?? '') || null}
+      onClose={onClose}
+      unsaved={!locked && !untouched}
+      unsavedNote={false}
+      saveLabel={null}
+      busy={busy}
+      closeRef={closeRef}
+      testId="pt-time-off-panel"
+      foot={
+        <>
+          {/* While the box above asks, its own buttons answer: the plain Add gives way. */}
+          {locked || asked !== null ? null : (
+            <button type="button" onClick={() => void add()} disabled={busy || problem !== null} className="c-btn c-btn-p c-btn-lg">
+              {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
+              Add time off
+            </button>
+          )}
+          <button type="button" onClick={() => closeRef.current?.close()} disabled={busy} className="c-btn c-btn-s c-btn-lg">
+            Close
+          </button>
+          {error !== null ? (
+            <p className="c-s14 c-w5 m-0 w-full" role="alert" style={{ color: 'var(--bad)' }}>
+              {error}
+            </p>
+          ) : null}
+        </>
+      }
+    >
     <div className="flex flex-col gap-5" data-testid="pt-time-off">
-      <div className="flex flex-col gap-1">
-        <h3 className="c-h3 m-0">Time off for {trainerName(trainer)}</h3>
-        <p className="c-s14 c-t2 m-0">{TIME_OFF_INTRO}</p>
-      </div>
-
+      <span className="c-label">Time off coming</span>
       {coming.length === 0 ? (
-        <p className="c-s14 c-t3 m-0">No time off coming.</p>
+        <p className="c-s14 c-t2 m-0">No time off coming.</p>
       ) : (
         <ul className="m-0 p-0 list-none flex flex-col" aria-label="Time off coming">
           {coming.map((off, index) => {
@@ -353,7 +406,7 @@ function TimeOffPanel({ gymId, trainer, clockFormat, orgType, today, locked, can
                   )}
                 </div>
                 {box !== null ? (
-                  <div className="flex flex-col gap-3 pb-1" role="group" aria-label="Remove this time off">
+                  <div className="c-callout c-cls-ask flex flex-col gap-3" role="group" aria-label="Remove this time off" ref={intoView}>
                     <p className="c-s14 c-t1 m-0">{box.question}</p>
                     <p className="c-s14 c-t2 m-0">{box.after}</p>
                     <div className="flex flex-wrap items-center gap-2">
@@ -438,17 +491,12 @@ function TimeOffPanel({ gymId, trainer, clockFormat, orgType, today, locked, can
               {problem}
             </p>
           ) : null}
-          {error !== null ? (
-            <p className="c-s14 c-w5 m-0" role="alert" style={{ color: 'var(--bad)' }}>
-              {error}
-            </p>
-          ) : null}
-
           {asked !== null ? (
             <div
               role="group"
               aria-label="Sessions and classes in this time off"
-              className="rounded-xl p-4 flex flex-col gap-3"
+              className="c-cls-ask rounded-xl p-4 flex flex-col gap-3"
+              ref={intoView}
               style={{ background: 'var(--raise)', border: '1px solid var(--card-line)' }}
               data-testid="pt-time-off-box"
             >
@@ -478,27 +526,11 @@ function TimeOffPanel({ gymId, trainer, clockFormat, orgType, today, locked, can
                 </button>
               </div>
             </div>
-          ) : (
-            <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => void add()} disabled={busy || problem !== null} className="c-btn c-btn-p">
-                {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
-                Add time off
-              </button>
-              <button type="button" onClick={onClose} disabled={busy} className="c-btn c-btn-ghost">
-                Close
-              </button>
-            </div>
-          )}
+          ) : null}
         </div>
       )}
-      {locked ? (
-        <div>
-          <button type="button" onClick={onClose} className="c-btn c-btn-ghost">
-            Close
-          </button>
-        </div>
-      ) : null}
     </div>
+    </SidePanel>
   );
 }
 
@@ -558,13 +590,13 @@ function BookBox({ gymId, trainer, slot, minutes, clockFormat, orgType, membersT
   };
 
   return (
-    <div className="c-card p-5 flex flex-col gap-4" role="group" aria-label="Book a session" data-testid="pt-book-box" style={{ background: 'var(--raise)' }}>
+    <div className="flex flex-col gap-4 min-w-0" role="group" aria-label="Book a session" data-testid="pt-book-box">
       <div className="flex items-start justify-between gap-3">
         <h3 className="c-h3 m-0">
           Book {trainerName(trainer)} · {dayHeading(slot.localDate, null)} · {freeTimeLabel(slot.startMinute, minutes, clockFormat)}
         </h3>
-        <button type="button" onClick={onClose} disabled={busy} aria-label="Close" className="c-btn c-btn-sm c-btn-ghost">
-          <X aria-hidden="true" className="w-4 h-4" />
+        <button type="button" onClick={onClose} disabled={busy} aria-label="Close" className="c-icon-btn flex-shrink-0">
+          <X aria-hidden="true" className="w-5 h-5" />
         </button>
       </div>
 
@@ -588,7 +620,7 @@ function BookBox({ gymId, trainer, slot, minutes, clockFormat, orgType, membersT
           {results !== null && results.failed !== null ? <p className="c-s14 c-t2 m-0">{results.failed}</p> : null}
           {results !== null && results.data !== null ? (
             <>
-              <span className="c-s13 c-w6 c-t3">{peopleHeading(results.data, typed, orgType)}</span>
+              <span className="c-s14 c-w6 c-t2">{peopleHeading(results.data, typed, orgType)}</span>
               {pickerIsEmpty(results.data, typed) ? <PlaceLink to={membersTo}>{`Open ${orgWords(orgType).peopleCap}`}</PlaceLink> : null}
               {results.data.people.length > 0 ? (
                 <ul className="m-0 p-0 list-none flex flex-col" style={{ maxHeight: 300, overflowY: 'auto' }}>
@@ -597,7 +629,7 @@ function BookBox({ gymId, trainer, slot, minutes, clockFormat, orgType, membersT
                     const words = (
                       <>
                         <span className={`c-s15 c-w6 c-ell ${row.pickable ? 'c-t1' : 'c-t3'}`}>{row.name}</span>
-                        {row.detail === '' ? null : <span className="c-s13 c-t3 c-ell">{row.detail}</span>}
+                        {row.detail === '' ? null : <span className="c-s14 c-t2 c-ell">{row.detail}</span>}
                       </>
                     );
                     return (
@@ -622,7 +654,7 @@ function BookBox({ gymId, trainer, slot, minutes, clockFormat, orgType, membersT
                   })}
                 </ul>
               ) : null}
-              {results.data.more ? <p className="c-s13 c-t3 m-0">Showing the first {results.data.people.length}. Type a name to find anybody else.</p> : null}
+              {results.data.more ? <p className="c-s14 c-t2 m-0">Showing the first {results.data.people.length}. Type a name to find anybody else.</p> : null}
             </>
           ) : null}
         </>
@@ -665,6 +697,7 @@ function BookBox({ gymId, trainer, slot, minutes, clockFormat, orgType, membersT
 /** One booked session, with its Cancel and the box that asks first. */
 function SessionRow({
   appointment,
+  later = false,
   classes,
   timeOff,
   canBook,
@@ -691,7 +724,7 @@ function SessionRow({
   const box = asking ? cancelBox(appointment, { freeCancelMinutes, clockFormat, currency }) : null;
   const mark = markRow(appointment, currency);
   return (
-    <li className="flex flex-col gap-3 py-3 min-w-0" style={first ? undefined : { borderTop: '1px solid var(--line)' }} data-testid="pt-session">
+    <li className={`flex flex-col gap-3 py-3 min-w-0${later ? ' c-pt-later' : ''}`} style={first ? undefined : { borderTop: '1px solid var(--line)' }} data-testid="pt-session">
       <div className="flex items-center justify-between gap-3 min-w-0 min-h-11">
         <div className="flex flex-col min-w-0">
           <span className="c-s15 c-w6 c-t1 c-ell">
@@ -705,9 +738,9 @@ function SessionRow({
               row.name
             )}
           </span>
-          {row.detail === '' ? null : <span className="c-s13 c-t3 c-ell">{row.detail}</span>}
+          {row.detail === '' ? null : <span className="c-s14 c-t2 c-ell">{row.detail}</span>}
           {clash === null ? null : (
-            <span className="c-s13 c-w5" style={{ color: 'var(--warn)' }}>
+            <span className="c-s14 c-w5" style={{ color: 'var(--warn)' }}>
               {clash}
             </span>
           )}
@@ -722,7 +755,7 @@ function SessionRow({
         // Came or no-show, once the session has started (17e-iv-b).
         <div className="flex flex-col gap-2" role="group" aria-label={`Did ${row.name} come?`} data-testid="pt-mark">
           <div className="flex flex-wrap items-center gap-2">
-            {mark.tag !== null ? <span className={`c-tag c-tag-${mark.tag.tone}`}>{mark.tag.label}</span> : <span className="c-s13 c-w5 c-t2">{mark.note}</span>}
+            {mark.tag !== null ? <span className={`c-tag c-tag-${mark.tag.tone}`}>{mark.tag.label}</span> : <span className="c-s14 c-w5 c-t2">{mark.note}</span>}
             {locked
               ? null
               : mark.actions.map((action) => (
@@ -738,7 +771,7 @@ function SessionRow({
                   </button>
                 ))}
           </div>
-          {mark.tag !== null && mark.note !== '' ? <span className="c-s13 c-t3">{mark.note}</span> : null}
+          {mark.tag !== null && mark.note !== '' ? <span className="c-s14 c-t2">{mark.note}</span> : null}
           {markError !== null ? (
             <p className="c-s14 c-w5 m-0" role="alert" style={{ color: 'var(--bad)' }}>
               {markError}
@@ -747,7 +780,7 @@ function SessionRow({
         </div>
       ) : null}
       {box !== null ? (
-        <div className="flex flex-col gap-3" role="group" aria-label="Cancel this session">
+        <div className="c-callout c-cls-ask flex flex-col gap-3" role="group" aria-label="Cancel this session" ref={intoView}>
           {settled ? null : <p className="c-s14 c-t1 m-0">{box.question}</p>}
           {settled ? null : <p className="c-s14 c-t2 m-0">{NOT_TOLD}</p>}
           {error !== null ? (
@@ -819,7 +852,11 @@ export default function PersonalTraining() {
   const [memberList, setMemberList] = useState(null);
   // The day of the week on screen that is open: one day at a time.
   const [dayWanted, setDayWanted] = useState(null);
-  // A press on a trainer's name or See week: their week is brought into view once it is
+  // On the day open, the lists whose every row is shown one under the other ('booked', 'times').
+  const [shownAll, setShownAll] = useState({ day: null, lists: [] });
+  // The available time Book a session opens under.
+  const bookAnchor = useRef(null);
+  // A press on a trainer's name or View week: their week is brought into view once it is
   // drawn, so the press is seen to do something in a short window (Kd, 23d's click-through).
   const weekRef = useRef(null);
   const [weekAsked, setWeekAsked] = useState(0);
@@ -1060,8 +1097,9 @@ export default function PersonalTraining() {
     );
 
   return (
-    <div className="c-page">
+    <div className="c-page c-pt flex flex-col gap-5">
       <header className="flex flex-col gap-1.5 min-w-0">
+        <p className="c-eyebrow">Today</p>
         <h1 className="c-h1">{PT_TITLE}</h1>
         <p className="c-sub">
           {org.name}
@@ -1155,7 +1193,7 @@ export default function PersonalTraining() {
                   >
                     <div className="flex flex-col gap-0.5 min-w-0">
                       <span className="c-s15 c-w6 c-t1 min-w-0">
-                        {/* Their name opens their week, as See week does. */}
+                        {/* Their name opens their week, as View week does. */}
                         <button
                           type="button"
                           onClick={() => seeWeek(t.userId)}
@@ -1170,17 +1208,17 @@ export default function PersonalTraining() {
                         <span className="c-t2 c-w5">{trainerSummary(t)}</span>
                       </span>
                       {/* Their hours on as few lines as say them, so every trainer is a short row. */}
-                      {hoursBrief(t, clockFormat).length > 0 ? <span className="c-s13 c-t3 c-num">{hoursBrief(t, clockFormat).join('  ·  ')}</span> : null}
+                      {hoursBrief(t, clockFormat).length > 0 ? <span className="c-s14 c-t2 c-num">{hoursBrief(t, clockFormat).join('  ·  ')}</span> : null}
                       {timeOffSummary(t, clockFormat, today) === null ? null : (
-                        <span className="c-s13 c-w5 c-t2 c-num">{timeOffSummary(t, clockFormat, today)}</span>
+                        <span className="c-s14 c-w5 c-t2 c-num">{timeOffSummary(t, clockFormat, today)}</span>
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
                       {shown ? (
                         <span className="c-tag c-tag-soft">Week shown below</span>
                       ) : (
-                        <button type="button" onClick={() => seeWeek(t.userId)} aria-label={`See ${trainerName(t)}'s week`} className="c-btn c-btn-sm c-btn-s">
-                          See week
+                        <button type="button" onClick={() => seeWeek(t.userId)} aria-label={`View ${trainerName(t)}'s week`} className="c-btn c-btn-sm c-btn-s">
+                          View week
                         </button>
                       )}
                       {!readOnly ? (
@@ -1220,26 +1258,15 @@ export default function PersonalTraining() {
               </div>
               {/* Inviting staff is the owner's, on Members → Staff: nobody else is sent there. */}
               {canManageStaff(privileges) ? (
-                <span className="c-s13 c-t3">
+                <span className="c-s14 c-t2">
                   Only people on your staff are listed.{' '}
                   <PlaceLink to={placeFor(orgSlug, privileges, 'inviteStaff')} className="c-lk c-w6">
                     Invite staff
                   </PlaceLink>
                 </span>
               ) : (
-                <span className="c-s13 c-t3">Only people on your staff are listed. The owner can invite somebody new.</span>
+                <span className="c-s14 c-t2">Only people on your staff are listed. The owner can invite somebody new.</span>
               )}
-            </div>
-          ) : null}
-
-          {hoursForm !== null ? (
-            <div className="pt-4" style={{ borderTop: '1px solid var(--line)' }}>
-              {hoursForm}
-            </div>
-          ) : null}
-          {hoursForm === null && timeOffPanel !== null ? (
-            <div className="pt-4" style={{ borderTop: '1px solid var(--line)' }}>
-              {timeOffPanel}
             </div>
           ) : null}
         </section>
@@ -1251,7 +1278,7 @@ export default function PersonalTraining() {
             <div className="flex flex-col gap-1 min-w-0">
               <h2 className="c-h2">Your hours</h2>
               <p className="c-s14 c-t2 m-0">{trainerSummary(trainer)}</p>
-              {trainer.sessionMinutes === null ? null : <p className="c-s13 c-t3 m-0">{HOURS_REPEAT_OWN}</p>}
+              {trainer.sessionMinutes === null ? null : <p className="c-s14 c-t2 m-0">{HOURS_REPEAT_OWN}</p>}
             </div>
             {!readOnly && editingTrainer === null ? (
               <div className="flex flex-wrap items-center gap-2">
@@ -1266,23 +1293,16 @@ export default function PersonalTraining() {
               </div>
             ) : null}
           </div>
-          {hoursForm ?? (
-            <ul className="m-0 p-0 list-none flex flex-col gap-1">
-              {hoursBrief(trainer, clockFormat).map((line) => (
-                <li key={line} className="c-s15 c-t1 c-num">
-                  {line}
-                </li>
-              ))}
-              {timeOffSummary(trainer, clockFormat, today) === null ? null : (
-                <li className="c-s14 c-w5 c-t2 c-num">{timeOffSummary(trainer, clockFormat, today)}</li>
-              )}
-            </ul>
-          )}
-          {hoursForm === null && timeOffPanel !== null ? (
-            <div className="pt-4" style={{ borderTop: '1px solid var(--line)' }}>
-              {timeOffPanel}
-            </div>
-          ) : null}
+          <ul className="m-0 p-0 list-none flex flex-col gap-1">
+            {hoursBrief(trainer, clockFormat).map((line) => (
+              <li key={line} className="c-s15 c-t1 c-num">
+                {line}
+              </li>
+            ))}
+            {timeOffSummary(trainer, clockFormat, today) === null ? null : (
+              <li className="c-s14 c-w5 c-t2 c-num">{timeOffSummary(trainer, clockFormat, today)}</li>
+            )}
+          </ul>
         </section>
       ) : null}
 
@@ -1339,7 +1359,7 @@ export default function PersonalTraining() {
 
           {shownWeek?.data ? (
             <>
-              <p className="c-s13 c-t3 m-0">{pastDaysNote(shownWeek.data) ?? bookableUntil(shownWeek.data)}</p>
+              <p className="c-s14 c-t2 m-0">{pastDaysNote(shownWeek.data) ?? bookableUntil(shownWeek.data)}</p>
               {noTimesNote(shownWeek.data, trainer) !== null ? (
                 <section className="c-card p-5">
                   <p className="c-s15 c-t2 m-0">{noTimesNote(shownWeek.data, trainer)}</p>
@@ -1358,6 +1378,8 @@ export default function PersonalTraining() {
                 const minutes = shownWeek.data.sessionMinutes;
                 const canBook = list.canBook && !readOnly && minutes !== null;
                 const dayOff = day.timeOff ?? [];
+                const allOfDay = shownAll.day === day.localDate ? shownAll.lists : [];
+                const showAllOf = (what) => setShownAll({ day: day.localDate, lists: [...allOfDay, what] });
                 return (
                   <>
                     {/* One day at a time: the seven days across, each with what is on it. */}
@@ -1384,12 +1406,12 @@ export default function PersonalTraining() {
                               borderColor: on ? 'var(--accent)' : 'var(--card-line)',
                             }}
                           >
-                            <span className={on ? 'c-s13 c-w6 c-t1' : 'c-s13 c-w5 c-t3'}>{tab.today ? 'Today' : tab.weekday}</span>
+                            <span className={on ? 'c-s14 c-w6 c-t1' : 'c-s14 c-w5 c-t2'}>{tab.today ? 'Today' : tab.weekday}</span>
                             <span className="c-w7 c-t1 c-num" style={{ fontSize: 20, lineHeight: '24px' }}>
                               {tab.date}
                             </span>
                             {/* All seven days fit a phone: there the note is a dot, and the day's own label says it. */}
-                            <span className="hidden md:block c-s13 c-w5 c-num" style={{ color: tab.tone === 'warn' ? 'var(--warn)' : tab.tone === 'on' ? 'var(--t1)' : 'var(--t3)', minHeight: 18 }}>
+                            <span className="hidden md:block c-s14 c-w5 c-num" style={{ color: tab.tone === 'warn' ? 'var(--warn)' : tab.tone === 'on' ? 'var(--t1)' : 'var(--t3)', minHeight: 18 }}>
                               {tab.note}
                             </span>
                             <span
@@ -1420,14 +1442,15 @@ export default function PersonalTraining() {
                         {/* What is on this day, first. */}
                         <div className="flex flex-col gap-4 min-w-0">
                           <div className="flex flex-col gap-1">
-                            <span className="c-s13 c-w6 c-t3">Booked</span>
+                            <span className="c-s14 c-w6 c-t2">Booked</span>
                             {day.appointments.length === 0 ? (
                               <span className="c-s15 c-t2">No sessions booked</span>
                             ) : (
-                              <ul className="m-0 p-0 list-none flex flex-col">
+                              <ul className={day.appointments.length > SESSIONS_FIRST ? 'c-pt-many m-0 p-0 list-none flex flex-col' : 'm-0 p-0 list-none flex flex-col'} data-testid="pt-booked">
                                 {day.appointments.map((appointment, index) => (
                                   <SessionRow
                                     key={appointment.id}
+                                    later={index >= SESSIONS_FIRST && !allOfDay.includes('booked')}
                                     appointment={appointment}
                                     classes={day.classes}
                                     timeOff={dayOff}
@@ -1461,18 +1484,23 @@ export default function PersonalTraining() {
                                 ))}
                               </ul>
                             )}
+                            {day.appointments.length > SESSIONS_FIRST && !allOfDay.includes('booked') ? (
+                              <button type="button" onClick={() => showAllOf('booked')} className="c-btn c-btn-link c-pt-all self-start">
+                                View all {day.appointments.length} sessions
+                              </button>
+                            ) : null}
                           </div>
 
                           {day.classes.length > 0 ? (
                             <div className="flex flex-col gap-1" data-testid="pt-coaching">
-                              <span className="c-s13 c-w6 c-t3">Coaching a class, so not available</span>
+                              <span className="c-s14 c-w6 c-t2">Coaching a class, so not available</span>
                               <ul className="m-0 p-0 list-none flex flex-col gap-0.5">
                                 {day.classes.map((coached) => (
                                   <li key={`${String(coached.localStartMinute)}:${coached.name}`} className="flex flex-col">
                                     <span className="c-s15 c-t2 c-num">{coachedClassRow(coached, clockFormat)}</span>
                                     {classInTimeOff(coached, dayOff) === null ? null : (
                                       <>
-                                        <span className="c-s13 c-w5" style={{ color: 'var(--warn)' }}>
+                                        <span className="c-s14 c-w5" style={{ color: 'var(--warn)' }}>
                                           {classInTimeOff(coached, dayOff, calendarFor(null) !== null)}
                                         </span>
                                         <PlaceLink to={calendarFor(day.localDate)} className="c-btn c-btn-s c-btn-sm self-start mt-1">
@@ -1489,12 +1517,13 @@ export default function PersonalTraining() {
 
                         {/* Then what can still be booked on it. */}
                         <div className="flex flex-col gap-2 min-w-0">
-                          <span className="c-s13 c-w6 c-t3">{day.free.length > 0 && canBook ? 'Available times. Press one to book it.' : 'Available times'}</span>
+                          <span className="c-s14 c-w6 c-t2">{day.free.length > 0 && canBook ? 'Available times. Press one to book it.' : 'Available times'}</span>
                           {day.free.length === 0 || minutes === null ? (
                             <span className="c-s15 c-t2">No available times</span>
                           ) : (
-                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                              {day.free.map((minute) => {
+                            <div className={day.free.length > TIMES_FIRST ? 'c-pt-many grid grid-cols-2 sm:grid-cols-3 gap-2 content-start' : 'grid grid-cols-2 sm:grid-cols-3 gap-2'} data-testid="pt-times">
+                              {day.free.map((minute, index) => {
+                                const later = index >= TIMES_FIRST && !allOfDay.includes('times');
                                 const picked = openSlot !== null && openSlot.startMinute === minute;
                                 const label = freeTimeLabel(minute, minutes, clockFormat);
                                 return canBook ? (
@@ -1503,27 +1532,35 @@ export default function PersonalTraining() {
                                     type="button"
                                     aria-pressed={picked}
                                     aria-label={`Book ${label}`}
-                                    onClick={() => {
+                                    onClick={(e) => {
                                       setCancelling(null);
+                                      bookAnchor.current = e.currentTarget;
                                       setBooking(picked ? null : { localDate: day.localDate, startMinute: minute });
                                     }}
-                                    className={picked ? 'c-btn c-btn-sm c-btn-p c-num w-full' : 'c-btn c-btn-sm c-btn-s c-num w-full'}
+                                    className={`${picked ? 'c-btn c-btn-sm c-btn-p' : 'c-btn c-btn-sm c-btn-s'} c-num w-full${later ? ' c-pt-later' : ''}`}
+                                    style={{ height: 'auto', minHeight: 40, whiteSpace: 'normal' }}
                                   >
                                     <Plus aria-hidden="true" className="w-4 h-4" />
                                     {label}
                                   </button>
                                 ) : (
-                                  <span key={minute} className="c-tag c-tag-plain c-num justify-center">
+                                  <span key={minute} className={`c-tag c-tag-plain c-num justify-center${later ? ' c-pt-later' : ''}`}>
                                     {label}
                                   </span>
                                 );
                               })}
                             </div>
                           )}
+                          {day.free.length > TIMES_FIRST && minutes !== null && !allOfDay.includes('times') ? (
+                            <button type="button" onClick={() => showAllOf('times')} className="c-btn c-btn-link c-pt-all self-start">
+                              View all {day.free.length} available times
+                            </button>
+                          ) : null}
                         </div>
                       </div>
 
                       {openSlot !== null && minutes !== null ? (
+                        <OpenUnder anchorRef={bookAnchor} label="Book a session" onClose={() => setBooking(null)}>
                         <BookBox
                           key={`${openSlot.localDate}:${String(openSlot.startMinute)}`}
                           gymId={gymId}
@@ -1536,6 +1573,7 @@ export default function PersonalTraining() {
                           onBooked={sessionsChanged}
                           onClose={() => setBooking(null)}
                         />
+                        </OpenUnder>
                       ) : null}
                     </section>
                   </>
@@ -1545,6 +1583,9 @@ export default function PersonalTraining() {
           ) : null}
         </section>
       ) : null}
+
+      {/* A trainer's hours, or their time off, from the right: one at a time. */}
+      {hoursForm ?? timeOffPanel}
 
       {person === null ? null : (
         <MemberListPerson

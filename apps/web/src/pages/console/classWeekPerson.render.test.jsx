@@ -39,7 +39,7 @@ const openMaya = async (viewer, readOnly) => {
   render(<ClassWeek gymId="g1" org={viewer} readOnly={readOnly} staff={[]} locked={false} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Spin on Tue 22 Sep 2026 at 18:00' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Open Maya Shah' }));
-  await screen.findByRole('dialog');
+  await vi.waitFor(() => expect(page).toHaveBeenCalled());
   // The gym's own columns arrive a moment after the page opens.
   await vi.waitFor(() => expect(page.mock.lastCall[0].list).toEqual(LIST));
   return page.mock.lastCall[0];

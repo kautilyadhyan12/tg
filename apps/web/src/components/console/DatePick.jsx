@@ -166,7 +166,7 @@ export default function DatePick({
               <span
                 key={head}
                 aria-hidden="true"
-                className={newLook ? 'c-s12 c-t3 py-1' : 'text-[11px] py-1'}
+                className={newLook ? 'c-s14 c-t2 py-1' : 'text-[11px] py-1'}
                 style={newLook ? undefined : { color: 'rgba(255,255,255,0.45)' }}
               >
                 {head}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { errorText, orgService } from '../../api/orgsApi';
+import { intoView } from './intoView';
 import {
   MARK_FAILED,
   MARK_HELP,
@@ -25,8 +26,8 @@ import {
 function People({ heading, help = null, rows, numbered = false, onOpen, list = null, currency = null, marks = false, onMark, busy = false, failed = null, asking = null, onAsk, onRemove }) {
   return (
     <div className="flex flex-col gap-1.5 min-w-0">
-      <div className="c-s13 c-w6 c-t3">{heading}</div>
-      {help === null ? null : <p className="c-s13 c-t3 m-0">{help}</p>}
+      <div className="c-s14 c-w6 c-t1 pb-1.5" style={{ borderBottom: '1px solid var(--line)' }}>{heading}</div>
+      {help === null ? null : <p className="c-s14 c-t2 m-0">{help}</p>}
       <ol className="m-0 p-0 list-none flex flex-col gap-1.5">
         {rows.map((booking, index) => {
           const row = bookingRow(booking, list?.currency ?? currency);
@@ -51,12 +52,25 @@ function People({ heading, help = null, rows, numbered = false, onOpen, list = n
                     ) : (
                       <span className="c-s15 c-t1 block c-ell">{row.name}</span>
                     )}
-                    {row.detail === '' ? null : <span className="c-s13 c-t3 block c-ell">{row.detail}</span>}
+                    {row.detail === '' ? null : <span className="c-s14 c-t2 block c-ell">{row.detail}</span>}
                   </span>
                 </div>
-                {mark === null ? null : (
+                {mark === null ? (
+                  remove === null || asked ? null : (
+                    <button
+                      type="button"
+                      onClick={() => onAsk(booking.bookingId)}
+                      disabled={busy}
+                      aria-label={remove.button.aria}
+                      className="c-btn c-btn-sm c-btn-s self-start flex-shrink-0"
+                      data-testid="class-remove"
+                    >
+                      {remove.button.label}
+                    </button>
+                  )
+                ) : (
                   <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`Did ${row.name} come?`} data-testid="class-mark">
-                    {mark.tag !== null ? <span className={`c-tag c-tag-${mark.tag.tone}`}>{mark.tag.label}</span> : <span className="c-s13 c-w5 c-t2">{mark.note}</span>}
+                    {mark.tag !== null ? <span className={`c-tag c-tag-${mark.tag.tone}`}>{mark.tag.label}</span> : <span className="c-s14 c-w5 c-t2">{mark.note}</span>}
                     {mark.actions.map((action) => (
                       <button
                         key={action.status}
@@ -72,8 +86,8 @@ function People({ heading, help = null, rows, numbered = false, onOpen, list = n
                   </div>
                 )}
               </div>
-              {mark !== null && mark.tag !== null && mark.note !== '' ? <span className="c-s13 c-t3">{mark.note}</span> : null}
-              {remove === null || asked ? null : (
+              {mark !== null && mark.tag !== null && mark.note !== '' ? <span className="c-s14 c-t2">{mark.note}</span> : null}
+              {mark === null || remove === null || asked ? null : (
                 <div>
                   <button
                     type="button"
@@ -92,7 +106,8 @@ function People({ heading, help = null, rows, numbered = false, onOpen, list = n
                   role="group"
                   aria-label={remove.title}
                   data-testid="class-remove-ask"
-                  className="flex flex-col gap-2 rounded-xl p-3"
+                  className="c-cls-ask flex flex-col gap-2 rounded-xl p-3"
+                  ref={intoView}
                   style={{ border: '1px solid var(--card-line)', background: 'var(--raise)' }}
                 >
                   <p className="c-s15 c-w6 c-t1 m-0">{remove.title}</p>
@@ -200,10 +215,10 @@ export default function ClassBookingsList({ gymId, sessionId, version = 0, onOpe
       role="group"
       aria-label="Who is booked"
       data-testid="class-bookings"
-      className="flex flex-col gap-4 pt-3"
-      // While a Remove box is open the list is as tall as it needs: the box's buttons are never under the fold.
-      style={{ borderTop: '1px solid var(--line)', maxHeight: asking === null ? 360 : undefined, overflowY: 'auto' }}
+      className="flex flex-col gap-4"
     >
+      {/* In the class's panel from the right, which scrolls as one page: the list is as long as the class. */}
+      <h3 className="c-h3 m-0">Who is booked</h3>
       {empty ? <p className="c-s14 c-t2 m-0">{NOBODY_BOOKED}</p> : null}
       {empty ? null : (
         <People

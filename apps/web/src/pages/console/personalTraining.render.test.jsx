@@ -236,7 +236,7 @@ describe('the page for whoever runs the timetable', () => {
     expect(screen.queryByTestId('pt-no-trainers')).toBeNull();
   });
 
-  it("a trainer's name opens their week, as See week does, and brings it into view (Kd's click-through)", async () => {
+  it("a trainer's name opens their week, as View week does, and brings it into view (Kd's click-through)", async () => {
     const anaSetUp = { ...ana, offers: true, sessionMinutes: 30, hours: [{ weekday: 2, fromMinute: 600, toMinute: 720 }] };
     api.getPtTrainers.mockResolvedValue({ data: trainers({ trainers: [anaSetUp, owner, sam] }) });
     const had = Element.prototype.scrollIntoView;
@@ -255,9 +255,9 @@ describe('the page for whoever runs the timetable', () => {
       expect(await screen.findByRole('heading', { name: /^Sam Reed · / })).toBeTruthy();
       const week = screen.getByLabelText('Sessions');
       await waitFor(() => expect(into.mock.instances.some((el) => el === week)).toBe(true));
-      // See week does the same for the other trainer.
+      // View week does the same for the other trainer.
       into.mockClear();
-      fireEvent.click(screen.getByRole('button', { name: "See Ana Diaz's week" }));
+      fireEvent.click(screen.getByRole('button', { name: "View Ana Diaz's week" }));
       await waitFor(() => expect(api.getPtWeek).toHaveBeenLastCalledWith('g1', ANA, null));
       await waitFor(() => expect(into.mock.instances.some((el) => el === screen.getByLabelText('Sessions'))).toBe(true));
     } finally {
@@ -383,7 +383,7 @@ describe('the page for whoever runs the timetable', () => {
     expect([...add.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['Choose a member of staff', 'Ana Diaz', 'Harbour Owner (you)']);
     fireEvent.change(add, { target: { value: ANA } });
     fireEvent.click(screen.getByRole('button', { name: 'Set their hours' }));
-    const form = within(screen.getByTestId('pt-hours-form'));
+    const form = within(screen.getByTestId('pt-hours-panel'));
     expect(form.getByRole('heading', { name: 'Hours for Ana Diaz' })).toBeTruthy();
     // Any length, typed: 45 by its button here, then no hours and unticked is a valid save.
     fireEvent.click(form.getByRole('button', { name: '45 minutes' }));
@@ -395,7 +395,7 @@ describe('the page for whoever runs the timetable', () => {
     expect(screen.getAllByTestId('pt-trainer')).toHaveLength(2);
   });
 
-  it("while another member of staff is picked or being set up, the first trainer's week is put away; See week brings it back", async () => {
+  it("while another member of staff is picked or being set up, the first trainer's week is put away; View week brings it back", async () => {
     open();
     await friday();
     expect(screen.getByRole('heading', { name: /^Sam Reed · / })).toBeTruthy();
@@ -409,9 +409,9 @@ describe('the page for whoever runs the timetable', () => {
     expect(screen.getByRole('heading', { name: 'Hours for Harbour Owner (you)' })).toBeTruthy();
     expect(screen.queryByTestId('pt-day')).toBeNull();
     // Closing the form without saving, the list still names the person picked, so the week stays away.
-    fireEvent.click(within(screen.getByTestId('pt-hours-form')).getByRole('button', { name: 'Close' }));
+    fireEvent.click(within(screen.getByTestId('pt-hours-panel')).getAllByRole('button', { name: 'Close' }).at(-1));
     expect(screen.queryByTestId('pt-day')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: "See Sam Reed's week" }));
+    fireEvent.click(screen.getByRole('button', { name: "View Sam Reed's week" }));
     expect((await screen.findAllByTestId('pt-day-tab')).length).toBe(7);
     expect(screen.getAllByTestId('pt-day')).toHaveLength(1);
     expect(screen.getByLabelText('Add a trainer').value).toBe('');
@@ -420,12 +420,12 @@ describe('the page for whoever runs the timetable', () => {
     expect(screen.getAllByTestId('pt-day-tab')).toHaveLength(7);
   });
 
-  it('See week on another trainer reads theirs', async () => {
+  it('View week on another trainer reads theirs', async () => {
     const anaSet = { ...ana, offers: true, sessionMinutes: 30, hours: [{ weekday: 1, fromMinute: 600, toMinute: 660 }] };
     api.getPtTrainers.mockResolvedValue({ data: trainers({ trainers: [anaSet, owner, sam] }) });
     open(`/console/iron-house/personal-training?trainer=${SAM}`);
     await screen.findByRole('heading', { name: /^Sam Reed · / });
-    fireEvent.click(screen.getByRole('button', { name: "See Ana Diaz's week" }));
+    fireEvent.click(screen.getByRole('button', { name: "View Ana Diaz's week" }));
     await waitFor(() => expect(api.getPtWeek).toHaveBeenLastCalledWith('g1', ANA, null));
   });
 });
@@ -555,7 +555,7 @@ describe('a trainer on the usual permissions', () => {
     api.savePtTrainer.mockResolvedValue({ data: trainers({ canManage: false, canBook: false, trainers: [{ ...sam, mine: true, sessionMinutes: 20 }] }) });
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit my hours' }));
-    const form = within(screen.getByTestId('pt-hours-form'));
+    const form = within(screen.getByTestId('pt-hours-panel'));
     fireEvent.change(form.getByLabelText('How long is one session? (minutes)'), { target: { value: '20' } });
     expect(form.getByText(/These hours make 9 sessions a week\./)).toBeTruthy();
     fireEvent.click(form.getByRole('button', { name: 'Save hours' }));
@@ -688,7 +688,7 @@ describe('hours', () => {
     api.savePtTrainer.mockResolvedValue({ data: trainers({ trainers: [ana, owner, { ...sam, sessionMinutes: 20 }] }) });
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit hours for Sam Reed' }));
-    const form = within(screen.getByTestId('pt-hours-form'));
+    const form = within(screen.getByTestId('pt-hours-panel'));
     expect(form.getByLabelText('Takes personal training sessions').checked).toBe(true);
     expect(form.getByText('These hours make 3 sessions a week. Sessions already booked stay as they are.')).toBeTruthy();
     const length = form.getByLabelText('How long is one session? (minutes)');
@@ -702,20 +702,20 @@ describe('hours', () => {
     await waitFor(() =>
       expect(api.savePtTrainer).toHaveBeenCalledWith('g1', SAM, { offers: true, sessionMinutes: 20, hours: [{ weekday: 5, fromMinute: 540, toMinute: 720 }] }),
     );
-    await waitFor(() => expect(screen.queryByTestId('pt-hours-form')).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('pt-hours-panel')).toBeNull());
     expect(screen.getByTestId('pt-trainer').textContent).toContain('20-minute sessions');
   });
 
   it('hours that cannot be saved say why, and Close puts nothing through', async () => {
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit hours for Sam Reed' }));
-    const form = within(screen.getByTestId('pt-hours-form'));
+    const form = within(screen.getByTestId('pt-hours-panel'));
     fireEvent.click(form.getByRole('button', { name: 'Remove Friday hours 1' }));
     expect(form.getByText('Add the hours they train, or untick "Takes personal training sessions".')).toBeTruthy();
     expect(form.getByRole('button', { name: 'Save hours' }).disabled).toBe(true);
     fireEvent.click(form.getByLabelText('Takes personal training sessions'));
     expect(form.getByRole('button', { name: 'Save hours' }).disabled).toBe(false);
-    fireEvent.click(form.getByRole('button', { name: 'Close' }));
+    fireEvent.click(form.getAllByRole('button', { name: 'Close' }).at(-1));
     expect(api.savePtTrainer).not.toHaveBeenCalled();
     expect(screen.getByTestId('pt-trainer').textContent).toContain('Fri · 09:00 – 12:00');
   });
@@ -748,7 +748,7 @@ describe("a trainer's time off", () => {
     classesUpTo: '2026-12-01',
   };
   const asks = () => Object.assign(new Error('409'), { response: { status: 409, data: { error: 'time_off_over_bookings', message: 'x', over } } });
-  const panel = () => within(screen.getByTestId('pt-time-off'));
+  const panel = () => within(screen.getByTestId('pt-time-off-panel'));
   // Days are pressed on the calendar, by the name each day's button reads ("Fri 9 Oct 2026").
   const pickDay = (box, day) => {
     fireEvent.click(panel().getByRole('button', { name: box }));
@@ -779,7 +779,7 @@ describe("a trainer's time off", () => {
     expect(panel().getByRole('button', { name: 'Add time off' }).disabled).toBe(true);
     expect(panel().queryByText('Pick the first and the last day.')).toBeNull();
     // Nothing is typed: there is no date box to type in, only the two calendars.
-    expect(screen.getByTestId('pt-time-off').querySelector('input')).toBeNull();
+    expect(screen.getByTestId('pt-time-off-panel').querySelector('input')).toBeNull();
     expect(panel().getByRole('button', { name: 'First day' }).textContent).toBe('Pick a date');
     // Days before today cannot be pressed.
     fireEvent.click(panel().getByRole('button', { name: 'First day' }));
@@ -1007,7 +1007,7 @@ describe("a trainer's time off", () => {
     expect(panel().getByText('Fri 9 Oct · all day')).toBeTruthy();
     expect(panel().queryByRole('button', { name: /Remove time off/ })).toBeNull();
     expect(panel().queryByRole('button', { name: 'Add time off' })).toBeNull();
-    expect(panel().getByRole('button', { name: 'Close' })).toBeTruthy();
+    expect(panel().getAllByRole('button', { name: 'Close' }).length).toBeGreaterThan(0);
   });
 });
 
@@ -1175,5 +1175,68 @@ describe('Go to a date', () => {
     await waitFor(() => expect(api.getPtWeek).toHaveBeenLastCalledWith('g1', SAM, '2026-10-20'));
     expect(await within(await screen.findByTestId('pt-day')).findByRole('heading', { name: 'Tue 20 Oct' })).toBeTruthy();
     expect(screen.getAllByTestId('pt-day-tab')[0].getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
+// V8, THE WORST THING (the plan's line): a box opened for one session or time acts on another. Book a session
+// opens under the time pressed and books that time, with that trainer; Cancel opens under the session pressed and
+// cancels that person's session, never the one beside it.
+describe('a box opened for one time or session acts on that one only (V8)', () => {
+  const LEO_SESSION = '33333333-3333-4333-8333-000000000002';
+  const leoSession = () => mayaSession({ id: LEO_SESSION, localStartMinute: 720, startsAt: '2026-10-09T11:00:00.000Z', name: 'Leo Grant', initials: 'LG', entryId: LEO });
+
+  it('Book a session opens under the time pressed; after another time was opened and closed, it books the last one', async () => {
+    api.bookPt.mockResolvedValue({ data: { appointment: mayaSession() } });
+    open();
+    const day = await friday();
+    fireEvent.click(day.getByRole('button', { name: /^Book 09:00/ }));
+    const first = await screen.findByRole('dialog', { name: 'Book a session' });
+    expect(within(first).getByRole('heading', { name: /09:00/ })).toBeTruthy();
+    fireEvent.click(within(first).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'Book a session' })).toBeNull();
+    fireEvent.click(day.getByRole('button', { name: /^Book 11:00/ }));
+    const box = within(await screen.findByRole('dialog', { name: 'Book a session' }));
+    expect(box.getByRole('heading', { name: /11:00/ })).toBeTruthy();
+    fireEvent.click(await box.findByRole('button', { name: 'Pick Maya Lopez' }));
+    fireEvent.click(box.getByRole('button', { name: 'Book session' }));
+    await waitFor(() => expect(api.bookPt).toHaveBeenCalledTimes(1));
+    expect(api.bookPt.mock.calls[0][1]).toMatchObject({ trainerId: SAM, entryId: MAYA, localDate: '2026-10-09', startMinute: 660 });
+  });
+
+  it('Cancel on the second of two sessions asks under it and cancels only that person s session', async () => {
+    api.getPtWeek.mockResolvedValue({ data: week([mayaSession(), leoSession()]) });
+    api.cancelPt.mockResolvedValue({ data: {} });
+    open();
+    const day = await friday();
+    fireEvent.click(day.getByRole('button', { name: "Cancel Leo Grant's session" }));
+    const ask = screen.getByRole('group', { name: 'Cancel this session' });
+    const rows = screen.getAllByTestId('pt-session');
+    expect(rows[1].contains(ask)).toBe(true);
+    expect(rows[0].contains(ask)).toBe(false);
+    fireEvent.click(within(ask).getAllByRole('button')[0]);
+    await waitFor(() => expect(api.cancelPt).toHaveBeenCalledTimes(1));
+    expect(api.cancelPt.mock.calls[0][1]).toBe(LEO_SESSION);
+  });
+});
+
+// CLAUDE.md §4, a busy day never stretches the page: a day's sessions and its available times list the first few
+// one under the other until View all; beside each other (CSS) each scrolls inside its own column.
+describe('a busy day of personal training (V8)', () => {
+  it('12 sessions show five until View all; 20 available times show eight until View all', async () => {
+    const twelve = Array.from({ length: 12 }, (_, i) =>
+      mayaSession({ id: `33333333-3333-4333-8333-0000000001${String(i).padStart(2, '0')}`, localStartMinute: 360 + i * 60, name: `Member ${String(i + 1)}` }),
+    );
+    const base = week(twelve);
+    base.days = base.days.map((d) => (d.localDate === '2026-10-09' ? { ...d, free: Array.from({ length: 20 }, (_, i) => 300 + i * 30) } : d));
+    api.getPtWeek.mockResolvedValue({ data: base });
+    open();
+    const day = await friday();
+    const later = (sel) => [...screen.getByTestId('pt-day').querySelectorAll(sel)].filter((el) => el.classList.contains('c-pt-later'));
+    expect(later('[data-testid="pt-session"]')).toHaveLength(7);
+    expect(later('[data-testid="pt-times"] > *')).toHaveLength(12);
+    fireEvent.click(day.getByRole('button', { name: 'View all 12 sessions' }));
+    fireEvent.click(day.getByRole('button', { name: 'View all 20 available times' }));
+    expect(later('[data-testid="pt-session"]')).toHaveLength(0);
+    expect(later('[data-testid="pt-times"] > *')).toHaveLength(0);
   });
 });

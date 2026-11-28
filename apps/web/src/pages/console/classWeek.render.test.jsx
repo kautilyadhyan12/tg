@@ -334,12 +334,13 @@ describe('a class on the Calendar opens who is booked on it', () => {
     fireEvent.click(list.getByRole('button', { name: 'Open Maya Shah' }));
     await waitFor(() => expect(api.getMemberListEntry).toHaveBeenCalledWith('g1', MAYA));
     expect(api.getMemberList).toHaveBeenCalledWith('g1');
-    const page = await screen.findByRole('dialog');
-    // The class stays open under the page.
+    // The page opens over the class's panel, which stays open under it.
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(2));
+    const page = screen.getAllByRole('dialog').find((d) => d.getAttribute('data-testid') !== 'class-day');
     expect(screen.getByTestId('class-bookings')).toBeTruthy();
     const before = api.getClassBookings.mock.calls.length;
     fireEvent.click(within(page).getAllByRole('button', { name: /close/i })[0]);
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1));
     await waitFor(() => expect(api.getClassBookings.mock.calls.length).toBeGreaterThan(before));
     expect(api.getClassBookings).toHaveBeenLastCalledWith('g1', 'x1');
   });
@@ -930,7 +931,8 @@ describe('an online class on the Calendar', () => {
     const NEW = 'https://meet.google.com/new-room-xyz';
     fireEvent.change(box.getByLabelText('Video link'), { target: { value: NEW } });
     api.setClassDayOnline.mockResolvedValue(week({ sessions: [online({ onlineLink: NEW, onlineAlone: true })] }));
-    fireEvent.click(box.getByRole('button', { name: 'Save' }));
+    // Its Save is at the panel's foot, always in sight.
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(api.setClassDayOnline).toHaveBeenCalledWith('g1', 'x1', { online: true, onlineLink: NEW }));
     expect((await screen.findByRole('link', { name: NEW })).getAttribute('href')).toBe(NEW);
     expect(screen.queryByRole('group', { name: 'Online class' })).toBeNull();
@@ -986,5 +988,65 @@ describe('an online class on the Calendar', () => {
     const list = within(await screen.findByTestId('class-bookings'));
     expect(list.getByText('This is an online class, so the app marks nobody by itself. Mark each person Came or No-show here.')).toBeTruthy();
     expect(list.queryByText(/Anyone who checks in from 1 hour/)).toBeNull();
+  });
+});
+
+// V8, THE WORST THING (the plan's line): a class opened from the right acts on another class, another date or
+// other people. Cancel class from a panel opened after another one cancels the class pressed last, on its date,
+// and the box that names the bookings names that class and sends that class's number.
+describe('a class opened from the right acts on that class only (V8)', () => {
+  it('Cancel class, after another class was opened and closed, cancels only the class pressed', async () => {
+    draw();
+    await openDay('Spin on Tue 22 Sep 2026 at 18:00');
+    expect(within(screen.getByTestId('class-day')).getByText('Tue 22 Sep · 18:00–18:45')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close this class' }));
+    await openDay('Spin on Fri 25 Sep 2026 at 19:30, changed');
+    const panel = within(screen.getByTestId('class-day'));
+    expect(panel.getByText('Fri 25 Sep · 19:30–21:00')).toBeTruthy();
+    fireEvent.click(panel.getByRole('button', { name: 'Cancel class' }));
+    expect(panel.getByText('Cancel Spin on Fri 25 Sep 2026 at 19:30?')).toBeTruthy();
+    fireEvent.click(panel.getByRole('button', { name: 'Cancel class' }));
+    await waitFor(() => expect(api.cancelClassDay).toHaveBeenCalledTimes(1));
+    expect(api.cancelClassDay).toHaveBeenCalledWith('g1', 'x3');
+  });
+
+  it('pressing another class while one is open moves the panel to it, and its Cancel class is that class s', async () => {
+    api.cancelClassDay.mockRejectedValueOnce(BOOKED);
+    draw();
+    await openDay('Spin on Tue 22 Sep 2026 at 18:00');
+    // The panel covers the page; the class pressed last is the one it holds once it is closed and the other opened.
+    fireEvent.click(screen.getByRole('button', { name: 'Close this class' }));
+    await openDay('Spin on Fri 25 Sep 2026 at 19:30, changed');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel class' }));
+    fireEvent.click(within(screen.getByTestId('class-day')).getByRole('button', { name: 'Cancel class' }));
+    const box = within(await screen.findByTestId('bookings-end'));
+    expect(box.getByRole('heading', { name: 'Cancel this class?' })).toBeTruthy();
+    expect(box.getByText('Spin · Fri 25 Sep · 19:30–21:00')).toBeTruthy();
+    expect(box.getByText('Asha Rao')).toBeTruthy();
+    expect(box.getByText('Cy Diaz')).toBeTruthy();
+    fireEvent.click(box.getByRole('button', { name: 'Cancel class and end 3 bookings' }));
+    await waitFor(() => expect(api.cancelClassDay).toHaveBeenCalledTimes(2));
+    expect(api.cancelClassDay.mock.calls).toEqual([
+      ['g1', 'x3'],
+      ['g1', 'x3', 'b'.repeat(64)],
+    ]);
+  });
+});
+
+// CLAUDE.md §4, a busy day never stretches the page: a day of many classes lists its first five one under the
+// other until View all; beside the other days (CSS, `consoleCss.test.js`) the week scrolls inside its box.
+describe('a busy day on the Calendar (V8)', () => {
+  it('a day of 12 classes shows five until View all, and View all shows every one', async () => {
+    const many = Array.from({ length: 12 }, (_, i) => day({ id: `m${String(i)}`, localDate: '2026-09-24', startMinute: 360 + i * 60 }));
+    api.getClassWeek.mockResolvedValue(week({ sessions: many }));
+    draw();
+    const all = await screen.findByRole('button', { name: 'View all 12 classes' });
+    const cards = screen.getAllByRole('button', { name: /^Spin on Thu 24 Sep/ });
+    expect(cards).toHaveLength(12);
+    expect(cards.filter((c) => c.classList.contains('c-week-later'))).toHaveLength(7);
+    expect(cards.slice(0, 5).some((c) => c.classList.contains('c-week-later'))).toBe(false);
+    fireEvent.click(all);
+    expect(screen.getAllByRole('button', { name: /^Spin on Thu 24 Sep/ }).filter((c) => c.classList.contains('c-week-later'))).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'View all 12 classes' })).toBeNull();
   });
 });

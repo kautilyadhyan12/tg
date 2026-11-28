@@ -168,10 +168,10 @@ describe('the Classes tab keeps every control', () => {
     draw();
     await screen.findByRole('heading', { name: 'Sunrise Yoga' });
     for (const name of CLASS_CONTROLS) expect(button(name), name).not.toBeNull();
-    expect(screen.getByRole('tab', { name: 'Classes' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: /^Classes/ }).getAttribute('aria-selected')).toBe('true');
     expect(screen.getByRole('tab', { name: 'Calendar' })).toBeTruthy();
     expect(screen.getByText('Bring a mat.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Archived classes/ }));
+    expect(screen.getByRole('heading', { name: 'Archived classes' })).toBeTruthy();
     expect(button('Restore Old Pilates')).not.toBeNull();
   });
 
@@ -182,7 +182,7 @@ describe('the Classes tab keeps every control', () => {
     expect(screen.getByText(/needs a plan before anything here can be changed/)).toBeTruthy();
     for (const name of CLASS_CONTROLS) expect(button(name), name).toBeNull();
     expect(screen.getByText('Mon & Wed ·', { exact: false })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Archived classes/ }));
+    expect(screen.getByRole('heading', { name: 'Archived classes' })).toBeTruthy();
     expect(screen.getByText('Old Pilates')).toBeTruthy();
     expect(button('Restore Old Pilates')).toBeNull();
   });
@@ -234,7 +234,7 @@ describe('the Calendar tab keeps every control', () => {
     await screen.findByText('Changed');
     fireEvent.click(screen.getByRole('button', { name: 'Add class' }));
     await screen.findByRole('heading', { name: 'New class' });
-    expect(screen.getByRole('tab', { name: 'Classes' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: /^Classes/ }).getAttribute('aria-selected')).toBe('true');
     expect(button('Week before')).toBeNull();
   });
 

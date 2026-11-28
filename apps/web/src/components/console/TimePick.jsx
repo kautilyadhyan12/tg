@@ -30,7 +30,7 @@ const inputStyle = {
 function Caption({ children, newLook }) {
   if (newLook) {
     return (
-      <span aria-hidden="true" className="c-s12 c-t3">
+      <span aria-hidden="true" className="c-s14 c-t2">
         {children}
       </span>
     );
