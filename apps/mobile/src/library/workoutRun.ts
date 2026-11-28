@@ -74,7 +74,7 @@ export type Press =
   | { kind: "follow" }
   /** Follow along ended: the person's own count, or a hold's time followed, in seconds. */
   | { kind: "followed"; done: number }
-  /** Follow along's own Count this set myself: the set started again, by hand. */
+  /** Follow along's own Count this set myself: this set started again, by hand; the next ones followed again. */
   | { kind: "handSet" };
 
 /** What the camera made of a set as it ended or was left (`LiveSet.end`): its count in all, a hold's time held, and its
@@ -174,7 +174,7 @@ export const asking = (r: WorkoutRun): boolean => (r.phase === "set" || r.phase 
 export const tracking = (r: WorkoutRun): boolean => r.phase === "set" && r.way === "camera" && r.cam !== undefined && r.cam.left === null;
 
 /** The set is being followed with the exercise's clip, the camera off (Follow along). */
-export const following = (r: WorkoutRun): boolean => r.phase === "set" && r.follow === true;
+export const following = (r: WorkoutRun): boolean => r.phase === "set" && r.follow === true && r.own !== true;
 
 /** The camera has counted the set to its target (reps counted, the person's own changes with them; or a hold's time held):
  *  the screen ends it with what the camera judged (`cameraDone`). The workout never ends a camera's set without it. */
@@ -200,9 +200,9 @@ const freshCamera = (r: WorkoutRun): RunCamera => ({ done: 0, heldMs: 0, seenRep
  *  camera chosen, the camera counts it, and a hold needs no get-ready: the camera waits for the person to take position. */
 function begin(r: WorkoutRun, afterRest: boolean): WorkoutRun {
   // Follow along, once chosen, is how the exercise's next sets start too, the camera still off: a busy room stays busy.
-  if (r.way === "camera" && r.follow === true) return { ...r, phase: "set", phaseAt: r.activeMs, phaseEndsAt: null, count: 0, cam: undefined };
-  if (r.way === "camera") return { ...r, phase: "set", phaseAt: r.activeMs, phaseEndsAt: null, count: 0, cam: freshCamera(r), follow: undefined };
-  const plain: WorkoutRun = { ...r, cam: undefined, follow: undefined };
+  if (r.way === "camera" && r.follow === true) return { ...r, phase: "set", phaseAt: r.activeMs, phaseEndsAt: null, count: 0, cam: undefined, own: undefined };
+  if (r.way === "camera") return { ...r, phase: "set", phaseAt: r.activeMs, phaseEndsAt: null, count: 0, cam: freshCamera(r), follow: undefined, own: undefined };
+  const plain: WorkoutRun = { ...r, cam: undefined, follow: undefined, own: undefined };
   if (exerciseOf(r).measuredIn === "time" && !afterRest) return { ...plain, phase: "ready", phaseAt: r.activeMs, phaseEndsAt: r.activeMs + READY_MS, count: 0 };
   return { ...plain, phase: "set", phaseAt: r.activeMs, phaseEndsAt: null, count: 0 };
 }
@@ -257,7 +257,7 @@ function complete(r: WorkoutRun, done: number): WorkoutRun {
     counted: cam !== undefined ? "camera" : exercise.measuredIn === "time" ? "timer" : "hand",
     ...(cam === undefined ? {} : { camera: cameraFacts(r, cam, exercise.measuredIn, durationMs) }),
   };
-  const ran: WorkoutRun = { ...r, done: [...r.done, set], count: 0, cam: undefined, follow: undefined };
+  const ran: WorkoutRun = { ...r, done: [...r.done, set], count: 0, cam: undefined, follow: undefined, own: undefined };
   const next = nextOf(r);
   if (next === null || ran.done.length >= L.setsMost) return { ...ran, phase: "done", phaseAt: r.activeMs, phaseEndsAt: null };
   // The next exercise is asked about afresh.
@@ -324,7 +324,7 @@ export function press(r: WorkoutRun, p: Press, now: number): Outcome {
   if (p.kind === "resume") return on({ ...run, paused: false });
   if (p.kind === "end") {
     const ended = run.phase === "rest" ? endRest(run) : run;
-    return ended.done.length === 0 ? { kind: "gone" } : on({ ...ended, phase: "done", phaseAt: ended.activeMs, phaseEndsAt: null, paused: false, cam: undefined, follow: undefined });
+    return ended.done.length === 0 ? { kind: "gone" } : on({ ...ended, phase: "done", phaseAt: ended.activeMs, phaseEndsAt: null, paused: false, cam: undefined, follow: undefined, own: undefined });
   }
   const camera = cameraPress(run, p);
   if (camera !== null) return on(camera);
@@ -386,7 +386,7 @@ export function press(r: WorkoutRun, p: Press, now: number): Outcome {
     case "skipExercise": {
       if (run.phase === "rest") return on(run);
       if (run.ex + 1 >= run.exercises.length) {
-        return run.done.length === 0 ? { kind: "gone" } : on({ ...run, phase: "done", phaseAt: run.activeMs, phaseEndsAt: null, cam: undefined, follow: undefined });
+        return run.done.length === 0 ? { kind: "gone" } : on({ ...run, phase: "done", phaseAt: run.activeMs, phaseEndsAt: null, cam: undefined, follow: undefined, own: undefined });
       }
       return on(begin({ ...run, ex: run.ex + 1, set: 0, way: undefined }, false));
     }
@@ -418,7 +418,7 @@ function cameraPress(run: WorkoutRun, p: Press): WorkoutRun | null {
       if (run.phase === "ready" && run.way === "hand") return begin({ ...run, way: "camera" }, true);
       if (run.phase !== "set" || tracking(run) || (run.cam !== undefined && run.cam.left !== null)) return run;
       const again = following(run) || timed;
-      return { ...run, way: "camera", follow: undefined, cam: freshCamera(run), ...(again ? { count: 0, phaseAt: run.activeMs } : {}) };
+      return { ...run, way: "camera", follow: undefined, own: undefined, cam: freshCamera(run), ...(again ? { count: 0, phaseAt: run.activeMs } : {}) };
     }
     case "camera": {
       if (!tracking(run) || run.cam === undefined) return run;
@@ -448,7 +448,8 @@ function cameraPress(run: WorkoutRun, p: Press): WorkoutRun | null {
     }
     case "handSet":
       if (!following(run)) return run;
-      return { ...run, follow: undefined, count: 0, phaseAt: run.activeMs };
+      // This one set by hand; the exercise stays in Follow along for its next sets.
+      return { ...run, own: true, count: 0, phaseAt: run.activeMs };
     default:
       return null;
   }

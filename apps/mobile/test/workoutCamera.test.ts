@@ -223,6 +223,14 @@ describe("leaving the camera in a set", () => {
     const other = play([{ ...squat, sets: sets(1, 10, 0) }, squat], followed);
     expect([asking(other), other.way, other.follow]).toEqual([true, undefined, undefined]);
   });
+  it("Follow along's own Count this set myself is for that set: by hand on the workout's screen, the next set followed again", () => {
+    const own: [number, Press][] = [[2, { kind: "way", way: "camera" }], [20, { kind: "follow" }], [30, { kind: "handSet" }]];
+    const hand = play([squat], own);
+    expect([following(hand), tracking(hand), hand.cam, hand.phaseAt]).toEqual([false, false, undefined, 30_000]);
+    const next = play([squat], [...own, [40, { kind: "count", by: 1 }], [45, { kind: "main" }], [106, { kind: "tick" }]]);
+    expect([next.set, following(next), tracking(next), next.done[0]?.counted, next.done[0]?.done]).toEqual([1, true, false, "hand", 1]);
+  });
+
   it("Follow along, then back to the camera: the set starts again, the camera's", () => {
     const run = play([squat], [[2, { kind: "way", way: "camera" }], ...counts(5, 4), [20, { kind: "follow" }], [30, { kind: "way", way: "camera" }]]);
     expect([following(run), tracking(run), run.count, run.cam?.done, run.phaseAt]).toEqual([false, true, 0, 0, 30_000]);

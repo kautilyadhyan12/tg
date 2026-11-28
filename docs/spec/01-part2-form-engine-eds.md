@@ -3787,7 +3787,8 @@ The camera in the workout (§11.8 steps 3 to 6):
   that set (`leave`), kept as the camera's set with what it had judged by then, a hold going on as the workout's timer from the
   time the camera saw it held; the next set is the camera's again. Follow along puts the camera off; the set is then the
   person's own count, or the timer's, never the camera's, and the exercise's next sets start in Follow along too, until
-  "Camera off · Tap to turn on" (Kd's click-through: the camera came back on at the next set of a busy room). Start with camera on a set counted by hand keeps its reps and counts
+  "Camera off · Tap to turn on" (Kd's click-through: the camera came back on at the next set of a busy room). Its own Count this set myself is for that
+  one set, on the workout's own screen; the next set is followed again (`own`). Start with camera on a set counted by hand keeps its reps and counts
   on from them.
 - **The screens** (`screens/workout/WorkoutCamera.tsx`): the camera screen of 53a and its box, unchanged, inside the
   workout's own window; the rest after a camera set, read from 3 m: the countdown in big green digits, "Camera off", "Set 1

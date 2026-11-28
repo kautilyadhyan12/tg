@@ -160,7 +160,7 @@ interface HostProps {
 /** What the camera's screens change with: the set, never the workout's clocks, which move four times a second and would draw
  *  the camera screen again each time for nothing (53a: drawing it for every picture took the phone's chip from the model). */
 export function cameraKey(r: WorkoutRun): string {
-  return JSON.stringify([r.workoutId, r.ex, r.set, r.phase, r.phaseAt, r.count, r.paused, r.way, r.follow, r.cam, r.exercises[r.ex]?.sets[r.set]]);
+  return JSON.stringify([r.workoutId, r.ex, r.set, r.phase, r.phaseAt, r.count, r.paused, r.way, r.follow, r.own, r.cam, r.exercises[r.ex]?.sets[r.set]]);
 }
 
 /** The set being counted by the camera, or followed with its clip (boards 2 and 3, and Follow along's). */

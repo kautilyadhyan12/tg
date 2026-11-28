@@ -99,10 +99,13 @@ export const workoutRunSchema = z
     cam: runCameraSchema.optional(),
     /** The set being followed with the exercise's clip, the camera off (Follow along); absent otherwise. */
     follow: z.literal(true).optional(),
+    /** In Follow along, the person counts this one set themselves (its Count this set myself); absent otherwise. */
+    own: z.literal(true).optional(),
   })
   .strict()
   .refine((r) => (r.cam === undefined && r.follow === undefined) || r.way === "camera", { message: "a camera set where the camera was chosen", path: ["cam"] })
   .refine((r) => r.cam === undefined || r.follow === undefined, { message: "a set followed has the camera off", path: ["follow"] })
+  .refine((r) => r.own === undefined || r.follow === true, { message: "a set counted by the person within Follow along", path: ["own"] })
   .refine((r) => r.ex < r.exercises.length && r.set < (r.exercises[r.ex]?.sets.length ?? 0), { message: "where the workout is", path: ["set"] })
   .refine((r) => r.activeMs <= r.totalMs, { message: "active time within the whole", path: ["activeMs"] });
 export type WorkoutRun = z.infer<typeof workoutRunSchema>;
