@@ -57,6 +57,12 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
 
 /** The camera's own reading of a Library exercise in a workout (64b-ii): the one it counts the same way (reps, or time held),
  *  or null, counted by hand as every other. */
+/** The same, on this phone: none where the phone has no camera module (`here` false), whatever the list holds. The one
+ *  answer the Library's page, its filter and the workout's question all read. */
+export function cameraHere(here: boolean, libraryId: string, measuredIn: string): CameraExercise | null {
+  return here ? cameraFor(libraryId, measuredIn) : null;
+}
+
 export function cameraFor(libraryId: string, measuredIn: string): CameraExercise | null {
   return CAMERA_EXERCISES.find((e) => e.libraryId === libraryId && e.measuredIn === measuredIn) ?? null;
 }

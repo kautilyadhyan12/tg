@@ -65,11 +65,11 @@ export type Press =
    *  set being counted by hand. */
   | { kind: "way"; way: "camera" | "hand" }
   /** The camera's own count and a hold's time held, each time either changes. */
-  | { kind: "camera"; reps: number; heldMs: number }
+  | { kind: "camera"; of: string; reps: number; heldMs: number }
   /** The camera's set ends: at its target, or on Set done. */
-  | { kind: "cameraDone"; end: CameraEnd }
+  | { kind: "cameraDone"; of: string; end: CameraEnd }
   /** The rest of the set by hand: Count this set myself, or the camera stopped. */
-  | { kind: "leave"; why: "chosen" | "camera_stopped"; end: CameraEnd }
+  | { kind: "leave"; of: string; why: "chosen" | "camera_stopped"; end: CameraEnd }
   /** Follow along: the camera off, the set started again, followed with the clip. */
   | { kind: "follow" }
   /** Follow along ended: the person's own count, or a hold's time followed, in seconds. */
@@ -175,6 +175,11 @@ export const tracking = (r: WorkoutRun): boolean => r.phase === "set" && r.way =
 
 /** The set is being followed with the exercise's clip, the camera off (Follow along). */
 export const following = (r: WorkoutRun): boolean => r.phase === "set" && r.follow === true && r.own !== true;
+
+/** The camera set being done, told from every other: its place among the workout's sets and when it began. Whatever the
+ *  camera says carries the set it says it of (`of`), and is taken only by that set: an answer or an end still on its way
+ *  from the set just ended (no rest before this one), or from before Reset set, is nobody's. Null with no camera set. */
+export const cameraSetOf = (r: WorkoutRun): string | null => (r.cam === undefined ? null : `${String(r.done.length)}/${String(r.cam.at)}`);
 
 /** The camera has counted the set to its target (reps counted, the person's own changes with them; or a hold's time held):
  *  the screen ends it with what the camera judged (`cameraDone`). The workout never ends a camera's set without it. */
@@ -421,18 +426,19 @@ function cameraPress(run: WorkoutRun, p: Press): WorkoutRun | null {
       return { ...run, way: "camera", follow: undefined, own: undefined, cam: freshCamera(run), ...(again ? { count: 0, phaseAt: run.activeMs } : {}) };
     }
     case "camera": {
-      if (!tracking(run) || run.cam === undefined) return run;
+      if (!tracking(run) || run.cam === undefined || p.of !== cameraSetOf(run)) return run;
       const t = taken(run, run.cam, p.reps, p.heldMs);
       return { ...run, count: t.count, cam: t.cam };
     }
     case "cameraDone": {
-      if (!tracking(run) || run.cam === undefined) return run;
+      if (!tracking(run) || run.cam === undefined || p.of !== cameraSetOf(run)) return run;
       const t = taken(run, run.cam, p.end.reps, p.end.heldMs);
-      const ending: WorkoutRun = { ...run, count: t.count, cam: { ...t.cam, summary: p.end.summary }, paused: false };
+      // Ended while paused (its box's Set done, or a target lowered to the count), the workout stays paused: its rest waits.
+      const ending: WorkoutRun = { ...run, count: t.count, cam: { ...t.cam, summary: p.end.summary } };
       return complete(ending, timed ? Math.floor(t.cam.heldMs / 1000) : t.count);
     }
     case "leave": {
-      if (!tracking(run) || run.cam === undefined) return run;
+      if (!tracking(run) || run.cam === undefined || p.of !== cameraSetOf(run)) return run;
       const t = taken(run, run.cam, p.end.reps, p.end.heldMs);
       const cam: RunCamera = { ...t.cam, left: p.why, summary: p.end.summary };
       // A hold goes on as the workout's own timer, from the time the camera saw it held.
@@ -444,7 +450,7 @@ function cameraPress(run: WorkoutRun, p: Press): WorkoutRun | null {
     case "followed": {
       if (!following(run)) return run;
       const done = Number.isFinite(p.done) ? Math.max(0, Math.floor(p.done)) : 0;
-      return complete({ ...run, paused: false }, done);
+      return complete(run, done);
     }
     case "handSet":
       if (!following(run)) return run;

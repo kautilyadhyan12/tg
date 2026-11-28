@@ -3808,6 +3808,11 @@ The camera in the workout (§11.8 steps 3 to 6):
   saves its numbers and nothing of the body; no camera in the rest).
 - **One privacy sentence** (Kd, 2026-11-28): that sentence is every camera screen's (`CAMERA_PRIVACY`): the question, the
   camera's box and the first-time screen, in place of 53a's "The video stays on your phone. It is never saved or sent."
+- **What the camera says is one set's alone:** each count, end and leaving carries the camera set it is of (`cameraSetOf`: the
+  set's place among the workout's sets and when it began) and is taken by that set only, so nothing still on its way from the
+  set before, or from before Reset set, becomes the next set's; the camera's screen is one set's and says its end once. A
+  camera set or a followed set ended while paused leaves the workout paused. On a phone without the camera every exercise is
+  counted by hand on its page and in the filter (`cameraHere`), as its workout is.
 - **Not in 64b-ii:** the form score after the workout and in History (64b-ii-b); the coach's "Rest." and "Next exercise."
   lines, recorded for 64b and not yet said.
 

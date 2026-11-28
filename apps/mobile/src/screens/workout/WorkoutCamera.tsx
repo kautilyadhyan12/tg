@@ -11,7 +11,7 @@ import type { TryPress, TrySet } from "../../camera/trySet";
 import { clipFor, clipOf } from "../../camera/voice";
 import { cameraEndOf } from "../../camera/workoutCamera";
 import { holdWords, type Units } from "../../library/records";
-import { cameraReached, following, leftOf, nextOf, setOf, type Press } from "../../library/workoutRun";
+import { cameraReached, cameraSetOf, following, leftOf, nextOf, setOf, type Press } from "../../library/workoutRun";
 import { Button } from "../../look/Button";
 import { CAMERA_OFF } from "../../look/cameraWords";
 import { colours, shadows, sizes } from "../../look/colours";
@@ -168,19 +168,23 @@ export const WorkoutCameraSet = memo(
   function WorkoutCameraSet(props: HostProps) {
     const { exercise } = setOf(props.run);
     const camera = cameraFor(exercise.exercise, exercise.measuredIn);
-    if (camera === null || PoseCameraView === null) return <CameraGone press={props.press} />;
-    return following(props.run) ? <FollowHost {...props} camera={camera} /> : <TrackHost {...props} camera={camera} />;
+    const of = cameraSetOf(props.run) ?? "";
+    if (camera === null || PoseCameraView === null) return <CameraGone of={of} press={props.press} />;
+    // One screen for one set: the next set, begun with no rest, gets its own, with its box shut and nothing of the set before
+    // still on its way. Reset set keeps the screen, and its box open, and changes the set's name (`of`).
+    const place = [props.run.workoutId, props.run.ex, props.run.set, props.run.done.length].join("/");
+    return following(props.run) ? <FollowHost {...props} camera={camera} /> : <TrackHost key={place} {...props} of={of} camera={camera} />;
   },
   (a, b) => cameraKey(a.run) === cameraKey(b.run) && a.sound === b.sound && a.units === b.units && a.press === b.press && a.keep === b.keep && a.onEnd === b.onEnd,
 );
 
 /** No camera for this exercise on this phone (a copy without its module, or an exercise the app no longer counts): the set
  *  goes on by hand, as when the camera stops. */
-function CameraGone({ press }: { press: (p: Press) => void }) {
+function CameraGone({ of, press }: { of: string; press: (p: Press) => void }) {
   useEffect(() => {
-    press({ kind: "leave", why: "camera_stopped", end: { reps: 0, heldMs: 0, summary: null } });
+    press({ kind: "leave", of, why: "camera_stopped", end: { reps: 0, heldMs: 0, summary: null } });
     press({ kind: "handSet" });
-  }, [press]);
+  }, [of, press]);
   return null;
 }
 
@@ -202,15 +206,18 @@ function trySetOf(r: WorkoutRun): TrySet {
   };
 }
 
-function TrackHost({ run, units, sound, press, keep, onEnd, camera }: HostProps & { camera: CameraExercise }) {
+function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostProps & { camera: CameraExercise; of: string }) {
   const { exercise, target } = setOf(run);
   const timed = exercise.measuredIn === "time";
-  const key = `${run.workoutId}/${String(run.ex)}/${String(run.set)}/${String(run.cam?.at ?? 0)}`;
-  const live = keep.live(key, () => new LiveSet(camera.counts, camera.camera, run.set + 1));
+  // This camera set's own engine, kept by the set's name (`cameraSetOf`): Reset set, and the next set, each get a new one.
+  const live = keep.live(`${run.workoutId}/${of}`, () => new LiveSet(camera.counts, camera.camera, run.set + 1));
   const [box, setBox] = useState(false);
   const soundNow = useRef(sound.on);
   soundNow.current = sound.on;
   const ended = useRef(false);
+  // The set's end, or its leaving, is said once: a second press of Set done, or one made as the camera counts the last rep,
+  // says nothing more.
+  const said = useRef(false);
   // The camera screen closed (put away, Follow along, the set left): nothing of the coach is said on another screen. A set
   // that ended says "Set complete." over its rest.
   useEffect(
@@ -221,13 +228,15 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera }: HostProps 
   );
   const last = nextOf(run) === null;
   const endSet = useCallback(() => {
+    if (said.current) return;
+    said.current = true;
     ended.current = true;
     const end = live.end();
-    press({ kind: "cameraDone", end: cameraEndOf(end) });
+    press({ kind: "cameraDone", of, end: cameraEndOf(end) });
     if (!soundNow.current) return;
     const clip = last ? clipFor("workout complete") : end.say === null ? null : clipOf(end.say);
     if (clip !== null) soundNative?.speak(clip);
-  }, [live, press, last]);
+  }, [live, press, last, of]);
   // At its target the set ends by itself, with what the camera judged of it.
   const reached = cameraReached(run);
   useEffect(() => {
@@ -235,16 +244,18 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera }: HostProps 
   }, [reached, endSet]);
   const leave = useCallback(
     (why: "chosen" | "camera_stopped") => {
+      if (said.current) return;
+      said.current = true;
       soundNative?.hush();
-      press({ kind: "leave", why, end: cameraEndOf(live.end()) });
+      press({ kind: "leave", of, why, end: cameraEndOf(live.end()) });
     },
-    [live, press],
+    [live, press, of],
   );
   const onCamera = useCallback(
     (reps: number, heldMs: number) => {
-      press({ kind: "camera", reps, heldMs });
+      press({ kind: "camera", of, reps, heldMs });
     },
-    [press],
+    [press, of],
   );
   const onProblem = useCallback(() => {
     leave("camera_stopped");

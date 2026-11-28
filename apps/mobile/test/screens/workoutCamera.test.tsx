@@ -152,6 +152,16 @@ const openBox = async () => {
   await fireEvent.press(screen.getByRole("button", { name: "Reps, weight, pause" }));
 };
 
+/** What a press of this button runs, to run it twice before the screen is drawn again. */
+function pressOf(button: { props: Record<string, unknown> }): () => void {
+  // A Pressable hands its press to its own view as onClick.
+  const onPress = button.props["onClick"];
+  if (typeof onPress !== "function") throw new Error("no press on this button");
+  return () => {
+    Reflect.apply(onPress, undefined, [{}]);
+  };
+}
+
 /** End and save, from wherever the workout is. */
 async function endAndSave() {
   await fireEvent.press(screen.getByRole("button", { name: "End" }));
@@ -221,7 +231,16 @@ describe("the worst thing first", () => {
     const first = s.saves[0]?.sets[0];
     expect(first).toMatchObject({ counted: "camera", done: 3, camera: { done: 3, left: null } });
     expect(first?.camera?.summary?.repScores).toHaveLength(3);
-    // Nothing of the body: no points, no pictures, nothing that is not a number or the files' own words.
+    // Nothing of the body: the camera's facts are exactly these fields, numbers and the files' own words, and no other,
+    // whatever it might be called.
+    expect(Object.keys(first?.camera ?? {}).sort()).toEqual(["done", "engineVersion", "left", "summary"]);
+    expect(Object.keys(first?.camera?.summary ?? {}).sort()).toEqual(["definitionVersion", "faultCounts", "repScores", "romStats", "tempoMsAvg", "view", "watchedMs"]);
+    // And inside each list or table of them, numbers only.
+    const summary: Record<string, unknown> = first?.camera?.summary ?? {};
+    for (const v of Object.values(summary)) {
+      const inside: unknown[] = Array.isArray(v) ? v : typeof v === "object" && v !== null ? Object.values(v) : [];
+      for (const one of inside) expect(typeof one).toBe("number");
+    }
     expect(s.bodies.join("")).not.toMatch(/points|world|people|picture|calibration|"t":/);
   });
 });
@@ -369,5 +388,63 @@ describe("leaving the camera in a set", () => {
     await settle(300);
     expect(cameraOn()).toBe(false);
     expect(poseCamera.actives).toHaveLength(drawn);
+  });
+});
+
+describe("round one's cases", () => {
+  it("Set done pressed twice, no rest before the next set: one set kept, and the next set is its own, from none", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 10, rest: null }]);
+    const s = server();
+    await start(s.ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await play(SQUATS);
+    expect(screen.getByLabelText("03 / 10")).toBeTruthy();
+    await openBox();
+    // Both presses land before the screen is drawn again, as a double tap does.
+    const twice = pressOf(screen.getByRole("button", { name: "Set done · 3 reps" }));
+    await act(() => {
+      twice();
+      twice();
+    });
+    // Set 2, the camera's, from none, its box shut.
+    expect(await screen.findByLabelText("00 / 10")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Set done/ })).toBeNull();
+    await openBox();
+    await endAndSave();
+    await settle(50);
+    expect(s.saves[0]?.sets).toHaveLength(1);
+    expect(s.saves[0]?.sets[0]).toMatchObject({ counted: "camera", done: 3, camera: { done: 3, left: null } });
+  });
+
+  it("Reset set in a camera set: the camera counts again from none, its box still open", async () => {
+    keptWorkout([{ id: "squat", sets: 1, reps: 10, rest: null }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await play(SQUATS);
+    expect(screen.getByLabelText("03 / 10")).toBeTruthy();
+    await openBox();
+    await fireEvent.press(screen.getByRole("button", { name: "Reset set" }));
+    expect(screen.getByLabelText("00 / 10")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reset set" })).toBeTruthy();
+    await play(SQUATS);
+    expect(screen.getByLabelText("03 / 10")).toBeTruthy();
+  });
+
+  it("Pause in a camera set: the camera stops watching; Set done while paused leaves the workout paused in its rest", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 10, rest: 60 }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await play(SQUATS);
+    expect(poseCamera.actives.at(-1)).toBe(true);
+    await openBox();
+    await fireEvent.press(screen.getByRole("button", { name: "Pause" }));
+    expect(poseCamera.actives.at(-1)).toBe(false);
+    await fireEvent.press(screen.getByRole("button", { name: "Resume" }));
+    expect(poseCamera.actives.at(-1)).toBe(true);
+    await fireEvent.press(screen.getByRole("button", { name: "Pause" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
+    expect(await screen.findByTestId("camera-rest")).toBeTruthy();
+    expect(screen.getByText("PAUSED")).toBeTruthy();
+    expect(cameraOn()).toBe(false);
   });
 });

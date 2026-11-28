@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyFilters,
   choicesOf,
+  countedBy,
   countWith,
   FILTER_GROUPS,
   drawnMuscle,
@@ -66,32 +67,32 @@ describe("a choice's count is what the list then shows (the worst thing: a false
   ];
   it.each(states.map((s, i) => [i, s] as const))("state %i: every choice of every group", (_i, state) => {
     for (const group of FILTER_GROUPS) {
-      for (const value of choicesOf(LIST, group, state[group])) {
-        const said = countWith(LIST, state, group, value);
+      for (const value of choicesOf(LIST, group, true, state[group])) {
+        const said = countWith(LIST, state, group, value, true);
         // What the list shows once this choice is the group's only one.
         const only: Filters = { ...state, [group]: [value] };
-        expect(said, `${group} ${JSON.stringify(value)}`).toBe(applyFilters(LIST, only).length);
+        expect(said, `${group} ${JSON.stringify(value)}`).toBe(applyFilters(LIST, only, true).length);
         // And once it is added to the group's others: never more than the count said plus what they gave.
         const added = state[group].includes(value) ? state : toggle(state, group, value);
-        expect(applyFilters(LIST, added).length).toBeGreaterThanOrEqual(said);
+        expect(applyFilters(LIST, added, true).length).toBeGreaterThanOrEqual(said);
       }
     }
   });
 
   it("the button's number is the list's length, and every exercise shown passes every group", () => {
     for (const state of states) {
-      const shown = applyFilters(LIST, state);
+      const shown = applyFilters(LIST, state, true);
       for (const e of shown) {
-        for (const g of FILTER_GROUPS) if (state[g].length > 0) expect(state[g].some((v) => valuesOf(e, g).includes(v))).toBe(true);
+        for (const g of FILTER_GROUPS) if (state[g].length > 0) expect(state[g].some((v) => valuesOf(e, g, true).includes(v))).toBe(true);
       }
       const left = LIST.filter((e) => !shown.includes(e));
-      for (const e of left) expect(FILTER_GROUPS.some((g) => state[g].length > 0 && !state[g].some((v) => valuesOf(e, g).includes(v)))).toBe(true);
+      for (const e of left) expect(FILTER_GROUPS.some((g) => state[g].length > 0 && !state[g].some((v) => valuesOf(e, g, true).includes(v)))).toBe(true);
     }
   });
 });
 
 describe("the rule, case by case", () => {
-  const ids = (f: Filters) => applyFilters(LIST, f).map((e) => e.id).sort();
+  const ids = (f: Filters) => applyFilters(LIST, f, true).map((e) => e.id).sort();
   it.each<[string, Filters, string[]]>([
     ["nothing picked: every exercise", NO_FILTERS, LIST.map((e) => e.id).sort()],
     ["two choices in one group mean either", { ...NO_FILTERS, level: ["advanced", "elite"] }, ["db_bench", "sled_push"]],
@@ -114,20 +115,29 @@ describe("the rule, case by case", () => {
     expect(ids(filters)).toEqual(expected);
   });
 
+  it("on a phone without the camera, every exercise is counted by hand, as its workout will be (64b-ii round one, L3)", () => {
+    expect(LIST.map((e) => countedBy(e, false))).toEqual(LIST.map(() => "hand"));
+    expect(choicesOf(LIST, "counted", false)).toEqual(["hand"]);
+    expect(applyFilters(LIST, { ...NO_FILTERS, counted: ["camera_coaches"] }, false)).toEqual([]);
+    expect(countWith(LIST, NO_FILTERS, "counted", "hand", false)).toBe(LIST.length);
+    // The same list, on a phone with it.
+    expect(countedBy(real("squat"), true)).toBe("camera_coaches");
+  });
+
   it("a choice that is on is always offered, even when the list no longer holds it, so it can be seen and let go", () => {
     const plankOnly = [real("plank")];
-    expect(choicesOf(plankOnly, "equipment", ["barbell"])).toEqual([NO_EQUIPMENT, "barbell"]);
-    expect(choicesOf(plankOnly, "kind", ["mobility"])).toEqual(["strength", "mobility"]);
-    expect(countWith(plankOnly, { ...NO_FILTERS, equipment: ["barbell"] }, "equipment", "barbell")).toBe(0);
+    expect(choicesOf(plankOnly, "equipment", true, ["barbell"])).toEqual([NO_EQUIPMENT, "barbell"]);
+    expect(choicesOf(plankOnly, "kind", true, ["mobility"])).toEqual(["strength", "mobility"]);
+    expect(countWith(plankOnly, { ...NO_FILTERS, equipment: ["barbell"] }, "equipment", "barbell", true)).toBe(0);
   });
 
   it("the choices offered are only what the Library holds, in the lists' order, unknown words after", () => {
-    expect(choicesOf(LIST, "equipment")).toEqual([NO_EQUIPMENT, "barbell", "dumbbell", "kettlebell", "bench", "mat", "sled"]);
-    expect(choicesOf(LIST, "level")).toEqual(["beginner", "intermediate", "advanced", "elite"]);
-    expect(choicesOf(LIST, "kind")).toEqual(["strength", "mobility", "pilates", "conditioning"]);
-    expect(choicesOf(LIST, "counted")).toEqual(["camera_coaches", "hand"]);
-    expect(choicesOf(REAL, "muscle")).toEqual(expect.arrayContaining(["abs", "biceps", "vastus_lateralis", "glute_max"]));
-    expect(choicesOf(REAL, "muscle")).not.toContain("transverse_abdominis");
+    expect(choicesOf(LIST, "equipment", true)).toEqual([NO_EQUIPMENT, "barbell", "dumbbell", "kettlebell", "bench", "mat", "sled"]);
+    expect(choicesOf(LIST, "level", true)).toEqual(["beginner", "intermediate", "advanced", "elite"]);
+    expect(choicesOf(LIST, "kind", true)).toEqual(["strength", "mobility", "pilates", "conditioning"]);
+    expect(choicesOf(LIST, "counted", true)).toEqual(["camera_coaches", "hand"]);
+    expect(choicesOf(REAL, "muscle", true)).toEqual(expect.arrayContaining(["abs", "biceps", "vastus_lateralis", "glute_max"]));
+    expect(choicesOf(REAL, "muscle", true)).not.toContain("transverse_abdominis");
   });
 
   it("a muscle is picked as itself; a deep one as the drawn muscle over it", () => {

@@ -664,6 +664,8 @@ describe("Filters and Find by muscle (63b)", () => {
   };
 
   it("each choice says how many it shows, and Show opens exactly that many: the worst thing is a false count", async () => {
+    // A phone with the camera: the squat's form is checked by it.
+    jest.requireMock<{ poseCamera: { missing: boolean } }>("../../src/camera/poseCameraNative").poseCamera.missing = false;
     await openLibrary(libraryServer({ gender: "male" }).ask);
     await openFilters();
     expect(screen.getByRole("checkbox", { name: "Beginner, 1 exercise" })).toBeTruthy();
@@ -836,7 +838,15 @@ describe("Filters and Find by muscle (63b)", () => {
 });
 
 describe("an exercise's page", () => {
+  it("on a phone without the camera, the Squat is counted by hand on its page and in the filter, as its workout will be (64b-ii round one)", async () => {
+    await openLibrary(libraryServer().ask);
+    await openExercise(/^Squat,/);
+    expect(await screen.findByText("Manual tracking")).toBeTruthy();
+    expect(screen.queryByText("Live form check")).toBeNull();
+  });
+
   it("Muscles names its three rows from its file; Instructions swipe; Mistakes pairs each fault with its fix; Sources open from ⓘ", async () => {
+    jest.requireMock<{ poseCamera: { missing: boolean } }>("../../src/camera/poseCameraNative").poseCamera.missing = false;
     await openLibrary(libraryServer().ask);
     await openExercise(/^Squat,/);
     expect(await screen.findByText("Quadriceps (rectus femoris, vastus lateralis, vastus medialis) · Glutes (gluteus maximus)")).toBeTruthy();

@@ -3,7 +3,7 @@ import { MOVEMENT_ENGINE_VERSION } from "@app/movement";
 import { setFormScore, WORKOUT_SAVE_LIMITS, workoutRunSchema, workoutSaveSchema, type CameraSummary, type EngineSetSummary, type RunExercise, type SavedSet, type WorkoutRun } from "@app/shared";
 import { cameraFor } from "../src/camera/cameraExercises";
 import { cameraEndOf, cameraSummaryOf } from "../src/camera/workoutCamera";
-import { asking, cameraReached, endsAt, following, press, startRun, toSave, tracking, type CameraEnd, type Press } from "../src/library/workoutRun";
+import { asking, cameraReached, cameraSetOf, endsAt, following, press, startRun, toSave, tracking, type CameraEnd, type Press } from "../src/library/workoutRun";
 
 // The camera in a workout (ROADMAP Stage 5 64b-ii; spec Part 2 §11.8 steps 3 to 6, §13.5): the workout's steps for a set the
 // camera counts, as a table. Each row is a workout, presses at seconds from Start, and what it must then be.
@@ -28,15 +28,20 @@ const curl: RunExercise = { exercise: "barbell_curl", name: "Barbell Curl", kind
 const judged = (scores: number[]): CameraSummary => ({ definitionVersion: 3, repScores: scores, faultCounts: { knees_cave_in: 2 }, watchedMs: 30_000, tempoMsAvg: 2400, romStats: { depth: 92.5 }, view: "front" });
 const end = (reps: number, summary: CameraSummary | null = judged(Array.from({ length: reps }, () => 80)), heldMs = 0): CameraEnd => ({ reps, heldMs, summary });
 
+/** A message of the camera's about the set on the screen as it is sent, as the screen's own always is: `play` names that set. A
+ *  message that names another set (one still on its way from the set before) carries that set's own name. */
+const NOW = "the set on screen";
+
 /** The camera saying its count at each of `at` seconds: 1, 2, … */
-const counts = (from: number, n: number, every = 3, first = 1): [number, Press][] => Array.from({ length: n }, (_, i): [number, Press] => [from + i * every, { kind: "camera", reps: first + i, heldMs: 0 }]);
+const counts = (from: number, n: number, every = 3, first = 1): [number, Press][] => Array.from({ length: n }, (_, i): [number, Press] => [from + i * every, { kind: "camera", of: NOW, reps: first + i, heldMs: 0 }]);
 
 function play(exercises: RunExercise[], presses: [number, Press][]): WorkoutRun {
   const start = startRun({ workoutId: ID, name: "Legs", now: T0, timeZone: "Asia/Kolkata", exercises });
   if (start === null) throw new Error("no run");
   let run = start;
   for (const [at, p] of presses) {
-    const out = press(run, p, T0 + at * 1000);
+    const sent: Press = "of" in p && p.of === NOW ? { ...p, of: cameraSetOf(run) ?? "no camera set" } : p;
+    const out = press(run, sent, T0 + at * 1000);
     if (out.kind === "gone") throw new Error("gone");
     run = out.run;
     // Every step is a workout the phone's file can hold.
@@ -60,15 +65,15 @@ const score = (s: SavedSet | undefined): number | null => setFormScore(s?.camera
 
 describe("the worst thing first: a form score only for a set the camera counted", () => {
   // Every row: the camera says 10 reps all through, and its set's end says a whole judged set. None of it may be kept.
-  const cameraAllAlong: [number, Press][] = [...counts(30, 10), [70, { kind: "cameraDone", end: end(10) }], [71, { kind: "leave", why: "chosen", end: end(10) }]];
+  const cameraAllAlong: [number, Press][] = [...counts(30, 10), [70, { kind: "cameraDone", of: NOW, end: end(10) }], [71, { kind: "leave", of: NOW, why: "chosen", end: end(10) }]];
   it.each<[string, RunExercise[], [number, Press][], SavedSet["counted"], number]>([
     ["Count manually, then the set by hand", [squat], [[5, { kind: "way", way: "hand" }], ...cameraAllAlong, [80, { kind: "count", by: 1 }], [81, { kind: "main" }]], "hand", 1],
     ["an exercise the camera does not count", [curl], [...cameraAllAlong, [90, { kind: "main" }]], "hand", 8],
-    ["the camera's answer before the question is answered, then Count manually", [squat], [...counts(1, 3), [5, { kind: "cameraDone", end: end(3) }], [6, { kind: "way", way: "hand" }], [30, { kind: "main" }]], "hand", 10],
-    ["Follow along after the camera had counted, the person's own count after it", [squat], [[2, { kind: "way", way: "camera" }], ...counts(5, 4), [20, { kind: "follow" }], ...counts(25, 6, 3, 5), [60, { kind: "cameraDone", end: end(10) }], [61, { kind: "followed", done: 9 }]], "hand", 9],
-    ["Follow along, then its own Count this set myself, then Set done", [squat], [[2, { kind: "way", way: "camera" }], ...counts(5, 4), [20, { kind: "follow" }], [30, { kind: "handSet" }], ...counts(31, 5, 1, 5), [40, { kind: "leave", why: "chosen", end: end(9) }], [45, { kind: "main" }]], "hand", 10],
-    ["a hold followed with the clip is the timer's", [hold], [[2, { kind: "way", way: "camera" }], [5, { kind: "camera", reps: 0, heldMs: 4000 }], [10, { kind: "follow" }], [32, { kind: "followed", done: 20 }]], "timer", 20],
-    ["a hold, Count manually, the timer to its end", [hold], [[1, { kind: "way", way: "hand" }], [5, { kind: "camera", reps: 0, heldMs: 30_000 }], [12, { kind: "tick" }], [33, { kind: "tick" }]], "timer", 20],
+    ["the camera's answer before the question is answered, then Count manually", [squat], [...counts(1, 3), [5, { kind: "cameraDone", of: NOW, end: end(3) }], [6, { kind: "way", way: "hand" }], [30, { kind: "main" }]], "hand", 10],
+    ["Follow along after the camera had counted, the person's own count after it", [squat], [[2, { kind: "way", way: "camera" }], ...counts(5, 4), [20, { kind: "follow" }], ...counts(25, 6, 3, 5), [60, { kind: "cameraDone", of: NOW, end: end(10) }], [61, { kind: "followed", done: 9 }]], "hand", 9],
+    ["Follow along, then its own Count this set myself, then Set done", [squat], [[2, { kind: "way", way: "camera" }], ...counts(5, 4), [20, { kind: "follow" }], [30, { kind: "handSet" }], ...counts(31, 5, 1, 5), [40, { kind: "leave", of: NOW, why: "chosen", end: end(9) }], [45, { kind: "main" }]], "hand", 10],
+    ["a hold followed with the clip is the timer's", [hold], [[2, { kind: "way", way: "camera" }], [5, { kind: "camera", of: NOW, reps: 0, heldMs: 4000 }], [10, { kind: "follow" }], [32, { kind: "followed", done: 20 }]], "timer", 20],
+    ["a hold, Count manually, the timer to its end", [hold], [[1, { kind: "way", way: "hand" }], [5, { kind: "camera", of: NOW, reps: 0, heldMs: 30_000 }], [12, { kind: "tick" }], [33, { kind: "tick" }]], "timer", 20],
   ])("%s: no camera facts, no form score", (_, exercises, presses, counted, done) => {
     const first = saved(play(exercises, presses))[0];
     expect(first?.counted).toBe(counted);
@@ -80,7 +85,7 @@ describe("the worst thing first: a form score only for a set the camera counted"
   it("the camera's facts are on a camera set alone, set by set: hand, camera, then the next exercise by hand", () => {
     const run = play(
       [{ ...squat, sets: sets(1, 10, 0) }, { ...squat, exercise: "kettlebell_goblet_squat", name: "Kettlebell Goblet Squat", sets: sets(1, 5, 0) }],
-      [[2, { kind: "way", way: "camera" }], ...counts(5, 10), [40, { kind: "cameraDone", end: end(10) }], [41, { kind: "way", way: "hand" }], ...counts(42, 5), [50, { kind: "main" }]],
+      [[2, { kind: "way", way: "camera" }], ...counts(5, 10), [40, { kind: "cameraDone", of: NOW, end: end(10) }], [41, { kind: "way", way: "hand" }], ...counts(42, 5), [50, { kind: "main" }]],
     );
     expect(run.phase).toBe("done");
     const [a, b] = saved(run);
@@ -118,7 +123,7 @@ describe("a set the camera counts", () => {
   it("ends at its target only with what the camera judged: the screen sends it, the workout keeps it, and its rest starts", () => {
     const counting = play([squat], [[2, { kind: "way", way: "camera" }], ...counts(5, 10)]);
     expect([tracking(counting), cameraReached(counting), counting.phase, counting.count, counting.cam?.done]).toEqual([true, true, "set", 10, 10]);
-    const run = play([squat], [[2, { kind: "way", way: "camera" }], ...counts(5, 10), [33, { kind: "cameraDone", end: end(10, judged([90, 80, 70, 100, 90, 80, 70, 100, 90, 80])) }]]);
+    const run = play([squat], [[2, { kind: "way", way: "camera" }], ...counts(5, 10), [33, { kind: "cameraDone", of: NOW, end: end(10, judged([90, 80, 70, 100, 90, 80, 70, 100, 90, 80])) }]]);
     expect([run.phase, run.set, run.cam, tracking(run)]).toEqual(["rest", 1, undefined, false]);
     const set = run.done[0];
     expect(set).toMatchObject({ counted: "camera", done: 10, durationMs: 31_000, camera: { done: 10, left: null, engineVersion: MOVEMENT_ENGINE_VERSION } });
@@ -126,17 +131,17 @@ describe("a set the camera counts", () => {
   });
 
   it("the rest over, the next set is the camera's again, with nothing asked and a judgement of its own", () => {
-    const run = play([squat], [[2, { kind: "way", way: "camera" }], ...counts(5, 10), [33, { kind: "cameraDone", end: end(10) }], [94, { kind: "tick" }]]);
+    const run = play([squat], [[2, { kind: "way", way: "camera" }], ...counts(5, 10), [33, { kind: "cameraDone", of: NOW, end: end(10) }], [94, { kind: "tick" }]]);
     expect([run.phase, run.set, asking(run), tracking(run), run.count, run.cam?.done, run.cam?.summary]).toEqual(["set", 1, false, true, 0, 0, null]);
   });
 
   it.each<[string, [number, Press][], number, number]>([
     ["the person's own + adds to the set, never to the camera's count", [...counts(5, 4), [20, { kind: "count", by: 1 }], [21, { kind: "count", by: 1 }]], 6, 4],
     ["a − takes one off the set; never below none", [...counts(5, 1), [9, { kind: "count", by: -1 }], [10, { kind: "count", by: -1 }]], 0, 1],
-    ["while paused nothing the camera counts is the set's", [...counts(5, 2), [12, { kind: "pause" }], ...counts(13, 3, 1, 3), [20, { kind: "resume" }], [22, { kind: "camera", reps: 6, heldMs: 0 }]], 3, 3],
-    ["a count that goes back takes nothing", [[5, { kind: "camera", reps: 4, heldMs: 0 }], [6, { kind: "camera", reps: 2, heldMs: 0 }]], 4, 4],
-    ["a broken count takes nothing", [[5, { kind: "camera", reps: Number.NaN, heldMs: 0 }], [6, { kind: "camera", reps: -3, heldMs: 0 }], [7, { kind: "camera", reps: 1e9, heldMs: 0 }]], L.repsMost, L.repsMost],
-    ["Reset set: from none again, and the camera's own count with it", [...counts(5, 4), [20, { kind: "reset" }], [25, { kind: "camera", reps: 2, heldMs: 0 }]], 2, 2],
+    ["while paused nothing the camera counts is the set's", [...counts(5, 2), [12, { kind: "pause" }], ...counts(13, 3, 1, 3), [20, { kind: "resume" }], [22, { kind: "camera", of: NOW, reps: 6, heldMs: 0 }]], 3, 3],
+    ["a count that goes back takes nothing", [[5, { kind: "camera", of: NOW, reps: 4, heldMs: 0 }], [6, { kind: "camera", of: NOW, reps: 2, heldMs: 0 }]], 4, 4],
+    ["a broken count takes nothing", [[5, { kind: "camera", of: NOW, reps: Number.NaN, heldMs: 0 }], [6, { kind: "camera", of: NOW, reps: -3, heldMs: 0 }], [7, { kind: "camera", of: NOW, reps: 1e9, heldMs: 0 }]], L.repsMost, L.repsMost],
+    ["Reset set: from none again, and the camera's own count with it", [...counts(5, 4), [20, { kind: "reset" }], [25, { kind: "camera", of: NOW, reps: 2, heldMs: 0 }]], 2, 2],
   ])("%s", (_, presses, count, cameraDone) => {
     const run = play([{ ...squat, sets: sets(1, L.repsMost) }], [[2, { kind: "way", way: "camera" }], ...presses]);
     expect([run.count, run.cam?.done]).toEqual([count, cameraDone]);
@@ -148,12 +153,12 @@ describe("a set the camera counts", () => {
   });
 
   it("Set done (in its box) before the target keeps what was counted, never the target", () => {
-    const run = play([squat], [[2, { kind: "way", way: "camera" }], ...counts(5, 3), [20, { kind: "main" }], [21, { kind: "cameraDone", end: end(3) }]]);
+    const run = play([squat], [[2, { kind: "way", way: "camera" }], ...counts(5, 3), [20, { kind: "main" }], [21, { kind: "cameraDone", of: NOW, end: end(3) }]]);
     expect(run.done[0]).toMatchObject({ counted: "camera", done: 3, target: 10, camera: { done: 3 } });
   });
 
   it("the camera's last rep, judged only as the set ends, is the set's", () => {
-    const run = play([squat], [[2, { kind: "way", way: "camera" }], ...counts(5, 3), [20, { kind: "cameraDone", end: end(4) }]]);
+    const run = play([squat], [[2, { kind: "way", way: "camera" }], ...counts(5, 3), [20, { kind: "cameraDone", of: NOW, end: end(4) }]]);
     expect(run.done[0]).toMatchObject({ done: 4, camera: { done: 4 } });
   });
 
@@ -162,7 +167,7 @@ describe("a set the camera counts", () => {
     ["more scores than reps the camera counted: none kept, never a score the save refuses", (s) => ({ ...s, repScores: [...s.repScores, 100] }), 10, null],
     ["an exercise with no form rules: counted by the camera, with no form score", () => null, 10, null],
   ])("%s", (_, change, reps, want) => {
-    const run = play([squat], [[2, { kind: "way", way: "camera" }], ...counts(5, reps), [40, { kind: "cameraDone", end: end(reps, change(judged(Array.from({ length: reps }, () => 80)))) }]]);
+    const run = play([squat], [[2, { kind: "way", way: "camera" }], ...counts(5, reps), [40, { kind: "cameraDone", of: NOW, end: end(reps, change(judged(Array.from({ length: reps }, () => 80)))) }]]);
     const set = saved(run)[0];
     expect(set?.counted).toBe("camera");
     expect(score(set)).toBe(want);
@@ -172,19 +177,80 @@ describe("a set the camera counts", () => {
     // Ten sets of 1,000 reps: 10,000 scores, every one a save takes; then one set more.
     const big: RunExercise = { ...squat, sets: Array.from({ length: 10 }, () => ({ target: 1000, weightGrams: null, restSeconds: null })) };
     const presses: [number, Press][] = [[1, { kind: "way", way: "camera" }]];
-    for (let i = 0; i < 10; i++) presses.push([2 + i * 2, { kind: "camera", reps: 1000, heldMs: 0 }], [3 + i * 2, { kind: "cameraDone", end: end(1000) }]);
-    presses.push([30, { kind: "way", way: "camera" }], [31, { kind: "camera", reps: 1000, heldMs: 0 }], [32, { kind: "cameraDone", end: end(1000) }]);
+    for (let i = 0; i < 10; i++) presses.push([2 + i * 2, { kind: "camera", of: NOW, reps: 1000, heldMs: 0 }], [3 + i * 2, { kind: "cameraDone", of: NOW, end: end(1000) }]);
+    presses.push([30, { kind: "way", way: "camera" }], [31, { kind: "camera", of: NOW, reps: 1000, heldMs: 0 }], [32, { kind: "cameraDone", of: NOW, end: end(1000) }]);
     const all = saved(play([big, { ...squat, sets: sets(1, 1000, null) }], presses));
     expect(all.map((s) => s.counted)).toEqual(Array.from({ length: 11 }, () => "camera"));
     expect(all.map((s) => s.camera?.summary === null)).toEqual([...Array.from({ length: 10 }, () => false), true]);
   });
 });
 
+describe("what the camera says is one set's alone (round one, H1)", () => {
+  // THE WORST THING AGAIN: with no rest between two sets, the next set is the camera's at once. An end, a leave or a count of
+  // the set just ended, still on its way, must not become the next set's: it would save a set no camera watched, with the
+  // set before's reps and form score.
+  const after = (run: WorkoutRun, p: Press, at: number): WorkoutRun => {
+    const out = press(run, p, T0 + at * 1000);
+    if (out.kind === "gone") throw new Error("gone");
+    return out.run;
+  };
+  it.each<[string, number | null]>([
+    ["no rest (0)", 0],
+    ["no rest set", null],
+    ["a minute's rest", 60],
+  ])("%s: an end, a leave and a count of the set just ended change nothing", (_, rest) => {
+    const two: RunExercise = { ...squat, sets: sets(2, 3, rest) };
+    const first: [number, Press][] = [[2, { kind: "way", way: "camera" }], ...counts(5, 3)];
+    const of = cameraSetOf(play([two], first)) ?? "";
+    const ended = play([two], [...first, [12, { kind: "cameraDone", of: NOW, end: end(3) }]]);
+    const untouched = after(ended, { kind: "tick" }, 12.05);
+    for (const late of [
+      { kind: "cameraDone", of, end: end(3) },
+      { kind: "leave", of, why: "chosen", end: end(3) },
+      { kind: "leave", of, why: "camera_stopped", end: end(3) },
+      { kind: "camera", of, reps: 3, heldMs: 0 },
+    ] satisfies Press[]) {
+      expect(after(ended, late, 12.05)).toEqual(untouched);
+    }
+    expect([untouched.done.length, untouched.count, untouched.cam?.done ?? 0, untouched.cam?.summary ?? null]).toEqual([1, 0, 0, null]);
+    // The whole workout as saved: set 2 is its own, never set 1's again.
+    const all = saved(after(after(ended, { kind: "cameraDone", of, end: end(3) }, 12.05), { kind: "tick" }, 13));
+    expect(all).toHaveLength(1);
+  });
+
+  it("a count from before Reset set is not the set's after it", () => {
+    const counted: [number, Press][] = [[2, { kind: "way", way: "camera" }], ...counts(5, 4)];
+    const of = cameraSetOf(play([squat], counted)) ?? "";
+    const run = play([squat], [...counted, [20, { kind: "reset" }], [21, { kind: "camera", of, reps: 5, heldMs: 0 }], [22, { kind: "cameraDone", of, end: end(5) }]]);
+    expect([run.phase, run.count, run.cam?.done, run.done.length]).toEqual(["set", 0, 0, 0]);
+  });
+
+  it("a message naming no set, or a set that never was, is nobody's", () => {
+    const run = play([squat], [[2, { kind: "way", way: "camera" }], [5, { kind: "camera", of: "", reps: 9, heldMs: 0 }], [6, { kind: "cameraDone", of: "7/123", end: end(9) }]]);
+    expect([run.phase, run.count, run.done.length]).toEqual(["set", 0, 0]);
+  });
+});
+
+describe("ended while paused, the workout stays paused (round one, L2)", () => {
+  it("a camera set ended by its box's Set done while paused: its rest waits, paused", () => {
+    const run = play([squat], [[2, { kind: "way", way: "camera" }], ...counts(5, 3), [15, { kind: "pause" }], [40, { kind: "cameraDone", of: NOW, end: end(3) }], [70, { kind: "tick" }]]);
+    expect([run.phase, run.paused, run.done[0]?.done, run.done[0]?.durationMs]).toEqual(["rest", true, 3, 13_000]);
+  });
+  it("a target lowered to the count while paused: the same", () => {
+    const run = play([{ ...squat, sets: sets(2, 4) }], [[2, { kind: "way", way: "camera" }], ...counts(5, 3), [15, { kind: "pause" }], [16, { kind: "target", by: -1 }]]);
+    expect([run.phase, run.paused, cameraReached(run)]).toEqual(["set", true, true]);
+  });
+  it("a set followed, ended while paused: the same", () => {
+    const run = play([squat], [[2, { kind: "way", way: "camera" }], [10, { kind: "follow" }], [30, { kind: "pause" }], [50, { kind: "followed", done: 6 }]]);
+    expect([run.phase, run.paused, run.done[0]?.counted, run.done[0]?.done]).toEqual(["rest", true, "hand", 6]);
+  });
+});
+
 describe("leaving the camera in a set", () => {
   it.each<["chosen" | "camera_stopped"]>([["chosen"], ["camera_stopped"]])("%s: the rest by hand, kept as the camera's set with what it had judged", (why) => {
-    const left = play([squat], [[2, { kind: "way", way: "camera" }], ...counts(5, 4), [20, { kind: "leave", why, end: end(5, judged([90, 80, 70, 60, 50])) }], ...counts(21, 3, 1, 6)]);
+    const left = play([squat], [[2, { kind: "way", way: "camera" }], ...counts(5, 4), [20, { kind: "leave", of: NOW, why, end: end(5, judged([90, 80, 70, 60, 50])) }], ...counts(21, 3, 1, 6)]);
     expect([tracking(left), left.count, left.cam?.done, left.cam?.left]).toEqual([false, 5, 5, why]);
-    const run = play([squat], [[2, { kind: "way", way: "camera" }], ...counts(5, 4), [20, { kind: "leave", why, end: end(5, judged([90, 80, 70, 60, 50])) }], [25, { kind: "count", by: 1 }], [30, { kind: "main" }]]);
+    const run = play([squat], [[2, { kind: "way", way: "camera" }], ...counts(5, 4), [20, { kind: "leave", of: NOW, why, end: end(5, judged([90, 80, 70, 60, 50])) }], [25, { kind: "count", by: 1 }], [30, { kind: "main" }]]);
     const set = saved(run)[0];
     expect(set).toMatchObject({ counted: "camera", done: 6, camera: { done: 5, left: why } });
     expect(score(set)).toBe(70);
@@ -193,7 +259,7 @@ describe("leaving the camera in a set", () => {
   });
 
   it("a hold left goes on as the workout's own timer, from the time the camera saw it held", () => {
-    const run = play([hold], [[2, { kind: "way", way: "camera" }], [10, { kind: "camera", reps: 0, heldMs: 8000 }], [30, { kind: "leave", why: "chosen", end: end(0, null, 8000) }], [41, { kind: "tick" }], [43, { kind: "tick" }]]);
+    const run = play([hold], [[2, { kind: "way", way: "camera" }], [10, { kind: "camera", of: NOW, reps: 0, heldMs: 8000 }], [30, { kind: "leave", of: NOW, why: "chosen", end: end(0, null, 8000) }], [41, { kind: "tick" }], [43, { kind: "tick" }]]);
     const set = saved(run)[0];
     expect(set).toMatchObject({ counted: "camera", measuredIn: "time", done: 20, camera: { done: 8, left: "chosen", summary: null } });
   });
@@ -204,7 +270,7 @@ describe("leaving the camera in a set", () => {
   });
 
   it("a set already left to the person is not taken back by the camera", () => {
-    const run = play([squat], [[2, { kind: "way", way: "camera" }], [10, { kind: "leave", why: "camera_stopped", end: end(0, null) }], [12, { kind: "way", way: "camera" }]]);
+    const run = play([squat], [[2, { kind: "way", way: "camera" }], [10, { kind: "leave", of: NOW, why: "camera_stopped", end: end(0, null) }], [12, { kind: "way", way: "camera" }]]);
     expect([tracking(run), run.cam?.left]).toEqual([false, "camera_stopped"]);
   });
 
@@ -217,7 +283,7 @@ describe("leaving the camera in a set", () => {
     expect([next.phase, next.set, following(next), tracking(next), next.cam, next.count]).toEqual(["set", 1, true, false, undefined, 0]);
     expect(saved(play([squat], [...followed, [111, { kind: "tick" }], [140, { kind: "followed", done: 8 }]])).map((x) => [x.counted, x.done, x.camera])).toEqual([["hand", 9, undefined], ["hand", 8, undefined]]);
     // Camera off, tap to turn on: that set and the ones after it are the camera's.
-    const back = play([squat], [...followed, [111, { kind: "tick" }], [115, { kind: "way", way: "camera" }], ...counts(120, 10), [160, { kind: "cameraDone", end: end(10) }], [221, { kind: "tick" }]]);
+    const back = play([squat], [...followed, [111, { kind: "tick" }], [115, { kind: "way", way: "camera" }], ...counts(120, 10), [160, { kind: "cameraDone", of: NOW, end: end(10) }], [221, { kind: "tick" }]]);
     expect([back.set, tracking(back), following(back)]).toEqual([2, true, false]);
     // The next exercise is asked about afresh, whatever the last one did.
     const other = play([{ ...squat, sets: sets(1, 10, 0) }, squat], followed);
@@ -241,9 +307,9 @@ describe("a hold the camera times", () => {
   it("its time runs only while the camera sees it held, and it ends at its target with the camera's seconds", () => {
     const waiting = play([hold], [[2, { kind: "way", way: "camera" }], [60, { kind: "tick" }]]);
     expect([waiting.phase, endsAt(waiting), waiting.done.length]).toEqual(["set", null, 0]);
-    const run = play([hold], [[2, { kind: "way", way: "camera" }], [15, { kind: "camera", reps: 0, heldMs: 12_000 }], [30, { kind: "camera", reps: 0, heldMs: 20_000 }]]);
+    const run = play([hold], [[2, { kind: "way", way: "camera" }], [15, { kind: "camera", of: NOW, reps: 0, heldMs: 12_000 }], [30, { kind: "camera", of: NOW, reps: 0, heldMs: 20_000 }]]);
     expect(cameraReached(run)).toBe(true);
-    const done = play([hold], [[2, { kind: "way", way: "camera" }], [15, { kind: "camera", reps: 0, heldMs: 12_000 }], [30, { kind: "camera", reps: 0, heldMs: 20_000 }], [30, { kind: "cameraDone", end: end(0, null, 20_400) }]]);
+    const done = play([hold], [[2, { kind: "way", way: "camera" }], [15, { kind: "camera", of: NOW, reps: 0, heldMs: 12_000 }], [30, { kind: "camera", of: NOW, reps: 0, heldMs: 20_000 }], [30, { kind: "cameraDone", of: NOW, end: end(0, null, 20_400) }]]);
     expect(saved(done)[0]).toMatchObject({ counted: "camera", done: 20, durationMs: 28_000, camera: { done: 20, summary: null } });
   });
 });

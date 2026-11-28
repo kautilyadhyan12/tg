@@ -2,7 +2,7 @@ import { useIsFocused } from "@react-navigation/native";
 import { RUN_SETS_MOST, WORKOUT_SAVE_LIMITS, type PhoneLibraryEntry, type RunExercise } from "@app/shared";
 import { useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
-import { cameraFor } from "../../camera/cameraExercises";
+import { cameraHere } from "../../camera/cameraExercises";
 import { PoseCameraView } from "../../camera/poseCameraNative";
 import { Button } from "../../look/Button";
 import { Badge, Card } from "../../look/Card";
@@ -67,7 +67,7 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
     const plan = planOf(item, entry);
     if (entry === null || plan === null) return [];
     // The camera counts it on this phone (64b-ii): the workout asks, as it starts, how it is counted.
-    const camera = PoseCameraView !== null && cameraFor(entry.id, plan.measuredIn) !== null;
+    const camera = cameraHere(PoseCameraView !== null, entry.id, plan.measuredIn) !== null;
     return [{ exercise: entry.id, name: entry.text.en.name, kind: entry.kind, measuredIn: plan.measuredIn, barbell: entry.equipment.includes("barbell"), sets: plan.sets.slice(0, RUN_SETS_MOST), ...(camera ? { camera: true as const } : {}) }];
   });
   const setCount = toDo.reduce((n, e) => n + e.sets.length, 0);

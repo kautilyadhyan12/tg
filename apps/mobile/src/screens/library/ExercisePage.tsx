@@ -11,6 +11,7 @@ import { WholePictureTop } from "../../look/WholePictureTop";
 import { Sheet } from "../../look/Sheet";
 import { fonts, Txt } from "../../look/Txt";
 import { DEEP_UNDER, litMuscles, sideFor, type Sex, type Side } from "../../library/figure";
+import { PoseCameraView } from "../../camera/poseCameraNative";
 import { countedBy } from "../../library/filters";
 import { exercisePicture } from "../../library/pictures";
 import { weightWords, type Units } from "../../library/records";
@@ -71,7 +72,7 @@ export function ExercisePage({
   const [weighing, setWeighing] = useState(false);
   const mine = useMyWorkout();
   const en = entry.text.en;
-  const countedWay = countedBy(entry);
+  const countedWay = countedBy(entry, PoseCameraView !== null);
   const counted = COUNTED_WORDS[countedWay];
 
   // Its own picture (62a), once it has come: shown whole, the name under it. Until then, and for an exercise with none,
