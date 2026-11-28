@@ -905,7 +905,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 63b. [x] **Find exercises** — merged 2026-11-20 (PR #599).
     - 63c. [x] **Your records and Add to workout on the page** — merged 2026-11-20 (PR #605).
     - 63d. [ ] **Goals' exercise picker on the Library's list** (split from 63c, not built there; when, Kd's call): names and "measured in reps" from the Library, the goal check on the server reading the same list.
-    - 63e. [ ] **A plus on each exercise's card** (Kd, 2026-11-28, `rulings/2026-11-28-64b-ii.md`; next in this folder after 64b-ii): one press adds it to My Workout, the plus a tick, the count up; a press on the tick takes it out; the page keeps Add to workout. Drawn for Kd first.
+    - 63e. [ ] **A plus on each exercise's card, and Start on its page** (Kd, 2026-11-28, `rulings/2026-11-28-64b-ii.md`; one job, next in this folder after 64b-ii): the plus adds it to My Workout in one press, a tick then, the count up, a press on the tick takes it out; Start beside Add to workout does that one exercise at once, its usual sets, on the workout's screen, the camera asked where it counts it, saved as any workout, My Workout untouched. Drawn for Kd first.
 64. **Build a workout, do it, and after it** (Stage 1's 6c; §13.6, §11.8's steps).
     - 64a. **By hand and by timer** (after 61 and 63). Split 2026-11-20 by its terminal in six, each a terminal of its own.
       - 64a-i. [x] **Set up your workout** — merged 2026-11-21 (PR #610).
@@ -918,8 +918,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 64b. **With the camera** (split 2026-11-28 by its terminal in two, the server first; `handoff/2026-11-28-64b-i.md` keeps its line as first written):
       - 64b-i. [x] **The server keeps a set counted by the camera** — merged 2026-11-28 (PR #671).
       - 64b-ii. [ ] **Camera or Count myself in the workout**, picked every time, its look drawn for Kd first.
-      - 64b-ii-b. [ ] **The form score after the workout and in History** (split from 64b-ii; after 63e and 64c, Kd 2026-11-28): drawn for Kd first.
-    - 64c. [ ] **Start an exercise from its own page** (Kd, 2026-11-28; after 63e, before 64b-ii-b): Start beside Add to workout does that one exercise at once, its usual sets, on the workout's screen, the camera asked where it counts it; saved as any workout; My Workout untouched. Drawn for Kd first.
+      - 64b-ii-b. [ ] **The form score after the workout and in History** (split from 64b-ii; after 63e, Kd 2026-11-28): drawn for Kd first.
 65. [ ] **Each exercise's Library page**, towards about 200 (§13.2; alongside, from 60): written and checked, never copied across from the old text; Kd's list of names. All camera rules are exercise folder 1's job 54.
 
 **The plan of 2026-09-22 and its items, kept as first written. Where they differ from the lists above, the lists win.**
