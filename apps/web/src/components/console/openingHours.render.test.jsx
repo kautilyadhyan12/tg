@@ -54,12 +54,10 @@ const hours = (over = {}) => ({
 
 const answer = (over = {}) => ({ data: { hours: hours(over) } });
 
-/** Open the section — everything below the heading is UNMOUNTED while it is
- *  shut (`ConsoleSection`'s own design), so a test that skipped this would be
- *  asserting against a closed accordion and would pass for the wrong reason. */
+/** The section, drawn. Since V11-a Settings shows one section at a time, always open, so
+ *  this waits for its heading rather than pressing it. */
 const openSection = async () => {
-  const heading = await screen.findByRole('button', { name: /When we're open/i });
-  fireEvent.click(heading);
+  await screen.findByRole('heading', { name: "When we're open" });
 };
 
 /** UNFOLD ONE DAY. Since Kd's 2026-09-01 ruling every weekday starts folded
@@ -111,10 +109,10 @@ describe('the three modes are three different screens', () => {
     orgService.getHours.mockResolvedValue(answer({ mode: 'unset' }));
     render(<OpeningHoursPanel org={ORG} privileges={OWNER} />);
 
-    // The SUMMARY is on the closed heading, which is where an owner reads it
-    // first — so this assertion is made before opening anything.
+    // The SUMMARY is under the heading, which is where an owner reads it first. Nothing
+    // about the week says Closed; only Closed on a date, below it, uses the word.
     expect(await screen.findByText(/haven't said when your gym is open/i)).toBeTruthy();
-    expect(screen.queryByText(/closed/i)).toBeNull();
+    expect(screen.queryAllByText(/closed/i).filter((el) => el.closest('.c-set-part') === null)).toEqual([]);
 
     await openSection();
     // And inside, the week is not drawn at all: seven "Closed" rows for a gym
@@ -716,7 +714,7 @@ describe('closing a date', () => {
     });
     // The owner's own list reads like a date too (Low-3), and in the same shape
     // `formatJoinedAt` uses one panel over.
-    expect(await screen.findByText('Sun 20 Sep 2026')).toBeTruthy();
+    expect(await screen.findByText(/^Closed Sun 20 Sep 2026/)).toBeTruthy();
     expect(screen.queryByText(/2026-09-20/)).toBeNull();
   });
 
@@ -769,5 +767,38 @@ describe('closing a date', () => {
       expect(orgService.removeClosure).toHaveBeenCalledWith(ORG.id, '2026-09-20');
     });
     expect(await screen.findByText('No dates coming up.')).toBeTruthy();
+  });
+});
+
+// Kd, 2026-11-29: every list at the biggest size the app allows. The server sends every closed
+// date a year ahead, one a day: 366 at most.
+describe('Closed on a date at its biggest', () => {
+  const year = Array.from({ length: 366 }, (_, i) => {
+    const d = new Date(Date.UTC(2026, 10, 30 + i));
+    return { day: d.toISOString().slice(0, 10), note: i === 0 ? 'Thanksgiving' : null };
+  });
+
+  it('lists the next 5 and says how many there are; View all lists every one in its box, and folds again', async () => {
+    orgService.getHours.mockResolvedValue(answer({ mode: 'open_24h', closures: year }));
+    render(<OpeningHoursPanel org={ORG} privileges={OWNER} />);
+    await openSection();
+    const list = await screen.findByTestId('closures');
+    expect(within(list).getAllByRole('listitem')).toHaveLength(5);
+    expect(screen.getByText('Showing the next 5 of 366 dates.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'View all 366 dates' }));
+    expect(within(list).getAllByRole('listitem')).toHaveLength(366);
+    expect(list.classList.contains('c-set-closures-all')).toBe(true);
+    expect(screen.queryByText(/^Showing the next/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show the next 5' }));
+    expect(within(list).getAllByRole('listitem')).toHaveLength(5);
+  });
+
+  it('five or fewer: every one, with no line and no View all', async () => {
+    orgService.getHours.mockResolvedValue(answer({ mode: 'open_24h', closures: year.slice(0, 5) }));
+    render(<OpeningHoursPanel org={ORG} privileges={OWNER} />);
+    await openSection();
+    expect(within(await screen.findByTestId('closures')).getAllByRole('listitem')).toHaveLength(5);
+    expect(screen.queryByText(/^Showing the next/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^View all/ })).toBeNull();
   });
 });

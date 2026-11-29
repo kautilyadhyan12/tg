@@ -108,7 +108,8 @@ export default function TimePick({ label, kind, value, clockFormat, onChange, di
   const box = (width) => (newLook ? 'c-input c-num' : `${width} rounded-lg px-2 py-1.5 text-sm`);
   const skin = (width, dim) =>
     newLook
-      ? { width: width === 'w-20' ? 88 : 72, padding: '0 8px', opacity: dim ? 0.5 : 1 }
+      ? // A page may narrow the boxes on the smallest phones (`--tp-num`, `--tp-ampm`; Settings at 280 px).
+        { width: width === 'w-20' ? 'var(--tp-ampm, 88px)' : 'var(--tp-num, 72px)', padding: '0 8px', opacity: dim ? 0.5 : 1 }
       : { ...inputStyle, opacity: dim ? 0.5 : 1 };
 
   return (

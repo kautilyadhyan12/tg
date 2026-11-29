@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSettingsUnsaved } from './settingsSectionState';
 import PlaceLink from './PlaceLink';
 import { Loader2 } from 'lucide-react';
 import { orgService, errorText } from '../../api/orgsApi';
@@ -51,6 +52,9 @@ export default function AgreementBookingsPart({ gymId, readOnly, membersTo, vers
       cancelled = true;
     };
   }, [fetchChoice, version]);
+
+  // Inside Settings, a choice here not saved marks Membership agreements Not saved (V11-a).
+  useSettingsUnsaved('bookings', data !== null && draft !== null && draft !== data.rule);
 
   if (loadError !== null) {
     return (

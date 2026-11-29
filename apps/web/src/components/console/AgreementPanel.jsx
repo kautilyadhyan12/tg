@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, Loader2, Plus } from 'lucide-react';
-import { MAIN_AGREEMENT_NAME, WAIVER_MAX_CHARS } from '@app/shared';
+import { MAIN_AGREEMENT_NAME, WAIVER_MAX_CHARS, cleanWaiverText } from '@app/shared';
 import { orgService, errorText } from '../../api/orgsApi';
 import { readOnlyNote } from '../../pages/console/billingView';
 import {
@@ -137,7 +137,13 @@ export default function AgreementPanel({ org, readOnly, startOpen = false, openA
   const stopWords = data === null ? null : agreementStopWords(data);
 
   return (
-    <ConsoleSection title="Membership agreements" summary={agreementSummary(data)} forceOpen={loadError !== null} defaultOpen={startOpen}>
+    <ConsoleSection
+      title="Membership agreements"
+      summary={agreementSummary(data)}
+      forceOpen={loadError !== null}
+      defaultOpen={startOpen}
+      unsaved={data !== null && cleanWaiverText(draft) !== cleanWaiverText(data.agreement?.text ?? '')}
+    >
       <p className="text-sm m-0 mb-3" style={labelStyle}>
         {AGREEMENTS_ABOUT}
       </p>

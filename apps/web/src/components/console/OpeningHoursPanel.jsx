@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { orgWords } from '@app/shared';
-import { ChevronDown, Copy, Loader2, Plus, X } from 'lucide-react';
-import { ConsoleFailed, ConsoleSection } from './ConsoleStates';
+import { ChevronDown, Copy, Loader2, Plus } from 'lucide-react';
+import { ConsoleFailed } from './ConsoleStates';
+import { SettingsCard } from './SettingsSection';
+import { useSettingsState } from './settingsSectionState';
 // `_ _ : _ _`, shared with the Classes screen since 17b-i — see its own header.
 import TimePick from './TimePick';
 import {
@@ -20,6 +22,7 @@ import {
 } from '../../pages/console/hoursView';
 import { canManageOrg } from '../../pages/console/gymDetailsView';
 import { readOnlyNote } from '../../pages/console/billingView';
+import { CLOSURES_SHOWN, closuresShown, hoursLine } from '../../pages/console/settingsView';
 import { refreshConsoleOrgsAfterChange } from '../../pages/console/consoleOrgs';
 import { orgService, errorText } from '../../api/orgsApi';
 
@@ -46,15 +49,9 @@ import { orgService, errorText } from '../../api/orgsApi';
 // (:16095's Critical/High). Hiding is not the enforcement; the server refuses
 // every request either way (R3.3).
 
-const inputStyle = {
-  background: '#0A0908',
-  border: '1px solid rgba(255,255,255,0.10)',
-  color: '#fff',
-};
-
-
-// `startOpen`: the page was opened by a link to this section (Overview's Start here list).
-export default function OpeningHoursPanel({ org, privileges, readOnly = false, startOpen = false }) {
+// Settings shows one section at a time, always open, so it takes no `startOpen`: a link to this
+// section (Overview's Start here list) opens Settings on it.
+export default function OpeningHoursPanel({ org, privileges, readOnly = false }) {
   const allowed = canManageOrg(privileges);
   const gymId = org?.id;
   // The words this panel speaks (roadmap 2b).
@@ -91,6 +88,8 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false, s
    *  day's times — the point was a shorter screen, not a hidden one. */
   const [openDays, setOpenDays] = useState(() => new Set());
   const [clockSaving, setClockSaving] = useState(false);
+  // Closed on a date lists the next few; View all lists every one, in a box that scrolls.
+  const [allClosures, setAllClosures] = useState(false);
 
   /** ONE FETCH, TWO CALLERS — the mount effect and the retry button. Written
    *  once rather than twice because the two differ only in cancellation, and a second
@@ -153,6 +152,8 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false, s
   const request = draft === null ? null : hoursRequest(draft);
   const touched = draft !== null && lastSeen !== null && !sameHoursDraft(draft, lastSeen);
   const canSave = allowed && !readOnly && !saving && request !== null && problem === null && touched;
+  // The side list's line; a failed read is marked there, so it is seen while another section shows.
+  useSettingsState({ line: hoursLine(hours, loading), attention: loadError !== null, unsaved: touched || closureDay !== '' || closureNote.trim() !== '' });
 
   const edit = (next) => {
     setDraft(next);
@@ -343,193 +344,109 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false, s
 
   const controlsOff = !allowed || readOnly || saving;
 
+  const closures = closuresShown(hours?.closures, allClosures);
+  const closureCount = (hours?.closures ?? []).length;
+
   return (
-    <ConsoleSection
-      title="When we're open"
-      summary={loading || loadError !== null ? 'Your opening times.' : hoursSummary(hours, org?.orgType)}
-      /* FORCED OPEN ON A FAILED READ. This
-         panel fetches, so it has a failure that can arrive while the section is
-         shut, and a heading that says nothing about it is a failure nobody
-         sees. */
-      forceOpen={loadError !== null}
-      defaultOpen={startOpen}
-    >
-      <div className="flex flex-col gap-5">
-        {readOnly ? (
-          <p className="text-xs" style={{ color: 'rgba(255,255,255,0.45)' }}>
-            {readOnlyNote(org?.orgType)}
-          </p>
-        ) : null}
+    <SettingsCard title="When we're open" sub={loading || loadError !== null ? 'Your opening times.' : hoursSummary(hours, org?.orgType)}>
+      <div className="c-stack" style={{ gap: 28 }}>
+        {readOnly ? <p className="c-s14 c-t2">{readOnlyNote(org?.orgType)}</p> : null}
 
         {loading ? (
-          <p className="text-sm flex items-center gap-2" style={{ color: 'rgba(255,255,255,0.55)' }}>
-            <Loader2 className="w-4 h-4 animate-spin" />
+          <p className="c-s14 c-t2 flex items-center gap-2">
+            <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />
             Loading your opening times…
           </p>
         ) : loadError !== null ? (
-          <ConsoleFailed message={loadError} onRetry={retry} />
+          <ConsoleFailed message={loadError} onRetry={retry} newLook />
         ) : (
           <>
-            <form onSubmit={save} className="flex flex-col gap-5">
-              {/* THE CLOCK THIS GYM READS ITS OWN HOURS ON — Kd, 2026-09-01:
-                  *"for time both format shpuld be ther gym can choose format
-                  like it will be 4 or 16"*.
-
-                  **IT SAVES ON ITS OWN, outside the form below**, and is a
-                  `PATCH` on the gym rather than part of `PUT /hours` — a gym
-                  that has never set hours cannot send that request at all, and
-                  that gym is exactly the one about to type its first timetable.
-                  So the clock has to be pickable first.
-
-                  It changes every screen this gym owns, its MEMBERS' cards
-                  included: one gym, one clock, or the two disagree about the
-                  same Monday. */}
-              <fieldset className="flex flex-col gap-2">
-                <legend className="text-sm font-medium" style={{ color: 'rgba(255,255,255,0.75)' }}>
-                  Which clock do you use?
-                </legend>
-                <div className="flex flex-wrap gap-4">
-                  <label className="flex items-center gap-2 text-sm" style={{ color: '#fff' }}>
-                    <input
-                      type="radio"
-                      name="clock-format"
-                      checked={clockFormat === '12h'}
-                      onChange={() => void changeClock('12h')}
-                      disabled={!allowed || readOnly || clockSaving}
-                    />
-                    12-hour
-                  </label>
-                  <label className="flex items-center gap-2 text-sm" style={{ color: '#fff' }}>
-                    <input
-                      type="radio"
-                      name="clock-format"
-                      checked={clockFormat === '24h'}
-                      onChange={() => void changeClock('24h')}
-                      disabled={!allowed || readOnly || clockSaving}
-                    />
-                    24-hour
-                  </label>
+            <form onSubmit={save} className="c-stack" style={{ gap: 20 }}>
+              {/* THE CLOCK THIS GYM READS ITS OWN HOURS ON (Kd, 2026-09-01). It saves on its
+                  own, outside the form below, as a PATCH on the gym: a gym that has never set
+                  hours cannot send PUT /hours, and that gym is exactly the one about to type its
+                  first timetable. It changes every screen this gym owns, its members' too. */}
+              <fieldset className="c-field">
+                {/* "Time format", the word calendars and gym software use for it (Kd asked, 2026-11-29). */}
+                <legend className="c-label">Time format</legend>
+                <span className="c-hint">How times are shown to you and to your {words.people}.</span>
+                <div className="c-set-radios">
+                  {[
+                    ['12h', '12-hour'],
+                    ['24h', '24-hour'],
+                  ].map(([value, label]) => (
+                    <label key={value} className={`c-choice c-set-radio${clockFormat === value ? ' c-choice-on' : ''}`}>
+                      <input
+                        type="radio"
+                        name="clock-format"
+                        checked={clockFormat === value}
+                        onChange={() => void changeClock(value)}
+                        disabled={!allowed || readOnly || clockSaving}
+                      />
+                      <span className="c-s15 c-w6">{label}</span>
+                    </label>
+                  ))}
                 </div>
-                <p className="text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>
-                  This is how times are shown to you and to your {words.people}.
-                </p>
               </fieldset>
 
-              {/* THE THREE STATES, AND `unset` IS SHOWN AS A SENTENCE RATHER
-                  THAN OFFERED AS A CHOICE. A gym that has answered cannot
-                  un-answer — the server's union does not admit `unset` — so a
-                  third radio here would be a control whose every save is
-                  refused. The sentence below appears only while `unset` is the
-                  gym's current state, so an owner can still see where they
-                  are. */}
-              <fieldset className="flex flex-col gap-2">
-                <legend className="text-sm font-medium" style={{ color: 'rgba(255,255,255,0.75)' }}>
-                  When is your {words.it} open?
-                </legend>
+              {/* THE THREE STATES, AND `unset` IS SHOWN AS A SENTENCE RATHER THAN OFFERED AS A
+                  CHOICE: a gym that has answered cannot un-answer (the server's union does not
+                  admit `unset`), so a third choice would be one whose every save is refused. */}
+              <fieldset className="c-field">
+                <legend className="c-label">When is your {words.it} open?</legend>
                 {draft?.mode === 'unset' ? (
-                  <p className="text-xs" style={{ color: 'rgba(255,255,255,0.45)' }}>
-                    You haven&apos;t said yet. Until you do, your {words.people} aren&apos;t shown
-                    anything about your opening times.
-                  </p>
+                  <span className="c-hint">
+                    You haven&apos;t said yet. Until you do, your {words.people} aren&apos;t shown anything about your opening times.
+                  </span>
                 ) : null}
-                <label className="flex items-center gap-2 text-sm" style={{ color: '#fff' }}>
-                  <input
-                    type="radio"
-                    name="hours-mode"
-                    checked={draft?.mode === 'open_24h'}
-                    onChange={() => setMode('open_24h')}
-                    disabled={controlsOff}
-                  />
-                  Open 24 hours
-                </label>
-                <label className="flex items-center gap-2 text-sm" style={{ color: '#fff' }}>
-                  <input
-                    type="radio"
-                    name="hours-mode"
-                    checked={draft?.mode === 'scheduled'}
-                    onChange={() => setMode('scheduled')}
-                    disabled={controlsOff}
-                  />
-                  Set opening times
-                </label>
+                <div className="c-set-radios">
+                  {[
+                    ['open_24h', 'Open 24 hours'],
+                    ['scheduled', 'Set opening times'],
+                  ].map(([value, label]) => (
+                    <label key={value} className={`c-choice c-set-radio${draft?.mode === value ? ' c-choice-on' : ''}`}>
+                      <input type="radio" name="hours-mode" checked={draft?.mode === value} onChange={() => setMode(value)} disabled={controlsOff} />
+                      <span className="c-s15 c-w6">{label}</span>
+                    </label>
+                  ))}
+                </div>
               </fieldset>
 
               {draft?.mode === 'scheduled' ? (
-                <div className="flex flex-col gap-2">
-                  {/* SAID ONCE, HERE, INSTEAD OF EVERY EMPTY ROW CLAIMING IT.
-                      Kd: *"if time is not chosen then beside day why closed is
-                      showing?"* — a day nobody has filled in is not a day the gym
-                      has said it is shut, and a row asserting that while somebody
-                      is still typing is the screen answering for them. The rule
-                      is true and belongs above the list, not on each line. */}
-                  <p className="text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>
-                    A day with no times is a day you are closed.
-                  </p>
+                <div className="c-stack" style={{ gap: 8 }}>
+                  {/* SAID ONCE, HERE, INSTEAD OF EVERY EMPTY ROW CLAIMING IT (Kd: "if time is
+                      not chosen then beside day why closed is showing?"). */}
+                  <p className="c-s14 c-t2">A day with no times is a day you are closed.</p>
                   {WEEKDAYS.map((weekday) => {
                     const day = draft.days.find((d) => d.weekday === weekday.iso);
                     const sessions = day?.sessions ?? [];
+                    // Each day folds on its own; opening one never shuts another (Kd, 2026-09-01).
                     const isOpen = openDays.has(weekday.iso);
                     return (
-                      <div
-                        key={weekday.iso}
-                        className="rounded-xl"
-                        style={{ background: 'rgba(255,255,255,0.03)' }}
-                      >
-                        {/* THE FOLDED ROW STILL SAYS WHAT THE DAY IS, which is
-                            what makes folding an honest default: the point was a
-                            shorter screen, not a hidden one, so a gym reads its
-                            whole week here without opening anything. */}
-                        <button
-                          type="button"
-                          onClick={() => toggleDay(weekday.iso)}
-                          aria-expanded={isOpen}
-                          className="w-full text-left flex items-center justify-between gap-3 p-3"
-                        >
-                          <span className="text-sm font-medium" style={{ color: '#fff' }}>
-                            {weekday.label}
-                          </span>
+                      <div key={weekday.iso} className="c-set-day">
+                        {/* THE FOLDED ROW STILL SAYS WHAT THE DAY IS: the point was a shorter
+                            screen, not a hidden one. */}
+                        <button type="button" onClick={() => toggleDay(weekday.iso)} aria-expanded={isOpen} className="c-set-day-h">
+                          <span className="c-s15 c-w6 c-t1">{weekday.label}</span>
                           <span className="flex items-center gap-2 min-w-0">
-                            <span
-                              className="text-xs truncate"
-                              style={{ color: 'rgba(255,255,255,0.45)' }}
-                            >
-                              {daySummary(sessions, clockFormat)}
-                            </span>
+                            <span className="c-s14 c-t2 c-set-day-sum">{daySummary(sessions, clockFormat)}</span>
                             <ChevronDown
-                              className="w-4 h-4 flex-shrink-0 transition-transform"
-                              style={{
-                                color: 'rgba(255,255,255,0.45)',
-                                transform: isOpen ? 'rotate(180deg)' : 'none',
-                              }}
+                              aria-hidden="true"
+                              className="w-[18px] h-[18px] c-t3 flex-shrink-0 transition-transform"
+                              style={{ transform: isOpen ? 'rotate(180deg)' : 'none' }}
                             />
                           </span>
                         </button>
 
                         {isOpen ? (
-                          <div className="px-3 pb-3">
+                          <div className="c-set-day-b">
                             {sessions.map((session, index) => (
-                              /* **KEYED BY THE ROW'S OWN ID, NEVER BY ITS
-                                 POSITION** — T3 round 1's first Critical/High,
-                                 and the reason is in `mintSessionId`. With
-                                 `key={index}`, deleting a row did not delete a
-                                 row: it handed the next row's data to the
-                                 deleted row's still-mounted boxes, which keep
-                                 their own half-finished state and re-read the
-                                 row only when its stored string changes. Two
-                                 half-finished rows both store `''`, so nothing
-                                 changed, nothing re-read, and the gym saved a
-                                 time nobody picked.
-
-                                 `flex-wrap` on the ROW so a narrow screen breaks
-                                 BETWEEN the two times rather than inside one — the
-                                 halves are `shrink-0` above, so a break can only
-                                 happen where it reads properly. */
-                              <div key={session.id} className="flex flex-wrap items-start gap-2 mb-2">
-                                {/* THE LABEL CARRIES THE SESSION NUMBER, and it
-                                    is not cosmetic: a day can hold many, so
-                                    without it three controls are indistinguishable
-                                    to a screen reader and unaddressable to a
-                                    test. */}
+                              /* KEYED BY THE ROW'S OWN ID, NEVER BY ITS POSITION (T3 round 1):
+                                 with an index, deleting a row handed the next row's data to the
+                                 deleted row's still-mounted boxes. The row wraps between the
+                                 two times, never inside one. */
+                              <div key={session.id} className="c-set-session">
+                                {/* The label carries the session number: a day can hold many. */}
                                 <TimePick
                                   label={`${weekday.label} session ${String(index + 1)} opens`}
                                   kind="opens"
@@ -537,10 +454,9 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false, s
                                   clockFormat={clockFormat}
                                   onChange={(v) => editSession(weekday.iso, session.id, 'opens', v)}
                                   disabled={controlsOff}
+                                  newLook
                                 />
-                                <span className="text-sm py-1.5" style={{ color: 'rgba(255,255,255,0.45)' }}>
-                                  to
-                                </span>
+                                <span className="c-s14 c-t2 h-11 flex items-center">to</span>
                                 <TimePick
                                   label={`${weekday.label} session ${String(index + 1)} closes`}
                                   kind="closes"
@@ -548,48 +464,30 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false, s
                                   clockFormat={clockFormat}
                                   onChange={(v) => editSession(weekday.iso, session.id, 'closes', v)}
                                   disabled={controlsOff}
+                                  newLook
                                 />
                                 <button
                                   type="button"
                                   onClick={() => removeSession(weekday.iso, session.id)}
                                   disabled={controlsOff}
                                   aria-label={`Remove ${weekday.label} session ${String(index + 1)}`}
-                                  className="p-1 mt-1 rounded-lg"
-                                  style={{
-                                    color: 'rgba(255,255,255,0.55)',
-                                    opacity: controlsOff ? 0.5 : 1,
-                                  }}
+                                  className="c-btn c-btn-quiet c-btn-sm"
                                 >
-                                  <X className="w-4 h-4" />
+                                  Remove
                                 </button>
                               </div>
                             ))}
 
-                            <div className="flex flex-wrap items-center gap-4">
-                              <button
-                                type="button"
-                                onClick={() => addSession(weekday.iso)}
-                                disabled={controlsOff}
-                                className="text-xs inline-flex items-center gap-1"
-                                style={{ color: '#FF8A1F', opacity: controlsOff ? 0.5 : 1 }}
-                              >
-                                <Plus className="w-3 h-3" />
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button type="button" onClick={() => addSession(weekday.iso)} disabled={controlsOff} className="c-btn c-btn-s c-btn-sm">
+                                <Plus aria-hidden="true" className="w-4 h-4" />
                                 Add a time
                               </button>
-
-                              {/* ONLY ON A DAY THAT HAS SOMETHING TO COPY. The
-                                  button on an empty day would clear the whole
-                                  week in one click, which is a destructive act
-                                  wearing a convenience's label. */}
+                              {/* ONLY ON A DAY THAT HAS SOMETHING TO COPY: on an empty day it would
+                                  clear the whole week in one press. */}
                               {sessions.length > 0 ? (
-                                <button
-                                  type="button"
-                                  onClick={() => applyToAll(weekday.iso)}
-                                  disabled={controlsOff}
-                                  className="text-xs inline-flex items-center gap-1"
-                                  style={{ color: '#FF8A1F', opacity: controlsOff ? 0.5 : 1 }}
-                                >
-                                  <Copy className="w-3 h-3" />
+                                <button type="button" onClick={() => applyToAll(weekday.iso)} disabled={controlsOff} className="c-btn c-btn-s c-btn-sm">
+                                  <Copy aria-hidden="true" className="w-4 h-4" />
                                   Use these times every day
                                 </button>
                               ) : null}
@@ -602,74 +500,55 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false, s
                 </div>
               ) : null}
 
-              {/* THE PROBLEM IS SHOWN BEFORE SAVE, not after a refusal. Every
-                  sentence here mirrors a rule the SERVER enforces — this is the
-                  courtesy, that is the enforcement (R3.3). */}
+              {/* THE PROBLEM IS SHOWN BEFORE SAVE, not after a refusal. Every sentence mirrors a
+                  rule the server enforces. */}
               {problem !== null ? (
-                <p className="text-sm" style={{ color: '#ef4444' }}>
+                <p className="c-err" role="alert">
                   {problem}
                 </p>
               ) : null}
               {saveError !== null ? (
-                <p className="text-sm" style={{ color: '#ef4444' }}>
+                <p className="c-err" role="alert">
                   {saveError}
                 </p>
               ) : null}
-              {saved ? (
-                <p className="text-sm" style={{ color: 'rgba(255,255,255,0.55)' }}>
-                  Saved.
-                </p>
-              ) : null}
 
-              <div>
-                <button
-                  type="submit"
-                  disabled={!canSave}
-                  className="rounded-xl px-4 py-2.5 text-sm font-semibold inline-flex items-center gap-2"
-                  style={{
-                    background: canSave ? '#FF8A1F' : 'rgba(255,255,255,0.08)',
-                    color: canSave ? '#0A0908' : 'rgba(255,255,255,0.45)',
-                  }}
-                >
-                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+              {/* Save stays at the foot of the window while the week is on it (Kd, 2026-11-29). */}
+              <div className="c-box-foot c-set-foot">
+                <button type="submit" disabled={!canSave} className="c-btn c-btn-p">
+                  {saving ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
                   Save opening times
                 </button>
+                {saved ? (
+                  <span className="c-s14 c-t2" role="status">
+                    Saved.
+                  </span>
+                ) : touched ? (
+                  <span className="c-s14 c-t2">You have changes that aren&apos;t saved.</span>
+                ) : null}
               </div>
             </form>
 
-            {/* ── CLOSED ON A DATE ────────────────────────────────────────────
-                THE DATED OVERRIDE, and it is a DIFFERENT MECHANISM from the week
-                above — the trap Kd named (:26684 §3). "Closed every Sunday" is
-                the weekly pattern (that day simply holds no sessions); "closed
-                on the 25th" is this. A second way to say the recurring one would
-                let a gym's two answers disagree, so there is no repeat option
-                here and there must never be one. */}
-            <div className="pt-2" style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-              <p className="text-sm font-medium" style={{ color: 'rgba(255,255,255,0.75)' }}>
-                Closed on a date
-              </p>
-              <p className="text-xs mt-0.5" style={{ color: 'rgba(255,255,255,0.45)' }}>
-                For a holiday or a one-off. It clears itself once the date has passed.
-              </p>
+            {/* ── CLOSED ON A DATE ──────────────────────────────────────────────────────────
+                THE DATED OVERRIDE, a different mechanism from the week above (:26684 §3).
+                "Closed every Sunday" is the week; "closed on the 25th" is this. There is no
+                repeat option here and there must never be one. */}
+            <div className="c-stack c-set-part" style={{ gap: 16 }}>
+              <div className="c-stack-xs">
+                <h3 className="c-h3">Closed on a date</h3>
+                <p className="c-s14 c-t2">For a holiday or a one-off. It clears itself once the date has passed.</p>
+              </div>
 
-              <form onSubmit={closeDay} className="flex flex-wrap items-end gap-2 mt-3">
-                <label className="block">
-                  <span className="text-xs" style={{ color: 'rgba(255,255,255,0.45)' }}>
-                    Date
-                  </span>
+              <form onSubmit={closeDay} className="c-set-close">
+                <label className="c-field">
+                  <span className="c-label">Date</span>
                   <input
                     type="date"
                     value={closureDay}
                     onChange={(e) => setClosureDay(e.target.value)}
-                    /* THE WHOLE BOX OPENS THE CALENDAR — Kd, 2026-09-01:
-                       *"for date i have to hand type men"*. A `type="date"`
-                       input already HAS a calendar, behind a small icon at
-                       its right edge that he did not find and should not have
-                       to — clicking anywhere in the field now opens it.
-                       `showPicker` throws where it is unsupported or not
-                       user-activated, and typing must keep working in that
-                       case, so the failure is swallowed rather than
-                       surfaced. */
+                    /* THE WHOLE BOX OPENS THE CALENDAR (Kd, 2026-09-01: "for date i have to hand
+                       type men"). `showPicker` throws where it is unsupported or not
+                       user-activated, and typing must keep working then. */
                     onClick={(e) => {
                       try {
                         e.currentTarget.showPicker();
@@ -677,31 +556,16 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false, s
                         /* older browser, or not user-activated — typing still works */
                       }
                     }}
-                    /* **NO `min` AND NO `max`, AND THAT IS A DECISION THIS CARD
-                       MADE THE HARD WAY.** Both were here first, set to the
-                       gym's own today and the server's one-year read horizon —
-                       and the render test found that an HTML `min` is a
-                       CONSTRAINT, not a hint: the form silently refuses to
-                       submit at all, with no event and no sentence. It made a
-                       past closure IMPOSSIBLE to record from this screen.
-
-                       The server accepts one deliberately — *a gym typing last
-                       night's closure in at 1am is telling the truth late* — so
-                       bounding the box here would have removed a capability the
-                       server offers and left the owner staring at a dead button
-                       with nothing on screen to explain it. The guardrail is
-                       `closureAbsentReason` below, which lets the save happen
-                       and then says what became of it. */
+                    /* NO `min` AND NO `max`: an HTML `min` silently refuses the form, which
+                       made a past closure impossible to record, and the server takes one on
+                       purpose. `closureAbsentReason` says what became of it instead. */
                     disabled={!allowed || readOnly || closureBusy}
                     aria-label="Date to close"
-                    className="block mt-1 rounded-lg px-2 py-1.5 text-sm"
-                    style={inputStyle}
+                    className="c-input c-set-native"
                   />
                 </label>
-                <label className="block flex-1 min-w-[10rem]">
-                  <span className="text-xs" style={{ color: 'rgba(255,255,255,0.45)' }}>
-                    Reason (optional)
-                  </span>
+                <label className="c-field c-set-close-why">
+                  <span className="c-label">Reason (optional)</span>
                   <input
                     type="text"
                     value={closureNote}
@@ -710,77 +574,61 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false, s
                     placeholder="Holi"
                     disabled={!allowed || readOnly || closureBusy}
                     aria-label="Reason"
-                    className="block w-full mt-1 rounded-lg px-2 py-1.5 text-sm"
-                    style={inputStyle}
+                    className="c-input"
                   />
                 </label>
-                <button
-                  type="submit"
-                  disabled={!allowed || readOnly || closureBusy || closureDay === ''}
-                  className="rounded-xl px-3 py-2 text-sm font-semibold"
-                  style={{
-                    background:
-                      !allowed || readOnly || closureBusy || closureDay === ''
-                        ? 'rgba(255,255,255,0.08)'
-                        : '#FF8A1F',
-                    color:
-                      !allowed || readOnly || closureBusy || closureDay === ''
-                        ? 'rgba(255,255,255,0.45)'
-                        : '#0A0908',
-                  }}
-                >
+                <button type="submit" disabled={!allowed || readOnly || closureBusy || closureDay === ''} className="c-btn c-btn-s">
                   Mark closed
                 </button>
               </form>
 
               {closureError !== null ? (
-                <p className="text-sm mt-2" style={{ color: '#ef4444' }}>
+                <p className="c-err" role="alert">
                   {closureError}
                 </p>
               ) : null}
               {closureNotice !== null ? (
-                <p className="text-sm mt-2" style={{ color: 'rgba(255,255,255,0.75)' }}>
+                <p className="c-s14 c-t1" role="status">
                   {closureNotice}
                 </p>
               ) : null}
 
-              {(hours?.closures ?? []).length > 0 ? (
-                <ul className="flex flex-col gap-2 mt-3">
-                  {hours.closures.map((closure) => (
-                    <li key={closure.day} className="flex items-center justify-between gap-3">
-                      <span className="text-sm" style={{ color: '#fff' }}>
-                        {closureDateLabel(closure.day)}
-                        {closure.note !== null && closure.note !== '' ? (
-                          <span style={{ color: 'rgba(255,255,255,0.55)' }}> — {closure.note}</span>
-                        ) : null}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => void undoClosure(closure.day)}
-                        disabled={!allowed || readOnly || closureBusy}
-                        className="text-xs"
-                        style={{
-                          color: '#FF8A1F',
-                          opacity: !allowed || readOnly || closureBusy ? 0.5 : 1,
-                        }}
-                      >
-                        Undo
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+              {closureCount > 0 ? (
+                <div className="c-stack" style={{ gap: 10 }}>
+                  <ul className={`c-set-closures${allClosures ? ' c-set-closures-all' : ''}`} data-testid="closures">
+                    {closures.rows.map((closure) => (
+                      <li key={closure.day} className="c-set-closure">
+                        <span className="c-s15 c-t1 min-w-0" style={{ overflowWrap: 'anywhere' }}>
+                          Closed {closureDateLabel(closure.day)}
+                          {closure.note !== null && closure.note !== '' ? <span className="c-t2"> — {closure.note}</span> : null}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void undoClosure(closure.day)}
+                          disabled={!allowed || readOnly || closureBusy}
+                          aria-label={`Undo closed ${closureDateLabel(closure.day)}`}
+                          className="c-btn c-btn-s c-btn-sm flex-shrink-0"
+                        >
+                          Undo
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  {closures.line !== null ? <p className="c-s14 c-t2">{closures.line}</p> : null}
+                  {closureCount > CLOSURES_SHOWN ? (
+                    <button type="button" onClick={() => setAllClosures((v) => !v)} className="c-btn c-btn-s c-btn-sm self-start">
+                      {allClosures ? `Show the next ${String(CLOSURES_SHOWN)}` : `View all ${String(closureCount)} dates`}
+                    </button>
+                  ) : null}
+                </div>
               ) : (
-                /* NOT "nothing here yet" OVER A FAILED READ — this arm is only
-                   reachable once the read has SUCCEEDED (the failure arm returns
-                   above), so it is a real absence and says so plainly. */
-                <p className="text-sm mt-3" style={{ color: 'rgba(255,255,255,0.45)' }}>
-                  No dates coming up.
-                </p>
+                /* Only reachable once the read has SUCCEEDED, so it is a real absence. */
+                <p className="c-s14 c-t2">No dates coming up.</p>
               )}
             </div>
           </>
         )}
       </div>
-    </ConsoleSection>
+    </SettingsCard>
   );
 }

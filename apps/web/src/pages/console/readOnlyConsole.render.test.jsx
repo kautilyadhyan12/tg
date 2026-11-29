@@ -1067,15 +1067,13 @@ describe('every Settings panel that greys a control explains itself, in its own 
     renderConsole(Settings, '/console/iron-house/settings');
     await screen.findByTestId('console-banner');
 
-    // `ConsoleSection` is the only thing on this screen whose heading controls a
-    // body, so counting those headings counts the SECTIONS — and only those. A
-    // greying panel drawn as a plain `ConsoleCard` carries no heading and is
-    // invisible here; the docstring above says so and says why.
-    // The shell's own folding buttons (the menu's groups, your name, New) are not the page's.
-    const headings = screen
-      .getAllByRole('button')
-      .filter((el) => el.getAttribute('aria-expanded') !== null && el.closest('[data-testid="console-rail"], [data-testid="console-bar"]') === null);
+    // Since V11-a every section has its button in Settings' side list, and each points at
+    // its own section, so counting the side list's buttons counts the SECTIONS.
+    await screen.findByRole('navigation', { name: 'Settings sections' });
+    const headings = within(screen.getByRole('navigation', { name: 'Settings sections' })).getAllByRole('button');
     expect(headings).toHaveLength(GREYING_SECTIONS.length + READING_SECTIONS.length);
+    // And each one's section draws a card of its own: a panel that drew nothing would leave it empty.
+    for (const h of headings) expect(document.getElementById(h.getAttribute('aria-controls')).querySelector('.c-set-card'), h.textContent).not.toBeNull();
     for (const name of READING_SECTIONS) expect(headings.some((h) => h.textContent.toLowerCase().startsWith(name))).toBe(true);
   });
 
