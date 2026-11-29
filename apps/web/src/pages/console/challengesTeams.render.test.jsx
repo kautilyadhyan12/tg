@@ -78,7 +78,7 @@ const pageOf = (name) => {
   const detail = screen.queryByTestId('challenge-detail');
   if (detail !== null && within(detail).queryByRole('heading', { name }) !== null) return detail;
   if (detail !== null) fireEvent.click(within(detail).getByRole('button', { name: 'All challenges' }));
-  fireEvent.click(screen.getByRole('button', { name: `Open ${name}` }));
+  fireEvent.click(screen.getByRole('button', { name: `View ${name}` }));
   return screen.getByTestId('challenge-detail');
 };
 const cardOf = (name) => within(pageOf(name));
@@ -285,7 +285,7 @@ describe('putting people in teams', () => {
     svc.board.mockResolvedValue(boardOf(PEOPLE));
     open();
     await waitFor(() => expect(cards()).toHaveLength(1));
-    fireEvent.click(cardOf('October Week').getByRole('button', { name: 'See the board: October Week' }));
+    fireEvent.click(cardOf('October Week').getByRole('button', { name: 'View the board: October Week' }));
     const board = within(await screen.findByTestId('challenge-board'));
     expect(board.getAllByTestId('challenge-row').map((li) => li.textContent.replace(/\s+/g, ' ').trim())).toEqual([
       '—Asha RaoRed Team3 visits',
@@ -375,11 +375,11 @@ describe('putting people in teams', () => {
     const box = within(await screen.findByRole('group', { name: 'Move 8 people?' }));
     expect(box.getAllByText(/^Member \d: No team → Red Team$/)).toHaveLength(5);
     expect(box.getByText('and 3 more')).toBeTruthy();
-    // See all names every one of them, and the button goes.
-    fireEvent.click(box.getByRole('button', { name: 'See all 8' }));
+    // View all names every one of them, and the button goes.
+    fireEvent.click(box.getByRole('button', { name: 'View all 8' }));
     expect(box.getAllByText(/^Member \d: No team → Red Team$/)).toHaveLength(8);
     expect(box.queryByText('and 3 more')).toBeNull();
-    expect(box.queryByRole('button', { name: /^See all/ })).toBeNull();
+    expect(box.queryByRole('button', { name: /^View all/ })).toBeNull();
     svc.setTeamPeople.mockResolvedValue(8);
     fireEvent.click(box.getByRole('button', { name: 'Move 8 people' }));
     await waitFor(() => expect(svc.setTeamPeople).toHaveBeenCalledTimes(1));

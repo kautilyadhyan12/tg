@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Gift, ListOrdered, Medal, Pencil, Plus, Trophy, Users, X } from 'lucide-react';
 import { staffChallengesService } from '../../api/challengesApi';
 import { errorStatus, errorText } from '../../api/orgsApi';
-import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
+import { ConfirmInline, ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
 import { ordinal, updatedText } from '../../components/gym/leaderboardView';
 import { DateField, Field } from './ClassFields';
 import {
@@ -78,6 +78,7 @@ import {
 } from './challengesView';
 import { nameOf } from './leaderboardStaffView';
 import { useConsoleOrg } from './useConsoleOrg';
+import SaidHere from './SaidHere';
 import { orgWords, viewerPrivileges } from './consoleView';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
 
@@ -86,6 +87,10 @@ import { consoleIsReadOnly, readOnlyNote } from './billingView';
 // `leaderboard.manage`'s; the server refuses anyone else whatever this screen shows.
 
 const newKey = () => globalThis.crypto.randomUUID();
+/** How many people a challenge's board shows before View all, while it is only read. */
+const BOARD_FIRST = 10;
+/** How many past challenges show before View all. */
+const PAST_FIRST = 10;
 const TAG = { good: 'c-tag c-tag-good', bad: 'c-tag c-tag-bad', plain: 'c-tag c-tag-plain' };
 
 /** One of two answers to a question, as a button that says what it means. */
@@ -106,7 +111,7 @@ function Choice({ on, title, sub, onClick, disabled }) {
         </span>
         {title}
       </span>
-      <span className="block c-s13 c-t2 mt-1">{sub}</span>
+      <span className="block c-s14 c-t2 mt-1">{sub}</span>
     </button>
   );
 }
@@ -129,7 +134,7 @@ function Part({ n, title, children }) {
   return (
     <div className="c-card p-4 md:p-5 flex flex-col gap-4" role="group" aria-label={`Part ${n}: ${title}`}>
       <p className="flex items-center gap-2.5 c-s15 c-w6 c-t1">
-        <span aria-hidden="true" className="inline-flex items-center justify-center c-s13 c-w7 flex-shrink-0" style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--soft)', color: 'var(--soft-t)' }}>
+        <span aria-hidden="true" className="inline-flex items-center justify-center c-s14 c-w7 flex-shrink-0" style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--soft)', color: 'var(--soft-t)' }}>
           {n}
         </span>
         {title}
@@ -143,6 +148,14 @@ function ChallengeForm({ gymId, challenge, list, words, onSaved, onClose }) {
   const adding = challenge === null;
   const locked = isLocked(challenge);
   const [draft, setDraft] = useState(() => (adding ? newChallengeDraft() : draftOf(challenge)));
+  const [first] = useState(() => JSON.stringify(draft));
+  const changed = JSON.stringify(draft) !== first;
+  /** Close was pressed with a change not saved: the question at the foot, beside Save. */
+  const [leaving, setLeaving] = useState(false);
+  const tryClose = () => {
+    if (changed) setLeaving(true);
+    else onClose();
+  };
   // One key a challenge: pressed again after a lost reply, the server answers with the one it kept.
   const [challengeKey] = useState(newKey);
   const [saving, setSaving] = useState(false);
@@ -152,6 +165,7 @@ function ChallengeForm({ gymId, challenge, list, words, onSaved, onClose }) {
     setDraft((d) => ({ ...d, ...change }));
     setProblem(null);
     setError(null);
+    setLeaving(false);
   };
   const chars = detailsLine(draft.details);
   const title = adding ? 'Add a challenge' : `Edit ${challenge.name}`;
@@ -214,7 +228,7 @@ function ChallengeForm({ gymId, challenge, list, words, onSaved, onClose }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <button type="button" onClick={onClose} disabled={saving} className="c-btn c-btn-link self-start" aria-label="Back to all challenges">
+      <button type="button" onClick={tryClose} disabled={saving} className="c-btn c-btn-link self-start" aria-label="Back to all challenges">
         <ChevronLeft aria-hidden="true" className="w-4 h-4" />
         All challenges
       </button>
@@ -434,35 +448,56 @@ function ChallengeForm({ gymId, challenge, list, words, onSaved, onClose }) {
 
       </Part>
 
-      {problem !== null ? (
-        <p className="c-s14" role="alert" style={{ color: 'var(--bad)' }}>
-          {problem.text}
-        </p>
-      ) : null}
-      {error !== null ? (
-        <p className="c-s14" role="alert" style={{ color: 'var(--bad)' }}>
-          {error}
-        </p>
-      ) : null}
-
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={save} disabled={saving} className="c-btn c-btn-p">
-          {saving ? 'Saving…' : adding ? 'Add challenge' : 'Save changes'}
-        </button>
-        <button type="button" onClick={onClose} disabled={saving} className="c-btn c-btn-s">
-          Close
-        </button>
-      </div>
       <p className="c-hint">{`Every one of your ${words.people} in the app sees it straight away. Nobody is emailed. When it ends, its result is posted to Updates. Staff, under-18s and anyone who chose Hide me are never shown on its board.`}</p>
+
+      {/* Save and Close stay at the foot of the window however far down the form is read (CLAUDE.md §4), with
+          what is wrong and the question before closing said beside them. */}
+      <div className="c-save-stuck flex flex-col gap-3" data-testid="challenge-form-bar">
+        {problem !== null ? (
+          <p className="c-s14 c-w6" role="alert" style={{ color: 'var(--bad)' }}>
+            {problem.text}
+          </p>
+        ) : null}
+        {error !== null ? (
+          <p className="c-s14 c-w6" role="alert" style={{ color: 'var(--bad)' }}>
+            {error}
+          </p>
+        ) : null}
+        {leaving ? (
+          <div className="c-callout" role="group" aria-label="Close without saving?">
+            <ConfirmInline
+              newLook
+              question="Your changes aren't saved. Close and lose them?"
+              confirmLabel="Close without saving"
+              cancelLabel="Keep editing"
+              onConfirm={onClose}
+              onCancel={() => setLeaving(false)}
+            />
+          </div>
+        ) : null}
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" onClick={save} disabled={saving} className="c-btn c-btn-p">
+            {saving ? 'Saving…' : adding ? 'Add challenge' : 'Save changes'}
+          </button>
+          <button type="button" onClick={tryClose} disabled={saving} className="c-btn c-btn-s">
+            Close
+          </button>
+          {changed && !leaving ? (
+            <span role="status" className="c-s14 c-t2">
+              You have changes that aren&apos;t saved.
+            </span>
+          ) : null}
+        </div>
+      </div>
     </section>
-        <aside className="c-card p-4 md:p-5 flex flex-col gap-3 lg:sticky lg:top-4" aria-label="Your challenge so far" data-testid="challenge-summary">
-          <p className="c-s13 c-w6 c-t3" style={{ letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+        <aside className="c-card p-4 md:p-5 flex flex-col gap-3 c-chl-sum" aria-label="Your challenge so far" data-testid="challenge-summary">
+          <p className="c-s14 c-w6 c-t2" style={{ letterSpacing: '0.04em', textTransform: 'uppercase' }}>
             Your challenge so far
           </p>
           <dl className="flex flex-col gap-3">
             {draftSummary(draft, list, words).map((line) => (
               <div key={line.label} className="flex flex-col gap-0.5 min-w-0">
-                <dt className="c-s13 c-t3">{line.label}</dt>
+                <dt className="c-s14 c-t3">{line.label}</dt>
                 <dd className={`c-s14 break-words ${line.empty ? 'c-t3' : 'c-w6 c-t1'}`}>{line.value}</dd>
               </div>
             ))}
@@ -489,6 +524,8 @@ function ChallengeBoard({ gymId, challenge, timezone, words, canType, canTeam, o
   const [moving, setMoving] = useState(null);
   const [seeAll, setSeeAll] = useState(false);
   const [asking, setAsking] = useState(false);
+  /** The page whose every person is shown under View all, while the board is only read. */
+  const [allOn, setAllOn] = useState(null);
   const teamed = inTeams(challenge);
   const load = useCallback(
     () =>
@@ -589,6 +626,33 @@ function ChallengeBoard({ gymId, challenge, timezone, words, canType, canTeam, o
   };
   const box = moving === null ? null : teamsBox(moving, challenge, words, seeAll);
   const unsavedTeams = canTeam ? unsavedTeamsNote(changes().length) : null;
+  // Typing numbers or picking teams, every person on the page is a box to fill, and the buttons stay at the
+  // foot of the window; only read, the first few show until View all.
+  const editing = canType || canTeam;
+  const allShown = editing || allOn === board.page;
+  const rows = allShown ? board.rows : board.rows.slice(0, BOARD_FIRST);
+  const paging =
+    pages !== null ? (
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" onClick={() => setPage((p) => p - 1)} disabled={board.page <= 1} className="c-btn c-btn-s c-btn-sm">
+          Previous
+        </button>
+        <button type="button" onClick={() => setPage((p) => p + 1)} disabled={board.page >= board.pages} className="c-btn c-btn-s c-btn-sm">
+          Next
+        </button>
+        <span className="c-s14 c-t2">{pages}</span>
+        {canType && unsavedNote(typed) !== null ? (
+          <span className="c-s14 c-t1" role="note">
+            {unsavedNote(typed)}
+          </span>
+        ) : null}
+        {unsavedTeams !== null ? (
+          <span className="c-s14 c-t1" role="note">
+            {unsavedTeams}
+          </span>
+        ) : null}
+      </div>
+    ) : null;
   return (
     <section className="flex flex-col gap-2" aria-label={`The board of ${challenge.name}`} data-testid="challenge-board">
       {canType ? <p className="c-s14 c-t1">{NUMBER_NOTES.help(challenge, words)}</p> : null}
@@ -602,7 +666,7 @@ function ChallengeBoard({ gymId, challenge, timezone, words, canType, canTeam, o
         empty !== null ? <p className="c-s14 c-t2">{empty}</p> : null
       ) : (
         <ol className="rounded-[12px] overflow-hidden" style={{ border: '1px solid var(--line)' }}>
-          {board.rows.map((row, i) => {
+          {rows.map((row, i) => {
             const note = rowNote(row, challenge);
             return (
               <li
@@ -666,32 +730,39 @@ function ChallengeBoard({ gymId, challenge, timezone, words, canType, canTeam, o
           })}
         </ol>
       )}
-      {canType && board.rows.length > 0 ? (
+      {!allShown && board.rows.length > BOARD_FIRST ? (
+        <button type="button" onClick={() => setAllOn(board.page)} className="c-btn c-btn-link c-touch self-start">
+          {`View all ${board.rows.length.toLocaleString('en')}${board.pages > 1 ? ' on this page' : ''}`}
+        </button>
+      ) : null}
+      {editing && board.rows.length > 0 ? (
+        <div className="c-save-stuck c-chl-bar flex flex-col gap-3" data-testid="board-bar">
+      {canType ? (
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={saveNumbers} disabled={saving} className="c-btn c-btn-p">
             {saving ? 'Saving…' : 'Save numbers'}
           </button>
           {said !== null ? (
-            <span className="c-s14" role={said.bad ? 'alert' : 'status'} style={{ color: said.bad ? 'var(--bad)' : 'var(--good)' }}>
+            <span className="c-s14 c-w6" role={said.bad ? 'alert' : 'status'} style={{ color: said.bad ? 'var(--bad)' : 'var(--good)' }}>
               {said.text}
             </span>
           ) : null}
         </div>
       ) : null}
-      {canTeam && board.rows.length > 0 && box === null ? (
+      {canTeam && box === null ? (
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={askTeams} disabled={saving || asking} className="c-btn c-btn-p">
             {asking ? 'Checking…' : 'Save teams'}
           </button>
           {said !== null ? (
-            <span className="c-s14" role={said.bad ? 'alert' : 'status'} style={{ color: said.bad ? 'var(--bad)' : 'var(--good)' }}>
+            <span className="c-s14 c-w6" role={said.bad ? 'alert' : 'status'} style={{ color: said.bad ? 'var(--bad)' : 'var(--good)' }}>
               {said.text}
             </span>
           ) : null}
         </div>
       ) : null}
       {box !== null ? (
-        <div className="c-callout flex-col" role="group" aria-label={box.title}>
+        <div className="c-callout c-chl-ask flex-col" role="group" aria-label={box.title}>
           <p className="c-s15 c-w6 c-t1">{box.title}</p>
           {box.lines.map((line, at) => (
             <p key={`${String(at)}:${line}`} className="c-s14 c-t1">
@@ -713,31 +784,15 @@ function ChallengeBoard({ gymId, challenge, timezone, words, canType, canTeam, o
           </div>
         </div>
       ) : null}
+          {paging}
+        </div>
+      ) : (
+        paging
+      )}
       <div className="flex flex-wrap items-center gap-3">
-        {pages !== null ? (
-          <>
-            <button type="button" onClick={() => setPage((p) => p - 1)} disabled={board.page <= 1} className="c-btn c-btn-s c-btn-sm">
-              Previous
-            </button>
-            <button type="button" onClick={() => setPage((p) => p + 1)} disabled={board.page >= board.pages} className="c-btn c-btn-s c-btn-sm">
-              Next
-            </button>
-            <span className="c-s13 c-t2">{pages}</span>
-            {canType && unsavedNote(typed) !== null ? (
-              <span className="c-s13 c-t1" role="note">
-                {unsavedNote(typed)}
-              </span>
-            ) : null}
-            {unsavedTeams !== null ? (
-              <span className="c-s13 c-t1" role="note">
-                {unsavedTeams}
-              </span>
-            ) : null}
-          </>
-        ) : null}
-        <span className="c-s13 c-t3">{updatedText(board.asOf, timezone)}</span>
+        <span className="c-s14 c-t2">{updatedText(board.asOf, timezone)}</span>
         {state.error !== null ? (
-          <span className="c-s13" role="alert" style={{ color: 'var(--bad)' }}>
+          <span className="c-s14" role="alert" style={{ color: 'var(--bad)' }}>
             {state.error}
           </span>
         ) : null}
@@ -763,9 +818,9 @@ function ChallengeRow({ challenge, list, words, onOpen }) {
           <span className={TAG[tag.tone]}>{tag.text}</span>
         </div>
         <p className="c-s14 c-t2">{datesLine(challenge, list.today)}</p>
-        <p className="c-s13 c-t3">{rowSummary(challenge, list.inApp, words)}</p>
+        <p className="c-s14 c-t3">{rowSummary(challenge, list.inApp, words)}</p>
         {lead !== null ? (
-          <p className="c-s13 c-w6 c-t1 flex items-center gap-1.5 md:hidden">
+          <p className="c-s14 c-w6 c-t1 flex items-center gap-1.5 md:hidden">
             <Trophy aria-hidden="true" className="w-3.5 h-3.5 c-medal-1" />
             {lead}
           </p>
@@ -773,15 +828,15 @@ function ChallengeRow({ challenge, list, words, onOpen }) {
       </div>
       {lead !== null ? (
         <div className="hidden md:flex flex-col items-end gap-0.5 flex-shrink-0" style={{ maxWidth: 240 }}>
-          <span className="c-s13 c-t3">In the lead</span>
+          <span className="c-s14 c-t3">In the lead</span>
           <span className="c-s14 c-w6 c-t1 c-ell max-w-full flex items-center gap-1.5">
             <Trophy aria-hidden="true" className="w-4 h-4 flex-shrink-0 c-medal-1" />
             {lead}
           </span>
         </div>
       ) : null}
-      <button type="button" onClick={() => onOpen(challenge)} className="c-btn c-btn-s c-btn-sm flex-shrink-0" aria-label={`Open ${challenge.name}`}>
-        Open
+      <button type="button" onClick={() => onOpen(challenge)} className="c-btn c-btn-s c-btn-sm flex-shrink-0" aria-label={`View ${challenge.name}`}>
+        View
         <ChevronRight aria-hidden="true" className="w-4 h-4" />
       </button>
     </li>
@@ -790,7 +845,7 @@ function ChallengeRow({ challenge, list, words, onOpen }) {
 
 /** One challenge on a page of its own: what it is at the top with what can be done to it,
  *  then who is leading, then its board. */
-function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking, updatesLink, onBack, onEdit, onAsk, onCancel, onUncancel, onTeamsSaved }) {
+function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking, said, updatesLink, onBack, onEdit, onAsk, onCancel, onUncancel, onTeamsSaved }) {
   /** The board that is open: 'see' to read it, 'type' with a box a person, 'teams' with a
    *  team to pick beside each person; null for none. */
   const [board, setBoard] = useState(null);
@@ -851,7 +906,7 @@ function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking
                   <span>{posted.text}</span>
                   {posted.link ? (
                     <Link to={updatesLink} className="c-lk c-w6">
-                      See it in Updates
+                      View in Updates
                     </Link>
                   ) : null}
                   {posted.who !== null ? <span>{posted.who}</span> : null}
@@ -878,6 +933,9 @@ function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking
           ) : null}
         </div>
 
+        {/* What Edit, Cancel challenge or Un-cancel did, said under them. */}
+        {box === null ? <SaidHere said={said} /> : null}
+
         {box !== null ? (
           <div className="c-callout flex-col" role="group" aria-label={box.title}>
             <p className="c-s15 c-w6 c-t1">{box.title}</p>
@@ -900,9 +958,9 @@ function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking
         <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2.5" data-testid="challenge-facts">
           {cardFacts(challenge, list.inApp, words).map((fact) => (
             <div key={fact.label} className="rounded-[12px] px-4 py-3.5 flex flex-col gap-0.5 min-w-0" style={{ background: 'var(--raise)' }}>
-              <dt className="c-s13 c-t3">{fact.label}</dt>
+              <dt className="c-s14 c-t3">{fact.label}</dt>
               <dd className="c-s16 c-w6 c-t1 break-words">{fact.value}</dd>
-              {fact.note !== null ? <dd className="c-s13 c-t2">{fact.note}</dd> : null}
+              {fact.note !== null ? <dd className="c-s14 c-t2">{fact.note}</dd> : null}
             </div>
           ))}
         </dl>
@@ -911,7 +969,7 @@ function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking
           <div className="flex flex-col gap-2" data-testid="challenge-days">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5">
               <span className="c-s14 c-w6 c-t1">{bar.text}</span>
-              {numbered !== null ? <span className="c-s13 c-t2">{numbered}</span> : null}
+              {numbered !== null ? <span className="c-s14 c-t2">{numbered}</span> : null}
             </div>
             <div className="c-bar" role="progressbar" aria-label={bar.text} aria-valuemin={0} aria-valuemax={100} aria-valuenow={bar.percent}>
               <div className="c-bar-fill" style={{ width: `${bar.percent}%` }} />
@@ -932,14 +990,14 @@ function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking
                 {teams.map((team) => (
                   <li key={team.id} className={`c-podium ${team.place === 1 ? 'c-podium-1' : ''}`}>
                     {team.placeText !== null ? (
-                      <span className={`flex items-center gap-1 c-s13 c-w7 flex-shrink-0 c-medal-${Math.min(team.place, 3)}`} style={{ minWidth: 52 }}>
+                      <span className={`flex items-center gap-1 c-s14 c-w7 flex-shrink-0 c-medal-${Math.min(team.place, 3)}`} style={{ minWidth: 52 }}>
                         <Medal aria-hidden="true" className="w-[18px] h-[18px]" />
                         {team.placeText}
                       </span>
                     ) : null}
                     <span className="flex flex-col min-w-0 flex-grow">
                       <span className="c-s14 c-w6 c-t1 c-ell">{team.name}</span>
-                      <span className="c-s13 c-t2">{team.people}</span>
+                      <span className="c-s14 c-t2">{team.people}</span>
                     </span>
                     {team.number !== null ? (
                       <span className="c-s15 c-w7 c-num c-t1 text-right break-words flex-shrink-0" style={{ maxWidth: '50%' }}>
@@ -950,7 +1008,7 @@ function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking
                 ))}
               </ol>
               {notes.map((line) => (
-                <p key={line} className="c-s13 c-t2">
+                <p key={line} className="c-s14 c-t2">
                   {line}
                 </p>
               ))}
@@ -969,7 +1027,7 @@ function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking
                 <ol className="flex flex-col gap-2" aria-label={`In the lead: ${challenge.name}`}>
                   {top.map((person) => (
                     <li key={person.userId} className={`c-podium ${person.place === 1 ? 'c-podium-1' : ''}`}>
-                      <span className={`flex items-center gap-1 c-s13 c-w7 flex-shrink-0 c-medal-${Math.min(person.place, 3)}`} style={{ minWidth: 52 }}>
+                      <span className={`flex items-center gap-1 c-s14 c-w7 flex-shrink-0 c-medal-${Math.min(person.place, 3)}`} style={{ minWidth: 52 }}>
                         <Medal aria-hidden="true" className="w-[18px] h-[18px]" />
                         {ordinal(person.place)}
                       </span>
@@ -1004,7 +1062,7 @@ function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking
                 <ListOrdered aria-hidden="true" className="w-[18px] h-[18px] c-t3" />
                 Board
               </h3>
-              <p className="c-s13 c-t2">{`Everybody in it by full name, with what your ${words.people} see and what they don't.`}</p>
+              <p className="c-s14 c-t2">{`Everybody in it by full name, with what your ${words.people} see and what they don't.`}</p>
             </div>
             <div className="flex flex-wrap gap-2 md:flex-shrink-0">
               <button type="button" onClick={() => setBoard((b) => (b === null ? 'see' : null))} aria-expanded={showBoard} className={`c-btn c-btn-sm ${showBoard ? 'c-btn-s' : 'c-btn-soft'}`} aria-label={`${boardButton(challenge, showBoard)}: ${challenge.name}`}>
@@ -1047,6 +1105,7 @@ export default function Challenges() {
   const [notice, setNotice] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [showPast, setShowPast] = useState(false);
+  const [allPast, setAllPast] = useState(false);
   // The challenge that is open is in the address, so Back goes to the list and a reload stays.
   const [searchParams, setSearchParams] = useSearchParams();
   const openId = searchParams.get('challenge');
@@ -1149,7 +1208,7 @@ export default function Challenges() {
   const row = (challenge) => <ChallengeRow key={challenge.id} challenge={challenge} list={list} words={words} onOpen={(c) => show(c.id)} />;
 
   return (
-    <div className="c-page">
+    <div className="c-page c-com">
       <header className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between min-w-0">
         <div className="flex flex-col gap-1.5 min-w-0">
           <h1 className="c-h1">Challenges</h1>
@@ -1175,12 +1234,13 @@ export default function Challenges() {
         </section>
       ) : (
         <>
-          {notice !== null ? (
+          {/* On one challenge's page, what was done to it is said under its own buttons. */}
+          {notice !== null && view !== 'one' ? (
             <p className="c-s14 c-w6" role="status" style={{ color: 'var(--good)' }}>
               {notice}
             </p>
           ) : null}
-          {actionError !== null ? (
+          {actionError !== null && view !== 'one' ? (
             <p className="c-s14" role="alert" style={{ color: 'var(--bad)' }}>
               {actionError}
             </p>
@@ -1216,6 +1276,7 @@ export default function Challenges() {
               updatesLink={viewerPrivileges(org).includes('posts.manage') ? `/console/${orgSlug}/updates` : null}
               busy={busy === opened.id}
               asking={asking === opened.id}
+              said={actionError !== null ? { bad: true, text: actionError } : notice !== null ? { bad: false, text: notice } : null}
               onBack={() => show(null)}
               onEdit={open}
               onAsk={setAsking}
@@ -1250,8 +1311,15 @@ export default function Challenges() {
               </button>
               {showPast ? (
                 <>
-                  <p className="c-s13 c-t2">{`Challenges that have ended. Your ${words.people} see each one's result for 14 days. They can't be changed.`}</p>
-                  <ul className="flex flex-col gap-2.5">{list.past.map(row)}</ul>
+                  <p className="c-s14 c-t2">{`Challenges that have ended. Your ${words.people} see each one's result for 14 days. They can't be changed.${
+                    list.pastTotal > list.past.length ? ` Showing the newest ${list.past.length}. Older challenges can't be shown here yet.` : ''
+                  }`}</p>
+                  <ul className="flex flex-col gap-2.5">{(allPast ? list.past : list.past.slice(0, PAST_FIRST)).map(row)}</ul>
+                  {!allPast && list.past.length > PAST_FIRST ? (
+                    <button type="button" onClick={() => setAllPast(true)} className="c-btn c-btn-link c-touch self-start">
+                      {`View all ${list.past.length} past challenges`}
+                    </button>
+                  ) : null}
                 </>
               ) : null}
             </section>

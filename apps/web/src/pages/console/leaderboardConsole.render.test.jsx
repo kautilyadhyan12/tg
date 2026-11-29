@@ -765,6 +765,21 @@ describe('fixing a visit from a person’s panel', () => {
     fireEvent.click(box.getByTestId('visit-press'));
     expect(await screen.findByText('Chen Wu already had a visit that counts on that day. Nothing was added.')).toBeTruthy();
   });
+
+  it('with a day picked and not added, the X asks before the panel closes, and nothing is sent', async () => {
+    const box = await openCounted(FIXER);
+    fireEvent.click(box.getByTestId('add-visit-open'));
+    fireEvent.change(await box.findByTestId('add-visit-day'), { target: { value: '2026-10-07' } });
+    const panel = screen.getByTestId('person-box');
+    const x = within(panel).getAllByRole('button', { name: 'Close' }).find((b) => b.classList.contains('c-icon-btn'));
+    fireEvent.click(x);
+    fireEvent.click(within(panel).getByRole('button', { name: 'Keep it open' }));
+    expect(box.getByTestId('add-visit-day').value).toBe('2026-10-07');
+    fireEvent.click(x);
+    fireEvent.click(within(panel).getByRole('button', { name: 'Close without adding' }));
+    await waitFor(() => expect(screen.queryByTestId('person-box')).toBeNull());
+    expect(orgApi.addVisit).not.toHaveBeenCalled();
+  });
 });
 
 describe('a person’s posts on their panel', () => {
@@ -806,5 +821,50 @@ describe('a person’s posts on their panel', () => {
     await waitFor(() => expect(box.getByTestId('person-gym_days')).toBeTruthy());
     expect(box.queryByTestId('person-posts')).toBeNull();
     expect(postsSvc.person).not.toHaveBeenCalled();
+  });
+});
+
+// V9b, the third look. The worst thing the page could do: a panel opened on one person acts on somebody else.
+describe('V9b: the third look keeps every person it acts on', () => {
+  it('a panel opened on one person, closed, then opened on another, takes off the second and nobody else', async () => {
+    svc.setTakenOff.mockResolvedValue({ takenOff: true });
+    open();
+    fireEvent.click((await screen.findAllByTestId('board-row'))[3]);
+    const first = within(await screen.findByTestId('person-box'));
+    await first.findByTestId('take-off-open');
+    // From the right, with its buttons at the foot.
+    expect(screen.getByTestId('person-box').classList.contains('c-panel')).toBe(true);
+    fireEvent.click(within(screen.getByTestId('person-box').querySelector('.c-panel-f')).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByTestId('person-box')).toBeNull());
+
+    fireEvent.click(screen.getAllByTestId('board-row')[0]);
+    const box = within(await screen.findByTestId('person-box'));
+    fireEvent.click(await box.findByTestId('take-off-open'));
+    expect(screen.getByRole('dialog', { name: 'Take Chen Wu off the board?' })).toBeTruthy();
+    fireEvent.click(box.getByTestId('take-off-press'));
+    await waitFor(() => expect(svc.setTakenOff).toHaveBeenCalledTimes(1));
+    expect(svc.setTakenOff).toHaveBeenCalledWith('g1', 'u-chen', true);
+    expect(await screen.findByText('Chen Wu is off the board.')).toBeTruthy();
+  });
+
+  it('a full page of 100: the box scrolls beside the switches; one under the other, the first 10 until View all', async () => {
+    const hundred = Array.from({ length: 100 }, (_, i) => row(`u${i + 1}`, `Person ${i + 1}`, i + 1, 200 - i));
+    svc.board.mockResolvedValue(answer({ rows: hundred, ranked: 240, total: 240, pages: 3 }));
+    open();
+    await screen.findAllByTestId('board-row');
+    const list = screen.getByTestId('board-rows');
+    expect(list.classList.contains('c-lb-many')).toBe(true);
+    const later = () => [...screen.getByTestId('board-rows').children].filter((li) => li.classList.contains('c-lb-later')).length;
+    expect(later()).toBe(90);
+    expect(list.children[9].classList.contains('c-lb-later')).toBe(false);
+    // The switches are beside the board, never under a hundred rows.
+    expect(screen.getByTestId('board-switches').closest('.c-lb-side')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'View all 100 on this page' }));
+    expect(later()).toBe(0);
+    expect(screen.queryByRole('button', { name: /^View all/ })).toBeNull();
+    // Another period is another list: its first 10 again.
+    fireEvent.change(screen.getByRole('combobox', { name: 'Period' }), { target: { value: 'this_month' } });
+    await waitFor(() => expect(svc.board).toHaveBeenLastCalledWith('g1', 'gym_days', 'this_month', 1));
+    await waitFor(() => expect(later()).toBe(90));
   });
 });

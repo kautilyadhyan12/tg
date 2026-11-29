@@ -336,7 +336,7 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     '.c-findbar-keys': 12,
     '.c-s12': 12,
     '.c-s13': 13,
-    '.c-flame-head': 10,
+    '.c-flame-head': 12, // a weekday's initial over the flames on the Leaderboard
     '.c-ov-val': 12, // the number over each week's bar on Overview
     '.c-ev-mon': 12, // an event's month in small capitals on its calendar leaf
   };
@@ -477,6 +477,10 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     '../../pages/console/PersonPosts.jsx',
     '../../pages/console/Events.jsx',
     './EventPeople.jsx',
+    // V9b: Challenges, a challenge's form and board, the Leaderboard and one person on it.
+    '../../pages/console/Challenges.jsx',
+    '../../pages/console/Leaderboard.jsx',
+    '../../pages/console/LeaderboardPerson.jsx',
   ];
   // V3a-ii: a member's page opened from Invite to app dims the box in the middle under it too.
   it("a cover drawn after a box in the middle is over that box, and a panel after it is over the cover", () => {
@@ -539,7 +543,7 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
 
   // V9a: who is stopped from posting beside the posts, and who's coming beside the waitlist, never stretch the page;
   // who reacted scrolls inside its box at every width.
-  it('Updates and Events keep a busy list inside its box', () => {
+  it('Updates, Events and the Leaderboard keep a busy list inside its box', () => {
     const under = (params, selector) => {
       const found = {};
       root.walkAtRules('media', (at) => {
@@ -553,6 +557,7 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     for (const [wide, narrow, box, all, later] of [
       ['(min-width: 1180px)', '(max-width: 1179px)', '.c-upd-many', '.c-upd-all', '.c-upd-later'],
       ['(min-width: 1024px)', '(max-width: 1023px)', '.c-ev-many', '.c-ev-all', '.c-ev-later'],
+      ['(min-width: 1280px)', '(max-width: 1279px)', '.c-lb-many', '.c-lb-all', '.c-lb-later'],
     ]) {
       expect(under(wide, box)['overflow-y'], box).toBe('auto');
       expect(under(wide, box)['max-height'], box).toMatch(/100vh/);
