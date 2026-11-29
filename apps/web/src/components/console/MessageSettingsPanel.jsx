@@ -331,7 +331,7 @@ export default function MessageSettingsPanel({ org, readOnly, startOpen = false 
   const attendanceTo = placeFor(org.slug, viewerPrivileges(org), 'attendance');
 
   return (
-    <ConsoleSection title="Automatic messages" summary={messageSettingsSummary(kept)} defaultOpen={startOpen} forceOpen={loadError !== null}>
+    <ConsoleSection title="Automatic messages" summary={messageSettingsSummary(kept)} defaultOpen={startOpen} forceOpen={loadError !== null} unsaved={changed}>
       {loadError !== null ? (
         <ConsoleFailed message={loadError} onRetry={() => void load()} />
       ) : draft === null ? (

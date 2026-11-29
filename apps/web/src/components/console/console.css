@@ -239,8 +239,8 @@
 .c-rail-list[hidden] {
   display: none;
 }
-/* A group's heading reads as a heading, never as one more page: small capitals, spaced, grey,
-   apart from the page names and the orange page you are on. Pressing it folds the group. */
+/* A group's heading reads as a heading, never as one more page: small capitals, spaced, orange (Kd, 2026-11-29),
+   apart from the page names under it. Pressing it folds the group. */
 .c-rail-grp {
   margin: 12px 0 2px;
   font-size: 12px;
@@ -3684,6 +3684,9 @@ button.c-ov-money-who {
 }
 /* A section's Save stays at the foot of the window while its form is on it. */
 .c-set-foot { margin-top: 4px; }
+/* A section whose insides are still in the old look (V11-b to -e): its words are written for a dark
+   ground, so in the light look they sit on the old card's own dark box until their part redraws them. */
+.t-light .c-set-old { padding: 16px; border-radius: 12px; background: #121110; color-scheme: dark; }
 .c-set-native { color-scheme: dark; }
 .t-light .c-set-native { color-scheme: light; }
 .c-set-radios { display: flex; flex-wrap: wrap; gap: 10px; }

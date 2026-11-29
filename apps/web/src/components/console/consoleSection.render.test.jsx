@@ -66,7 +66,7 @@ describe('a section that folds', () => {
   it('inside Settings it is always open, with no fold, and tells the side list its line', () => {
     const told = [];
     render(
-      <SettingsSectionContext.Provider value={{ id: 'x', report: (id, state) => told.push([id, state]) }}>
+      <SettingsSectionContext.Provider value={{ id: 'x', report: (id, part, state) => told.push([id, part, state]) }}>
         <ConsoleSection title="Opening times" summary="Your opening times.">
           <p>Inside</p>
         </ConsoleSection>
@@ -75,6 +75,6 @@ describe('a section that folds', () => {
     expect(screen.getByText('Inside')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Opening times/ })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Opening times' })).toBeTruthy();
-    expect(told.at(-1)).toEqual(['x', { line: 'Your opening times.', attention: false, unsaved: false }]);
+    expect(told.at(-1)).toEqual(['x', 'main', { line: 'Your opening times.', attention: false, unsaved: false }]);
   });
 });

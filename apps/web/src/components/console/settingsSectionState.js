@@ -20,6 +20,19 @@ export function useSettingsState({ line, attention = false, unsaved = false }) {
   const report = section?.report;
   const id = section?.id;
   useEffect(() => {
-    report?.(id, { line: typeof line === 'string' ? line : undefined, attention, unsaved });
+    report?.(id, 'main', { line: typeof line === 'string' ? line : undefined, attention, unsaved });
   }, [report, id, line, attention, unsaved]);
+}
+
+/** A second form inside a section (another agreement, Before they book): only whether it holds
+ *  changes not saved. The section reads Not saved while any of its forms does; a form that goes
+ *  away takes its mark with it. */
+export function useSettingsUnsaved(part, unsaved) {
+  const section = useContext(SettingsSectionContext);
+  const report = section?.report;
+  const id = section?.id;
+  useEffect(() => {
+    report?.(id, part, { unsaved });
+  }, [report, id, part, unsaved]);
+  useEffect(() => () => report?.(id, part, { unsaved: false }), [report, id, part]);
 }

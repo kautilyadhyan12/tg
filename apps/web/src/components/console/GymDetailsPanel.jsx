@@ -101,6 +101,10 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
   // as "the prop caught up" rather than as somebody else's edit.
   const [lastOrgSeen, setLastOrgSeen] = useState(() => gymDetailsDraft(org));
   const [draft, setDraft] = useState(lastOrgSeen);
+  // WHAT THE SERVER LAST SAID (V11-a round one, H1): the gym row the prop held, or the answer to a
+  // save, whichever is newer. Save, its line and the side list's Not saved compare the boxes with
+  // this, never with the prop, which is behind the truth until the quiet re-read lands.
+  const [serverOrg, setServerOrg] = useState(org);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [saved, setSaved] = useState(false);
@@ -112,6 +116,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
   if (!sameGymDetails(fresh, lastOrgSeen)) {
     const untouched = sameGymDetails(draft, lastOrgSeen);
     setLastOrgSeen(fresh);
+    setServerOrg(org);
     if (untouched) {
       setDraft(fresh);
       // T3 round 2, Low-1. Replacing the boxes and leaving "Saved." standing is
@@ -147,7 +152,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
   );
 
   // The side list's line is what the gym holds; Not saved while the boxes differ from it.
-  useSettingsState({ line: detailsLine(org), unsaved: allowed && gymDetailsPatch(draft, org) !== null });
+  useSettingsState({ line: detailsLine(serverOrg), unsaved: allowed && gymDetailsPatch(draft, serverOrg) !== null });
 
   if (!allowed) return null;
 
@@ -161,7 +166,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
     setError(null);
   };
 
-  const patch = gymDetailsPatch(draft, org);
+  const patch = gymDetailsPatch(draft, serverOrg);
   /** DERIVED, NOT STORED, AND THE FIRST VERSION OF THIS SCREEN GOT IT WRONG.
    *
    *  It was set on submit — which is unreachable for the case it exists for. An
@@ -215,9 +220,9 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
       // that follows will bring it level. Moving it here is what made the first
       // version of this fix revert the boxes to the pre-save row.
       // The postal address rides beside the gym on this answer, as members never read it.
-      setDraft(
-        gymDetailsDraft({ ...res.data?.org, postalAddress: res.data?.postalAddress ?? null, billingMobile: res.data?.billingMobile ?? null }),
-      );
+      const answered = { ...serverOrg, ...res.data?.org, postalAddress: res.data?.postalAddress ?? null, billingMobile: res.data?.billingMobile ?? null };
+      setServerOrg(answered);
+      setDraft(gymDetailsDraft(answered));
       setSaved(true);
       // AND THE REST OF THE CONSOLE FOLLOWS. The shell's gym name, "Your gyms"
       // and the Overview header all read the same kept answer, and without this

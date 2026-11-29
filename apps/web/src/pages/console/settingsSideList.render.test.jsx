@@ -2,8 +2,8 @@
 // with its line in the list, and every link from another page opening its own section.
 // The mocks and the gym are settings.render.test.jsx's own.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
-import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
+import { act, render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
+import { Link, MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -93,6 +93,7 @@ const { orgService } = await import('../../api/orgsApi');
 // focus — so it survives `cleanup()` and must be emptied between tests.
 const { resetConsoleOrgs } = await import('./consoleOrgs');
 const Settings = (await import('./Settings')).default;
+const { leaveOr } = await import('../../components/console/leaveGuard');
 
 const ORG = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -164,8 +165,43 @@ describe('a change typed in one section is kept while staff look at another', ()
     expect(screen.getByText("You have changes that aren't saved.")).toBeTruthy();
     const save = screen.getByRole('button', { name: 'Save changes' });
     expect(save.disabled).toBe(false);
+    // The server answers with the new name, as the real route does, and the console's quiet re-read
+    // of the gym fails, so the page's copy of the gym stays the old one (round one, H1).
+    orgService.updateOrg.mockResolvedValue({ data: { org: { ...ORG, name: 'Iron House North' }, postalAddress: null } });
+    orgService.getMine.mockRejectedValue(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }));
     fireEvent.click(save);
     await waitFor(() => expect(orgService.updateOrg).toHaveBeenCalledWith(ORG.id, { name: 'Iron House North' }));
+    expect(await screen.findByText('Saved.')).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Gym name' }).value).toBe('Iron House North');
+    await waitFor(() => expect(within(item('Gym details')).queryByText('Not saved')).toBeNull());
+    expect(screen.queryByText("You have changes that aren't saved.")).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(true);
+  });
+
+  // Round one, H2: the sections not redrawn yet are hidden the same way, so they are marked too.
+  it('a change in an older section (Follow-up emails to leads) is marked Not saved, and leaving names it', async () => {
+    render(
+      <MemoryRouter initialEntries={['/console/iron-house/settings#follow-up-emails']}>
+        <Link to="/console/iron-house/members">Members</Link>
+        <Routes>
+          <Route path="/console/:orgSlug/settings" element={<Settings />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Replies go to' }), { target: { value: 'desk@ironhouse.com' } });
+    await waitFor(() => expect(within(item('Follow-up emails to leads')).getByText('Not saved')).toBeTruthy());
+    fireEvent.click(item('Gym details'));
+    expect(within(item('Follow-up emails to leads')).getByText('Not saved')).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'Members' }));
+    const ask = await screen.findByRole('alertdialog', { name: 'Leave this page?' });
+    expect(within(ask).getByText("You'll leave Settings, and your changes to Follow-up emails to leads won't be saved.")).toBeTruthy();
+  });
+
+  // Round one, L4: a closed date picked and not marked closed yet is a change too.
+  it('a closed date typed and not marked closed is marked Not saved', async () => {
+    drawAt('/console/iron-house/settings#opening-hours');
+    fireEvent.change(await screen.findByLabelText('Date to close'), { target: { value: '2026-12-25' } });
+    await waitFor(() => expect(within(item("When we're open")).getByText('Not saved')).toBeTruthy());
   });
 
   it('opening times chosen, another section opened, and back: still chosen, and Save opening times sends them', async () => {
@@ -258,6 +294,14 @@ describe('a link to a section opens that section', () => {
     const { container } = drawAt(`/console/iron-house/settings${hash}`);
     await screen.findByRole('button', { name: title });
     expect(lit().map((b) => b.textContent)).toEqual([expect.stringMatching(title)]);
+    // The element the address names is drawn and on screen (Search's own check reads this list).
+    // An agreement that does not exist is named by none, and Overdue payments is drawn once its rule
+    // loads (not in these mocks); their section is shown all the same.
+    if (!hash.startsWith('#agreement-') && hash !== '#overdue-bookings') {
+      const named = document.getElementById(hash.slice(1));
+      expect(named).not.toBeNull();
+      expect(named.closest('.c-set-sec').hidden).toBe(false);
+    }
     // On a phone or tablet the section is the screen, not the list.
     expect(container.querySelector('.c-set').classList.contains('c-set-open')).toBe(true);
   });
@@ -297,7 +341,7 @@ describe('leaving Settings with changes not saved', () => {
     fireEvent.change(await screen.findByRole('textbox', { name: 'Gym name' }), { target: { value: 'Iron House North' } });
     fireEvent.click(screen.getByRole('link', { name: 'Members' }));
     const ask = await screen.findByRole('alertdialog', { name: 'Leave this page?' });
-    expect(within(ask).getByText("You'll leave this page, and what you typed here won't be saved.")).toBeTruthy();
+    expect(within(ask).getByText("You'll leave Settings, and your changes to Gym details won't be saved.")).toBeTruthy();
     expect(screen.queryByText('The members page')).toBeNull();
     fireEvent.click(within(ask).getByRole('button', { name: 'Stay here' }));
     expect(screen.queryByRole('alertdialog')).toBeNull();
@@ -326,5 +370,62 @@ describe('leaving Settings with changes not saved', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Members' }));
     expect(await screen.findByText('The members page')).toBeTruthy();
     expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+});
+
+// Round one, L1: what leaves the page by itself (a search result opened with Enter, Sign out) asks too.
+describe('leaving by Search or Sign out with changes not saved', () => {
+  it('asks first, and leaves only on Leave this page', async () => {
+    drawAt();
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Gym name' }), { target: { value: 'Iron House North' } });
+    await waitFor(() => expect(within(item('Gym details')).getByText('Not saved')).toBeTruthy());
+    const go = vi.fn();
+    act(() => leaveOr(go));
+    const ask = await screen.findByRole('alertdialog', { name: 'Leave this page?' });
+    expect(go).not.toHaveBeenCalled();
+    fireEvent.click(within(ask).getByRole('button', { name: 'Stay here' }));
+    expect(go).not.toHaveBeenCalled();
+    act(() => leaveOr(go));
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Leave this page' }));
+    expect(go).toHaveBeenCalledTimes(1);
+  });
+
+  it('with nothing typed, leaves straight away', async () => {
+    drawAt();
+    await screen.findByRole('textbox', { name: 'Gym name' });
+    const go = vi.fn();
+    leaveOr(go);
+    expect(go).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Round one, L3: Back to Settings goes back, so a phone's own Back then leaves Settings, never
+// opening the section again.
+describe('Back to Settings', () => {
+  function GoBack() {
+    const navigate = useNavigate();
+    return (
+      <button type="button" onClick={() => navigate(-1)}>
+        Phone back
+      </button>
+    );
+  }
+
+  it('after a section pressed in the list, goes back to the list, and Back from there leaves', async () => {
+    const { container } = render(
+      <MemoryRouter initialEntries={['/console/iron-house/members', '/console/iron-house/settings']} initialIndex={1}>
+        <GoBack />
+        <Routes>
+          <Route path="/console/:orgSlug/settings" element={<Settings />} />
+          <Route path="/console/:orgSlug/members" element={<p>The members page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /^When we're open/ }));
+    await waitFor(() => expect(container.querySelector('.c-set').classList.contains('c-set-open')).toBe(true));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Settings' }));
+    await waitFor(() => expect(container.querySelector('.c-set').classList.contains('c-set-open')).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Phone back' }));
+    expect(await screen.findByText('The members page')).toBeTruthy();
   });
 });

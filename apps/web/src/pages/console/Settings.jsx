@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { orgWords } from '@app/shared';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
 import { SettingsSectionContext } from '../../components/console/settingsSectionState';
 import { Question } from '../../components/console/ConsoleBoxes';
+import { holdLeaving } from '../../components/console/leaveGuard';
 import GymDetailsPanel from '../../components/console/GymDetailsPanel';
 import OpeningHoursPanel from '../../components/console/OpeningHoursPanel';
 import MemberContactPanel from '../../components/console/MemberContactPanel';
@@ -27,7 +28,7 @@ import { consoleIsReadOnly } from './billingView';
 import { viewerPrivileges } from './consoleView';
 import { membersPageName } from './consoleMenu';
 import { agreementOfSection } from './agreementView';
-import { settingsGroups, shownSection } from './settingsView';
+import { leaveQuestion, settingsGroups, shownSection } from './settingsView';
 
 // SETTINGS — the gym's own details, payments, when it is open, how its members reach it, its
 // automatic messages, bookings, agreements, the front desk and the follow-up emails to leads.
@@ -93,10 +94,13 @@ export default function Settings() {
 
 /** While `on`, a press on a link to another page of the app is held and handed to `ask` (its
  *  address), and closing or reloading the window asks the browser's own question. A link to this
- *  same page (another section) goes ahead: nothing is lost by it. */
+ *  same page (another section) goes ahead: nothing is lost by it. What leaves by itself (a search
+ *  result opened with Enter, Sign out) asks through `leaveGuard`. The browser's or phone's Back
+ *  is not held: the app's router gives no way to stop it. */
 function useLeaveGuard(on, ask, here) {
   useEffect(() => {
     if (!on) return undefined;
+    const letGo = holdLeaving(ask);
     const onUnload = (event) => {
       event.preventDefault();
       event.returnValue = '';
@@ -109,12 +113,14 @@ function useLeaveGuard(on, ask, here) {
       if (to.origin !== window.location.origin || to.pathname === here) return;
       event.preventDefault();
       event.stopPropagation();
-      ask(`${to.pathname}${to.search}${to.hash}`);
+      const address = `${to.pathname}${to.search}${to.hash}`;
+      ask(address);
     };
     window.addEventListener('beforeunload', onUnload);
     // Before the app's own handlers, so the link does not go before the question is answered.
     document.addEventListener('click', onClick, true);
     return () => {
+      letGo();
       window.removeEventListener('beforeunload', onUnload);
       document.removeEventListener('click', onClick, true);
     };
@@ -122,6 +128,8 @@ function useLeaveGuard(on, ask, here) {
 }
 
 const sameState = (a, b) => a !== undefined && a.line === b.line && a.attention === b.attention && a.unsaved === b.unsaved;
+/** A section's state as the side list reads it: its own line and mark, Not saved while any of its forms holds a change. */
+const stateOf = (parts) => (parts === undefined ? undefined : { ...parts.main, unsaved: Object.values(parts).some((p) => p.unsaved === true) });
 
 function SettingsPage({ org, orgSlug, section }) {
   const navigate = useNavigate();
@@ -129,19 +137,25 @@ function SettingsPage({ org, orgSlug, section }) {
   const { key: press, state: arrived, pathname } = useLocation();
   const linked = (named) => (named ? press : false);
 
-  // What each section has told the side list: its line, whether it needs a look, whether it
-  // holds changes not saved.
-  const [states, setStates] = useState({});
-  const report = useCallback((id, next) => {
-    setStates((was) => (sameState(was[id], next) ? was : { ...was, [id]: next }));
+  // What each section has told the side list, form by form ('main' is the section's own): its
+  // line, whether it needs a look, whether it holds changes not saved.
+  const [parts, setParts] = useState({});
+  const report = useCallback((id, part, next) => {
+    setParts((was) => (sameState(was[id]?.[part], next) ? was : { ...was, [id]: { ...was[id], [part]: next } }));
   }, []);
+  const states = Object.fromEntries(Object.entries(parts).map(([id, p]) => [id, stateOf(p)]));
 
   // LEAVE THIS PAGE? (board `Settings`). A section holding changes not saved is kept while staff
   // look at another, and the side list marks it; leaving Settings would lose them, so a link off
   // the page asks first, in the middle, and closing the window asks the browser's own question.
   const unsaved = Object.values(states).some((s) => s.unsaved);
-  const [leavingTo, setLeavingTo] = useState(null);
-  useLeaveGuard(unsaved, setLeavingTo, pathname);
+  // What leaving does once the person says so: an address to open, or what Search or Sign out does.
+  const [leaving, setLeaving] = useState(null);
+  const ask = useCallback((to) => setLeaving({ go: typeof to === 'function' ? to : null, to: typeof to === 'string' ? to : null }), []);
+  useLeaveGuard(unsaved, ask, pathname);
+  // Back to Settings goes back when the list was the screen before (a phone's own Back then
+  // returns to where staff came from), and otherwise replaces the section with the list.
+  const fromList = useRef(false);
 
   const privileges = viewerPrivileges(org);
   const canEditGym = canManageOrg(privileges);
@@ -269,8 +283,18 @@ function SettingsPage({ org, orgSlug, section }) {
   };
 
   // The section's own address: pressed again it opens again, and a phone's back returns here.
-  const pick = (id) => navigate({ hash: `#${id}` });
-  const back = () => navigate({ hash: '' });
+  const pick = (id) => {
+    fromList.current = !shown.chosen;
+    navigate({ hash: `#${id}` });
+  };
+  const back = () => {
+    if (fromList.current) {
+      fromList.current = false;
+      navigate(-1);
+    } else navigate({ hash: '' }, { replace: true });
+  };
+  // The sections holding changes not saved, by name, for Leave this page?.
+  const unsavedTitles = groups.flatMap((g) => g.sections).filter((s) => states[s.id]?.unsaved === true).map((s) => s.title);
 
   return (
     <div className="c-page">
@@ -335,18 +359,19 @@ function SettingsPage({ org, orgSlug, section }) {
         </div>
       </div>
 
-      {leavingTo !== null ? (
+      {leaving !== null ? (
         <Question
           title="Leave this page?"
           confirmLabel="Leave this page"
           cancelLabel="Stay here"
           onConfirm={() => {
-            setLeavingTo(null);
-            navigate(leavingTo);
+            setLeaving(null);
+            if (leaving.go !== null) leaving.go();
+            else navigate(leaving.to);
           }}
-          onCancel={() => setLeavingTo(null)}
+          onCancel={() => setLeaving(null)}
         >
-          <p className="c-s15 c-t2">You&apos;ll leave this page, and what you typed here won&apos;t be saved.</p>
+          <p className="c-s15 c-t2">{leaveQuestion(unsavedTitles)}</p>
         </Question>
       ) : null}
     </div>

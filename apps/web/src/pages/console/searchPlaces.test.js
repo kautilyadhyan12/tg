@@ -239,7 +239,8 @@ describe('every #section search opens is on its page', () => {
     source.includes(`hash !== '#${id}'`) ||
     (id === PLAN_SECTION && source.includes('id={PLAN_SECTION}')) ||
     Object.entries(SETTINGS_SECTION).some(([k, v]) => v === id && source.includes(`id={SETTINGS_SECTION.${k}}`)) ||
-    // Settings (V11-a) draws each section of its side list from `settingsGroups`, one element by its id.
+    // Settings (V11-a) draws each section of its side list from `settingsGroups`, one element by its id;
+    // settingsSideList.render.test.jsx renders each address and finds it drawn and on screen.
     (source.includes('<div key={id} id={id} className="c-set-sec"') &&
       settingsGroups('gym', { gym: true, schedule: true, owner: true }).some((g) => g.sections.some((s) => s.id === id)));
 

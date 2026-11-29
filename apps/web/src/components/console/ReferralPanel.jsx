@@ -311,7 +311,7 @@ export default function ReferralPanel({ org, readOnly, startOpen = false }) {
   const noGift = draft !== null && draft.on && draft.member.give === 'none' && draft.friend.give === 'none';
   const barShown = changed || saved || saveError !== null;
   return (
-    <ConsoleSection title="Refer a friend" summary={referralSummary(settings)} forceOpen={loadError !== null} defaultOpen={startOpen}>
+    <ConsoleSection title="Refer a friend" summary={referralSummary(settings)} forceOpen={loadError !== null} defaultOpen={startOpen} unsaved={changed}>
       {readOnly ? (
         <p className="text-xs mb-3" style={hintStyle}>
           {readOnlyNote(org.orgType)}

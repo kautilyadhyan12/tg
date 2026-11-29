@@ -216,6 +216,8 @@ export function ConsoleSection({
   // Inside Settings: whether the side list marks this section as one that failed to load. A
   // section forced open for another reason (Payments, after Square answers) passes false.
   attention = undefined,
+  // Inside Settings: the section holds changes not saved, marked Not saved in the side list.
+  unsaved = false,
 }) {
   // `defaultOpen` may be the press that named this section (Settings), so any value but
   // false starts it open, and a new value opens it again.
@@ -239,7 +241,7 @@ export function ConsoleSection({
   // Inside Settings' side list (V11-a) a section is shown alone, so it is always open: the side
   // list carries its line, and one that must be seen (`forceOpen`) is marked there.
   const inSettings = useInSettings();
-  useSettingsState({ line: typeof summary === 'string' ? summary : undefined, attention: attention ?? forceOpen });
+  useSettingsState({ line: typeof summary === 'string' ? summary : undefined, attention: attention ?? forceOpen, unsaved });
 
   // A LINK TO THIS SECTION THAT ARRIVES WHILE THE PAGE IS ALREADY OPEN OPENS IT TOO (23d).
   // `defaultOpen` seeds the state once, and the address can change to this section
@@ -254,7 +256,8 @@ export function ConsoleSection({
   if (inSettings) {
     return (
       <SettingsCard title={title} sub={summary}>
-        {children}
+        {/* Its insides keep the old look until their own part (V11-b to -e): on a dark ground, in both looks. */}
+        <div className="c-set-old">{children}</div>
       </SettingsCard>
     );
   }

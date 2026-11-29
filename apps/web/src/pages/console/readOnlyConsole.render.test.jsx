@@ -1072,6 +1072,8 @@ describe('every Settings panel that greys a control explains itself, in its own 
     await screen.findByRole('navigation', { name: 'Settings sections' });
     const headings = within(screen.getByRole('navigation', { name: 'Settings sections' })).getAllByRole('button');
     expect(headings).toHaveLength(GREYING_SECTIONS.length + READING_SECTIONS.length);
+    // And each one's section draws a card of its own: a panel that drew nothing would leave it empty.
+    for (const h of headings) expect(document.getElementById(h.getAttribute('aria-controls')).querySelector('.c-set-card'), h.textContent).not.toBeNull();
     for (const name of READING_SECTIONS) expect(headings.some((h) => h.textContent.toLowerCase().startsWith(name))).toBe(true);
   });
 

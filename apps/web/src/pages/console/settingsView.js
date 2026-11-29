@@ -105,3 +105,11 @@ export function closuresShown(closures, all) {
     line: `Showing the next ${String(CLOSURES_SHOWN)} of ${String(list.length)} dates.`,
   };
 }
+
+/** Leave this page?'s sentence: which sections hold the changes, by name, as they may be out of
+ *  sight. */
+export function leaveQuestion(titles) {
+  if (titles.length === 0) return "You'll leave Settings, and what you typed won't be saved.";
+  const names = titles.length === 1 ? titles[0] : `${titles.slice(0, -1).join(', ')} and ${titles[titles.length - 1]}`;
+  return `You'll leave Settings, and your changes to ${names} won't be saved.`;
+}

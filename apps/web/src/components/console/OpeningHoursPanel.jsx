@@ -153,7 +153,7 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
   const touched = draft !== null && lastSeen !== null && !sameHoursDraft(draft, lastSeen);
   const canSave = allowed && !readOnly && !saving && request !== null && problem === null && touched;
   // The side list's line; a failed read is marked there, so it is seen while another section shows.
-  useSettingsState({ line: hoursLine(hours, loading), attention: loadError !== null, unsaved: touched });
+  useSettingsState({ line: hoursLine(hours, loading), attention: loadError !== null, unsaved: touched || closureDay !== '' || closureNote.trim() !== '' });
 
   const edit = (next) => {
     setDraft(next);
