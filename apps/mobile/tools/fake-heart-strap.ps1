@@ -37,22 +37,26 @@ $heartMeasurement = [Guid]"00002a37-0000-1000-8000-00805f9b34fb"
 $batteryService = [Guid]"0000180f-0000-1000-8000-00805f9b34fb"
 $batteryLevel = [Guid]"00002a19-0000-1000-8000-00805f9b34fb"
 
-$made = Await ([Windows.Devices.Bluetooth.GenericAttributeProfile.GattServiceProvider]::CreateAsync($heartService)) ([Windows.Devices.Bluetooth.GenericAttributeProfile.GattServiceProviderResult])
-if ($made.Error -ne "Success") { throw "The laptop cannot serve a heart rate strap: $($made.Error). Is its Bluetooth on?" }
-$provider = $made.ServiceProvider
-
-$parameters = New-Object "$gatt.GattLocalCharacteristicParameters"
-$parameters.CharacteristicProperties = [Windows.Devices.Bluetooth.GenericAttributeProfile.GattCharacteristicProperties]::Notify
-$parameters.ReadProtectionLevel = [Windows.Devices.Bluetooth.GenericAttributeProfile.GattProtectionLevel]::Plain
-$parameters.UserDescription = "Heart Rate Measurement"
-$madeCharacteristic = Await ($provider.Service.CreateCharacteristicAsync($heartMeasurement, $parameters)) ([Windows.Devices.Bluetooth.GenericAttributeProfile.GattLocalCharacteristicResult])
-if ($madeCharacteristic.Error -ne "Success") { throw "The heart rate measurement was not made: $($madeCharacteristic.Error)." }
-$measurement = $madeCharacteristic.Characteristic
-
 $advertising = New-Object "$gatt.GattServiceProviderAdvertisingParameters"
 $advertising.IsConnectable = $true
 $advertising.IsDiscoverable = $true
-$provider.StartAdvertising($advertising)
+
+# The heart rate service, made and served. Made afresh to put it back: Windows sends nothing on one served again.
+function Start-Heart {
+  $made = Await ([Windows.Devices.Bluetooth.GenericAttributeProfile.GattServiceProvider]::CreateAsync($heartService)) ([Windows.Devices.Bluetooth.GenericAttributeProfile.GattServiceProviderResult])
+  if ($made.Error -ne "Success") { throw "The laptop cannot serve a heart rate strap: $($made.Error). Is its Bluetooth on?" }
+  $made.ServiceProvider
+
+  $parameters = New-Object "$gatt.GattLocalCharacteristicParameters"
+  $parameters.CharacteristicProperties = [Windows.Devices.Bluetooth.GenericAttributeProfile.GattCharacteristicProperties]::Notify
+  $parameters.ReadProtectionLevel = [Windows.Devices.Bluetooth.GenericAttributeProfile.GattProtectionLevel]::Plain
+  $parameters.UserDescription = "Heart Rate Measurement"
+  $madeCharacteristic = Await ($made.ServiceProvider.Service.CreateCharacteristicAsync($heartMeasurement, $parameters)) ([Windows.Devices.Bluetooth.GenericAttributeProfile.GattLocalCharacteristicResult])
+  if ($madeCharacteristic.Error -ne "Success") { throw "The heart rate measurement was not made: $($madeCharacteristic.Error)." }
+  $madeCharacteristic.Characteristic
+  $made.ServiceProvider.StartAdvertising($advertising)
+}
+$provider, $measurement = Start-Heart
 
 # late: a battery service the whole time, so the laptop can be connected to while its heart rate is away.
 $battery = $null
@@ -91,7 +95,7 @@ try {
       $said = "nothing"
     } else {
       if ($heartAway) {
-        $provider.StartAdvertising($advertising)
+        $provider, $measurement = Start-Heart
         $heartAway = $false
         Write-Host "Heart rate service back."
       }
