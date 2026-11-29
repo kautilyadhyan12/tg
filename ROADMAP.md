@@ -838,7 +838,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
           - 37q-ii-b. [x] **An indoor run goes on with the screen locked** · merged 2026-11-28 · PR #675
     - 37s. [x] **The two extra passes' fixes over running** · merged 2026-11-29 · PR #677
     - The second running hunt (2026-11-29, `reviews/running-bug-hunt-2026-11-29.md`), three jobs (Kd, 2026-11-29; `rulings/2026-11-29-37t.md`):
-      - 37t. [ ] **Recording**: the phone's feel heard on every phone, a run that survives the app being closed, and the recorder's small faults (`handoff/2026-11-29-37t.md`).
+      - 37t. [x] **Recording** · merged 2026-11-29 · PR #679
       - 37u. [ ] **Said, shown and the server**: the hunt's words, screens, outbox and route faults, and the server's three (`reviews/run-feel-3-server-brief.md`); one migration.
       - 37v. [ ] **Heart rate's Android code**: a watch that starts sending late, a strap never asked, the step queue's oldest readings (D1, D2, B4); a phone build.
 38. [ ] **The global board** (its reminders moved to item 19e on 2026-11-05): last, as Kd ruled on 2026-11-01 (`rulings/2026-11-01-17c-ii-a.md`): Active days and Running, the server's checks, a stranger's profile, and follow requests for somebody who chose Hide me, seen from outside their gym; Follow with Followers and Following counts everywhere, gyms included (`rulings/2026-11-01-17c-ii-b.md`). It waits for items 18, 37, 53 and 64.
