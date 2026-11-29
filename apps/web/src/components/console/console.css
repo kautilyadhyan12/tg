@@ -3641,7 +3641,9 @@ button.c-ov-money-who {
 .c-set-grp { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .c-set-grp ul { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 16px; background: var(--card); overflow: hidden; }
 .c-set-grp li + li { border-top: 1px solid var(--line); }
-.c-set-grp-t { padding: 0 4px; font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--t3); }
+/* A group's name reads as a heading, never as one more line (Kd, 2026-11-29: "can not be differinted from
+   the other text at all"): orange small capitals, as a page's eyebrow, a line above it from the second group. */
+.c-set-grp-t { padding: 0 4px; font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--link); }
 .c-set-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 16px; box-sizing: border-box; border: 0; background: transparent; color: var(--t1); text-align: left; cursor: pointer; }
 .c-set-item:hover { background: var(--raise); }
 .c-set-item-words { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
@@ -3666,6 +3668,8 @@ button.c-ov-money-who {
   .c-set-open .c-set-nav { display: none; }
 }
 @media (min-width: 1200px) {
+  .c-set-grp + .c-set-grp { padding-top: 16px; border-top: 1px solid var(--line); }
+  .c-set-grp-t { padding: 0 12px; }
   .c-set { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 28px; align-items: start; }
   .c-set-nav { position: sticky; top: 24px; gap: 16px; max-height: calc(100vh - 48px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
   .c-set-grp ul { gap: 2px; border: 0; border-radius: 0; background: transparent; overflow: visible; }

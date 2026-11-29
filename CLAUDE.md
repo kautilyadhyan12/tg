@@ -284,6 +284,10 @@ glass to see ... it applies to all redesiggn"*. Every console page and every boa
 - Every word colour, the faintest grey and red, green and orange included, is 7 to 1 or more on
   what it sits on, in both looks; a disabled control keeps 4.5. `consoleCss.test.js` measures both.
 - Order comes from size and weight, never from fading words until they are hard to read.
+- A heading over a group of lines (a side list's groups, a menu's, a list's) is told apart from the lines
+  under it at a glance, by colour as well as size or weight, never grey small capitals among white lines (Kd,
+  2026-11-29, V11-a: *"these headng can not be differinted from the other text at all ... note these so it does
+  not happens in future redesigns"*). Settings' groups are orange small capitals with a line above each.
 - Before Kd is asked, the builder looks at a picture of the page at 1366×768, his screen.
 - `.c-s12` and `.c-s13` stay only on pages not yet redesigned: each redesign job (V0-d, V2a to V11)
   moves its page's words to 14 and adds its files to the test's list of redesigned files.

@@ -367,8 +367,9 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
                   hours cannot send PUT /hours, and that gym is exactly the one about to type its
                   first timetable. It changes every screen this gym owns, its members' too. */}
               <fieldset className="c-field">
-                <legend className="c-label">Which clock do you use?</legend>
-                <span className="c-hint">This is how times are shown to you and to your {words.people}.</span>
+                {/* "Time format", the word calendars and gym software use for it (Kd asked, 2026-11-29). */}
+                <legend className="c-label">Time format</legend>
+                <span className="c-hint">How times are shown to you and to your {words.people}.</span>
                 <div className="c-set-radios">
                   {[
                     ['12h', '12-hour'],
