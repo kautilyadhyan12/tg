@@ -669,20 +669,25 @@ const THEIR_OWN = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
 /** The part of the page in view, for the side list: the last whose top has passed
  *  SHOWN_LINE, and the last part once the page is scrolled to its end (a short last part never
  *  reaches the top). Pressing a part brings it into view and keeps it lit, even where the page
- *  ends before it reaches the top, until the person moves the page themselves. */
+ *  ends before it reaches the top, until the person moves the page themselves: a wheel, a touch, a
+ *  key, or the page anywhere else than the press left it (the window's own scrollbar dragged). */
 function useShownPart(ids) {
   const key = ids.join(' ');
   const [current, setCurrent] = useState(ids[0] ?? null);
-  const picked = useRef(false);
+  // Where the page stood once a pressed part came into view; null when nothing is pressed.
+  const picked = useRef(null);
   useEffect(() => {
     const list = key.split(' ');
     let frame = 0;
     const theirs = () => {
-      picked.current = false;
+      picked.current = null;
     };
     const look = () => {
       frame = 0;
-      if (picked.current) return;
+      if (picked.current !== null) {
+        if (Math.abs(window.scrollY - picked.current) <= 2) return;
+        picked.current = null;
+      }
       const there = list.map((id) => document.getElementById(id)).filter((el) => el !== null);
       if (there.length === 0) return;
       let on = there[0].id;
@@ -706,9 +711,9 @@ function useShownPart(ids) {
     };
   }, [key]);
   const pick = useCallback((id) => {
-    picked.current = true;
     setCurrent(id);
     document.getElementById(id)?.scrollIntoView?.({ block: 'start' });
+    picked.current = window.scrollY;
   }, []);
   return [current, pick];
 }

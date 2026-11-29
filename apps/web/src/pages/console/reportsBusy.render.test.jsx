@@ -261,6 +261,17 @@ describe('On this page', () => {
       fireEvent.wheel(window);
       fireEvent.scroll(window);
       await waitFor(() => expect(lit()).toEqual(['Staff activity']));
+      // The window's own scrollbar dragged sends no wheel: the page standing elsewhere than the press left it is enough.
+      fireEvent.click(side.getByRole('button', { name: 'Classes' }));
+      fireEvent.scroll(window);
+      await new Promise((done) => setTimeout(done, 60));
+      expect(lit()).toEqual(['Classes']);
+      window.scrollY = 5000 - window.innerHeight - 300;
+      fireEvent.scroll(window);
+      await waitFor(() => expect(lit()).toEqual(['Classes']));
+      Object.assign(tops, { 'reports-classes': -200, money: 60 });
+      fireEvent.scroll(window);
+      await waitFor(() => expect(lit()).toEqual(['Money']));
     } finally {
       Element.prototype.getBoundingClientRect = real;
       delete Element.prototype.scrollIntoView;
