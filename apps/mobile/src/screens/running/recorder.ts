@@ -471,6 +471,7 @@ export function resetRecorder(withFiles: RunFiles = phoneRunFiles): void {
   pausedTail = [];
   pausedHeart = [];
   loaded = false;
+  loading = null;
   unwritten = 0;
   heartUnwritten = 0;
   motionUnwritten = 0;
@@ -993,11 +994,38 @@ function releaseMonitor(): void {
   heartHeld = null;
 }
 
+/** The read of the kept run under way, which every caller meanwhile waits for (the two extra passes over running,
+ *  integrity H2: a second caller, as Android's next batch of points, was told "no run" while the first still read it, and
+ *  its points were dropped). */
+let loading: Promise<LiveRun | null> | null = null;
+
 /** The run kept on the phone, read once: after the app was closed, or in Android's own start of the
- *  app to take a point. Anything that cannot be read is not a run. */
-export async function loadRun(): Promise<LiveRun | null> {
-  if (loaded) return current;
-  loaded = true;
+ *  app to take a point. Anything that cannot be read is not a run. Asked again while it is read, the same read. A run
+ *  started, finished or forgotten meanwhile is the run: the read never writes over it. */
+export function loadRun(): Promise<LiveRun | null> {
+  if (loaded) return Promise.resolve(current);
+  if (loading !== null) return loading;
+  const mine = generation;
+  const settle = () => {
+    if (mine !== generation) return;
+    loaded = true;
+    loading = null;
+  };
+  const read = readKeptRun(mine).then(
+    (run) => {
+      settle();
+      return mine === generation ? run : current;
+    },
+    (err: unknown) => {
+      settle();
+      throw err;
+    },
+  );
+  loading = read;
+  return read;
+}
+
+async function readKeptRun(mine: number): Promise<LiveRun | null> {
   await readRunChoices();
   try {
     const text = await files.read(STATE_FILE);
@@ -1018,6 +1046,8 @@ export async function loadRun(): Promise<LiveRun | null> {
     });
     const heart = hearts.list;
     const motion = motions.list;
+    // A run started, finished or forgotten while this was read is the one there is now: nothing of this read is kept.
+    if (mine !== generation) return current;
     // What was read is written again from the first file at the next write.
     if (hearts.lost) heartUnwritten = heart.length;
     if (motions.lost) motionUnwritten = motion.length;
@@ -1030,6 +1060,8 @@ export async function loadRun(): Promise<LiveRun | null> {
             const kept = keptRunStepsSchema.safeParse(JSON.parse(text));
             return kept.success ? kept.data : null;
           });
+    // A run started, finished or forgotten while this was read is the one there is now.
+    if (mine !== generation) return current;
     if (stepCounts?.lost === true) stepsUnwritten = stepCounts.list.length;
     const last = points[points.length - 1];
     current = {
@@ -1387,6 +1419,7 @@ export async function startRun(
   pausedHeart = [];
   clockGuess = null;
   loaded = true;
+  loading = null;
   unwritten = 0;
   heartUnwritten = 0;
   motionUnwritten = 0;
@@ -1603,6 +1636,8 @@ export async function finishRun(now: number = Date.now()): Promise<LiveRun | nul
 /** Saved, or thrown away: nothing of it is left on the phone but what the outbox keeps. */
 export async function forgetRun(): Promise<void> {
   generation += 1;
+  // A read of the kept run under way is of the run being let go: the next asked reads again.
+  loading = null;
   quietVoice();
   await stopLocations();
   const run = current;

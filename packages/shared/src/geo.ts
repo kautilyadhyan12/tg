@@ -2,8 +2,9 @@
 // Web is browse/plan only: route generation, saved_routes CRUD, runs read.
 // Run RECORDING (write/sync) and route-name geocoding-on-save are mobile (P5).
 import { z } from "zod";
-import { PACE_LINE_MOST, RUN_MAX_ELAPSED_MS, RUN_MAX_PAUSES, RUN_MAX_POINTS } from "./runMaths.js";
+import { PACE_LINE_MOST, RUN_MAX_ELAPSED_MS, RUN_MAX_PAUSES, RUN_MAX_POINTS, decodePolyline } from "./runMaths.js";
 import { RUN_SHAPE_MOST_CHARS } from "./runShape.js";
+import { isNumberIn, isWholeIn, isWholePair, quickList } from "./quickList.js";
 import { INDOOR_MOST_STEPS, LEARN_RUNS, STEP_FACTOR_LEAST, STEP_FACTOR_MOST } from "./indoorRun.js";
 import { HEART_BPM_LEAST, HEART_BPM_MOST, heartLineSchema, heartMaxSchema, heartSamplesSchema, heartZonesSchema } from "./heartRate.js";
 
@@ -42,10 +43,30 @@ export type GenerateRoutesResponse = z.infer<typeof generateRoutesResponseSchema
 // polyline is opaque text passthrough (the §7 migration contract) — the client
 // encodes coords→polyline before saving; a saved route is named by the user on
 // web (geocoding-on-save is mobile, v1 §12), so no name resolution here.
+// The two extra passes over running, security H2: the line was any text up to 100,000 characters, never read, and one
+// account could write about 59 MB a minute of it into the database every gym shares. Now it must be a real line, a
+// marathon's route fits in its length many times over, and a person keeps at most SAVED_ROUTES_MOST.
+
+/** The most routes one person keeps. */
+export const SAVED_ROUTES_MOST = 200;
+/** The longest a saved route's line may be: about 10,000 places, a place every 4 m of a marathon. */
+export const SAVED_ROUTE_MOST_CHARS = 50_000;
+
+/** A line as Google encodes one (as ORS sends a route's): only its own characters, and at least two places, each on the
+ *  Earth. */
+export function isRouteLine(text: string): boolean {
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c < 63 || c > 126) return false;
+  }
+  const line = decodePolyline(text);
+  return line.length >= 2 && line.every(([lat, lng]) => lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180);
+}
+
 export const savedRouteCreateSchema = z
   .object({
     name: z.string().trim().min(1).max(120),
-    polyline: z.string().min(1).max(100_000),
+    polyline: z.string().min(1).max(SAVED_ROUTE_MOST_CHARS).refine(isRouteLine, { message: "not a route" }),
     distanceM: z.number().int().nonnegative(),
   })
   .strict();
@@ -238,10 +259,24 @@ export const RUN_WORDS = {
 } as const;
 
 // ── Record a run (POST /v1/geo/runs; ROADMAP 37a) ──────────────────────────────────────────────
+/** New runs one person may save in a day (the two extra passes over running, security L1); a run sent again is not one. */
+export const RUNS_A_DAY_MOST = 50;
 // The phone sends the points and pauses it recorded; the server works every number out again
 // from them (`runMaths.ts`), so a typed distance can never be saved. Sent twice, saved once: the
 // run's id is the Idempotency-Key.
 const msIntoRun = z.number().int().min(0).max(RUN_MAX_ELAPSED_MS);
+/** A point: [ms into the run, latitude, longitude, how sure in metres or null]. */
+const runPointSchema = z.tuple([msIntoRun, z.number().min(-90).max(90), z.number().min(-180).max(180), z.number().min(0).max(100_000).nullable()]);
+/** `runPointSchema`'s test, quickly: the same items pass. */
+const isRunPoint = (value: unknown): value is [number, number, number, number | null] =>
+  Array.isArray(value) &&
+  value.length === 4 &&
+  isWholeIn(value[0], 0, RUN_MAX_ELAPSED_MS) &&
+  isNumberIn(value[1], -90, 90) &&
+  isNumberIn(value[2], -180, 180) &&
+  (value[3] === null || isNumberIn(value[3], 0, 100_000));
+/** Two times into the run, quickly, as `z.tuple([msIntoRun, msIntoRun])` reads them. */
+const isMsPair = (value: unknown): value is [number, number] => isWholePair(value, [0, RUN_MAX_ELAPSED_MS], [0, RUN_MAX_ELAPSED_MS]);
 const noNul = (text: string): string => text.replace(/\u0000/g, "");
 
 /** Still stretches (37k): each one from before to, each after the one before it. */
@@ -265,21 +300,16 @@ const saveRunObject = z
     effort: z.number().int().min(1).max(10).nullable(),
     note: z.string().max(3000).transform(noNul).pipe(z.string().trim().max(1000)).nullable(),
     // Too many is refused before one point is read: zod would keep a fault for each bad one.
-    points: z
-      .custom<unknown[]>((value) => !Array.isArray(value) || value.length <= RUN_MAX_POINTS, { message: "too many points" })
-      .pipe(z.array(z.tuple([msIntoRun, z.number().min(-90).max(90), z.number().min(-180).max(180), z.number().min(0).max(100_000).nullable()]))),
-    pauses: z
-      .custom<unknown[]>((value) => !Array.isArray(value) || value.length <= RUN_MAX_PAUSES, { message: "too many pauses" })
-      .pipe(z.array(z.tuple([msIntoRun, msIntoRun]))),
+    points: quickList(runPointSchema, isRunPoint, RUN_MAX_POINTS, "too many points"),
+    pauses: quickList(z.tuple([msIntoRun, msIntoRun]), isMsPair, RUN_MAX_PAUSES, "too many pauses"),
     /** The heart rate from the person's strap or watch (37f-i), [ms into the run, bpm]; none sent by a
      *  phone without one, or before it. */
     heart: heartSamplesSchema.optional(),
     /** The stretches the phone felt the person standing with no pause (37k), [from, to] ms into the run, in
      *  order, none overlapping; none sent by a phone with none, or before it. The server works the run out
      *  with them and keeps them nowhere. */
-    still: z
-      .custom<unknown[]>((value) => !Array.isArray(value) || value.length <= RUN_MAX_PAUSES, { message: "too many still stretches" })
-      .pipe(z.array(z.tuple([msIntoRun, msIntoRun])).refine(stillInOrder, { message: "still stretches out of order" }))
+    still: quickList(z.tuple([msIntoRun, msIntoRun]), isMsPair, RUN_MAX_PAUSES, "too many still stretches")
+      .refine(stillInOrder, { message: "still stretches out of order" })
       .optional(),
     /** An indoor run (37q), with no GPS: the phone's counts of the steps since Start, [ms into the run, steps], and the
      *  distance a treadmill showed, in metres, typed after Finish (null with none). The server works the distance out
@@ -287,9 +317,12 @@ const saveRunObject = z
      *  sends no points and no still stretches: indoors the phone may lie on a treadmill while the person runs. */
     indoor: z
       .object({
-        counts: z
-          .custom<unknown[]>((value) => !Array.isArray(value) || value.length <= RUN_MAX_POINTS, { message: "too many step counts" })
-          .pipe(z.array(z.tuple([msIntoRun, z.number().int().min(0).max(INDOOR_MOST_STEPS)]))),
+        counts: quickList(
+          z.tuple([msIntoRun, z.number().int().min(0).max(INDOOR_MOST_STEPS)]),
+          (value): value is [number, number] => isWholePair(value, [0, RUN_MAX_ELAPSED_MS], [0, INDOOR_MOST_STEPS]),
+          RUN_MAX_POINTS,
+          "too many step counts",
+        ),
         // Any whole number is read: one too large is the person's slip and is not taken, never a run refused.
         treadmillM: z.number().int().min(0).max(1_000_000_000).nullable(),
       })

@@ -70,8 +70,13 @@ const notNow = (answer: Answer<unknown>): boolean => answer.kind === "refused" &
 /** Any reply, read here and not by the call: a reply that is not a saved run is told apart from no reply. */
 const anyReply: Shape<unknown> = { safeParse: (raw) => ({ success: true, data: raw }) };
 
-export function runSender(session: Session): RunSender {
+/** Sends as `ownerId` only: the outbox is a person's, and a run (their front door with it) is never sent as whoever else
+ *  may be signed in at that moment (the two extra passes over running, security L2). Asked while somebody else is signed
+ *  in, nothing goes. Checked as the request starts, in the same step `signedIn` takes the sign-in it sends with. */
+export function runSender(session: Session, ownerId: string): RunSender {
   return async (run) => {
+    const now = session.state();
+    if (now.kind !== "in" || now.user.id !== ownerId) return { kind: "later" };
     const answer = await session.signedIn({ method: "POST", path: "/v1/geo/runs", body: run, key: run.runId, waitMs: 60_000 }, anyReply);
     if (answer.kind === "ok") {
       const saved = saveRunResponseSchema.safeParse(answer.data);
@@ -145,17 +150,25 @@ export function createRunOutbox(store: TextStore, send: RunSender, now: () => nu
     fails.delete(runId);
     return view.failing.filter((id) => id !== runId);
   };
-  const write = async () => {
-    if (!fileRead) {
-      set({ ...view, unsaved: true });
-      return;
-    }
-    try {
-      await store.write(JSON.stringify({ version: 1, waiting: view.waiting, refused: view.refused }));
-      if (view.unsaved) set({ ...view, unsaved: false });
-    } catch {
-      set({ ...view, unsaved: true });
-    }
+  // One write at a time, in order, each the whole list as it is at its turn, as the meals' outbox writes (the two extra
+  // passes over running, integrity H1: a run's Save and an earlier run's send wrote at once, and the phone's file could
+  // be left empty or gone).
+  let writing: Promise<void> = Promise.resolve();
+  const write = (): Promise<void> => {
+    const turn = writing.then(async () => {
+      if (!fileRead) {
+        set({ ...view, unsaved: true });
+        return;
+      }
+      try {
+        await store.write(JSON.stringify({ version: 1, waiting: view.waiting, refused: view.refused }));
+        if (view.unsaved) set({ ...view, unsaved: false });
+      } catch {
+        set({ ...view, unsaved: true });
+      }
+    });
+    writing = turn;
+    return turn;
   };
 
   const sendAll = async () => {
@@ -237,6 +250,8 @@ export function createRunOutbox(store: TextStore, send: RunSender, now: () => nu
     },
     send: async () => {
       if (!fileRead) return;
+      // A write that failed is written again at every round, signal or none: what waits is never only in memory.
+      if (view.unsaved) await write();
       if (sending !== null) return sending;
       sending = sendAll().finally(() => {
         sending = null;
