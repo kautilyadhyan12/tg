@@ -323,7 +323,7 @@ jest.mock("expo-secure-store", () => {
 // reads what was asked of it; the points themselves are handed in by the test, as Android hands them
 // to the run's task.
 jest.mock("expo-location", () => {
-  const state = { services: true, granted: true, canAskAgain: true, accuracy: "fine", asked: 0, started: [], running: false, watching: 0, acceptsTurnOn: true, whileStopping: null, refusesStart: false, lastKnown: null, lastKnownAsked: [] };
+  const state = { services: true, granted: true, canAskAgain: true, accuracy: "fine", asked: 0, started: [], running: false, watching: 0, watcher: null, acceptsTurnOn: true, whileStopping: null, refusesStart: false, lastKnown: null, lastKnownAsked: [] };
   const answer = () => ({ granted: state.granted, canAskAgain: state.canAskAgain, status: state.granted ? "granted" : "denied", android: { accuracy: state.granted ? state.accuracy : "none" } });
   return {
     state,
@@ -368,9 +368,11 @@ jest.mock("expo-location", () => {
       state.lastKnownAsked.push(options);
       return Promise.resolve(state.lastKnown);
     },
-    watchPositionAsync: () => {
+    // `watcher`: the newest watch's own callback, so a test hands the page before Start a point (37u, A7).
+    watchPositionAsync: (_options, callback) => {
       state.watching += 1;
-      return Promise.resolve({ remove: () => { state.watching -= 1; } });
+      state.watcher = callback;
+      return Promise.resolve({ remove: () => { state.watching -= 1; if (state.watcher === callback) state.watcher = null; } });
     },
   };
 });

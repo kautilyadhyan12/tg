@@ -49,6 +49,9 @@ import {
   runIsFull,
   chooseAutoPause,
   dropOtherHeartMax,
+  keepRunWeight,
+  readRunChoices,
+  runWeightFor,
   indoorChoice,
   keepRunStepBasis,
   runStepBasisFor,
@@ -198,11 +201,38 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
     if (me !== null) void dropOtherHeartMax(me);
   }, [me]);
 
+  // A finished run read back as the app opens whose Save had already put it in the outbox (the app closed between the
+  // two steps of Save): forgotten at once, never shown as a summary to save twice (the second running hunt, E3).
+  // Sent already counts too, and the summary is not drawn until the outbox has looked at its file: never shown, then
+  // gone (round one, L4).
+  const [openedFinished, setOpenedFinished] = useState<string | null>(null);
+  const { outbox, view: outboxView } = useRunOutbox();
+  const held =
+    openedFinished !== null &&
+    (outboxView.waiting.some((r) => r.runId === openedFinished) ||
+      outboxView.refused.some((r) => r.runId === openedFinished) ||
+      outboxView.saved.some((r) => r.id === openedFinished));
+  useEffect(() => {
+    if (!held || run?.runId !== openedFinished) return;
+    setOpenedFinished(null);
+    void forgetRun();
+  }, [held, run, openedFinished]);
+  // Decided once, when the outbox has looked at its file: a reopened summary it does not hold is the person's to save,
+  // and their own Save, putting the run in the outbox, is never taken for this (round one's re-check, N1: the run's
+  // files went before its write, and a full phone lost it).
+  const decided = openedFinished !== null && outboxView.ready && !held;
+  useEffect(() => {
+    if (decided) setOpenedFinished(null);
+  }, [decided]);
+  const hidden = openedFinished !== null && run?.runId === openedFinished && (held || outbox === null || !outboxView.ready);
+  const shownRun = hidden ? null : run;
+
   // The run kept on the phone, once: after the app was closed, it is there to carry on or finish. A
   // run whose service Android stopped (the phone restarted) is paused where its last point was.
   useEffect(() => {
     if (me === null) return;
     void loadRun().then(async (kept) => {
+      if (kept !== null && kept.userId === me && kept.phase === "finished") setOpenedFinished(kept.runId);
       // An indoor run has no location service (37q-ii-a): its steps go on from where the phone's counter is.
       if (kept === null || kept.userId !== me || kept.phase !== "running" || kept.indoor != null) return;
       if (await Location.hasStartedLocationUpdatesAsync(RUN_TASK)) return;
@@ -216,8 +246,19 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
   const finished = run?.phase === "finished";
   useEffect(() => {
     if (me === null || !hasRun) return;
+    // With no signal, the weight last read for this person: the summary's calories are the saved run's, never 70 kg's
+    // (the second running hunt, E7).
+    let answered = false;
+    void readRunChoices().then(() => {
+      const kept = runWeightFor(me);
+      if (kept !== null && !answered) setKg(kept);
+    });
     void session.signedIn({ method: "GET", path: "/v1/users/me" }, userProfileResponseSchema).then((answer) => {
-      if (answer.kind === "ok") setKg(answer.data.user.weightKg ?? 0);
+      if (answer.kind !== "ok") return;
+      answered = true;
+      const weight = answer.data.user.weightKg ?? 0;
+      setKg(weight);
+      void keepRunWeight(me, weight);
     });
   }, [me, session, hasRun, finished]);
 
@@ -286,7 +327,7 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
       open: () => {
         setShown(true);
       },
-      run,
+      run: shownRun,
       units,
       done,
       clearDone: () => {
@@ -297,17 +338,17 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
         setStartFailed(false);
       },
     }),
-    [start, run, units, done, startFailed],
+    [start, shownRun, units, done, startFailed],
   );
 
-  const barUp = run !== null && counting === null && !shown;
+  const barUp = shownRun !== null && counting === null && !shown;
   return (
     <RunLayerContext.Provider value={value}>
       {/* Every tab's page keeps room at its foot for the bar while it is up. */}
       <BottomRoom.Provider value={barUp ? RUN_BAR_ROOM : 0}>{children}</BottomRoom.Provider>
       {barUp ? (
         <RunBar
-          run={run}
+          run={shownRun}
           units={units}
           kg={kg}
           onOpen={() => {
@@ -315,12 +356,12 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
           }}
         />
       ) : null}
-      <Modal visible={counting !== null || (run !== null && shown)} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={() => { setShown(false); }}>
+      <Modal visible={counting !== null || (shownRun !== null && shown)} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={() => { setShown(false); }}>
         {counting !== null ? (
           <Countdown onGo={() => void go()} />
-        ) : run === null ? null : run.phase === "finished" ? (
+        ) : shownRun === null ? null : shownRun.phase === "finished" ? (
           <Summary
-            run={run}
+            run={shownRun}
             units={units}
             kg={kg}
             onSaved={(name, runId) => {
@@ -328,7 +369,7 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
             }}
           />
         ) : (
-          <Live run={run} units={units} kg={kg} onHide={() => { setShown(false); }} />
+          <Live run={shownRun} units={units} kg={kg} onHide={() => { setShown(false); }} />
         )}
       </Modal>
     </RunLayerContext.Provider>
@@ -499,6 +540,9 @@ function Live({ run, units, kg, onHide }: { run: LiveRun; units: Units; kg: numb
   // The map first (Kd, 37b-i: "when run start it should be by default map"), Numbers beside Pause.
   const [view, setView] = useState<"map" | "numbers">("map");
   const [panel, setPanel] = useState(0);
+  // Whether the map under the run drew its streets (no data signal, or the map's company down): said over it, as the
+  // summary's map says it (the second running hunt, F1).
+  const [mapDrawn, setMapDrawn] = useState<boolean | null>(null);
   const source = useMapSource(session);
   const lastPoint = run.points[run.points.length - 1];
   // Before the run's first point, the map opens where Android last knew the phone was, in the last two minutes
@@ -635,12 +679,19 @@ function Live({ run, units, kg, onHide }: { run: LiveRun; units: Units; kg: numb
       <View style={styles.mapPage}>
         {track.length === 0 ? null : (
           <View style={StyleSheet.absoluteFill}>
-            <RunMap track={track} starts={sums?.trackStarts ?? [0]} here={here} units={units} mode="live" scheme={scheme} source={source} under={panel} over={insets.top + 64} testID="live-map" />
+            <RunMap track={track} starts={sums?.trackStarts ?? [0]} here={here} units={units} mode="live" scheme={scheme} source={source} under={panel} over={insets.top + 64} onDrawn={setMapDrawn} testID="live-map" />
           </View>
         )}
         {isPaused ? <View style={styles.pausedBar} /> : null}
         <View pointerEvents="box-none" style={[styles.mapTop, { paddingTop: insets.top + 12 }]}>
           {top}
+          {mapDrawn === false && track.length > 0 ? (
+            <View style={[styles.pill, styles.mapNote]}>
+              <Txt kind="small" colour="text">
+                The map can't load right now.
+              </Txt>
+            </View>
+          ) : null}
         </View>
         <View
           style={[styles.panel, { paddingBottom: insets.bottom + 20 }]}
@@ -1058,6 +1109,7 @@ const styles = StyleSheet.create({
   // The run on the map (37b-i): the map under everything, the top over it, the numbers at the foot.
   mapPage: { flex: 1, backgroundColor: colours.page },
   mapTop: { position: "absolute", top: 0, left: 0, right: 0, paddingHorizontal: 18 },
+  mapNote: { alignSelf: "flex-start", marginTop: 10 },
   panel: {
     position: "absolute",
     left: 0,

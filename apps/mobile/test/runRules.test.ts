@@ -9,7 +9,7 @@ import { runSums, type RunPause, type RunPoint } from "@app/shared";
 import { AUTO_START, goMetres, nextAutoPause, type AutoPauseChange, type Fix } from "../src/screens/running/autoPause";
 import { realRuns } from "./realRuns";
 import { fitPath, heading, unitMarks } from "../src/screens/running/routeShape";
-import { clock, distance, leftOutLine, pace, runName, runWhen, splitLabel } from "../src/screens/running/runWords";
+import { bestSplitOf, clock, distance, leftOutLine, pace, runName, runWhen, splitLabel } from "../src/screens/running/runWords";
 
 describe("a run's words", () => {
   it("are the clock, the distance and the pace in the person's own units", () => {
@@ -18,6 +18,17 @@ describe("a run's words", () => {
     expect([pace(1720, 5120, "metric"), pace(1720, 5120, "imperial"), pace(0, 0, "metric"), pace(5000, 10, "metric")]).toEqual(["5:36", "9:01", "--:--", "--:--"]);
     expect([splitLabel(2, 1000, "metric"), splitLabel(5, 120, "metric"), splitLabel(0, 1609, "imperial")]).toEqual(["3", "0.12", "1"]);
     expect(leftOutLine(1840, "metric")).toBe("1.84 km isn't counted: it was faster than anyone has ever run.");
+  });
+
+  it("the best split is the fastest whole kilometre or mile, never a sprint over the last few metres (the second running hunt, E4)", () => {
+    // 5.08 km: five kilometres, the third the fastest, and 80 m sprinted at the end.
+    const km = [{ m: 1000, s: 330 }, { m: 1000, s: 320 }, { m: 1000, s: 300 }, { m: 1000, s: 310 }, { m: 1000, s: 315 }, { m: 80, s: 15 }];
+    expect(bestSplitOf(km, "metric")).toBe(2);
+    const mi = [{ m: 1609, s: 540 }, { m: 1609, s: 520 }, { m: 300, s: 60 }];
+    expect(bestSplitOf(mi, "imperial")).toBe(1);
+    // Under one whole kilometre: no best.
+    expect(bestSplitOf([{ m: 640, s: 200 }], "metric")).toBe(-1);
+    expect(bestSplitOf([], "metric")).toBe(-1);
   });
 
   it("name a run by the hour it began", () => {
@@ -177,6 +188,20 @@ describe("Auto-pause", () => {
 
 describe("a route laid flat", () => {
   const box = 300;
+
+  it("a route longer than one call is handed at once still fits its box (the second running hunt, F6)", () => {
+    // 200,000 places: past what Node hands one Math.min at once (about 125,000); a phone's limit may be lower.
+    const long: [number, number][] = Array.from({ length: 200_000 }, (_, i) => [26 + (i % 1000) / 1e5, 91 + Math.floor(i / 1000) / 1e5]);
+    const laid = fitPath(long, box, box, 10);
+    expect(laid).toHaveLength(200_000);
+    for (const point of [laid[0], laid.at(-1)]) {
+      const [x, y] = point ?? [Number.NaN, Number.NaN];
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(x).toBeLessThanOrEqual(box);
+      expect(y).toBeGreaterThanOrEqual(0);
+      expect(y).toBeLessThanOrEqual(box);
+    }
+  });
   const spanOf = (pts: [number, number][]) => Math.max(...pts.map((p) => p[0])) - Math.min(...pts.map((p) => p[0]));
 
   it("is true to its size: a 10 m wander is drawn small, a 2 km line fills the box", () => {

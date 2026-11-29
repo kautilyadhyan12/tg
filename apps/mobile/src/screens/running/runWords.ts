@@ -38,6 +38,21 @@ export function splitLabel(index: number, metres: number, units: Units): string 
   return Math.abs(metres - whole) < 1 ? String(index + 1) : distance(metres, units);
 }
 
+/** The best split: the fastest whole kilometre (mile), as `splitLabel` names one; never the last part, however fast a
+ *  sprint over its few metres was (the second running hunt, E4). -1 with no whole one. */
+export function bestSplitOf(splits: readonly { m: number; s: number }[], units: Units): number {
+  const whole = metresPer(units);
+  let best = -1;
+  let fastest = 0;
+  splits.forEach((split, i) => {
+    if (Math.abs(split.m - whole) < 1 && split.s > 0 && split.m / split.s > fastest) {
+      best = i;
+      fastest = split.m / split.s;
+    }
+  });
+  return best;
+}
+
 /** "Morning Run", by the hour the run began, in the phone's own time. */
 export function runName(startedAt: Date): string {
   const hour = startedAt.getHours();
@@ -60,6 +75,14 @@ export function runWhen(at: Date): string {
   const h = at.getHours();
   const hour = h % 12 === 0 ? 12 : h % 12;
   return `${DAYS[at.getDay()] ?? ""} ${String(at.getDate())} ${MONTHS[at.getMonth()] ?? ""} · ${String(hour)}:${two(at.getMinutes())} ${h < 12 ? "am" : "pm"}`;
+}
+
+/** A run kept on the phone, told apart from another of the same name (the second running hunt, E2): "Sat 28 Nov ·
+ *  7:12 am · 5.02 km"; "Indoor" for a run with no route; the day and time alone while its distance is worked out. */
+export function keptRunWhen(startedAt: Date, metres: number | null, indoor: boolean, units: Units): string {
+  const when = runWhen(startedAt);
+  if (indoor) return `${when} · Indoor`;
+  return metres === null ? when : `${when} · ${distance(metres, units)} ${unitWord(units)}`;
 }
 
 /** How a run felt, 1 to 10: the scale's two ends, as Strava's Perceived Exertion names them. */

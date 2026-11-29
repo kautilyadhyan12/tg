@@ -328,6 +328,10 @@ const saveRunObject = z
       })
       .strict()
       .optional(),
+    /** The phone's time zone when the run started (37u, the second running hunt's G2), so it is put on the day it was
+     *  run where it was run, whenever it is sent. None from a phone before it; the server keeps it only where its
+     *  database knows the name, and otherwise the person's zone as the run arrives. */
+    timeZone: z.string().min(1).max(64).optional(),
   })
   .strict();
 /** Each still stretch inside the run's own time. */
@@ -541,6 +545,8 @@ export const keptRunStateSchema = z.object({
   /** How far into the run the app was when it last looked at it and wrote it, ms (the second running hunt, B1): an
    *  indoor run the phone closed is paused there when the app opens again. Null for one kept before. */
   seenMs: z.number().nullable().default(null),
+  /** The phone's time zone at Start (37u, G2), sent with the run; null for one kept before, which sends none. */
+  timeZone: z.string().nullable().default(null),
 });
 export type KeptRunState = z.infer<typeof keptRunStateSchema>;
 /** A run's heart rate kept beside its points: [ms into the run, bpm]. */
@@ -570,6 +576,12 @@ export const keptRunChoicesSchema = z.object({
   /** The person's step length as the server last gave it (37q-ii-a), and whose it is, for an indoor run started with no
    *  signal; null before one was read. */
   stepBasis: keptStepBasisSchema.extend({ who: z.string().min(1).max(64) }).nullable().catch(null),
+  /** The person's weight as last read, and whose it is (37u, the second running hunt's E7): with no signal at Finish
+   *  the summary's calories are then the saved run's, never 70 kg's. Null before one was read. */
+  weight: z
+    .object({ who: z.string().min(1).max(64), kg: z.number().min(0).max(1000) })
+    .nullable()
+    .catch(null),
 });
 export type MapColours = KeptRunChoices["mapColours"];
 export type KeptRunChoices = z.infer<typeof keptRunChoicesSchema>;

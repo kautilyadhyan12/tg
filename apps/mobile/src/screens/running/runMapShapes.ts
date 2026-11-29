@@ -55,12 +55,18 @@ export function endShapes(track: readonly (readonly [number, number])[], finishe
   return { type: "FeatureCollection", features };
 }
 
-/** The box the whole run fits in: west, south, east, north. */
+/** The box the whole run fits in: west, south, east, north. A plain loop: a day's run is 43,200 places, more than one
+ *  call is sure to be handed at once (the second running hunt, F6). */
 export function runBounds(track: readonly (readonly [number, number])[]): [number, number, number, number] | null {
   if (track.length === 0) return null;
-  const lats = track.map((q) => q[0]);
-  const lngs = track.map((q) => q[1]);
-  return [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)];
+  let [west, south, east, north] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [lat, lng] of track) {
+    if (lng < west) west = lng;
+    if (lng > east) east = lng;
+    if (lat < south) south = lat;
+    if (lat > north) north = lat;
+  }
+  return [west, south, east, north];
 }
 
 /** How wide the beam spreads either side, in degrees, by how sure the compass is (Android's 0 unreliable to 3
