@@ -512,8 +512,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - V7. [x] **Attendance and the front desk** · merged 2026-11-28 · PR #674
    - V8. [x] **Classes and personal training** · merged 2026-11-29 · PR #676
    - V9a. [x] **Updates and Events** · merged 2026-11-29 · PR #680
-   - V9b. [ ] **Challenges and the Leaderboard** (web folder 2; `Challenge*`, `Leaderboard*`).
-   - V10. [ ] **Reports** (web folder 2): the side list, the figures, Download payments (`Reports*`).
+   - V9b. [x] **Challenges and the Leaderboard** · merged 2026-11-29 · PR #682
+   - V10. [x] **Reports** · merged 2026-11-29 · PR #684
    - V11. [ ] **Settings** (web folder 2): the side list with each section's state, the ten sections (`Settings*`).
    - **The third look (Kd, 2026-11-18; `rulings/2026-11-18-console-look-3.md`; spec Part 3 §17.11; the boards in `docs/design/console-v3`, whose README names each board's job).** It replaces the second look's layout and colours: one family with the member app, laid out like a CRM, flat colour, standard words, for every fitness business; nothing is taken away. These five jobs come before V2a, in this order, one terminal each; V2a to V11 above then build each page in the third look, from its `console-v3` board where it has one, and change that page's words to the word list.
    - V1-c. [x] **The third look's blocks and the bar across the top** · merged 2026-11-18 · PR #580
@@ -891,6 +891,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
         - 53b-i. [x] **The coach's voice** — merged 2026-11-27 (PR #657).
         - 53b-ii. [x] **Follow-along** — merged 2026-11-27 (PR #660).
     - 53c. [x] **The phone moved in a set** — merged 2026-11-28 (PR #668).
+    - 53d. [x] **Back in place after a Pause** — merged 2026-11-29 (PR #685).
 54. [ ] **Exercises, movement by movement** (§12.4), towards about 200, with no fixed first list: Kd names one and gives its videos and research file; an exercise that does not pass the proof is published as "count by hand". Since 52b-ii-a: the squat's stance width with its twins, and its hips rising first and knees far forward once more bodies are filmed from the floor (`exercises/squat.json`). Since 52c-i: the squat jack (Kd's two videos jump up out of each wide squat, which the squat jump counts) and the Smith machine split squat, a twin of the lunge that stays split between reps (4 of 10 counted). Since 52c-ii: more hip-thrust and L-sit videos (two people each pass with both, neither with the other left out), the tuck L-sit (a seated body's shape), a long sit on the floor (it reads as an L-sit) and the decline crunch. Since 52d-i (Kd's choice): his sit-and-stand on a chair (`usual_v08`) counts its chair squat under the squat and says "Go lower to count." at 8 pictures a second and on the phone's reading of his first sit.
 55. Folded into 54 on 2026-11-16.
 

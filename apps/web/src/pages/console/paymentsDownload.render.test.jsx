@@ -1,4 +1,4 @@
-// Download payments (ROADMAP 18n), drawn: the box on Reports and the button in the plan box.
+// Export payments on Reports and Download payments in the plan box (ROADMAP 18n), drawn.
 // Only the network is mocked.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -26,41 +26,41 @@ afterEach(() => {
 });
 
 describe('the box on Reports', () => {
-  it('asks nothing until it is opened, then says what the file will hold and downloads those days', async () => {
+  it('asks nothing until it is opened, then says what the file will hold and exports those days', async () => {
     render(<PaymentsDownload gymId="g1" period={PERIOD} today={TODAY} />);
     expect(svc.paymentsSummary).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Download payments' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Export payments' }));
     expect(await screen.findByText('4 transactions · Memberships £60.00 · Product sales £5.00 · Collected £65.00')).toBeTruthy();
     expect(svc.paymentsSummary).toHaveBeenCalledWith('g1', { from: '2026-09-23', to: '2026-10-20' });
-    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
     await waitFor(() => expect(svc.downloadPayments).toHaveBeenCalledWith('g1', { from: '2026-09-23', to: '2026-10-20' }));
     expect((await screen.findByRole('status')).textContent).toBe(
-      'Downloaded Payments 23 Sep 2026 – 20 Oct 2026.xlsx. Open it in Excel or Google Sheets, or send it to your accountant.',
+      'Exported Payments 23 Sep 2026 – 20 Oct 2026.xlsx. Open it in Excel or Google Sheets, or send it to your accountant.',
     );
     // What was done is said where it was pressed; the way out reads Done.
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
-    expect(screen.queryByRole('region', { name: 'Download payments' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Download payments' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Export payments' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Export payments' })).toBeTruthy();
   });
 
-  it('a download that fails says so in the box and can be pressed again', async () => {
+  it('an export that fails says so in the box and can be pressed again', async () => {
     svc.downloadPayments.mockRejectedValueOnce(new Error('network'));
     render(<PaymentsDownload gymId="g1" period={PERIOD} today={TODAY} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Download payments' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Export payments' }));
     await screen.findByText(/4 transactions/);
-    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
     expect((await screen.findByRole('alert')).textContent).toBe("Couldn't reach the server. Check your connection and try again.");
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
     await waitFor(() => expect(svc.downloadPayments).toHaveBeenCalledTimes(2));
   });
 
-  it('a count that cannot be read is said, and Download waits for it', async () => {
+  it('a count that cannot be read is said, and Export waits for it', async () => {
     svc.paymentsSummary.mockRejectedValueOnce(new Error('network'));
     render(<PaymentsDownload gymId="g1" period={PERIOD} today={TODAY} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Download payments' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Export payments' }));
     expect((await screen.findByRole('alert')).textContent).toBe("Couldn't reach the server. Check your connection and try again.");
-    expect(screen.getByRole('button', { name: 'Download' }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Export' }).disabled).toBe(true);
   });
 });
 
@@ -81,12 +81,12 @@ describe('the quick choices', () => {
 
   it('a choice pressed asks for its days, and is shown picked', async () => {
     render(<PaymentsDownload gymId="g1" period={PERIOD} today={TODAY} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Download payments' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Export payments' }));
     await screen.findByText(/4 transactions/);
     fireEvent.click(screen.getByRole('radio', { name: 'Last month' }));
     await waitFor(() => expect(svc.paymentsSummary).toHaveBeenLastCalledWith('g1', { from: '2026-09-01', to: '2026-09-30' }));
     expect(screen.getByRole('radio', { name: 'Last month' }).getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
     await waitFor(() => expect(svc.downloadPayments).toHaveBeenCalledWith('g1', { from: '2026-09-01', to: '2026-09-30' }));
   });
 });

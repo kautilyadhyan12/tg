@@ -319,7 +319,7 @@ describe("the gym's own count", () => {
     // After it ends: for the fourteen days members still see its result, and no longer.
     const ended = c({ startsOn: '2026-09-01', endsOn: '2026-09-23' });
     expect([takesNumbers(ended, TODAY), takesNumbers({ ...ended, endsOn: '2026-09-22' }, TODAY)]).toEqual([true, false]);
-    expect([boardButton(c({}), false), boardButton(c({ state: 'ended' }), false), boardButton(c({}), true)]).toEqual(['See the board', 'See the board', 'Hide the board']);
+    expect([boardButton(c({}), false), boardButton(c({ state: 'ended' }), false), boardButton(c({}), true)]).toEqual(['View the board', 'View the board', 'Hide the board']);
   });
 
   it('reads what is typed in a box', () => {
@@ -402,8 +402,8 @@ describe('a challenge on the page', () => {
   });
 
   it('names the board button for what it opens', () => {
-    expect(boardButton(challenge(), false)).toBe('See the board');
-    expect(boardButton(challenge({ state: 'coming', who: 'joined' }), false)).toBe('See who has joined');
+    expect(boardButton(challenge(), false)).toBe('View the board');
+    expect(boardButton(challenge({ state: 'coming', who: 'joined' }), false)).toBe('View who has joined');
     expect(boardButton(challenge(), true)).toBe('Hide the board');
   });
 

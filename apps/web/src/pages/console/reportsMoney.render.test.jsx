@@ -178,12 +178,12 @@ describe('the money figures', () => {
     ]);
   });
 
-  it('Download payments sits under the Money heading and opens its box there, on the days the page shows', async () => {
+  it('Export payments sits under the Money heading and opens its box there, on the days the page shows', async () => {
     svc.paymentsSummary.mockResolvedValue({ from: '2025-10-21', to: TODAY, lines: 3, totals: [{ currency: 'GBP', paidMinor: 6000, soldMinor: 0, refundedMinor: 1500, netMinor: 4500 }] });
     open();
     await screen.findByTestId('tile-recurring');
-    fireEvent.click(moneyPart().getByRole('button', { name: 'Download payments' }));
-    const box = within(moneyPart().getByRole('region', { name: 'Download payments' }));
+    fireEvent.click(moneyPart().getByRole('button', { name: 'Export payments' }));
+    const box = within(moneyPart().getByRole('region', { name: 'Export payments' }));
     expect(await box.findByText('3 transactions · Memberships £60.00 · Refunded -£15.00 · Collected £45.00')).toBeTruthy();
     const { period } = await svc.money.mock.results[0].value;
     expect(svc.paymentsSummary).toHaveBeenCalledWith('g1', { from: period.from, to: period.to });
@@ -290,7 +290,7 @@ describe('the money figures', () => {
     svc.money.mockResolvedValue(money({ months: [{ typeId: 'bad', typeName: '=HYPERLINK("http://x","Gold")', month: '2026-10', paidMinor: 100, refundedMinor: 0 }] }));
     open();
     const part = within(await screen.findByTestId('money-by-membership'));
-    fireEvent.click(part.getByRole('button', { name: 'Download CSV' }));
+    fireEvent.click(part.getByRole('button', { name: 'Export CSV' }));
     vi.unstubAllGlobals();
     expect(saved).toHaveLength(1);
     expect(saved[0]).toContain(`"'=HYPERLINK(""http://x"",""Gold"")"`);
@@ -374,8 +374,8 @@ describe('products sold at the desk, and who took the money (21b-ii)', () => {
     URL.revokeObjectURL = vi.fn();
     svc.money.mockResolvedValue(money({ ...desk, products: [{ productId: 'x', name: '=SUM(1)', sold: 1, minor: 100 }], staff: [{ userId: 'u', name: '+Bad', paidMinor: 0, soldMinor: 100 }] }));
     open();
-    fireEvent.click(within(await screen.findByTestId('money-by-product')).getByRole('button', { name: 'Download CSV' }));
-    fireEvent.click(within(screen.getByTestId('money-by-staff')).getByRole('button', { name: 'Download CSV' }));
+    fireEvent.click(within(await screen.findByTestId('money-by-product')).getByRole('button', { name: 'Export CSV' }));
+    fireEvent.click(within(screen.getByTestId('money-by-staff')).getByRole('button', { name: 'Export CSV' }));
     vi.unstubAllGlobals();
     expect(saved).toEqual([
       '"Product","Sold","Collected, last 12 months (GBP)"\r\n"\'=SUM(1)","1","1.00"\r\n',

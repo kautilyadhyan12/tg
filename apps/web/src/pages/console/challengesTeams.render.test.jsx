@@ -71,6 +71,12 @@ const open = (org = ORG) => {
     </MemoryRouter>,
   );
 };
+/** A board opened to type numbers or pick teams: read with the whole page, at whose end its buttons stay at the
+ *  foot of the window. */
+const openedBoard = async () => {
+  await screen.findByTestId('challenge-board');
+  return within(screen.getByTestId('challenge-detail').closest('.c-page'));
+};
 const cards = () => screen.queryAllByTestId('challenge');
 /** A challenge's own page: opened from its row on the list (going back to the list first
  *  when another one is open). */
@@ -78,11 +84,12 @@ const pageOf = (name) => {
   const detail = screen.queryByTestId('challenge-detail');
   if (detail !== null && within(detail).queryByRole('heading', { name }) !== null) return detail;
   if (detail !== null) fireEvent.click(within(detail).getByRole('button', { name: 'All challenges' }));
-  fireEvent.click(screen.getByRole('button', { name: `Open ${name}` }));
+  fireEvent.click(screen.getByRole('button', { name: `View ${name}` }));
   return screen.getByTestId('challenge-detail');
 };
 const cardOf = (name) => within(pageOf(name));
-const form = () => within(screen.getByTestId('challenge-form'));
+/** The form, with its Save and Close at the end of the page. */
+const form = () => within(screen.getByTestId('challenge-form').closest('.c-page'));
 const refusal = (status, message) => Object.assign(new Error(message), { response: { status, data: { error: 'x', message } } });
 const pickDate = (label, day) => {
   fireEvent.click(form().getByRole('button', { name: label }));
@@ -276,7 +283,7 @@ describe('putting people in teams', () => {
     await waitFor(() => expect(cards()).toHaveLength(1));
     fireEvent.click(cardOf('October Week').getByRole('button', { name: 'Put people in teams: October Week' }));
     await screen.findByTestId('challenge-board');
-    return within(screen.getByTestId('challenge-board'));
+    return within(screen.getByTestId('challenge-detail').closest('.c-page'));
   };
   const move = (board, name, teamId) => fireEvent.change(board.getByLabelText(`${name}: team`), { target: { value: teamId ?? '' } });
 
@@ -285,7 +292,7 @@ describe('putting people in teams', () => {
     svc.board.mockResolvedValue(boardOf(PEOPLE));
     open();
     await waitFor(() => expect(cards()).toHaveLength(1));
-    fireEvent.click(cardOf('October Week').getByRole('button', { name: 'See the board: October Week' }));
+    fireEvent.click(cardOf('October Week').getByRole('button', { name: 'View the board: October Week' }));
     const board = within(await screen.findByTestId('challenge-board'));
     expect(board.getAllByTestId('challenge-row').map((li) => li.textContent.replace(/\s+/g, ' ').trim())).toEqual([
       '—Asha RaoRed Team3 visits',
@@ -375,11 +382,11 @@ describe('putting people in teams', () => {
     const box = within(await screen.findByRole('group', { name: 'Move 8 people?' }));
     expect(box.getAllByText(/^Member \d: No team → Red Team$/)).toHaveLength(5);
     expect(box.getByText('and 3 more')).toBeTruthy();
-    // See all names every one of them, and the button goes.
-    fireEvent.click(box.getByRole('button', { name: 'See all 8' }));
+    // View all names every one of them, and the button goes.
+    fireEvent.click(box.getByRole('button', { name: 'View all 8' }));
     expect(box.getAllByText(/^Member \d: No team → Red Team$/)).toHaveLength(8);
     expect(box.queryByText('and 3 more')).toBeNull();
-    expect(box.queryByRole('button', { name: /^See all/ })).toBeNull();
+    expect(box.queryByRole('button', { name: /^View all/ })).toBeNull();
     svc.setTeamPeople.mockResolvedValue(8);
     fireEvent.click(box.getByRole('button', { name: 'Move 8 people' }));
     await waitFor(() => expect(svc.setTeamPeople).toHaveBeenCalledTimes(1));
@@ -394,7 +401,7 @@ describe('putting people in teams', () => {
     open();
     await waitFor(() => expect(cards()).toHaveLength(1));
     fireEvent.click(cardOf('October Week').getByRole('button', { name: 'Put people in teams: October Week' }));
-    const board = within(await screen.findByTestId('challenge-board'));
+    const board = await openedBoard();
     move(board, 'Asha Rao', RED);
     expect(board.getByRole('note').textContent).toBe('1 person is moved and not saved yet. They are kept while you change page; press Save teams to save them all.');
     fireEvent.click(board.getByRole('button', { name: 'Next' }));
@@ -536,7 +543,7 @@ describe('round one', () => {
     open();
     await waitFor(() => expect(cards()).toHaveLength(1));
     fireEvent.click(cardOf('October Week').getByRole('button', { name: 'Put people in teams: October Week' }));
-    const board = within(await screen.findByTestId('challenge-board'));
+    const board = await openedBoard();
     const pickers = () => board.getAllByRole('combobox');
     await waitFor(() => expect(pickers()).toHaveLength(3));
     fireEvent.change(pickers()[0], { target: { value: RED } });

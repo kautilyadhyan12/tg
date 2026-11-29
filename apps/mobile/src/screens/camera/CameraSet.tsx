@@ -125,6 +125,8 @@ export function CameraSet({ live, title, digits, of, paused, sound, now, stopped
         const clip = clipOf(next.say);
         if (clip !== null) soundNative?.speak(clip);
       }
+      // The camera has them again after saying it did not (back in their place after a Pause): start now.
+      if (next.back && sound) soundNative?.play("go");
       if (saysOtherwise(last, next)) {
         shown.current = next;
         setView(next);

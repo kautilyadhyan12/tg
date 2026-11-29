@@ -4,9 +4,10 @@
 // desk, picked up and held in a hand, laid back down and the desk tapped beside it.
 import { describe, expect, it } from "vitest";
 import type { Movement, MovementFrame, SeenPerson, Spin } from "@app/shared";
-import { CameraSet, PHONE_LIMITS, PhoneMotion, type PhoneFrame } from "../src/index.js";
+import { CameraSet, MATCH_LIMITS, MovementMatcher, PHONE_LIMITS, PhoneMotion, type PhoneFrame } from "../src/index.js";
 import type { Video } from "../scripts/bodyCheck.js";
-import { proofVideos, readMovement, withLeadIn, type ProofVideo } from "../scripts/movementCheck.js";
+import { runOf } from "../scripts/measureCheck.js";
+import { proofVideos, readExercise, readMovement, withLeadIn, type ProofVideo } from "../scripts/movementCheck.js";
 import { PAIRS, furtherBack, middleOf, placed, said } from "./helpers/people.js";
 import { LAID_DOWN, PICKED_UP, live, played, readingsOf, spinsAt, type Reading } from "./helpers/phoneMotion.js";
 
@@ -217,6 +218,101 @@ describe("the worst thing, round one's H1: once the phone stands again, a strang
     const b = played(movement, pickedUp(member, nobodyFor(stranger), movement, "judged", emptied(them), 0).frames).run;
     expect([a.count, said(a.reps)]).toEqual([b.count, said(b.reps)]);
     expect(b.count).toBe(ownCount(movement, member));
+  });
+});
+
+// The engine hunt's A5 (2026-11-29): once the phone stands again every stage after the lock is made afresh, its matcher's own
+// count 0, and "Keep your chest up." is said only in a set that has counted. The set's real count is carried beside it, so the
+// new matcher is told the set has counted. No video in Kd's folders holds a squat refused for its chest (movementForm.test.ts):
+// his own side-on set (usual_v11) is used, its second squat's upper body turned 25 degrees further forward, as deep as the
+// squat goes.
+describe("after the phone stands again, a squat leaning past chest up is told so at once (the engine hunt's A5)", () => {
+  /** Points 0 to 22 (all but the hips and legs) turned `deg` about the hips' middle, on the picture and in 3D. */
+  const leaned = (p: SeenPerson, aspect: number, deg: number): SeenPerson => {
+    const a = (deg * Math.PI) / 180;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const mid = (k: 0 | 1, of: readonly (readonly number[] | undefined)[]): number => ((of[23]?.[k] ?? 0) + (of[24]?.[k] ?? 0)) / 2;
+    const hx = mid(0, p.points) * aspect;
+    const hy = mid(1, p.points);
+    const points = p.points.map((q, i): SeenPerson["points"][number] => {
+      if (i > 22) return q;
+      const [x, y, z, v, pr] = q;
+      return [(hx + (x * aspect - hx) * c - (y - hy) * s) / aspect, hy + (x * aspect - hx) * s + (y - hy) * c, z, v, pr];
+    });
+    const w = p.world;
+    if (w === null) return { ...p, points };
+    const [wx, wy] = [mid(0, w), mid(1, w)];
+    const world = w.map((q, i): [number, number, number] => (i > 22 ? q : [wx + (q[0] - wx) * c - (q[1] - wy) * s, wy + (q[0] - wx) * s + (q[1] - wy) * c, q[2]]));
+    return { points, world };
+  };
+  const squat = readMovement("squat");
+  const exercise = readExercise("squat", squat);
+  const lead = withLeadIn(videoOf("usual_v11 8.3-14.2 s")).frames;
+  const first = firstRep(squat, live(lead, STILL));
+  const t0 = lead[0]?.t ?? 0;
+  const ended = t0 + first.ended;
+  // How low the hips go on the picture after the first squat: the lean grows with the depth.
+  const hipsY = (f: MovementFrame): number | null => {
+    const p = f.people[0];
+    return p === undefined ? null : ((p.points[23]?.[1] ?? 0) + (p.points[24]?.[1] ?? 0)) / 2;
+  };
+  const ys = lead.filter((f) => f.t > ended + 200).flatMap((f) => {
+    const y = hipsY(f);
+    return y === null ? [] : [y];
+  });
+  const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
+  const second = lead.map((f) => {
+    const y = hipsY(f);
+    if (f.t <= ended + 200 || y === null) return f;
+    return { ...f, people: f.people.map((p) => leaned(p, f.aspect, -25 * Math.max(0, Math.min(1, (y - top) / (bottom - top))))) };
+  });
+  const verdicts = (frames: readonly MovementFrame[]): string[] => {
+    const set = new CameraSet({ movement: squat, exercise });
+    const out: string[] = [];
+    for (const f of frames) {
+      const rep = set.next(f).match?.rep;
+      if (rep !== null && rep !== undefined) out.push(`${rep.verdict} ${rep.reason ?? ""}`.trim());
+    }
+    const last = set.finish().match?.rep;
+    if (last !== null && last !== undefined) out.push(`${last.verdict} ${last.reason ?? ""}`.trim());
+    return out;
+  };
+
+  it("the phone never moved: her first squat counted, the leaning one told \"Keep your chest up.\"", () => {
+    expect(verdicts(live(second, STILL))).toEqual(["counted", "refused Keep your chest up."]);
+  });
+
+  it("the phone picked up after her first squat, held 1.5 s while she stands, laid back where it was, and 3 s standing: the leaning squat told \"Keep your chest up.\", as with the phone never moved", () => {
+    const step = (lead[1]?.t ?? 0) - t0;
+    const cut = t0 + first.judged + 40;
+    const before = second.filter((f) => f.t < cut);
+    const after = second.filter((f) => f.t >= cut);
+    const stand = after[0];
+    if (stand === undefined) throw new Error("nothing after the cut");
+    let t = before[before.length - 1]?.t ?? t0;
+    const at = (f: MovementFrame): MovementFrame => {
+      t = Math.round((t + step) * 10) / 10;
+      return { ...f, t };
+    };
+    const standing = (ms: number): MovementFrame[] => Array.from({ length: Math.round(ms / step) }, () => stand);
+    const frames = [...live(before, STILL), ...live(standing(1500).map(at), HELD), ...live([...standing(3000), ...after].map(at), TAPPED)];
+    const { seen } = played(squat, frames);
+    expect(seen.filter((x) => x.phone.again)).toHaveLength(1);
+    expect(verdicts(frames)).toEqual(["counted", "refused Keep your chest up."]);
+  });
+
+  it("a matcher told the set had counted forgets it, with its own count, when its clock goes back: the leaning squat played again says nothing (round one's L2)", () => {
+    const after = withLeadIn({ label: "usual_v11 after her first squat", frames: second.filter((f) => f.t > ended + 200), sets: false, why: "" });
+    const { steady, measured } = runOf(after);
+    const matcher = new MovementMatcher(squat, MATCH_LIMITS, exercise, true);
+    const pass = (): string[] =>
+      steady.flatMap((body, i) => {
+        const m = measured[i];
+        const rep = m === undefined ? null : matcher.next(body, m).rep;
+        return rep === null ? [] : [`${rep.verdict} ${rep.reason ?? ""}`.trim()];
+      });
+    expect(pass()).toContain("refused Keep your chest up.");
+    expect(pass()).not.toContain("refused Keep your chest up.");
   });
 });
 

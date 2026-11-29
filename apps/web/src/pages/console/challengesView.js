@@ -557,7 +557,7 @@ export const NUMBER_NOTES = {
 /** The button that opens a challenge's board. */
 export function boardButton(challenge, open) {
   if (open) return 'Hide the board';
-  return challenge.state === 'coming' && challenge.who === 'joined' ? 'See who has joined' : 'See the board';
+  return challenge.state === 'coming' && challenge.who === 'joined' ? 'View who has joined' : 'View the board';
 }
 
 /** The box before a challenge is cancelled: what happens, and to whom. */
@@ -725,7 +725,7 @@ export function teamsBox(changes, challenge, words, all = false) {
       ? `The challenge is running, so each of these people's numbers moves with them: the teams' numbers change straight away. Your ${words.people} see their new team in the app. Nobody is emailed.`
       : `Your ${words.people} see their team in the app. Nobody is emailed.`,
   );
-  return { title: n === 1 ? 'Move 1 person?' : `Move ${count(n)} people?`, lines, seeAll: !all && n > NAMED ? `See all ${count(n)}` : null, yes: n === 1 ? 'Move 1 person' : `Move ${count(n)} people`, no: 'Keep editing' };
+  return { title: n === 1 ? 'Move 1 person?' : `Move ${count(n)} people?`, lines, seeAll: !all && n > NAMED ? `View all ${count(n)}` : null, yes: n === 1 ? 'Move 1 person' : `Move ${count(n)} people`, no: 'Keep editing' };
 }
 
 /** Beside Previous and Next while people are moved and not saved; null with none. */

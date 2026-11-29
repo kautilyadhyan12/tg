@@ -4,8 +4,9 @@ import { cameraHolds, heldIn } from "../../../packages/movement/scripts/holdChec
 import { cameraRun, proofVideos, withLeadIn, type ProofVideo } from "../../../packages/movement/scripts/movementCheck";
 import { MOVEMENT_VIDEOS } from "../../../packages/movement/scripts/movementVideos";
 import { CAMERA_EXERCISES, type CameraExercise } from "../src/camera/cameraExercises";
-import { FLASH_MS, LINE_MS, LiveSet, LOST_MS, LOST_WORDS, STILL_WORDS, TURN_BACK_WORDS, type LiveView, type SetNow } from "../src/camera/liveSet";
-import { furtherBack, middleOf } from "../../../packages/movement/test/helpers/people";
+import { FLASH_MS, LINE_MS, LiveSet, LOST_MS, LOST_WORDS, STILL_WORDS, TURN_BACK_WORDS, WAIT_WORDS, WALK_BACK_MS, type LiveView, type SetNow } from "../src/camera/liveSet";
+import { furtherBack, middleOf, placed } from "../../../packages/movement/test/helpers/people";
+import { PERSON_LIMITS } from "@app/movement";
 import type { PoseEvent } from "../src/camera/poseFrame";
 import { frameOf } from "../src/camera/poseFrame";
 
@@ -383,6 +384,155 @@ describe("the phone moved in a set (53c)", () => {
     expect(views.every((w) => !w.still && w.say?.words !== STILL_WORDS && w.line?.words !== STILL_WORDS)).toBe(true);
     // And then counts her squats.
     expect(views[views.length - 1]?.reps ?? 0).toBeGreaterThan(0);
+  });
+});
+
+// The engine hunt's A1 (2026-11-29): after a Pause the member walks back from the phone in view, and their place holds them
+// 3 s before the camera takes them again (Kd's ruled price against a stranger, `rulings/2026-11-25-52d-i.md`). The screen used
+// to say "The camera can't see you." from the Resume on, and the squat begun in those 3 s was lost with no word. Her set seen
+// further back (so that she fits on the picture at twice her size, near the phone), to her first counted squat; then the rest.
+describe("back in place after a Pause (the engine hunt's A1)", () => {
+  const e = exercise("squat");
+  const frames = withLeadIn(furtherBack(video("prisoner_squat_1").video)).frames;
+  const step = (frames[1]?.t ?? 0) - (frames[0]?.t ?? 0);
+  const own = middleOf(frames);
+  const aspect = frames[0]?.aspect ?? 1;
+  const first = ((set) => frames.findIndex((f) => set.next(eventOf(f)).reps === 1))(new LiveSet(e.counts, e.camera, 1));
+  const stand = frames[first + 1];
+  if (stand === undefined) throw new Error("no squat");
+  /** Away from her place: the side of the picture with more room. */
+  const aside = own.middle[0] / aspect < 0.5 ? 1 : -1;
+  /** Her standing picture at `k` times her size, `dx` metres across from her place. */
+  const near = (k: number, dx = 0): MovementFrame => placed([stand], aspect, [own.middle[0] + aside * dx * own.size, own.middle[1]], k * own.size)[0] ?? stand;
+  const many = (ms: number, f: (i: number, n: number) => MovementFrame): MovementFrame[] => {
+    const n = Math.round(ms / step);
+    return Array.from({ length: n }, (_, i) => f(i, n));
+  };
+  /** Walking back from the phone: twice her size to her own over `ms`, `dx` metres across. */
+  const walk = (ms: number, dx = 0): MovementFrame[] => many(ms, (i, n) => near(2 - (i + 1) / n, dx));
+  const nobody = (ms: number): MovementFrame[] => many(ms, () => ({ ...stand, people: [] }));
+  const standing = (ms: number, dx = 0): MovementFrame[] => many(ms, () => near(1, dx));
+  /** The phone stood tilted 3 degrees otherwise after the gap (picked up and put back while paused). */
+  const tilted = (f: MovementFrame): MovementFrame => ({ ...f, down: [Math.sin(Math.PI / 60), Math.cos(Math.PI / 60), 0] });
+
+  interface Seen {
+    readonly t: number;
+    readonly w: LiveView;
+  }
+  /** Her set to its first counted squat, then `gap` ms with no answer (0: none), then `middle`, then the rest of her set
+   *  (`rest` false: none); each answer's time and view, and the index of the first answer of `middle`. */
+  function walked(middle: readonly MovementFrame[], gap: number, { rest = true, after = (f: MovementFrame) => f }: { rest?: boolean; after?: (f: MovementFrame) => MovementFrame } = {}): { seen: Seen[]; from: number } {
+    const before = frames.slice(0, first + 1);
+    let t = (before[before.length - 1]?.t ?? 0) + gap;
+    const at = (f: MovementFrame): MovementFrame => {
+      t = Math.round((t + step) * 10) / 10;
+      return after({ ...f, t });
+    };
+    const played = [...before, ...[...middle, ...(rest ? frames.slice(first + 1) : [])].map(at)];
+    const set = new LiveSet(e.counts, e.camera, 1);
+    return { seen: played.map((f) => ({ t: f.t, w: set.next(eventOf(f), { byHand: 0, target: null }) })), from: before.length };
+  }
+  const lines = (seen: readonly Seen[], words: string): Seen[] => seen.filter((s) => s.w.line?.words === words);
+  const lostSaid = (seen: readonly Seen[]): Seen[] => seen.filter((s) => s.w.say?.kind === "lost");
+
+  it("the worst thing first: with nobody in view the lost line and its voice come 2 s after she was last seen, as before; with a stranger 1.2 m beside her place and her gone, 6 s after the stranger is first seen", () => {
+    const gone = walked(nobody(5000), 0, { rest: false });
+    const lastSeen = gone.seen[gone.from - 1]?.t ?? 0;
+    const firstLost = lines(gone.seen, LOST_WORDS)[0];
+    expect(firstLost).toBeDefined();
+    expect((firstLost?.t ?? 0) - lastSeen).toBeGreaterThanOrEqual(LOST_MS);
+    expect((firstLost?.t ?? 0) - lastSeen).toBeLessThan(LOST_MS + step + 1);
+    expect(gone.seen.slice(gone.from).filter((s) => s.t - lastSeen >= LOST_MS).every((s) => s.w.line?.words === LOST_WORDS)).toBe(true);
+    expect(lostSaid(gone.seen).map((s) => s.t)).toEqual([firstLost?.t]);
+
+    const stranger = walked(standing(9000, 1.2), 0, { rest: false });
+    // The stranger's trunk on the picture, outside the 0.95 m her place holds.
+    expect(near(1, 1.2).people.every((p) => [11, 12, 23, 24].every((k) => { const x = p.points[k]?.[0] ?? -1; return x > 0 && x < 1; }))).toBe(true);
+    const seenFrom = stranger.seen[stranger.from]?.t ?? 0;
+    const strangerLost = lines(stranger.seen, LOST_WORDS)[0];
+    expect(strangerLost).toBeDefined();
+    expect((strangerLost?.t ?? 0) - seenFrom).toBeGreaterThanOrEqual(WALK_BACK_MS);
+    expect((strangerLost?.t ?? 0) - seenFrom).toBeLessThan(WALK_BACK_MS + step + 1);
+    expect(stranger.seen.slice(stranger.from).filter((s) => s.t - seenFrom >= WALK_BACK_MS).every((s) => s.w.line?.words === LOST_WORDS)).toBe(true);
+    expect(lostSaid(stranger.seen).map((s) => s.t)).toEqual([strangerLost?.t]);
+    // Never told to stand still, never "back".
+    expect(stranger.seen.some((s) => s.w.line?.words === WAIT_WORDS || s.w.back)).toBe(false);
+  });
+
+  it("a Pause of 10 s, four answers of nobody, she walks back 3 s and stands in her place: never told the camera can't see her; \"Stand still where you started.\" while her place holds her, then \"back\" once; her next squats count", () => {
+    const { seen, from } = walked([...nobody(4 * step), ...walk(3000), ...standing(4000)], 10_000);
+    expect(lines(seen, LOST_WORDS)).toEqual([]);
+    expect(lines(seen, TURN_BACK_WORDS)).toEqual([]);
+    expect(lostSaid(seen)).toEqual([]);
+    const backs = seen.flatMap((s, k) => (s.w.back ? [k] : []));
+    expect(backs).toHaveLength(1);
+    const back = backs[0] ?? -1;
+    // The line says to stand still from the picture her place starts holding her to the one before it takes her: its 3 s.
+    const waits = seen.flatMap((s, k) => (s.w.line?.words === WAIT_WORDS ? [k] : []));
+    expect(waits.length).toBeGreaterThan(0);
+    expect(waits).toEqual(Array.from({ length: waits.length }, (_, i) => (waits[0] ?? 0) + i));
+    expect(waits[waits.length - 1]).toBe(back - 1);
+    const held = (seen[back]?.t ?? 0) - (seen[waits[0] ?? 0]?.t ?? 0);
+    expect(held).toBeGreaterThanOrEqual(PERSON_LIMITS.takeOver);
+    expect(held).toBeLessThan(PERSON_LIMITS.takeOver + 2 * step);
+    expect(seen[back]?.w.line).toBeNull();
+    // Nothing else at the foot from the Resume to then, and nothing said.
+    expect(seen.slice(from, back).every((s) => s.w.line === null || s.w.line.words === WAIT_WORDS)).toBe(true);
+    expect(seen.slice(from, back + 1).every((s) => s.w.say === null)).toBe(true);
+    // The squats she does once taken all count: every one of her set.
+    expect(seen[seen.length - 1]?.w.reps).toBe(3);
+  });
+
+  it("the same with the phone picked up and put back while paused (it stands 3 degrees otherwise): no \"Turn the phone back towards you.\" while she walks back; put back so far that she stands 1.3 m off her place, it comes 6 s after she is first seen, never the lost line", () => {
+    const { seen, from } = walked([...nobody(4 * step), ...walk(3000), ...standing(4000)], 10_000, { after: tilted });
+    expect(lines(seen, TURN_BACK_WORDS)).toEqual([]);
+    expect(lines(seen, LOST_WORDS)).toEqual([]);
+    expect(seen.filter((s) => s.w.back)).toHaveLength(1);
+    expect(lines(seen, WAIT_WORDS).length).toBeGreaterThan(0);
+    expect(seen[seen.length - 1]?.w.reps).toBe(3);
+    expect(from).toBeGreaterThan(0);
+
+    const off = walked([...nobody(4 * step), ...walk(3000, 1.3), ...standing(6000, 1.3)], 10_000, { rest: false, after: tilted });
+    const walkFrom = off.seen[off.from + 4]?.t ?? 0;
+    const turn = lines(off.seen, TURN_BACK_WORDS)[0];
+    expect(turn).toBeDefined();
+    expect((turn?.t ?? 0) - walkFrom).toBeGreaterThanOrEqual(WALK_BACK_MS);
+    expect((turn?.t ?? 0) - walkFrom).toBeLessThan(WALK_BACK_MS + step + 1);
+    expect(lines(off.seen, LOST_WORDS)).toEqual([]);
+    expect(lostSaid(off.seen)).toEqual([]);
+    expect(off.seen.some((s) => s.w.line?.words === WAIT_WORDS || s.w.back)).toBe(false);
+  });
+
+  it("a Pause with nobody in view after it: \"The camera can't see you.\" 2 s after the first answer, not at it", () => {
+    const { seen, from } = walked(nobody(4000), 10_000, { rest: false });
+    const resumed = seen[from]?.t ?? 0;
+    expect(seen[from]?.w.line).toBeNull();
+    expect(seen.filter((s) => s.t >= resumed && s.t - resumed < LOST_MS).every((s) => s.w.line === null && s.w.say === null)).toBe(true);
+    const firstLost = lines(seen, LOST_WORDS)[0];
+    expect((firstLost?.t ?? 0) - resumed).toBeGreaterThanOrEqual(LOST_MS);
+    expect((firstLost?.t ?? 0) - resumed).toBeLessThan(LOST_MS + step + 1);
+    expect(lostSaid(seen).map((s) => s.t)).toEqual([firstLost?.t]);
+  });
+
+  it("an answer that changes nothing after she is back (broken, or its clock gone back) is never \"back\" again", () => {
+    const set = new LiveSet(e.counts, e.camera, 1);
+    const before = frames.slice(0, first + 1);
+    for (const f of before) set.next(eventOf(f));
+    let t = (before[before.length - 1]?.t ?? 0) + 10_000;
+    let backAt: MovementFrame | null = null;
+    for (const f of [...nobody(4 * step), ...walk(3000), ...standing(4000)]) {
+      t = Math.round((t + step) * 10) / 10;
+      const g = { ...f, t };
+      if (set.next(eventOf(g)).back) {
+        backAt = g;
+        break;
+      }
+    }
+    expect(backAt).not.toBeNull();
+    if (backAt === null) return;
+    expect(set.next({ ...eventOf(backAt), width: -1 }).back).toBe(false);
+    expect(set.next(eventOf({ ...backAt, t: backAt.t - 100 })).back).toBe(false);
+    expect(set.next(eventOf({ ...backAt, t: backAt.t + step })).back).toBe(false);
   });
 });
 

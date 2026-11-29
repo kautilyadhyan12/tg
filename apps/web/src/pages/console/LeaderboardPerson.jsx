@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Loader2, X } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { staffLeaderboardService } from '../../api/leaderboardApi';
 import { errorText, orgService } from '../../api/orgsApi';
 import {
@@ -16,6 +16,7 @@ import {
 } from '../../components/gym/leaderboardView';
 import { gymToday } from './hoursView';
 import PlaceLink from '../../components/console/PlaceLink';
+import { SidePanel } from '../../components/console/ConsoleBoxes';
 import { viewerPrivileges } from './consoleView';
 import { placeFor } from './consolePlaces';
 import {
@@ -34,8 +35,8 @@ import PersonPosts from './PersonPosts';
 
 // One person on the console's leaderboard (ROADMAP 19a-iii): their place and number on all
 // three boards, what counted for each, and Take off the board / Put back. Before either
-// happens a box names who changes and what is kept. In the middle on a computer, from the
-// bottom on a phone, as Members' boxes. Staff who check people in also fix a visit here
+// happens a box names who changes and what is kept. From the right, as every panel about one
+// person. Staff who check people in also fix a visit here
 // (19a-iv): Remove beside each visit and Add a visit under Visits, each behind its own box.
 
 // A click anywhere on the box opens the calendar, not only its small icon.
@@ -89,7 +90,7 @@ function Counted({ gymId, userId, boardId, period, canFix, onRemove, onAdd }) {
                   {dayLabel(day.day)} <span className="c-t2">· {dayCountText(day.visits.length)}</span>
                 </span>
                 {day.visits.map((v) => (
-                  <span key={v.id} className="c-s13 c-t2 flex items-center justify-between gap-3">
+                  <span key={v.id} className="c-s14 c-t2 flex items-center justify-between gap-3">
                     <span>{visitText(v, d.timezone)}</span>
                     {canFix ? (
                       <button
@@ -145,10 +146,10 @@ function Counted({ gymId, userId, boardId, period, canFix, onRemove, onAdd }) {
       ) : null}
       {missed.length > 0 ? (
         <div className="flex flex-col gap-1">
-          <span className="c-th">Didn&apos;t count</span>
+          <span className="c-s14 c-w6 c-t2">Didn&apos;t count</span>
           <ul className="flex flex-col gap-1">
             {missed.map((n, i) => (
-              <li key={`${n.day}-${i}`} className="c-s13 c-t2">
+              <li key={`${n.day}-${i}`} className="c-s14 c-t2">
                 {dayLabel(n.day)} · {boardId === 'gym_days' ? staffVisitNotCountedText(n) : staffWorkoutNotCountedText(n, d.gymName)}
               </li>
             ))}
@@ -172,15 +173,6 @@ export default function LeaderboardPerson({ gymId, gym, orgSlug, row, period, wo
   const [fixDay, setFixDay] = useState('');
   /** Read "what counted" again after a visit changed. */
   const [countedRead, setCountedRead] = useState(0);
-
-  // The page behind holds still while the box is open.
-  useEffect(() => {
-    const before = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = before;
-    };
-  }, []);
 
   const load = useCallback(
     () =>
@@ -283,7 +275,7 @@ export default function LeaderboardPerson({ gymId, gym, orgSlug, row, period, wo
               onClick={openCalendar}
               data-testid="add-visit-day"
             />
-            <span className="c-s13 c-t2">
+            <span className="c-s14 c-t2">
               {attendanceTo === null
                 ? 'Press the box to pick from a calendar: an earlier day, up to 62 days back. For today, ask somebody who checks people in.'
                 : 'Press the box to pick from a calendar: an earlier day, up to 62 days back. For today, use Check in on Attendance.'}
@@ -322,9 +314,6 @@ export default function LeaderboardPerson({ gymId, gym, orgSlug, row, period, wo
     body = (
       <div className="flex flex-col gap-5">
         <div className="flex items-center gap-3">
-          <span className="c-avatar" aria-hidden="true">
-            {profile.initials}
-          </span>
           <div className="flex flex-col gap-1 min-w-0">
             {profile.hidden !== null ? (
               <span className="c-tag c-tag-plain self-start">{HIDDEN_TAG[profile.hidden]}</span>
@@ -382,73 +371,65 @@ export default function LeaderboardPerson({ gymId, gym, orgSlug, row, period, wo
     );
   }
 
+  // The buttons at the foot of the panel, which is always in the window however long what counted is.
   let footer;
   if (box !== null) {
     footer = (
-      <div className="flex flex-col gap-3 w-full">
+      <>
         {saveError !== null ? (
-          <p className="c-s14 c-t1" role="alert">
+          <p className="c-s14 c-w6 w-full" role="alert" style={{ color: 'var(--bad)' }}>
             {saveError}
           </p>
         ) : null}
-        <div className="grid grid-cols-[1fr_auto] md:flex md:justify-end gap-2 md:gap-3">
-          <button
-            type="button"
-            onClick={() => void (fix !== null ? pressFix() : press())}
-            disabled={saving || (fix !== null && !fixBox.ready)}
-            data-testid={fix !== null ? 'visit-press' : 'take-off-press'}
-            className={`c-btn c-btn-lg md:order-2 ${asking || fix?.kind === 'remove' ? 'c-btn-danger' : 'c-btn-p'}`}
-          >
-            {saving ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
-            {box.button}
-          </button>
-          <button type="button" onClick={closeBox} disabled={saving} className="c-btn c-btn-s c-btn-lg md:order-1">
-            Cancel
-          </button>
-        </div>
-      </div>
+        <button
+          type="button"
+          onClick={() => void (fix !== null ? pressFix() : press())}
+          disabled={saving || (fix !== null && !fixBox.ready)}
+          data-testid={fix !== null ? 'visit-press' : 'take-off-press'}
+          className={`c-btn c-btn-lg ${asking || fix?.kind === 'remove' ? 'c-btn-danger' : 'c-btn-p'}`}
+        >
+          {saving ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
+          {box.button}
+        </button>
+        <button type="button" onClick={closeBox} disabled={saving} className="c-btn c-btn-s c-btn-lg">
+          Cancel
+        </button>
+      </>
     );
   } else {
     // Staff are never ranked, so there is nothing to take them off.
     const canChange = profile !== null && !profile.isStaff && !readOnly;
     footer = (
-      <div className="grid grid-cols-[1fr_auto] md:flex md:justify-end gap-2 md:gap-3 w-full">
+      <>
         {canChange ? (
-          <button type="button" onClick={() => setAsking(!profile.takenOff)} data-testid="take-off-open" className="c-btn c-btn-s c-btn-lg md:order-2">
+          <button type="button" onClick={() => setAsking(!profile.takenOff)} data-testid="take-off-open" className="c-btn c-btn-s c-btn-lg">
             {profile.takenOff ? 'Put back on the board' : 'Take off the board'}
           </button>
         ) : null}
-        <button type="button" onClick={onClose} className="c-btn c-btn-s c-btn-lg md:order-1">
+        <button type="button" onClick={onClose} className="c-btn c-btn-s c-btn-lg">
           Close
         </button>
-      </div>
+      </>
     );
   }
 
   const title = box !== null ? box.title : nameOf(person);
+  // From the right, as every panel about one person (`SidePanel`); a day picked for a visit not yet added
+  // is asked about before the panel closes.
   return (
-    <div className="fixed inset-0 z-50" style={{ background: 'var(--scrim)' }}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        data-testid="person-box"
-        className="c-sheet absolute inset-x-0 bottom-0 top-16 md:top-16 md:bottom-auto md:left-1/2 md:right-auto md:-translate-x-1/2 md:w-[600px] md:max-h-[calc(100%-96px)] flex flex-col rounded-t-[20px] md:rounded-[20px] border"
-        style={{ borderColor: 'var(--card-line)' }}
-      >
-        <div className="flex items-center gap-3 pl-4 pr-2 pt-3 md:px-7 md:pt-6 md:pb-2">
-          <h2 className="c-h2 flex-grow" style={{ fontSize: 22, lineHeight: '28px', fontWeight: 700 }}>
-            {title}
-          </h2>
-          <button type="button" aria-label="Close" onClick={onClose} className="c-icon-btn">
-            <X aria-hidden="true" className="w-5 h-5" />
-          </button>
-        </div>
-        <div className="px-4 pt-2 pb-4 md:px-7 md:pt-3 md:pb-6 overflow-y-auto overscroll-contain flex-grow min-h-0">{body}</div>
-        <div className="flex px-4 pt-3 pb-5 md:px-7 md:py-4 border-t md:justify-end" style={{ borderColor: 'var(--line)', background: 'var(--card)' }}>
-          {footer}
-        </div>
-      </div>
-    </div>
+    <SidePanel
+      title={title}
+      avatar={box === null && profile !== null ? profile.initials : null}
+      testId="person-box"
+      saveLabel={null}
+      busy={saving}
+      unsaved={fix?.kind === 'add' && fixDay !== ''}
+      unsavedNote={false}
+      ask={{ question: 'The visit is not added yet. Close without adding it?', confirm: 'Close without adding', cancel: 'Keep it open' }}
+      onClose={onClose}
+      foot={footer}
+    >
+      {body}
+    </SidePanel>
   );
 }

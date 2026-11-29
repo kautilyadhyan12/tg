@@ -332,7 +332,7 @@ export function paymentLines({ orgSlug, privileges, org, membersName, register, 
   // not offered, no card can be kept, and there is no line.
   if (squareSetup(payments)?.step !== 'elsewhere') add('setup', 'cards', 'askCards', 'Request cards on file', awaitsSquare(payments) ? quiet(AFTER_SQUARE) : null, `in ${membersName}`);
   add('setup', 'revenue-report', 'revenueReport', 'Revenue report', quiet('Monthly figures'), 'in Reports');
-  add('setup', 'export', 'exportPayments', 'Export payments', quiet('CSV'), 'in Reports');
+  add('setup', 'export', 'exportPayments', 'Export payments', quiet('Excel'), 'in Reports');
   add('setup', 'plan', 'plan', 'Your KWAZO plan', planState(org), 'on Overview');
 
   return PAYMENT_GROUPS.map((g) => ({ ...g, lines: lines.filter((l) => l.group === g.key) })).filter((g) => g.lines.length > 0);
