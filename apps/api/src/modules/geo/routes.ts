@@ -283,7 +283,7 @@ export function registerGeoRoutes(
       const input = parse(runClimbRequestSchema, req.body, req, reply);
       if (input === null) return;
       try {
-        return await reply.send({ climb: await service.askClimb({ heights, work }, input, authedUserId(req)) });
+        return await reply.send({ climb: await service.askClimb({ sql: deps.sql, heights, work }, input, authedUserId(req)) });
       } catch (err) {
         if (err instanceof RunWorkBusyError) return runBusy(req, reply);
         throw err;

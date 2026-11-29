@@ -37,7 +37,7 @@ import { onWorkoutSynced } from "../gamification/service.js";
 import { dayInTz, safeTimeZone } from "../gamification/streak.js";
 import { getUserPlanAndCutRules, getUserSyncContext } from "../users/service.js";
 import { GeoError } from "./errors.js";
-import type { HeightMap } from "./heights.adapter.js";
+import type { HeightAsker, HeightMap } from "./heights.adapter.js";
 import type { RunWork } from "./runWork.js";
 import type { RouteProvider } from "./ors.adapter.js";
 import * as repo from "./repo.js";
@@ -373,7 +373,7 @@ export const ASK_CLIMB_WAIT_MS = 25_000;
 /** The metres climbed along a run's saved line (as `encodePolyline` keeps it, so the summary's ask,
  *  the save and the worker read the very same places), from the server's height map; with the hills
  *  behind its pace chart at `places` places (the pace line's length). */
-export async function climbOfLine(heights: HeightMap, polyline: string, starts: readonly number[], waitMs: number, asker: string, places: number): Promise<RunClimb> {
+export async function climbOfLine(heights: HeightMap, polyline: string, starts: readonly number[], waitMs: number, asker: HeightAsker, places: number): Promise<RunClimb> {
   const line = decodePolyline(polyline);
   if (line.length < 2) return { state: "done", m: 0, hills: [] };
   const samples = climbSamples(line, starts);
@@ -385,9 +385,10 @@ export async function climbOfLine(heights: HeightMap, polyline: string, starts: 
 
 /** The summary's ask: the run's line worked out as saving it would, its climb read, nothing kept. The maths takes one
  *  of the server's turns for it (`runWork.ts`). */
-export async function askClimb(deps: { heights: HeightMap; work: RunWork }, input: RunClimbRequest, userId: string): Promise<RunClimb> {
+export async function askClimb(deps: ReadDeps & { heights: HeightMap; work: RunWork }, input: RunClimbRequest, userId: string): Promise<RunClimb> {
   const sums = await deps.work.run(() => runSumsInSlices(input.points, input.pauses, input.elapsedMs, 0, input.still));
-  return await climbOfLine(deps.heights, encodePolyline(sums.track), sums.trackStarts, ASK_CLIMB_WAIT_MS, userId, sums.paceLine.length);
+  const asker = { id: userId, inGym: await repo.isInGym(deps.sql, userId) };
+  return await climbOfLine(deps.heights, encodePolyline(sums.track), sums.trackStarts, ASK_CLIMB_WAIT_MS, asker, sums.paceLine.length);
 }
 
 /** A run still waiting this long after it was saved gives up: its map never came. */
@@ -415,7 +416,7 @@ export async function workOutWaitingClimbs(
     let climb: RunClimb;
     try {
       const places = splits.success ? (splits.data.pace?.length ?? 0) : 0;
-      climb = run.polyline === null ? { state: "done", m: 0, hills: [] } : await climbOfLine(deps.heights, run.polyline, splits.success ? (splits.data.starts ?? [0]) : [0], opts.waitMs, run.userId, places);
+      climb = run.polyline === null ? { state: "done", m: 0, hills: [] } : await climbOfLine(deps.heights, run.polyline, splits.success ? (splits.data.starts ?? [0]) : [0], opts.waitMs, { id: run.userId, inGym: run.inGym }, places);
     } catch (err) {
       deps.log.error({ event: "geo.climb_failed", runId: run.id, errName: err instanceof Error ? err.name : typeof err }, "elevation gain not worked out");
       climb = { state: "waiting" };
@@ -516,7 +517,7 @@ export async function saveRun(
   let climb: RunClimb = { state: "none" };
   if (polyline !== null) {
     try {
-      climb = await climbOfLine(deps.heights, polyline, sums.trackStarts, SAVE_CLIMB_WAIT_MS, userId, sums.paceLine.length);
+      climb = await climbOfLine(deps.heights, polyline, sums.trackStarts, SAVE_CLIMB_WAIT_MS, { id: userId, inGym: await repo.isInGym(deps.sql, userId) }, sums.paceLine.length);
     } catch (err) {
       deps.log.error({ event: "geo.climb_failed", errName: err instanceof Error ? err.name : typeof err }, "elevation gain not worked out");
       climb = { state: "waiting" };

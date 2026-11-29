@@ -11,6 +11,8 @@ import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { createRunWork } from "../src/modules/geo/runWork.js";
+import type { HeightAsker, HeightMap } from "../src/modules/geo/heights.adapter.js";
+import { listWaitingClimbs } from "../src/modules/geo/repo.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -51,6 +53,14 @@ const RUNNER: RunPlanAnswers = { doesRun: "yes", jog: "30plus", days: [1, 3, 5, 
 d("the two extra passes over running (real Postgres)", () => {
   const sql = postgres(url ?? "", { prepare: false, max: 5 });
   const redis = createMemoryRedis();
+  // Who the height map is told each run is (security M1): a stand-in that answers at once and keeps the askers.
+  const asked: (HeightAsker | undefined)[] = [];
+  const heights: HeightMap = {
+    heightsAt: (places, _waitMs, asker) => {
+      asked.push(asker);
+      return Promise.resolve(places.map(() => 10));
+    },
+  };
   let app: App | undefined;
   /** The same server with no turn ever free for a run's maths, as when other runs hold both. */
   let busyApp: App | undefined;
@@ -85,12 +95,14 @@ d("the two extra passes over running (real Postgres)", () => {
     await sql`DELETE FROM runs WHERE user_id IN (${mine})`;
     await sql`DELETE FROM run_removed_ids WHERE user_id IN (${mine})`;
     await sql`DELETE FROM run_plans WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM gym_members WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM gyms WHERE slug LIKE 'runpass-%'`;
     await sql`DELETE FROM users WHERE email LIKE 'runpass-%@example.com'`;
   };
 
   beforeAll(async () => {
     await clear();
-    app = await buildApp(loadConfig(baseEnv), { emailSender: silentAuthSender(), redis });
+    app = await buildApp(loadConfig(baseEnv), { emailSender: silentAuthSender(), redis, geo: { heights } });
     busyApp = await buildApp(loadConfig(baseEnv), { emailSender: silentAuthSender(), redis, geo: { runWork: createRunWork({ atOnce: 0, waitMs: 20 }) } });
   });
   afterAll(async () => {
@@ -117,6 +129,31 @@ d("the two extra passes over running (real Postgres)", () => {
       expect((await save(me.cookies, run)).statusCode).toBe(201);
       expect(await runsOf(me.id)).toBe(1);
     });
+  });
+
+  it("the height map is told whether a runner is in a gym that is open, on the summary's ask, the save and the worker's (security M1)", async () => {
+    const owner = await makeUser("gym-owner");
+    const me = await makeUser("gym-member");
+    const run = body();
+    const climb = () => call(app, { method: "POST", url: "/v1/geo/runs/climb", body: { elapsedMs: run.elapsedMs, points: run.points, pauses: [] }, cookies: me.cookies });
+    asked.length = 0;
+    expect((await climb()).statusCode).toBe(200);
+    const gym = (await sql<{ id: string }[]>`INSERT INTO gyms (slug, name, owner_user_id) VALUES ('runpass-gym', 'Runpass Gym', ${owner.id}) RETURNING id`)[0]?.id ?? "";
+    await sql`INSERT INTO gym_members (gym_id, user_id) VALUES (${gym}, ${me.id})`;
+    expect((await climb()).statusCode).toBe(200);
+    expect((await save(me.cookies, run)).statusCode).toBe(201);
+    // The worker's list of runs whose climb waited says it too (read, never worked out here: other files' runs share it).
+    await sql`UPDATE runs SET climb_state = 'waiting', climb_m = NULL WHERE id = ${run.runId}`;
+    expect((await listWaitingClimbs(sql, 10_000)).find((w) => w.id === run.runId)?.inGym).toBe(true);
+    await sql`UPDATE runs SET climb_state = 'none' WHERE id = ${run.runId}`;
+    // Removed from the gym, or the gym closed: no longer a member's.
+    await sql`UPDATE gym_members SET removed_at = now() WHERE user_id = ${me.id}`;
+    expect((await climb()).statusCode).toBe(200);
+    await sql`UPDATE gym_members SET removed_at = NULL WHERE user_id = ${me.id}`;
+    await sql`UPDATE gyms SET status = 'archived' WHERE id = ${gym}`;
+    expect((await climb()).statusCode).toBe(200);
+    const mineAsked = asked.filter((a) => a?.id === me.id);
+    expect(mineAsked.map((a) => a?.inGym)).toEqual([false, true, true, false, false]);
   });
 
   it(`a person saves at most ${String(RUNS_A_DAY_MOST)} new runs a day; a run sent again is not one, and another person is not held back (security L1)`, async () => {

@@ -7,7 +7,7 @@
 // (getLiveGymId duplicated from nutrition/repo.ts — a cross-module repo import
 // would violate R7.1).
 import type { OwnWeek, RunBests, RunChoice, RunClimb, RunPlanAnswers, RunRecordKind, StepLesson } from "@app/shared";
-import type { Sql, TransactionSql } from "postgres";
+import type { PendingQuery, Row, Sql, TransactionSql } from "postgres";
 import { ORS_ROUTE_COST_MICRO } from "./cost.js";
 
 export interface RunRow {
@@ -678,6 +678,8 @@ export async function getStepLessons(sql: Sql, userId: string): Promise<{ height
 export interface WaitingClimb {
   id: string;
   userId: string;
+  /** Its runner is a member of a gym that is open (`isInGym`). */
+  inGym: boolean;
   polyline: string | null;
   splits: unknown;
 }
@@ -685,12 +687,23 @@ export interface WaitingClimb {
 /** Runs whose elevation gain waits for a piece of the height map, the newest first: one that never
  *  stops waiting can hold up none saved after it (round one of 37b-ii, L3). */
 export async function listWaitingClimbs(sql: Sql, limit: number): Promise<WaitingClimb[]> {
-  const rows = await sql<{ id: string; user_id: string; polyline: string | null; splits: unknown }[]>`
-    SELECT id, user_id, polyline, splits FROM runs
-    WHERE climb_state = 'waiting'
-    ORDER BY created_at DESC, id
+  const rows = await sql<{ id: string; user_id: string; polyline: string | null; splits: unknown; in_gym: boolean }[]>`
+    SELECT r.id, r.user_id, r.polyline, r.splits, ${inGymOf(sql, sql`r.user_id`)} AS in_gym FROM runs r
+    WHERE r.climb_state = 'waiting'
+    ORDER BY r.created_at DESC, r.id
     LIMIT ${limit}`;
-  return rows.map((r) => ({ id: r.id, userId: r.user_id, polyline: r.polyline, splits: r.splits }));
+  return rows.map((r) => ({ id: r.id, userId: r.user_id, inGym: r.in_gym, polyline: r.polyline, splits: r.splits }));
+}
+
+/** Whether the person is a member of a gym that is open: a gym let them in (the height map's share of new squares,
+ *  the two extra passes over running, security M1). */
+const inGymOf = (sql: Sql, userId: PendingQuery<Row[]>): PendingQuery<Row[]> =>
+  sql`EXISTS (SELECT 1 FROM gym_members m JOIN gyms g ON g.id = m.gym_id WHERE m.user_id = ${userId} AND m.removed_at IS NULL AND g.status = 'active')`;
+
+/** `inGymOf` for one person. */
+export async function isInGym(sql: Sql, userId: string): Promise<boolean> {
+  const rows = await sql<{ in_gym: boolean }[]>`SELECT ${inGymOf(sql, sql`${userId}::uuid`)} AS in_gym`;
+  return rows[0]?.in_gym === true;
 }
 
 /** Runs still waiting this many days after they were saved have no number: their map never came. */

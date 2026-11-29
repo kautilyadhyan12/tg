@@ -21,9 +21,15 @@
 // the api and the worker together), so no request, and no person, can fill the server's memory or disk
 // (round one of 37b-ii, C1, and its re-check). A file is checked before it is kept, and unpacked no bigger than it
 // says it is.
+//
+// An account is free and a gym's member is not (a gym lets them in), so the hour's new squares are counted apart for
+// the two (the two extra passes over running, security M1: five free accounts used up every gym's hour, and 34 filled
+// the disk for good): people in no gym share HEIGHT_NEW_SQUARES_AN_HOUR_NO_GYM of their own and never touch the gyms'
+// HEIGHT_NEW_SQUARES_AN_HOUR. With the disk full, a gym member's new square takes the place of the square read longest
+// ago (none read in the last hour); anybody else's waits.
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
-import { mkdir, open, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, readdir, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { gunzip, inflate } from "node:zlib";
@@ -39,9 +45,20 @@ const gunzipAsync = promisify(gunzip);
 /** The heights at each place (null where neither map has one), or "waiting" when a piece of a map could
  *  not be had within `waitMs`: it keeps coming, and the run is worked out again later. */
 export interface HeightMap {
-  /** `asker`: the person whose run it is, for the new squares a person may bring in a day. */
-  heightsAt(places: readonly (readonly [number, number])[], waitMs: number, asker?: string): Promise<(number | null)[] | "waiting">;
+  /** `asker`: the person whose run it is, for the new squares a person may bring in a day, and whether they are in a
+   *  gym, for whose share of the hour's new squares theirs come from. */
+  heightsAt(places: readonly (readonly [number, number])[], waitMs: number, asker?: HeightAsker): Promise<(number | null)[] | "waiting">;
 }
+
+/** The person whose run's heights are read. */
+export interface HeightAsker {
+  id: string;
+  /** A member of a gym that is open: a gym let them in. */
+  inGym: boolean;
+}
+
+/** Whose share of the hour's new squares a fetch comes from. */
+type SharePool = "gym" | "noGym";
 
 export interface HeightMapDeps {
   dir: string;
@@ -56,9 +73,11 @@ export interface HeightMapDeps {
   redis?: RedisLike;
   /** The most squares each map keeps on the disk (HEIGHTS_MOST_SQUARES_KEPT). */
   mostKept?: number;
-  /** For the tests: the most bytes a fetched file may have, the new squares an hour and a person's a day. */
+  /** For the tests: the most bytes a fetched file may have, the new squares an hour (for gyms' members and for anybody
+   *  else) and a person's a day. */
   mostBytes?: number;
   newSquaresAnHour?: number;
+  newSquaresAnHourNoGym?: number;
   newSquaresAPersonADay?: number;
 }
 
@@ -70,8 +89,10 @@ export const HEIGHT_RETRY_AFTER_MS = 10 * 60 * 1000;
 /** A run is in at most this many degree squares: 12 hours of running is about 130 km, three squares in a
  *  line, six along a corner. Past it, no height is read and nothing is fetched. */
 export const HEIGHT_MOST_SQUARES = 6;
-/** New squares each map fetches in an hour, for every request together; past it, "waiting". */
+/** New squares each map fetches in an hour for the runs of gyms' members together; past it, "waiting". */
 export const HEIGHT_NEW_SQUARES_AN_HOUR = 30;
+/** New squares each map fetches in an hour for the runs of people in no gym together, apart from the gyms'. */
+export const HEIGHT_NEW_SQUARES_AN_HOUR_NO_GYM = 6;
 /** Squares each map keeps on the disk unless HEIGHTS_MOST_SQUARES_KEPT says: about 5.2 GB of Mapzen and
  *  at most 9.7 GB of Copernicus; the launch's 20 gyms need 15 to 30. Past it, nothing new is fetched. */
 export const HEIGHT_MOST_SQUARES_KEPT = 200;
@@ -90,6 +111,8 @@ const ROWS_AT_ONCE = 256;
 /** Mapzen's two marks for a place with no height. */
 const HGT_NONE = new Set([-32768, 32767]);
 const HOUR_MS = 3_600_000;
+/** A square's mark of when it was read is written at most this often: well inside the hour that keeps it on the disk. */
+const TOUCH_EVERY_MS = 10 * 60 * 1000;
 
 const why = (err: unknown): string => (err instanceof Error ? err.name : typeof err);
 const believable = (h: number): number | null => (Number.isFinite(h) && h >= HEIGHT_LOWEST_M && h <= HEIGHT_HIGHEST_M ? h : null);
@@ -107,18 +130,26 @@ interface SquareKind<T> {
   kept(name: string): Promise<T | null>;
   /** How many squares of this map the disk holds. */
   countKept(): Promise<number>;
+  /** The kept square read longest ago, if it was last read before `before` (ms); null when there is none. */
+  oldestKept(before: number): Promise<string | null>;
+  /** Marks the square read at `at` (ms). */
+  touch(name: string, at: number): Promise<void>;
+  /** Takes the square off the disk. */
+  forget(name: string): Promise<void>;
 }
 
 function squareStore<T>(deps: Omit<HeightMapDeps, "copernicus" | "mapzen">, kind: SquareKind<T>, made: () => Promise<void>) {
   const now = deps.now ?? Date.now;
   const mostBytes = deps.mostBytes ?? HEIGHT_FILE_MOST_BYTES;
-  const anHour = deps.newSquaresAnHour ?? HEIGHT_NEW_SQUARES_AN_HOUR;
+  const anHour: Record<SharePool, number> = { gym: deps.newSquaresAnHour ?? HEIGHT_NEW_SQUARES_AN_HOUR, noGym: deps.newSquaresAnHourNoGym ?? HEIGHT_NEW_SQUARES_AN_HOUR_NO_GYM };
   const mostKept = deps.mostKept ?? HEIGHT_MOST_SQUARES_KEPT;
   const known = new Map<string, T>();
   const going = new Map<string, Promise<T | null>>();
   const failedAt = new Map<string, number>();
-  /** When each fetch of the last hour began. */
-  const began: number[] = [];
+  /** When each fetch of the last hour began, for each share. */
+  const began: Record<SharePool, number[]> = { gym: [], noGym: [] };
+  /** When each square was last marked read by this process: marked at most every TOUCH_EVERY_MS. */
+  const touchedAt = new Map<string, number>();
   /** One fetch at a time for this map: each waits for the one before it to end. */
   let line: Promise<unknown> = Promise.resolve();
 
@@ -166,23 +197,36 @@ function squareStore<T>(deps: Omit<HeightMapDeps, "copernicus" | "mapzen">, kind
     return value;
   }
 
-  /** The fetch, in this map's line; "full" when this hour's new squares, or the disk's, are used up (not
+  /** Room for one more square on the disk: the square read longest ago is taken off it, unless every square was read
+   *  in the last hour. False when there is no room. */
+  async function makeRoom(): Promise<boolean> {
+    const oldest = await kind.oldestKept(now() - HOUR_MS);
+    if (oldest === null) return false;
+    await kind.forget(oldest);
+    known.delete(oldest);
+    touchedAt.delete(oldest);
+    deps.log.info({ event: "geo.heights_square_dropped", map: kind.map, tile: oldest }, "height map square read longest ago taken off the disk");
+    return true;
+  }
+
+  /** The fetch, in this map's line; "full" when this hour's new squares for `pool`, or the disk's, are used up (not
    *  a failure). */
-  function inLine(name: string): Promise<T | null | "full"> {
+  function inLine(name: string, pool: SharePool): Promise<T | null | "full"> {
     const turn = line.then(async (): Promise<T | null | "full"> => {
-      if ((await kind.countKept()) >= mostKept) {
+      if ((await kind.countKept()) >= mostKept && !(pool === "gym" && (await makeRoom()))) {
         deps.log.error({ event: "geo.heights_disk_full", map: kind.map, tile: name, mostKept }, "height map squares kept are at their most");
         return "full";
       }
       // Only a square's first try counts against the hour: a square that failed is tried again every ten
       // minutes, and while a source is down those tries would use up every new place's turn (L6).
       if (!failedAt.has(name)) {
-        while (began.length > 0 && now() - (began[0] ?? 0) >= HOUR_MS) began.shift();
-        if (began.length >= anHour) {
-          deps.log.warn({ event: "geo.heights_hour_full", map: kind.map, tile: name }, "new height map pieces this hour used up");
+        const times = began[pool];
+        while (times.length > 0 && now() - (times[0] ?? 0) >= HOUR_MS) times.shift();
+        if (times.length >= anHour[pool]) {
+          deps.log.warn({ event: "geo.heights_hour_full", map: kind.map, tile: name, pool }, "new height map pieces this hour used up");
           return "full";
         }
-        began.push(now());
+        times.push(now());
       }
       return await fetchIt(name);
     });
@@ -190,10 +234,22 @@ function squareStore<T>(deps: Omit<HeightMapDeps, "copernicus" | "mapzen">, kind
     return turn;
   }
 
+  /** The square marked read, at most every TOUCH_EVERY_MS: the one read longest ago is the first to make room, and
+   *  never one read in the last hour, which its mark, at most ten minutes behind, always shows. */
+  function readNow(name: string): void {
+    const at = touchedAt.get(name);
+    if (at !== undefined && now() - at < TOUCH_EVERY_MS) return;
+    touchedAt.set(name, now());
+    kind.touch(name, now()).catch(() => undefined);
+  }
+
   /** The square kept, or null when it could not be had now (tried again HEIGHT_RETRY_AFTER_MS after a failure). */
-  function square(name: string): Promise<T | null> {
+  function square(name: string, pool: SharePool): Promise<T | null> {
     const had = known.get(name);
-    if (had !== undefined) return Promise.resolve(had);
+    if (had !== undefined) {
+      readNow(name);
+      return Promise.resolve(had);
+    }
     const already = going.get(name);
     if (already !== undefined) return already;
     const job = (async (): Promise<T | null> => {
@@ -203,7 +259,7 @@ function squareStore<T>(deps: Omit<HeightMapDeps, "copernicus" | "mapzen">, kind
       if (failed !== undefined && now() - failed < HEIGHT_RETRY_AFTER_MS) return null;
       // Only a fetch that was tried and failed starts the wait again: one skipped above, or past this
       // hour's squares, does not.
-      const got = await inLine(name);
+      const got = await inLine(name, pool);
       if (got === "full") return null;
       if (got === null) failedAt.set(name, now());
       return got;
@@ -217,6 +273,7 @@ function squareStore<T>(deps: Omit<HeightMapDeps, "copernicus" | "mapzen">, kind
         if (got !== null) {
           failedAt.delete(name);
           known.set(name, got);
+          readNow(name);
         }
         going.delete(name);
         return got;
@@ -231,6 +288,19 @@ function squareStore<T>(deps: Omit<HeightMapDeps, "copernicus" | "mapzen">, kind
   }
 
   return { square, isKept };
+}
+
+/** Of `names`, the one whose marker file (`file(name)`) was last changed longest ago, if before `before` (ms). */
+async function oldestOf(names: readonly string[], file: (name: string) => string, before: number): Promise<string | null> {
+  let oldest: { name: string; at: number } | null = null;
+  for (const name of names) {
+    const at = await stat(file(name)).then(
+      (s) => s.mtimeMs,
+      () => null,
+    );
+    if (at !== null && at < before && (oldest === null || at < oldest.at)) oldest = { name, at };
+  }
+  return oldest?.name ?? null;
 }
 
 /** Writes `bytes` to `file` whole before it has that name, so a half-written file is never read. */
@@ -386,11 +456,23 @@ interface CopernicusSquare {
 function copernicusReader(deps: HeightMapDeps, made: () => Promise<void>) {
   const tif = (name: string): string => join(deps.dir, `${name}.tif`);
   const json = (name: string): string => join(deps.dir, `${name}.json`);
+  const blocks = new Map<string, Promise<Block | null>>();
+  const kept = async (): Promise<string[]> => (await readdir(deps.dir).catch(() => [])).filter((f) => f.startsWith("Copernicus_") && f.endsWith(".json")).map((f) => f.slice(0, -".json".length));
   const store = squareStore<CopernicusSquare>(
     deps,
     {
       map: "copernicus",
-      countKept: async () => (await readdir(deps.dir).catch(() => [])).filter((f) => f.startsWith("Copernicus_") && f.endsWith(".json")).length,
+      countKept: async () => (await kept()).length,
+      oldestKept: async (before) => await oldestOf(await kept(), json, before),
+      touch: async (name, at) => {
+        await utimes(json(name), new Date(at), new Date(at));
+      },
+      // The .json says the square is here, so it goes first; then its blocks held in memory and the .tif.
+      forget: async (name) => {
+        await rm(json(name), { force: true });
+        for (const key of [...blocks.keys()]) if (key.startsWith(`${name}#`)) blocks.delete(key);
+        await rm(tif(name), { force: true });
+      },
       url: (name) => `${deps.copernicus}/${name}/${name}.tif`,
       async keep(name, bytes) {
         const header = heightTileHeader(bytes, name);
@@ -414,7 +496,6 @@ function copernicusReader(deps: HeightMapDeps, made: () => Promise<void>) {
     },
     made,
   );
-  const blocks = new Map<string, Promise<Block | null>>();
 
   function block(name: string, s: CopernicusSquare, index: number): Promise<Block | null> {
     const key = `${name}#${String(index)}`;
@@ -458,7 +539,7 @@ function copernicusReader(deps: HeightMapDeps, made: () => Promise<void>) {
   }
 
   return {
-    square: (lat: number, lng: number) => store.square(heightTileName(lat, lng)),
+    square: (lat: number, lng: number, pool: SharePool) => store.square(heightTileName(lat, lng), pool),
     isKept: (lat: number, lng: number) => store.isKept(heightTileName(lat, lng)),
     nameOf: heightTileName,
     /** The heights at places all in one kept square: every block they cross loaded first and held here,
@@ -496,11 +577,19 @@ export function mapzenTileName(lat: number, lng: number): string {
 
 function mapzenReader(deps: HeightMapDeps, made: () => Promise<void>) {
   const hgt = (name: string): string => join(deps.dir, `${name}.hgt`);
+  const keptHgt = async (): Promise<string[]> => (await readdir(deps.dir).catch(() => [])).filter((f) => f.endsWith(".hgt")).map((f) => f.slice(0, -".hgt".length));
   const store = squareStore<string>(
     deps,
     {
       map: "mapzen",
-      countKept: async () => (await readdir(deps.dir).catch(() => [])).filter((f) => f.endsWith(".hgt")).length,
+      countKept: async () => (await keptHgt()).length,
+      oldestKept: async (before) => await oldestOf(await keptHgt(), hgt, before),
+      touch: async (name, at) => {
+        await utimes(hgt(name), new Date(at), new Date(at));
+      },
+      forget: async (name) => {
+        await rm(hgt(name), { force: true });
+      },
       url: (name) => `${deps.mapzen}/skadi/${name.slice(0, 3)}/${name}.hgt.gz`,
       async keep(name, bytes) {
         let unpacked: Buffer;
@@ -526,7 +615,7 @@ function mapzenReader(deps: HeightMapDeps, made: () => Promise<void>) {
     made,
   );
   return {
-    square: (lat: number, lng: number) => store.square(mapzenTileName(lat, lng)),
+    square: (lat: number, lng: number, pool: SharePool) => store.square(mapzenTileName(lat, lng), pool),
     isKept: (lat: number, lng: number) => store.isKept(mapzenTileName(lat, lng)),
     nameOf: mapzenTileName,
     /** The heights at places all in one kept square, reading only the rows they cross. */
@@ -576,12 +665,13 @@ export function createHeightMap(deps: HeightMapDeps): HeightMap {
   /** Each place's height from one map, or "waiting" when a square of it could not be had in time. */
   async function fromMap<T>(
     reader: {
-      square(lat: number, lng: number): Promise<T | null>;
+      square(lat: number, lng: number, pool: SharePool): Promise<T | null>;
       nameOf(lat: number, lng: number): string;
       read(name: string, value: T, places: readonly (readonly [number, number])[]): Promise<(number | null)[]>;
     },
     places: readonly (readonly [number, number])[],
     late: Promise<"late">,
+    pool: SharePool,
   ): Promise<(number | null)[] | "waiting"> {
     const groups = new Map<string, number[]>();
     places.forEach(([lat, lng], i) => {
@@ -592,7 +682,7 @@ export function createHeightMap(deps: HeightMapDeps): HeightMap {
     });
     const names = [...groups.keys()];
     const firsts = names.map((name) => groups.get(name)?.[0] ?? 0);
-    const got = await Promise.race([Promise.all(firsts.map((i) => reader.square(places[i]?.[0] ?? 0, places[i]?.[1] ?? 0))), late]);
+    const got = await Promise.race([Promise.all(firsts.map((i) => reader.square(places[i]?.[0] ?? 0, places[i]?.[1] ?? 0, pool))), late]);
     if (got === "late" || got.some((g) => g === null)) return "waiting";
     const out: (number | null)[] = places.map(() => null);
     for (let k = 0; k < names.length; k++) {
@@ -628,6 +718,8 @@ export function createHeightMap(deps: HeightMapDeps): HeightMap {
 
   return {
     async heightsAt(places, waitMs, asker) {
+      // A run with no person named (none in the app's own calls) is counted as a gym member's.
+      const pool: SharePool = asker === undefined || asker.inGym ? "gym" : "noGym";
       // A run in more squares than any runner's: nothing is read and nothing fetched (round one, C1).
       const squares = new Set(places.map(([lat, lng]) => `${String(Math.floor(lat))},${String(Math.floor(lng))}`));
       if (squares.size > HEIGHT_MOST_SQUARES) {
@@ -648,7 +740,7 @@ export function createHeightMap(deps: HeightMapDeps): HeightMap {
         for (const place of [...landPlaces, ...withheldPlaces]) seen.set(`${String(Math.floor(place[0]))},${String(Math.floor(place[1]))}`, place);
         for (const [key, [lat, lng]] of seen) {
           const here = (await mapzen.isKept(lat, lng)) && (copernicusWithholds(lat, lng) || (await copernicus.isKept(lat, lng)));
-          if (!here && !(await mayBring(asker, key))) {
+          if (!here && !(await mayBring(asker.id, key))) {
             deps.log.warn({ event: "geo.heights_person_day_full" }, "new height map squares for this person today used up");
             return "waiting";
           }
@@ -662,9 +754,9 @@ export function createHeightMap(deps: HeightMapDeps): HeightMap {
       });
       try {
         const [surface, ground, alone] = await Promise.all([
-          fromMap(copernicus, landPlaces, late),
-          fromMap(mapzen, landPlaces, late),
-          fromMap(mapzen, withheldPlaces, late),
+          fromMap(copernicus, landPlaces, late, pool),
+          fromMap(mapzen, landPlaces, late, pool),
+          fromMap(mapzen, withheldPlaces, late, pool),
         ]);
         if (surface === "waiting" || ground === "waiting" || alone === "waiting") return "waiting";
         withheld.forEach((at, j) => {
