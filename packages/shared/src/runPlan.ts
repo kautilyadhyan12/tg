@@ -461,7 +461,9 @@ function weekTargets(input: RunPlanInput, start: RunnerStart, peakM: number, upT
     // An easier week does not grow: the week after it is at most 10 % over the last ordinary week.
     if (ran.length === 0 || partWeek || wk % EASIER_EVERY === 0) {
       nominal.push(before);
-      if (wk === upTo) held = ran.length === 0 && wk % EASIER_EVERY !== 0;
+      // A part week holds for being one, never for "no runs": after Couch to 5K finished on a Friday, the person ran in
+      // it (37u, round one H1).
+      if (wk === upTo) held = ran.length === 0 && !partWeek && wk % EASIER_EVERY !== 0;
       continue;
     }
     // Runs that felt very hard last week: this week stays the same.
@@ -508,11 +510,13 @@ function runner(input: RunPlanInput, goal: RunGoal, start: RunnerStart): RunPlan
   const plan = weekOf(input, start, targetM, capM, peak.longM, paces, easier, weekStart);
   const ahead: PlanAhead[] = [];
   let projected = thisNominal;
+  // Week 2 of a plan begun after its Monday holds, as `weekTargets` holds it: never shown grown (37u, round one H1).
+  const partFirst = start.from > mondayOf(start.from);
   // A plan that begins next week lists its own first week first, as it will be, never "week 1" twice (C2).
   if (at < week) ahead.push({ week, m: roundM(targetM), easier, parts: null });
   for (let wk = week + 1; wk <= week + (at < week ? 2 : 3); wk += 1) {
     const e = wk % EASIER_EVERY === 0;
-    if (!e) projected = Math.min(Math.max(peak.weekM, start.startM), projected * WEEK_GROWTH);
+    if (!e && !(wk === 2 && partFirst)) projected = Math.min(Math.max(peak.weekM, start.startM), projected * WEEK_GROWTH);
     ahead.push({ week: wk, m: roundM(e ? projected * EASIER_SHARE : projected), easier: e, parts: null });
   }
   const longPlanned = Math.max(0, ...plan.map((d) => (d.session !== null && d.session.kind !== "walk_run" ? d.session.m : 0)));

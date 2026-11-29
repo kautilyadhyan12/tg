@@ -203,14 +203,22 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
 
   // A finished run read back as the app opens whose Save had already put it in the outbox (the app closed between the
   // two steps of Save): forgotten at once, never shown as a summary to save twice (the second running hunt, E3).
+  // Sent already counts too, and the summary is not drawn until the outbox has looked at its file: never shown, then
+  // gone (round one, L4).
   const [openedFinished, setOpenedFinished] = useState<string | null>(null);
-  const { view: outboxView } = useRunOutbox();
-  const held = openedFinished !== null && (outboxView.waiting.some((r) => r.runId === openedFinished) || outboxView.refused.some((r) => r.runId === openedFinished));
+  const { outbox, view: outboxView } = useRunOutbox();
+  const held =
+    openedFinished !== null &&
+    (outboxView.waiting.some((r) => r.runId === openedFinished) ||
+      outboxView.refused.some((r) => r.runId === openedFinished) ||
+      outboxView.saved.some((r) => r.id === openedFinished));
   useEffect(() => {
     if (!held || run?.runId !== openedFinished) return;
     setOpenedFinished(null);
     void forgetRun();
   }, [held, run, openedFinished]);
+  const hidden = openedFinished !== null && run?.runId === openedFinished && (held || outbox === null || !outboxView.ready);
+  const shownRun = hidden ? null : run;
 
   // The run kept on the phone, once: after the app was closed, it is there to carry on or finish. A
   // run whose service Android stopped (the phone restarted) is paused where its last point was.
@@ -312,7 +320,7 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
       open: () => {
         setShown(true);
       },
-      run,
+      run: shownRun,
       units,
       done,
       clearDone: () => {
@@ -323,17 +331,17 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
         setStartFailed(false);
       },
     }),
-    [start, run, units, done, startFailed],
+    [start, shownRun, units, done, startFailed],
   );
 
-  const barUp = run !== null && counting === null && !shown;
+  const barUp = shownRun !== null && counting === null && !shown;
   return (
     <RunLayerContext.Provider value={value}>
       {/* Every tab's page keeps room at its foot for the bar while it is up. */}
       <BottomRoom.Provider value={barUp ? RUN_BAR_ROOM : 0}>{children}</BottomRoom.Provider>
       {barUp ? (
         <RunBar
-          run={run}
+          run={shownRun}
           units={units}
           kg={kg}
           onOpen={() => {
@@ -341,12 +349,12 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
           }}
         />
       ) : null}
-      <Modal visible={counting !== null || (run !== null && shown)} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={() => { setShown(false); }}>
+      <Modal visible={counting !== null || (shownRun !== null && shown)} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={() => { setShown(false); }}>
         {counting !== null ? (
           <Countdown onGo={() => void go()} />
-        ) : run === null ? null : run.phase === "finished" ? (
+        ) : shownRun === null ? null : shownRun.phase === "finished" ? (
           <Summary
-            run={run}
+            run={shownRun}
             units={units}
             kg={kg}
             onSaved={(name, runId) => {
@@ -354,7 +362,7 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
             }}
           />
         ) : (
-          <Live run={run} units={units} kg={kg} onHide={() => { setShown(false); }} />
+          <Live run={shownRun} units={units} kg={kg} onHide={() => { setShown(false); }} />
         )}
       </Modal>
     </RunLayerContext.Provider>

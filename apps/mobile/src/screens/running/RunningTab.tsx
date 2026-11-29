@@ -185,8 +185,11 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
   const doneRefused = justSaved !== null && view.refused.some((r) => r.runId === justSaved.runId);
   // The server answered and could not take it: the words Your runs gives it, never "when you're online".
   const doneFailing = justSaved !== null && view.failing.includes(justSaved.runId);
-  // Runs waiting to be sent but the one said under START.
-  const waitingHere = view.waiting.filter((r) => r.runId !== justSaved?.runId).length;
+  // Runs waiting to be sent but the one said under START, unless the box would hold nothing else (a first run saved with
+  // no signal, round one L3).
+  const waitingHere = lastRun === null ? view.waiting.length : view.waiting.filter((r) => r.runId !== justSaved?.runId).length;
+  // With no run to show and none waiting, the runs that couldn't be saved are counted: never an empty box (L3).
+  const refusedHere = lastRun === null && waitingHere === 0 ? view.refused.length : 0;
   const saidUnderStart = ((said !== null || batteryOn) && !pressedBox) || layer.done !== null || view.refused.length > 0;
   useEffect(() => {
     if (saidUnderStart) showEnd();
@@ -318,6 +321,11 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
               {waitingHere === 0 ? null : (
                 <Txt kind="small" colour="textSoft">
                   {waitingHere === 1 ? "1 run is saved on this phone, waiting to be sent." : `${String(waitingHere)} runs are saved on this phone, waiting to be sent.`}
+                </Txt>
+              )}
+              {refusedHere === 0 ? null : (
+                <Txt kind="small" colour="textSoft">
+                  {refusedHere === 1 ? "1 run couldn't be saved." : `${String(refusedHere)} runs couldn't be saved.`}
                 </Txt>
               )}
               {lastRun === null ? null : (

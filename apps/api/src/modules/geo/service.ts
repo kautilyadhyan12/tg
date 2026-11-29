@@ -152,6 +152,10 @@ const asRunSummary = (r: repo.RunRow): RunSummary => ({
 /** Where a run's distance is from (37q): the GPS outdoors; indoors, a treadmill's own where one was taken, else the steps. */
 const distanceFromOf = (indoor: boolean, treadmillM: number | null): RunDistanceFrom => (!indoor ? "gps" : treadmillM !== null ? "treadmill" : "steps");
 
+/** A zone name Node knows as given, or none: the database's list also holds names that are no place (`localtime`,
+ *  `posixrules`, `Factory`). */
+const placeZone = (zone: string | undefined): string | null => (zone !== undefined && safeTimeZone(zone) === zone ? zone : null);
+
 /** A zone as the database names it: one it does not know reads as UTC (37u, the second running hunt's G4: a name
  *  Node knew and the database did not failed every list of runs, and the streak's work at a save). */
 const dbZone = async (sql: Sql, zone: string | null): Promise<string> => (await repo.knownTimeZone(sql, safeTimeZone(zone))) ?? "UTC";
@@ -545,9 +549,10 @@ export async function saveRun(
   const saved = await repo.insertRun(deps.sql, userId, {
     id: input.runId,
     startedAt,
-    // The zone the run was run in, as the phone kept it at Start (37u, G2), where the database knows it; else the
-    // person's zone as the run arrives (37o).
-    timeZone: (await repo.knownTimeZone(deps.sql, input.timeZone ?? null)) ?? (await repo.knownTimeZone(deps.sql, ctx.timezone)),
+    // The zone the run was run in, as the phone kept it at Start (37u, G2), where Node and the database both know it,
+    // as the account's zone is kept (never `localtime` or `Factory`, round one L2); else the person's zone as the run
+    // arrives (37o).
+    timeZone: (await repo.knownTimeZone(deps.sql, placeZone(input.timeZone))) ?? (await repo.knownTimeZone(deps.sql, ctx.timezone)),
     name: input.name,
     effort: input.effort,
     note,

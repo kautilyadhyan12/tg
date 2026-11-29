@@ -191,9 +191,10 @@ describe("one run the server cannot take (37m; the hunt's B1, B2, B7)", () => {
     const m = memory(text);
     const outbox = createRunOutbox({ ...m.store, aside: () => Promise.reject(new Error("disk full")) }, () => Promise.resolve({ kind: "later" }));
     await expect(outbox.start()).rejects.toThrow("disk full");
-    await outbox.add(run(1));
+    // Not kept, so not sent either: the summary keeps the run and says so (37u, round one L1).
+    expect(await outbox.add(run(1))).toBe(false);
     expect(m.file.text).toBe(text);
-    expect(outbox.view().unsaved).toBe(true);
+    expect(outbox.view().waiting).toEqual([]);
   });
 });
 
@@ -264,14 +265,60 @@ describe("what each answer of the server becomes (37m)", () => {
 });
 
 describe("the run outbox", () => {
-  it("never writes over the file before reading it: a run added first joins those already there", async () => {
+  it("never writes over the file before reading it: a run saved while it is read joins those already there; one saved before any read is not kept (37u, round one L1)", async () => {
     const m = memory(JSON.stringify({ version: 1, waiting: [run(1)], refused: [] }));
     const outbox = createRunOutbox(m.store, () => Promise.resolve({ kind: "later" }));
-    await outbox.add(run(2));
+    // No read begun: not kept, nothing written, and the summary keeps the run.
+    expect(await outbox.add(run(3))).toBe(false);
     expect(m.file.writes).toBe(0);
-    await outbox.start();
+    // Saved while the file is being read: it waits for the read and joins.
+    const starting = outbox.start();
+    expect(await outbox.add(run(2))).toBe(true);
+    await starting;
     expect(outbox.view().waiting.map((r) => r.runId)).toEqual([run(1).runId, run(2).runId]);
     expect(readRunFile(m.file.text ?? "").waiting.map((r) => r.runId)).toEqual([run(1).runId, run(2).runId]);
+  });
+
+  it("a send round under way while a Save writes the file never sends that run first; a Save that fails sends nothing (37u, round one L1)", async () => {
+    const m = memory();
+    let release: (ok: boolean) => void = () => undefined;
+    let hold = false;
+    const store = {
+      read: m.store.read,
+      write: (t: string) =>
+        hold
+          ? new Promise<void>((resolve, reject) => {
+              release = (ok) => {
+                if (ok) resolve(m.store.write(t));
+                else reject(new Error("the phone is full"));
+              };
+            })
+          : m.store.write(t),
+    };
+    const sent: string[] = [];
+    const outbox = createRunOutbox(store, (r) => {
+      sent.push(r.runId);
+      return Promise.resolve({ kind: "kept" });
+    });
+    await outbox.start();
+    hold = true;
+    const saving = outbox.add(run(1));
+    await Promise.resolve();
+    // A round begins while the write is held: looked at once it has had its turn.
+    const round = outbox.send();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(sent).toEqual([]);
+    await round;
+    release(false);
+    expect(await saving).toBe(false);
+    hold = false;
+    await outbox.send();
+    expect(sent).toEqual([]);
+    expect(outbox.view().waiting).toEqual([]);
+    // Saved again, kept: then sent.
+    expect(await outbox.add(run(1))).toBe(true);
+    await outbox.send();
+    expect(sent).toEqual([run(1).runId]);
   });
 
   it("sends each run once, even when asked to send twice at the same moment", async () => {

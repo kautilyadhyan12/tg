@@ -636,6 +636,73 @@ describe("a run, Start to Save", () => {
     }
   });
 
+  const keptRequest = (runId: string, at: string, name = "Morning Run"): SaveRunRequest => ({
+    runId, startedAt: at, elapsedMs: 600_000, name, effort: null, note: null,
+    points: Array.from({ length: 601 }, (_, i): SaveRunRequest["points"][number] => [i * 1000, 26.1445 + (i * 3) / 111_132, 91.7362, 5]), pauses: [],
+  });
+
+  it("the app closed between Save's two steps: opened again, the run is sent once and its summary is never shown to be saved twice (the second running hunt, E3; round one)", async () => {
+    const s = runServer();
+    const runId = randomUUID();
+    await startRun(RAVI.id, runId, false, Date.now() - 700_000);
+    await finishRun(Date.now() - 100_000);
+    // The run was put in the list of runs to send; the recorder's own files were not removed yet.
+    s.setFile(JSON.stringify({ version: 1, waiting: [keptRequest(runId, new Date(Date.now() - 700_000).toISOString())], refused: [] }));
+    resetRecorder();
+    await openRunning(s);
+    expect(screen.queryByRole("button", { name: "Save run" })).toBeNull();
+    await waitFor(() => {
+      expect(runNow()).toBeNull();
+    });
+    expect(await phoneRunFiles.read("run-now.json")).toBeNull();
+    await waitFor(() => {
+      expect(s.saved.map((r) => r.runId)).toEqual([runId]);
+    });
+    expect(screen.queryByRole("button", { name: "Save run" })).toBeNull();
+  });
+
+  it("Your runs never holds nothing: a first run saved with no signal is counted in it; with a run to show, the one said under START is not said again (the second running hunt, E1; round one, L3)", async () => {
+    const s = runServer();
+    s.state.online = false;
+    await openRunning(s);
+    await startRunning();
+    await feed(0, 121, 3);
+    await fireEvent.press(await screen.findByRole("button", { name: "Pause" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Finish" }));
+    const name = runName(new Date(runNow()?.startedAt ?? 0));
+    await fireEvent.press(await screen.findByRole("button", { name: "Save run" }));
+    expect(await screen.findByText(`${name} is saved on this phone. It will be sent when you're online.`)).toBeTruthy();
+    const box = await screen.findByTestId("your-runs");
+    expect(within(box).getByText("1 run is saved on this phone, waiting to be sent.")).toBeTruthy();
+    await screen.unmount();
+    resetRecorder();
+
+    // A run the server has, shown in the box: the one just saved is said under START only.
+    const t = runServer();
+    t.state.online = false;
+    t.saved.push(keptRequest(randomUUID(), "2026-11-27T01:42:00.000Z", "Canal loop"));
+    await openRunning(t);
+    await startRunning();
+    await feed(0, 121, 3);
+    await fireEvent.press(await screen.findByRole("button", { name: "Pause" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Finish" }));
+    const second = runName(new Date(runNow()?.startedAt ?? 0));
+    await fireEvent.press(await screen.findByRole("button", { name: "Save run" }));
+    expect(await screen.findByText(`${second} is saved on this phone. It will be sent when you're online.`)).toBeTruthy();
+    const shown = await screen.findByTestId("your-runs");
+    expect(within(shown).getByRole("button", { name: /^Canal loop, / })).toBeTruthy();
+    expect(within(shown).queryByText(/waiting to be sent/)).toBeNull();
+  });
+
+  it("with only a run that couldn't be saved, Your runs says so, never an empty box (round one, L3)", async () => {
+    const s = runServer();
+    s.state.listDown = true;
+    s.setFile(JSON.stringify({ version: 1, waiting: [], refused: [{ runId: randomUUID(), name: "Morning Run", message: "This run couldn't be saved.", run: keptRequest(randomUUID(), "2026-11-27T01:42:00.000Z") }] }));
+    await openRunning(s);
+    const box = await screen.findByTestId("your-runs");
+    expect(within(box).getByText("1 run couldn't be saved.")).toBeTruthy();
+  });
+
   it("a run the server stored, its answer lost: it is listed once, never also as waiting (the second running hunt, E7)", async () => {
     const s = runServer();
     s.state.online = false;
@@ -1687,7 +1754,7 @@ describe("the map under the run (37b-i)", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Finish" }));
     s.state.online = false;
     await fireEvent.press(await screen.findByRole("button", { name: "Save run" }));
-    expect(await screen.findByText(/is saved on this phone/)).toBeTruthy();
+    expect(await screen.findByText(/is saved on this phone. It will be sent/)).toBeTruthy();
     await startRunning();
     await runThenFinish(801);
     expect(await screen.findByTestId("summary-map")).toBeTruthy();

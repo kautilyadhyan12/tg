@@ -20,7 +20,7 @@ import {
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
-import { insertRun } from "../src/modules/geo/repo.js";
+import { getRunPlanDays, insertRun } from "../src/modules/geo/repo.js";
 import { insertRun as importRun, transformRun } from "../tools/migrate-mongo/collections/running.js";
 
 const url = process.env["DATABASE_URL"];
@@ -465,17 +465,18 @@ d("your runs (real Postgres)", () => {
       expect(month.days.map((d) => d.day)).toEqual(["2026-06-11"]);
       const records = runRecordsSchema.parse(JSON.parse((await inject({ method: "GET", url: "/v1/geo/runs/records", cookies: me.cookies })).body));
       expect(records.longest?.day).toBe("2026-06-11");
+      // The plan's tick reads the same day: the days the run plan counts, in the account's zone of today.
+      expect((await getRunPlanDays(sql, me.id, "Europe/London", "2026-06-01")).map((d) => d.day)).toEqual(["2026-06-11"]);
     });
 
-    it("a zone the database does not know falls back to the account's; none sent at all: the account's, as before", async () => {
+    it("a zone the database does not know, or one that is no place, falls back to the account's; none sent at all: the account's, as before", async () => {
       const me = await makeUser("fallback", "Europe/London");
-      const odd = body({ timeZone: "Mars/Olympus_Mons" });
+      // `localtime`, `posixrules` and `Factory` are on the database's list and are no place (round one, L2).
+      const odd = ["Mars/Olympus_Mons", "localtime", "posixrules", "Factory"].map((timeZone) => body({ timeZone }));
       const none = body();
-      expect((await save(me.cookies, odd)).statusCode).toBe(201);
-      expect((await save(me.cookies, none)).statusCode).toBe(201);
+      for (const run of [...odd, none]) expect((await save(me.cookies, run)).statusCode).toBe(201);
       const zones = await sql<{ id: string; time_zone: string | null }[]>`SELECT id, time_zone FROM runs WHERE user_id = ${me.id}`;
-      expect(zones.find((r) => r.id === odd.runId)?.time_zone).toBe("Europe/London");
-      expect(zones.find((r) => r.id === none.runId)?.time_zone).toBe("Europe/London");
+      for (const run of [...odd, none]) expect(zones.find((r) => r.id === run.runId)?.time_zone, run.timeZone).toBe("Europe/London");
     });
 
     it("a run sent again with another zone is answered from its row, unchanged", async () => {

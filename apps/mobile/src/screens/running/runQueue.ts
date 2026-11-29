@@ -36,6 +36,8 @@ export interface RunOutboxView {
   sent: number;
   /** The last write of the file failed: what waits is held in memory only, and written again. */
   unsaved: boolean;
+  /** The phone's file of waiting runs has been read, or its read has failed: what the outbox holds is known (37u). */
+  ready: boolean;
 }
 
 export interface RunOutbox {
@@ -129,7 +131,7 @@ export function readRunFile(text: string): { waiting: SaveRunRequest[]; refused:
 }
 
 export function createRunOutbox(store: TextStore, send: RunSender, now: () => number = Date.now): RunOutbox {
-  let view: RunOutboxView = { waiting: [], failing: [], saved: [], refused: [], sent: 0, unsaved: false };
+  let view: RunOutboxView = { waiting: [], failing: [], saved: [], refused: [], sent: 0, unsaved: false, ready: false };
   const listeners = new Set<() => void>();
   const life = { stopped: false };
   // Read through a function: the outbox may be stopped while a send is away.
@@ -138,6 +140,9 @@ export function createRunOutbox(store: TextStore, send: RunSender, now: () => nu
   // Until the file has been read, nothing is written over it: what it holds would be lost.
   let fileRead = false;
   let reading: Promise<void> | null = null;
+  // Runs whose Save is still writing the file: never sent before they are kept, so a Save that fails sends nothing
+  // (37u, round one L1).
+  const pending = new Set<string>();
   // Each failing run's failures since the app opened, and when the first was.
   const fails = new Map<string, { count: number; since: number }>();
 
@@ -175,7 +180,7 @@ export function createRunOutbox(store: TextStore, send: RunSender, now: () => nu
     // Each run once a round, oldest first: one the server fails is passed, and the next is sent.
     const tried = new Set<string>();
     while (!life.stopped) {
-      const next = view.waiting.find((r) => !tried.has(r.runId));
+      const next = view.waiting.find((r) => !tried.has(r.runId) && !pending.has(r.runId));
       if (next === undefined) return;
       tried.add(next.runId);
       const result = await send(next);
@@ -234,6 +239,7 @@ export function createRunOutbox(store: TextStore, send: RunSender, now: () => nu
           if (view.unsaved || !read.whole) await write();
         } finally {
           reading = null;
+          if (!view.ready) set({ ...view, ready: true });
         }
       })();
       await reading;
@@ -244,14 +250,22 @@ export function createRunOutbox(store: TextStore, send: RunSender, now: () => nu
       return () => listeners.delete(listener);
     },
     add: async (run) => {
+      // A read of the file under way is waited for. With none read, the run is not kept, so not sent either: the summary
+      // keeps it and says so, never a run both there and sent (37u, round one L1).
+      if (!fileRead && reading !== null) await reading.catch(() => undefined);
+      if (!fileRead) return false;
       // A second Save of the same run replaces the first copy: the name or note changed is the one sent (the second
       // running hunt, E3).
+      pending.add(run.runId);
       set({ ...view, waiting: [...view.waiting.filter((r) => r.runId !== run.runId), run] });
-      await write();
+      try {
+        await write();
+      } finally {
+        pending.delete(run.runId);
+      }
       if (!view.unsaved) return true;
-      // Its write failed: not kept on the phone, so not sent either; "couldn't be kept" is true, and the summary keeps
-      // the run (E3). One added before the file is read is held, and written with what the file holds once read.
-      if (fileRead) set({ ...view, waiting: view.waiting.filter((r) => r !== run) });
+      // Its write failed: not kept on the phone, so not sent either; "couldn't be kept" is true (E3).
+      set({ ...view, waiting: view.waiting.filter((r) => r !== run) });
       return false;
     },
     send: async () => {

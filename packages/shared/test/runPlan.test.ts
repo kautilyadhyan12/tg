@@ -238,6 +238,10 @@ describe("Couch to 5K: the NHS printable plan", () => {
     expect(next.week).toBe(upcoming[0]);
     expect(next.weekM).toBeGreaterThan(0);
     expect(next.ahead.map((a) => a.week)).toEqual(upcoming.map((w) => w + 1));
+    // Never "No runs recorded last week": the person ran Couch to 5K's last runs in it (round one, H1).
+    expect(next.held).toBe(false);
+    // The weeks Upcoming weeks promised on the finish day are the weeks the plan then gives.
+    expect(next.ahead.slice(0, 2).map((a) => [a.week, a.m])).toEqual(plan.ahead.slice(1, 3).map((a) => [a.week, a.m]));
   });
 
   it("Upcoming weeks never list again a week this week's runs have begun (the hunt's D4)", () => {
