@@ -28,47 +28,38 @@ import {
   noCheckInNote,
   toggleMilestone,
 } from '../../pages/console/messageSettingsView';
-import { ConsoleFailed, ConsoleLoading, ConsoleSection } from './ConsoleStates';
+import { ConsoleFailed, ConsoleLoading } from './ConsoleStates';
 import PlaceLink from './PlaceLink';
+import { SettingsCard } from './SettingsSection';
+import { useInSettings, useSettingsState } from './settingsSectionState';
 
-// AUTOMATIC MESSAGES (ROADMAP 20b-i, 20b-ii, 20b-iii; spec Part 3 §16.2): the messages the app sends
-// a gym's members by itself. Each has a switch, the words a member will read, and one line
-// of the gym's own; most have a number the gym picks. Everything waits for one Save.
-
-const inputStyle = {
-  background: '#0A0908',
-  border: '1px solid rgba(255,255,255,0.10)',
-  color: '#fff',
-};
-const MUTED = 'rgba(255,255,255,0.45)';
-const cardStyle = { background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' };
+// AUTOMATIC MESSAGES (ROADMAP 20b-i, 20b-ii, 20b-iii; spec Part 3 §16.2; the third look, V11-c):
+// the messages the app sends a gym's members by itself. Each has a switch, the words a member will
+// read, and one line of the gym's own; most have a number the gym picks. Everything waits for one
+// Save, which stays at the foot of the window while the section is on it.
 
 function Switch({ on, onPress, disabled, label }) {
+  return <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={onPress} className={on ? 'c-switch c-switch-on' : 'c-switch'} />;
+}
+
+/** Where nobody would get a message yet: why, and the button to where it is set up, or who can. */
+function Missing({ note, to, ask, button, guard, testId }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      disabled={disabled}
-      onClick={onPress}
-      className="min-h-11 min-w-11 flex items-center justify-end flex-shrink-0"
-      style={{ opacity: disabled ? 0.5 : 1 }}
-    >
-      <span
-        aria-hidden="true"
-        className="w-12 h-6 rounded-full relative transition-all"
-        style={{ background: on ? 'linear-gradient(135deg, #FF8A1F, #FFB347)' : 'rgba(255,255,255,0.14)' }}
-      >
-        <span className="absolute top-1 w-4 h-4 rounded-full bg-white transition-all" style={{ left: on ? 28 : 4, boxShadow: '0 1px 3px rgba(0,0,0,0.3)' }} />
+    <div className="c-strip c-strip-warn" data-testid={testId}>
+      <span className="c-strip-words">
+        <span className="c-s14 c-t1">{note}</span>
+        {to === null ? <span className="c-s14 c-t2">{ask}</span> : null}
       </span>
-    </button>
+      {to === null ? null : (
+        <PlaceLink to={to} guard={guard}>
+          {button}
+        </PlaceLink>
+      )}
+    </div>
   );
 }
 
-const noteStyle = { background: 'rgba(255,138,31,0.08)', border: '1px solid rgba(255,138,31,0.25)' };
-
-function Message({ kind, org, draft, edit, locked, use, attendanceTo }) {
+function Message({ kind, org, draft, edit, locked, use, attendanceTo, guard }) {
   const lineId = useId();
   const linkId = useId();
   const on = draft.on[kind];
@@ -76,53 +67,49 @@ function Message({ kind, org, draft, edit, locked, use, attendanceTo }) {
   const picker = dayPicker(kind);
   const missing = messageMissing(kind, org.orgType, use);
   const privileges = viewerPrivileges(org);
+  const billingTo = placeFor(org.slug, privileges, 'memberships');
   return (
-    <fieldset className="rounded-xl p-4 m-0 min-w-0 flex flex-col gap-3" style={cardStyle} aria-label={messageName(kind)}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-base font-bold m-0" style={{ color: '#fff' }}>
-            {messageName(kind)}
-            <span className="text-xs font-semibold ml-2" style={{ color: on ? '#FF8A1F' : MUTED }}>
-              {on ? 'On' : 'Off'}
-            </span>
+    <fieldset className="c-setmsg" aria-label={messageName(kind)}>
+      <div className="c-setmsg-h">
+        <div className="c-stack-xs c-setmsg-h-words">
+          <p className="c-setmsg-name">
+            <span className="c-h3">{messageName(kind)}</span>
+            <span className={`c-s14 c-w6 ${on ? 'c-lk' : 'c-t2'}`}>{on ? 'On' : 'Off'}</span>
           </p>
-          <p className="text-sm mt-1 m-0" style={{ color: 'rgba(255,255,255,0.55)' }}>
-            {messageWhen(kind, org.orgType, { ...use, classReminderHours: draft.classReminderHours })}
-          </p>
+          <p className="c-s14 c-t2">{messageWhen(kind, org.orgType, { ...use, classReminderHours: draft.classReminderHours })}</p>
         </div>
         <Switch on={on} disabled={locked} label={`Send the ${messageName(kind)} message`} onPress={() => edit((was) => ({ ...was, on: { ...was.on, [kind]: !on } }))} />
       </div>
 
       {kind === 'milestone' ? (
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Visits to mark">
-          {GYM_MESSAGE_MILESTONE_CHOICES.map((visits) => (
-            <label
-              key={visits}
-              className="rounded-xl px-3 min-h-11 inline-flex items-center gap-2 text-sm cursor-pointer"
-              style={{ ...cardStyle, color: '#fff' }}
-            >
-              <input
-                type="checkbox"
-                checked={draft.milestones.includes(visits)}
-                disabled={locked}
-                onChange={() => edit((was) => ({ ...was, milestones: toggleMilestone(was.milestones, visits) }))}
-              />
-              {visits.toLocaleString('en')} visits
-            </label>
-          ))}
+        <div className="c-setmsg-chips" role="group" aria-label="Visits to mark">
+          {GYM_MESSAGE_MILESTONE_CHOICES.map((visits) => {
+            const ticked = draft.milestones.includes(visits);
+            return (
+              <label key={visits} className={`c-chip c-setmsg-chip${ticked ? ' c-chip-on' : ''}`}>
+                <input
+                  type="checkbox"
+                  className="sr-only"
+                  checked={ticked}
+                  disabled={locked}
+                  onChange={() => edit((was) => ({ ...was, milestones: toggleMilestone(was.milestones, visits) }))}
+                />
+                {visits.toLocaleString('en')} visits
+              </label>
+            );
+          })}
         </div>
       ) : null}
 
       {picker !== null ? (
-        <label className="flex flex-wrap items-center gap-2 text-sm" style={{ color: 'rgba(255,255,255,0.85)' }}>
+        <label className="c-setmsg-pick c-s14 c-t2">
           {picker.before}
           <select
             aria-label={picker.label}
             value={draft[picker.field]}
             disabled={locked}
             onChange={(e) => edit((was) => ({ ...was, [picker.field]: Number(e.target.value) }))}
-            className="rounded-xl px-3 py-3 text-base sm:text-sm"
-            style={inputStyle}
+            className="c-input c-set-native c-setmsg-sel"
           >
             {picker.choices.map((n) => (
               <option key={n} value={n}>
@@ -135,8 +122,8 @@ function Message({ kind, org, draft, edit, locked, use, attendanceTo }) {
       ) : null}
 
       {kind === 'review' ? (
-        <div>
-          <label htmlFor={linkId} className="text-sm font-medium" style={{ color: 'rgba(255,255,255,0.75)' }}>
+        <div className="c-field">
+          <label htmlFor={linkId} className="c-label">
             Your review link
           </label>
           <input
@@ -149,75 +136,40 @@ function Message({ kind, org, draft, edit, locked, use, attendanceTo }) {
             disabled={locked}
             maxLength={500}
             onChange={(e) => edit((was) => ({ ...was, reviewLink: e.target.value }))}
-            className="mt-2 w-full rounded-xl px-4 py-3 text-base sm:text-sm"
-            style={inputStyle}
+            className="c-input"
           />
-          <p className="text-xs mt-1 m-0" style={{ color: MUTED }}>
-            {REVIEW_LINK_HELP}
-          </p>
+          <span className="c-hint">{REVIEW_LINK_HELP}</span>
         </div>
       ) : null}
 
       {kind === 'payment_overdue' && missing?.place !== 'memberships' ? (
-        <div className="flex flex-col gap-2">
-          <p className="text-sm m-0" style={{ color: 'rgba(255,255,255,0.55)' }}>
-            {placeFor(org.slug, privileges, 'memberships') === null ? OVERDUE_DAYS_ASK : OVERDUE_DAYS_NOTE}
-          </p>
-          <PlaceLink to={placeFor(org.slug, privileges, 'memberships')} guard>
-            Open Billing rules
-          </PlaceLink>
-        </div>
+        billingTo === null ? (
+          <p className="c-s14 c-t2">{OVERDUE_DAYS_ASK}</p>
+        ) : (
+          <div className="c-setmsg-row">
+            <p className="c-s14 c-t2 c-setmsg-row-words">{OVERDUE_DAYS_NOTE}</p>
+            <PlaceLink to={billingTo} guard={guard}>
+              Open Billing rules
+            </PlaceLink>
+          </div>
+        )
       ) : null}
 
       {missing !== null ? (
-        <div className="rounded-xl p-3 flex flex-col gap-2" style={noteStyle} data-testid={`missing-${kind}`}>
-          <p className="text-sm m-0" style={{ color: 'rgba(255,255,255,0.85)' }}>
-            {missing.note}
-          </p>
-          {placeFor(org.slug, privileges, missing.place) === null ? (
-            <p className="text-sm m-0" style={{ color: 'rgba(255,255,255,0.55)' }}>
-              {missing.ask}
-            </p>
-          ) : (
-            <PlaceLink to={placeFor(org.slug, privileges, missing.place)} guard>
-              {missing.button}
-            </PlaceLink>
-          )}
-        </div>
+        <Missing note={missing.note} to={placeFor(org.slug, privileges, missing.place)} ask={missing.ask} button={missing.button} guard={guard} testId={`missing-${kind}`} />
       ) : null}
 
-      {needsCheckIn(kind) && use.checkIn !== true ? (
-        <div className="rounded-xl p-3 flex flex-col gap-2" style={noteStyle}>
-          <p className="text-sm m-0" style={{ color: 'rgba(255,255,255,0.85)' }}>
-            {noCheckInNote(org.orgType)}
-          </p>
-          {attendanceTo === null ? (
-            <p className="text-sm m-0" style={{ color: 'rgba(255,255,255,0.55)' }}>
-              {NO_CHECK_IN_ASK}
-            </p>
-          ) : (
-            <PlaceLink to={attendanceTo} guard>
-              Open Attendance
-            </PlaceLink>
-          )}
-        </div>
-      ) : null}
+      {needsCheckIn(kind) && use.checkIn !== true ? <Missing note={noCheckInNote(org.orgType)} to={attendanceTo} ask={NO_CHECK_IN_ASK} button="Open Attendance" guard={guard} /> : null}
 
-      <div>
-        <p className="text-xs font-semibold m-0" style={{ color: MUTED }}>
-          What they&apos;ll read
-        </p>
-        <p
-          className="text-sm mt-1 m-0 rounded-xl p-3"
-          data-testid={`preview-${kind}`}
-          style={{ background: '#0A0908', border: '1px solid rgba(255,255,255,0.08)', color: '#fff', whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}
-        >
+      <div className="c-field">
+        <span className="c-label">What they&apos;ll read</span>
+        <p className="c-set-read c-s14 c-t1" data-testid={`preview-${kind}`}>
           {messagePreview(kind, org.name, draft)}
         </p>
       </div>
 
-      <div>
-        <label htmlFor={lineId} className="text-sm font-medium" style={{ color: 'rgba(255,255,255,0.75)' }}>
+      <div className="c-field">
+        <label htmlFor={lineId} className="c-label">
           Add a line of your own (optional)
         </label>
         <input
@@ -228,16 +180,13 @@ function Message({ kind, org, draft, edit, locked, use, attendanceTo }) {
           disabled={locked}
           maxLength={GYM_MESSAGE_OWN_LINE_MAX * 2}
           onChange={(e) => edit((was) => ({ ...was, lines: { ...was.lines, [kind]: e.target.value } }))}
-          className="mt-2 w-full rounded-xl px-4 py-3 text-base sm:text-sm"
-          style={inputStyle}
+          className="c-input"
         />
-        <p className="text-xs mt-1 m-0" style={{ color: MUTED }}>
-          {lineCount(draft, kind)} characters. No web addresses and no @.
-        </p>
+        <span className="c-hint">{lineCount(draft, kind)} characters. No web addresses and no @.</span>
       </div>
 
       {problem !== null ? (
-        <p className="text-sm m-0" role="alert" style={{ color: '#ef4444' }}>
+        <p className="c-err" role="alert">
           {problem}
         </p>
       ) : null}
@@ -245,8 +194,8 @@ function Message({ kind, org, draft, edit, locked, use, attendanceTo }) {
   );
 }
 
-// `startOpen`: the page was opened by a link to this section.
-export default function MessageSettingsPanel({ org, readOnly, startOpen = false }) {
+// Settings shows one section at a time, always open, so `startOpen` is not read here.
+export default function MessageSettingsPanel({ org, readOnly }) {
   const gymId = org.id;
   const [kept, setKept] = useState(null);
   const [draft, setDraft] = useState(null);
@@ -308,6 +257,11 @@ export default function MessageSettingsPanel({ org, readOnly, startOpen = false 
   const canSave = changed && messageDraftFine(draft) && !saving && !readOnly;
   // What stops a save, said where Save is: the row it is in and its reason.
   const blockedKind = changed ? MESSAGE_KINDS.find((kind) => messageProblem(kind, draft) !== null) : undefined;
+  const summary = messageSettingsSummary(kept);
+  useSettingsState({ line: summary === '' ? undefined : summary, attention: loadError !== null, unsaved: changed });
+  // Inside Settings a link off the page asks Leave this page? in the middle, when anything is not
+  // saved; drawn anywhere else, the button asks in place.
+  const guard = !useInSettings();
 
   const save = async (event) => {
     event.preventDefault();
@@ -331,59 +285,50 @@ export default function MessageSettingsPanel({ org, readOnly, startOpen = false 
   const attendanceTo = placeFor(org.slug, viewerPrivileges(org), 'attendance');
 
   return (
-    <ConsoleSection title="Automatic messages" summary={messageSettingsSummary(kept)} defaultOpen={startOpen} forceOpen={loadError !== null} unsaved={changed}>
+    <SettingsCard title="Automatic messages" sub={summary === '' ? null : summary}>
       {loadError !== null ? (
-        <ConsoleFailed message={loadError} onRetry={() => void load()} />
+        <div className="c-stack" style={{ paddingBottom: 16 }}>
+          <ConsoleFailed message={loadError} onRetry={() => void load()} newLook />
+        </div>
       ) : draft === null ? (
-        <ConsoleLoading label="Loading your automatic messages…" />
+        <div className="c-stack" style={{ paddingBottom: 16 }}>
+          <ConsoleLoading label="Loading your automatic messages…" newLook />
+        </div>
       ) : (
-        <form onSubmit={save} className="flex flex-col gap-4">
-          {readOnly ? (
-            <p className="text-xs" style={{ color: MUTED }}>
-              {readOnlyNote(org.orgType)}
-            </p>
-          ) : null}
-          <p className="text-sm" style={{ color: 'rgba(255,255,255,0.55)' }}>
-            {messageSettingsNote(org.orgType)}
-          </p>
+        <form onSubmit={save} className="c-stack" style={{ gap: 0 }}>
+          {readOnly ? <p className="c-s14 c-t2 c-setmsg-intro">{readOnlyNote(org.orgType)}</p> : null}
+          <p className="c-s14 c-t2 c-setmsg-intro">{messageSettingsNote(org.orgType)}</p>
 
           {MESSAGE_KINDS.map((kind) => (
-            <Message key={kind} kind={kind} org={org} draft={draft} edit={edit} locked={readOnly || saving} use={use} attendanceTo={attendanceTo} />
+            <Message key={kind} kind={kind} org={org} draft={draft} edit={edit} locked={readOnly || saving} use={use} attendanceTo={attendanceTo} guard={guard} />
           ))}
 
-          <div className={`flex flex-col gap-2 ${changed || saving || saved ? 'c-save-stuck' : ''}`} data-testid="message-settings-save">
-            {saveError !== null ? <ConsoleFailed message={saveError} /> : null}
+          {/* Save stays at the foot of the window while the section is on it (Kd, 2026-11-29). */}
+          <div className="c-box-foot c-set-foot" data-testid="message-settings-save">
+            {saveError !== null ? (
+              <div className="c-set-foot-line">
+                <ConsoleFailed message={saveError} newLook />
+              </div>
+            ) : null}
             {blockedKind !== undefined ? (
-              <p className="text-sm m-0" role="alert" style={{ color: '#ef4444' }}>
+              <p className="c-err c-set-foot-line" role="alert">
                 {messageName(blockedKind)}: {messageProblem(blockedKind, draft)}
               </p>
             ) : null}
-            <div className="flex items-center gap-3">
-              <button
-                type="submit"
-                disabled={!canSave}
-                className="rounded-xl px-5 py-3 text-sm font-semibold flex items-center gap-2 disabled:opacity-40"
-                style={{
-                  background: canSave ? 'linear-gradient(135deg,#FF8A1F,#FFB347)' : 'rgba(255,255,255,0.08)',
-                  color: canSave ? '#0A0908' : 'rgba(255,255,255,0.35)',
-                }}
-              >
-                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-                {saving ? 'Saving…' : 'Save changes'}
-              </button>
-              {saved ? (
-                <span className="text-sm" style={{ color: 'rgba(255,255,255,0.55)' }}>
-                  Saved. It holds from the next message sent.
-                </span>
-              ) : changed ? (
-                <span className="text-sm" style={{ color: 'rgba(255,255,255,0.55)' }}>
-                  Not saved yet.
-                </span>
-              ) : null}
-            </div>
+            <button type="submit" disabled={!canSave} className="c-btn c-btn-p">
+              {saving ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
+              {saving ? 'Saving…' : 'Save changes'}
+            </button>
+            {saved ? (
+              <span className="c-s14 c-t2" role="status">
+                Saved. It holds from the next message sent.
+              </span>
+            ) : changed ? (
+              <span className="c-s14 c-t2">You have changes that aren&apos;t saved.</span>
+            ) : null}
           </div>
         </form>
       )}
-    </ConsoleSection>
+    </SettingsCard>
   );
 }

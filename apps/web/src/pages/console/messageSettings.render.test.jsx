@@ -13,6 +13,7 @@ vi.mock('../../api/orgsApi', () => ({
 }));
 
 const MessageSettingsPanel = (await import('../../components/console/MessageSettingsPanel')).default;
+const { SettingsSectionContext } = await import('../../components/console/settingsSectionState');
 const view = await import('./messageSettingsView');
 
 const ORG = { id: 'g1', slug: 'iron-house', name: 'Iron House', orgType: 'gym', staffRole: 'owner', privileges: ['org.manage', 'attendance.read', 'memberships.manage'] };
@@ -53,6 +54,51 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Automatic messages', () => {
+  // THE WORST THING (V11-c's plan): a message the gym switched off reads On, or one still sent
+  // reads Off, or Save sends a switch nobody pressed, so members get messages the gym turned off.
+  it('each switch and its On or Off says what the server holds, and Save sends only the switch pressed', async () => {
+    const offs = new Set(['trial_ending', 'birthday', 'review']);
+    const held = { ...START, messages: KINDS.map((kind) => ({ kind, on: !offs.has(kind), ownLine: null })) };
+    getMessageSettings.mockResolvedValue({ data: held });
+    updateMessageSettings.mockResolvedValue({ data: { ...held, messages: held.messages.map((m) => (m.kind === 'welcome' ? { ...m, on: false } : m)) } });
+    draw();
+    await screen.findByText('7 of 10 on');
+    KINDS.forEach((kind, i) => {
+      const on = !offs.has(kind);
+      expect(theSwitch(NAMES[i]).getAttribute('aria-checked')).toBe(String(on));
+      // What it looks like: lit when on, and only then.
+      expect(theSwitch(NAMES[i]).className.split(' ').includes('c-switch-on')).toBe(on);
+      expect(within(box(NAMES[i])).getByText(on ? 'On' : 'Off')).toBeTruthy();
+    });
+    fireEvent.click(theSwitch('Welcome'));
+    expect(within(box('Welcome')).getByText('Off')).toBeTruthy();
+    expect(theSwitch('Welcome').className.split(' ').includes('c-switch-on')).toBe(false);
+    expect(updateMessageSettings).not.toHaveBeenCalled();
+    fireEvent.click(save());
+    await screen.findByText('Saved. It holds from the next message sent.');
+    expect(updateMessageSettings).toHaveBeenCalledTimes(1);
+    expect(updateMessageSettings.mock.calls[0][1].messages).toEqual(KINDS.map((kind) => ({ kind, on: kind !== 'welcome' && !offs.has(kind), ownLine: null })));
+    expect(screen.getByText('6 of 10 on')).toBeTruthy();
+  });
+
+  it('inside Settings, a button to another page is a plain link: Settings asks Leave this page? in the middle, once', async () => {
+    getMessageSettings.mockResolvedValue({ data: START });
+    const report = vi.fn();
+    render(
+      <MemoryRouter>
+        <SettingsSectionContext.Provider value={{ id: 'messages', report, shown: true }}>
+          <MessageSettingsPanel org={ORG} readOnly={false} />
+        </SettingsSectionContext.Provider>
+      </MemoryRouter>,
+    );
+    await screen.findByText('9 of 10 on');
+    fireEvent.click(theSwitch('Welcome'));
+    expect(within(box('Payment overdue')).getByRole('link', { name: 'Open Billing rules' }).getAttribute('href')).toBe('/console/iron-house/memberships');
+    expect(screen.queryByRole('button', { name: 'Open Billing rules' })).toBeNull();
+    // The side list is told the section holds a change not saved, which is what Settings asks on.
+    expect(report).toHaveBeenLastCalledWith('messages', 'main', { line: '9 of 10 on', attention: false, unsaved: true });
+  });
+
   it('shows each message with its switch, when it is sent and the words a member will read, in the gym\'s name', async () => {
     getMessageSettings.mockResolvedValue({ data: START });
     draw();
@@ -90,6 +136,8 @@ describe('Automatic messages', () => {
     expect(document.body.textContent).not.toContain('Maya');
     // The gym's numbers as kept.
     expect(within(box('Visit milestone')).getAllByRole('checkbox').map((c) => c.checked)).toEqual([false, false, true, true, false, false, false]);
+    // The box is hidden: the chip lit is the only thing that shows a number is ticked.
+    expect(within(box('Visit milestone')).getAllByRole('checkbox').map((c) => c.closest('label').className.split(' ').includes('c-chip-on'))).toEqual([false, false, true, true, false, false, false]);
     expect(within(box('We miss you')).getByLabelText('Days without a check-in').value).toBe('10');
     expect(save().disabled).toBe(true);
     expect(screen.queryByText(/This one counts check-ins/)).toBeNull();
@@ -113,7 +161,7 @@ describe('Automatic messages', () => {
     // The words follow what is typed, before any save.
     expect(preview('miss_you')).toBe("We haven't seen you at Iron House for a while, [member's first name]. We hope to see you soon.\nYour first class back is on us.");
     expect(preview('milestone')).toBe("You've reached 10 visits at Iron House, [member's first name]. Well done.");
-    expect(screen.getByText('Not saved yet.')).toBeTruthy();
+    expect(screen.getByText("You have changes that aren't saved.")).toBeTruthy();
     expect(updateMessageSettings).not.toHaveBeenCalled();
 
     fireEvent.click(save());
@@ -288,23 +336,24 @@ describe('the class reminder', () => {
     expect([...pick.options].map((o) => o.textContent)).toEqual(['1 hour', '2 hours', '3 hours', '12 hours', '24 hours']);
     expect(screen.queryByTestId('missing-class_reminder')).toBeNull();
     // Nothing is sent before Save.
-    // Save is at the end of nine rows: it stays in view only once something changed.
-    expect(screen.getByTestId('message-settings-save').className).not.toContain('c-save-stuck');
+    // Save stays at the foot of the window; "You have changes…" appears only once something changed.
+    expect(screen.getByTestId('message-settings-save').className).toContain('c-box-foot');
+    expect(screen.queryByText("You have changes that aren't saved.")).toBeNull();
     // What a late booking gets follows the hours picked, as the sender's rule has it.
     fireEvent.change(pick, { target: { value: '1' } });
     expect(row.getByText(`${WHEN}Somebody who books, or gets a place from the waitlist, in the last hour before it starts gets none.${REST}`)).toBeTruthy();
     fireEvent.change(pick, { target: { value: '24' } });
     expect(row.getByText(`${WHEN}Somebody who books, or gets a place from the waitlist, closer to the start than that is reminded 2 hours before instead; in the last 2 hours, they get none.${REST}`)).toBeTruthy();
     expect(updateMessageSettings).not.toHaveBeenCalled();
-    expect(screen.getByText('Not saved yet.')).toBeTruthy();
-    expect(screen.getByTestId('message-settings-save').className).toContain('c-save-stuck');
+    expect(screen.getByText("You have changes that aren't saved.")).toBeTruthy();
+    expect(screen.getByTestId('message-settings-save').className).toContain('c-box-foot');
     updateMessageSettings.mockResolvedValue({ data: { ...START, classReminderHours: 24 } });
     fireEvent.click(save());
     await screen.findByText('Saved. It holds from the next message sent.');
     expect(updateMessageSettings).toHaveBeenCalledWith('g1', { messages: START.messages, ...NUMBERS, classReminderHours: 24, version: 'v1' });
     expect(within(box('Class reminder')).getByLabelText('Hours before it starts').value).toBe('24');
     // "Saved." is said where Save was pressed.
-    expect(screen.getByTestId('message-settings-save').className).toContain('c-save-stuck');
+    expect(screen.getByTestId('message-settings-save').className).toContain('c-box-foot');
   });
 
   it('says its times on the gym\'s own clock', async () => {
@@ -329,7 +378,7 @@ describe('the class reminder', () => {
     updateMessageSettings.mockRejectedValue({ response: { data: { message: 'This organisation is read-only right now.' } } });
     fireEvent.click(save());
     expect(await bar().findByText('This organisation is read-only right now.')).toBeTruthy();
-    expect(screen.getByTestId('message-settings-save').className).toContain('c-save-stuck');
+    expect(screen.getByTestId('message-settings-save').className).toContain('c-box-foot');
   });
 
   it('a gym with nothing to book is told nobody will get it, with a button to Classes, or who can add one', async () => {
