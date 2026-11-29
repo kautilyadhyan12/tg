@@ -159,8 +159,9 @@ describe("the phone's own runs of every proof video (test/phone-points), judged 
     expect(rows.filter((r) => r.verdict !== "same" && !asWritten(r)).map((r) => [r.label, r.verdict, r.why])).toEqual([]);
   });
 
-  it("the sit-up the same on every video; the hip thrust differs on its two videos filmed from the front, exactly as written on each", () => {
+  it("the sit-up the same on every video; the hip thrust differs on its barbell video, exactly as written on it", () => {
     expect((rowsOf.get(SIT_UP.name) ?? []).filter((r) => r.verdict !== "same").map((r) => r.label)).toEqual([]);
-    expect((rowsOf.get(HIP_THRUST.name) ?? []).filter((r) => r.verdict !== "same").map((r) => r.label)).toEqual(["hip_thrust_barbell", "hip_thrust_smith_1"]);
+    // Two until 52e: with its numbers the phone reads the Smith machine woman filmed from the front as the laptop does.
+    expect((rowsOf.get(HIP_THRUST.name) ?? []).filter((r) => r.verdict !== "same").map((r) => r.label)).toEqual(["hip_thrust_barbell"]);
   });
 });

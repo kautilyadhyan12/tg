@@ -442,12 +442,12 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     under: {
       lunge: {
         leftOutOpen: {
-          count: 1,
+          count: 0,
           fewer: true,
           why:
             "54, once more lunge videos come: side on, the bar's plate over him, his shins read 46 to 57 degrees apart at the bottom, the " +
-            "narrowest of the six lunge people (the others 60 or more), so with his own videos left out \"legs split\" is set at 49 and his " +
-            "first lunge reads as another movement. With every person's numbers (25) he counts 2 of 2, and every squat counts 0.",
+            "narrowest of the six lunge people (the others 60 or more), so with his own videos left out \"legs split\" is set at 52 (49 until 52e) and " +
+            "both his lunges read as another movement (45.9 and 50.5). With every person's numbers (27) he counts 2 of 2, and every squat counts 0.",
         },
       },
     },
@@ -566,12 +566,13 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     under: {
       "sit-up": {
         leftOutOpen: {
-          count: 0,
+          count: 1,
           fewer: true,
           why:
             "54, once more sit-up videos filmed from the feet come: the only one of the five people filmed from his feet and turned, the picture " +
             "shortens his legs and his hips read 0.14 to 0.15 of a leg moved while he sits up, where the four filmed side on read at most 0.11, so " +
-            "with his own video left out \"hips stay down\" is set at 0.14 and his sit-ups read as another movement. With every person's numbers " +
+            "with his own video left out \"hips stay down\" is set at 0.15 (0.14 until 52e) and his first sit-up, 0.15, reads as another movement; " +
+            "his second, 0.14, counts. With every person's numbers " +
             "(0.21) he counts 2 of 2, and a hip thrust's lowering, its hips dropping 0.24 or more, is never a sit-up.",
         },
       },
@@ -668,20 +669,14 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
             "is set at 92 from that one woman. With both women's numbers she counts 2 of 2.",
         },
         replayOpen: {
-          replays: ["slower", "twice as slow"],
+          replays: ["15 a second", "slower", "twice as slow"],
           why:
             "54, once more hip-thrust videos come: facing the phone, her thighs point at the camera near the bottom of each thrust, and her " +
             "hips' height on the picture is not given in stretches there (before her first thrust, and in her second); played 1.5 or 2 times as " +
             "slowly those stretches pass the break, so her first thrust has no start position read and is not measured, and her second decides " +
-            "nothing (1.5 times) or is split in two, its last 0.9 s read as a short thrust (twice). A hip thrust's phone stands side-on: the " +
-            "woman filmed side on counts every thrust under every replay.",
-        },
-        phoneOpen: {
-          why:
-            "53 and 54: facing the phone, as she lowers after her second thrust the phone's reading puts her hips back up 0.17 of a leg before " +
-            "the video ends, so it would tell her \"Push your hips higher to count.\" for a thrust she never began (the laptop reads her down). " +
-            "A hip thrust's phone stands side-on; the side-on woman's thrusts read the same on both.",
-          differences: ["the phone also says 8.3 s short (hips open)", 'the coach says "" on the laptop, "Push your hips higher to count." on the phone'],
+            "nothing (1.5 times) or is split in two, its last 0.9 s read as a short thrust (twice). Since 52e's numbers (\"back on the bench\" 47, " +
+            "39 before) her first thrust is not found at 15 pictures a second either, so she counts 1 of 2 there (0 with her left out). A hip " +
+            "thrust's phone stands side-on: the woman filmed side on counts every thrust under every replay.",
         },
       },
     },
@@ -717,7 +712,13 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
           why:
             "54, once more L-sit videos come: two people, so with him left out every line is set from the one man on the dip station, whose " +
             "legs read 93 to 97 degrees from hanging; his own legs, a little below level all through, read 76 to 88, under the 93 then set. With " +
-            "both men's numbers (71) his whole hold is timed, 7.87 s.",
+            "both men's numbers (74) his whole hold is timed, 7.87 s.",
+        },
+        phoneOpen: {
+          why:
+            "54, once more L-sit videos come: two people set the lines, and since 52e the knees' is 156 (155 before); on the phone's reading his " +
+            "knees read 155.2 to 155.5 for 0.1 s at 4.1 s, so the phone's clock stops there and gives 7.40 s, the laptop's 7.87 s.",
+          differences: ["the laptop times 7.87 s, the phone 7.40 s"],
         },
       },
     },
