@@ -227,6 +227,6 @@ export function dateLeaf(day) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day ?? '');
   if (m === null) return null;
   const at = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-  if (Number.isNaN(at.getTime())) return null;
+  if (Number.isNaN(at.getTime()) || at.getUTCMonth() !== Number(m[2]) - 1 || at.getUTCDate() !== Number(m[3])) return null;
   return { month: LEAF_MONTHS[at.getUTCMonth()], day: at.getUTCDate(), weekday: LEAF_DAYS[at.getUTCDay()] };
 }

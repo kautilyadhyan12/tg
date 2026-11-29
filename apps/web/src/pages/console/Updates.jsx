@@ -516,10 +516,13 @@ export default function Updates() {
               {stoppedPeople.length > 0 || stoppedSaid.at !== -1 ? (
                 <section className="c-card flex flex-col" aria-label="Stopped from posting and commenting" data-testid="stopped">
                   <div className="px-4 md:px-5 pt-4 pb-2 flex flex-col gap-1">
-                    <h2 className="c-s15 c-w6 c-t1">{`Stopped from posting and commenting (${stoppedPeople.length.toLocaleString('en')})`}</h2>
+                    {/* The server sends the newest 200 and no total: at 200 the heading carries no count. */}
+                    <h2 className="c-s15 c-w6 c-t1">
+                      {stoppedPeople.length >= GYM_POST_STOPS_SHOWN ? 'Stopped from posting and commenting' : `Stopped from posting and commenting (${stoppedPeople.length.toLocaleString('en')})`}
+                    </h2>
                     <p className="c-s14 c-t2">They can read and react, but not post or comment, until you let them again.</p>
                     {stoppedPeople.length >= GYM_POST_STOPS_SHOWN ? (
-                      <p className="c-s14 c-t2">{`Showing the ${GYM_POST_STOPS_SHOWN} stopped most recently. Anyone stopped before them can be let back from a post or comment of theirs.`}</p>
+                      <p className="c-s14 c-t2">{`Showing the ${GYM_POST_STOPS_SHOWN} stopped most recently. If more are stopped, they can be let back from a post or comment of theirs.`}</p>
                     ) : null}
                   </div>
                   <ul className={stoppedPeople.length > STOPPED_FIRST ? 'c-upd-many' : undefined}>

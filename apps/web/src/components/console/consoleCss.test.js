@@ -543,7 +543,7 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     const under = (params, selector) => {
       const found = {};
       root.walkAtRules('media', (at) => {
-        if (at.params.replace(/s+/g, ' ') !== params) return;
+        if (at.params.replace(/\s+/g, ' ') !== params) return;
         at.walkRules((r) => {
           if (r.selectors.includes(selector)) r.walkDecls((d) => (found[d.prop] = d.value));
         });

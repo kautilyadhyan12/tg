@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { staffEventsService } from '../../api/eventsApi';
 import { errorStatus, errorText } from '../../api/orgsApi';
 import { peopleHeading, removeBox } from '../../pages/console/eventsView';
@@ -26,7 +26,7 @@ function PersonRow({ person, place, waiting, eventName, later, canRemove, busy, 
         <span className="min-w-0">{name}</span>
       </span>
       {canRemove && !asking ? (
-        <button type="button" onClick={() => onAsk({ person, waiting })} disabled={busy} className="c-btn c-btn-quiet c-btn-sm flex-shrink-0" aria-label={`Remove ${name} from ${eventName}`}>
+        <button type="button" onClick={() => onAsk({ person, waiting, index: place - 1 })} disabled={busy} className="c-btn c-btn-quiet c-btn-sm flex-shrink-0" aria-label={`Remove ${name} from ${eventName}`}>
           Remove
         </button>
       ) : null}
@@ -70,11 +70,33 @@ export default function EventPeople({ gymId, event, canRemove, onChanged }) {
   /** What the last Remove did, said at the place of the person: `{ list, id, index, inRow, text, bad }`. */
   const [said, setSaid] = useState(null);
   const [all, setAll] = useState({ coming: false, waiting: false });
+  /** The question open as the names arrive: read again, they may have moved its person. */
+  const askingNow = useRef(asking);
+  useLayoutEffect(() => {
+    askingNow.current = asking;
+  }, [asking]);
 
   const load = useCallback(
     () =>
       staffEventsService.people(gymId, event.id).then(
-        (people) => setState({ loading: false, error: null, people }),
+        (people) => {
+          setState({ loading: false, error: null, people });
+          // A question asked about a person who has since moved list (a waitlisted person given a place keeps
+          // its id) or left both is closed, and the page says why: its words and its Remove were for where they were.
+          const asked = askingNow.current;
+          if (asked === null) return;
+          const id = asked.person.id;
+          const was = asked.waiting ? 'waiting' : 'coming';
+          const now = people.coming.some((p) => p.id === id) ? 'coming' : people.waiting.some((p) => p.id === id) ? 'waiting' : null;
+          if (now === was) return;
+          const name = asked.person.name ?? 'They';
+          setAsking(null);
+          setSaid(
+            now === null
+              ? { list: was, id, index: asked.index, inRow: false, text: `${name} is no longer on this list, so nothing was removed.`, bad: false }
+              : { list: now, id, index: -1, inRow: true, text: `${name} moved from ${was === 'waiting' ? 'the waitlist to Coming' : 'Coming to the waitlist'}, so nothing was removed.`, bad: false },
+          );
+        },
         (err) => setState((s) => ({ loading: false, error: errorText(err, "We couldn't load who is coming."), people: s.people })),
       ),
     [gymId, event.id],
@@ -109,7 +131,9 @@ export default function EventPeople({ gymId, event, canRemove, onChanged }) {
   };
 
   const { people } = state;
-  const box = asking === null || people === null ? null : removeBox(asking.person, asking.waiting, event, people);
+  // Asked only while its person is still where it was asked: never drawn, or acted on, in another list.
+  const stillThere = asking !== null && people !== null && people[asking.waiting ? 'waiting' : 'coming'].some((p) => p.id === asking.person.id);
+  const box = stillThere ? removeBox(asking.person, asking.waiting, event, people) : null;
   const lists =
     people === null
       ? []
@@ -139,7 +163,7 @@ export default function EventPeople({ gymId, event, canRemove, onChanged }) {
             <ul className={`c-ev-rows${list.key === 'coming' ? ' c-ev-rows-coming' : ''}${list.rows.length > PEOPLE_FIRST ? ' c-ev-many' : ''}`}>
               {list.rows.map((person, i) => [
                 where.at === i ? (
-                  <li key="said" className="list-none py-2">
+                  <li key="said" className="list-none py-2" style={{ gridColumn: '1 / -1' }}>
                     <SaidHere said={said} />
                   </li>
                 ) : null,
@@ -159,11 +183,11 @@ export default function EventPeople({ gymId, event, canRemove, onChanged }) {
                     setSaid(null);
                     setAsking(next);
                   }}
-                  onRemove={() => remove(asking)}
+                  onRemove={() => (stillThere ? remove(asking) : undefined)}
                 />,
               ])}
               {where.at !== -1 && where.at >= list.rows.length ? (
-                <li key="said-end" className="list-none py-2">
+                <li key="said-end" className="list-none py-2" style={{ gridColumn: '1 / -1' }}>
                   <SaidHere said={said} />
                 </li>
               ) : null}

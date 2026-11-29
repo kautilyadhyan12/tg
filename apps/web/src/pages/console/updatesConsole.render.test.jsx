@@ -810,7 +810,11 @@ describe('V9a, the worst thing: a box opened on one post or person acts on that 
     svc.stopped.mockResolvedValue({ people });
     svc.setStopped.mockResolvedValue({ stopped: false });
     open();
-    const rows = await within(await screen.findByTestId('stopped')).findAllByTestId('stopped-person');
+    const box = within(await screen.findByTestId('stopped'));
+    // Past the first five, a person presses View all first, as they must under 1,180 px.
+    fireEvent.click(await box.findByRole('button', { name: 'View all 7' }));
+    const rows = box.getAllByTestId('stopped-person');
+    expect(rows[5].className).not.toContain('c-upd-later');
     fireEvent.click(within(rows[5]).getByRole('button', { name: 'Let them post and comment again' }));
     await waitFor(() => expect(svc.setStopped.mock.calls).toEqual([['g1', 'u-5', false]]));
   });
@@ -856,11 +860,21 @@ describe('V9a, a busy day never stretches the page', () => {
     expect(rows.slice(0, 5).every((r) => !r.className.includes('c-upd-later'))).toBe(true);
     expect(rows.slice(5).every((r) => r.className.includes('c-upd-later'))).toBe(true);
     expect(rows[0].parentElement.className).toContain('c-upd-many');
+    // The server sends at most 200 and no total: the heading carries no count it cannot know.
+    expect(within(box).getByRole('heading').textContent).toBe('Stopped from posting and commenting');
     // The server sends the newest 200: the box says so, and where the others are let back.
-    expect(within(box).getByText(/^Showing the 200 stopped most recently\. Anyone stopped before them can be let back from a post or comment of theirs\.$/)).toBeTruthy();
+    expect(within(box).getByText("Showing the 200 stopped most recently. If more are stopped, they can be let back from a post or comment of theirs.")).toBeTruthy();
     fireEvent.click(within(box).getByRole('button', { name: 'View all 200' }));
     expect(within(box).getAllByTestId('stopped-person').some((r) => r.className.includes('c-upd-later'))).toBe(false);
     expect(within(box).queryByRole('button', { name: 'View all 200' })).toBeNull();
+  });
+
+  it('under two hundred stopped, the heading counts them all', async () => {
+    svc.stopped.mockResolvedValue({ people: [0, 1, 2].map((i) => ({ userId: 'u-' + i, name: 'Person ' + i, initials: 'P', stoppedAt: '2026-10-07T06:30:00.000Z' })) });
+    open();
+    const box = within(await screen.findByTestId('stopped'));
+    expect((await box.findByRole('heading')).textContent).toBe('Stopped from posting and commenting (3)');
+    expect(box.queryByText(/^Showing the 200/)).toBeNull();
   });
 
   it('fifty reported posts show three, then View all; the line says the rest wait their turn', async () => {

@@ -643,3 +643,61 @@ describe('V9a, a busy day never stretches the page', () => {
     expect(cards()).toHaveLength(110);
   });
 });
+
+describe('V9a round one: a Remove question about a person the list has moved', () => {
+  const open3 = () => {
+    svc.list.mockResolvedValue(listOf([event('a', 'Saturday Open Day', { places: 2, coming: 2, waiting: 1 })]));
+    svc.people.mockResolvedValue(peopleOf(['Ann Smith', 'Bea Jones'], ['Cal Brown']));
+    open();
+  };
+
+  it('a waitlisted person removed leaves the waitlist, numbered first in line, and the page says so', async () => {
+    open3();
+    fireEvent.click(await screen.findByRole('button', { name: "View who's coming to Saturday Open Day" }));
+    const waitlist = within(await screen.findByRole('region', { name: 'Waitlist (1), first in line first' }));
+    expect(waitlist.getByTestId('event-person').textContent).toMatch(/^1Cal Brown/);
+    svc.removePerson.mockResolvedValue(peopleOf(['Ann Smith', 'Bea Jones']));
+    fireEvent.click(waitlist.getByRole('button', { name: 'Remove Cal Brown from Saturday Open Day' }));
+    const asked = screen.getByRole('group', { name: 'Remove Cal Brown from Saturday Open Day?' });
+    expect(within(asked).getByText('They leave the waitlist. Nobody else moves.')).toBeTruthy();
+    fireEvent.click(within(asked).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(svc.removePerson.mock.calls).toEqual([['g1', 'a', 'w0']]));
+    expect((await screen.findByTestId('said-here')).textContent).toBe('Cal Brown left the waitlist.');
+  });
+
+  it('moved from the waitlist to Coming while asked: the question closes, the page says why, and every Remove is back', async () => {
+    open3();
+    fireEvent.click(await screen.findByRole('button', { name: "View who's coming to Saturday Open Day" }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Cal Brown from Saturday Open Day' }));
+    expect(screen.getByRole('group', { name: 'Remove Cal Brown from Saturday Open Day?' })).toBeTruthy();
+    // Bea cancelled in the app; Cal kept his place's id and is coming now.
+    svc.list.mockResolvedValue(listOf([event('a', 'Saturday Open Day', { places: 2, coming: 2, waiting: 0 })]));
+    svc.people.mockResolvedValue({
+      ...peopleOf(['Ann Smith']),
+      coming: [
+        { id: 'c0', name: 'Ann Smith', initials: '', at: '2026-10-07T09:00:00.000Z' },
+        { id: 'w0', name: 'Cal Brown', initials: '', at: '2026-10-07T09:00:00.000Z' },
+      ],
+      comingTotal: 2,
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Remove Cal Brown from Saturday Open Day?' })).toBeNull());
+    expect((await screen.findByTestId('said-here')).textContent).toBe('Cal Brown moved from the waitlist to Coming, so nothing was removed.');
+    expect(screen.getByRole('button', { name: 'Remove Ann Smith from Saturday Open Day' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Remove Cal Brown from Saturday Open Day' })).toBeTruthy();
+    expect(svc.removePerson).not.toHaveBeenCalled();
+  });
+
+  it('gone from both lists while asked: the question closes, the page says so, and every Remove is back', async () => {
+    open3();
+    fireEvent.click(await screen.findByRole('button', { name: "View who's coming to Saturday Open Day" }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Bea Jones from Saturday Open Day' }));
+    svc.list.mockResolvedValue(listOf([event('a', 'Saturday Open Day', { places: 2, coming: 1, waiting: 1 })]));
+    svc.people.mockResolvedValue(peopleOf(['Ann Smith'], ['Cal Brown']));
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Remove Bea Jones from Saturday Open Day?' })).toBeNull());
+    expect((await screen.findByTestId('said-here')).textContent).toBe('Bea Jones is no longer on this list, so nothing was removed.');
+    expect(screen.getByRole('button', { name: 'Remove Ann Smith from Saturday Open Day' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Remove Cal Brown from Saturday Open Day' })).toBeTruthy();
+  });
+});

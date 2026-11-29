@@ -274,7 +274,7 @@ describe("dateLeaf: an event day as a small calendar leaf, from the gym's own da
   ])('%s', (day, leaf) => {
     expect(dateLeaf(day)).toEqual(leaf);
   });
-  it.each([[''], [null], ['24/10/2026'], ['2026-1-5']])('%s cannot be read', (day) => {
+  it.each([[''], [null], ['24/10/2026'], ['2026-1-5'], ['2026-02-30'], ['2026-13-01'], ['2027-02-29']])('%s cannot be read', (day) => {
     expect(dateLeaf(day)).toBeNull();
   });
 });

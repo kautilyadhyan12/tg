@@ -230,11 +230,11 @@ function EventPanel({ gymId, event, today, clockFormat, words, onSaved, onClose 
 }
 
 /** The event's first day as a small calendar leaf beside its name. */
-function DateLeaf({ day, faded }) {
+function DateLeaf({ day }) {
   const leaf = dateLeaf(day);
   if (leaf === null) return null;
   return (
-    <div className="c-ev-date" aria-hidden="true" style={faded ? { opacity: 0.6 } : undefined}>
+    <div className="c-ev-date" aria-hidden="true">
       <span className="c-ev-mon">{leaf.month}</span>
       <span className="c-ev-day">{leaf.day}</span>
       <span className="c-ev-wd">{leaf.weekday}</span>
@@ -270,7 +270,7 @@ function EventCard({ gymId, event, words, today, past, readAt, readOnly, busy, a
     <li className="c-card p-4 md:p-5 flex flex-col gap-4" data-testid="event">
       <div className="flex flex-col gap-4 sm:flex-row">
         <div className="flex gap-4 min-w-0 flex-grow">
-          <DateLeaf day={event.startsOn} faded={event.cancelled || past} />
+          <DateLeaf day={event.startsOn} />
           <div className="flex flex-col gap-1.5 min-w-0 flex-grow">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="c-s16 c-w6 c-t1 break-words min-w-0" style={event.cancelled ? { textDecoration: 'line-through' } : undefined}>
