@@ -974,6 +974,7 @@ export default function PersonalTraining() {
   const settingUpOther = editingTrainer !== null ? editingTrainer.userId !== trainerId : adding !== '';
 
   const show = (userId) => {
+    setWeekHidden(false);
     setEditing(null);
     setTimeOffFor(null);
     setAdding('');
@@ -1202,13 +1203,7 @@ export default function PersonalTraining() {
                             setDayWanted(tab.localDate);
                           }}
                           data-testid="pt-day-tab"
-                          className="flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 rounded-xl border px-1 md:px-2 py-2"
-                          style={{
-                            minHeight: 76,
-                            cursor: 'pointer',
-                            background: on ? 'var(--soft)' : 'var(--card)',
-                            borderColor: on ? 'var(--accent)' : 'var(--card-line)',
-                          }}
+                          className="c-pt-day-tab md:px-2"
                         >
                           <span className={on ? 'c-s14 c-w6 c-t1' : 'c-s14 c-w5 c-t2'}>{tab.today ? 'Today' : tab.weekday}</span>
                           <span className="c-w7 c-t1 c-num" style={{ fontSize: 20, lineHeight: '24px' }}>

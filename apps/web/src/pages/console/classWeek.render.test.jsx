@@ -1010,11 +1010,11 @@ describe('a class opened from the right acts on that class only (V8)', () => {
     expect(api.cancelClassDay).toHaveBeenCalledWith('g1', 'x3');
   });
 
-  it('pressing another class while one is open moves the panel to it, and its Cancel class is that class s', async () => {
+  // While a panel is open the week behind it is covered, so a class is changed by closing one panel and pressing the next.
+  it('with people booked, the box names the class pressed last, and its button sends that class s number and mark', async () => {
     api.cancelClassDay.mockRejectedValueOnce(BOOKED);
     draw();
     await openDay('Spin on Tue 22 Sep 2026 at 18:00');
-    // The panel covers the page; the class pressed last is the one it holds once it is closed and the other opened.
     fireEvent.click(screen.getByRole('button', { name: 'Close this class' }));
     await openDay('Spin on Fri 25 Sep 2026 at 19:30, changed');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel class' }));

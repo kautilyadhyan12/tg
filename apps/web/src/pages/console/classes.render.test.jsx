@@ -1477,3 +1477,38 @@ describe('many time slots and archived classes (V8)', () => {
     expect(rows()).toHaveLength(0);
   });
 });
+
+// Round one, H-1: a refused save whose time slot or class is gone when the timetable is read again must still say it
+// failed. The panel closes (there is nothing left to edit) and the page says why.
+describe('a refused save for a time slot or class that is gone (V8 review, H-1)', () => {
+  const GONE = { response: { status: 404, data: { error: 'not_found', message: 'That time slot is no longer on the timetable.' } } };
+
+  it('Edit time slot: the panel closes and the page says the save failed', async () => {
+    api.updateClassRepeat.mockRejectedValueOnce(GONE);
+    drawScreen();
+    await screen.findByText('Sunrise Yoga');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit the Mon & Wed 18:30 time slot of Sunrise Yoga' }));
+    const panel = within(screen.getByTestId('class-panel'));
+    fireEvent.change(panel.getByLabelText('Start time hour'), { target: { value: '7' } });
+    api.getClasses.mockResolvedValue(timetable({ entries: [{ type: YOGA, schedules: [] }] }));
+    fireEvent.click(panel.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/That time slot is no longer on the timetable.|We couldn't save that./)).toBeTruthy();
+    expect(screen.queryByTestId('class-panel')).toBeNull();
+  });
+
+  it('Bulk edit: the class archived meanwhile, the panel closes and the page says the save failed', async () => {
+    const two = timetable({ entries: [{ type: YOGA, schedules: [REPEAT, { ...REPEAT, id: 's2', weekdays: [6], startMinute: 540 }] }] });
+    api.getClasses.mockResolvedValue(two);
+    api.bulkEditClass.mockRejectedValueOnce({ response: { status: 404, data: { error: 'not_found', message: 'That class is no longer on the timetable.' } } });
+    drawScreen();
+    await screen.findByText('Sunrise Yoga');
+    fireEvent.click(screen.getByRole('button', { name: 'Bulk edit the time slots of Sunrise Yoga' }));
+    const panel = within(screen.getByTestId('class-panel'));
+    fireEvent.click(panel.getByLabelText('Change length'));
+    fireEvent.change(panel.getByLabelText('Length (minutes)'), { target: { value: '50' } });
+    api.getClasses.mockResolvedValue(timetable({ entries: [], archived: [YOGA], archivedTotal: 1 }));
+    fireEvent.click(panel.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/That class is no longer on the timetable.|We couldn't save that./)).toBeTruthy();
+    expect(screen.queryByTestId('class-panel')).toBeNull();
+  });
+});

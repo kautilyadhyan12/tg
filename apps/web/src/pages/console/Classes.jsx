@@ -657,6 +657,8 @@ export default function Classes() {
         try {
           const fresh = await orgService.getClasses(gymId);
           setTimetable(fresh.data);
+          // Gone meanwhile (somebody cancelled it): nothing is left to edit, so the panel closes and the page says why.
+          if (!timetableLists(fresh.data).entries.some((entry) => entry.schedules.some((s) => s.id === schedule.id))) setPanel(null);
         } catch {
           // The sentence above already says the save failed.
         }
@@ -685,6 +687,8 @@ export default function Classes() {
     try {
       const fresh = await orgService.getClasses(gymId);
       setTimetable(fresh.data);
+      // The class archived meanwhile: the panel closes and the page says why.
+      if (!timetableLists(fresh.data).entries.some((entry) => entry.type.id === typeId)) setPanel(null);
     } catch {
       // The sentence above already says the save failed.
     }
@@ -717,6 +721,9 @@ export default function Classes() {
   const panelSchedule = panel?.kind === 'repeatEdit' ? (panelEntry?.schedules.find((s) => s.id === panel.id) ?? null) : null;
   const slotName = (schedule) => `${weekdayLine(schedule.weekdays)} ${clockLabel(schedule.startMinute, lists.clockFormat)}`;
 
+  // A panel whose class or time slot is no longer on the timetable draws nothing: its error is the page's to say.
+  const panelGone =
+    panel !== null && panel.kind !== 'add' && (panelEntry === null || (panel.kind === 'repeatEdit' && panelSchedule === null));
   const panelError = panel === null ? null : actionError;
   const drawPanel = () => {
     if (panel === null || locked || !listReady) return null;
@@ -964,7 +971,7 @@ export default function Classes() {
 
       {weekShown ? <ClassWeek gymId={gymId} org={org} readOnly={readOnly} staff={staff} locked={locked} startDay={startDay} /> : null}
 
-      {!weekShown && actionError !== null && panel === null ? <ConsoleFailed message={actionError} newLook /> : null}
+      {!weekShown && actionError !== null && (panel === null || panelGone) ? <ConsoleFailed message={actionError} newLook /> : null}
 
       {!weekShown && loading ? <ConsoleLoading label="Loading your timetable…" newLook /> : null}
       {!weekShown && !loading && failed !== null ? (
@@ -1285,7 +1292,7 @@ export default function Classes() {
                         className={`${index >= ARCHIVED_FIRST && !archivedAll ? 'c-cls-later ' : ''}flex items-center justify-between gap-3 min-h-11 py-1 px-5 md:px-6`}
                         style={{ borderTop: '1px solid var(--line)' }}
                       >
-                        <span className="c-s15 c-t2 min-w-0 truncate">{type.name}</span>
+                        <span className="c-s15 c-t2 min-w-0" style={{ overflowWrap: 'anywhere' }}>{type.name}</span>
                         {/* Restore takes nothing away, so it asks nothing (Kd,
                             2026-09-22, Mindbody's behaviour). */}
                         {locked ? null : (

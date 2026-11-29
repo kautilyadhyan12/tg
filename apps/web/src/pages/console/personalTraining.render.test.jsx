@@ -447,6 +447,16 @@ describe('the page for whoever runs the timetable', () => {
     expect(await screen.findByRole('heading', { name: /^Ana Diaz · / })).toBeTruthy();
   });
 
+  // Round one, L-1: Time off or hours on a trainer show their week again, after Hide week.
+  it('Time off after Hide week shows that trainer s week again', async () => {
+    open();
+    await screen.findByRole('heading', { name: /^Sam Reed · / });
+    fireEvent.click(screen.getByRole('button', { name: "Hide Sam Reed's week" }));
+    expect(screen.queryByLabelText('Sessions')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Time off for Sam Reed' }));
+    expect(await screen.findByRole('heading', { name: /^Sam Reed · / })).toBeTruthy();
+  });
+
   it('View week on another trainer reads theirs', async () => {
     const anaSet = { ...ana, offers: true, sessionMinutes: 30, hours: [{ weekday: 1, fromMinute: 600, toMinute: 660 }] };
     api.getPtTrainers.mockResolvedValue({ data: trainers({ trainers: [anaSet, owner, sam] }) });
