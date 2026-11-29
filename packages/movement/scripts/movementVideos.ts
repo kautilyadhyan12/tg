@@ -220,9 +220,12 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     seen: "2026-11-20 (52a-ii-b-i), 16 frames of the set drawn with the model's points: the one man, followed in each. The phone on a shiny floor, upright; sandals. From the first picture, at the phone with his hands on the floor, as he walks back from it, then three squats side on. Judged, never setting a number: the model finds nobody in some of its first frames.",
     leftOutOpen: {
       count: 2,
+      fewer: true,
       why:
         "53, where a phone on the floor is tried in front of a live person: with his own videos left out, the numbers come from the eight people filmed from " +
-        "about hip height, and \"feet stay in place\" is 5 cm; side on, on the shiny floor, the slide of his foot points reads 5 to 6 cm on one of his proper squats.",
+        "about hip height, and \"feet stay in place\" is 5 cm; side on, on the shiny floor, the slide of his foot points reads 5 to 6 cm on one of his proper squats. " +
+        "Tried with him left out under the replays too since 52e: 2 of 3 farther, tilted either way, at 15 a second and twice as slow, and 1 where a passer-by " +
+        "hides a rep at the bottom (2 to 3 must count); to be mended with more bodies filmed from the floor (54).",
     },
     replayOpen: {
       replays: ["8 a second", "uneven", "shaky", "chip's gap", "faster"],

@@ -537,8 +537,9 @@ export function replayed(movement: Movement, v: ProofVideo, replay: Replay, left
   };
 }
 
-/** Every judged video (a count by eye, no open case) under every replay given; each video that sets numbers also with
- *  its person left out of the numbers, so a replay is never judged only by numbers set from the replay itself. */
+/** Every judged video (a count by eye, no open case) under every replay given; each of the movement's videos whose person
+ *  sets numbers also with that person left out of them, so a replay is never judged only by numbers set from the replay
+ *  itself. */
 export function replayTable(movement: Movement, videos: readonly ProofVideo[] = proofVideos(), replays: readonly Replay[] = REPLAYS, exercise: ExerciseCamera | null = null): ReplayRow[] {
   const judged = asRead(videos, movement).filter((v) => v.entry.reps !== null && v.entry.open === undefined);
   const setting = proofVideos().filter((v) => v.entry.movement === movement.name && v.video.sets);
@@ -551,7 +552,11 @@ export function replayTable(movement: Movement, videos: readonly ProofVideo[] = 
     folds.set(person, m);
     return m;
   };
-  return replays.flatMap((replay) => judged.map((v) => replayed(movement, v, replay, v.video.sets && v.entry.movement === movement.name ? foldOf(v.entry.person) : null, exercise)));
+  // A video whose person sets the numbers is run with that person's fold, whether or not this video sets any itself (the
+  // engine's bug hunt, 2026-11-29, C3: the floor man's first set, floor_phone_test 0-12, was judged under the replays only
+  // by numbers his seven other sets had helped to make).
+  const setsNumbers = (v: ProofVideo): boolean => v.entry.movement === movement.name && setting.some((s) => s.entry.person === v.entry.person);
+  return replays.flatMap((replay) => judged.map((v) => replayed(movement, v, replay, setsNumbers(v) ? foldOf(v.entry.person) : null, exercise)));
 }
 
 export const holds = (r: ReplayRow): boolean =>

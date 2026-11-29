@@ -115,7 +115,7 @@ const toldOf = (reps: readonly RepResult[]): Made[] =>
   reps.flatMap((r) => (r.verdict !== "refused" ? [] : r.form.map((f) => ({ at: r.start, mistake: f.mistake, reading: f.reading }))));
 
 /** Every good-form video of the movement (a count by eye, no open case), as filmed and under each replay given, with
- *  the exercise's own lines and, for a video that sets numbers, with its person left out of every number: the mistakes
+ *  the exercise's own lines and, for a video whose person sets numbers, with that person left out of every number: the mistakes
  *  the judge marked made. On a good-form video there must be none. */
 export function formRows(movement: Movement, exercise: ExerciseCamera, replays: readonly Replay[] = REPLAYS.filter((r) => r.hold), videos: readonly ProofVideo[] = proofVideos()): FormRow[] {
   const judged = videos.filter((v) => v.entry.movement === movement.name && v.entry.reps !== null && v.entry.open === undefined);
@@ -136,7 +136,8 @@ export function formRows(movement: Movement, exercise: ExerciseCamera, replays: 
       const video = { ...v.video, frames };
       const run = runMovement(movement, video, exercise);
       const own: FormRow = { label: v.video.label, person: v.entry.person, replay, leftOut: false, counted: run.count, made: madeOf(run.reps), told: toldOf(run.reps), said: saidOf(run.reps, speaking(exercise, movement)) };
-      if (!v.video.sets) return [own];
+      // Every video of a person who sets the numbers, not only those that set some (the engine's bug hunt, C3).
+      if (!setting.some((s) => s.entry.person === v.entry.person)) return [own];
       const fold = foldOf(v.entry.person);
       const out = runMovement(fold.movement, video, fold.exercise);
       return [own, { label: v.video.label, person: v.entry.person, replay, leftOut: true, counted: out.count, made: madeOf(out.reps), told: toldOf(out.reps), said: saidOf(out.reps, speaking(fold.exercise, fold.movement)) }];
