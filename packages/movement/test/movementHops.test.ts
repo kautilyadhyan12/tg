@@ -66,14 +66,13 @@ describe("the same jumps drawn on a man's own squats, his phone on the floor and
    *  point not seen while he stood just before the rep, and, away from the bottom, a foot whose heel and toes disagree,
    *  no longer hide a jump. */
   const KNOWN: readonly string[] = [
-    "floor_phone_test 0-12 s, 0.08 m, -200 ms, 8 a second",
+    // Nine until 52e: its numbers and an even "15 a second" no longer count the 8 a second one at -200 ms, nor the two at
+    // 15 a second.
     "floor_phone_test 0-12 s, 0.08 m, -200 ms, uneven, seed 2",
     "floor_phone_test 0-12 s, 0.08 m, -200 ms, uneven, seed 3",
     "floor_phone_test 0-12 s, 0.08 m, -100 ms, as filmed",
-    "floor_phone_test 0-12 s, 0.08 m, -100 ms, 15 a second",
     "floor_phone_test 0-12 s, 0.08 m, -100 ms, uneven, seed 1",
     "floor_phone_test 0-12 s, 0.08 m, -100 ms, uneven, seed 3",
-    "floor_phone_test 13.9-21.1 s, 0.08 m, -100 ms, 15 a second",
     "floor_phone_test 13.9-21.1 s, 0.08 m, -100 ms, uneven, seed 1",
   ];
 

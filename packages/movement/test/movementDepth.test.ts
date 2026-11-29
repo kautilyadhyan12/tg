@@ -52,12 +52,12 @@ describe("how deep comes from the form standard, never from how shallow anybody 
     const knees = rule("knees bent");
     expect([knees.standard?.at, knees.standard?.room, knees.standard?.source.includes("PMC11618833")]).toEqual([110, "camera", true]);
     // The room as measured: the same rep's bottom knee, as filmed and under each replay that sets numbers, paired by when
-    // it happened, 5.13 degrees in 99 reps of 100 (round one: pinned, so a wrong room cannot move the line unseen). Since
+    // it happened, 4.99 degrees in 99 reps of 100 (round one: pinned, so a wrong room cannot move the line unseen). Since
     // 52b-ii-b the measuring run reads with the squat's own break, so uneven pictures and 8 a second give their reps too
-    // (313 pairs and 3.88 degrees before, the line 114).
+    // (313 pairs and 3.88 degrees before, the line 114). Since 52e "15 a second" is evenly spaced (5.13, the line 116, before).
     const room = fit(SQUAT, VIDEOS.filter((v) => v.entry.movement === "squat" && v.video.sets)).find((f) => f.rule === "knees bent")?.room;
     expect(room?.pairs).toBe(387);
-    expect(room?.size).toBeCloseTo(5.13, 2);
+    expect(room?.size).toBeCloseTo(4.99, 2);
     expect(knees.atMost).toBe(Math.ceil(110 + (room?.size ?? 0)));
   });
 
@@ -85,15 +85,15 @@ describe("how deep comes from the form standard, never from how shallow anybody 
     expect(depth.atLeast).toBe(0.16);
   });
 
-  it("not the knees' 116 (0.152, 0.15): a rep starts and is back at lines set from the hips', and so low a man's own floor set at 15 a second loses a squat", () => {
+  it("not the knees' 115 (0.157, 0.15): a rep starts and is back at lines set from the hips', and so low a man's own floor set at 15 a second loses a squat", () => {
     const knees = rule("knees bent").atMost ?? 0;
-    expect(knees).toBe(116);
-    const at116 = Math.floor((1 - Math.sin(((knees / 2) * Math.PI) / 180)) * 100) / 100;
-    expect(at116).toBe(0.15);
+    expect(knees).toBe(115);
+    const atKnees = Math.floor((1 - Math.sin(((knees / 2) * Math.PI) / 180)) * 100) / 100;
+    expect(atKnees).toBe(0.15);
     const fifteen = REPLAYS.find((r) => r.name === "15 a second");
     const v = VIDEOS.find((x) => x.video.label === "floor_phone_test 0-12 s");
     if (fifteen === undefined || v === undefined) throw new Error("no replay or set");
-    const lower: typeof SQUAT = { ...SQUAT, rules: SQUAT.rules.map((r) => (r.name === "depth" ? { ...r, atLeast: at116 } : r)) };
+    const lower: typeof SQUAT = { ...SQUAT, rules: SQUAT.rules.map((r) => (r.name === "depth" ? { ...r, atLeast: atKnees } : r)) };
     expect([replayed(SQUAT, v, fifteen).count, replayed(lower, v, fifteen).count]).toEqual([3, 2]);
   });
 });

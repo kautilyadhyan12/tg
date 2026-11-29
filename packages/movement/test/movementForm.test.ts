@@ -21,9 +21,10 @@ const VIDEOS = proofVideos();
 describe("the worst thing: nobody squatting properly is told to change their form", () => {
   const rows = formRows(SQUAT, EXERCISE, [], VIDEOS);
 
-  it("every good-form squat set is tried, as filmed, and each that sets numbers with its person left out too", () => {
+  it("every good-form squat set is tried, as filmed, and each whose person sets numbers with that person left out too", () => {
     expect(rows.filter((r) => !r.leftOut).length).toBe(23);
-    expect(rows.filter((r) => r.leftOut).length).toBe(17);
+    // 17 sets set numbers; the 18th is the floor man's first set, floor_phone_test 0-12, which sets none (52e).
+    expect(rows.filter((r) => r.leftOut).length).toBe(18);
   });
 
   it.each(rows.map((r) => [`${r.label}${r.leftOut ? ", its person left out" : ""}`, r] as const))("%s: no mistake is marked, and nobody is told to keep the chest up", (_label, r) => {

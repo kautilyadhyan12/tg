@@ -87,7 +87,9 @@ export interface MeasureLimits {
  * set numbers (`scripts/measureCheck.ts` says the rules): where the picture shows the parts and lines
  * lying across it, the flat and 3D readings differ by up to these in 95 frames of 100 (the 3D
  * points' own error; side on, the squat's arms 25° and its hip about 9°); the body's size on the
- * picture changes by up to about a tenth while a person stays in place. `footLift`: a twentieth
+ * picture changes by up to about a tenth while a person stays in place. Except `length`: its rule,
+ * read as `off` is (52e), says 0.10, and Kd kept 0.15 (2026-11-29): at 0.10 proper squat and lunge
+ * sets lost reps and a kettlebell swing counted a squat. `footLift`: a twentieth
  * of a leg, about 4 cm, just above how much a standing foot's drop below the hips shakes in 3D
  * (on the squat video, 0.042 of a leg in 95 frames of 100, 0.048 at most); a shakier frame only
  * delays the floor, and a foot lifted by less, taken for a step, moves it by less than half of

@@ -490,8 +490,9 @@ describe("what the lock changed on the proof, every case written", () => {
       ["farther", 1, ["counted"]],
       ["tilted left", 1, ["counted"]],
       ["tilted right", 2, ["counted", "counted"]],
-      ["15 a second", 0, []],
-      ["8 a second", 0, ["short Go lower to count.", "short Go lower to count."]],
+      // Since 52e's numbers and its even "15 a second": 1 there (0 before), and silent at 8 a second (twice "Go lower" before).
+      ["15 a second", 1, ["short Go lower to count.", "counted"]],
+      ["8 a second", 0, []],
       ["uneven", 0, []],
       ["shaky", 0, []],
       ["chip's gap", 0, []],

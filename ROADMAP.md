@@ -842,7 +842,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - The second running hunt (2026-11-29, `reviews/running-bug-hunt-2026-11-29.md`), three jobs (Kd, 2026-11-29; `rulings/2026-11-29-37t.md`):
       - 37t. [x] **Recording** · merged 2026-11-29 · PR #679
       - 37u. [x] **Said, shown and the server** · merged 2026-11-29 · PR #683
-      - 37v. [ ] **Heart rate's Android code**: a watch that starts sending late, a strap never asked, the step queue's oldest readings (D1, D2, B4); a phone build.
+      - 37v. [x] **Heart rate's Android code** · merged 2026-11-30 · PR #688
 38. [ ] **The global board** (its reminders moved to item 19e on 2026-11-05): last, as Kd ruled on 2026-11-01 (`rulings/2026-11-01-17c-ii-a.md`): Active days and Running, the server's checks, a stranger's profile, and follow requests for somebody who chose Hide me, seen from outside their gym; Follow with Followers and Following counts everywhere, gyms included (`rulings/2026-11-01-17c-ii-b.md`). It waits for items 18, 37, 53 and 64.
 40. [ ] **Workouts and runs from your watch** (Kd, 2026-11-12, `rulings/2026-11-12-37f-i.md`), after 37f: Android's Health Connect and a file upload (GPX, TCX, FIT) first, then Garmin's and Polar's own connections (Kd applies to Garmin's); Apple Health with the iPhone version. Workouts and runs with their heart rate, calories and distance, and weight from a smart scale; never sleep or heart rate variability. Steps too, the phone's own and a watch's, through Health Connect on Android 14 and later and Apple Health on the iPhone (Kd, 2026-11-27, `rulings/2026-11-27-37p.md`).
 39. [ ] **Share with your photo** (Kd, 2026-10-18; spec Part 2 §11.8): after a workout, a meal photo or a run, the person takes or picks a photo and the stats are drawn on it, made on the phone and sent through the phone's own share menu. A run's map drawn on it hides its start and end near the person's home, as Strava's does (37a's plan, 2026-11-05). Built once for all three, after items 33 and 37 and exercise folder 2's 64; it brings Part 7 §5's share cards forward from After launch.
@@ -887,6 +887,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 52d. **One person locked on** (split 2026-11-25 in two, the lock first; `handoff/2026-11-25-52d-i.md` keeps its line as first written):
         - 52d-i. [x] **The lock** — merged 2026-11-25 (PR #647).
         - 52d-ii. [x] **A turn or a step in the middle of a set** — merged 2026-11-26 (PR #651).
+    - 52e. [x] **The proof's tools mended** — merged 2026-11-29 (PR #687).
 53. **The camera screen** (split 2026-11-26 in two, the screen first; `handoff/2026-11-26-53a.md` keeps its line as first written):
     - 53a. [x] **The camera screen counts a set** — merged 2026-11-27 (PR #654).
     - 53b. **The coach's voice and Follow-along** (split 2026-11-27 in two, the voice first; `handoff/2026-11-27-53b-i.md` keeps its line as first written):

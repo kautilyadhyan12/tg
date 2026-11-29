@@ -95,6 +95,41 @@ describe("every stand is a pause, wherever it falls and however late it is seen 
   });
 });
 
+describe("the phone's step queue full while nobody looked: readings joined, never the oldest dropped (37v, B4)", () => {
+  // What modules/run-motion's StepQueue hands over once it has joined readings: the first kept, then one reading every
+  // few seconds carrying the steps between (2.1 s apart after 25 minutes, 6 s after an hour, measured by
+  // apps/mobile/tools/check-step-queue.ps1), every stand at its length, the last total kept. 12 minutes walked, a
+  // 2-minute stand, 11 minutes walked, two steps a second, looked at only at the end.
+  it.each([2, 6])("readings %i s apart: every step is the run's and the stand is a pause", async (every) => {
+    const t0 = Date.now();
+    await startRun(ME, RUN_ID, true, t0, null, { basis: { heightCm: HEIGHT_UNKNOWN_CM, factor: 1 }, stepsOff: false });
+    motion.stepTo(t0, 8016);
+    await takeSteps(t0);
+    let total = 8016;
+    let s = 0;
+    const walk = (seconds: number) => {
+      for (let i = 0; i < seconds; i += every) {
+        s += every;
+        total += 2 * every;
+        motion.stepTo(t0 + s * 1000, total);
+      }
+    };
+    walk(720);
+    s += 120;
+    walk(660);
+    s += 1;
+    await takeSteps(t0 + s * 1000);
+    const run = runNow();
+    if (run === null) throw new Error("no run");
+    const sums = indoorSumsAt(run, s * 1000, 0, null);
+    expect(sums.steps).toBe(1380 * 2);
+    // The walking and at most ten seconds for the stand (and a reading's few seconds); never the stand's two minutes.
+    expect(sums.movingS).toBeLessThanOrEqual(1380 + 11 + every);
+    expect(sums.movingS).toBeGreaterThanOrEqual(1380 - 1 - every);
+    expect(Math.abs(movingMsOf(run, t0 + s * 1000) / 1000 - sums.movingS)).toBeLessThanOrEqual(1);
+  });
+});
+
 describe("Pause or Finish pressed before any look after the screen was off (the fourth re-check, L5)", () => {
   /** Walking to 360 s, standing to 960 s, walking to 1,020 s, standing to 1,300 s: all handed over with the screen off. */
   async function screenOffWalk(t0: number): Promise<void> {

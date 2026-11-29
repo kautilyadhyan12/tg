@@ -49,6 +49,7 @@ import {
 } from "../src/index.js";
 import { lockAgrees, readKept, videoOf, type Video } from "./bodyCheck.js";
 import { runOf } from "./measureCheck.js";
+import { median } from "./middle.js";
 import { MOVEMENT_VIDEOS, forMovement, framesOf, isOther, labelOf, type MovementVideo } from "./movementVideos.js";
 import { REPLAYS, type Replay } from "./replays.js";
 
@@ -270,11 +271,6 @@ export function repsOf(movement: Movement, videos: readonly ProofVideo[], exerci
   });
 }
 
-function middle(values: readonly number[]): number {
-  const s = [...values].sort((a, b) => a - b);
-  return s[Math.floor(s.length / 2)] ?? 0;
-}
-
 function step(rule: MovementRule, movement: Movement): number {
   const unit = (name: string): string | undefined => MEASURE_LIST.find((m) => m.name === name)?.unit;
   switch (rule.read.kind) {
@@ -397,7 +393,7 @@ export function fit(movement: Movement, videos: readonly ProofVideo[], also: Als
       const v = r.readings[rule.name] ?? null;
       return v === null ? [] : [v];
     });
-    const standing = middle(reps.flatMap((r) => {
+    const standing = median(reps.flatMap((r) => {
       const v = r.standing[rule.name] ?? null;
       return v === null ? [] : [v];
     }));
@@ -413,12 +409,12 @@ export function fit(movement: Movement, videos: readonly ProofVideo[], also: Als
         const v = r.readings[rule.name] ?? null;
         return v === null ? [] : [v];
       });
-      return mine.length === 0 ? [] : [middle(mine)];
+      return mine.length === 0 ? [] : [median(mine)];
     });
     // A count rule set from the form standard: the standard's line, moved the forgiving way by the camera's own room.
     const room = rule.standard === undefined ? undefined : rule.standard.room === "none" ? { size: 0, pairs: 0 } : roomOf(movement, rule, videos);
     const fromStandard = rule.standard === undefined || room === undefined ? null : rule.standard.at + (atLeast ? -room.size : room.size);
-    const raw = fromStandard ?? (rule.role === "count" ? standing + COUNT_SHARE * (extreme - standing) : extreme + MATCH_SHARE * (extreme - middle(own)));
+    const raw = fromStandard ?? (rule.role === "count" ? standing + COUNT_SHARE * (extreme - standing) : extreme + MATCH_SHARE * (extreme - median(own)));
     // A count rule is rounded the forgiving way (counting is a little forgiving, §12.1); a match rule towards the reps, its
     // room already given (what kind of movement it was is strict): rounded outward, a kettlebell swing read 34.07 with
     // pictures skipped where "hips and knees together" was 34.24, and was counted (52a-ii-b-i).
@@ -482,8 +478,8 @@ export function proofTable(movement: Movement, all: readonly ProofVideo[] = proo
   }
   const rows = videos.map((v): ProofRow => {
     const run = runMovement(full, v.video);
-    // A row that sets numbers, or carries a known count with its person left out, is run with that person's fold too.
-    const fold = v.video.sets || v.entry.leftOutOpen !== undefined ? folds.find((f) => f.person === v.entry.person) : undefined;
+    // A row whose person sets the numbers is run with that person's fold too, whether or not this video sets any (52e).
+    const fold = folds.find((f) => f.person === v.entry.person);
     const leftOut = fold === undefined ? null : runMovement(withNumbers(movement, fold.fitted), v.video).count;
     return { label: v.video.label, entry: v.entry, sets: v.video.sets, count: run.count, leftOut, reps: run.reps };
   });
@@ -541,8 +537,9 @@ export function replayed(movement: Movement, v: ProofVideo, replay: Replay, left
   };
 }
 
-/** Every judged video (a count by eye, no open case) under every replay given; each video that sets numbers also with
- *  its person left out of the numbers, so a replay is never judged only by numbers set from the replay itself. */
+/** Every judged video (a count by eye, no open case) under every replay given; each of the movement's videos whose person
+ *  sets numbers also with that person left out of them, so a replay is never judged only by numbers set from the replay
+ *  itself. */
 export function replayTable(movement: Movement, videos: readonly ProofVideo[] = proofVideos(), replays: readonly Replay[] = REPLAYS, exercise: ExerciseCamera | null = null): ReplayRow[] {
   const judged = asRead(videos, movement).filter((v) => v.entry.reps !== null && v.entry.open === undefined);
   const setting = proofVideos().filter((v) => v.entry.movement === movement.name && v.video.sets);
@@ -555,7 +552,11 @@ export function replayTable(movement: Movement, videos: readonly ProofVideo[] = 
     folds.set(person, m);
     return m;
   };
-  return replays.flatMap((replay) => judged.map((v) => replayed(movement, v, replay, v.video.sets && v.entry.movement === movement.name ? foldOf(v.entry.person) : null, exercise)));
+  // A video whose person sets the numbers is run with that person's fold, whether or not this video sets any itself (the
+  // engine's bug hunt, 2026-11-29, C3: the floor man's first set, floor_phone_test 0-12, was judged under the replays only
+  // by numbers his seven other sets had helped to make).
+  const setsNumbers = (v: ProofVideo): boolean => v.entry.movement === movement.name && setting.some((s) => s.entry.person === v.entry.person);
+  return replays.flatMap((replay) => judged.map((v) => replayed(movement, v, replay, setsNumbers(v) ? foldOf(v.entry.person) : null, exercise)));
 }
 
 export const holds = (r: ReplayRow): boolean =>

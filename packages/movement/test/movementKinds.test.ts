@@ -111,7 +111,7 @@ describe("the squat jump and the lunge count every rep a person counts by eye", 
     const fewer = [...TABLES.values()].flatMap((t) => t.rows.filter((r) => r.entry.leftOutOpen?.fewer === true).map((r) => [r.label, r.count, r.leftOut]));
     expect(fewer).toEqual([
       ["squat_jump_1 0.69-6.7 s", 4, 1],
-      ["lunge_forward_barbell", 2, 1],
+      ["lunge_forward_barbell", 2, 0],
     ]);
   });
 });

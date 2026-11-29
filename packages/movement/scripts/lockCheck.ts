@@ -1,7 +1,8 @@
 // The lock's numbers (ROADMAP 52d-i, src/body/person.ts): once a set has counted, how far from where they exercised a
 // person goes, and how much larger or smaller the camera reads them, on every proof set the camera counts or times.
 //
-// The rule, in words Kd can read. For each movement, each video it counts or times (its own, and its twins'), as filmed
+// The rule, in words Kd can read. For each movement, each of its own proper sets it counts or times (its twins' among
+// them; judged by eye, with no known wrong count under it: `properSet`), as filmed
 // and as each replay that must hold: the set has counted at its first counted rep (a hold: its first held second); the
 // person's place is the middle of where the trunk's middle lay over the second before, at the middle of their size then;
 // and from then to the last rep the set told the person anything about (counted, short, or unseen; a hold: its last held
@@ -14,7 +15,9 @@ import { HoldMatcher, LIMITS, MovementMatcher, PERSON_LIMITS, fromPlace, lookAt,
 import type { Video } from "./bodyCheck.js";
 import { readMovementFile } from "./holdCheck.js";
 import { runOf } from "./measureCheck.js";
+import { median } from "./middle.js";
 import { LEAD_IN, countedTimes, proofVideos, seedOf, withLeadIn, type ProofVideo } from "./movementCheck.js";
+import { forMovement } from "./movementVideos.js";
 import { REPLAYS, type Replay } from "./replays.js";
 
 /** The movements the camera counts or times (the support hold is timed only: the camera judges nothing). */
@@ -34,12 +37,6 @@ export interface LockRow {
   readonly pictures: number;
   readonly unread: number;
 }
-
-const median = (values: readonly number[]): number => {
-  const s = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(s.length / 2);
-  return s.length % 2 === 1 ? (s[mid] ?? 0) : ((s[mid - 1] ?? 0) + (s[mid] ?? 0)) / 2;
-};
 
 /** The frames from the set counting (`from`) to the last one it told the person about (`to`), indices in the video with
  *  its first and last pictures held (`withLeadIn`); null when it never counted. */
@@ -114,12 +111,23 @@ function replayedVideo(file: Movement | HoldMovement, v: ProofVideo, replay: Rep
   return { ...v.video, frames: replay.edit(v.video.frames, seedOf(v.video.label, replay.name), spans) };
 }
 
-/** Every set's row, as filmed and under each replay that must hold. */
+/** A proper set of the movement: its own video (a twin is listed under its movement's name), judged by eye (a count, or a
+ *  hold's held times), with no known wrong count under it. Another movement's video it counts by mistake, a video only
+ *  reported, or one whose count is a written open case never sets the lock or the turn (the engine's bug hunt,
+ *  2026-11-29, C2). */
+export function properSet(v: ProofVideo, name: string, counting: "hold" | "other"): boolean {
+  if (v.entry.movement !== name) return false;
+  const judged = counting === "hold" ? v.entry.held !== undefined : v.entry.reps !== null;
+  return judged && forMovement(v.entry, name).open === undefined;
+}
+
+/** Every proper set's row (`properSet`), as filmed and under each replay that must hold. */
 export function lockRows(videos: readonly ProofVideo[] = proofVideos(), replays: readonly Replay[] = LOCK_REPLAYS): LockRow[] {
   return LOCKED_MOVEMENTS.flatMap((name) => {
     const file = readMovementFile(name);
     if (file.counting === "timed only") return [];
     return videos.flatMap((v) => {
+      if (!properSet(v, name, file.counting === "hold" ? "hold" : "other")) return [];
       const filmed = lockRow(file, v.video, "as filmed");
       if (filmed === null) return [];
       return [filmed, ...replays.flatMap((r) => lockRow(file, replayedVideo(file, v, r), r.name) ?? [])];
