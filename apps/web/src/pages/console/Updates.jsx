@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { ImagePlus, UserCheck, X } from 'lucide-react';
+import { Flag, ImagePlus, UserCheck, X } from 'lucide-react';
 import { postPhotoUrl, staffCommentsService, staffPostsService } from '../../api/postsApi';
 import { errorStatus, errorText } from '../../api/orgsApi';
 import PhotoViewer from '../../components/common/PhotoViewer';
@@ -29,12 +29,15 @@ import { memberCommentsSwitch, withCommentCount, withFreshFeed } from '../../com
 import { preparePostPhoto } from './gymPagePhotos';
 import { PersonPostsBox } from './PersonPosts';
 import PostCard from './UpdatesPostCard';
-import { ReportedComments } from './UpdatesComments';
+import { REPORTED_FIRST, ReportedComments } from './UpdatesComments';
+import SaidHere from './SaidHere';
+import { saidPlace } from './saidPlace';
 import { useConsoleOrg } from './useConsoleOrg';
 import { useSectionLink } from './useSectionLink';
 import { orgWords, viewerPrivileges } from './consoleView';
 import { canManageChallenges } from './challengesView';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
+import { GYM_POST_STOPS_SHOWN } from '@app/shared';
 
 // The gym's Updates, for staff (ROADMAP 19b-i, 19b-ii-a; spec Part 3 §15.2, §15.3): write a
 // post with up to four photos, pin it to the top, remove it; let members post, answer the
@@ -43,7 +46,7 @@ import { consoleIsReadOnly, readOnlyNote } from './billingView';
 
 const newKey = () => globalThis.crypto.randomUUID();
 
-function Composer({ gymId, gymName, words, onPosted }) {
+function Composer({ gymId, gymName, words, said, onPosted }) {
   const [body, setBody] = useState('');
   const [photos, setPhotos] = useState([]);
   // One key a post: pressed again after a lost reply, the server answers with the post it kept.
@@ -193,9 +196,13 @@ function Composer({ gymId, gymName, words, onPosted }) {
         </button>
       </div>
       <p className="c-hint">{`Every one of your ${words.people} in the app sees it straight away. Nobody is emailed.`}</p>
+      <SaidHere said={said} />
     </section>
   );
 }
+
+/** How many people stopped from posting show before View all, one under the other. */
+const STOPPED_FIRST = 5;
 
 export default function Updates() {
   const { orgSlug } = useParams();
@@ -215,8 +222,11 @@ export default function Updates() {
   const [more, setMore] = useState({ loading: false, error: null });
   /** The post a pin or a removal is on its way for. */
   const [busy, setBusy] = useState(null);
-  const [notice, setNotice] = useState(null);
-  const [actionError, setActionError] = useState(null);
+  /** What the last press did, said where it was pressed (CLAUDE.md §4): `{ list, id, index, inRow, text, bad }`,
+   *  `list` one of 'write', 'switch', 'stopped', 'reported' or 'posts'. */
+  const [said, setSaid] = useState(null);
+  const [reportedAll, setReportedAll] = useState(false);
+  const [stoppedAll, setStoppedAll] = useState(false);
   const [viewing, setViewing] = useState(null);
   /** The person whose posts are open in a box. */
   const [person, setPerson] = useState(null);
@@ -297,19 +307,27 @@ export default function Updates() {
     }
   };
 
-  /** A pin or a removal, then the list as the server now has it. */
+  /** The ids of a list as drawn now: where a sentence about one of its rows is said. */
+  const idsOf = (list) => {
+    if (list === 'reported') return (side.reported?.items ?? []).map((item) => item.post.id);
+    if (list === 'stopped') return (side.stopped?.people ?? []).map((p) => p.userId);
+    return state.feed === null ? [] : postsBelow(state.feed, side.reported).map((p) => p.id);
+  };
+
+  /** A press on one post (pin, remove, keep, stop) or person, then the list as the server now has it. `list`: where
+   *  it was pressed; `stays`: the row is still in its place after the press, so the sentence is said on it. */
   // The list is changed in place, so older posts already loaded stay where staff were.
-  const act = async (post, request, done, change) => {
+  const act = async (post, request, done, change, list = 'posts', stays = true) => {
+    const index = idsOf(list).indexOf(post.id);
     setBusy(post.id);
-    setNotice(null);
-    setActionError(null);
+    setSaid(null);
     try {
       const answer = await request();
       setState((s) => (s.feed === null ? s : { ...s, feed: change(s.feed, answer) }));
-      setNotice(typeof done === 'function' ? done(answer) : done);
+      setSaid({ list, id: post.id, index, inRow: stays, text: typeof done === 'function' ? done(answer) : done, bad: false });
       await loadSide();
     } catch (err) {
-      setActionError(errorText(err, "We couldn't change that. Please try again."));
+      setSaid({ list, id: post.id, index, inRow: true, text: errorText(err, "We couldn't change that. Please try again."), bad: true });
       // Removed or pinned somewhere else in the meantime: show what is true now.
       if (errorStatus(err) === 404 || errorStatus(err) === 409) await load();
     } finally {
@@ -317,33 +335,21 @@ export default function Updates() {
     }
   };
 
-  const onSwitch = async (on) => {
-    const lines = memberPostsSwitch(on, words);
+  const switchTo = async (kind, on) => {
+    const lines = kind === 'post' ? memberPostsSwitch(on, words) : memberCommentsSwitch(on, words);
     setSwitching(true);
-    setNotice(null);
-    setActionError(null);
+    setSaid(null);
     try {
-      const saved = await staffPostsService.setMembersCanPost(gymId, on);
-      setState((s) => (s.feed === null ? s : { ...s, feed: { ...s.feed, membersCanPost: saved.membersCanPost } }));
-      setNotice(on ? lines.on : lines.off);
+      if (kind === 'post') {
+        const saved = await staffPostsService.setMembersCanPost(gymId, on);
+        setState((s) => (s.feed === null ? s : { ...s, feed: { ...s.feed, membersCanPost: saved.membersCanPost } }));
+      } else {
+        const saved = await staffCommentsService.setMembersCanComment(gymId, on);
+        setState((s) => (s.feed === null ? s : { ...s, feed: { ...s.feed, membersCanComment: saved.membersCanComment } }));
+      }
+      setSaid({ list: 'switch', id: kind, index: -1, inRow: true, text: on ? lines.on : lines.off, bad: false });
     } catch (err) {
-      setActionError(errorText(err, "We couldn't change that. Please try again."));
-    } finally {
-      setSwitching(false);
-    }
-  };
-
-  const onCommentSwitch = async (on) => {
-    const lines = memberCommentsSwitch(on, words);
-    setSwitching(true);
-    setNotice(null);
-    setActionError(null);
-    try {
-      const saved = await staffCommentsService.setMembersCanComment(gymId, on);
-      setState((s) => (s.feed === null ? s : { ...s, feed: { ...s.feed, membersCanComment: saved.membersCanComment } }));
-      setNotice(on ? lines.on : lines.off);
-    } catch (err) {
-      setActionError(errorText(err, "We couldn't change that. Please try again."));
+      setSaid({ list: 'switch', id: kind, index: -1, inRow: true, text: errorText(err, "We couldn't change that. Please try again."), bad: true });
     } finally {
       setSwitching(false);
     }
@@ -351,7 +357,8 @@ export default function Updates() {
 
   // A result post leads to its challenge, for staff who run challenges.
   const challengeLink = canManageChallenges(viewerPrivileges(org)) ? (id) => `/console/${orgSlug}/challenges?challenge=${id}` : null;
-  const cardActions = {
+  /** `list`: 'reported' for a post on the reported list, 'posts' for one below it. */
+  const cardActions = (list) => ({
     challengeLink,
     commentsWhere: 'above',
     commentsRefresh,
@@ -364,6 +371,9 @@ export default function Updates() {
         () => staffPostsService.setPinned(gymId, p.id, pinned),
         pinned ? 'Pinned to the top.' : 'Unpinned.',
         (shown, answer) => withPinChange(shown, answer.post),
+        list,
+        // It moves to the top or back among the posts: said where it was pressed.
+        false,
       ),
     onRemove: (p) =>
       act(
@@ -371,6 +381,8 @@ export default function Updates() {
         () => staffPostsService.remove(gymId, p.id),
         `Post removed. Your ${words.people} no longer see it.`,
         (shown) => withoutPost(shown, p.id),
+        list,
+        false,
       ),
     // Keep answers the reports this list showed, and none when another has arrived; the list is read again.
     onKeep: (p, item) =>
@@ -379,6 +391,8 @@ export default function Updates() {
         () => staffPostsService.keep(gymId, p.id, item),
         (answer) => keepNote(answer, p, words),
         (shown, answer) => (answer.kept ? withKept(shown, p.id) : shown),
+        list,
+        false,
       ),
     onStop: (p, stopped) =>
       act(
@@ -386,10 +400,11 @@ export default function Updates() {
         () => staffPostsService.setStopped(gymId, p.authorId, stopped),
         stopped ? stopBox(p.author.name).done : stopBox(p.author.name).undone,
         (shown) => withStopped(shown, p.authorId, stopped),
+        list,
       ),
     onOpen: (p, index) => setViewing({ post: p, index }),
     onPerson: (p) => setPerson(personOf(p)),
-  };
+  });
 
   if (orgLoading) {
     return (
@@ -426,8 +441,37 @@ export default function Updates() {
   const switchLines = feed === null ? null : memberPostsSwitch(feed.membersCanPost, words);
   const commentSwitchLines = feed === null ? null : memberCommentsSwitch(feed.membersCanComment, words);
   const waiting = reported === null ? null : reportedMore(reported);
+  const saidIn = (list) => (said !== null && said.list === list ? said : null);
+  const postsSaid = saidPlace(saidIn('posts'), all.map((p) => p.id));
+  const reportedSaid = saidPlace(saidIn('reported'), (reported?.items ?? []).map((item) => item.post.id));
+  const stoppedSaid = saidPlace(saidIn('stopped'), stoppedPeople.map((p) => p.userId));
+  const reportedRows = reported === null ? [] : reportedAll ? reported.items : reported.items.slice(0, Math.max(REPORTED_FIRST, reportedSaid.at + 1));
+  const noteRow = (key) => (
+    <li key={key} className="list-none">
+      <SaidHere said={said} />
+    </li>
+  );
+  const switchRow = (kind, lines, on) => (
+    <div className="c-row flex-wrap" data-testid={kind === 'post' ? 'members-can-post' : 'members-can-comment'}>
+      <div className="flex flex-col gap-0.5 min-w-0 flex-grow" style={{ flexBasis: 180 }}>
+        <span className="c-s15 c-w6 c-t1">{lines.label}</span>
+        <span className="c-s14 c-t2">{lines.line}</span>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-label={lines.label}
+        disabled={readOnly || switching}
+        onClick={() => switchTo(kind, !on)}
+        className={on ? 'c-switch c-switch-on' : 'c-switch'}
+      />
+      {said !== null && said.list === 'switch' && said.id === kind ? <SaidHere said={said} className="w-full" /> : null}
+    </div>
+  );
+  const sideShown = switchLines !== null || stoppedPeople.length > 0 || stoppedSaid.at !== -1;
   return (
-    <div className="c-page">
+    <div className="c-page c-com">
       <header className="flex flex-col gap-1.5 min-w-0">
         <h1 className="c-h1">Updates</h1>
         <p className="c-sub">{`News from ${org.name} that your ${words.people} read in their app`}</p>
@@ -444,177 +488,185 @@ export default function Updates() {
           <p className="c-s15 c-t2">{state.error}</p>
         </section>
       ) : (
-        <>
+        <div className="c-upd-grid">
           {!readOnly && gymId !== null ? (
-            <Composer
-              gymId={gymId}
-              gymName={org.name}
-              words={words}
-              onPosted={() => {
-                setActionError(null);
-                setNotice(`Posted. Your ${words.people} can see it now.`);
-                load();
-              }}
-            />
-          ) : null}
-
-          {switchLines !== null ? (
-            <section className="c-card" aria-label={`What your ${words.people} can do`}>
-              <div className="c-row" data-testid="members-can-post">
-                <div className="flex flex-col gap-0.5 min-w-0 flex-grow">
-                  <span className="c-s15 c-w6 c-t1">{switchLines.label}</span>
-                  <span className="c-s13 c-t2">{switchLines.line}</span>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={feed.membersCanPost}
-                  aria-label={switchLines.label}
-                  disabled={readOnly || switching}
-                  onClick={() => onSwitch(!feed.membersCanPost)}
-                  className={feed.membersCanPost ? 'c-switch c-switch-on' : 'c-switch'}
-                />
-              </div>
-              <div className="c-row" data-testid="members-can-comment">
-                <div className="flex flex-col gap-0.5 min-w-0 flex-grow">
-                  <span className="c-s15 c-w6 c-t1">{commentSwitchLines.label}</span>
-                  <span className="c-s13 c-t2">{commentSwitchLines.line}</span>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={feed.membersCanComment}
-                  aria-label={commentSwitchLines.label}
-                  disabled={readOnly || switching}
-                  onClick={() => onCommentSwitch(!feed.membersCanComment)}
-                  className={feed.membersCanComment ? 'c-switch c-switch-on' : 'c-switch'}
-                />
-              </div>
-            </section>
-          ) : null}
-
-          {notice !== null ? (
-            <p className="c-s14 c-w6" role="status" style={{ color: 'var(--good)' }}>
-              {notice}
-            </p>
-          ) : null}
-          {actionError !== null ? (
-            <p className="c-s14" role="alert" style={{ color: 'var(--bad)' }}>
-              {actionError}
-            </p>
-          ) : null}
-
-          {reported !== null && reported.items.length > 0 ? (
-            <section id="reported" className="flex flex-col gap-3" aria-label="Reported posts" data-testid="reported">
-              <div className="flex flex-col gap-1">
-                <h2 className="c-s15 c-w6 c-t1">{reportedTitle(reported.total)}</h2>
-                <p className="c-s13 c-t2">{reportedHelp(words)}</p>
-                {waiting !== null ? <p className="c-s13 c-t2">{waiting}</p> : null}
-              </div>
-              <ul className="flex flex-col gap-3">
-                {reported.items.map((item) => (
-                  <PostCard
-                    key={item.post.id}
-                    gymId={gymId}
-                    gymName={reported.gymName}
-                    post={item.post}
-                    report={item}
-                    pinnedCount={0}
-                    words={words}
-                    readOnly={readOnly}
-                    busy={busy === item.post.id}
-                    {...cardActions}
-                  />
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
-          {side.reportedComments !== null ? (
-            <ReportedComments
-              gymId={gymId}
-              gymName={org.name}
-              reported={side.reportedComments}
-              words={words}
-              readOnly={readOnly}
-              refresh={commentsRefresh}
-              onAnswered={onCommentAnswered}
-              onCount={onCommentCount}
-              onStopped={onStopped}
-            />
-          ) : null}
-
-          {stoppedPeople.length > 0 ? (
-            <section className="c-card" aria-label="Stopped from posting and commenting" data-testid="stopped">
-              <div className="px-4 md:px-5 pt-4 flex flex-col gap-1">
-                <h2 className="c-s15 c-w6 c-t1">Stopped from posting and commenting</h2>
-                <p className="c-s13 c-t2">They can read and react, but not post or comment, until you let them again.</p>
-              </div>
-              {stoppedPeople.map((person) => (
-                <div key={person.userId} className="c-row">
-                  <span className="c-s15 c-t1 min-w-0 flex-grow c-ell">{person.name ?? 'No name yet'}</span>
-                  <button
-                    type="button"
-                    disabled={readOnly || busy === person.userId}
-                    onClick={() =>
-                      act(
-                        { id: person.userId },
-                        () => staffPostsService.setStopped(gymId, person.userId, false),
-                        stopBox(person.name).undone,
-                        (shown) => withStopped(shown, person.userId, false),
-                      )
-                    }
-                    className="c-btn c-btn-s c-btn-sm"
-                  >
-                    <UserCheck aria-hidden="true" className="w-4 h-4" />
-                    Let them post and comment again
-                  </button>
-                </div>
-              ))}
-            </section>
-          ) : null}
-
-          {state.loading ? <ConsoleLoading label="Loading your updates…" newLook /> : null}
-          {!state.loading && feed === null ? <ConsoleFailed message={state.error} onRetry={load} newLook /> : null}
-
-          {none ? (
-            <section className="c-card p-5 md:p-6">
-              <p className="c-s15 c-t2">{readOnly ? 'No posts yet.' : 'No posts yet. Write your first one above.'}</p>
-            </section>
-          ) : null}
-
-          {all.length > 0 ? (
-            <ul className="flex flex-col gap-3">
-              {all.map((post) => (
-                <PostCard
-                  key={post.id}
-                  gymId={gymId}
-                  gymName={feed.gymName}
-                  post={post}
-                  pinnedCount={feed.pinned.length}
-                  reportedRead={reported !== null}
-                  words={words}
-                  readOnly={readOnly}
-                  busy={busy === post.id}
-                  {...cardActions}
-                />
-              ))}
-            </ul>
-          ) : null}
-
-          {feed !== null && feed.next !== null ? (
-            <div className="flex items-center gap-3">
-              <button type="button" onClick={showMore} disabled={more.loading} className="c-btn c-btn-s c-btn-sm">
-                {more.loading ? 'Loading…' : 'Show older posts'}
-              </button>
-              {more.error !== null ? (
-                <span className="c-s14" role="alert" style={{ color: 'var(--bad)' }}>
-                  {more.error}
-                </span>
-              ) : null}
+            <div className="c-upd-write">
+              <Composer
+                gymId={gymId}
+                gymName={org.name}
+                words={words}
+                said={saidIn('write')}
+                onPosted={() => {
+                  setSaid({ list: 'write', id: null, index: -1, inRow: true, text: `Posted. Your ${words.people} can see it now.`, bad: false });
+                  load();
+                }}
+              />
             </div>
           ) : null}
-        </>
+
+          {sideShown ? (
+            <aside className="c-upd-side" aria-label="Who can post">
+              {switchLines !== null ? (
+                <section className="c-card" aria-label={`What your ${words.people} can do`}>
+                  {switchRow('post', switchLines, feed.membersCanPost)}
+                  {switchRow('comment', commentSwitchLines, feed.membersCanComment)}
+                </section>
+              ) : null}
+
+              {stoppedPeople.length > 0 || stoppedSaid.at !== -1 ? (
+                <section className="c-card flex flex-col" aria-label="Stopped from posting and commenting" data-testid="stopped">
+                  <div className="px-4 md:px-5 pt-4 pb-2 flex flex-col gap-1">
+                    {/* The server sends the newest 200 and no total: at 200 the heading carries no count. */}
+                    <h2 className="c-s15 c-w6 c-t1">
+                      {stoppedPeople.length >= GYM_POST_STOPS_SHOWN ? 'Stopped from posting and commenting' : `Stopped from posting and commenting (${stoppedPeople.length.toLocaleString('en')})`}
+                    </h2>
+                    <p className="c-s14 c-t2">They can read and react, but not post or comment, until you let them again.</p>
+                    {stoppedPeople.length >= GYM_POST_STOPS_SHOWN ? (
+                      <p className="c-s14 c-t2">{`Showing the ${GYM_POST_STOPS_SHOWN} stopped most recently. If more are stopped, they can be let back from a post or comment of theirs.`}</p>
+                    ) : null}
+                  </div>
+                  <ul className={stoppedPeople.length > STOPPED_FIRST ? 'c-upd-many' : undefined}>
+                    {stoppedPeople.map((one, i) => [
+                      stoppedSaid.at === i ? noteRow('said') : null,
+                      <li key={one.userId} className={`c-row flex-wrap${i >= STOPPED_FIRST && !stoppedAll ? ' c-upd-later' : ''}`} data-testid="stopped-person">
+                        <span className="c-s15 c-t1 min-w-0 flex-grow break-words" style={{ flexBasis: 120 }}>
+                          {one.name ?? 'No name yet'}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={readOnly || busy === one.userId}
+                          onClick={() =>
+                            act(
+                              { id: one.userId },
+                              () => staffPostsService.setStopped(gymId, one.userId, false),
+                              stopBox(one.name).undone,
+                              (shown) => withStopped(shown, one.userId, false),
+                              'stopped',
+                              false,
+                            )
+                          }
+                          className="c-btn c-btn-s c-btn-sm"
+                        >
+                          <UserCheck aria-hidden="true" className="w-4 h-4" />
+                          Let them post and comment again
+                        </button>
+                        {stoppedSaid.inRow === one.userId ? <SaidHere said={said} className="w-full" /> : null}
+                      </li>,
+                    ])}
+                    {stoppedSaid.at !== -1 && stoppedSaid.at >= stoppedPeople.length ? noteRow('said-end') : null}
+                  </ul>
+                  {stoppedPeople.length > STOPPED_FIRST && !stoppedAll ? (
+                    <button type="button" onClick={() => setStoppedAll(true)} className="c-btn c-btn-link c-upd-all c-touch self-start mx-4 md:mx-5 mb-3">
+                      {`View all ${stoppedPeople.length.toLocaleString('en')}`}
+                    </button>
+                  ) : null}
+                </section>
+              ) : null}
+            </aside>
+          ) : null}
+
+          <div className="c-upd-feed">
+            {reported !== null && (reported.items.length > 0 || reportedSaid.at !== -1) ? (
+              <section id="reported" className="flex flex-col gap-3" aria-label="Reported posts" data-testid="reported">
+                {reported.items.length > 0 ? (
+                  <div className="flex flex-col gap-1">
+                    <h2 className="c-s15 c-w6 c-t1 flex items-center gap-2">
+                      <Flag aria-hidden="true" className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--warn)' }} />
+                      {reportedTitle(reported.total)}
+                    </h2>
+                    <p className="c-s14 c-t2">{reportedHelp(words)}</p>
+                    {waiting !== null ? <p className="c-s14 c-t2">{waiting}</p> : null}
+                  </div>
+                ) : null}
+                <ul className="flex flex-col gap-3">
+                  {reportedRows.map((item, i) => [
+                    reportedSaid.at === i ? noteRow('said') : null,
+                    <PostCard
+                      key={item.post.id}
+                      gymId={gymId}
+                      gymName={reported.gymName}
+                      post={item.post}
+                      report={item}
+                      pinnedCount={0}
+                      words={words}
+                      readOnly={readOnly}
+                      busy={busy === item.post.id}
+                      said={reportedSaid.inRow === item.post.id ? said : null}
+                      {...cardActions('reported')}
+                    />,
+                  ])}
+                  {reportedSaid.at !== -1 && reportedSaid.at >= reportedRows.length ? noteRow('said-end') : null}
+                </ul>
+                {!reportedAll && reported.items.length > reportedRows.length ? (
+                  <button type="button" onClick={() => setReportedAll(true)} className="c-btn c-btn-s self-start">
+                    {`View all ${reported.items.length.toLocaleString('en')} reported posts`}
+                  </button>
+                ) : null}
+              </section>
+            ) : null}
+
+            {side.reportedComments !== null ? (
+              <ReportedComments
+                gymId={gymId}
+                gymName={org.name}
+                reported={side.reportedComments}
+                words={words}
+                readOnly={readOnly}
+                refresh={commentsRefresh}
+                onAnswered={onCommentAnswered}
+                onCount={onCommentCount}
+                onStopped={onStopped}
+              />
+            ) : null}
+
+            {state.loading ? <ConsoleLoading label="Loading your updates…" newLook /> : null}
+            {!state.loading && feed === null ? <ConsoleFailed message={state.error} onRetry={load} newLook /> : null}
+
+            {none && postsSaid.at === -1 ? (
+              <section className="c-card p-5 md:p-6">
+                <p className="c-s15 c-t2">{readOnly ? 'No posts yet.' : 'No posts yet. Write your first one above.'}</p>
+              </section>
+            ) : null}
+
+            {all.length > 0 || postsSaid.at !== -1 ? (
+              <section className="flex flex-col gap-3" aria-label="Posts">
+                <h2 className="c-s15 c-w6 c-t1">Posts</h2>
+                <ul className="flex flex-col gap-3">
+                  {all.map((post, i) => [
+                    postsSaid.at === i ? noteRow('said') : null,
+                    <PostCard
+                      key={post.id}
+                      gymId={gymId}
+                      gymName={feed.gymName}
+                      post={post}
+                      pinnedCount={feed.pinned.length}
+                      reportedRead={reported !== null}
+                      words={words}
+                      readOnly={readOnly}
+                      busy={busy === post.id}
+                      said={postsSaid.inRow === post.id ? said : null}
+                      {...cardActions('posts')}
+                    />,
+                  ])}
+                  {postsSaid.at !== -1 && postsSaid.at >= all.length ? noteRow('said-end') : null}
+                </ul>
+              </section>
+            ) : null}
+
+            {feed !== null && feed.next !== null ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <button type="button" onClick={showMore} disabled={more.loading} className="c-btn c-btn-s">
+                  {more.loading ? 'Loading…' : 'Show older posts'}
+                </button>
+                {more.error !== null ? (
+                  <span className="c-s14" role="alert" style={{ color: 'var(--bad)' }}>
+                    {more.error}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </div>
       )}
 
       {person !== null ? (

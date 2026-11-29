@@ -3466,3 +3466,79 @@ button.c-ov-money-who {
 .c-pt-who > svg { transition: transform 0.15s; }
 .c-pt-who[aria-expanded='true'] > svg { transform: rotate(90deg); }
 .c-pt-who.c-btn-link { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Updates and Events (V9a). No third-look board: laid out from their second-look boards (`Updates`, `Events`)
+   in the third look's blocks. Updates: the posts on the left and what members can do on the right from 1180 px;
+   one under the other below it, writing a post first. */
+.c-upd-grid { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.c-upd-write, .c-upd-feed, .c-upd-side { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+@media (min-width: 1180px) {
+  .c-upd-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto 1fr; grid-template-areas: 'write side' 'feed side'; column-gap: 24px; row-gap: 20px; align-items: start; }
+  .c-upd-write { grid-area: write; }
+  .c-upd-feed { grid-area: feed; }
+  .c-upd-side { grid-area: side; }
+}
+/* A question opened under what was pressed comes fully into the window: clear of the bar at the top, and of a
+   phone's tabs. */
+.c-com-ask { scroll-margin-top: 96px; scroll-margin-bottom: 16px; }
+@media (max-width: 767px) {
+  .c-com-ask { scroll-margin-top: 72px; scroll-margin-bottom: 84px; }
+}
+/* A busy list never stretches the page (CLAUDE.md §4). Stopped from posting (up to 200) beside the posts from
+   1180 px is never taller than the window and scrolls inside its box; one under the other, the first few show
+   until View all. */
+@media (min-width: 1180px) {
+  .c-upd-many { max-height: max(240px, calc(100vh - 460px)); overflow-y: auto; overscroll-behavior: contain; }
+  .c-upd-all { display: none; }
+}
+@media (max-width: 1179px) {
+  .c-upd-later { display: none; }
+}
+/* Who reacted (up to 100 names) scrolls inside its box under the reactions, at every width. */
+.c-upd-who { max-height: 280px; overflow-y: auto; overscroll-behavior: contain; }
+/* A box that scrolls on these pages draws a thin bar in the look's own colours. */
+.c-upd-many, .c-upd-who, .c-ev-many { scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
+/* Events: a coming event's date as a small calendar leaf beside its name. */
+.c-ev-date { display: flex; flex-direction: column; align-items: center; justify-content: center; align-self: flex-start; flex: none; width: 64px; min-height: 76px; padding: 8px 4px; border: 1px solid var(--card-line); border-radius: 12px; background: var(--raise); }
+.c-ev-mon { font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--link); }
+.c-ev-day { font-size: 26px; line-height: 30px; font-weight: 700; color: var(--t1); font-variant-numeric: tabular-nums; }
+.c-ev-wd { font-size: 14px; line-height: 18px; color: var(--t2); }
+.c-ev-poster { width: 132px; max-height: 176px; border-radius: 12px; object-fit: contain; background: var(--raise); flex: none; align-self: flex-start; }
+@media (max-width: 639px) {
+  .c-ev-poster { width: 100%; max-height: 240px; }
+}
+@media (max-width: 359px) {
+  .c-ev-date { width: 52px; }
+}
+/* Who's coming and the waitlist: side by side from 1024 px, each list scrolling inside its own box, never taller
+   than the window (up to 1,000 each); one under the other, the first few show until View all. */
+.c-ev-people { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 16px; border-radius: 14px; background: var(--raise); }
+.c-ev-rows { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 24px; }
+.c-ev-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; min-height: 40px; border-bottom: 1px solid var(--line); }
+@media (min-width: 1024px) {
+  .c-ev-people-two { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .c-ev-people-two .c-ev-rows-coming { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .c-ev-many { max-height: max(240px, calc(100vh - 360px)); overflow-y: auto; overscroll-behavior: contain; margin-right: -8px; padding-right: 8px; }
+  .c-ev-all { display: none; }
+}
+@media (max-width: 1023px) {
+  .c-ev-later { display: none; }
+}
+/* A switch on these pages is 44 px to press; the track drawn inside it stays 26 px. A member's name on a post
+   opens their posts and is 44 px to touch. */
+.c-com .c-switch { height: 44px; background: transparent; }
+.c-com .c-switch::before { content: ''; position: absolute; left: 0; right: 0; top: 9px; height: 26px; border-radius: 999px; background: var(--raise-line); }
+.c-com .c-switch-on::before { background: var(--accent); }
+.c-com .c-switch::after { top: 12px; }
+/* On a touch screen every button on these pages is 44 px to touch, as on Classes. */
+@media (pointer: coarse), (max-width: 767px) {
+  .c-com .c-btn { height: auto; min-height: 44px; }
+  .c-com .c-icon-btn { width: 44px; height: 44px; }
+  .c-com .c-chip { min-height: 44px; }
+  .c-com-who { min-height: 44px; }
+  .c-ev-row { min-height: 48px; }
+}
+/* On a narrow phone a long button's words wrap onto a second line rather than run past the screen. */
+@media (max-width: 479px) {
+  .c-com .c-btn { white-space: normal; text-align: left; }
+}

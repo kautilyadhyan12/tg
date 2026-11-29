@@ -6,6 +6,8 @@ import PhotoViewer from '../../components/common/PhotoViewer';
 import { staffPersonPosts, stopBox, withPage, withStopped, withoutPost } from '../../components/gym/postsView';
 import { withCommentCount } from '../../components/gym/commentsConsoleView';
 import PostCard from './UpdatesPostCard';
+import SaidHere from './SaidHere';
+import { saidPlace } from './saidPlace';
 
 // ONE PERSON'S POSTS, FOR STAFF (spec Part 3 §15.2, §15.5; ROADMAP 19b-ii-c): what they
 // posted as a member, newest first, each with Remove post and Stop posting and commenting. On a
@@ -16,8 +18,8 @@ export default function PersonPosts({ gymId, gymName, person, words, readOnly, h
   const [state, setState] = useState({ loading: true, error: null, feed: null });
   const [more, setMore] = useState({ loading: false, error: null });
   const [busy, setBusy] = useState(null);
-  const [notice, setNotice] = useState(null);
-  const [actionError, setActionError] = useState(null);
+  /** What the last press did, said on the post or at the place of one removed: `{ id, index, inRow, text, bad }`. */
+  const [said, setSaid] = useState(null);
   const [viewing, setViewing] = useState(null);
   const lines = staffPersonPosts(person.name, words);
 
@@ -44,17 +46,18 @@ export default function PersonPosts({ gymId, gymName, person, words, readOnly, h
     }
   };
 
-  const act = async (post, request, done, change) => {
+  /** `stays`: the post is still on the list after the press (a stop), so the sentence is said on it. */
+  const act = async (post, request, done, change, stays) => {
+    const index = (state.feed?.posts ?? []).findIndex((p) => p.id === post.id);
     setBusy(post.id);
-    setNotice(null);
-    setActionError(null);
+    setSaid(null);
     try {
       await request();
       setState((s) => (s.feed === null ? s : { ...s, feed: change(s.feed) }));
-      setNotice(done);
+      setSaid({ id: post.id, index, inRow: stays, text: done, bad: false });
       if (onChanged !== null) onChanged();
     } catch (err) {
-      setActionError(errorText(err, "We couldn't change that. Please try again."));
+      setSaid({ id: post.id, index, inRow: true, text: errorText(err, "We couldn't change that. Please try again."), bad: true });
       // Removed somewhere else in the meantime: show what is true now.
       if (errorStatus(err) === 404) await load();
     } finally {
@@ -63,29 +66,26 @@ export default function PersonPosts({ gymId, gymName, person, words, readOnly, h
   };
 
   const feed = state.feed;
+  const where = saidPlace(said, (feed?.posts ?? []).map((p) => p.id));
+  const note = (key) => (
+    <li key={key} className="list-none">
+      <SaidHere said={said} />
+    </li>
+  );
   return (
     <section className="flex flex-col gap-3" aria-label={lines.title} data-testid="person-posts">
       {heading ? <h3 className="c-s16 c-w6 c-t1">{lines.title}</h3> : null}
-      {notice !== null ? (
-        <p className="c-s14 c-w6" role="status" style={{ color: 'var(--good)' }}>
-          {notice}
-        </p>
-      ) : null}
-      {actionError !== null ? (
-        <p className="c-s14" role="alert" style={{ color: 'var(--bad)' }}>
-          {actionError}
-        </p>
-      ) : null}
       {state.loading ? <p className="c-s14 c-t2">Loading…</p> : null}
       {state.error !== null ? (
         <p className="c-s14 c-t1" role="alert">
           {state.error}
         </p>
       ) : null}
-      {feed !== null && feed.posts.length === 0 ? <p className="c-s14 c-t2">{lines.empty}</p> : null}
-      {feed !== null && feed.posts.length > 0 ? (
+      {feed !== null && feed.posts.length === 0 && where.at === -1 ? <p className="c-s14 c-t2">{lines.empty}</p> : null}
+      {feed !== null && (feed.posts.length > 0 || where.at !== -1) ? (
         <ul className="flex flex-col gap-3">
-          {feed.posts.map((post) => (
+          {feed.posts.map((post, i) => [
+            where.at === i ? note('said') : null,
             <PostCard
               key={post.id}
               gymId={gymId}
@@ -94,13 +94,15 @@ export default function PersonPosts({ gymId, gymName, person, words, readOnly, h
               words={words}
               readOnly={readOnly}
               busy={busy === post.id}
-              onRemove={(p) => act(p, () => staffPostsService.remove(gymId, p.id), `Post removed. Your ${words.people} no longer see it.`, (shown) => withoutPost(shown, p.id))}
+              said={where.inRow === post.id ? said : null}
+              onRemove={(p) => act(p, () => staffPostsService.remove(gymId, p.id), `Post removed. Your ${words.people} no longer see it.`, (shown) => withoutPost(shown, p.id), false)}
               onStop={(p, stopped) =>
                 act(
                   p,
                   () => staffPostsService.setStopped(gymId, p.authorId, stopped),
                   stopped ? stopBox(p.author.name).done : stopBox(p.author.name).undone,
                   (shown) => withStopped(shown, p.authorId, stopped),
+                  true,
                 )
               }
               onOpen={(p, index) => setViewing({ post: p, index })}
@@ -111,8 +113,9 @@ export default function PersonPosts({ gymId, gymName, person, words, readOnly, h
                 setState((s) => (s.feed === null ? s : { ...s, feed: withStopped(s.feed, userId, stopped) }));
                 onChanged?.();
               }}
-            />
-          ))}
+            />,
+          ])}
+          {where.at !== -1 && where.at >= feed.posts.length ? note('said-end') : null}
         </ul>
       ) : null}
       {feed !== null && feed.next !== null ? (

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { CalendarDays, ImagePlus, MapPin, Pencil, Plus, Users } from 'lucide-react';
+import { CalendarDays, ChevronDown, ImagePlus, MapPin, Pencil, Plus, Users } from 'lucide-react';
 import { eventPosterUrl, staffEventsService } from '../../api/eventsApi';
 import { errorStatus, errorText } from '../../api/orgsApi';
+import { SidePanel } from '../../components/console/ConsoleBoxes';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
 import EventPeople from '../../components/console/EventPeople';
 import TimePick from '../../components/console/TimePick';
+import { intoView } from '../../components/console/intoView';
 import { eventIsOn, eventWhen } from '../../components/gym/eventsView';
 import { DateField, Field, Tick } from './ClassFields';
 import {
@@ -13,6 +15,7 @@ import {
   EVENT_NOTES,
   cancelBox,
   changeHint,
+  dateLeaf,
   dayAfter,
   detailsLine,
   draftOf,
@@ -29,6 +32,8 @@ import {
   withStartDay,
 } from './eventsView';
 import { preparePostPhoto } from './gymPagePhotos';
+import SaidHere from './SaidHere';
+import { saidPlace } from './saidPlace';
 import { useConsoleOrg } from './useConsoleOrg';
 import { orgWords } from './consoleView';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
@@ -36,9 +41,13 @@ import { consoleIsReadOnly, readOnlyNote } from './billingView';
 // The gym's Events, for staff (ROADMAP 19c-i, 19c-ii; spec Part 3 §15.4): add an event with
 // its day, time, place, places and a poster; edit it; cancel or un-cancel it; see who is
 // coming and who is waiting. `posts.manage`'s; the server refuses anyone else whatever this
-// screen shows.
+// screen shows. In the third look (V9a): Add event and Edit open from the right with Save at
+// their foot; a question opens under what was pressed.
 
 const newKey = () => globalThis.crypto.randomUUID();
+
+/** How many events show before View all, coming or past: each is a whole card. */
+const EVENTS_FIRST = 10;
 
 /** A time on the gym's clock, in a field of its own. */
 function TimeField({ label, value, clockFormat, onChange, disabled }) {
@@ -50,9 +59,14 @@ function TimeField({ label, value, clockFormat, onChange, disabled }) {
   );
 }
 
-function EventForm({ gymId, event, today, clockFormat, words, onSaved, onClose }) {
+/** What the form holds, for "is anything changed": a new poster by its picture, never its preview's address. */
+const draftKey = (draft) => JSON.stringify({ ...draft, poster: draft.poster.kind === 'new' ? { kind: 'new', base64: draft.poster.base64 } : draft.poster });
+
+/** Add event, or Edit on one: a panel from the right, its Save and Close always at its foot. */
+function EventPanel({ gymId, event, today, clockFormat, words, onSaved, onClose }) {
   const adding = event === null;
   const [draft, setDraft] = useState(() => (adding ? newEventDraft() : draftOf(event)));
+  const [start] = useState(() => draftKey(adding ? newEventDraft() : draftOf(event)));
   // One key an event: pressed again after a lost reply, the server answers with the event it kept.
   const [eventKey] = useState(newKey);
   const [preparing, setPreparing] = useState(false);
@@ -68,7 +82,6 @@ function EventForm({ gymId, event, today, clockFormat, words, onSaved, onClose }
     setError(null);
   };
   const chars = detailsLine(draft.details);
-  const title = adding ? 'Add an event' : `Edit ${event.name}`;
   const placesNote = placesHint(event);
   const changeNote = changeHint(event);
 
@@ -118,15 +131,28 @@ function EventForm({ gymId, event, today, clockFormat, words, onSaved, onClose }
   const posterSrc =
     draft.poster.kind === 'new' ? draft.poster.preview : draft.poster.kind === 'kept' ? eventPosterUrl({ gymId, eventId: event.id, posterId: draft.poster.id }) : null;
   const busy = saving || preparing;
+  // What the form refuses, or why Save failed, is said at its foot over Save, where it was pressed.
+  const said = problem !== null ? problem.text : error;
 
   return (
-    <section className="c-card p-4 md:p-5 flex flex-col gap-4" aria-label={title} data-testid="event-form">
-      <h2 className="c-h2">{title}</h2>
+    <SidePanel
+      title={adding ? 'Add event' : 'Edit event'}
+      sub={adding ? null : event.name}
+      onClose={onClose}
+      unsaved={draftKey(draft) !== start}
+      saveLabel={adding ? 'Add event' : 'Save changes'}
+      onSave={() => void save()}
+      busy={saving}
+      saveDisabled={preparing}
+      cancelLabel="Close"
+      testId="event-form"
+      foot={said !== null ? <SaidHere said={{ text: said, bad: true }} className="w-full" style={{ order: -1 }} /> : null}
+    >
       <Field label="Event name">
         <input value={draft.name} onChange={(e) => set({ name: e.target.value })} disabled={busy} maxLength={EVENT_LIMITS.name * 2} className="c-input" placeholder="Saturday Open Day" />
       </Field>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <DateField label="Starts on" value={draft.startsOn} min={adding ? today : undefined} max={dayAfter(today, 730)} today={today} onChange={(day) => { setDraft((d) => withStartDay(d, day)); setProblem(null); setError(null); }} disabled={busy} emptyText="Pick a day" />
         <TimeField label="Start time" value={draft.startTime} clockFormat={clockFormat} onChange={(startTime) => set({ startTime })} disabled={busy} />
         <DateField label="Ends on" value={draft.endsOn} min={draft.startsOn === '' ? today : draft.startsOn} max={dayAfter(draft.startsOn === '' ? today : draft.startsOn, EVENT_LIMITS.days)} today={today} onChange={(endsOn) => set({ endsOn })} disabled={busy} emptyText="Pick a day" />
@@ -139,7 +165,7 @@ function EventForm({ gymId, event, today, clockFormat, words, onSaved, onClose }
 
       <div className="c-field">
         <span className="c-label">Places</span>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <input
             value={draft.places}
             onChange={(e) => set({ places: e.target.value })}
@@ -195,32 +221,28 @@ function EventForm({ gymId, event, today, clockFormat, words, onSaved, onClose }
         <span className="c-hint">{`A picture your ${words.people} see with the event. Where a photo was taken is never kept.`}</span>
       </div>
 
-      {problem !== null ? (
-        <p className="c-s14" role="alert" style={{ color: 'var(--bad)' }}>
-          {problem.text}
-        </p>
-      ) : null}
-      {error !== null ? (
-        <p className="c-s14" role="alert" style={{ color: 'var(--bad)' }}>
-          {error}
-        </p>
-      ) : null}
-
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={save} disabled={busy} className="c-btn c-btn-p">
-          {saving ? 'Saving…' : adding ? 'Add event' : 'Save changes'}
-        </button>
-        <button type="button" onClick={onClose} disabled={saving} className="c-btn c-btn-s">
-          Close
-        </button>
+      <div className="flex flex-col gap-2">
+        <p className="c-hint">{`Every one of your ${words.people} in the app sees it straight away. Nobody is emailed.`}</p>
+        {changeNote !== null ? <p className="c-hint">{changeNote}</p> : null}
       </div>
-      <p className="c-hint">{`Every one of your ${words.people} in the app sees it straight away. Nobody is emailed.`}</p>
-      {changeNote !== null ? <p className="c-hint">{changeNote}</p> : null}
-    </section>
+    </SidePanel>
   );
 }
 
-function EventCard({ gymId, event, words, today, past, readAt, readOnly, busy, asking, onEdit, onAsk, onCancel, onUncancel, onRemovePoster, onPeopleChanged }) {
+/** The event's first day as a small calendar leaf beside its name. */
+function DateLeaf({ day }) {
+  const leaf = dateLeaf(day);
+  if (leaf === null) return null;
+  return (
+    <div className="c-ev-date" aria-hidden="true">
+      <span className="c-ev-mon">{leaf.month}</span>
+      <span className="c-ev-day">{leaf.day}</span>
+      <span className="c-ev-wd">{leaf.weekday}</span>
+    </div>
+  );
+}
+
+function EventCard({ gymId, event, words, today, past, readAt, readOnly, busy, asking, said, onEdit, onAsk, onCancel, onUncancel, onRemovePoster, onPeopleChanged }) {
   const on = !past && !event.cancelled && eventIsOn(event, readAt);
   const peopleCount = eventPeopleCount(event);
   const [showPeople, setShowPeople] = useState(false);
@@ -242,80 +264,87 @@ function EventCard({ gymId, event, words, today, past, readAt, readOnly, busy, a
     };
   }, [naming, gymId, event.id]);
   const box = !asking ? null : past ? posterBox(event) : cancelBox(event, words, today, named);
+  const canChange = !past && !readOnly;
+  const canRemovePoster = past && !readOnly && event.poster !== null;
   return (
-    <li className="c-card p-4 md:p-5 flex flex-col gap-3" data-testid="event">
-      <div className="flex flex-col gap-4 md:flex-row">
+    <li className="c-card p-4 md:p-5 flex flex-col gap-4" data-testid="event">
+      <div className="flex flex-col gap-4 sm:flex-row">
+        <div className="flex gap-4 min-w-0 flex-grow">
+          <DateLeaf day={event.startsOn} />
+          <div className="flex flex-col gap-1.5 min-w-0 flex-grow">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="c-s16 c-w6 c-t1 break-words min-w-0" style={event.cancelled ? { textDecoration: 'line-through' } : undefined}>
+                {event.name}
+              </h3>
+              {event.cancelled ? <span className="c-tag c-tag-bad">Cancelled</span> : on ? <span className="c-tag c-tag-good">On now</span> : null}
+            </div>
+            <p className="c-s14 c-t1 flex items-start gap-2">
+              <CalendarDays aria-hidden="true" className="w-4 h-4 mt-0.5 flex-shrink-0 c-t3" />
+              <span className="min-w-0">{eventWhen(event, today)}</span>
+            </p>
+            {event.place !== '' ? (
+              <p className="c-s14 c-t2 flex items-start gap-2">
+                <MapPin aria-hidden="true" className="w-4 h-4 mt-0.5 flex-shrink-0 c-t3" />
+                <span className="break-words min-w-0">{event.place}</span>
+              </p>
+            ) : null}
+            <p className="c-s14 c-t2 flex items-start gap-2">
+              <Users aria-hidden="true" className="w-4 h-4 mt-0.5 flex-shrink-0 c-t3" />
+              <span className="min-w-0">{eventTaken(event, past)}</span>
+            </p>
+            {event.details !== '' ? <p className="c-s14 c-t2 whitespace-pre-wrap break-words mt-1">{event.details}</p> : null}
+          </div>
+        </div>
         {event.poster !== null ? (
           <img
             src={eventPosterUrl({ gymId, eventId: event.id, posterId: event.poster.id })}
             alt={`Poster for ${event.name}`}
             loading="lazy"
-            className="rounded-[10px] object-contain self-start flex-shrink-0"
-            style={{ width: 132, maxHeight: 176, background: 'var(--raise)', opacity: event.cancelled ? 0.5 : 1 }}
+            className="c-ev-poster"
+            style={event.cancelled ? { opacity: 0.5 } : undefined}
           />
         ) : null}
-        <div className="flex flex-col gap-1.5 min-w-0 flex-grow">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="c-s16 c-w6 c-t1 break-words min-w-0" style={event.cancelled ? { textDecoration: 'line-through' } : undefined}>
-              {event.name}
-            </h3>
-            {event.cancelled ? <span className="c-tag c-tag-bad">Cancelled</span> : on ? <span className="c-tag c-tag-good">On now</span> : null}
-          </div>
-          <p className="c-s14 c-t1 flex items-center gap-2">
-            <CalendarDays aria-hidden="true" className="w-4 h-4 flex-shrink-0 c-t3" />
-            {eventWhen(event, today)}
-          </p>
-          {event.place !== '' ? (
-            <p className="c-s14 c-t2 flex items-center gap-2">
-              <MapPin aria-hidden="true" className="w-4 h-4 flex-shrink-0 c-t3" />
-              <span className="break-words min-w-0">{event.place}</span>
-            </p>
-          ) : null}
-          <p className="c-s14 c-t2 flex items-center gap-2">
-            <Users aria-hidden="true" className="w-4 h-4 flex-shrink-0 c-t3" />
-            {eventTaken(event, past)}
-          </p>
-          {event.details !== '' ? <p className="c-s14 c-t2 whitespace-pre-wrap break-words mt-1">{event.details}</p> : null}
-        </div>
       </div>
 
-      {!past && !readOnly && box === null ? (
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => onEdit(event)} disabled={busy} className="c-btn c-btn-s c-btn-sm" aria-label={`Edit ${event.name}`}>
-            <Pencil aria-hidden="true" className="w-4 h-4" />
-            Edit
-          </button>
-          {event.cancelled ? (
+      {box === null && (canChange || canRemovePoster || peopleCount > 0) ? (
+        <div className="flex flex-wrap items-center gap-2 pt-4 border-t" style={{ borderColor: 'var(--line)' }}>
+          {canChange ? (
+            <button type="button" onClick={() => onEdit(event)} disabled={busy} className="c-btn c-btn-s c-btn-sm" aria-label={`Edit ${event.name}`}>
+              <Pencil aria-hidden="true" className="w-4 h-4" />
+              Edit
+            </button>
+          ) : null}
+          {canChange && event.cancelled ? (
             <button type="button" onClick={() => onUncancel(event)} disabled={busy} className="c-btn c-btn-s c-btn-sm" aria-label={`Un-cancel ${event.name}`}>
               {busy ? 'Saving…' : 'Un-cancel'}
             </button>
-          ) : (
-            <button type="button" onClick={() => onAsk(event.id)} disabled={busy} className="c-btn c-btn-quiet c-btn-sm" aria-label={`Cancel ${event.name}`}>
+          ) : null}
+          {peopleCount > 0 ? (
+            <button
+              type="button"
+              onClick={() => setShowPeople((v) => !v)}
+              aria-expanded={showPeople}
+              className="c-btn c-btn-s c-btn-sm"
+              aria-label={`${showPeople ? 'Hide' : 'View'} who's coming to ${event.name}`}
+            >
+              {showPeople ? "Hide who's coming" : `View who's coming (${peopleCount.toLocaleString('en-GB')})`}
+            </button>
+          ) : null}
+          {canChange && !event.cancelled ? (
+            <button type="button" onClick={() => onAsk(event.id)} disabled={busy} className="c-btn c-btn-quiet c-btn-sm sm:ml-auto" aria-label={`Cancel ${event.name}`}>
               Cancel event
             </button>
-          )}
-        </div>
-      ) : null}
-
-      {peopleCount > 0 && box === null ? (
-        <button type="button" onClick={() => setShowPeople((v) => !v)} aria-expanded={showPeople} className="c-btn c-btn-s c-btn-sm self-start" aria-label={`${showPeople ? 'Hide' : 'See'} who's coming to ${event.name}`}>
-          {showPeople ? "Hide who's coming" : `See who's coming (${peopleCount.toLocaleString('en-GB')})`}
-        </button>
-      ) : null}
-      {showPeople && peopleCount > 0 && box === null ? (
-        <EventPeople gymId={gymId} event={event} canRemove={!past && !readOnly} onChanged={onPeopleChanged} />
-      ) : null}
-
-      {past && !readOnly && event.poster !== null && box === null ? (
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => onAsk(event.id)} disabled={busy} className="c-btn c-btn-quiet c-btn-sm" aria-label={`Remove the poster from ${event.name}`}>
-            Remove poster
-          </button>
+          ) : null}
+          {canRemovePoster ? (
+            <button type="button" onClick={() => onAsk(event.id)} disabled={busy} className="c-btn c-btn-quiet c-btn-sm sm:ml-auto" aria-label={`Remove the poster from ${event.name}`}>
+              Remove poster
+            </button>
+          ) : null}
         </div>
       ) : null}
 
       {box !== null ? (
-        <div className="c-callout flex-col" role="group" aria-label={box.title}>
+        <div className="c-callout c-com-ask flex-col" role="group" aria-label={box.title} ref={intoView}>
           <p className="c-s15 c-w6 c-t1">{box.title}</p>
           {box.lines.map((line) => (
             <p key={line} className="c-s14 c-t1">
@@ -332,7 +361,42 @@ function EventCard({ gymId, event, words, today, past, readAt, readOnly, busy, a
           </div>
         </div>
       ) : null}
+
+      <SaidHere said={said} />
+
+      {showPeople && peopleCount > 0 && box === null ? (
+        <EventPeople gymId={gymId} event={event} canRemove={!past && !readOnly} onChanged={onPeopleChanged} />
+      ) : null}
     </li>
+  );
+}
+
+/** A list of events, the first few until View all. `said`: what the last press did, on one of them or at the
+ *  place of one that has gone. */
+function EventList({ events, said, cardProps, label }) {
+  const [all, setAll] = useState(false);
+  const where = saidPlace(said, events.map((e) => e.id));
+  const rows = all ? events : events.slice(0, Math.max(EVENTS_FIRST, where.at + 1));
+  const note = (key) => (
+    <li key={key} className="list-none">
+      <SaidHere said={said} />
+    </li>
+  );
+  return (
+    <>
+      <ul className="flex flex-col gap-3">
+        {rows.map((event, i) => [
+          where.at === i ? note('said') : null,
+          <EventCard key={event.id} event={event} said={where.inRow === event.id ? said : null} {...cardProps(event)} />,
+        ])}
+        {where.at !== -1 && where.at >= rows.length ? note('said-end') : null}
+      </ul>
+      {!all && events.length > rows.length ? (
+        <button type="button" onClick={() => setAll(true)} className="c-btn c-btn-s self-start">
+          {`View all ${events.length.toLocaleString('en-GB')} ${label}`}
+        </button>
+      ) : null}
+    </>
   );
 }
 
@@ -345,12 +409,13 @@ export default function Events() {
 
   // `readAt`: when the list was read, which is the moment "On now" is true of.
   const [state, setState] = useState({ loading: true, error: null, refused: false, list: null, readAt: 0 });
-  /** The form that is open: `{ id }`, the event's id or null for a new one; null when none is. */
+  /** The panel that is open: `{ id }`, the event's id or null for a new one; null when none is. */
   const [form, setForm] = useState(null);
   const [busy, setBusy] = useState(null);
   const [asking, setAsking] = useState(null);
-  const [notice, setNotice] = useState(null);
-  const [actionError, setActionError] = useState(null);
+  /** What the last press did, said where it was pressed: `{ list, id, index, inRow, text, bad }`, `list` 'top'
+   *  (Add event), 'coming' or 'past'. */
+  const [said, setSaid] = useState(null);
   const [showPast, setShowPast] = useState(false);
 
   const load = useCallback(() => {
@@ -378,18 +443,21 @@ export default function Events() {
     return () => document.removeEventListener('visibilitychange', shown);
   }, [load]);
 
+  /** Where one event is in its list now, for the sentence said at its place should it go. */
+  const placeOf = (listName, id) => (state.list?.[listName] ?? []).findIndex((e) => e.id === id);
+
   const setCancelled = async (event, cancelled) => {
+    const index = placeOf('coming', event.id);
     setBusy(event.id);
-    setNotice(null);
-    setActionError(null);
+    setSaid(null);
     try {
       await staffEventsService.setCancelled(gymId, event.id, cancelled);
       setAsking(null);
-      setNotice(cancelled ? EVENT_NOTES.cancelled(words) : EVENT_NOTES.uncancelled(words));
+      setSaid({ list: 'coming', id: event.id, index, inRow: true, text: cancelled ? EVENT_NOTES.cancelled(words) : EVENT_NOTES.uncancelled(words), bad: false });
       await load();
     } catch (err) {
       setAsking(null);
-      setActionError(errorText(err, "We couldn't change that. Please try again."));
+      setSaid({ list: 'coming', id: event.id, index, inRow: true, text: errorText(err, "We couldn't change that. Please try again."), bad: true });
       // Ended or changed somewhere else in the meantime: show what is true now.
       if (errorStatus(err) === 404 || errorStatus(err) === 409) await load();
     } finally {
@@ -398,14 +466,14 @@ export default function Events() {
   };
 
   const removePoster = async (event) => {
+    const index = placeOf('past', event.id);
     setBusy(event.id);
-    setNotice(null);
-    setActionError(null);
+    setSaid(null);
     try {
       await staffEventsService.change(gymId, event.id, { ...fieldsOf(draftOf(event), false), poster: null });
-      setNotice(EVENT_NOTES.posterRemoved);
+      setSaid({ list: 'past', id: event.id, index, inRow: true, text: EVENT_NOTES.posterRemoved, bad: false });
     } catch (err) {
-      setActionError(errorText(err, "We couldn't change that. Please try again."));
+      setSaid({ list: 'past', id: event.id, index, inRow: true, text: errorText(err, "We couldn't change that. Please try again."), bad: true });
     } finally {
       setAsking(null);
       await load();
@@ -441,40 +509,43 @@ export default function Events() {
   }
 
   const list = state.list;
-  // An event that has gone from the coming list (it ended) takes its open form with it.
-  const formOpen = form !== null && list !== null && (form.id === null || list.coming.some((e) => e.id === form.id));
+  // An event that has gone from the coming list (it ended) takes its open panel with it.
+  const editing = form !== null && form.id !== null && list !== null ? (list.coming.find((e) => e.id === form.id) ?? null) : null;
+  const formOpen = form !== null && list !== null && (form.id === null || editing !== null);
   const open = (event) => {
-    setNotice(null);
-    setActionError(null);
+    setSaid(null);
     setAsking(null);
     setForm({ id: event === null ? null : event.id });
   };
-  const formFor = (event) =>
-    formOpen && form.id === (event === null ? null : event.id) ? (
-      <EventForm
-        key={event === null ? 'new' : event.id}
-        gymId={gymId}
-        event={event}
-        today={list.today}
-        clockFormat={org.clockFormat}
-        words={words}
-        onClose={() => setForm(null)}
-        onSaved={(saved, added) => {
-          setForm(null);
-          setNotice(added ? EVENT_NOTES.added(words) : EVENT_NOTES.saved(words));
-          load();
-        }}
-      />
-    ) : null;
+  const saidIn = (name) => (said !== null && said.list === name ? said : null);
+  const cardProps = (past) => (event) => ({
+    gymId,
+    words,
+    today: list.today,
+    past,
+    readAt: state.readAt,
+    readOnly,
+    busy: busy === event.id,
+    asking: asking === event.id,
+    onEdit: open,
+    onAsk: (id) => {
+      setSaid(null);
+      setAsking(id);
+    },
+    onCancel: (e) => setCancelled(e, true),
+    onUncancel: (e) => setCancelled(e, false),
+    onRemovePoster: removePoster,
+    onPeopleChanged: load,
+  });
 
   return (
-    <div className="c-page">
+    <div className="c-page c-com">
       <header className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between min-w-0">
         <div className="flex flex-col gap-1.5 min-w-0">
           <h1 className="c-h1">Events</h1>
           <p className="c-sub">{`What's coming up at ${org.name}, shown to your ${words.people} in their app`}</p>
         </div>
-        {!readOnly && !state.refused && list !== null && !formOpen ? (
+        {!readOnly && !state.refused && list !== null ? (
           <button type="button" onClick={() => open(null)} className="c-btn c-btn-p self-start md:self-auto">
             <Plus aria-hidden="true" className="w-[18px] h-[18px]" />
             Add event
@@ -494,92 +565,66 @@ export default function Events() {
         </section>
       ) : (
         <>
-          {formFor(null)}
-
-          {notice !== null ? (
-            <p className="c-s14 c-w6" role="status" style={{ color: 'var(--good)' }}>
-              {notice}
-            </p>
-          ) : null}
-          {actionError !== null ? (
-            <p className="c-s14" role="alert" style={{ color: 'var(--bad)' }}>
-              {actionError}
-            </p>
-          ) : null}
+          <SaidHere said={saidIn('top')} />
 
           {state.loading ? <ConsoleLoading label="Loading your events…" newLook /> : null}
           {!state.loading && list === null ? <ConsoleFailed message={state.error} onRetry={load} newLook /> : null}
 
-          {list !== null && list.coming.length === 0 && !formOpen ? (
+          {list !== null && list.coming.length === 0 && saidIn('coming') === null ? (
             <section className="c-card p-5 md:p-6">
               <p className="c-s15 c-t2">{readOnly ? 'No events coming up.' : 'No events coming up. Add your first one with Add event.'}</p>
             </section>
           ) : null}
 
-          {list !== null && list.coming.length > 0 ? (
+          {list !== null && (list.coming.length > 0 || saidIn('coming') !== null) ? (
             <section className="flex flex-col gap-3" aria-label="Coming events">
               <h2 className="c-s15 c-w6 c-t1">{`Coming events (${list.coming.length})`}</h2>
-              <ul className="flex flex-col gap-3">
-                {list.coming.map((event) =>
-                  formOpen && form.id === event.id ? (
-                    <li key={event.id}>{formFor(event)}</li>
-                  ) : (
-                    <EventCard
-                      key={event.id}
-                      gymId={gymId}
-                      event={event}
-                      words={words}
-                      today={list.today}
-                      past={false}
-                      readAt={state.readAt}
-                      readOnly={readOnly}
-                      busy={busy === event.id}
-                      asking={asking === event.id}
-                      onEdit={open}
-                      onAsk={setAsking}
-                      onCancel={(e) => setCancelled(e, true)}
-                      onUncancel={(e) => setCancelled(e, false)}
-                      onPeopleChanged={load}
-                    />
-                  ),
-                )}
-              </ul>
+              <EventList events={list.coming} said={saidIn('coming')} cardProps={cardProps(false)} label="coming events" />
             </section>
           ) : null}
 
           {list !== null && list.pastTotal > 0 ? (
-            <section className="flex flex-col gap-3" aria-label="Past events">
-              <button type="button" onClick={() => setShowPast((v) => !v)} aria-expanded={showPast} className="c-btn c-btn-s c-btn-sm self-start">
-                {showPast ? 'Hide past events' : pastTitle(list)}
+            <section className="c-card flex flex-col" aria-label="Past events">
+              <button
+                type="button"
+                onClick={() => setShowPast((v) => !v)}
+                aria-expanded={showPast}
+                className="flex items-center justify-between gap-3 w-full text-left px-4 md:px-5 min-h-[56px] c-s15 c-w6 c-t1"
+              >
+                <span className="min-w-0">{showPast ? 'Hide past events' : pastTitle(list)}</span>
+                <ChevronDown aria-hidden="true" className="w-5 h-5 flex-shrink-0 c-t2" style={showPast ? { transform: 'rotate(180deg)' } : undefined} />
               </button>
               {showPast ? (
-                <>
-                  <p className="c-s13 c-t2">{`Events that have ended. Your ${words.people} no longer see them, and they can't be changed.`}</p>
-                  <ul className="flex flex-col gap-3">
-                    {list.past.map((event) => (
-                      <EventCard
-                        key={event.id}
-                        gymId={gymId}
-                        event={event}
-                        words={words}
-                        today={list.today}
-                        past
-                        readAt={state.readAt}
-                        readOnly={readOnly}
-                        busy={busy === event.id}
-                        asking={asking === event.id}
-                        onAsk={setAsking}
-                        onRemovePoster={removePoster}
-                        onPeopleChanged={load}
-                      />
-                    ))}
-                  </ul>
-                </>
+                <div className="flex flex-col gap-3 px-4 md:px-5 pb-4 md:pb-5">
+                  <p className="c-s14 c-t2">{`Events that have ended. Your ${words.people} no longer see them, and they can't be changed.`}</p>
+                  {list.pastTotal > list.past.length ? (
+                    <p className="c-s14 c-t2">{`Showing the newest ${list.past.length.toLocaleString('en-GB')} of ${list.pastTotal.toLocaleString('en-GB')}. Older events can't be shown here yet.`}</p>
+                  ) : null}
+                  <EventList events={list.past} said={saidIn('past')} cardProps={cardProps(true)} label="past events" />
+                </div>
               ) : null}
             </section>
           ) : null}
         </>
       )}
+
+      {formOpen ? (
+        <EventPanel
+          key={form.id ?? 'new'}
+          gymId={gymId}
+          event={editing}
+          today={list.today}
+          clockFormat={org.clockFormat}
+          words={words}
+          onClose={() => setForm(null)}
+          onSaved={(saved, added) => {
+            setForm(null);
+            if (added) setSaid({ list: 'top', id: null, index: -1, inRow: true, text: EVENT_NOTES.added(words), bad: false });
+            else setSaid({ list: 'coming', id: saved.id, index: placeOf('coming', saved.id), inRow: true, text: EVENT_NOTES.saved(words), bad: false });
+            load();
+          }}
+        />
+      ) : null}
     </div>
   );
 }
