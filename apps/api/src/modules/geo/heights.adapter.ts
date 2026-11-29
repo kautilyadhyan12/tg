@@ -25,8 +25,8 @@
 // An account is free and a gym's member is not (a gym lets them in), so the hour's new squares are counted apart for
 // the two (the two extra passes over running, security M1: five free accounts used up every gym's hour, and 34 filled
 // the disk for good): people in no gym share HEIGHT_NEW_SQUARES_AN_HOUR_NO_GYM of their own and never touch the gyms'
-// HEIGHT_NEW_SQUARES_AN_HOUR. With the disk full, a gym member's new square takes the place of the square read longest
-// ago (none read in the last hour); anybody else's waits.
+// HEIGHT_NEW_SQUARES_AN_HOUR. With the disk full, a gym member's new square takes the place of the square a gym member
+// read longest ago (none read in the last hour); anybody else's waits, and their reads keep no square's place.
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { mkdir, open, readFile, readdir, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
@@ -244,12 +244,18 @@ function squareStore<T>(deps: Omit<HeightMapDeps, "copernicus" | "mapzen">, kind
   }
 
   /** The square kept, or null when it could not be had now (tried again HEIGHT_RETRY_AFTER_MS after a failure). */
+  /** The square for a run from `pool`. Only a gym member's read marks it read (the security re-check, M1: a free
+   *  account reading every kept square once an hour left no room for any gym member's run in a new place). */
   function square(name: string, pool: SharePool): Promise<T | null> {
+    return found(name, pool).then((got) => {
+      if (got !== null && pool === "gym") readNow(name);
+      return got;
+    });
+  }
+
+  function found(name: string, pool: SharePool): Promise<T | null> {
     const had = known.get(name);
-    if (had !== undefined) {
-      readNow(name);
-      return Promise.resolve(had);
-    }
+    if (had !== undefined) return Promise.resolve(had);
     const already = going.get(name);
     if (already !== undefined) return already;
     const job = (async (): Promise<T | null> => {
@@ -273,7 +279,6 @@ function squareStore<T>(deps: Omit<HeightMapDeps, "copernicus" | "mapzen">, kind
         if (got !== null) {
           failedAt.delete(name);
           known.set(name, got);
-          readNow(name);
         }
         going.delete(name);
         return got;

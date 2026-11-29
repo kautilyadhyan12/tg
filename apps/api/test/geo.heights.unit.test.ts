@@ -407,6 +407,28 @@ describe("no request can fill the server's memory or disk (round one of 37b-ii, 
     expect(keptNow()).toEqual([...markers(2), ...markers(4)].map((f) => f.slice(dir.length + 1)).sort());
   });
 
+  // The security re-check, M1: a free account reading every kept square once an hour kept them all marked read, so no
+  // gym member's run in a new place ever had room again. Only a gym member's read keeps a square's place.
+  it("a read by somebody in no gym keeps no square's place: a gym member's new square still makes room", async () => {
+    const calls: Call[] = [];
+    const { served, places } = squaresAlong(3);
+    const { log, said } = keptLog();
+    const dir = newDir();
+    const [a, b, c] = places.map((pl): [number, number][] => [pl]);
+    expect(await mapOn(dir, fakeFetch(served, calls), { mostKept: 2, log }).heightsAt([...(a ?? []), ...(b ?? [])], 30_000, RAVI)).toEqual([30, 30]);
+    await new Promise((ok) => setTimeout(ok, 50));
+    for (const [k, hours] of [[0, 3], [1, 2]] as const) {
+      const at = new Date(Date.now() - hours * 3_600_000);
+      for (const f of [join(dir, `${copName(26, 86 + k)}.json`), join(dir, `${mapzenTileName(26.5, 86.5 + k)}.hgt`)]) utimesSync(f, at, at);
+    }
+    // A new server on the same disk; a free account reads both kept squares, then a gym member's run is in a new place.
+    const later = mapOn(dir, fakeFetch(served, calls), { mostKept: 2, log });
+    expect(await later.heightsAt([...(a ?? []), ...(b ?? [])], 5000, FREE)).toEqual([30, 30]);
+    await new Promise((ok) => setTimeout(ok, 50));
+    expect(await later.heightsAt(c ?? [], 30_000, RAVI)).toEqual([30]);
+    expect(said).toContainEqual(expect.objectContaining({ event: "geo.heights_square_dropped", map: "copernicus", tile: copName(26, 86) }));
+  });
+
   it("a square tried again after a failure does not use up a new square's turn in the hour", async () => {
     let now = 7_000_000;
     const calls: Call[] = [];
