@@ -53,6 +53,9 @@ export default function AgreementBookingsPart({ gymId, readOnly, membersTo, vers
     };
   }, [fetchChoice, version]);
 
+  // Inside Settings, a choice here not saved marks Membership agreements Not saved (V11-a).
+  useSettingsUnsaved('bookings', data !== null && draft !== null && draft !== data.rule);
+
   if (loadError !== null) {
     return (
       <p className="text-sm m-0" style={softStyle} role="alert">
@@ -60,9 +63,6 @@ export default function AgreementBookingsPart({ gymId, readOnly, membersTo, vers
       </p>
     );
   }
-  // Inside Settings, a choice here not saved marks Membership agreements Not saved (V11-a).
-  useSettingsUnsaved('bookings', data !== null && draft !== null && draft !== data.rule);
-
   if (data === null || draft === null) return null;
 
   const changed = draft !== data.rule;

@@ -20,7 +20,7 @@ const answer = (contactPhone, contactEmail) => ({ data: { org: ORG, contactPhone
 let told = [];
 const draw = (org = ORG, props = {}) =>
   render(
-    <SettingsSectionContext.Provider value={{ id: 'member-contact', report: (_id, state) => told.push(state) }}>
+    <SettingsSectionContext.Provider value={{ id: 'member-contact', report: (_id, _part, state) => told.push(state) }}>
       <MemberContactPanel org={org} readOnly={false} {...props} />
     </SettingsSectionContext.Provider>,
   );
