@@ -1,6 +1,6 @@
 import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { Button } from "../../look/Button";
-import { CAMERA_OFF } from "../../look/cameraWords";
+import { CAMERA_OFF, CAMERA_PRIVACY } from "../../look/cameraWords";
 import { colours, sizes } from "../../look/colours";
 import { Icon } from "../../look/Icon";
 import { PictureTop } from "../../look/PictureTop";
@@ -12,7 +12,7 @@ import { Txt } from "../../look/Txt";
 // one button that opens them.
 
 export const FIRST_TITLE = "Count with the camera";
-export const FIRST_LINE = "The video stays on your phone. It is never saved or sent.";
+export const FIRST_LINE = CAMERA_PRIVACY;
 
 export function CameraFirst({ off, onTurnOn, onByHand, onBack }: { off: boolean; onTurnOn: () => void; onByHand: () => void; onBack: () => void }) {
   return (

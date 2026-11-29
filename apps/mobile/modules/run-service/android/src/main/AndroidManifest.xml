@@ -1,0 +1,19 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- An indoor run goes on with the screen locked (37q-ii-b): a service Android keeps running, with its notification, as
+       an outdoor run's location service is (expo-location). Android 14 and later name what such a service is for:
+       "health", a fitness tracker's. -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+  <!-- Android lets a "health" service start only for an app that holds Physical activity or declares this one, which asks
+       the person nothing: a run started without steps (Physical activity refused) keeps its clock, its voice and its heart
+       rate with the screen locked too. Nothing here reads a sensor faster than Android's usual rates. -->
+  <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
+  <!-- The phone kept working with the screen off (never the screen itself) from Go to Finish. -->
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <application>
+    <service
+      android:name="expo.modules.runservice.RunService"
+      android:exported="false"
+      android:foregroundServiceType="health" />
+  </application>
+</manifest>

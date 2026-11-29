@@ -116,6 +116,9 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
   const [problem, setProblem] = useState<StartProblem | null>(null);
   // Back from the phone's battery settings with the limit lifted (37l): said where the box was, until the next Start.
   const [batteryOn, setBatteryOn] = useState(false);
+  // Start without steps pressed for this Start (37q-ii-a): kept through the battery box's Start anyway (37q-ii-b), so the
+  // person is not asked for Physical activity again.
+  const [noSteps, setNoSteps] = useState(false);
   // Start, or Start today's run (37d-ii): what stood in the way is said under the button that was
   // pressed. The plan box's is said under the box, and the page is moved to show it; START's, and
   // Today's run beside it, at the page's end above them.
@@ -202,6 +205,7 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
     setBatteryOn(false);
     setFrom(guide);
     setPressedBox(inBox);
+    setNoSteps(withoutSteps);
     const said = await layer.start(autoPause, guide, anyway, withoutSteps);
     setProblem(said);
     setAsked((n) => n + 1);
@@ -211,8 +215,8 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
       <StartProblemBox
         problem={said}
         onAgain={() => void start(from, pressedBox)}
-        onAnyway={() => void start(from, pressedBox, true)}
-        onWithoutSteps={() => void start(from, pressedBox, true, true)}
+        onAnyway={() => void start(from, pressedBox, true, noSteps)}
+        onWithoutSteps={() => void start(from, pressedBox, false, true)}
       />
     ) : batteryOn ? (
       <View style={styles.problem}>

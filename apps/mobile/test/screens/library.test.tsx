@@ -135,6 +135,9 @@ beforeEach(() => {
   // The phone's files outlive a test in the stand-in: each test starts on a phone that never opened the Library.
   for (const one of Paths.document.list()) if (one.name.startsWith("library-") || one.name.startsWith("figure-") || one.name.startsWith("my-workout-") || one.name.startsWith("workout") || one.name.startsWith("saved-")) one.delete();
   forgetStores();
+  // A phone without the camera's module, as 64a's workouts were built: every set by hand. The camera in a workout is
+  // workoutCamera.test.tsx's (64b-ii).
+  jest.requireMock<{ poseCamera: { missing: boolean } }>("../../src/camera/poseCameraNative").poseCamera.missing = true;
 });
 
 describe("62a: each exercise's own picture", () => {
@@ -661,13 +664,16 @@ describe("Filters and Find by muscle (63b)", () => {
   };
 
   it("each choice says how many it shows, and Show opens exactly that many: the worst thing is a false count", async () => {
+    // A phone with the camera: the squat's form is checked by it.
+    jest.requireMock<{ poseCamera: { missing: boolean } }>("../../src/camera/poseCameraNative").poseCamera.missing = false;
     await openLibrary(libraryServer({ gender: "male" }).ask);
     await openFilters();
     expect(screen.getByRole("checkbox", { name: "Beginner, 1 exercise" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "Intermediate, 2 exercises" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "No equipment, 2 exercises" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "Barbell, 1 exercise" })).toBeTruthy();
-    expect(screen.getByRole("checkbox", { name: "Manual tracking, 3 exercises" })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Live form check, 1 exercise" })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Manual tracking, 2 exercises" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "Strength, 3 exercises" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Show 3 exercises" })).toBeTruthy();
 
@@ -832,14 +838,23 @@ describe("Filters and Find by muscle (63b)", () => {
 });
 
 describe("an exercise's page", () => {
+  it("on a phone without the camera, the Squat is counted by hand on its page and in the filter, as its workout will be (64b-ii round one)", async () => {
+    await openLibrary(libraryServer().ask);
+    await openExercise(/^Squat,/);
+    expect(await screen.findByText("Manual tracking")).toBeTruthy();
+    expect(screen.queryByText("Live form check")).toBeNull();
+  });
+
   it("Muscles names its three rows from its file; Instructions swipe; Mistakes pairs each fault with its fix; Sources open from ⓘ", async () => {
+    jest.requireMock<{ poseCamera: { missing: boolean } }>("../../src/camera/poseCameraNative").poseCamera.missing = false;
     await openLibrary(libraryServer().ask);
     await openExercise(/^Squat,/);
     expect(await screen.findByText("Quadriceps (rectus femoris, vastus lateralis, vastus medialis) · Glutes (gluteus maximus)")).toBeTruthy();
     expect(screen.getByText("Hamstrings (biceps femoris, semitendinosus and semimembranosus) · Adductors · Adductor magnus")).toBeTruthy();
     expect(screen.getByText("Glutes (gluteus medius) · Abs (rectus abdominis) · Transverse abdominis · Obliques · Lower back (erector spinae)")).toBeTruthy();
     for (const row of ["Primary", "Secondary", "Stabilisers"]) expect(screen.getByText(row)).toBeTruthy();
-    expect(screen.getByText("Manual tracking")).toBeTruthy();
+    // The workout's own word for what the camera does for it (64b-ii).
+    expect(screen.getByText("Live form check")).toBeTruthy();
     expect(screen.getByLabelText("To start, 3 sets of 12 reps")).toBeTruthy();
     expect(screen.getByLabelText("No equipment")).toBeTruthy();
 
@@ -2089,6 +2104,8 @@ describe("heart rate and sounds in a workout (64a-vi)", () => {
     const granted = { granted: true, canAskAgain: true, status: "granted", expires: "never" };
     camera.permission = granted;
     camera.afterAsk = granted;
+    // A phone with the camera's module: Try the camera is there.
+    jest.requireMock<{ poseCamera: { missing: boolean } }>("../../src/camera/poseCameraNative").poseCamera.missing = false;
     remove(`camera-told-${RAVI.id}.json`);
     await openLibrary(saving().ask);
     // The camera: Sound off.
