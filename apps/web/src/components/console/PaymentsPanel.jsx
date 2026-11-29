@@ -390,7 +390,7 @@ export default function PaymentsPanel({ org, readOnly, startOpen = false, outcom
   }
 
   return (
-    <ConsoleSection title="Payments" summary={paymentsSummary(data)} forceOpen={loadError !== null || outcome !== null} defaultOpen={startOpen}>
+    <ConsoleSection title="Payments" summary={paymentsSummary(data)} forceOpen={loadError !== null || outcome !== null} attention={loadError !== null} defaultOpen={startOpen}>
       {readOnly && owner && (square === null || square.state !== 'connected') ? (
         <p className="text-xs mb-3" style={hintStyle}>
           {readOnlyNote(org.orgType)}

@@ -12,15 +12,26 @@ vi.mock('../../api/orgsApi', () => ({
 vi.mock('./consoleOrgs', () => ({ refreshConsoleOrgsAfterChange: refresh }));
 
 const MemberContactPanel = (await import('../../components/console/MemberContactPanel')).default;
+const { SettingsSectionContext } = await import('../../components/console/settingsSectionState');
 
 const ORG = { id: 'g1', slug: 'iron-house', name: 'Iron House', orgType: 'gym', contactPhone: null, contactEmail: null, billingMobile: '+919876543210' };
 const answer = (contactPhone, contactEmail) => ({ data: { org: ORG, contactPhone, contactEmail } });
-const draw = (org = ORG, props = {}) => render(<MemberContactPanel org={org} readOnly={false} startOpen {...props} />);
+// Inside Settings, as staff see it: what the section tells the side list is kept here.
+let told = [];
+const draw = (org = ORG, props = {}) =>
+  render(
+    <SettingsSectionContext.Provider value={{ id: 'member-contact', report: (_id, state) => told.push(state) }}>
+      <MemberContactPanel org={org} readOnly={false} {...props} />
+    </SettingsSectionContext.Provider>,
+  );
+/** The section's line in the side list, as last told. */
+const sideLine = () => told.at(-1)?.line;
 const phone = () => screen.getByLabelText('Phone number');
 const email = () => screen.getByLabelText('Email address');
 const save = () => screen.getByRole('button', { name: 'Save changes' });
 
 beforeEach(() => {
+  told = [];
   updateOrg.mockReset();
   refresh.mockReset();
 });
@@ -30,7 +41,7 @@ describe('How members reach you', () => {
   it('opens empty for a gym that added neither, says who will see them, and shows no number the gym did not type here', () => {
     draw();
     expect(screen.getByText('How members reach you')).toBeTruthy();
-    expect(screen.getByText('Not added yet. Your members have no phone number or email for you in the app.')).toBeTruthy();
+    expect(sideLine()).toBe('Not added yet. Your members have no phone number or email for you in the app.');
     expect(screen.getByText(/Your members see these in the app: in their Inbox, under "Contact the gym"\./)).toBeTruthy();
     expect([phone().value, email().value]).toEqual(['', '']);
     expect(document.body.textContent).not.toContain('9876543210');
@@ -47,7 +58,7 @@ describe('How members reach you', () => {
     expect(updateOrg).toHaveBeenCalledTimes(1);
     expect(updateOrg).toHaveBeenCalledWith('g1', { contactPhone: '(212)  555-0123', contactEmail: 'desk@ironhouse.com' });
     expect([phone().value, email().value]).toEqual(['(212) 555-0123', 'desk@ironhouse.com']);
-    expect(screen.getByText('(212) 555-0123 · desk@ironhouse.com')).toBeTruthy();
+    await waitFor(() => expect(sideLine()).toBe('(212) 555-0123 · desk@ironhouse.com'));
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(save().disabled).toBe(true);
   });
@@ -117,10 +128,10 @@ describe('How members reach you', () => {
 
   it('follows the gym when the console reads it again, and keeps what somebody is part-way through typing', async () => {
     const { rerender } = draw();
-    rerender(<MemberContactPanel org={{ ...ORG, contactPhone: '020 7946 0958' }} readOnly={false} startOpen />);
+    rerender(<MemberContactPanel org={{ ...ORG, contactPhone: '020 7946 0958' }} readOnly={false} />);
     await waitFor(() => expect(phone().value).toBe('020 7946 0958'));
     fireEvent.change(email(), { target: { value: 'desk@iron' } });
-    rerender(<MemberContactPanel org={{ ...ORG, contactPhone: '020 7946 0959' }} readOnly={false} startOpen />);
+    rerender(<MemberContactPanel org={{ ...ORG, contactPhone: '020 7946 0959' }} readOnly={false} />);
     expect(email().value).toBe('desk@iron');
     expect(phone().value).toBe('020 7946 0958');
   });

@@ -339,6 +339,7 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     '.c-flame-head': 12, // a weekday's initial over the flames on the Leaderboard
     '.c-ov-val': 12, // the number over each week's bar on Overview
     '.c-ev-mon': 12, // an event's month in small capitals on its calendar leaf
+    '.c-set-grp-t': 12, // a group's name in small capitals in Settings' side list
   };
   it('every font size in the stylesheet is 14 px or more, but the named few', () => {
     const under = [];
@@ -486,6 +487,13 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     '../../pages/console/ReportCharts.jsx',
     '../../pages/console/ReportAttendanceCharts.jsx',
     '../../pages/console/PaymentsDownload.jsx',
+    // V11-a: Settings, its side list, Gym details, When we're open and How members reach you.
+    '../../pages/console/Settings.jsx',
+    './SettingsSection.jsx',
+    './settingsSectionState.js',
+    './GymDetailsPanel.jsx',
+    './OpeningHoursPanel.jsx',
+    './MemberContactPanel.jsx',
   ];
   // V3a-ii: a member's page opened from Invite to app dims the box in the middle under it too.
   it("a cover drawn after a box in the middle is over that box, and a panel after it is over the cover", () => {

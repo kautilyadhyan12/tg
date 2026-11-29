@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react';
 import { GYM_POSTAL_ADDRESS_MAX_CHARS, orgWords } from '@app/shared';
 import { Loader2 } from 'lucide-react';
 import Select from '../common/Select';
-import { ConsoleFailed, ConsoleSection } from './ConsoleStates';
+import { ConsoleFailed } from './ConsoleStates';
+import { SettingsCard } from './SettingsSection';
+import { useSettingsState } from './settingsSectionState';
 import { closedCountryLine, countryOptions, detectTimezone, viewerPrivileges } from '../../pages/console/consoleView';
 import {
   canManageOrg,
@@ -15,6 +17,7 @@ import {
 import { canManageBilling, readOnlyNote } from '../../pages/console/billingView';
 import { refreshConsoleOrgsAfterChange } from '../../pages/console/consoleOrgs';
 import { SETTINGS_SECTION } from '../../pages/console/consolePlaces';
+import { detailsLine } from '../../pages/console/settingsView';
 import { orgService, errorText } from '../../api/orgsApi';
 
 // A GYM CAN FINALLY FIX ITS OWN DETAILS — the web half of `PATCH /v1/orgs/:gymId`.
@@ -37,31 +40,19 @@ import { orgService, errorText } from '../../api/orgsApi';
 // for the job title (:16095's Critical/High, where the console gated on the role
 // name while the server gated on the tick).
 
-const inputStyle = {
-  background: '#0A0908',
-  border: '1px solid rgba(255,255,255,0.10)',
-  color: '#fff',
-};
-
 function Field({ label, hint, id, children }) {
   return (
     // `id`: a button on another page opens Settings at this box (23d).
-    <label className="block" id={id} style={id === undefined ? undefined : { scrollMarginTop: 16 }}>
-      <span className="text-sm font-medium" style={{ color: 'rgba(255,255,255,0.75)' }}>
-        {label}
-      </span>
-      {hint ? (
-        <span className="block text-xs mt-0.5" style={{ color: 'rgba(255,255,255,0.35)' }}>
-          {hint}
-        </span>
-      ) : null}
-      <div className="mt-2">{children}</div>
+    <label className="c-field" id={id} style={id === undefined ? undefined : { scrollMarginTop: 16 }}>
+      <span className="c-label">{label}</span>
+      {children}
+      {hint ? <span className="c-hint">{hint}</span> : null}
     </label>
   );
 }
 
-// `startOpen`: the page was opened by a link to this section, or to a box inside it.
-export default function GymDetailsPanel({ org, privileges, readOnly = false, startOpen = false }) {
+// Settings shows one section at a time, always open, so it takes no `startOpen`.
+export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
   const allowed = canManageOrg(privileges);
   // The words this panel speaks (roadmap 2b) — a studio owner edits a
   // studio's details, not a gym's.
@@ -154,6 +145,9 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false, sta
     () => timezoneChoices(detected, draft.timezone, org?.timezone),
     [detected, draft.timezone, org?.timezone],
   );
+
+  // The side list's line is what the gym holds; Not saved while the boxes differ from it.
+  useSettingsState({ line: detailsLine(org), unsaved: allowed && gymDetailsPatch(draft, org) !== null });
 
   if (!allowed) return null;
 
@@ -250,107 +244,45 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false, sta
   };
 
   return (
-    /* CLOSED BY DEFAULT (Kd, 2026-08-26). No `forceOpen` here and that is not an
-       oversight: this panel fetches NOTHING — every value comes from the org row
-       the console already holds — so it has no failure that can arrive while
-       nobody is looking. Its two error states are both consequences of a SAVE,
-       which can only happen with the section open. `OpeningHoursPanel` is the
-       opposite case and passes the flag. */
-    <ConsoleSection
-      title={`${words.itCap} details`}
-      summary={`Your ${words.it}'s name, where it is, the time zone its day ends on, and the postal address your invitations show.`}
-      defaultOpen={startOpen}
-    >
-      <form onSubmit={save} className="flex flex-col gap-5">
-        {/* ABOVE THE BOXES, NOT BESIDE THE BUTTON, so it is read BEFORE somebody
-            types rather than after they have finished and found Save dead.
-            **THE BOXES THEMSELVES STAY LIVE, AND THAT IS A DECIDED LIMIT RATHER
-            THAN AN OVERSIGHT.** Three of the four fields would take a `disabled`
-            for free, but the country picker is the shared `common/Select`, which
-            has no such prop — and a form with three frozen fields and one live
-            one is a worse screen than one that is uniformly editable with a
-            greyed Save and this sentence over it. Giving `Select` a disabled
-            state is another card's file and every caller's test (R1.1); nothing
-            here is false meanwhile, because no line claims a change will save.
-            The SUBMIT is guarded in `save` above, which is what actually stops
-            the request. */}
-        {readOnly ? (
-          <p className="text-xs" style={{ color: 'rgba(255,255,255,0.45)' }}>
-            {readOnlyNote(org?.orgType)}
-          </p>
-        ) : null}
+    <SettingsCard title={`${words.itCap} details`} sub={`Your ${words.it}'s name, where it is, the time zone its day ends on, and the postal address your invitations show.`}>
+      <form onSubmit={save} className="c-stack" style={{ gap: 20 }}>
+        {/* ABOVE THE BOXES, so it is read before somebody types rather than after they have
+            found Save dead. The boxes stay live (the shared `Select` has no disabled state);
+            the submit is guarded in `save`, which is what stops the request. */}
+        {readOnly ? <p className="c-s14 c-t2">{readOnlyNote(org?.orgType)}</p> : null}
 
         <Field label={words.nameLabel}>
-          <input
-            type="text"
-            value={draft.name}
-            onChange={(e) => edit('name', e.target.value)}
-            maxLength={120}
-            aria-label={words.nameLabel}
-            className="w-full rounded-xl px-4 py-3 text-sm"
-            style={inputStyle}
-          />
+          <input type="text" value={draft.name} onChange={(e) => edit('name', e.target.value)} maxLength={120} aria-label={words.nameLabel} className="c-input" />
         </Field>
 
         <Field label="City" hint="Optional">
-          <input
-            type="text"
-            value={draft.city}
-            onChange={(e) => edit('city', e.target.value)}
-            maxLength={120}
-            placeholder="Austin"
-            aria-label="City"
-            className="w-full rounded-xl px-4 py-3 text-sm"
-            style={inputStyle}
-          />
+          <input type="text" value={draft.city} onChange={(e) => edit('city', e.target.value)} maxLength={120} placeholder="Austin" aria-label="City" className="c-input" />
         </Field>
 
         <Field label="Country" id={SETTINGS_SECTION.country} hint={`This decides the currency your ${words.it} is billed in.`}>
-          <Select
-            value={draft.country}
-            onChange={(value) => edit('country', value)}
-            options={countries}
-            ariaLabel="Country"
-            placeholder="Choose a country"
-            style={inputStyle}
-          />
-          {/* WHAT THE GYM IS BILLED IN, ALWAYS — it is the fact that actually
-              decides money, the server derives it and every row has one, so it
-              is correct even on a gym whose country was never stored. */}
-          <p className="text-xs mt-2" style={{ color: 'rgba(255,255,255,0.45)' }}>
-            Your {words.it} is billed in {org.currencyDisplay}. We work that out from your
-            country — you can&apos;t set it here.
-          </p>
-          {closedCountry === null ? null : (
-            <p className="text-xs mt-2" style={{ color: 'rgba(255,255,255,0.45)' }}>
-              {closedCountry}
-            </p>
-          )}
-          {countryOnRecord ? null : (
-            /* TRUE, AND NOT A DEFECT. Gyms created before the country column
-               existed have none: the create wizard asked, the server turned the
-               answer into a currency and did not keep it. Saying so beats an
-               empty box that reads as something failing to load — and the fix is
-               one save away, which the sentence names. */
-            <p className="text-xs mt-2" style={{ color: 'rgba(255,255,255,0.45)' }}>
-              We don&apos;t have your country on record — this {words.it} was set up before we
-              started keeping it. Choose it here and we&apos;ll remember it.
-            </p>
-          )}
+          <Select newLook value={draft.country} onChange={(value) => edit('country', value)} options={countries} ariaLabel="Country" placeholder="Choose a country" />
         </Field>
+        {/* WHAT THE GYM IS BILLED IN, ALWAYS: the server derives it and every row has one, so it
+            is right even on a gym whose country was never stored. */}
+        <div className="c-callout c-callout-info c-stack-xs">
+          <p className="c-s14 c-t1">
+            Your {words.it} is billed in {org.currencyDisplay}. We work that out from your country — you can&apos;t set it here.
+          </p>
+          {closedCountry === null ? null : <p className="c-s14 c-t1">{closedCountry}</p>}
+          {countryOnRecord ? null : (
+            /* TRUE, AND NOT A DEFECT: gyms created before the country column existed have
+               none, and the fix is one save away. */
+            <p className="c-s14 c-t1">
+              We don&apos;t have your country on record — this {words.it} was set up before we started keeping it. Choose it here and we&apos;ll remember it.
+            </p>
+          )}
+        </div>
 
         <Field label="Time zone" hint={`Your ${words.it}'s daily figures use this.`}>
           {zones.length > 0 ? (
-            // A native select for ~400 options: the OS picker scrolls and
-            // type-ahead searches, which the app's own dropdown does not. The
-            // same call the create wizard makes, for the same reason.
-            <select
-              value={draft.timezone}
-              onChange={(e) => edit('timezone', e.target.value)}
-              aria-label="Time zone"
-              className="w-full rounded-xl px-4 py-3 text-sm"
-              style={{ ...inputStyle, colorScheme: 'dark' }}
-            >
+            // A native select for ~400 options: the system's picker scrolls and searches as you
+            // type, which the app's own dropdown does not.
+            <select value={draft.timezone} onChange={(e) => edit('timezone', e.target.value)} aria-label="Time zone" className="c-input c-set-native">
               {zones.map((z) => (
                 <option key={z} value={z}>
                   {z}
@@ -358,23 +290,17 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false, sta
               ))}
             </select>
           ) : (
-            // This browser cannot enumerate zones. Typing one is better than
-            // being handed a list that does not contain the gym's own — the
-            // server proves whatever is typed names a real zone and refuses it
-            // otherwise.
-            <input
-              type="text"
-              value={draft.timezone}
-              onChange={(e) => edit('timezone', e.target.value)}
-              placeholder="America/Chicago"
-              aria-label="Time zone"
-              className="w-full rounded-xl px-4 py-3 text-sm"
-              style={inputStyle}
-            />
+            // This browser cannot list zones. Typing one beats a list without the gym's own; the
+            // server refuses a zone that does not exist.
+            <input type="text" value={draft.timezone} onChange={(e) => edit('timezone', e.target.value)} placeholder="America/Chicago" aria-label="Time zone" className="c-input" />
           )}
         </Field>
 
-        <Field label="Postal address" id={SETTINGS_SECTION.postalAddress} hint={`Printed at the foot of every invitation email, as the law asks. You can't invite ${words.people} until it's here.`}>
+        <Field
+          label="Postal address"
+          id={SETTINGS_SECTION.postalAddress}
+          hint={`Printed at the foot of every invitation email, as the law asks. You can't invite ${words.people} until it's here.`}
+        >
           <textarea
             value={draft.postalAddress}
             onChange={(e) => edit('postalAddress', e.target.value)}
@@ -382,8 +308,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false, sta
             rows={3}
             placeholder={'12 High Street\nLeeds LS1 1AA'}
             aria-label="Postal address"
-            className="w-full rounded-xl px-4 py-3 text-base sm:text-sm resize-none"
-            style={inputStyle}
+            className="c-area"
           />
         </Field>
 
@@ -398,40 +323,34 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false, sta
               maxLength={40}
               placeholder="98765 43210"
               aria-label="Mobile number for payments"
-              className="w-full rounded-xl px-4 py-3 text-sm"
-              style={inputStyle}
+              className="c-input"
             />
           </Field>
         ) : null}
 
         {problem !== null ? (
-          <p className="text-sm" style={{ color: '#ef4444' }}>
+          <p className="c-err" role="alert">
             {problem}
           </p>
         ) : null}
 
-        {error !== null ? <ConsoleFailed message={error} /> : null}
+        {error !== null ? <ConsoleFailed message={error} newLook /> : null}
 
-        <div className="flex items-center gap-3">
-          <button
-            type="submit"
-            disabled={!canSave}
-            className="rounded-xl px-5 py-3 text-sm font-semibold flex items-center gap-2 disabled:opacity-40"
-            style={{
-              background: canSave ? 'linear-gradient(135deg,#FF8A1F,#FFB347)' : 'rgba(255,255,255,0.08)',
-              color: canSave ? '#0A0908' : 'rgba(255,255,255,0.35)',
-            }}
-          >
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+        {/* Save stays at the foot of the window while the form is on it (Kd, 2026-11-29). */}
+        <div className="c-box-foot c-set-foot">
+          <button type="submit" disabled={!canSave} className="c-btn c-btn-p">
+            {saving ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
             {saving ? 'Saving…' : 'Save changes'}
           </button>
           {saved ? (
-            <span className="text-sm" style={{ color: 'rgba(255,255,255,0.55)' }}>
+            <span className="c-s14 c-t2" role="status">
               Saved.
             </span>
+          ) : patch !== null ? (
+            <span className="c-s14 c-t2">You have changes that aren&apos;t saved.</span>
           ) : null}
         </div>
       </form>
-    </ConsoleSection>
+    </SettingsCard>
   );
 }

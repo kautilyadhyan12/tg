@@ -3,7 +3,7 @@
 // who gets the Settings tab at all. Staff left it for Members → Staff (23c-ii);
 // their tests are in `membersStaff.render.test.jsx`.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ROLE_PRIVILEGES } from '@app/shared';
 
@@ -142,22 +142,12 @@ const drawSettings = () =>
     </MemoryRouter>,
   );
 
-/** SETTINGS' SECTIONS ARE CLOSED UNTIL SOMEBODY TAPS THEM (Kd, 2026-08-26).
+/** OPEN A SECTION THE WAY A PERSON DOES: press its name in the side list (V11-a).
  *
- *  Every test below that reads INSIDE a section now opens it first, the way a
- *  person does — **no assertion moved**, only the tap that used to be
- *  unnecessary (:6008's precedent for a control gaining a question, and the
- *  account of the change is in the entry rather than left for a reader to
- *  notice).
- *
- *  **Collapsing UNMOUNTS rather than hiding with CSS, and that is why this
- *  churn was accepted instead of avoided.** A `display:none` body would have
- *  left 32 call sites passing against content no person can see — a suite
- *  claiming a user sees something the screen does not show, which is the class
- *  this project has recorded most. The cheaper option was the dishonest one.
- *
- *  The heading's accessible name is title + summary + aside, so the anchor is
- *  the START of it. */
+ *  Settings shows one section at a time and keeps the others on the page out of sight
+ *  (`hidden`), so what is typed in one survives a look at another. A query by role skips a
+ *  section out of sight; one by text does not, so a test reading inside a section presses it
+ *  first. The side list button's name is the title and its line, hence the `^` anchor. */
 const openSection = async (title) => {
   fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${title}`) }));
 };
@@ -246,9 +236,10 @@ describe('a manager or trainer at this address', () => {
   it('the owner: Settings holds nothing about Memberships, and reads no price list', async () => {
     drawSettings();
     expect(await screen.findByRole('button', { name: /^Gym details/ })).toBeTruthy();
-    // `drawSettings` draws the page alone: with the menu around it, its Memberships line
-    // would be found here, and this check would need the page's own element instead.
-    expect(screen.queryByText(/Memberships/)).toBeNull();
+    // No section of Settings is about Memberships. (Booking rules names Billing rules on
+    // Memberships in a sentence, which is a pointer to that page, not a section here.)
+    const list = screen.getByRole('navigation', { name: 'Settings sections' });
+    expect(within(list).queryByText(/Memberships/)).toBeNull();
     expect(screen.queryByRole('link', { name: /Memberships/ })).toBeNull();
     await new Promise((r) => setTimeout(r, 20));
     expect(orgService.getMembershipTypes).not.toHaveBeenCalled();
@@ -259,7 +250,9 @@ describe('a manager or trainer at this address', () => {
   it('the owner: Settings holds nothing about staff, and reads no staff list, invitations or roles', async () => {
     drawSettings();
     expect(await screen.findByRole('button', { name: /^Gym details/ })).toBeTruthy();
-    expect(screen.queryByText(/staff/i)).toBeNull();
+    // No section of Settings is about staff.
+    const list = screen.getByRole('navigation', { name: 'Settings sections' });
+    expect(within(list).queryByText(/staff/i)).toBeNull();
     expect(screen.queryByRole('link', { name: /Members/ })).toBeNull();
     await new Promise((r) => setTimeout(r, 20));
     expect(orgService.getStaff).not.toHaveBeenCalled();
@@ -385,19 +378,19 @@ describe('the gym’s own details', () => {
 
   it('asks the server NOTHING until something actually changes', async () => {
     await openSettings();
-    expect(screen.getByText('Save changes').disabled).toBe(true);
-    fireEvent.click(screen.getByText('Save changes'));
+    expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(orgService.updateOrg).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House Two' } });
-    expect(screen.getByText('Save changes').disabled).toBe(false);
+    expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(false);
   });
 
   it('goes quiet again if the owner un-does their own change', async () => {
     await openSettings();
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House Two' } });
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
-    expect(screen.getByText('Save changes').disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(true);
   });
 
   /** THE ONE WITH TEETH, at the screen. A gym on a subscription is refused with
@@ -409,7 +402,7 @@ describe('the gym’s own details', () => {
   it('sends ONLY the name when only the name changed — no country on the wire', async () => {
     await openSettings();
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House Two' } });
-    fireEvent.click(screen.getByText('Save changes'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(orgService.updateOrg).toHaveBeenCalledTimes(1));
     expect(orgService.updateOrg).toHaveBeenCalledWith(ORG.id, { name: 'Iron House Two' });
   });
@@ -418,7 +411,7 @@ describe('the gym’s own details', () => {
     await openSettings();
     fireEvent.click(screen.getByLabelText('Country'));
     fireEvent.click(screen.getByText('India'));
-    fireEvent.click(screen.getByText('Save changes'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(orgService.updateOrg).toHaveBeenCalledTimes(1));
     expect(orgService.updateOrg).toHaveBeenCalledWith(ORG.id, { country: 'IN' });
   });
@@ -426,7 +419,7 @@ describe('the gym’s own details', () => {
   it('sends a time-zone change on its own', async () => {
     await openSettings();
     fireEvent.change(screen.getByLabelText('Time zone'), { target: { value: 'Europe/Paris' } });
-    fireEvent.click(screen.getByText('Save changes'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(orgService.updateOrg).toHaveBeenCalledTimes(1));
     expect(orgService.updateOrg).toHaveBeenCalledWith(ORG.id, { timezone: 'Europe/Paris' });
   });
@@ -435,7 +428,7 @@ describe('the gym’s own details', () => {
     orgService.updateOrg.mockResolvedValue({ data: { org: ORG, postalAddress: '12 High Street, Leeds LS1 1AA' } });
     await openSettings();
     fireEvent.change(screen.getByLabelText('Postal address'), { target: { value: '12 High Street\nLeeds LS1 1AA' } });
-    fireEvent.click(screen.getByText('Save changes'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(orgService.updateOrg).toHaveBeenCalledWith(ORG.id, { postalAddress: '12 High Street\nLeeds LS1 1AA' }));
     expect(await screen.findByText('Saved.')).toBeTruthy();
     expect(screen.getByLabelText('Postal address').value).toBe('12 High Street, Leeds LS1 1AA');
@@ -448,7 +441,7 @@ describe('the gym’s own details', () => {
     await openSettings();
     expect(screen.getByLabelText('Mobile number for payments').value).toBe('+919876543210');
     fireEvent.change(screen.getByLabelText('Mobile number for payments'), { target: { value: '70123 45678' } });
-    fireEvent.click(screen.getByText('Save changes'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(orgService.updateOrg).toHaveBeenCalledWith(ORG.id, { billingMobile: '+917012345678' }));
     expect(await screen.findByText('Saved.')).toBeTruthy();
     expect(screen.getByLabelText('Mobile number for payments').value).toBe('+917012345678');
@@ -471,7 +464,7 @@ describe('the gym’s own details', () => {
   it('clears a city with null rather than an empty string', async () => {
     await openSettings();
     fireEvent.change(screen.getByLabelText('City'), { target: { value: '' } });
-    fireEvent.click(screen.getByText('Save changes'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(orgService.updateOrg).toHaveBeenCalledTimes(1));
     expect(orgService.updateOrg).toHaveBeenCalledWith(ORG.id, { city: null });
   });
@@ -506,8 +499,8 @@ describe('the gym’s own details', () => {
     // Not the server's raw `name: too_small`, which is what `errorText` prints
     // verbatim when the request is allowed to go.
     expect(screen.queryByText(/too_small/)).toBeNull();
-    expect(screen.getByText('Save changes').disabled).toBe(true);
-    fireEvent.click(screen.getByText('Save changes'));
+    expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(orgService.updateOrg).not.toHaveBeenCalled();
   });
 
@@ -517,7 +510,7 @@ describe('the gym’s own details', () => {
     await screen.findByText(/needs a name/i);
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House Two' } });
     expect(screen.queryByText(/needs a name/i)).toBeNull();
-    expect(screen.getByText('Save changes').disabled).toBe(false);
+    expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(false);
   });
 
   it('says Saved, and puts the SERVER’s row back in the boxes', async () => {
@@ -530,11 +523,11 @@ describe('the gym’s own details', () => {
     orgService.updateOrg.mockResolvedValue({ data: { org: saved } });
     orgService.getMine.mockResolvedValue({ data: { orgs: [saved] } });
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House Two' } });
-    fireEvent.click(screen.getByText('Save changes'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByText('Saved.')).toBeTruthy();
     expect(screen.getByLabelText('Gym name').value).toBe('Iron House Two');
     // And nothing is left to send, so the button goes quiet again.
-    await waitFor(() => expect(screen.getByText('Save changes').disabled).toBe(true));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(true));
   });
 
   /** The boxes show what the SERVER stored, not what was typed — the country is
@@ -546,7 +539,7 @@ describe('the gym’s own details', () => {
     orgService.getMine.mockResolvedValue({ data: { orgs: [saved] } });
     fireEvent.click(screen.getByLabelText('Country'));
     fireEvent.click(screen.getByText('India'));
-    fireEvent.click(screen.getByText('Save changes'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await screen.findByText('Saved.');
     // The money line follows the row the server sent back, so an owner sees the
     // consequence of the change they just made.
@@ -560,7 +553,7 @@ describe('the gym’s own details', () => {
     await openSettings();
     expect(orgService.getMine).toHaveBeenCalledTimes(1);
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House Two' } });
-    fireEvent.click(screen.getByText('Save changes'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(orgService.getMine).toHaveBeenCalledTimes(2));
   });
 
@@ -579,7 +572,7 @@ describe('the gym’s own details', () => {
     );
     await openSettings();
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House Two' } });
-    fireEvent.click(screen.getByText('Save changes'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(orgService.getMine).toHaveBeenCalledTimes(2));
     // The read is still in the air and the form is still on screen with the
     // saved values in it.
@@ -599,11 +592,11 @@ describe('the gym’s own details', () => {
     await openSettings();
     fireEvent.click(screen.getByLabelText('Country'));
     fireEvent.click(screen.getByText('India'));
-    fireEvent.click(screen.getByText('Save changes'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByText(/currency your gym is billed in can't change/i)).toBeTruthy();
     // Nothing is retyped, and the choice they made is still theirs.
     expect(screen.getByLabelText('Country').textContent).toContain('India');
-    expect(screen.getByText('Save changes')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
   });
 
   /** NO Try again: Save is still on screen and IS the retry. For the currency
@@ -613,7 +606,7 @@ describe('the gym’s own details', () => {
     orgService.updateOrg.mockRejectedValue(offline());
     await openSettings();
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House Two' } });
-    fireEvent.click(screen.getByText('Save changes'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByText(/Couldn't reach the server/i)).toBeTruthy();
     expect(screen.queryByText('Try again')).toBeNull();
   });
@@ -635,7 +628,7 @@ describe('the gym’s own details', () => {
     orgService.updateOrg.mockRejectedValue(offline());
     await openSettings();
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House Two' } });
-    fireEvent.click(screen.getByText('Save changes'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await screen.findByText(/Couldn't reach the server/i);
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House Three' } });
     expect(screen.queryByText(/Couldn't reach the server/i)).toBeNull();
@@ -663,7 +656,7 @@ describe('a gym with no country on record', () => {
     await screen.findByLabelText('Gym name');
     fireEvent.click(screen.getByLabelText('Country'));
     fireEvent.click(screen.getByText('United States'));
-    fireEvent.click(screen.getByText('Save changes'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(orgService.updateOrg).toHaveBeenCalledTimes(1));
     expect(orgService.updateOrg).toHaveBeenCalledWith(ORG.id, { country: 'US' });
   });
@@ -712,7 +705,7 @@ describe('when the gym changes underneath the form', () => {
     expect(screen.getByLabelText('Time zone').value).toBe('Europe/Paris');
     // AND THE BUTTON IS THE HALF WITH TEETH: a Save offering itself over values
     // nobody typed is the click that reverts somebody else's change.
-    expect(screen.getByText('Save changes').disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(true);
   });
 
   it('never sends the stale values back', async () => {
@@ -721,7 +714,7 @@ describe('when the gym changes underneath the form', () => {
     fireEvent(window, new Event('focus'));
     await waitFor(() => expect(screen.getByLabelText('Gym name').value).toBe('Iron Palace'));
 
-    fireEvent.click(screen.getByText('Save changes'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(orgService.updateOrg).not.toHaveBeenCalled();
   });
 
@@ -862,8 +855,11 @@ describe('when the gym changes underneath the form', () => {
     expect(screen.getAllByLabelText('City').map((n) => n.value)).toEqual(['Dallas']);
     expect(screen.getAllByLabelText('Time zone').map((n) => n.value)).toEqual(['Europe/Paris']);
     // And nothing to send, so the click that did the damage is not offered —
-    // nor is a second one belonging to the gym they left.
-    const saves = screen.getAllByText('Save changes');
+    // nor is a second one belonging to the gym they left. (Every section stays on the
+    // page since V11-a, so the Saves counted are those of Gym details.)
+    const sections = [...document.querySelectorAll('[id="gym-details"]')];
+    expect(sections).toHaveLength(1);
+    const saves = within(sections[0]).getAllByText('Save changes');
     expect(saves).toHaveLength(1);
     expect(saves[0].disabled).toBe(true);
   });
@@ -907,7 +903,7 @@ describe('when the gym changes underneath the form', () => {
     orgService.updateOrg.mockResolvedValue({ data: { org: saved } });
     orgService.getMine.mockResolvedValue({ data: { orgs: [saved] } });
     fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Dallas' } });
-    fireEvent.click(screen.getByText('Save changes'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await screen.findByText('Saved.');
 
     // Now the other owner renames the gym and the window comes back.
@@ -927,7 +923,7 @@ describe('when the gym changes underneath the form', () => {
     orgService.updateOrg.mockResolvedValue({ data: { org: saved } });
     orgService.getMine.mockResolvedValue({ data: { orgs: [saved] } });
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House Two' } });
-    fireEvent.click(screen.getByText('Save changes'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await screen.findByText('Saved.');
 
     orgService.getMine.mockResolvedValue({ data: { orgs: [renamedElsewhere] } });
@@ -947,108 +943,76 @@ describe('when the gym changes underneath the form', () => {
 // owner needed to see, hiding the fact that a section exists at all, and hiding
 // an error nobody asked for.
 
-describe('the settings sections', () => {
-  it('start CLOSED, with their headings still saying what they are', async () => {
+// V11-a: one section at a time beside the side list. Every section stays on the page while
+// another is shown (so nothing typed is lost); only the one on screen can be reached.
+describe('the settings sections, one at a time beside the side list', () => {
+  const shown = (id) => document.getElementById(id).hidden === false;
+
+  it('shows the first section, keeps the others out of sight, and names every one in the side list', async () => {
     drawSettings();
-    // The headings are there — a closed screen is a menu, not a row of mystery
-    // boxes.
     expect(await screen.findByRole('button', { name: /^Gym details/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /^When we're open/ })).toBeTruthy();
-    // And what is inside them is not.
-    expect(screen.queryByLabelText('Gym name')).toBeNull();
-    expect(screen.queryByText(/haven't said when you're open/i)).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Gym name' })).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: 'Open 24 hours' })).toBeNull();
+    expect(shown('gym-details')).toBe(true);
+    expect(shown('opening-hours')).toBe(false);
   });
 
-  it('says so in a way a screen reader can hear, not only by drawing an arrow', async () => {
+  it('says which is shown in a way a screen reader can hear, and the press moves it', async () => {
     drawSettings();
-    const heading = await screen.findByRole('button', { name: /^Gym details/ });
-    expect(heading.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(heading);
-    expect(heading.getAttribute('aria-expanded')).toBe('true');
+    const details = await screen.findByRole('button', { name: /^Gym details/ });
+    const hours = screen.getByRole('button', { name: /^When we're open/ });
+    expect(details.getAttribute('aria-current')).toBe('true');
+    expect(hours.getAttribute('aria-current')).toBeNull();
+    fireEvent.click(hours);
+    await waitFor(() => expect(hours.getAttribute('aria-current')).toBe('true'));
+    expect(details.getAttribute('aria-current')).toBeNull();
+    expect(shown('opening-hours')).toBe(true);
+    expect(shown('gym-details')).toBe(false);
   });
 
-  it('opens the one you tap and LEAVES THE OTHERS ALONE', async () => {
-    await drawGym();
-    expect(screen.getByLabelText('Gym name')).toBeTruthy();
-    // Tapping one section must not open every section.
-    expect(screen.getAllByRole('button', { expanded: true })).toHaveLength(1);
+  it('every button in the side list points at its own section', async () => {
+    drawSettings();
+    await screen.findByRole('button', { name: /^Gym details/ });
+    const list = screen.getByRole('navigation', { name: 'Settings sections' });
+    const buttons = within(list).getAllByRole('button');
+    expect(buttons.length).toBe(13);
+    for (const button of buttons) expect(document.getElementById(button.getAttribute('aria-controls'))).not.toBeNull();
   });
 
-  it('closes again on a second tap', async () => {
-    await drawGym();
-    expect(screen.getByLabelText('Gym name')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /^Gym details/ }));
-    expect(screen.queryByLabelText('Gym name')).toBeNull();
-  });
-
-  /** THE ANTI-SILENCE RULE, and it is the reason `forceOpen` exists at all. The
-   *  opening hours are read on mount whether the section is open or not, so a failed
-   *  read arrives while nobody is looking — and a closed row over an error card
-   *  says NOTHING, which is worse than the error (:12660: no reviewer, test or
-   *  mutant flags an ABSENT sentence; a person does). */
-  it('OPENS ITSELF when its read fails, rather than hiding the error', async () => {
+  /** THE ANTI-SILENCE RULE. The opening hours are read on mount whether the section is on
+   *  screen or not, so a failed read arrives while nobody is looking at it — and a section out
+   *  of sight over an error card says nothing (:12660). The side list says so. */
+  it('marks a read that fails while another section is shown, and opening it shows the error', async () => {
     orgService.getHours.mockRejectedValue(offline());
     drawSettings();
+    const hours = await screen.findByRole('button', { name: /^When we're open/ });
+    await waitFor(() => expect(within(hours).getByText("Couldn't load")).toBeTruthy());
+    fireEvent.click(hours);
     expect(await screen.findByText(/Couldn't reach the server/i)).toBeTruthy();
-    expect(screen.getByText('Try again')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
-  it('cannot be tapped shut over that error', async () => {
-    orgService.getHours.mockRejectedValue(offline());
+  /** THE POSITIVE CONTROL for the one above: a read that is fine marks nothing. */
+  it('marks nothing when its read is fine', async () => {
     drawSettings();
-    await screen.findByText(/Couldn't reach the server/i);
-    fireEvent.click(screen.getByRole('button', { name: /^When we're open/ }));
-    // Still there. A section holding something the owner has to see is not
-    // dismissible by the tap that would hide it.
-    expect(screen.getByText(/Couldn't reach the server/i)).toBeTruthy();
-  });
-
-  /** THE POSITIVE CONTROL for the two above, and without it "always open" would
-   *  satisfy them both. A healthy read must still start shut. */
-  it('does NOT open itself when its read is fine', async () => {
-    drawSettings();
-    const heading = await screen.findByRole('button', { name: /^When we're open/ });
+    const hours = await screen.findByRole('button', { name: /^When we're open/ });
     await waitFor(() => expect(orgService.getHours).toHaveBeenCalled());
-    await new Promise((r) => setTimeout(r, 20));
-    expect(heading.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByText('Try again')).toBeNull();
+    await waitFor(() => expect(within(hours).getByText('Not set yet')).toBeTruthy());
+    expect(within(hours).queryByText("Couldn't load")).toBeNull();
   });
 
-  /** T3 ROUND 1, Low-1. Pressing **Try again** cleared the error, which cleared
-   *  `forceOpen`, which SHUT THE SECTION UNDER THE CLICK — spinner included,
-   *  since the loading arm lives inside the body that had just been unmounted.
-   *  An owner saw everything vanish and read it as a broken button. */
-  it('STAYS OPEN through a Try again, rather than shutting under the click', async () => {
+  /** T3 ROUND 1, Low-1, kept: pressing Try again must not take the section away under the
+   *  click. It stays on screen, and the mark goes once the read lands. */
+  it('stays on screen through a Try again, and the mark goes once it loads', async () => {
     orgService.getHours.mockRejectedValueOnce(offline());
     drawSettings();
-    fireEvent.click(await screen.findByText('Try again'));
+    const hours = await screen.findByRole('button', { name: /^When we're open/ });
+    fireEvent.click(hours);
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.queryByText(/Couldn't reach the server/i)).toBeNull());
-    // The section did not close between the error going away and the answer arriving.
-    expect(screen.getByRole('button', { name: /^When we're open/ }).getAttribute('aria-expanded')).toBe('true');
-  });
-
-  /** And it is then an ordinary open section again: the force is spent, so an
-   *  owner can shut it. Without this, "latch it open" would quietly become
-   *  "never closes", which is a different defect wearing the fix's clothes. */
-  it('can be closed again once the error is gone', async () => {
-    orgService.getHours.mockRejectedValueOnce(offline());
-    drawSettings();
-    fireEvent.click(await screen.findByText('Try again'));
-    await waitFor(() => expect(screen.queryByText(/Couldn't reach the server/i)).toBeNull());
-    const heading = screen.getByRole('button', { name: /^When we're open/ });
-    fireEvent.click(heading);
-    expect(heading.getAttribute('aria-expanded')).toBe('false');
-  });
-
-  /** T3 round 1, Low-3. Closed means UNMOUNTED, so pointing at the body's id
-   *  while it does not exist promises a screen reader an element to move to and
-   *  there is none. */
-  it('points at its body only while the body exists', async () => {
-    drawSettings();
-    const heading = await screen.findByRole('button', { name: /^Gym details/ });
-    expect(heading.getAttribute('aria-controls')).toBeNull();
-    fireEvent.click(heading);
-    expect(heading.getAttribute('aria-controls')).not.toBeNull();
+    expect(shown('opening-hours')).toBe(true);
+    await waitFor(() => expect(within(hours).queryByText("Couldn't load")).toBeNull());
   });
 });
 
@@ -1114,7 +1078,7 @@ describe('attendance on Settings', () => {
 });
 
 // 23b: Overview's Start here list opens Settings at one section. (23a-ii's link to
-// Memberships now opens that page.)
+// Memberships now opens that page.) Since V11-a the section named is the one shown.
 describe('a link to one section of Settings', () => {
   const drawAt = (path) =>
     render(
@@ -1124,6 +1088,8 @@ describe('a link to one section of Settings', () => {
         </Routes>
       </MemoryRouter>,
     );
+  const shown = (id) => document.getElementById(id).hidden === false;
+  const lit = () => screen.getAllByRole('button').filter((b) => b.getAttribute('aria-current') === 'true');
   let into;
   let had;
 
@@ -1138,33 +1104,31 @@ describe('a link to one section of Settings', () => {
   });
 
   // Staff's is older too since 23c-ii.
-  it.each(['memberships', 'staff'])('"#%s", an older address, opens Settings as it is: nothing is moved or opened', async (id) => {
+  it.each(['memberships', 'staff'])('"#%s", an older address, opens Settings as it is: nothing is moved', async (id) => {
     drawAt(`/console/iron-house/settings#${id}`);
     expect(await screen.findByRole('button', { name: /^Gym details/ })).toBeTruthy();
     expect(document.getElementById(id)).toBeNull();
     await new Promise((r) => setTimeout(r, 20));
     expect(into).not.toHaveBeenCalled();
-    expect(screen.queryAllByRole('button', { expanded: true })).toEqual([]);
+    expect(lit().map((b) => b.textContent)).toEqual([expect.stringMatching(/^Gym details/)]);
   });
 
-  // 23b: Overview's Start here list opens these two the same way.
   // 23d: a button on another page opens the gym's details, or a box inside them, at that box.
   it.each([
     ['postal-address', 'Postal address'],
     ['country', 'Country'],
-  ])('"#%s" opens Gym details with that box itself in view, and no other section', async (id, label) => {
+  ])('"#%s" shows Gym details with that box itself in view, and no other section', async (id, label) => {
     drawAt(`/console/iron-house/settings#${id}`);
-    const heading = await screen.findByRole('button', { name: /^Gym details/ });
-    expect(heading.getAttribute('aria-expanded')).toBe('true');
+    await screen.findByRole('textbox', { name: 'Gym name' });
+    expect(lit().map((b) => b.textContent)).toEqual([expect.stringMatching(/^Gym details/)]);
     const details = document.getElementById('gym-details');
     const box = document.getElementById(id);
-    expect(details.contains(heading)).toBe(true);
     expect(details.contains(box)).toBe(true);
     expect(box.textContent).toContain(label);
+    expect(shown('gym-details')).toBe(true);
+    expect(shown('opening-hours')).toBe(false);
     await waitFor(() => expect(into).toHaveBeenCalled());
     expect(into.mock.instances.every((el) => el === box)).toBe(true);
-    const open = screen.getAllByRole('button', { expanded: true }).filter((button) => !details.contains(button));
-    expect(open).toEqual([]);
   });
 
   it.each([
@@ -1172,22 +1136,20 @@ describe('a link to one section of Settings', () => {
     ['follow-up-emails', /^Follow-up emails to leads/],
     ['opening-hours', /^When we're open/],
     ['check-in-devices', /^Check-in devices/],
-  ])('"#%s" opens the page with that section open and in view, and no other', async (id, name) => {
+  ])('"#%s" shows that section, in view, and no other', async (id, name) => {
     drawAt(`/console/iron-house/settings#${id}`);
-    const heading = await screen.findByRole('button', { name });
+    await screen.findByRole('button', { name });
+    expect(lit().map((b) => b.textContent)).toEqual([expect.stringMatching(name)]);
     const section = document.getElementById(id);
-    expect(section.contains(heading)).toBe(true);
-    expect(heading.getAttribute('aria-expanded')).toBe('true');
+    expect(section.hidden).toBe(false);
+    const others = [...document.querySelectorAll('.c-set-sec')].filter((el) => el !== section);
+    expect(others.length).toBe(12);
+    expect(others.every((el) => el.hidden)).toBe(true);
     await waitFor(() => expect(into).toHaveBeenCalled());
     expect(into.mock.instances.every((el) => el === section)).toBe(true);
-    const open = screen.getAllByRole('button', { expanded: true }).filter((button) => !section.contains(button));
-    expect(open).toEqual([]);
-    // It still folds shut.
-    fireEvent.click(heading);
-    expect(heading.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('a link to another section, followed while Settings is already open, opens that section too (23d)', async () => {
+  it('a link to another section, followed while Settings is already open, shows that section (23d)', async () => {
     render(
       <MemoryRouter initialEntries={['/console/iron-house/settings#opening-hours']}>
         <Link to="/console/iron-house/settings#follow-up-emails">elsewhere</Link>
@@ -1196,22 +1158,16 @@ describe('a link to one section of Settings', () => {
         </Routes>
       </MemoryRouter>,
     );
-    const hours = await screen.findByRole('button', { name: /^When we're open/ });
-    const emails = screen.getByRole('button', { name: /^Follow-up emails to leads/ });
-    expect(hours.getAttribute('aria-expanded')).toBe('true');
-    expect(emails.getAttribute('aria-expanded')).toBe('false');
+    await screen.findByRole('button', { name: /^When we're open/ });
+    expect(shown('opening-hours')).toBe(true);
+    expect(shown('follow-up-emails')).toBe(false);
     fireEvent.click(screen.getByRole('link', { name: 'elsewhere' }));
-    await waitFor(() => expect(emails.getAttribute('aria-expanded')).toBe('true'));
-    // The one opened first is left as it was, and the new one still folds shut and stays shut.
-    expect(hours.getAttribute('aria-expanded')).toBe('true');
-    fireEvent.click(emails);
-    expect(emails.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(hours);
-    expect(hours.getAttribute('aria-expanded')).toBe('false');
-    expect(emails.getAttribute('aria-expanded')).toBe('false');
+    await waitFor(() => expect(shown('follow-up-emails')).toBe(true));
+    expect(shown('opening-hours')).toBe(false);
+    expect(lit().map((b) => b.textContent)).toEqual([expect.stringMatching(/^Follow-up emails to leads/)]);
   });
 
-  it('a link to a section pressed a second time opens it and brings it into view again (23d-ii)', async () => {
+  it('a link to a section pressed a second time brings it into view again (23d-ii)', async () => {
     render(
       <MemoryRouter initialEntries={['/console/iron-house/settings#follow-up-emails']}>
         <Link to="/console/iron-house/settings#gym-details">details</Link>
@@ -1220,37 +1176,30 @@ describe('a link to one section of Settings', () => {
         </Routes>
       </MemoryRouter>,
     );
-    const details = await screen.findByRole('button', { name: /^Gym details/ });
-    expect(details.getAttribute('aria-expanded')).toBe('false');
+    await screen.findByRole('button', { name: /^Gym details/ });
     fireEvent.click(screen.getByRole('link', { name: 'details' }));
-    await waitFor(() => expect(details.getAttribute('aria-expanded')).toBe('true'));
+    await waitFor(() => expect(shown('gym-details')).toBe(true));
     const section = document.getElementById('gym-details');
     await waitFor(() => expect(into.mock.instances.includes(section)).toBe(true));
-    // The owner folds it shut, and presses the same link again: the address has not changed.
-    fireEvent.click(details);
-    expect(details.getAttribute('aria-expanded')).toBe('false');
     into.mockClear();
     fireEvent.click(screen.getByRole('link', { name: 'details' }));
-    await waitFor(() => expect(details.getAttribute('aria-expanded')).toBe('true'));
     await waitFor(() => expect(into.mock.instances.includes(section)).toBe(true));
-    // It still folds shut afterwards.
-    fireEvent.click(details);
-    expect(details.getAttribute('aria-expanded')).toBe('false');
+    expect(shown('gym-details')).toBe(true);
   });
 
-  it('with no section named, every section starts closed and nothing is moved', async () => {
+  it('with no section named, the first is shown and nothing is moved', async () => {
     drawAt('/console/iron-house/settings');
     expect(await screen.findByRole('button', { name: /^Gym details/ })).toBeTruthy();
-    expect(screen.queryAllByRole('button', { expanded: true })).toEqual([]);
+    expect(shown('gym-details')).toBe(true);
     await new Promise((r) => setTimeout(r, 20));
     expect(into).not.toHaveBeenCalled();
   });
 
-  it('a section the page does not have moves nothing, and opens nothing', async () => {
+  it('a section the page does not have moves nothing, and shows the first', async () => {
     drawAt('/console/iron-house/settings#nowhere');
     expect(await screen.findByRole('button', { name: /^Gym details/ })).toBeTruthy();
     await new Promise((r) => setTimeout(r, 20));
     expect(into).not.toHaveBeenCalled();
-    expect(screen.queryAllByRole('button', { expanded: true })).toEqual([]);
+    expect(shown('gym-details')).toBe(true);
   });
 });
