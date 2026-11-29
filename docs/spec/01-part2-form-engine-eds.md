@@ -2931,6 +2931,38 @@ is read; a phone moved without turning (slid along a shelf) is not seen by a gyr
 degrees a second or more would be called moving (his drifts 0.14); a phone with no gyroscope is checked only by its tilt
 across a gap with no picture; his readings are from a desk, never a phone standing on a floor near someone jumping (§12.9).
 
+**As built, back in place after a Pause (53d, 2026-11-29; the engine's bug hunt of that day, A1 to A5; `rulings/2026-11-29-53d.md`).**
+Once a set has counted, a body outside the member's place is held as somebody else until it has stood 3 s in the place
+(52d-i, Kd's ruled price against a stranger). Every Pause sends the member to the phone and back, so after Resume they stood
+about 2 s in their place refused (measured on five proof sets: 1.8 to 2.1 s), a squat begun then was lost with no word, and the
+screen said "The camera can't see you." from the first answer after Resume (the clock had run on while no answer was read).
+**The lock decides exactly what it decided**; only what it says is new: `PersonFrame.waiting`, true where every body in the
+picture is held and one of them, in this picture, stands in one of the person's places with its 3 s running (a hold kept from
+an earlier picture does not count: it may stand where nobody now is). The screen (`LiveSet`), once the set has seen the person
+ready, the first that holds: (1) somebody waiting in the place, "Stand still in your place." at the foot in the page's own dark,
+silent; (2) somebody it does not take, seen in a row for less than 6 s (`WALK_BACK_MS`: 2 to 3 m at an easy walk and a turn,
+then the place's 3 s), no line; (3) after that, the phone having moved, "Turn the phone back towards you."; (4) unseen 2 s, "The
+camera can't see you.", said aloud as before. An answer more than a second after the one before (`PHONE_LIMITS.stopped`: a
+Pause, the app away) starts the 2 s afresh. The answer in which the camera has the person again after (1), (3) or (4) is `back`,
+and the camera screen plays the short "go" sound then, with Sound on: start now. "Keep the phone still." still wins over all of
+these. **Four small faults with it:** Try the camera shows no form score beside a count made or changed by hand (Count this set
+myself, or a rep put right in the box); the camera allowed or taken away in the phone's settings is read again when the app
+comes back to the front and when an exercise is picked; Reset set silences the coach, in Try the camera and in the workout;
+once the phone stands again, the new matcher is told the set has counted (`countedBefore`), so "Keep your chest up." is said
+at the next rep that earns it, not one counted rep later. **Tested** (`onePerson.test.ts`, `phoneMoved.test.ts`,
+`cameraLive.test.ts`, `screens/camera.test.tsx`, `screens/workoutCamera.test.tsx`): the worst thing first, the screen silent
+while the member is truly gone or "Stand still" said for a stranger: with nobody in view the lost line and its voice 2 s after
+the member was last seen, as before; with a stranger 1.2 m beside the place, 6 s after the stranger is first seen, and never
+"Stand still" nor the "go" sound; after a Pause with nobody, 2 s after the first answer, not at it. A 10 s Pause, the member's
+own standing picture walking back from twice their size to their own over 3 s: no lost line, nothing said, "Stand still in your
+place." from the picture the place starts holding them to the one before it takes them (its 3 s), `back` in one answer, and all
+three squats counted; the same with the phone standing 3 degrees otherwise after the Pause: no "Turn the phone back" while
+walking back, and, put back so far that they stand 1.3 m off their place, it comes 6 s after they are first seen. No video in
+Kd's folders holds a squat refused for its chest, so his own side-on set (`usual_v11`) is used with its second squat's upper
+body turned 25 degrees further forward as deep as it goes: refused "Keep your chest up." with the phone never moved, and the
+same after it was picked up, held 1.5 s and laid back. **Deliberate breaks**, each run red and put back: the gap rule taken out
+(3 tests red); no walking-back time (3 red); the set's count not passed to the new matcher (the chest test red).
+
 An exercise that does not pass is published as "count by hand", never with a wrong camera
 count. Kd tries one exercise of each kind of movement on the phone, about a dozen, never
 each one. After launch the server sees, for each exercise, how often members changed the
