@@ -21,79 +21,82 @@ import {
   referralProblem,
   referralSummary,
 } from '../../pages/console/referralView';
-import { ConsoleFailed, ConsoleLoading, ConsoleSection } from './ConsoleStates';
+import { ConsoleFailed, ConsoleLoading } from './ConsoleStates';
+import { SettingsCard } from './SettingsSection';
+import { useInSettings, useSettingsState } from './settingsSectionState';
 
-// REFER A FRIEND (ROADMAP 20e-ii-a; spec Part 3 §16.3): the owner switches it on and sets
-// each gift right here: for the member who invites, money off their next membership payment
-// or their next purchase at the desk, or free days on their membership (given by itself,
-// 20e-ii-b); for the friend, an amount off what they buy, with a promo code the app makes
-// when it is saved. Below, exactly what a member and a friend will read. Everything
-// waits for Save, which stays in view at the foot of the screen while anything is not saved
-// (Kd at the click-through: Save "is way bottom, will forget to save").
+// REFER A FRIEND (ROADMAP 20e-ii-a; spec Part 3 §16.3; the third look, V11-c): the owner switches
+// it on and sets each gift right here: for the member who invites, money off their next membership
+// payment or their next purchase at the desk, or free days on their membership (given by itself,
+// 20e-ii-b); for the friend, an amount off what they buy, with a promo code the app makes when it
+// is saved. Below, exactly what a member and a friend will read. Everything waits for Save, which
+// stays at the foot of the window while the section is on it (Kd at the click-through: Save "is way
+// bottom, will forget to save").
 
-const inputStyle = {
-  background: '#0A0908',
-  border: '1px solid rgba(255,255,255,0.10)',
-  color: '#fff',
-};
-const labelStyle = { color: 'rgba(255,255,255,0.75)' };
-const hintStyle = { color: 'rgba(255,255,255,0.45)' };
-const badStyle = { color: '#ef4444' };
+/** What a gift is: none, a percentage or an amount off, or (for the member) free days. */
+function GiveSelect({ title, gift, currency, days = false, disabled, onPick }) {
+  return (
+    <select value={gift.give} onChange={(e) => onPick(e.target.value)} disabled={disabled} aria-label={`${title}: what they get`} className="c-input c-set-native">
+      <option value="none">No gift</option>
+      <option value="percent">A percentage off</option>
+      <option value="amount">{currency === null ? 'An amount off' : `An amount off (${currency})`}</option>
+      {days ? <option value="days">Free days on their membership</option> : null}
+    </select>
+  );
+}
+
+/** How much, and what it comes off. */
+function AmountRow({ label, sep = ': ', give, value, on, choices, disabled, onValue, onOn, offWords = null }) {
+  return (
+    <div className="c-setref-row">
+      <input
+        value={value}
+        onChange={(e) => onValue(e.target.value)}
+        disabled={disabled}
+        inputMode="decimal"
+        aria-label={`${label}${sep}${give === 'percent' ? 'percentage' : 'amount'}`}
+        placeholder={give === 'percent' ? '10' : '500'}
+        className="c-input c-setref-num"
+      />
+      {offWords !== null ? (
+        <span className="c-s14 c-t2 c-setref-off">{offWords}</span>
+      ) : (
+        <select value={on} onChange={(e) => onOn(e.target.value)} disabled={disabled} aria-label={`${label}: off`} className="c-input c-set-native c-setref-on">
+          {choices.map((c) => (
+            <option key={c.key} value={c.key}>
+              off {c.label}
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
+  );
+}
 
 /** The friend's gift: what they get, how much and what it comes off. */
 function GiftBox({ title, hint, gift, currency, codeLine = null, discountsTo = null, guard = false, disabled, onChange }) {
   const set = (change) => onChange({ ...gift, ...change });
   const problem = giftProblem(gift, currency);
   return (
-    <fieldset className="flex flex-col gap-2 min-w-0" aria-label={title}>
-      <legend className="text-sm font-medium" style={labelStyle}>
-        {title}
-      </legend>
-      <span className="block text-xs" style={hintStyle}>
-        {hint}
-      </span>
-      <div className="grid gap-2 items-center sm:grid-cols-[1fr_120px_1.6fr]">
-        <select value={gift.give} onChange={(e) => set({ give: e.target.value })} disabled={disabled} aria-label={`${title}: what they get`} className="rounded-xl px-4 py-3 text-base sm:text-sm min-w-0 w-full" style={inputStyle}>
-          <option value="none">No gift</option>
-          <option value="percent">A percentage off</option>
-          <option value="amount">{currency === null ? 'An amount off' : `An amount off (${currency})`}</option>
-        </select>
-        {gift.give === 'none' ? null : (
-          <input
-            value={gift.value}
-            onChange={(e) => set({ value: e.target.value })}
-            disabled={disabled}
-            inputMode="decimal"
-            aria-label={gift.give === 'percent' ? `${title}: percentage` : `${title}: amount`}
-            placeholder={gift.give === 'percent' ? '10' : '500'}
-            className="rounded-xl px-4 py-3 text-base sm:text-sm"
-            style={inputStyle}
-          />
-        )}
-        {gift.give === 'none' ? null : (
-          <select value={gift.on} onChange={(e) => set({ on: e.target.value })} disabled={disabled} aria-label={`${title}: off`} className="rounded-xl px-4 py-3 text-base sm:text-sm min-w-0 w-full" style={inputStyle}>
-            {GIFT_ON_CHOICES.map((c) => (
-              <option key={c.key} value={c.key}>
-                off {c.label}
-              </option>
-            ))}
-          </select>
-        )}
+    <fieldset className="c-setref-gift" aria-label={title}>
+      <div className="c-field">
+        <span className="c-label">{title}</span>
+        <GiveSelect title={title} gift={gift} currency={currency} disabled={disabled} onPick={(give) => set({ give })} />
+        <span className="c-hint">{hint}</span>
       </div>
-      {problem !== null && gift.value !== '' ? (
-        <span className="block text-xs" style={badStyle}>
-          {problem}
-        </span>
-      ) : null}
+      {gift.give === 'none' ? null : (
+        <AmountRow label={title} give={gift.give} value={gift.value} on={gift.on} choices={GIFT_ON_CHOICES} disabled={disabled} onValue={(value) => set({ value })} onOn={(on) => set({ on })} />
+      )}
+      {problem !== null && gift.value !== '' ? <p className="c-err">{problem}</p> : null}
       {codeLine !== null ? (
-        <span className="block text-xs" style={hintStyle}>
-          {codeLine}
-        </span>
-      ) : null}
-      {codeLine !== null && discountsTo !== null ? (
-        <PlaceLink to={discountsTo} guard={guard} className="c-lk text-xs self-start">
-          See it in Discounts
-        </PlaceLink>
+        <div className="c-setmsg-row">
+          <p className="c-s14 c-t2 c-setmsg-row-words">{codeLine}</p>
+          {discountsTo !== null ? (
+            <PlaceLink to={discountsTo} guard={guard}>
+              View it in Discounts
+            </PlaceLink>
+          ) : null}
+        </div>
       ) : null}
     </fieldset>
   );
@@ -106,124 +109,76 @@ function MemberGiftBox({ gift, currency, disabled, onChange }) {
   const set = (change) => onChange({ ...gift, ...change });
   const problem = memberGiftProblem(gift, currency);
   const typed = gift.give === 'days' ? gift.days !== '' || gift.backupValue !== '' : gift.value !== '';
-  const amountOptions = (
-    <>
-      <option value="percent">A percentage off</option>
-      <option value="amount">{currency === null ? 'An amount off' : `An amount off (${currency})`}</option>
-    </>
-  );
   return (
-    <fieldset className="flex flex-col gap-2 min-w-0" aria-label={title}>
-      <legend className="text-sm font-medium" style={labelStyle}>
-        {title}
-      </legend>
-      <span className="block text-xs" style={hintStyle}>
-        Given by itself once their friend joins and makes their first payment.
-      </span>
-      <div className="grid gap-2 items-center sm:grid-cols-[1fr_120px_1.6fr]">
-        <select value={gift.give} onChange={(e) => set({ give: e.target.value })} disabled={disabled} aria-label={`${title}: what they get`} className="rounded-xl px-4 py-3 text-base sm:text-sm min-w-0 w-full" style={inputStyle}>
-          <option value="none">No gift</option>
-          {amountOptions}
-          <option value="days">Free days on their membership</option>
-        </select>
-        {gift.give === 'none' ? null : gift.give === 'days' ? (
-          <input
-            value={gift.days}
-            onChange={(e) => set({ days: e.target.value })}
-            disabled={disabled}
-            inputMode="numeric"
-            aria-label={`${title}: days`}
-            placeholder="14"
-            className="rounded-xl px-4 py-3 text-base sm:text-sm"
-            style={inputStyle}
-          />
-        ) : (
-          <input
-            value={gift.value}
-            onChange={(e) => set({ value: e.target.value })}
-            disabled={disabled}
-            inputMode="decimal"
-            aria-label={gift.give === 'percent' ? `${title}: percentage` : `${title}: amount`}
-            placeholder={gift.give === 'percent' ? '10' : '500'}
-            className="rounded-xl px-4 py-3 text-base sm:text-sm"
-            style={inputStyle}
-          />
-        )}
-        {gift.give === 'none' ? null : gift.give === 'days' ? (
-          <span className="text-sm" style={labelStyle}>
-            {`free days, up to ${String(GIFT_DAYS_MOST)}`}
-          </span>
-        ) : (
-          <select value={gift.on} onChange={(e) => set({ on: e.target.value })} disabled={disabled} aria-label={`${title}: off`} className="rounded-xl px-4 py-3 text-base sm:text-sm min-w-0 w-full" style={inputStyle}>
-            {MEMBER_GIFT_ON_CHOICES.map((c) => (
-              <option key={c.key} value={c.key}>
-                off {c.label}
-              </option>
-            ))}
-          </select>
-        )}
+    <fieldset className="c-setref-gift" aria-label={title}>
+      <div className="c-field">
+        <span className="c-label">{title}</span>
+        <GiveSelect title={title} gift={gift} currency={currency} days disabled={disabled} onPick={(give) => set({ give })} />
+        <span className="c-hint">Given by itself once their friend joins and makes their first payment.</span>
       </div>
-      {gift.give === 'days' ? (
+      {gift.give === 'none' ? null : gift.give === 'days' ? (
         <>
-          <span className="block text-xs" style={hintStyle}>
-            Their next renewal, or the last day of their membership, moves later by these days. What they owe now stays the same.
-          </span>
-          <span className="block text-sm mt-1" style={labelStyle}>
-            A member with no membership then gets instead:
-          </span>
-          <div className="grid gap-2 items-center sm:grid-cols-[1fr_120px_1.6fr]">
+          <div className="c-setref-row">
+            <input
+              value={gift.days}
+              onChange={(e) => set({ days: e.target.value })}
+              disabled={disabled}
+              inputMode="numeric"
+              aria-label={`${title}: days`}
+              placeholder="14"
+              className="c-input c-setref-num"
+            />
+            <span className="c-s14 c-t2 c-setref-off">{`free days, up to ${String(GIFT_DAYS_MOST)}`}</span>
+          </div>
+          <p className="c-s14 c-t2">Their next renewal, or the last day of their membership, moves later by these days. What they owe now stays the same.</p>
+          <p className="c-s14 c-w6 c-t1">A member with no membership then gets instead:</p>
+          <div className="c-setref-row">
             <select
               value={gift.backupGive}
               onChange={(e) => set({ backupGive: e.target.value })}
               disabled={disabled}
               aria-label={`${title}: with no membership, what they get`}
-              className="rounded-xl px-4 py-3 text-base sm:text-sm"
-              style={inputStyle}
+              className="c-input c-set-native c-setref-on"
             >
-              {amountOptions}
+              <option value="percent">A percentage off</option>
+              <option value="amount">{currency === null ? 'An amount off' : `An amount off (${currency})`}</option>
             </select>
-            <input
+            <AmountRow
+              label={`${title}: with no membership`}
+              sep=", "
+              give={gift.backupGive}
               value={gift.backupValue}
-              onChange={(e) => set({ backupValue: e.target.value })}
               disabled={disabled}
-              inputMode="decimal"
-              aria-label={gift.backupGive === 'percent' ? `${title}: with no membership, percentage` : `${title}: with no membership, amount`}
-              placeholder={gift.backupGive === 'percent' ? '10' : '500'}
-              className="rounded-xl px-4 py-3 text-base sm:text-sm"
-              style={inputStyle}
+              onValue={(backupValue) => set({ backupValue })}
+              offWords="off their next membership payment"
             />
-            <span className="text-sm" style={labelStyle}>
-              off their next membership payment
-            </span>
           </div>
         </>
-      ) : null}
-      {problem !== null && typed ? (
-        <span className="block text-xs" style={badStyle}>
-          {problem}
-        </span>
-      ) : null}
+      ) : (
+        <AmountRow label={title} give={gift.give} value={gift.value} on={gift.on} choices={MEMBER_GIFT_ON_CHOICES} disabled={disabled} onValue={(value) => set({ value })} onOn={(on) => set({ on })} />
+      )}
+      {problem !== null && typed ? <p className="c-err">{problem}</p> : null}
     </fieldset>
   );
 }
 
 function Preview({ title, lines }) {
   return (
-    <div className="rounded-xl p-4 flex flex-col gap-1.5" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
-      <p className="text-xs font-semibold uppercase tracking-wide" style={hintStyle}>
-        {title}
-      </p>
-      {lines.map((line) => (
-        <p key={line} className="text-sm" style={{ color: 'rgba(255,255,255,0.8)' }}>
-          {line}
-        </p>
-      ))}
+    <div className="c-field">
+      <span className="c-label">{title}</span>
+      <div className="c-set-read c-stack-xs">
+        {lines.map((line) => (
+          <p key={line} className="c-s14 c-t1">
+            {line}
+          </p>
+        ))}
+      </div>
     </div>
   );
 }
 
-// `startOpen`: the page was opened by a link to this section.
-export default function ReferralPanel({ org, readOnly, startOpen = false }) {
+// Settings shows one section at a time, always open, so `startOpen` is not read here.
+export default function ReferralPanel({ org, readOnly }) {
   const gymId = org.id;
   const [settings, setSettings] = useState(null);
   const [draft, setDraft] = useState(null);
@@ -242,7 +197,7 @@ export default function ReferralPanel({ org, readOnly, startOpen = false }) {
           setDraft(referralDraft(res.data.settings));
         })
         .catch((err) => {
-          // Never drawn as a switched-off box: the section opens and says so.
+          // Never drawn as a switched-off box: the section says so.
           if (isLive()) setLoadError(errorText(err, "We couldn't load Refer a friend."));
         }),
     [gymId],
@@ -259,6 +214,9 @@ export default function ReferralPanel({ org, readOnly, startOpen = false }) {
   const problem = settings !== null && draft !== null ? referralProblem(draft, settings) : null;
   const changed = settings !== null && draft !== null && referralChanged(draft, settings);
   const canSave = changed && problem === null && !saving && !readOnly;
+  const summary = referralSummary(settings);
+  useSettingsState({ line: typeof summary === 'string' ? summary : undefined, attention: loadError !== null, unsaved: changed });
+  const inSettings = useInSettings();
 
   // Closing or reloading the tab with changes not saved asks first, as the browser does.
   useEffect(() => {
@@ -309,42 +267,43 @@ export default function ReferralPanel({ org, readOnly, startOpen = false }) {
   };
 
   const noGift = draft !== null && draft.on && draft.member.give === 'none' && draft.friend.give === 'none';
-  const barShown = changed || saved || saveError !== null;
+  const locked = readOnly || saving;
   return (
-    <ConsoleSection title="Refer a friend" summary={referralSummary(settings)} forceOpen={loadError !== null} defaultOpen={startOpen} unsaved={changed}>
-      {readOnly ? (
-        <p className="text-xs mb-3" style={hintStyle}>
-          {readOnlyNote(org.orgType)}
-        </p>
-      ) : null}
+    <SettingsCard title="Refer a friend" sub={typeof summary === 'string' ? summary : null}>
       {loadError !== null ? (
-        <ConsoleFailed message={loadError} onRetry={retry} />
+        <div className="c-stack" style={{ paddingBottom: 16 }}>
+          <ConsoleFailed message={loadError} onRetry={retry} newLook />
+        </div>
       ) : settings === null || draft === null ? (
-        <ConsoleLoading label="Loading…" />
+        <div className="c-stack" style={{ paddingBottom: 16 }}>
+          <ConsoleLoading label="Loading…" newLook />
+        </div>
       ) : (
-        <form onSubmit={save} className="flex flex-col gap-5">
-          <p className="text-sm" style={{ color: 'rgba(255,255,255,0.55)' }}>
-            Your members share their own invite link from the app. A friend who opens it can send you their details, and
-            they arrive on Leads marked with who invited them. Choose a thank-you gift for the member, a welcome gift for the
-            friend, or both.
+        <form onSubmit={save} className="c-stack" style={{ gap: 0 }}>
+          {readOnly ? <p className="c-s14 c-t2 c-setmsg-intro">{readOnlyNote(org.orgType)}</p> : null}
+          <p className="c-s14 c-t2 c-setmsg-intro">
+            Your members share their own invite link from the app. A friend who opens it can send you their details, and they arrive on Leads marked with who invited them. Choose a
+            thank-you gift for the member, a welcome gift for the friend, or both.
           </p>
 
-          <div className="flex flex-col gap-1.5">
-            <label className={`flex items-start gap-3 ${readOnly ? '' : 'cursor-pointer'}`}>
-              <input type="checkbox" checked={draft.on} onChange={(e) => edit({ ...draft, on: e.target.checked })} disabled={readOnly || saving} className="mt-0.5" />
-              <span className="text-sm" style={{ color: '#fff' }}>
-                Turn on Refer a friend
-              </span>
-            </label>
+          <div className="c-setref-switch">
+            <div className="c-setmsg-h">
+              <span className="c-s15 c-w6 c-t1 c-setmsg-h-words">Turn on Refer a friend</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={draft.on}
+                aria-label="Turn on Refer a friend"
+                disabled={locked}
+                onClick={() => edit({ ...draft, on: !draft.on })}
+                className={draft.on ? 'c-switch c-switch-on' : 'c-switch'}
+              />
+            </div>
             {/* Said where the switch is, not only where Save is. */}
-            {noGift ? (
-              <p className="text-sm ml-7" style={badStyle}>
-                {REFERRAL_WORDS.no_gift}
-              </p>
-            ) : null}
+            {noGift ? <p className="c-err">{REFERRAL_WORDS.no_gift}</p> : null}
           </div>
 
-          <MemberGiftBox gift={draft.member} currency={settings.currency} disabled={readOnly || saving} onChange={(member) => edit({ ...draft, member })} />
+          <MemberGiftBox gift={draft.member} currency={settings.currency} disabled={locked} onChange={(member) => edit({ ...draft, member })} />
           <GiftBox
             title="Gift for the friend"
             hint="Shown on the invite page. It comes off when they join, with a promo code the app makes for your staff."
@@ -352,58 +311,47 @@ export default function ReferralPanel({ org, readOnly, startOpen = false }) {
             currency={settings.currency}
             codeLine={friendCodeLine(settings)}
             discountsTo={discountsTo}
-            guard={changed}
-            disabled={readOnly || saving}
+            guard={changed && !inSettings}
+            disabled={locked}
             onChange={(friend) => edit({ ...draft, friend })}
           />
           {settings.currency === null &&
           countryTo !== null &&
           (draft.member.give === 'amount' || (draft.member.give === 'days' && draft.member.backupGive === 'amount') || draft.friend.give === 'amount') ? (
-            // The country is higher up this same page, so nothing typed here is lost.
-            <PlaceLink to={countryTo} className="c-lk text-sm self-start">
-              Set your country
-            </PlaceLink>
+            // The country is on this same page, so nothing typed here is lost.
+            <div className="c-setref-country">
+              <PlaceLink to={countryTo}>Set your country</PlaceLink>
+            </div>
           ) : null}
 
-          <Preview title="What your members read" lines={memberPreview(draft, settings, org.name)} />
-          <Preview title="What their friend reads" lines={friendPreview(draft, settings, org.name)} />
+          <div className="c-setref-gift">
+            <Preview title="What your members read" lines={memberPreview(draft, settings, org.name)} />
+            <Preview title="What their friend reads" lines={friendPreview(draft, settings, org.name)} />
+          </div>
 
-          {/* SAVE STAYS IN VIEW: pinned to the foot of the screen (above the phone's tabs)
-              while this box is on screen, with what still stops it. */}
-          <div
-            className="sticky bottom-16 md:bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-xl px-3 py-3"
-            style={{ background: barShown ? '#16130F' : 'transparent', border: changed ? '1px solid rgba(255,138,31,0.45)' : '1px solid transparent' }}
-            data-testid="referral-save-bar"
-          >
-            <button
-              type="submit"
-              disabled={!canSave}
-              className="rounded-xl px-5 py-3 text-sm font-semibold flex items-center gap-2 disabled:opacity-40"
-              style={{
-                background: canSave ? 'linear-gradient(135deg,#FF8A1F,#FFB347)' : 'rgba(255,255,255,0.08)',
-                color: canSave ? '#0A0908' : 'rgba(255,255,255,0.35)',
-              }}
-            >
-              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+          {/* Save stays at the foot of the window while the section is on it, with what still stops it. */}
+          <div className="c-box-foot c-set-foot" data-testid="referral-save-bar">
+            {saveError !== null ? (
+              <div className="c-set-foot-line">
+                <ConsoleFailed message={saveError} newLook />
+              </div>
+            ) : null}
+            <button type="submit" disabled={!canSave} className="c-btn c-btn-p">
+              {saving ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
               {saving ? 'Saving…' : 'Save changes'}
             </button>
             {changed && problem !== null ? (
-              <span className="text-sm" style={badStyle}>
-                {problem}
-              </span>
+              <span className="c-err">{problem}</span>
             ) : changed ? (
-              <span className="text-sm" style={labelStyle}>
-                You have changes that aren&apos;t saved.
-              </span>
+              <span className="c-s14 c-t2">You have changes that aren&apos;t saved.</span>
             ) : saved ? (
-              <span className="text-sm" style={{ color: 'rgba(255,255,255,0.55)' }} role="status">
+              <span className="c-s14 c-t2" role="status">
                 {settings.on ? 'Saved. Refer a friend is on.' : 'Saved. Refer a friend is off.'}
               </span>
             ) : null}
-            {saveError !== null ? <ConsoleFailed message={saveError} /> : null}
           </div>
         </form>
       )}
-    </ConsoleSection>
+    </SettingsCard>
   );
 }

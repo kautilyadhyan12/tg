@@ -53,6 +53,30 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Automatic messages', () => {
+  // THE WORST THING (V11-c's plan): a message the gym switched off reads On, or one still sent
+  // reads Off, or Save sends a switch nobody pressed, so members get messages the gym turned off.
+  it('each switch and its On or Off says what the server holds, and Save sends only the switch pressed', async () => {
+    const offs = new Set(['trial_ending', 'birthday', 'review']);
+    const held = { ...START, messages: KINDS.map((kind) => ({ kind, on: !offs.has(kind), ownLine: null })) };
+    getMessageSettings.mockResolvedValue({ data: held });
+    updateMessageSettings.mockResolvedValue({ data: { ...held, messages: held.messages.map((m) => (m.kind === 'welcome' ? { ...m, on: false } : m)) } });
+    draw();
+    await screen.findByText('7 of 10 on');
+    KINDS.forEach((kind, i) => {
+      const on = !offs.has(kind);
+      expect(theSwitch(NAMES[i]).getAttribute('aria-checked')).toBe(String(on));
+      expect(within(box(NAMES[i])).getByText(on ? 'On' : 'Off')).toBeTruthy();
+    });
+    fireEvent.click(theSwitch('Welcome'));
+    expect(within(box('Welcome')).getByText('Off')).toBeTruthy();
+    expect(updateMessageSettings).not.toHaveBeenCalled();
+    fireEvent.click(save());
+    await screen.findByText('Saved. It holds from the next message sent.');
+    expect(updateMessageSettings).toHaveBeenCalledTimes(1);
+    expect(updateMessageSettings.mock.calls[0][1].messages).toEqual(KINDS.map((kind) => ({ kind, on: kind !== 'welcome' && !offs.has(kind), ownLine: null })));
+    expect(screen.getByText('6 of 10 on')).toBeTruthy();
+  });
+
   it('shows each message with its switch, when it is sent and the words a member will read, in the gym\'s name', async () => {
     getMessageSettings.mockResolvedValue({ data: START });
     draw();
@@ -113,7 +137,7 @@ describe('Automatic messages', () => {
     // The words follow what is typed, before any save.
     expect(preview('miss_you')).toBe("We haven't seen you at Iron House for a while, [member's first name]. We hope to see you soon.\nYour first class back is on us.");
     expect(preview('milestone')).toBe("You've reached 10 visits at Iron House, [member's first name]. Well done.");
-    expect(screen.getByText('Not saved yet.')).toBeTruthy();
+    expect(screen.getByText("You have changes that aren't saved.")).toBeTruthy();
     expect(updateMessageSettings).not.toHaveBeenCalled();
 
     fireEvent.click(save());
@@ -289,22 +313,23 @@ describe('the class reminder', () => {
     expect(screen.queryByTestId('missing-class_reminder')).toBeNull();
     // Nothing is sent before Save.
     // Save is at the end of nine rows: it stays in view only once something changed.
-    expect(screen.getByTestId('message-settings-save').className).not.toContain('c-save-stuck');
+    expect(screen.getByTestId('message-settings-save').className).toContain('c-box-foot');
+    expect(screen.queryByText("You have changes that aren't saved.")).toBeNull();
     // What a late booking gets follows the hours picked, as the sender's rule has it.
     fireEvent.change(pick, { target: { value: '1' } });
     expect(row.getByText(`${WHEN}Somebody who books, or gets a place from the waitlist, in the last hour before it starts gets none.${REST}`)).toBeTruthy();
     fireEvent.change(pick, { target: { value: '24' } });
     expect(row.getByText(`${WHEN}Somebody who books, or gets a place from the waitlist, closer to the start than that is reminded 2 hours before instead; in the last 2 hours, they get none.${REST}`)).toBeTruthy();
     expect(updateMessageSettings).not.toHaveBeenCalled();
-    expect(screen.getByText('Not saved yet.')).toBeTruthy();
-    expect(screen.getByTestId('message-settings-save').className).toContain('c-save-stuck');
+    expect(screen.getByText("You have changes that aren't saved.")).toBeTruthy();
+    expect(screen.getByTestId('message-settings-save').className).toContain('c-box-foot');
     updateMessageSettings.mockResolvedValue({ data: { ...START, classReminderHours: 24 } });
     fireEvent.click(save());
     await screen.findByText('Saved. It holds from the next message sent.');
     expect(updateMessageSettings).toHaveBeenCalledWith('g1', { messages: START.messages, ...NUMBERS, classReminderHours: 24, version: 'v1' });
     expect(within(box('Class reminder')).getByLabelText('Hours before it starts').value).toBe('24');
     // "Saved." is said where Save was pressed.
-    expect(screen.getByTestId('message-settings-save').className).toContain('c-save-stuck');
+    expect(screen.getByTestId('message-settings-save').className).toContain('c-box-foot');
   });
 
   it('says its times on the gym\'s own clock', async () => {
@@ -329,7 +354,7 @@ describe('the class reminder', () => {
     updateMessageSettings.mockRejectedValue({ response: { data: { message: 'This organisation is read-only right now.' } } });
     fireEvent.click(save());
     expect(await bar().findByText('This organisation is read-only right now.')).toBeTruthy();
-    expect(screen.getByTestId('message-settings-save').className).toContain('c-save-stuck');
+    expect(screen.getByTestId('message-settings-save').className).toContain('c-box-foot');
   });
 
   it('a gym with nothing to book is told nobody will get it, with a button to Classes, or who can add one', async () => {

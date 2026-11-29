@@ -22,14 +22,14 @@ vi.mock('../../context/AuthContext', () => ({
 
 const { orgService } = await import('../../api/orgsApi');
 const LeadEmailsPanel = (await import('./LeadEmailsPanel')).default;
+const { SettingsSectionContext } = await import('./settingsSectionState');
 
 const ORG = { id: '11111111-1111-4111-8111-111111111111', name: 'Iron House', orgType: 'gym' };
 const OFF = { sendForMe: false, replyTo: null, perMonth: 100, usedThisMonth: 0, hasPostalAddress: true, stopped: false, appSending: 'on' };
 const answer = (settings) => Promise.resolve({ data: { settings } });
 
-/** Opens the section, which starts closed like its neighbours. */
+/** The section once it has loaded: its tick. */
 const open = async () => {
-  fireEvent.click(await screen.findByRole('button', { name: /Follow-up emails to leads/ }));
   return await screen.findByRole('checkbox', { name: /Send them for me/ });
 };
 
@@ -40,6 +40,44 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Follow-up emails to leads', () => {
+  // THE WORST THING (V11-c's plan): Send them for me reads unticked while the app still sends
+  // them, or Save sends what nobody changed.
+  it('the tick says what the server holds, and unticking it sends only that, with the address kept', async () => {
+    const ON = { ...OFF, sendForMe: true, replyTo: 'desk@ironhouse.example.com', usedThisMonth: 23 };
+    vi.mocked(orgService.getLeadEmailSettings).mockReturnValue(answer(ON));
+    vi.mocked(orgService.updateLeadEmailSettings).mockReturnValue(answer({ ...ON, sendForMe: false }));
+    render(<LeadEmailsPanel org={ORG} readOnly={false} />);
+    const box = await open();
+    expect(box.checked).toBe(true);
+    expect(screen.getByText('Sent for you')).toBeTruthy();
+    expect(screen.getByLabelText('Replies go to').value).toBe('desk@ironhouse.example.com');
+    expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(true);
+    fireEvent.click(box);
+    expect(orgService.updateLeadEmailSettings).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await screen.findByText('Saved.');
+    expect(orgService.updateLeadEmailSettings).toHaveBeenCalledTimes(1);
+    expect(orgService.updateLeadEmailSettings).toHaveBeenCalledWith(ORG.id, { sendForMe: false, replyTo: 'desk@ironhouse.example.com' });
+    expect(screen.getByText('You send them from your own email')).toBeTruthy();
+  });
+
+  it("inside Settings, Open Leads is a plain link: Settings asks Leave this page? in the middle, once", async () => {
+    vi.mocked(orgService.getLeadEmailSettings).mockReturnValue(answer(OFF));
+    const report = vi.fn();
+    render(
+      <MemoryRouter>
+        <SettingsSectionContext.Provider value={{ id: 'leadEmails', report, shown: true }}>
+          <LeadEmailsPanel org={{ ...ORG, slug: 'iron-house', privileges: ['org.manage', 'members.confirm'] }} readOnly={false} />
+        </SettingsSectionContext.Provider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(await open());
+    expect(screen.getByRole('link', { name: 'Open Leads' }).getAttribute('href')).toBe('/console/iron-house/leads');
+    expect(screen.queryByRole('button', { name: 'Open Leads' })).toBeNull();
+    // The side list is told the section holds a change not saved, which is what Settings asks on.
+    expect(report).toHaveBeenLastCalledWith('leadEmails', 'main', { line: 'You send them from your own email', attention: false, unsaved: true });
+  });
+
   it('the Leads page it names has a button that opens it, for somebody who can; pressing it ticks nothing (23d)', async () => {
     vi.mocked(orgService.getLeadEmailSettings).mockReturnValue(answer(OFF));
     const drawFor = (privileges) =>

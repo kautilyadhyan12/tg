@@ -16,22 +16,19 @@ import {
   tickSendForMe,
   usedThisMonthLine,
 } from '../../pages/console/leadEmailsView';
-import { ConsoleFailed, ConsoleLoading, ConsoleSection } from './ConsoleStates';
+import { ConsoleFailed, ConsoleLoading } from './ConsoleStates';
+import { SettingsCard } from './SettingsSection';
+import { useInSettings, useSettingsState } from './settingsSectionState';
 
-// FOLLOW-UP EMAILS TO LEADS (ROADMAP 20c-v; RULINGS 2026-09-27): the owner's "Send them
-// for me". Off until they turn it on; then the app sends each new lead's three
-// follow-ups itself, for up to 100 new leads a month, and replies go to the address
-// here, since the app's sending address has no inbox. The switch and the address wait
-// for Save together, as the gym's details do above.
+// FOLLOW-UP EMAILS TO LEADS (ROADMAP 20c-v; RULINGS 2026-09-27; the third look, V11-c): the
+// owner's "Send them for me". Off until they turn it on; then the app sends each new lead's three
+// follow-ups itself, for up to 100 new leads a month, and replies go to the address here, since the
+// app's sending address has no inbox. The tick and the address wait for Save together.
 
-const inputStyle = {
-  background: '#0A0908',
-  border: '1px solid rgba(255,255,255,0.10)',
-  color: '#fff',
-};
+const LINK = 'c-lk c-s14 c-w6 c-setfu-lk';
 
-// `startOpen`: the page was opened by a link to this section.
-export default function LeadEmailsPanel({ org, readOnly, startOpen = false }) {
+// Settings shows one section at a time, always open, so `startOpen` is not read here.
+export default function LeadEmailsPanel({ org, readOnly }) {
   const gymId = org.id;
   const { user } = useAuth();
   const [settings, setSettings] = useState(null);
@@ -51,7 +48,7 @@ export default function LeadEmailsPanel({ org, readOnly, startOpen = false }) {
           setDraft(leadEmailsDraft(res.data.settings));
         })
         .catch((err) => {
-          // Never drawn as a switched-off box: the section opens and says so.
+          // Never drawn as a switched-off box: the section says so.
           if (isLive()) setLoadError(errorText(err, "We couldn't load your follow-up email settings."));
         }),
     [gymId],
@@ -65,9 +62,9 @@ export default function LeadEmailsPanel({ org, readOnly, startOpen = false }) {
     };
   }, [fetchSettings]);
 
-  // THE GYM'S DETAILS ARE SAVED HIGHER UP THIS PAGE, and two of them stop this box (the
-  // postal address, the name). A save there brings a fresh copy of the gym, so the facts
-  // are read again then, and what is typed here is kept.
+  // THE GYM'S DETAILS ARE SAVED IN GYM DETAILS, and two of them stop this box (the postal
+  // address, the name). A save there brings a fresh copy of the gym, so the facts are read
+  // again then, and what is typed here is kept.
   const seenOrg = useRef(org);
   useEffect(() => {
     if (seenOrg.current === org) return undefined;
@@ -95,6 +92,11 @@ export default function LeadEmailsPanel({ org, readOnly, startOpen = false }) {
   const problem = settings !== null && draft !== null ? leadEmailsProblem(draft, settings) : null;
   const changed = settings !== null && draft !== null && leadEmailsChanged(draft, settings);
   const canSave = changed && problem === null && !saving && !readOnly;
+  const summary = settings === null ? 'Who sends a new lead their 3 follow-up emails' : settings.sendForMe ? 'Sent for you' : 'You send them from your own email';
+  useSettingsState({ line: summary, attention: loadError !== null, unsaved: changed });
+  // Inside Settings a link off the page asks Leave this page? in the middle; anywhere else, in place.
+  const inSettings = useInSettings();
+  const guard = changed && !inSettings;
 
   const edit = (next) => {
     setDraft(next);
@@ -123,123 +125,103 @@ export default function LeadEmailsPanel({ org, readOnly, startOpen = false }) {
     }
   };
 
+  const problemShown = problem !== null && (changed || settings?.sendForMe === true);
   return (
-    <ConsoleSection
-      title="Follow-up emails to leads"
-      summary={settings === null ? 'Who sends a new lead their 3 follow-up emails' : settings.sendForMe ? 'Sent for you' : 'You send them from your own email'}
-      forceOpen={loadError !== null}
-      defaultOpen={startOpen}
-      unsaved={changed}
-    >
-      {/* Above the boxes, and before they load, as its neighbours say it. */}
-      {readOnly ? (
-        <p className="text-xs mb-3" style={{ color: 'rgba(255,255,255,0.45)' }}>
-          {readOnlyNote(org.orgType)}
-        </p>
-      ) : null}
-      {loadError !== null ? (
-        <ConsoleFailed message={loadError} onRetry={retry} />
-      ) : settings === null || draft === null ? (
-        <ConsoleLoading label="Loading…" />
-      ) : (
-        <form onSubmit={save} className="flex flex-col gap-4">
-          <p className="text-sm" style={{ color: 'rgba(255,255,255,0.55)' }}>
-            A new lead who ticks &ldquo;Happy to hear from us&rdquo; gets 3 follow-up emails: on the day, 3 days later
-            and 4 days after that. You can send them yourself from each lead&apos;s panel, or we can send them for you.
-          </p>
-
-          {settings.stopped ? (
-            <p className="text-sm" style={{ color: '#ef4444' }}>
-              {LEAD_EMAIL_SETTINGS_WORDS.sending_stopped}
-            </p>
-          ) : null}
-          {settings.appSending === 'paused' ? (
-            <p className="text-sm" style={{ color: '#ef4444' }}>
-              {LEAD_EMAIL_SETTINGS_WORDS.paused}
-            </p>
-          ) : null}
-
-          <label className={`flex items-start gap-3 ${readOnly ? '' : 'cursor-pointer'}`}>
-            <input
-              type="checkbox"
-              checked={draft.sendForMe}
-              onChange={(e) => edit(tickSendForMe(draft, e.target.checked, user?.email))}
-              disabled={readOnly || saving}
-              className="mt-0.5"
-            />
-            <span className="min-w-0">
-              <span className="text-sm block" style={{ color: '#fff' }}>
-                Send them for me
-              </span>
-              <span className="text-xs block mt-0.5" style={{ color: 'rgba(255,255,255,0.45)' }}>
-                They come from &ldquo;{org.name} via KWAZO&rdquo;, from 8 in the morning by your clock. Up to{' '}
-                {settings.perMonth} new leads a month; after that, the rest wait for you on the Leads page as they do
-                now.
-              </span>
-            </span>
-          </label>
-          {/* Outside the label, so pressing it opens Leads and ticks nothing. It leaves this
-              form, so it asks first while a change here is not saved. */}
-          <PlaceLink to={placeFor(org.slug, viewerPrivileges(org), 'leads')} guard={changed} className="c-lk text-sm self-start">
-            Open Leads
-          </PlaceLink>
-
-          <label className="block">
-            <span className="text-sm font-medium" style={{ color: 'rgba(255,255,255,0.75)' }}>
-              Replies go to
-            </span>
-            <span className="block text-xs mt-0.5" style={{ color: 'rgba(255,255,255,0.35)' }}>
-              Our sending address has no inbox, so when a lead replies, it comes here.
-            </span>
-            <input
-              type="email"
-              value={draft.replyTo}
-              onChange={(e) => edit({ ...draft, replyTo: e.target.value })}
-              disabled={readOnly || saving}
-              placeholder="frontdesk@yourgym.com"
-              aria-label="Replies go to"
-              className="mt-2 w-full rounded-xl px-4 py-3 text-base sm:text-sm"
-              style={inputStyle}
-            />
-          </label>
-
-          <p className="text-sm" style={{ color: 'rgba(255,255,255,0.55)' }}>
-            {usedThisMonthLine(settings)}
-          </p>
-
-          {problem !== null && (changed || settings.sendForMe) ? (
-            <p className="text-sm" style={{ color: '#ef4444' }}>
-              {problem}
-            </p>
-          ) : null}
-          {/* The box is higher up this same page, so nothing typed here is lost. */}
-          {problem !== null && (changed || settings.sendForMe) ? (
-            <SentencePlace kind={problem === LEAD_EMAIL_SETTINGS_WORDS.needs_postal_address ? 'postalAddress' : null} gym={org} className="c-lk text-sm self-start" />
-          ) : null}
-          {saveError !== null ? <ConsoleFailed message={saveError.message} /> : null}
-          {saveError !== null ? <SentencePlace kind={saveError.place} gym={org} className="c-lk text-sm self-start" /> : null}
-
-          <div className="flex items-center gap-3">
-            <button
-              type="submit"
-              disabled={!canSave}
-              className="rounded-xl px-5 py-3 text-sm font-semibold flex items-center gap-2 disabled:opacity-40"
-              style={{
-                background: canSave ? 'linear-gradient(135deg,#FF8A1F,#FFB347)' : 'rgba(255,255,255,0.08)',
-                color: canSave ? '#0A0908' : 'rgba(255,255,255,0.35)',
-              }}
-            >
-              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-              {saving ? 'Saving…' : 'Save changes'}
-            </button>
-            {saved ? (
-              <span className="text-sm" style={{ color: 'rgba(255,255,255,0.55)' }}>
-                Saved.
-              </span>
-            ) : null}
+    <SettingsCard title="Follow-up emails to leads" sub={summary}>
+      <div className="c-stack" style={{ gap: 18 }}>
+        {/* Above the boxes, and before they load, as its neighbours say it. */}
+        {readOnly ? <p className="c-s14 c-t2">{readOnlyNote(org.orgType)}</p> : null}
+        {loadError !== null ? (
+          <div style={{ paddingBottom: 16 }}>
+            <ConsoleFailed message={loadError} onRetry={retry} newLook />
           </div>
-        </form>
-      )}
-    </ConsoleSection>
+        ) : settings === null || draft === null ? (
+          <div style={{ paddingBottom: 16 }}>
+            <ConsoleLoading label="Loading…" newLook />
+          </div>
+        ) : (
+          <form onSubmit={save} className="c-stack" style={{ gap: 18 }}>
+            <p className="c-s14 c-t2">
+              A new lead who ticks &ldquo;Happy to hear from us&rdquo; gets 3 follow-up emails: on the day, 3 days later and 4 days after that. You can send them yourself from each
+              lead&apos;s panel, or we can send them for you.
+            </p>
+
+            {settings.stopped ? (
+              <p className="c-err" role="alert">
+                {LEAD_EMAIL_SETTINGS_WORDS.sending_stopped}
+              </p>
+            ) : null}
+            {settings.appSending === 'paused' ? (
+              <p className="c-err" role="alert">
+                {LEAD_EMAIL_SETTINGS_WORDS.paused}
+              </p>
+            ) : null}
+
+            <div className="c-stack-xs">
+              <label className={`c-choice${draft.sendForMe ? ' c-choice-on' : ''}`}>
+                <input type="checkbox" checked={draft.sendForMe} onChange={(e) => edit(tickSendForMe(draft, e.target.checked, user?.email))} disabled={readOnly || saving} />
+                <span className="c-stack-xs min-w-0">
+                  <span className="c-s15 c-w6 c-t1">Send them for me</span>
+                  <span className="c-s14 c-t2">
+                    They come from &ldquo;{org.name} via KWAZO&rdquo;, from 8 in the morning by your clock. Up to {settings.perMonth} new leads a month; after that, the rest wait for
+                    you on the Leads page as they do now.
+                  </span>
+                </span>
+              </label>
+              {/* Outside the label, so pressing it opens Leads and ticks nothing. */}
+              <PlaceLink to={placeFor(org.slug, viewerPrivileges(org), 'leads')} guard={guard} className={LINK}>
+                Open Leads
+              </PlaceLink>
+            </div>
+
+            <label className="c-field">
+              <span className="c-label">Replies go to</span>
+              <span className="c-hint">Our sending address has no inbox, so when a lead replies, it comes here.</span>
+              <input
+                type="email"
+                value={draft.replyTo}
+                onChange={(e) => edit({ ...draft, replyTo: e.target.value })}
+                disabled={readOnly || saving}
+                placeholder="frontdesk@yourgym.com"
+                aria-label="Replies go to"
+                className="c-input"
+              />
+            </label>
+
+            <p className="c-s14 c-t2">{usedThisMonthLine(settings)}</p>
+
+            {problemShown ? (
+              <div className="c-setmsg-row">
+                <p className="c-err c-setmsg-row-words">{problem}</p>
+                {/* Gym details is on this same page, so nothing typed here is lost. */}
+                <SentencePlace kind={problem === LEAD_EMAIL_SETTINGS_WORDS.needs_postal_address ? 'postalAddress' : null} gym={org} className={LINK} />
+              </div>
+            ) : null}
+
+            <div className="c-box-foot c-set-foot">
+              {saveError !== null ? (
+                <div className="c-set-foot-line c-setmsg-row">
+                  <div className="c-setmsg-row-words">
+                    <ConsoleFailed message={saveError.message} newLook />
+                  </div>
+                  <SentencePlace kind={saveError.place} gym={org} className={LINK} />
+                </div>
+              ) : null}
+              <button type="submit" disabled={!canSave} className="c-btn c-btn-p">
+                {saving ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
+                {saving ? 'Saving…' : 'Save changes'}
+              </button>
+              {saved ? (
+                <span className="c-s14 c-t2" role="status">
+                  Saved.
+                </span>
+              ) : changed ? (
+                <span className="c-s14 c-t2">You have changes that aren&apos;t saved.</span>
+              ) : null}
+            </div>
+          </form>
+        )}
+      </div>
+    </SettingsCard>
   );
 }
