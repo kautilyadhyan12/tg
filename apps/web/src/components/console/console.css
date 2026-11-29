@@ -1502,7 +1502,8 @@
   row-gap: 3px;
   align-items: center;
 }
-@media (min-width: 768px) {
+/* The five columns from 1024 px: on a tablet or an opened folding phone they would not fit beside the menu (V9b). */
+@media (min-width: 1024px) {
   .c-board-grid {
     grid-template-columns: 56px minmax(0, 2.2fr) 136px 96px minmax(0, 1.4fr) 20px;
     grid-template-areas: "place who dots num tag go";
@@ -1522,7 +1523,7 @@
   fill: var(--accent);
 }
 .c-flame-open { opacity: 0.5; }
-.c-flame-head { width: 16px; text-align: center; font-size: 10px; line-height: 18px; }
+.c-flame-head { width: 16px; text-align: center; font-size: 12px; line-height: 18px; font-weight: 600; }
 /* A challenge's card (19d-i): how far through its days it is, and its first three. Gold,
    silver and bronze always sit beside the place in words. */
 .c-bar {
@@ -3535,6 +3536,7 @@ button.c-ov-money-who {
   .c-com .c-btn { height: auto; min-height: 44px; }
   .c-com .c-icon-btn { width: 44px; height: 44px; }
   .c-com .c-chip { min-height: 44px; }
+  .c-com .c-utab { height: 44px; }
   .c-com-who { min-height: 44px; }
   .c-ev-row { min-height: 48px; }
 }
@@ -3542,3 +3544,43 @@ button.c-ov-money-who {
 @media (max-width: 479px) {
   .c-com .c-btn { white-space: normal; text-align: left; }
 }
+
+/* Challenges and the Leaderboard (V9b). No third-look board: laid out from their second-look boards (`Challenges`,
+   `ChallengeAdd`, `ChallengeDetail`, `Leaderboard`, `LeaderboardPerson`) in the third look's blocks.
+   The Leaderboard: the board on the left and which boards members see on the right from 1280 px; one under the
+   other below it. */
+.c-lb-grid { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.c-lb-main, .c-lb-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+@media (min-width: 1280px) {
+  .c-lb-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; column-gap: 24px; align-items: start; }
+}
+/* A busy list never stretches the page (CLAUDE.md §4). The board (100 a page) beside the switches from 1280 px is
+   never taller than the window and scrolls inside its box, under its column names; one under the other, the
+   first few show until View all. */
+@media (min-width: 1280px) {
+  .c-lb-many { max-height: max(280px, calc(100vh - 360px)); overflow-y: auto; overscroll-behavior: contain; }
+  .c-lb-all { display: none; }
+}
+@media (max-width: 1279px) {
+  .c-lb-later { display: none; }
+}
+.c-lb-many, .c-chl-ask { scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
+/* A challenge's form: what it is so far stays beside the form on a laptop, never taller than the window. */
+@media (min-width: 1024px) {
+  .c-chl-sum { position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow-y: auto; }
+}
+/* A challenge's form, and its board while numbers are typed or teams picked: their buttons at the end of the page,
+   so they stay at the foot of the window wherever on the page staff are (`.c-save-stuck`); nothing otherwise. */
+.c-chl-slot:empty { display: none; }
+/* On the narrowest folding phone's cover the Leaderboard's three tabs go onto two lines rather than run past it. */
+@media (max-width: 359px) {
+  .c-com .c-utabs { flex-wrap: wrap; border-radius: 18px; }
+}
+/* What members see of a person, in its narrow column on the Leaderboard: a long tag goes onto two lines rather than
+   under the arrow beside it. */
+.c-board-grid .c-tag { white-space: normal; max-width: 100%; }
+/* Column names on the Leaderboard are words a person reads: 14 px, as every other word (V9b). */
+.c-com .c-th { font-size: 14px; line-height: 20px; }
+/* The question before moving people between teams, in that bar: never more than half the window; its names
+   scroll inside it. */
+.c-chl-ask { max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }

@@ -83,11 +83,18 @@ const cardOf = (name) => {
   const detail = screen.queryByTestId('challenge-detail');
   if (detail !== null && within(detail).queryByRole('heading', { name }) !== null) return detail;
   if (detail !== null) fireEvent.click(within(detail).getByRole('button', { name: 'All challenges' }));
-  fireEvent.click(screen.getByRole('button', { name: `Open ${name}` }));
+  fireEvent.click(screen.getByRole('button', { name: `View ${name}` }));
   return screen.getByTestId('challenge-detail');
 };
+/** A board opened to type numbers or pick teams: read with the whole page, at whose end its buttons stay at the
+ *  foot of the window. */
+const openedBoard = async () => {
+  await screen.findByTestId('challenge-board');
+  return within(screen.getByTestId('challenge-detail').closest('.c-page'));
+};
 const backToList = () => fireEvent.click(within(screen.getByTestId('challenge-detail')).getByRole('button', { name: 'All challenges' }));
-const form = () => within(screen.getByTestId('challenge-form'));
+/** The form, with its Save and Close at the end of the page. */
+const form = () => within(screen.getByTestId('challenge-form').closest('.c-page'));
 const refusal = (status, message) => Object.assign(new Error(message), { response: { status, data: { error: 'x', message } } });
 
 /** Pick a date the way a person does: open the calendar under the box named `label`, go
@@ -165,13 +172,13 @@ describe("the console's Challenges page", () => {
     expect(b.queryByRole('list', { name: /In the lead/ })).toBeNull();
     expect(b.getByText('Starts in 5 days')).toBeTruthy();
     expect(within(b.getByTestId('challenge-facts')).getAllByRole('definition').map((d) => d.textContent)).toEqual(['Workouts in the app', 'Counted by the app', 'Most workout days wins', 'Equal numbers share a place', 'Members who join', '24 people have joined']);
-    expect(b.getByRole('button', { name: 'See who has joined: Next Week' })).toBeTruthy();
+    expect(b.getByRole('button', { name: 'View who has joined: Next Week' })).toBeTruthy();
     // Back on the list: a line a challenge, each with who is leading and its way in.
     backToList();
     expect(screen.getByText('Running and coming up (2)')).toBeTruthy();
     expect(cards().map((li) => li.textContent.replace(/\s+/g, ' ').trim())).toEqual([
-      'October WeekRunning · 5 days leftMon 5 Oct – Sun 11 Oct · 7 daysReach 5 visits · Everyone in the app · 143 peoplePriya Sharma · 3 visitsIn the leadPriya Sharma · 3 visitsOpen',
-      'Next WeekStarts in 5 daysMon 12 Oct – Sun 18 Oct · 7 daysMost workout days wins · Members who join · 24 people have joinedOpen',
+      'October WeekRunning · 5 days leftMon 5 Oct – Sun 11 Oct · 7 daysReach 5 visits · Everyone in the app · 143 peoplePriya Sharma · 3 visitsIn the leadPriya Sharma · 3 visitsView',
+      'Next WeekStarts in 5 daysMon 12 Oct – Sun 18 Oct · 7 daysMost workout days wins · Members who join · 24 people have joinedView',
     ]);
   });
 
@@ -346,7 +353,7 @@ describe("the console's Challenges page", () => {
     );
     open();
     await waitFor(() => expect(cards()).toHaveLength(1));
-    fireEvent.click(within(cardOf('October Week')).getByRole('button', { name: 'See the board: October Week' }));
+    fireEvent.click(within(cardOf('October Week')).getByRole('button', { name: 'View the board: October Week' }));
     const board = within(await screen.findByTestId('challenge-board'));
     await waitFor(() => expect(svc.board).toHaveBeenCalledWith('g1', 'a', 1));
     expect(board.getByText('Members see 3 people on its board; 2 more are listed here and hidden from them.')).toBeTruthy();
@@ -465,12 +472,12 @@ describe("the console's Challenges page", () => {
     open();
     await waitFor(() => expect(cards()).toHaveLength(1));
     // The board is there to read, with no boxes; Enter numbers is its own button.
-    fireEvent.click(within(cardOf('Push-up Day')).getByRole('button', { name: 'See the board: Push-up Day' }));
+    fireEvent.click(within(cardOf('Push-up Day')).getByRole('button', { name: 'View the board: Push-up Day' }));
     const reading = within(await screen.findByTestId('challenge-board'));
     await reading.findByText('Asha Rao');
     expect(reading.queryByRole('textbox')).toBeNull();
     fireEvent.click(within(cardOf('Push-up Day')).getByRole('button', { name: 'Enter numbers: Push-up Day' }));
-    const board = within(await screen.findByTestId('challenge-board'));
+    const board = await openedBoard();
     expect(board.getByText("Type each person's push-ups and press Save numbers. An empty box is no number. Your members see a saved number straight away.")).toBeTruthy();
     const box = (name) => board.getByLabelText(`${name}: number`);
     expect([box('Asha Rao').value, box('Bilal Khan').value, box('Chen Wu').value, box('Hema Hidden').value]).toEqual(['60', '40', '', '']);
@@ -502,7 +509,7 @@ describe("the console's Challenges page", () => {
     open();
     await waitFor(() => expect(cards()).toHaveLength(1));
     fireEvent.click(within(cardOf('Push-up Day')).getByRole('button', { name: 'Enter numbers: Push-up Day' }));
-    const board = within(await screen.findByTestId('challenge-board'));
+    const board = await openedBoard();
     fireEvent.change(await board.findByLabelText('Person 1: number'), { target: { value: '11' } });
     expect(board.getByRole('note').textContent).toMatch(/^1 number is typed and not saved yet\./);
     fireEvent.click(board.getByRole('button', { name: 'Next' }));
@@ -536,7 +543,7 @@ describe("the console's Challenges page", () => {
     open({ ...ORG, consoleReadOnly: true });
     await waitFor(() => expect(cards()).toHaveLength(2));
     expect(within(cardOf('Push-up Day')).queryByRole('button', { name: 'Enter numbers: Push-up Day' })).toBeNull();
-    fireEvent.click(within(cardOf('Push-up Day')).getByRole('button', { name: 'See the board: Push-up Day' }));
+    fireEvent.click(within(cardOf('Push-up Day')).getByRole('button', { name: 'View the board: Push-up Day' }));
     const board = within(await screen.findByTestId('challenge-board'));
     await board.findByText('Asha Rao');
     expect(board.queryByRole('textbox')).toBeNull();
@@ -549,13 +556,18 @@ describe("the console's Challenges page", () => {
     svc.board.mockImplementation(async (_gym, _id, page) => boardOf(hundred((page - 1) * 100 + 1), { page, pages: 3, total: 240, ranked: 240 }));
     open();
     await waitFor(() => expect(cards()).toHaveLength(1));
-    fireEvent.click(within(cardOf('October Week')).getByRole('button', { name: 'See the board: October Week' }));
+    fireEvent.click(within(cardOf('October Week')).getByRole('button', { name: 'View the board: October Week' }));
     const board = within(await screen.findByTestId('challenge-board'));
+    // Folded to its first 10, the line says the page; with every row shown, which hundred.
+    expect(board.getByText('Page 1 of 3 · 240 people')).toBeTruthy();
+    fireEvent.click(board.getByRole('button', { name: 'View all 100 on this page' }));
     expect(board.getByText('Showing 1–100 of 240')).toBeTruthy();
     expect(board.getByRole('button', { name: 'Previous' }).disabled).toBe(true);
     fireEvent.click(board.getByRole('button', { name: 'Next' }));
     await waitFor(() => expect(svc.board).toHaveBeenLastCalledWith('g1', 'a', 2));
-    expect(await board.findByText('Showing 101–200 of 240')).toBeTruthy();
+    expect(await board.findByText('Page 2 of 3 · 240 people')).toBeTruthy();
+    fireEvent.click(board.getByRole('button', { name: 'View all 100 on this page' }));
+    expect(board.getByText('Showing 101–200 of 240')).toBeTruthy();
   });
 
   it('past challenges sit behind their own button, with their board and nothing to change', async () => {
@@ -564,7 +576,7 @@ describe("the console's Challenges page", () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Past challenges (1)' }));
     const card = within(cardOf('September'));
     expect(card.getByText('Ended Wed 30 Sep')).toBeTruthy();
-    expect(card.getByRole('button', { name: 'See the board: September' })).toBeTruthy();
+    expect(card.getByRole('button', { name: 'View the board: September' })).toBeTruthy();
     expect(card.queryByRole('button', { name: /Edit|Cancel/ })).toBeNull();
     // Back on the list, the past ones are still open under their button.
     backToList();
@@ -578,7 +590,7 @@ describe("the console's Challenges page", () => {
     expect(screen.queryByRole('button', { name: 'Add challenge' })).toBeNull();
     const card = within(cardOf('October Week'));
     expect(card.queryByRole('button', { name: /Edit|Cancel/ })).toBeNull();
-    expect(card.getByRole('button', { name: 'See the board: October Week' })).toBeTruthy();
+    expect(card.getByRole('button', { name: 'View the board: October Week' })).toBeTruthy();
     expect(screen.getByText(/Your members can't see these challenges until then\.$/)).toBeTruthy();
   });
 
@@ -597,15 +609,15 @@ describe('the page is a list, one challenge, or the form: never all at once', ()
       challenge('b', 'Next Week', { state: 'coming', startsOn: '2026-10-12', endsOn: '2026-10-18' }),
     ]);
 
-  it('Open shows one challenge on its own with a way back, and the list is as it was', async () => {
+  it('View shows one challenge on its own with a way back, and the list is as it was', async () => {
     svc.list.mockResolvedValue(two());
     open();
     await waitFor(() => expect(cards()).toHaveLength(2));
     // The list holds no board, no Edit and no Cancel: only each challenge's way in.
-    expect(screen.queryByRole('button', { name: /^(Edit|Cancel|See the board)/ })).toBeNull();
-    expect(screen.getAllByRole('button', { name: /^Open / }).map((b) => b.getAttribute('aria-label'))).toEqual(['Open October Week', 'Open Next Week']);
+    expect(screen.queryByRole('button', { name: /^(Edit|Cancel|View the board)/ })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^View / }).map((b) => b.getAttribute('aria-label'))).toEqual(['View October Week', 'View Next Week']);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open October Week' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View October Week' }));
     const page = within(screen.getByTestId('challenge-detail'));
     expect(page.getByRole('heading', { name: 'October Week' })).toBeTruthy();
     // The other challenge and Add challenge are not on this page.
@@ -615,7 +627,7 @@ describe('the page is a list, one challenge, or the form: never all at once', ()
     expect(page.getByRole('button', { name: 'Edit October Week' })).toBeTruthy();
     expect(page.getByRole('button', { name: 'Cancel October Week' })).toBeTruthy();
     expect(within(page.getByRole('region', { name: 'Prize and details' })).getByText('Prize: A shaker')).toBeTruthy();
-    expect(within(page.getByRole('region', { name: 'Board' })).getByRole('button', { name: 'See the board: October Week' })).toBeTruthy();
+    expect(within(page.getByRole('region', { name: 'Board' })).getByRole('button', { name: 'View the board: October Week' })).toBeTruthy();
 
     fireEvent.click(page.getByRole('button', { name: 'All challenges' }));
     expect(screen.queryByTestId('challenge-detail')).toBeNull();
@@ -677,5 +689,109 @@ describe('the page is a list, one challenge, or the form: never all at once', ()
     ]);
     type('Team 1 name', '');
     expect(summary()[5]).toBe('Not named yet · your members pick their own');
+  });
+});
+
+// V9b, the third look. The worst thing the page could do now that a long board is a list of boxes with the
+// buttons pinned under it: save a number for somebody other than the person it was typed beside.
+describe('V9b: the third look keeps every person and challenge it acts on', () => {
+  const people = (n) => Array.from({ length: n }, (_, i) => row(`u${i + 1}`, `Person ${i + 1}`, null, 0));
+
+  it('a number typed beside one person far down a full page is saved for that person and nobody else', async () => {
+    svc.list.mockResolvedValue(listOf([challenge('a', 'Push-up Day', { counts: 'own', unit: 'push-ups' })]));
+    svc.board.mockResolvedValue(boardOf(people(100), { ranked: 0, memberStatus: 'too_few' }));
+    svc.setScores.mockResolvedValue(1);
+    open();
+    await waitFor(() => expect(cards()).toHaveLength(1));
+    fireEvent.click(within(cardOf('Push-up Day')).getByRole('button', { name: 'Enter numbers: Push-up Day' }));
+    const board = await openedBoard();
+    // Typing, every person on the page has a box: none is behind View all.
+    await board.findByLabelText('Person 100: number');
+    expect(board.getAllByTestId('challenge-row')).toHaveLength(100);
+    expect(board.queryByRole('button', { name: /^View all/ })).toBeNull();
+    fireEvent.change(board.getByLabelText('Person 57: number'), { target: { value: '31' } });
+    // Save numbers is in the bar pinned under the board.
+    fireEvent.click(within(board.getByTestId('board-bar')).getByRole('button', { name: 'Save numbers' }));
+    await waitFor(() => expect(svc.setScores).toHaveBeenCalledTimes(1));
+    expect(svc.setScores.mock.calls[0]).toEqual(['g1', 'a', [{ userId: 'u57', value: 31 }]]);
+    expect((await within(board.getByTestId('board-bar')).findByRole('status')).textContent).toBe('Saved. 1 number changed.');
+  }, 30_000);
+
+  it('only read, a board shows its first 10 people until View all, and View all is for the page that is open', async () => {
+    svc.list.mockResolvedValue(listOf([challenge('a', 'October Week')]));
+    svc.board.mockImplementation(async (_gym, _id, page) => boardOf(people(page === 1 ? 100 : 25), { page, pages: 2, total: 125 }));
+    open();
+    await waitFor(() => expect(cards()).toHaveLength(1));
+    fireEvent.click(within(cardOf('October Week')).getByRole('button', { name: 'View the board: October Week' }));
+    const board = within(await screen.findByTestId('challenge-board'));
+    await board.findByText('Person 1');
+    expect(board.getAllByTestId('challenge-row')).toHaveLength(10);
+    expect(board.queryByTestId('board-bar')).toBeNull();
+    // Folded, the line under it never says "Showing 1–100" under 10 rows.
+    expect(board.getByText('Page 1 of 2 · 125 people')).toBeTruthy();
+    expect(board.queryByText(/^Showing 1–100/)).toBeNull();
+    fireEvent.click(board.getByRole('button', { name: 'View all 100 on this page' }));
+    expect(board.getAllByTestId('challenge-row')).toHaveLength(100);
+    expect(board.getByText('Showing 1–100 of 125')).toBeTruthy();
+    fireEvent.click(board.getByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(svc.board).toHaveBeenLastCalledWith('g1', 'a', 2));
+    await waitFor(() => expect(board.getAllByTestId('challenge-row')).toHaveLength(10));
+    expect(board.getByRole('button', { name: 'View all 25 on this page' })).toBeTruthy();
+  }, 30_000);
+
+  it('past challenges: the first 10 until View all, and a list the server stops at 50 says so', async () => {
+    const past = Array.from({ length: 50 }, (_, i) => challenge(`p${i + 1}`, `Past ${i + 1}`, { state: 'ended', startsOn: '2026-09-01', endsOn: '2026-09-07' }));
+    svc.list.mockResolvedValue(listOf([challenge('a', 'October Week')], { past, pastTotal: 120 }));
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Past challenges (the newest 50 of 120)' }));
+    const section = within(screen.getByRole('region', { name: 'Past challenges' }));
+    expect(section.getByText(/Showing the newest 50\. Older challenges can't be shown here yet\.$/)).toBeTruthy();
+    expect(section.getAllByTestId('challenge')).toHaveLength(10);
+    fireEvent.click(section.getByRole('button', { name: 'View all 50 past challenges' }));
+    expect(section.getAllByTestId('challenge')).toHaveLength(50);
+    expect(section.queryByRole('button', { name: /^View all/ })).toBeNull();
+  });
+
+  it('Save and Close are in the bar at the foot; Close asks first only after a change, and nothing is sent', async () => {
+    await openAdd();
+    const bar = () => within(screen.getByTestId('challenge-form-bar'));
+    expect(bar().getByRole('button', { name: 'Add challenge' })).toBeTruthy();
+    // The bar is the page's own, pinned to the foot of the window.
+    expect(screen.getByTestId('page-bar').classList.contains('c-save-stuck')).toBe(true);
+    expect(screen.getByTestId('page-bar').contains(screen.getByTestId('challenge-form-bar'))).toBe(true);
+    // Nothing typed: Close closes.
+    fireEvent.click(bar().getByRole('button', { name: 'Close' }));
+    expect(screen.queryByTestId('challenge-form')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add challenge' }));
+    await aboutAsked();
+    type('Challenge name', 'Push-up minute');
+    expect(bar().getByRole('status').textContent).toBe("You have changes that aren't saved.");
+    fireEvent.click(bar().getByRole('button', { name: 'Close' }));
+    const ask = within(bar().getByRole('group', { name: 'Close without saving?' }));
+    fireEvent.click(ask.getByRole('button', { name: 'Keep editing' }));
+    expect(form().getByLabelText('Challenge name').value).toBe('Push-up minute');
+    // Asked again, then a change to the form: they are editing, and the question goes.
+    fireEvent.click(bar().getByRole('button', { name: 'Close' }));
+    pick(ABOUT, 'Workouts in the app');
+    expect(bar().queryByRole('group', { name: 'Close without saving?' })).toBeNull();
+    // The way back at the top asks the same.
+    fireEvent.click(screen.getByRole('button', { name: 'Back to all challenges' }));
+    fireEvent.click(within(bar().getByRole('group', { name: 'Close without saving?' })).getByRole('button', { name: 'Close without saving' }));
+    expect(screen.queryByTestId('challenge-form')).toBeNull();
+    expect(svc.add).not.toHaveBeenCalled();
+  });
+
+  it('what Cancel challenge did is said on that challenge, under its own buttons', async () => {
+    svc.list.mockResolvedValue(listOf([challenge('a', 'October Week'), challenge('b', 'Joiners')]));
+    svc.setCancelled.mockResolvedValue(challenge('b', 'Joiners', { cancelled: true }));
+    open();
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    fireEvent.click(within(cardOf('Joiners')).getByRole('button', { name: 'Cancel Joiners' }));
+    fireEvent.click(within(cardOf('Joiners')).getByRole('button', { name: 'Cancel challenge' }));
+    await waitFor(() => expect(svc.setCancelled).toHaveBeenCalledWith('g1', 'b', true));
+    const said = await within(screen.getByTestId('challenge-detail')).findByTestId('said-here');
+    expect(said.textContent).toBe('Challenge cancelled. Your members see it marked Cancelled.');
+    expect(within(screen.getByTestId('challenge-detail')).getByRole('heading', { name: 'Joiners' })).toBeTruthy();
   });
 });

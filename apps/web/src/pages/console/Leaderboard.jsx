@@ -35,6 +35,8 @@ import {
 // busy hour's news is gathered into one read. And once at the gym's midnight.
 
 const BUNDLE_MS = 60_000;
+/** How many rows the board shows before View all, where it sits alone in a column (a phone or a tablet). */
+const ROWS_FIRST = 10;
 /** While the live line cannot open, the board checks for itself this often. */
 const WITHOUT_LINE_MS = 60_000;
 /** A read at the gym's midnight that came back on the old day (the browser's clock ahead) is tried
@@ -70,8 +72,8 @@ function BoardSwitches({ board, words, readOnly, saving, error, onSwitch }) {
           <div key={t.id} className="c-row" data-testid={`switch-${t.id}`}>
             <div className="flex flex-col gap-0.5 min-w-0 flex-grow">
               <span className="c-s15 c-w6 c-t1">{s.label}</span>
-              <span className="c-s13 c-t2">{WHAT_IT_COUNTS[t.id]}</span>
-              <span className="c-s13" style={{ color: s.showing ? 'var(--good)' : 'var(--t2)' }}>
+              <span className="c-s14 c-t2">{WHAT_IT_COUNTS[t.id]}</span>
+              <span className="c-s14" style={{ color: s.showing ? 'var(--good)' : 'var(--t2)' }}>
                 {s.line}
               </span>
             </div>
@@ -104,6 +106,8 @@ export default function Leaderboard() {
   const readOnly = consoleIsReadOnly(org);
 
   const [boardId, setBoardId] = useState('gym_days');
+  /** The board, period and page whose every row is shown under View all; any other shows its first few. */
+  const [allFor, setAllFor] = useState(null);
   const [period, setPeriod] = useState('this_week');
   const [pageNo, setPageNo] = useState(1);
   // Each answer carries what it was asked for, so a slow answer to an earlier tab is never
@@ -273,9 +277,11 @@ export default function Leaderboard() {
   const noApp = board === null ? null : notInAppLine(board.notInApp, words);
   const pages = board === null ? null : pageLine(board);
   const flames = board === null || board.rows.length === 0 ? null : flamesNote(board);
+  const all = allFor === key;
+  const many = board !== null && board.rows.length > ROWS_FIRST;
 
   return (
-    <div className="c-page">
+    <div className="c-page c-com">
       <header className="flex flex-col gap-1.5 min-w-0">
         <h1 className="c-h1">Leaderboard</h1>
         <p className="c-sub">{`Everyone on ${org.name}'s boards, and what your ${words.people} see`}</p>
@@ -294,7 +300,7 @@ export default function Leaderboard() {
         </section>
       ) : (
         <>
-          <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between md:gap-6">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between lg:gap-6">
             <div className="c-utabs flex-grow" role="tablist" aria-label="Boards">
               {BOARD_TABS.map((t) => (
                 <button
@@ -310,7 +316,7 @@ export default function Leaderboard() {
               ))}
             </div>
             {boardId !== 'streak' ? (
-              <div className="w-full md:w-[200px] md:flex-shrink-0">
+              <div className="w-full lg:w-[200px] lg:flex-shrink-0">
                 <select aria-label="Period" value={period} onChange={(e) => pick(boardId, e.target.value)} className="c-sel">
                   {PERIODS.map((p) => (
                     <option key={p.id} value={p.id} className="c-opt">
@@ -322,22 +328,24 @@ export default function Leaderboard() {
             ) : null}
           </div>
 
-          {notice !== null ? (
-            <p className="c-s14 c-w6" role="status" style={{ color: 'var(--good)' }}>
-              {notice}
-            </p>
-          ) : null}
-
           {loading ? <ConsoleLoading label="Loading the leaderboard…" newLook /> : null}
           {!loading && board === null ? <ConsoleFailed message={state.error} onRetry={load} newLook /> : null}
 
           {board !== null ? (
-            <>
+            <div className="c-lb-grid">
+              <div className="c-lb-main">
               <p className="c-s14 c-t2" data-testid="board-dates">
                 {datesLine(board)} · {updatedText(board.asOf, board.timezone)}
                 {count !== null ? ` · ${count}` : ''}
                 {flames !== null ? ` · ${flames}` : ''}
               </p>
+
+              {/* What the panel did to a person, said over the board it was opened from. */}
+              {notice !== null ? (
+                <p className="c-s14 c-w6" role="status" style={{ color: 'var(--good)' }}>
+                  {notice}
+                </p>
+              ) : null}
 
               {board.rows.length === 0 ? (
                 <section className="c-card p-5 md:p-6">
@@ -345,7 +353,7 @@ export default function Leaderboard() {
                 </section>
               ) : (
                 <section className="c-card overflow-hidden">
-                  <div className="c-board-grid c-th hidden md:grid px-5 py-3">
+                  <div className="c-board-grid c-th hidden lg:grid px-5 py-3">
                     <span style={{ gridArea: 'place' }}>Place</span>
                     <span style={{ gridArea: 'who' }}>Name</span>
                     <span style={{ gridArea: 'dots' }} className="flex gap-[3px]" aria-hidden="true">
@@ -364,11 +372,11 @@ export default function Leaderboard() {
                     </span>
                     <span style={{ gridArea: 'tag' }}>{`What ${words.people} see`}</span>
                   </div>
-                  <ul>
+                  <ul className={many ? 'c-lb-many' : undefined} data-testid="board-rows">
                     {board.rows.map((r, i) => {
                       const said = rowTag(r, board);
                       return (
-                      <li key={r.userId} className={i > 0 ? 'border-t' : 'md:border-t'} style={{ borderColor: 'var(--line)' }}>
+                      <li key={r.userId} className={`${i > 0 ? 'border-t' : 'lg:border-t'}${i >= ROWS_FIRST && !all ? ' c-lb-later' : ''}`} style={{ borderColor: 'var(--line)' }}>
                         <button
                           type="button"
                           data-testid="board-row"
@@ -385,7 +393,7 @@ export default function Leaderboard() {
                           <span className="c-s15 c-w6 c-t1 c-ell" style={{ gridArea: 'who' }}>
                             {nameOf(r)}
                           </span>
-                          <span className="hidden md:flex" style={{ gridArea: 'dots' }}>
+                          <span className="hidden lg:flex" style={{ gridArea: 'dots' }}>
                             <Circles circles={r.circles} days={board.circleDays} boardId={boardId} />
                           </span>
                           <span className="c-s15 c-w6 c-num c-t1 text-right" style={{ gridArea: 'num' }}>
@@ -395,7 +403,7 @@ export default function Leaderboard() {
                             {said.tag ? (
                               <span className="c-tag c-tag-plain">{said.text}</span>
                             ) : (
-                              <span className="hidden md:inline c-s14 c-t2">{said.text}</span>
+                              <span className="hidden lg:inline c-s14 c-t2">{said.text}</span>
                             )}
                           </span>
                           <ChevronRight aria-hidden="true" className="w-[18px] h-[18px] c-t3" style={{ gridArea: 'go' }} />
@@ -404,6 +412,11 @@ export default function Leaderboard() {
                       );
                     })}
                   </ul>
+                  {many && !all ? (
+                    <button type="button" onClick={() => setAllFor(key)} className="c-btn c-btn-link c-lb-all c-touch mx-4 md:mx-5 my-2">
+                      {`View all ${board.rows.length.toLocaleString('en')}${board.pages > 1 ? ' on this page' : ''}`}
+                    </button>
+                  ) : null}
                 </section>
               )}
 
@@ -425,8 +438,11 @@ export default function Leaderboard() {
                 </section>
               ) : null}
 
-              <BoardSwitches board={board} words={words} readOnly={readOnly} saving={saving} error={switchError} onSwitch={onSwitch} />
-            </>
+              </div>
+              <div className="c-lb-side">
+                <BoardSwitches board={board} words={words} readOnly={readOnly} saving={saving} error={switchError} onSwitch={onSwitch} />
+              </div>
+            </div>
           ) : null}
         </>
       )}
