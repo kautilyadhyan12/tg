@@ -842,7 +842,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 37s. [x] **The two extra passes' fixes over running** · merged 2026-11-29 · PR #677
     - The second running hunt (2026-11-29, `reviews/running-bug-hunt-2026-11-29.md`), three jobs (Kd, 2026-11-29; `rulings/2026-11-29-37t.md`):
       - 37t. [x] **Recording** · merged 2026-11-29 · PR #679
-      - 37u. [ ] **Said, shown and the server**: the hunt's words, screens, outbox and route faults, and the server's three (`reviews/run-feel-3-server-brief.md`); one migration.
+      - 37u. [x] **Said, shown and the server** · merged 2026-11-29 · PR #683
       - 37v. [ ] **Heart rate's Android code**: a watch that starts sending late, a strap never asked, the step queue's oldest readings (D1, D2, B4); a phone build.
 38. [ ] **The global board** (its reminders moved to item 19e on 2026-11-05): last, as Kd ruled on 2026-11-01 (`rulings/2026-11-01-17c-ii-a.md`): Active days and Running, the server's checks, a stranger's profile, and follow requests for somebody who chose Hide me, seen from outside their gym; Follow with Followers and Following counts everywhere, gyms included (`rulings/2026-11-01-17c-ii-b.md`). It waits for items 18, 37, 53 and 64.
 40. [ ] **Workouts and runs from your watch** (Kd, 2026-11-12, `rulings/2026-11-12-37f-i.md`), after 37f: Android's Health Connect and a file upload (GPX, TCX, FIT) first, then Garmin's and Polar's own connections (Kd applies to Garmin's); Apple Health with the iPhone version. Workouts and runs with their heart rate, calories and distance, and weight from a smart scale; never sleep or heart rate variability. Steps too, the phone's own and a watch's, through Health Connect on Android 14 and later and Apple Health on the iPhone (Kd, 2026-11-27, `rulings/2026-11-27-37p.md`).
@@ -894,6 +894,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
         - 53b-i. [x] **The coach's voice** — merged 2026-11-27 (PR #657).
         - 53b-ii. [x] **Follow-along** — merged 2026-11-27 (PR #660).
     - 53c. [x] **The phone moved in a set** — merged 2026-11-28 (PR #668).
+    - 53d. [x] **Back in place after a Pause** — merged 2026-11-29 (PR #685).
 54. [ ] **Exercises, movement by movement** (§12.4), towards about 200, with no fixed first list: Kd names one and gives its videos and research file; an exercise that does not pass the proof is published as "count by hand". Since 52b-ii-a: the squat's stance width with its twins, and its hips rising first and knees far forward once more bodies are filmed from the floor (`exercises/squat.json`). Since 52c-i: the squat jack (Kd's two videos jump up out of each wide squat, which the squat jump counts) and the Smith machine split squat, a twin of the lunge that stays split between reps (4 of 10 counted). Since 52c-ii: more hip-thrust and L-sit videos (two people each pass with both, neither with the other left out), the tuck L-sit (a seated body's shape), a long sit on the floor (it reads as an L-sit) and the decline crunch. Since 52d-i (Kd's choice): his sit-and-stand on a chair (`usual_v08`) counts its chair squat under the squat and says "Go lower to count." at 8 pictures a second and on the phone's reading of his first sit.
 55. Folded into 54 on 2026-11-16.
 

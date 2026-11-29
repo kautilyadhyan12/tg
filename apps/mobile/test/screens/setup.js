@@ -131,7 +131,7 @@ jest.mock("expo-sharing", () => ({
 // The camera, the gallery and the drawing of a photo are the phone's own (33b-i). A test says what
 // each gives back (`camera`, `picker.next`, `drawing.base64`) and reads what was asked of it.
 jest.mock("expo-camera", () => {
-  const { createElement, forwardRef, useEffect, useImperativeHandle, useState } = require("react");
+  const { createElement, forwardRef, useCallback, useEffect, useImperativeHandle, useState } = require("react");
   const { View } = require("react-native");
   const granted = { granted: true, canAskAgain: true, status: "granted", expires: "never" };
   const camera = { permission: granted, afterAsk: granted, asked: 0, pictures: 0, fails: false };
@@ -157,14 +157,21 @@ jest.mock("expo-camera", () => {
       responsiveOrientationWhenOrientationLocked: props.responsiveOrientationWhenOrientationLocked,
     });
   });
+  // As Expo's hook: read once when first shown; asked, the phone's answer becomes its setting; read again, the setting as it
+  // is now (a test changes `camera.permission` for one changed in the phone's settings), never asked.
   function useCameraPermissions() {
     const [now, setNow] = useState(camera.permission);
-    const ask = () => {
+    const ask = useCallback(() => {
       camera.asked += 1;
+      camera.permission = camera.afterAsk;
       setNow(camera.afterAsk);
       return Promise.resolve(camera.afterAsk);
-    };
-    return [now, ask, ask];
+    }, []);
+    const read = useCallback(() => {
+      setNow(camera.permission);
+      return Promise.resolve(camera.permission);
+    }, []);
+    return [now, ask, read];
   }
   return { CameraView, useCameraPermissions, camera };
 });
@@ -316,7 +323,7 @@ jest.mock("expo-secure-store", () => {
 // reads what was asked of it; the points themselves are handed in by the test, as Android hands them
 // to the run's task.
 jest.mock("expo-location", () => {
-  const state = { services: true, granted: true, canAskAgain: true, accuracy: "fine", asked: 0, started: [], running: false, watching: 0, acceptsTurnOn: true, whileStopping: null, refusesStart: false, lastKnown: null, lastKnownAsked: [] };
+  const state = { services: true, granted: true, canAskAgain: true, accuracy: "fine", asked: 0, started: [], running: false, watching: 0, watcher: null, acceptsTurnOn: true, whileStopping: null, refusesStart: false, lastKnown: null, lastKnownAsked: [] };
   const answer = () => ({ granted: state.granted, canAskAgain: state.canAskAgain, status: state.granted ? "granted" : "denied", android: { accuracy: state.granted ? state.accuracy : "none" } });
   return {
     state,
@@ -361,9 +368,11 @@ jest.mock("expo-location", () => {
       state.lastKnownAsked.push(options);
       return Promise.resolve(state.lastKnown);
     },
-    watchPositionAsync: () => {
+    // `watcher`: the newest watch's own callback, so a test hands the page before Start a point (37u, A7).
+    watchPositionAsync: (_options, callback) => {
       state.watching += 1;
-      return Promise.resolve({ remove: () => { state.watching -= 1; } });
+      state.watcher = callback;
+      return Promise.resolve({ remove: () => { state.watching -= 1; if (state.watcher === callback) state.watcher = null; } });
     },
   };
 });

@@ -69,6 +69,9 @@ export const runs = pgTable(
     steps: integer("steps"),
     stepsM: integer("steps_m"),
     treadmillM: integer("treadmill_m"),
+    // 0250 (ROADMAP 37u): the height `steps_m` was worked out with, so a treadmill's lesson is read at the height the
+    // person has now; empty outdoors and on indoor runs saved before it.
+    stepsHeightCm: numeric("steps_height_cm"),
   },
   (t) => [
     index("runs_user_started_idx").on(t.userId, t.startedAt.desc()),
@@ -94,6 +97,7 @@ export const runs = pgTable(
       sql`(${t.kind} = 'outdoor' AND ${t.steps} IS NULL AND ${t.stepsM} IS NULL AND ${t.treadmillM} IS NULL) OR (${t.kind} = 'indoor' AND ${t.steps} IS NOT NULL AND ${t.steps} >= 0 AND ${t.stepsM} IS NOT NULL AND ${t.stepsM} >= 0 AND (${t.treadmillM} IS NULL OR ${t.treadmillM} > 0) AND ${t.polyline} IS NULL AND ${t.shape} IS NULL AND ${t.best1kS} IS NULL AND ${t.bestMileS} IS NULL AND ${t.best5kS} IS NULL AND ${t.best10kS} IS NULL)`,
     ),
     index("runs_user_treadmill_idx").on(t.userId, t.startedAt.desc()).where(sql`${t.treadmillM} IS NOT NULL`),
+    check("runs_steps_height_check", sql`${t.stepsHeightCm} IS NULL OR ${t.stepsHeightCm} > 0`),
     check(
       "runs_heart_check",
       sql`(${t.heartAvg} IS NULL AND ${t.heartMax} IS NULL) OR (${t.heartAvg} BETWEEN 30 AND 240 AND ${t.heartMax} BETWEEN 30 AND 240 AND ${t.heartAvg} <= ${t.heartMax})`,

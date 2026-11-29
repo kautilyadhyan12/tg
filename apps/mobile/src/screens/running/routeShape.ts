@@ -20,13 +20,18 @@ export function fitFrame(track: readonly (readonly [number, number])[], w: numbe
   if (first === undefined || w <= 0 || h <= 0) return null;
   const cos = Math.cos((first[0] * Math.PI) / 180);
   const flat = (lat: number, lng: number): [number, number] => [(lng - first[1]) * 111_320 * cos, -(lat - first[0]) * 111_132];
-  const xy = track.map(([lat, lng]) => flat(lat, lng));
-  const xs = xy.map((q) => q[0]);
-  const ys = xy.map((q) => q[1]);
-  const minX = Math.min(...xs);
-  const minY = Math.min(...ys);
-  const spanX = Math.max(...xs) - minX;
-  const spanY = Math.max(...ys) - minY;
+  // A plain loop: a day's run is 43,200 places, more than one call is sure to be handed at once (the second running
+  // hunt, F6).
+  let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [lat, lng] of track) {
+    const [x, y] = flat(lat, lng);
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  const spanX = maxX - minX;
+  const spanY = maxY - minY;
   const inner = Math.min(w, h) - 2 * pad;
   const scale = Math.min((w - 2 * pad) / Math.max(spanX, 1e-9), (h - 2 * pad) / Math.max(spanY, 1e-9), inner / ROUTE_LEAST_SPAN_M);
   const offX = (w - spanX * scale) / 2;

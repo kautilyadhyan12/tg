@@ -12,7 +12,7 @@ import { Icon } from "../../look/Icon";
 import { PictureTop } from "../../look/PictureTop";
 import { fonts, Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
-import { RefusedRuns } from "./RefusedRuns";
+import { KeptRunWhen, RefusedRuns } from "./RefusedRuns";
 import { RunCalendar, monthWords } from "./RunCalendar";
 import { RunPage, RUNS_PATH } from "./RunPage";
 import { RunRow } from "./RunRow";
@@ -79,8 +79,8 @@ export function RunsPage({ open, units, onClose, onStart }: { open: boolean; uni
     const mine = reading.current;
     // A "More runs" still on its way belongs to the list as it was.
     setMore("idle");
-    const limit = Math.min(MOST_READ, Math.max(PAGE, shownCount.current));
-    const answer = await session.signedIn({ method: "GET", path: `${RUNS_PATH}?limit=${String(limit)}${upTo === null ? "" : `&upTo=${upTo}`}` }, runPageSchema);
+    const want = Math.max(PAGE, shownCount.current);
+    const answer = await session.signedIn({ method: "GET", path: `${RUNS_PATH}?limit=${String(Math.min(MOST_READ, want))}${upTo === null ? "" : `&upTo=${upTo}`}` }, runPageSchema);
     if (!stillMine(mine)) return;
     if (answer.kind !== "ok") {
       // A list already shown stays, says it could not be read again, and More runs still goes on from it.
@@ -89,7 +89,22 @@ export function RunsPage({ open, units, onClose, onStart }: { open: boolean; uni
       if (shown) setListed((was) => ({ ...was, read: mine }));
       return;
     }
-    setListed({ items: answer.data.items, next: answer.data.nextCursor, months: new Map(answer.data.months.map((m) => [m.month, m])), total: answer.data.total, read: mine, upTo });
+    const items = [...answer.data.items];
+    const months = new Map(answer.data.months.map((m) => [m.month, m]));
+    let next = answer.data.nextCursor;
+    // Past the server's most a read, page on from the cursor until as many runs as were shown are read again: a
+    // rename or a run sent never cuts a list scrolled back past 100 down to 100 (the second running hunt, E7). A page
+    // that fails leaves More runs to go on from where the reading stopped.
+    while (items.length < want && next !== null) {
+      const page = await session.signedIn({ method: "GET", path: `${RUNS_PATH}?limit=${String(Math.min(MOST_READ, want - items.length))}&cursor=${encodeURIComponent(next)}` }, runPageSchema);
+      if (!stillMine(mine)) return;
+      if (page.kind !== "ok") break;
+      const seen = new Set(items.map((r) => r.id));
+      items.push(...page.data.items.filter((r) => !seen.has(r.id)));
+      for (const m of page.data.months) months.set(m.month, m);
+      next = page.data.nextCursor;
+    }
+    setListed({ items, next, months, total: answer.data.total, read: mine, upTo });
     setStatus("ok");
   }, [session, upTo, stillMine]);
 
@@ -188,20 +203,22 @@ export function RunsPage({ open, units, onClose, onStart }: { open: boolean; uni
           />
         </View>
       )}
-      {view.waiting.map((r) => (
+      {/* A run the server has already, its answer lost on the way, is in the list: not shown again as waiting (E7). */}
+      {view.waiting.filter((r) => !listed.items.some((item) => item.id === r.runId)).map((r) => (
         <View key={r.runId} style={styles.waiting}>
           <View style={styles.waitingIcon}>
             <Icon name="cloud" size={18} colour="gold" />
           </View>
           <View style={styles.grow}>
             <Txt kind="strong">{r.name}</Txt>
+            <KeptRunWhen run={r} units={units} />
             <Txt kind="small" colour="textSoft">
               {view.failing.includes(r.runId) ? "Not sent yet. Trying again soon." : "Waiting to send. It goes when you're online."}
             </Txt>
           </View>
         </View>
       ))}
-      <RefusedRuns />
+      <RefusedRuns units={units} />
       {status === "stale" ? (
         <View style={styles.row}>
           <Txt kind="small" style={styles.grow}>

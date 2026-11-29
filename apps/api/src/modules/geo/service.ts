@@ -152,8 +152,15 @@ const asRunSummary = (r: repo.RunRow): RunSummary => ({
 /** Where a run's distance is from (37q): the GPS outdoors; indoors, a treadmill's own where one was taken, else the steps. */
 const distanceFromOf = (indoor: boolean, treadmillM: number | null): RunDistanceFrom => (!indoor ? "gps" : treadmillM !== null ? "treadmill" : "steps");
 
-/** The person's own time zone, for days and months (an unknown one reads as UTC). */
-const zoneOf = async (deps: ReadDeps, userId: string): Promise<string> => safeTimeZone((await getUserSyncContext(deps.sql, userId)).timezone);
+/** A zone name Node knows as given, or none: the database's list also holds names that are no place (`localtime`,
+ *  `posixrules`, `Factory`). */
+const placeZone = (zone: string | undefined): string | null => (zone !== undefined && safeTimeZone(zone) === zone ? zone : null);
+
+/** A zone as the database names it: one it does not know reads as UTC (37u, the second running hunt's G4: a name
+ *  Node knew and the database did not failed every list of runs, and the streak's work at a save). */
+const dbZone = async (sql: Sql, zone: string | null): Promise<string> => (await repo.knownTimeZone(sql, safeTimeZone(zone))) ?? "UTC";
+/** The person's own time zone, for days and months. */
+const zoneOf = async (deps: ReadDeps, userId: string): Promise<string> => await dbZone(deps.sql, (await getUserSyncContext(deps.sql, userId)).timezone);
 
 /** Where each stretch of a saved line begins, as its splits keep them. */
 const startsOf = (splits: unknown): number[] => {
@@ -310,7 +317,7 @@ export async function deleteRun(deps: ReadDeps & { log: Pick<FastifyBaseLogger, 
   const removed = await repo.removeRun(deps.sql, userId, id);
   if (!removed && !(await repo.wasRunRemoved(deps.sql, userId, id))) return false;
   try {
-    await onWorkoutSynced({ sql: deps.sql }, userId, (await getUserSyncContext(deps.sql, userId)).timezone);
+    await onWorkoutSynced({ sql: deps.sql }, userId, await zoneOf(deps, userId));
   } catch (err) {
     deps.log.error({ event: "geo.run_delete_heal_failed", userId, errName: err instanceof Error ? err.name : typeof err }, "streak, badges and XP not worked out again");
   }
@@ -449,7 +456,7 @@ export async function savedRunIfAny(
     // (the hunt's E2): they are worked out again from history, as a workout's repeat does. Its points are not. The
     // run's answer is its row whatever that work does (round one, H4): a fault there never makes a stored run fail.
     try {
-      await onWorkoutSynced({ sql: deps.sql }, userId, (await getUserSyncContext(deps.sql, userId)).timezone);
+      await onWorkoutSynced({ sql: deps.sql }, userId, await zoneOf(deps, userId));
     } catch (err) {
       deps.log.error({ event: "geo.run_repeat_heal_failed", userId, errName: err instanceof Error ? err.name : typeof err }, "streak, badges and XP not worked out again");
     }
@@ -508,11 +515,13 @@ export async function saveRun(
     // The basis the phone showed the run with, read again here: the server's own numbers are the ones kept.
     const kept = await repo.getStepLessons(deps.sql, userId);
     const { counts, treadmillM } = input.indoor;
-    const counted = await deps.work.slices(() => indoorSumsInSlices(counts, input.pauses, input.elapsedMs, kg, stepBasisOf(kept.heightCm, kept.lessons), treadmillM));
+    const basis = stepBasisOf(kept.heightCm, kept.lessons);
+    const counted = await deps.work.slices(() => indoorSumsInSlices(counts, input.pauses, input.elapsedMs, kg, basis, treadmillM));
     sums = counted;
     polyline = null;
     calcVersion = INDOOR_CALC_VERSION;
-    indoor = { steps: counted.steps, plainM: counted.plainM, treadmillM: counted.distanceFrom === "treadmill" ? input.indoor.treadmillM : null };
+    // The height the distance from the height alone was worked out with is kept beside it (37u, G1).
+    indoor = { steps: counted.steps, plainM: counted.plainM, heightCm: basis.heightCm, treadmillM: counted.distanceFrom === "treadmill" ? input.indoor.treadmillM : null };
   }
   const note = input.note === null || input.note === "" ? null : input.note;
   // The heart rate chart and the zones (37f-ii-a), worked out here from the readings and the person's
@@ -540,7 +549,10 @@ export async function saveRun(
   const saved = await repo.insertRun(deps.sql, userId, {
     id: input.runId,
     startedAt,
-    timeZone: await repo.knownTimeZone(deps.sql, ctx.timezone),
+    // The zone the run was run in, as the phone kept it at Start (37u, G2), where Node and the database both know it,
+    // as the account's zone is kept (never `localtime` or `Factory`, round one L2); else the person's zone as the run
+    // arrives (37o).
+    timeZone: (await repo.knownTimeZone(deps.sql, placeZone(input.timeZone))) ?? (await repo.knownTimeZone(deps.sql, ctx.timezone)),
     name: input.name,
     effort: input.effort,
     note,
@@ -572,7 +584,7 @@ export async function saveRun(
   // On every send, as a workout's sync does: the streak, badges and XP are worked out again from history. A
   // repeat is answered before this, by savedRunIfAny, which works them out again too: a send whose first try
   // failed here heals on the next.
-  await onWorkoutSynced({ sql: deps.sql }, userId, ctx.timezone);
+  await onWorkoutSynced({ sql: deps.sql }, userId, await dbZone(deps.sql, ctx.timezone));
   return { status: saved.created ? "created" : "duplicate", run: asSavedRun(saved.row) };
 }
 
@@ -624,7 +636,8 @@ export async function runPlan(deps: ReadDeps & { now: () => Date }, userId: stri
   const answers = row === null ? null : answersOf(row.answers);
   const week = ownRow === null ? null : ownWeekOf(ownRow.days);
   const choice = runChoiceOf(choiceOf(ownRow?.choice ?? null), week);
-  const timeZone = safeTimeZone(ctx.timezone);
+  // As the database names it, as every reader of runs (37u, G4).
+  const timeZone = await dbZone(deps.sql, ctx.timezone);
   const today = dayInTz(deps.now(), timeZone);
   if (safeMode) return { answers, plan: { kind: "none", why: "safe_mode" }, today, choice, own: null, capM: null };
   const startDay = row === null || answers === null ? null : dayInTz(row.startedAt, timeZone);

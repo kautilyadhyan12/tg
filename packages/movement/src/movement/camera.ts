@@ -64,12 +64,14 @@ class Stages {
   readonly matcher: MovementMatcher | null;
   readonly holder: HoldMatcher | null;
 
-  constructor(counts: CameraCounts, settings: CameraSettings, lock: OnePerson | null = null) {
+  /** `countedBefore`: made afresh once the phone stands again in a set that had counted a rep: the new matcher's own count
+   *  starts at 0, and its advice must not wait for one more rep (the engine hunt's A5). */
+  constructor(counts: CameraCounts, settings: CameraSettings, lock: OnePerson | null = null, countedBefore = false) {
     this.lock = lock ?? new OnePerson(settings.person);
     this.body = new PossibleBody(settings.body);
     this.steady = new SteadyPoints(settings.steady);
     this.measures = new BodyMeasures(settings.measures);
-    this.matcher = "movement" in counts ? new MovementMatcher(counts.movement, settings.match, counts.exercise) : null;
+    this.matcher = "movement" in counts ? new MovementMatcher(counts.movement, settings.match, counts.exercise, countedBefore) : null;
     this.holder = "hold" in counts ? new HoldMatcher(counts.hold, settings.hold) : null;
   }
 }
@@ -109,11 +111,11 @@ export class CameraSet {
 
   next(frame: MovementFrame): CameraFrame {
     const phone = this.phone.next(frame.t, frame.spin, frame.down);
-    if (phone.moving) return { person: { t: frame.t, person: null, status: "moving", fresh: false }, match: null, hold: null, phone };
+    if (phone.moving) return { person: { t: frame.t, person: null, status: "moving", fresh: false, waiting: false }, match: null, hold: null, phone };
     if (phone.again) {
       this.carried = { ...this.given };
       const lock = this.stages.lock;
-      this.stages = new Stages(this.counts, this.settings, lock.confirmed ? lock : null);
+      this.stages = new Stages(this.counts, this.settings, lock.confirmed ? lock : null, this.carried.reps > 0);
     }
     const s = this.stages;
     const person = s.lock.next(frame);

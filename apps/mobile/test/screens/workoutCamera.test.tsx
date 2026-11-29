@@ -423,8 +423,11 @@ describe("round one's cases", () => {
     await play(SQUATS);
     expect(screen.getByLabelText("03 / 10")).toBeTruthy();
     await openBox();
+    const hushed = sounds.hushed;
     await fireEvent.press(screen.getByRole("button", { name: "Reset set" }));
     expect(screen.getByLabelText("00 / 10")).toBeTruthy();
+    // The coach falls silent at once: nothing of the set thrown away is said after it (the engine hunt's A4).
+    expect(sounds.hushed - hushed).toBe(1);
     expect(screen.getByRole("button", { name: "Reset set" })).toBeTruthy();
     await play(SQUATS);
     expect(screen.getByLabelText("03 / 10")).toBeTruthy();

@@ -172,6 +172,18 @@ describe("the worst thing: a beginner told to keep running when the plan says wa
     expect(voice.ahead[0]?.text).toBe("Now run for 1 minute.");
   });
 
+  it("standing in the first seconds after Go, then moving off: nothing is said, not even what is left of the warm-up (the second running hunt, C5)", async () => {
+    await startRun(RAVI.id, "4a1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b", true, Date.now(), guideOf({ kind: "walk_run", week: 1, run: 1, parts: c25kParts(0) }, "Run 1 · 28½ min"));
+    await feed(0, 25, 0);
+    expect(runNow()?.phase).toBe("paused");
+    const before = voice.said.length;
+    await feed(25, 15, 1.6);
+    expect(runNow()?.phase).toBe("running");
+    expect(voice.said.slice(before)).toEqual([]);
+    // The steps ahead are handed to the voice as ever.
+    expect(voice.ahead[0]?.text).toBe("Now run for 1 minute.");
+  });
+
   it("the time left the card shows for a step never grows back at an Auto-pause: it reads the screen's own clock (37k, round one, L2)", async () => {
     const box = await openRunning(BEGINNER());
     await fireEvent.press(within(box).getByRole("button", { name: "Start today’s run, with each step said" }));
