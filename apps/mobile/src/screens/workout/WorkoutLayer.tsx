@@ -46,6 +46,9 @@ export interface WorkoutLayerValue {
    *  showing its time draws `WorkoutClock`. Null for none. */
   run: WorkoutRun | null;
   finished: Finished | null;
+  /** The id of the last workout finished while it is kept on this phone alone, not yet in the waiting list's file: the time
+   *  a new one may not start. Null for none (review L3: a refused Start says so only then). */
+  keeping: string | null;
   waiting: WaitingView<WorkoutSave, RefusedWorkout>;
   /** Starts a workout and opens its screen: "busy" where one is going on, or the last one is still being kept. */
   start: (name: string, exercises: readonly RunExercise[], startedFrom?: "saved" | "none") => StartResult;
@@ -293,6 +296,7 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
     () => ({
       run: placed,
       finished,
+      keeping,
       waiting,
       start: (name, exercises, startedFrom = "none") => {
         if (store === null) return "busy";
@@ -310,7 +314,7 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
       saved: made === null ? null : { view: savedView, store: made.saved },
       sound,
     }),
-    [placed, finished, waiting, store, made, savedView, sound],
+    [placed, finished, keeping, waiting, store, made, savedView, sound],
   );
 
   const press = useCallback(
@@ -412,7 +416,11 @@ export function WorkoutClock({ run, children }: { run: WorkoutRun; children: (ms
 function WorkoutBar({ run, below, onOpen }: { run: WorkoutRun; below: number; onOpen: () => void }) {
   const insets = useSafeAreaInsets();
   const { exercise } = setOf(run);
-  const line = `${run.name.trim() === "" ? "Workout" : run.name.trim()} · ${clock(run.activeMs)} · ${exercise.name}, set ${String(run.set + 1)} of ${String(exercise.sets.length)}`;
+  const name = run.name.trim() === "" ? "Workout" : run.name.trim();
+  const of = `${String(run.set + 1)} of ${String(exercise.sets.length)}`;
+  // A workout of one exercise named after it (an exercise's own Start, 63e) says its name once (review L2).
+  const alone = run.exercises.length === 1 && exercise.name === name;
+  const line = `${name} · ${clock(run.activeMs)} · ${alone ? `Set ${of}` : `${exercise.name}, set ${of}`}`;
   return (
     <View pointerEvents="box-none" style={[styles.barWrap, { bottom: sizes.tabBar + insets.bottom + 10 + below }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Open workout" onPress={onOpen} style={({ pressed }) => [styles.bar, pressed ? styles.pressed : null]}>

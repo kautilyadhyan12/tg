@@ -508,6 +508,17 @@ describe("back from the camera's question (Kd's click-through of 63e)", () => {
     expect(await nothingKept()).toBe(true);
   });
 
+  it("Put workout away on the first question (a screen reader reaches it under the question): the same, no workout (review T1)", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: null }]);
+    await start(server().ask);
+    expect(await screen.findByTestId("camera-ask")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Put workout away" }));
+    expect(await screen.findByRole("button", { name: "Start workout" })).toBeTruthy();
+    expect(screen.queryByText("Workout in progress")).toBeNull();
+    await settle(20);
+    expect(await nothingKept()).toBe(true);
+  });
+
   it("from My Workout's Start workout: the same, and My Workout offers Start workout again", async () => {
     keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: null }]);
     await start(server().ask);

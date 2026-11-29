@@ -256,15 +256,16 @@ function KcalLine({ met, weightKg, units, onWeight }: { met: number; weightKg: n
  *  second never starts over it. */
 function Foot({ entry, mine, onOpenMine, onFull }: { entry: PhoneLibraryEntry; mine: MyWorkoutHook | null; onOpenMine: () => void; onFull: () => void }) {
   const layer = useWorkoutLayer();
-  // Start pressed while the last workout is still being kept on the phone, as My Workout's Start workout says it.
-  const [busy, setBusy] = useState(false);
+  // Start pressed while the last workout is still being kept on the phone, as My Workout's Start workout says it: that
+  // workout's id, said only while it is still being kept (review L3).
+  const [busyFor, setBusyFor] = useState<string | null>(null);
   const id = entry.id;
   const added = mine?.list.includes(id) ?? false;
   const going = layer?.run ?? null;
   const one = layer === null ? null : oneExercise(entry, (x, measuredIn) => cameraHere(PoseCameraView !== null, x, measuredIn) !== null);
   return (
     <View style={styles.foot}>
-      {going === null && busy ? (
+      {going === null && busyFor !== null && busyFor === (layer?.keeping ?? null) ? (
         <Txt kind="small" colour="text" style={styles.centre}>
           {KEEPING_LAST}
         </Txt>
@@ -292,7 +293,8 @@ function Foot({ entry, mine, onOpenMine, onFull }: { entry: PhoneLibraryEntry; m
             icon="play"
             say={`Start ${entry.text.en.name} now`}
             onPress={() => {
-              setBusy(layer?.start(one.name, one.exercises) === "busy");
+              const result = layer?.start(one.name, one.exercises);
+              setBusyFor(result === "busy" ? (layer?.keeping ?? null) : null);
             }}
           />
         ) : (

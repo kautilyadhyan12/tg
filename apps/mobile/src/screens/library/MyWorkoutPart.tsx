@@ -42,8 +42,9 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
   const [asking, setAsking] = useState(false);
   // Progress over My Workout: on Body for Add your weight, on Calendar for History (64a-v).
   const [progress, setProgress] = useState<"body" | "calendar" | null>(null);
-  // Start workout pressed while the last workout is still being kept on the phone (round one, H3).
-  const [busy, setBusy] = useState(false);
+  // Start workout pressed while the last workout is still being kept on the phone (round one, H3): that workout's id, said
+  // only while it is still being kept (63e review L3), never for a refusal with nothing kept.
+  const [busyFor, setBusyFor] = useState<string | null>(null);
   const nameBox = useRef<TextInput>(null);
   const library = state.kind === "ready" ? state.library : null;
   const entryOf = (id: string): PhoneLibraryEntry | null => library?.exercises.find((e) => e.id === id) ?? null;
@@ -190,7 +191,7 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
             </View>
           )}
           <View style={styles.start}>
-            {going === null && busy ? (
+            {going === null && busyFor !== null && busyFor === (layer?.keeping ?? null) ? (
               <Txt kind="small" colour="text" style={styles.centre}>
                 {KEEPING_LAST}
               </Txt>
@@ -207,7 +208,8 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
                 raised
                 disabled={layer === null || toDo.length === 0}
                 onPress={() => {
-                  setBusy(layer?.start(mine?.workout.name ?? "", toDo, fromSaved ? "saved" : "none") === "busy");
+                  const result = layer?.start(mine?.workout.name ?? "", toDo, fromSaved ? "saved" : "none");
+                  setBusyFor(result === "busy" ? (layer?.keeping ?? null) : null);
                 }}
               />
             ) : (

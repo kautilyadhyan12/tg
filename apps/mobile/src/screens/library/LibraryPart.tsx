@@ -32,7 +32,7 @@ const NOTHING_LIT: ReadonlyMap<string, Lit> = new Map<string, Lit>();
  *  searched there, narrowed by Filters or Find by muscle (63b) or a kind, each exercise's page opened over the tab
  *  (or over the body). The kind chips and Filters' Kind are one choice. `parts`: Exercises · My Workout · Running,
  *  under the picture. Each card's plus adds its exercise to My Workout (63e). */
-export function LibraryPart({ parts, units, onOpenMine, file }: { parts: ReactNode; units: Units; onOpenMine: () => void; file?: LibraryFile }) {
+export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { parts: ReactNode; units: Units; onOpenMine: () => void; file?: LibraryFile; asked?: number }) {
   const { state, again } = useLibrary(file);
   const facts = useSetupFacts();
   const sex = facts.sex;
@@ -43,6 +43,12 @@ export function LibraryPart({ parts, units, onOpenMine, file }: { parts: ReactNo
   const [open, setOpen] = useState<string | null>(null);
   const mine = useMyWorkout();
   const [full, setFull] = useState(false);
+  // The Library asked for from outside (the workout's New workout): its list, never the page a workout was started from.
+  const [askedSeen, setAskedSeen] = useState(asked);
+  if (askedSeen !== asked) {
+    setAskedSeen(asked);
+    setOpen(null);
+  }
 
   const library = state.kind === "ready" ? state.library : null;
   const live = useMemo(() => (library === null ? [] : offered(library)), [library]);

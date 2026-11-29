@@ -2254,6 +2254,8 @@ describe("the plus on a card and Start on an exercise's page (63e)", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Put workout away" }));
     expect(await screen.findByRole("button", { name: "Open the workout in progress" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Start Barbell Curl now" })).toBeNull();
+    // The bar names a workout of one exercise once (review L2).
+    expect(screen.getByText(/^Barbell Curl · \d\d:\d\d · Set 1 of 3$/)).toBeTruthy();
     // Another exercise's page says the same.
     await fireEvent.press(screen.getByRole("button", { name: "Close" }));
     await openExercise(/^Plank,/);
@@ -2285,6 +2287,22 @@ describe("the plus on a card and Start on an exercise's page (63e)", () => {
     expect(await screen.findByRole("button", { name: "Start Barbell Curl now" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add to workout" })).toBeTruthy();
     expect(mineFile().exists ? await keptIds() : []).toEqual([]);
+  });
+
+  it("New workout after a workout started from a page lands on the Library's list, never on that page (review L1)", async () => {
+    await openLibrary(withSaves().ask);
+    await openExercise(/^Barbell Curl,/);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start Barbell Curl now" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Set done · 10 reps" }));
+    await fireEvent.press(screen.getByRole("button", { name: "End workout" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "End and save" }));
+    expect(await screen.findByText("Workout complete")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "New workout" }));
+    expect(await screen.findByText("3 Exercises")).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Start Barbell Curl now" })).toBeNull();
+    });
+    expect(screen.getByRole("button", { name: "Add Barbell Curl to My Workout" })).toBeTruthy();
   });
 
   it("the plus adds the exercise in one press and shows a tick; the tick takes it out; the card and its page agree", async () => {
