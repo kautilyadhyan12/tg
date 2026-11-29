@@ -5,6 +5,7 @@ import { readRecent, searchResults, searchStart, writeRecent } from '../../pages
 import { asksForPeople, peopleGroup } from '../../pages/console/searchPeople';
 import { gymToday } from '../../pages/console/memberListPeople';
 import { errorText, orgService } from '../../api/orgsApi';
+import { leaveOr } from './leaveGuard';
 
 // SEARCH (spec Part 3 §17.11, the Search board). The box in the bar across the top IS the
 // search: click it and type, and the results drop down under it. Ctrl K (⌘K on a Mac) puts the
@@ -143,7 +144,8 @@ export default function SearchField({ orgSlug, catalogue, placeholder, people = 
       event.preventDefault();
       const line = lines[at];
       choose(line);
-      navigate(line.to);
+      // A page holding changes not saved asks first (Settings, V11-a).
+      leaveOr(() => navigate(line.to));
     }
   };
 

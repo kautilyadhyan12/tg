@@ -129,6 +129,7 @@ export default function LeadEmailsPanel({ org, readOnly, startOpen = false }) {
       summary={settings === null ? 'Who sends a new lead their 3 follow-up emails' : settings.sendForMe ? 'Sent for you' : 'You send them from your own email'}
       forceOpen={loadError !== null}
       defaultOpen={startOpen}
+      unsaved={changed}
     >
       {/* Above the boxes, and before they load, as its neighbours say it. */}
       {readOnly ? (

@@ -238,6 +238,8 @@ export default function CheckinDevicesPanel({ org, readOnly, startOpen = false }
       summary={devices === null ? undefined : devicesSummary(devices, pausedFor !== null)}
       forceOpen={loadError !== null}
       defaultOpen={startOpen}
+      // A device's name typed and not added yet.
+      unsaved={name.trim() !== ''}
     >
       {readOnly ? (
         <p className="text-xs mb-3" style={{ color: 'rgba(255,255,255,0.45)' }}>

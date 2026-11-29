@@ -239,7 +239,7 @@ export default function CheckinRulesPanel({ org, readOnly, startOpen = false, at
   };
 
   return (
-    <ConsoleSection title="Who can check in" summary={rulesSummary(saved)} forceOpen={loadError !== null} defaultOpen={startOpen}>
+    <ConsoleSection title="Who can check in" summary={rulesSummary(saved)} forceOpen={loadError !== null} defaultOpen={startOpen} unsaved={changed}>
       {readOnly ? (
         <p className="text-xs mb-3" style={hintStyle}>
           {readOnlyNote(org.orgType)}

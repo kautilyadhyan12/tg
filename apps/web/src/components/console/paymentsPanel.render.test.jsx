@@ -4,7 +4,7 @@
 // Square account, or say "Connected" about one that is not. So the button is the owner's
 // alone, every state says plainly what is connected, and Disconnect asks first.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
@@ -22,6 +22,7 @@ vi.mock('../../api/orgsApi', async (importOriginal) => {
 
 const { orgService } = await import('../../api/orgsApi');
 const PaymentsPanel = (await import('./PaymentsPanel')).default;
+const { SettingsSectionContext } = await import('./settingsSectionState');
 const { readOnlyNote } = await import('../../pages/console/billingView');
 
 const ORG = { id: '11111111-1111-4111-8111-111111111111', slug: 'iron-house', name: 'Iron House', orgType: 'gym', country: 'GB', timezone: 'Europe/London' };
@@ -209,6 +210,25 @@ describe('a Square account with several locations', () => {
     fireEvent.click(use);
     expect(await screen.findByText("York is set as Iron House's Square location.")).toBeTruthy();
     expect(orgService.chooseSquareLocation).toHaveBeenCalledWith(ORG.id, 'LYORK');
+  });
+
+  // V11-a re-check: inside Settings a location picked is Not saved, and once it is saved, it is not.
+  it('inside Settings, a location picked reads Not saved until Use this location saves it', async () => {
+    const told = [];
+    orgService.getGymPayments.mockResolvedValue({ data: { payments: payments({ square: choosing }) } });
+    render(
+      <MemoryRouter>
+        <SettingsSectionContext.Provider value={{ id: 'payments', report: (_id, part, state) => told.push([part, state.unsaved]) }}>
+          <PaymentsPanel org={ORG} readOnly={false} outcome={null} countryTo="/console/iron-house/settings#country" openSquare={assign} />
+        </SettingsSectionContext.Provider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(await screen.findByRole('radio', { name: 'York' }));
+    await waitFor(() => expect(told.at(-1)).toEqual(['main', true]));
+    orgService.chooseSquareLocation.mockResolvedValue({ data: { payments: payments({ square: { ...CONNECTED, locationName: 'York' } }) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Use this location' }));
+    expect(await screen.findByText("York is set as Iron House's Square location.")).toBeTruthy();
+    await waitFor(() => expect(told.at(-1)).toEqual(['main', false]));
   });
 
   it('anybody else is told the owner still has to choose', async () => {

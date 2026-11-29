@@ -45,7 +45,7 @@ function GiftBox({ title, hint, gift, currency, codeLine = null, discountsTo = n
   const set = (change) => onChange({ ...gift, ...change });
   const problem = giftProblem(gift, currency);
   return (
-    <fieldset className="flex flex-col gap-2" aria-label={title}>
+    <fieldset className="flex flex-col gap-2 min-w-0" aria-label={title}>
       <legend className="text-sm font-medium" style={labelStyle}>
         {title}
       </legend>
@@ -53,7 +53,7 @@ function GiftBox({ title, hint, gift, currency, codeLine = null, discountsTo = n
         {hint}
       </span>
       <div className="grid gap-2 items-center sm:grid-cols-[1fr_120px_1.6fr]">
-        <select value={gift.give} onChange={(e) => set({ give: e.target.value })} disabled={disabled} aria-label={`${title}: what they get`} className="rounded-xl px-4 py-3 text-base sm:text-sm" style={inputStyle}>
+        <select value={gift.give} onChange={(e) => set({ give: e.target.value })} disabled={disabled} aria-label={`${title}: what they get`} className="rounded-xl px-4 py-3 text-base sm:text-sm min-w-0 w-full" style={inputStyle}>
           <option value="none">No gift</option>
           <option value="percent">A percentage off</option>
           <option value="amount">{currency === null ? 'An amount off' : `An amount off (${currency})`}</option>
@@ -71,7 +71,7 @@ function GiftBox({ title, hint, gift, currency, codeLine = null, discountsTo = n
           />
         )}
         {gift.give === 'none' ? null : (
-          <select value={gift.on} onChange={(e) => set({ on: e.target.value })} disabled={disabled} aria-label={`${title}: off`} className="rounded-xl px-4 py-3 text-base sm:text-sm" style={inputStyle}>
+          <select value={gift.on} onChange={(e) => set({ on: e.target.value })} disabled={disabled} aria-label={`${title}: off`} className="rounded-xl px-4 py-3 text-base sm:text-sm min-w-0 w-full" style={inputStyle}>
             {GIFT_ON_CHOICES.map((c) => (
               <option key={c.key} value={c.key}>
                 off {c.label}
@@ -113,7 +113,7 @@ function MemberGiftBox({ gift, currency, disabled, onChange }) {
     </>
   );
   return (
-    <fieldset className="flex flex-col gap-2" aria-label={title}>
+    <fieldset className="flex flex-col gap-2 min-w-0" aria-label={title}>
       <legend className="text-sm font-medium" style={labelStyle}>
         {title}
       </legend>
@@ -121,7 +121,7 @@ function MemberGiftBox({ gift, currency, disabled, onChange }) {
         Given by itself once their friend joins and makes their first payment.
       </span>
       <div className="grid gap-2 items-center sm:grid-cols-[1fr_120px_1.6fr]">
-        <select value={gift.give} onChange={(e) => set({ give: e.target.value })} disabled={disabled} aria-label={`${title}: what they get`} className="rounded-xl px-4 py-3 text-base sm:text-sm" style={inputStyle}>
+        <select value={gift.give} onChange={(e) => set({ give: e.target.value })} disabled={disabled} aria-label={`${title}: what they get`} className="rounded-xl px-4 py-3 text-base sm:text-sm min-w-0 w-full" style={inputStyle}>
           <option value="none">No gift</option>
           {amountOptions}
           <option value="days">Free days on their membership</option>
@@ -154,7 +154,7 @@ function MemberGiftBox({ gift, currency, disabled, onChange }) {
             {`free days, up to ${String(GIFT_DAYS_MOST)}`}
           </span>
         ) : (
-          <select value={gift.on} onChange={(e) => set({ on: e.target.value })} disabled={disabled} aria-label={`${title}: off`} className="rounded-xl px-4 py-3 text-base sm:text-sm" style={inputStyle}>
+          <select value={gift.on} onChange={(e) => set({ on: e.target.value })} disabled={disabled} aria-label={`${title}: off`} className="rounded-xl px-4 py-3 text-base sm:text-sm min-w-0 w-full" style={inputStyle}>
             {MEMBER_GIFT_ON_CHOICES.map((c) => (
               <option key={c.key} value={c.key}>
                 off {c.label}
@@ -311,7 +311,7 @@ export default function ReferralPanel({ org, readOnly, startOpen = false }) {
   const noGift = draft !== null && draft.on && draft.member.give === 'none' && draft.friend.give === 'none';
   const barShown = changed || saved || saveError !== null;
   return (
-    <ConsoleSection title="Refer a friend" summary={referralSummary(settings)} forceOpen={loadError !== null} defaultOpen={startOpen}>
+    <ConsoleSection title="Refer a friend" summary={referralSummary(settings)} forceOpen={loadError !== null} defaultOpen={startOpen} unsaved={changed}>
       {readOnly ? (
         <p className="text-xs mb-3" style={hintStyle}>
           {readOnlyNote(org.orgType)}
