@@ -166,6 +166,27 @@ export function indoorSums(
   basis: StepBasis,
   treadmillM: number | null,
 ): IndoorSums {
+  const work = indoorSumsInSlices(counts, pauses, elapsedMs, kg, basis, treadmillM);
+  for (;;) {
+    const step = work.next();
+    if (step.done === true) return step.value;
+  }
+}
+
+/** Counts between two places the work may stop, as `runSumsInSlices` stops. */
+const SLICE = 8_192;
+
+/** `indoorSums`, worked out a slice at a time, as `runSumsInSlices` is: the server works a day's counts out so,
+ *  answering other people between the slices (the two extra passes over running, security H1: 23 to 44 ms in one go on
+ *  the laptop); the answer is the same, number for number. The lists handed in must not change until it is done. */
+export function* indoorSumsInSlices(
+  counts: readonly IndoorCount[],
+  pauses: readonly RunPause[],
+  elapsedMs: number,
+  kg: number,
+  basis: StepBasis,
+  treadmillM: number | null,
+): Generator<void, IndoorSums> {
   const elapsed = Math.max(0, Math.min(elapsedMs, RUN_MAX_ELAPSED_MS));
   const paused = cleanPauses(pauses, elapsed);
   const movingMs = elapsed - paused.reduce((sum, [from, to]) => sum + (to - from), 0);
@@ -190,10 +211,12 @@ export function indoorSums(
     .map(([at, steps], i) => ({ at: Math.max(0, at), steps, i }))
     .filter((count) => count.at <= elapsed)
     .sort((a, b) => a.at - b.at || a.i - b.i);
+  yield;
   const stretches: Stretch[] = [];
   let lastAt = 0;
   let lastSteps = 0;
-  for (const count of sorted) {
+  for (const [n, count] of sorted.entries()) {
+    if (n % SLICE === SLICE - 1) yield;
     // The steps since Start only rise: a count lower than one before it adds nothing, and the higher stays (round one,
     // H1: one count a step lower re-added the whole run). The phone keeps them rising across a restart of its own
     // counter (37q-ii).
@@ -214,6 +237,7 @@ export function indoorSums(
   // The moving time after the last count, to Finish, with no step counted in it.
   if (elapsed > lastAt) stretches.push({ from: lastAt, to: elapsed, steps: 0, s: (elapsed - lastAt - pausedWithin(lastAt, elapsed)) / 1000, m: 0 });
 
+  yield;
   // Never more steps than anybody takes in the moving time.
   let counted = stretches.reduce((sum, st) => sum + st.steps, 0);
   const mostSteps = MOST_STEPS_PER_S * movingS;
@@ -231,9 +255,11 @@ export function indoorSums(
     stepsBefore.push((stepsBefore[stepsBefore.length - 1] ?? 0) + st.steps);
     secondsBefore.push((secondsBefore[secondsBefore.length - 1] ?? 0) + st.s);
   }
+  yield;
   let a = 0;
   let b = 0;
   for (let i = 0; i < stretches.length; i++) {
+    if (i % SLICE === SLICE - 1) yield;
     const st = stretches[i];
     const mid = mids[i] ?? 0;
     if (st === undefined) continue;
@@ -244,6 +270,7 @@ export function indoorSums(
     st.m = st.steps * stepLengthAt(seconds > 0 ? (steps / seconds) * 60 : 0, basis);
   }
 
+  yield;
   // Never faster than anybody has kept up for that long.
   let stepsM = stretches.reduce((sum, st) => sum + st.m, 0);
   const mostM = movingS > 0 ? recordSpeed(movingS) * movingS : 0;
@@ -262,8 +289,10 @@ export function indoorSums(
   const scale = line ? distanceM / stepsM : 0;
   const steps = stretches.map((st) => ({ m: st.m * scale, s: st.s }));
   const splitsKm = line ? splitsOf(steps, 1000) : [];
+  yield;
   const splitsMi = line ? splitsOf(steps, 1609.344) : [];
   const paceLine = line ? paceLineOf(steps) : [];
+  yield;
   const marks: RunMark[] = [{ d: 0, t: 0 }];
   let walked = 0;
   for (const [i, st] of stretches.entries()) {

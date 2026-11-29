@@ -15,7 +15,8 @@ import { heightMapFor, type HeightMap } from "./heights.adapter.js";
 import { mapSourceFor } from "./mapSource.js";
 import { createOrsRouteProvider, type RouteProvider } from "./ors.adapter.js";
 import { ForeignRunError } from "./repo.js";
-import { RUN_MAX_PAUSES, RUN_MAX_POINTS, RUN_WORDS, runPlanAnswersSchema, putHeartMaxRequestSchema, putOwnRunPlanRequestSchema, putRunChoiceRequestSchema, changeRunRequestSchema, runDaysQuerySchema, runListQuerySchema } from "@app/shared";
+import { RunWorkBusyError, createRunWork, type RunWork } from "./runWork.js";
+import { RUN_MAX_PAUSES, RUN_MAX_POINTS, RUN_WORDS, SAVED_ROUTES_MOST, runPlanAnswersSchema, putHeartMaxRequestSchema, putOwnRunPlanRequestSchema, putRunChoiceRequestSchema, changeRunRequestSchema, runDaysQuerySchema, runListQuerySchema } from "@app/shared";
 import { generateRoutesRequestSchema, geoListQuerySchema, runClimbRequestSchema, saveRunRequestSchema, savedRouteCreateSchema } from "./schemas.js";
 import * as service from "./service.js";
 import type { GeoDeps } from "./service.js";
@@ -37,6 +38,8 @@ export interface GeoRouteOverrides {
   heights?: HeightMap;
   /** The run plan's clock (37d-i): which day it is for the person. Unset is the real one. */
   now?: () => Date;
+  /** The server's turns for a run's maths (`runWork.ts`); unset is the app's own. */
+  runWork?: RunWork;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -75,6 +78,10 @@ const notFound = (req: FastifyRequest, reply: FastifyReply): FastifyReply =>
 const runNotFound = (req: FastifyRequest, reply: FastifyReply): FastifyReply =>
   reply.status(404).send({ error: "not_found", message: RUN_WORDS.not_found, requestId: req.id });
 
+/** The server is working out other people's runs (`runWork.ts`): the phone sends it again later, as for any limit. */
+const runBusy = (req: FastifyRequest, reply: FastifyReply): FastifyReply =>
+  reply.status(429).header("retry-after", "15").send({ error: "busy", message: "Too many runs are being saved right now. Try again in a moment.", requestId: req.id });
+
 /** A run sent after the person deleted it: kept nothing; the phone lets it go (37c-i). */
 const runDeleted = (req: FastifyRequest, reply: FastifyReply): FastifyReply =>
   reply.status(410).send({ error: "run_deleted", message: RUN_WORDS.run_deleted, requestId: req.id });
@@ -107,6 +114,7 @@ export function registerGeoRoutes(
   };
   const readDeps = { sql: deps.sql };
   const heights = overrides.heights ?? heightMapFor(deps.config, app.log, deps.redis);
+  const work = overrides.runWork ?? createRunWork();
   app.decorateRequest("geoRouteInput", undefined);
 
   // Validation BEFORE the meter (P2.5b finding-1 precedent): a 400 must not burn
@@ -132,10 +140,23 @@ export function registerGeoRoutes(
 
   // ── saved_routes CRUD ──────────────────────────────────────────────────────
 
-  app.post("/v1/geo/saved-routes", { preHandler: [app.authenticate] }, async (req, reply) => {
+  // Ten a minute for a person, wherever they are, as a run's save is (the two extra passes over running, security H2).
+  const savedRouteLimit = createDualRateLimit({
+    name: "geo_saved_route",
+    max: 10,
+    ipMax: null,
+    windowMs: 60 * 1000,
+    identifier: (req) => req.authUser?.id ?? null,
+    redis: deps.redis,
+  });
+  app.post("/v1/geo/saved-routes", { preHandler: [app.authenticate, savedRouteLimit] }, async (req, reply) => {
     const v = parse(savedRouteCreateSchema, req.body, req, reply);
     if (v === null) return;
-    return reply.status(201).send({ savedRoute: await service.createSavedRoute(readDeps, authedUserId(req), v) });
+    const kept = await service.createSavedRoute(readDeps, authedUserId(req), v);
+    if (kept === "full") {
+      return reply.status(409).send({ error: "saved_routes_full", message: `You can keep up to ${String(SAVED_ROUTES_MOST)} saved routes. Delete one to save another.`, requestId: req.id });
+    }
+    return reply.status(201).send({ savedRoute: kept });
   });
 
   app.get("/v1/geo/saved-routes", { preHandler: [app.authenticate] }, async (req, reply) => {
@@ -214,10 +235,12 @@ export function registerGeoRoutes(
         });
       }
       try {
-        const saved = await service.saveRun({ sql: deps.sql, now: () => new Date(), heights, log: app.log }, authedUserId(req), input);
+        const saved = await service.saveRun({ sql: deps.sql, now: () => new Date(), heights, work, log: app.log }, authedUserId(req), input);
         return await reply.status(saved.status === "created" ? 201 : 200).send(saved);
       } catch (err) {
-        if (err instanceof ForeignRunError) return notFound(req, reply);
+        // Another person's run id is answered as every other run route answers it (security L5).
+        if (err instanceof ForeignRunError) return runNotFound(req, reply);
+        if (err instanceof RunWorkBusyError) return runBusy(req, reply);
         if (err instanceof service.RemovedRunError) return runDeleted(req, reply);
         throw err;
       }
@@ -241,7 +264,12 @@ export function registerGeoRoutes(
     async (req, reply) => {
       const input = parse(runClimbRequestSchema, req.body, req, reply);
       if (input === null) return;
-      return await reply.send({ climb: await service.askClimb({ heights }, input, authedUserId(req)) });
+      try {
+        return await reply.send({ climb: await service.askClimb({ heights, work }, input, authedUserId(req)) });
+      } catch (err) {
+        if (err instanceof RunWorkBusyError) return runBusy(req, reply);
+        throw err;
+      }
     },
   );
 

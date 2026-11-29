@@ -16,6 +16,7 @@ import postgres from "postgres";
 import { RUN_MAX_PAUSES, RUN_MAX_POINTS, saveRunRequestSchema, type SaveRunRequest } from "@app/shared";
 import * as geo from "../src/modules/geo/service.js";
 import type { HeightMap } from "../src/modules/geo/heights.adapter.js";
+import { createRunWork } from "../src/modules/geo/runWork.js";
 
 const url = process.env["DATABASE_URL"] ?? "";
 // The address's own host, never a word anywhere in it (round one, L4: `…neon.tech/db?x=localhost` passed).
@@ -87,7 +88,7 @@ async function main(): Promise<void> {
     INSERT INTO users (email, display_name, timezone) VALUES (${EMAIL}, 'Cost Runner', 'Asia/Kolkata') RETURNING id`;
   if (user === undefined) throw new Error("no user");
   const heights: HeightMap = { heightsAt: (places) => Promise.resolve(places.map(() => 55)) };
-  const deps = { sql, now: () => new Date(), heights, log: { error: () => undefined } };
+  const deps = { sql, now: () => new Date(), heights, work: createRunWork(), log: { error: () => undefined } };
   const now = Date.now();
   // The runs behind the person: an hour each, saved the way the phone saves them.
   const hour = points(3600, 1);

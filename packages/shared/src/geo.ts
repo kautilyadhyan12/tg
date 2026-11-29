@@ -2,7 +2,7 @@
 // Web is browse/plan only: route generation, saved_routes CRUD, runs read.
 // Run RECORDING (write/sync) and route-name geocoding-on-save are mobile (P5).
 import { z } from "zod";
-import { PACE_LINE_MOST, RUN_MAX_ELAPSED_MS, RUN_MAX_PAUSES, RUN_MAX_POINTS } from "./runMaths.js";
+import { PACE_LINE_MOST, RUN_MAX_ELAPSED_MS, RUN_MAX_PAUSES, RUN_MAX_POINTS, decodePolyline } from "./runMaths.js";
 import { RUN_SHAPE_MOST_CHARS } from "./runShape.js";
 import { isNumberIn, isWholeIn, isWholePair, quickList } from "./quickList.js";
 import { INDOOR_MOST_STEPS, LEARN_RUNS, STEP_FACTOR_LEAST, STEP_FACTOR_MOST } from "./indoorRun.js";
@@ -43,10 +43,30 @@ export type GenerateRoutesResponse = z.infer<typeof generateRoutesResponseSchema
 // polyline is opaque text passthrough (the §7 migration contract) — the client
 // encodes coords→polyline before saving; a saved route is named by the user on
 // web (geocoding-on-save is mobile, v1 §12), so no name resolution here.
+// The two extra passes over running, security H2: the line was any text up to 100,000 characters, never read, and one
+// account could write about 59 MB a minute of it into the database every gym shares. Now it must be a real line, a
+// marathon's route fits in its length many times over, and a person keeps at most SAVED_ROUTES_MOST.
+
+/** The most routes one person keeps. */
+export const SAVED_ROUTES_MOST = 200;
+/** The longest a saved route's line may be: about 10,000 places, a place every 4 m of a marathon. */
+export const SAVED_ROUTE_MOST_CHARS = 50_000;
+
+/** A line as Google encodes one (as ORS sends a route's): only its own characters, and at least two places, each on the
+ *  Earth. */
+export function isRouteLine(text: string): boolean {
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c < 63 || c > 126) return false;
+  }
+  const line = decodePolyline(text);
+  return line.length >= 2 && line.every(([lat, lng]) => lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180);
+}
+
 export const savedRouteCreateSchema = z
   .object({
     name: z.string().trim().min(1).max(120),
-    polyline: z.string().min(1).max(100_000),
+    polyline: z.string().min(1).max(SAVED_ROUTE_MOST_CHARS).refine(isRouteLine, { message: "not a route" }),
     distanceM: z.number().int().nonnegative(),
   })
   .strict();

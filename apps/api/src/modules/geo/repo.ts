@@ -388,18 +388,26 @@ export async function getRunRecords(sql: Sql, userId: string, timeZone: string):
 
 // ── saved_routes CRUD ────────────────────────────────────────────────────────
 
+/** Keeps a route for the person, or "full" when they keep `most` already: counted and kept under one lock of theirs, so
+ *  two saves at once can never both pass the count (the two extra passes over running, security H2). */
 export async function createSavedRoute(
   sql: Sql,
   userId: string,
   input: { name: string; polyline: string; distanceM: number },
-): Promise<SavedRouteRow> {
-  const rows = await sql<SavedRouteDbRow[]>`
-    INSERT INTO saved_routes (user_id, name, polyline, distance_m)
-    VALUES (${userId}, ${input.name}, ${input.polyline}, ${input.distanceM})
-    RETURNING id, name, polyline, distance_m, created_at`;
-  const row = rows[0];
-  if (row === undefined) throw new Error("saved_route insert returned no row");
-  return toSavedRoute(row);
+  most: number,
+): Promise<SavedRouteRow | "full"> {
+  return await sql.begin(async (tx) => {
+    await tx`SELECT pg_advisory_xact_lock(hashtext(${`saved_routes:${userId}`}))`;
+    const kept = await tx<{ n: number }[]>`SELECT count(*)::int AS n FROM saved_routes WHERE user_id = ${userId}`;
+    if ((kept[0]?.n ?? 0) >= most) return "full" as const;
+    const rows = await tx<SavedRouteDbRow[]>`
+      INSERT INTO saved_routes (user_id, name, polyline, distance_m)
+      VALUES (${userId}, ${input.name}, ${input.polyline}, ${input.distanceM})
+      RETURNING id, name, polyline, distance_m, created_at`;
+    const row = rows[0];
+    if (row === undefined) throw new Error("saved_route insert returned no row");
+    return toSavedRoute(row);
+  });
 }
 
 export async function listSavedRoutes(

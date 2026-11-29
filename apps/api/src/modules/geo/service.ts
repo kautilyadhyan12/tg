@@ -6,7 +6,7 @@
 // candidates only.
 import type { FastifyBaseLogger } from "fastify";
 import type { Sql } from "postgres";
-import { INDOOR_CALC_VERSION, indoorSums, stepBasisOf, RUN_CALC_VERSION, RUN_CHOICES, hasOwnRun, ownCapOf, ownPlanOf, ownWeekSchema, planDayPlus, restartsPlan, runChoiceOf, runPlanAnswersSchema, runPlanOf, runsFrom, sameRace, climbFromHeights, climbSamples, heartLineFrom, heartLineSchema, heartMaxOf, heartStretches, heartSumsFrom, heartZoneSecondsFrom, heartZonesSchema, type HeartMaxResponse, type HeartZones, decodePolyline, encodePolyline, hillLineOf, hillLineSchema, paceLineSchema, routeShape, runSplitSchema, runSums } from "@app/shared";
+import { INDOOR_CALC_VERSION, SAVED_ROUTES_MOST, indoorSumsInSlices, stepBasisOf, RUN_CALC_VERSION, RUN_CHOICES, hasOwnRun, ownCapOf, ownPlanOf, ownWeekSchema, planDayPlus, restartsPlan, runChoiceOf, runPlanAnswersSchema, runPlanOf, runsFrom, sameRace, climbFromHeights, climbSamples, heartLineFrom, heartLineSchema, heartMaxOf, heartStretches, heartSumsFrom, heartZoneSecondsFrom, heartZonesSchema, type HeartMaxResponse, type HeartZones, decodePolyline, encodePolyline, hillLineOf, hillLineSchema, paceLineSchema, routeShape, runSplitSchema, runSumsInSlices } from "@app/shared";
 import type {
   GenerateRoutesRequest,
   RouteCandidate,
@@ -38,6 +38,7 @@ import { dayInTz, safeTimeZone } from "../gamification/streak.js";
 import { getUserPlanAndCutRules, getUserSyncContext } from "../users/service.js";
 import { GeoError } from "./errors.js";
 import type { HeightMap } from "./heights.adapter.js";
+import type { RunWork } from "./runWork.js";
 import type { RouteProvider } from "./ors.adapter.js";
 import * as repo from "./repo.js";
 
@@ -104,9 +105,10 @@ const asSavedRoute = (r: repo.SavedRouteRow): SavedRoute => ({
   createdAt: r.createdAt.toISOString(),
 });
 
-export async function createSavedRoute(deps: ReadDeps, userId: string, input: SavedRouteCreate): Promise<SavedRoute> {
-  const row = await repo.createSavedRoute(deps.sql, userId, input);
-  return asSavedRoute(row);
+/** The route kept, or "full" when the person keeps SAVED_ROUTES_MOST already. */
+export async function createSavedRoute(deps: ReadDeps, userId: string, input: SavedRouteCreate): Promise<SavedRoute | "full"> {
+  const row = await repo.createSavedRoute(deps.sql, userId, input, SAVED_ROUTES_MOST);
+  return row === "full" ? row : asSavedRoute(row);
 }
 
 export async function listSavedRoutes(
@@ -373,9 +375,10 @@ export async function climbOfLine(heights: HeightMap, polyline: string, starts: 
   return m === null ? { state: "none" } : { state: "done", m, hills: hillLineOf(got, samples.apart, places) };
 }
 
-/** The summary's ask: the run's line worked out as saving it would, its climb read, nothing kept. */
-export async function askClimb(deps: { heights: HeightMap }, input: RunClimbRequest, userId: string): Promise<RunClimb> {
-  const sums = runSums(input.points, input.pauses, input.elapsedMs, 0, input.still);
+/** The summary's ask: the run's line worked out as saving it would, its climb read, nothing kept. The maths takes one
+ *  of the server's turns for it (`runWork.ts`). */
+export async function askClimb(deps: { heights: HeightMap; work: RunWork }, input: RunClimbRequest, userId: string): Promise<RunClimb> {
+  const sums = await deps.work.run(() => runSumsInSlices(input.points, input.pauses, input.elapsedMs, 0, input.still));
   return await climbOfLine(deps.heights, encodePolyline(sums.track), sums.trackStarts, ASK_CLIMB_WAIT_MS, userId, sums.paceLine.length);
 }
 
@@ -461,9 +464,10 @@ export async function stepLength(deps: ReadDeps, userId: string): Promise<StepLe
 
 /** Works every number out from the points with the shared rules and saves the run once. The
  *  person's weight is the one they keep (70 kg when there is none), as workouts' calories are. An indoor run (37q)
- *  is worked out from its step counts instead, with no route, no climb and no best efforts. */
+ *  is worked out from its step counts instead, with no route, no climb and no best efforts. The maths takes one of the
+ *  server's turns for it (`runWork.ts`). */
 export async function saveRun(
-  deps: ReadDeps & { now: () => Date; heights: HeightMap; log: Pick<FastifyBaseLogger, "error"> },
+  deps: ReadDeps & { now: () => Date; heights: HeightMap; work: RunWork; log: Pick<FastifyBaseLogger, "error"> },
   userId: string,
   input: SaveRunRequest,
 ): Promise<{ status: "created" | "duplicate"; run: SavedRun }> {
@@ -475,12 +479,13 @@ export async function saveRun(
   let calcVersion = RUN_CALC_VERSION;
   let indoor: repo.NewRun["indoor"] = null;
   if (input.indoor === undefined) {
-    sums = runSums(input.points, input.pauses, input.elapsedMs, kg, input.still);
+    sums = await deps.work.run(() => runSumsInSlices(input.points, input.pauses, input.elapsedMs, kg, input.still));
     polyline = encodePolyline(sums.track);
   } else {
     // The basis the phone showed the run with, read again here: the server's own numbers are the ones kept.
     const kept = await repo.getStepLessons(deps.sql, userId);
-    const counted = indoorSums(input.indoor.counts, input.pauses, input.elapsedMs, kg, stepBasisOf(kept.heightCm, kept.lessons), input.indoor.treadmillM);
+    const { counts, treadmillM } = input.indoor;
+    const counted = await deps.work.run(() => indoorSumsInSlices(counts, input.pauses, input.elapsedMs, kg, stepBasisOf(kept.heightCm, kept.lessons), treadmillM));
     sums = counted;
     polyline = null;
     calcVersion = INDOOR_CALC_VERSION;
