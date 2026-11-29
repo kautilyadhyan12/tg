@@ -10,8 +10,22 @@ import { ExerciseThumb, useOwnPicture } from "./ExerciseImage";
 import { MuscleFigure } from "./MuscleFigure";
 
 /** One exercise in the Library's list, as drawn (63a): its picture with a small body lit where it works, its
- *  name, level as plates, main muscles, the starting target and the effort as flames. */
-export function ExerciseCard({ entry, sex, onOpen }: { entry: PhoneLibraryEntry; sex: Sex | null; onOpen: () => void }) {
+ *  name, level as plates, main muscles, the starting target and the effort as flames. Since 63e, a plus in the picture's
+ *  top corner adds it to My Workout in one press and shows a tick then; the tick takes it out. `added` is undefined with
+ *  no My Workout to add to (nobody signed in). */
+export function ExerciseCard({
+  entry,
+  sex,
+  onOpen,
+  added,
+  onAdd,
+}: {
+  entry: PhoneLibraryEntry;
+  sex: Sex | null;
+  onOpen: () => void;
+  added?: boolean;
+  onAdd?: () => void;
+}) {
   const en = entry.text.en;
   const effort = effortOf(entry.met);
   const target = targetLine(entry);
@@ -21,53 +35,73 @@ export function ExerciseCard({ entry, sex, onOpen }: { entry: PhoneLibraryEntry;
   const own = useOwnPicture(entry.picture) !== null;
   const say = [en.name, level, muscles, target, effort === null ? null : EFFORT_WORDS[effort]].filter((s) => s !== null && s !== "").join(", ");
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={say} onPress={onOpen} style={({ pressed }) => [styles.card, pressed ? styles.pressed : null]}>
-      <View style={styles.top}>
-        {own && entry.picture !== null ? <View style={[StyleSheet.absoluteFill, { backgroundColor: entry.picture.ground }]} /> : null}
-        <ExerciseThumb id={entry.id} kind={entry.kind} picture={entry.picture} style={own && sex !== null ? styles.photoBeside : styles.photo} />
-        {/* The person's own figure only: none until their setup answer is known, never the other one. */}
-        {sex === null ? null : (
-          <View style={[styles.mini, own ? styles.miniOnLight : null]}>
-            <MuscleFigure sex={sex} side={sideFor(entry.muscles.main)} lit={litMuscles(entry.muscles)} width={36} />
-          </View>
-        )}
-        <Txt kind="tiny" colour="text" style={[styles.kind, own ? styles.kindBacked : null]}>
-          {kindWord(entry.kind)}
-        </Txt>
-      </View>
-      <View style={styles.body}>
-        {/* Three lines: a long name ("Standing Dumbbell Calf Raise") is never cut at the phone's largest text. */}
-        <Txt kind="strong" numberOfLines={3}>
-          {en.name}
-        </Txt>
-        <View style={styles.level}>
-          <Plates lit={levelPlates(entry.level)} />
-          <Txt kind="small" colour="gold" style={styles.levelWord}>
-            {level}
-          </Txt>
-        </View>
-        {muscles === "" ? null : (
-          <Txt kind="small" numberOfLines={1}>
-            {muscles}
-          </Txt>
-        )}
-        <View style={styles.meta}>
-          {target === null ? <View /> : (
-            <View style={styles.target}>
-              <Icon name={entry.set.measuredIn === "time" ? "timer" : "clock"} size={12} colour="textFaint" />
-              <Txt kind="tiny">{target}</Txt>
+    <View style={styles.card}>
+      {/* The card and its plus are two buttons side by side, never one inside the other, so a screen reader reaches both. */}
+      <Pressable accessibilityRole="button" accessibilityLabel={say} onPress={onOpen} style={({ pressed }) => [styles.open, pressed ? styles.pressed : null]}>
+        <View style={styles.top}>
+          {own && entry.picture !== null ? <View style={[StyleSheet.absoluteFill, { backgroundColor: entry.picture.ground }]} /> : null}
+          <ExerciseThumb id={entry.id} kind={entry.kind} picture={entry.picture} style={own && sex !== null ? styles.photoBeside : styles.photo} />
+          {/* The person's own figure only: none until their setup answer is known, never the other one. */}
+          {sex === null ? null : (
+            <View style={[styles.mini, own ? styles.miniOnLight : null]}>
+              <MuscleFigure sex={sex} side={sideFor(entry.muscles.main)} lit={litMuscles(entry.muscles)} width={36} />
             </View>
           )}
-          {effort === null ? null : <Flames lit={EFFORT_FLAMES[effort]} size={12} />}
+          <Txt kind="tiny" colour="text" style={[styles.kind, own ? styles.kindBacked : null]}>
+            {kindWord(entry.kind)}
+          </Txt>
         </View>
-      </View>
-    </Pressable>
+        <View style={styles.body}>
+          {/* Three lines: a long name ("Standing Dumbbell Calf Raise") is never cut at the phone's largest text. */}
+          <Txt kind="strong" numberOfLines={3}>
+            {en.name}
+          </Txt>
+          <View style={styles.level}>
+            <Plates lit={levelPlates(entry.level)} />
+            <Txt kind="small" colour="gold" style={styles.levelWord}>
+              {level}
+            </Txt>
+          </View>
+          {muscles === "" ? null : (
+            <Txt kind="small" numberOfLines={1}>
+              {muscles}
+            </Txt>
+          )}
+          <View style={styles.meta}>
+            {target === null ? <View /> : (
+              <View style={styles.target}>
+                <Icon name={entry.set.measuredIn === "time" ? "timer" : "clock"} size={12} colour="textFaint" />
+                <Txt kind="tiny">{target}</Txt>
+              </View>
+            )}
+            {effort === null ? null : <Flames lit={EFFORT_FLAMES[effort]} size={12} />}
+          </View>
+        </View>
+      </Pressable>
+      {added === undefined || onAdd === undefined ? null : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={added ? `Remove ${en.name} from My Workout` : `Add ${en.name} to My Workout`}
+          onPress={onAdd}
+          hitSlop={4}
+          style={({ pressed }) => [styles.add, added ? styles.addIn : null, pressed ? styles.addPressed : null]}
+        >
+          <Icon name={added ? "check" : "plus"} size={20} colour={added ? "onOrange" : "text"} />
+        </Pressable>
+      )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: { flex: 1, borderRadius: sizes.boxRadius, borderWidth: 1, borderColor: colours.line, backgroundColor: colours.box, overflow: "hidden" },
+  open: { flexGrow: 1 },
   pressed: { opacity: 0.85 },
+  // The plus: drawn 36 across in the picture's top corner, the corner the muscle box and the kind leave free; pressed over
+  // 44. On its own dark backing, as the clip's button is, so it reads on a light picture too; lit orange once added.
+  add: { position: "absolute", top: 8, left: 8, width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.overWords },
+  addIn: { borderColor: colours.orange, backgroundColor: colours.orange },
+  addPressed: { opacity: 0.85, transform: [{ scale: 0.94 }] },
   // The whole picture fits inside the box (Kd: never cut, never faded). An absolute Image keeps its own height on
   // Android: it is given the box's whole size.
   top: { height: 124, overflow: "hidden" },

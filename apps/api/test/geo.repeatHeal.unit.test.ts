@@ -16,6 +16,7 @@ const row = {
 };
 vi.mock("../src/modules/geo/repo.js", () => ({
   getSavedRun: () => Promise.resolve(row),
+  getSavedRunHeld: () => Promise.resolve(row),
   wasRunRemoved: () => Promise.resolve(false),
 }));
 

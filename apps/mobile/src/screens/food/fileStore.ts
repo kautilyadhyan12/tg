@@ -25,7 +25,22 @@ export function minutesFile(userId: string): TextStore {
   return keptFile(userId, `minutes-${userId}.json`, `minutes-${userId}.unread.json`);
 }
 
+/** Each kept file's last write, so the next waits for it. The phone moves the second file over the first on a thread of
+ *  its own, as "delete the first, then rename the second": two writes of one file at once could delete each other's and
+ *  leave no file at all, and every waiting run was lost once the app closed (the two extra passes over running,
+ *  integrity H1). So the writes of one file take turns, each in the order it was asked, whoever asks. */
+const writing = new Map<string, Promise<void>>();
+
 function keptFile(userId: string, name: string, unread: string): TextStore {
+  const writeNow = async (text: string): Promise<void> => {
+    // Their account was deleted: nothing of theirs is written back.
+    if (isForgotten(userId)) return;
+    const next = new File(Paths.document, `${name}.next`);
+    if (next.exists) next.delete();
+    next.create();
+    next.write(text);
+    await next.move(new File(Paths.document, name), { overwrite: true });
+  };
   return {
     read: async () => {
       const file = new File(Paths.document, name);
@@ -33,14 +48,17 @@ function keptFile(userId: string, name: string, unread: string): TextStore {
       const next = new File(Paths.document, `${name}.next`);
       return next.exists ? await next.text() : null;
     },
-    write: async (text) => {
-      // Their account was deleted: nothing of theirs is written back.
-      if (isForgotten(userId)) return;
-      const next = new File(Paths.document, `${name}.next`);
-      if (next.exists) next.delete();
-      next.create();
-      next.write(text);
-      await next.move(new File(Paths.document, name), { overwrite: true });
+    write: (text) => {
+      const turn = (writing.get(name) ?? Promise.resolve()).then(() => writeNow(text));
+      const done = turn.then(
+        () => undefined,
+        () => undefined,
+      );
+      writing.set(name, done);
+      void done.then(() => {
+        if (writing.get(name) === done) writing.delete(name);
+      });
+      return turn;
     },
     // The last file that could not all be read, kept as it was.
     aside: (text) => {

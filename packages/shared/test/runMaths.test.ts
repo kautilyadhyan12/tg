@@ -60,13 +60,16 @@ describe("the fastest anybody has run (World Athletics' records)", () => {
     expect(recordSpeed(7170)).toBeCloseTo(42_195 / 7170, 9);
   });
 
-  it("only falls as the time grows, and stays at the marathon's past it", () => {
+  it("only falls as the time grows, through 100 km and the 24-hour record, and stays at the 24 hours' past it", () => {
     let last = Infinity;
-    for (let s = 1; s < 20_000; s *= 1.3) {
+    for (let s = 1; s < 86_400; s *= 1.3) {
       expect(recordSpeed(s)).toBeLessThanOrEqual(last);
       last = recordSpeed(s);
     }
-    expect(recordSpeed(50_000)).toBeCloseTo(42_195 / 7170, 9);
+    expect(recordSpeed(21_935)).toBeCloseTo(100_000 / 21_935, 9);
+    expect(recordSpeed(50_000)).toBeLessThan(100_000 / 21_935);
+    expect(recordSpeed(50_000)).toBeGreaterThan(319_614 / 86_400);
+    expect(recordSpeed(100_000)).toBeCloseTo(319_614 / 86_400, 9);
   });
 });
 

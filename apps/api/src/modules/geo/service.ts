@@ -6,7 +6,7 @@
 // candidates only.
 import type { FastifyBaseLogger } from "fastify";
 import type { Sql } from "postgres";
-import { INDOOR_CALC_VERSION, indoorSums, stepBasisOf, RUN_CALC_VERSION, RUN_CHOICES, hasOwnRun, ownCapOf, ownPlanOf, ownWeekSchema, planDayPlus, restartsPlan, runChoiceOf, runPlanAnswersSchema, runPlanOf, runsFrom, sameRace, climbFromHeights, climbSamples, heartLineFrom, heartLineSchema, heartMaxOf, heartStretches, heartSumsFrom, heartZoneSecondsFrom, heartZonesSchema, type HeartMaxResponse, type HeartZones, decodePolyline, encodePolyline, hillLineOf, hillLineSchema, paceLineSchema, routeShape, runSplitSchema, runSums } from "@app/shared";
+import { INDOOR_CALC_VERSION, SAVED_ROUTES_MOST, indoorSumsInSlices, stepBasisOf, RUN_CALC_VERSION, RUN_CHOICES, hasOwnRun, ownCapOf, ownPlanOf, ownWeekSchema, planDayPlus, restartsPlan, runChoiceOf, runPlanAnswersSchema, runPlanOf, runsFrom, sameRace, climbFromHeights, climbSamples, heartLineFrom, heartLineSchema, heartMaxOf, heartStretches, heartSumsFrom, heartZoneSecondsFrom, heartZonesSchema, type HeartMaxResponse, type HeartZones, decodePolyline, encodePolyline, hillLineOf, hillLineSchema, paceLineSchema, routeShape, runSplitSchema, runSumsInSlices } from "@app/shared";
 import type {
   GenerateRoutesRequest,
   RouteCandidate,
@@ -37,7 +37,8 @@ import { onWorkoutSynced } from "../gamification/service.js";
 import { dayInTz, safeTimeZone } from "../gamification/streak.js";
 import { getUserPlanAndCutRules, getUserSyncContext } from "../users/service.js";
 import { GeoError } from "./errors.js";
-import type { HeightMap } from "./heights.adapter.js";
+import type { HeightAsker, HeightMap } from "./heights.adapter.js";
+import type { RunWork } from "./runWork.js";
 import type { RouteProvider } from "./ors.adapter.js";
 import * as repo from "./repo.js";
 
@@ -104,9 +105,10 @@ const asSavedRoute = (r: repo.SavedRouteRow): SavedRoute => ({
   createdAt: r.createdAt.toISOString(),
 });
 
-export async function createSavedRoute(deps: ReadDeps, userId: string, input: SavedRouteCreate): Promise<SavedRoute> {
-  const row = await repo.createSavedRoute(deps.sql, userId, input);
-  return asSavedRoute(row);
+/** The route kept, or "full" when the person keeps SAVED_ROUTES_MOST already. */
+export async function createSavedRoute(deps: ReadDeps, userId: string, input: SavedRouteCreate): Promise<SavedRoute | "full"> {
+  const row = await repo.createSavedRoute(deps.sql, userId, input, SAVED_ROUTES_MOST);
+  return row === "full" ? row : asSavedRoute(row);
 }
 
 export async function listSavedRoutes(
@@ -300,11 +302,19 @@ export async function changeRun(deps: ReadDeps, userId: string, id: string, inpu
 }
 
 /** The person deletes their own run (37c-i): it and its route go for good, and the streak, badges and
- *  XP are worked out again from what is left, as after any sync. False: no run of theirs by this id. */
-export async function deleteRun(deps: ReadDeps, userId: string, id: string): Promise<boolean> {
-  if (!(await repo.removeRun(deps.sql, userId, id))) return false;
-  await onWorkoutSynced({ sql: deps.sql }, userId, (await getUserSyncContext(deps.sql, userId)).timezone);
-  return true;
+ *  XP are worked out again from what is left, as after any sync. False: no run of theirs by this id.
+ *  The run is gone once deleted, whatever that work does: a fault there is logged and the delete still answered,
+ *  and a delete of a run already deleted works them out again, so a press that failed heals on the next (the two
+ *  extra passes over running, integrity 5: a failure there left XP and the streak counting the deleted run). */
+export async function deleteRun(deps: ReadDeps & { log: Pick<FastifyBaseLogger, "error"> }, userId: string, id: string): Promise<boolean> {
+  const removed = await repo.removeRun(deps.sql, userId, id);
+  if (!removed && !(await repo.wasRunRemoved(deps.sql, userId, id))) return false;
+  try {
+    await onWorkoutSynced({ sql: deps.sql }, userId, (await getUserSyncContext(deps.sql, userId)).timezone);
+  } catch (err) {
+    deps.log.error({ event: "geo.run_delete_heal_failed", userId, errName: err instanceof Error ? err.name : typeof err }, "streak, badges and XP not worked out again");
+  }
+  return removed;
 }
 
 // ── Record a run (ROADMAP 37a) ─────────────────────────────────────────────────────────────────
@@ -363,7 +373,7 @@ export const ASK_CLIMB_WAIT_MS = 25_000;
 /** The metres climbed along a run's saved line (as `encodePolyline` keeps it, so the summary's ask,
  *  the save and the worker read the very same places), from the server's height map; with the hills
  *  behind its pace chart at `places` places (the pace line's length). */
-export async function climbOfLine(heights: HeightMap, polyline: string, starts: readonly number[], waitMs: number, asker: string, places: number): Promise<RunClimb> {
+export async function climbOfLine(heights: HeightMap, polyline: string, starts: readonly number[], waitMs: number, asker: HeightAsker, places: number): Promise<RunClimb> {
   const line = decodePolyline(polyline);
   if (line.length < 2) return { state: "done", m: 0, hills: [] };
   const samples = climbSamples(line, starts);
@@ -373,10 +383,15 @@ export async function climbOfLine(heights: HeightMap, polyline: string, starts: 
   return m === null ? { state: "none" } : { state: "done", m, hills: hillLineOf(got, samples.apart, places) };
 }
 
-/** The summary's ask: the run's line worked out as saving it would, its climb read, nothing kept. */
-export async function askClimb(deps: { heights: HeightMap }, input: RunClimbRequest, userId: string): Promise<RunClimb> {
-  const sums = runSums(input.points, input.pauses, input.elapsedMs, 0, input.still);
-  return await climbOfLine(deps.heights, encodePolyline(sums.track), sums.trackStarts, ASK_CLIMB_WAIT_MS, userId, sums.paceLine.length);
+/** The summary's ask: the run's line worked out as saving it would, its climb read, nothing kept. The maths is worked
+ *  out a slice at a time, in the turn the request took (`runWork.ts`). */
+export async function askClimb(deps: ReadDeps & { heights: HeightMap; work: RunWork; mathsDone: () => void }, input: RunClimbRequest, userId: string): Promise<RunClimb> {
+  const sums = await deps.work.slices(() => runSumsInSlices(input.points, input.pauses, input.elapsedMs, 0, input.still));
+  const line = encodePolyline(sums.track);
+  // Done with the maths: the turn goes to the next run before the height map is waited for.
+  deps.mathsDone();
+  const asker = { id: userId, inGym: await repo.isInGym(deps.sql, userId) };
+  return await climbOfLine(deps.heights, line, sums.trackStarts, ASK_CLIMB_WAIT_MS, asker, sums.paceLine.length);
 }
 
 /** A run still waiting this long after it was saved gives up: its map never came. */
@@ -404,7 +419,7 @@ export async function workOutWaitingClimbs(
     let climb: RunClimb;
     try {
       const places = splits.success ? (splits.data.pace?.length ?? 0) : 0;
-      climb = run.polyline === null ? { state: "done", m: 0, hills: [] } : await climbOfLine(deps.heights, run.polyline, splits.success ? (splits.data.starts ?? [0]) : [0], opts.waitMs, run.userId, places);
+      climb = run.polyline === null ? { state: "done", m: 0, hills: [] } : await climbOfLine(deps.heights, run.polyline, splits.success ? (splits.data.starts ?? [0]) : [0], opts.waitMs, { id: run.userId, inGym: run.inGym }, places);
     } catch (err) {
       deps.log.error({ event: "geo.climb_failed", runId: run.id, errName: err instanceof Error ? err.name : typeof err }, "elevation gain not worked out");
       climb = { state: "waiting" };
@@ -421,9 +436,15 @@ export async function workOutWaitingClimbs(
 /** A run this person has already saved under this id, read before any of its points are: a send
  *  repeated is answered from the row at no cost (round one of 37a, H2). null when there is none. */
 /** A run sent again: as saved, "removed" when the person deleted it, null when it is new. */
-export async function savedRunIfAny(deps: ReadDeps & { log: Pick<FastifyBaseLogger, "error"> }, userId: string, runId: string): Promise<SavedRun | "removed" | null> {
+export async function savedRunIfAny(
+  deps: ReadDeps & { log: Pick<FastifyBaseLogger, "error">; repeat?: () => void },
+  userId: string,
+  runId: string,
+): Promise<SavedRun | "removed" | null> {
   const row = await repo.getSavedRun(deps.sql, userId, runId);
   if (row !== null) {
+    // Told at once that this is a repeat, before the work below (the run's turn, `runWork.ts`).
+    deps.repeat?.();
     // A run sent again is the one way its streak, badges and XP heal after a failure just after it was stored
     // (the hunt's E2): they are worked out again from history, as a workout's repeat does. Its points are not. The
     // run's answer is its row whatever that work does (round one, H4): a fault there never makes a stored run fail.
@@ -432,9 +453,14 @@ export async function savedRunIfAny(deps: ReadDeps & { log: Pick<FastifyBaseLogg
     } catch (err) {
       deps.log.error({ event: "geo.run_repeat_heal_failed", userId, errName: err instanceof Error ? err.name : typeof err }, "streak, badges and XP not worked out again");
     }
-    return asSavedRun(row);
+    // Read again once that work is done, under the lock a delete takes: a delete or a change made meanwhile is what the
+    // phone is told, never the run as it stood before (the two extra passes over running, integrity 4).
+    const now = await repo.getSavedRunHeld(deps.sql, userId, runId);
+    if (now !== null) return asSavedRun(now);
   }
-  return (await repo.wasRunRemoved(deps.sql, userId, runId)) ? "removed" : null;
+  if (!(await repo.wasRunRemoved(deps.sql, userId, runId))) return null;
+  deps.repeat?.();
+  return "removed";
 }
 
 /** A run sent after the person deleted it: nothing is kept (37c-i). */
@@ -461,9 +487,10 @@ export async function stepLength(deps: ReadDeps, userId: string): Promise<StepLe
 
 /** Works every number out from the points with the shared rules and saves the run once. The
  *  person's weight is the one they keep (70 kg when there is none), as workouts' calories are. An indoor run (37q)
- *  is worked out from its step counts instead, with no route, no climb and no best efforts. */
+ *  is worked out from its step counts instead, with no route, no climb and no best efforts. The maths is worked out a
+ *  slice at a time, in the turn the request took (`runWork.ts`). */
 export async function saveRun(
-  deps: ReadDeps & { now: () => Date; heights: HeightMap; log: Pick<FastifyBaseLogger, "error"> },
+  deps: ReadDeps & { now: () => Date; heights: HeightMap; work: RunWork; mathsDone: () => void; log: Pick<FastifyBaseLogger, "error"> },
   userId: string,
   input: SaveRunRequest,
 ): Promise<{ status: "created" | "duplicate"; run: SavedRun }> {
@@ -475,12 +502,13 @@ export async function saveRun(
   let calcVersion = RUN_CALC_VERSION;
   let indoor: repo.NewRun["indoor"] = null;
   if (input.indoor === undefined) {
-    sums = runSums(input.points, input.pauses, input.elapsedMs, kg, input.still);
+    sums = await deps.work.slices(() => runSumsInSlices(input.points, input.pauses, input.elapsedMs, kg, input.still));
     polyline = encodePolyline(sums.track);
   } else {
     // The basis the phone showed the run with, read again here: the server's own numbers are the ones kept.
     const kept = await repo.getStepLessons(deps.sql, userId);
-    const counted = indoorSums(input.indoor.counts, input.pauses, input.elapsedMs, kg, stepBasisOf(kept.heightCm, kept.lessons), input.indoor.treadmillM);
+    const { counts, treadmillM } = input.indoor;
+    const counted = await deps.work.slices(() => indoorSumsInSlices(counts, input.pauses, input.elapsedMs, kg, stepBasisOf(kept.heightCm, kept.lessons), treadmillM));
     sums = counted;
     polyline = null;
     calcVersion = INDOOR_CALC_VERSION;
@@ -495,12 +523,15 @@ export async function saveRun(
   const heartLine = heart === null ? [] : heartLineFrom(stretches, sums.paceSpans);
   const maxNow = heart === null ? null : await heartMaxNow(deps.sql, userId);
   const zoneSeconds = maxNow === null ? null : heartZoneSecondsFrom(stretches, maxNow);
+  const shape = polyline === null ? null : routeShape(sums.track, sums.trackStarts);
+  // Done with the maths: the turn goes to the next run before the height map and the database are waited for.
+  deps.mathsDone();
   // The run is saved whatever the height map does: anything wrong there leaves its climb waiting. Indoors there is
   // no ground under it to read.
   let climb: RunClimb = { state: "none" };
   if (polyline !== null) {
     try {
-      climb = await climbOfLine(deps.heights, polyline, sums.trackStarts, SAVE_CLIMB_WAIT_MS, userId, sums.paceLine.length);
+      climb = await climbOfLine(deps.heights, polyline, sums.trackStarts, SAVE_CLIMB_WAIT_MS, { id: userId, inGym: await repo.isInGym(deps.sql, userId) }, sums.paceLine.length);
     } catch (err) {
       deps.log.error({ event: "geo.climb_failed", errName: err instanceof Error ? err.name : typeof err }, "elevation gain not worked out");
       climb = { state: "waiting" };
@@ -531,7 +562,7 @@ export async function saveRun(
     polyline,
     calcVersion,
     climb,
-    shape: polyline === null ? null : routeShape(sums.track, sums.trackStarts),
+    shape,
     bests: sums.bests,
     // Worked out here from the readings, never taken from the phone; the readings are not kept.
     heart,
@@ -613,12 +644,18 @@ export async function runPlan(deps: ReadDeps & { now: () => Date }, userId: stri
 
 export async function setRunPlan(deps: ReadDeps & { now: () => Date }, userId: string, answers: RunPlanAnswers): Promise<RunPlanResponse> {
   const now = deps.now();
-  const before = await repo.getRunPlan(deps.sql, userId);
-  const kept = before === null ? null : answersOf(before.answers);
-  // Its weeks are kept unless what the plan starts from changed; a race time keeps the day it was given.
-  const startedAt = before !== null && kept !== null && !restartsPlan(kept, answers) ? before.startedAt : now;
-  const raceAt = answers.race === null ? null : before !== null && kept !== null && sameRace(kept.race, answers.race) ? (before.raceAt ?? now) : now;
-  await repo.putRunPlan(deps.sql, userId, answers, startedAt, raceAt, now);
+  await repo.changeRunPlan(
+    deps.sql,
+    userId,
+    (before) => {
+      const kept = before === null ? null : answersOf(before.answers);
+      // Its weeks are kept unless what the plan starts from changed; a race time keeps the day it was given.
+      const startedAt = before !== null && kept !== null && !restartsPlan(kept, answers) ? before.startedAt : now;
+      const raceAt = answers.race === null ? null : before !== null && kept !== null && sameRace(kept.race, answers.race) ? (before.raceAt ?? now) : now;
+      return { answers, startedAt, raceAt };
+    },
+    now,
+  );
   return runPlan(deps, userId);
 }
 

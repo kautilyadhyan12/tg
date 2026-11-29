@@ -51,10 +51,14 @@ export function WorkoutScreen() {
   const { state } = useSession();
   const units = (state.kind === "in" ? accountUnits(state.user.units) : null) ?? "metric";
   const [part, setPart] = useState<WorkoutPart>("exercises");
+  // Grows each time a part is asked for from outside: the Library then closes an exercise's page left open under a workout
+  // started from it, so New workout lands on the list (63e review L1).
+  const [asked, setAsked] = useState(0);
   useEffect(() => {
     const take = () => {
       if (partAsked === null) return;
       setPart(partAsked);
+      setAsked((n) => n + 1);
       partAsked = null;
     };
     take();
@@ -74,7 +78,7 @@ export function WorkoutScreen() {
   return part === "running" ? (
     <RunningTab units={units} parts={parts} />
   ) : part === "exercises" ? (
-    <LibraryPart parts={parts} units={units} onOpenMine={() => { setPart("mine"); }} />
+    <LibraryPart parts={parts} units={units} asked={asked} onOpenMine={() => { setPart("mine"); }} />
   ) : (
     <MyWorkoutPart parts={parts} units={units} onBrowse={() => { setPart("exercises"); }} />
   );

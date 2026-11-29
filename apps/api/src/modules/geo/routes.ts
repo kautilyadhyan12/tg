@@ -15,7 +15,8 @@ import { heightMapFor, type HeightMap } from "./heights.adapter.js";
 import { mapSourceFor } from "./mapSource.js";
 import { createOrsRouteProvider, type RouteProvider } from "./ors.adapter.js";
 import { ForeignRunError } from "./repo.js";
-import { RUN_MAX_PAUSES, RUN_MAX_POINTS, RUN_WORDS, runPlanAnswersSchema, putHeartMaxRequestSchema, putOwnRunPlanRequestSchema, putRunChoiceRequestSchema, changeRunRequestSchema, runDaysQuerySchema, runListQuerySchema } from "@app/shared";
+import { createRunWork, type RunWork } from "./runWork.js";
+import { RUN_MAX_PAUSES, RUN_MAX_POINTS, RUN_WORDS, RUNS_A_DAY_MOST, SAVED_ROUTES_MOST, runPlanAnswersSchema, putHeartMaxRequestSchema, putOwnRunPlanRequestSchema, putRunChoiceRequestSchema, changeRunRequestSchema, runDaysQuerySchema, runListQuerySchema } from "@app/shared";
 import { generateRoutesRequestSchema, geoListQuerySchema, runClimbRequestSchema, saveRunRequestSchema, savedRouteCreateSchema } from "./schemas.js";
 import * as service from "./service.js";
 import type { GeoDeps } from "./service.js";
@@ -24,6 +25,8 @@ declare module "fastify" {
   interface FastifyRequest {
     /** Set by validateGenerate; present on the generate handler after the meter. */
     geoRouteInput?: import("@app/shared").GenerateRoutesRequest;
+    /** Gives back the server's turn this request took for a run (`runWork.ts`). */
+    geoRunTurnBack?: () => void;
   }
 }
 
@@ -37,6 +40,8 @@ export interface GeoRouteOverrides {
   heights?: HeightMap;
   /** The run plan's clock (37d-i): which day it is for the person. Unset is the real one. */
   now?: () => Date;
+  /** The server's turns for a run's maths (`runWork.ts`); unset is the app's own. */
+  runWork?: RunWork;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -107,7 +112,22 @@ export function registerGeoRoutes(
   };
   const readDeps = { sql: deps.sql };
   const heights = overrides.heights ?? heightMapFor(deps.config, app.log, deps.redis);
+  const work = overrides.runWork ?? createRunWork();
   app.decorateRequest("geoRouteInput", undefined);
+  app.decorateRequest("geoRunTurnBack", undefined);
+  // A request that sends a run takes the server's turn once its body has arrived (after its sign-in and its limit: a
+  // stranger's, or one past the limit, never gets so far), before the body is counted and read. It is given back as soon
+  // as the maths is done, at once for a run sent again, and in any case once the request is answered or dropped.
+  const takeRunTurn = async (req: FastifyRequest): Promise<void> => {
+    req.geoRunTurnBack = await work.turn();
+  };
+  const giveRunTurnBack = (req: FastifyRequest): void => {
+    req.geoRunTurnBack?.();
+  };
+  const turnBackHook = async (req: FastifyRequest): Promise<void> => {
+    giveRunTurnBack(req);
+    await Promise.resolve();
+  };
 
   // Validation BEFORE the meter (P2.5b finding-1 precedent): a 400 must not burn
   // a route_gen quota slot. Sending a reply here short-circuits the preHandler
@@ -132,10 +152,23 @@ export function registerGeoRoutes(
 
   // ── saved_routes CRUD ──────────────────────────────────────────────────────
 
-  app.post("/v1/geo/saved-routes", { preHandler: [app.authenticate] }, async (req, reply) => {
+  // Ten a minute for a person, wherever they are, as a run's save is (the two extra passes over running, security H2).
+  const savedRouteLimit = createDualRateLimit({
+    name: "geo_saved_route",
+    max: 10,
+    ipMax: null,
+    windowMs: 60 * 1000,
+    identifier: (req) => req.authUser?.id ?? null,
+    redis: deps.redis,
+  });
+  app.post("/v1/geo/saved-routes", { preHandler: [app.authenticate, savedRouteLimit] }, async (req, reply) => {
     const v = parse(savedRouteCreateSchema, req.body, req, reply);
     if (v === null) return;
-    return reply.status(201).send({ savedRoute: await service.createSavedRoute(readDeps, authedUserId(req), v) });
+    const kept = await service.createSavedRoute(readDeps, authedUserId(req), v);
+    if (kept === "full") {
+      return reply.status(409).send({ error: "saved_routes_full", message: `You can keep up to ${String(SAVED_ROUTES_MOST)} saved routes. Delete one to save another.`, requestId: req.id });
+    }
+    return reply.status(201).send({ savedRoute: kept });
   });
 
   app.get("/v1/geo/saved-routes", { preHandler: [app.authenticate] }, async (req, reply) => {
@@ -188,18 +221,39 @@ export function registerGeoRoutes(
     identifier: (req) => req.authUser?.id ?? null,
     redis: deps.redis,
   });
+  // New runs a day for a person (the two extra passes over running, security L1): nobody records more, and ten a minute
+  // was 14,400 a day, about 530 MB of one account's runs. A run sent again is answered before it and is not counted, and
+  // one the server was too busy for is refused before it.
+  const runDayLimit = createDualRateLimit({
+    name: "geo_run_day",
+    max: RUNS_A_DAY_MOST,
+    ipMax: null,
+    windowMs: 24 * 60 * 60 * 1000,
+    identifier: (req) => req.authUser?.id ?? null,
+    redis: deps.redis,
+    message: `You have saved ${String(RUNS_A_DAY_MOST)} runs today. Your run is kept on this phone and saved tomorrow.`,
+  });
   // Twelve hours of points at one a second is about 2 MB of JSON, and their heart rate about 0.7 MB more;
   // anything past this is refused before it is read, and so is a stranger's or one past the limit: both
   // run before the body.
   app.post(
     "/v1/geo/runs",
-    { onRequest: [app.authenticate, runLimit], bodyLimit: 4 * 1024 * 1024, config: { listItemsMost: SAVE_RUN_LIST_ITEMS_MOST } },
+    {
+      onRequest: [app.authenticate, runLimit],
+      onResponse: turnBackHook,
+      onRequestAbort: turnBackHook,
+      bodyLimit: 4 * 1024 * 1024,
+      config: { listItemsMost: SAVE_RUN_LIST_ITEMS_MOST, beforeRead: takeRunTurn },
+    },
     async (req, reply) => {
       // A run sent again is answered from the row before its points are read or worked out: a
       // repeat costs the server a lookup, never the maths (round one of 37a, H2).
       const key = req.headers["idempotency-key"];
       if (typeof key === "string" && UUID.test(key)) {
-        const already = await service.savedRunIfAny({ ...readDeps, log: req.log }, authedUserId(req), key);
+        // A repeat needs no maths: the turn goes back the moment it is known, before its streak and XP are worked out.
+        const already = await service.savedRunIfAny({ ...readDeps, log: req.log, repeat: () => {
+          giveRunTurnBack(req);
+        } }, authedUserId(req), key);
         if (already === "removed") return runDeleted(req, reply);
         if (already !== null) return await reply.status(200).send({ status: "duplicate", run: already });
       }
@@ -213,11 +267,16 @@ export function registerGeoRoutes(
           requestId: req.id,
         });
       }
+      await runDayLimit(req, reply);
+      if (reply.sent) return reply;
       try {
-        const saved = await service.saveRun({ sql: deps.sql, now: () => new Date(), heights, log: app.log }, authedUserId(req), input);
+        const saved = await service.saveRun({ sql: deps.sql, now: () => new Date(), heights, work, mathsDone: () => {
+          giveRunTurnBack(req);
+        }, log: app.log }, authedUserId(req), input);
         return await reply.status(saved.status === "created" ? 201 : 200).send(saved);
       } catch (err) {
-        if (err instanceof ForeignRunError) return notFound(req, reply);
+        // Another person's run id is answered as every other run route answers it (security L5).
+        if (err instanceof ForeignRunError) return runNotFound(req, reply);
         if (err instanceof service.RemovedRunError) return runDeleted(req, reply);
         throw err;
       }
@@ -237,11 +296,19 @@ export function registerGeoRoutes(
   });
   app.post(
     "/v1/geo/runs/climb",
-    { onRequest: [app.authenticate, climbLimit], bodyLimit: 3 * 1024 * 1024, config: { listItemsMost: RUN_LIST_ITEMS_MOST } },
+    {
+      onRequest: [app.authenticate, climbLimit],
+      onResponse: turnBackHook,
+      onRequestAbort: turnBackHook,
+      bodyLimit: 3 * 1024 * 1024,
+      config: { listItemsMost: RUN_LIST_ITEMS_MOST, beforeRead: takeRunTurn },
+    },
     async (req, reply) => {
       const input = parse(runClimbRequestSchema, req.body, req, reply);
       if (input === null) return;
-      return await reply.send({ climb: await service.askClimb({ heights }, input, authedUserId(req)) });
+      return await reply.send({ climb: await service.askClimb({ sql: deps.sql, heights, work, mathsDone: () => {
+          giveRunTurnBack(req);
+        } }, input, authedUserId(req)) });
     },
   );
 
@@ -310,7 +377,7 @@ export function registerGeoRoutes(
 
   app.delete<{ Params: { id: string } }>("/v1/geo/runs/:id", { preHandler: [app.authenticate, changeLimit] }, async (req, reply) => {
     if (!UUID.test(req.params.id)) return runNotFound(req, reply);
-    const deleted = await service.deleteRun(readDeps, authedUserId(req), req.params.id);
+    const deleted = await service.deleteRun({ ...readDeps, log: req.log }, authedUserId(req), req.params.id);
     return deleted ? reply.status(204).send() : runNotFound(req, reply);
   });
 
