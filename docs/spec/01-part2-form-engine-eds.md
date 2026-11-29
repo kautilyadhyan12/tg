@@ -3059,6 +3059,10 @@ one they moved at most 0.026 of the trunk's length, while the smallest rise in a
 on twelve squat-family videos was 0.110 of the leg's length, under the old rules (job 52a
 measures both again with the new engine).
 
+The turn limit (45 degrees) and the lock's two numbers (0.95 m, 1.35 times) are set from every person's sets together,
+the left-out person's too; the furthest set reads 30.2 degrees. So the runs with one person left out of the numbers use
+them as they are, never set without that person (52e).
+
 ## 13. The Exercise Library and the Workout section, made fresh (Kd, 2026-11-16; `rulings/2026-11-16-exercise-library.md`)
 
 Written by a planning terminal in exercise folder 2 (Fable 5.2) after it read the server,
