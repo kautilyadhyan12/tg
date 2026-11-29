@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { consoleMenu } from './consoleMenu';
 import { PLAN_SECTION, SETTINGS_SECTION } from './consolePlaces';
+import { settingsGroups } from './settingsView';
 import { RECENT_KEY, RECENT_MAX, opensSearch, plain, readRecent, searchCatalogue, searchKeysLabel, searchResults, searchStart, writeRecent } from './searchPlaces';
 
 const SLUG = 'iron-house';
@@ -237,7 +238,10 @@ describe('every #section search opens is on its page', () => {
     source.includes(`id="${id}"`) ||
     source.includes(`hash !== '#${id}'`) ||
     (id === PLAN_SECTION && source.includes('id={PLAN_SECTION}')) ||
-    Object.entries(SETTINGS_SECTION).some(([k, v]) => v === id && source.includes(`id={SETTINGS_SECTION.${k}}`));
+    Object.entries(SETTINGS_SECTION).some(([k, v]) => v === id && source.includes(`id={SETTINGS_SECTION.${k}}`)) ||
+    // Settings (V11-a) draws each section of its side list from `settingsGroups`, one element by its id.
+    (source.includes('<div key={id} id={id} className="c-set-sec"') &&
+      settingsGroups('gym', { gym: true, schedule: true, owner: true }).some((g) => g.sections.some((s) => s.id === id)));
 
   it.each(searchCatalogue(SLUG, ROLE_PRIVILEGES.owner, org()).filter((l) => l.to.includes('#')).map((l) => [l.title, l.to]))('%s (%s)', (_, to) => {
     const id = to.slice(to.indexOf('#') + 1);
