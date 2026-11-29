@@ -86,6 +86,12 @@ const cardOf = (name) => {
   fireEvent.click(screen.getByRole('button', { name: `View ${name}` }));
   return screen.getByTestId('challenge-detail');
 };
+/** A board opened to type numbers or pick teams: read with its challenge's page, where its buttons stay at the
+ *  foot of the window. */
+const openedBoard = async () => {
+  await screen.findByTestId('challenge-board');
+  return within(screen.getByTestId('challenge-detail'));
+};
 const backToList = () => fireEvent.click(within(screen.getByTestId('challenge-detail')).getByRole('button', { name: 'All challenges' }));
 const form = () => within(screen.getByTestId('challenge-form'));
 const refusal = (status, message) => Object.assign(new Error(message), { response: { status, data: { error: 'x', message } } });
@@ -470,7 +476,7 @@ describe("the console's Challenges page", () => {
     await reading.findByText('Asha Rao');
     expect(reading.queryByRole('textbox')).toBeNull();
     fireEvent.click(within(cardOf('Push-up Day')).getByRole('button', { name: 'Enter numbers: Push-up Day' }));
-    const board = within(await screen.findByTestId('challenge-board'));
+    const board = await openedBoard();
     expect(board.getByText("Type each person's push-ups and press Save numbers. An empty box is no number. Your members see a saved number straight away.")).toBeTruthy();
     const box = (name) => board.getByLabelText(`${name}: number`);
     expect([box('Asha Rao').value, box('Bilal Khan').value, box('Chen Wu').value, box('Hema Hidden').value]).toEqual(['60', '40', '', '']);
@@ -502,7 +508,7 @@ describe("the console's Challenges page", () => {
     open();
     await waitFor(() => expect(cards()).toHaveLength(1));
     fireEvent.click(within(cardOf('Push-up Day')).getByRole('button', { name: 'Enter numbers: Push-up Day' }));
-    const board = within(await screen.findByTestId('challenge-board'));
+    const board = await openedBoard();
     fireEvent.change(await board.findByLabelText('Person 1: number'), { target: { value: '11' } });
     expect(board.getByRole('note').textContent).toMatch(/^1 number is typed and not saved yet\./);
     fireEvent.click(board.getByRole('button', { name: 'Next' }));
@@ -692,7 +698,7 @@ describe('V9b: the third look keeps every person and challenge it acts on', () =
     open();
     await waitFor(() => expect(cards()).toHaveLength(1));
     fireEvent.click(within(cardOf('Push-up Day')).getByRole('button', { name: 'Enter numbers: Push-up Day' }));
-    const board = within(await screen.findByTestId('challenge-board'));
+    const board = await openedBoard();
     // Typing, every person on the page has a box: none is behind View all.
     await board.findByLabelText('Person 100: number');
     expect(board.getAllByTestId('challenge-row')).toHaveLength(100);

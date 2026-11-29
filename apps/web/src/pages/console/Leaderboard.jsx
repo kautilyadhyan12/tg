@@ -353,7 +353,7 @@ export default function Leaderboard() {
                 </section>
               ) : (
                 <section className="c-card overflow-hidden">
-                  <div className="c-board-grid c-th hidden md:grid px-5 py-3">
+                  <div className="c-board-grid c-th hidden lg:grid px-5 py-3">
                     <span style={{ gridArea: 'place' }}>Place</span>
                     <span style={{ gridArea: 'who' }}>Name</span>
                     <span style={{ gridArea: 'dots' }} className="flex gap-[3px]" aria-hidden="true">
@@ -376,7 +376,7 @@ export default function Leaderboard() {
                     {board.rows.map((r, i) => {
                       const said = rowTag(r, board);
                       return (
-                      <li key={r.userId} className={`${i > 0 ? 'border-t' : 'md:border-t'}${i >= ROWS_FIRST && !all ? ' c-lb-later' : ''}`} style={{ borderColor: 'var(--line)' }}>
+                      <li key={r.userId} className={`${i > 0 ? 'border-t' : 'lg:border-t'}${i >= ROWS_FIRST && !all ? ' c-lb-later' : ''}`} style={{ borderColor: 'var(--line)' }}>
                         <button
                           type="button"
                           data-testid="board-row"
@@ -393,7 +393,7 @@ export default function Leaderboard() {
                           <span className="c-s15 c-w6 c-t1 c-ell" style={{ gridArea: 'who' }}>
                             {nameOf(r)}
                           </span>
-                          <span className="hidden md:flex" style={{ gridArea: 'dots' }}>
+                          <span className="hidden lg:flex" style={{ gridArea: 'dots' }}>
                             <Circles circles={r.circles} days={board.circleDays} boardId={boardId} />
                           </span>
                           <span className="c-s15 c-w6 c-num c-t1 text-right" style={{ gridArea: 'num' }}>
@@ -403,7 +403,7 @@ export default function Leaderboard() {
                             {said.tag ? (
                               <span className="c-tag c-tag-plain">{said.text}</span>
                             ) : (
-                              <span className="hidden md:inline c-s14 c-t2">{said.text}</span>
+                              <span className="hidden lg:inline c-s14 c-t2">{said.text}</span>
                             )}
                           </span>
                           <ChevronRight aria-hidden="true" className="w-[18px] h-[18px] c-t3" style={{ gridArea: 'go' }} />

@@ -1502,7 +1502,8 @@
   row-gap: 3px;
   align-items: center;
 }
-@media (min-width: 768px) {
+/* The five columns from 1024 px: on a tablet or an opened folding phone they would not fit beside the menu (V9b). */
+@media (min-width: 1024px) {
   .c-board-grid {
     grid-template-columns: 56px minmax(0, 2.2fr) 136px 96px minmax(0, 1.4fr) 20px;
     grid-template-areas: "place who dots num tag go";
@@ -3535,6 +3536,7 @@ button.c-ov-money-who {
   .c-com .c-btn { height: auto; min-height: 44px; }
   .c-com .c-icon-btn { width: 44px; height: 44px; }
   .c-com .c-chip { min-height: 44px; }
+  .c-com .c-utab { height: 44px; }
   .c-com-who { min-height: 44px; }
   .c-ev-row { min-height: 48px; }
 }
@@ -3567,12 +3569,12 @@ button.c-ov-money-who {
 @media (min-width: 1024px) {
   .c-chl-sum { position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow-y: auto; }
 }
-/* The buttons under a challenge's board, while numbers are typed or teams picked, stay at the foot of the window
-   inside the board's box (`.c-save-stuck`), drawn in the box's own colour, edge to edge. */
-.c-card .c-save-stuck.c-chl-bar { background: var(--card); margin: 0 -16px; padding: 12px 16px; }
-@media (min-width: 768px) {
-  .c-card .c-save-stuck.c-chl-bar { margin: 0 -24px; padding: 12px 24px; }
-}
+/* The buttons under a challenge's board, while numbers are typed or teams picked: at the end of the challenge's
+   page, so they stay at the foot of the window wherever on the page staff are (`.c-save-stuck`); nothing while
+   only read. */
+.c-chl-slot:empty { display: none; }
+/* Column names on the Leaderboard are words a person reads: 14 px, as every other word (V9b). */
+.c-com .c-th { font-size: 14px; line-height: 20px; }
 /* The question before moving people between teams, in that bar: never more than half the window; its names
    scroll inside it. */
 .c-chl-ask { max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }

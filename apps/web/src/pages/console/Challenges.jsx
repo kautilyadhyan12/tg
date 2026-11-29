@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Gift, ListOrdered, Medal, Pencil, Plus, Trophy, Users, X } from 'lucide-react';
 import { staffChallengesService } from '../../api/challengesApi';
@@ -509,7 +510,7 @@ function ChallengeForm({ gymId, challenge, list, words, onSaved, onClose }) {
 }
 
 /** A challenge's board for staff: everybody's full name, and why members do not see some. */
-function ChallengeBoard({ gymId, challenge, timezone, words, canType, canTeam, onTeamsSaved }) {
+function ChallengeBoard({ gymId, challenge, timezone, words, canType, canTeam, barSlot, onTeamsSaved }) {
   const [page, setPage] = useState(1);
   const [state, setState] = useState({ loading: true, error: null, board: null });
   /** What is typed in each person's box and not yet saved, by person, on every page. */
@@ -671,7 +672,7 @@ function ChallengeBoard({ gymId, challenge, timezone, words, canType, canTeam, o
             return (
               <li
                 key={row.userId}
-                className={`flex items-center gap-x-3 gap-y-2 px-3 md:px-4 py-2.5 min-h-11 ${canTeam ? 'flex-wrap md:flex-nowrap' : ''}`}
+                className={`flex items-center gap-x-3 gap-y-2 px-3 md:px-4 py-2.5 min-h-11 ${canTeam ? 'flex-wrap md:flex-nowrap' : canType ? 'flex-wrap sm:flex-nowrap' : ''}`}
                 style={{ borderTop: i > 0 ? '1px solid var(--line)' : undefined, opacity: row.hidden !== null ? 0.72 : 1 }}
                 data-testid="challenge-row"
               >
@@ -735,8 +736,11 @@ function ChallengeBoard({ gymId, challenge, timezone, words, canType, canTeam, o
           {`View all ${board.rows.length.toLocaleString('en')}${board.pages > 1 ? ' on this page' : ''}`}
         </button>
       ) : null}
+      {/* Typing or picking, the buttons go to the end of the challenge's page (`barSlot`), where they stay at the
+          foot of the window wherever on the page staff have scrolled to. */}
       {editing && board.rows.length > 0 ? (
-        <div className="c-save-stuck c-chl-bar flex flex-col gap-3" data-testid="board-bar">
+        barSlot === null ? null : createPortal(
+        <div className="flex flex-col gap-3">
       {canType ? (
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={saveNumbers} disabled={saving} className="c-btn c-btn-p">
@@ -785,7 +789,9 @@ function ChallengeBoard({ gymId, challenge, timezone, words, canType, canTeam, o
         </div>
       ) : null}
           {paging}
-        </div>
+        </div>,
+        barSlot,
+        )
       ) : (
         paging
       )}
@@ -877,6 +883,8 @@ function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking
   const top = challenge.top ?? [];
   const about = challenge.prize !== '' || challenge.details !== '';
   const posted = resultPostNote(challenge, updatesLink !== null, words, readOnly);
+  /** Where the board's buttons go while numbers are typed or teams picked: the end of this page. */
+  const [barSlot, setBarSlot] = useState(null);
   return (
     <div className="flex flex-col gap-4" data-testid="challenge-detail">
       <button type="button" onClick={onBack} className="c-btn c-btn-link self-start">
@@ -1082,10 +1090,11 @@ function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking
             </div>
           </div>
           {showBoard ? (
-            <ChallengeBoard gymId={gymId} challenge={challenge} timezone={list.timezone} words={words} canType={canType && board === 'type'} canTeam={canTeam && board === 'teams'} onTeamsSaved={onTeamsSaved} />
+            <ChallengeBoard gymId={gymId} challenge={challenge} timezone={list.timezone} words={words} canType={canType && board === 'type'} canTeam={canTeam && board === 'teams'} barSlot={barSlot} onTeamsSaved={onTeamsSaved} />
           ) : null}
         </section>
       ) : null}
+      <div ref={setBarSlot} className="c-save-stuck c-chl-slot" data-testid="board-bar" />
     </div>
   );
 }

@@ -71,6 +71,12 @@ const open = (org = ORG) => {
     </MemoryRouter>,
   );
 };
+/** A board opened to type numbers or pick teams: read with its challenge's page, where its buttons stay at the
+ *  foot of the window. */
+const openedBoard = async () => {
+  await screen.findByTestId('challenge-board');
+  return within(screen.getByTestId('challenge-detail'));
+};
 const cards = () => screen.queryAllByTestId('challenge');
 /** A challenge's own page: opened from its row on the list (going back to the list first
  *  when another one is open). */
@@ -276,7 +282,7 @@ describe('putting people in teams', () => {
     await waitFor(() => expect(cards()).toHaveLength(1));
     fireEvent.click(cardOf('October Week').getByRole('button', { name: 'Put people in teams: October Week' }));
     await screen.findByTestId('challenge-board');
-    return within(screen.getByTestId('challenge-board'));
+    return within(screen.getByTestId('challenge-detail'));
   };
   const move = (board, name, teamId) => fireEvent.change(board.getByLabelText(`${name}: team`), { target: { value: teamId ?? '' } });
 
@@ -394,7 +400,7 @@ describe('putting people in teams', () => {
     open();
     await waitFor(() => expect(cards()).toHaveLength(1));
     fireEvent.click(cardOf('October Week').getByRole('button', { name: 'Put people in teams: October Week' }));
-    const board = within(await screen.findByTestId('challenge-board'));
+    const board = await openedBoard();
     move(board, 'Asha Rao', RED);
     expect(board.getByRole('note').textContent).toBe('1 person is moved and not saved yet. They are kept while you change page; press Save teams to save them all.');
     fireEvent.click(board.getByRole('button', { name: 'Next' }));
@@ -536,7 +542,7 @@ describe('round one', () => {
     open();
     await waitFor(() => expect(cards()).toHaveLength(1));
     fireEvent.click(cardOf('October Week').getByRole('button', { name: 'Put people in teams: October Week' }));
-    const board = within(await screen.findByTestId('challenge-board'));
+    const board = await openedBoard();
     const pickers = () => board.getAllByRole('combobox');
     await waitFor(() => expect(pickers()).toHaveLength(3));
     fireEvent.change(pickers()[0], { target: { value: RED } });
