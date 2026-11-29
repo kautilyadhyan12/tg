@@ -3837,6 +3837,29 @@ The camera in the workout (§11.8 steps 3 to 6):
   `test/screens/library.test.tsx`'s 63e block (My Workout's file the same byte for byte after Start; put away, every page offers
   Open workout, which opens the same workout).
 
+**As built in 64b-ii-b (2026-11-29, Kd's drawing of that day; `rulings/2026-11-29-64b-ii-b.md`).** The form score after the
+workout and in History:
+- **After the workout,** Results opens with a box (`FormBox`, `screens/workout/WorkoutParts.tsx`; words `formWords.ts`): "Form
+  score", the workout's score in lit digits, "Grade A · Great", "Squat · 3 sets with the camera", and under "Feedback" each mistake
+  the camera saw, its camera file's name, what to do (the coach's words, or the words a rep it refused was told) and "5 reps", the
+  most reps first; with none seen, "No form mistakes seen in 36 reps.". The phone works it out from what it holds by the server's
+  own rule (`setFormScore`, `workoutFormScore`), so it shows with no internet and History gives the same number. **Sets** shows each
+  judged set's "Form 91" and the exercise's "3 sets · Form score 88".
+- **The grade** is the old web's ladder (`formGrade` in `packages/shared`): 90 A+ Excellent, 80 A Great, 70 B Good, 60 C Needs
+  work, under 60 D Keep practicing; none for no score or anything outside 0 to 100.
+- **A mistake's reps** are said alone ("5 reps"), never "of 36": the engine counts a mistake in a rep it refused too
+  (`faultCounts`), so no true "of" exists.
+- **History** (`GET /v1/training/workouts/:id`) sends each set's `formCheck`: the reps the camera scored and its mistakes by the
+  camera files' id words, only for a set the phone's camera counted and judged (`counted` 'camera' written by the save); none for
+  the old web's camera sets, whose engine named its own (knee_valgus, trunk_lean), and none for anything the columns hold that the
+  reply's shape refuses. The workout's page shows the same box from the workout's kept score; where any scored set has no
+  `formCheck`, nothing is said of mistakes, never that there were none.
+- **XP:** the after-workout reply names the form bonus apart (`forForm`, `formBonusXp`: 20 from 80, 50 at 100); `forWorkout` is
+  the workout's 50 alone; the total is unchanged. The XP line reads "50 for the workout · 20 for form · 10 for your streak".
+- **The worst thing first:** no box, score or grade for a workout the camera did not judge (by hand, by timer, Follow along, the
+  goblet squat it counts with no form rules, a hold, a set with no rep scored). `apps/mobile/test/formWords.test.ts`'s first block
+  and the 64b-ii-b blocks of `test/screens/workoutCamera.test.tsx` (the real squat video) and `progress.test.tsx`.
+
 ### 13.7 The jobs (ROADMAP Stage 5, exercise folder 2; ROADMAP wins where they differ)
 
 | Job | What it builds | Waits for |
