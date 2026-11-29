@@ -80,8 +80,9 @@ function measuredUnlimited(video: Video): MeasuredBody[] {
   return fresh;
 }
 
-/** |flat − 3D| of every reading of one kind whose parts lie across the picture, on the videos that
- *  set numbers. */
+/** How far each reading of one kind whose parts lie across the picture lies from its 3D one, on the videos that set
+ *  numbers: an angle |flat − 3D|; a length as the engine refuses it, `Reading.off` (a height compares heights above the
+ *  foot seen in that picture, never above the remembered floors: the engine's bug hunt, 2026-11-29, C5). */
 export function acrossDifferences(videos: readonly Video[], kind: Kind): number[] {
   return videos
     .filter((v) => v.sets)
@@ -90,7 +91,8 @@ export function acrossDifferences(videos: readonly Video[], kind: Kind): number[
         MEASURE_LIST.flatMap(({ name, unit }) => {
           const r = body.readings.get(name);
           if (kindOf(unit) !== kind || r === undefined || r.flat === null || r.world === null || r.shown === null) return [];
-          return r.shown >= SHOWN_ACROSS ? [Math.abs(r.flat - r.world)] : [];
+          const gap = kind === "length" ? r.off : Math.abs(r.flat - r.world);
+          return r.shown >= SHOWN_ACROSS && gap !== null ? [gap] : [];
         }),
       ),
     );

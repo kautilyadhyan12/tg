@@ -1,9 +1,9 @@
 // The turn's number (ROADMAP 52d-ii, src/movement/matcher.ts `MatchLimits.turned`, src/body/facing.ts): between reps, how
 // far from the way they faced when their standing was taken a person faces, on every proof set the camera counts.
 //
-// The rule, in words Kd can read. For each movement counted by reps, each of its own videos it counts (its twins' among
-// them; never another movement's video it counts by mistake, an open case: his sit-and-stand on a chair turns the chair
-// round between two sits), as filmed and as each replay that must hold, with no turn ever replacing the standing: from the
+// The rule, in words Kd can read. For each movement counted by reps, each of its own proper sets it counts (its twins'
+// among them, judged by eye, with no known wrong count under it: lockCheck.ts `properSet`; never another movement's video
+// it counts by mistake, an open case: his sit-and-stand on a chair turns the chair round between two sits), as filmed and as each replay that must hold, with no turn ever replacing the standing: from the
 // set's first counted rep to the last rep it told the person about (counted, short, unseen or refused), at every picture
 // between reps, how far the way the person faces lies from the way they faced when their standing was taken. Each set
 // gives its furthest. The bound is beyond the furthest set by half its distance from the middle set, as the lock's numbers
@@ -17,8 +17,9 @@ import type { Movement } from "@app/shared";
 import { MATCH_LIMITS, MovementMatcher, type MatchLimits } from "../src/index.js";
 import type { Video } from "./bodyCheck.js";
 import { readMovementFile } from "./holdCheck.js";
-import { LOCKED_MOVEMENTS, LOCK_REPLAYS } from "./lockCheck.js";
+import { LOCKED_MOVEMENTS, LOCK_REPLAYS, properSet } from "./lockCheck.js";
 import { runOf } from "./measureCheck.js";
+import { median } from "./middle.js";
 import { countedTimes, proofVideos, readExercise, seedOf, withLeadIn, type ProofVideo } from "./movementCheck.js";
 import type { Replay } from "./replays.js";
 
@@ -64,19 +65,13 @@ export function turnRows(videos: readonly ProofVideo[] = proofVideos(), replays:
     const file = readMovementFile(name);
     if (file.counting === "hold" || file.counting === "timed only") return [];
     return videos.flatMap((v) => {
-      if (v.entry.movement !== name) return [];
+      if (!properSet(v, name, "other")) return [];
       const filmed = turnRow(file, v.video, "as filmed");
       if (filmed === null) return [];
       return [filmed, ...replays.flatMap((r) => turnRow(file, replayedVideo(file, v, r), r.name) ?? [])];
     });
   });
 }
-
-const median = (values: readonly number[]): number => {
-  const s = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(s.length / 2);
-  return s.length % 2 === 1 ? (s[mid] ?? 0) : ((s[mid - 1] ?? 0) + (s[mid] ?? 0)) / 2;
-};
 
 /** Rounded up to `step`. */
 const upTo = (value: number, step: number): number => Math.round(Math.ceil(value / step - 1e-9) * step * 1e6) / 1e6;

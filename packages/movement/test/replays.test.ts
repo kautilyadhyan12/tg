@@ -101,6 +101,19 @@ describe("each replay changes only what it says", () => {
     expect(out.length / span).toBeLessThan(8.5);
   });
 
+  it("15 and 8 a second: on a 30-a-second video the picture nearest each step, evenly spaced", () => {
+    const gaps = (rate: number): number[] => {
+      const out = everyNth(rate)(FRAMES);
+      return out.slice(1).map((f, k) => f.t - (out[k]?.t ?? 0));
+    };
+    const fifteen = gaps(15);
+    expect(Math.min(...fifteen)).toBeGreaterThanOrEqual(66.6 - 1e-6);
+    expect(Math.max(...fifteen)).toBeLessThanOrEqual(66.8 + 1e-6);
+    const eight = gaps(8);
+    expect(Math.min(...eight)).toBeGreaterThanOrEqual(100 - 1e-6);
+    expect(Math.max(...eight)).toBeLessThanOrEqual(133.4 + 1e-6);
+  });
+
   it("uneven: each picture 1 to 4 camera pictures after the last, the same for one seed and another for another", () => {
     const a = uneven(4)(FRAMES, 7);
     const steps = a.slice(1).map((f, k) => Math.round((f.t - (a[k]?.t ?? 0)) / (1000 / 30)));

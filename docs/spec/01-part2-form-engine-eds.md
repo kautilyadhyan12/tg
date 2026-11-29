@@ -2965,6 +2965,26 @@ same after it was picked up, held 1.5 s and laid back. **Deliberate breaks**, ea
 phone** (Kd's, Exercise 1): the camera taken away for good and then allowed with the app open, Squat picked again opens the
 camera at once; the walk back after a Pause is proved by the tests above only (a set that counts needs the phone standing).
 
+**As set again by the mended tools (52e, 2026-11-29; the engine's bug hunt of that day, part C; `rulings/2026-11-29-52e.md`).**
+Every tool that sets a number takes the middle of an even count as the mean of the two in the middle (two of them took the
+upper one), "15 a second" takes the picture nearest each step (it ran 33, 67 and 100 ms apart), the lock and the turn are set
+from each movement's own judged sets with no known wrong count, and a set whose person sets the numbers is tried with that
+person left out under the replays and in the form proof whether or not the set itself sets any (the floor man's first set:
+written on it, 2 of 3 under six replays, 1 under a passer-by at the bottom, each pinned, for 54). Numbers moved, kept by Kd: the squat's
+knees 115 (116; room 4.99 degrees), hips alike 43 (41), knees caving inward at least -0.11 (-0.12; the camera file is version
+3); the squat jump's knees 127 (128) and chest 66 (65); the lunge's legs split 27 (25); the hip thrust's back on the bench 47
+(39) and shoulders stay 0.17 (0.15); the L-sit's thighs 74 (71), trunk 10 (9), knees 156 (155), elbows 166 (165), shoulders 20
+(18). The lock (0.95 m, 1.35) and the turn (45) do not move. No proper squat set changes its count under any held replay, and
+no other movement's video counts. Written for 54, each on its video: the L-sit timed 7.40 s on the phone's reading against the
+laptop's 7.87 (the phone reads his knees 155.2 to 155.5 for 0.1 s); the Smith machine hip thrust 1 of 2 at 15 a second; the
+barbell lunge 0 of 2 with his own videos left out (1 before); the floor view counts one more 8 cm jump (4 of 150, shown, not
+held); the chair sit-and-stand (open) counts 1 at 15 a second and says "Go lower to count." once. Better: the feet-end sit-up 1
+of 2 with him left out (0), the front-facing hip thrust the same on the phone, 6 of the 8 cm jumps on his floor squats counted
+where 9 were, and every knee cave drawn just past its line now marked. **The length limit stays 0.15, kept by Kd:** read as
+the engine refuses a picture's reading (`Reading.off`: a height above the foot seen in that picture, not above the
+remembered floor) its rule says 0.10, but tried at 0.10 with the movements' numbers a proper squat set counted 3 of 5, a
+proper lunge set 0 of 3 and a kettlebell swing counted a squat; at 0.15 each counts right.
+
 An exercise that does not pass is published as "count by hand", never with a wrong camera
 count. Kd tries one exercise of each kind of movement on the phone, about a dozen, never
 each one. After launch the server sees, for each exercise, how often members changed the
@@ -3058,6 +3078,10 @@ phone place is faithful (52a-ii-b-ii-a: drawn as a change added to the picture, 
 one they moved at most 0.026 of the trunk's length, while the smallest rise in a real rep
 on twelve squat-family videos was 0.110 of the leg's length, under the old rules (job 52a
 measures both again with the new engine).
+
+The turn limit (45 degrees) and the lock's two numbers (0.95 m, 1.35 times) are set from every person's sets together,
+the left-out person's too; the furthest set reads 30.2 degrees. So the runs with one person left out of the numbers use
+them as they are, never set without that person (52e).
 
 ## 13. The Exercise Library and the Workout section, made fresh (Kd, 2026-11-16; `rulings/2026-11-16-exercise-library.md`)
 

@@ -68,6 +68,27 @@ describe("each squat video counts what a person counts by eye, however the world
     expect(ROWS.filter((r) => r.entry.sets).every((r) => r.leftOut !== null)).toBe(true);
   });
 
+  it("the floor man's first set, which sets no number, is judged with him left out too (52e): each replay's count pinned, his written case (`fewer`) never more", () => {
+    // [replay, every person's numbers, his own left out]. 3 by eye; a passer-by at the bottom leaves 2 to 3. Fewer than
+    // here with him left out is a proper squat from a floor phone refused: a fault, never a pass of "fewer".
+    expect(ROWS.filter((r) => r.label === "floor_phone_test 0-12 s").map((r) => [r.replay.name, r.count, r.leftOut])).toEqual([
+      ["nearer", 3, 2],
+      ["farther", 3, 2],
+      ["tilted left", 3, 2],
+      ["tilted right", 3, 2],
+      ["15 a second", 3, 2],
+      ["8 a second", 2, 2],
+      ["uneven", 2, 2],
+      ["shaky", 2, 1],
+      ["chip's gap", 2, 1],
+      ["passer-by", 3, 2],
+      ["passer-by at the bottom", 2, 1],
+      ["faster", 2, 2],
+      ["slower", 3, 3],
+      ["twice as slow", 3, 2],
+    ]);
+  });
+
   it("a replay that changed nothing is not counted as tried, and nearer still tries most squat videos", () => {
     const nearer = ROWS.filter((r) => r.replay.name === "nearer");
     expect(nearer.filter((r) => r.tried).length).toBeGreaterThanOrEqual(10);
