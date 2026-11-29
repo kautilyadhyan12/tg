@@ -1,6 +1,7 @@
 // THE PAYMENTS BOX IN SETTINGS (ROADMAP 18d-i): what it says, for each gym and each person.
 // The server sends the gym's country, whether this person is the gym's own owner (who alone
 // connects Square) and the connection; nothing here decides either.
+import { orgWords } from '@app/shared';
 import { momentLabel } from './checkinDevicesView';
 
 /** Country names from the browser's own list; the two-letter code when it has none. */
@@ -44,13 +45,15 @@ export function paymentsSummary(payments) {
 
 const DESK_LINE = `Until then, record the payments you take at the desk on each person's page.`;
 
-/** What the box says to a gym Square does not serve, or one with no country yet. */
-export function paymentsElsewhereLine(payments) {
+/** What the box says to a business Square does not serve, or one with no country yet, in the
+ *  business's own word ("studios in India"). */
+export function paymentsElsewhereLine(payments, orgType) {
+  const kind = orgWords(orgType).itToMembersPlural;
   switch (payments.availability) {
     case 'india_soon':
-      return `Card and UPI payments for gyms in India are coming soon. ${DESK_LINE}`;
+      return `Card and UPI payments for ${kind} in India are coming soon. ${DESK_LINE}`;
     case 'not_available':
-      return `Card payments aren't available for gyms in ${countryNameOf(payments.country)}. ${DESK_LINE}`;
+      return `Card payments aren't available for ${kind} in ${countryNameOf(payments.country)}. Record the payments you take at the desk on each person's page.`;
     case 'no_country':
       return 'Choose your country first. The card payments you can take depend on where you are.';
     default:

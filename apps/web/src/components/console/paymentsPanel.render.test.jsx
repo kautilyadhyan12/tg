@@ -112,6 +112,9 @@ describe('the worst thing: Disconnect Square happens only after its question, an
     expect(screen.getByRole('dialog', { name: 'Disconnect Square?' })).toBeTruthy();
     rerender(panel(false));
     expect(screen.queryByRole('dialog', { name: 'Disconnect Square?' })).toBeNull();
+    // Back on Payments, the question nobody answered is still asked.
+    rerender(panel(true));
+    expect(screen.getByRole('dialog', { name: 'Disconnect Square?' })).toBeTruthy();
     expect(orgService.disconnectSquare).not.toHaveBeenCalled();
   });
 });
@@ -157,12 +160,17 @@ describe('a gym in a country Square serves, not connected', () => {
 describe('a gym Square does not serve', () => {
   it.each([
     ['India', payments({ availability: 'india_soon', country: 'IN' }), 'Card and UPI payments for gyms in India are coming soon. Until then, record the payments you take at the desk on each person\'s page.', 'Coming soon in India'],
-    ['Germany', payments({ availability: 'not_available', country: 'DE' }), "Card payments aren't available for gyms in Germany. Until then, record the payments you take at the desk on each person's page.", 'Not available in Germany'],
+    ['Germany', payments({ availability: 'not_available', country: 'DE' }), "Card payments aren't available for gyms in Germany. Record the payments you take at the desk on each person's page.", 'Not available in Germany'],
   ])('%s: one line, and no button', async (_where, data, line, summary) => {
     open(data);
     expect(await screen.findByText(line)).toBeTruthy();
     expect(screen.getByText(summary)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /connect square/i })).toBeNull();
+  });
+
+  it("a studio reads its own word, never only \"gyms\"", async () => {
+    open(payments({ availability: 'india_soon', country: 'IN' }), { org: { ...ORG, orgType: 'studio' } });
+    expect(await screen.findByText(/^Card and UPI payments for studios in India are coming soon./)).toBeTruthy();
   });
 
   it('no country yet: a link to the exact place to add it', async () => {
@@ -342,6 +350,16 @@ describe("what Square's answer says, back in the box", () => {
   ])('%o', async (outcome, data, line) => {
     open(data, { outcome });
     expect((await screen.findByRole('status')).textContent).toBe(line);
+  });
+});
+
+describe('back from Square with a location to choose (round one, Low 1)', () => {
+  it('the sentence is said once, as the news', async () => {
+    const choosing = { ...CONNECTED, state: 'choose_location', locationName: null, locations: [{ id: 'LLEEDS', name: 'Leeds' }] };
+    open(payments({ square: choosing }), { outcome: { outcome: 'choose_location', refusal: null } });
+    const line = 'Square is connected. Choose which of its locations is Iron House.';
+    expect((await screen.findByRole('status')).textContent).toBe(line);
+    expect(screen.getAllByText(line)).toHaveLength(1);
   });
 });
 

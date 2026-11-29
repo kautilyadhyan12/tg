@@ -133,7 +133,29 @@ describe('the worst thing: Remove takes out only the Terminal pressed, and only 
       </SettingsSectionContext.Provider>,
     );
     expect(screen.queryByRole('dialog', { name: 'Remove this Terminal?' })).toBeNull();
+    // Back on Payments, the question nobody answered is still asked.
+    rerender(
+      <SettingsSectionContext.Provider value={{ id: 'payments', report, shown: true }}>
+        <Holder start={payments(none({ list: [TERMINAL] }))} />
+      </SettingsSectionContext.Provider>,
+    );
+    expect(screen.getByRole('dialog', { name: 'Remove this Terminal?' })).toBeTruthy();
     expect(orgService.removeSquareTerminal).not.toHaveBeenCalled();
+  });
+
+  it("with a code waiting from before, a Remove is said by the list, once, never in the code's box (round one, Low 3)", async () => {
+    const pairing = { id: '55555555-5555-4555-8555-555555555555', pairBy: '2026-10-21T15:05:00.000Z' };
+    orgService.checkSquarePairing.mockResolvedValue({ data: { outcome: 'waiting', payments: payments(none({ list: [TERMINAL, SECOND], pairing })) } });
+    render(<Holder start={payments(none({ list: [TERMINAL, SECOND], pairing }))} />);
+    orgService.removeSquareTerminal.mockRejectedValueOnce({ response: { status: 503, data: { error: 'square_unavailable', message: "Square didn't answer." } } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[1]);
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Remove this Terminal?' })).getByRole('button', { name: 'Remove' }));
+    expect(await screen.findByText("Square didn't answer.")).toBeTruthy();
+    expect(screen.getAllByText("Square didn't answer.")).toHaveLength(1);
+    orgService.removeSquareTerminal.mockResolvedValue({ data: { payments: payments(none({ list: [TERMINAL], pairing })) } });
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Remove this Terminal?' })).getByRole('button', { name: 'Remove' }));
+    expect(await screen.findByText('Terminal removed.')).toBeTruthy();
+    expect(within(screen.getByRole('group', { name: 'Pair a Square Terminal' })).queryByText('Terminal removed.')).toBeNull();
   });
 });
 

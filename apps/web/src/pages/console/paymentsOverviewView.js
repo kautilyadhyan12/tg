@@ -59,7 +59,7 @@ export function setupBox(payments, org, privileges) {
       step: setup.step,
       label: 'Payment setup',
       title: paymentsSummary(payments),
-      intro: paymentsElsewhereLine(payments),
+      intro: paymentsElsewhereLine(payments, org?.orgType),
       steps: [],
       press: countryTo === null ? null : { kind: 'place', to: countryTo, words: 'Set your country' },
       ask: setup.step === 'country' && countryTo === null ? `The owner can set the country in ${words.itCap} details.` : null,

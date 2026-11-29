@@ -178,6 +178,14 @@ describe('big enough for a thumb (rule 8)', () => {
   });
 });
 
+describe("Payments' lists never stretch the page (V11-b)", () => {
+  it.each(['.c-setpay-list', '.c-setpay-locs'])('%s is never taller than the window and scrolls in its own box', (sel) => {
+    const d = declarations(sel);
+    expect(d['max-height']).toMatch(/^min\(\d+px, \d+vh\)$/);
+    expect(d['overflow-y']).toBe('auto');
+  });
+});
+
 describe('the Review needed dot (5b-v-d-iv)', () => {
   it("is drawn in the looks' named amber, the menu's own on the menu, and keeps still", () => {
     expect(declarations('.c-glow-dot').color).toBe('var(--warn)');

@@ -225,14 +225,18 @@ export default function PaymentsPanel({ org, readOnly, outcome = null, countryTo
 
   let body = null;
   if (data !== null) {
-    const elsewhere = paymentsElsewhereLine(data);
+    const elsewhere = paymentsElsewhereLine(data, org.orgType);
     // A connection first, whatever the gym's country reads now: what is connected is always
     // shown, with its Disconnect.
     if (square !== null && square.state === 'choose_location') {
+      // Coming back from Square with this same sentence, the line says it once, as the news.
+      const chooseLine = `${CONNECTED_LINE} Choose which of its locations is ${org.name}.`;
+      const sayChoose = doneLine === chooseLine;
+      const chooseDone = sayChoose ? (actionError !== null && !asking ? <ConsoleFailed message={actionError} newLook /> : null) : doneAndError;
       body = (
         <div className="c-stack">
-          <p className="c-s14 c-t2">
-            {CONNECTED_LINE} Choose which of its locations is {org.name}.
+          <p className="c-s14 c-t2" role={sayChoose ? 'status' : undefined}>
+            {chooseLine}
           </p>
           {owner ? (
             <form onSubmit={chooseLocation} className="c-stack">
@@ -247,7 +251,7 @@ export default function PaymentsPanel({ org, readOnly, outcome = null, countryTo
                   ))}
                 </div>
               </fieldset>
-              {doneAndError}
+              {chooseDone}
               <div className="c-box-foot c-set-foot">
                 <button type="submit" disabled={picked === null || busy !== null || readOnly} className="c-btn c-btn-p">
                   {busy === 'location' ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
@@ -258,7 +262,7 @@ export default function PaymentsPanel({ org, readOnly, outcome = null, countryTo
             </form>
           ) : (
             <>
-              {doneAndError}
+              {chooseDone}
               <p className="c-s14 c-t2">The owner of {org.name} still needs to choose which Square location this is.</p>
             </>
           )}

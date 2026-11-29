@@ -54,6 +54,8 @@ export default function SquareTerminals({ org, terminals, owner, readOnly, onPay
   const [error, setError] = useState(null);
   const [doneLine, setDoneLine] = useState(null);
   const [asking, setAsking] = useState(null);
+  // Which press the last line is about: a Remove's is said by the list, a code's where the code is.
+  const [lastPress, setLastPress] = useState(null);
   // The Remove that was pressed: its question opens under it.
   const removeButton = useRef(null);
   // Where the keys go back to when Pair a Square Terminal closes.
@@ -84,6 +86,7 @@ export default function SquareTerminals({ org, terminals, owner, readOnly, onPay
         faults = 0;
         onPayments(res.data.payments);
         if (res.data.outcome === 'paired') {
+          setLastPress('pair');
           setShown(null);
           setBoxOpen(false);
           setDoneLine(PAIRED_TERMINAL);
@@ -107,6 +110,7 @@ export default function SquareTerminals({ org, terminals, owner, readOnly, onPay
           return;
         }
         setShown(null);
+        setLastPress('pair');
         if (status === 404) {
           setExpired(true);
           onReload();
@@ -129,6 +133,7 @@ export default function SquareTerminals({ org, terminals, owner, readOnly, onPay
 
   const act = async (what, request, line) => {
     setBusy(what);
+    setLastPress(what);
     setError(null);
     setDoneLine(null);
     try {
@@ -254,7 +259,7 @@ export default function SquareTerminals({ org, terminals, owner, readOnly, onPay
           {PAIRING_WAITING}
         </p>
       ) : null}
-      {doneAndError}
+      {lastPress !== 'remove' ? doneAndError : null}
     </>
   );
   const newCodeButton =
@@ -334,6 +339,8 @@ export default function SquareTerminals({ org, terminals, owner, readOnly, onPay
           </div>
         </OpenUnder>
       ) : null}
+
+      {pendingHere && lastPress === 'remove' && asking === null ? doneAndError : null}
 
       {pendingHere ? (
         <div role="group" aria-label="Pair a Square Terminal" className="c-callout c-callout-plain c-stack">
