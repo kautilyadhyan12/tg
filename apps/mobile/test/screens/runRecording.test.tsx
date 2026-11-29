@@ -70,8 +70,7 @@ function memFiles(): { store: Map<string, string>; files: RunFiles; full: { on: 
 function without(store: Map<string, string>, field: string): void {
   for (const name of ["run-now.json", "run-now.next.json"]) {
     const kept = JSON.parse(store.get(name) ?? "{}") as Record<string, unknown>;
-    delete kept[field];
-    store.set(name, JSON.stringify(kept));
+    store.set(name, JSON.stringify(Object.fromEntries(Object.entries(kept).filter(([key]) => key !== field))));
   }
 }
 
