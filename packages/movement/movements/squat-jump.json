@@ -51,7 +51,7 @@
       },
       "short": "Go lower to count.",
       "unseen": "Keep your whole body in view.",
-      "from": "Set by movement-check from the form standard, 0.101 (its source beside it), the least the body allows, so with no room of its own; rounded the forgiving way. The people's shallowest rep reads 0.35."
+      "from": "Set by movement-check from the form standard, 0.101 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 0.34."
     },
     {
       "name": "knees bent",
@@ -64,7 +64,7 @@
           "right knee"
         ]
       },
-      "atMost": 128,
+      "atMost": 127,
       "seen": "always",
       "standard": {
         "at": 120,
@@ -73,7 +73,7 @@
       },
       "short": "Go lower to count.",
       "unseen": "Keep your whole body in view.",
-      "from": "Set by movement-check from the form standard, 120 (its source beside it), plus the camera's own room on this reading: the same rep's change from as filmed to each replay that sets numbers, in 99 reps of 100 (144 reps, 4 people): 7.59; rounded the forgiving way. Their shallowest rep reads 105.44."
+      "from": "Set by movement-check from the form standard, 120 (its source beside it), plus the camera's own room on this reading: the same rep's change from as filmed to each replay that sets numbers, in 99 reps of 100 (144 reps, 4 people): 6.17; rounded the forgiving way. Their shallowest rep reads 105.44."
     },
     {
       "name": "chest up",
@@ -85,10 +85,10 @@
           "trunk lean"
         ]
       },
-      "atMost": 65,
+      "atMost": 66,
       "seen": "always",
       "unseen": "Keep your whole body in view.",
-      "from": "Set by movement-check from 4 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 539 reps: beyond the furthest rep by half its distance from the middle rep (54.06; standing 3.19)."
+      "from": "Set by movement-check from 4 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 539 reps: beyond the furthest rep by half its distance from the middle rep (53.97; standing 3.19)."
     },
     {
       "name": "feet leave the floor",
@@ -119,7 +119,7 @@
       },
       "atMost": 0.23,
       "seen": "when-seen",
-      "from": "Set by movement-check from 4 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 317 reps: beyond the furthest rep by half its distance from the middle rep (0.18; standing 0)."
+      "from": "Set by movement-check from 4 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 316 reps: beyond the furthest rep by half its distance from the middle rep (0.18; standing 0)."
     },
     {
       "name": "hips alike",

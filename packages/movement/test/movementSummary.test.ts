@@ -103,12 +103,13 @@ describe("the set's record", () => {
 });
 
 describe("the camera file's version, which a saved set names, is raised whenever its numbers change", () => {
-  it("both squat files, the camera file and its movement, are what version 2 was made from: change either and raise it here", () => {
+  it("both squat files, the camera file and its movement, are what version 3 was made from: change either and raise it here", () => {
     // Round one: the movement's numbers moved in this very job and nothing would have asked for the version to change.
-    // Version 2 (53b-i): each checked mistake says what the coach says of it.
+    // Version 2 (53b-i): each checked mistake says what the coach says of it. Version 3 (52e): the numbers set again with
+    // one middle for every tool and "15 a second" evenly spaced.
     const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
     const made = createHash("sha256").update(text("exercises/squat.json")).update(text("movements/squat.json")).digest("hex");
-    expect([EXERCISE.version, made]).toEqual([2, "4c1f5b1678c655dbcdc44e86119ec3e54a749034d96976b9851922436fd8b651"]);
+    expect([EXERCISE.version, made]).toEqual([3, "940693b1bce9c721dd785c85eb643ba466a39859acf1e43ed2038f9f810142ad"]);
   });
 });
 

@@ -68,7 +68,7 @@
       "seen": "always",
       "short": "Go lower to count.",
       "unseen": "Keep your whole body in view.",
-      "from": "Set by movement-check from 6 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 200 reps: a quarter of the way back towards standing from the shallowest rep (103.86; standing 167.35)."
+      "from": "Set by movement-check from 6 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 200 reps: a quarter of the way back towards standing from the shallowest rep (103.84; standing 167.35)."
     },
     {
       "name": "legs split",
@@ -78,9 +78,9 @@
         "kind": "apart",
         "measure": "shins, left against right"
       },
-      "atLeast": 25,
+      "atLeast": 27,
       "seen": "or another movement",
-      "from": "Set by movement-check from 6 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 200 reps: beyond the furthest rep by half its distance from the middle rep (44.65; standing 4.92)."
+      "from": "Set by movement-check from 6 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 200 reps: beyond the furthest rep by half its distance from the middle rep (44.65; standing 4.84)."
     },
     {
       "name": "chest up",
@@ -95,7 +95,7 @@
       "atMost": 57,
       "seen": "always",
       "unseen": "Keep your whole body in view.",
-      "from": "Set by movement-check from 6 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 588 reps: beyond the furthest rep by half its distance from the middle rep (43.58; standing 2.51)."
+      "from": "Set by movement-check from 6 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 589 reps: beyond the furthest rep by half its distance from the middle rep (43.58; standing 2.51)."
     }
   ]
 }

@@ -77,7 +77,7 @@
       "seen": "always",
       "short": "Push your hips higher to count.",
       "unseen": "Keep your whole body in view.",
-      "from": "Set by movement-check from 2 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 50 reps: a quarter of the way back towards standing from the shallowest rep (0.21; standing 0)."
+      "from": "Set by movement-check from 2 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 49 reps: a quarter of the way back towards standing from the shallowest rep (0.21; standing 0)."
     },
     {
       "name": "hips open",
@@ -94,7 +94,7 @@
       "seen": "always",
       "short": "Push your hips higher to count.",
       "unseen": "Keep your whole body in view.",
-      "from": "Set by movement-check from 2 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 50 reps: a quarter of the way back towards standing from the shallowest rep (160.40; standing 106.19)."
+      "from": "Set by movement-check from 2 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 49 reps: a quarter of the way back towards standing from the shallowest rep (160.40; standing 106.19)."
     },
     {
       "name": "back on the bench",
@@ -106,10 +106,10 @@
           "trunk lean"
         ]
       },
-      "atLeast": 39,
+      "atLeast": 47,
       "seen": "always",
       "unseen": "Keep your whole body in view.",
-      "from": "Set by movement-check from 2 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 50 reps: beyond the furthest rep by half its distance from the middle rep (56.28; standing 44.95)."
+      "from": "Set by movement-check from 2 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 49 reps: beyond the furthest rep by half its distance from the middle rep (56.28; standing 44.67)."
     },
     {
       "name": "shoulders stay",
@@ -121,9 +121,9 @@
           "shoulders height"
         ]
       },
-      "atMost": 0.15,
+      "atMost": 0.17,
       "seen": "when-seen",
-      "from": "Set by movement-check from 2 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 50 reps: beyond the furthest rep by half its distance from the middle rep (0.15; standing 0)."
+      "from": "Set by movement-check from 2 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 49 reps: beyond the furthest rep by half its distance from the middle rep (0.15; standing 0)."
     }
   ]
 }

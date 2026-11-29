@@ -74,7 +74,7 @@
       },
       "atMost": 55,
       "seen": "when-seen",
-      "from": "Set by movement-check from 5 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 118 reps: beyond the furthest rep by half its distance from the middle rep (39.66; standing 0)."
+      "from": "Set by movement-check from 5 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 119 reps: beyond the furthest rep by half its distance from the middle rep (39.66; standing 0)."
     },
     {
       "name": "hips stay down",
@@ -88,7 +88,7 @@
       },
       "atMost": 0.21,
       "seen": "when-seen",
-      "from": "Set by movement-check from 5 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 118 reps: beyond the furthest rep by half its distance from the middle rep (0.16; standing 0)."
+      "from": "Set by movement-check from 5 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 119 reps: beyond the furthest rep by half its distance from the middle rep (0.16; standing 0)."
     }
   ]
 }
