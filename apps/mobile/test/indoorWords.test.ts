@@ -75,13 +75,15 @@ describe("what the box says, as the server judges the number", () => {
 });
 
 describe("the line under an indoor run's distance", () => {
+  // Physical activity switched off part-way leaves the steps counted the run's distance (the second running hunt, B3):
+  // the line follows the steps, never whether the counter can still be read.
   it.each([
-    ["treadmill", 5066, false, "Indoor · from the treadmill"],
-    ["steps", 5066, false, "Indoor · from your steps"],
-    ["steps", 0, false, "Indoor · no steps counted"],
-    ["steps", 0, true, "Indoor · no steps counted"],
-    ["treadmill", 0, true, "Indoor · from the treadmill"],
-  ] as const)("from %s with %d steps (off: %s): %s", (from, steps, off, words) => {
-    expect(indoorFromWords(from, steps, off)).toBe(words);
+    ["treadmill", 5066, "Indoor · from the treadmill"],
+    ["steps", 5066, "Indoor · from your steps"],
+    ["steps", 600, "Indoor · from your steps"],
+    ["steps", 0, "Indoor · no steps counted"],
+    ["treadmill", 0, "Indoor · from the treadmill"],
+  ] as const)("from %s with %d steps: %s", (from, steps, words) => {
+    expect(indoorFromWords(from, steps)).toBe(words);
   });
 });

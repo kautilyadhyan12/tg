@@ -89,7 +89,7 @@ beforeEach(async () => {
   });
   Object.assign(location, { services: true, granted: true, canAskAgain: true, accuracy: "fine", asked: 0, started: [], running: false, acceptsTurnOn: true, refusesStart: false, lastKnown: null, lastKnownAsked: [] });
   stopping.whileStopping = null;
-  for (const name of ["run-now.json", "run-now-0.json", "run-now-1.json", "run-settings.json", "run-map.json"]) phoneRunFiles.remove(name);
+  for (const name of ["run-now.json", "run-now.next.json", "run-now-0.json", "run-now-1.json", "run-settings.json", "run-map.json"]) phoneRunFiles.remove(name);
   resetRecorder();
   resetMapSource();
   maplibre.maps.length = 0;

@@ -36,7 +36,7 @@ const MOTION_FILES = ["run-now-motion-0.json", "run-now-motion-1.json", "run-now
 beforeEach(async () => {
   jest.spyOn(AppState, "addEventListener").mockImplementation(() => ({ remove: () => undefined }));
   Object.assign(location, { services: true, granted: true, canAskAgain: true, accuracy: "fine", asked: 0, started: [], running: false, acceptsTurnOn: true });
-  for (const name of ["run-now.json", "run-now-0.json", "run-now-heart-0.json", "run-settings.json", "run-map.json", ...MOTION_FILES]) phoneRunFiles.remove(name);
+  for (const name of ["run-now.json", "run-now.next.json", "run-now-0.json", "run-now-heart-0.json", "run-settings.json", "run-map.json", ...MOTION_FILES]) phoneRunFiles.remove(name);
   motion.reset();
   resetRecorder();
   await Promise.resolve();
@@ -368,7 +368,10 @@ async function startRunning() {
 describe("Auto-pause with the motion, through the recorder", () => {
   const STILL_SD = 0.05;
   const MOVING_SD = 4.5;
-  /** Points one a second from `fromS`, `north(s)` metres north of the start, each with the motion of its second. */
+  /** Points one a second from `fromS`, `north(s)` metres north of the start, each with the motion of its second, handed
+   *  over together at the newest one's second: handed over before they were taken, the newest up to 5 s ahead of the
+   *  phone's clock would be a GPS clock that far ahead, whose feel is looked up that much earlier (the second running
+   *  hunt, A1). */
   async function points(fromS: number, seconds: number, north: (s: number) => number, sd: number) {
     const run = runNow();
     if (run === null) throw new Error("no run going");
@@ -377,7 +380,7 @@ describe("Auto-pause with the motion, through the recorder", () => {
       timestamp: run.startedAt + (fromS + i) * 1000,
       coords: { latitude: 26.1445 + north(fromS + i) / 111_132, longitude: 91.7362, accuracy: 5, speed: 0 },
     }));
-    await act(() => takeLocations({ locations }));
+    await act(() => takeLocations({ locations }, run.startedAt + (fromS + seconds - 1) * 1000));
   }
 
   it("a pram known to be on wheels stays so through the person's own Pause and Resume", async () => {
@@ -438,9 +441,9 @@ describe("Auto-pause with the motion, through the recorder", () => {
   it("a pause read back after the app was closed waits 10 s from its own start before the motion starts the clock", async () => {
     const run = await startRun(RAVI.id, randomUUID(), true, Date.now());
     await points(1, 5, () => 0, STILL_SD);
-    // The clock stops at the point that decided it (37k); the seconds back to the stop are standing.
-    expect(runNow()?.pauses).toEqual([[4000, null]]);
-    expect(runNow()?.datedBack).toEqual([[1000, 4000]]);
+    // The clock stops where it stands when the points come, 5 s (37k); the seconds back to the stop are standing.
+    expect(runNow()?.pauses).toEqual([[5000, null]]);
+    expect(runNow()?.datedBack).toEqual([[1000, 5000]]);
     // The app closed and opened again.
     resetRecorder();
     motion.reset();
@@ -450,8 +453,8 @@ describe("Auto-pause with the motion, through the recorder", () => {
     expect(runNow()?.phase).toBe("paused");
     await points(10, 3, walk, MOVING_SD);
     expect(runNow()?.phase).toBe("running");
-    expect(runNow()?.pauses).toEqual([[4000, 6000]]);
-    expect(runNow()?.datedBack).toEqual([[1000, 4000]]);
+    expect(runNow()?.pauses).toEqual([[5000, 6000]]);
+    expect(runNow()?.datedBack).toEqual([[1000, 5000]]);
     expect(run.runId).toBe(runNow()?.runId);
   });
 });

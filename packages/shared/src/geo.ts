@@ -538,7 +538,11 @@ export const keptRunStateSchema = z.object({
   clockGapMs: z.number().nullable().default(null),
   /** An indoor run (37q-ii-a): its steps instead of points; null outdoors, as for one kept before. */
   indoor: keptIndoorSchema.nullable().default(null),
+  /** How far into the run the app was when it last looked at it and wrote it, ms (the second running hunt, B1): an
+   *  indoor run the phone closed is paused there when the app opens again. Null for one kept before. */
+  seenMs: z.number().nullable().default(null),
 });
+export type KeptRunState = z.infer<typeof keptRunStateSchema>;
 /** A run's heart rate kept beside its points: [ms into the run, bpm]. */
 export const keptRunHeartSchema = z.array(z.tuple([z.number(), z.number().int().min(HEART_BPM_LEAST).max(HEART_BPM_MOST)]));
 export const keptRunPointsSchema = z.array(z.tuple([z.number(), z.number(), z.number(), z.number().nullable()]));

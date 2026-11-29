@@ -16,7 +16,7 @@ const motion = jest.requireMock<{ motion: Motion }>("../../src/screens/running/r
 
 const ME = "5f0c8a52-6f0e-4d59-9a3c-1f2e3d4c5b6b";
 const RUN_ID = "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed";
-const FILES = ["run-now.json", "run-now-steps-0.json", "run-now-steps-1.json", "run-now-steps-2.json", "run-settings.json"];
+const FILES = ["run-now.json", "run-now.next.json", "run-now-steps-0.json", "run-now-steps-1.json", "run-now-steps-2.json", "run-settings.json"];
 
 beforeEach(() => {
   for (const name of FILES) phoneRunFiles.remove(name);
