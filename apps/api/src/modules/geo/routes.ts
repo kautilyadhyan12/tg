@@ -8,14 +8,14 @@ import type { Sql } from "postgres";
 import { z } from "zod";
 import type { AppConfig } from "../../config.js";
 import type { RedisLike } from "../../redis.js";
-import { createDualRateLimit, giveBackRateLimit, type DualRateLimitOptions } from "../auth/rateLimit.js";
+import { createDualRateLimit } from "../auth/rateLimit.js";
 import { requireQuota } from "../quotas/service.js";
 import type { GeocodeResolver } from "./geocode.js";
 import { heightMapFor, type HeightMap } from "./heights.adapter.js";
 import { mapSourceFor } from "./mapSource.js";
 import { createOrsRouteProvider, type RouteProvider } from "./ors.adapter.js";
 import { ForeignRunError } from "./repo.js";
-import { RunWorkBusyError, createRunWork, type RunWork } from "./runWork.js";
+import { createRunWork, type RunWork } from "./runWork.js";
 import { RUN_MAX_PAUSES, RUN_MAX_POINTS, RUN_WORDS, RUNS_A_DAY_MOST, SAVED_ROUTES_MOST, runPlanAnswersSchema, putHeartMaxRequestSchema, putOwnRunPlanRequestSchema, putRunChoiceRequestSchema, changeRunRequestSchema, runDaysQuerySchema, runListQuerySchema } from "@app/shared";
 import { generateRoutesRequestSchema, geoListQuerySchema, runClimbRequestSchema, saveRunRequestSchema, savedRouteCreateSchema } from "./schemas.js";
 import * as service from "./service.js";
@@ -25,6 +25,8 @@ declare module "fastify" {
   interface FastifyRequest {
     /** Set by validateGenerate; present on the generate handler after the meter. */
     geoRouteInput?: import("@app/shared").GenerateRoutesRequest;
+    /** Gives back the server's turn this request took for a run (`runWork.ts`). */
+    geoRunTurnBack?: () => void;
   }
 }
 
@@ -78,10 +80,6 @@ const notFound = (req: FastifyRequest, reply: FastifyReply): FastifyReply =>
 const runNotFound = (req: FastifyRequest, reply: FastifyReply): FastifyReply =>
   reply.status(404).send({ error: "not_found", message: RUN_WORDS.not_found, requestId: req.id });
 
-/** The server is working out other people's runs (`runWork.ts`): the phone sends it again later, as for any limit. */
-const runBusy = (req: FastifyRequest, reply: FastifyReply): FastifyReply =>
-  reply.status(429).header("retry-after", "15").send({ error: "busy", message: "Too many runs are being saved right now. Try again in a moment.", requestId: req.id });
-
 /** A run sent after the person deleted it: kept nothing; the phone lets it go (37c-i). */
 const runDeleted = (req: FastifyRequest, reply: FastifyReply): FastifyReply =>
   reply.status(410).send({ error: "run_deleted", message: RUN_WORDS.run_deleted, requestId: req.id });
@@ -116,6 +114,20 @@ export function registerGeoRoutes(
   const heights = overrides.heights ?? heightMapFor(deps.config, app.log, deps.redis);
   const work = overrides.runWork ?? createRunWork();
   app.decorateRequest("geoRouteInput", undefined);
+  app.decorateRequest("geoRunTurnBack", undefined);
+  // A request that sends a run takes the server's turn once its body has arrived (after its sign-in and its limit: a
+  // stranger's, or one past the limit, never gets so far), before the body is counted and read. It is given back as soon
+  // as the maths is done, at once for a run sent again, and in any case once the request is answered or dropped.
+  const takeRunTurn = async (req: FastifyRequest): Promise<void> => {
+    req.geoRunTurnBack = await work.turn();
+  };
+  const giveRunTurnBack = (req: FastifyRequest): void => {
+    req.geoRunTurnBack?.();
+  };
+  const turnBackHook = async (req: FastifyRequest): Promise<void> => {
+    giveRunTurnBack(req);
+    await Promise.resolve();
+  };
 
   // Validation BEFORE the meter (P2.5b finding-1 precedent): a 400 must not burn
   // a route_gen quota slot. Sending a reply here short-circuits the preHandler
@@ -211,8 +223,8 @@ export function registerGeoRoutes(
   });
   // New runs a day for a person (the two extra passes over running, security L1): nobody records more, and ten a minute
   // was 14,400 a day, about 530 MB of one account's runs. A run sent again is answered before it and is not counted, and
-  // one the server was too busy to work out is given back.
-  const runDayOptions: DualRateLimitOptions = {
+  // one the server was too busy for is refused before it.
+  const runDayLimit = createDualRateLimit({
     name: "geo_run_day",
     max: RUNS_A_DAY_MOST,
     ipMax: null,
@@ -220,20 +232,28 @@ export function registerGeoRoutes(
     identifier: (req) => req.authUser?.id ?? null,
     redis: deps.redis,
     message: `You have saved ${String(RUNS_A_DAY_MOST)} runs today. Your run is kept on this phone and saved tomorrow.`,
-  };
-  const runDayLimit = createDualRateLimit(runDayOptions);
+  });
   // Twelve hours of points at one a second is about 2 MB of JSON, and their heart rate about 0.7 MB more;
   // anything past this is refused before it is read, and so is a stranger's or one past the limit: both
   // run before the body.
   app.post(
     "/v1/geo/runs",
-    { onRequest: [app.authenticate, runLimit], bodyLimit: 4 * 1024 * 1024, config: { listItemsMost: SAVE_RUN_LIST_ITEMS_MOST } },
+    {
+      onRequest: [app.authenticate, runLimit],
+      onResponse: turnBackHook,
+      onRequestAbort: turnBackHook,
+      bodyLimit: 4 * 1024 * 1024,
+      config: { listItemsMost: SAVE_RUN_LIST_ITEMS_MOST, beforeRead: takeRunTurn },
+    },
     async (req, reply) => {
       // A run sent again is answered from the row before its points are read or worked out: a
       // repeat costs the server a lookup, never the maths (round one of 37a, H2).
       const key = req.headers["idempotency-key"];
       if (typeof key === "string" && UUID.test(key)) {
-        const already = await service.savedRunIfAny({ ...readDeps, log: req.log }, authedUserId(req), key);
+        // A repeat needs no maths: the turn goes back the moment it is known, before its streak and XP are worked out.
+        const already = await service.savedRunIfAny({ ...readDeps, log: req.log, repeat: () => {
+          giveRunTurnBack(req);
+        } }, authedUserId(req), key);
         if (already === "removed") return runDeleted(req, reply);
         if (already !== null) return await reply.status(200).send({ status: "duplicate", run: already });
       }
@@ -250,15 +270,13 @@ export function registerGeoRoutes(
       await runDayLimit(req, reply);
       if (reply.sent) return reply;
       try {
-        const saved = await service.saveRun({ sql: deps.sql, now: () => new Date(), heights, work, log: app.log }, authedUserId(req), input);
+        const saved = await service.saveRun({ sql: deps.sql, now: () => new Date(), heights, work, mathsDone: () => {
+          giveRunTurnBack(req);
+        }, log: app.log }, authedUserId(req), input);
         return await reply.status(saved.status === "created" ? 201 : 200).send(saved);
       } catch (err) {
         // Another person's run id is answered as every other run route answers it (security L5).
         if (err instanceof ForeignRunError) return runNotFound(req, reply);
-        if (err instanceof RunWorkBusyError) {
-          await giveBackRateLimit(runDayOptions, req);
-          return runBusy(req, reply);
-        }
         if (err instanceof service.RemovedRunError) return runDeleted(req, reply);
         throw err;
       }
@@ -278,16 +296,19 @@ export function registerGeoRoutes(
   });
   app.post(
     "/v1/geo/runs/climb",
-    { onRequest: [app.authenticate, climbLimit], bodyLimit: 3 * 1024 * 1024, config: { listItemsMost: RUN_LIST_ITEMS_MOST } },
+    {
+      onRequest: [app.authenticate, climbLimit],
+      onResponse: turnBackHook,
+      onRequestAbort: turnBackHook,
+      bodyLimit: 3 * 1024 * 1024,
+      config: { listItemsMost: RUN_LIST_ITEMS_MOST, beforeRead: takeRunTurn },
+    },
     async (req, reply) => {
       const input = parse(runClimbRequestSchema, req.body, req, reply);
       if (input === null) return;
-      try {
-        return await reply.send({ climb: await service.askClimb({ sql: deps.sql, heights, work }, input, authedUserId(req)) });
-      } catch (err) {
-        if (err instanceof RunWorkBusyError) return runBusy(req, reply);
-        throw err;
-      }
+      return await reply.send({ climb: await service.askClimb({ sql: deps.sql, heights, work, mathsDone: () => {
+          giveRunTurnBack(req);
+        } }, input, authedUserId(req)) });
     },
   );
 

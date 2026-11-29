@@ -88,7 +88,7 @@ async function main(): Promise<void> {
     INSERT INTO users (email, display_name, timezone) VALUES (${EMAIL}, 'Cost Runner', 'Asia/Kolkata') RETURNING id`;
   if (user === undefined) throw new Error("no user");
   const heights: HeightMap = { heightsAt: (places) => Promise.resolve(places.map(() => 55)) };
-  const deps = { sql, now: () => new Date(), heights, work: createRunWork(), log: { error: () => undefined } };
+  const deps = { sql, now: () => new Date(), heights, work: createRunWork(), mathsDone: () => undefined, log: { error: () => undefined } };
   const now = Date.now();
   // The runs behind the person: an hour each, saved the way the phone saves them.
   const hour = points(3600, 1);

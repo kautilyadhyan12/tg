@@ -62,8 +62,22 @@ d("the two extra passes over running (real Postgres)", () => {
     },
   };
   let app: App | undefined;
-  /** The same server with no turn ever free for a run's maths, as when other runs hold both. */
+  /** The same server with no turn ever free for a run's maths, as when other runs hold it. */
   let busyApp: App | undefined;
+  /** The same server whose height map answers only when told: a climb waiting on it for as long as the test likes. */
+  const waitingOnMap: (() => void)[] = [];
+  const letMapAnswer = () => {
+    for (const answer of waitingOnMap.splice(0)) answer();
+  };
+  const slowHeights: HeightMap = {
+    heightsAt: (places) =>
+      new Promise((ok) => {
+        waitingOnMap.push(() => {
+          ok(places.map(() => 10));
+        });
+      }),
+  };
+  let slowApp: App | undefined;
   const call = (target: App | undefined, opts: { method: "GET" | "POST" | "PUT"; url: string; body?: unknown; cookies?: Cookies; key?: string }) => {
     if (target === undefined) throw new Error("beforeAll did not build the app");
     return target.inject({
@@ -104,11 +118,13 @@ d("the two extra passes over running (real Postgres)", () => {
     await clear();
     app = await buildApp(loadConfig(baseEnv), { emailSender: silentAuthSender(), redis, geo: { heights } });
     busyApp = await buildApp(loadConfig(baseEnv), { emailSender: silentAuthSender(), redis, geo: { runWork: createRunWork({ atOnce: 0, waitMs: 20 }) } });
+    slowApp = await buildApp(loadConfig(baseEnv), { emailSender: silentAuthSender(), redis, geo: { heights: slowHeights, runWork: createRunWork({ waitMs: 300 }) } });
   });
   afterAll(async () => {
     await clear();
     await app?.close();
     await busyApp?.close();
+    await slowApp?.close();
     await sql.end();
   });
 
@@ -118,10 +134,10 @@ d("the two extra passes over running (real Postgres)", () => {
       const run = body();
       const res = await save(me.cookies, run, busyApp);
       expect(res.statusCode).toBe(429);
-      expect(res.headers["retry-after"]).toBe("15");
       expect(JSON.parse(res.body)).toMatchObject({ error: "busy", message: "Too many runs are being saved right now. Try again in a moment." });
       expect(await runsOf(me.id)).toBe(0);
-      expect(await redis.get(`rl:geo_run_day:id:${me.id}`)).toBe("0");
+      // Refused before its body was read: the day's count was never touched.
+      expect(await redis.get(`rl:geo_run_day:id:${me.id}`)).toBeNull();
       // Its climb is answered the same, and the phone asks again.
       const climb = await call(busyApp, { method: "POST", url: "/v1/geo/runs/climb", body: { elapsedMs: run.elapsedMs, points: run.points, pauses: [] }, cookies: me.cookies });
       expect(climb.statusCode).toBe(429);
@@ -129,6 +145,23 @@ d("the two extra passes over running (real Postgres)", () => {
       expect((await save(me.cookies, run)).statusCode).toBe(201);
       expect(await runsOf(me.id)).toBe(1);
     });
+  });
+
+  it("a run waiting on the height map holds no turn: another runner's run is worked out and saved meanwhile", async () => {
+    const one = await makeUser("slow-one");
+    const two = await makeUser("slow-two");
+    const run = body();
+    // One runner's summary asks for its climb, and waits on the height map well past the turn's 300 ms wait.
+    const climbing = call(slowApp, { method: "POST", url: "/v1/geo/runs/climb", body: { elapsedMs: run.elapsedMs, points: run.points, pauses: [] }, cookies: one.cookies });
+    await new Promise((ok) => setTimeout(ok, 500));
+    // The other's run is saved (its own climb waits too, and is let go below), never answered busy.
+    const saving = save(two.cookies, body(), slowApp);
+    await new Promise((ok) => setTimeout(ok, 400));
+    // Both are waiting on the map now, neither on a turn: the map answers them.
+    expect(waitingOnMap).toHaveLength(2);
+    letMapAnswer();
+    expect((await saving).statusCode).toBe(201);
+    expect((await climbing).statusCode).toBe(200);
   });
 
   it("the height map is told whether a runner is in a gym that is open, on the summary's ask, the save and the worker's (security M1)", async () => {
