@@ -109,6 +109,10 @@ export interface PersonFrame {
   /** A new person is learned from this picture on (before the set has counted): every stage after this one starts
    *  afresh, as at a clock that went back. */
   readonly fresh: boolean;
+  /** Once the set has counted: every body in this picture is held as somebody else, and one of them stands in one of the
+   *  person's places, its `takeOver` there running (most often the member back from the phone after a Pause; a stranger
+   *  there is taken just the same once its time is up). False in every other picture. */
+  readonly waiting: boolean;
 }
 
 /** One look at a body: when, where its trunk's middle lies on the picture (picture heights from the top left, across
@@ -324,12 +328,12 @@ export class OnePerson {
       // Once the set has counted, where they are goes with them.
       if (this.placed !== null) this.here = placeOf(this.recent);
     }
-    return { t, person, status: "person", fresh };
+    return { t, person, status: "person", fresh, waiting: false };
   }
 
   private decide(frame: MovementFrame): PersonFrame {
     const { t } = frame;
-    const none = (status: PersonStatus): PersonFrame => ({ t, person: null, status, fresh: false });
+    const none = (status: PersonStatus): PersonFrame => ({ t, person: null, status, fresh: false, waiting: false });
     if (frame.people.length === 0) return none("nobody");
     const seen: Seen[] = frame.people.map((person) => ({ person, look: lookAt(person, frame.aspect, t) }));
     const readable = seen.filter((s): s is Seen & { readonly look: Look } => s.look !== null);
@@ -400,11 +404,10 @@ export class OnePerson {
       // `walkGap` included: each held, going on from its hold or from its first picture here, so that in a place it is the
       // person only after `takeOver` there (one found in a place after a moment of nobody is the person at once unless it
       // lies within a held body's reach); a hold not seen in this picture is kept.
-      this.holds = [
-        ...active.filter((h) => !pairs.some((q) => q.hold === h)),
-        ...holdAll(readable, (x, before) => (atPlace(x) ? (before?.inPlace ?? t) : null)),
-      ];
-      return none("other");
+      const inView = holdAll(readable, (x, before) => (atPlace(x) ? (before?.inPlace ?? t) : null));
+      this.holds = [...active.filter((h) => !pairs.some((q) => q.hold === h)), ...inView];
+      // Waiting only for a body in this picture: a hold kept from an earlier picture may stand in a place nobody is now.
+      return { ...none("other"), waiting: inView.some((h) => h.inPlace !== null) };
     }
 
     // Nobody followed yet: the largest body, the nearest the phone (§11.8).

@@ -43,14 +43,27 @@ export function TryCameraLink() {
   const [step, setStep] = useState<Step | null>(null);
   const { state } = useSession();
   const me = state.kind === "in" ? state.user.id : null;
-  const [permission, ask] = useCameraPermissions();
+  const [permission, ask, read] = useCameraPermissions();
+  const shown = extra?.copyName !== undefined && PoseCameraView !== null && me !== null;
+  // The camera allowed in the phone's settings, or taken away there, is read again as the person comes back: the hook reads
+  // it once, when first shown (the engine hunt's A3).
+  useEffect(() => {
+    if (!shown) return undefined;
+    const heard = AppState.addEventListener("change", (state) => {
+      if (state === "active") void read().catch(() => undefined);
+    });
+    return () => {
+      heard.remove();
+    };
+  }, [shown, read]);
   // A folder's copy only, with the camera built in.
   if (extra?.copyName === undefined || PoseCameraView === null || me === null) return null;
 
   const open = async (exercise: CameraExercise) => {
     setPicking(false);
     const told = await cameraToldFile(me).read().catch(() => null);
-    setStep(told !== null && permission?.granted === true ? { kind: "set", exercise } : { kind: "first", exercise });
+    const now = await read().catch(() => permission);
+    setStep(told !== null && now?.granted === true ? { kind: "set", exercise } : { kind: "first", exercise });
   };
 
   return (
@@ -119,8 +132,9 @@ function TrySetScreen({ exercise, onClose }: { exercise: CameraExercise; onClose
 
   const press = useCallback(
     (p: TryPress) => {
-      // Paused, or counted by hand from here: the coach falls silent at once (round one, L1).
-      if (p.kind === "pause" || p.kind === "stopped") soundNative?.hush();
+      // Paused, counted by hand from here, or the set thrown away: the coach falls silent at once (round one, L1; the
+      // engine hunt's A4).
+      if (p.kind === "pause" || p.kind === "stopped" || p.kind === "reset") soundNative?.hush();
       if (p.kind === "reset") setLive(new LiveSet(exercise.counts, exercise.camera, 1));
       setSet((s) => pressTry(s, p));
     },
@@ -188,12 +202,14 @@ function TrySetScreen({ exercise, onClose }: { exercise: CameraExercise; onClose
     if (!set.done || result !== null) return;
     const end = live.end();
     const last = ended(set, end.reps);
-    setResult({ reps: shownReps(last), heldMs: last.heldMs, form: end.summary?.avgFormScore ?? null });
+    // A score only for a count that is the camera's alone: none beside reps counted or changed by hand (the engine hunt's A2).
+    const byHand = stopped !== null || set.stopped || set.byHand !== 0;
+    setResult({ reps: shownReps(last), heldMs: last.heldMs, form: byHand ? null : (end.summary?.avgFormScore ?? null) });
     setBox(false);
     // "Set complete.", by the coach (53b-i).
     const clip = end.say === null ? null : clipOf(end.say);
     if (clip !== null && soundOn) soundNative?.speak(clip);
-  }, [set, live, result, soundOn]);
+  }, [set, live, result, soundOn, stopped]);
 
   const referenceOf = useReference(exercise);
   const timed = exercise.measuredIn === "time";

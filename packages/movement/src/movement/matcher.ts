@@ -538,11 +538,13 @@ export class MovementMatcher {
   private readonly driveIsHeight: boolean;
 
   /** `exercise`: the exercise's camera file, whose checked mistakes are judged inside each counted rep; without one the
-   *  matcher only counts (the measuring of a movement's own numbers). */
+   *  matcher only counts (the measuring of a movement's own numbers). `countedBefore`: the set had already counted a rep
+   *  of the movement before this matcher was made (`CameraSet` makes a new one once the phone stands again). */
   constructor(
     private readonly movement: Movement,
     private readonly limits: MatchLimits = MATCH_LIMITS,
     exercise: ExerciseCamera | null = null,
+    private readonly countedBefore = false,
   ) {
     checkMovement(movement);
     if (exercise !== null) checkExercise(exercise, movement);
@@ -1289,7 +1291,7 @@ export class MovementMatcher {
     });
     // Only once the set has counted a rep of this movement: a dip before that may be another movement's (round one: under the
     // floor view a kettlebell swing's first dip, half turned, broke "chest up" alone), and every other movement counts 0.
-    if (this.count === 0) return null;
+    if (this.count === 0 && !this.countedBefore) return null;
     const rule = broken[0];
     if (rule === undefined || broken.length !== 1 || rule.role !== "match" || this.movement.rules.some(unseen)) return null;
     const k = this.mistakes.findIndex((m) => m.refused?.rule === rule.name);

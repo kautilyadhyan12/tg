@@ -1,4 +1,4 @@
-import { CameraSet, Coach, HoldRecord, SetRecord, type CameraCounts, type Say } from "@app/movement";
+import { CameraSet, Coach, HoldRecord, PHONE_LIMITS, SetRecord, type CameraCounts, type Say } from "@app/movement";
 import type { EngineSetSummary, ExerciseCamera, SeenPerson } from "@app/shared";
 import { answerOf, frameOf } from "./poseFrame";
 import { COACH_WORDS } from "./voice";
@@ -11,8 +11,9 @@ import { COACH_WORDS } from "./voice";
 // The screen is read from 2 to 3 metres away, so it says one thing at a time: the count, a green flash and a short sound
 // for each counted rep, and at most one line at its foot, only while there is something to say: why a rep did not count
 // in its movement's own words ("Go lower to count."), what the camera cannot see ("Keep your whole body in view."), that it
-// has lost the person, that the phone itself is moving ("Keep the phone still.", 53c), or the coach's correction or praise
-// as it says it. Every other movement gets no count and no word (§12.1).
+// has lost the person, that it waits for them to stand still in their place, that the phone itself is moving ("Keep the
+// phone still.", 53c), or the coach's correction or praise as it says it. Every other movement gets no count and no word
+// (§12.1).
 
 /** How long a counted rep's number stays green. */
 export const FLASH_MS = 600;
@@ -34,6 +35,18 @@ export const SET_UP_STILL_MS = 5_000;
 export const TURN_BACK_WORDS = "Turn the phone back towards you.";
 /** Somebody the camera did not take, seen this recently, ms: the line says to turn the phone back. */
 const REFUSED_MS = 1_000;
+/** No answer for longer than this, ms: the camera had stopped (a Pause, the app away). The engine's own "no picture for a
+ *  while" (`PHONE_LIMITS.stopped`). After it the 2 s before "The camera can't see you." start again: the clock ran on
+ *  while nothing was looked at, and the first answer after a Resume is not the person lost (the engine hunt's A1). */
+const GAP_MS = PHONE_LIMITS.stopped;
+/** Somebody the camera does not take, seen this long in a row, is not the member walking back to their place: 2 to 3 m at
+ *  an easy walk and a turn take about 3 s, and their place then holds them 3 s more before it takes them. Until then the
+ *  screen says nothing of a person lost. */
+export const WALK_BACK_MS = 6_000;
+/** Once the set has counted, while somebody stands in the member's place and the camera has not yet taken them (its 3 s
+ *  there, which keep a stranger from being counted, `rulings/2026-11-25-52d-i.md`): what to do. The coach is silent then
+ *  (no recorded line says it); the short "go" sound says when the camera has them again. */
+export const WAIT_WORDS = "Stand still in your place.";
 
 /** What the line at the foot is about: a rep that fell short or was refused (amber), what the camera could not see, the
  *  person lost or the phone moving (red), or the coach's correction or praise (the page's own dark). */
@@ -63,6 +76,9 @@ export interface LiveView {
   /** The phone itself is moving and the screen says so: at the foot once the set has seen the person ready, in the
    *  set-up's own words before (once it has moved `SET_UP_STILL_MS` in a row). */
   readonly still: boolean;
+  /** The camera has the person again after the screen said it did not (`WAIT_WORDS`, `LOST_WORDS`, `TURN_BACK_WORDS`):
+   *  true in that one answer only, for the "go" sound. */
+  readonly back: boolean;
 }
 
 /** The set as the screen shows it, apart from the camera: the person's own changes to the count, and its target (reps,
@@ -74,7 +90,10 @@ export interface SetNow {
 
 const NO_SET: SetNow = { byHand: 0, target: null };
 
-export const NO_VIEW: LiveView = { stage: "setUp", reps: 0, heldMs: 0, flash: false, line: null, say: null, body: null, aspect: 3 / 4, still: false };
+export const NO_VIEW: LiveView = { stage: "setUp", reps: 0, heldMs: 0, flash: false, line: null, say: null, body: null, aspect: 3 / 4, still: false, back: false };
+
+/** The lines that say the camera does not have the person: none goes by the clock, each stays until they are back. */
+const NOT_SEEN: ReadonlySet<string> = new Set([LOST_WORDS, TURN_BACK_WORDS, WAIT_WORDS]);
 
 /** The coach's lines the foot shows as they are said: what to change, and that it is better. The count is the digits'. */
 const SHOWN: ReadonlySet<Say["kind"]> = new Set(["correction", "better", "counts now"]);
@@ -94,6 +113,10 @@ export class LiveSet {
   private moved = false;
   /** When the camera last saw somebody it did not take for the set's person. */
   private refusedAt: number | null = null;
+  /** Since when it has seen such a body in a row (gaps under `REFUSED_MS`); null once it has the person, or after a gap. */
+  private refusedSince: number | null = null;
+  /** When it last saw a body standing in the person's place, not yet taken (`PersonFrame.waiting`). */
+  private waitingAt: number | null = null;
   private view: LiveView = NO_VIEW;
   private ended: { readonly reps: number; readonly summary: EngineSetSummary | null; readonly say: Say | null } | null = null;
 
@@ -108,15 +131,22 @@ export class LiveSet {
   /** The screen after one answer. An answer that is broken, or whose clock went back, changes nothing and says nothing:
    *  it is checked whole before even its clock is read. */
   next(answer: unknown, now: SetNow = NO_SET): LiveView {
-    // After the end nothing more is said: pictures the phone had already sent still arrive (round one, H1).
-    if (this.ended !== null) return { ...this.view, say: null };
+    // After the end nothing more is said: pictures the phone had already sent still arrive (round one, H1). Nor is anything
+    // said again for an answer that changes nothing (the "go" sound included).
+    const same = { ...this.view, say: null, back: false };
+    if (this.ended !== null) return same;
     const e = answerOf(answer);
-    if (e === null) return { ...this.view, say: null };
+    if (e === null) return same;
     if (this.firstAt === null) this.firstAt = e.t;
     const t = e.t - this.firstAt;
-    if (t < this.lastT) return { ...this.view, say: null };
+    if (t < this.lastT) return same;
     const frame = frameOf(e, t);
-    if (frame === null) return { ...this.view, say: null };
+    if (frame === null) return same;
+    // The camera had stopped (a Pause, the app away) while the clock ran on: what it last saw is not what is there now.
+    if (this.lastT >= 0 && t - this.lastT > GAP_MS) {
+      if (this.seenAt !== null) this.seenAt = t;
+      this.refusedSince = null;
+    }
     this.lastT = t;
     const seen = this.camera.next(frame);
     const body = seen.person.person;
@@ -125,11 +155,16 @@ export class LiveSet {
     if (body !== null || moving) this.seenAt = t;
     this.movingSince = moving ? (this.movingSince ?? t) : null;
     if (seen.phone.again) this.moved = true;
-    if (seen.person.status === "other") this.refusedAt = t;
+    if (seen.person.status === "other") {
+      if (this.refusedSince === null || this.refusedAt === null || t - this.refusedAt >= REFUSED_MS) this.refusedSince = t;
+      this.refusedAt = t;
+    }
+    if (body !== null) this.refusedSince = null;
+    if (seen.person.waiting) this.waitingAt = t;
     let { stage, reps, heldMs } = this.view;
     let line = this.view.line;
     let say: Say | null = null;
-    if (line !== null && line.words !== LOST_WORDS && line.words !== STILL_WORDS && line.words !== TURN_BACK_WORDS && t >= this.lineUntil) line = null;
+    if (line !== null && !NOT_SEEN.has(line.words) && line.words !== STILL_WORDS && t >= this.lineUntil) line = null;
     const match = seen.match;
     if (match !== null) {
       if (this.record instanceof SetRecord) this.record.add(match);
@@ -160,13 +195,22 @@ export class LiveSet {
       }
       if (stage === "counting") say = this.coach.hold(hold, now.target) ?? say;
     }
-    // The person lost, once the set has seen them: said until they are back. Once the phone has moved, while the camera sees
-    // somebody it does not take, the phone points elsewhere than the member's place: the line says to turn it back.
-    const lost = stage === "counting" && this.seenAt !== null && t - this.seenAt >= LOST_MS;
-    const turnBack = lost && this.moved && this.camera.confirmed && this.refusedAt !== null && t - this.refusedAt < REFUSED_MS;
-    if (turnBack) line = { words: TURN_BACK_WORDS, tone: "unseen" };
+    // What the camera does not have, once the set has seen the person ready, the first that holds:
+    //  1. somebody stands in their place, not yet taken (the member back from the phone, most often): to stand still there;
+    //  2. somebody it does not take, seen in a row for less than `WALK_BACK_MS` (the member walking back): nothing yet;
+    //  3. the phone has moved and still such a body: it points elsewhere than their place, to turn it back;
+    //  4. unseen 2 s: the person lost, said aloud too.
+    // Otherwise none of these lines.
+    const refused = this.refusedAt !== null && t - this.refusedAt < REFUSED_MS;
+    const waiting = stage === "counting" && body === null && this.waitingAt !== null && t - this.waitingAt < REFUSED_MS;
+    const gone = stage === "counting" && this.seenAt !== null && t - this.seenAt >= LOST_MS;
+    const walkingBack = refused && this.refusedSince !== null && t - this.refusedSince < WALK_BACK_MS;
+    const turnBack = gone && !walkingBack && refused && this.moved && this.camera.confirmed;
+    const lost = gone && !walkingBack && !turnBack;
+    if (waiting) line = { words: WAIT_WORDS, tone: "coach" };
+    else if (turnBack) line = { words: TURN_BACK_WORDS, tone: "unseen" };
     else if (lost) line = { words: LOST_WORDS, tone: "unseen" };
-    else if (line?.words === LOST_WORDS || line?.words === TURN_BACK_WORDS) line = null;
+    else if (line !== null && NOT_SEEN.has(line.words)) line = null;
     // The phone moving: said until it stands again, at the foot once the set has seen the person ready. While the person
     // sets up, only once it has moved `SET_UP_STILL_MS` in a row: a phone being put in its place is no fault, and one held in
     // a hand from the start would otherwise never count and never say why (Kd's walk, 2026-11-28).
@@ -174,9 +218,11 @@ export class LiveSet {
     if (still && stage === "counting") line = { words: STILL_WORDS, tone: "unseen" };
     else if (line?.words === STILL_WORDS) line = null;
     const movedSay = this.coach.moved(t, still);
-    const lostSay = this.coach.seen(t, lost && !turnBack);
+    const lostSay = this.coach.seen(t, lost && !waiting);
     say = movedSay ?? lostSay ?? say;
-    this.view = { stage, reps, heldMs, flash: t < this.flashUntil, line, say, body, aspect: frame.aspect, still };
+    const before = this.view.line;
+    const back = body !== null && before !== null && NOT_SEEN.has(before.words);
+    this.view = { stage, reps, heldMs, flash: t < this.flashUntil, line, say, body, aspect: frame.aspect, still, back };
     return this.view;
   }
 

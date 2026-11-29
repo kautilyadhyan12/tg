@@ -267,9 +267,10 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
       case "target":
       case "weight":
       case "resume":
-      case "reset":
         press(p);
         return;
+      // Paused, or the set thrown away: the coach falls silent at once (the engine hunt's A4).
+      case "reset":
       case "pause":
         soundNative?.hush();
         press(p);
