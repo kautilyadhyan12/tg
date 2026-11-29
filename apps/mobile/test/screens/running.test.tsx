@@ -621,7 +621,7 @@ describe("a run, Start to Save", () => {
     s.state.listDown = true;
     const waiting = (at: string, seconds: number): SaveRunRequest => ({
       runId: randomUUID(), startedAt: at, elapsedMs: seconds * 1000, name: "Morning Run", effort: null, note: null,
-      points: Array.from({ length: seconds + 1 }, (_, i): RunPoint => [i * 1000, 26.1445 + (i * 3) / 111_132, 91.7362, 5]), pauses: [],
+      points: Array.from({ length: seconds + 1 }, (_, i): SaveRunRequest["points"][number] => [i * 1000, 26.1445 + (i * 3) / 111_132, 91.7362, 5]), pauses: [],
     });
     const a = waiting("2026-11-27T01:42:00.000Z", 600);
     const b = waiting("2026-11-28T02:05:00.000Z", 900);
@@ -641,7 +641,7 @@ describe("a run, Start to Save", () => {
     s.state.online = false;
     const run: SaveRunRequest = {
       runId: randomUUID(), startedAt: "2026-11-28T02:05:00.000Z", elapsedMs: 600_000, name: "Canal loop", effort: null, note: null,
-      points: Array.from({ length: 601 }, (_, i): RunPoint => [i * 1000, 26.1445 + (i * 3) / 111_132, 91.7362, 5]), pauses: [],
+      points: Array.from({ length: 601 }, (_, i): SaveRunRequest["points"][number] => [i * 1000, 26.1445 + (i * 3) / 111_132, 91.7362, 5]), pauses: [],
     };
     s.saved.push(run);
     s.setFile(JSON.stringify({ version: 1, waiting: [run], refused: [] }));
