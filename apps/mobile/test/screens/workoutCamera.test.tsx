@@ -601,3 +601,60 @@ describe("the form score after the workout (64b-ii-b)", () => {
     expect(screen.getByLabelText(`Set 1, 3 reps  , form score ${String(score)}`)).toBeTruthy();
   });
 });
+
+// Kd's click-through of 64b-ii-b: "will a user know to do these On the rest screen, press Rest, reps, pause, then End". End was
+// only inside the box on the three camera screens of a workout, whose button never says End; now it sits beside that button,
+// and opens the same question as the box's End.
+describe("End in sight on the camera screens of a workout (64b-ii-b, Kd's click-through)", () => {
+  /** End, in sight with the box closed: pressed, the workout's own question, and Keep going leaves the screen as it was. */
+  const endInSight = async () => {
+    expect(screen.queryByTestId("rest-box")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "End" }));
+    expect(await screen.findByText("End workout?")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Keep going" }));
+    expect(screen.queryByText("End workout?")).toBeNull();
+  };
+
+  it("a set the camera counts, and the rest after it: End beside the box's button; End and save from the rest ends the workout", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: 60 }]);
+    const s = server();
+    await start(s.ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await screen.findByTestId("pose-camera");
+    expect(screen.getByRole("button", { name: "Reps, weight, pause" })).toBeTruthy();
+    await endInSight();
+    expect(cameraOn()).toBe(true);
+    await play(SQUATS);
+    expect(await screen.findByTestId("camera-rest")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Rest, reps, pause" })).toBeTruthy();
+    await endInSight();
+    expect(screen.getByTestId("camera-rest")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "End" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "End and save" }));
+    expect(await screen.findByText("Workout complete")).toBeTruthy();
+    await settle(50);
+    expect(s.saves[0]?.sets.map((x) => [x.counted, x.done])).toEqual([["camera", 3]]);
+  });
+
+  it("Follow along: End beside its box's button", async () => {
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await screen.findByTestId("pose-camera");
+    await fireEvent.press(screen.getByRole("button", { name: "Follow along" }));
+    expect(await screen.findByTestId("follow-screen")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Time, weight, pause" })).toBeTruthy();
+    await endInSight();
+    expect(screen.getByTestId("follow-screen")).toBeTruthy();
+  });
+
+  it("with the box open there is one End, the box's own", async () => {
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await screen.findByTestId("pose-camera");
+    await openBox();
+    expect(screen.getAllByRole("button", { name: "End" })).toHaveLength(1);
+    expect(screen.queryByTestId("box-end")).toBeNull();
+  });
+});

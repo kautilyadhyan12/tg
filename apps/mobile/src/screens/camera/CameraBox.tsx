@@ -94,6 +94,23 @@ export function BoxButton({ words, onPress }: { words: string; onPress: () => vo
   );
 }
 
+/** The box's button, and End beside it where the screen is a workout's (64b-ii-b, Kd's click-through: End was only inside
+ *  the box, whose button never says End, while the workout's own screen always shows it). End opens the same question as the
+ *  box's End. Without `onEnd` the box's button alone, as Try the camera shows it. */
+export function BoxFoot({ words, onPress, onEnd }: { words: string; onPress: () => void; onEnd?: (() => void) | undefined }) {
+  if (onEnd === undefined) return <BoxButton words={words} onPress={onPress} />;
+  return (
+    <View style={styles.footRow}>
+      <BoxButton words={words} onPress={onPress} />
+      <Pressable testID="box-end" accessibilityRole="button" accessibilityLabel="End" onPress={onEnd} style={styles.end}>
+        <Txt kind="strong" colour="badText">
+          End
+        </Txt>
+      </Pressable>
+    </View>
+  );
+}
+
 /** The box from the bottom, over the screen: a tap above it closes it, or, with no `onClose`, it stays. */
 export function BoxSheet({ testID, closeID, onClose, children }: { testID: string; closeID?: string; onClose: (() => void) | null; children: ReactNode }) {
   const insets = useSafeAreaInsets();
@@ -178,6 +195,9 @@ export function Pill({ icon, words, danger = false, onPress }: { icon?: IconName
 
 const styles = StyleSheet.create({
   pills: { flexDirection: "row", gap: 8 },
+  // Side by side, centred; on a narrow phone at its largest text End goes under the box's button.
+  footRow: { flexDirection: "row", flexWrap: "wrap", alignSelf: "center", alignItems: "center", justifyContent: "center", gap: 10 },
+  end: { minHeight: sizes.button, paddingHorizontal: 24, alignItems: "center", justifyContent: "center", borderRadius: sizes.round, borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.raised },
   links: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
   above: { flex: 1 },
   box: {

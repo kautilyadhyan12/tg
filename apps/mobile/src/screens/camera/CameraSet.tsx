@@ -12,7 +12,7 @@ import { MOST_TEXT_GROWTH, cameraSizes } from "../../look/sizing";
 import { EYEBROW, Txt, fonts } from "../../look/Txt";
 import { soundNative } from "../../sound/soundNative";
 import { Led } from "../library/Records";
-import { BoxButton } from "./CameraBox";
+import { BoxFoot } from "./CameraBox";
 
 // The camera screen (ROADMAP Stage 5 53a; Kd's drawing of 2026-11-26, "The camera screen", boards 2 to 5): the selfie
 // camera's picture across the whole phone, seen by somebody 2 to 3 metres from it who can press nothing. Over it only
@@ -83,11 +83,13 @@ export interface CameraSetProps {
   boxWords: string;
   /** Follow along (53b-ii): the clip in the corner, and the button under it, open it. Not offered once the set is over. */
   onFollow?: (() => void) | undefined;
+  /** A workout's End, beside the box's button (64b-ii-b); none in Try the camera. */
+  onEnd?: (() => void) | undefined;
   /** The box over the camera, while open. */
   children?: ReactNode;
 }
 
-export function CameraSet({ live, title, digits, of, paused, sound, now, stopped, reference, onCamera, onProblem, onTap, boxWords, onFollow, children }: CameraSetProps) {
+export function CameraSet({ live, title, digits, of, paused, sound, now, stopped, reference, onCamera, onProblem, onTap, boxWords, onFollow, onEnd, children }: CameraSetProps) {
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
   const sizes = cameraSizes(screen.height);
@@ -197,7 +199,7 @@ export function CameraSet({ live, title, digits, of, paused, sound, now, stopped
                 </View>
               )}
               {/* The target can be set before the first rep. */}
-              {children === undefined ? <BoxButton words={boxWords} onPress={onTap} /> : null}
+              {children === undefined ? <BoxFoot words={boxWords} onPress={onTap} onEnd={onEnd} /> : null}
             </View>
           ) : (
             <>
@@ -205,7 +207,7 @@ export function CameraSet({ live, title, digits, of, paused, sound, now, stopped
               <Txt kind="strong" style={[styles.centre, styles.shadow]}>
                 {title}
               </Txt>
-              {children === undefined ? <BoxButton words={boxWords} onPress={onTap} /> : null}
+              {children === undefined ? <BoxFoot words={boxWords} onPress={onTap} onEnd={onEnd} /> : null}
             </>
           )}
         </View>
