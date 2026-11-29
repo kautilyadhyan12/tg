@@ -829,22 +829,23 @@ describe('V9b: the third look keeps every person it acts on', () => {
   it('a panel opened on one person, closed, then opened on another, takes off the second and nobody else', async () => {
     svc.setTakenOff.mockResolvedValue({ takenOff: true });
     open();
-    fireEvent.click((await screen.findAllByTestId('board-row'))[3]);
+    fireEvent.click((await screen.findAllByTestId('board-row'))[0]);
     const first = within(await screen.findByTestId('person-box'));
     await first.findByTestId('take-off-open');
+    expect(screen.getByRole('dialog', { name: 'Chen Wu' })).toBeTruthy();
     // From the right, with its buttons at the foot.
     expect(screen.getByTestId('person-box').classList.contains('c-panel')).toBe(true);
     fireEvent.click(within(screen.getByTestId('person-box').querySelector('.c-panel-f')).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByTestId('person-box')).toBeNull());
 
-    fireEvent.click(screen.getAllByTestId('board-row')[0]);
+    fireEvent.click(screen.getAllByTestId('board-row')[3]);
     const box = within(await screen.findByTestId('person-box'));
     fireEvent.click(await box.findByTestId('take-off-open'));
-    expect(screen.getByRole('dialog', { name: 'Take Chen Wu off the board?' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Take Bilal Khan off the board?' })).toBeTruthy();
     fireEvent.click(box.getByTestId('take-off-press'));
     await waitFor(() => expect(svc.setTakenOff).toHaveBeenCalledTimes(1));
-    expect(svc.setTakenOff).toHaveBeenCalledWith('g1', 'u-chen', true);
-    expect(await screen.findByText('Chen Wu is off the board.')).toBeTruthy();
+    expect(svc.setTakenOff).toHaveBeenCalledWith('g1', 'u-bilal', true);
+    expect(await screen.findByText('Bilal Khan is off the board.')).toBeTruthy();
   });
 
   it('a full page of 100: the box scrolls beside the switches; one under the other, the first 10 until View all', async () => {

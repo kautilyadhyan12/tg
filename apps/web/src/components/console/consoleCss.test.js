@@ -565,6 +565,11 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
       expect(under(narrow, later).display, later).toBe('none');
     }
     expect(declarations('.c-upd-who')['overflow-y']).toBe('auto');
+    // V9b: a form's or a board's buttons at the end of the page stay at the foot of the window; the Leaderboard's
+    // column names are read at 14 px.
+    expect(declarations('.c-save-stuck').position).toBe('sticky');
+    expect(declarations('.c-chl-slot:empty').display).toBe('none');
+    expect(declarations('.c-com .c-th')['font-size']).toBe('14px');
   });
 
   it.each(REDESIGNED)('%s has no 12 or 13 px words', (file) => {

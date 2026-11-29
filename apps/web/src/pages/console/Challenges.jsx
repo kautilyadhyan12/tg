@@ -148,11 +148,16 @@ function Part({ n, title, children }) {
 function ChallengeForm({ gymId, challenge, list, words, barSlot, onSaved, onClose }) {
   const adding = challenge === null;
   const locked = isLocked(challenge);
-  const [draft, setDraft] = useState(() => (adding ? newChallengeDraft() : draftOf(challenge)));
+  const [draft, setDraftNow] = useState(() => (adding ? newChallengeDraft() : draftOf(challenge)));
   const [first] = useState(() => JSON.stringify(draft));
   const changed = JSON.stringify(draft) !== first;
   /** Close was pressed with a change not saved: the question at the foot, beside Save. */
   const [leaving, setLeaving] = useState(false);
+  // Any change to the form takes back the question before closing: they are editing again.
+  const setDraft = (change) => {
+    setDraftNow(change);
+    setLeaving(false);
+  };
   const tryClose = () => {
     if (changed) setLeaving(true);
     else onClose();
@@ -166,7 +171,6 @@ function ChallengeForm({ gymId, challenge, list, words, barSlot, onSaved, onClos
     setDraft((d) => ({ ...d, ...change }));
     setProblem(null);
     setError(null);
-    setLeaving(false);
   };
   const chars = detailsLine(draft.details);
   const title = adding ? 'Add a challenge' : `Edit ${challenge.name}`;
@@ -635,6 +639,8 @@ function ChallengeBoard({ gymId, challenge, timezone, words, canType, canTeam, b
   const editing = canType || canTeam;
   const allShown = editing || allOn === board.page;
   const rows = allShown ? board.rows : board.rows.slice(0, BOARD_FIRST);
+  // Folded to its first few, the line says which page and how many in all, never "Showing 1–100" under 10 rows.
+  const pagesText = pages !== null && !allShown && board.rows.length > BOARD_FIRST ? `Page ${board.page.toLocaleString('en')} of ${board.pages.toLocaleString('en')} · ${board.total.toLocaleString('en')} people` : pages;
   const paging =
     pages !== null ? (
       <div className="flex flex-wrap items-center gap-3">
@@ -644,7 +650,7 @@ function ChallengeBoard({ gymId, challenge, timezone, words, canType, canTeam, b
         <button type="button" onClick={() => setPage((p) => p + 1)} disabled={board.page >= board.pages} className="c-btn c-btn-s c-btn-sm">
           Next
         </button>
-        <span className="c-s14 c-t2">{pages}</span>
+        <span className="c-s14 c-t2">{pagesText}</span>
         {canType && unsavedNote(typed) !== null ? (
           <span className="c-s14 c-t1" role="note">
             {unsavedNote(typed)}

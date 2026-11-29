@@ -558,11 +558,16 @@ describe("the console's Challenges page", () => {
     await waitFor(() => expect(cards()).toHaveLength(1));
     fireEvent.click(within(cardOf('October Week')).getByRole('button', { name: 'View the board: October Week' }));
     const board = within(await screen.findByTestId('challenge-board'));
+    // Folded to its first 10, the line says the page; with every row shown, which hundred.
+    expect(board.getByText('Page 1 of 3 · 240 people')).toBeTruthy();
+    fireEvent.click(board.getByRole('button', { name: 'View all 100 on this page' }));
     expect(board.getByText('Showing 1–100 of 240')).toBeTruthy();
     expect(board.getByRole('button', { name: 'Previous' }).disabled).toBe(true);
     fireEvent.click(board.getByRole('button', { name: 'Next' }));
     await waitFor(() => expect(svc.board).toHaveBeenLastCalledWith('g1', 'a', 2));
-    expect(await board.findByText('Showing 101–200 of 240')).toBeTruthy();
+    expect(await board.findByText('Page 2 of 3 · 240 people')).toBeTruthy();
+    fireEvent.click(board.getByRole('button', { name: 'View all 100 on this page' }));
+    expect(board.getByText('Showing 101–200 of 240')).toBeTruthy();
   });
 
   it('past challenges sit behind their own button, with their board and nothing to change', async () => {
@@ -722,8 +727,12 @@ describe('V9b: the third look keeps every person and challenge it acts on', () =
     await board.findByText('Person 1');
     expect(board.getAllByTestId('challenge-row')).toHaveLength(10);
     expect(board.queryByTestId('board-bar')).toBeNull();
+    // Folded, the line under it never says "Showing 1–100" under 10 rows.
+    expect(board.getByText('Page 1 of 2 · 125 people')).toBeTruthy();
+    expect(board.queryByText(/^Showing 1–100/)).toBeNull();
     fireEvent.click(board.getByRole('button', { name: 'View all 100 on this page' }));
     expect(board.getAllByTestId('challenge-row')).toHaveLength(100);
+    expect(board.getByText('Showing 1–100 of 125')).toBeTruthy();
     fireEvent.click(board.getByRole('button', { name: 'Next' }));
     await waitFor(() => expect(svc.board).toHaveBeenLastCalledWith('g1', 'a', 2));
     await waitFor(() => expect(board.getAllByTestId('challenge-row')).toHaveLength(10));
@@ -747,6 +756,9 @@ describe('V9b: the third look keeps every person and challenge it acts on', () =
     await openAdd();
     const bar = () => within(screen.getByTestId('challenge-form-bar'));
     expect(bar().getByRole('button', { name: 'Add challenge' })).toBeTruthy();
+    // The bar is the page's own, pinned to the foot of the window.
+    expect(screen.getByTestId('page-bar').classList.contains('c-save-stuck')).toBe(true);
+    expect(screen.getByTestId('page-bar').contains(screen.getByTestId('challenge-form-bar'))).toBe(true);
     // Nothing typed: Close closes.
     fireEvent.click(bar().getByRole('button', { name: 'Close' }));
     expect(screen.queryByTestId('challenge-form')).toBeNull();
@@ -759,6 +771,10 @@ describe('V9b: the third look keeps every person and challenge it acts on', () =
     const ask = within(bar().getByRole('group', { name: 'Close without saving?' }));
     fireEvent.click(ask.getByRole('button', { name: 'Keep editing' }));
     expect(form().getByLabelText('Challenge name').value).toBe('Push-up minute');
+    // Asked again, then a change to the form: they are editing, and the question goes.
+    fireEvent.click(bar().getByRole('button', { name: 'Close' }));
+    pick(ABOUT, 'Workouts in the app');
+    expect(bar().queryByRole('group', { name: 'Close without saving?' })).toBeNull();
     // The way back at the top asks the same.
     fireEvent.click(screen.getByRole('button', { name: 'Back to all challenges' }));
     fireEvent.click(within(bar().getByRole('group', { name: 'Close without saving?' })).getByRole('button', { name: 'Close without saving' }));

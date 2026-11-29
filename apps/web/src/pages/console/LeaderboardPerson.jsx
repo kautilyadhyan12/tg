@@ -146,7 +146,7 @@ function Counted({ gymId, userId, boardId, period, canFix, onRemove, onAdd }) {
       ) : null}
       {missed.length > 0 ? (
         <div className="flex flex-col gap-1">
-          <span className="c-th">Didn&apos;t count</span>
+          <span className="c-s14 c-w6 c-t2">Didn&apos;t count</span>
           <ul className="flex flex-col gap-1">
             {missed.map((n, i) => (
               <li key={`${n.day}-${i}`} className="c-s14 c-t2">
