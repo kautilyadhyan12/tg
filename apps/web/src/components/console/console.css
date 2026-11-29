@@ -60,10 +60,11 @@
   --rail-on-gym: #1B1005;
   --rail-warn: #FFD66B;
   --rail-hover: #191817;
-  --rail-grp: #AFAEAE;
+  /* A group's name is told apart from its lines by colour (Kd, 2026-11-29, V11-a). */
+  --rail-grp: #FFA552;
 
   --page: #0A0908;
-  --grp: #9C9B9B;
+  --grp: #FFA552;
   --card: #131211;
   --card-line: #1E1D1C;
   --line: #1E1D1C;
@@ -129,10 +130,10 @@
   --rail-on-gym: #1B1005;
   --rail-warn: #7A5600;
   --rail-hover: #F4F3F3;
-  --rail-grp: #534E48;
+  --rail-grp: #813A07;
 
   --page: #F6F4F1;
-  --grp: #6B645C;
+  --grp: #813A07;
   --card: #FFFFFF;
   --card-line: #EBEAE9;
   --line: #EBEAE9;
@@ -238,8 +239,8 @@
 .c-rail-list[hidden] {
   display: none;
 }
-/* A group's heading reads as a heading, never as one more page: small capitals, spaced, grey,
-   apart from the page names and the orange page you are on. Pressing it folds the group. */
+/* A group's heading reads as a heading, never as one more page: small capitals, spaced, orange (Kd, 2026-11-29),
+   apart from the page names under it. Pressing it folds the group. */
 .c-rail-grp {
   margin: 12px 0 2px;
   font-size: 12px;
@@ -3631,3 +3632,89 @@ button.c-ov-money-who {
   scrollbar-color: var(--raise-line) transparent;
 }
 .c-rep-many thead th { position: sticky; top: 0; z-index: 1; background: var(--card); }
+
+/* Settings (V11-a; boards `Settings`, `PhoneSettings`). From 1200 px the sections are a list down
+   the side, in groups, each with a short line of its state, and the one pressed is shown beside it.
+   Under 1200 px the list is the first screen and a section is a page of its own, with Back to
+   Settings. Every section stays on the page while another shows, so nothing typed is lost. */
+.c-set { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.c-set-nav { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.c-set-grp { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.c-set-grp ul { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 16px; background: var(--card); overflow: hidden; }
+.c-set-grp li + li { border-top: 1px solid var(--line); }
+/* A group's name reads as a heading, never as one more line (Kd, 2026-11-29: "can not be differinted from
+   the other text at all"): orange small capitals, as a page's eyebrow, a line above it from the second group. */
+.c-set-grp-t { padding: 0 4px; font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--link); }
+.c-set-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 16px; box-sizing: border-box; border: 0; background: transparent; color: var(--t1); text-align: left; cursor: pointer; }
+.c-set-item:hover { background: var(--raise); }
+.c-set-item-words { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.c-set-item-t { font-size: 15px; line-height: 20px; font-weight: 600; color: var(--t1); overflow-wrap: anywhere; }
+/* Two lines at most: the section itself says the whole of it under its title. */
+.c-set-item-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; line-height: 20px; color: var(--t2); overflow-wrap: anywhere; }
+.c-set-item-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.c-set-item-go { width: 18px; height: 18px; flex: none; color: var(--t3); }
+.c-set-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.c-set-sec { min-width: 0; scroll-margin-top: 16px; }
+.c-set-sec[hidden] { display: none; }
+.c-set-back { align-self: flex-start; }
+.c-set-card { display: flex; flex-direction: column; min-width: 0; }
+.c-set-card-h { display: flex; flex-direction: column; gap: 6px; padding: 20px 16px 16px; }
+.c-set-card-b { min-width: 0; padding: 0 16px 4px; }
+@media (min-width: 768px) {
+  .c-set-card-h { padding: 24px 24px 20px; }
+  .c-set-card-b { padding: 0 24px 8px; }
+}
+@media (max-width: 1199px) {
+  .c-set:not(.c-set-open) .c-set-body { display: none; }
+  .c-set-open .c-set-nav { display: none; }
+}
+@media (min-width: 1200px) {
+  .c-set-grp + .c-set-grp { padding-top: 16px; border-top: 1px solid var(--line); }
+  .c-set-grp-t { padding: 0 12px; }
+  .c-set { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 28px; align-items: start; }
+  .c-set-nav { position: sticky; top: 24px; gap: 16px; max-height: calc(100vh - 48px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
+  .c-set-grp ul { gap: 2px; border: 0; border-radius: 0; background: transparent; overflow: visible; }
+  .c-set-grp li + li { border-top: 0; }
+  .c-set-item { min-height: 0; padding: 9px 12px; border-radius: 12px; }
+  .c-set-item[aria-current='true'] { background: var(--soft); box-shadow: inset 0 0 0 1px var(--soft-line); }
+  .c-set-item[aria-current='true'] .c-set-item-t { color: var(--soft-t); }
+  .c-set-item-go,
+  .c-set-back { display: none; }
+  .c-set-body { max-width: 760px; }
+}
+/* A section's Save stays at the foot of the window while its form is on it. */
+.c-set-foot { margin-top: 4px; }
+/* A section whose insides are still in the old look (V11-b to -e): its words are written for a dark
+   ground, so in the light look they sit on the old card's own dark box until their part redraws them. */
+.t-light .c-set-old { padding: 16px; border-radius: 12px; background: #121110; color-scheme: dark; }
+.c-set-native { color-scheme: dark; }
+.t-light .c-set-native { color-scheme: light; }
+.c-set-radios { display: flex; flex-wrap: wrap; gap: 10px; }
+.c-set-radio { flex: 1 1 180px; align-items: center; min-height: 48px; }
+/* When we're open: a day folds on its own and its folded row still says its times. */
+.c-set-day { border: 1px solid var(--line); border-radius: 14px; min-width: 0; }
+.c-set-day-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 8px 14px; box-sizing: border-box; border: 0; background: transparent; text-align: left; cursor: pointer; }
+/* Two lines at most in the folded row: opening the day shows every time. */
+.c-set-day-sum { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.c-set-day-b { display: flex; flex-direction: column; gap: 12px; padding: 0 14px 14px; }
+.c-set-session { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; min-width: 0; }
+.c-set-part { padding-top: 24px; border-top: 1px solid var(--line); }
+.c-set-close { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.c-set-close > .c-field { flex: 1 1 160px; }
+.c-set-close > .c-set-close-why { flex: 2 1 200px; }
+.c-set-closures { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 14px; }
+.c-set-closure { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; }
+.c-set-closure + .c-set-closure { border-top: 1px solid var(--line); }
+/* View all: every date, in a box that scrolls on its own, never taller than the window. */
+.c-set-closures-all { max-height: min(420px, 60vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
+@media (pointer: coarse) {
+  .c-set .c-btn-sm { height: 44px; }
+  .c-set .c-btn { min-height: 44px; }
+}
+/* The narrowest phones (a folding phone's 280 px cover): a time's three boxes stay on one line. */
+@media (max-width: 359px) {
+  .c-set-card-h { padding: 18px 12px 14px; }
+  .c-set-card-b { padding: 0 12px 4px; }
+  .c-set-day-b { padding: 0 6px 12px; }
+  .c-set-session { --tp-num: 58px; --tp-ampm: 66px; }
+}

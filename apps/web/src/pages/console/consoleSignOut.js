@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { leaveOr } from '../../components/console/leaveGuard';
 
 /** SIGNING OUT OF THE CONSOLE — one implementation, two callers.
  *
@@ -25,11 +26,13 @@ export function useConsoleSignOut() {
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
 
-  const signOut = async () => {
-    setSigningOut(true);
-    await logout();
-    navigate('/login');
-  };
+  // A page holding changes not saved asks first (Settings, V11-a).
+  const signOut = () =>
+    leaveOr(async () => {
+      setSigningOut(true);
+      await logout();
+      navigate('/login');
+    });
 
   return { signingOut, signOut };
 }

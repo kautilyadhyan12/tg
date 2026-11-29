@@ -13,20 +13,16 @@ import {
   memberContactSummary,
   memberContactTitle,
 } from '../../pages/console/memberContactView';
-import { ConsoleFailed, ConsoleSection } from './ConsoleStates';
+import { ConsoleFailed } from './ConsoleStates';
+import { SettingsCard } from './SettingsSection';
+import { useSettingsState } from './settingsSectionState';
 
 // HOW MEMBERS REACH YOU (ROADMAP 20a-iii): the phone number and email address a gym's
 // members see in the app, under Contact the gym in their Inbox. Both wait for Save, as
 // the gym's details do above, and both are saved by the same route.
 
-const inputStyle = {
-  background: '#0A0908',
-  border: '1px solid rgba(255,255,255,0.10)',
-  color: '#fff',
-};
-
-// `startOpen`: the page was opened by a link to this section.
-export default function MemberContactPanel({ org, readOnly, startOpen = false }) {
+// Settings shows one section at a time, always open, so it takes no `startOpen`.
+export default function MemberContactPanel({ org, readOnly }) {
   const fromOrg = memberContactDraft(org);
   // `kept` is what the server holds; `draft` is what is in the boxes.
   const [kept, setKept] = useState(fromOrg);
@@ -47,6 +43,8 @@ export default function MemberContactPanel({ org, readOnly, startOpen = false })
   const changed = memberContactChanged(draft, kept);
   const problem = memberContactProblem(draft);
   const canSave = changed && problem === null && !saving && !readOnly;
+  // The side list's line is what the gym holds; Not saved while the boxes differ from it.
+  useSettingsState({ line: memberContactSummary(kept, org.orgType), unsaved: changed });
 
   const edit = (field, value) => {
     setDraft((was) => ({ ...was, [field]: value }));
@@ -76,21 +74,12 @@ export default function MemberContactPanel({ org, readOnly, startOpen = false })
   };
 
   return (
-    <ConsoleSection title={memberContactTitle(org.orgType)} summary={memberContactSummary(kept, org.orgType)} defaultOpen={startOpen}>
-      <form onSubmit={save} className="flex flex-col gap-4">
-        {readOnly ? (
-          <p className="text-xs" style={{ color: 'rgba(255,255,255,0.45)' }}>
-            {readOnlyNote(org.orgType)}
-          </p>
-        ) : null}
-        <p className="text-sm" style={{ color: 'rgba(255,255,255,0.55)' }}>
-          {memberContactNote(org.orgType)}
-        </p>
+    <SettingsCard title={memberContactTitle(org.orgType)} sub={memberContactNote(org.orgType)}>
+      <form onSubmit={save} className="c-stack" style={{ gap: 20 }}>
+        {readOnly ? <p className="c-s14 c-t2">{readOnlyNote(org.orgType)}</p> : null}
 
-        <label className="block">
-          <span className="text-sm font-medium" style={{ color: 'rgba(255,255,255,0.75)' }}>
-            Phone number
-          </span>
+        <label className="c-field">
+          <span className="c-label">Phone number</span>
           <input
             type="tel"
             inputMode="tel"
@@ -101,15 +90,12 @@ export default function MemberContactPanel({ org, readOnly, startOpen = false })
             maxLength={GYM_CONTACT_PHONE_MAX_CHARS}
             placeholder="020 7946 0958"
             aria-label="Phone number"
-            className="mt-2 w-full rounded-xl px-4 py-3 text-base sm:text-sm"
-            style={inputStyle}
+            className="c-input"
           />
         </label>
 
-        <label className="block">
-          <span className="text-sm font-medium" style={{ color: 'rgba(255,255,255,0.75)' }}>
-            Email address
-          </span>
+        <label className="c-field">
+          <span className="c-label">Email address</span>
           <input
             type="email"
             autoComplete="off"
@@ -119,38 +105,32 @@ export default function MemberContactPanel({ org, readOnly, startOpen = false })
             maxLength={GYM_CONTACT_EMAIL_MAX_CHARS}
             placeholder="frontdesk@yourgym.com"
             aria-label="Email address"
-            className="mt-2 w-full rounded-xl px-4 py-3 text-base sm:text-sm"
-            style={inputStyle}
+            className="c-input"
           />
         </label>
 
         {problem !== null && changed ? (
-          <p className="text-sm" role="alert" style={{ color: '#ef4444' }}>
+          <p className="c-err" role="alert">
             {problem}
           </p>
         ) : null}
-        {error !== null ? <ConsoleFailed message={error} /> : null}
+        {error !== null ? <ConsoleFailed message={error} newLook /> : null}
 
-        <div className="flex items-center gap-3">
-          <button
-            type="submit"
-            disabled={!canSave}
-            className="rounded-xl px-5 py-3 text-sm font-semibold flex items-center gap-2 disabled:opacity-40"
-            style={{
-              background: canSave ? 'linear-gradient(135deg,#FF8A1F,#FFB347)' : 'rgba(255,255,255,0.08)',
-              color: canSave ? '#0A0908' : 'rgba(255,255,255,0.35)',
-            }}
-          >
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+        {/* Save stays at the foot of the window while the form is on it (Kd, 2026-11-29). */}
+        <div className="c-box-foot c-set-foot">
+          <button type="submit" disabled={!canSave} className="c-btn c-btn-p">
+            {saving ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
             {saving ? 'Saving…' : 'Save changes'}
           </button>
           {saved ? (
-            <span className="text-sm" style={{ color: 'rgba(255,255,255,0.55)' }}>
+            <span className="c-s14 c-t2" role="status">
               Saved.
             </span>
+          ) : changed ? (
+            <span className="c-s14 c-t2">You have changes that aren&apos;t saved.</span>
           ) : null}
         </div>
       </form>
-    </ConsoleSection>
+    </SettingsCard>
   );
 }

@@ -1,5 +1,7 @@
 import { useId, useState } from 'react';
 import { Loader2, AlertTriangle, ChevronDown } from 'lucide-react';
+import { SettingsCard } from './SettingsSection';
+import { useInSettings, useSettingsState } from './settingsSectionState';
 
 // The console's loading / failed states, in ONE place.
 //
@@ -211,6 +213,11 @@ export function ConsoleSection({
   forceOpen = false,
   defaultOpen = false,
   newLook = false,
+  // Inside Settings: whether the side list marks this section as one that failed to load. A
+  // section forced open for another reason (Payments, after Square answers) passes false.
+  attention = undefined,
+  // Inside Settings: the section holds changes not saved, marked Not saved in the side list.
+  unsaved = false,
 }) {
   // `defaultOpen` may be the press that named this section (Settings), so any value but
   // false starts it open, and a new value opens it again.
@@ -231,6 +238,11 @@ export function ConsoleSection({
   // is simply open, closable like any other.
   if (forceOpen && !open) setOpen(true);
 
+  // Inside Settings' side list (V11-a) a section is shown alone, so it is always open: the side
+  // list carries its line, and one that must be seen (`forceOpen`) is marked there.
+  const inSettings = useInSettings();
+  useSettingsState({ line: typeof summary === 'string' ? summary : undefined, attention: attention ?? forceOpen, unsaved });
+
   // A LINK TO THIS SECTION THAT ARRIVES WHILE THE PAGE IS ALREADY OPEN OPENS IT TOO (23d).
   // `defaultOpen` seeds the state once, and the address can change to this section
   // without the page being built again. It opens on that change alone, so the heading
@@ -239,6 +251,15 @@ export function ConsoleSection({
   if (defaultOpen !== wasDefaultOpen) {
     setWasDefaultOpen(defaultOpen);
     if (defaultOpen !== false) setOpen(true);
+  }
+
+  if (inSettings) {
+    return (
+      <SettingsCard title={title} sub={summary}>
+        {/* Its insides keep the old look until their own part (V11-b to -e): on a dark ground, in both looks. */}
+        <div className="c-set-old">{children}</div>
+      </SettingsCard>
+    );
   }
 
   if (newLook) {

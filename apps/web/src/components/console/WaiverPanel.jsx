@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
-import { WAIVER_MAX_CHARS } from '@app/shared';
+import { WAIVER_MAX_CHARS, cleanWaiverText } from '@app/shared';
 import { orgService, errorText } from '../../api/orgsApi';
 import { readOnlyNote } from '../../pages/console/billingView';
 import { waiverAbout } from '../../pages/console/agreementView';
@@ -100,7 +100,13 @@ export default function WaiverPanel({ org, readOnly, startOpen = false, membersT
   const stopWords = data === null ? null : waiverStopWords(data);
 
   return (
-    <ConsoleSection title="Waiver" summary={waiverSummary(data)} forceOpen={loadError !== null} defaultOpen={startOpen}>
+    <ConsoleSection
+      title="Waiver"
+      summary={waiverSummary(data)}
+      forceOpen={loadError !== null}
+      defaultOpen={startOpen}
+      unsaved={data !== null && cleanWaiverText(draft) !== cleanWaiverText(data.waiver?.text ?? '')}
+    >
       <p className="text-sm m-0 mb-3" style={labelStyle}>
         {waiverAbout(org.name)}
       </p>

@@ -1,7 +1,8 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Loader2 } from 'lucide-react';
-import { AGREEMENT_NAME_MAX, WAIVER_MAX_CHARS } from '@app/shared';
+import { AGREEMENT_NAME_MAX, WAIVER_MAX_CHARS, cleanWaiverText } from '@app/shared';
+import { useSettingsUnsaved } from './settingsSectionState';
 import { orgService, errorCode, errorText } from '../../api/orgsApi';
 import { otherDraftFrom, otherDraftState, otherSaveChanges, otherSaveLabel, otherSavedLine, otherStopWords } from '../../pages/console/agreementView';
 
@@ -50,6 +51,9 @@ export default function OtherAgreementForm({ gymId, data, other, readOnly, membe
   const [asking, setAsking] = useState(false);
 
   const state = otherDraftState(data, other, draft);
+  // Inside Settings, a change here marks Membership agreements Not saved (V11-a).
+  const plainDraft = (d) => JSON.stringify([d.name.trim(), cleanWaiverText(d.text), [...d.usedFor].sort()]);
+  useSettingsUnsaved(`other-${other?.id ?? 'new'}`, plainDraft(draft) !== plainDraft(otherDraftFrom(data, other)));
   const canSave = state.canSave && busy === null && !readOnly;
   const changes = state.canSave ? otherSaveChanges(data, other, draft) : [];
   const off = readOnly || busy !== null;

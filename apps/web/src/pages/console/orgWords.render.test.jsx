@@ -297,7 +297,8 @@ describe('the roster', () => {
 describe('Settings', () => {
   it('calls the details card Studio details, and the name box Studio name', async () => {
     settingsAs('studio');
-    expect(await screen.findByText(/Studio details/)).toBeTruthy();
+    // Its name in the side list and as the section's own heading.
+    expect(await screen.findByRole('heading', { name: 'Studio details' })).toBeTruthy();
     await openSection('Studio details');
     expect(await screen.findByLabelText('Studio name')).toBeTruthy();
     expect(screen.queryByText(/Gym details/)).toBeNull();
@@ -305,7 +306,7 @@ describe('Settings', () => {
 
   it('calls a personal trainer’s details card Business details', async () => {
     settingsAs('personal_trainer');
-    expect(await screen.findByText(/Business details/)).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Business details' })).toBeTruthy();
     await openSection('Business details');
     expect(await screen.findByLabelText('Your business name')).toBeTruthy();
   });
