@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { orgService, errorText } from '../../api/orgsApi';
+import { AskSheet } from './ConsoleBoxes';
 import {
   ENDING_NOT_TOLD,
   endingChangeLine,
@@ -14,14 +15,23 @@ import {
 
 // WHO IS BOOKED, BEFORE A CLASS GOES (ROADMAP 17c-ii-a; CLAUDE.md §4's screen rule): the
 // box that asks before a change ends people's bookings. It names who changes (the first
-// few, "and N more", See all a hundred at a time in its own frame), what happens to them,
-// and who does not change. In place, like `ConfirmInline`, never over the page.
+// few, "and N more", View all a hundred at a time in its own frame), what happens to them,
+// and who does not change. In the middle, over the page and over a panel it was asked from
+// (V8; the boards `ClassSessionEdit`, `ClassSlotEdit`): from the bottom on a phone.
 //
 // `ending` is the server's answer (409 `class_has_bookings`); `scope` is what See all
 // asks for: `{ by: 'session' | 'slot' | 'class', id, from? }`. `kind` is the change:
 // 'cancel' (one class), 'slot' (a time slot cancelled), 'class' (archived) or 'move'.
+// `sub`: which class or time slot, under the box's title.
 
-export default function BookingsEndBox({ gymId, ending, scope, kind, clockFormat, busy = false, cancelLabel = 'Keep it', onConfirm, onCancel }) {
+const TITLES = {
+  cancel: 'Cancel this class?',
+  slot: 'Cancel this time slot?',
+  class: 'Archive this class?',
+  move: 'Move this time slot?',
+};
+
+export default function BookingsEndBox({ gymId, ending, scope, kind, clockFormat, sub = null, busy = false, cancelLabel = 'Keep it', onConfirm, onCancel }) {
   // The whole list once See all is pressed: the pages read so far, and the next cursor.
   const [all, setAll] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -49,12 +59,26 @@ export default function BookingsEndBox({ gymId, ending, scope, kind, clockFormat
   };
 
   return (
-    <div
-      role="group"
-      aria-label="Bookings that will end"
-      className="rounded-xl p-4 flex flex-col gap-3"
-      style={{ background: 'var(--raise)', border: '1px solid var(--card-line)' }}
+    <AskSheet
+      title={TITLES[kind] ?? 'Bookings that will end'}
+      sub={sub}
+      testId="bookings-end"
+      onClose={onCancel}
+      busy={busy}
+      outsideCloses={false}
+      footer={
+        <>
+          <button type="button" onClick={onConfirm} disabled={busy} className="c-btn c-btn-danger">
+            {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
+            {endingConfirmLabel(kind, ending)}
+          </button>
+          <button type="button" onClick={onCancel} disabled={busy} className="c-btn c-btn-s" data-autofocus>
+            {cancelLabel}
+          </button>
+        </>
+      }
     >
+      <div role="group" aria-label="Bookings that will end" className="flex flex-col gap-3">
       <p className="c-s15 c-w6 c-t1">{endingTitle(ending)}</p>
       <p className="c-s14 c-t2">{endingChangeLine(ending)}</p>
       <ul
@@ -67,7 +91,7 @@ export default function BookingsEndBox({ gymId, ending, scope, kind, clockFormat
           return (
             <li key={person.id} className="min-w-0">
               <div className="c-s15 c-t1 c-ell">{line.name}</div>
-              <div className="c-s13 c-t3 c-ell">{line.detail}</div>
+              <div className="c-s14 c-t2 c-ell">{line.detail}</div>
             </li>
           );
         })}
@@ -75,8 +99,8 @@ export default function BookingsEndBox({ gymId, ending, scope, kind, clockFormat
       {canLoad ? (
         <p className="c-s14 c-t2">
           {more > 0 ? `and ${more.toLocaleString('en')} more · ` : null}
-          <button type="button" onClick={() => void loadMore()} disabled={loading} className="c-btn-link c-w6">
-            {loading ? 'Loading…' : whole === null ? 'See all' : 'Show more'}
+          <button type="button" onClick={() => void loadMore()} disabled={loading} className="c-btn-link c-touch c-w6">
+            {loading ? 'Loading…' : whole === null ? 'View all' : 'Show more'}
           </button>
         </p>
       ) : null}
@@ -89,15 +113,7 @@ export default function BookingsEndBox({ gymId, ending, scope, kind, clockFormat
       <p className="c-s14 c-w5" style={{ color: 'var(--warn)' }}>
         {ENDING_NOT_TOLD}
       </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={onConfirm} disabled={busy} className="c-btn c-btn-sm c-btn-danger">
-          {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
-          {endingConfirmLabel(kind, ending)}
-        </button>
-        <button type="button" onClick={onCancel} disabled={busy} className="c-btn c-btn-sm c-btn-s">
-          {cancelLabel}
-        </button>
       </div>
-    </div>
+    </AskSheet>
   );
 }

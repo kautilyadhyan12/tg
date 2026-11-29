@@ -13,11 +13,11 @@ import {
 
 // A CLASS PUT OVER A PERSONAL TRAINING SESSION (ROADMAP 17e-iii-a; CLAUDE.md §4's screen
 // rule): the box that asks before a class is saved over sessions already booked with its
-// coach. It names the sessions (the first few, "and N more", See all), what saving does
+// coach. It names the sessions (the first few, "and N more", View all), what saving does
 // and who does not change. In place, where the form's Save was.
 //
 // `sessions` is the server's answer (409 `class_over_pt_sessions`), which carries the
-// sessions themselves, so See all reads nothing more. `kind` is 'save' for a form's Save
+// sessions themselves, so View all reads nothing more. `kind` is 'save' for a form's Save
 // and 'uncancel' for a cancelled class put back. `trainingTo`: the Personal training page,
 // where a session is moved; its button leaves the form being saved, so it asks first.
 
@@ -45,7 +45,7 @@ export default function TrainerSessionsBox({ sessions, clockFormat, kind = 'save
           return (
             <li key={session.id} className="min-w-0">
               <div className="c-s15 c-t1 c-ell">{line.name}</div>
-              <div className="c-s13 c-t3 c-ell">{line.detail}</div>
+              <div className="c-s14 c-t2 c-ell">{line.detail}</div>
             </li>
           );
         })}
@@ -56,8 +56,8 @@ export default function TrainerSessionsBox({ sessions, clockFormat, kind = 'save
           {canOpen ? (
             <>
               {' · '}
-              <button type="button" onClick={() => setAll(true)} className="c-btn-link c-w6">
-                See all
+              <button type="button" onClick={() => setAll(true)} className="c-btn-link c-touch c-w6">
+                View all
               </button>
             </>
           ) : null}

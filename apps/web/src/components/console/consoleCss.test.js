@@ -456,6 +456,18 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     '../../pages/console/AttendanceCheckIn.jsx',
     '../../pages/checkin/CheckinDesk.jsx',
     '../../pages/checkin/DeskCamera.jsx',
+    // V8: Classes, the Calendar, personal training, and the boxes they open.
+    '../../pages/console/Classes.jsx',
+    '../../pages/console/ClassWeek.jsx',
+    '../../pages/console/ClassFields.jsx',
+    '../../pages/console/ClassOnline.jsx',
+    '../../pages/console/PersonalTraining.jsx',
+    './ClassBookingsList.jsx',
+    './BookingsEndBox.jsx',
+    './TrainerSessionsBox.jsx',
+    './BookingRulesLine.jsx',
+    './TimePick.jsx',
+    './DatePick.jsx',
   ];
   // V3a-ii: a member's page opened from Invite to app dims the box in the middle under it too.
   it("a cover drawn after a box in the middle is over that box, and a panel after it is over the cover", () => {
@@ -488,6 +500,32 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     expect(beside['max-height']).toMatch(/100vh/);
     expect(under('(min-width: 1180px)', '.c-attend-all').display).toBe('none');
     expect(under('(max-width: 1179px)', '.c-attend-later').display).toBe('none');
+  });
+
+  // V8: the Calendar's week, a class's time slots and archived classes, and a day of personal training never
+  // stretch the page: beside something else they scroll inside their box, never taller than the window; one under
+  // the other, the first few show until View all.
+  it('the Calendar, Classes and personal training keep a busy list inside its box', () => {
+    const under = (params, selector) => {
+      const found = {};
+      root.walkAtRules('media', (at) => {
+        if (at.params.replace(/\s+/g, ' ') !== params) return;
+        at.walkRules((r) => {
+          if (r.selectors.includes(selector)) r.walkDecls((d) => (found[d.prop] = d.value));
+        });
+      });
+      return found;
+    };
+    for (const [wide, narrow, box, all, later] of [
+      ['(min-width: 1024px)', '(max-width: 1023px)', '.c-week-scroll', '.c-week-all', '.c-week-later'],
+      ['(min-width: 1280px)', '(max-width: 1279px)', '.c-cls-many', '.c-cls-all', '.c-cls-later'],
+      ['(min-width: 1024px)', '(max-width: 1023px)', '.c-pt-many', '.c-pt-all', '.c-pt-later'],
+    ]) {
+      expect(under(wide, box)['overflow-y'], box).toBe('auto');
+      expect(under(wide, box)['max-height'], box).toMatch(/100vh/);
+      expect(under(wide, all).display, all).toBe('none');
+      expect(under(narrow, later).display, later).toBe('none');
+    }
   });
 
   it.each(REDESIGNED)('%s has no 12 or 13 px words', (file) => {

@@ -189,13 +189,16 @@ export function OpenUnder({ anchorRef, label, onClose, children }) {
  *  `cancelLabel` draws a button at the foot that closes it as the X does, asking first.
  *  `closeRef.current.close()` is that same close, for a button in the form that leaves it;
  *  `leave(then)` asks the same, and goes to `then` in place of `onClose`; `unsaved` is read
- *  by the page's own ways out (the browser's Back). `avatar`: initials beside the title (a lead).
+ *  by the page's own ways out (the browser's Back). `avatar`: initials beside the title (a lead). `accent`: a
+ *  colour down the title's edge (a class, in its own colour). `closeLabel`: the X's spoken name.
  *  `ask`: the page's own words for that question (`{ question, confirm, cancel }`). `unsavedNote`:
  *  whether the foot says "You have changes that aren't saved." (by default, whenever `unsaved`). */
 export function SidePanel({
   title,
   sub = null,
   avatar = null,
+  accent = null,
+  closeLabel = 'Close',
   ask = null,
   unsavedNote = undefined,
   onClose,
@@ -243,13 +246,13 @@ export function SidePanel({
               {avatar}
             </span>
           ) : null}
-          <div className="c-stack-xs flex-grow min-w-0">
+          <div className="c-stack-xs flex-grow min-w-0" style={accent === null ? undefined : { borderLeft: `4px solid ${accent}`, paddingLeft: 12 }}>
             <h2 id={titleId} className="c-h1" style={{ fontSize: 26, lineHeight: '32px' }}>
               {title}
             </h2>
             {sub !== null ? <p className="c-sub">{sub}</p> : null}
           </div>
-          <CloseButton onClick={tryClose} />
+          <CloseButton onClick={tryClose} label={closeLabel} />
         </div>
         <div className="c-panel-b">{children}</div>
         <div className="c-panel-f">
@@ -367,18 +370,25 @@ function MiddleShell({ label, onClose, busy, error, testId, role, wide, opener: 
 }
 
 /** 3b. In the middle, a box with a title, a close X and a foot that stays (V3a-ii, the Members
- *  bar's boxes): its words scroll between them. `wide`: a list of people in columns (Invite to
+ *  bar's boxes): its words scroll between them. `sub`: a line under the title (which class, V8). `wide`: a list of people in columns (Invite to
  *  app). Escape, pressing outside and the X do what `onClose` does, never while `busy`. `opener`: where the keys go
  *  back to, when the box is drawn again after something opened in its place. `outsideCloses={false}`: a box about
  *  money (Change size, the size question) is not closed by a stray press beside it; Escape and the X still close it. */
-export function AskSheet({ title, testId, onClose, footer, busy = false, wide = false, opener = null, outsideCloses = true, children }) {
+export function AskSheet({ title, sub = null, testId, onClose, footer, busy = false, wide = false, opener = null, outsideCloses = true, children }) {
   const cancel = () => {
     if (!busy) onClose();
   };
   return (
     <MiddleBox label={title} onClose={onClose} busy={busy} testId={testId} role="dialog" wide={wide} opener={opener} outsideCloses={outsideCloses}>
       <div className="c-ask-head">
-        <h2 className="c-h2 c-ask-title">{title}</h2>
+        {sub === null ? (
+          <h2 className="c-h2 c-ask-title">{title}</h2>
+        ) : (
+          <div className="c-stack-xs min-w-0">
+            <h2 className="c-h2 c-ask-title">{title}</h2>
+            <p className="c-sub">{sub}</p>
+          </div>
+        )}
         <button type="button" aria-label="Close" onClick={cancel} disabled={busy} className="c-icon-btn">
           <X aria-hidden="true" className="w-5 h-5" />
         </button>

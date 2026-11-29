@@ -3377,3 +3377,92 @@ button.c-ov-money-who {
 @media (max-width: 1179px) {
   .c-attend-later { display: none; }
 }
+
+/* Classes, the Calendar and Personal training (V8; the boards `Classes*`, `PT*`, `PhoneClasses`, `PhonePT`). */
+.c-utab .c-count { margin-left: 0; background: var(--card); }
+.c-cls-top { display: flex; flex-direction: column; gap: 16px; }
+@media (min-width: 768px) {
+  .c-cls-top { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 24px; }
+}
+.c-cls-slot { border: 1px solid var(--card-line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* A question opened under what was pressed comes fully into the window: clear of the bar at the top, and of a
+   phone's tabs. */
+.c-cls-ask { scroll-margin-top: 96px; scroll-margin-bottom: 16px; }
+@media (max-width: 767px) {
+  .c-cls-ask { scroll-margin-top: 72px; scroll-margin-bottom: 84px; }
+}
+/* The Calendar: a week in one box, each class a card. */
+.c-week-bar { display: flex; flex-direction: column; gap: 12px; }
+.c-week-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.c-week-day { padding: 0 2px 6px; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 20px; font-weight: 600; color: var(--t2); }
+.c-week-day-on { border-bottom: 2px solid var(--accent); color: var(--link); }
+.c-week-card { display: flex; flex-direction: column; gap: 2px; min-width: 0; width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--card-line); border-left-width: 3px; background: var(--raise); color: var(--t1); cursor: pointer; }
+.c-week-card[aria-pressed='true'] { outline: 2px solid var(--accent); outline-offset: -1px; }
+.c-week-card > span { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+@media (min-width: 1280px) {
+  .c-week-bar { flex-direction: row; align-items: center; }
+}
+@media (min-width: 1024px) {
+  .c-week-cols { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+}
+/* A busy week never stretches the page (CLAUDE.md §4): with the days side by side the week is never taller than
+   the window and scrolls inside its box under the days' names; one under the other, each day lists its first
+   few classes until View all. */
+@media (min-width: 1024px) {
+  .c-week-scroll { max-height: max(420px, calc(100vh - 320px)); overflow-y: auto; overscroll-behavior: contain; }
+  .c-week-scroll .c-week-day { position: sticky; top: 0; z-index: 1; background: var(--card); }
+  .c-week-all { display: none; }
+}
+@media (max-width: 1023px) {
+  .c-week-later { display: none; }
+}
+/* Classes: a class beside another (two columns from 1280 px) never grows taller than the window: its time slots
+   and the archived classes scroll inside their box; in one column the first few show until View all. */
+@media (min-width: 1280px) {
+  .c-cls-many { max-height: max(360px, calc(100vh - 300px)); overflow-y: auto; overscroll-behavior: contain; margin-right: -8px; padding-right: 8px; }
+  .c-cls-all { display: none; }
+}
+@media (max-width: 1279px) {
+  .c-cls-later { display: none; }
+}
+/* Personal training: a day's sessions beside its available times (from 1024 px) scroll inside their own column;
+   one under the other, the first few show until View all. */
+@media (min-width: 1024px) {
+  .c-pt-many { max-height: max(360px, calc(100vh - 300px)); overflow-y: auto; overscroll-behavior: contain; margin-right: -8px; padding-right: 8px; }
+  .c-pt-all { display: none; }
+}
+@media (max-width: 1023px) {
+  .c-pt-later { display: none; }
+}
+.c-pt-day-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; flex: 1 1 0; min-width: 0; min-height: 76px; padding: 8px 2px; border-radius: 12px; border: 1px solid var(--card-line); background: var(--card); color: var(--t1); cursor: pointer; }
+.c-pt-day-tab[aria-pressed='true'] { background: var(--soft); border-color: var(--accent); }
+/* On a touch screen every button on these pages is 44 px to touch, as on Attendance. */
+@media (pointer: coarse) {
+  .c-classes .c-btn, .c-pt .c-btn { height: auto; min-height: 44px; }
+  .c-classes .c-icon-btn, .c-pt .c-icon-btn { width: 44px; height: 44px; }
+}
+@media (max-width: 767px) {
+  .c-classes .c-btn, .c-pt .c-btn { height: auto; min-height: 44px; }
+}
+/* A box in the middle opened over a panel from the right (the bookings a change would end) dims the panel too. */
+.c-panel ~ .c-scrim[data-testid='box-outside']:not(.c-pop-scrim) { z-index: 62; }
+.c-panel ~ .c-ask { z-index: 63; }
+/* A day's available times wrap onto two lines rather than run off a narrow column. A link in a line of words
+   (`c-touch`: a person's name, View all) and a class's colour are 44 px to touch. */
+.c-pt-time { height: auto; min-height: 40px; white-space: normal; }
+.c-swatch { width: 32px; height: 32px; }
+@media (pointer: coarse), (max-width: 767px) {
+  .c-pt-time { min-height: 44px; }
+  .c-touch { display: inline-flex; align-items: center; min-height: 44px; white-space: normal; }
+  .c-swatch { width: 44px; height: 44px; }
+  .c-classes .c-utab { height: 44px; }
+}
+@media (pointer: coarse) {
+  .c-pop .c-icon-btn { width: 44px; height: 44px; }
+}
+/* A box under its button keeps its title and its X in sight while its list scrolls. */
+.c-pop-head { position: sticky; top: -20px; z-index: 1; margin: -20px -20px 0; padding: 20px 20px 8px; background: var(--sheet); }
+/* A trainer's row opens their week under it (Kd at V8's click-through): its arrow turns when the week is open. */
+.c-pt-who > svg { transition: transform 0.15s; }
+.c-pt-who[aria-expanded='true'] > svg { transform: rotate(90deg); }
+.c-pt-who.c-btn-link { display: inline-flex; align-items: center; gap: 6px; }
