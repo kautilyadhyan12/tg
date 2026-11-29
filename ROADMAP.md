@@ -885,6 +885,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 52d. **One person locked on** (split 2026-11-25 in two, the lock first; `handoff/2026-11-25-52d-i.md` keeps its line as first written):
         - 52d-i. [x] **The lock** — merged 2026-11-25 (PR #647).
         - 52d-ii. [x] **A turn or a step in the middle of a set** — merged 2026-11-26 (PR #651).
+    - 52e. [ ] **The proof's tools mended** (the engine's bug hunt, 2026-11-29, brief 2; placed before 54 at Kd's "go"): one middle for every tool, "15 a second" evenly spaced, the lock and the turn from proper sets, the floor man's first set with him left out; the numbers set again.
 53. **The camera screen** (split 2026-11-26 in two, the screen first; `handoff/2026-11-26-53a.md` keeps its line as first written):
     - 53a. [x] **The camera screen counts a set** — merged 2026-11-27 (PR #654).
     - 53b. **The coach's voice and Follow-along** (split 2026-11-27 in two, the voice first; `handoff/2026-11-27-53b-i.md` keeps its line as first written):
