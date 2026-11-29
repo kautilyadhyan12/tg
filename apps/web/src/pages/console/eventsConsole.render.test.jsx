@@ -597,7 +597,8 @@ describe('V9a, the worst thing: a box opened on one event or person acts on that
     fireEvent.click(await screen.findByRole('button', { name: "View who's coming to Saturday Open Day" }));
     const rows = await screen.findAllByTestId('event-person');
     fireEvent.click(within(rows[8]).getByRole('button', { name: 'Remove Person 8 from Saturday Open Day' }));
-    const asked = within(screen.getAllByTestId('event-person')[8]).getByRole('group', { name: 'Remove Person 8 from Saturday Open Day?' });
+    // Asked right under that person's row, across the list.
+    const asked = within(screen.getAllByTestId('event-person')[8].nextElementSibling).getByRole('group', { name: 'Remove Person 8 from Saturday Open Day?' });
     fireEvent.click(within(asked).getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(svc.removePerson.mock.calls).toEqual([['g1', 'a', 'c8']]));
     expect((await screen.findByTestId('said-here')).textContent).toBe('Person 8 is no longer coming.');

@@ -18,9 +18,10 @@ const PEOPLE_FIRST = 8;
 
 function PersonRow({ person, place, waiting, eventName, later, canRemove, busy, asking, box, said, onAsk, onRemove }) {
   const name = person.name ?? 'No name yet';
-  return (
-    <li className={`c-ev-row flex-wrap${later ? ' c-ev-later' : ''}`} data-testid="event-person">
-      <span className="c-s14 c-t1 break-words min-w-0 flex-grow flex gap-2" style={{ flexBasis: 120 }}>
+  return [
+    <li key="row" className={`c-ev-row${later ? ' c-ev-later' : ''}`} data-testid="event-person">
+      {/* Remove stays beside the name, however narrow the column: a long name wraps beside it. */}
+      <span className="c-s14 c-t1 break-words min-w-0 flex-grow flex gap-2 py-1">
         {waiting ? <span className="c-t2 c-num">{place}</span> : null}
         <span className="min-w-0">{name}</span>
       </span>
@@ -29,8 +30,17 @@ function PersonRow({ person, place, waiting, eventName, later, canRemove, busy, 
           Remove
         </button>
       ) : null}
-      {asking && box !== null ? (
-        <div className="c-callout c-com-ask flex-col w-full mb-2" role="group" aria-label={box.title} ref={intoView}>
+    </li>,
+    said !== null ? (
+      <li key="said" className="list-none py-2" style={{ gridColumn: '1 / -1' }}>
+        <SaidHere said={said} />
+      </li>
+    ) : null,
+    // Asked under the person, across the whole list (two columns of people from 1,024 px), so its buttons stay
+    // in sight inside the list's own box.
+    asking && box !== null ? (
+      <li key="ask" className="list-none py-2" style={{ gridColumn: '1 / -1' }}>
+        <div className="c-callout c-com-ask flex-col w-full" role="group" aria-label={box.title} ref={intoView}>
           <p className="c-s15 c-w6 c-t1">{box.title}</p>
           {box.lines.map((line) => (
             <p key={line} className="c-s14 c-t1">
@@ -46,10 +56,9 @@ function PersonRow({ person, place, waiting, eventName, later, canRemove, busy, 
             </button>
           </div>
         </div>
-      ) : null}
-      {said !== null ? <SaidHere said={said} className="w-full pb-2" /> : null}
-    </li>
-  );
+      </li>
+    ) : null,
+  ];
 }
 
 /** `canRemove`: the event has not ended and the console can be changed. `onChanged`: a

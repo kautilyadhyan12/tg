@@ -109,7 +109,7 @@ export default function PostCard({ gymId, gymName, post, pinnedCount = 0, words,
       ) : null}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {/* A member's picture and name are one thing to press: both open their posts. */}
-        <Who className="flex items-center gap-3 min-w-0 flex-grow text-left" style={{ flexBasis: 200 }} {...(opens ? { type: 'button', onClick: () => onPerson(post), 'aria-label': personLink(post) } : {})}>
+        <Who className="c-com-who flex items-center gap-3 min-w-0 flex-grow text-left" style={{ flexBasis: 200 }} {...(opens ? { type: 'button', onClick: () => onPerson(post), 'aria-label': personLink(post) } : {})}>
           <span className="c-avatar" style={{ width: 40, height: 40, fontSize: 14 }} aria-hidden="true">
             {authorInitials(post, gymName)}
           </span>
