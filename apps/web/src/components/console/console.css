@@ -3569,10 +3569,13 @@ button.c-ov-money-who {
 @media (min-width: 1024px) {
   .c-chl-sum { position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow-y: auto; }
 }
-/* The buttons under a challenge's board, while numbers are typed or teams picked: at the end of the challenge's
-   page, so they stay at the foot of the window wherever on the page staff are (`.c-save-stuck`); nothing while
-   only read. */
+/* A challenge's form, and its board while numbers are typed or teams picked: their buttons at the end of the page,
+   so they stay at the foot of the window wherever on the page staff are (`.c-save-stuck`); nothing otherwise. */
 .c-chl-slot:empty { display: none; }
+/* On the narrowest folding phone's cover the Leaderboard's three tabs go onto two lines rather than run past it. */
+@media (max-width: 359px) {
+  .c-com .c-utabs { flex-wrap: wrap; border-radius: 18px; }
+}
 /* Column names on the Leaderboard are words a person reads: 14 px, as every other word (V9b). */
 .c-com .c-th { font-size: 14px; line-height: 20px; }
 /* The question before moving people between teams, in that bar: never more than half the window; its names

@@ -86,14 +86,15 @@ const cardOf = (name) => {
   fireEvent.click(screen.getByRole('button', { name: `View ${name}` }));
   return screen.getByTestId('challenge-detail');
 };
-/** A board opened to type numbers or pick teams: read with its challenge's page, where its buttons stay at the
+/** A board opened to type numbers or pick teams: read with the whole page, at whose end its buttons stay at the
  *  foot of the window. */
 const openedBoard = async () => {
   await screen.findByTestId('challenge-board');
-  return within(screen.getByTestId('challenge-detail'));
+  return within(screen.getByTestId('challenge-detail').closest('.c-page'));
 };
 const backToList = () => fireEvent.click(within(screen.getByTestId('challenge-detail')).getByRole('button', { name: 'All challenges' }));
-const form = () => within(screen.getByTestId('challenge-form'));
+/** The form, with its Save and Close at the end of the page. */
+const form = () => within(screen.getByTestId('challenge-form').closest('.c-page'));
 const refusal = (status, message) => Object.assign(new Error(message), { response: { status, data: { error: 'x', message } } });
 
 /** Pick a date the way a person does: open the calendar under the box named `label`, go

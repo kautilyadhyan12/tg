@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Gift, ListOrdered, Medal, Pencil, Plus, Trophy, Users, X } from 'lucide-react';
@@ -145,7 +145,7 @@ function Part({ n, title, children }) {
   );
 }
 
-function ChallengeForm({ gymId, challenge, list, words, onSaved, onClose }) {
+function ChallengeForm({ gymId, challenge, list, words, barSlot, onSaved, onClose }) {
   const adding = challenge === null;
   const locked = isLocked(challenge);
   const [draft, setDraft] = useState(() => (adding ? newChallengeDraft() : draftOf(challenge)));
@@ -451,9 +451,10 @@ function ChallengeForm({ gymId, challenge, list, words, onSaved, onClose }) {
 
       <p className="c-hint">{`Every one of your ${words.people} in the app sees it straight away. Nobody is emailed. When it ends, its result is posted to Updates. Staff, under-18s and anyone who chose Hide me are never shown on its board.`}</p>
 
-      {/* Save and Close stay at the foot of the window however far down the form is read (CLAUDE.md §4), with
-          what is wrong and the question before closing said beside them. */}
-      <div className="c-save-stuck flex flex-col gap-3" data-testid="challenge-form-bar">
+      {/* Save and Close stay at the foot of the window wherever on the page staff are (CLAUDE.md §4), at the end of the
+          page (`barSlot`), with what is wrong and the question before closing said beside them. */}
+      {barSlot === null ? null : createPortal(
+      <div className="flex flex-col gap-3" data-testid="challenge-form-bar">
         {problem !== null ? (
           <p className="c-s14 c-w6" role="alert" style={{ color: 'var(--bad)' }}>
             {problem.text}
@@ -489,7 +490,9 @@ function ChallengeForm({ gymId, challenge, list, words, onSaved, onClose }) {
             </span>
           ) : null}
         </div>
-      </div>
+      </div>,
+      barSlot,
+      )}
     </section>
         <aside className="c-card p-4 md:p-5 flex flex-col gap-3 c-chl-sum" aria-label="Your challenge so far" data-testid="challenge-summary">
           <p className="c-s14 c-w6 c-t2" style={{ letterSpacing: '0.04em', textTransform: 'uppercase' }}>
@@ -736,11 +739,11 @@ function ChallengeBoard({ gymId, challenge, timezone, words, canType, canTeam, b
           {`View all ${board.rows.length.toLocaleString('en')}${board.pages > 1 ? ' on this page' : ''}`}
         </button>
       ) : null}
-      {/* Typing or picking, the buttons go to the end of the challenge's page (`barSlot`), where they stay at the
+      {/* Typing or picking, the buttons go to the end of the page (`barSlot`), where they stay at the
           foot of the window wherever on the page staff have scrolled to. */}
       {editing && board.rows.length > 0 ? (
         barSlot === null ? null : createPortal(
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3" data-testid="board-bar">
       {canType ? (
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={saveNumbers} disabled={saving} className="c-btn c-btn-p">
@@ -851,7 +854,7 @@ function ChallengeRow({ challenge, list, words, onOpen }) {
 
 /** One challenge on a page of its own: what it is at the top with what can be done to it,
  *  then who is leading, then its board. */
-function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking, said, updatesLink, onBack, onEdit, onAsk, onCancel, onUncancel, onTeamsSaved }) {
+function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking, said, barSlot, updatesLink, onBack, onEdit, onAsk, onCancel, onUncancel, onTeamsSaved }) {
   /** The board that is open: 'see' to read it, 'type' with a box a person, 'teams' with a
    *  team to pick beside each person; null for none. */
   const [board, setBoard] = useState(null);
@@ -883,8 +886,11 @@ function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking
   const top = challenge.top ?? [];
   const about = challenge.prize !== '' || challenge.details !== '';
   const posted = resultPostNote(challenge, updatesLink !== null, words, readOnly);
-  /** Where the board's buttons go while numbers are typed or teams picked: the end of this page. */
-  const [barSlot, setBarSlot] = useState(null);
+  /** The question before cancelling opens under Cancel challenge and comes fully into the window. */
+  const askRef = useRef(null);
+  useEffect(() => {
+    if (asking) askRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [asking]);
   return (
     <div className="flex flex-col gap-4" data-testid="challenge-detail">
       <button type="button" onClick={onBack} className="c-btn c-btn-link self-start">
@@ -945,7 +951,7 @@ function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking
         {box === null ? <SaidHere said={said} /> : null}
 
         {box !== null ? (
-          <div className="c-callout flex-col" role="group" aria-label={box.title}>
+          <div ref={askRef} className="c-callout c-com-ask flex-col" role="group" aria-label={box.title}>
             <p className="c-s15 c-w6 c-t1">{box.title}</p>
             {box.lines.map((line) => (
               <p key={line} className="c-s14 c-t1">
@@ -987,7 +993,7 @@ function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking
       </section>
 
       {teams.length > 0 || leaders !== null || about ? (
-        <div className={`grid gap-4 items-start ${(teams.length > 0 || leaders !== null) && about ? 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : ''}`}>
+        <div className={`grid grid-cols-1 gap-4 items-start ${(teams.length > 0 || leaders !== null) && about ? 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : ''}`}>
           {teams.length > 0 ? (
             <section className="c-card p-4 md:p-6 flex flex-col gap-3" data-testid="challenge-teams" aria-label="Teams">
               <h3 className="c-h3 flex items-center gap-2">
@@ -1064,7 +1070,7 @@ function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking
 
       {!challenge.cancelled && box === null ? (
         <section className="c-card p-4 md:p-6 flex flex-col gap-4" aria-label="Board">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-col gap-0.5 min-w-0">
               <h3 className="c-h3 flex items-center gap-2">
                 <ListOrdered aria-hidden="true" className="w-[18px] h-[18px] c-t3" />
@@ -1072,7 +1078,7 @@ function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking
               </h3>
               <p className="c-s14 c-t2">{`Everybody in it by full name, with what your ${words.people} see and what they don't.`}</p>
             </div>
-            <div className="flex flex-wrap gap-2 md:flex-shrink-0">
+            <div className="flex flex-wrap gap-2 lg:flex-shrink-0">
               <button type="button" onClick={() => setBoard((b) => (b === null ? 'see' : null))} aria-expanded={showBoard} className={`c-btn c-btn-sm ${showBoard ? 'c-btn-s' : 'c-btn-soft'}`} aria-label={`${boardButton(challenge, showBoard)}: ${challenge.name}`}>
                 {boardButton(challenge, showBoard)}
               </button>
@@ -1094,7 +1100,6 @@ function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking
           ) : null}
         </section>
       ) : null}
-      <div ref={setBarSlot} className="c-save-stuck c-chl-slot" data-testid="board-bar" />
     </div>
   );
 }
@@ -1115,6 +1120,8 @@ export default function Challenges() {
   const [actionError, setActionError] = useState(null);
   const [showPast, setShowPast] = useState(false);
   const [allPast, setAllPast] = useState(false);
+  /** The end of the page, where a form's or a board's buttons stay at the foot of the window while they are needed. */
+  const [barSlot, setBarSlot] = useState(null);
   // The challenge that is open is in the address, so Back goes to the list and a reload stays.
   const [searchParams, setSearchParams] = useSearchParams();
   const openId = searchParams.get('challenge');
@@ -1265,6 +1272,7 @@ export default function Challenges() {
               challenge={formChallenge}
               list={list}
               words={words}
+              barSlot={barSlot}
               onClose={() => setForm(null)}
               onSaved={(saved, added) => {
                 setForm(null);
@@ -1285,6 +1293,7 @@ export default function Challenges() {
               updatesLink={viewerPrivileges(org).includes('posts.manage') ? `/console/${orgSlug}/updates` : null}
               busy={busy === opened.id}
               asking={asking === opened.id}
+              barSlot={barSlot}
               said={actionError !== null ? { bad: true, text: actionError } : notice !== null ? { bad: false, text: notice } : null}
               onBack={() => show(null)}
               onEdit={open}
@@ -1335,6 +1344,7 @@ export default function Challenges() {
           ) : null}
         </>
       )}
+      <div ref={setBarSlot} className="c-save-stuck c-chl-slot" data-testid="page-bar" />
     </div>
   );
 }

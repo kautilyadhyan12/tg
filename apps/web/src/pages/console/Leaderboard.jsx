@@ -300,7 +300,7 @@ export default function Leaderboard() {
         </section>
       ) : (
         <>
-          <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between md:gap-6">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between lg:gap-6">
             <div className="c-utabs flex-grow" role="tablist" aria-label="Boards">
               {BOARD_TABS.map((t) => (
                 <button
@@ -316,7 +316,7 @@ export default function Leaderboard() {
               ))}
             </div>
             {boardId !== 'streak' ? (
-              <div className="w-full md:w-[200px] md:flex-shrink-0">
+              <div className="w-full lg:w-[200px] lg:flex-shrink-0">
                 <select aria-label="Period" value={period} onChange={(e) => pick(boardId, e.target.value)} className="c-sel">
                   {PERIODS.map((p) => (
                     <option key={p.id} value={p.id} className="c-opt">

@@ -71,11 +71,11 @@ const open = (org = ORG) => {
     </MemoryRouter>,
   );
 };
-/** A board opened to type numbers or pick teams: read with its challenge's page, where its buttons stay at the
+/** A board opened to type numbers or pick teams: read with the whole page, at whose end its buttons stay at the
  *  foot of the window. */
 const openedBoard = async () => {
   await screen.findByTestId('challenge-board');
-  return within(screen.getByTestId('challenge-detail'));
+  return within(screen.getByTestId('challenge-detail').closest('.c-page'));
 };
 const cards = () => screen.queryAllByTestId('challenge');
 /** A challenge's own page: opened from its row on the list (going back to the list first
@@ -88,7 +88,8 @@ const pageOf = (name) => {
   return screen.getByTestId('challenge-detail');
 };
 const cardOf = (name) => within(pageOf(name));
-const form = () => within(screen.getByTestId('challenge-form'));
+/** The form, with its Save and Close at the end of the page. */
+const form = () => within(screen.getByTestId('challenge-form').closest('.c-page'));
 const refusal = (status, message) => Object.assign(new Error(message), { response: { status, data: { error: 'x', message } } });
 const pickDate = (label, day) => {
   fireEvent.click(form().getByRole('button', { name: label }));
@@ -282,7 +283,7 @@ describe('putting people in teams', () => {
     await waitFor(() => expect(cards()).toHaveLength(1));
     fireEvent.click(cardOf('October Week').getByRole('button', { name: 'Put people in teams: October Week' }));
     await screen.findByTestId('challenge-board');
-    return within(screen.getByTestId('challenge-detail'));
+    return within(screen.getByTestId('challenge-detail').closest('.c-page'));
   };
   const move = (board, name, teamId) => fireEvent.change(board.getByLabelText(`${name}: team`), { target: { value: teamId ?? '' } });
 
