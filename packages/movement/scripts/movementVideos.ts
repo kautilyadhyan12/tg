@@ -224,8 +224,9 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       why:
         "53, where a phone on the floor is tried in front of a live person: with his own videos left out, the numbers come from the eight people filmed from " +
         "about hip height, and \"feet stay in place\" is 5 cm; side on, on the shiny floor, the slide of his foot points reads 5 to 6 cm on one of his proper squats. " +
-        "Tried with him left out under the replays too since 52e: 2 of 3 farther, tilted either way, at 15 a second and twice as slow, and 1 where a passer-by " +
-        "hides a rep at the bottom (2 to 3 must count); to be mended with more bodies filmed from the floor (54).",
+        "Tried with him left out under the replays too since 52e: 2 of 3 nearer, farther, tilted either way, at 15 a second and twice as slow, 1 where a " +
+        "passer-by hides a rep at the bottom (2 to 3 must count), and under the replays written open below 2, or 1 with shaky points and the chip's gap; " +
+        "each pinned in movementReplays.test.ts. To be mended with more bodies filmed from the floor (54).",
     },
     replayOpen: {
       replays: ["8 a second", "uneven", "shaky", "chip's gap", "faster"],
@@ -619,7 +620,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
             "54, once more hip-thrust videos come: two people can be judged (the barbell and the second Smith machine videos are reported), " +
             "she side on and the other woman facing the phone, so with her left out every line is set from one woman whose shoulders barely move " +
             "on the picture from the front (0.04 to 0.06 of a leg), \"shoulders stay\" is set at 0.07, and her own shoulders, read side on, move " +
-            "0.12 to 0.14. With both women's numbers (0.15) she counts 3 of 3.",
+            "0.12 to 0.14. With both women's numbers (0.17) she counts 3 of 3.",
         },
       },
     },
@@ -741,7 +742,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
           why:
             "54, once more L-sit videos come: two people, so with him left out every line is set from the one man on the bars, whose trunk " +
             "stands within 2 degrees of upright; his own trunk, leaning 6 to 8 degrees forward (his research file allows a slight forward lean), " +
-            "is past the 3 then set. With both men's numbers (9) his whole hold is timed, 3.10 s.",
+            "is past the 3 then set. With both men's numbers (10) his whole hold is timed, 3.10 s.",
         },
       },
     },

@@ -478,8 +478,8 @@ export function proofTable(movement: Movement, all: readonly ProofVideo[] = proo
   }
   const rows = videos.map((v): ProofRow => {
     const run = runMovement(full, v.video);
-    // A row that sets numbers, or carries a known count with its person left out, is run with that person's fold too.
-    const fold = v.video.sets || v.entry.leftOutOpen !== undefined ? folds.find((f) => f.person === v.entry.person) : undefined;
+    // A row whose person sets the numbers is run with that person's fold too, whether or not this video sets any (52e).
+    const fold = folds.find((f) => f.person === v.entry.person);
     const leftOut = fold === undefined ? null : runMovement(withNumbers(movement, fold.fitted), v.video).count;
     return { label: v.video.label, entry: v.entry, sets: v.video.sets, count: run.count, leftOut, reps: run.reps };
   });

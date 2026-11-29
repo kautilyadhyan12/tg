@@ -2970,7 +2970,7 @@ Every tool that sets a number takes the middle of an even count as the mean of t
 upper one), "15 a second" takes the picture nearest each step (it ran 33, 67 and 100 ms apart), the lock and the turn are set
 from each movement's own judged sets with no known wrong count, and a set whose person sets the numbers is tried with that
 person left out under the replays and in the form proof whether or not the set itself sets any (the floor man's first set:
-written on it, 2 of 3 under five replays and 1 under a passer-by at the bottom, for 54). Numbers moved, kept by Kd: the squat's
+written on it, 2 of 3 under six replays, 1 under a passer-by at the bottom, each pinned, for 54). Numbers moved, kept by Kd: the squat's
 knees 115 (116; room 4.99 degrees), hips alike 43 (41), knees caving inward at least -0.11 (-0.12; the camera file is version
 3); the squat jump's knees 127 (128) and chest 66 (65); the lunge's legs split 27 (25); the hip thrust's back on the bench 47
 (39) and shoulders stay 0.17 (0.15); the L-sit's thighs 74 (71), trunk 10 (9), knees 156 (155), elbows 166 (165), shoulders 20
