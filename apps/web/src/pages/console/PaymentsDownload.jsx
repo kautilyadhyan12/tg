@@ -27,12 +27,6 @@ export default function PaymentsDownload({ gymId, period, today, openFirst = fal
   useEffect(() => {
     if (open) boxRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [open]);
-  // Payments overview's Export payments pressed again while Reports is open opens the box too.
-  const [askedFirst, setAskedFirst] = useState(openFirst);
-  if (openFirst !== askedFirst) {
-    setAskedFirst(openFirst);
-    if (openFirst) setOpen(true);
-  }
 
   useEffect(() => {
     if (!open) return undefined;

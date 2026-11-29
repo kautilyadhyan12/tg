@@ -13,7 +13,7 @@ import { LeadBars, MembersTrend, MonthBars, StayBar } from './ReportCharts';
 import { DayLine, HourGrid } from './ReportAttendanceCharts';
 import PaymentsDownload from './PaymentsDownload';
 import SideList from '../../components/console/SideList';
-import { WEEKS_FOLD, foldOf, moreTypesLine, reportParts } from './reportsFolds';
+import { WEEKS_FOLD, classesFold, foldOf, reportParts } from './reportsFolds';
 import {
   classRows,
   classTiles,
@@ -189,9 +189,9 @@ function CountTable({ caption, heads, rows, cells, fold = null }) {
       <CountRows caption={caption} heads={heads} rows={shown} cells={cells} many={folds && all} />
       {folds ? (
         <div className="px-4 md:px-5 py-3 flex flex-wrap items-center gap-x-4 gap-y-2" style={{ borderTop: '1px solid var(--line)' }}>
-          {all ? null : (
+          {all && fold.allShown === undefined ? null : (
             <p className="c-s14 c-t2 m-0" data-testid="rows-shown">
-              {fold.shown(rows.length)}
+              {all ? fold.allShown(rows.length) : fold.shown(rows.length)}
             </p>
           )}
           <button type="button" className="c-btn c-btn-s c-btn-sm" aria-expanded={all} onClick={() => setAll((was) => !was)}>
@@ -455,10 +455,7 @@ function ClassesReport({ report, org, orgSlug }) {
               <h3 className="c-h3">Class by class</h3>
               <CsvButton name={csvName('classes-report', report)} text={classesCsv(report)} />
             </div>
-            <CountTable caption={`Classes in ${periodWords(report.period)}`} heads={['Class', 'Classes', 'Booked', 'Full', 'No-shows']} rows={rows} cells={['name', 'classes', 'booked', 'full', 'noShows']} fold={foldOf('classes')} />
-            {classes.moreTypes > 0 ? (
-              <p className="px-4 md:px-5 py-3 c-s14 c-t3 m-0" data-testid="more-types">{moreTypesLine(classes.moreTypes, rows.length)}</p>
-            ) : null}
+            <CountTable caption={`Classes in ${periodWords(report.period)}`} heads={['Class', 'Classes', 'Booked', 'Full', 'No-shows']} rows={rows} cells={['name', 'classes', 'booked', 'full', 'noShows']} fold={classesFold(classes.moreTypes)} />
           </section>
         </>
       )}
@@ -666,17 +663,26 @@ function StaffActivityLine({ orgSlug }) {
 // On this page keeps at the top of a phone, with a little to spare.
 const SHOWN_LINE = 140;
 
+// What a person does themselves to move the page; a part pressed stays lit until one of these.
+const THEIR_OWN = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+
 /** The part of the page in view, for the side list: the last whose top has passed
  *  SHOWN_LINE, and the last part once the page is scrolled to its end (a short last part never
- *  reaches the top). Pressing a part brings it into view and lights it. */
+ *  reaches the top). Pressing a part brings it into view and keeps it lit, even where the page
+ *  ends before it reaches the top, until the person moves the page themselves. */
 function useShownPart(ids) {
   const key = ids.join(' ');
   const [current, setCurrent] = useState(ids[0] ?? null);
+  const picked = useRef(false);
   useEffect(() => {
     const list = key.split(' ');
     let frame = 0;
+    const theirs = () => {
+      picked.current = false;
+    };
     const look = () => {
       frame = 0;
+      if (picked.current) return;
       const there = list.map((id) => document.getElementById(id)).filter((el) => el !== null);
       if (there.length === 0) return;
       let on = there[0].id;
@@ -690,14 +696,17 @@ function useShownPart(ids) {
     };
     window.addEventListener('scroll', later, { passive: true });
     window.addEventListener('resize', later);
+    for (const event of THEIR_OWN) window.addEventListener(event, theirs, { passive: true, capture: true });
     later();
     return () => {
       if (frame !== 0) window.cancelAnimationFrame(frame);
       window.removeEventListener('scroll', later);
       window.removeEventListener('resize', later);
+      for (const event of THEIR_OWN) window.removeEventListener(event, theirs, { capture: true });
     };
   }, [key]);
   const pick = useCallback((id) => {
+    picked.current = true;
     setCurrent(id);
     document.getElementById(id)?.scrollIntoView?.({ block: 'start' });
   }, []);

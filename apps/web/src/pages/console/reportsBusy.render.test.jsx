@@ -18,7 +18,6 @@ vi.mock('../../api/orgsApi', async (importOriginal) => {
 });
 
 const Reports = (await import('./Reports')).default;
-const { moreTypesLine } = await import('./reportsFolds');
 const { resetConsoleOrgs } = await import('./consoleOrgs');
 
 const ORG = {
@@ -174,18 +173,32 @@ describe('a money table at its biggest is never read as the whole of it', () => 
   });
 });
 
-describe('classes past the server\'s hundred', () => {
-  it('lists 10 of the 100, and says the 7 more are counted above and listed nowhere', async () => {
-    const types = Array.from({ length: 107 }, (_, i) => ({ name: `Class ${pad(i)}`, classes: 200 - i, limitedClasses: 0, places: 0, booked: 0, bookings: 0, attended: 0, noShows: 0 }));
-    svc.attendance.mockResolvedValue(visits({ ever: true, types }));
+const kinds = (n) => Array.from({ length: n }, (_, i) => ({ name: `Class ${pad(i)}`, classes: 200 - i, limitedClasses: 0, places: 0, booked: 0, bookings: 0, attended: 0, noShows: 0 }));
+
+describe('Class by class', () => {
+  it('past the hundred the server lists, never says it holds every one: 7 more are counted above and listed nowhere, folded or open', async () => {
+    svc.attendance.mockResolvedValue(visits({ ever: true, types: kinds(107) }));
     open();
     const box = within(await screen.findByTestId('classes-report'));
-    expect(names(`Classes in the last 12 months`)).toHaveLength(10);
-    expect(box.getByTestId('rows-shown').textContent).toBe('Showing 10 of 100 classes. Export CSV has every one.');
-    expect(box.getByTestId('more-types').textContent).toBe(moreTypesLine(7, 100));
-    expect(moreTypesLine(7, 100)).toBe('And 7 more that ran less often, counted in the figures above. This table and its CSV list the 100 that ran most.');
-    fireEvent.click(box.getByRole('button', { name: 'View all 100 classes' }));
-    expect(names(`Classes in the last 12 months`)).toHaveLength(100);
+    expect(names('Classes in the last 12 months')).toHaveLength(10);
+    const rest = '7 more that ran less often are counted in the figures above, and are not in this table or its CSV.';
+    expect(box.getByTestId('rows-shown').textContent).toBe(`Showing 10 of the 100 kinds of class that ran most. ${rest}`);
+    expect(box.queryByText(/Export CSV has every one/)).toBeNull();
+    fireEvent.click(box.getByRole('button', { name: 'Export CSV' }));
+    expect(saved.at(-1).split('\r\n').filter((line) => line !== '')).toHaveLength(101);
+    fireEvent.click(box.getByRole('button', { name: 'View all 100 kinds of class' }));
+    expect(names('Classes in the last 12 months')).toHaveLength(100);
+    expect(box.getByTestId('rows-shown').textContent).toBe(`These are the 100 kinds of class that ran most. ${rest}`);
+  });
+
+  it('under the hundred, a row is a kind of class, as the column Classes counts the times each ran', async () => {
+    svc.attendance.mockResolvedValue(visits({ ever: true, types: kinds(37) }));
+    open();
+    const box = within(await screen.findByTestId('classes-report'));
+    expect(box.getByTestId('rows-shown').textContent).toBe('Showing 10 of 37 kinds of class. Export CSV has every one.');
+    fireEvent.click(box.getByRole('button', { name: 'View all 37 kinds of class' }));
+    expect(names('Classes in the last 12 months')).toHaveLength(37);
+    expect(box.queryByTestId('rows-shown')).toBeNull();
   });
 });
 
@@ -218,6 +231,44 @@ describe('On this page', () => {
     delete Element.prototype.scrollIntoView;
   });
 
+  it('lights the part whose top has passed under the row as staff scroll, and the last part at the end of the page', async () => {
+    const tops = { 'reports-members': -900, 'reports-leads': -400, 'reports-attendance': 90, 'reports-classes': 700, money: 1500, 'reports-staff': 2600 };
+    const real = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function rect() {
+      return Object.hasOwn(tops, this.id) ? { top: tops[this.id], bottom: tops[this.id] + 100, left: 0, right: 0, width: 0, height: 100 } : real.call(this);
+    };
+    Element.prototype.scrollIntoView = () => undefined;
+    try {
+      open();
+      await screen.findByTestId('money-by-product');
+      const side = within(screen.getByRole('navigation', { name: 'On this page' }));
+      const lit = () => side.getAllByRole('button').filter((b) => b.getAttribute('aria-current') === 'true').map((b) => b.textContent);
+      fireEvent.scroll(window);
+      await waitFor(() => expect(lit()).toEqual(['Attendance']));
+      Object.assign(tops, { 'reports-attendance': -300, 'reports-classes': 120 });
+      fireEvent.scroll(window);
+      await waitFor(() => expect(lit()).toEqual(['Classes']));
+      // At the end of the page the short last part never reaches the top: it is lit there.
+      Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, value: 5000 });
+      window.scrollY = 5000 - window.innerHeight;
+      fireEvent.scroll(window);
+      await waitFor(() => expect(lit()).toEqual(['Staff activity']));
+      // A part pressed stays lit where the page ends before it reaches the top, until staff move the page themselves.
+      fireEvent.click(side.getByRole('button', { name: 'Classes' }));
+      fireEvent.scroll(window);
+      await new Promise((done) => setTimeout(done, 60));
+      expect(lit()).toEqual(['Classes']);
+      fireEvent.wheel(window);
+      fireEvent.scroll(window);
+      await waitFor(() => expect(lit()).toEqual(['Staff activity']));
+    } finally {
+      Element.prototype.getBoundingClientRect = real;
+      delete Element.prototype.scrollIntoView;
+      delete document.documentElement.scrollHeight;
+      window.scrollY = 0;
+    }
+  });
+
   it('staff who may not manage staff have no Staff activity in it', async () => {
     orgApi.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, staffRole: 'manager', privileges: ORG.privileges.filter((p) => p !== 'staff.manage') }], formerOrgs: [] } });
     render(
@@ -244,10 +295,21 @@ describe('Export payments opened from Payments overview', () => {
     expect(box.getByRole('button', { name: 'Cancel' }).parentElement.className).toContain('c-box-foot');
   });
 
-  it('opened from Reports itself, it waits for its button', async () => {
-    open();
-    await screen.findByTestId('money-by-product');
-    expect(screen.queryByRole('region', { name: 'Export payments' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Export payments' })).toBeTruthy();
+  it('opened from Reports itself, it waits for its button, then opens in its place and comes into view', async () => {
+    const into = vi.fn();
+    Element.prototype.scrollIntoView = into;
+    try {
+      open();
+      await screen.findByTestId('money-by-product');
+      expect(screen.queryByRole('region', { name: 'Export payments' })).toBeNull();
+      into.mockClear();
+      fireEvent.click(screen.getByRole('button', { name: 'Export payments' }));
+      const box = screen.getByRole('region', { name: 'Export payments' });
+      const at = into.mock.contexts.indexOf(box);
+      expect(at).toBeGreaterThanOrEqual(0);
+      expect(into.mock.calls[at][0]).toEqual({ block: 'nearest' });
+    } finally {
+      delete Element.prototype.scrollIntoView;
+    }
   });
 });

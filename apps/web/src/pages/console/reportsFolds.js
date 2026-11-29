@@ -22,9 +22,19 @@ export const WEEKS_FOLD = {
   fewer: `Show the newest ${String(WEEK_ROWS_SHOWN)} weeks`,
 };
 
-/** Past the server's hundred kinds of class, the rest are counted above and named nowhere. */
-export const moreTypesLine = (more, listed) =>
-  `And ${String(more)} more that ran less often, counted in the figures above. This table and its CSV list the ${String(listed)} that ran most.`;
+/** Class by class: a row is a kind of class, as the column Classes counts the times each ran. Past the server's
+ *  hundred, the rest are counted in the figures above and are in neither the table nor its CSV, folded or open. */
+export function classesFold(more) {
+  if (more === 0) return foldOf('kinds of class');
+  const rest = `${String(more)} more that ran less often are counted in the figures above, and are not in this table or its CSV.`;
+  return {
+    first: ROWS_FIRST,
+    shown: (n) => `Showing ${String(ROWS_FIRST)} of the ${String(n)} kinds of class that ran most. ${rest}`,
+    allShown: (n) => `These are the ${String(n)} kinds of class that ran most. ${rest}`,
+    all: (n) => `View all ${String(n)} kinds of class`,
+    fewer: `Show the first ${String(ROWS_FIRST)}`,
+  };
+}
 
 /** The parts of the page, in its order, for the side list On this page. */
 export function reportParts(words, owner) {
