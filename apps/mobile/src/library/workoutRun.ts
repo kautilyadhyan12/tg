@@ -170,6 +170,10 @@ export function nextOf(r: WorkoutRun): { ex: number; set: number } | null {
  *  its get-ready, waits for the answer. */
 export const asking = (r: WorkoutRun): boolean => (r.phase === "set" || r.phase === "ready") && r.way === undefined && exerciseOf(r).camera === true;
 
+/** The workout's first question, before anything was done (Kd's click-through of 63e: he went back from it without picking,
+ *  and found a workout in progress). Leaving it undoes the start; leaving any later question puts the workout away. */
+export const notBegun = (r: WorkoutRun): boolean => asking(r) && r.ex === 0 && r.set === 0 && r.done.length === 0;
+
 /** The camera is counting the set being done. */
 export const tracking = (r: WorkoutRun): boolean => r.phase === "set" && r.way === "camera" && r.cam !== undefined && r.cam.left === null;
 

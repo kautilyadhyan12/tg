@@ -488,3 +488,46 @@ describe("Start on an exercise's page (63e)", () => {
     expect(cameraOn()).toBe(true);
   });
 });
+
+describe("back from the camera's question (Kd's click-through of 63e)", () => {
+  const runFile = () => new File(Paths.document, `workout-now-${RAVI.id}.json`);
+  const nothingKept = async () => !runFile().exists || (await runFile().text()) === "";
+
+  it("from an exercise's Start: back before picking leaves no workout in progress, and the page offers Start again", async () => {
+    await render(<App extra={extra} store={memoryStore(kept(1))} ask={server().ask} />);
+    await fireEvent.press(await screen.findByRole("tab", { name: "Workout" }));
+    await fireEvent.press(await screen.findByRole("button", { name: /^Kettlebell Goblet Squat,/ }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Start Kettlebell Goblet Squat now" }));
+    expect(await screen.findByTestId("camera-ask")).toBeTruthy();
+    await back();
+    expect(await screen.findByRole("button", { name: "Start Kettlebell Goblet Squat now" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Open the workout in progress" })).toBeNull();
+    expect(screen.queryByText("Workout in progress")).toBeNull();
+    expect(cameraOn()).toBe(false);
+    await settle(20);
+    expect(await nothingKept()).toBe(true);
+  });
+
+  it("from My Workout's Start workout: the same, and My Workout offers Start workout again", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: null }]);
+    await start(server().ask);
+    expect(await screen.findByTestId("camera-ask")).toBeTruthy();
+    await back();
+    expect(await screen.findByRole("button", { name: "Start workout" })).toBeTruthy();
+    expect(screen.queryByText("Workout in progress")).toBeNull();
+    await settle(20);
+    expect(await nothingKept()).toBe(true);
+  });
+
+  it("a later question, a set already done: back puts the workout away, still in progress", async () => {
+    keptWorkout([{ id: "kettlebell_goblet_squat", sets: 1, reps: 3, rest: null }, { id: "squat", sets: 1, reps: 3, rest: null }]);
+    await start(server().ask);
+    await fireEvent.press(within(await screen.findByTestId("camera-ask")).getByRole("button", { name: "Count manually" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
+    expect(within(await screen.findByTestId("camera-ask")).getByText("SQUAT")).toBeTruthy();
+    await back();
+    expect(await screen.findByText("Workout in progress")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Open workout" }).length).toBeGreaterThan(0);
+    expect(await nothingKept()).toBe(false);
+  });
+});

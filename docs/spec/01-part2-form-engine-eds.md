@@ -3827,6 +3827,9 @@ The camera in the workout (§11.8 steps 3 to 6):
   any option like it is done in my workout ?"*, answered: the same question, nothing picked for the person). My Workout is never
   read or changed. While a workout goes on, Start reads Open workout and opens that one: a second never starts over it. Its Done
   comes back to the page it was started from.
+- **Back from the first question** (Kd's click-through: he went back without picking and found a workout in progress): leaving
+  the workout's first question before anything was done undoes the start (`notBegun`), from an exercise's Start and from My
+  Workout's Start workout alike; a later question, a set already done, is put away as before.
 - **My Workout full** (50, as a saved workout holds): the plus and Add to workout open "My Workout is full" · "It holds 50
   exercises. Remove one to add another." · Open My Workout, where before the press did nothing (`addPress`).
 - **The worst thing first:** Start throwing away a workout in progress or changing My Workout. `test/startOne.test.ts` (every

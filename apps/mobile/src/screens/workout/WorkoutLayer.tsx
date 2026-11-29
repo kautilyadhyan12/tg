@@ -14,7 +14,7 @@ import { createSavedStore, type SavedStore, type SavedView } from "../../library
 import { effortSender, effortWaiting, type EffortWaiting } from "../../library/effortSaving";
 import type { Units } from "../../library/records";
 import { newWorkoutId } from "../../library/workoutId";
-import { setOf, shownAt, type Press } from "../../library/workoutRun";
+import { notBegun, setOf, shownAt, type Press } from "../../library/workoutRun";
 import { createRunStore, type Finished, type RunStore, type StartResult } from "../../library/workoutRunStore";
 import { workoutSender, workoutWaiting, type WorkoutWaiting } from "../../library/workoutSaving";
 import type { WaitingView } from "../../session/waitingList";
@@ -323,6 +323,13 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
   );
   const below = useBottomRoom();
   const barUp = run !== null && !shown;
+  // Put away; left at its first question, before anything was done, the start is undone instead (63e's click-through):
+  // never a workout in progress the person never began.
+  const putAway = () => {
+    const current = store?.run() ?? null;
+    if (current !== null && notBegun(current)) store?.discard();
+    setShown(false);
+  };
 
   return (
     <Context.Provider value={value}>
@@ -342,7 +349,7 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
         onRequestClose={() => {
           // Back puts a workout away; on its last screen it is Done.
           if (run === null) store?.closeFinished();
-          setShown(false);
+          putAway();
         }}
       >
         {run !== null || finished !== null ? (
@@ -355,9 +362,7 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
             units={units}
             sound={sound}
             press={press}
-            onPutAway={() => {
-              setShown(false);
-            }}
+            onPutAway={putAway}
             onDiscard={() => {
               store?.discard();
               setShown(false);

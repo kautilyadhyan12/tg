@@ -3,7 +3,7 @@ import { MOVEMENT_ENGINE_VERSION } from "@app/movement";
 import { setFormScore, WORKOUT_SAVE_LIMITS, workoutRunSchema, workoutSaveSchema, type CameraSummary, type EngineSetSummary, type RunExercise, type SavedSet, type WorkoutRun } from "@app/shared";
 import { cameraFor } from "../src/camera/cameraExercises";
 import { cameraEndOf, cameraSummaryOf } from "../src/camera/workoutCamera";
-import { asking, cameraReached, cameraSetOf, endsAt, following, press, startRun, toSave, tracking, type CameraEnd, type Press } from "../src/library/workoutRun";
+import { asking, cameraReached, cameraSetOf, endsAt, following, notBegun, press, startRun, toSave, tracking, type CameraEnd, type Press } from "../src/library/workoutRun";
 
 // The camera in a workout (ROADMAP Stage 5 64b-ii; spec Part 2 §11.8 steps 3 to 6, §13.5): the workout's steps for a set the
 // camera counts, as a table. Each row is a workout, presses at seconds from Start, and what it must then be.
@@ -108,6 +108,21 @@ describe("the question, as each exercise the camera counts starts", () => {
     const run = play(exercises, presses);
     expect(asking(run)).toBe(asks);
     expect(run.way).toBe(way);
+  });
+
+  // Kd's click-through of 63e: back from the first question, nothing picked, left a workout in progress. Leaving the first
+  // question before anything was done undoes the start (`notBegun`); leaving any later one puts the workout away.
+  it.each<[string, RunExercise[], [number, Press][], boolean]>([
+    ["the first question, nothing picked: not begun", [squat], [], true],
+    ["the first question while time goes by: still not begun", [squat], [[40, { kind: "tick" }], [41, { kind: "count", by: 1 }]], true],
+    ["a hold's first question, in its get-ready: not begun", [hold], [], true],
+    ["Count manually: begun", [squat], [[3, { kind: "way", way: "hand" }]], false],
+    ["Start with camera: begun", [squat], [[3, { kind: "way", way: "camera" }]], false],
+    ["no question (the camera does not count it): begun at its first set", [curl], [], false],
+    ["the next exercise's question, a set done: begun", [{ ...squat, sets: sets(1, 10, 0) }, squat], [[3, { kind: "way", way: "hand" }], [20, { kind: "main" }]], false],
+    ["Skip exercise from the first question: the next one's question is not the start", [squat, { ...squat, exercise: "kettlebell_goblet_squat" }], [[3, { kind: "skipExercise" }]], false],
+  ])("%s", (_, exercises, presses, fresh) => {
+    expect(notBegun(play(exercises, presses))).toBe(fresh);
   });
 
   it("while it asks, the set waits: a hold's get-ready does not run out, nothing is counted, and the set's time starts at the answer", () => {
