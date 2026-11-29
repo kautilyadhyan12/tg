@@ -687,8 +687,14 @@ object Strap {
       false
     }
     if (begun) return
-    synchronized(Strap) { noHeart += 1 }
+    countMiss(g)
     dropIt(g)
+  }
+
+  /** One more connection with no heart rate, counted only for the connection in use: one let go a moment before (the
+   *  app went to the background and came back) never counts towards the next watch (37v re-check, N2). */
+  private fun countMiss(g: BluetoothGatt) {
+    synchronized(Strap) { if (g === gatt) noHeart += 1 }
   }
 
   private fun dropIt(g: BluetoothGatt) {
@@ -725,6 +731,9 @@ object Strap {
         // Dropped (out of reach, switched off): let this one go, and connect again whenever it comes back.
         val to = address ?: return
         val givenUp = noHeart >= NO_HEART_MOST
+        // A pairing begun on this connection that ended in the link dropping, not paired: refused as at a refused ask,
+        // so the pairing box does not come straight back (37v re-check, N1).
+        if (bondingSeen && bondState(g) != BluetoothDevice.BOND_BONDED) pairingRefused = true
         try {
           g.close()
         } catch (e: SecurityException) {
@@ -756,14 +765,14 @@ object Strap {
       // Its services not read, or no heart rate among them: let it drop and connect again, never sit
       // connected with no readings (round one, L2). Either counts towards giving up (37v round one, L3).
       if (measurement == null) {
-        synchronized(Strap) { noHeart += 1 }
+        countMiss(g)
         dropIt(g)
         return
       }
       // No switch to ask with: a monitor with no heart rate to send, which counts towards giving up (round one, L1).
       val switch = measurement.getDescriptor(HeartRateModule.NOTIFY_SWITCH)
       if (switch == null) {
-        synchronized(Strap) { noHeart += 1 }
+        countMiss(g)
         dropIt(g)
         return
       }
@@ -786,7 +795,7 @@ object Strap {
         false
       }
       if (askedNow) return
-      synchronized(Strap) { noHeart += 1 }
+      countMiss(g)
       dropIt(g)
     }
 
