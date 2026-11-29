@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import * as Location from "expo-location";
 import { AppState } from "react-native";
+import { c25kParts } from "@app/shared";
 import { App } from "../../src/App";
 import * as monitor from "../../src/heart/monitor";
 import {
@@ -20,6 +21,7 @@ import {
   type LiveRun,
   type RunFiles,
 } from "../../src/screens/running/recorder";
+import { guideOf } from "../../src/screens/running/runGuide";
 import { closedPauses, indoorSumsAt, sumsAt } from "../../src/screens/running/runLive";
 import type { Ask, AskInit } from "../../src/session/calls";
 import { RAVI, fakeServer, kept, memoryStore, profile, tokens } from "../kit";
@@ -37,14 +39,23 @@ interface Motion {
 const motion = jest.requireMock<{ motion: Motion }>("../../src/screens/running/runMotionNative").motion;
 const location = jest.requireMock<{ state: Record<string, unknown> }>("expo-location").state;
 
-/** The run's files kept in memory, so a test can cut one short as a phone that died in its write leaves it. */
-function memFiles(): { store: Map<string, string>; files: RunFiles } {
+/** The run's files kept in memory, so a test can cut one short as a phone that died in its write leaves it; `full`
+ *  makes every write fail (a full phone), and `slow` holds every read until it is let go. */
+function memFiles(): { store: Map<string, string>; files: RunFiles; full: { on: boolean }; slow: { held: Promise<void> | null } } {
   const store = new Map<string, string>();
+  const full = { on: false };
+  const slow: { held: Promise<void> | null } = { held: null };
   return {
     store,
+    full,
+    slow,
     files: {
-      read: (name) => Promise.resolve(store.get(name) ?? null),
+      read: async (name) => {
+        if (slow.held !== null) await slow.held;
+        return store.get(name) ?? null;
+      },
       write: (name, text) => {
+        if (full.on) return Promise.reject(new Error("no space left on the phone"));
         store.set(name, text);
         return Promise.resolve();
       },
@@ -53,6 +64,15 @@ function memFiles(): { store: Map<string, string>; files: RunFiles } {
       },
     },
   };
+}
+
+/** A kept file with one field taken out, in both copies of the run's small file (a file kept by an older copy). */
+function without(store: Map<string, string>, field: string): void {
+  for (const name of ["run-now.json", "run-now.next.json"]) {
+    const kept = JSON.parse(store.get(name) ?? "{}") as Record<string, unknown>;
+    delete kept[field];
+    store.set(name, JSON.stringify(kept));
+  }
 }
 
 /** The heart readings the monitor hands the run at its next look. */
@@ -214,20 +234,135 @@ describe("the worst thing: a run gone when the app opens, after the phone died w
     expect(location.running).toBe(false);
   });
 
-  it("a batch of points during Start or after Discard stops nothing more", async () => {
+  it("a batch that finds no run while the person presses Start never stops the new run's location", async () => {
+    const stop = jest.spyOn(Location, "stopLocationUpdatesAsync");
+    const { files, slow } = memFiles();
+    resetRecorder(files);
+    // Android hands a batch to an app with no run kept, and the files are slow to read.
+    let letGo: () => void = () => undefined;
+    slow.held = new Promise((resolve) => {
+      letGo = resolve;
+    });
+    const at = Date.now();
+    const batch = takeLocations({ locations: [{ timestamp: at, coords: { latitude: LAT, longitude: LNG, accuracy: 5, speed: null } }] }, at + 300);
+    // Meanwhile the person presses Start.
+    slow.held = null;
+    const run = await startRun(RAVI.id, randomUUID(), true, at + 100);
+    letGo();
+    await batch;
+    expect(runNow()?.runId).toBe(run.runId);
+    expect(stop).not.toHaveBeenCalled();
+    expect(location.running).toBe(true);
+  });
+
+  it("a late batch of a discarded run, after the next Start: the new run's location goes on", async () => {
     const stop = jest.spyOn(Location, "stopLocationUpdatesAsync");
     const { files } = memFiles();
     resetRecorder(files);
     const at = Date.now();
-    const starting = startRun(RAVI.id, randomUUID(), true, at);
-    await takeLocations({ locations: [{ timestamp: at + 1000, coords: { latitude: LAT, longitude: LNG, accuracy: 5, speed: null } }] }, at + 1300);
-    await starting;
-    expect(stop).not.toHaveBeenCalled();
-    expect(location.running).toBe(true);
+    await startRun(RAVI.id, randomUUID(), true, at);
     await forgetRun();
     expect(stop).toHaveBeenCalledTimes(1);
-    await takeLocations({ locations: [{ timestamp: at + 2000, coords: { latitude: LAT, longitude: LNG, accuracy: 5, speed: null } }] }, at + 2300);
+    const next = await startRun(RAVI.id, randomUUID(), true, at + 5000);
+    await takeLocations({ locations: [{ timestamp: at + 2000, coords: { latitude: LAT, longitude: LNG, accuracy: 5, speed: null } }] }, at + 5300);
+    expect(runNow()?.runId).toBe(next.runId);
+    expect(runNow()?.points).toEqual([]);
     expect(stop).toHaveBeenCalledTimes(1);
+    expect(location.running).toBe(true);
+  });
+
+  it("a write that fails while the run is read back (a full phone): the run is still there, and its location goes on (round one, L1)", async () => {
+    const stop = jest.spyOn(Location, "stopLocationUpdatesAsync");
+    const { files, full } = memFiles();
+    resetRecorder(files);
+    // Couch to 5K: its warm-up walk ends at 5:00, so the app opened at 6:40 moves the plan on and writes the run.
+    const run = await startRun(RAVI.id, randomUUID(), true, Date.now(), guideOf({ kind: "walk_run", week: 1, run: 1, parts: c25kParts(0) }, "Run 1 · 28½ min"));
+    resetRecorder(files);
+    full.on = true;
+    location.running = true;
+    // The run's own write after the point fails too on a full phone, as it always has.
+    await takeLocations({ locations: [{ timestamp: run.startedAt + 400_000, coords: { latitude: LAT, longitude: LNG, accuracy: 5, speed: null } }] }, run.startedAt + 400_300).catch(() => undefined);
+    expect(runNow()?.runId).toBe(run.runId);
+    expect(runNow()?.guide?.at.index).toBe(2);
+    expect(stop).not.toHaveBeenCalled();
+    expect(location.running).toBe(true);
+  });
+
+  it("closed again before the next write after a short read: nothing more is lost, and the files are tidied at that write (round one, L2)", async () => {
+    const { store, files, before } = await fifteenMinutes();
+    // The first points file cut to 40 %: what is left of it and the second file's 300 are kept in memory as one file.
+    const first = store.get("run-now-0.json") ?? "";
+    store.set("run-now-0.json", first.slice(0, Math.floor(first.length * 0.4)));
+    resetRecorder(files);
+    const once = await loadRun(before.startedAt + 901_000);
+    const points = once?.points ?? [];
+    expect(points.length).toBeGreaterThan(500);
+    expect(points.length).toBeLessThanOrEqual(600);
+    expect(points.slice(-300)).toEqual(before.points.slice(600));
+    // The phone closes the app again before anything was written: the second file is still read.
+    expect(store.has("run-now-1.json")).toBe(true);
+    resetRecorder(files);
+    const twice = await loadRun(before.startedAt + 902_000);
+    expect(twice?.points).toEqual(points);
+    // Resume writes the points again from the first file: one file holds them, and the second goes.
+    await resumeRun(before.startedAt + 903_000);
+    expect(store.has("run-now-1.json")).toBe(false);
+    resetRecorder(files);
+    expect((await loadRun(before.startedAt + 904_000))?.points).toEqual(points);
+  });
+
+  it("a short read, then Discard before any write: every file of the run goes", async () => {
+    const { store, files, before } = await fifteenMinutes();
+    const first = store.get("run-now-0.json") ?? "";
+    store.set("run-now-0.json", first.slice(0, Math.floor(first.length / 2)));
+    const heart = store.get("run-now-heart-0.json") ?? "";
+    store.set("run-now-heart-0.json", heart.slice(0, 10));
+    resetRecorder(files);
+    await loadRun(before.startedAt + 901_000);
+    await forgetRun();
+    expect([...store.keys()].filter((n) => n.startsWith("run-now"))).toEqual([]);
+  });
+});
+
+describe("an indoor run's step files cut short (the worst thing, indoors)", () => {
+  it("each step file cut at every tenth of its length and at nothing: the run reads back, with every count before the cut", async () => {
+    const { store, files } = memFiles();
+    resetRecorder(files);
+    const start = Date.now();
+    let raw = 20_000;
+    motion.stepTo(start, raw);
+    await startRun(RAVI.id, randomUUID(), false, start, null, { basis: { heightCm: 170, factor: 1 }, stepsOff: false });
+    for (let i = 1; i <= 900; i++) {
+      raw += 2;
+      motion.stepTo(start + i * 1000, raw);
+      await takeSteps(start + i * 1000 + 100);
+    }
+    await pauseRun(start + 900_500);
+    const counts = going().indoor?.counts ?? [];
+    expect(counts.length).toBeGreaterThan(600);
+    const whole = new Map(store);
+    for (const name of ["run-now-steps-0.json", "run-now-steps-1.json"]) {
+      const text = whole.get(name) ?? "";
+      const part = Number(name.slice(-6, -5));
+      for (const tenth of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+        store.clear();
+        for (const [n, t] of whole) store.set(n, t);
+        store.set(name, text.slice(0, Math.floor((text.length * tenth) / 10)));
+        resetRecorder(files);
+        const back = await loadRun(start + 901_000);
+        const where = `${name} cut at ${String(tenth * 10)} %`;
+        const got = back?.indoor?.counts;
+        if (got === undefined) throw new Error(`no indoor run: ${where}`);
+        const from = part * 600;
+        const partLength = Math.min(600, counts.length - from);
+        const read = got.length - (counts.length - from - partLength) - from;
+        expect([where, read >= 0 && read <= partLength]).toEqual([where, true]);
+        expect(got.slice(0, from + read)).toEqual(counts.slice(0, from + read));
+        expect(got.slice(from + read)).toEqual(counts.slice(from + partLength));
+        // Cut at a tenth or more, all but the last whole count or two of it are there.
+        if (tenth > 0) expect(read).toBeGreaterThan(0);
+      }
+    }
   });
 });
 
@@ -279,8 +414,8 @@ describe("an indoor run opened again after the phone closed the app (the second 
 
   /** `walkS` seconds looked at each second (two steps a second when `stepsBefore`); the app then closed; opened again
    *  `awayS` later with the counter `walkedAway` steps on, its reading in before the app's first look. */
-  async function reopen(autoPause: boolean, walkS: number, awayS: number, walkedAway: number, stepsBefore: boolean): Promise<{ before: number; run: LiveRun; at: number; read: LiveRun | null }> {
-    const { files } = memFiles();
+  async function reopen(autoPause: boolean, walkS: number, awayS: number, walkedAway: number, stepsBefore: boolean, older = false): Promise<{ before: number; run: LiveRun; at: number; read: LiveRun | null }> {
+    const { store, files } = memFiles();
     resetRecorder(files);
     const start = Date.now();
     let raw = 50_000;
@@ -296,6 +431,7 @@ describe("an indoor run opened again after the phone closed the app (the second 
     const before = movingMsOf(going(), start + walkS * 1000 + 100);
     // The phone closes the app: nothing in memory is left, the files stay.
     resetRecorder(files);
+    if (older) without(store, "seenMs");
     const back = start + (walkS + awayS) * 1000;
     raw += walkedAway;
     motion.stepTo(back, raw);
@@ -336,6 +472,30 @@ describe("an indoor run opened again after the phone closed the app (the second 
     const { run } = await reopen(false, 300, 8, 16, true);
     expect(run.phase).toBe("running");
     expect(run.pauses).toEqual([]);
+  });
+
+  it("a run kept by an older copy (no time it was last seen), two hours away: it carries on as before, never paused at 0", async () => {
+    const { run } = await reopen(false, 300, 7200, 0, true, true);
+    expect(run.phase).toBe("running");
+    expect(run.pauses).toEqual([]);
+  });
+
+  it("a write that fails as the run is paused there (a full phone): the run is still read back, paused (round one, L1)", async () => {
+    const { store, files, full } = memFiles();
+    resetRecorder(files);
+    const start = Date.now();
+    motion.stepTo(start, 1000);
+    await startRun(RAVI.id, randomUUID(), false, start, null, { basis: BASIS, stepsOff: false });
+    for (let i = 1; i <= 60; i++) {
+      motion.stepTo(start + i * 1000, 1000 + 2 * i);
+      await takeSteps(start + i * 1000 + 100);
+    }
+    resetRecorder(files);
+    full.on = true;
+    const read = await loadRun(start + 7_200_000);
+    expect(read?.phase).toBe("paused");
+    expect(runNow()?.phase).toBe("paused");
+    expect(store.has("run-now.json")).toBe(true);
   });
 });
 

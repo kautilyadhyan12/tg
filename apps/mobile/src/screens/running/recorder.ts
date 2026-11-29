@@ -487,6 +487,7 @@ export function resetRecorder(withFiles: RunFiles = phoneRunFiles): void {
   clockGuess = null;
   phoneLessGpsMs = null;
   seenMs = null;
+  filesHad.clear();
   auto = AUTO_START;
   wheelsAtPause = false;
   pausedTail = [];
@@ -543,14 +544,24 @@ async function writeState(run: LiveRun): Promise<void> {
   await files.write(STATE_FILE, text);
 }
 
-/** The open points file, written again whole; a full one is never written again. */
+/** A list read back short (a file cut or missing), with how many files it had: those past its new end hold entries
+ *  only memory has kept in their new place, so they are removed once the list is written again from its start, never
+ *  at the read (37t's round one, L2: a second close before that write lost them). Keyed by the list's file name. */
+const filesHad = new Map<(i: number) => string, number>();
+
 /** Every file holding one of the last `unwritten` of a list, written again whole, the open one always: a batch
- *  after the screen was off can fill more than one file at once (37i's round one, L1). */
+ *  after the screen was off can fill more than one file at once (37i's round one, L1). Written from its start, the
+ *  files a short read left past its end are removed. */
 async function writeParts(list: readonly unknown[], unwritten: number, name: (i: number) => string): Promise<void> {
-  if (list.length === 0) return;
-  const last = Math.floor((list.length - 1) / POINTS_PER_FILE);
-  const first = Math.min(last, Math.floor(Math.max(0, list.length - unwritten) / POINTS_PER_FILE));
-  for (let i = first; i <= last; i++) await files.write(name(i), JSON.stringify(list.slice(i * POINTS_PER_FILE, (i + 1) * POINTS_PER_FILE)));
+  if (list.length > 0) {
+    const last = Math.floor((list.length - 1) / POINTS_PER_FILE);
+    const first = Math.min(last, Math.floor(Math.max(0, list.length - unwritten) / POINTS_PER_FILE));
+    for (let i = first; i <= last; i++) await files.write(name(i), JSON.stringify(list.slice(i * POINTS_PER_FILE, (i + 1) * POINTS_PER_FILE)));
+  }
+  const had = filesHad.get(name);
+  if (had === undefined || unwritten < list.length) return;
+  for (let i = Math.ceil(list.length / POINTS_PER_FILE); i < had; i++) files.remove(name(i));
+  filesHad.delete(name);
 }
 
 async function writePoints(run: LiveRun): Promise<void> {
@@ -590,8 +601,9 @@ export function readListText(text: string): { value: unknown; cut: boolean } | n
 
 /** A list kept with the run (its points, heart rate, motion, steps) read back from its files. One that does not read
  *  loses what it held, never the run, and one cut short keeps what it holds whole: the files after it are numbered
- *  again from the next write, and those past the end are removed, so Save and Discard find every one (37i's round one,
- *  L2). `lost` when anything was left out, so all of it is written again at the next write. */
+ *  again from the next write, and those past the end are removed after it (`filesHad`), or at Save and Discard, so
+ *  they find every one (37i's round one, L2). `lost` when anything was left out, so all of it is written again at the
+ *  next write. */
 async function readParts<T>(count: number, name: (i: number) => string, read: (value: unknown) => T[] | null): Promise<{ list: T[]; lost: boolean }> {
   const list: T[] = [];
   let lost = false;
@@ -609,7 +621,7 @@ async function readParts<T>(count: number, name: (i: number) => string, read: (v
       lost = true;
     }
   }
-  if (lost) for (let i = Math.ceil(list.length / POINTS_PER_FILE); i < count; i++) files.remove(name(i));
+  if (lost) filesHad.set(name, count);
   return { list, lost };
 }
 
@@ -1183,7 +1195,8 @@ async function readKeptRun(mine: number, now: number): Promise<LiveRun | null> {
       current.phase = "paused";
       current.pausedByPerson = true;
       seenMs = away;
-      await keep(current);
+      // A write that fails (a full phone) leaves the run in memory, written again at the next write (37t's round one, L1).
+      await keep(current).catch(() => undefined);
       if (mine !== generation) return current;
     }
     if (current.phase !== "finished") {
@@ -1212,14 +1225,16 @@ async function readKeptRun(mine: number, now: number): Promise<LiveRun | null> {
       guideNow(current, now, true);
       if (current.guide.at.index !== was) {
         say([nowLine(current.guide, movingMsOf(current, now), runMetres(current), choices.units)]);
-        await writeState(current);
+        await writeState(current).catch(() => undefined);
       }
       scheduleGuide(current, now);
     }
     tell();
     return current;
   } catch {
-    return null;
+    // Nothing read is no run; a run already in memory is still the run (37t's round one, L1: a delivery then stopped the
+    // location of a run the screen showed going).
+    return current;
   }
 }
 
@@ -1767,14 +1782,16 @@ export async function forgetRun(): Promise<void> {
   quietVoice();
   await stopLocations();
   const run = current;
-  const count = run === null ? 0 : Math.ceil(run.points.length / POINTS_PER_FILE);
-  for (let i = 0; i < Math.max(count, 1); i++) files.remove(pointsFile(i));
-  const hearts = run === null ? 0 : Math.ceil(run.heart.length / POINTS_PER_FILE);
-  for (let i = 0; i < Math.max(hearts, 1); i++) files.remove(heartFile(i));
-  const motions = run === null ? 0 : Math.ceil(run.motion.length / POINTS_PER_FILE);
-  for (let i = 0; i < Math.max(motions, 1); i++) files.remove(motionFile(i));
-  const stepParts = run?.indoor == null ? 0 : Math.ceil(run.indoor.counts.length / POINTS_PER_FILE);
-  for (let i = 0; i < Math.max(stepParts, 1); i++) files.remove(stepsFile(i));
+  /** Every file of a list: those it fills, and those a short read left past its end. */
+  const removeAll = (length: number, name: (i: number) => string): void => {
+    const count = Math.max(Math.ceil(length / POINTS_PER_FILE), filesHad.get(name) ?? 0, 1);
+    for (let i = 0; i < count; i++) files.remove(name(i));
+  };
+  removeAll(run?.points.length ?? 0, pointsFile);
+  removeAll(run?.heart.length ?? 0, heartFile);
+  removeAll(run?.motion.length ?? 0, motionFile);
+  removeAll(run?.indoor?.counts.length ?? 0, stepsFile);
+  filesHad.clear();
   files.remove(STATE_NEXT_FILE);
   files.remove(STATE_FILE);
   releaseMonitor();
