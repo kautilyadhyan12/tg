@@ -6,6 +6,7 @@ import { RUN_MAX_POINTS, type SaveRunRequest, type SavedRun } from "@app/shared"
 import { configFor, copyFor } from "../app.config";
 import { createRunOutbox, readRunFile, runSender, type RunSendResult } from "../src/screens/running/runQueue";
 type Session = Parameters<typeof runSender>[0];
+const OWNER = "7b0c8a52-6f0e-4d59-9a3c-1f2e3d4c5b6a";
 
 const run = (n: number): SaveRunRequest => ({
   runId: `0000000${String(n)}-0000-4000-8000-000000000000`,
@@ -203,10 +204,11 @@ describe("the server down for a while, its front door answering for it (37o, rou
     let down = true;
     const gateway = { kind: "no_answer", gateway: true } as const;
     const session = {
+      state: () => ({ kind: "in", user: { id: OWNER } }),
       signedIn: (request: { body?: unknown }) =>
         Promise.resolve(down ? gateway : { kind: "ok", data: { status: "created", run: saved(request.body as SaveRunRequest) } }),
     } as unknown as Session;
-    const outbox = createRunOutbox(m.store, runSender(session), () => clock);
+    const outbox = createRunOutbox(m.store, runSender(session, OWNER), () => clock);
     await outbox.start();
     await outbox.add(run(1));
     await outbox.add(run(2));
@@ -238,9 +240,26 @@ describe("what each answer of the server becomes (37m)", () => {
     ["deleted while it waited", refusal(410), "deleted"],
     ["a shape it will never take", refusal(400), "refused"],
   ] as const)("a run answered %s is %s", async (_name, answer, kind) => {
-    // Only `signedIn` is used by the sender.
-    const session = { signedIn: () => Promise.resolve(answer) } as unknown as Session;
-    expect((await runSender(session)(run(1))).kind).toBe(kind);
+    // Only who is signed in and `signedIn` are used by the sender.
+    const session = { state: () => ({ kind: "in", user: { id: OWNER } }), signedIn: () => Promise.resolve(answer) } as unknown as Session;
+    expect((await runSender(session, OWNER)(run(1))).kind).toBe(kind);
+  });
+
+  it("a run is sent only as its own person: somebody else signed in, or nobody, sends nothing (security L2)", async () => {
+    const sent: string[] = [];
+    const as = (state: unknown) =>
+      ({
+        state: () => state,
+        signedIn: () => {
+          sent.push("sent");
+          return Promise.resolve({ kind: "ok", data: { status: "created", run: saved(run(1)) } });
+        },
+      }) as unknown as Session;
+    expect((await runSender(as({ kind: "in", user: { id: "someone-else" } }), OWNER)(run(1))).kind).toBe("later");
+    expect((await runSender(as({ kind: "out" }), OWNER)(run(1))).kind).toBe("later");
+    expect(sent).toEqual([]);
+    expect((await runSender(as({ kind: "in", user: { id: OWNER } }), OWNER)(run(1))).kind).toBe("done");
+    expect(sent).toEqual(["sent"]);
   });
 });
 
@@ -301,6 +320,8 @@ describe("the run outbox", () => {
     // Remove, which the person asked for: gone from the phone.
     outbox.removeRefused(run(2).runId);
     expect(outbox.view().refused).toEqual([]);
+    // Its write takes its turn after any before it (integrity H1).
+    await new Promise((ok) => setTimeout(ok, 0));
     expect(readRunFile(m.file.text ?? "").refused).toEqual([]);
   });
 
@@ -337,6 +358,51 @@ describe("a refused run over the server's limits (re-check of 37a, L-a)", () => 
     await outbox.retryRefused(long.runId);
     expect(outbox.view().waiting).toEqual([]);
     expect(outbox.view().refused).toHaveLength(1);
+  });
+});
+
+describe("the phone's file of waiting runs written in turn (the two extra passes over running, integrity H1)", () => {
+  it("a write that failed is written again at the next round, with no signal: never only in memory until the app closes", async () => {
+    const m = memory();
+    let refuse = 1;
+    const store = {
+      read: m.store.read,
+      write: (t: string) => (refuse-- > 0 ? Promise.reject(new Error("the move failed")) : m.store.write(t)),
+    };
+    const outbox = createRunOutbox(store, () => Promise.resolve({ kind: "later" }));
+    await outbox.start();
+    expect(await outbox.add(run(1))).toBe(false);
+    expect(outbox.view().unsaved).toBe(true);
+    // No signal: the outbox's next round (every 15 seconds while anything waits, or the file is unsaved).
+    await outbox.send();
+    expect(outbox.view().unsaved).toBe(false);
+    expect(readRunFile(m.file.text ?? "").waiting.map((r) => r.runId)).toEqual([run(1).runId]);
+  });
+
+  it("a run saved while an earlier run's send writes the file: the writes take turns, and the file ends with every run waiting", async () => {
+    let writing = 0;
+    let most = 0;
+    const file: { text: string | null } = { text: null };
+    const store = {
+      read: () => Promise.resolve(file.text),
+      // Each write takes a moment, as the phone's move does on a thread of its own.
+      write: async (t: string) => {
+        writing += 1;
+        most = Math.max(most, writing);
+        await new Promise((ok) => setTimeout(ok, 5));
+        file.text = t;
+        writing -= 1;
+      },
+    };
+    const outbox = createRunOutbox(store, (r): Promise<RunSendResult> => Promise.resolve(r.runId === run(1).runId ? { kind: "done", run: saved(r) } : { kind: "later" }));
+    await outbox.start();
+    await outbox.add(run(1));
+    // The first run's send writes the file as it lands; the next run is saved, and a Remove pressed, at the same moment.
+    outbox.removeRefused("nothing");
+    const [, added] = await Promise.all([outbox.send(), outbox.add(run(2))]);
+    expect(added).toBe(true);
+    expect(most).toBe(1);
+    expect(readRunFile(file.text ?? "").waiting.map((r) => r.runId)).toEqual([run(2).runId]);
   });
 });
 
