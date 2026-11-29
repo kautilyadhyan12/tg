@@ -52,7 +52,7 @@ export const setCountedSchema = z.enum(["hand", "timer", "camera"]);
 export type SetCounted = z.infer<typeof setCountedSchema>;
 
 /** A mistake's id word, as an exercise's camera file names it (`movementDefinition.ts`'s own rule). */
-const mistakeIdSchema = z
+export const mistakeIdSchema = z
   .string()
   .max(40)
   .regex(/^[a-z][a-z0-9_]*$/);

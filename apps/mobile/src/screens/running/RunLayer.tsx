@@ -705,7 +705,7 @@ function Live({ run, units, kg, onHide }: { run: LiveRun; units: Units; kg: numb
         {/* Indoors the steps are the run's own number: under the pace, before the heart rate (seen without a scroll). */}
         {indoor === null ? null : (
           <View style={styles.pairs}>
-            <Figure label="Steps" value={indoor.stepsOff ? "Off" : runStepsOf(indoor).toLocaleString("en-US")} dim={isPaused} />
+            <Figure label="Steps" value={indoor.stepsOff && indoor.steps <= 0 ? "Off" : runStepsOf(indoor).toLocaleString("en-US")} dim={isPaused} />
             <Figure label="Steps a minute" value={indoor.stepsOff || perMinute === null ? "--" : String(perMinute)} dim={isPaused} />
           </View>
         )}
@@ -905,7 +905,7 @@ function Summary({ run, units, kg, onSaved }: { run: LiveRun; units: Units; kg: 
           climb={climb}
           units={units}
           heart={heart}
-          {...(indoorNow === null ? {} : { indoor: { steps: indoorNow.steps, from: indoorNow.distanceFrom, stepsOff: indoor?.stepsOff ?? false } })}
+          {...(indoorNow === null ? {} : { indoor: { steps: indoorNow.steps, from: indoorNow.distanceFrom } })}
         />
         {indoorNow === null ? (
           <RouteCard track={sums.track} starts={sums.trackStarts} units={units} name={name} distanceM={sums.distanceM} movingS={sums.movingS} />

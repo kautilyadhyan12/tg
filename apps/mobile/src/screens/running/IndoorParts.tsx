@@ -10,12 +10,12 @@ import { indoorFromWords, treadmillWords, typedMetres } from "./indoorWords";
 import { unitWord } from "./runWords";
 
 /** "Indoor · from the treadmill", under an indoor run's distance. */
-export function IndoorFrom({ from, steps, stepsOff }: { from: RunDistanceFrom; steps: number; stepsOff: boolean }) {
+export function IndoorFrom({ from, steps }: { from: RunDistanceFrom; steps: number }) {
   return (
     <View style={styles.from}>
       <Icon name="house" size={16} colour="orange" />
       <Txt kind="small" colour="textSoft">
-        {indoorFromWords(from, steps, stepsOff)}
+        {indoorFromWords(from, steps)}
       </Txt>
     </View>
   );

@@ -228,7 +228,7 @@ export function RunPage({ runId, units, onClose, onChanged, onDeleted }: {
             climb={read.run.climbM === null ? { kind: "none" } : { kind: "done", m: read.run.climbM, hills: read.run.hillLine }}
             units={units}
             heart={read.run.heartAvg === null || read.run.heartMax === null ? null : { avg: read.run.heartAvg, max: read.run.heartMax }}
-            indoor={read.run.indoor ? { steps: read.run.steps ?? 0, from: read.run.distanceFrom, stepsOff: false } : null}
+            indoor={read.run.indoor ? { steps: read.run.steps ?? 0, from: read.run.distanceFrom } : null}
           />
           {/* An indoor run has no route (37q-ii-a): where its distance is from is said under it instead. */}
           {read.run.indoor ? null : (

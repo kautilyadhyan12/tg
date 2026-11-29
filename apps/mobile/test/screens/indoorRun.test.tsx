@@ -38,7 +38,7 @@ const STEP_FILES = ["run-now-steps-0.json", "run-now-steps-1.json"];
 beforeEach(async () => {
   jest.spyOn(AppState, "addEventListener").mockImplementation(() => ({ remove: () => undefined }));
   Object.assign(location, { services: true, granted: true, canAskAgain: true, accuracy: "fine", asked: 0, started: [], running: false, acceptsTurnOn: true });
-  for (const name of ["run-now.json", "run-now-0.json", "run-now-heart-0.json", "run-now-motion-0.json", "run-settings.json", "run-map.json", ...STEP_FILES]) phoneRunFiles.remove(name);
+  for (const name of ["run-now.json", "run-now.next.json", "run-now-0.json", "run-now-heart-0.json", "run-now-motion-0.json", "run-settings.json", "run-map.json", ...STEP_FILES]) phoneRunFiles.remove(name);
   motion.reset();
   resetRecorder();
   await Promise.resolve();

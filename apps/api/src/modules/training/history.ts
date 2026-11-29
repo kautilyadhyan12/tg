@@ -6,6 +6,7 @@
 import type { Sql } from "postgres";
 import {
   HISTORY_DAY_WORKOUTS_MOST,
+  historyFormCheckSchema,
   RECENT_WORKOUTS_MOST,
   type ExerciseRecords,
   type HistoryDay,
@@ -100,6 +101,17 @@ function countedOf(r: repo.SetRow): HistorySet["counted"] {
  *  one, L2). */
 const formScoreOf = (v: number | null): number | null => (v !== null && Number.isInteger(v) && v >= 0 && v <= 100 ? v : null);
 
+/** What the camera saw of a set's form, as History sends it (job 64b-ii-b): only for a set this app's camera counted and
+ *  judged (`counted` 'camera' is written by the phone's save alone, its mistakes named by the camera files' id words; a
+ *  summary kept names its file's version), scored or not: a rep the camera refused for a mistake has no score and is in its
+ *  mistakes (round one, H1). A set of the old web's camera keeps the old engine's own names, and anything the columns hold
+ *  that the reply's own shape refuses is none: the phone then says nothing of mistakes, never that there were none. */
+function formCheckOf(r: repo.WorkoutSetRow): HistorySet["formCheck"] {
+  if (r.counted !== "camera" || r.definition_version === null) return null;
+  const parsed = historyFormCheckSchema.safeParse({ repsJudged: r.reps_judged ?? 0, mistakes: r.fault_counts });
+  return parsed.success ? parsed.data : null;
+}
+
 // Parse, don't cast: the columns' CHECKs hold these, and this proves it on the way out.
 const platformSchema = z.enum(["web", "android", "ios"]);
 const startedFromSchema = z.enum(["saved", "app_plan", "gym_plan", "none"]).nullable();
@@ -142,6 +154,7 @@ export async function historyWorkout(deps: HistoryDeps, userId: string, workoutI
         counted: countedOf(s),
         // A set by hand or by timer never has one: the database refuses it (0249's checks).
         formScore: formScoreOf(s.avg_form_score),
+        formCheck: formCheckOf(s),
       };
     }),
     newRecords: newRecordsIn(sets.map(fact), before.sets, before.lifted),

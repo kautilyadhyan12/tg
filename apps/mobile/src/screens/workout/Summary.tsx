@@ -1,4 +1,4 @@
-import { stretchesFor, workoutAfterSchema, type AfterIdea, type RefusedWorkout, type WorkoutAfter, type WorkoutSave } from "@app/shared";
+import { stretchesFor, workoutAfterSchema, workoutFormScore, type AfterIdea, type RefusedWorkout, type WorkoutAfter, type WorkoutSave } from "@app/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -36,7 +36,8 @@ import {
   xpWhy,
 } from "./afterWords";
 import { clock } from "./words";
-import { HeartLine, RecordsBox, SetBlocks, Tile, Wall } from "./WorkoutParts";
+import { formBox, formSetOfSaved } from "./formWords";
+import { appMistake, FormBox, HeartLine, RecordsBox, SetBlocks, Tile, Wall } from "./WorkoutParts";
 import type { EffortHand } from "./WorkoutLayer";
 
 // A workout's last screen (ROADMAP Stage 5 64a-iii, Kd's drawing of 2026-11-21, its fonts and glow brought down at his
@@ -135,6 +136,12 @@ export function Summary({ finished, keeping, waiting, effort, units, onDone, onN
   const starsWait = pressing > 0 || effort.view.waiting.some((e) => e.workoutId === id);
 
   const blocks = useMemo(() => exerciseBlocks(finished.done, finished.plan, known?.records ?? [], units), [finished, known, units]);
+  // What the phone holds, so it shows at once with no internet; the score by the server's own rule, so History agrees.
+  const form = useMemo(() => {
+    const sets = finished.done.map(formSetOfSaved);
+    const nameOf = (exercise: string) => finished.plan.find((p) => p.exercise === exercise)?.name ?? exercise;
+    return formBox(workoutFormScore(sets.map((x) => x.score)), sets, nameOf, appMistake);
+  }, [finished]);
   const muscles = useMainMuscles(blocks.map((b) => b.exercise));
   const stretches = muscles === null ? [] : stretchesFor(muscles);
 
@@ -199,6 +206,7 @@ export function Summary({ finished, keeping, waiting, effort, units, onDone, onN
 
           {tab === "results" ? (
             <View style={styles.part}>
+              {form === null ? null : <FormBox form={form} />}
               {refused ? (
                 <Txt kind="body">This workout wasn't saved, so it earns no XP or records.</Txt>
               ) : known === null ? (
@@ -358,7 +366,7 @@ function XpBox({ after }: { after: WorkoutAfter }) {
           </View>
           <View style={styles.grow}>
             <Txt kind="big" colour="ledAmber" style={styles.digits}>{`+${String(after.xp.earned)} XP`}</Txt>
-            <Txt kind="small">{xpWhy(after.xp.forWorkout, after.xp.forStreak, after.xp.forBadges)}</Txt>
+            <Txt kind="small">{xpWhy(after.xp.forWorkout, after.xp.forForm, after.xp.forStreak, after.xp.forBadges)}</Txt>
           </View>
           <View style={styles.levelSide}>
             <Txt kind="eyebrow" colour="textSoft">

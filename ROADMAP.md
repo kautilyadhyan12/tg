@@ -837,6 +837,10 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
           - 37q-ii-a. [x] **Record, show and save an indoor run** · merged 2026-11-28 · PR #670
           - 37q-ii-b. [x] **An indoor run goes on with the screen locked** · merged 2026-11-28 · PR #675
     - 37s. [x] **The two extra passes' fixes over running** · merged 2026-11-29 · PR #677
+    - The second running hunt (2026-11-29, `reviews/running-bug-hunt-2026-11-29.md`), three jobs (Kd, 2026-11-29; `rulings/2026-11-29-37t.md`):
+      - 37t. [x] **Recording** · merged 2026-11-29 · PR #679
+      - 37u. [ ] **Said, shown and the server**: the hunt's words, screens, outbox and route faults, and the server's three (`reviews/run-feel-3-server-brief.md`); one migration.
+      - 37v. [ ] **Heart rate's Android code**: a watch that starts sending late, a strap never asked, the step queue's oldest readings (D1, D2, B4); a phone build.
 38. [ ] **The global board** (its reminders moved to item 19e on 2026-11-05): last, as Kd ruled on 2026-11-01 (`rulings/2026-11-01-17c-ii-a.md`): Active days and Running, the server's checks, a stranger's profile, and follow requests for somebody who chose Hide me, seen from outside their gym; Follow with Followers and Following counts everywhere, gyms included (`rulings/2026-11-01-17c-ii-b.md`). It waits for items 18, 37, 53 and 64.
 40. [ ] **Workouts and runs from your watch** (Kd, 2026-11-12, `rulings/2026-11-12-37f-i.md`), after 37f: Android's Health Connect and a file upload (GPX, TCX, FIT) first, then Garmin's and Polar's own connections (Kd applies to Garmin's); Apple Health with the iPhone version. Workouts and runs with their heart rate, calories and distance, and weight from a smart scale; never sleep or heart rate variability. Steps too, the phone's own and a watch's, through Health Connect on Android 14 and later and Apple Health on the iPhone (Kd, 2026-11-27, `rulings/2026-11-27-37p.md`).
 39. [ ] **Share with your photo** (Kd, 2026-10-18; spec Part 2 §11.8): after a workout, a meal photo or a run, the person takes or picks a photo and the stats are drawn on it, made on the phone and sent through the phone's own share menu. A run's map drawn on it hides its start and end near the person's home, as Strava's does (37a's plan, 2026-11-05). Built once for all three, after items 33 and 37 and exercise folder 2's 64; it brings Part 7 §5's share cards forward from After launch.
@@ -921,7 +925,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 64b. **With the camera** (split 2026-11-28 by its terminal in two, the server first; `handoff/2026-11-28-64b-i.md` keeps its line as first written):
       - 64b-i. [x] **The server keeps a set counted by the camera** — merged 2026-11-28 (PR #671).
       - 64b-ii. [x] **Camera or Count myself in the workout** — merged 2026-11-28 (PR #673).
-      - 64b-ii-b. [ ] **The form score after the workout and in History** (split from 64b-ii; after 63e, Kd 2026-11-28): drawn for Kd first.
+      - 64b-ii-b. [x] **The form score after the workout and in History** — merged 2026-11-29 (PR #681).
 65. [ ] **Each exercise's Library page**, towards about 200 (§13.2; alongside, from 60): written and checked, never copied across from the old text; Kd's list of names. All camera rules are exercise folder 1's job 54.
 
 **The plan of 2026-09-22 and its items, kept as first written. Where they differ from the lists above, the lists win.**

@@ -166,9 +166,10 @@ describe("Auto-pause by the phone's motion", () => {
     expect(changes[1]?.at ?? Infinity).toBeLessThanOrEqual(walkFrom + 12_000);
     const { on, off } = counted(fixes, changes);
     expect(off - on).toBeLessThanOrEqual(0.05 * 420);
-    // And the same walk without the motion is today's answer.
+    // And the same walk without the motion (no sensor, or a feel never known): held paused for the whole walk and more
+    // than 300 m lost until the second running hunt's A3; judged by its travel since, it is counted too.
     const before = counted(without(fixes));
-    expect(before.off - before.on).toBeGreaterThan(300);
+    expect(before.off - before.on).toBeLessThanOrEqual(0.05 * 420);
   });
 
   it("with no usable place at all, eight moving points in a row start the clock, at least 10 s after the stop", () => {

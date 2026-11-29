@@ -34,7 +34,7 @@ export function RunFigures({ distanceM, movingS, elapsedS, leftOutM, leftOutS, k
   /** Average and highest, beats a minute; null for a run with no monitor. */
   heart?: { avg: number; max: number } | null;
   /** An indoor run's steps and where its distance is from; null outdoors. */
-  indoor?: { steps: number; from: RunDistanceFrom; stepsOff: boolean } | null;
+  indoor?: { steps: number; from: RunDistanceFrom } | null;
 }) {
   const [credits, setCredits] = useState(false);
   const insets = useSafeAreaInsets();
@@ -47,7 +47,7 @@ export function RunFigures({ distanceM, movingS, elapsedS, leftOutM, leftOutS, k
         {distance(distanceM, units)}
         <Txt style={styles.kmUnit}> {unitWord(units)}</Txt>
       </Txt>
-      {indoor === null ? null : <IndoorFrom from={indoor.from} steps={indoor.steps} stepsOff={indoor.stepsOff} />}
+      {indoor === null ? null : <IndoorFrom from={indoor.from} steps={indoor.steps} />}
       <View style={styles.three}>
         <Tile value={clock(movingS)} label="Moving time" />
         <Tile value={clock(elapsedS)} label="Total time" />
@@ -63,7 +63,7 @@ export function RunFigures({ distanceM, movingS, elapsedS, leftOutM, leftOutS, k
         </View>
       )}
       {indoor !== null ? (
-        indoor.stepsOff || indoor.steps <= 0 ? null : (
+        indoor.steps <= 0 ? null : (
           <View style={styles.three}>
             <Tile value={indoor.steps.toLocaleString("en-US")} label="Steps" />
             <Tile value={movingS >= 60 ? String(Math.round(indoor.steps / (movingS / 60))) : "--"} label="Steps a minute" />

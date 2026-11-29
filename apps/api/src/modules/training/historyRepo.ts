@@ -139,10 +139,22 @@ const setColumns = (sql: Sql) => sql`
   s.set_index, s.measured_in, s.reps, s.hold_ms, s.target, s.weight_grams, s.rest_seconds,
   s.duration_ms, s.counted, s.mode, s.avg_form_score`;
 
+/** A set of one workout, with what the camera saw of its form (job 64b-ii-b): read for one workout's page only, never
+ *  for the records, which read every set of an exercise. */
+export interface WorkoutSetRow extends SetRow {
+  /** The camera file's version its summary was judged by; null for a set with no summary kept. */
+  definition_version: number | null;
+  /** How many of its reps the camera scored; null with no scores kept. */
+  reps_judged: number | null;
+  /** The mistakes the camera saw made, by its camera file's id word; `{}` for none. Unchecked: the old import kept the old
+   *  app's own. */
+  fault_counts: unknown;
+}
+
 /** One workout's sets, in their places. */
-export async function workoutSets(sql: Sql, userId: string, workoutId: string): Promise<SetRow[]> {
-  return sql<SetRow[]>`
-    SELECT ${setColumns(sql)}
+export async function workoutSets(sql: Sql, userId: string, workoutId: string): Promise<WorkoutSetRow[]> {
+  return sql<WorkoutSetRow[]>`
+    SELECT ${setColumns(sql)}, s.definition_version, cardinality(s.rep_scores) AS reps_judged, s.fault_counts
     FROM workout_sets s
       JOIN workouts w ON w.id = s.workout_id AND w.user_id = ${userId}
       JOIN exercises e ON e.id = s.exercise_id
