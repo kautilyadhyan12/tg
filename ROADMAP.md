@@ -511,7 +511,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - V6. [x] **Leads and At risk** · merged 2026-11-28 · PR #672
    - V7. [x] **Attendance and the front desk** · merged 2026-11-28 · PR #674
    - V8. [x] **Classes and personal training** · merged 2026-11-29 · PR #676
-   - V9a. [ ] **Updates and Events** (web folder 2; `Updates*`, `Event*`).
+   - V9a. [x] **Updates and Events** · merged 2026-11-29 · PR #680
    - V9b. [ ] **Challenges and the Leaderboard** (web folder 2; `Challenge*`, `Leaderboard*`).
    - V10. [ ] **Reports** (web folder 2): the side list, the figures, Download payments (`Reports*`).
    - V11. [ ] **Settings** (web folder 2): the side list with each section's state, the ten sections (`Settings*`).
