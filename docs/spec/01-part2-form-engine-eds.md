@@ -3856,6 +3856,10 @@ workout and in History:
   `formCheck`, nothing is said of mistakes, never that there were none.
 - **XP:** the after-workout reply names the form bonus apart (`forForm`, `formBonusXp`: 20 from 80, 50 at 100); `forWorkout` is
   the workout's 50 alone; the total is unchanged. The XP line reads "50 for the workout · 20 for form · 10 for your streak".
+- **End in sight** (Kd's click-through: would a person know End is inside "Rest, reps, pause"?): on a workout's three camera
+  screens (a set the camera counts, Follow along, the rest after a camera set) End sits beside the box's button (`BoxFoot`), as
+  the workout's own screen always shows it, and opens the same "End workout?"; it stays in the box too. Try the camera is
+  unchanged.
 - **The worst thing first:** no box, score or grade for a workout the camera did not judge (by hand, by timer, Follow along, the
   goblet squat it counts with no form rules, a hold, a set with no rep scored). `apps/mobile/test/formWords.test.ts`'s first block
   and the 64b-ii-b blocks of `test/screens/workoutCamera.test.tsx` (the real squat video) and `progress.test.tsx`.
