@@ -27,7 +27,11 @@ export function namedFrom(entries: readonly PhoneLibraryEntry[] | null): Named {
 /** A workout's exercises in one line: "Squat", "Squat and Plank", "Bench Press, Barbell Curl and Plank", and past three
  *  "Bench Press, Barbell Curl and 2 more". */
 export function exercisesLine(ids: readonly string[], named: Named): string {
-  const names = ids.map((id) => named(id).name);
+  return namesLine(ids.map((id) => named(id).name));
+}
+
+/** Names in one line, by the same rule: "Squat", "Squat and Plank", past three "… and 2 more". */
+export function namesLine(names: readonly string[]): string {
   if (names.length <= 1) return names[0] ?? "";
   if (names.length <= 3) return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1] ?? ""}`;
   return `${names.slice(0, 2).join(", ")} and ${String(names.length - 2)} more`;

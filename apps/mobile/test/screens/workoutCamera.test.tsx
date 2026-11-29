@@ -7,7 +7,7 @@
 // manually keeps no camera facts and never turns the camera on; in a rest, after Count this set myself, after the camera
 // stops and with the workout put away, there is no camera at all; and a real set of squats saves its numbers and nothing of
 // the body.
-import type { MovementFrame } from "@app/shared";
+import { formGrade, setFormScore, type MovementFrame } from "@app/shared";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -540,5 +540,64 @@ describe("back from the camera's question (Kd's click-through of 63e)", () => {
     expect(await screen.findByText("Workout in progress")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Open workout" }).length).toBeGreaterThan(0);
     expect(await nothingKept()).toBe(false);
+  });
+});
+
+// The form score after the workout (64b-ii-b, Kd's drawing of 2026-11-29). The worst thing first: no score, grade or box for
+// a workout the camera did not judge, the goblet squat it counts with no form rules included.
+describe("the form score after the workout (64b-ii-b)", () => {
+  /** The Sets tab of the screen after the workout. */
+  const openSets = async () => {
+    await fireEvent.press(screen.getByRole("button", { name: "Sets" }));
+  };
+
+  it("counted manually: no form score, no grade and no box, on Results or Sets", async () => {
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Count manually" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
+    expect(await screen.findByText("Workout complete")).toBeTruthy();
+    expect(screen.queryByTestId("form-box")).toBeNull();
+    expect(screen.queryByText(/Form score|Grade|Feedback/)).toBeNull();
+    await openSets();
+    expect(await screen.findByText("1 exercise · 1 set")).toBeTruthy();
+    expect(screen.queryByText(/Form/)).toBeNull();
+  });
+
+  it("the Kettlebell Goblet Squat counted by the camera, which has no form rules yet: no box", async () => {
+    keptWorkout([{ id: "kettlebell_goblet_squat", sets: 1, reps: 3, rest: null }]);
+    const s = server();
+    await start(s.ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await play(SQUATS);
+    expect(await screen.findByText("Workout complete")).toBeTruthy();
+    await settle(50);
+    expect(s.saves[0]?.sets[0]).toMatchObject({ counted: "camera", done: 3, camera: { summary: null } });
+    expect(screen.queryByTestId("form-box")).toBeNull();
+    expect(screen.queryByText(/Form score|Grade|Feedback/)).toBeNull();
+  });
+
+  it("a real set of squats judged by the camera: its score, grade and what it saw, first on Results; the set's own score on Sets", async () => {
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }]);
+    const s = server();
+    await start(s.ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await play(SQUATS);
+    expect(await screen.findByText("Workout complete")).toBeTruthy();
+    await settle(50);
+    // The number the server will keep, by its own rule, from what the save sent.
+    const summary = s.saves[0]?.sets[0]?.camera?.summary as { repScores: number[]; faultCounts: Record<string, number> } | null | undefined;
+    const score = setFormScore(summary?.repScores ?? []);
+    if (score === null) throw new Error("the camera judged no rep of the video");
+    const grade = formGrade(score);
+    const box = within(screen.getByTestId("form-box"));
+    expect(box.getByText("Form score")).toBeTruthy();
+    expect(box.getByLabelText(`Form score ${String(score)}, Grade ${grade?.grade ?? ""} · ${grade?.word ?? ""}, Squat · 1 set with the camera`)).toBeTruthy();
+    const seen = Object.entries(summary?.faultCounts ?? {});
+    if (seen.length === 0) expect(box.getByText("No form mistakes seen in 3 reps.")).toBeTruthy();
+    else expect(box.getByText("Feedback")).toBeTruthy();
+    await openSets();
+    expect(await screen.findByText(`1 set · Form score ${String(score)}`)).toBeTruthy();
+    expect(screen.getByLabelText(`Set 1, 3 reps  , form score ${String(score)}`)).toBeTruthy();
   });
 });

@@ -20,6 +20,7 @@ export * from "./library/download.js";
 export * from "./library/phoneLibrary.js";
 export * from "./library/workoutSave.js";
 export * from "./library/workoutHistory.js";
+export * from "./library/formGrade.js";
 export * from "./library/plannedWorkout.js";
 export * from "./library/workoutRun.js";
 export * from "./library/kcalPerMinute.js";

@@ -101,9 +101,9 @@ describe("a new record as a row", () => {
 // that name a place, never a row of the list.
 describe("a workout's sets read back from the server", () => {
   const shown = [
-    { exercise: "plank", measuredIn: "time" as const, target: null, done: 95, weightGrams: null, place: 7 },
-    { exercise: "barbell_curl", measuredIn: "reps" as const, target: 10, done: 8, weightGrams: 52_500, place: 4 },
-    { exercise: "barbell_curl", measuredIn: "reps" as const, target: 10, done: 10, weightGrams: 50_000, place: 2 },
+    { exercise: "plank", measuredIn: "time" as const, target: null, done: 95, weightGrams: null, place: 7, formScore: null },
+    { exercise: "barbell_curl", measuredIn: "reps" as const, target: 10, done: 8, weightGrams: 52_500, place: 4, formScore: null },
+    { exercise: "barbell_curl", measuredIn: "reps" as const, target: 10, done: 10, weightGrams: 50_000, place: 2, formScore: null },
   ];
   const named = (exercise: string) => ({ name: exercise === "plank" ? "Plank" : "Barbell Curl", kind: "strength" });
 
@@ -139,10 +139,13 @@ describe("the numbers' words", () => {
   });
 
   it("XP, the level and the streak", () => {
-    expect(xpWhy(50, 10, 0)).toBe("50 for the workout · 10 for your streak");
-    expect(xpWhy(70, 0, 0)).toBe("70 for the workout");
-    expect(xpWhy(50, 0, 50)).toBe("50 for the workout · 50 for a new badge");
-    expect(xpWhy(50, 10, 1_150)).toBe("50 for the workout · 10 for your streak · 1,150 for a new badge");
+    expect(xpWhy(50, 0, 10, 0)).toBe("50 for the workout · 10 for your streak");
+    expect(xpWhy(50, 0, 0, 0)).toBe("50 for the workout");
+    expect(xpWhy(50, 0, 0, 50)).toBe("50 for the workout · 50 for a new badge");
+    expect(xpWhy(50, 0, 10, 1_150)).toBe("50 for the workout · 10 for your streak · 1,150 for a new badge");
+    // The form's bonus on its own (64b-ii-b), in the drawing's order.
+    expect(xpWhy(50, 20, 10, 0)).toBe("50 for the workout · 20 for form · 10 for your streak");
+    expect(xpWhy(50, 50, 0, 150)).toBe("50 for the workout · 50 for form · 150 for a new badge");
     expect(xpNext({ level: 3, xpInLevel: 184, xpForNext: 374 })).toBe("184/374 XP → Level 4");
     expect(xpNext({ level: 11, xpInLevel: 1_240, xpForNext: 1_500 })).toBe("1,240/1,500 XP → Level 12");
     expect(xpShare({ progressPct: 49.2 })).toBeCloseTo(0.492);

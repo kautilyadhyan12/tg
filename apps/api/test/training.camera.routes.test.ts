@@ -320,8 +320,30 @@ d("a set counted by the camera, saved from the phone (real Postgres)", () => {
       expect((await save(a, body)).statusCode).toBe(201);
       const res = await get(a, `/v1/training/workouts/${body.workoutId}/summary`);
       expect(res.statusCode).toBe(200);
-      // 90 is excellent form (80 to 99).
-      expect(res.json<{ xp: { forWorkout: number } }>().xp.forWorkout).toBe(XP_REWARDS.workout_completed + XP_REWARDS.form_excellent_bonus);
+      // 90 is excellent form (80 to 99), told apart from the workout's own since 64b-ii-b, and the same total.
+      const xp = res.json<{ xp: { earned: number; forWorkout: number; forForm: number; forStreak: number; forBadges: number } }>().xp;
+      expect(xp).toMatchObject({ forWorkout: XP_REWARDS.workout_completed, forForm: XP_REWARDS.form_excellent_bonus });
+      expect(xp.earned).toBe(xp.forWorkout + xp.forForm + xp.forStreak + xp.forBadges);
+    });
+
+    it("a workout the camera scored 100 earns the perfect form bonus, told apart (64b-ii-b)", async () => {
+      const a = await person();
+      const body = workout([cameraSet({}, { summary: summary({ repScores: [100, 100, 100, 100, 100, 100, 100, 100, 100, 100], faultCounts: {} }) })]);
+      expect((await save(a, body)).statusCode).toBe(201);
+      const res = await get(a, `/v1/training/workouts/${body.workoutId}/summary`);
+      expect(res.json<{ xp: { forWorkout: number; forForm: number } }>().xp).toMatchObject({ forWorkout: XP_REWARDS.workout_completed, forForm: XP_REWARDS.form_perfect_bonus });
+    });
+
+    it("a workout under 80, and one the camera never judged, earn no form bonus (64b-ii-b)", async () => {
+      const a = await person();
+      const low = workout([cameraSet({}, { summary: summary({ repScores: [80, 79, 78, 80, 79, 80, 78, 79, 80, 79], faultCounts: {} }) })]);
+      const byHand = workout([handSet()]);
+      expect((await save(a, low)).statusCode).toBe(201);
+      expect((await save(a, byHand)).statusCode).toBe(201);
+      for (const body of [low, byHand]) {
+        const res = await get(a, `/v1/training/workouts/${body.workoutId}/summary`);
+        expect(res.json<{ xp: { forWorkout: number; forForm: number } }>().xp).toMatchObject({ forWorkout: XP_REWARDS.workout_completed, forForm: 0 });
+      }
     });
   });
 
@@ -339,6 +361,53 @@ d("a set counted by the camera, saved from the phone (real Postgres)", () => {
         ["kettlebell_goblet_squat", "camera", 12, null],
         ["plank", "timer", 30, null],
       ]);
+      // What the camera saw (64b-ii-b): for the set it judged alone, by the camera file's own ids; none for the goblet
+      // squat it counted with no form rules, nor for the plank.
+      expect(w.sets.map((s) => s.formCheck)).toEqual([{ repsJudged: 10, mistakes: { knees_cave_in: 2, lean_forward: 1 } }, null, null]);
+    });
+
+    it("a set the camera judged with no mistake seen says none were seen in its reps (64b-ii-b)", async () => {
+      const a = await person();
+      const body = workout([cameraSet({}, { summary: summary({ faultCounts: {} }) })]);
+      expect((await save(a, body)).statusCode).toBe(201);
+      const w = historyWorkoutSchema.parse((await get(a, `/v1/training/workouts/${body.workoutId}`)).json());
+      expect(w.sets[0]?.formCheck).toEqual({ repsJudged: 10, mistakes: {} });
+    });
+
+    it("an old web workout of the camera keeps its score, and sends none of the old engine's own mistake names (64b-ii-b)", async () => {
+      const a = await person();
+      const workoutId = randomUUID();
+      // The web's own save, its engine's set as it sent them: its mistakes named by the old engine (knee_valgus, trunk_lean).
+      const res = await api().inject({
+        method: "POST",
+        url: "/v1/workouts/sync",
+        remoteAddress: nextIp(),
+        cookies: a.cookies,
+        headers: { "content-type": "application/json", "idempotency-key": workoutId },
+        payload: JSON.stringify({
+          workoutId, startedAt: START, platform: "web", engineVersion: "1.0.0", defsVersion: 1, traceSample: null,
+          sets: [{
+            exercise: "squat", setIndex: 1, reps: 2, durationMs: 30_000, mode: "engine", avgFormScore: 76, repScores: [80, 72],
+            faultCounts: { knee_valgus: 1, trunk_lean: 1 }, tempoMsAvg: 2_000, romStats: null, view: "side", holdMs: null, calibration: null,
+            engineVersion: "1.0.0", definitionVersion: 1,
+          }],
+        }),
+      });
+      expect(res.statusCode).toBeLessThan(300);
+      const w = historyWorkoutSchema.parse((await get(a, `/v1/training/workouts/${workoutId}`)).json());
+      expect(w.sets.map((s) => [s.counted, s.formScore, s.formCheck])).toEqual([["camera", 76, null]]);
+    });
+
+    it("what the columns hold that the reply's shape refuses is none, and the workout still opens (64b-ii-b)", async () => {
+      const a = await person();
+      const body = workout();
+      expect((await save(a, body)).statusCode).toBe(201);
+      await sql`UPDATE workout_sets SET fault_counts = ${sql.json({ "Not An Id": 2 })} WHERE workout_id = ${body.workoutId} AND set_index = 0`;
+      const res = await get(a, `/v1/training/workouts/${body.workoutId}`);
+      expect(res.statusCode).toBe(200);
+      const w = historyWorkoutSchema.parse(res.json());
+      expect(w.sets[0]?.formScore).toBe(90);
+      expect(w.sets[0]?.formCheck).toBeNull();
     });
 
     it("another member's camera workout is not found", async () => {

@@ -62,9 +62,12 @@ export const workoutAfterSchema = z.object({
   /** The stars as the server holds them; null for none. */
   effort: z.number().int().min(1).max(5).nullable(),
   xp: z.object({
-    /** What this workout earned: `forWorkout`, `forStreak` and `forBadges` together. */
+    /** What this workout earned: `forWorkout`, `forForm`, `forStreak` and `forBadges` together. */
     earned: z.number().int(),
+    /** Finishing the workout, its form apart. */
     forWorkout: z.number().int(),
+    /** Its form score's bonus (80 or more, and 100); 0 with none (job 64b-ii-b). */
+    forForm: z.number().int(),
     /** The day's first workout keeping the streak going; 0 otherwise. */
     forStreak: z.number().int(),
     /** The badges this workout's save awarded. */

@@ -8,7 +8,7 @@ import type { Sql } from "postgres";
 import { ACHIEVEMENTS, badgeXpForCodes } from "../gamification/badges.js";
 import { listEarned } from "../gamification/repo.js";
 import { dayInTz, getMe as getGamificationMe, isContinuationDay, safeTimeZone } from "../gamification/service.js";
-import { XP_REWARDS, xpEarnedForWorkout } from "../gamification/xp.js";
+import { formBonusXp, XP_REWARDS, xpEarnedForWorkout } from "../gamification/xp.js";
 import { getAfterWorkoutIdeas } from "../nutrition/service.js";
 import { getUserSyncContext } from "../users/service.js";
 import { hasEarlierWorkoutOnDay } from "../workouts/repo.js";
@@ -53,8 +53,10 @@ export async function workoutSummary(deps: SummaryDeps, userId: string, workoutI
     .map((b) => b.code);
   const forBadges = badgeXpForCodes(badges);
   const today = dayInTz((deps.now ?? (() => new Date()))(), tz);
-  // One streak bonus a day, to the day's first workout, as the XP total counts it.
-  const forWorkout = xpEarnedForWorkout({ avgFormScore: row.avg_form_score, isStreakContinuation: false });
+  // The workout and its form apart (job 64b-ii-b), together the rule the XP total counts. One streak bonus a day, to the
+  // day's first workout, as the XP total counts it.
+  const forForm = formBonusXp(row.avg_form_score);
+  const forWorkout = xpEarnedForWorkout({ avgFormScore: row.avg_form_score, isStreakContinuation: false }) - forForm;
   const forStreak = isContinuation && !hasEarlierToday ? XP_REWARDS.streak_day : 0;
   return {
     workoutId: row.id,
@@ -62,7 +64,7 @@ export async function workoutSummary(deps: SummaryDeps, userId: string, workoutI
     // The weight the save worked the calories out at, never today's: a weigh-in since would make the line false.
     weightKg: row.kcal_weight_grams === null ? null : row.kcal_weight_grams / 1000,
     effort: row.effort,
-    xp: { earned: forWorkout + forStreak + forBadges, forWorkout, forStreak, forBadges, view: me.xp },
+    xp: { earned: forWorkout + forForm + forStreak + forBadges, forWorkout, forForm, forStreak, forBadges, view: me.xp },
     streak: { days: me.streak.current, today: me.streak.lastActivityDate === today },
     records: recordValues(w),
     food: {

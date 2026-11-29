@@ -7,6 +7,8 @@ import { ExerciseThumb } from "../library/ExerciseImage";
 import { useNamed } from "../library/useLibrary";
 import { Led } from "../library/Records";
 import { setsHeading, type ExerciseBlock, type RecordRow } from "./afterWords";
+import { cameraFileOf } from "../../camera/cameraExercises";
+import { mistakeFrom, type FormBoxWords, type MistakeOf } from "./formWords";
 
 // The pieces a workout's last screen (64a-iii) and a workout's page in History (64a-v) both draw, so the two show one
 // workout the same way: the wall timer's tiles, the new records and every set, exercise by exercise.
@@ -73,6 +75,50 @@ export function RecordsBox({ rows }: { rows: readonly RecordRow[] }) {
   );
 }
 
+/** A mistake named as the app's camera files name it, on the screen after a workout and in History alike. */
+export const appMistake: MistakeOf = (exercise, mistake) => mistakeFrom(cameraFileOf(exercise), mistake);
+
+/** The workout's form score (64b-ii-b, Kd's drawing of 2026-11-29): its lit number and grade, the exercises and sets the
+ *  camera judged, and what it saw. Drawn only for a workout the camera judged. */
+export function FormBox({ form }: { form: FormBoxWords }) {
+  return (
+    <View testID="form-box" style={styles.box}>
+      <Txt kind="eyebrow">Form score</Txt>
+      <View style={styles.row} accessible accessibilityLabel={`Form score ${String(form.score)}, ${form.grade}${form.line === null ? "" : `, ${form.line}`}`}>
+        <Led text={String(form.score)} colour="ledGreen" height={36} />
+        <View style={styles.grow}>
+          <Txt kind="strong">{form.grade}</Txt>
+          {form.line === null ? null : <Txt kind="small">{form.line}</Txt>}
+        </View>
+      </View>
+      {form.feedback === null ? null : (
+        <View style={styles.feedback}>
+          {form.feedback.kind === "none" ? (
+            <Txt kind="body">{form.feedback.words}</Txt>
+          ) : (
+            <>
+              <Txt kind="eyebrow" colour="textSoft">
+                Feedback
+              </Txt>
+              {form.feedback.rows.map((m) => (
+                <View key={m.key} style={styles.mistake} accessible accessibilityLabel={`${m.name}, ${m.reps}${m.line === null ? "" : `. ${m.line}`}`}>
+                  <View style={styles.grow}>
+                    <Txt kind="strong">{m.name}</Txt>
+                    {m.line === null ? null : <Txt kind="small">{m.line}</Txt>}
+                  </View>
+                  <Txt kind="body" style={styles.digits}>
+                    {m.reps}
+                  </Txt>
+                </View>
+              ))}
+            </>
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
+
 /** "3 exercises · 9 sets", then every set, exercise by exercise, a gold PR on the set that made a record. */
 export function SetBlocks({ blocks }: { blocks: readonly ExerciseBlock[] }) {
   // Each exercise's own picture (62a), from the Library kept on the phone.
@@ -90,7 +136,7 @@ export function SetBlocks({ blocks }: { blocks: readonly ExerciseBlock[] }) {
             </View>
           </View>
           {b.sets.map((s) => (
-            <View key={s.key} style={styles.setRow} accessible accessibilityLabel={`Set ${s.n}, ${s.done} ${s.of} ${s.weight}${s.pr ? ", a new record" : ""}`}>
+            <View key={s.key} style={styles.setRow} accessible accessibilityLabel={`Set ${s.n}, ${s.done} ${s.of} ${s.weight}${s.form === "" ? "" : `, form score ${s.form}`}${s.pr ? ", a new record" : ""}`}>
               <View style={styles.setNumber}>
                 <Txt kind="tiny" colour="text">
                   {s.n}
@@ -104,6 +150,14 @@ export function SetBlocks({ blocks }: { blocks: readonly ExerciseBlock[] }) {
                 <Txt kind="body" colour="text" style={styles.digits}>
                   {s.weight}
                 </Txt>
+              )}
+              {s.form === "" ? null : (
+                <View style={styles.setForm}>
+                  <Txt kind="small">Form</Txt>
+                  <Txt kind="strong" colour="ledGreen" style={styles.digits}>
+                    {s.form}
+                  </Txt>
+                </View>
               )}
               {s.pr ? (
                 <View style={styles.prTag}>
@@ -138,5 +192,8 @@ const styles = StyleSheet.create({
   thumb: { width: 48, height: 48, borderRadius: 12, backgroundColor: colours.box },
   setRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 40, paddingVertical: 6, borderTopWidth: 1, borderTopColor: colours.line },
   setNumber: { width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: colours.fill },
+  setForm: { flexDirection: "row", alignItems: "baseline", gap: 6 },
+  feedback: { gap: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: colours.line },
+  mistake: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   prTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: sizes.round, backgroundColor: colours.gold },
 });

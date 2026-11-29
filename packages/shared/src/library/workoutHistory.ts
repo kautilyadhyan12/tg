@@ -3,6 +3,7 @@
 // the sets when they are read and never stored. Every answer is the person's own.
 import { z } from "zod";
 import { exerciseIdSchema } from "./exerciseFile.js";
+import { mistakeIdSchema, WORKOUT_SAVE_LIMITS } from "./workoutSave.js";
 
 const dayIsReal = (s: string): boolean => {
   const d = new Date(`${s}T00:00:00Z`);
@@ -83,6 +84,18 @@ export type HistoryDay = z.infer<typeof historyDayOutSchema>;
 export const RECORD_KINDS = ["heaviest", "most_reps", "best_estimated_1rm", "longest_hold", "most_lifted"] as const;
 export type RecordKind = (typeof RECORD_KINDS)[number];
 
+/** What the camera saw of a set's form (job 64b-ii-b): the reps it scored and, for each of its exercise's mistakes seen
+ *  made, in how many reps, the mistake named by its camera file's id word. */
+export const historyFormCheckSchema = z
+  .object({
+    repsJudged: z.number().int().min(1).max(WORKOUT_SAVE_LIMITS.repsMost),
+    mistakes: z
+      .record(mistakeIdSchema, z.number().int().min(1).max(WORKOUT_SAVE_LIMITS.repsMost))
+      .refine((m) => Object.keys(m).length <= WORKOUT_SAVE_LIMITS.faultsMost, { message: "more mistakes than a set keeps" }),
+  })
+  .strict();
+export type HistoryFormCheck = z.infer<typeof historyFormCheckSchema>;
+
 export const historySetSchema = z.object({
   position: z.number().int(),
   exercise: z.string(),
@@ -103,6 +116,10 @@ export const historySetSchema = z.object({
   /** The camera's form score for the set, 0 to 100 (job 64b-i); null for a set the camera did not judge: counted by hand
    *  or by timer, or by the camera for an exercise with no camera file, or with no rep it could judge. */
   formScore: z.number().int().min(0).max(100).nullable(),
+  /** What the camera saw of the set's form (job 64b-ii-b); null for any set saved before this app kept it (the old web's
+   *  camera sets keep the old engine's own names) and for one the camera did not judge: the phone then says nothing of
+   *  mistakes, never that there were none. */
+  formCheck: historyFormCheckSchema.nullable(),
 });
 export type HistorySet = z.infer<typeof historySetSchema>;
 

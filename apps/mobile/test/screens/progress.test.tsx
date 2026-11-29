@@ -105,7 +105,7 @@ const pastWorkout = (workoutId: string, name: string | null, back: number) => {
   const at = new Date();
   at.setDate(at.getDate() - back);
   at.setHours(7, 5, 0, 0);
-  const set = (position: number, exercise: string, exerciseName: string, measuredIn: "reps" | "time", target: number, done: number, weightGrams: number | null) => ({ position, exercise, exerciseName, measuredIn, target, done, weightGrams, restSeconds: 60, durationMs: 40_000, counted: "hand", formScore: null });
+  const set = (position: number, exercise: string, exerciseName: string, measuredIn: "reps" | "time", target: number, done: number, weightGrams: number | null) => ({ position, exercise, exerciseName, measuredIn, target, done, weightGrams, restSeconds: 60, durationMs: 40_000, counted: "hand", formScore: null, formCheck: null });
   return {
     workoutId, name, startedAt: at.toISOString(), endedAt: null, timeZone: "Asia/Kolkata", startedFrom: "none", effort: 3, heartAvg: null, heartMax: null,
     durationMs: (42 * 60 + 10) * 1000, kcalPoint: 238, kcalCalcVersion: 4, kcalWeightKg: 82, platform: "android", formScore: null,
@@ -364,6 +364,58 @@ describe("Me → Progress", () => {
     expect(screen.getAllByText("Leg day")).toHaveLength(1);
     expect(screen.getAllByText("Push day")).toHaveLength(2);
     expect(screen.getByText("2 exercises · 4 sets")).toBeTruthy();
+  });
+
+  // 64b-ii-b, Kd's drawing of 2026-11-29: the box the screen after the workout showed, from what the server kept. The worst
+  // thing first: a workout the camera did not judge has none, and an old web workout of the camera says nothing of mistakes.
+  it("Calendar: a workout counted by hand has no form score; one the camera judged shows its score, grade and mistakes, and each set's score", async () => {
+    const LEGS_ON_CAMERA = (): Reply => {
+      const base = pastWorkout(LEGS, "Leg day", 0);
+      const squat = (position: number, formScore: number, mistakes: Record<string, number>) => ({
+        position, exercise: "squat", exerciseName: "Squat", measuredIn: "reps", target: 12, done: 12, weightGrams: null, restSeconds: 60, durationMs: 40_000,
+        counted: "camera", formScore, formCheck: { repsJudged: 12, mistakes },
+      });
+      return { status: 200, body: { ...base, formScore: 88, newRecords: [], sets: [squat(0, 91, { lean_forward: 2 }), squat(1, 88, { lean_forward: 3, knees_cave_in: 1 }), squat(2, 85, { knees_cave_in: 1 })] } };
+    };
+    const server = progressServer(
+      {},
+      {},
+      (day) => dayOf(day, [listed(LEGS, 0, 6, 30, "Leg day"), listed(PUSH, 0, 7, 42, "Push day", ["barbell_curl", "plank"])]),
+      (id) => (id === LEGS ? LEGS_ON_CAMERA() : { status: 200, body: pastWorkout(PUSH, "Push day", 0) }),
+    );
+    await openProgress(server.ask);
+    await openTab("Calendar");
+    await fireEvent.press(await screen.findByRole("button", { name: /, today, 1 workout$/ }));
+    const closes = await screen.findAllByRole("button", { name: "Close" });
+    await fireEvent.press(await screen.findByRole("button", { name: /^Push day, / }));
+    expect(await screen.findByText("2 exercises · 4 sets")).toBeTruthy();
+    expect(screen.queryByTestId("form-box")).toBeNull();
+    expect(screen.queryByText(/Form score|Grade|Feedback/)).toBeNull();
+    await fireEvent.press(pageClose(closes));
+    await fireEvent.press(await screen.findByRole("button", { name: /^Leg day, / }));
+    const box = within(await screen.findByTestId("form-box"));
+    expect(box.getByLabelText("Form score 88, Grade A · Great, Squat · 3 sets with the camera")).toBeTruthy();
+    expect(box.getByLabelText("Leaning too far forward, 5 reps. Keep your chest up.")).toBeTruthy();
+    expect(box.getByLabelText("Knees caving inward, 2 reps. Keep your knees in line with your toes.")).toBeTruthy();
+    expect(screen.getByText("3 sets · Form score 88")).toBeTruthy();
+    expect(screen.getByLabelText("Set 1, 12 reps  , form score 91")).toBeTruthy();
+    expect(screen.getByLabelText("Set 3, 12 reps  , form score 85")).toBeTruthy();
+  });
+
+  it("Calendar: an old web workout of the camera shows its score and grade, and nothing of mistakes", async () => {
+    const OLD = (): Reply => {
+      const base = pastWorkout(LEGS, "Leg day", 0);
+      const old = { position: 0, exercise: "squat", exerciseName: "Squat", measuredIn: "reps", target: null, done: 10, weightGrams: null, restSeconds: null, durationMs: 40_000, counted: "camera", formScore: 76, formCheck: null };
+      return { status: 200, body: { ...base, platform: "web", formScore: 76, newRecords: [], sets: [old] } };
+    };
+    const server = progressServer({}, {}, (day) => dayOf(day, [listed(LEGS, 0, 6, 30, "Leg day")]), () => OLD());
+    await openProgress(server.ask);
+    await openTab("Calendar");
+    await fireEvent.press(await screen.findByRole("button", { name: /, today, 1 workout$/ }));
+    await fireEvent.press(await screen.findByRole("button", { name: /^Leg day, / }));
+    const box = within(await screen.findByTestId("form-box"));
+    expect(box.getByLabelText("Form score 76, Grade B · Good, Squat · 1 set with the camera")).toBeTruthy();
+    expect(box.queryByText(/Feedback|No form mistakes/)).toBeNull();
   });
 
   it("Calendar: a workout the server no longer has says so, and one that cannot load offers Try again", async () => {
