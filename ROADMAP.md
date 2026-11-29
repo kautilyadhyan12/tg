@@ -513,7 +513,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - V8. [x] **Classes and personal training** · merged 2026-11-29 · PR #676
    - V9a. [x] **Updates and Events** · merged 2026-11-29 · PR #680
    - V9b. [x] **Challenges and the Leaderboard** · merged 2026-11-29 · PR #682
-   - V10. [ ] **Reports** (web folder 2): the side list, the figures, Download payments (`Reports*`).
+   - V10. [x] **Reports** · merged 2026-11-29 · PR #684
    - V11. [ ] **Settings** (web folder 2): the side list with each section's state, the ten sections (`Settings*`).
    - **The third look (Kd, 2026-11-18; `rulings/2026-11-18-console-look-3.md`; spec Part 3 §17.11; the boards in `docs/design/console-v3`, whose README names each board's job).** It replaces the second look's layout and colours: one family with the member app, laid out like a CRM, flat colour, standard words, for every fitness business; nothing is taken away. These five jobs come before V2a, in this order, one terminal each; V2a to V11 above then build each page in the third look, from its `console-v3` board where it has one, and change that page's words to the word list.
    - V1-c. [x] **The third look's blocks and the bar across the top** · merged 2026-11-18 · PR #580
