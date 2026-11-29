@@ -3576,6 +3576,9 @@ button.c-ov-money-who {
 @media (max-width: 359px) {
   .c-com .c-utabs { flex-wrap: wrap; border-radius: 18px; }
 }
+/* What members see of a person, in its narrow column on the Leaderboard: a long tag goes onto two lines rather than
+   under the arrow beside it. */
+.c-board-grid .c-tag { white-space: normal; max-width: 100%; }
 /* Column names on the Leaderboard are words a person reads: 14 px, as every other word (V9b). */
 .c-com .c-th { font-size: 14px; line-height: 20px; }
 /* The question before moving people between teams, in that bar: never more than half the window; its names

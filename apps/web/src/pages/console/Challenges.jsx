@@ -675,7 +675,7 @@ function ChallengeBoard({ gymId, challenge, timezone, words, canType, canTeam, b
             return (
               <li
                 key={row.userId}
-                className={`flex items-center gap-x-3 gap-y-2 px-3 md:px-4 py-2.5 min-h-11 ${canTeam ? 'flex-wrap md:flex-nowrap' : canType ? 'flex-wrap sm:flex-nowrap' : ''}`}
+                className={`flex items-center gap-x-3 gap-y-2 px-3 md:px-4 py-2.5 min-h-11 ${canTeam ? 'flex-wrap lg:flex-nowrap' : 'flex-wrap sm:flex-nowrap'}`}
                 style={{ borderTop: i > 0 ? '1px solid var(--line)' : undefined, opacity: row.hidden !== null ? 0.72 : 1 }}
                 data-testid="challenge-row"
               >
@@ -683,7 +683,11 @@ function ChallengeBoard({ gymId, challenge, timezone, words, canType, canTeam, b
                 <span className="flex flex-col md:flex-row md:items-center gap-x-3 gap-y-0.5 min-w-0 flex-grow">
                   <span className="c-s14 c-w6 c-t1 c-ell">{nameOf(row)}</span>
                   {note !== null ? <span className="c-tag c-tag-plain self-start md:self-auto">{note}</span> : null}
-                  {teamed && !canTeam ? <span className={`c-tag self-start md:self-auto ${row.teamId === null ? 'c-tag-plain' : 'c-tag-good'}`}>{teamName(challenge, row.teamId)}</span> : null}
+                  {teamed && !canTeam ? (
+                    <span className={`c-tag self-start md:self-auto max-w-full ${row.teamId === null ? 'c-tag-plain' : 'c-tag-good'}`} style={{ whiteSpace: 'normal' }}>
+                      {teamName(challenge, row.teamId)}
+                    </span>
+                  ) : null}
                 </span>
                 {canTeam ? (
                   <select
@@ -694,7 +698,7 @@ function ChallengeBoard({ gymId, challenge, timezone, words, canType, canTeam, b
                     }}
                     aria-label={`${nameOf(row)}: team`}
                     disabled={saving || asking || moving !== null}
-                    className="c-sel order-last md:order-none basis-full md:basis-auto md:flex-shrink-0 md:max-w-[180px]"
+                    className="c-sel order-last lg:order-none basis-full lg:basis-auto lg:flex-shrink-0 lg:max-w-[180px]"
                   >
                     <option value="">No team</option>
                     {(challenge.teamList ?? []).map((team) => (
