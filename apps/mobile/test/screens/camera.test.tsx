@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import type { MovementFrame } from "@app/shared";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { AppState, Linking, processColor } from "react-native";
+import { AppState, Linking, processColor, type AppStateStatus } from "react-native";
 import { decodeBodyPoints } from "../../../../packages/movement/scripts/bodyPoints";
 import { App } from "../../src/App";
 import { STILL_WORDS } from "../../src/camera/liveSet";
@@ -267,8 +267,8 @@ describe("I stand my phone up, step back, do my squats, and the phone counts the
     await fireEvent.press(screen.getByRole("button", { name: "Set done · 4 reps" }));
     const done = await screen.findByTestId("camera-done");
     expect(within(done).getByText("4 reps")).toBeTruthy();
-    // The squat's form is judged on each rep the camera counted (52b-ii): its score is said.
-    expect(within(done).getByText(/^Form score \d+$/)).toBeTruthy();
+    // A rep put right by hand: the count is no longer the camera's alone, so no form score beside it (the engine hunt's A2).
+    expect(within(done).queryByText(/^Form score/)).toBeNull();
     await fireEvent.press(within(done).getByRole("button", { name: "Done" }));
     await waitFor(() => { expect(screen.queryByTestId("camera-done")).toBeNull(); });
     expect(screen.getByRole("button", { name: "Try the camera" })).toBeTruthy();
@@ -291,8 +291,33 @@ describe("I stand my phone up, step back, do my squats, and the phone counts the
     expect(screen.queryByTestId("camera-line")).toBeNull();
     await fireEvent.press(screen.getByTestId("camera-tap"));
     await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
-    await screen.findByTestId("camera-done");
+    const done = await screen.findByTestId("camera-done");
     expect(sounds.spoken[sounds.spoken.length - 1]).toEqual({ id: "set_complete", index: 0 });
+    // Every rep the camera's own: the squat's form is judged on each (52b-ii), and its score is said.
+    expect(within(done).getByText(/^Form score \d+$/)).toBeTruthy();
+  });
+
+  it("the camera counts 3, then I count this set myself up to my target: Set done shows no form score (the engine hunt's A2)", async () => {
+    await openTry();
+    await turnOn();
+    await play(SQUATS);
+    expect(countSays()).toBe("03 / 10");
+    await fireEvent.press(screen.getByTestId("camera-tap"));
+    await fireEvent.press(screen.getByRole("button", { name: "Count this set myself" }));
+    for (let n = 0; n < 7; n++) await fireEvent.press(within(screen.getByTestId("camera-box")).getByRole("button", { name: "One rep more" }));
+    const done = await screen.findByTestId("camera-done");
+    expect(within(done).getByText("10 reps")).toBeTruthy();
+    expect(within(done).queryByText(/^Form score/)).toBeNull();
+  });
+
+  it("Reset set: the coach falls silent at once, nothing of the set thrown away said after it (the engine hunt's A4)", async () => {
+    await openTry();
+    await turnOn();
+    await play(SQUATS.slice(0, 40));
+    await fireEvent.press(screen.getByTestId("camera-tap"));
+    const from = sounds.hushed;
+    await fireEvent.press(within(screen.getByTestId("camera-box")).getByRole("button", { name: "Reset set" }));
+    expect(sounds.hushed - from).toBe(1);
   });
 
   it("I pick up the phone after my first squat: the screen and the coach say \"Keep the phone still.\", once; I put it back and the line goes (53c)", async () => {
@@ -483,6 +508,57 @@ describe("when the camera cannot count the set", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Open settings" }));
     expect(settings).toHaveBeenCalled();
     expect(screen.queryByTestId("pose-camera")).toBeNull();
+  });
+
+  it("the camera turned off, then allowed in the phone's settings: back in the app, the page says so with no restart; picked again, the camera comes on (the engine hunt's A3)", async () => {
+    camera.permission = { granted: false, canAskAgain: false, status: "denied", expires: "never" };
+    camera.afterAsk = camera.permission;
+    const heard: ((state: AppStateStatus) => void)[] = [];
+    // The test setup's own stand-in, put back after: a restore would leave it with no answer for the tests after this one.
+    const spy = jest.spyOn(AppState, "addEventListener");
+    const setup = spy.getMockImplementation();
+    spy.mockImplementation((_type, handler) => {
+      heard.push(handler);
+      return { remove: () => undefined };
+    });
+    try {
+      await openTry();
+      expect(await screen.findByText("Camera access is off")).toBeTruthy();
+      // Allowed in the phone's settings (asked again, the phone then says yes), and back in the app.
+      camera.permission = GRANTED;
+      camera.afterAsk = GRANTED;
+      await act(async () => {
+        for (const h of heard) h("active");
+        await Promise.resolve();
+      });
+      await waitFor(() => { expect(screen.queryByText("Camera access is off")).toBeNull(); });
+      expect(screen.getByRole("button", { name: "Turn on the camera" })).toBeTruthy();
+      await fireEvent.press(screen.getByRole("button", { name: "Turn on the camera" }));
+      expect(await screen.findByTestId("pose-camera")).toBeTruthy();
+    } finally {
+      if (setup === undefined) spy.mockRestore();
+      else spy.mockImplementation(setup);
+    }
+  });
+
+  it("allowed in the phone's settings while the first screen was closed: picked again, the camera comes on with no restart", async () => {
+    // Told once already, then the camera taken away in the phone's settings.
+    await openTry();
+    await turnOn();
+    await fireEvent.press(screen.getByTestId("camera-tap"));
+    await fireEvent.press(screen.getByRole("button", { name: "End" }));
+    await waitFor(() => { expect(screen.queryByTestId("camera-screen")).toBeNull(); });
+    camera.permission = { granted: false, canAskAgain: false, status: "denied", expires: "never" };
+    await fireEvent.press(await screen.findByRole("button", { name: "Try the camera" }));
+    await fireEvent.press(await screen.findByText("Squat"));
+    expect(await screen.findByText("Camera access is off")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Back" }));
+    // Allowed again in the settings: the next pick reads it.
+    camera.permission = GRANTED;
+    await fireEvent.press(await screen.findByRole("button", { name: "Try the camera" }));
+    await fireEvent.press(await screen.findByText("Squat"));
+    expect(await screen.findByTestId("pose-camera")).toBeTruthy();
+    expect(screen.queryByText(FIRST_TITLE)).toBeNull();
   });
 
   it("Count myself on the first screen goes back, the camera never asked for", async () => {
@@ -844,5 +920,49 @@ describe("Follow along (53b-ii): the gym is busy, so I tap the clip, follow it o
     await turnOn();
     expect(screen.queryByRole("button", { name: FOLLOW_WORDS })).toBeNull();
     expect(screen.queryByText(FOLLOW_LINE)).toBeNull();
+  });
+});
+
+describe("I pause, walk to the phone and back, and the camera tells me it has me again (53d; round one's L1)", () => {
+  /** Her three squats, then no answer for 10 s (a Pause), 3 s of answers with nobody (she walks back), then her own last
+   *  standing picture for 4 s: the camera has her again. */
+  const pauseAndBack = (): PoseEvent[] => {
+    const last = SQUATS[SQUATS.length - 1];
+    const step = (SQUATS[1]?.t ?? 0) - (SQUATS[0]?.t ?? 0);
+    if (last === undefined || step <= 0) throw new Error("no set");
+    const from = last.t + 10_000;
+    const nobody = Array.from({ length: Math.round(3000 / step) }, (_, k): PoseEvent => ({ ...last, t: from + k * step, people: [] }));
+    const back = Array.from({ length: Math.round(4000 / step) }, (_, k): PoseEvent => ({ ...last, t: from + 3000 + k * step }));
+    return [...nobody, ...back];
+  };
+  /** The person's own Sound choice is kept on the phone: a test before may have left it either way. */
+  const soundIs = async (on: boolean) => {
+    await fireEvent.press(screen.getByTestId("camera-tap"));
+    const other = screen.queryByRole("button", { name: on ? "Sound off" : "Sound on" });
+    if (other !== null) await fireEvent.press(other);
+    expect(screen.getByRole("button", { name: on ? "Sound on" : "Sound off" })).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("camera-box-close"));
+  };
+
+  it("with Sound on: one short \"go\", when she stands back where she started", async () => {
+    await openTry();
+    await turnOn();
+    await soundIs(true);
+    await play(SQUATS);
+    expect(countSays()).toBe("03 / 10");
+    sounds.played.length = 0;
+    await play(pauseAndBack());
+    expect(sounds.played.filter((s) => s === "go")).toEqual(["go"]);
+    expect(screen.queryByText("The camera can't see you.")).toBeNull();
+  });
+
+  it("with Sound off: no \"go\"", async () => {
+    await openTry();
+    await turnOn();
+    await soundIs(false);
+    await play(SQUATS);
+    expect(countSays()).toBe("03 / 10");
+    await play(pauseAndBack());
+    expect(sounds.played).toEqual([]);
   });
 });

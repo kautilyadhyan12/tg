@@ -601,3 +601,82 @@ describe("the lock itself", () => {
     expect(lock.confirmed).toBe(false);
   });
 });
+
+// The engine hunt's A1 (2026-11-29): back from the phone after a Pause, the member stands in their place about 3 s before the
+// lock takes them again (Kd's ruled price, `rulings/2026-11-25-52d-i.md`). The lock now says so (`waiting`), so that the
+// screen can tell them to stand still; who it takes does not change.
+describe("somebody standing in the person's place, not yet taken (waiting)", () => {
+  const frame = (t: number, people: readonly SeenPerson[], aspect = 1): MovementFrame => ({ t, aspect, down: [0, 1, 0], people: [...people] });
+  const body = videoOf("sumo_squat_2a").frames.find((f) => f.people.length > 0)?.people[0];
+  if (body === undefined) throw new Error("no body");
+  const aspect = videoOf("sumo_squat_2a").frames[0]?.aspect ?? 1;
+  const own = middleOf([frame(0, [body], aspect)]);
+  const at = (dx: number, scale = 1): SeenPerson => placed([frame(0, [body], aspect)], aspect, [own.middle[0] + dx * own.size, own.middle[1]], scale * own.size)[0]?.people[0] ?? body;
+  /** A set that has counted at the person's place, then a Pause of 10 s with no picture. */
+  const counted = (): OnePerson => {
+    const lock = new OnePerson();
+    for (let t = 0; t <= 1000; t += 33) expect(lock.next(frame(t, [at(0)], aspect)).waiting).toBe(false);
+    expect(lock.confirm()).toBe(true);
+    return lock;
+  };
+  const RESUMED = 11_000;
+
+  it("the member walking back: their own standing picture from twice their size to their own over 3 s, then standing; waiting from the picture they come inside the place until the one they are given, never before or after", () => {
+    const lock = counted();
+    const place = lock.place;
+    if (place === null) throw new Error("no place");
+    const out = Array.from({ length: Math.round(7000 / 33) }, (_, n) => {
+      const k = Math.max(1, 2 - (n * 33) / 3000);
+      const seen = at(0, k);
+      const look = lookAt(seen, aspect, RESUMED + n * 33);
+      if (look === null) throw new Error("no look");
+      return { ...lock.next(frame(RESUMED + n * 33, [seen], aspect)), inside: fromPlace(look, place).size <= PERSON_LIMITS.sizeRoom };
+    });
+    const inside = out.findIndex((o) => o.inside);
+    const given = out.findIndex((o) => o.status === "person");
+    expect(inside).toBeGreaterThan(0);
+    expect(given).toBeGreaterThan(inside);
+    expect(out.slice(0, inside).every((o) => o.status === "other" && !o.waiting)).toBe(true);
+    expect(out.slice(inside, given).every((o) => o.status === "other" && o.waiting)).toBe(true);
+    expect(out.slice(given).every((o) => o.status === "person" && !o.waiting)).toBe(true);
+    // The lock itself is as it was: taken after its 3 s in the place.
+    expect((out[given]?.t ?? 0) - (out[inside]?.t ?? 0)).toBeGreaterThanOrEqual(PERSON_LIMITS.takeOver);
+    expect((out[given]?.t ?? 0) - (out[inside]?.t ?? 0)).toBeLessThan(PERSON_LIMITS.takeOver + 34);
+  });
+
+  it("a stranger standing 1.2 m beside the place, the member gone: never waiting, never taken", () => {
+    const lock = counted();
+    const out = Array.from({ length: Math.round(6000 / 33) }, (_, n) => lock.next(frame(RESUMED + n * 33, [at(1.2)], aspect)));
+    expect(out.every((o) => o.status === "other" && !o.waiting)).toBe(true);
+  });
+
+  /** The member seen walking back, from twice their size to 1.2 times it over 1.5 s: inside the place at the end. The last
+   *  picture's time. */
+  const walkIn = (lock: OnePerson): number => {
+    const n = Math.round(1500 / 33);
+    for (let i = 0; i <= n; i++) lock.next(frame(RESUMED + i * 33, [at(0, 2 - (0.8 * i) / n)], aspect));
+    return RESUMED + n * 33;
+  };
+
+  it("a held body that stood in the place and was then lost to the model: not waiting while only a body outside the place is seen", () => {
+    const lock = counted();
+    const t = walkIn(lock);
+    expect(lock.next(frame(t + 33, [at(0, 1.2)], aspect))).toMatchObject({ status: "other", waiting: true });
+    // The body in the place no longer found; another, outside it, is.
+    expect(lock.next(frame(t + 66, [at(1.2)], aspect))).toMatchObject({ status: "other", waiting: false });
+    expect(lock.next(frame(t + 99, [], aspect))).toMatchObject({ status: "nobody", waiting: false });
+  });
+
+  it("a picture repeating the time keeps what the one before said", () => {
+    const lock = counted();
+    const t = walkIn(lock);
+    expect(lock.next(frame(t + 33, [at(0, 1.2)], aspect)).waiting).toBe(true);
+    expect(lock.next(frame(t + 33, [at(0, 1.2)], aspect))).toMatchObject({ waiting: true, fresh: false });
+  });
+
+  it("before the set has counted, a body withheld at the person's place is never waiting", () => {
+    const lock = new OnePerson();
+    for (let t = 0; t <= 990; t += 33) lock.next(frame(t, [at(0)], aspect));
+    for (let t = 1023; t <= 4500; t += 33) expect(lock.next(frame(t, [at(2, 0.5)], aspect)).waiting).toBe(false);
+  });
+});
