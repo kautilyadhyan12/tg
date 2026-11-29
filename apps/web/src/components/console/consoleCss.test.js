@@ -178,6 +178,14 @@ describe('big enough for a thumb (rule 8)', () => {
   });
 });
 
+describe("Payments' lists never stretch the page (V11-b)", () => {
+  it.each(['.c-setpay-list', '.c-setpay-locs'])('%s is never taller than the window and scrolls in its own box', (sel) => {
+    const d = declarations(sel);
+    expect(d['max-height']).toMatch(/^min\(\d+px, \d+vh\)$/);
+    expect(d['overflow-y']).toBe('auto');
+  });
+});
+
 describe('the Review needed dot (5b-v-d-iv)', () => {
   it("is drawn in the looks' named amber, the menu's own on the menu, and keeps still", () => {
     expect(declarations('.c-glow-dot').color).toBe('var(--warn)');
@@ -496,6 +504,9 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     './GymDetailsPanel.jsx',
     './OpeningHoursPanel.jsx',
     './MemberContactPanel.jsx',
+    // V11-b: Payments and its Square Terminals.
+    './PaymentsPanel.jsx',
+    './SquareTerminals.jsx',
   ];
   // V3a-ii: a member's page opened from Invite to app dims the box in the middle under it too.
   it("a cover drawn after a box in the middle is over that box, and a panel after it is over the cover", () => {

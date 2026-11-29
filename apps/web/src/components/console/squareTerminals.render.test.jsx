@@ -47,7 +47,6 @@ function openPanel(data) {
       <PaymentsPanel org={ORG} readOnly={false} countryTo={null} openSquare={assign} />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: /^payments/i }));
 }
 
 /** The Terminals part alone, holding the box's answer as the box does, asking every 5 ms. */
@@ -72,6 +71,94 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+// V11-b's worst thing: a Terminal taken out without its question, or the wrong one, and the gym's
+// card payments at the desk stop.
+describe('the worst thing: Remove takes out only the Terminal pressed, and only after its question', () => {
+  const SECOND = { ...TERMINAL, id: '44444444-4444-4444-8444-444444444444', serial: 'R5WNWB5BKNG9S' };
+
+  it('Escape, pressing outside and Cancel take out nothing; Remove in the question takes out the one pressed', async () => {
+    render(<Holder start={payments(none({ list: [TERMINAL, SECOND] }))} />);
+    const second = () => screen.getAllByRole('button', { name: 'Remove' })[1];
+    fireEvent.click(second());
+    expect(screen.getByRole('dialog', { name: 'Remove this Terminal?' })).toBeTruthy();
+    expect(orgService.removeSquareTerminal).not.toHaveBeenCalled();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: 'Remove this Terminal?' })).toBeNull());
+    fireEvent.click(second());
+    fireEvent.click(screen.getByTestId('box-outside'));
+    expect(screen.queryByRole('dialog', { name: 'Remove this Terminal?' })).toBeNull();
+    fireEvent.click(second());
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Remove this Terminal?' })).getByRole('button', { name: 'Cancel' }));
+    expect(orgService.removeSquareTerminal).not.toHaveBeenCalled();
+
+    orgService.removeSquareTerminal.mockResolvedValue({ data: { payments: payments(none({ list: [TERMINAL] })) } });
+    fireEvent.click(second());
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Remove this Terminal?' })).getByRole('button', { name: 'Remove' }));
+    expect(await screen.findByText('Terminal removed.')).toBeTruthy();
+    expect(orgService.removeSquareTerminal).toHaveBeenCalledTimes(1);
+    expect(orgService.removeSquareTerminal).toHaveBeenCalledWith(ORG.id, SECOND.id);
+    expect(screen.getByText('Serial R5WNWB5BKNG9R · Paired 21 Oct 2026')).toBeTruthy();
+  });
+
+  it('a refusal keeps the question open and says why there; nothing reads as removed', async () => {
+    render(<Holder start={payments(none({ list: [TERMINAL] }))} />);
+    orgService.removeSquareTerminal.mockRejectedValue({ response: { status: 503, data: { error: 'square_unavailable', message: "Square didn't answer." } } });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    const ask = screen.getByRole('dialog', { name: 'Remove this Terminal?' });
+    fireEvent.click(within(ask).getByRole('button', { name: 'Remove' }));
+    expect(await within(ask).findByText("Square didn't answer.")).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Remove this Terminal?' })).toBeTruthy();
+    expect(screen.queryByText('Terminal removed.')).toBeNull();
+  });
+
+  it('anybody but the owner has no Remove, no Pair and no question to open', async () => {
+    render(<Holder start={payments(none({ list: [TERMINAL, SECOND] }))} owner={false} />);
+    expect(screen.queryAllByRole('button')).toEqual([]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('inside Settings, a question waits while another section is shown', async () => {
+    const { SettingsSectionContext } = await import('./settingsSectionState');
+    const report = () => undefined;
+    const { rerender } = render(
+      <SettingsSectionContext.Provider value={{ id: 'payments', report, shown: true }}>
+        <Holder start={payments(none({ list: [TERMINAL] }))} />
+      </SettingsSectionContext.Provider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(screen.getByRole('dialog', { name: 'Remove this Terminal?' })).toBeTruthy();
+    rerender(
+      <SettingsSectionContext.Provider value={{ id: 'payments', report, shown: false }}>
+        <Holder start={payments(none({ list: [TERMINAL] }))} />
+      </SettingsSectionContext.Provider>,
+    );
+    expect(screen.queryByRole('dialog', { name: 'Remove this Terminal?' })).toBeNull();
+    // Back on Payments, the question nobody answered is still asked.
+    rerender(
+      <SettingsSectionContext.Provider value={{ id: 'payments', report, shown: true }}>
+        <Holder start={payments(none({ list: [TERMINAL] }))} />
+      </SettingsSectionContext.Provider>,
+    );
+    expect(screen.getByRole('dialog', { name: 'Remove this Terminal?' })).toBeTruthy();
+    expect(orgService.removeSquareTerminal).not.toHaveBeenCalled();
+  });
+
+  it("with a code waiting from before, a Remove is said by the list, once, never in the code's box (round one, Low 3)", async () => {
+    const pairing = { id: '55555555-5555-4555-8555-555555555555', pairBy: '2026-10-21T15:05:00.000Z' };
+    orgService.checkSquarePairing.mockResolvedValue({ data: { outcome: 'waiting', payments: payments(none({ list: [TERMINAL, SECOND], pairing })) } });
+    render(<Holder start={payments(none({ list: [TERMINAL, SECOND], pairing }))} />);
+    orgService.removeSquareTerminal.mockRejectedValueOnce({ response: { status: 503, data: { error: 'square_unavailable', message: "Square didn't answer." } } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[1]);
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Remove this Terminal?' })).getByRole('button', { name: 'Remove' }));
+    expect(await screen.findByText("Square didn't answer.")).toBeTruthy();
+    expect(screen.getAllByText("Square didn't answer.")).toHaveLength(1);
+    orgService.removeSquareTerminal.mockResolvedValue({ data: { payments: payments(none({ list: [TERMINAL], pairing })) } });
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Remove this Terminal?' })).getByRole('button', { name: 'Remove' }));
+    expect(await screen.findByText('Terminal removed.')).toBeTruthy();
+    expect(within(screen.getByRole('group', { name: 'Pair a Square Terminal' })).queryByText('Terminal removed.')).toBeNull();
+  });
+});
+
 describe('connected in the US, Canada or Australia', () => {
   it('the owner pairs a Terminal: the code and the steps, waiting, then the Terminal by its serial number', async () => {
     render(<Holder start={payments(none())} />);
@@ -89,7 +176,9 @@ describe('connected in the US, Canada or Australia', () => {
       .mockResolvedValueOnce({ data: { outcome: 'paired', payments: payments(none({ list: [TERMINAL] })) } });
     fireEvent.click(screen.getByRole('button', { name: 'Pair a Terminal' }));
 
-    const box = await screen.findByRole('group', { name: 'Pair a Square Terminal' });
+    // In the middle, over the page.
+    const box = await screen.findByRole('dialog', { name: 'Pair a Square Terminal' });
+    expect(box.getAttribute('aria-modal')).toBe('true');
     expect(within(box).getByText('AFZEFB')).toBeTruthy();
     expect(within(box).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       'If the Terminal is signed in, sign out first (Settings > Sign out).',
@@ -98,12 +187,11 @@ describe('connected in the US, Canada or Australia', () => {
     ]);
     expect(within(box).getByText(/^Expires at /)).toBeTruthy();
     expect(within(box).getByText('Waiting for the Terminal…')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Pair a Terminal' })).toBeNull();
 
     expect(await screen.findByText('Terminal paired.')).toBeTruthy();
     expect(orgService.checkSquarePairing).toHaveBeenCalledTimes(2);
     expect(orgService.checkSquarePairing).toHaveBeenCalledWith(ORG.id, PAIRING_ID);
-    expect(screen.queryByRole('group', { name: 'Pair a Square Terminal' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Pair a Square Terminal' })).toBeNull();
     expect(screen.queryByText('AFZEFB')).toBeNull();
     expect(screen.getByText('Square Terminal')).toBeTruthy();
     expect(screen.getByText('Serial R5WNWB5BKNG9R · Paired 21 Oct 2026')).toBeTruthy();
@@ -145,7 +233,7 @@ describe('connected in the US, Canada or Australia', () => {
     orgService.checkSquarePairing.mockRejectedValue({ response: { status: 409, data: { error: 'card_connection_refused', message: "Square didn't accept the connection to your Square account." } } });
     fireEvent.click(screen.getByRole('button', { name: 'Pair a Terminal' }));
     expect(await screen.findByText("Square didn't accept the connection to your Square account.")).toBeTruthy();
-    const box = screen.getByRole('group', { name: 'Pair a Square Terminal' });
+    const box = screen.getByRole('dialog', { name: 'Pair a Square Terminal' });
     expect(within(box).queryByText('Waiting for the Terminal…')).toBeNull();
     expect(within(box).getByRole('button', { name: 'Get a new code' })).toBeTruthy();
     const asked = orgService.checkSquarePairing.mock.calls.length;
@@ -171,14 +259,14 @@ describe('connected in the US, Canada or Australia', () => {
   it('Remove asks first, names what changes and what stays, and says it is done in the same place', async () => {
     render(<Holder start={payments(none({ list: [TERMINAL] }))} />);
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
-    const ask = screen.getByRole('group', { name: 'Remove this Terminal?' });
+    const ask = screen.getByRole('dialog', { name: 'Remove this Terminal?' });
     expect(within(ask).getByText('It will no longer be available to Iron House.')).toBeTruthy();
     expect(within(ask).getByText('It stays signed in to Square. To sign it out, go to Settings > Sign out on the Terminal.')).toBeTruthy();
     fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
     expect(orgService.removeSquareTerminal).not.toHaveBeenCalled();
     orgService.removeSquareTerminal.mockResolvedValue({ data: { payments: payments(none()) } });
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
-    fireEvent.click(within(screen.getByRole('group', { name: 'Remove this Terminal?' })).getByRole('button', { name: 'Remove' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Remove this Terminal?' })).getByRole('button', { name: 'Remove' }));
     expect(await screen.findByText('Terminal removed.')).toBeTruthy();
     expect(orgService.removeSquareTerminal).toHaveBeenCalledWith(ORG.id, TERMINAL.id);
     expect(screen.getByText('No Terminals paired yet.')).toBeTruthy();
@@ -189,7 +277,7 @@ describe('connected in the US, Canada or Australia', () => {
     orgService.pairSquareTerminal.mockRejectedValue({ response: { status: 409, data: { error: 'terminals_full', message: 'You can pair up to 20 Terminals. Remove one to pair another.' } } });
     fireEvent.click(screen.getByRole('button', { name: 'Pair a Terminal' }));
     expect(await screen.findByText('You can pair up to 20 Terminals. Remove one to pair another.')).toBeTruthy();
-    expect(screen.queryByRole('group', { name: 'Pair a Square Terminal' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Pair a Square Terminal' })).toBeNull();
     expect(screen.queryByText('Terminal paired.')).toBeNull();
   });
 
@@ -218,7 +306,7 @@ describe("Square's sandbox", () => {
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Remove', 'Pair a Terminal']);
     orgService.removeSquareTerminal.mockResolvedValue({ data: { payments: payments(none()) } });
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
-    const ask = screen.getByRole('group', { name: 'Remove this Terminal?' });
+    const ask = screen.getByRole('dialog', { name: 'Remove this Terminal?' });
     expect(within(ask).getByText("It's a simulated Terminal in Square's sandbox.")).toBeTruthy();
     fireEvent.click(within(ask).getByRole('button', { name: 'Remove' }));
     expect(await screen.findByText('Terminal removed.')).toBeTruthy();
