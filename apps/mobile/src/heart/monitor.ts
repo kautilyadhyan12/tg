@@ -8,8 +8,8 @@
 // never another strap near by with the same name; a reading the strap says has no skin under it, or that
 // no heart beats, is no reading (`heartReadingOf`); and a reading older than HEART_FRESH_MS is never shown
 // as now: the screen says No signal.
-import { useEffect, useReducer, useSyncExternalStore } from "react";
-import { PermissionsAndroid, Platform } from "react-native";
+import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
+import { AppState, PermissionsAndroid, Platform } from "react-native";
 import { File, Paths } from "expo-file-system";
 import {
   addressChanges,
@@ -391,13 +391,31 @@ export function useMonitor(): Monitor | null {
   return useSyncExternalStore(subscribeHeart, monitorNow);
 }
 
-/** While `active`: the saved monitor kept connected, read each second; the heart rate now, or null. */
+/** Whether the app is on screen: anything but known to be in the background. */
+function useAppInFront(): boolean {
+  const [inFront, setInFront] = useState(AppState.currentState !== "background");
+  useEffect(() => {
+    const heard = AppState.addEventListener("change", (next) => {
+      setInFront(next !== "background");
+    });
+    return () => {
+      heard.remove();
+    };
+  }, []);
+  return inFront;
+}
+
+/** While `active` and the app is on screen: the saved monitor kept connected, read each second; the heart rate now, or
+ *  null. In the background a page's hold is let go, so a page nobody looks at never calls the monitor (37v round one,
+ *  H1: a monitor given up on is tried each minute while watched); a run's and a workout's own holds are their recorder's
+ *  (`holdHeart`), kept with the screen off. */
 export function useHeartNow(active: boolean): { monitor: Monitor | null; bpm: number | null; bluetooth: BluetoothState } {
   const monitor = useMonitor();
+  const inFront = useAppInFront();
   useSyncExternalStore(subscribeHeart, heartChanges);
   const [, tick] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
-    if (!active || monitor === null) return;
+    if (!active || !inFront || monitor === null) return;
     const release = holdHeart();
     const every = setInterval(() => {
       pullHeart();
@@ -407,6 +425,6 @@ export function useHeartNow(active: boolean): { monitor: Monitor | null; bpm: nu
       clearInterval(every);
       release();
     };
-  }, [active, monitor]);
+  }, [active, inFront, monitor]);
   return { monitor, bpm: monitor === null ? null : heartNow(Date.now()), bluetooth: monitorBluetoothState() };
 }

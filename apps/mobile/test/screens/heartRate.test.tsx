@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { AppState, Linking } from "react-native";
+import { AppState, Linking, type AppStateStatus } from "react-native";
 import { heartSums, runSums, saveRunRequestSchema, type SaveRunRequest } from "@app/shared";
 import { App } from "../../src/App";
 import { HeartMonitorSheet } from "../../src/heart/HeartMonitor";
@@ -406,6 +406,46 @@ async function feed(fromS: number, seconds: number, bpm: ((s: number) => number)
   }));
   await act(() => takeLocations({ locations }));
 }
+
+describe("the worst thing (37v): a monitor called by a page nobody is looking at", () => {
+  it("the Running page lets go of the monitor while the app is in the background and watches it again on return; a run keeps its own (round one, H1)", async () => {
+    const heard: ((state: AppStateStatus) => void)[] = [];
+    jest.spyOn(AppState, "addEventListener").mockImplementation((_type, handler) => {
+      heard.push(handler);
+      return {
+        remove: () => {
+          const at = heard.indexOf(handler);
+          if (at >= 0) heard.splice(at, 1);
+        },
+      };
+    });
+    const turn = (state: AppStateStatus) =>
+      act(() => {
+        for (const handler of [...heard]) handler(state);
+      });
+    await loadMonitor(RAVI.id);
+    await saveMonitor({ id: MINE, name: "Polar H10 9EF6E824" });
+    await openRunning(runServer());
+    await waitFor(() => {
+      expect(strap.watched).toBe(MINE);
+    });
+    // Home, or the screen locked, on the Running page: nothing is called while nobody looks.
+    await turn("background");
+    await waitFor(() => {
+      expect(strap.watched).toBeNull();
+    });
+    await turn("active");
+    await waitFor(() => {
+      expect(strap.watched).toBe(MINE);
+    });
+    // A run is recorded with the screen off, its heart rate with it.
+    await startRunning();
+    await turn("background");
+    expect(strap.watched).toBe(MINE);
+    await turn("active");
+    expect(strap.watched).toBe(MINE);
+  });
+});
 
 describe("I connect my chest strap once, and my runs show my heart rate", () => {
   it("Connect on the Running page: the monitors near by, nearest first; mine tried, its heart rate seen, saved", async () => {

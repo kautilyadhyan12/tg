@@ -330,13 +330,23 @@ class HeartRateModule : Module() {
  *  37n: a monitor not paired and not heard since the app started is listened for first, and connected as it
  *  was heard: Android then knows what kind of address it has, which a strap with a random address needs (C4).
  *  Bluetooth switched on again connects it afresh (C1). Connected and sending nothing for QUIET_MS, it is
- *  let go and connected again, which asks it for its heart rate again (C3). */
+ *  let go and connected again, which asks it for its heart rate again (C3).
+ *
+ *  37v (the second running hunt): the quiet check starts at the connection itself, so a connection whose services
+ *  are never read, or whose asking never began, is let go too (D2). Given up on after NO_HEART_MOST connections
+ *  with no heart rate, it is connected again once each TRY_AGAIN_MS while it is watched, never left for the whole
+ *  run, and Bluetooth switched on again starts the count afresh: a watch that starts sending once its activity is
+ *  started is heard about a minute later (D1). A monitor that asked to be paired on a connection and was not (the
+ *  person pressed Cancel, or did not answer) is not called again until it is watched afresh or Bluetooth comes on
+ *  again, so its pairing box is never raised again and again (round one, H2). */
 @SuppressLint("MissingPermission")
 object Strap {
   /** At most this many readings wait to be taken: hours of them at one a second, then the oldest go. */
   private const val MOST_WAITING = 20_000
-  /** Connected and asked, with no reading for this long: let go and connected again. */
+  /** Connected with no reading for this long, asked or not: let go and connected again. */
   private const val QUIET_MS = 15_000L
+  /** Given up on (NO_HEART_MOST connections with no heart rate): connected again this often while it is watched. */
+  private const val TRY_AGAIN_MS = 60_000L
   /** Listening for the monitor is started again this often: Android turns a long scan down to almost nothing
    *  after 30 minutes. */
   private const val FIND_AGAIN_MS = 5 * 60_000L
@@ -349,22 +359,30 @@ object Strap {
   /** The monitor as Android last handed it over (paired, or heard): connecting again uses it. */
   private var device: BluetoothDevice? = null
   private var connected = false
-  /** Whether the monitor has been asked for its heart rate on this connection. */
-  private var asked = false
-  /** When the last reading came, on the uptime clock. */
+  /** When the last reading came, or the connection or the asking began, on the uptime clock. */
   private var heardAt = 0L
   /** Listening for the monitor before connecting (C4); null when not. */
   private var finding: ScanCallback? = null
   private var radioListener: BroadcastReceiver? = null
   private var appContext: Context? = null
-  /** Connections that read the monitor's services and found no heart rate: after NO_HEART_MOST the phone stops
-   *  calling it until it is watched again (round one's re-check, L5). */
+  /** Connections that found no heart rate, or whose services or asking were refused or failed: after NO_HEART_MOST
+   *  the phone stops calling it straight back (round one's re-check, L5) and calls it once each TRY_AGAIN_MS instead
+   *  (37v, D1; every refusal counts since 37v's round one, L3, as giving up is no longer for the whole run). */
   private var noHeart = 0
+  /** Android's pairing seen for the watched monitor on this connection (a watch asks to be paired when it is first
+   *  asked for its heart rate). */
+  private var bondingSeen = false
+  /** A pairing was seen: the next quiet check after it ends gives the connection a fresh QUIET_MS (37v round one, L1). */
+  private var afterPairing = false
+  /** The monitor asked to be paired and was not: not called again until it is watched afresh or Bluetooth comes on
+   *  again (37v round one, H2). */
+  private var pairingRefused = false
   private const val NO_HEART_MOST = 3
   private val waiting = ArrayDeque<Map<String, Any>>()
 
   private val quietCheck = Runnable { checkQuiet() }
   private val findAgain = Runnable { restartFind() }
+  private val tryAgain = Runnable { tryAgainNow() }
 
   /** Watch this address; `heard` is the device Android handed over while the person looked, if it was. True
    *  while it is watched (Bluetooth off included: it connects when Bluetooth is on); false when the app may
@@ -380,6 +398,7 @@ object Strap {
     listenForRadio(app)
     address = to
     noHeart = 0
+    pairingRefused = false
     device = heard?.takeIf { it.address.equals(to, ignoreCase = true) }
     start(app)
     return true
@@ -390,8 +409,8 @@ object Strap {
     address = null
     device = null
     connected = false
-    asked = false
     main.removeCallbacks(quietCheck)
+    main.removeCallbacks(tryAgain)
     stopFind()
     letGo()
   }
@@ -495,25 +514,31 @@ object Strap {
     }
   }
 
-  /** Bluetooth switched on connects the watched monitor afresh; switched off, the connection is let go (C1).
-   *  Listened for once, for as long as the app runs. */
+  /** Bluetooth switched on connects the watched monitor afresh; switched off, the connection is let go (C1). A
+   *  pairing of the watched monitor begun while it is connected is noted (37v round one, H2 and L1). Listened for
+   *  once, for as long as the app runs. */
   private fun listenForRadio(ctx: Context) {
     if (radioListener != null) return
     val listener = object : BroadcastReceiver() {
       override fun onReceive(c: Context, intent: Intent) {
+        if (intent.action == BluetoothDevice.ACTION_BOND_STATE_CHANGED) {
+          bondChanged(intent)
+          return
+        }
         when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
           BluetoothAdapter.STATE_ON -> radioOn(ctx)
           BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> radioOff()
         }
       }
     }
+    val filter = IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED).apply { addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED) }
     try {
-      // Exported, as the pairing listener is: the message comes from Android's Bluetooth service, and no other
-      // app can send it.
+      // Exported, as the pairing listener is: the messages come from Android's Bluetooth service, and no other
+      // app can send them.
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        ctx.registerReceiver(listener, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), Context.RECEIVER_EXPORTED)
+        ctx.registerReceiver(listener, filter, Context.RECEIVER_EXPORTED)
       } else {
-        ctx.registerReceiver(listener, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED))
+        ctx.registerReceiver(listener, filter)
       }
       radioListener = listener
     } catch (e: Exception) {
@@ -521,12 +546,34 @@ object Strap {
     }
   }
 
+  /** The watched monitor began pairing while connected: noted for the quiet check (L1) and for a refused ask (H2). */
+  @Synchronized
+  private fun bondChanged(intent: Intent) {
+    val changed: BluetoothDevice? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+    } else {
+      @Suppress("DEPRECATION")
+      intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+    }
+    val g = gatt ?: return
+    val at = changed?.address ?: return
+    if (!at.equals(g.device.address, ignoreCase = true) && !at.equals(address, ignoreCase = true)) return
+    if (intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.ERROR) == BluetoothDevice.BOND_BONDING) {
+      bondingSeen = true
+      afterPairing = true
+    }
+  }
+
   @Synchronized
   private fun radioOn(ctx: Context) {
     if (address == null) return
     connected = false
-    asked = false
+    // Bluetooth switched off and on: the monitor is tried afresh, never left given up on (37v, D1), and one whose
+    // pairing was refused may be asked again (round one, H2).
+    noHeart = 0
+    pairingRefused = false
     main.removeCallbacks(quietCheck)
+    main.removeCallbacks(tryAgain)
     stopFind()
     letGo()
     start(ctx)
@@ -535,8 +582,8 @@ object Strap {
   @Synchronized
   private fun radioOff() {
     connected = false
-    asked = false
     main.removeCallbacks(quietCheck)
+    main.removeCallbacks(tryAgain)
     stopFind()
     letGo()
   }
@@ -551,16 +598,31 @@ object Strap {
     }
   }
 
-  /** Connected, asked, and nothing sent for QUIET_MS: let go, and the drop connects it again (C3). */
+  /** Connected and nothing sent for QUIET_MS: let go, and the drop connects it again (C3). Counted from the connection
+   *  itself, so one stuck before it was asked for its heart rate is let go too (37v, D2). */
   @Synchronized
   private fun checkQuiet() {
     val g = gatt ?: return
-    if (!connected || !asked) return
+    if (!connected) return
+    // Android's pairing box open for this monitor (a watch asks to be paired when it is first asked for its heart
+    // rate): never cut off while the person reads it, and given a fresh QUIET_MS once it closes, so a connection
+    // paired a moment before a check is not cut just as it begins to work (37v round one, L1).
+    if (pairing(g)) {
+      bondingSeen = true
+      afterPairing = true
+      main.postDelayed(quietCheck, QUIET_MS)
+      return
+    }
+    if (afterPairing) {
+      afterPairing = false
+      heardAt = SystemClock.uptimeMillis()
+      main.postDelayed(quietCheck, QUIET_MS)
+      return
+    }
     if (SystemClock.uptimeMillis() - heardAt < QUIET_MS) {
       main.postDelayed(quietCheck, QUIET_MS)
       return
     }
-    asked = false
     try {
       g.disconnect()
     } catch (e: SecurityException) {
@@ -571,13 +633,68 @@ object Strap {
     main.postDelayed({ letGoIfStill(g) }, LET_GO_MS)
   }
 
+  private fun pairing(g: BluetoothGatt): Boolean = bondState(g) == BluetoothDevice.BOND_BONDING
+
+  private fun bondState(g: BluetoothGatt): Int =
+    try {
+      g.device.bondState
+    } catch (e: SecurityException) {
+      BluetoothDevice.BOND_NONE
+    }
+
+  /** Let go for being quiet and Android said nothing: connected again as a drop would be, given up or not (37v round
+   *  one, L2: a given-up monitor stuck like this was called each 20 s). */
   @Synchronized
   private fun letGoIfStill(g: BluetoothGatt) {
     if (gatt !== g) return
     connected = false
-    asked = false
     letGo()
-    appContext?.let { start(it) }
+    val ctx = appContext ?: return
+    when {
+      pairingRefused -> Unit
+      noHeart >= NO_HEART_MOST -> {
+        main.removeCallbacks(tryAgain)
+        main.postDelayed(tryAgain, TRY_AGAIN_MS)
+      }
+      else -> start(ctx)
+    }
+  }
+
+  /** Given up on: the watched monitor connected again, at once, as when it was first watched; a try that finds no heart
+   *  rate or cannot reach it is given up on again and tried again after TRY_AGAIN_MS (37v, D1). Only ever the monitor
+   *  being watched, and nothing once it is not. */
+  @Synchronized
+  private fun tryAgainNow() {
+    val ctx = appContext ?: return
+    val to = address ?: return
+    if (pairingRefused || gatt != null || finding != null || HeartRateModule.radio(ctx) != "on") return
+    val back = paired(ctx, to) ?: device
+    if (back == null) {
+      find(ctx)
+      return
+    }
+    device = back
+    if (!connect(ctx, back, again = false)) main.postDelayed(tryAgain, TRY_AGAIN_MS)
+  }
+
+  /** The monitor's services read; reading them could not begin (refused, or the permission taken away): let it drop,
+   *  and the drop connects it again, never left connected and silent (37v, D2). Counted towards giving up, so a phone
+   *  that keeps refusing falls to a try each minute, never a loop each second (round one, L3). */
+  private fun readServices(g: BluetoothGatt) {
+    val begun = try {
+      g.discoverServices()
+    } catch (e: SecurityException) {
+      false
+    }
+    if (begun) return
+    countMiss(g)
+    dropIt(g)
+  }
+
+  /** One more connection with no heart rate, counted only for the connection in use: one let go a moment before (the
+   *  app went to the background and came back) never counts towards the next watch (37v re-check, N2). */
+  private fun countMiss(g: BluetoothGatt) {
+    synchronized(Strap) { if (g === gatt) noHeart += 1 }
   }
 
   private fun dropIt(g: BluetoothGatt) {
@@ -599,21 +716,24 @@ object Strap {
         }
         if (newState == BluetoothProfile.STATE_CONNECTED) {
           connected = true
-          main.post {
-            try {
-              g.discoverServices()
-            } catch (e: SecurityException) {
-              // Permission taken away: no readings.
-            }
-          }
+          bondingSeen = false
+          afterPairing = false
+          // The quiet check from the connection itself: a connection whose services are never read, or whose asking
+          // never began, is let go and connected again like one that stopped sending (37v, D2).
+          heardAt = SystemClock.uptimeMillis()
+          main.removeCallbacks(quietCheck)
+          main.postDelayed(quietCheck, QUIET_MS)
+          main.post { readServices(g) }
           return
         }
         connected = false
-        asked = false
         main.removeCallbacks(quietCheck)
         // Dropped (out of reach, switched off): let this one go, and connect again whenever it comes back.
         val to = address ?: return
         val givenUp = noHeart >= NO_HEART_MOST
+        // A pairing begun on this connection that ended in the link dropping, not paired: refused as at a refused ask,
+        // so the pairing box does not come straight back (37v re-check, N1).
+        if (bondingSeen && bondState(g) != BluetoothDevice.BOND_BONDED) pairingRefused = true
         try {
           g.close()
         } catch (e: SecurityException) {
@@ -621,7 +741,15 @@ object Strap {
         }
         gatt = null
         // Bluetooth off: Bluetooth coming on connects it afresh (C1).
-        if (givenUp || HeartRateModule.radio(ctx) != "on") return
+        if (HeartRateModule.radio(ctx) != "on") return
+        // Its pairing refused: not called again by itself, so its pairing box is not raised again (37v round one, H2).
+        if (pairingRefused) return
+        // Given up on: tried again in a minute, never left for the whole run (37v, D1).
+        if (givenUp) {
+          main.removeCallbacks(tryAgain)
+          main.postDelayed(tryAgain, TRY_AGAIN_MS)
+          return
+        }
         val back = paired(ctx, to) ?: device ?: return
         device = back
         connect(ctx, back, again = true)
@@ -635,22 +763,22 @@ object Strap {
         null
       }
       // Its services not read, or no heart rate among them: let it drop and connect again, never sit
-      // connected with no readings (round one, L2).
+      // connected with no readings (round one, L2). Either counts towards giving up (37v round one, L3).
       if (measurement == null) {
-        if (status == BluetoothGatt.GATT_SUCCESS) synchronized(Strap) { noHeart += 1 }
+        countMiss(g)
         dropIt(g)
         return
       }
       // No switch to ask with: a monitor with no heart rate to send, which counts towards giving up (round one, L1).
       val switch = measurement.getDescriptor(HeartRateModule.NOTIFY_SWITCH)
       if (switch == null) {
-        synchronized(Strap) { noHeart += 1 }
+        countMiss(g)
         dropIt(g)
         return
       }
       // Asking for the heart rate refused by this phone (its Bluetooth busy): let it drop and connect again, never sit
-      // connected with none (C3). Not counted: the monitor never said no (re-check, N1); its own no comes in
-      // onDescriptorWrite.
+      // connected with none (C3). Counted since 37v's round one (L3), where 37n's re-check (N1) did not count it: giving
+      // up is now a try each minute, never the whole run, and a phone that keeps refusing no longer loops each second.
       val askedNow = try {
         when {
           !g.setCharacteristicNotification(measurement, true) -> false
@@ -666,7 +794,9 @@ object Strap {
       } catch (e: SecurityException) {
         false
       }
-      if (!askedNow) dropIt(g)
+      if (askedNow) return
+      countMiss(g)
+      dropIt(g)
     }
 
     // The monitor's answer to being asked for its heart rate: refused is let go and connected again (C3); taken,
@@ -679,10 +809,15 @@ object Strap {
         // NO_HEART_MOST and never dropped and connected again for the whole run (round one, L1).
         if (status != BluetoothGatt.GATT_SUCCESS) {
           noHeart += 1
+          // It asked to be paired on this connection and was not (Cancel, or no answer): never called again by itself,
+          // so its pairing box is never raised each minute, all run (37v round one, H2).
+          if (bondingSeen && bondState(g) != BluetoothDevice.BOND_BONDED) {
+            pairingRefused = true
+            main.removeCallbacks(tryAgain)
+          }
           dropIt(g)
           return
         }
-        asked = true
         heardAt = SystemClock.uptimeMillis()
         main.removeCallbacks(quietCheck)
         main.postDelayed(quietCheck, QUIET_MS)
@@ -693,13 +828,7 @@ object Strap {
     // readings stopping though still connected): read them again, and ask for the heart rate again.
     override fun onServiceChanged(g: BluetoothGatt) {
       synchronized(Strap) { if (g !== gatt) return }
-      main.post {
-        try {
-          g.discoverServices()
-        } catch (e: SecurityException) {
-          // Permission taken away: no readings.
-        }
-      }
+      main.post { readServices(g) }
     }
 
     // Android 13 and later call this one alone.
