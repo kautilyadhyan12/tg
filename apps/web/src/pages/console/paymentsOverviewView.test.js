@@ -208,7 +208,7 @@ describe('each figure is its own page’s figure', () => {
           ['Square Terminals', '2 paired', 'in Settings'],
           ['Request cards on file', null, 'in Members'],
           ['Revenue report', 'Monthly figures', 'in Reports'],
-          ['Export payments', 'CSV', 'in Reports'],
+          ['Export payments', 'Excel', 'in Reports'],
           ['Your KWAZO plan', null, 'on Overview'],
         ],
       ],

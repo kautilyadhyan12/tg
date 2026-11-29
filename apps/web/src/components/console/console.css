@@ -3584,3 +3584,50 @@ button.c-ov-money-who {
 /* The question before moving people between teams, in that bar: never more than half the window; its names
    scroll inside it. */
 .c-chl-ask { max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }
+
+/* Reports (V10; boards `Reports`, `ReportsMoney`, `ReportsStates`, `PhoneReports`). One long page with the side list
+   On this page: down the side from 1024 px, kept in view; under it a row across the top of the window, that scrolls
+   sideways on its own, so every part is one press away wherever on the page staff are. */
+/* The side list and its parts never widen the page past the window: the row of parts scrolls on its own. */
+.c-rep-side, .c-rep-side .c-side { min-width: 0; }
+/* A finger presses a period, a part or How it is worked out: 44 px. */
+@media (pointer: coarse) {
+  .c-rep .c-icon-btn { width: 44px; height: 44px; }
+  .c-rep .c-chip, .c-rep .c-btn, .c-rep .c-btn-sm { height: 44px; }
+}
+/* Under 1024 px the list is a flex column, not the grid: a grid item sticks only inside its own row. */
+@media (max-width: 1023px) {
+  .c-rep-side .c-side { display: flex; flex-direction: column; align-items: stretch; }
+  .c-rep-side .c-snav-wrap {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    margin: -8px -16px 0;
+    padding: 8px 16px;
+    background: var(--page);
+    border-bottom: 1px solid var(--line);
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .c-rep-side .c-snav-wrap { margin: -8px -48px 0; padding: 8px 48px; }
+}
+/* A part pressed in the side list comes to the top, clear of the row above it on a phone or tablet. */
+.c-rep-part { scroll-margin-top: 76px; }
+@media (min-width: 1024px) {
+  .c-rep-part { scroll-margin-top: 24px; }
+}
+/* How a figure is worked out, opened under it in a box of its own. */
+.c-how { padding: 12px 14px; border-radius: 12px; background: var(--raise); }
+/* Column names are words a person reads: 14 px, as every other word (V9b's Leaderboard). */
+.c-rep-side .c-th { font-size: 14px; line-height: 20px; }
+/* A busy list never stretches the page (CLAUDE.md §4). A table that can grow (classes, memberships, products, staff,
+   weeks) lists its first rows until View all; then its rows scroll inside its box, under its column names, never
+   taller than the window, at every width. */
+.c-rep-many {
+  max-height: max(320px, calc(100vh - 220px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--raise-line) transparent;
+}
+.c-rep-many thead th { position: sticky; top: 0; z-index: 1; background: var(--card); }

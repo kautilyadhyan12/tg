@@ -481,6 +481,11 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     '../../pages/console/Challenges.jsx',
     '../../pages/console/Leaderboard.jsx',
     '../../pages/console/LeaderboardPerson.jsx',
+    // V10: Reports, its charts and Export payments.
+    '../../pages/console/Reports.jsx',
+    '../../pages/console/ReportCharts.jsx',
+    '../../pages/console/ReportAttendanceCharts.jsx',
+    '../../pages/console/PaymentsDownload.jsx',
   ];
   // V3a-ii: a member's page opened from Invite to app dims the box in the middle under it too.
   it("a cover drawn after a box in the middle is over that box, and a panel after it is over the cover", () => {
@@ -570,6 +575,16 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     expect(declarations('.c-save-stuck').position).toBe('sticky');
     expect(declarations('.c-chl-slot:empty').display).toBe('none');
     expect(declarations('.c-com .c-th')['font-size']).toBe('14px');
+  });
+
+  // V10: a Reports table opened with View all scrolls inside its box under its column names, never taller than the
+  // window, at every width; the row On this page stays at the top of a phone or tablet, wherever on the page.
+  it('Reports keeps a long table inside its box, and its side list in reach', () => {
+    expect(declarations('.c-rep-many')['overflow-y']).toBe('auto');
+    expect(declarations('.c-rep-many')['max-height']).toMatch(/100vh/);
+    expect(declarations('.c-rep-many thead th').position).toBe('sticky');
+    expect(declarations('.c-rep-side .c-snav-wrap', '(max-width: 1023px)').position).toBe('sticky');
+    expect(declarations('.c-rep-side .c-th')['font-size']).toBe('14px');
   });
 
   it.each(REDESIGNED)('%s has no 12 or 13 px words', (file) => {

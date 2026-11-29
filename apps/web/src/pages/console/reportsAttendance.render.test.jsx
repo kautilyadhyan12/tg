@@ -259,7 +259,7 @@ describe('the attendance figures', () => {
     open();
     await screen.findByTestId('tile-visits');
     for (const label of ['Visits day by day', 'Visits week by week', 'Busiest hours', 'Class by class']) {
-      fireEvent.click(within(screen.getByRole('region', { name: label })).getByRole('button', { name: 'Download CSV' }));
+      fireEvent.click(within(screen.getByRole('region', { name: label })).getByRole('button', { name: 'Export CSV' }));
     }
     expect(names).toEqual(['visits-by-day-last-12-months-2026-10-10.csv', 'visits-by-week-last-12-months-2026-10-10.csv', 'busiest-hours-last-12-months-2026-10-10.csv', 'classes-report-last-12-months-2026-10-10.csv']);
     expect(texts).toHaveLength(4);
@@ -283,7 +283,7 @@ describe('what a gym has not done yet is never a zero', () => {
     expect(within(screen.getByRole('region', { name: 'Busiest hours' })).getByTestId('hour-grid-none').textContent).toBe(
       'Not enough data yet. The busiest time is picked once every weekday has been counted twice: 2 full weeks of check-ins; you have 1 so far.',
     );
-    expect(within(screen.getByRole('region', { name: 'Busiest hours' })).queryByRole('button', { name: 'Download CSV' })).toBeNull();
+    expect(within(screen.getByRole('region', { name: 'Busiest hours' })).queryByRole('button', { name: 'Export CSV' })).toBeNull();
   });
 
   it('a period with visits and no time for any of them: Busiest hours says so, with the days, and does not vanish', async () => {
@@ -347,7 +347,7 @@ describe('what a gym has not done yet is never a zero', () => {
     await screen.findByTestId('tile-visits');
     expect(screen.getByTestId('day-bars-none').textContent).toBe('Nobody has checked in in the last 41 days.');
     expect(screen.queryByTestId('day-bars')).toBeNull();
-    expect(within(screen.getByRole('region', { name: 'Visits day by day' })).getByRole('button', { name: 'Download CSV' })).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Visits day by day' })).getByRole('button', { name: 'Export CSV' })).toBeTruthy();
   });
 
   it('classes with no limit on places have no share, and say why', async () => {
@@ -427,7 +427,8 @@ describe('a long period', () => {
     // Twelve months from 1 November 2025 touch 50 weeks.
     expect(tableRows('Visits, week by week')).toHaveLength(13);
     expect(tableRows('Visits, week by week')[1]).toEqual(['5 Oct (so far)', '6', '3']);
-    fireEvent.click(screen.getByRole('button', { name: 'Show all 50 weeks' }));
+    expect(screen.getByTestId('rows-shown').textContent).toBe('Showing the newest 12 of 50 weeks.');
+    fireEvent.click(screen.getByRole('button', { name: 'View all 50 weeks' }));
     const all = tableRows('Visits, week by week');
     expect(all).toHaveLength(51);
     // The week the period begins in starts on the period's own first day, a Saturday, and says the two days it holds.
@@ -440,6 +441,6 @@ describe('a long period', () => {
   it('a gym with 12 weeks or fewer has no such button', async () => {
     open();
     await screen.findByTestId('tile-visits');
-    expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /View all/ })).toBeNull();
   });
 });

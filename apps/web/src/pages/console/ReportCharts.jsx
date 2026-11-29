@@ -11,7 +11,7 @@ const LEFT = 'var(--cl-orange)';
 
 function Key({ colour, children }) {
   return (
-    <span className="inline-flex items-center gap-1.5 c-s13 c-t2">
+    <span className="inline-flex items-center gap-1.5 c-s14 c-t2">
       <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 3, background: colour }} />
       {children}
     </span>
@@ -33,7 +33,7 @@ export function MembersTrend({ report, words }) {
   const edges = points.map((p, i) => (i === 0 ? 0 : (points[i - 1].at + p.at) / 2));
   return (
     <figure className="flex flex-col gap-2 m-0" data-testid="members-trend">
-      <figcaption className="c-s13 c-t3" aria-live="polite" data-testid="members-trend-said">
+      <figcaption className="c-s14 c-t3" aria-live="polite" data-testid="members-trend-said">
         {shown === null ? `${words.peopleCap} on your list, month by month` : `${shown.label}: ${shown.text}`}
       </figcaption>
       <div className="relative" style={{ height: H }} onMouseLeave={() => setAt(null)}>
@@ -81,7 +81,7 @@ export function MembersTrend({ report, words }) {
           />
         ))}
       </div>
-      <div className="flex justify-between c-s12 c-t3">
+      <div className="flex justify-between c-s14 c-t3">
         <span>{first.label}</span>
         <span>Today</span>
       </div>
@@ -121,7 +121,7 @@ export function MonthBars({ report }) {
       <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <Key colour={NEW}>New</Key>
         {withLeft ? <Key colour={LEFT}>Left</Key> : null}
-        <span className="c-s13 c-t3" aria-live="polite" data-testid="month-bars-said">
+        <span className="c-s14 c-t3" aria-live="polite" data-testid="month-bars-said">
           {shown === null ? '' : shown.text}
         </span>
       </figcaption>
@@ -149,7 +149,7 @@ export function MonthBars({ report }) {
                 {b.left > 0 ? <span data-part="left" style={{ width: '60%', maxWidth: 28, height: `${String(Math.max(b.down, 4))}%`, borderRadius: '0 0 4px 4px', background: LEFT }} /> : null}
               </span>
             ) : null}
-            <span className="c-s12 c-t3 pt-1.5" aria-hidden="true">
+            <span className="c-s14 c-t3 pt-1.5" aria-hidden="true">
               {b.label}
             </span>
           </button>
