@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { orgWords } from '@app/shared';
-import { Loader2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, CreditCard, Info, Loader2 } from 'lucide-react';
 import { orgService, errorText } from '../../api/orgsApi';
 import { readOnlyNote } from '../../pages/console/billingView';
 import { viewerPrivileges } from '../../pages/console/consoleView';
@@ -24,28 +24,33 @@ import {
 } from '../../pages/console/paymentsView';
 import PlaceLink from './PlaceLink';
 import SquareTerminals from './SquareTerminals';
-import { ConsoleFailed, ConsoleLoading, ConsoleSection } from './ConsoleStates';
+import { ConsoleFailed, ConsoleLoading } from './ConsoleStates';
+import { OpenUnder } from './ConsoleBoxes';
+import { SettingsCard } from './SettingsSection';
+import { useSettingsShown, useSettingsState } from './settingsSectionState';
 
-// PAYMENTS (ROADMAP 18d-i): the gym connects its own Square account, so its members' card
-// payments go to the gym's own bank account. Only the gym's own owner connects, picks the
-// location and disconnects; everybody else who opens Settings reads it, with a line saying who
+// PAYMENTS (ROADMAP 18d-i; the third look, V11-b): the gym connects its own Square account, so its
+// members' card payments go to the gym's own bank account. Only the gym's own owner connects, picks
+// the location and disconnects; everybody else who opens Settings reads it, with a line saying who
 // can. Connect Square opens Square's own page in this tab, and Square sends the person back to
 // `/connect/square`, which brings them here with what happened (`outcome`). Connected in the US,
-// Canada or Australia, the box lists the gym's Square Terminals (18d-ii-b-i).
+// Canada or Australia, the section lists the gym's Square Terminals (18d-ii-b-i).
 
-const labelStyle = { color: 'rgba(255,255,255,0.85)' };
-const hintStyle = { color: 'rgba(255,255,255,0.45)' };
-const softStyle = { color: 'rgba(255,255,255,0.55)' };
-const boxStyle = { background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.12)' };
-const mainButton = (on) => ({
-  background: on ? 'linear-gradient(135deg,#FF8A1F,#FFB347)' : 'rgba(255,255,255,0.08)',
-  color: on ? '#0A0908' : 'rgba(255,255,255,0.35)',
-});
+const CONNECTED_LINE = 'Square is connected.';
+
+/** The dot beside the section's line: green connected, orange a location to choose, red ended. */
+function stateDot(data) {
+  const state = data?.square?.state;
+  if (state === 'connected') return 'c-dot c-dot-good';
+  if (state === 'choose_location') return 'c-dot c-dot-warn';
+  if (state === 'removed') return 'c-dot c-dot-bad';
+  return 'c-dot';
+}
 
 // `openSquare`: how Square's page is opened; a test watches it instead of leaving the page.
 const goTo = (url) => window.location.assign(url);
 
-export default function PaymentsPanel({ org, readOnly, startOpen = false, outcome = null, countryTo = null, openSquare = goTo }) {
+export default function PaymentsPanel({ org, readOnly, outcome = null, countryTo = null, openSquare = goTo }) {
   const gymId = org.id;
   const pickName = useId();
   const [data, setData] = useState(null);
@@ -56,6 +61,8 @@ export default function PaymentsPanel({ org, readOnly, startOpen = false, outcom
   const [doneLine, setDoneLine] = useState(() => squareOutcomeLine(outcome, org.name, org.country ?? null));
   const [asking, setAsking] = useState(false);
   const [picked, setPicked] = useState(null);
+  const disconnectButton = useRef(null);
+  const onScreen = useSettingsShown();
 
   const fetchPayments = useCallback(
     (isLive = () => true) =>
@@ -77,6 +84,9 @@ export default function PaymentsPanel({ org, readOnly, startOpen = false, outcom
       cancelled = true;
     };
   }, [fetchPayments]);
+
+  const summary = paymentsSummary(data);
+  useSettingsState({ line: summary ?? undefined, attention: loadError !== null, unsaved: picked !== null });
 
   const retry = () => {
     setLoadError(null);
@@ -132,94 +142,84 @@ export default function PaymentsPanel({ org, readOnly, startOpen = false, outcom
     }
   };
 
+  const closeAsk = () => {
+    if (busy !== null) return;
+    setAsking(false);
+    setActionError(null);
+  };
+
   const square = data?.square ?? null;
   const owner = data?.canConnect === true;
   const timeZone = org.timezone;
 
   const connectButton = (label = 'Connect Square') => (
-    <button
-      type="button"
-      onClick={() => void connect()}
-      disabled={busy !== null || readOnly}
-      className="self-start rounded-full px-5 py-3 text-sm font-semibold flex items-center gap-2 disabled:opacity-40 min-h-11"
-      style={mainButton(busy === null && !readOnly)}
-    >
-      {busy === 'connect' ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+    <button type="button" onClick={() => void connect()} disabled={busy !== null || readOnly} className="c-btn c-btn-p self-start">
+      {busy === 'connect' ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
       {busy === 'connect' ? 'Opening Square…' : label}
     </button>
   );
 
+  // What a press did, said where it was pressed. A refusal inside Disconnect Square? is said there.
   const doneAndError = (
     <>
-      {actionError !== null ? <ConsoleFailed message={actionError} /> : null}
+      {actionError !== null && !asking ? <ConsoleFailed message={actionError} newLook /> : null}
       {doneLine !== null ? (
-        <p role="status" className="text-sm m-0" style={labelStyle}>
+        <p role="status" className="c-s14 c-t1">
           {doneLine}
         </p>
       ) : null}
     </>
   );
 
-  // Disconnect, the owner's, wherever the box shows a connection: also while a location is
-  // still to be chosen, and on a lapsed plan.
+  // Disconnect, the owner's, wherever the section shows a connection: also while a location is
+  // still to be chosen, and on a lapsed plan. The question opens under the button (from the
+  // bottom on a phone) and says what stays.
   const disconnectArea = (live) => {
     const words = disconnectWords(live, org.name);
     return (
-      <>
-        {owner && !asking ? (
+      <div className="c-setpay-foot">
+        {owner ? (
           <button
+            ref={disconnectButton}
             type="button"
             onClick={() => {
               setAsking(true);
               setDoneLine(null);
+              setActionError(null);
             }}
             disabled={busy !== null}
-            className="self-start rounded-full px-4 py-3 text-sm font-semibold disabled:opacity-40 min-h-11"
-            style={{ border: '1px solid rgba(255,255,255,0.2)', color: 'rgba(255,255,255,0.85)' }}
+            aria-expanded={asking}
+            className="c-btn c-btn-d"
           >
             Disconnect Square
           </button>
-        ) : null}
-        {owner && asking ? (
-          <div role="group" aria-label={words.question} className="rounded-xl px-4 py-3 flex flex-col gap-2" style={boxStyle}>
-            <p className="text-sm font-semibold m-0" style={{ color: '#fff' }}>
-              {words.question}
-            </p>
-            <p className="text-sm m-0" style={labelStyle}>
-              {words.changes}
-            </p>
-            <p className="text-sm m-0" style={softStyle}>
-              {words.kept}
-            </p>
-            <div className="flex flex-wrap gap-3 mt-1">
-              <button
-                type="button"
-                onClick={() => void disconnect()}
-                disabled={busy !== null}
-                className="rounded-full px-4 py-3 text-sm font-semibold flex items-center gap-2 disabled:opacity-40 min-h-11"
-                style={{ background: 'rgba(239,68,68,0.18)', color: '#fca5a5' }}
-              >
-                {busy === 'disconnect' ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+        ) : (
+          <p className="c-s14 c-t2">Only the owner of {org.name} can disconnect Square.</p>
+        )}
+        {owner && asking && onScreen ? (
+          <OpenUnder anchorRef={disconnectButton} label={words.question} onClose={closeAsk}>
+            <h2 className="c-h2">{words.question}</h2>
+            <div className="c-stack-xs">
+              <p className="c-s14 c-t1">{words.changes}</p>
+              <p className="c-s14 c-t2">{words.kept}</p>
+            </div>
+            {actionError !== null ? (
+              <p role="alert" className="c-err c-s14">
+                {actionError}
+              </p>
+            ) : null}
+            <div className="c-flow-s">
+              <button type="button" onClick={() => void disconnect()} disabled={busy !== null} className="c-btn c-btn-lg c-btn-ds">
+                {busy === 'disconnect' ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
                 Disconnect
               </button>
-              <button
-                type="button"
-                onClick={() => setAsking(false)}
-                disabled={busy !== null}
-                className="rounded-full px-4 py-3 text-sm font-semibold min-h-11"
-                style={{ background: 'rgba(255,255,255,0.07)', color: '#fff' }}
-              >
+              <button type="button" onClick={closeAsk} disabled={busy !== null} className="c-btn c-btn-lg c-btn-s" data-autofocus>
                 Keep connected
               </button>
             </div>
-          </div>
+          </OpenUnder>
         ) : null}
-        {!owner ? (
-          <p className="text-sm m-0" style={softStyle}>
-            Only the owner of {org.name} can disconnect Square.
-          </p>
-        ) : null}
-      </>
+      </div>
     );
   };
 
@@ -230,63 +230,79 @@ export default function PaymentsPanel({ org, readOnly, startOpen = false, outcom
     // shown, with its Disconnect.
     if (square !== null && square.state === 'choose_location') {
       body = (
-        <div className="flex flex-col gap-3">
-          <p className="text-sm font-semibold m-0" style={{ color: '#fff' }}>
-            {paymentsSummary(data)}
+        <div className="c-stack">
+          <p className="c-s14 c-t2">
+            {CONNECTED_LINE} Choose which of its locations is {org.name}.
           </p>
-          {doneAndError}
           {owner ? (
-            <form onSubmit={chooseLocation} className="flex flex-col gap-3">
-              <fieldset className="flex flex-col gap-2 m-0 p-0 border-0">
-                <legend className="text-sm mb-2" style={labelStyle}>
-                  Which of this Square account&apos;s locations is {org.name}?
-                </legend>
-                {square.locations.map((place) => (
-                  <label key={place.id} className="flex items-center gap-3 rounded-xl px-4 min-h-11 cursor-pointer" style={boxStyle}>
-                    <input type="radio" name={pickName} value={place.id} checked={picked === place.id} onChange={() => setPicked(place.id)} disabled={busy !== null || readOnly} />
-                    <span className="text-sm" style={{ color: '#fff' }}>
-                      {place.name}
-                    </span>
-                  </label>
-                ))}
+            <form onSubmit={chooseLocation} className="c-stack">
+              <fieldset className="c-setpay-pick">
+                <legend className="c-s15 c-w6 c-t1">Which of this Square account&apos;s locations is {org.name}?</legend>
+                <div className="c-setpay-locs">
+                  {square.locations.map((place) => (
+                    <label key={place.id} className={`c-choice${picked === place.id ? ' c-choice-on' : ''}`}>
+                      <input type="radio" name={pickName} value={place.id} checked={picked === place.id} onChange={() => setPicked(place.id)} disabled={busy !== null || readOnly} />
+                      <span className="c-s15 c-w6">{place.name}</span>
+                    </label>
+                  ))}
+                </div>
               </fieldset>
-              <button
-                type="submit"
-                disabled={picked === null || busy !== null || readOnly}
-                className="self-start rounded-full px-5 py-3 text-sm font-semibold flex items-center gap-2 disabled:opacity-40 min-h-11"
-                style={mainButton(picked !== null && busy === null && !readOnly)}
-              >
-                {busy === 'location' ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-                Use this location
-              </button>
+              {doneAndError}
+              <div className="c-box-foot c-set-foot">
+                <button type="submit" disabled={picked === null || busy !== null || readOnly} className="c-btn c-btn-p">
+                  {busy === 'location' ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
+                  Use this location
+                </button>
+                {picked !== null ? <span className="c-s14 c-t2">You have changes that aren&apos;t saved.</span> : null}
+              </div>
             </form>
           ) : (
-            <p className="text-sm m-0" style={softStyle}>
-              The owner of {org.name} still needs to choose which Square location this is.
-            </p>
+            <>
+              {doneAndError}
+              <p className="c-s14 c-t2">The owner of {org.name} still needs to choose which Square location this is.</p>
+            </>
           )}
           {disconnectArea(square)}
         </div>
       );
     } else if (square !== null && square.state === 'connected') {
+      // Coming back from Square with "Square is connected.", the green line says it once.
+      const sayConnected = doneLine === CONNECTED_LINE;
+      const cardsTo = askCardsTo(org.slug, viewerPrivileges(org));
       body = (
-        <div className="flex flex-col gap-3">
-          <p className="text-sm font-semibold m-0" style={{ color: '#fff' }}>
-            Connected to Square
+        <div className="c-stack">
+          <p className="c-strip c-strip-good c-s14 c-w6" role={sayConnected ? 'status' : undefined}>
+            <CheckCircle2 aria-hidden="true" className="w-5 h-5 flex-none" style={{ color: 'var(--good)' }} />
+            {CONNECTED_LINE}
           </p>
-          <dl className="m-0 rounded-xl px-4 py-3 grid gap-x-4 gap-y-1.5" style={{ ...boxStyle, gridTemplateColumns: 'auto 1fr' }}>
+          <dl className="c-setpay-facts">
             {squareRows(square, timeZone).map((row) => (
-              <div key={row.label} className="contents">
-                <dt className="text-sm" style={hintStyle}>
-                  {row.label}
-                </dt>
-                <dd className="text-sm m-0" style={{ color: '#fff' }}>
-                  {row.value}
-                </dd>
+              <div key={row.label} className="c-setpay-fact">
+                <dt>{row.label}</dt>
+                <dd>{row.value}</dd>
               </div>
             ))}
           </dl>
-          {doneAndError}
+          {sayConnected ? (actionError !== null && !asking ? <ConsoleFailed message={actionError} newLook /> : null) : doneAndError}
+          {data.needsAllow === true && data.terminals?.needsAllow !== true ? (
+            <section aria-label="Reconnect Square" className="c-strip c-strip-warn" data-testid="square-reconnect">
+              <AlertTriangle aria-hidden="true" className="w-5 h-5 flex-none" style={{ color: 'var(--warn)' }} />
+              {owner ? (
+                <>
+                  <span className="c-strip-words">
+                    <span className="c-s14 c-w6 c-t1">{reconnectWords(data.allowFor).line}</span>
+                    <span className="c-s14 c-t2">{reconnectWords(data.allowFor).hint}</span>
+                  </span>
+                  <button type="button" onClick={() => void connect()} disabled={busy !== null || readOnly} className="c-btn c-btn-s c-btn-sm">
+                    {busy === 'connect' ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
+                    {busy === 'connect' ? 'Opening Square…' : 'Reconnect Square'}
+                  </button>
+                </>
+              ) : (
+                <span className="c-s14 c-t1">{reconnectWords(data.allowFor).others}</span>
+              )}
+            </section>
+          ) : null}
           {data.terminals ? (
             <SquareTerminals
               org={org}
@@ -299,107 +315,78 @@ export default function PaymentsPanel({ org, readOnly, startOpen = false, outcom
               connecting={busy === 'connect'}
             />
           ) : null}
-          <p className="text-sm m-0" style={hintStyle} data-testid="billing-elsewhere-note">
-            {billingElsewhereLine(orgWords(org.orgType).people)}
+          <p className="c-strip c-strip-plain c-s14 c-t2" data-testid="billing-elsewhere-note">
+            <Info aria-hidden="true" className="w-5 h-5 flex-none" />
+            <span className="c-strip-words">{billingElsewhereLine(orgWords(org.orgType).people)}</span>
           </p>
-          {askCardsTo(org.slug, viewerPrivileges(org)) !== null ? (
-            <PlaceLink to={askCardsTo(org.slug, viewerPrivileges(org))} className="c-lk text-sm self-start" data-testid="ask-cards">
+          {cardsTo !== null ? (
+            <PlaceLink to={cardsTo} className="c-btn c-btn-s c-setpay-wrap self-start" data-testid="ask-cards">
+              <CreditCard aria-hidden="true" className="w-4 h-4" />
               {ASK_CARDS_WORDS}
             </PlaceLink>
-          ) : null}
-          {data.needsAllow === true && data.terminals?.needsAllow !== true ? (
-            <section aria-label="Reconnect Square" className="flex flex-col gap-2" data-testid="square-reconnect">
-              {owner ? (
-                <>
-                  <p className="text-sm m-0" style={{ color: '#fff' }}>
-                    {reconnectWords(data.allowFor).line}
-                  </p>
-                  <p className="text-sm m-0" style={hintStyle}>
-                    {reconnectWords(data.allowFor).hint}
-                  </p>
-                  {connectButton('Reconnect Square')}
-                </>
-              ) : (
-                <p className="text-sm m-0" style={hintStyle}>
-                  {reconnectWords(data.allowFor).others}
-                </p>
-              )}
-            </section>
           ) : null}
           {disconnectArea(square)}
         </div>
       );
     } else if (elsewhere !== null) {
       body = (
-        <div className="flex flex-col gap-3">
+        <div className="c-stack">
           {doneAndError}
-          <p className="text-sm m-0" style={labelStyle}>
-            {elsewhere}
-          </p>
+          <p className="c-s14 c-t1">{elsewhere}</p>
           {data.availability === 'no_country' && countryTo !== null ? (
-            <PlaceLink to={countryTo} className="c-lk text-sm self-start">
+            <PlaceLink to={countryTo} className="c-btn c-btn-s self-start">
               Choose your country
             </PlaceLink>
           ) : null}
         </div>
       );
     } else if (!data.squareReady) {
-      body = (
-        <p className="text-sm m-0" style={labelStyle}>
-          Square can&apos;t be connected on this server yet.
-        </p>
-      );
+      body = <p className="c-s14 c-t1">Square can&apos;t be connected on this server yet.</p>;
     } else {
       body = (
-        <div className="flex flex-col gap-3">
+        <div className="c-stack">
           {square !== null ? (
-            <div role="note" className="rounded-xl px-4 py-3 flex flex-col gap-1" style={boxStyle}>
-              <p className="text-sm font-semibold m-0" style={{ color: '#fff' }}>
-                Square was disconnected
-              </p>
-              <p className="text-sm m-0" style={labelStyle}>
-                {removedLine(square, timeZone)}
-              </p>
-            </div>
+            // The section's line above already says "Square was disconnected": the box says when, once.
+            <p role="note" className="c-callout c-callout-bad c-s14">
+              {removedLine(square, timeZone)}
+            </p>
           ) : null}
-          <p className="text-base font-bold m-0" style={{ color: '#fff' }}>
-            {SQUARE_HEADING}
-          </p>
-          <p className="text-sm m-0" style={labelStyle}>
-            {SQUARE_INTRO}
-          </p>
-          <p className="text-sm m-0" style={labelStyle}>
-            {SQUARE_NO_FEE}
-          </p>
-          {owner ? (
-            <>
-              <p className="text-sm m-0" style={softStyle}>
-                {SQUARE_NEW_ACCOUNT}
-              </p>
-              {doneAndError}
-              {connectButton(square === null ? 'Connect Square' : 'Connect Square again')}
-            </>
-          ) : (
-            <>
-              {doneAndError}
-              <p className="text-sm m-0" style={softStyle}>
-                {ownerOnlyLine(org.name, square !== null)}
-              </p>
-            </>
-          )}
+          <div className="c-setpay-setup">
+            <h3 className="c-h3">{SQUARE_HEADING}</h3>
+            <p className="c-s14 c-t2">{SQUARE_INTRO}</p>
+            <p className="c-s14 c-w6 c-t1">{SQUARE_NO_FEE}</p>
+            {owner ? (
+              <>
+                <p className="c-s14 c-t2">{SQUARE_NEW_ACCOUNT}</p>
+                {doneAndError}
+                {connectButton(square === null ? 'Connect Square' : 'Connect Square again')}
+              </>
+            ) : (
+              <>
+                {doneAndError}
+                <p className="c-s14 c-t2">{ownerOnlyLine(org.name, square !== null)}</p>
+              </>
+            )}
+          </div>
         </div>
       );
     }
   }
 
+  const sub =
+    summary === null ? null : (
+      <span className="c-setpay-state">
+        <span className={stateDot(data)} aria-hidden="true" />
+        {summary}
+      </span>
+    );
+
   return (
-    <ConsoleSection title="Payments" summary={paymentsSummary(data)} forceOpen={loadError !== null || outcome !== null} attention={loadError !== null} unsaved={picked !== null} defaultOpen={startOpen}>
-      {readOnly && owner && (square === null || square.state !== 'connected') ? (
-        <p className="text-xs mb-3" style={hintStyle}>
-          {readOnlyNote(org.orgType)}
-        </p>
-      ) : null}
-      {loadError !== null ? <ConsoleFailed message={loadError} onRetry={retry} /> : data === null ? <ConsoleLoading label="Loading…" /> : body}
-    </ConsoleSection>
+    <SettingsCard title="Payments" sub={sub}>
+      <div className="c-stack" style={{ paddingBottom: 16 }}>
+        {readOnly && owner && (square === null || square.state !== 'connected') ? <p className="c-s14 c-t2">{readOnlyNote(org.orgType)}</p> : null}
+        {loadError !== null ? <ConsoleFailed message={loadError} onRetry={retry} newLook /> : data === null ? <ConsoleLoading label="Loading…" newLook /> : body}
+      </div>
+    </SettingsCard>
   );
 }

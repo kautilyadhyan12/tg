@@ -36,7 +36,7 @@ export function paymentsSummary(payments) {
     case 'india_soon':
       return 'Coming soon in India';
     case 'not_available':
-      return `Not available in ${countryNameOf(payments.country)} yet`;
+      return `Not available in ${countryNameOf(payments.country)}`;
     default:
       return 'Choose your country first';
   }
@@ -50,7 +50,7 @@ export function paymentsElsewhereLine(payments) {
     case 'india_soon':
       return `Card and UPI payments for gyms in India are coming soon. ${DESK_LINE}`;
     case 'not_available':
-      return `Card payments aren't available for gyms in ${countryNameOf(payments.country)} yet. ${DESK_LINE}`;
+      return `Card payments aren't available for gyms in ${countryNameOf(payments.country)}. ${DESK_LINE}`;
     case 'no_country':
       return 'Choose your country first. The card payments you can take depend on where you are.';
     default:

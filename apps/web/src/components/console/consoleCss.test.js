@@ -496,6 +496,9 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     './GymDetailsPanel.jsx',
     './OpeningHoursPanel.jsx',
     './MemberContactPanel.jsx',
+    // V11-b: Payments and its Square Terminals.
+    './PaymentsPanel.jsx',
+    './SquareTerminals.jsx',
   ];
   // V3a-ii: a member's page opened from Invite to app dims the box in the middle under it too.
   it("a cover drawn after a box in the middle is over that box, and a panel after it is over the cover", () => {

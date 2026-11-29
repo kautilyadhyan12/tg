@@ -201,7 +201,6 @@ function SettingsPage({ org, orgSlug, section }) {
         key={`payments-${org.id}`}
         org={org}
         readOnly={readOnly}
-        startOpen={linked(section === SETTINGS_SECTION.payments)}
         outcome={squareOutcome}
         countryTo={placeTo(orgSlug, 'country')}
       />
@@ -351,7 +350,7 @@ function SettingsPage({ org, orgSlug, section }) {
           {ids.map((id) => (
             // `id`: a button on another page opens Settings at this section (23d).
             <div key={id} id={id} className="c-set-sec" hidden={id !== shown.id}>
-              <SettingsSectionContext.Provider value={{ id, report }}>
+              <SettingsSectionContext.Provider value={{ id, report, shown: id === shown.id }}>
                 <div id={`set-${id}`}>{panels[id]()}</div>
               </SettingsSectionContext.Provider>
             </div>
