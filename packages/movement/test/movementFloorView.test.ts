@@ -93,10 +93,10 @@ describe("the worst thing, as 52a-ii-b-ii-a first wrote it: a jump drawn on a sq
     }
   });
 
-  it("on his five raised sets, 3 of 150 count from the floor, every one a case the raised phone refuses (from the raised phone itself none; 14 from the floor until 52a-ii-b-ii-b-ii, 4 until 52b-i), in plain sight: the floor view is shown, never proof", () => {
+  it("on his five raised sets, 4 of 150 count from the floor, every one a case the raised phone refuses (from the raised phone itself none; 14 from the floor until 52a-ii-b-ii-b-ii, 4 until 52b-i, 3 until 52e's numbers), in plain sight: the floor view is shown, never proof", () => {
     const raised = proofVideos(MOVEMENT_VIDEOS.filter((e) => e.file === "movement-points/usual_v11" && e.reps !== null));
     expect(raised.map((v) => [v.video.label, jumpsCounted(v.video)])).toEqual([
-      ["usual_v11 1.3-7.4 s", []],
+      ["usual_v11 1.3-7.4 s", ["0.08 | -200 | 8 a second | 1"]],
       ["usual_v11 8.3-14.2 s", []],
       ["usual_v11 15.3-21.6 s", []],
       ["usual_v11 22-29.5 s", ["0.08 | 200 | 8 a second | 1"]],

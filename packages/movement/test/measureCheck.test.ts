@@ -47,11 +47,15 @@ describe("the worst thing: the lying man's trunk, seen from the head end of the 
   });
 });
 
-describe("the engine's three fitted numbers are the ones their rules set from Kd's videos", () => {
-  it("the angle limit, the length limit and the size change", () => {
+describe("the engine's three fitted numbers are the ones their rules set from Kd's videos, the length limit kept by Kd", () => {
+  it("the angle limit and the size change are their rules'; the length limit's rule says 0.10, and the engine keeps 0.15", () => {
     expect(chooseAngleLimit(VIDEOS)).toBe(MEASURE_LIMITS.angle);
-    expect(chooseLengthLimit(VIDEOS)).toBe(MEASURE_LIMITS.length);
     expect(chooseSizeChange(VIDEOS)).toBe(MEASURE_LIMITS.sizeChange);
+    // Read as the engine refuses a reading (`Reading.off`, heights above the foot seen in that picture: 52e, the engine's bug
+    // hunt's C5) the rule says 0.10. Kept at 0.15 by Kd (2026-11-29, `rulings/2026-11-29-52e.md`): tried at 0.10 with the
+    // movements' numbers, a proper squat set counted 3 of 5 (prisoner_squat_3), a proper lunge set 0 of 3
+    // (fresh_lunge_forward_kettlebell_2) and a kettlebell swing 1 squat; at 0.15 every one counts right.
+    expect([chooseLengthLimit(VIDEOS), MEASURE_LIMITS.length]).toEqual([0.1, 0.15]);
   });
 
   it("the angle limit set from three people: on the fourth, at least 85 in 100 of its flat angles given", () => {

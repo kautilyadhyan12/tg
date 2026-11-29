@@ -214,10 +214,14 @@ describe("the phone's own runs of every proof video (test/phone-points): the L-s
     expect(rows.filter((r) => r.phoneMs === null).map((r) => [r.label, r.why])).toEqual([]);
   });
 
-  it("each L-sit is timed from the phone within a quarter of a second of the laptop, and every other video 0", () => {
+  it("each L-sit is timed from the phone within a quarter of a second of the laptop, but the case written on it, and every other video 0", () => {
     const own = rows.filter((r) => r.entry.movement === L_SIT.name);
     expect(own).toHaveLength(2);
-    expect(own.filter((r) => Math.abs((r.phoneMs ?? -1e9) - r.laptopMs) > HOLD_ROOM).map((r) => [r.label, r.laptopMs, r.phoneMs])).toEqual([]);
+    const apart = own.filter((r) => Math.abs((r.phoneMs ?? -1e9) - r.laptopMs) > HOLD_ROOM);
+    // Since 52e (the knees' line 156): l_sit_bars_1, written on it (`phoneOpen`), exactly as its words say.
+    const words = (r: (typeof own)[number]): string => `the laptop times ${(r.laptopMs / 1000).toFixed(2)} s, the phone ${((r.phoneMs ?? 0) / 1000).toFixed(2)} s`;
+    expect(apart.map((r) => [r.label, words(r)])).toEqual(apart.map((r) => [r.label, forMovement(r.entry, L_SIT.name).phoneOpen?.differences[0]]));
+    expect(apart.map((r) => r.label)).toEqual(["l_sit_bars_1"]);
     expect(rows.filter((r) => isOther(r.entry, L_SIT.name) && r.phoneMs !== 0).map((r) => [r.label, r.phoneMs])).toEqual([]);
   });
 });

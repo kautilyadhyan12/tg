@@ -887,6 +887,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 52d. **One person locked on** (split 2026-11-25 in two, the lock first; `handoff/2026-11-25-52d-i.md` keeps its line as first written):
         - 52d-i. [x] **The lock** — merged 2026-11-25 (PR #647).
         - 52d-ii. [x] **A turn or a step in the middle of a set** — merged 2026-11-26 (PR #651).
+    - 52e. [x] **The proof's tools mended** — merged 2026-11-29 (PR #687).
 53. **The camera screen** (split 2026-11-26 in two, the screen first; `handoff/2026-11-26-53a.md` keeps its line as first written):
     - 53a. [x] **The camera screen counts a set** — merged 2026-11-27 (PR #654).
     - 53b. **The coach's voice and Follow-along** (split 2026-11-27 in two, the voice first; `handoff/2026-11-27-53b-i.md` keeps its line as first written):

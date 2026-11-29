@@ -31,7 +31,7 @@ describe("the worst thing, under every replay of the world: no proper squat is t
 
   it("every good-form set under each of the 14 replays that must hold, and with its person left out", () => {
     expect(held.length).toBe(14);
-    expect(rows.length).toBe(15 * 40);
+    expect(rows.length).toBe(15 * 41);
   });
 
   it.each(held.map((r) => [r.name] as const))("%s: no mistake is marked, and nobody is told to keep the chest up", (name) => {
@@ -54,7 +54,7 @@ describe("the camera file's lines are what form-check sets", () => {
     expect(fitted.map((f) => [f.mistake, f.bound])).toEqual(checkedOf(EXERCISE).map((m) => [m.id, m.atMost ?? m.atLeast]));
     expect(fitted.map((f) => [f.mistake, f.bound])).toEqual([
       ["lean_forward", 46],
-      ["knees_cave_in", -0.12],
+      ["knees_cave_in", -0.11],
     ]);
   });
 });
@@ -151,8 +151,9 @@ describe("each mistake drawn onto real squats is marked, and no other", () => {
   // short of the line (`past`, `short`): on a sumo squat, half turned, knees drawn in just under what passes -0.15 leave the
   // picture's knees' width in sight too briefly, so the camera says nothing there, and at 0.12 m it sees and marks them
   // again (`further`, metres). Each stays counted and unmarked where it could not be drawn, and is marked further.
+  const none: readonly string[] = [];
   const cases = [
-    { id: "lean_forward", draw: leanForward, step: 2, most: 60, near: 0.5, reps: 26, edge: { past: [], short: [] }, further: 0 },
+    { id: "lean_forward", draw: leanForward, step: 2, most: 60, near: 0.5, reps: 26, edge: { past: none, short: none }, further: 0 },
     {
       id: "knees_cave_in",
       draw: kneesIn,
@@ -160,7 +161,9 @@ describe("each mistake drawn onto real squats is marked, and no other", () => {
       most: 0.25,
       near: 0.01,
       reps: 16,
-      edge: { past: ["sumo_squat_2b 7.7 s"], short: [] },
+      // Until 52e's line (-0.11, -0.12 before) "just past" was -0.15, and sumo_squat_2b's rep at 7.7 s could not be drawn
+      // there; at -0.14 every rep is.
+      edge: { past: none, short: none },
       further: 0.12,
     },
   ] as const;
