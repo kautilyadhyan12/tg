@@ -200,13 +200,17 @@ export function xpEarnedForWorkout(inp: {
   avgFormScore: number | null;
   isStreakContinuation: boolean;
 }): number {
-  let xp: number = XP_REWARDS.workout_completed;
-  if (inp.avgFormScore !== null) {
-    if (inp.avgFormScore >= 100) xp += XP_REWARDS.form_perfect_bonus;
-    else if (inp.avgFormScore >= 80) xp += XP_REWARDS.form_excellent_bonus;
-  }
+  let xp: number = XP_REWARDS.workout_completed + formBonusXp(inp.avgFormScore);
   if (inp.isStreakContinuation) xp += XP_REWARDS.streak_day;
   return xp;
+}
+
+/** A workout's form bonus alone: 50 for a form score of 100, 20 for 80 or more, none under 80 or with no score. The one
+ *  rule `xpEarnedForWorkout` adds, so the screen after a workout can say what form earned (job 64b-ii-b). */
+export function formBonusXp(avgFormScore: number | null): number {
+  if (avgFormScore === null) return 0;
+  if (avgFormScore >= 100) return XP_REWARDS.form_perfect_bonus;
+  return avgFormScore >= 80 ? XP_REWARDS.form_excellent_bonus : 0;
 }
 
 /** Is `day` a continuation — i.e. is the immediately preceding calendar day also

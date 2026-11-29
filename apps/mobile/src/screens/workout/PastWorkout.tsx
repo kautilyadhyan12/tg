@@ -12,8 +12,9 @@ import { useNamed } from "../library/useLibrary";
 import { pastWhen, workoutName } from "../progress/calendarRules";
 import { dayKeyOf } from "../progress/progressRules";
 import { blocksOf, kcalLine, recordRowOf, type ShownSet } from "./afterWords";
+import { formBox, formSetOfHistory } from "./formWords";
 import { serverFirst } from "./pastWords";
-import { HeartLine, RecordsBox, SetBlocks, Tile, Wall } from "./WorkoutParts";
+import { appMistake, FormBox, HeartLine, RecordsBox, SetBlocks, Tile, Wall } from "./WorkoutParts";
 import { clock } from "./words";
 
 // One of the person's workouts, looked back on (ROADMAP Stage 5 64a-v, Kd's drawing of 2026-11-22): opened from a day
@@ -53,7 +54,9 @@ export function PastWorkout({ workoutId, units, onClose }: { workoutId: string |
     const sets: ShownSet[] = w.sets.map((s) => ({ ...s, place: s.position }));
     const records = recordValues(w);
     const name = serverFirst(named, new Map(w.sets.map((s) => [s.exercise, s.exerciseName])));
-    return { blocks: blocksOf(sets, name, records, units), records: records.map((r) => recordRowOf(r, sets, units)) };
+    // The workout's score as the server keeps it, the one it earned XP by; the sets' own and what the camera saw beside it.
+    const form = formBox(w.formScore, w.sets.map(formSetOfHistory), (exercise) => name(exercise).name, appMistake);
+    return { blocks: blocksOf(sets, name, records, units), records: records.map((r) => recordRowOf(r, sets, units)), form };
   }, [w, named, units]);
 
   const title = w === null ? "Workout" : workoutName(w.name);
@@ -107,6 +110,7 @@ export function PastWorkout({ workoutId, units, onClose }: { workoutId: string |
             </View>
           )}
           {w.heartAvg === null ? null : <HeartLine avg={w.heartAvg} max={w.heartMax} />}
+          {shown.form === null ? null : <FormBox form={shown.form} />}
           {shown.records.length === 0 ? null : <RecordsBox rows={shown.records} />}
           {shown.blocks.length === 0 ? <Txt kind="body">No sets were done in this workout.</Txt> : <SetBlocks blocks={shown.blocks} />}
         </>

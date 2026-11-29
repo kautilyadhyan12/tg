@@ -66,3 +66,9 @@ export function cameraFor(libraryId: string, measuredIn: string): CameraExercise
 export function cameraHere(here: boolean, libraryId: string, measuredIn: string): CameraExercise | null {
   return here ? cameraFor(libraryId, measuredIn) : null;
 }
+
+/** A Library exercise's camera file, where the app carries one: its mistakes' names and words, which the form score's box
+ *  names (64b-ii-b). Read whether or not this phone has the camera, so History names them on every phone. */
+export function cameraFileOf(libraryId: string): ExerciseCamera | null {
+  return CAMERA_EXERCISES.find((e) => e.libraryId === libraryId && e.camera !== null)?.camera ?? null;
+}

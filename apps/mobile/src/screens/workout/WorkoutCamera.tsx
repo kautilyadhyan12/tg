@@ -20,11 +20,12 @@ import { followDigits } from "../../look/sizing";
 import { fonts, Txt } from "../../look/Txt";
 import { soundNative } from "../../sound/soundNative";
 import { Led } from "../library/Records";
-import { BoxButton, BoxPills, BoxRows, BoxSheet, CameraBox, Pill, Row } from "../camera/CameraBox";
+import { BoxFoot, BoxPills, BoxRows, BoxSheet, CameraBox, Pill, Row } from "../camera/CameraBox";
 import { CameraSet, REPS_BOX_WORDS, TIME_BOX_WORDS } from "../camera/CameraSet";
 import { CAMERA_OFF_WORDS, FollowAlong, FollowBox, FollowDone } from "../camera/FollowAlong";
 import { useReference } from "../camera/Reference";
 import { ASK_PRIVACY, COUNT_MANUALLY, OPEN_SETTINGS, REST_BOX_HOLD_WORDS, REST_BOX_WORDS, RESUMES_WORDS, START_WITH_CAMERA, askWords, lastSetNumber, restWords } from "./cameraWords";
+import { gradeLight } from "./formWords";
 import { countdown, mainWords } from "./words";
 import type { SoundSwitch } from "./WorkoutLayer";
 
@@ -307,6 +308,7 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
         setBox(false);
         press({ kind: "follow" });
       }}
+      onEnd={onEnd}
     >
       {box ? (
         <CameraBox
@@ -408,6 +410,7 @@ function FollowHost({ run, units, sound, press, keep, onEnd, camera }: HostProps
       onCamera={() => {
         press({ kind: "way", way: "camera" });
       }}
+      onEnd={onEnd}
     >
       {follow.phase === "done" ? (
         <FollowDone
@@ -490,7 +493,7 @@ export function CameraRest({ run, last, units, sound, press, onEnd }: { run: Wor
                 <Txt kind="tiny" colour="timerWords" style={styles.label}>
                   FORM SCORE
                 </Txt>
-                <Led text={String(words.form)} colour="ledGreen" height={36} />
+                <Led text={String(words.form)} colour={gradeLight(words.form)} height={36} />
               </View>
             </>
           )}
@@ -511,11 +514,12 @@ export function CameraRest({ run, last, units, sound, press, onEnd }: { run: Wor
           }}
         />
         {box ? null : (
-          <BoxButton
+          <BoxFoot
             words={reps ? REST_BOX_WORDS : REST_BOX_HOLD_WORDS}
             onPress={() => {
               setBox(true);
             }}
+            onEnd={onEnd}
           />
         )}
       </View>

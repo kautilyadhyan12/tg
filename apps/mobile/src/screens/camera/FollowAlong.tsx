@@ -10,7 +10,7 @@ import { followDigits } from "../../look/sizing";
 import { Txt, fonts } from "../../look/Txt";
 import { Led } from "../library/Records";
 import { countdown } from "../workout/words";
-import { BoxButton, BoxLinks, BoxPills, BoxRows, BoxSheet, Pill, Row, WeightRow, repsWords } from "./CameraBox";
+import { BoxFoot, BoxLinks, BoxPills, BoxRows, BoxSheet, Pill, Row, WeightRow, repsWords } from "./CameraBox";
 
 // Follow along (ROADMAP Stage 5 53b-ii; Kd's drawing of 2026-11-27, boards 3 to 6; RULINGS 2026-08-17): the exercise's clip
 // fills the phone and a timer runs the set, for a room where the camera may not be able to follow the person. The camera is
@@ -35,11 +35,13 @@ export interface FollowAlongProps {
   onTap: () => void;
   /** Back to the camera: the clip to the corner, the camera on, the set started again. */
   onCamera: () => void;
+  /** A workout's End, beside the box's button (64b-ii-b). */
+  onEnd?: (() => void) | undefined;
   /** The box over the screen, while open. */
   children?: ReactNode;
 }
 
-export function FollowAlong({ follow, name, setWords, reference, press, onTap, onCamera, children }: FollowAlongProps) {
+export function FollowAlong({ follow, name, setWords, reference, press, onTap, onCamera, onEnd, children }: FollowAlongProps) {
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
   const ready = follow.phase === "ready";
@@ -90,7 +92,7 @@ export function FollowAlong({ follow, name, setWords, reference, press, onTap, o
               <Txt kind="strong" style={styles.centre}>{`${name} · ${setWords}`}</Txt>
             </View>
           )}
-          {children === undefined ? <BoxButton words={FOLLOW_BOX_WORDS} onPress={onTap} /> : null}
+          {children === undefined ? <BoxFoot words={FOLLOW_BOX_WORDS} onPress={onTap} onEnd={onEnd} /> : null}
         </View>
       </Pressable>
       {children}

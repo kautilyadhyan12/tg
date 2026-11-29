@@ -1,6 +1,7 @@
 import { EFFORT_WORDS, type AfterIdea, type AfterRecord, type RunExercise, type SavedSet, type XpView } from "@app/shared";
 import { holdWords, weightWords, wholeWeight, type Units } from "../../library/records";
 import { count } from "../dashboard/words";
+import { exerciseFormScore, formSetOfSaved } from "./formWords";
 
 // The words of a workout's last screen (ROADMAP Stage 5 64a-iii, Kd's drawing of 2026-11-21). Pure.
 
@@ -21,10 +22,11 @@ export function kcalLine(kcal: number, weightKg: number | null, units: Units): s
   return weightKg === null ? `About ${count(kcal)} kcal, at ${at}` : `About ${count(kcal)} kcal for you, at ${at}`;
 }
 
-/** Where the XP came from: "50 for the workout · 10 for your streak · 150 for a new badge". */
-export function xpWhy(forWorkout: number, forStreak: number, forBadges: number): string {
+/** Where the XP came from: "50 for the workout · 20 for form · 10 for your streak · 150 for a new badge". */
+export function xpWhy(forWorkout: number, forForm: number, forStreak: number, forBadges: number): string {
   return [
     `${count(forWorkout)} for the workout`,
+    forForm > 0 ? `${count(forForm)} for form` : null,
     forStreak > 0 ? `${count(forStreak)} for your streak` : null,
     forBadges > 0 ? `${count(forBadges)} for a new badge` : null,
   ]
@@ -61,10 +63,12 @@ export interface ShownSet {
   done: number;
   weightGrams: number | null;
   place: number;
+  /** The camera's form score for the set (64b-ii-b); null where it did not judge it. */
+  formScore: number | null;
 }
 
 /** What the phone holds of a workout just done, each set at its place in it. */
-const placed = (done: readonly SavedSet[]): ShownSet[] => done.map((s, place) => ({ ...s, place }));
+const placed = (done: readonly SavedSet[]): ShownSet[] => done.map((s, place) => ({ ...s, place, formScore: formSetOfSaved(s).score }));
 
 /** The set's number within its own exercise ("set 2" of Barbell Curl), from its place in the whole workout. */
 function setNumber(sets: readonly ShownSet[], place: number): number | null {
@@ -103,6 +107,8 @@ export interface SetRow {
   of: string;
   weight: string;
   pr: boolean;
+  /** The set's own form score, "91"; empty where the camera did not judge it. */
+  form: string;
 }
 
 export interface ExerciseBlock {
@@ -110,7 +116,7 @@ export interface ExerciseBlock {
   exercise: string;
   name: string;
   kind: string;
-  /** "3 sets · 1,445 kg lifted". */
+  /** "3 sets · 1,445 kg lifted", and "· Form score 88" where the camera judged a set of it. */
   line: string;
   sets: SetRow[];
 }
@@ -132,14 +138,15 @@ export function exerciseBlocks(done: readonly SavedSet[], plan: readonly RunExer
  *  exercise twice in a workout is one block. `named` gives an exercise its name and its kind (for its picture). */
 export function blocksOf(sets: readonly ShownSet[], named: (exercise: string) => { name: string; kind: string }, records: readonly AfterRecord[], units: Units): ExerciseBlock[] {
   const prAt = new Set(records.flatMap((r) => (r.position === null ? [] : [r.position])));
-  const blocks = new Map<string, ExerciseBlock & { grams: number }>();
+  const blocks = new Map<string, ExerciseBlock & { grams: number; scores: (number | null)[] }>();
   [...sets].sort((a, b) => a.place - b.place).forEach((s) => {
     let b = blocks.get(s.exercise);
     if (b === undefined) {
-      b = { key: s.exercise, exercise: s.exercise, ...named(s.exercise), line: "", sets: [], grams: 0 };
+      b = { key: s.exercise, exercise: s.exercise, ...named(s.exercise), line: "", sets: [], grams: 0, scores: [] };
       blocks.set(s.exercise, b);
     }
     if (s.measuredIn === "reps" && s.weightGrams !== null) b.grams += s.done * s.weightGrams;
+    b.scores.push(s.formScore);
     b.sets.push({
       key: String(s.place),
       n: String(b.sets.length + 1),
@@ -147,11 +154,14 @@ export function blocksOf(sets: readonly ShownSet[], named: (exercise: string) =>
       of: s.target !== null && s.done < s.target ? `of ${doneWords(s.measuredIn, s.target).replace(/ reps?$/, "")}` : "",
       weight: s.weightGrams === null ? "" : weightWords(s.weightGrams, units),
       pr: prAt.has(s.place),
+      form: s.formScore === null ? "" : String(s.formScore),
     });
   });
-  return [...blocks.values()].map(({ grams, ...b }) => {
+  return [...blocks.values()].map(({ grams, scores, ...b }) => {
     const sets = `${String(b.sets.length)} ${b.sets.length === 1 ? "set" : "sets"}`;
-    return { ...b, line: grams > 0 ? `${sets} · ${liftedWords(grams, units)} lifted` : sets };
+    const form = exerciseFormScore(scores);
+    const line = [sets, grams > 0 ? `${liftedWords(grams, units)} lifted` : null, form === null ? null : `Form score ${String(form)}`];
+    return { ...b, line: line.filter((x) => x !== null).join(" · ") };
   });
 }
 
