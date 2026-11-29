@@ -133,11 +133,13 @@ describe('every text colour is readable on every surface, in both looks', () => 
     expect(Object.keys(own).length).toBeGreaterThan(30);
     expect(failing).toEqual([]);
     // The menu takes the look too (spec §17.11: light in the light look).
-    for (const fg of ['--rail-t1', '--rail-t2', '--rail-t3', '--rail-tab']) {
+    for (const fg of ['--rail-t1', '--rail-t2', '--rail-t3', '--rail-tab', '--rail-grp']) {
       expect(ratio(own[fg], own['--rail-bg']), fg).toBeGreaterThanOrEqual(BAR);
       expect(ratio(own[fg], own['--rail-hover']), `${fg} on hover`).toBeGreaterThanOrEqual(BAR);
     }
     expect(ratio(own['--rail-on-t'], own['--rail-on'])).toBeGreaterThanOrEqual(BAR);
+    // The group names on More, on a phone, sit on the page.
+    expect(ratio(own['--grp'], own['--page'])).toBeGreaterThanOrEqual(BAR);
     expect(ratio(own['--rail-on-gym'], own['--rail-gym'])).toBeGreaterThanOrEqual(BAR);
     // A field's edge is a thing to see, not words: 3 to 1 on the page and in a box.
     expect(ratio(own['--input-line'], own['--page'])).toBeGreaterThanOrEqual(3);

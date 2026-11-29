@@ -287,7 +287,7 @@ glass to see ... it applies to all redesiggn"*. Every console page and every boa
 - A heading over a group of lines (a side list's groups, a menu's, a list's) is told apart from the lines
   under it at a glance, by colour as well as size or weight, never grey small capitals among white lines (Kd,
   2026-11-29, V11-a: *"these headng can not be differinted from the other text at all ... note these so it does
-  not happens in future redesigns"*). Settings' groups are orange small capitals with a line above each.
+  not happens in future redesigns"*). Settings' groups, the menu's and More's are orange small capitals.
 - Before Kd is asked, the builder looks at a picture of the page at 1366×768, his screen.
 - `.c-s12` and `.c-s13` stay only on pages not yet redesigned: each redesign job (V0-d, V2a to V11)
   moves its page's words to 14 and adds its files to the test's list of redesigned files.

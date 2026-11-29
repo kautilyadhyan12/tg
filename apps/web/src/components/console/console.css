@@ -60,10 +60,11 @@
   --rail-on-gym: #1B1005;
   --rail-warn: #FFD66B;
   --rail-hover: #191817;
-  --rail-grp: #AFAEAE;
+  /* A group's name is told apart from its lines by colour (Kd, 2026-11-29, V11-a). */
+  --rail-grp: #FFA552;
 
   --page: #0A0908;
-  --grp: #9C9B9B;
+  --grp: #FFA552;
   --card: #131211;
   --card-line: #1E1D1C;
   --line: #1E1D1C;
@@ -129,10 +130,10 @@
   --rail-on-gym: #1B1005;
   --rail-warn: #7A5600;
   --rail-hover: #F4F3F3;
-  --rail-grp: #534E48;
+  --rail-grp: #813A07;
 
   --page: #F6F4F1;
-  --grp: #6B645C;
+  --grp: #813A07;
   --card: #FFFFFF;
   --card-line: #EBEAE9;
   --line: #EBEAE9;
