@@ -3848,7 +3848,10 @@ workout and in History:
 - **The grade** is the old web's ladder (`formGrade` in `packages/shared`): 90 A+ Excellent, 80 A Great, 70 B Good, 60 C Needs
   work, under 60 D Keep practicing; none for no score or anything outside 0 to 100.
 - **A mistake's reps** are said alone ("5 reps"), never "of 36": the engine counts a mistake in a rep it refused too
-  (`faultCounts`), so no true "of" exists.
+  (`faultCounts`), so no true "of" exists. For the same reason (round one, H1) the mistakes are read from every set the
+  camera judged, scored or not: a set whose every rep was refused has mistakes and no score, and "N sets with the camera"
+  counts it. The score is lit by its grade (`gradeLight`): green for A+ and A, amber for B and C, red for D, on the box, each
+  set and the rest after a camera set.
 - **History** (`GET /v1/training/workouts/:id`) sends each set's `formCheck`: the reps the camera scored and its mistakes by the
   camera files' id words, only for a set the phone's camera counted and judged (`counted` 'camera' written by the save); none for
   the old web's camera sets, whose engine named its own (knee_valgus, trunk_lean), and none for anything the columns hold that the
