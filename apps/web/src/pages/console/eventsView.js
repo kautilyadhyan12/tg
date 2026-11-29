@@ -217,3 +217,16 @@ export const EVENT_NOTES = {
 export function pastTitle(list) {
   return list.pastTotal > list.past.length ? `Past events (the newest ${list.past.length} of ${list.pastTotal})` : `Past events (${list.pastTotal})`;
 }
+
+const LEAF_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const LEAF_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** An event's first day as a small calendar leaf: its month, day and weekday, read from the gym's own date
+ *  (`YYYY-MM-DD`), never from the browser's clock. Null when the date can't be read. */
+export function dateLeaf(day) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day ?? '');
+  if (m === null) return null;
+  const at = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  if (Number.isNaN(at.getTime()) || at.getUTCMonth() !== Number(m[2]) - 1 || at.getUTCDate() !== Number(m[3])) return null;
+  return { month: LEAF_MONTHS[at.getUTCMonth()], day: at.getUTCDate(), weekday: LEAF_DAYS[at.getUTCDay()] };
+}
