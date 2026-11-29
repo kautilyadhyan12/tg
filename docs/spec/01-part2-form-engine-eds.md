@@ -2980,7 +2980,10 @@ laptop's 7.87 (the phone reads his knees 155.2 to 155.5 for 0.1 s); the Smith ma
 barbell lunge 0 of 2 with his own videos left out (1 before); the floor view counts one more 8 cm jump (4 of 150, shown, not
 held); the chair sit-and-stand (open) counts 1 at 15 a second and says "Go lower to count." once. Better: the feet-end sit-up 1
 of 2 with him left out (0), the front-facing hip thrust the same on the phone, 6 of the 8 cm jumps on his floor squats counted
-where 9 were, and every knee cave drawn just past its line now marked.
+where 9 were, and every knee cave drawn just past its line now marked. **The length limit stays 0.15, kept by Kd:** read as
+the engine refuses a picture's reading (`Reading.off`: a height above the foot seen in that picture, not above the
+remembered floor) its rule says 0.10, but tried at 0.10 with the movements' numbers a proper squat set counted 3 of 5, a
+proper lunge set 0 of 3 and a kettlebell swing counted a squat; at 0.15 each counts right.
 
 An exercise that does not pass is published as "count by hand", never with a wrong camera
 count. Kd tries one exercise of each kind of movement on the phone, about a dozen, never
