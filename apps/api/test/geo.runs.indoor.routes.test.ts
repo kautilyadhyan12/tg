@@ -139,6 +139,62 @@ d("an indoor run (real Postgres)", () => {
     await sql.end();
   });
 
+  describe("37u, the second running hunt's G1 (its worst thing): every indoor run measured wrong after the person corrects their height", () => {
+    const setHeight = async (userId: string, cm: number) => {
+      await sql`UPDATE user_fitness_profiles SET height_cm = ${cm} WHERE user_id = ${userId}`;
+    };
+    // The same thirty minutes at 165 steps a minute each time; the treadmill showed 5,000 m the first time.
+    it.each<[string, number, number, boolean, number]>([
+      ["learned at 170, measured at 170: as before", 170, 170, true, 5000],
+      ["learned at 107 (typed wrong), the height put right to 170: the treadmill's 5,000 m, not 59 % long", 107, 170, true, 5000],
+      ["learned at 170, the height changed to 180: the same 5,000 m, not 5,294", 170, 180, true, 5000],
+      // A run saved before the height was kept with it is read as it was saved: 5,000 × 180 / 170.
+      ["a lesson with no height kept, the height changed to 180: as before this job", 170, 180, false, 5294],
+    ])("%s", async (_name, learnedAt, nowAt, heightKept, expected) => {
+      const runner = await makeUser(`height-${String(learnedAt)}-${String(nowAt)}-${String(heightKept)}`, learnedAt);
+      const lesson = indoorBody(5000);
+      expect((await saved(runner.cookies, lesson)).distanceM).toBe(5000);
+      if (!heightKept) await sql`UPDATE runs SET steps_height_cm = NULL WHERE id = ${lesson.runId}`;
+      await setHeight(runner.id, nowAt);
+      // What the phone is told the next run is measured with, and what the server saves it with, agree.
+      const told = await stepLength(runner.cookies);
+      const next = await saved(runner.cookies, indoorBody(null));
+      expect(next.distanceFrom).toBe("steps");
+      expect(Math.abs(next.distanceM - expected) / expected).toBeLessThan(0.01);
+      const phone = indoorSums(steady(1800, 165), [], 1_800_000, 0, { heightCm: told.heightCm, factor: told.factor }, null);
+      expect(phone.distanceM).toBe(next.distanceM);
+      // Each indoor run keeps the height its steps were measured with.
+      const kept = await sql<{ id: string; steps_height_cm: string | null }[]>`SELECT id, steps_height_cm FROM runs WHERE user_id = ${runner.id}`;
+      const heightOf = (id: string) => kept.find((r) => r.id === id)?.steps_height_cm ?? null;
+      expect(heightOf(lesson.runId)).toBe(heightKept ? String(learnedAt) : null);
+      expect(heightOf(next.id)).toBe(String(nowAt));
+    });
+
+    it("somebody with no height: a lesson learned at the height the app assumed is read at the height they then give", async () => {
+      const runner = await makeUser("height-none");
+      expect((await saved(runner.cookies, indoorBody(5000))).distanceM).toBe(5000);
+      await sql`INSERT INTO user_fitness_profiles (user_id, height_cm) VALUES (${runner.id}, 185)`;
+      const next = await saved(runner.cookies, indoorBody(null));
+      expect(Math.abs(next.distanceM - 5000) / 5000).toBeLessThan(0.01);
+    });
+
+    it("an outdoor run keeps no height", async () => {
+      const runner = await makeUser("height-outdoor", 170);
+      const run: SaveRunRequest = {
+        runId: randomUUID(),
+        startedAt: new Date(Date.now() - 3_600_000).toISOString(),
+        elapsedMs: 600_000,
+        name: "Outdoors",
+        effort: null,
+        note: null,
+        points: northRun(600, 3),
+        pauses: [],
+      };
+      await saved(runner.cookies, run);
+      expect((await sql<{ steps_height_cm: string | null }[]>`SELECT steps_height_cm FROM runs WHERE id = ${run.runId}`)[0]?.steps_height_cm).toBeNull();
+    });
+  });
+
   describe("the worst thing: a treadmill's distance typed ten times too big, or a run nobody measured, as a record", () => {
     it("54 typed for 5.4 km on a 30-minute run: saved as the distance her steps made, and her page says so", async () => {
       const maya = await makeUser("maya");

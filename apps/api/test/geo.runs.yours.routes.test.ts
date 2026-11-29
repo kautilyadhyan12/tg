@@ -14,6 +14,7 @@ import {
   runDaysResponseSchema,
   runDetailResponseSchema,
   runPageSchema,
+  runRecordsSchema,
   type SaveRunRequest,
 } from "@app/shared";
 import { buildApp } from "../src/app.js";
@@ -449,6 +450,78 @@ d("your runs (real Postgres)", () => {
     expect(calendar.days.map((d) => d.day)).toEqual([day]);
     expect((await list(me.cookies, `?upTo=${day}`)).items.map((r) => [r.id, r.day])).toEqual([[run.runId, day]]);
     expect((await list(me.cookies)).months.find((m) => m.month === month)?.runs).toBe(1);
+  });
+
+  describe("37u, the second running hunt's G2: a run keeps the zone it was run in, whenever it is sent", () => {
+    it("just after midnight in Kolkata, sent once the account's zone was London: on its own day in the list, its page, the calendar and its records", async () => {
+      // 18:45 UTC on 10 June: 00:15 on 11 June in Kolkata, where it was run; 19:45 on 10 June in London.
+      const me = await makeUser("flew", "Europe/London");
+      const run = body({ startedAt: "2026-06-10T18:45:00.000Z", timeZone: "Asia/Kolkata" });
+      expect((await save(me.cookies, run)).statusCode).toBe(201);
+      expect((await sql<{ time_zone: string | null }[]>`SELECT time_zone FROM runs WHERE id = ${run.runId}`)[0]?.time_zone).toBe("Asia/Kolkata");
+      expect((await list(me.cookies)).items.find((r) => r.id === run.runId)?.day).toBe("2026-06-11");
+      expect(runDetailResponseSchema.parse(JSON.parse((await open(me.cookies, run.runId)).body)).run.day).toBe("2026-06-11");
+      const month = runDaysResponseSchema.parse(JSON.parse((await inject({ method: "GET", url: "/v1/geo/runs/days?month=2026-06", cookies: me.cookies })).body));
+      expect(month.days.map((d) => d.day)).toEqual(["2026-06-11"]);
+      const records = runRecordsSchema.parse(JSON.parse((await inject({ method: "GET", url: "/v1/geo/runs/records", cookies: me.cookies })).body));
+      expect(records.longest?.day).toBe("2026-06-11");
+    });
+
+    it("a zone the database does not know falls back to the account's; none sent at all: the account's, as before", async () => {
+      const me = await makeUser("fallback", "Europe/London");
+      const odd = body({ timeZone: "Mars/Olympus_Mons" });
+      const none = body();
+      expect((await save(me.cookies, odd)).statusCode).toBe(201);
+      expect((await save(me.cookies, none)).statusCode).toBe(201);
+      const zones = await sql<{ id: string; time_zone: string | null }[]>`SELECT id, time_zone FROM runs WHERE user_id = ${me.id}`;
+      expect(zones.find((r) => r.id === odd.runId)?.time_zone).toBe("Europe/London");
+      expect(zones.find((r) => r.id === none.runId)?.time_zone).toBe("Europe/London");
+    });
+
+    it("a run sent again with another zone is answered from its row, unchanged", async () => {
+      const me = await makeUser("resent", "Europe/London");
+      const run = body({ timeZone: "Asia/Kolkata" });
+      expect((await save(me.cookies, run)).statusCode).toBe(201);
+      expect((await save(me.cookies, { ...run, timeZone: "America/New_York" })).statusCode).toBe(200);
+      expect((await sql<{ time_zone: string | null }[]>`SELECT time_zone FROM runs WHERE id = ${run.runId}`)[0]?.time_zone).toBe("Asia/Kolkata");
+    });
+
+    it("a zone name longer than 64 is refused, and nothing is kept", async () => {
+      const me = await makeUser("longzone");
+      const run = body({ timeZone: "A".repeat(65) });
+      expect((await save(me.cookies, run)).statusCode).toBe(400);
+      expect(await sql`SELECT 1 FROM runs WHERE id = ${run.runId}`).toHaveLength(0);
+    });
+  });
+
+  it("37u, the second running hunt's G4: an account zone Node knows and the database does not: every reader answers, in UTC", async () => {
+    // Node still takes "US/Pacific-New"; Postgres 16's list has dropped it, and AT TIME ZONE refuses it.
+    const me = await makeUser("pacific-new", "US/Pacific-New");
+    const run = body({ startedAt: "2026-06-10T23:30:00.000Z" });
+    expect((await save(me.cookies, run)).statusCode).toBe(201);
+    const page = await inject({ method: "GET", url: "/v1/geo/runs", cookies: me.cookies });
+    expect(page.statusCode, page.body).toBe(200);
+    expect(runPageSchema.parse(JSON.parse(page.body)).items.map((r) => r.day)).toEqual(["2026-06-10"]);
+    const opened = await open(me.cookies, run.runId);
+    expect(opened.statusCode, opened.body).toBe(200);
+    for (const url of ["/v1/geo/runs/days?month=2026-06", "/v1/geo/runs/records", "/v1/geo/run-plan", "/v1/geo/runs?upTo=2026-06-10"]) {
+      const res = await inject({ method: "GET", url, cookies: me.cookies });
+      expect(res.statusCode, `${url}: ${res.body}`).toBe(200);
+    }
+    const changed = await inject({ method: "PATCH", url: `/v1/geo/runs/${run.runId}`, body: { effort: 3 }, cookies: me.cookies });
+    expect(changed.statusCode, changed.body).toBe(200);
+    expect((await remove(me.cookies, run.runId)).statusCode).toBe(204);
+
+    // And no account takes such a zone from now on: the phone's zone is kept only where the database knows it, as
+    // the database names it; the zone the person had stays.
+    const phone = await makeUser("pacific-new-phone", "Europe/London");
+    const zoneNow = async () => (await sql<{ timezone: string | null }[]>`SELECT timezone FROM users WHERE id = ${phone.id}`)[0]?.timezone;
+    for (const odd of ["US/Pacific-New", "Mars/Olympus_Mons", "+05:30"]) {
+      expect((await inject({ method: "PATCH", url: "/v1/users/me", body: { timezone: odd }, cookies: phone.cookies })).statusCode, odd).toBe(200);
+      expect(await zoneNow(), odd).toBe("Europe/London");
+    }
+    expect((await inject({ method: "PATCH", url: "/v1/users/me", body: { timezone: "asia/kolkata" }, cookies: phone.cookies })).statusCode).toBe(200);
+    expect(await zoneNow()).toBe("Asia/Kolkata");
   });
 
   it("37o, round one L2: a zone written in other letters is kept as Postgres names it", async () => {
