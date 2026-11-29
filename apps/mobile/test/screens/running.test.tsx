@@ -170,11 +170,13 @@ function runServer(user = RAVI, map: MapSource = OPENFREEMAP) {
   // Each person's file of waiting runs, as the phone keeps one for each (37o, round one H3).
   const files = new Map<string, string>();
   // `held`: a write of the file waits for it (a test's).
-  const writes: { held: Promise<void> | null } = { held: null };
+  // `full`: every write fails, as on a full phone (a test's).
+  const writes: { held: Promise<void> | null; full: boolean } = { held: null, full: false };
   const runStore = (who: string) => ({
     read: () => Promise.resolve(files.get(who) ?? null),
     write: async (t: string) => {
       if (writes.held !== null) await writes.held;
+      if (writes.full) throw new Error("the phone is full");
       files.set(who, t);
     },
   });
@@ -659,6 +661,31 @@ describe("a run, Start to Save", () => {
       expect(s.saved.map((r) => r.runId)).toEqual([runId]);
     });
     expect(screen.queryByRole("button", { name: "Save run" })).toBeNull();
+  });
+
+  it("a summary opened again after the app closed, Save on a full phone: the run stays on its summary and on the phone, never forgotten (round one's re-check, N1)", async () => {
+    const s = runServer();
+    s.state.online = false;
+    const runId = randomUUID();
+    await startRun(RAVI.id, runId, false, Date.now() - 700_000);
+    await finishRun(Date.now() - 100_000);
+    resetRecorder();
+    // The app opened again: the summary the person left comes up over every page, and the phone's list of runs to send
+    // does not hold it.
+    await render(<App extra={extra} store={memoryStore(kept(1, RAVI))} ask={s.ask} runStore={s.runStore} />);
+    expect(await screen.findByRole("button", { name: "Save run" }, { timeout: 4000 })).toBeTruthy();
+    s.writes.full = true;
+    await fireEvent.press(screen.getByRole("button", { name: "Save run" }));
+    expect(await screen.findByText("Your run couldn't be kept on this phone. Press Save run again.")).toBeTruthy();
+    expect(runNow()?.runId).toBe(runId);
+    expect(await phoneRunFiles.read("run-now.json")).not.toBeNull();
+    // The phone has room again: Save keeps it, and only then are the recorder's own files let go.
+    s.writes.full = false;
+    await fireEvent.press(screen.getByRole("button", { name: "Save run" }));
+    await waitFor(() => {
+      expect(runNow()).toBeNull();
+    });
+    expect(readRunFile(s.file() ?? "").waiting.map((r) => r.runId)).toEqual([runId]);
   });
 
   it("Your runs never holds nothing: a first run saved with no signal is counted in it; with a run to show, the one said under START is not said again (the second running hunt, E1; round one, L3)", async () => {

@@ -217,6 +217,13 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
     setOpenedFinished(null);
     void forgetRun();
   }, [held, run, openedFinished]);
+  // Decided once, when the outbox has looked at its file: a reopened summary it does not hold is the person's to save,
+  // and their own Save, putting the run in the outbox, is never taken for this (round one's re-check, N1: the run's
+  // files went before its write, and a full phone lost it).
+  const decided = openedFinished !== null && outboxView.ready && !held;
+  useEffect(() => {
+    if (decided) setOpenedFinished(null);
+  }, [decided]);
   const hidden = openedFinished !== null && run?.runId === openedFinished && (held || outbox === null || !outboxView.ready);
   const shownRun = hidden ? null : run;
 
