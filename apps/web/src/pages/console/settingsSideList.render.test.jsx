@@ -3,7 +3,7 @@
 // The mocks and the gym are settings.render.test.jsx's own.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -275,5 +275,56 @@ describe('a link to a section opens that section', () => {
     expect(container.querySelector('.c-set').classList.contains('c-set-open')).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Back to Settings' }));
     await waitFor(() => expect(container.querySelector('.c-set').classList.contains('c-set-open')).toBe(false));
+  });
+});
+
+// Board `Settings`: a link off the page with changes not saved asks in the middle first.
+describe('leaving Settings with changes not saved', () => {
+  const drawWithLinks = () =>
+    render(
+      <MemoryRouter initialEntries={['/console/iron-house/settings']}>
+        <Link to="/console/iron-house/members">Members</Link>
+        <Link to="/console/iron-house/settings#opening-hours">Opening hours</Link>
+        <Routes>
+          <Route path="/console/:orgSlug/settings" element={<Settings />} />
+          <Route path="/console/:orgSlug/members" element={<p>The members page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+  it('asks before a link to another page, and Stay here keeps what was typed', async () => {
+    drawWithLinks();
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Gym name' }), { target: { value: 'Iron House North' } });
+    fireEvent.click(screen.getByRole('link', { name: 'Members' }));
+    const ask = await screen.findByRole('alertdialog', { name: 'Leave this page?' });
+    expect(within(ask).getByText("You'll leave this page, and what you typed here won't be saved.")).toBeTruthy();
+    expect(screen.queryByText('The members page')).toBeNull();
+    fireEvent.click(within(ask).getByRole('button', { name: 'Stay here' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Gym name' }).value).toBe('Iron House North');
+    expect(orgService.updateOrg).not.toHaveBeenCalled();
+  });
+
+  it('Leave this page goes there, and saves nothing', async () => {
+    drawWithLinks();
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Gym name' }), { target: { value: 'Iron House North' } });
+    fireEvent.click(screen.getByRole('link', { name: 'Members' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Leave this page' }));
+    expect(await screen.findByText('The members page')).toBeTruthy();
+    expect(orgService.updateOrg).not.toHaveBeenCalled();
+  });
+
+  it('asks nothing with nothing typed, nor for another section of Settings', async () => {
+    drawWithLinks();
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Gym name' }), { target: { value: 'Iron House North' } });
+    fireEvent.click(screen.getByRole('link', { name: 'Opening hours' }));
+    expect(await screen.findByRole('radio', { name: 'Open 24 hours' })).toBeTruthy();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    cleanup();
+    drawWithLinks();
+    await screen.findByRole('textbox', { name: 'Gym name' });
+    fireEvent.click(screen.getByRole('link', { name: 'Members' }));
+    expect(await screen.findByText('The members page')).toBeTruthy();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 });

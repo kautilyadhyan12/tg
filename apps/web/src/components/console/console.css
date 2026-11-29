@@ -3646,7 +3646,8 @@ button.c-ov-money-who {
 .c-set-item:hover { background: var(--raise); }
 .c-set-item-words { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
 .c-set-item-t { font-size: 15px; line-height: 20px; font-weight: 600; color: var(--t1); overflow-wrap: anywhere; }
-.c-set-item-line { font-size: 14px; line-height: 20px; color: var(--t2); overflow-wrap: anywhere; }
+/* Two lines at most: the section itself says the whole of it under its title. */
+.c-set-item-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; line-height: 20px; color: var(--t2); overflow-wrap: anywhere; }
 .c-set-item-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .c-set-item-go { width: 18px; height: 18px; flex: none; color: var(--t3); }
 .c-set-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -3666,7 +3667,7 @@ button.c-ov-money-who {
 }
 @media (min-width: 1200px) {
   .c-set { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 28px; align-items: start; }
-  .c-set-nav { position: sticky; top: 24px; gap: 16px; max-height: calc(100vh - 48px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .c-set-nav { position: sticky; top: 24px; gap: 16px; max-height: calc(100vh - 48px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
   .c-set-grp ul { gap: 2px; border: 0; border-radius: 0; background: transparent; overflow: visible; }
   .c-set-grp li + li { border-top: 0; }
   .c-set-item { min-height: 0; padding: 9px 12px; border-radius: 12px; }
@@ -3685,7 +3686,8 @@ button.c-ov-money-who {
 /* When we're open: a day folds on its own and its folded row still says its times. */
 .c-set-day { border: 1px solid var(--line); border-radius: 14px; min-width: 0; }
 .c-set-day-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 8px 14px; box-sizing: border-box; border: 0; background: transparent; text-align: left; cursor: pointer; }
-.c-set-day-sum { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+/* Two lines at most in the folded row: opening the day shows every time. */
+.c-set-day-sum { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-width: 0; text-align: right; overflow-wrap: anywhere; }
 .c-set-day-b { display: flex; flex-direction: column; gap: 12px; padding: 0 14px 14px; }
 .c-set-session { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; min-width: 0; }
 .c-set-part { padding-top: 24px; border-top: 1px solid var(--line); }
@@ -3696,7 +3698,15 @@ button.c-ov-money-who {
 .c-set-closure { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; }
 .c-set-closure + .c-set-closure { border-top: 1px solid var(--line); }
 /* View all: every date, in a box that scrolls on its own, never taller than the window. */
-.c-set-closures-all { max-height: min(420px, 60vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.c-set-closures-all { max-height: min(420px, 60vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
 @media (pointer: coarse) {
   .c-set .c-btn-sm { height: 44px; }
+  .c-set .c-btn { min-height: 44px; }
+}
+/* The narrowest phones (a folding phone's 280 px cover): a time's three boxes stay on one line. */
+@media (max-width: 359px) {
+  .c-set-card-h { padding: 18px 12px 14px; }
+  .c-set-card-b { padding: 0 12px 4px; }
+  .c-set-day-b { padding: 0 6px 12px; }
+  .c-set-session { --tp-num: 58px; --tp-ampm: 66px; }
 }

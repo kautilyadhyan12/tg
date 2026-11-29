@@ -829,6 +829,8 @@ describe('when the gym changes underneath the form', () => {
     // The browser's own back/forward history jumps entries in one go — a single
     // location change, with unsaved edits, for an owner with two gyms.
     fireEvent.click(screen.getByText('jump'));
+    // Since V11-a a link off the page with changes not saved asks first; the owner leaves.
+    fireEvent.click(await screen.findByRole('button', { name: 'Leave this page' }));
     await waitFor(() => expect(screen.getAllByText('Iron Palace').length).toBeGreaterThan(0));
 
     // THE COUNT IS THE ASSERTION, and the round-4 finding is why. This test used

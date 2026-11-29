@@ -1,9 +1,10 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { orgWords } from '@app/shared';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
 import { SettingsSectionContext } from '../../components/console/settingsSectionState';
+import { Question } from '../../components/console/ConsoleBoxes';
 import GymDetailsPanel from '../../components/console/GymDetailsPanel';
 import OpeningHoursPanel from '../../components/console/OpeningHoursPanel';
 import MemberContactPanel from '../../components/console/MemberContactPanel';
@@ -90,12 +91,42 @@ export default function Settings() {
   return <SettingsPage key={org.id} org={org} orgSlug={orgSlug} section={section} />;
 }
 
+/** While `on`, a press on a link to another page of the app is held and handed to `ask` (its
+ *  address), and closing or reloading the window asks the browser's own question. A link to this
+ *  same page (another section) goes ahead: nothing is lost by it. */
+function useLeaveGuard(on, ask, here) {
+  useEffect(() => {
+    if (!on) return undefined;
+    const onUnload = (event) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    const onClick = (event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+      if (link === null || (link.target !== '' && link.target !== '_self')) return;
+      const to = new URL(link.href, window.location.href);
+      if (to.origin !== window.location.origin || to.pathname === here) return;
+      event.preventDefault();
+      event.stopPropagation();
+      ask(`${to.pathname}${to.search}${to.hash}`);
+    };
+    window.addEventListener('beforeunload', onUnload);
+    // Before the app's own handlers, so the link does not go before the question is answered.
+    document.addEventListener('click', onClick, true);
+    return () => {
+      window.removeEventListener('beforeunload', onUnload);
+      document.removeEventListener('click', onClick, true);
+    };
+  }, [on, ask, here]);
+}
+
 const sameState = (a, b) => a !== undefined && a.line === b.line && a.attention === b.attention && a.unsaved === b.unsaved;
 
 function SettingsPage({ org, orgSlug, section }) {
   const navigate = useNavigate();
   // Each press of a link to a section opens it again: the section is told which press.
-  const { key: press, state: arrived } = useLocation();
+  const { key: press, state: arrived, pathname } = useLocation();
   const linked = (named) => (named ? press : false);
 
   // What each section has told the side list: its line, whether it needs a look, whether it
@@ -104,6 +135,13 @@ function SettingsPage({ org, orgSlug, section }) {
   const report = useCallback((id, next) => {
     setStates((was) => (sameState(was[id], next) ? was : { ...was, [id]: next }));
   }, []);
+
+  // LEAVE THIS PAGE? (board `Settings`). A section holding changes not saved is kept while staff
+  // look at another, and the side list marks it; leaving Settings would lose them, so a link off
+  // the page asks first, in the middle, and closing the window asks the browser's own question.
+  const unsaved = Object.values(states).some((s) => s.unsaved);
+  const [leavingTo, setLeavingTo] = useState(null);
+  useLeaveGuard(unsaved, setLeavingTo, pathname);
 
   const privileges = viewerPrivileges(org);
   const canEditGym = canManageOrg(privileges);
@@ -296,6 +334,21 @@ function SettingsPage({ org, orgSlug, section }) {
           ))}
         </div>
       </div>
+
+      {leavingTo !== null ? (
+        <Question
+          title="Leave this page?"
+          confirmLabel="Leave this page"
+          cancelLabel="Stay here"
+          onConfirm={() => {
+            setLeavingTo(null);
+            navigate(leavingTo);
+          }}
+          onCancel={() => setLeavingTo(null)}
+        >
+          <p className="c-s15 c-t2">You&apos;ll leave this page, and what you typed here won&apos;t be saved.</p>
+        </Question>
+      ) : null}
     </div>
   );
 }
