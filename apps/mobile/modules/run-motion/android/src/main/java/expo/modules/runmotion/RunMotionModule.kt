@@ -351,7 +351,9 @@ object Motion : SensorEventListener {
 // Start, where every case is tested (src/screens/running/indoorSteps.ts).
 object Steps : SensorEventListener {
   /** At most this many readings wait to be taken: about five minutes of them at one a step, then two are joined
-   *  (`StepQueue`), so no step and no stand is lost however long the app does not look. */
+   *  (`StepQueue`): every step and the first reading are kept, and every stand keeps its length. Past about two and a
+   *  half hours with the app not looking, the readings left are more than ten seconds apart (measured in 37v's review:
+   *  10 to 22.6 s after four hours). */
   private const val MOST_WAITING = 900
 
   private var manager: SensorManager? = null

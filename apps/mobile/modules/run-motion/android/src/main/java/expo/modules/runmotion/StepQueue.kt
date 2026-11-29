@@ -7,7 +7,9 @@ package expo.modules.runmotion
 // with every step in it squeezed into one moment. It drops the one reading whose going leaves the shortest gap between the
 // readings either side of it instead: the totals count every step, so the reading after it carries that reading's steps a
 // moment later; the readings either side of a stand are the last ever chosen, so every stand keeps its length. The first
-// and the last reading waiting are never dropped (the first may be the run's first count, where its steps begin). Plain
+// and the last reading waiting are never dropped (the first may be the run's first count, where its steps begin). Past
+// about two and a half hours unlooked (900 readings ten seconds apart), the readings left are more than ten seconds
+// apart, and the app reads each gap as a short stand. Any change to this file runs its check before it is pushed. Plain
 // Kotlin with no Android in it, so `apps/mobile/tools/check-step-queue.ps1` runs it on the laptop.
 internal class StepQueue(private val most: Int) {
   private val ats = ArrayList<Double>()
