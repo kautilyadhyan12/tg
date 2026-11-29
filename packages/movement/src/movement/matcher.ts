@@ -539,12 +539,13 @@ export class MovementMatcher {
 
   /** `exercise`: the exercise's camera file, whose checked mistakes are judged inside each counted rep; without one the
    *  matcher only counts (the measuring of a movement's own numbers). `countedBefore`: the set had already counted a rep
-   *  of the movement before this matcher was made (`CameraSet` makes a new one once the phone stands again). */
+   *  of the movement before this matcher was made (`CameraSet` makes a new one once the phone stands again); forgotten with
+   *  the count at a new stream (`reset`). */
   constructor(
     private readonly movement: Movement,
     private readonly limits: MatchLimits = MATCH_LIMITS,
     exercise: ExerciseCamera | null = null,
-    private readonly countedBefore = false,
+    private countedBefore = false,
   ) {
     checkMovement(movement);
     if (exercise !== null) checkExercise(exercise, movement);
@@ -820,6 +821,7 @@ export class MovementMatcher {
   /** A clock that went back is a new stream of frames: nothing of the old one is carried, its count included. */
   private reset(): void {
     this.count = 0;
+    this.countedBefore = false;
     this.tops = [];
     this.lastTop = [];
     this.anchor = null;

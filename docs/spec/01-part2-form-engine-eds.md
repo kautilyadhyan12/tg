@@ -2939,7 +2939,7 @@ screen said "The camera can't see you." from the first answer after Resume (the 
 **The lock decides exactly what it decided**; only what it says is new: `PersonFrame.waiting`, true where every body in the
 picture is held and one of them, in this picture, stands in one of the person's places with its 3 s running (a hold kept from
 an earlier picture does not count: it may stand where nobody now is). The screen (`LiveSet`), once the set has seen the person
-ready, the first that holds: (1) somebody waiting in the place, "Stand still in your place." at the foot in the page's own dark,
+ready, the first that holds: (1) somebody waiting in the place, "Stand still where you started." at the foot in the page's own dark,
 silent; (2) somebody it does not take, seen in a row for less than 6 s (`WALK_BACK_MS`: 2 to 3 m at an easy walk and a turn,
 then the place's 3 s), no line; (3) after that, the phone having moved, "Turn the phone back towards you."; (4) unseen 2 s, "The
 camera can't see you.", said aloud as before. An answer more than a second after the one before (`PHONE_LIMITS.stopped`: a
@@ -2954,8 +2954,8 @@ at the next rep that earns it, not one counted rep later. **Tested** (`onePerson
 while the member is truly gone or "Stand still" said for a stranger: with nobody in view the lost line and its voice 2 s after
 the member was last seen, as before; with a stranger 1.2 m beside the place, 6 s after the stranger is first seen, and never
 "Stand still" nor the "go" sound; after a Pause with nobody, 2 s after the first answer, not at it. A 10 s Pause, the member's
-own standing picture walking back from twice their size to their own over 3 s: no lost line, nothing said, "Stand still in your
-place." from the picture the place starts holding them to the one before it takes them (its 3 s), `back` in one answer, and all
+own standing picture walking back from twice their size to their own over 3 s: no lost line, nothing said, "Stand still where you
+started." from the picture the place starts holding them to the one before it takes them (its 3 s), `back` in one answer, and all
 three squats counted; the same with the phone standing 3 degrees otherwise after the Pause: no "Turn the phone back" while
 walking back, and, put back so far that they stand 1.3 m off their place, it comes 6 s after they are first seen. No video in
 Kd's folders holds a squat refused for its chest, so his own side-on set (`usual_v11`) is used with its second squat's upper

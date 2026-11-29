@@ -922,3 +922,47 @@ describe("Follow along (53b-ii): the gym is busy, so I tap the clip, follow it o
     expect(screen.queryByText(FOLLOW_LINE)).toBeNull();
   });
 });
+
+describe("I pause, walk to the phone and back, and the camera tells me it has me again (53d; round one's L1)", () => {
+  /** Her three squats, then no answer for 10 s (a Pause), 3 s of answers with nobody (she walks back), then her own last
+   *  standing picture for 4 s: the camera has her again. */
+  const pauseAndBack = (): PoseEvent[] => {
+    const last = SQUATS[SQUATS.length - 1];
+    const step = (SQUATS[1]?.t ?? 0) - (SQUATS[0]?.t ?? 0);
+    if (last === undefined || step <= 0) throw new Error("no set");
+    const from = last.t + 10_000;
+    const nobody = Array.from({ length: Math.round(3000 / step) }, (_, k): PoseEvent => ({ ...last, t: from + k * step, people: [] }));
+    const back = Array.from({ length: Math.round(4000 / step) }, (_, k): PoseEvent => ({ ...last, t: from + 3000 + k * step }));
+    return [...nobody, ...back];
+  };
+  /** The person's own Sound choice is kept on the phone: a test before may have left it either way. */
+  const soundIs = async (on: boolean) => {
+    await fireEvent.press(screen.getByTestId("camera-tap"));
+    const other = screen.queryByRole("button", { name: on ? "Sound off" : "Sound on" });
+    if (other !== null) await fireEvent.press(other);
+    expect(screen.getByRole("button", { name: on ? "Sound on" : "Sound off" })).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("camera-box-close"));
+  };
+
+  it("with Sound on: one short \"go\", when she stands back where she started", async () => {
+    await openTry();
+    await turnOn();
+    await soundIs(true);
+    await play(SQUATS);
+    expect(countSays()).toBe("03 / 10");
+    sounds.played.length = 0;
+    await play(pauseAndBack());
+    expect(sounds.played.filter((s) => s === "go")).toEqual(["go"]);
+    expect(screen.queryByText("The camera can't see you.")).toBeNull();
+  });
+
+  it("with Sound off: no \"go\"", async () => {
+    await openTry();
+    await turnOn();
+    await soundIs(false);
+    await play(SQUATS);
+    expect(countSays()).toBe("03 / 10");
+    await play(pauseAndBack());
+    expect(sounds.played).toEqual([]);
+  });
+});

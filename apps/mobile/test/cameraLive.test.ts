@@ -459,7 +459,7 @@ describe("back in place after a Pause (the engine hunt's A1)", () => {
     expect(stranger.seen.some((s) => s.w.line?.words === WAIT_WORDS || s.w.back)).toBe(false);
   });
 
-  it("a Pause of 10 s, four answers of nobody, she walks back 3 s and stands in her place: never told the camera can't see her; \"Stand still in your place.\" while her place holds her, then \"back\" once; her next squats count", () => {
+  it("a Pause of 10 s, four answers of nobody, she walks back 3 s and stands in her place: never told the camera can't see her; \"Stand still where you started.\" while her place holds her, then \"back\" once; her next squats count", () => {
     const { seen, from } = walked([...nobody(4 * step), ...walk(3000), ...standing(4000)], 10_000);
     expect(lines(seen, LOST_WORDS)).toEqual([]);
     expect(lines(seen, TURN_BACK_WORDS)).toEqual([]);

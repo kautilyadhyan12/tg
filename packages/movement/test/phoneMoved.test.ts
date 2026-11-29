@@ -4,8 +4,9 @@
 // desk, picked up and held in a hand, laid back down and the desk tapped beside it.
 import { describe, expect, it } from "vitest";
 import type { Movement, MovementFrame, SeenPerson, Spin } from "@app/shared";
-import { CameraSet, PHONE_LIMITS, PhoneMotion, type PhoneFrame } from "../src/index.js";
+import { CameraSet, MATCH_LIMITS, MovementMatcher, PHONE_LIMITS, PhoneMotion, type PhoneFrame } from "../src/index.js";
 import type { Video } from "../scripts/bodyCheck.js";
+import { runOf } from "../scripts/measureCheck.js";
 import { proofVideos, readExercise, readMovement, withLeadIn, type ProofVideo } from "../scripts/movementCheck.js";
 import { PAIRS, furtherBack, middleOf, placed, said } from "./helpers/people.js";
 import { LAID_DOWN, PICKED_UP, live, played, readingsOf, spinsAt, type Reading } from "./helpers/phoneMotion.js";
@@ -298,6 +299,20 @@ describe("after the phone stands again, a squat leaning past chest up is told so
     const { seen } = played(squat, frames);
     expect(seen.filter((x) => x.phone.again)).toHaveLength(1);
     expect(verdicts(frames)).toEqual(["counted", "refused Keep your chest up."]);
+  });
+
+  it("a matcher told the set had counted forgets it, with its own count, when its clock goes back: the leaning squat played again says nothing (round one's L2)", () => {
+    const after = withLeadIn({ label: "usual_v11 after her first squat", frames: second.filter((f) => f.t > ended + 200), sets: false, why: "" });
+    const { steady, measured } = runOf(after);
+    const matcher = new MovementMatcher(squat, MATCH_LIMITS, exercise, true);
+    const pass = (): string[] =>
+      steady.flatMap((body, i) => {
+        const m = measured[i];
+        const rep = m === undefined ? null : matcher.next(body, m).rep;
+        return rep === null ? [] : [`${rep.verdict} ${rep.reason ?? ""}`.trim()];
+      });
+    expect(pass()).toContain("refused Keep your chest up.");
+    expect(pass()).not.toContain("refused Keep your chest up.");
   });
 });
 

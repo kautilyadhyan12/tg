@@ -46,7 +46,7 @@ export const WALK_BACK_MS = 6_000;
 /** Once the set has counted, while somebody stands in the member's place and the camera has not yet taken them (its 3 s
  *  there, which keep a stranger from being counted, `rulings/2026-11-25-52d-i.md`): what to do. The coach is silent then
  *  (no recorded line says it); the short "go" sound says when the camera has them again. */
-export const WAIT_WORDS = "Stand still in your place.";
+export const WAIT_WORDS = "Stand still where you started.";
 
 /** What the line at the foot is about: a rep that fell short or was refused (amber), what the camera could not see, the
  *  person lost or the phone moving (red), or the coach's correction or praise (the page's own dark). */
