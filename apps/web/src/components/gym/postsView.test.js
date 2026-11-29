@@ -131,7 +131,7 @@ describe('the reactions', () => {
     expect(reactorsTitle(like)).toBe('Like · 1 person');
     expect(reactorsTitle(strong)).toBe('Strong · 1,200 people');
     expect(reactorsMore({ total: 2, people: [{}, {}] })).toBeNull();
-    expect(reactorsMore({ total: 1200, people: Array.from({ length: 100 }, () => ({})) })).toBe('and 1,100 more');
+    expect(reactorsMore({ total: 1200, people: Array.from({ length: 100 }, () => ({})) })).toBe("Showing the newest 100 of 1,200. The others can't be listed here yet.");
   });
 
   it.each([

@@ -310,7 +310,10 @@ describe('adding an event', () => {
   it('Close sends nothing', async () => {
     await openAdd();
     fillOpenDay();
-    fireEvent.click(form().getByRole('button', { name: 'Close' }));
+    // The panel's foot has Close; its X is named Close too.
+    fireEvent.click(form().getAllByRole('button', { name: 'Close' }).at(-1));
+    // What was typed is asked about first, at the panel's foot.
+    fireEvent.click(form().getByRole('button', { name: 'Close without saving' }));
     expect(screen.queryByTestId('event-form')).toBeNull();
     expect(svc.add).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Add event' })).toBeTruthy();
@@ -324,14 +327,15 @@ describe('changing an event', () => {
     svc.list.mockResolvedValue(listOf(two()));
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Saturday Open Day' }));
-    expect(form().getByRole('heading', { name: 'Edit Saturday Open Day' })).toBeTruthy();
+    expect(form().getByRole('heading', { name: 'Edit event' })).toBeTruthy();
+    expect(form().getByText('Saturday Open Day')).toBeTruthy();
     expect(form().getByLabelText('Event name').value).toBe('Saturday Open Day');
     expect(form().getByLabelText('Places').value).toBe('40');
     expect(form().getByLabelText('Start time hour').value).toBe('10');
     expect(form().getByAltText("The event's poster").getAttribute('src')).toBe('http://api.test/v1/orgs/g1/events/a/poster/p1');
-    // The other event stays a card, and no second Add form can be opened over this one.
+    // The other event stays a card behind the panel, which is the one box open.
     expect(cardOf('Winter Social')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Add event' })).toBeNull();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
     type('Event name', 'Sunday Open Day');
     svc.change.mockResolvedValue(event('a', 'Sunday Open Day'));
     fireEvent.click(form().getByRole('button', { name: 'Save changes' }));
@@ -355,8 +359,9 @@ describe('changing an event', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel event' }));
     expect(await screen.findByText('Event cancelled. Your members see it marked Cancelled.')).toBeTruthy();
     expect(form().getByLabelText('Event name').value).toBe('Half typed');
-    // Closed, Add event is offered again.
-    fireEvent.click(form().getByRole('button', { name: 'Close' }));
+    // Closed, Add event is offered again; what was typed is asked about first.
+    fireEvent.click(form().getAllByRole('button', { name: 'Close' }).at(-1));
+    fireEvent.click(form().getByRole('button', { name: 'Close without saving' }));
     expect(screen.getByRole('button', { name: 'Add event' })).toBeTruthy();
   });
 
@@ -485,7 +490,7 @@ describe('who is coming', () => {
     expect(within(cardOf('Winter Social')).queryByRole('button', { name: /who's coming/ })).toBeNull();
     expect(svc.people).not.toHaveBeenCalled();
 
-    fireEvent.click(card().getByRole('button', { name: "See who's coming to Saturday Open Day" }));
+    fireEvent.click(card().getByRole('button', { name: "View who's coming to Saturday Open Day" }));
     const coming = within(await card().findByRole('region', { name: 'Coming (2 of 40)' }));
     expect(coming.getByText('Ann Smith')).toBeTruthy();
     // Somebody with no name yet is still a row.
@@ -502,7 +507,7 @@ describe('who is coming', () => {
     open();
     await waitFor(() => expect(cards()).toHaveLength(1));
     const card = () => within(cardOf('Saturday Open Day'));
-    fireEvent.click(card().getByRole('button', { name: "See who's coming to Saturday Open Day" }));
+    fireEvent.click(card().getByRole('button', { name: "View who's coming to Saturday Open Day" }));
     fireEvent.click(await card().findByRole('button', { name: 'Remove Bea Jones from Saturday Open Day' }));
     const box = within(card().getByRole('group', { name: 'Remove Bea Jones from Saturday Open Day?' }));
     expect(box.getByText('Their place goes to Cal Brown, first on the waitlist.')).toBeTruthy();
@@ -529,7 +534,7 @@ describe('who is coming', () => {
     open();
     await waitFor(() => expect(cards()).toHaveLength(1));
     const card = () => within(cardOf('Saturday Open Day'));
-    fireEvent.click(card().getByRole('button', { name: "See who's coming to Saturday Open Day" }));
+    fireEvent.click(card().getByRole('button', { name: "View who's coming to Saturday Open Day" }));
     fireEvent.click(await card().findByRole('button', { name: 'Remove Ann Smith from Saturday Open Day' }));
     const box = within(card().getByRole('group', { name: 'Remove Ann Smith from Saturday Open Day?' }));
     expect(box.getByText('Their place is free for the first person to take it. This close to the event, nobody on the waitlist is moved in automatically.')).toBeTruthy();
@@ -546,7 +551,7 @@ describe('who is coming', () => {
     open();
     await waitFor(() => expect(cards()).toHaveLength(1));
     const card = () => within(cardOf('Saturday Open Day'));
-    fireEvent.click(card().getByRole('button', { name: "See who's coming to Saturday Open Day" }));
+    fireEvent.click(card().getByRole('button', { name: "View who's coming to Saturday Open Day" }));
     fireEvent.click(await card().findByRole('button', { name: 'Remove Ann Smith from Saturday Open Day' }));
     svc.removePerson.mockRejectedValue(refusal(404, "This person isn't down for this event any more."));
     svc.people.mockResolvedValue(peopleOf(['Bea Jones'], ['Cal Brown']));
@@ -563,8 +568,77 @@ describe('who is coming', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Past events (1)' }));
     const card = () => within(cardOf('Summer Fair'));
     expect(card().getByText('40 places · 2 people said they were coming')).toBeTruthy();
-    fireEvent.click(card().getByRole('button', { name: "See who's coming to Summer Fair" }));
+    fireEvent.click(card().getByRole('button', { name: "View who's coming to Summer Fair" }));
     expect(await card().findByText('Ann Smith')).toBeTruthy();
     expect(card().queryByRole('button', { name: /^Remove Ann Smith/ })).toBeNull();
+  });
+});
+
+describe('V9a, the worst thing: a box opened on one event or person acts on that one only', () => {
+  it('Cancel event on the second event asks on that card and cancels that event', async () => {
+    svc.list.mockResolvedValue(listOf([event('a', 'Saturday Open Day'), event('b', 'Winter Social')]));
+    svc.setCancelled.mockResolvedValue(event('b', 'Winter Social', { cancelled: true }));
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel Winter Social' }));
+    const asked = within(cardOf('Winter Social')).getByRole('group', { name: 'Cancel Winter Social?' });
+    expect(within(cardOf('Saturday Open Day')).queryByRole('group')).toBeNull();
+    fireEvent.click(within(asked).getByRole('button', { name: 'Cancel event' }));
+    await waitFor(() => expect(svc.setCancelled.mock.calls).toEqual([['g1', 'b', true]]));
+    // Said on the card that was pressed.
+    expect((await within(cardOf('Winter Social')).findByTestId('said-here')).textContent).toBe('Event cancelled. Your members see it marked Cancelled.');
+  });
+
+  it('Remove on the ninth person asks under that person and takes that one off', async () => {
+    const names = Array.from({ length: 10 }, (_, i) => `Person ${i}`);
+    svc.list.mockResolvedValue(listOf([event('a', 'Saturday Open Day', { places: 40, coming: 10 })]));
+    svc.people.mockResolvedValue(peopleOf(names));
+    svc.removePerson.mockResolvedValue(peopleOf(names.filter((n) => n !== 'Person 8')));
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: "View who's coming to Saturday Open Day" }));
+    const rows = await screen.findAllByTestId('event-person');
+    fireEvent.click(within(rows[8]).getByRole('button', { name: 'Remove Person 8 from Saturday Open Day' }));
+    const asked = within(screen.getAllByTestId('event-person')[8]).getByRole('group', { name: 'Remove Person 8 from Saturday Open Day?' });
+    fireEvent.click(within(asked).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(svc.removePerson.mock.calls).toEqual([['g1', 'a', 'c8']]));
+    expect((await screen.findByTestId('said-here')).textContent).toBe('Person 8 is no longer coming.');
+  });
+});
+
+describe('V9a, a busy day never stretches the page', () => {
+  it('a thousand coming and a thousand waiting: side by side each scrolls in its box, one under the other the first eight show, and the cap is said', async () => {
+    const coming = Array.from({ length: 1000 }, (_, i) => `Coming ${i}`);
+    const waiting = Array.from({ length: 1000 }, (_, i) => `Waiting ${i}`);
+    svc.list.mockResolvedValue(listOf([event('a', 'Saturday Open Day', { places: 1200, coming: 1200, waiting: 1300 })]));
+    svc.people.mockResolvedValue({ ...peopleOf(coming, waiting, { places: 1200 }), comingTotal: 1200, waitingTotal: 1300 });
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: "View who's coming to Saturday Open Day" }));
+    const box = await screen.findByTestId('event-people');
+    await waitFor(() => expect(within(box).getAllByTestId('event-person')).toHaveLength(2000));
+    expect(box.className).toContain('c-ev-people-two');
+    for (const [title, line] of [
+      ['Coming (1,200 of 1,200)', "Showing 1,000 of 1,200. The others can't be listed here yet."],
+      ['Waitlist (1,300), first in line first', "Showing 1,000 of 1,300. The others can't be listed here yet."],
+    ]) {
+      const list = within(within(box).getByRole('region', { name: title }));
+      expect(list.getByText(line)).toBeTruthy();
+      const rows = list.getAllByTestId('event-person');
+      expect(rows[0].parentElement.className).toContain('c-ev-many');
+      expect(rows.slice(0, 8).some((r) => r.className.includes('c-ev-later'))).toBe(false);
+      expect(rows.slice(8).every((r) => r.className.includes('c-ev-later'))).toBe(true);
+      expect(list.getByRole('button', { name: 'View all 1,000' })).toBeTruthy();
+    }
+  });
+
+  it('a hundred coming events show ten until View all, and past events say how many are not shown', async () => {
+    const hundred = Array.from({ length: 100 }, (_, i) => event(`e${i}`, `Event ${i}`));
+    const past = Array.from({ length: 50 }, (_, i) => event(`p${i}`, `Past ${i}`, { startsOn: '2026-09-01', endsOn: '2026-09-01' }));
+    svc.list.mockResolvedValue(listOf(hundred, { past, pastTotal: 120 }));
+    open();
+    await waitFor(() => expect(cards()).toHaveLength(10));
+    fireEvent.click(screen.getByRole('button', { name: 'View all 100 coming events' }));
+    expect(cards()).toHaveLength(100);
+    fireEvent.click(screen.getByRole('button', { name: 'Past events (the newest 50 of 120)' }));
+    expect(screen.getByText("Showing the newest 50 of 120. Older events can't be shown here yet.")).toBeTruthy();
+    expect(cards()).toHaveLength(110);
   });
 });

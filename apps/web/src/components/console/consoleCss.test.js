@@ -338,6 +338,7 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     '.c-s13': 13,
     '.c-flame-head': 10,
     '.c-ov-val': 12, // the number over each week's bar on Overview
+    '.c-ev-mon': 12, // an event's month in small capitals on its calendar leaf
   };
   it('every font size in the stylesheet is 14 px or more, but the named few', () => {
     const under = [];
@@ -468,6 +469,14 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     './BookingRulesLine.jsx',
     './TimePick.jsx',
     './DatePick.jsx',
+    // V9a: Updates, a post's comments and reactions, a person's posts, Events and who's coming.
+    '../../pages/console/Updates.jsx',
+    '../../pages/console/UpdatesPostCard.jsx',
+    '../../pages/console/UpdatesComments.jsx',
+    '../../pages/console/PostReactions.jsx',
+    '../../pages/console/PersonPosts.jsx',
+    '../../pages/console/Events.jsx',
+    './EventPeople.jsx',
   ];
   // V3a-ii: a member's page opened from Invite to app dims the box in the middle under it too.
   it("a cover drawn after a box in the middle is over that box, and a panel after it is over the cover", () => {
@@ -526,6 +535,31 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
       expect(under(wide, all).display, all).toBe('none');
       expect(under(narrow, later).display, later).toBe('none');
     }
+  });
+
+  // V9a: who is stopped from posting beside the posts, and who's coming beside the waitlist, never stretch the page;
+  // who reacted scrolls inside its box at every width.
+  it('Updates and Events keep a busy list inside its box', () => {
+    const under = (params, selector) => {
+      const found = {};
+      root.walkAtRules('media', (at) => {
+        if (at.params.replace(/s+/g, ' ') !== params) return;
+        at.walkRules((r) => {
+          if (r.selectors.includes(selector)) r.walkDecls((d) => (found[d.prop] = d.value));
+        });
+      });
+      return found;
+    };
+    for (const [wide, narrow, box, all, later] of [
+      ['(min-width: 1180px)', '(max-width: 1179px)', '.c-upd-many', '.c-upd-all', '.c-upd-later'],
+      ['(min-width: 1024px)', '(max-width: 1023px)', '.c-ev-many', '.c-ev-all', '.c-ev-later'],
+    ]) {
+      expect(under(wide, box)['overflow-y'], box).toBe('auto');
+      expect(under(wide, box)['max-height'], box).toMatch(/100vh/);
+      expect(under(wide, all).display, all).toBe('none');
+      expect(under(narrow, later).display, later).toBe('none');
+    }
+    expect(declarations('.c-upd-who')['overflow-y']).toBe('auto');
   });
 
   it.each(REDESIGNED)('%s has no 12 or 13 px words', (file) => {

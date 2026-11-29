@@ -271,7 +271,7 @@ describe('a hidden comment away from the reported list', () => {
     const box = within(await screen.findByTestId('person-posts-box'));
     fireEvent.click(await box.findByRole('button', { name: 'Comments (1)' }));
     expect((await box.findByTestId('comment-hidden-note')).textContent).toBe('Hidden from your members: 5 or more people reported it. Choose Keep or Remove under Reported comments on Updates.');
-    const link = box.getByRole('link', { name: 'Open Reported comments' });
+    const link = box.getByRole('link', { name: 'View reported comments' });
     expect(link.getAttribute('href')).toBe('/console/iron-house/updates#reported-comments');
     fireEvent.click(link);
     await waitFor(() => expect(screen.queryByTestId('person-posts-box')).toBeNull());
@@ -282,7 +282,7 @@ describe('a hidden comment away from the reported list', () => {
     await open();
     const panel = await openComments();
     expect((await panel.findByTestId('comment-hidden-note')).textContent).toContain('at the top of this page');
-    expect(panel.queryByRole('link', { name: 'Open Reported comments' })).toBeNull();
+    expect(panel.queryByRole('link', { name: 'View reported comments' })).toBeNull();
   });
 });
 
@@ -427,7 +427,7 @@ describe('the reported comments', () => {
 
   it('opens the post’s comments in place, and they are read again after an answer', async () => {
     const card = await openReported();
-    fireEvent.click(card.getByRole('button', { name: "See this post's comments" }));
+    fireEvent.click(card.getByRole('button', { name: "View this post's comments" }));
     await within(await card.findByTestId('comments')).findByText('First one');
     expect(svc.list).toHaveBeenCalledTimes(1);
     svc.keep.mockResolvedValueOnce({ kept: false, waiting: 1 });

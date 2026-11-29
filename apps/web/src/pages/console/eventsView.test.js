@@ -5,6 +5,7 @@ import { addGymEventRequestSchema, changeGymEventRequestSchema } from '@app/shar
 import { eventIsOn, eventPlaces, eventWhen, eventsZoneNote } from '../../components/gym/eventsView';
 import {
   cancelBox,
+  dateLeaf,
   changeHint,
   clockOf,
   dayAfter,
@@ -261,5 +262,19 @@ describe('the form', () => {
     expect(changeHint(null)).toBeNull();
     expect(changeHint({ coming: 0, waiting: 0 })).toBeNull();
     expect(changeHint({ coming: 0, waiting: 1 })).toBe("People have said they're coming. The app doesn't tell them about changes yet, so let them know yourself.");
+  });
+});
+
+describe("dateLeaf: an event day as a small calendar leaf, from the gym's own date", () => {
+  it.each([
+    ['2026-10-24', { month: 'Oct', day: 24, weekday: 'Sat' }],
+    ['2026-01-01', { month: 'Jan', day: 1, weekday: 'Thu' }],
+    ['2028-02-29', { month: 'Feb', day: 29, weekday: 'Tue' }],
+    ['2026-12-31', { month: 'Dec', day: 31, weekday: 'Thu' }],
+  ])('%s', (day, leaf) => {
+    expect(dateLeaf(day)).toEqual(leaf);
+  });
+  it.each([[''], [null], ['24/10/2026'], ['2026-1-5']])('%s cannot be read', (day) => {
+    expect(dateLeaf(day)).toBeNull();
   });
 });

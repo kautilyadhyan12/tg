@@ -136,7 +136,7 @@ describe('the result post on the console’s Updates', () => {
     expect(within(box).getAllByRole('listitem').map((li) => li.getAttribute('aria-label'))).toEqual(['1st: Asha R., 5 visits', '2nd: Vera V., 4 visits', '3rd: Bilal K., 2 visits']);
     expect(within(box).getByText('Prize: A month free')).toBeTruthy();
     expect(within(box).getByText('This is what your members see. It changes by itself if a number changes, or if someone is hidden from boards or leaves.')).toBeTruthy();
-    expect(within(box).getByRole('link', { name: 'Open the challenge' }).getAttribute('href')).toBe('/console/iron-house/challenges?challenge=c1');
+    expect(within(box).getByRole('link', { name: 'View challenge' }).getAttribute('href')).toBe('/console/iron-house/challenges?challenge=c1');
     // From the gym: its name, and no worker's.
     expect(within(screen.getByTestId('post')).getByText('Iron House')).toBeTruthy();
   });
@@ -145,8 +145,8 @@ describe('the result post on the console’s Updates', () => {
     svc.list.mockResolvedValue(feed([post()]));
     open({ ...ORG, privileges: ['members.read', 'posts.manage'] });
     const box = await screen.findByTestId('challenge-result');
-    expect(within(box).queryByRole('link', { name: 'Open the challenge' })).toBeNull();
-    expect(within(box).getByText('The owner and staff who run the leaderboard can open the challenge.')).toBeTruthy();
+    expect(within(box).queryByRole('link', { name: 'View challenge' })).toBeNull();
+    expect(within(box).getByText('The owner and staff who run the leaderboard can view the challenge.')).toBeTruthy();
   });
 
   it('Remove says the result is not posted again, before anything is removed', async () => {

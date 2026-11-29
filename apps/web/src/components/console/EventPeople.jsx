@@ -2,22 +2,52 @@ import { useCallback, useEffect, useState } from 'react';
 import { staffEventsService } from '../../api/eventsApi';
 import { errorStatus, errorText } from '../../api/orgsApi';
 import { peopleHeading, removeBox } from '../../pages/console/eventsView';
+import SaidHere from '../../pages/console/SaidHere';
+import { saidPlace } from '../../pages/console/saidPlace';
 import { ConsoleLoading } from './ConsoleStates';
+import { intoView } from './intoView';
 
 // WHO IS COMING TO AN EVENT, for staff (ROADMAP 19c-ii; spec Part 3 §15.4): the people
 // with a place and the waitlist, first in line first, and Remove on each. Drawn inside
-// the event's card on the console's Events page.
+// the event's card on the console's Events page. From 1024 px the two lists sit side by
+// side, each scrolling inside its own box (up to 1,000 each); one under the other, each
+// shows its first few until View all.
 
-function PersonRow({ person, waiting, eventName, canRemove, busy, onAsk }) {
+/** How many people a list shows before View all, one under the other. */
+const PEOPLE_FIRST = 8;
+
+function PersonRow({ person, place, waiting, eventName, later, canRemove, busy, asking, box, said, onAsk, onRemove }) {
   const name = person.name ?? 'No name yet';
   return (
-    <li className="flex items-center justify-between gap-3 min-w-0">
-      <span className="c-s14 c-t1 break-words min-w-0">{name}</span>
-      {canRemove ? (
+    <li className={`c-ev-row flex-wrap${later ? ' c-ev-later' : ''}`} data-testid="event-person">
+      <span className="c-s14 c-t1 break-words min-w-0 flex-grow flex gap-2" style={{ flexBasis: 120 }}>
+        {waiting ? <span className="c-t2 c-num">{place}</span> : null}
+        <span className="min-w-0">{name}</span>
+      </span>
+      {canRemove && !asking ? (
         <button type="button" onClick={() => onAsk({ person, waiting })} disabled={busy} className="c-btn c-btn-quiet c-btn-sm flex-shrink-0" aria-label={`Remove ${name} from ${eventName}`}>
           Remove
         </button>
       ) : null}
+      {asking && box !== null ? (
+        <div className="c-callout c-com-ask flex-col w-full mb-2" role="group" aria-label={box.title} ref={intoView}>
+          <p className="c-s15 c-w6 c-t1">{box.title}</p>
+          {box.lines.map((line) => (
+            <p key={line} className="c-s14 c-t1">
+              {line}
+            </p>
+          ))}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={onRemove} disabled={busy} className="c-btn c-btn-danger c-btn-sm">
+              {busy ? 'Working…' : box.yes}
+            </button>
+            <button type="button" onClick={() => onAsk(null)} disabled={busy} className="c-btn c-btn-s c-btn-sm">
+              {box.no}
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {said !== null ? <SaidHere said={said} className="w-full pb-2" /> : null}
     </li>
   );
 }
@@ -28,7 +58,9 @@ export default function EventPeople({ gymId, event, canRemove, onChanged }) {
   const [state, setState] = useState({ loading: true, error: null, people: null });
   const [asking, setAsking] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [actionError, setActionError] = useState(null);
+  /** What the last Remove did, said at the place of the person: `{ list, id, index, inRow, text, bad }`. */
+  const [said, setSaid] = useState(null);
+  const [all, setAll] = useState({ coming: false, waiting: false });
 
   const load = useCallback(
     () =>
@@ -43,15 +75,19 @@ export default function EventPeople({ gymId, event, canRemove, onChanged }) {
     // The numbers on the card changed (somebody said they are coming): read the names again.
   }, [load, event.coming, event.waiting]);
 
-  const remove = async (person) => {
+  const remove = async ({ person, waiting }) => {
+    const list = waiting ? 'waiting' : 'coming';
+    const index = (state.people?.[list] ?? []).findIndex((p) => p.id === person.id);
+    const name = person.name ?? 'They';
     setBusy(true);
-    setActionError(null);
+    setSaid(null);
     try {
       const people = await staffEventsService.removePerson(gymId, event.id, person.id);
       setState({ loading: false, error: null, people });
+      setSaid({ list, id: person.id, index, inRow: false, text: waiting ? `${name} left the waitlist.` : `${name} is no longer coming.`, bad: false });
       onChanged();
     } catch (err) {
-      setActionError(errorText(err, "We couldn't remove them. Please try again."));
+      setSaid({ list, id: person.id, index, inRow: true, text: errorText(err, "We couldn't remove them. Please try again."), bad: true });
       // Gone or ended somewhere else in the meantime: show what is true now.
       if (errorStatus(err) === 404 || errorStatus(err) === 409) {
         await load();
@@ -71,10 +107,10 @@ export default function EventPeople({ gymId, event, canRemove, onChanged }) {
       : [
           { key: 'coming', title: peopleHeading('coming', people), rows: people.coming, total: people.comingTotal },
           { key: 'waiting', title: peopleHeading('waiting', people), rows: people.waiting, total: people.waitingTotal },
-        ].filter((list) => list.total > 0);
+        ].filter((list) => list.total > 0 || (said !== null && said.list === list.key));
 
   return (
-    <div className="flex flex-col gap-3" data-testid="event-people">
+    <div className={`c-ev-people${lists.length === 2 ? ' c-ev-people-two' : ''}`} data-testid="event-people">
       {state.loading && people === null ? <ConsoleLoading label="Loading who is coming…" newLook /> : null}
       {state.error !== null ? (
         <p className="c-s14" role="alert" style={{ color: 'var(--bad)' }}>
@@ -82,40 +118,55 @@ export default function EventPeople({ gymId, event, canRemove, onChanged }) {
         </p>
       ) : null}
       {people !== null && lists.length === 0 ? <p className="c-s14 c-t2">{`Nobody has said they're coming yet.`}</p> : null}
-      {lists.map((list) => (
-        <section key={list.key} className="flex flex-col gap-2" aria-label={list.title}>
-          <h4 className="c-s14 c-w6 c-t1">{list.title}</h4>
-          <ul className="flex flex-col gap-1.5">
-            {list.rows.map((person) => (
-              <PersonRow key={person.id} person={person} waiting={list.key === 'waiting'} eventName={event.name} canRemove={canRemove && box === null} busy={busy} onAsk={setAsking} />
-            ))}
-          </ul>
-          {list.total > list.rows.length ? <p className="c-s13 c-t2">{`and ${(list.total - list.rows.length).toLocaleString('en-GB')} more`}</p> : null}
-        </section>
-      ))}
-      {box !== null ? (
-        <div className="c-callout flex-col" role="group" aria-label={box.title}>
-          <p className="c-s15 c-w6 c-t1">{box.title}</p>
-          {box.lines.map((line) => (
-            <p key={line} className="c-s14 c-t1">
-              {line}
-            </p>
-          ))}
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => remove(asking.person)} disabled={busy} className="c-btn c-btn-danger c-btn-sm">
-              {busy ? 'Working…' : box.yes}
-            </button>
-            <button type="button" onClick={() => setAsking(null)} disabled={busy} className="c-btn c-btn-s c-btn-sm">
-              {box.no}
-            </button>
-          </div>
-        </div>
-      ) : null}
-      {actionError !== null ? (
-        <p className="c-s14" role="alert" style={{ color: 'var(--bad)' }}>
-          {actionError}
-        </p>
-      ) : null}
+      {lists.map((list) => {
+        const where = saidPlace(said !== null && said.list === list.key ? said : null, list.rows.map((p) => p.id));
+        const open = all[list.key];
+        return (
+          <section key={list.key} className="flex flex-col gap-2 min-w-0" aria-label={list.title}>
+            <h4 className="c-s14 c-w6 c-t1">{list.title}</h4>
+            {list.total > list.rows.length ? (
+              <p className="c-s14 c-t2">{`Showing ${list.rows.length.toLocaleString('en-GB')} of ${list.total.toLocaleString('en-GB')}. The others can't be listed here yet.`}</p>
+            ) : null}
+            <ul className={`c-ev-rows${list.key === 'coming' ? ' c-ev-rows-coming' : ''}${list.rows.length > PEOPLE_FIRST ? ' c-ev-many' : ''}`}>
+              {list.rows.map((person, i) => [
+                where.at === i ? (
+                  <li key="said" className="list-none py-2">
+                    <SaidHere said={said} />
+                  </li>
+                ) : null,
+                <PersonRow
+                  key={person.id}
+                  person={person}
+                  place={i + 1}
+                  waiting={list.key === 'waiting'}
+                  eventName={event.name}
+                  later={i >= PEOPLE_FIRST && !open}
+                  canRemove={canRemove && (box === null || asking.person.id === person.id)}
+                  busy={busy}
+                  asking={asking !== null && asking.person.id === person.id}
+                  box={box}
+                  said={where.inRow === person.id ? said : null}
+                  onAsk={(next) => {
+                    setSaid(null);
+                    setAsking(next);
+                  }}
+                  onRemove={() => remove(asking)}
+                />,
+              ])}
+              {where.at !== -1 && where.at >= list.rows.length ? (
+                <li key="said-end" className="list-none py-2">
+                  <SaidHere said={said} />
+                </li>
+              ) : null}
+            </ul>
+            {list.rows.length > PEOPLE_FIRST && !open ? (
+              <button type="button" onClick={() => setAll((was) => ({ ...was, [list.key]: true }))} className="c-btn c-btn-link c-ev-all c-touch self-start">
+                {`View all ${list.rows.length.toLocaleString('en-GB')}`}
+              </button>
+            ) : null}
+          </section>
+        );
+      })}
     </div>
   );
 }

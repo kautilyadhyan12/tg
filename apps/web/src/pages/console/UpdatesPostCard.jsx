@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Check, EyeOff, Flag, MessageCircle, Pin, PinOff, Trash2, Trophy, UserCheck, UserX } from 'lucide-react';
 import { postPhotoUrl, staffPostsService } from '../../api/postsApi';
 import { ConfirmInline } from '../../components/console/ConsoleStates';
+import { intoView } from '../../components/console/intoView';
 import {
   authorInitials,
   authorName,
@@ -20,6 +21,7 @@ import { resultPost } from '../../components/gym/challengesView';
 import { commentsButton } from '../../components/gym/commentsConsoleView';
 import PostReactions from './PostReactions';
 import { CommentsPanel } from './UpdatesComments';
+import SaidHere from './SaidHere';
 
 // ONE POST, AS STAFF READ IT (spec Part 3 §15.2, §15.3): on the console's Updates page, its
 // reported list, and a person's own list.
@@ -42,22 +44,22 @@ function ChallengeResult({ result, link, words }) {
               </span>
               <span className="c-s14 c-t1 flex-grow min-w-0 break-words">
                 {row.name}
-                {row.sub !== null ? <span className="c-s13 c-t2">{` · ${row.sub}`}</span> : null}
+                {row.sub !== null ? <span className="c-s14 c-t2">{` · ${row.sub}`}</span> : null}
               </span>
               {row.number !== null ? <span className="c-s14 c-w6 c-t1 c-num">{row.number}</span> : null}
             </li>
           ))}
         </ol>
       ) : null}
-      <p className="c-s13 c-t2 break-words">{result.facts}</p>
+      <p className="c-s14 c-t2 break-words">{result.facts}</p>
       {result.prize !== null ? <p className="c-s14 c-t1 break-words">{result.prize}</p> : null}
-      <p className="c-s13 c-t2">{`This is what your ${words.people} see. It changes by itself if a number changes, or if someone is hidden from boards or leaves.`}</p>
+      <p className="c-s14 c-t2">{`This is what your ${words.people} see. It changes by itself if a number changes, or if someone is hidden from boards or leaves.`}</p>
       {link !== null ? (
         <Link to={link} className="c-btn c-btn-s c-btn-sm self-start">
-          Open the challenge
+          View challenge
         </Link>
       ) : (
-        <p className="c-s13 c-t2">The owner and staff who run the leaderboard can open the challenge.</p>
+        <p className="c-s14 c-t2">The owner and staff who run the leaderboard can view the challenge.</p>
       )}
     </div>
   );
@@ -65,8 +67,8 @@ function ChallengeResult({ result, link, words }) {
 
 /** One post. `report`: its entry on the reported list, where it is drawn with why it was
  *  reported and Keep in place of Pin. With `onPin` null (a person's own list) there is no
- *  Pin; with `onPerson` a member's name opens that person's posts. */
-export default function PostCard({ gymId, gymName, post, pinnedCount = 0, words, readOnly, busy, report = null, reportedRead = false, onPin = null, onRemove, onKeep, onStop, onOpen, onPerson = null, challengeLink = null, commentsWhere = 'elsewhere', onCommentsLeave, commentsRefresh = 0, onCommentCount = () => {}, onCommentsChanged = () => {}, onStopped = () => {} }) {
+ *  Pin; with `onPerson` a member's name opens that person's posts. `said`: what the last press on it did. */
+export default function PostCard({ gymId, gymName, post, pinnedCount = 0, words, readOnly, busy, report = null, reportedRead = false, onPin = null, onRemove, onKeep, onStop, onOpen, onPerson = null, challengeLink = null, commentsWhere = 'elsewhere', onCommentsLeave, commentsRefresh = 0, onCommentCount = () => {}, onCommentsChanged = () => {}, onStopped = () => {}, said = null }) {
   /** Which box is open: null, 'remove' or 'stop'. */
   const [asking, setAsking] = useState(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -88,7 +90,7 @@ export default function PostCard({ gymId, gymName, post, pinnedCount = 0, words,
       ) : null}
       {report !== null && report.notes.length > 0 ? (
         <div className="rounded-[14px] p-4 flex flex-col gap-2" style={{ background: 'var(--raise)' }} data-testid="report-notes">
-          <p className="c-s13 c-t2">{reportNotesTitle(report)}</p>
+          <p className="c-s14 c-t2">{reportNotesTitle(report)}</p>
           <ul className="flex flex-col gap-2">
             {report.notes.map((note, i) => (
               // Read once and never reordered: its position is its key.
@@ -105,15 +107,15 @@ export default function PostCard({ gymId, gymName, post, pinnedCount = 0, words,
           <span>{hidden}</span>
         </p>
       ) : null}
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {/* A member's picture and name are one thing to press: both open their posts. */}
-        <Who className="flex items-center gap-3 min-w-0 flex-grow text-left" {...(opens ? { type: 'button', onClick: () => onPerson(post), 'aria-label': personLink(post) } : {})}>
+        <Who className="flex items-center gap-3 min-w-0 flex-grow text-left" style={{ flexBasis: 200 }} {...(opens ? { type: 'button', onClick: () => onPerson(post), 'aria-label': personLink(post) } : {})}>
           <span className="c-avatar" style={{ width: 40, height: 40, fontSize: 14 }} aria-hidden="true">
             {authorInitials(post, gymName)}
           </span>
           <span className="min-w-0 flex-grow block">
             <span className={`c-s15 c-w6 c-ell block ${opens ? 'c-lk' : 'c-t1'}`}>{authorName(post, gymName)}</span>
-            <span className="c-s13 c-t2 block">{postedText(post.createdAt)}</span>
+            <span className="c-s14 c-t2 block">{postedText(post.createdAt)}</span>
           </span>
         </Who>
         {post.fromMember ? <span className="c-tag c-tag-plain">{words.personCap}</span> : null}
@@ -169,7 +171,7 @@ export default function PostCard({ gymId, gymName, post, pinnedCount = 0, words,
         />
       ) : null}
       {readOnly ? null : asking === 'remove' ? (
-        <div role="group" aria-label={box.title} className="flex flex-col gap-2 pt-3 border-t" style={{ borderColor: 'var(--line)' }}>
+        <div role="group" aria-label={box.title} ref={intoView} className="c-com-ask flex flex-col gap-2 pt-3 border-t" style={{ borderColor: 'var(--line)' }}>
           <p className="c-s15 c-w6 c-t1">{box.title}</p>
           <ConfirmInline
             newLook
@@ -182,7 +184,7 @@ export default function PostCard({ gymId, gymName, post, pinnedCount = 0, words,
           />
         </div>
       ) : asking === 'stop' ? (
-        <div role="group" aria-label={stop.title} className="flex flex-col gap-2 pt-3 border-t" style={{ borderColor: 'var(--line)' }}>
+        <div role="group" aria-label={stop.title} ref={intoView} className="c-com-ask flex flex-col gap-2 pt-3 border-t" style={{ borderColor: 'var(--line)' }}>
           <p className="c-s15 c-w6 c-t1">{stop.title}</p>
           <ConfirmInline
             newLook
@@ -225,9 +227,10 @@ export default function PostCard({ gymId, gymName, post, pinnedCount = 0, words,
               Let them post and comment again
             </button>
           ) : null}
-          {full !== null ? <span className="c-s13 c-t2">{full}</span> : null}
+          {full !== null ? <span className="c-s14 c-t2">{full}</span> : null}
         </div>
       )}
+      <SaidHere said={said} />
     </li>
   );
 }

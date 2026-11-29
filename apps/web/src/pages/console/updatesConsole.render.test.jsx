@@ -184,7 +184,7 @@ describe('who reacted', () => {
     // people the list does not carry are said, never hidden.
     expect(box.getByText('Like · 4 people')).toBeTruthy();
     expect(box.queryByText('Like · 3 people')).toBeNull();
-    expect(box.getByText('and 2 more')).toBeTruthy();
+    expect(box.getByText("Showing the newest 2 of 4. The others can't be listed here yet.")).toBeTruthy();
     expect(card.getByRole('button', { name: 'Like, 3 people. See who' }).getAttribute('aria-expanded')).toBe('true');
 
     fireEvent.click(box.getByRole('button', { name: 'Close' }));
@@ -488,8 +488,9 @@ describe('members’ posts', () => {
     expect(list.getByText('No name yet')).toBeTruthy();
     fireEvent.click(list.getAllByRole('button', { name: 'Let them post and comment again' })[0]);
     await waitFor(() => expect(svc.setStopped.mock.calls).toEqual([['g1', 'u-wendy', false]]));
-    expect((await screen.findByRole('status')).textContent).toBe('Wendy Writer can post and comment again.');
-    await waitFor(() => expect(screen.queryByTestId('stopped')).toBeNull());
+    // Said at the place Wendy had on the list; nobody else is on it.
+    await waitFor(() => expect(within(screen.getByTestId('stopped')).getByRole('status').textContent).toBe('Wendy Writer can post and comment again.'));
+    expect(within(screen.getByTestId('stopped')).queryAllByTestId('stopped-person')).toHaveLength(0);
     expect(within(cards()[0]).queryByText('Stopped from posting and commenting')).toBeNull();
   });
 });
@@ -778,5 +779,106 @@ describe('opened from New (`#write`)', () => {
     write.blur();
     fireEvent.click(screen.getByRole('link', { name: 'New, New post again' }));
     await waitFor(() => expect(document.activeElement).toBe(write));
+  });
+});
+
+describe('V9a, the worst thing: a box opened on one post or person acts on that one only', () => {
+  const by = (who, userId) => ({ fromMember: true, authorId: userId, author: { name: who, initials: who.slice(0, 2).toUpperCase() } });
+
+  it('Stop on the second post stops its own writer, and Remove on the first removes that post', async () => {
+    svc.list.mockResolvedValue(feed({ posts: [post('a', 'Wendy one', by('Wendy Writer', 'u-wendy')), post('b', 'Tom two', by('Tom Tall', 'u-tom'))] }));
+    svc.setStopped.mockResolvedValue({ stopped: true });
+    svc.remove.mockResolvedValue({ removed: true });
+    open();
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    fireEvent.click(within(cards()[1]).getByRole('button', { name: 'Stop posting and commenting' }));
+    // The question is asked on the card that was pressed, and on no other.
+    const asked = within(cards()[1]).getByRole('group', { name: /Tom Tall/ });
+    expect(within(cards()[0]).queryByRole('group')).toBeNull();
+    fireEvent.click(within(asked).getByRole('button', { name: /^Stop/ }));
+    await waitFor(() => expect(svc.setStopped.mock.calls).toEqual([['g1', 'u-tom', true]]));
+    await waitFor(() => expect(within(cards()[1]).getByTestId('said-here').textContent).toMatch(/Tom Tall/));
+
+    fireEvent.click(within(cards()[0]).getByRole('button', { name: 'Remove post' }));
+    const removing = within(cards()[0]).getByRole('group');
+    fireEvent.click(within(removing).getByRole('button', { name: 'Remove post' }));
+    await waitFor(() => expect(svc.remove.mock.calls).toEqual([['g1', 'a']]));
+  });
+
+  it('"Let them post and comment again" lets back the person on its own row, even past the first few', async () => {
+    const people = Array.from({ length: 7 }, (_, i) => ({ userId: `u-${i}`, name: `Person ${i}`, initials: 'P', stoppedAt: '2026-10-07T06:30:00.000Z' }));
+    svc.stopped.mockResolvedValue({ people });
+    svc.setStopped.mockResolvedValue({ stopped: false });
+    open();
+    const rows = await within(await screen.findByTestId('stopped')).findAllByTestId('stopped-person');
+    fireEvent.click(within(rows[5]).getByRole('button', { name: 'Let them post and comment again' }));
+    await waitFor(() => expect(svc.setStopped.mock.calls).toEqual([['g1', 'u-5', false]]));
+  });
+
+  it('Remove on a reported post past the first three removes that post, and says so where it was', async () => {
+    const reportedItem = (i) => ({
+      post: post(`r${i}`, `Reported ${i}`, by('Wendy Writer', 'u-wendy')),
+      reports: 1,
+      allReports: 1,
+      reportsMark: String(i).repeat(32).slice(0, 32),
+      reasons: { ...NO_REASONS, spam: 1 },
+      notes: [],
+      firstReportedAt: '2026-10-07T07:00:00.000Z',
+      lastReportedAt: '2026-10-07T08:00:00.000Z',
+    });
+    const five = reportedList([1, 2, 3, 4, 5].map(reportedItem));
+    svc.reported.mockResolvedValue(five);
+    svc.remove.mockResolvedValue({ removed: true });
+    open();
+    await waitFor(() => expect(screen.getAllByTestId('reported-post')).toHaveLength(3));
+    fireEvent.click(screen.getByRole('button', { name: 'View all 5 reported posts' }));
+    const fourth = within(screen.getAllByTestId('reported-post')[3]);
+    fireEvent.click(fourth.getByRole('button', { name: 'Remove post' }));
+    svc.reported.mockResolvedValue(reportedList([1, 2, 3, 5].map(reportedItem)));
+    fireEvent.click(within(fourth.getByRole('group')).getByRole('button', { name: 'Remove post' }));
+    await waitFor(() => expect(svc.remove.mock.calls).toEqual([['g1', 'r4']]));
+    // Said at the place the post had: after the third, before the one that was fifth.
+    await waitFor(() => expect(screen.getAllByTestId('reported-post')).toHaveLength(4));
+    const section = screen.getByTestId('reported');
+    const order = [...section.querySelectorAll('[data-testid="reported-post"], [data-testid="said-here"]')].map((el) => (el.dataset.testid === 'said-here' ? 'said' : el.textContent.match(/Reported \d/)[0]));
+    expect(order).toEqual(['Reported 1', 'Reported 2', 'Reported 3', 'said', 'Reported 5']);
+  });
+});
+
+describe('V9a, a busy day never stretches the page', () => {
+  it('two hundred people stopped: the first five show one under the other, the rest after View all; beside the posts the list scrolls in its box', async () => {
+    const people = Array.from({ length: 200 }, (_, i) => ({ userId: `u-${i}`, name: `Person ${i}`, initials: 'P', stoppedAt: '2026-10-07T06:30:00.000Z' }));
+    svc.stopped.mockResolvedValue({ people });
+    open();
+    const box = await screen.findByTestId('stopped');
+    const rows = await within(box).findAllByTestId('stopped-person');
+    expect(rows).toHaveLength(200);
+    expect(rows.slice(0, 5).every((r) => !r.className.includes('c-upd-later'))).toBe(true);
+    expect(rows.slice(5).every((r) => r.className.includes('c-upd-later'))).toBe(true);
+    expect(rows[0].parentElement.className).toContain('c-upd-many');
+    // The server sends the newest 200: the box says so, and where the others are let back.
+    expect(within(box).getByText(/^Showing the 200 stopped most recently\. Anyone stopped before them can be let back from a post or comment of theirs\.$/)).toBeTruthy();
+    fireEvent.click(within(box).getByRole('button', { name: 'View all 200' }));
+    expect(within(box).getAllByTestId('stopped-person').some((r) => r.className.includes('c-upd-later'))).toBe(false);
+    expect(within(box).queryByRole('button', { name: 'View all 200' })).toBeNull();
+  });
+
+  it('fifty reported posts show three, then View all; the line says the rest wait their turn', async () => {
+    const many = Array.from({ length: 50 }, (_, i) => ({
+      post: post(`r${i}`, `Reported ${i}`, { fromMember: true, authorId: 'u-w', author: { name: 'Wendy Writer', initials: 'WW' } }),
+      reports: 1,
+      allReports: 1,
+      reportsMark: 'c'.repeat(32),
+      reasons: { ...NO_REASONS, spam: 1 },
+      notes: [],
+      firstReportedAt: '2026-10-07T07:00:00.000Z',
+      lastReportedAt: '2026-10-07T08:00:00.000Z',
+    }));
+    svc.reported.mockResolvedValue({ ...reportedList(many), total: 75 });
+    open();
+    await waitFor(() => expect(screen.getAllByTestId('reported-post')).toHaveLength(3));
+    expect(screen.getByText('Showing the 50 that have waited longest. 25 more will show as you answer these.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'View all 50 reported posts' }));
+    expect(screen.getAllByTestId('reported-post')).toHaveLength(50);
   });
 });
