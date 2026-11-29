@@ -350,12 +350,13 @@ object Motion : SensorEventListener {
 // (when it came, on the phone's clock, and the counter's total), and the app's own code turns them into the steps since
 // Start, where every case is tested (src/screens/running/indoorSteps.ts).
 object Steps : SensorEventListener {
-  /** At most this many readings wait to be taken, then the oldest go: only the newest total matters. */
+  /** At most this many readings wait to be taken: about five minutes of them at one a step, then two are joined
+   *  (`StepQueue`), so no step and no stand is lost however long the app does not look. */
   private const val MOST_WAITING = 900
 
   private var manager: SensorManager? = null
   private var thread: HandlerThread? = null
-  private val waiting = ArrayDeque<Map<String, Any>>()
+  private val waiting = StepQueue(MOST_WAITING)
 
   fun can(ctx: Context): Boolean =
     try {
@@ -410,11 +411,7 @@ object Steps : SensorEventListener {
   }
 
   @Synchronized
-  fun take(): List<Map<String, Any>> {
-    val out = waiting.toList()
-    waiting.clear()
-    return out
-  }
+  fun take(): List<Map<String, Any>> = waiting.take()
 
   @Synchronized
   override fun onSensorChanged(event: SensorEvent) {
@@ -423,8 +420,7 @@ object Steps : SensorEventListener {
     try {
       val total = event.values.firstOrNull()?.toDouble() ?: return
       if (!total.isFinite() || total < 0) return
-      waiting.addLast(mapOf("at" to System.currentTimeMillis().toDouble(), "steps" to total))
-      while (waiting.size > MOST_WAITING) waiting.removeFirst()
+      waiting.add(System.currentTimeMillis().toDouble(), total)
     } catch (e: Exception) {
       // One reading that cannot be read is left out.
     }
