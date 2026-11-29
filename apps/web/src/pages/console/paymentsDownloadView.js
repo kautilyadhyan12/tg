@@ -43,8 +43,9 @@ export function quickDays(today) {
   ];
 }
 
-/** Said in the box once the file is saved. */
-export const downloadedLine = (filename) => `Downloaded ${filename}. Open it in Excel or Google Sheets, or send it to your accountant.`;
-
+/** The plan box's own button, and Download member list. */
 export const DOWNLOAD_FAILED = "We couldn't download the file. Please try again.";
+/** Export payments on Reports: said in the box once the file is made, or when it could not be. */
+export const exportedLine = (filename) => `Exported ${filename}. Open it in Excel or Google Sheets, or send it to your accountant.`;
+export const EXPORT_FAILED = "We couldn't export the file. Please try again.";
 export const SUMMARY_FAILED = "We couldn't count the payments on these days. Please try again.";

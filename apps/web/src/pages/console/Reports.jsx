@@ -12,8 +12,9 @@ import { canManageStaff } from './staffView';
 import { LeadBars, MembersTrend, MonthBars, StayBar } from './ReportCharts';
 import { DayLine, HourGrid } from './ReportAttendanceCharts';
 import PaymentsDownload from './PaymentsDownload';
+import SideList from '../../components/console/SideList';
+import { WEEKS_FOLD, foldOf, moreTypesLine, reportParts } from './reportsFolds';
 import {
-  WEEK_ROWS_SHOWN,
   classRows,
   classTiles,
   classesCsv,
@@ -91,7 +92,7 @@ function useHow(label, text) {
       </button>
     ),
     line: open ? (
-      <p id={id} className="c-s13 c-t2">
+      <p id={id} className="c-how c-s14 c-t2 m-0">
         {text}
       </p>
     ) : null,
@@ -103,7 +104,7 @@ function Tile({ tile, className = '', children = null }) {
   return (
     <section className={`c-card p-4 md:p-5 flex flex-col gap-2 ${className}`} aria-label={tile.label} data-testid={`tile-${tile.key}`}>
       <div className="flex items-center justify-between gap-2">
-        <h3 className="c-eyebrow">{tile.label}</h3>
+        <h3 className="c-s15 c-w6 c-t2 m-0">{tile.label}</h3>
         {how.button}
       </div>
       {tile.value !== null ? <p className="c-big-sm c-t1">{tile.value}</p> : <p className="c-s14 c-t2">{tile.line}</p>}
@@ -117,9 +118,9 @@ function Tile({ tile, className = '', children = null }) {
           ))}
         </dl>
       ) : null}
-      {tile.note !== null ? <p className="c-s13 c-t3">{tile.note}</p> : null}
+      {tile.note !== null ? <p className="c-s14 c-t3 m-0">{tile.note}</p> : null}
       {tile.earlier ? (
-        <p className="c-s13 c-t3" data-testid="year-earlier">
+        <p className="c-s14 c-t3 m-0" data-testid="year-earlier">
           {tile.earlier}
         </p>
       ) : null}
@@ -171,15 +172,40 @@ function CsvButton({ name, text }) {
       onClick={() => saveCsv(text, name)}
     >
       <Download aria-hidden="true" className="w-4 h-4" />
-      Download CSV
+      Export CSV
     </button>
   );
 }
 
-/** A table of counts: the first column words, the rest numbers. */
-function CountTable({ caption, heads, rows, cells }) {
+/** A table of counts: the first column words, the rest numbers. With `fold`, a table longer
+ *  than `fold.first` lists that many and says so, and View all lists the rest; then its rows
+ *  scroll inside its box, never taller than the window. */
+function CountTable({ caption, heads, rows, cells, fold = null }) {
+  const [all, setAll] = useState(false);
+  const folds = fold !== null && rows.length > fold.first;
+  const shown = folds && !all ? rows.slice(0, fold.first) : rows;
   return (
-    <div className="overflow-x-auto">
+    <>
+      <CountRows caption={caption} heads={heads} rows={shown} cells={cells} many={folds && all} />
+      {folds ? (
+        <div className="px-4 md:px-5 py-3 flex flex-wrap items-center gap-x-4 gap-y-2" style={{ borderTop: '1px solid var(--line)' }}>
+          {all ? null : (
+            <p className="c-s14 c-t2 m-0" data-testid="rows-shown">
+              {fold.shown(rows.length)}
+            </p>
+          )}
+          <button type="button" className="c-btn c-btn-s c-btn-sm" aria-expanded={all} onClick={() => setAll((was) => !was)}>
+            {all ? fold.fewer : fold.all(rows.length)}
+          </button>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function CountRows({ caption, heads, rows, cells, many }) {
+  return (
+    <div className={many ? 'overflow-x-auto c-rep-many' : 'overflow-x-auto'} data-testid={many ? 'rows-box' : undefined}>
       <table className="w-full c-s14 c-num" style={{ borderCollapse: 'collapse' }}>
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -196,11 +222,11 @@ function CountTable({ caption, heads, rows, cells }) {
             <tr key={row.key} style={{ borderTop: '1px solid var(--line)' }}>
               {cells.map((c, i) =>
                 i === 0 ? (
-                  <th key={c} scope="row" className="c-t1 c-w5 pl-4 pr-2 md:px-5 py-3 text-left md:whitespace-nowrap">
+                  <th key={c} scope="row" className="c-t1 c-w5 pl-4 pr-2 md:px-5 py-3 text-left" style={{ minWidth: 140 }}>
                     {row[c]}
                   </th>
                 ) : (
-                  <td key={c} className={`c-t1 px-2 md:px-5 py-3 text-right ${i === cells.length - 1 ? 'pr-4' : ''}`}>
+                  <td key={c} className={`c-t1 px-2 md:px-5 py-3 text-right whitespace-nowrap ${i === cells.length - 1 ? 'pr-4' : ''}`}>
                     {row[c]}
                   </td>
                 ),
@@ -246,7 +272,7 @@ function MembersReport({ report, org, orgSlug }) {
 
   return (
     <>
-      <section className="flex flex-col gap-4" aria-label={words.peopleCap}>
+      <section id="reports-members" className="c-rep-part flex flex-col gap-4" aria-label={words.peopleCap}>
         <div className="flex flex-col gap-1">
           <h2 className="c-h2">{words.peopleCap}</h2>
           {listLine(report, words) !== null ? <p className="c-s14 c-t2">{listLine(report, words)}</p> : null}
@@ -289,13 +315,13 @@ function MembersReport({ report, org, orgSlug }) {
                 rows={months}
                 cells={['month', 'activeAtStart', 'joined', 'left', 'churn']}
               />
-              {monthsNote !== null ? <p className="px-4 md:px-5 py-3 c-s13 c-t3">{monthsNote}</p> : null}
+              {monthsNote !== null ? <p className="px-4 md:px-5 py-3 c-s14 c-t3 m-0">{monthsNote}</p> : null}
             </section>
           </>
         )}
       </section>
 
-      <section className="flex flex-col gap-4" aria-label="Leads">
+      <section id="reports-leads" className="c-rep-part flex flex-col gap-4" aria-label="Leads">
         <div className="flex items-center justify-between gap-2">
           <h2 className="c-h2">{`Leads that became ${words.people}`}</h2>
           {leadsWorked.button}
@@ -313,7 +339,7 @@ function MembersReport({ report, org, orgSlug }) {
             <div className="px-4 md:px-5 pt-4 pb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div className="flex flex-col gap-1">
                 {headline.value !== null ? <p className="c-big-sm c-t1">{headline.value}</p> : <p className="c-s14 c-t2">{headline.line}</p>}
-                <p className="c-s13 c-t3">{headline.note}</p>
+                <p className="c-s14 c-t3 m-0">{headline.note}</p>
               </div>
               <CsvButton name={csvName('leads-report', report)} text={leadsCsv(report)} />
             </div>
@@ -331,11 +357,8 @@ function VisitsReport({ report, org, orgSlug }) {
   const clockFormat = org.clockFormat ?? '24h';
   const tiles = visitTiles(report, words, clockFormat);
   const weeks = weekRows(report);
-  // A year is fifty weeks or more: the newest are listed, and a button lists the rest.
-  const [allWeeks, setAllWeeks] = useState(false);
-  const weeksShown = allWeeks ? weeks : weeks.slice(0, WEEK_ROWS_SHOWN);
   return (
-    <section className="flex flex-col gap-4" aria-label="Attendance">
+    <section id="reports-attendance" className="c-rep-part flex flex-col gap-4" aria-label="Attendance">
       <div className="flex flex-col gap-1">
         <h2 className="c-h2">Attendance</h2>
         {visitsLine(report) !== null ? <p className="c-s14 c-t2">{visitsLine(report)}</p> : null}
@@ -366,14 +389,8 @@ function VisitsReport({ report, org, orgSlug }) {
               <h3 className="c-h3">Visits week by week</h3>
               <CsvButton name={csvName('visits-by-week', report)} text={weeksCsv(report)} />
             </div>
-            <CountTable caption="Visits, week by week" heads={['Week starting', 'Visits', 'People']} rows={weeksShown} cells={['week', 'visits', 'people']} />
-            {weeks.length > WEEK_ROWS_SHOWN ? (
-              <div className="px-4 md:px-5 py-3">
-                <button type="button" className="c-btn c-btn-s c-btn-sm" aria-expanded={allWeeks} onClick={() => setAllWeeks((was) => !was)}>
-                  {allWeeks ? `Show the newest ${String(WEEK_ROWS_SHOWN)} weeks` : `Show all ${String(weeks.length)} weeks`}
-                </button>
-              </div>
-            ) : null}
+            {/* A year is fifty weeks or more: the newest are listed, and View all lists the rest. */}
+            <CountTable caption="Visits, week by week" heads={['Week starting', 'Visits', 'People']} rows={weeks} cells={['week', 'visits', 'people']} fold={WEEKS_FOLD} />
           </section>
           {report.hours.state === 'ok' ? (
             <section className="c-card overflow-hidden" aria-label="Busiest hours">
@@ -404,7 +421,7 @@ function ClassesReport({ report, org, orgSlug }) {
   const rows = classRows(report);
   const calendar = placeFor(orgSlug, privileges, 'calendar');
   return (
-    <section className="flex flex-col gap-4" aria-label="Classes">
+    <section id="reports-classes" className="c-rep-part flex flex-col gap-4" aria-label="Classes">
       <h2 className="c-h2">Classes</h2>
       {classes.state === 'none_ever' ? (
         <Missing
@@ -438,9 +455,9 @@ function ClassesReport({ report, org, orgSlug }) {
               <h3 className="c-h3">Class by class</h3>
               <CsvButton name={csvName('classes-report', report)} text={classesCsv(report)} />
             </div>
-            <CountTable caption={`Classes in ${periodWords(report.period)}`} heads={['Class', 'Classes', 'Booked', 'Full', 'No-shows']} rows={rows} cells={['name', 'classes', 'booked', 'full', 'noShows']} />
+            <CountTable caption={`Classes in ${periodWords(report.period)}`} heads={['Class', 'Classes', 'Booked', 'Full', 'No-shows']} rows={rows} cells={['name', 'classes', 'booked', 'full', 'noShows']} fold={foldOf('classes')} />
             {classes.moreTypes > 0 ? (
-              <p className="px-4 md:px-5 py-3 c-s13 c-t3">{`And ${String(classes.moreTypes)} more that ran less often, counted in the figures above.`}</p>
+              <p className="px-4 md:px-5 py-3 c-s14 c-t3 m-0" data-testid="more-types">{moreTypesLine(classes.moreTypes, rows.length)}</p>
             ) : null}
           </section>
         </>
@@ -478,9 +495,11 @@ function AttendanceReport({ org, orgSlug, period }) {
     );
   }
   return (
-    <section className="flex flex-col gap-4" aria-label="Attendance">
+    <section id="reports-attendance" className="c-rep-part flex flex-col gap-4" aria-label="Attendance">
       <h2 className="c-h2">Attendance</h2>
       {mine.error !== null ? <ConsoleFailed message={mine.error} onRetry={load} newLook /> : <ConsoleLoading label="Loading your attendance figures…" newLook />}
+      {/* Classes come with these figures: the side list's Classes opens here until they do. */}
+      <span id="reports-classes" className="c-rep-part" aria-hidden="true" />
     </section>
   );
 }
@@ -520,7 +539,7 @@ function MoneyFigures({ report, org, orgSlug }) {
           <CsvButton name={csvName('money-by-month', report)} text={moneyMonthsCsv(report)} />
         </div>
         <CountTable caption="Money, month by month" heads={monthColumns.heads} rows={moneyMonthRows(report)} cells={monthColumns.cells} />
-        {wholeMonthsNote(report.period) !== null ? <p className="px-4 md:px-5 py-3 c-s13 c-t3">{wholeMonthsNote(report.period)}</p> : null}
+        {wholeMonthsNote(report.period) !== null ? <p className="px-4 md:px-5 py-3 c-s14 c-t3 m-0">{wholeMonthsNote(report.period)}</p> : null}
       </section>
       {types.length > 0 ? (
         <section className="c-card overflow-hidden" aria-label="Money by membership" data-testid="money-by-membership">
@@ -533,6 +552,7 @@ function MoneyFigures({ report, org, orgSlug }) {
             heads={['Membership', 'In use now', 'Monthly recurring', `Collected in ${moneyMonthName(report)}`, moneyPeriodHead(report)]}
             rows={types}
             cells={['name', 'inUse', 'monthly', 'month', 'period']}
+            fold={foldOf('memberships')}
           />
         </section>
       ) : null}
@@ -542,7 +562,7 @@ function MoneyFigures({ report, org, orgSlug }) {
             <h3 className="c-h3">Money by product</h3>
             <CsvButton name={csvName('money-by-product', report)} text={moneyProductsCsv(report)} />
           </div>
-          <CountTable caption="Money, by product" heads={['Product', 'Sold', moneyPeriodHead(report)]} rows={products} cells={['name', 'sold', 'period']} />
+          <CountTable caption="Money, by product" heads={['Product', 'Sold', moneyPeriodHead(report)]} rows={products} cells={['name', 'sold', 'period']} fold={foldOf('products')} />
         </section>
       ) : null}
       {staff.length > 0 ? (
@@ -550,11 +570,11 @@ function MoneyFigures({ report, org, orgSlug }) {
           <div className="px-4 md:px-5 pt-4 pb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-col gap-1">
               <h3 className="c-h3">Sales by staff</h3>
-              <p className="c-s13 c-t3">{MONEY_STAFF_NOTE}</p>
+              <p className="c-s14 c-t3 m-0">{MONEY_STAFF_NOTE}</p>
             </div>
             <CsvButton name={csvName('money-by-staff', report)} text={moneyStaffCsv(report)} />
           </div>
-          <CountTable caption="Sales by staff" heads={['Staff member', 'Membership payments', 'Product sales', 'Total']} rows={staff} cells={['name', 'paid', 'sold', 'total']} />
+          <CountTable caption="Sales by staff" heads={['Staff member', 'Membership payments', 'Product sales', 'Total']} rows={staff} cells={['name', 'paid', 'sold', 'total']} fold={foldOf('staff members')} />
         </section>
       ) : null}
     </>
@@ -583,10 +603,10 @@ function MoneyAsked({ org, orgSlug, period }) {
   }, [load]);
   const mine = state.gymId === gymId && state.period === period ? state : { gymId, error: null, report: null };
   // Payments overview's Revenue report and Export payments open here (V1-f).
-  useSectionLink(mine.report !== null);
+  const opened = useSectionLink(mine.report !== null);
   if (mine.report === null) {
     return (
-      <section className="flex flex-col gap-4" aria-label="Money">
+      <section id="money" className="c-rep-part flex flex-col gap-4" aria-label="Money">
         <h2 className="c-h2">Money</h2>
         {mine.error !== null ? <ConsoleFailed message={mine.error} onRetry={load} newLook /> : <ConsoleLoading label="Loading your money figures…" newLook />}
       </section>
@@ -594,14 +614,14 @@ function MoneyAsked({ org, orgSlug, period }) {
   }
   const missing = moneyMissing(mine.report, words);
   return (
-    <section id="money" className="flex flex-col gap-4" aria-label="Money">
+    <section id="money" className="c-rep-part flex flex-col gap-4" aria-label="Money">
       <div className="flex flex-col gap-1">
         <h2 className="c-h2">Money</h2>
         {missing === null ? <p className="c-s14 c-t2">{moneyLine(mine.report)}</p> : null}
       </div>
       {missing === null ? (
-        <div id="export-payments">
-          <PaymentsDownload key={`${gymId} ${period}`} gymId={gymId} period={mine.report.period} today={mine.report.today} />
+        <div id="export-payments" className="c-rep-part">
+          <PaymentsDownload key={`${gymId} ${period}`} gymId={gymId} period={mine.report.period} today={mine.report.today} openFirst={opened === 'export-payments'} />
         </div>
       ) : null}
       {missing !== null ? (
@@ -618,7 +638,7 @@ function MoneyAsked({ org, orgSlug, period }) {
 function MoneyReport({ org, orgSlug, period }) {
   if (canReadMoney(viewerPrivileges(org))) return <MoneyAsked org={org} orgSlug={orgSlug} period={period} />;
   return (
-    <section className="flex flex-col gap-4" aria-label="Money">
+    <section id="money" className="c-rep-part flex flex-col gap-4" aria-label="Money">
       <h2 className="c-h2">Money</h2>
       <section className="c-card p-5 md:p-6">
         <p className="c-s15 c-t2">Your role doesn&apos;t allow you to see money figures. Ask the owner if you need to.</p>
@@ -630,16 +650,58 @@ function MoneyReport({ org, orgSlug, period }) {
 /** Staff activity is kept beside the Staff tab; Reports opens it for the owner (4d). */
 function StaffActivityLine({ orgSlug }) {
   return (
-    <section className="flex flex-col gap-4" aria-label="Staff activity">
+    <section id="reports-staff" className="c-rep-part flex flex-col gap-4" aria-label="Staff activity">
       <h2 className="c-h2">Staff activity</h2>
       <section className="c-card p-4 md:p-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <p className="c-s15 c-t2 m-0">Which worker did what in the console, and when.</p>
         <Link to={`/console/${orgSlug}/members?view=activity`} className="c-btn c-btn-s self-start md:self-auto">
-          Open staff activity
+          View staff activity
         </Link>
       </section>
     </section>
   );
+}
+
+// A part is the one shown once its top has passed this far down the window: under the row
+// On this page keeps at the top of a phone, with a little to spare.
+const SHOWN_LINE = 140;
+
+/** The part of the page in view, for the side list: the last whose top has passed
+ *  SHOWN_LINE, and the last part once the page is scrolled to its end (a short last part never
+ *  reaches the top). Pressing a part brings it into view and lights it. */
+function useShownPart(ids) {
+  const key = ids.join(' ');
+  const [current, setCurrent] = useState(ids[0] ?? null);
+  useEffect(() => {
+    const list = key.split(' ');
+    let frame = 0;
+    const look = () => {
+      frame = 0;
+      const there = list.map((id) => document.getElementById(id)).filter((el) => el !== null);
+      if (there.length === 0) return;
+      let on = there[0].id;
+      for (const el of there) if (el.getBoundingClientRect().top <= SHOWN_LINE) on = el.id;
+      const page = document.documentElement;
+      if (page.scrollHeight > window.innerHeight && window.scrollY + window.innerHeight >= page.scrollHeight - 2) on = there[there.length - 1].id;
+      setCurrent(on);
+    };
+    const later = () => {
+      if (frame === 0) frame = window.requestAnimationFrame(look);
+    };
+    window.addEventListener('scroll', later, { passive: true });
+    window.addEventListener('resize', later);
+    later();
+    return () => {
+      if (frame !== 0) window.cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', later);
+      window.removeEventListener('resize', later);
+    };
+  }, [key]);
+  const pick = useCallback((id) => {
+    setCurrent(id);
+    document.getElementById(id)?.scrollIntoView?.({ block: 'start' });
+  }, []);
+  return [current, pick];
 }
 
 export default function Reports() {
@@ -655,6 +717,8 @@ export default function Reports() {
   // or another period's, are never drawn.
   const [state, setState] = useState({ gymId: null, period: null, error: null, refused: false, report: null });
   const keep = useNewestAsk();
+  const parts = reportParts(orgWords(org?.orgType), canManageStaff(viewerPrivileges(org)));
+  const [shownPart, pickPart] = useShownPart(parts.map((p) => p.id));
 
   const load = useCallback(() => {
     if (gymId === null || !may) return Promise.resolve();
@@ -678,21 +742,21 @@ export default function Reports() {
 
   if (orgLoading) {
     return (
-      <div className="c-page">
+      <div className="c-page c-rep">
         <ConsoleLoading label="Loading your organisation…" newLook />
       </div>
     );
   }
   if (orgError !== null) {
     return (
-      <div className="c-page">
+      <div className="c-page c-rep">
         <ConsoleFailed message={orgError} onRetry={reload} newLook />
       </div>
     );
   }
   if (notFound) {
     return (
-      <div className="c-page">
+      <div className="c-page c-rep">
         <section className="c-card p-5 md:p-6 flex flex-col gap-3">
           <p className="c-s15 c-t2">We couldn&apos;t find an organisation you run at this address.</p>
           <Link to="/console" className="c-s15 c-w6 c-lk self-start">
@@ -708,7 +772,7 @@ export default function Reports() {
   const refused = !may || (state.gymId === gymId && state.refused);
 
   return (
-    <div className="c-page">
+    <div className="c-page c-rep">
       <header className="flex flex-col gap-1.5 min-w-0">
         <h1 className="c-h1">Reports</h1>
         <p className="c-sub">{org.name}</p>
@@ -728,18 +792,21 @@ export default function Reports() {
           <p className="c-s15 c-t2">Your role doesn&apos;t allow you to see reports. Ask the owner if you need to.</p>
         </section>
       ) : mine.report !== null ? (
-        <>
-          <MembersReport report={mine.report} org={org} orgSlug={orgSlug} />
-          <AttendanceReport org={org} orgSlug={orgSlug} period={period} />
-          <MoneyReport org={org} orgSlug={orgSlug} period={period} />
-        </>
+        <div className="c-rep-side">
+          <SideList title="On this page" items={parts} current={shownPart} onPick={pickPart}>
+            <MembersReport report={mine.report} org={org} orgSlug={orgSlug} />
+            <AttendanceReport org={org} orgSlug={orgSlug} period={period} />
+            <MoneyReport org={org} orgSlug={orgSlug} period={period} />
+            {canManageStaff(viewerPrivileges(org)) ? <StaffActivityLine orgSlug={orgSlug} /> : null}
+          </SideList>
+        </div>
       ) : mine.error !== null ? (
         <ConsoleFailed message={mine.error} onRetry={load} newLook />
       ) : (
         <ConsoleLoading label="Loading your reports…" newLook />
       )}
       {/* The owner's way to Staff activity, whether or not the figures could be read. */}
-      {canManageStaff(viewerPrivileges(org)) ? <StaffActivityLine orgSlug={orgSlug} /> : null}
+      {mine.report === null && canManageStaff(viewerPrivileges(org)) ? <StaffActivityLine orgSlug={orgSlug} /> : null}
     </div>
   );
 }

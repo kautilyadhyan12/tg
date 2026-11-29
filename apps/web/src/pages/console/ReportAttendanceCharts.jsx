@@ -65,7 +65,7 @@ export function DayLine({ report }) {
         {shown === null ? '' : shown.text}
       </span>
       <div className="flex">
-        <div className="relative shrink-0 c-s12 c-t3 c-num" style={{ width: SIDE, height: CHART_HEIGHT }} aria-hidden="true">
+        <div className="relative shrink-0 c-s14 c-t3 c-num" style={{ width: SIDE, height: CHART_HEIGHT }} aria-hidden="true">
           {chart.ticks.map((t, i) => (
             <span key={t.value} className="absolute left-0" style={{ top: (i / (chart.ticks.length - 1)) * CHART_HEIGHT, transform: 'translateY(-50%)' }}>
               {t.label}
@@ -132,7 +132,7 @@ export function DayLine({ report }) {
                   zIndex: 2,
                 }}
               >
-                <span className="c-s12 c-t3">{shown.title}</span>
+                <span className="c-s14 c-t3">{shown.title}</span>
                 <span className="c-s14 c-w6 c-t1 c-num">{shown.said}</span>
               </span>
             </>
@@ -154,9 +154,9 @@ export function DayLine({ report }) {
         </div>
       </div>
       {/* The dates under the line: each week's Monday, or each month's first day in a long period, and the key to the shading. */}
-      <div className="flex c-s12 c-t3" aria-hidden="true">
+      <div className="flex c-s14 c-t3" aria-hidden="true">
         <span className="shrink-0" style={{ width: SIDE }} />
-        <div className="relative flex-1 min-w-0" style={{ height: 16 }}>
+        <div className="relative flex-1 min-w-0" style={{ height: 20 }}>
           {points.map((p) =>
             p.mark ? (
               <span key={p.key} className="absolute top-0 whitespace-nowrap" style={{ left: `${String(p.at * 100)}%`, transform: p.at > 0.9 ? 'translateX(-100%)' : 'translateX(-50%)' }}>
@@ -166,7 +166,7 @@ export function DayLine({ report }) {
           )}
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 c-s12 c-t3" aria-hidden="true">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 c-s14 c-t3" aria-hidden="true">
         <span className="inline-flex items-center gap-1.5">
           <span style={{ width: 12, height: 12, borderRadius: 3, background: 'var(--raise)', border: '1px solid var(--raise-line)' }} />
           Saturday and Sunday
@@ -211,17 +211,17 @@ export function HourGrid({ report, clockFormat }) {
         </span>
       </figcaption>
       <div ref={squares} className="flex flex-col gap-[3px]" onMouseLeave={() => setOver(null)}>
-        <div className="flex gap-[3px] c-s12 c-t3" aria-hidden="true">
+        <div className="flex gap-[3px] c-s14 c-t3" aria-hidden="true">
           <span className="shrink-0" style={{ width: SIDE }} />
           {grid.columns.map((col, i) => (
-            <span key={col.hour} className="flex-1 min-w-0 relative" style={{ height: 16 }}>
+            <span key={col.hour} className="flex-1 min-w-0 relative" style={{ height: 20 }}>
               <span className={`absolute left-0 top-0 whitespace-nowrap ${i % 3 === 0 ? (i % wide === 0 ? '' : 'md:hidden') : i % wide === 0 ? 'hidden md:inline' : 'hidden'}`}>{col.label}</span>
             </span>
           ))}
         </div>
         {grid.rows.map((row) => (
           <div key={row.weekday} className="flex items-center gap-[3px]">
-            <span className="c-s13 c-t2 shrink-0" style={{ width: SIDE }} aria-hidden="true">
+            <span className="c-s14 c-t2 shrink-0" style={{ width: SIDE }} aria-hidden="true">
               {row.label}
             </span>
             {row.cells.map((c, i) => {
@@ -246,7 +246,7 @@ export function HourGrid({ report, clockFormat }) {
                     {c.level > 0 ? <span className="absolute inset-0" style={{ background: 'var(--accent)', opacity: SHADE[c.level] }} /> : null}
                   </span>
                   {c.visits > 0 ? (
-                    <span className="hidden md:flex absolute inset-0 items-center justify-center c-s13 c-w6 c-num" style={{ color: c.level >= 4 ? 'var(--on-accent)' : 'var(--t1)' }}>
+                    <span className="hidden md:flex absolute inset-0 items-center justify-center c-s14 c-w6 c-num" style={{ color: c.level >= 4 ? 'var(--on-accent)' : 'var(--t1)' }}>
                       {c.visits}
                     </span>
                   ) : null}
@@ -270,7 +270,7 @@ export function HourGrid({ report, clockFormat }) {
                           boxShadow: 'var(--pop)',
                         }}
                       >
-                        <span className="c-s13 c-t2">{c.title}</span>
+                        <span className="c-s14 c-t2">{c.title}</span>
                         <span className="c-s15 c-w6 c-t1 c-num">{c.said}</span>
                       </span>
                     </>
@@ -281,7 +281,7 @@ export function HourGrid({ report, clockFormat }) {
           </div>
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 c-s12 c-t3" aria-hidden="true">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 c-s14 c-t3" aria-hidden="true">
         <span className="inline-flex items-center gap-1.5">
           Quiet
           {Array.from({ length: HEAT_LEVELS }, (_, i) => (

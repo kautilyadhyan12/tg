@@ -248,7 +248,7 @@ describe('the members figures', () => {
     });
     open();
     await screen.findByTestId('tile-active');
-    const [months, leads] = screen.getAllByRole('button', { name: 'Download CSV' });
+    const [months, leads] = screen.getAllByRole('button', { name: 'Export CSV' });
     fireEvent.click(months);
     fireEvent.click(leads);
     expect(names).toEqual(['members-report-last-12-months-2026-10-10.csv', 'leads-report-last-12-months-2026-10-10.csv']);
@@ -486,7 +486,7 @@ describe('the period', () => {
 // ── Staff activity (4d): the owner's line, whatever the figures do ─────────
 describe('the way to Staff activity', () => {
   const OWNER = { ...ORG, privileges: [...ORG.privileges, 'staff.manage'] };
-  const line = () => screen.queryByRole('link', { name: 'Open staff activity' });
+  const line = () => screen.queryByRole('link', { name: 'View staff activity' });
 
   it('the owner has it, opening the list on Members & staff', async () => {
     open(OWNER);

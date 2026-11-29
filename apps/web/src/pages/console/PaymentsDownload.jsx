@@ -1,25 +1,38 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Download, Loader2 } from 'lucide-react';
 import DatePick from '../../components/console/DatePick';
 import { reportsService } from '../../api/reportsApi';
 import { blobError, errorText } from '../../api/orgsApi';
 import { saveFile } from './saveFile';
-import { DOWNLOAD_FAILED, SUMMARY_FAILED, downloadedLine, paymentsSummaryLine, quickDays } from './paymentsDownloadView';
+import { EXPORT_FAILED, SUMMARY_FAILED, exportedLine, paymentsSummaryLine, quickDays } from './paymentsDownloadView';
 
-// Download payments on Reports (spec Part 3 §14.3; ROADMAP 18n): an Excel file of every
+// Export payments on Reports (spec Part 3 §14.3; ROADMAP 18n): an Excel file of every
 // payment, refund and product sale on the days picked, for the gym's accountant. The button
-// sits beside the Money heading and its box opens under it, starting at the period Reports
-// shows; the box says what the file will hold before it is downloaded, and what happened
-// once it has been. Shown only to staff who may record payments, as the money figures are.
+// sits under the Money heading and its box opens in its place, starting at the period Reports
+// shows; the box says what the file will hold before it is made, and what happened once it
+// has been. Shown only to staff who may record payments, as the money figures are. Opened from
+// Payments overview's Export payments (`openFirst`), the box is open already.
 
-export default function PaymentsDownload({ gymId, period, today }) {
-  const [open, setOpen] = useState(false);
+export default function PaymentsDownload({ gymId, period, today, openFirst = false }) {
+  const [open, setOpen] = useState(openFirst);
+  const boxRef = useRef(null);
   const [from, setFrom] = useState(period.from);
   const [to, setTo] = useState(period.to);
   const [summary, setSummary] = useState({ key: null, value: null, error: null });
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null);
   const key = `${gymId} ${from} ${to}`;
+
+  // Opened lower on the page, the box's Export button would be under the window's foot.
+  useEffect(() => {
+    if (open) boxRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [open]);
+  // Payments overview's Export payments pressed again while Reports is open opens the box too.
+  const [askedFirst, setAskedFirst] = useState(openFirst);
+  if (openFirst !== askedFirst) {
+    setAskedFirst(openFirst);
+    if (openFirst) setOpen(true);
+  }
 
   useEffect(() => {
     if (!open) return undefined;
@@ -56,9 +69,9 @@ export default function PaymentsDownload({ gymId, period, today }) {
     try {
       const file = await reportsService.downloadPayments(gymId, { from, to });
       saveFile(file.blob, file.filename);
-      setNote({ ok: true, text: downloadedLine(file.filename) });
+      setNote({ ok: true, text: exportedLine(file.filename) });
     } catch (raw) {
-      setNote({ ok: false, text: errorText(await blobError(raw), DOWNLOAD_FAILED) });
+      setNote({ ok: false, text: errorText(await blobError(raw), EXPORT_FAILED) });
     } finally {
       setBusy(false);
     }
@@ -71,13 +84,13 @@ export default function PaymentsDownload({ gymId, period, today }) {
       {open ? null : (
         <button type="button" className="c-btn c-btn-s c-btn-sm self-start" onClick={show}>
           <Download aria-hidden="true" className="w-4 h-4" />
-          Download payments
+          Export payments
         </button>
       )}
       {open ? (
-        <section className="c-card p-4 md:p-5 flex flex-col gap-4" aria-label="Download payments" data-testid="payments-download">
+        <section ref={boxRef} className="c-card p-4 md:p-5 flex flex-col gap-4" aria-label="Export payments" data-testid="payments-download">
           <div className="flex flex-col gap-1">
-            <h3 className="c-h3">Download payments</h3>
+            <h3 className="c-h3">Export payments</h3>
             <p className="c-s14 c-t2 m-0">An Excel file of every membership payment, refund and product sale on these days, with its receipt number, for your accountant.</p>
           </div>
           <div role="radiogroup" aria-label="Quick choices" className="flex flex-wrap gap-2">
@@ -124,10 +137,11 @@ export default function PaymentsDownload({ gymId, period, today }) {
               {mine.value === null ? 'Counting the payments on these days…' : paymentsSummaryLine(mine.value)}
             </p>
           )}
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Export and Cancel stay at the foot of the window while the box is on it, above a phone's tabs. */}
+          <div className="c-box-foot" data-testid="payments-download-foot">
             <button type="button" className="c-btn c-btn-p" onClick={download} disabled={busy || mine.value === null}>
               {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : <Download aria-hidden="true" className="w-4 h-4" />}
-              Download
+              Export
             </button>
             <button type="button" className="c-btn c-btn-ghost" onClick={() => setOpen(false)}>
               {note?.ok ? 'Done' : 'Cancel'}
