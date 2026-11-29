@@ -85,10 +85,11 @@ export const RECORD_KINDS = ["heaviest", "most_reps", "best_estimated_1rm", "lon
 export type RecordKind = (typeof RECORD_KINDS)[number];
 
 /** What the camera saw of a set's form (job 64b-ii-b): the reps it scored and, for each of its exercise's mistakes seen
- *  made, in how many reps, the mistake named by its camera file's id word. */
+ *  made, in how many reps (a rep it refused for the mistake included, so a set may have mistakes and no rep scored), the
+ *  mistake named by its camera file's id word. */
 export const historyFormCheckSchema = z
   .object({
-    repsJudged: z.number().int().min(1).max(WORKOUT_SAVE_LIMITS.repsMost),
+    repsJudged: z.number().int().min(0).max(WORKOUT_SAVE_LIMITS.repsMost),
     mistakes: z
       .record(mistakeIdSchema, z.number().int().min(1).max(WORKOUT_SAVE_LIMITS.repsMost))
       .refine((m) => Object.keys(m).length <= WORKOUT_SAVE_LIMITS.faultsMost, { message: "more mistakes than a set keeps" }),

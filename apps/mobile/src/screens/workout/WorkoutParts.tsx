@@ -8,7 +8,7 @@ import { useNamed } from "../library/useLibrary";
 import { Led } from "../library/Records";
 import { setsHeading, type ExerciseBlock, type RecordRow } from "./afterWords";
 import { cameraFileOf } from "../../camera/cameraExercises";
-import { mistakeFrom, type FormBoxWords, type MistakeOf } from "./formWords";
+import { gradeLight, mistakeFrom, type FormBoxWords, type MistakeOf } from "./formWords";
 
 // The pieces a workout's last screen (64a-iii) and a workout's page in History (64a-v) both draw, so the two show one
 // workout the same way: the wall timer's tiles, the new records and every set, exercise by exercise.
@@ -85,7 +85,7 @@ export function FormBox({ form }: { form: FormBoxWords }) {
     <View testID="form-box" style={styles.box}>
       <Txt kind="eyebrow">Form score</Txt>
       <View style={styles.row} accessible accessibilityLabel={`Form score ${String(form.score)}, ${form.grade}${form.line === null ? "" : `, ${form.line}`}`}>
-        <Led text={String(form.score)} colour="ledGreen" height={36} />
+        <Led text={String(form.score)} colour={gradeLight(form.score)} height={36} />
         <View style={styles.grow}>
           <Txt kind="strong">{form.grade}</Txt>
           {form.line === null ? null : <Txt kind="small">{form.line}</Txt>}
@@ -154,7 +154,7 @@ export function SetBlocks({ blocks }: { blocks: readonly ExerciseBlock[] }) {
               {s.form === "" ? null : (
                 <View style={styles.setForm}>
                   <Txt kind="small">Form</Txt>
-                  <Txt kind="strong" colour="ledGreen" style={styles.digits}>
+                  <Txt kind="strong" colour={gradeLight(Number(s.form))} style={styles.digits}>
                     {s.form}
                   </Txt>
                 </View>

@@ -25,6 +25,7 @@ import { CameraSet, REPS_BOX_WORDS, TIME_BOX_WORDS } from "../camera/CameraSet";
 import { CAMERA_OFF_WORDS, FollowAlong, FollowBox, FollowDone } from "../camera/FollowAlong";
 import { useReference } from "../camera/Reference";
 import { ASK_PRIVACY, COUNT_MANUALLY, OPEN_SETTINGS, REST_BOX_HOLD_WORDS, REST_BOX_WORDS, RESUMES_WORDS, START_WITH_CAMERA, askWords, lastSetNumber, restWords } from "./cameraWords";
+import { gradeLight } from "./formWords";
 import { countdown, mainWords } from "./words";
 import type { SoundSwitch } from "./WorkoutLayer";
 
@@ -492,7 +493,7 @@ export function CameraRest({ run, last, units, sound, press, onEnd }: { run: Wor
                 <Txt kind="tiny" colour="timerWords" style={styles.label}>
                   FORM SCORE
                 </Txt>
-                <Led text={String(words.form)} colour="ledGreen" height={36} />
+                <Led text={String(words.form)} colour={gradeLight(words.form)} height={36} />
               </View>
             </>
           )}

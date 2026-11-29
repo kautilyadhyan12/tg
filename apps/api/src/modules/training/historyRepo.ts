@@ -142,6 +142,8 @@ const setColumns = (sql: Sql) => sql`
 /** A set of one workout, with what the camera saw of its form (job 64b-ii-b): read for one workout's page only, never
  *  for the records, which read every set of an exercise. */
 export interface WorkoutSetRow extends SetRow {
+  /** The camera file's version its summary was judged by; null for a set with no summary kept. */
+  definition_version: number | null;
   /** How many of its reps the camera scored; null with no scores kept. */
   reps_judged: number | null;
   /** The mistakes the camera saw made, by its camera file's id word; `{}` for none. Unchecked: the old import kept the old
@@ -152,7 +154,7 @@ export interface WorkoutSetRow extends SetRow {
 /** One workout's sets, in their places. */
 export async function workoutSets(sql: Sql, userId: string, workoutId: string): Promise<WorkoutSetRow[]> {
   return sql<WorkoutSetRow[]>`
-    SELECT ${setColumns(sql)}, cardinality(s.rep_scores) AS reps_judged, s.fault_counts
+    SELECT ${setColumns(sql)}, s.definition_version, cardinality(s.rep_scores) AS reps_judged, s.fault_counts
     FROM workout_sets s
       JOIN workouts w ON w.id = s.workout_id AND w.user_id = ${userId}
       JOIN exercises e ON e.id = s.exercise_id

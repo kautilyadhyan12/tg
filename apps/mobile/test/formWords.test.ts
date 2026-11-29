@@ -3,7 +3,7 @@ import { FORM_GRADES, formGrade, setFormScore, workoutFormScore, type HistorySet
 import squatCamera from "@app/movement/exercises/squat.json";
 import { cameraFileOf } from "../src/camera/cameraExercises";
 import { blocksOf, exerciseBlocks } from "../src/screens/workout/afterWords";
-import { formBox, formSetOfHistory, formSetOfSaved, gradeWords, mistakeFrom, type FormSet, type MistakeOf } from "../src/screens/workout/formWords";
+import { formBox, formSetOfHistory, formSetOfSaved, gradeLight, gradeWords, mistakeFrom, type FormSet, type MistakeOf } from "../src/screens/workout/formWords";
 
 // The form score after a workout and in History (ROADMAP Stage 5 64b-ii-b, Kd's drawing of 2026-11-29).
 //
@@ -59,7 +59,7 @@ describe("the worst thing first: no score, no grade and no box for a workout the
     ["a camera set with no rep it could score", [judged([], {}, { done: 4, camera: { done: 0, left: "chosen", engineVersion: "1.0.0", summary: { definitionVersion: 2, repScores: [], faultCounts: {}, watchedMs: 2_000, tempoMsAvg: null, romStats: null, view: "unknown" } } })]],
     ["no sets at all", []],
   ])("%s", (_, done) => {
-    expect(done.map(formSetOfSaved).every((s) => s.score === null && s.check === null)).toBe(true);
+    expect(done.map(formSetOfSaved).every((s) => s.score === null)).toBe(true);
     expect(boxOf(done)).toBeNull();
     // Nor a score on any set or exercise of the Sets tab.
     const blocks = exerciseBlocks(done, [], [], "metric");
@@ -71,6 +71,23 @@ describe("the worst thing first: no score, no grade and no box for a workout the
     expect(formGrade(score)).toBeNull();
     expect(gradeWords(score)).toBeNull();
     expect(formBox(score, [{ exercise: "squat", score: 88, check: { repsJudged: 12, mistakes: {} } }], nameOf, appMistake)).toBeNull();
+  });
+
+  // Round one, H1: the camera counts a mistake in a rep it refused, and a refused rep has no score. A set whose every rep was
+  // refused for the chest dropping kept its mistakes and no score; beside a clean set the box said "No form mistakes seen".
+  it("a set whose every rep the camera refused for a mistake: its mistakes are said, never \"No form mistakes seen\"", () => {
+    const clean = judged([92, 90, 91, 93, 90, 92, 91, 90, 92, 89], {}, { position: 0 });
+    const refused = judged([], { lean_forward: 8 }, { position: 1, done: 8, camera: { done: 0, left: null, engineVersion: "1.0.0", summary: { definitionVersion: 2, repScores: [], faultCounts: { lean_forward: 8 }, watchedMs: 30_000, tempoMsAvg: null, romStats: null, view: "side" } } });
+    const box = boxOf([clean, refused]);
+    expect(box?.feedback).not.toEqual(expect.objectContaining({ kind: "none" }));
+    expect(box).toEqual({
+      score: 91,
+      grade: "Grade A+ · Excellent",
+      line: "Squat · 2 sets with the camera",
+      feedback: { kind: "mistakes", rows: [{ key: "squat:lean_forward", name: "Leaning too far forward", line: "Keep your chest up.", reps: "8 reps" }] },
+    });
+    // And beside a set with mistakes of its own, its reps are added, never dropped.
+    expect(boxOf([judged([80, 70], { lean_forward: 1 }), refused])?.feedback).toMatchObject({ rows: [{ name: "Leaning too far forward", reps: "9 reps" }] });
   });
 
   it("History: a workout with no score has no box, whatever its sets say", () => {
@@ -159,6 +176,21 @@ describe("the box after a workout of squats the camera judged", () => {
       set({ position: 2, exercise: "kettlebell_goblet_squat", counted: "camera", camera: { done: 12, left: null, engineVersion: "1.0.0", summary: null } }),
     ];
     expect(boxOf(mixed)).toMatchObject({ score: 90, line: "Squat · 1 set with the camera", feedback: { rows: [{ name: "Leaning too far forward", reps: "1 rep" }] } });
+    // A camera set the camera judged with no rep scored (Count this set myself before the first) is a set with the camera too.
+    const left = judged([], {}, { position: 3, done: 6, camera: { done: 0, left: "chosen", engineVersion: "1.0.0", summary: { definitionVersion: 2, repScores: [], faultCounts: {}, watchedMs: 3_000, tempoMsAvg: null, romStats: null, view: "unknown" } } });
+    expect(boxOf([...mixed, left])).toMatchObject({ score: 90, line: "Squat · 2 sets with the camera" });
+  });
+
+  // Round one, L1: a low score is never lit in the colour the app uses for good.
+  it.each([
+    [100, "ledGreen"],
+    [80, "ledGreen"],
+    [79, "ledAmber"],
+    [60, "ledAmber"],
+    [59, "ledRed"],
+    [0, "ledRed"],
+  ] as const)("a score of %d is lit %s", (score, colour) => {
+    expect(gradeLight(score)).toBe(colour);
   });
 
   it("each set's own score on the Sets tab, and the exercise's beside its sets", () => {
@@ -213,6 +245,11 @@ describe("the box in History", () => {
     // The old web's engine named its own mistakes (knee_valgus, trunk_lean, shallow_depth); the server does not send them.
     const sets = [hist({ formScore: 76, formCheck: null })].map(formSetOfHistory);
     expect(formBox(76, sets, nameOf, appMistake)).toEqual({ score: 76, grade: "Grade B · Good", line: "Squat · 1 set with the camera", feedback: null });
+  });
+
+  it("a set the server sends with mistakes and no rep scored is read as the phone reads it (round one, H1)", () => {
+    const sets = [hist({ formScore: 90, formCheck: { repsJudged: 12, mistakes: {} } }), hist({ position: 1, formScore: null, formCheck: { repsJudged: 0, mistakes: { lean_forward: 8 } } })].map(formSetOfHistory);
+    expect(formBox(90, sets, nameOf, appMistake)).toMatchObject({ line: "Squat · 2 sets with the camera", feedback: { kind: "mistakes", rows: [{ name: "Leaning too far forward", reps: "8 reps" }] } });
   });
 
   it("one set without what the camera saw is enough to say nothing of mistakes", () => {

@@ -6,11 +6,12 @@ import { idWords, namesLine } from "./pastWords";
 // on its page in History, and each set's own score. Pure.
 //
 // THE WORST THING HERE: a score or a grade for a workout the camera never judged (the old web showed a red "D, Keep
-// practicing" for one), or "No form mistakes seen" where the mistakes were never kept. A workout with no scored set has no
-// box at all; feedback is said only where every scored set kept what the camera saw.
+// practicing" for one), or "No form mistakes seen" where the camera saw some. A workout with no scored set has no box at
+// all. The camera counts a mistake in a rep it refused too, and a refused rep has no score (round one, H1): so the mistakes
+// are read from every set the camera judged, scored or not, and feedback is said only where every such set kept them.
 
-/** A set as the form box reads it: its exercise, its form score (null where the camera did not judge it), and what the
- *  camera saw (null where that was not kept: nothing is then said of mistakes). */
+/** A set as the form box reads it: its exercise, its form score (null where no rep of it was scored), and what the camera
+ *  saw (null where the camera did not judge it, or where that was not kept: nothing is then said of mistakes). */
 export interface FormSet {
   exercise: string;
   score: number | null;
@@ -22,11 +23,11 @@ export interface FormSet {
  *  for an exercise it does not judge, has none. */
 export function formSetOfSaved(s: SavedSet): FormSet {
   const summary = s.counted === "camera" ? (s.camera?.summary ?? null) : null;
-  const score = summary === null ? null : setFormScore(summary.repScores);
   return {
     exercise: s.exercise,
-    score,
-    check: summary === null || score === null ? null : { repsJudged: summary.repScores.length, mistakes: summary.faultCounts },
+    score: summary === null ? null : setFormScore(summary.repScores),
+    // Kept with no rep scored too: every rep the camera refused for a mistake is in it (round one, H1).
+    check: summary === null ? null : { repsJudged: summary.repScores.length, mistakes: summary.faultCounts },
   };
 }
 
@@ -64,7 +65,7 @@ export interface FormBoxWords {
   score: number;
   /** "Grade A · Great". */
   grade: string;
-  /** "Squat · 3 sets with the camera"; null where no set kept its own score (a workout of the old web). */
+  /** "Squat · 3 sets with the camera", every set the camera judged; null where no set says so (an old import). */
   line: string | null;
   /** What the camera saw; null where it was not kept for every scored set, so nothing is said of mistakes. */
   feedback: { kind: "mistakes"; rows: MistakeRow[] } | { kind: "none"; words: string } | null;
@@ -76,23 +77,24 @@ export interface FormBoxWords {
 export function formBox(score: number | null, sets: readonly FormSet[], nameOf: (exercise: string) => string, mistakeOf: MistakeOf): FormBoxWords | null {
   const grade = gradeWords(score);
   if (score === null || grade === null) return null;
-  const scored = sets.filter((s) => s.score !== null);
-  const exercises = [...new Set(scored.map((s) => s.exercise))];
+  // Every set the camera judged: scored, or with what it saw kept (a set whose every rep it refused has no score).
+  const judged = sets.filter((s) => s.score !== null || s.check !== null);
+  const exercises = [...new Set(judged.map((s) => s.exercise))];
   const names = exercises.map(nameOf);
-  const setsWord = `${count(scored.length)} ${scored.length === 1 ? "set" : "sets"} with the camera`;
-  const line = scored.length === 0 ? null : `${namesLine(names)} · ${setsWord}`;
-  return { score, grade, line, feedback: feedbackOf(scored, exercises.length > 1, nameOf, mistakeOf) };
+  const setsWord = `${count(judged.length)} ${judged.length === 1 ? "set" : "sets"} with the camera`;
+  const line = judged.length === 0 ? null : `${namesLine(names)} · ${setsWord}`;
+  return { score, grade, line, feedback: feedbackOf(judged, exercises.length > 1, nameOf, mistakeOf) };
 }
 
-function feedbackOf(scored: readonly FormSet[], several: boolean, nameOf: (exercise: string) => string, mistakeOf: MistakeOf): FormBoxWords["feedback"] {
-  if (scored.length === 0) return null;
+function feedbackOf(judged: readonly FormSet[], several: boolean, nameOf: (exercise: string) => string, mistakeOf: MistakeOf): FormBoxWords["feedback"] {
+  if (judged.length === 0) return null;
   const checks: HistoryFormCheck[] = [];
-  for (const s of scored) {
+  for (const s of judged) {
     if (s.check === null) return null;
     checks.push(s.check);
   }
   const seen = new Map<string, { exercise: string; mistake: string; reps: number; first: number }>();
-  scored.forEach((s, i) => {
+  judged.forEach((s, i) => {
     for (const [mistake, reps] of Object.entries(s.check?.mistakes ?? {})) {
       const key = `${s.exercise}:${mistake}`;
       const was = seen.get(key);
@@ -112,6 +114,14 @@ function feedbackOf(scored: readonly FormSet[], several: boolean, nameOf: (exerc
       return { key, name: own?.name ?? idWords(m.mistake), line, reps: `${count(m.reps)} ${m.reps === 1 ? "rep" : "reps"}` };
     });
   return { kind: "mistakes", rows };
+}
+
+/** The colour a form score is lit in, by its grade, as the old web coloured it (round one, L1): green for A+ and A, amber for
+ *  B and C, red for D. */
+export function gradeLight(score: number): "ledGreen" | "ledAmber" | "ledRed" {
+  const g = formGrade(score);
+  if (g === null || g.least >= 80) return "ledGreen";
+  return g.least >= 60 ? "ledAmber" : "ledRed";
 }
 
 /** An exercise's form score across its sets in a workout, the workout's own rule; null with none scored. */

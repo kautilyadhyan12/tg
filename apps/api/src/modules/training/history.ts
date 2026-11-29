@@ -102,12 +102,13 @@ function countedOf(r: repo.SetRow): HistorySet["counted"] {
 const formScoreOf = (v: number | null): number | null => (v !== null && Number.isInteger(v) && v >= 0 && v <= 100 ? v : null);
 
 /** What the camera saw of a set's form, as History sends it (job 64b-ii-b): only for a set this app's camera counted and
- *  judged (`counted` 'camera' is written by the phone's save alone, its mistakes named by the camera files' id words), with
- *  at least one rep scored. A set of the old web's camera keeps the old engine's own names, and anything the columns hold
+ *  judged (`counted` 'camera' is written by the phone's save alone, its mistakes named by the camera files' id words; a
+ *  summary kept names its file's version), scored or not: a rep the camera refused for a mistake has no score and is in its
+ *  mistakes (round one, H1). A set of the old web's camera keeps the old engine's own names, and anything the columns hold
  *  that the reply's own shape refuses is none: the phone then says nothing of mistakes, never that there were none. */
 function formCheckOf(r: repo.WorkoutSetRow): HistorySet["formCheck"] {
-  if (r.counted !== "camera" || formScoreOf(r.avg_form_score) === null || r.reps_judged === null) return null;
-  const parsed = historyFormCheckSchema.safeParse({ repsJudged: r.reps_judged, mistakes: r.fault_counts });
+  if (r.counted !== "camera" || r.definition_version === null) return null;
+  const parsed = historyFormCheckSchema.safeParse({ repsJudged: r.reps_judged ?? 0, mistakes: r.fault_counts });
   return parsed.success ? parsed.data : null;
 }
 

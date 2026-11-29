@@ -366,6 +366,20 @@ d("a set counted by the camera, saved from the phone (real Postgres)", () => {
       expect(w.sets.map((s) => s.formCheck)).toEqual([{ repsJudged: 10, mistakes: { knees_cave_in: 2, lean_forward: 1 } }, null, null]);
     });
 
+    it("a set whose every rep the camera refused for a mistake sends its mistakes, with no rep scored (64b-ii-b round one, H1)", async () => {
+      const a = await person();
+      const body = workout([
+        cameraSet({ position: 0 }, { summary: summary({ faultCounts: {} }) }),
+        cameraSet({ position: 1, done: 8 }, { done: 8, summary: summary({ repScores: [], faultCounts: { lean_forward: 8 } }) }),
+      ]);
+      expect((await save(a, body)).statusCode).toBe(201);
+      const w = historyWorkoutSchema.parse((await get(a, `/v1/training/workouts/${body.workoutId}`)).json());
+      expect(w.sets.map((s) => [s.formScore, s.formCheck])).toEqual([
+        [90, { repsJudged: 10, mistakes: {} }],
+        [null, { repsJudged: 0, mistakes: { lean_forward: 8 } }],
+      ]);
+    });
+
     it("a set the camera judged with no mistake seen says none were seen in its reps (64b-ii-b)", async () => {
       const a = await person();
       const body = workout([cameraSet({}, { summary: summary({ faultCounts: {} }) })]);
