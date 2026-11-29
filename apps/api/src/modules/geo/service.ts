@@ -302,11 +302,19 @@ export async function changeRun(deps: ReadDeps, userId: string, id: string, inpu
 }
 
 /** The person deletes their own run (37c-i): it and its route go for good, and the streak, badges and
- *  XP are worked out again from what is left, as after any sync. False: no run of theirs by this id. */
-export async function deleteRun(deps: ReadDeps, userId: string, id: string): Promise<boolean> {
-  if (!(await repo.removeRun(deps.sql, userId, id))) return false;
-  await onWorkoutSynced({ sql: deps.sql }, userId, (await getUserSyncContext(deps.sql, userId)).timezone);
-  return true;
+ *  XP are worked out again from what is left, as after any sync. False: no run of theirs by this id.
+ *  The run is gone once deleted, whatever that work does: a fault there is logged and the delete still answered,
+ *  and a delete of a run already deleted works them out again, so a press that failed heals on the next (the two
+ *  extra passes over running, integrity 5: a failure there left XP and the streak counting the deleted run). */
+export async function deleteRun(deps: ReadDeps & { log: Pick<FastifyBaseLogger, "error"> }, userId: string, id: string): Promise<boolean> {
+  const removed = await repo.removeRun(deps.sql, userId, id);
+  if (!removed && !(await repo.wasRunRemoved(deps.sql, userId, id))) return false;
+  try {
+    await onWorkoutSynced({ sql: deps.sql }, userId, (await getUserSyncContext(deps.sql, userId)).timezone);
+  } catch (err) {
+    deps.log.error({ event: "geo.run_delete_heal_failed", userId, errName: err instanceof Error ? err.name : typeof err }, "streak, badges and XP not worked out again");
+  }
+  return removed;
 }
 
 // ── Record a run (ROADMAP 37a) ─────────────────────────────────────────────────────────────────
@@ -435,7 +443,10 @@ export async function savedRunIfAny(deps: ReadDeps & { log: Pick<FastifyBaseLogg
     } catch (err) {
       deps.log.error({ event: "geo.run_repeat_heal_failed", userId, errName: err instanceof Error ? err.name : typeof err }, "streak, badges and XP not worked out again");
     }
-    return asSavedRun(row);
+    // Read again once that work is done, under the lock a delete takes: a delete or a change made meanwhile is what the
+    // phone is told, never the run as it stood before (the two extra passes over running, integrity 4).
+    const now = await repo.getSavedRunHeld(deps.sql, userId, runId);
+    if (now !== null) return asSavedRun(now);
   }
   return (await repo.wasRunRemoved(deps.sql, userId, runId)) ? "removed" : null;
 }
@@ -618,12 +629,18 @@ export async function runPlan(deps: ReadDeps & { now: () => Date }, userId: stri
 
 export async function setRunPlan(deps: ReadDeps & { now: () => Date }, userId: string, answers: RunPlanAnswers): Promise<RunPlanResponse> {
   const now = deps.now();
-  const before = await repo.getRunPlan(deps.sql, userId);
-  const kept = before === null ? null : answersOf(before.answers);
-  // Its weeks are kept unless what the plan starts from changed; a race time keeps the day it was given.
-  const startedAt = before !== null && kept !== null && !restartsPlan(kept, answers) ? before.startedAt : now;
-  const raceAt = answers.race === null ? null : before !== null && kept !== null && sameRace(kept.race, answers.race) ? (before.raceAt ?? now) : now;
-  await repo.putRunPlan(deps.sql, userId, answers, startedAt, raceAt, now);
+  await repo.changeRunPlan(
+    deps.sql,
+    userId,
+    (before) => {
+      const kept = before === null ? null : answersOf(before.answers);
+      // Its weeks are kept unless what the plan starts from changed; a race time keeps the day it was given.
+      const startedAt = before !== null && kept !== null && !restartsPlan(kept, answers) ? before.startedAt : now;
+      const raceAt = answers.race === null ? null : before !== null && kept !== null && sameRace(kept.race, answers.race) ? (before.raceAt ?? now) : now;
+      return { answers, startedAt, raceAt };
+    },
+    now,
+  );
   return runPlan(deps, userId);
 }
 

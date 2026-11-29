@@ -8,7 +8,7 @@ import type { Sql } from "postgres";
 import { z } from "zod";
 import type { AppConfig } from "../../config.js";
 import type { RedisLike } from "../../redis.js";
-import { createDualRateLimit } from "../auth/rateLimit.js";
+import { createDualRateLimit, giveBackRateLimit, type DualRateLimitOptions } from "../auth/rateLimit.js";
 import { requireQuota } from "../quotas/service.js";
 import type { GeocodeResolver } from "./geocode.js";
 import { heightMapFor, type HeightMap } from "./heights.adapter.js";
@@ -16,7 +16,7 @@ import { mapSourceFor } from "./mapSource.js";
 import { createOrsRouteProvider, type RouteProvider } from "./ors.adapter.js";
 import { ForeignRunError } from "./repo.js";
 import { RunWorkBusyError, createRunWork, type RunWork } from "./runWork.js";
-import { RUN_MAX_PAUSES, RUN_MAX_POINTS, RUN_WORDS, SAVED_ROUTES_MOST, runPlanAnswersSchema, putHeartMaxRequestSchema, putOwnRunPlanRequestSchema, putRunChoiceRequestSchema, changeRunRequestSchema, runDaysQuerySchema, runListQuerySchema } from "@app/shared";
+import { RUN_MAX_PAUSES, RUN_MAX_POINTS, RUN_WORDS, RUNS_A_DAY_MOST, SAVED_ROUTES_MOST, runPlanAnswersSchema, putHeartMaxRequestSchema, putOwnRunPlanRequestSchema, putRunChoiceRequestSchema, changeRunRequestSchema, runDaysQuerySchema, runListQuerySchema } from "@app/shared";
 import { generateRoutesRequestSchema, geoListQuerySchema, runClimbRequestSchema, saveRunRequestSchema, savedRouteCreateSchema } from "./schemas.js";
 import * as service from "./service.js";
 import type { GeoDeps } from "./service.js";
@@ -209,6 +209,19 @@ export function registerGeoRoutes(
     identifier: (req) => req.authUser?.id ?? null,
     redis: deps.redis,
   });
+  // New runs a day for a person (the two extra passes over running, security L1): nobody records more, and ten a minute
+  // was 14,400 a day, about 530 MB of one account's runs. A run sent again is answered before it and is not counted, and
+  // one the server was too busy to work out is given back.
+  const runDayOptions: DualRateLimitOptions = {
+    name: "geo_run_day",
+    max: RUNS_A_DAY_MOST,
+    ipMax: null,
+    windowMs: 24 * 60 * 60 * 1000,
+    identifier: (req) => req.authUser?.id ?? null,
+    redis: deps.redis,
+    message: `You have saved ${String(RUNS_A_DAY_MOST)} runs today. Your run is kept on this phone and saved tomorrow.`,
+  };
+  const runDayLimit = createDualRateLimit(runDayOptions);
   // Twelve hours of points at one a second is about 2 MB of JSON, and their heart rate about 0.7 MB more;
   // anything past this is refused before it is read, and so is a stranger's or one past the limit: both
   // run before the body.
@@ -234,13 +247,18 @@ export function registerGeoRoutes(
           requestId: req.id,
         });
       }
+      await runDayLimit(req, reply);
+      if (reply.sent) return reply;
       try {
         const saved = await service.saveRun({ sql: deps.sql, now: () => new Date(), heights, work, log: app.log }, authedUserId(req), input);
         return await reply.status(saved.status === "created" ? 201 : 200).send(saved);
       } catch (err) {
         // Another person's run id is answered as every other run route answers it (security L5).
         if (err instanceof ForeignRunError) return runNotFound(req, reply);
-        if (err instanceof RunWorkBusyError) return runBusy(req, reply);
+        if (err instanceof RunWorkBusyError) {
+          await giveBackRateLimit(runDayOptions, req);
+          return runBusy(req, reply);
+        }
         if (err instanceof service.RemovedRunError) return runDeleted(req, reply);
         throw err;
       }
@@ -338,7 +356,7 @@ export function registerGeoRoutes(
 
   app.delete<{ Params: { id: string } }>("/v1/geo/runs/:id", { preHandler: [app.authenticate, changeLimit] }, async (req, reply) => {
     if (!UUID.test(req.params.id)) return runNotFound(req, reply);
-    const deleted = await service.deleteRun(readDeps, authedUserId(req), req.params.id);
+    const deleted = await service.deleteRun({ ...readDeps, log: req.log }, authedUserId(req), req.params.id);
     return deleted ? reply.status(204).send() : runNotFound(req, reply);
   });
 

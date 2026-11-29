@@ -631,6 +631,19 @@ export async function insertRun(sql: Sql, userId: string, run: NewRun): Promise<
   });
 }
 
+/** `getSavedRun` under the lock a delete of that id takes: a delete under way ends before it is read (the two extra
+ *  passes over running, integrity 4). */
+export async function getSavedRunHeld(sql: Sql, userId: string, id: string): Promise<SavedRunRow | null> {
+  return await sql.begin(async (tx) => {
+    await lockRunId(tx, id);
+    const rows = await tx<SavedRunDbRow[]>`
+      SELECT id, started_at, name, effort, note, distance_m, duration_s, elapsed_s, left_out_m, left_out_s,
+             kcal_point, splits, polyline, climb_m, heart_avg, heart_max, kind, steps, treadmill_m
+      FROM runs WHERE id = ${id} AND user_id = ${userId}`;
+    return rows[0] === undefined ? null : toSavedRun(rows[0]);
+  });
+}
+
 /** A run of this person's by its id, as saved; null when they have none by it. */
 export async function getSavedRun(sql: Sql, userId: string, id: string): Promise<SavedRunRow | null> {
   const rows = await sql<SavedRunDbRow[]>`
@@ -716,13 +729,27 @@ export async function getRunPlan(sql: Sql, userId: string): Promise<RunPlanRow |
   return row === undefined ? null : { answers: row.answers, startedAt: row.started_at, raceAt: row.race_at };
 }
 
-/** The answers with the plan's start and the race time's day the service worked out: one statement, so
- *  two at once leave the newer. */
-export async function putRunPlan(sql: Sql, userId: string, answers: RunPlanAnswers, startedAt: Date, raceAt: Date | null, at: Date): Promise<void> {
-  await sql`
-    INSERT INTO run_plans (user_id, answers, started_at, race_at, updated_at)
-    VALUES (${userId}, ${sql.json(answers)}, ${startedAt}, ${raceAt}, ${at})
-    ON CONFLICT (user_id) DO UPDATE SET answers = EXCLUDED.answers, started_at = EXCLUDED.started_at, race_at = EXCLUDED.race_at, updated_at = EXCLUDED.updated_at`;
+/** The person's answers changed as `change` works them out from those kept, read and written under one lock of theirs:
+ *  two changes at once are made one after the other, each from what the other left (the two extra passes over
+ *  running, integrity 3: a change of the days alone, made at the same instant as a new weekly distance, kept the
+ *  plan's old start). */
+export async function changeRunPlan(
+  sql: Sql,
+  userId: string,
+  change: (before: RunPlanRow | null) => { answers: RunPlanAnswers; startedAt: Date; raceAt: Date | null },
+  at: Date,
+): Promise<void> {
+  await sql.begin(async (tx) => {
+    await tx`SELECT pg_advisory_xact_lock(hashtext(${`run_plan:${userId}`}))`;
+    const rows = await tx<{ answers: unknown; started_at: Date; race_at: Date | null }[]>`
+      SELECT answers, started_at, race_at FROM run_plans WHERE user_id = ${userId}`;
+    const row = rows[0];
+    const next = change(row === undefined ? null : { answers: row.answers, startedAt: row.started_at, raceAt: row.race_at });
+    await tx`
+      INSERT INTO run_plans (user_id, answers, started_at, race_at, updated_at)
+      VALUES (${userId}, ${tx.json(next.answers)}, ${next.startedAt}, ${next.raceAt}, ${at})
+      ON CONFLICT (user_id) DO UPDATE SET answers = EXCLUDED.answers, started_at = EXCLUDED.started_at, race_at = EXCLUDED.race_at, updated_at = EXCLUDED.updated_at`;
+  });
 }
 
 /** One row a day of the person's runs that this app recorded (as XP and the records count them), in

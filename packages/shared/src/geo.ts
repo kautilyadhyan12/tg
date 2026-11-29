@@ -259,6 +259,8 @@ export const RUN_WORDS = {
 } as const;
 
 // ── Record a run (POST /v1/geo/runs; ROADMAP 37a) ──────────────────────────────────────────────
+/** New runs one person may save in a day (the two extra passes over running, security L1); a run sent again is not one. */
+export const RUNS_A_DAY_MOST = 50;
 // The phone sends the points and pauses it recorded; the server works every number out again
 // from them (`runMaths.ts`), so a typed distance can never be saved. Sent twice, saved once: the
 // run's id is the Idempotency-Key.
