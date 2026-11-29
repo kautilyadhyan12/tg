@@ -403,6 +403,10 @@ function couchTo5k(input: RunPlanInput, start: number, goal: RunGoal): RunPlan {
       const index = d.day <= finishedOn ? done.get(d.day) : undefined;
       return index === undefined ? d : { ...d, session: c25kSession(index), done: true };
     });
+    // While no run of the new plan is left this week, the week is still Couch to 5K's: "Week 9 of 9" over its ticks,
+    // never "Week 1 · 0 km" (the second running hunt, C2). Upcoming weeks are the new plan's, counted from the week it
+    // begins in.
+    if (!days.some((d) => d.day > finishedOn && d.session !== null)) return { kind: "c25k", week: C25K_WEEK_COUNT, days, ahead: grown.ahead, goal, repeat: false };
     return { ...grown, days };
   }
   const weekStart = mondayOf(input.today);
@@ -491,7 +495,9 @@ function runCapM(input: RunPlanInput, start: RunnerStart): number {
 function runner(input: RunPlanInput, goal: RunGoal, start: RunnerStart): RunPlan {
   const peak = RUN_GOAL_PEAK[goal];
   const weekStart = mondayOf(input.today);
-  const week = Math.max(1, Math.floor(daysBetween(mondayOf(start.from), weekStart) / 7) + 1);
+  // 0 for a plan that begins in a later week (Couch to 5K finished on a Sunday): this week is none of its own.
+  const at = Math.floor(daysBetween(mondayOf(start.from), weekStart) / 7) + 1;
+  const week = Math.max(1, at);
   const { nominal, held, hard } = weekTargets(input, start, peak.weekM, week);
   const thisNominal = nominal[week - 1] ?? start.startM;
   const easier = week % EASIER_EVERY === 0;
@@ -502,7 +508,9 @@ function runner(input: RunPlanInput, goal: RunGoal, start: RunnerStart): RunPlan
   const plan = weekOf(input, start, targetM, capM, peak.longM, paces, easier, weekStart);
   const ahead: PlanAhead[] = [];
   let projected = thisNominal;
-  for (let wk = week + 1; wk <= week + 3; wk += 1) {
+  // A plan that begins next week lists its own first week first, as it will be, never "week 1" twice (C2).
+  if (at < week) ahead.push({ week, m: roundM(targetM), easier, parts: null });
+  for (let wk = week + 1; wk <= week + (at < week ? 2 : 3); wk += 1) {
     const e = wk % EASIER_EVERY === 0;
     if (!e) projected = Math.min(Math.max(peak.weekM, start.startM), projected * WEEK_GROWTH);
     ahead.push({ week: wk, m: roundM(e ? projected * EASIER_SHARE : projected), easier: e, parts: null });

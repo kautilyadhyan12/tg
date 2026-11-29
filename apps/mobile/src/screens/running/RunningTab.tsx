@@ -58,7 +58,9 @@ function useGpsBefore(watching: boolean, asked: number): ReturnType<typeof gpsLi
       if (page.gone || !answer.granted) return;
       setAllowed(true);
       const sub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 0 }, (where) => {
-        setFix({ at: where.timestamp, accuracyM: where.coords.accuracy ?? null });
+        // Dated by when it came, on the phone's own clock the light reads it by: a point's own time is the GPS's, and on
+        // a phone whose clock is more than 8 s fast the light stayed on Finding GPS for ever (the second running hunt, A7).
+        setFix({ at: Date.now(), accuracyM: where.coords.accuracy ?? null });
       });
       if (isGone()) sub.remove();
       else stop = () => {
@@ -183,6 +185,8 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
   const doneRefused = justSaved !== null && view.refused.some((r) => r.runId === justSaved.runId);
   // The server answered and could not take it: the words Your runs gives it, never "when you're online".
   const doneFailing = justSaved !== null && view.failing.includes(justSaved.runId);
+  // Runs waiting to be sent but the one said under START.
+  const waitingHere = view.waiting.filter((r) => r.runId !== justSaved?.runId).length;
   const saidUnderStart = ((said !== null || batteryOn) && !pressedBox) || layer.done !== null || view.refused.length > 0;
   useEffect(() => {
     if (saidUnderStart) showEnd();
@@ -295,7 +299,7 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
               {problemBox}
             </View>
           ) : null}
-          {lastRun === null ? null : (
+          {lastRun === null && view.waiting.length === 0 && view.refused.length === 0 ? null : (
             <View style={styles.yours} testID="your-runs">
               <View style={styles.yoursHead}>
                 <Txt kind="h3">Your runs</Txt>
@@ -309,15 +313,24 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
                   }}
                 />
               </View>
-              <RunRow
-                run={lastRun}
-                units={units}
-                line={false}
-                onOpen={(id) => {
-                  setDeleted(null);
-                  setOpenRun(id);
-                }}
-              />
+              {/* Runs kept on this phone are said here too, with no signal and after the app was closed (the second
+                  running hunt, E1): the one just saved is said under START. */}
+              {waitingHere === 0 ? null : (
+                <Txt kind="small" colour="textSoft">
+                  {waitingHere === 1 ? "1 run is saved on this phone, waiting to be sent." : `${String(waitingHere)} runs are saved on this phone, waiting to be sent.`}
+                </Txt>
+              )}
+              {lastRun === null ? null : (
+                <RunRow
+                  run={lastRun}
+                  units={units}
+                  line={false}
+                  onOpen={(id) => {
+                    setDeleted(null);
+                    setOpenRun(id);
+                  }}
+                />
+              )}
             </View>
           )}
           {records === null || !anyRecord ? null : (
@@ -430,7 +443,7 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
                   : `${layer.done.name} is saved.`}
             </Txt>
           )}
-          <RefusedRuns />
+          <RefusedRuns units={units} />
           <HeartMonitorSheet
             open={heartOpen}
             monitor={monitor}

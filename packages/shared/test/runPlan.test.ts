@@ -200,7 +200,8 @@ describe("Couch to 5K: the NHS printable plan", () => {
     for (let wk = 0; wk < 4; wk += 1) for (const d of [0, 2, 4]) runs.push(run(planDayPlus(MONDAY, wk * 7 + d), 4500, 2400));
     const today = planDayPlus(MONDAY, 25);
     const plan = runPlanOf(input(answers, { today, runs }));
-    expect(plan.kind).toBe("runner");
+    // No run of the new plan left this week (its days are Monday, Wednesday and Friday): still Couch to 5K's week 9.
+    expect(plan.kind).toBe("c25k");
     const ran = daysOf(plan).filter((d) => d.day <= today && d.session !== null);
     expect(ran.map((d) => [d.weekday, d.done, d.session?.kind === "walk_run" ? `${String(d.session.week)}.${String(d.session.run)}` : d.session?.kind])).toEqual([
       [1, true, "9.1"],
@@ -212,6 +213,31 @@ describe("Couch to 5K: the NHS printable plan", () => {
     // A week finished before this one leaves this week to the new plan alone.
     const later = runPlanOf(input(answers, { today: planDayPlus(MONDAY, 30), runs }));
     expect(daysOf(later).some((d) => d.session?.kind === "walk_run")).toBe(false);
+  });
+
+  it.each([
+    // Monday, Wednesday and Friday, the last Friday: the new plan begins on Saturday, this week, which is its week 1.
+    ["on a Friday", [1, 3, 5], 25, [2, 3, 4]],
+    // Monday, Wednesday and Sunday, the last Sunday: the new plan begins next Monday, its week 1.
+    ["on a Sunday", [1, 3, 7], 27, [1, 2, 3]],
+  ] as const)("finished %s: the heading stays Couch to 5K, Week 9 of 9, never \"Week 1 · 0 km\", and the new plan's weeks count from its start (the second running hunt, C2)", (_when, days, lastDay, upcoming) => {
+    const answers = beginnerAnswers({ jog: "20to30", days: [...days] });
+    const runs: RunDay[] = [];
+    for (let wk = 0; wk < 4; wk += 1) for (const d of days) runs.push(run(planDayPlus(MONDAY, wk * 7 + d - 1), 4500, 2400));
+    const today = planDayPlus(MONDAY, lastDay);
+    const plan = runPlanOf(input(answers, { today, runs }));
+    if (plan.kind !== "c25k") throw new Error(plan.kind);
+    expect(plan.week).toBe(9);
+    expect(plan.days.filter((d) => d.done).length).toBe(3);
+    expect(plan.days.some((d) => d.day > today && d.session !== null)).toBe(false);
+    expect(plan.ahead.map((a) => a.week)).toEqual([...upcoming]);
+    expect(plan.ahead.every((a) => a.parts === null && (a.m ?? 0) > 0)).toBe(true);
+    // Next Monday: the new plan's own week, numbered as Upcoming weeks numbered it, never week 1 twice.
+    const next = runPlanOf(input(answers, { today: planDayPlus(MONDAY, 28), runs }));
+    if (next.kind !== "runner") throw new Error(next.kind);
+    expect(next.week).toBe(upcoming[0]);
+    expect(next.weekM).toBeGreaterThan(0);
+    expect(next.ahead.map((a) => a.week)).toEqual(upcoming.map((w) => w + 1));
   });
 
   it("Upcoming weeks never list again a week this week's runs have begun (the hunt's D4)", () => {

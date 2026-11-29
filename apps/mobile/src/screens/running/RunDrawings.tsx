@@ -9,7 +9,7 @@ import { colours } from "../../look/colours";
 import { useLoop } from "../../look/Motion";
 import { fonts, Txt } from "../../look/Txt";
 import { fitFrame, fitPath, heading, pathOf, unitMarks } from "./routeShape";
-import { pace, splitLabel } from "./runWords";
+import { bestSplitOf, pace, splitLabel } from "./runWords";
 
 const GOLD = colours.gold;
 const PALE = colours.flamePale;
@@ -122,7 +122,7 @@ export function PaceWave({ splits, units }: { splits: readonly RunSplit[]; units
   const height = 150;
   const shown = splits.filter((s) => s.m > 0 && s.s > 0);
   const speeds = shown.map((s) => s.m / s.s);
-  const best = speeds.length === 0 ? -1 : speeds.indexOf(Math.max(...speeds));
+  const best = bestSplitOf(shown, units);
   const lo = Math.min(...speeds);
   const hi = Math.max(...speeds);
   const top = 34;

@@ -576,6 +576,12 @@ export const keptRunChoicesSchema = z.object({
   /** The person's step length as the server last gave it (37q-ii-a), and whose it is, for an indoor run started with no
    *  signal; null before one was read. */
   stepBasis: keptStepBasisSchema.extend({ who: z.string().min(1).max(64) }).nullable().catch(null),
+  /** The person's weight as last read, and whose it is (37u, the second running hunt's E7): with no signal at Finish
+   *  the summary's calories are then the saved run's, never 70 kg's. Null before one was read. */
+  weight: z
+    .object({ who: z.string().min(1).max(64), kg: z.number().min(0).max(1000) })
+    .nullable()
+    .catch(null),
 });
 export type MapColours = KeptRunChoices["mapColours"];
 export type KeptRunChoices = z.infer<typeof keptRunChoicesSchema>;

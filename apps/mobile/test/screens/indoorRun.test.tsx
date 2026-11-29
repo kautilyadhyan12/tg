@@ -180,7 +180,8 @@ describe("the worst thing: the person's day before Start made into the run", () 
     // An indoor run sends no route and no still stretches; the server's own schema is strict.
     expect(body.points).toEqual([]);
     expect(body.still).toBeUndefined();
-    expect(Object.keys(body).sort()).toEqual(["effort", "elapsedMs", "indoor", "name", "note", "pauses", "points", "runId", "startedAt"]);
+    // The zone the run was run in goes with it (37u, G2): the server with that job takes it.
+    expect(Object.keys(body).sort()).toEqual(["effort", "elapsedMs", "indoor", "name", "note", "pauses", "points", "runId", "startedAt", "timeZone"]);
   });
 });
 

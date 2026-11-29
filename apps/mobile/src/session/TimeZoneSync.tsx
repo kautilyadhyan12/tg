@@ -1,16 +1,9 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { userProfileResponseSchema } from "@app/shared";
+import { phoneTimeZone } from "./phoneTimeZone";
 import { useSession } from "./SessionProvider";
 
-/** The phone's own time zone, an IANA name ("Asia/Kolkata"); null when the phone does not say. */
-export function phoneTimeZone(): string | null {
-  try {
-    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    return typeof zone === "string" ? zone : null;
-  } catch {
-    return null;
-  }
-}
+export { phoneTimeZone };
 
 /** The zone to save, or null to leave it, as the browser decides (`apps/web/src/api/userApi.js`):
  *  nothing when the phone does not say or already agrees; trimmed and within the server's 64. */

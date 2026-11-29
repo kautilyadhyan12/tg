@@ -95,6 +95,9 @@ export function saveRequestOf(run: LiveRun, sent: RunClimbRequest, name: string,
       ? { indoor: { counts: indoor.counts.slice(0, RUN_MAX_POINTS).map(([at, steps]): [number, number] => [Math.min(end, Math.max(0, Math.round(at))), steps]), treadmillM } }
       : {}),
     ...(run.heart.length > 0 ? { heart: run.heart.slice(0, RUN_MAX_POINTS) } : {}),
+    // Where it was run (37u, G2); a run kept by an older copy sends none. A server from before refuses the field: it
+    // goes live before any copy that sends it.
+    ...(run.timeZone != null ? { timeZone: run.timeZone } : {}),
     name,
     effort,
     note,
@@ -134,6 +137,33 @@ export function sumsInSlices(run: LiveRun, at: number, kg: number, done: (sums: 
       const step = work.next();
       if (step.done === true) {
         done(step.value);
+        return;
+      }
+      if (now() >= until) break;
+    }
+    timer = setTimeout(go, 0);
+  };
+  timer = setTimeout(go, 0);
+  return () => {
+    stopped = true;
+    if (timer !== null) clearTimeout(timer);
+  };
+}
+
+/** A run kept to be sent: its distance, worked out a slice at a time as `sumsInSlices` does, for its row on the
+ *  Running page and Your runs (the second running hunt, E2). The answer is the stop. */
+export function sentDistanceInSlices(run: SaveRunRequest, done: (metres: number) => void, now: () => number = Date.now): () => void {
+  const work = runSumsInSlices(run.points, run.pauses, run.elapsedMs, 0, run.still);
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const go = (): void => {
+    timer = null;
+    if (stopped) return;
+    const until = now() + SLICE_MS;
+    for (;;) {
+      const step = work.next();
+      if (step.done === true) {
+        done(step.value.distanceM);
         return;
       }
       if (now() >= until) break;

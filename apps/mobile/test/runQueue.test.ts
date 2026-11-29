@@ -371,12 +371,48 @@ describe("the phone's file of waiting runs written in turn (the two extra passes
     };
     const outbox = createRunOutbox(store, () => Promise.resolve({ kind: "later" }));
     await outbox.start();
+    // The run whose own write failed is not kept, so not sent either: the summary keeps it and says so (the second
+    // running hunt, E3).
     expect(await outbox.add(run(1))).toBe(false);
+    expect(outbox.view().waiting).toEqual([]);
     expect(outbox.view().unsaved).toBe(true);
     // No signal: the outbox's next round (every 15 seconds while anything waits, or the file is unsaved).
     await outbox.send();
     expect(outbox.view().unsaved).toBe(false);
+    expect(readRunFile(m.file.text ?? "").waiting).toEqual([]);
+    // Save pressed again: kept.
+    expect(await outbox.add(run(1))).toBe(true);
     expect(readRunFile(m.file.text ?? "").waiting.map((r) => r.runId)).toEqual([run(1).runId]);
+  });
+
+  it("a run sent then written over by a failed write: the file is written again at the next round, never left holding it (the two extra passes, integrity H1)", async () => {
+    const m = memory();
+    let refuse = false;
+    const store = {
+      read: m.store.read,
+      write: (t: string) => (refuse ? ((refuse = false), Promise.reject(new Error("the move failed"))) : m.store.write(t)),
+    };
+    const outbox = createRunOutbox(store, () => Promise.resolve({ kind: "kept" }));
+    await outbox.start();
+    expect(await outbox.add(run(1))).toBe(true);
+    refuse = true;
+    await outbox.send();
+    expect(outbox.view().waiting).toEqual([]);
+    expect(outbox.view().unsaved).toBe(true);
+    expect(readRunFile(m.file.text ?? "").waiting.map((r) => r.runId)).toEqual([run(1).runId]);
+    await outbox.send();
+    expect(outbox.view().unsaved).toBe(false);
+    expect(readRunFile(m.file.text ?? "").waiting).toEqual([]);
+  });
+
+  it("Save pressed twice for one run, the name changed between: one copy waits, the newer (the second running hunt, E3)", async () => {
+    const m = memory();
+    const outbox = createRunOutbox(m.store, () => Promise.resolve({ kind: "later" }));
+    await outbox.start();
+    expect(await outbox.add(run(1))).toBe(true);
+    expect(await outbox.add({ ...run(1), name: "Hill reps" })).toBe(true);
+    expect(outbox.view().waiting.map((r) => [r.runId, r.name])).toEqual([[run(1).runId, "Hill reps"]]);
+    expect(readRunFile(m.file.text ?? "").waiting.map((r) => r.name)).toEqual(["Hill reps"]);
   });
 
   it("a run saved while an earlier run's send writes the file: the writes take turns, and the file ends with every run waiting", async () => {

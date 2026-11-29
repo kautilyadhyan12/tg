@@ -244,9 +244,15 @@ export function createRunOutbox(store: TextStore, send: RunSender, now: () => nu
       return () => listeners.delete(listener);
     },
     add: async (run) => {
-      if (!view.waiting.some((r) => r.runId === run.runId)) set({ ...view, waiting: [...view.waiting, run] });
+      // A second Save of the same run replaces the first copy: the name or note changed is the one sent (the second
+      // running hunt, E3).
+      set({ ...view, waiting: [...view.waiting.filter((r) => r.runId !== run.runId), run] });
       await write();
-      return !view.unsaved;
+      if (!view.unsaved) return true;
+      // Its write failed: not kept on the phone, so not sent either; "couldn't be kept" is true, and the summary keeps
+      // the run (E3). One added before the file is read is held, and written with what the file holds once read.
+      if (fileRead) set({ ...view, waiting: view.waiting.filter((r) => r !== run) });
+      return false;
     },
     send: async () => {
       if (!fileRead) return;

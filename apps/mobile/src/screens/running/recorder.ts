@@ -42,6 +42,7 @@ import { runMotionNative } from "./runMotionNative";
 import { runServiceNative } from "./runServiceNative";
 import { CLOCK_GAP_MS, judgeClock, type ClockGuess } from "./runClock";
 import { holdHeart, loadMonitor, savedHeartNow, takeHeartReadings } from "../../heart/monitor";
+import { phoneTimeZone } from "../../session/phoneTimeZone";
 
 // The run's clock is its own pure rules (runLive.ts); the screens read it from here as before.
 export { closedPauses, elapsedMs, movingMsOf };
@@ -98,6 +99,9 @@ export interface LiveRun {
   /** An indoor run (37q-ii-a): no GPS and no points, its steps from the phone's own step counter instead. Null outdoors,
    *  and missing in a test's run. */
   indoor?: LiveIndoor | null;
+  /** The phone's time zone when Go was pressed (37u, the second running hunt's G2), sent with the run so it is put on
+   *  the day it was run where it was run; null when the phone did not say, or for a run kept by an older copy. */
+  timeZone?: string | null;
 }
 
 /** An indoor run's steps (37q-ii-a). */
@@ -221,7 +225,7 @@ export const runNow = (): LiveRun | null => current;
 // on with the app closed.
 
 const SETTINGS_FILE = "run-settings.json";
-const DEFAULT_CHOICES: KeptRunChoices = { autoPause: true, voice: true, units: "metric", mapColours: "auto", heartMax: null, indoor: false, stepBasis: null };
+const DEFAULT_CHOICES: KeptRunChoices = { autoPause: true, voice: true, units: "metric", mapColours: "auto", heartMax: null, indoor: false, stepBasis: null, weight: null };
 let choices: KeptRunChoices = DEFAULT_CHOICES;
 let choicesRead: Promise<void> | null = null;
 
@@ -321,12 +325,24 @@ export async function keepRunHeartMax(who: string, max: number | null): Promise<
 export const runHeartMaxFor = (who: string | null): number | null =>
   who !== null && choices.heartMax?.who === who ? choices.heartMax.max : null;
 
-/** Another person's kept maximum is dropped once somebody else is signed in on this phone. */
+/** Another person's kept maximum, and weight, are dropped once somebody else is signed in on this phone. */
 export async function dropOtherHeartMax(who: string): Promise<void> {
   await readRunChoices();
-  if (choices.heartMax === null || choices.heartMax.who === who) return;
-  await keepChoices({ heartMax: null });
+  const heartMax = choices.heartMax === null || choices.heartMax.who === who ? choices.heartMax : null;
+  const weight = choices.weight === null || choices.weight.who === who ? choices.weight : null;
+  if (heartMax === choices.heartMax && weight === choices.weight) return;
+  await keepChoices({ heartMax, weight });
 }
+
+/** The person's weight as last read (37u, E7), kept with whose it is, for the summary's calories with no signal. */
+export async function keepRunWeight(who: string, kg: number): Promise<void> {
+  await readRunChoices();
+  if (choices.weight?.who === who && choices.weight.kg === kg) return;
+  await keepChoices({ weight: { who, kg } });
+}
+
+/** The weight kept for this person; none for anybody else, nor before one was read. */
+export const runWeightFor = (who: string): number | null => (choices.weight?.who === who ? choices.weight.kg : null);
 
 // ── The voice (37a-ii) ────────────────────────────────────────────────────────────────────────
 
@@ -464,11 +480,13 @@ const LATE_LINE_MS = 5_000;
 
 /** Said with Run resumed: what to do now. A step the clock began on the second of the pause was
  *  perhaps never said, so it is said here. */
-function resumeLines(run: LiveRun, now: number): string[] {
+function resumeLines(run: LiveRun, now: number, hushed = false): string[] {
   const step = guideNow(run, now, true);
   const guide = run.guide;
   if (!choices.voice || guide === null || guideDone(guide)) return step.lines;
-  if (step.lines.length > 0) return step.lines;
+  // After a stop in the first seconds (37j's hush), what is left of the step is not said either, ten seconds after its
+  // whole length was (the second running hunt's C5); a step that began meanwhile still is.
+  if (step.lines.length > 0 || hushed) return step.lines;
   const on = guide.steps[guide.at.index];
   const metres = on !== undefined && !("s" in on.until) ? runMetres(run) : 0;
   return [nowLine(guide, movingMsOf(run, now), metres, choices.units)];
@@ -539,6 +557,7 @@ async function writeState(run: LiveRun): Promise<void> {
             basis: run.indoor.basis,
           },
     seenMs,
+    timeZone: run.timeZone ?? null,
   });
   await files.write(STATE_NEXT_FILE, text);
   await files.write(STATE_FILE, text);
@@ -1184,6 +1203,7 @@ async function readKeptRun(mine: number, now: number): Promise<LiveRun | null> {
               armed: keptIndoor.armed,
               basis: keptIndoor.basis,
             },
+      timeZone: state.timeZone,
     };
     seenMs = state.seenMs;
     const away = indoorAwayFrom(current, state.seenMs, now);
@@ -1368,7 +1388,7 @@ async function afterLook(run: LiveRun, was: RunPhase, resumedFrom: number | null
   // stands while the phone settles hears nothing until they move off. The screen shows it as always.
   if (current.phase === "running" && was === "paused") {
     const hushed = resumedFrom !== null && resumedFrom < START_HUSH_MS;
-    say([...(hushed ? [] : [PAUSE_WORDS.resumed]), ...markNow(current, false), ...resumeLines(current, now)]);
+    say([...(hushed ? [] : [PAUSE_WORDS.resumed]), ...markNow(current, false), ...resumeLines(current, now, hushed)]);
     scheduleGuide(current, now);
     writtenAt = 0;
   } else if (current.phase === "running") {
@@ -1513,6 +1533,13 @@ export const RUN_LOCATION_OPTIONS: Location.LocationTaskOptions = {
   },
 };
 
+/** The phone's zone as a run keeps it: a name of 1 to 64 characters, as the server reads it (a longer one would have the
+ *  whole run refused), or none. */
+export const runTimeZone = (zone: string | null): string | null => {
+  const name = zone?.trim() ?? "";
+  return name.length >= 1 && name.length <= 64 ? name : null;
+};
+
 /** Go: the run starts now. Its id is made here, so a run sent twice is the same run. */
 /** `indoor` (37q-ii-a): an indoor run, its steps measured with `basis`; `stepsOff` when Start was pressed without steps
  *  (Physical activity not allowed, or no counter). No location is asked for it. */
@@ -1543,6 +1570,7 @@ export async function startRun(
     datedBack: [],
     clockGapMs: null,
     indoor: indoor === null ? null : { counts: [], raw: null, steps: 0, pausedSteps: 0, stepsOff: indoor.stepsOff, armed: false, basis: indoor.basis },
+    timeZone: runTimeZone(phoneTimeZone()),
   };
   generation += 1;
   current = run;

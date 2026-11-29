@@ -424,7 +424,7 @@ describe("a runner's planned run", () => {
   it("in miles: the warm-up in miles, a 1.6 km repeat a mile, 800 m as a track says it", () => {
     expect(spokenDistance(RUN_WARM_M, "imperial")).toBe("0.9 miles");
     expect(spokenDistance(1600, "imperial")).toBe("1 mile");
-    expect(spokenDistance(800, "imperial")).toBe("800 metres");
+    expect(spokenDistance(800, "metric")).toBe("800 metres");
     expect(spokenDistance(6000, "imperial")).toBe("3.7 miles");
     expect(spokenDistance(1000, "metric")).toBe("1 kilometre");
     expect(beginLine(guideOf({ kind: "steady", m: 12000, reps: { count: 2, m: 1600, restS: 60 } }, "t"), 1, "imperial")).toBe("Repeat 1 of 2. Run 1 mile at tempo pace.");
@@ -451,6 +451,23 @@ describe("a runner's planned run", () => {
     expect(beginLine(guide, index, "imperial")).toContain(said);
     const begun = { ...guide, at: { index, fromMs: 0, fromM: 0 } };
     expect(plain(leftWords(begun, 0, 0, "imperial"))).toBe(left);
+  });
+
+  // The hunt's C1: under a kilometre the voice said metres before it looked at the units.
+  it("37u, the second hunt's C1: in miles what is left under a kilometre is said in tenths of a mile, as the card shows it; a track's repeat is still said in metres", () => {
+    const easy = guideOf({ kind: "easy", m: 5000, reps: null }, "t");
+    // 640 m left: the card's "0.3 mi left" is the voice's "0.3 miles left", never "640 metres".
+    expect(plain(leftWords(easy, 0, 4_360, "imperial"))).toBe("0.3 mi left");
+    expect(nowLine(easy, 0, 4_360, "imperial")).toBe("Easy run. 0.3 miles left.");
+    expect(nowLine(easy, 0, 4_360, "metric")).toBe("Easy run. 640 metres left.");
+    // 50 m left: a tenth on the card and in the voice, never nothing while some is left.
+    expect(plain(leftWords(easy, 0, 4_950, "imperial"))).toBe("0.1 mi left");
+    expect(nowLine(easy, 0, 4_950, "imperial")).toBe("Easy run. 0.1 miles left.");
+    // A planned half-mile run is said as half a mile.
+    expect(beginLine(guideOf({ kind: "easy", m: 805, reps: null }, "t"), 0, "imperial")).toBe("Today's run: 0.5 miles at an easy pace.");
+    expect(spokenDistance(800, "imperial")).toBe("0.4 miles");
+    // An 800 m repeat is a track's, in metres, in miles too.
+    expect(beginLine(guideOf({ kind: "fast", m: 9000, reps: { count: 3, m: 800, restS: 90 } }, "t"), 1, "imperial")).toBe("Repeat 1 of 3. Run 800 metres at interval pace.");
   });
 
   it("never shows nothing left while some is, and nothing more than is left", () => {
