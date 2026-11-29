@@ -908,7 +908,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 63b. [x] **Find exercises** — merged 2026-11-20 (PR #599).
     - 63c. [x] **Your records and Add to workout on the page** — merged 2026-11-20 (PR #605).
     - 63d. [ ] **Goals' exercise picker on the Library's list** (split from 63c, not built there; when, Kd's call): names and "measured in reps" from the Library, the goal check on the server reading the same list.
-    - 63e. [ ] **A plus on each exercise's card, and Start on its page** (Kd, 2026-11-28, `rulings/2026-11-28-64b-ii.md`; one job, next in this folder after 64b-ii): the plus adds it to My Workout in one press, a tick then, the count up, a press on the tick takes it out; Start beside Add to workout does that one exercise at once, its usual sets, on the workout's screen, the camera asked where it counts it, saved as any workout, My Workout untouched. Drawn for Kd first.
+    - 63e. [x] **A plus on each exercise's card, and Start on its page** — merged 2026-11-29 (PR #678).
 64. **Build a workout, do it, and after it** (Stage 1's 6c; §13.6, §11.8's steps).
     - 64a. **By hand and by timer** (after 61 and 63). Split 2026-11-20 by its terminal in six, each a terminal of its own.
       - 64a-i. [x] **Set up your workout** — merged 2026-11-21 (PR #610).
