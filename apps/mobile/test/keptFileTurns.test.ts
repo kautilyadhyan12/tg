@@ -5,11 +5,14 @@
 // of one file take turns, and the file always holds the newest text.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/** The phone's files: each step of a move on its own turn, as a worker thread's would be. */
+/** The phone's files: each step of a move on its own turn, as a worker thread's would be. Every second move starts late,
+ *  as on a busy thread: begun together, the first has moved its file before the second deletes "the old one", the order
+ *  that left no file at all on the reviewer's run. */
 const disk = new Map<string, string>();
+const moves = { started: 0 };
+const wait = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 /** The next file made is refused, as a phone with no room left refuses one. */
 const refuse = { next: false };
-const turn = () => new Promise<void>((ok) => setTimeout(ok, Math.random() < 0.5 ? 0 : 1));
 vi.mock("expo-file-system", () => {
   class File {
     uri: string;
@@ -37,9 +40,10 @@ vi.mock("expo-file-system", () => {
       return t === undefined ? Promise.reject(new Error("no such file")) : Promise.resolve(t);
     }
     async move(to: File) {
-      await turn();
+      const late = moves.started++ % 2 === 1;
+      await wait(late ? 8 : 1);
       if (disk.has(to.uri)) disk.delete(to.uri);
-      await turn();
+      await wait(1);
       const t = disk.get(this.uri);
       if (t === undefined) throw new Error("no such file to move");
       disk.delete(this.uri);
@@ -55,6 +59,7 @@ const { bodyFile, mealFile, minutesFile, runFile } = await import("../src/screen
 beforeEach(() => {
   disk.clear();
   refuse.next = false;
+  moves.started = 0;
 });
 
 describe("a kept file written twice at once (integrity H1)", () => {
@@ -63,9 +68,9 @@ describe("a kept file written twice at once (integrity H1)", () => {
     ["meals", mealFile],
     ["body measurements", bodyFile],
     ["minutes in the app", minutesFile],
-  ])("%s: two writes at once, 120 times, always leave the file, holding the newest text", { timeout: 30_000 }, async (_kind, made) => {
+  ])("%s: two writes at once, 20 times, always leave the file, holding the newest text", { timeout: 30_000 }, async (_kind, made) => {
     const store = made("person-1");
-    for (let round = 0; round < 120; round++) {
+    for (let round = 0; round < 20; round++) {
       const first = `{"round":${String(round)},"n":1}`;
       const second = `{"round":${String(round)},"n":2}`;
       await Promise.allSettled([store.write(first), store.write(second)]);
