@@ -73,7 +73,8 @@ describe("the worst thing for the person's data: their phone's motion sent off i
     const body = s.posts[0];
     // The server's own schema is strict: a key it does not know is refused.
     expect(saveRunRequestSchema.safeParse(body).success).toBe(true);
-    expect(Object.keys(body as object).sort()).toEqual(["effort", "elapsedMs", "name", "note", "pauses", "points", "runId", "startedAt"]);
+    // The zone the run was run in goes with it (37u, G2): the server with that job takes it.
+    expect(Object.keys(body as object).sort()).toEqual(["effort", "elapsedMs", "name", "note", "pauses", "points", "runId", "startedAt", "timeZone"]);
     expect(JSON.stringify(body)).not.toMatch(/motion|"sd"/);
     // Nor in the run kept waiting to be sent.
     expect(s.outboxWrites.length).toBeGreaterThan(0);

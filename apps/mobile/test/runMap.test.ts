@@ -129,6 +129,9 @@ describe("the trail on the map", () => {
     const shapes = trailShapes([[26.1445, 91.7362], [26.145, 91.737]], [0]);
     expect(shapes.features[0]?.geometry.coordinates[0]).toEqual([91.7362, 26.1445]);
     expect(runBounds([[26.1445, 91.7362], [26.145, 91.737]])).toEqual([91.7362, 26.1445, 91.737, 26.145]);
+    // 200,000 places, past what one call is handed at once (the second running hunt, F6).
+    const long: [number, number][] = Array.from({ length: 200_000 }, (_, i) => [26 + i / 1e7, 91 - i / 1e7]);
+    expect(runBounds(long)).toEqual([91 - 199_999 / 1e7, 26, 91, 26 + 199_999 / 1e7]);
     expect(endShapes([[26.1445, 91.7362], [26.145, 91.737]], false).features.map((f) => f.properties.n)).toEqual(["start"]);
   });
 

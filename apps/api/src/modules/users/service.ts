@@ -27,6 +27,7 @@ import { dayInTz, safeTimeZone } from "../gamification/streak.js";
 import { planAnswersFor } from "../plan/answers.js";
 import { missingPlanInputs, noDeficitReasons, resolvePlan } from "../plan/maths.js";
 import type { UsersEmailSender } from "./email.js";
+import { knownTimeZone } from "../geo/repo.js";
 import * as repo from "./repo.js";
 import {
   ADULT_AGE,
@@ -214,7 +215,15 @@ export async function updateProfile(
   patch: UpdateProfileRequest,
   onBefore?: (before: repo.ShownBefore) => void,
 ): Promise<UserProfile> {
-  const row = await repo.updateProfile(deps.sql, userId, patch, onBefore);
+  // A zone is kept as the database names it, and one it does not know is not kept: every reader of a person's days
+  // hands it to the database, which refused it (37u, the second running hunt's G4). The zone they had stays.
+  const kept = { ...patch };
+  if (typeof patch.timezone === "string") {
+    const zone = safeTimeZone(patch.timezone) === patch.timezone ? await knownTimeZone(deps.sql, patch.timezone) : null;
+    if (zone === null) delete kept.timezone;
+    else kept.timezone = zone;
+  }
+  const row = await repo.updateProfile(deps.sql, userId, kept, onBefore);
   if (row === null) throw new UsersError(401, "unauthorized", "authentication required");
   return await toUserProfile(deps.sql, row);
 }

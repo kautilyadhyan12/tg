@@ -15,6 +15,7 @@ import {
   resumeRun,
   runNow,
   runStepsOf,
+  runTimeZone,
   startRun,
   takeLocations,
   takeSteps,
@@ -22,7 +23,8 @@ import {
   type RunFiles,
 } from "../../src/screens/running/recorder";
 import { guideOf } from "../../src/screens/running/runGuide";
-import { closedPauses, indoorSumsAt, sumsAt } from "../../src/screens/running/runLive";
+import { closedPauses, indoorSumsAt, saveRequestOf, sentOf, sumsAt } from "../../src/screens/running/runLive";
+import { phoneTimeZone } from "../../src/session/phoneTimeZone";
 import type { Ask, AskInit } from "../../src/session/calls";
 import { RAVI, fakeServer, kept, memoryStore, profile, tokens } from "../kit";
 
@@ -477,6 +479,32 @@ describe("an indoor run opened again after the phone closed the app (the second 
     const { run } = await reopen(false, 300, 7200, 0, true, true);
     expect(run.phase).toBe("running");
     expect(run.pauses).toEqual([]);
+  });
+
+  it("37u, G2: the phone's zone at Go is kept with the run, read back when the app opens again, and sent with Save; an older copy's run sends none", async () => {
+    const { run } = await reopen(false, 300, 8, 16, true);
+    expect(run.timeZone).toBe(runTimeZone(phoneTimeZone()));
+    expect(run.timeZone).not.toBeNull();
+    expect(saveRequestOf(run, sentOf(run), "Run", null, null).timeZone).toBe(run.timeZone);
+    const { store, files } = memFiles();
+    resetRecorder(files);
+    const start = Date.now();
+    await startRun(RAVI.id, randomUUID(), false, start, null, { basis: BASIS, stepsOff: false });
+    await takeSteps(start + 100);
+    resetRecorder(files);
+    without(store, "timeZone");
+    const older = await loadRun(start + 5000);
+    if (older === null) throw new Error("the older copy's run is gone");
+    expect(older.timeZone).toBeNull();
+    expect("timeZone" in saveRequestOf(older, sentOf(older), "Run", null, null)).toBe(false);
+  });
+
+  it("37u, G2: a zone name the server would refuse is never kept with a run", () => {
+    expect(runTimeZone("Asia/Kolkata")).toBe("Asia/Kolkata");
+    expect(runTimeZone(" Europe/London ")).toBe("Europe/London");
+    expect(runTimeZone("")).toBeNull();
+    expect(runTimeZone(null)).toBeNull();
+    expect(runTimeZone("A".repeat(65))).toBeNull();
   });
 
   it("a write that fails as the run is paused there (a full phone): the run is still read back, paused (round one, L1)", async () => {

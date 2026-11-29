@@ -176,13 +176,20 @@ function stepUnits(step: GuideStep, units: Units): Units {
   return "m" in step.until && step.until.m === 1600 ? units : "metric";
 }
 
-/** "1.5 kilometres", "800 metres", "0.9 miles", "1 mile", as the plan and the step's card show them:
- *  tenths, never rounded up. */
+/** Tenths of a kilometre (mile), rounded down as the plan rounds a distance; a hair under a tenth is that tenth (0.6 km
+ *  is never 0.5 for the sum's own rounding), and never nothing while some is left. The card and the voice both. */
+function tenthsOf(metres: number, per: number): number {
+  return metres <= 0 ? 0 : Math.max(0.1, Math.floor((metres / per) * 10 + 1e-9) / 10);
+}
+
+/** "1.5 kilometres", "800 metres", "0.9 miles", "0.4 miles", "1 mile", as the plan and the step's card show them:
+ *  tenths, never rounded up. Under a kilometre, metres only in metric (a track's repeat is said in the track's units,
+ *  `stepUnits`): in miles the card's "0.4 mi left" is said "0.4 miles left" (the second running hunt's C1). */
 export function spokenDistance(metres: number, units: Units): string {
-  if (metres < 1000) return `${String(Math.round(metres))} metres`;
+  if (metres < 1000 && units === "metric") return `${String(Math.round(metres))} metres`;
   if (units === "imperial" && metres === 1600) return "1 mile";
   const per = units === "imperial" ? METRES_PER_MILE : 1000;
-  const tenths = Math.floor((metres / per) * 10) / 10;
+  const tenths = tenthsOf(metres, per);
   const n = tenths.toFixed(tenths % 1 === 0 ? 0 : 1);
   const word = units === "imperial" ? (n === "1" ? "mile" : "miles") : n === "1" ? "kilometre" : "kilometres";
   return `${n} ${word}`;
@@ -277,9 +284,7 @@ export function leftOf(guide: KeptRunGuide, movingMs: number, metres: number): {
 /** "0.6 km" or "0.4 mi" left: tenths rounded down as the plan rounds a distance, so a step begins at
  *  the number the plan gave it, and never nothing while some is left. */
 function shortDistance(metres: number, units: Units, per = units === "imperial" ? METRES_PER_MILE : 1000): string {
-  // A hair under a tenth is that tenth: 0.6 km is never shown as 0.5 for the sum's own rounding.
-  const tenths = metres <= 0 ? 0 : Math.max(0.1, Math.floor((metres / per) * 10 + 1e-9) / 10);
-  return `${tenths.toFixed(1)} ${units === "imperial" ? "mi" : "km"}`;
+  return `${tenthsOf(metres, per).toFixed(1)} ${units === "imperial" ? "mi" : "km"}`;
 }
 
 /** "0:42 left", "0.6 km left". */

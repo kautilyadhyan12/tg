@@ -6,7 +6,7 @@
 // module; written here like the nutrition/coach tasks' disclosed crossings
 // (getLiveGymId duplicated from nutrition/repo.ts — a cross-module repo import
 // would violate R7.1).
-import type { OwnWeek, RunBests, RunChoice, RunClimb, RunPlanAnswers, RunRecordKind, StepLesson } from "@app/shared";
+import { stepBasisOf, type OwnWeek, type RunBests, type RunChoice, type RunClimb, type RunPlanAnswers, type RunRecordKind, type StepLesson } from "@app/shared";
 import type { PendingQuery, Row, Sql, TransactionSql } from "postgres";
 import { ORS_ROUTE_COST_MICRO } from "./cost.js";
 
@@ -528,9 +528,9 @@ export interface NewRun {
   bests: RunBests;
   /** Its average and highest heart rate (37f-i); none for a run without it. */
   heart?: RunHeart | null;
-  /** Indoors (37q): the steps counted, the distance from the height alone, and the treadmill's distance where it was
-   *  taken; null outdoors. Its polyline and shape are then null. */
-  indoor?: { steps: number; plainM: number; treadmillM: number | null } | null;
+  /** Indoors (37q): the steps counted, the distance from the height alone and the height it was worked out with (37u),
+   *  and the treadmill's distance where it was taken; null outdoors. Its polyline and shape are then null. */
+  indoor?: { steps: number; plainM: number; heightCm: number; treadmillM: number | null } | null;
 }
 
 export interface SavedRunRow {
@@ -611,7 +611,7 @@ export async function insertRun(sql: Sql, userId: string, run: NewRun): Promise<
       INSERT INTO runs (id, user_id, started_at, duration_s, distance_m, polyline, splits, kcal_point,
                         kcal_calc_version, source, name, effort, note, elapsed_s, left_out_m, left_out_s,
                         run_calc_version, climb_m, climb_state, shape, best_1k_s, best_mile_s, best_5k_s, best_10k_s,
-                        heart_avg, heart_max, time_zone, kind, steps, steps_m, treadmill_m)
+                        heart_avg, heart_max, time_zone, kind, steps, steps_m, steps_height_cm, treadmill_m)
       VALUES (${run.id}, ${userId}, ${run.startedAt}, ${run.movingS}, ${run.distanceM}, ${run.polyline},
               ${tx.json(run.splits)}, ${run.kcal}, ${run.calcVersion}, 'mobile', ${run.name}, ${run.effort},
               ${run.note}, ${run.elapsedS}, ${run.leftOutM}, ${run.leftOutS}, ${run.calcVersion},
@@ -619,7 +619,7 @@ export async function insertRun(sql: Sql, userId: string, run: NewRun): Promise<
               ${run.bests.k1}, ${run.bests.mile}, ${run.bests.k5}, ${run.bests.k10},
               ${run.heart?.avg ?? null}, ${run.heart?.max ?? null},
               ${run.timeZone}, ${run.indoor ? "indoor" : "outdoor"}, ${run.indoor?.steps ?? null}, ${run.indoor?.plainM ?? null},
-              ${run.indoor?.treadmillM ?? null})
+              ${run.indoor?.heightCm ?? null}, ${run.indoor?.treadmillM ?? null})
       ON CONFLICT (id) DO NOTHING`;
     const rows = await tx<(SavedRunDbRow & { user_id: string })[]>`
       SELECT id, user_id, started_at, name, effort, note, distance_m, duration_s, elapsed_s, left_out_m,
@@ -659,18 +659,30 @@ export async function getSavedRun(sql: Sql, userId: string, id: string): Promise
 const LESSON_ROWS = 20;
 
 /** The person's height, from their own answers (null where they gave none), and their newest indoor runs with a
- *  treadmill's distance, newest first. Their own rows alone. */
+ *  treadmill's distance, newest first. Their own rows alone. A run's distance from the height alone is read at the
+ *  height the person has now (37u, the second running hunt's G1): it is in straight proportion to the height it was
+ *  worked out with (`stepLengthAt`), so after a height put right the lesson is the same share of the new height's
+ *  step. A run saved before the height was kept with it is read as it was saved. */
 export async function getStepLessons(sql: Sql, userId: string): Promise<{ heightCm: number | null; lessons: StepLesson[] }> {
   const [height, lessons] = await Promise.all([
     sql<{ height_cm: string | null }[]>`SELECT height_cm FROM user_fitness_profiles WHERE user_id = ${userId}`,
-    sql<{ treadmill_m: number; steps_m: number }[]>`
-      SELECT treadmill_m, steps_m FROM runs
+    sql<{ treadmill_m: number; steps_m: number; steps_height_cm: string | null }[]>`
+      SELECT treadmill_m, steps_m, steps_height_cm FROM runs
       WHERE user_id = ${userId} AND treadmill_m IS NOT NULL AND kind = 'indoor'
       ORDER BY started_at DESC, id DESC
       LIMIT ${LESSON_ROWS}`,
   ]);
   const cm = height[0]?.height_cm ?? null;
-  return { heightCm: cm === null ? null : Number(cm), lessons: lessons.map((r) => ({ treadmillM: r.treadmill_m, plainM: r.steps_m })) };
+  const heightCm = cm === null ? null : Number(cm);
+  // The height a run saved now is measured with: the same number the save keeps.
+  const now = stepBasisOf(heightCm, []).heightCm;
+  return {
+    heightCm,
+    lessons: lessons.map((r) => {
+      const was = r.steps_height_cm === null ? null : Number(r.steps_height_cm);
+      return { treadmillM: r.treadmill_m, plainM: was !== null && was > 0 ? r.steps_m * (now / was) : r.steps_m };
+    }),
+  };
 }
 
 // ── A run's elevation gain, worked out again later (ROADMAP 37b-ii) ──────────────────────────────

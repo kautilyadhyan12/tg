@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { AppState, Linking } from "react-native";
 import type { StyleSpecification } from "@maplibre/maplibre-react-native";
@@ -14,8 +15,9 @@ import { saveRequestOf, sentOf, sumsAt } from "../../src/screens/running/runLive
 import { endRunAtLeaving } from "../../src/screens/running/runLeaving";
 import { spokenTime } from "../../src/screens/running/runVoice";
 import { readRunFile } from "../../src/screens/running/runQueue";
-import { clock, distance, runName } from "../../src/screens/running/runWords";
+import { clock, distance, keptRunWhen, runName } from "../../src/screens/running/runWords";
 import type { Ask, AskInit } from "../../src/session/calls";
+import { phoneTimeZone } from "../../src/session/phoneTimeZone";
 import { SIGNED_IN_ELSEWHERE } from "@app/shared";
 import { RAVI, fakeServer, kept, memoryStore, profile, refusal, tokens, type Reply } from "../kit";
 import { realRuns, type RealPoint } from "../realRuns";
@@ -30,7 +32,7 @@ const PATH = "/v1/geo/runs";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 // The phone's location, as the setup's stand-in holds it.
-const location = jest.requireMock<{ state: { services: boolean; granted: boolean; canAskAgain: boolean; accuracy: string; asked: number; started: { task: string; options: { foregroundService?: { notificationTitle: string } } }[]; running: boolean; acceptsTurnOn: boolean; refusesStart: boolean; lastKnown: { coords: { latitude: number; longitude: number } } | null; lastKnownAsked: unknown[] } }>("expo-location").state;
+const location = jest.requireMock<{ state: { services: boolean; granted: boolean; canAskAgain: boolean; accuracy: string; asked: number; started: { task: string; options: { foregroundService?: { notificationTitle: string } } }[]; running: boolean; acceptsTurnOn: boolean; refusesStart: boolean; lastKnown: { coords: { latitude: number; longitude: number } } | null; lastKnownAsked: unknown[]; watcher: ((where: { timestamp: number; coords: { latitude: number; longitude: number; accuracy: number } }) => void) | null } }>("expo-location").state;
 
 // Each map drawn, as the setup's stand-in keeps it (37b-i).
 type DrawnMap = {
@@ -101,7 +103,11 @@ function runServer(user = RAVI, map: MapSource = OPENFREEMAP) {
   const saved: SaveRunRequest[] = [];
   const posts: { body: unknown; key: string | undefined }[] = [];
   // `postHeld`: a save's answer waits for it; `postDown`: the server answers every save with a fault of its own.
-  const state: { online: boolean; mapHeld: Promise<void> | null; postHeld: Promise<void> | null; postDown: boolean; climb: RunClimb; records: RunRecords | null } = {
+  // `listDown`: the list of runs cannot be read (no signal); `meDown`: nor the account; `weightKg`: the account's weight.
+  const state: { online: boolean; mapHeld: Promise<void> | null; postHeld: Promise<void> | null; postDown: boolean; climb: RunClimb; records: RunRecords | null; listDown: boolean; meDown: boolean; weightKg: number | null } = {
+    listDown: false,
+    meDown: false,
+    weightKg: null,
     online: true,
     mapHeld: null,
     postHeld: null,
@@ -120,7 +126,7 @@ function runServer(user = RAVI, map: MapSource = OPENFREEMAP) {
     "/v1/geo/map": () => ({ status: 200, body: { map } }),
     // The person's records (37c-ii); none read (no signal) until a test gives some.
     "/v1/geo/runs/records": () => (state.records === null ? { status: 503, body: { error: "unavailable" } } : { status: 200, body: state.records }),
-    "/v1/users/me": () => ({ status: 200, body: profile(true, user) }),
+    "/v1/users/me": () => ({ status: 200, body: { user: { ...profile(true, user).user, weightKg: state.weightKg } } }),
     [PATH]: (body): Reply => {
       if (body === undefined) {
         const items = saved.map((r) => ({
@@ -151,6 +157,8 @@ function runServer(user = RAVI, map: MapSource = OPENFREEMAP) {
     if (path === "/v1/geo/map" && !state.online) throw new Error("no signal");
     if (path === "/v1/geo/map" && state.mapHeld !== null) await state.mapHeld;
     if (path === "/v1/geo/runs/climb" && !state.online) throw new Error("no signal");
+    if (path === PATH && (init.method ?? "GET") === "GET" && state.listDown) throw new Error("no signal");
+    if (path === "/v1/users/me" && state.meDown) throw new Error("no signal");
     if (path === PATH && init.method === "POST") {
       if (!state.online) throw new Error("no signal");
       posts.push({ body: init.body === undefined ? undefined : JSON.parse(init.body), key: init.headers?.["idempotency-key"] });
@@ -162,11 +170,13 @@ function runServer(user = RAVI, map: MapSource = OPENFREEMAP) {
   // Each person's file of waiting runs, as the phone keeps one for each (37o, round one H3).
   const files = new Map<string, string>();
   // `held`: a write of the file waits for it (a test's).
-  const writes: { held: Promise<void> | null } = { held: null };
+  // `full`: every write fails, as on a full phone (a test's).
+  const writes: { held: Promise<void> | null; full: boolean } = { held: null, full: false };
   const runStore = (who: string) => ({
     read: () => Promise.resolve(files.get(who) ?? null),
     write: async (t: string) => {
       if (writes.held !== null) await writes.held;
+      if (writes.full) throw new Error("the phone is full");
       files.set(who, t);
     },
   });
@@ -571,6 +581,8 @@ describe("a run, Start to Save", () => {
     expect(s.posts[0]?.key).toBe(sent.runId);
     expect(sent).toMatchObject({ name, effort: 4, note: "Felt strong on the hill" });
     expect(sent.points).toHaveLength(301);
+    // The zone the phone was in at Go (37u, G2), so the run keeps its own day wherever it is sent from.
+    expect(sent.timeZone).toBe(phoneTimeZone());
     expect(runNow()).toBeNull();
     // Nothing of it is left on the phone but the outbox's own file, now empty.
     expect(await phoneRunFiles.read("run-now.json")).toBeNull();
@@ -603,6 +615,167 @@ describe("a run, Start to Save", () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(s.posts).toHaveLength(1);
     expect(readRunFile(s.file() ?? "").waiting).toHaveLength(0);
+  });
+
+  it("with no signal, the app opened again with two runs waiting: Your runs is there, says they wait, and See all tells them apart by day, time and distance (the second running hunt, E1 and E2)", async () => {
+    const s = runServer();
+    s.state.online = false;
+    s.state.listDown = true;
+    const waiting = (at: string, seconds: number): SaveRunRequest => ({
+      runId: randomUUID(), startedAt: at, elapsedMs: seconds * 1000, name: "Morning Run", effort: null, note: null,
+      points: Array.from({ length: seconds + 1 }, (_, i): SaveRunRequest["points"][number] => [i * 1000, 26.1445 + (i * 3) / 111_132, 91.7362, 5]), pauses: [],
+    });
+    const a = waiting("2026-11-27T01:42:00.000Z", 600);
+    const b = waiting("2026-11-28T02:05:00.000Z", 900);
+    s.setFile(JSON.stringify({ version: 1, waiting: [a, b], refused: [] }));
+    await openRunning(s);
+    const box = await screen.findByTestId("your-runs");
+    expect(within(box).getByText("2 runs are saved on this phone, waiting to be sent.")).toBeTruthy();
+    await fireEvent.press(within(box).getByRole("button", { name: "See all your runs" }));
+    for (const run of [a, b]) {
+      const metres = runSums(run.points, run.pauses, run.elapsedMs, 0).distanceM;
+      expect(await screen.findByText(keptRunWhen(new Date(run.startedAt), metres, false, "metric"))).toBeTruthy();
+    }
+  });
+
+  const keptRequest = (runId: string, at: string, name = "Morning Run"): SaveRunRequest => ({
+    runId, startedAt: at, elapsedMs: 600_000, name, effort: null, note: null,
+    points: Array.from({ length: 601 }, (_, i): SaveRunRequest["points"][number] => [i * 1000, 26.1445 + (i * 3) / 111_132, 91.7362, 5]), pauses: [],
+  });
+
+  it("the app closed between Save's two steps: opened again, the run is sent once and its summary is never shown to be saved twice (the second running hunt, E3; round one)", async () => {
+    const s = runServer();
+    const runId = randomUUID();
+    await startRun(RAVI.id, runId, false, Date.now() - 700_000);
+    await finishRun(Date.now() - 100_000);
+    // The run was put in the list of runs to send; the recorder's own files were not removed yet.
+    s.setFile(JSON.stringify({ version: 1, waiting: [keptRequest(runId, new Date(Date.now() - 700_000).toISOString())], refused: [] }));
+    resetRecorder();
+    await openRunning(s);
+    expect(screen.queryByRole("button", { name: "Save run" })).toBeNull();
+    await waitFor(() => {
+      expect(runNow()).toBeNull();
+    });
+    expect(await phoneRunFiles.read("run-now.json")).toBeNull();
+    await waitFor(() => {
+      expect(s.saved.map((r) => r.runId)).toEqual([runId]);
+    });
+    expect(screen.queryByRole("button", { name: "Save run" })).toBeNull();
+  });
+
+  it("a summary opened again after the app closed, Save on a full phone: the run stays on its summary and on the phone, never forgotten (round one's re-check, N1)", async () => {
+    const s = runServer();
+    s.state.online = false;
+    const runId = randomUUID();
+    await startRun(RAVI.id, runId, false, Date.now() - 700_000);
+    await finishRun(Date.now() - 100_000);
+    resetRecorder();
+    // The app opened again: the summary the person left comes up over every page, and the phone's list of runs to send
+    // does not hold it.
+    await render(<App extra={extra} store={memoryStore(kept(1, RAVI))} ask={s.ask} runStore={s.runStore} />);
+    expect(await screen.findByRole("button", { name: "Save run" }, { timeout: 4000 })).toBeTruthy();
+    s.writes.full = true;
+    await fireEvent.press(screen.getByRole("button", { name: "Save run" }));
+    expect(await screen.findByText("Your run couldn't be kept on this phone. Press Save run again.")).toBeTruthy();
+    expect(runNow()?.runId).toBe(runId);
+    expect(await phoneRunFiles.read("run-now.json")).not.toBeNull();
+    // The phone has room again: Save keeps it, and only then are the recorder's own files let go.
+    s.writes.full = false;
+    await fireEvent.press(screen.getByRole("button", { name: "Save run" }));
+    await waitFor(() => {
+      expect(runNow()).toBeNull();
+    });
+    expect(readRunFile(s.file() ?? "").waiting.map((r) => r.runId)).toEqual([runId]);
+  });
+
+  it("Your runs never holds nothing: a first run saved with no signal is counted in it; with a run to show, the one said under START is not said again (the second running hunt, E1; round one, L3)", async () => {
+    const s = runServer();
+    s.state.online = false;
+    await openRunning(s);
+    await startRunning();
+    await feed(0, 121, 3);
+    await fireEvent.press(await screen.findByRole("button", { name: "Pause" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Finish" }));
+    const name = runName(new Date(runNow()?.startedAt ?? 0));
+    await fireEvent.press(await screen.findByRole("button", { name: "Save run" }));
+    expect(await screen.findByText(`${name} is saved on this phone. It will be sent when you're online.`)).toBeTruthy();
+    const box = await screen.findByTestId("your-runs");
+    expect(within(box).getByText("1 run is saved on this phone, waiting to be sent.")).toBeTruthy();
+    await screen.unmount();
+    resetRecorder();
+
+    // A run the server has, shown in the box: the one just saved is said under START only.
+    const t = runServer();
+    t.state.online = false;
+    t.saved.push(keptRequest(randomUUID(), "2026-11-27T01:42:00.000Z", "Canal loop"));
+    await openRunning(t);
+    await startRunning();
+    await feed(0, 121, 3);
+    await fireEvent.press(await screen.findByRole("button", { name: "Pause" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Finish" }));
+    const second = runName(new Date(runNow()?.startedAt ?? 0));
+    await fireEvent.press(await screen.findByRole("button", { name: "Save run" }));
+    expect(await screen.findByText(`${second} is saved on this phone. It will be sent when you're online.`)).toBeTruthy();
+    const shown = await screen.findByTestId("your-runs");
+    expect(within(shown).getByRole("button", { name: /^Canal loop, / })).toBeTruthy();
+    expect(within(shown).queryByText(/waiting to be sent/)).toBeNull();
+  });
+
+  it("with only a run that couldn't be saved, Your runs says so, never an empty box (round one, L3)", async () => {
+    const s = runServer();
+    s.state.listDown = true;
+    s.setFile(JSON.stringify({ version: 1, waiting: [], refused: [{ runId: randomUUID(), name: "Morning Run", message: "This run couldn't be saved.", run: keptRequest(randomUUID(), "2026-11-27T01:42:00.000Z") }] }));
+    await openRunning(s);
+    const box = await screen.findByTestId("your-runs");
+    expect(within(box).getByText("1 run couldn't be saved.")).toBeTruthy();
+  });
+
+  it("a run the server stored, its answer lost: it is listed once, never also as waiting (the second running hunt, E7)", async () => {
+    const s = runServer();
+    s.state.online = false;
+    const run: SaveRunRequest = {
+      runId: randomUUID(), startedAt: "2026-11-28T02:05:00.000Z", elapsedMs: 600_000, name: "Canal loop", effort: null, note: null,
+      points: Array.from({ length: 601 }, (_, i): SaveRunRequest["points"][number] => [i * 1000, 26.1445 + (i * 3) / 111_132, 91.7362, 5]), pauses: [],
+    };
+    s.saved.push(run);
+    s.setFile(JSON.stringify({ version: 1, waiting: [run], refused: [] }));
+    await openRunning(s);
+    await fireEvent.press(await screen.findByRole("button", { name: "See all your runs" }));
+    expect(await screen.findByRole("button", { name: "Pick a day" }, { timeout: 4000 })).toBeTruthy();
+    // The Running page's box and the list each show it once.
+    await waitFor(() => {
+      expect(screen.getAllByRole("button", { name: /^Canal loop, / })).toHaveLength(2);
+    });
+    expect(screen.queryByText("Waiting to send. It goes when you're online.")).toBeNull();
+  });
+
+  it("with no signal at Finish, the summary's calories are for the weight last read, as the saved run's are, never 70 kg's (the second running hunt, E7)", async () => {
+    const s = runServer();
+    s.state.weightKg = 95;
+    await openRunning(s);
+    // A first run reads the weight, and the phone keeps it.
+    await startRunning();
+    await feed(0, 31, 3);
+    await fireEvent.press(await screen.findByRole("button", { name: "Pause" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Finish" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Discard run" }));
+    await fireEvent.press(within(await screen.findByTestId("sheet")).getByRole("button", { name: "Discard run" }));
+    await waitFor(() => {
+      expect(runNow()).toBeNull();
+    });
+    // The app closed and opened again, then the next run with no signal at all.
+    await screen.unmount();
+    resetRecorder();
+    await openRunning(s);
+    s.state.meDown = true;
+    s.state.online = false;
+    await startRunning();
+    const points = await feed(0, 301, 3);
+    await fireEvent.press(await screen.findByRole("button", { name: "Pause" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Finish" }));
+    const kcal = runSums(points, [], 300_000, 95).kcal;
+    expect(kcal).not.toBe(runSums(points, [], 300_000, 70).kcal);
+    expect(await screen.findByText(String(kcal))).toBeTruthy();
   });
 
   it("on a slow signal, Save says at once the run is on the phone, then that it is saved when the server has it (37m; the hunt's B8)", async () => {
@@ -1444,6 +1617,22 @@ describe("the map under the run (37b-i)", () => {
     expect(s.requests.filter((r) => r.path !== PATH && (r.body ?? "").includes(lat))).toEqual([]);
   });
 
+  it("before Start, on a phone whose clock is 20 s fast, a point that comes lights GPS, never Finding GPS for ever (the second running hunt, A7)", async () => {
+    await openRunning(runServer());
+    await waitFor(() => {
+      expect(location.watcher).not.toBeNull();
+    });
+    const watcher = location.watcher;
+    if (watcher === null) throw new Error("the page is not watching the GPS");
+    expect(await screen.findByLabelText("Finding GPS")).toBeTruthy();
+    // The point's own time is the satellites'; the phone's clock reads 20 s later.
+    await act(() => {
+      watcher({ timestamp: Date.now() - 20_000, coords: { latitude: 26.1445, longitude: 91.7362, accuracy: 5 } });
+    });
+    expect(await screen.findByLabelText("GPS ready")).toBeTruthy();
+    expect(screen.queryByLabelText("Finding GPS")).toBeNull();
+  });
+
   it("before the first point, the map opens where Android last knew the phone was, in the last two minutes; the light says Finding GPS (37o, the hunt's A9)", async () => {
     location.lastKnown = { coords: { latitude: 26.1445, longitude: 91.7362 } };
     const s = runServer();
@@ -1592,7 +1781,7 @@ describe("the map under the run (37b-i)", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Finish" }));
     s.state.online = false;
     await fireEvent.press(await screen.findByRole("button", { name: "Save run" }));
-    expect(await screen.findByText(/is saved on this phone/)).toBeTruthy();
+    expect(await screen.findByText(/is saved on this phone. It will be sent/)).toBeTruthy();
     await startRunning();
     await runThenFinish(801);
     expect(await screen.findByTestId("summary-map")).toBeTruthy();
@@ -1668,6 +1857,25 @@ describe("the map under the run (37b-i)", () => {
     // Drawn after all (the signal came back): the line goes.
     await act(() => {
       drawnMap("summary-map-view").props.onDidFinishLoadingMap?.();
+    });
+    expect(screen.queryByText(CANT_LOAD)).toBeNull();
+  });
+
+  it("the map under a run going on says it too when its streets fail to load, and stops saying it once they draw (the second running hunt, F1)", async () => {
+    const s = runServer();
+    await openRunning(s);
+    await startRunning();
+    await feed(0, 30, 3);
+    expect(await screen.findByTestId("live-map")).toBeTruthy();
+    expect(screen.queryByText(CANT_LOAD)).toBeNull();
+    await act(() => {
+      drawnMap("live-map-view").props.onDidFailLoadingMap?.();
+    });
+    expect(screen.getByText(CANT_LOAD)).toBeTruthy();
+    // The run goes on under it: the numbers are still there.
+    expect(screen.getByText("Current pace")).toBeTruthy();
+    await act(() => {
+      drawnMap("live-map-view").props.onDidFinishLoadingMap?.();
     });
     expect(screen.queryByText(CANT_LOAD)).toBeNull();
   });
@@ -1935,24 +2143,25 @@ describe("Elevation gain on the summary (37b-ii)", () => {
   });
 
   it.each([
-    ["no heights here", { state: "none" } as const],
-    ["a piece of the map still coming", { state: "waiting" } as const],
-  ])("%s: \"--\", and no credit for a number not shown", async (_why, climb) => {
+    ["no heights here", { state: "none" } as const, "--"],
+    // Asked again in 30 s: said as being worked out, never as a number nobody has (the second running hunt, F3).
+    ["a piece of the map still coming", { state: "waiting" } as const, "Working out…"],
+  ])("%s: %s, and no credit for a number not shown", async (_why, climb, words) => {
     const s = runServer();
     s.state.climb = climb;
     await toSummary(s);
     await waitFor(() => {
       expect(s.climbAsks).toHaveLength(1);
     });
-    expect(screen.getByText("--")).toBeTruthy();
+    expect(await screen.findByText(words)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Elevation data" })).toBeNull();
   });
 
-  it("with no signal at Finish: \"--\", and the run is saved all the same when the signal is back", async () => {
+  it("with no signal at Finish: \"Working out…\", and the run is saved all the same when the signal is back", async () => {
     const s = runServer();
     s.state.online = false;
     await toSummary(s);
-    expect(await screen.findByText("--")).toBeTruthy();
+    expect(await screen.findByText("Working out…")).toBeTruthy();
     const name = runName(new Date(runNow()?.startedAt ?? 0));
     await fireEvent.press(screen.getByRole("button", { name: "Save run" }));
     expect(await screen.findByText(`${name} is saved on this phone. It will be sent when you're online.`)).toBeTruthy();

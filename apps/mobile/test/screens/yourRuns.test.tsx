@@ -407,6 +407,23 @@ describe("Your runs read again (37m; the hunt's B3 to B6)", () => {
     expect(s.requests.filter((r) => r.path === RUNS && r.method === "GET").at(-1)?.search).toBe("?limit=25");
   });
 
+  it("scrolled back past 100 runs, a rename reads every run shown again, page by page, never cut back to 100 (the second running hunt, E7)", async () => {
+    const s = holding(runsServer(Array.from({ length: 130 }, (_, i) => makeRun(i + 1, `Run ${String(i + 1)}`, 5, 30, i))));
+    await openList(s);
+    for (let shown = 40; shown <= 120; shown += 20) {
+      await fireEvent.press(await screen.findByRole("button", { name: "More runs" }));
+      expect(await rowOf(`Run ${String(shown)}`)).toBeTruthy();
+    }
+    const before = s.requests.length;
+    await renameFromList("Run 3", "Canal loop");
+    expect(await rowOf("Canal loop")).toBeTruthy();
+    await waitFor(() => {
+      expect(s.requests.slice(before).filter((r) => r.path === RUNS && r.method === "GET").map((r) => r.search.split("&cursor=")[0])).toEqual(["?limit=100", "?limit=20"]);
+    });
+    expect(await rowOf("Run 120")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Run 121, / })).toBeNull();
+  });
+
   it("More runs is never left on Loading… when the list is read again while it was on its way", async () => {
     const s = holding(runsServer(many()));
     await openList(s);
