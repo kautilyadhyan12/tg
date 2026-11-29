@@ -106,6 +106,8 @@ export default function PaymentsPanel({ org, readOnly, startOpen = false, outcom
     try {
       const res = await orgService.chooseSquareLocation(gymId, picked);
       setData(res.data.payments);
+      // Saved: nothing is left to save (Not saved in Settings' side list goes).
+      setPicked(null);
       setDoneLine(`${res.data.payments.square?.locationName ?? 'That location'} is set as ${org.name}'s Square location.`);
     } catch (err) {
       setActionError(errorText(err, "We couldn't save the location."));
@@ -120,6 +122,7 @@ export default function PaymentsPanel({ org, readOnly, startOpen = false, outcom
     try {
       const res = await orgService.disconnectSquare(gymId);
       setData(res.data.payments);
+      setPicked(null);
       setAsking(false);
       setDoneLine('Square is disconnected.');
     } catch (err) {
