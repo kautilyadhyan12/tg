@@ -17,6 +17,7 @@ import type { HoldMovement, MovementFile, MovementReady } from "@app/shared";
 import { CameraSet, HoldMatcher, parseMovementFile, readPosition, type HoldResult } from "../src/index.js";
 import { lockAgrees, readKept, type KeptFile, type Video } from "./bodyCheck.js";
 import { runOf } from "./measureCheck.js";
+import { median } from "./middle.js";
 import { LEAD_IN, MOVEMENTS, asReplayed, seedOf, withLeadIn, type ProofVideo } from "./movementCheck.js";
 import { MOVEMENT_VIDEOS, framesOf, isOther, labelOf, type MovementVideo } from "./movementVideos.js";
 import { phoneFileOf, readManifest, refusal } from "./phoneCounts.js";
@@ -123,11 +124,6 @@ function heldReadings(hold: HoldMovement, videos: readonly ProofVideo[]): number
   );
 }
 
-function middle(values: readonly number[]): number {
-  const s = [...values].sort((a, b) => a - b);
-  return s[Math.floor(s.length / 2)] ?? 0;
-}
-
 /** A hold's numbers: each condition beyond the furthest held picture by half its distance from the middle one. */
 export interface HoldFitted {
   readonly condition: number;
@@ -144,8 +140,8 @@ export function fitHold(hold: HoldMovement, videos: readonly ProofVideo[]): Hold
     if (values.length === 0) throw new Error(`No picture of ${hold.name} read condition ${String(k + 1)}: nothing to set it from.`);
     const atLeast = c.atLeast !== undefined;
     const extreme = atLeast ? Math.min(...values) : Math.max(...values);
-    const own = people.flatMap((p) => ((p[k] ?? []).length === 0 ? [] : [middle(p[k] ?? [])]));
-    const raw = extreme + 0.5 * (extreme - middle(own));
+    const own = people.flatMap((p) => ((p[k] ?? []).length === 0 ? [] : [median(p[k] ?? [])]));
+    const raw = extreme + 0.5 * (extreme - median(own));
     // Towards the pictures, its room already given: what kind of position it is, strict.
     const bound = atLeast ? Math.ceil(raw - 1e-9) : Math.floor(raw + 1e-9);
     return { condition: k, bound, from: extreme, pictures: values.length };

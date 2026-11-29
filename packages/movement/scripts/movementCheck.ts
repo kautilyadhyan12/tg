@@ -49,6 +49,7 @@ import {
 } from "../src/index.js";
 import { lockAgrees, readKept, videoOf, type Video } from "./bodyCheck.js";
 import { runOf } from "./measureCheck.js";
+import { median } from "./middle.js";
 import { MOVEMENT_VIDEOS, forMovement, framesOf, isOther, labelOf, type MovementVideo } from "./movementVideos.js";
 import { REPLAYS, type Replay } from "./replays.js";
 
@@ -270,11 +271,6 @@ export function repsOf(movement: Movement, videos: readonly ProofVideo[], exerci
   });
 }
 
-function middle(values: readonly number[]): number {
-  const s = [...values].sort((a, b) => a - b);
-  return s[Math.floor(s.length / 2)] ?? 0;
-}
-
 function step(rule: MovementRule, movement: Movement): number {
   const unit = (name: string): string | undefined => MEASURE_LIST.find((m) => m.name === name)?.unit;
   switch (rule.read.kind) {
@@ -397,7 +393,7 @@ export function fit(movement: Movement, videos: readonly ProofVideo[], also: Als
       const v = r.readings[rule.name] ?? null;
       return v === null ? [] : [v];
     });
-    const standing = middle(reps.flatMap((r) => {
+    const standing = median(reps.flatMap((r) => {
       const v = r.standing[rule.name] ?? null;
       return v === null ? [] : [v];
     }));
@@ -413,12 +409,12 @@ export function fit(movement: Movement, videos: readonly ProofVideo[], also: Als
         const v = r.readings[rule.name] ?? null;
         return v === null ? [] : [v];
       });
-      return mine.length === 0 ? [] : [middle(mine)];
+      return mine.length === 0 ? [] : [median(mine)];
     });
     // A count rule set from the form standard: the standard's line, moved the forgiving way by the camera's own room.
     const room = rule.standard === undefined ? undefined : rule.standard.room === "none" ? { size: 0, pairs: 0 } : roomOf(movement, rule, videos);
     const fromStandard = rule.standard === undefined || room === undefined ? null : rule.standard.at + (atLeast ? -room.size : room.size);
-    const raw = fromStandard ?? (rule.role === "count" ? standing + COUNT_SHARE * (extreme - standing) : extreme + MATCH_SHARE * (extreme - middle(own)));
+    const raw = fromStandard ?? (rule.role === "count" ? standing + COUNT_SHARE * (extreme - standing) : extreme + MATCH_SHARE * (extreme - median(own)));
     // A count rule is rounded the forgiving way (counting is a little forgiving, §12.1); a match rule towards the reps, its
     // room already given (what kind of movement it was is strict): rounded outward, a kettlebell swing read 34.07 with
     // pictures skipped where "hips and knees together" was 34.24, and was counted (52a-ii-b-i).

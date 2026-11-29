@@ -13,6 +13,7 @@
 // set from all the people but one and tried on that one, in turn.
 import type { CheckedMistake, ExerciseCamera, Movement } from "@app/shared";
 import { MEASURE_LIST, checkedOf, type RepResult } from "../src/index.js";
+import { median } from "./middle.js";
 import { asReplayed, countedTimes, fit, proofVideos, repsOf, roomOfReading, runMovement, seedOf, withNumbers, type ProofVideo } from "./movementCheck.js";
 import { REPLAYS, type Replay } from "./replays.js";
 import { saidOf, speaking, type Said } from "./coachCheck.js";
@@ -52,11 +53,6 @@ export interface FormFitted {
   readonly fromStandard: number | null;
 }
 
-function middleOf(values: readonly number[]): number {
-  const s = [...values].sort((a, b) => a - b);
-  return s[Math.floor(s.length / 2)] ?? 0;
-}
-
 /** Sets every checked mistake's line from the reps of the videos given (those that may set numbers). */
 export function fitForm(movement: Movement, exercise: ExerciseCamera, videos: readonly ProofVideo[]): FormFitted[] {
   const reps = repsOf(movement, videos.flatMap((v) => [v, ...asReplayed(v)]), exercise);
@@ -76,7 +72,7 @@ export function fitForm(movement: Movement, exercise: ExerciseCamera, videos: re
     const asFilmed = videos.map((v) => ({ person: v.entry.person, reading: repsOf(movement, [v], exercise).filter((r) => readingOf(r, m.id) !== null).length }));
     const filmed = asFilmed.reduce((n, v) => n + v.reading, 0);
     const people = [...new Set(asFilmed.filter((v) => v.reading > 0).map((v) => v.person))];
-    return { mistake: m.id, bound: outward(raw, stepOf(m), up), filmed, people, furthest, middle: middleOf(values), reps: values.length, room, fromStandard };
+    return { mistake: m.id, bound: outward(raw, stepOf(m), up), filmed, people, furthest, middle: median(values), reps: values.length, room, fromStandard };
   });
 }
 

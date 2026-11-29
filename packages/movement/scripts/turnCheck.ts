@@ -19,6 +19,7 @@ import type { Video } from "./bodyCheck.js";
 import { readMovementFile } from "./holdCheck.js";
 import { LOCKED_MOVEMENTS, LOCK_REPLAYS } from "./lockCheck.js";
 import { runOf } from "./measureCheck.js";
+import { median } from "./middle.js";
 import { countedTimes, proofVideos, readExercise, seedOf, withLeadIn, type ProofVideo } from "./movementCheck.js";
 import type { Replay } from "./replays.js";
 
@@ -71,12 +72,6 @@ export function turnRows(videos: readonly ProofVideo[] = proofVideos(), replays:
     });
   });
 }
-
-const median = (values: readonly number[]): number => {
-  const s = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(s.length / 2);
-  return s.length % 2 === 1 ? (s[mid] ?? 0) : ((s[mid - 1] ?? 0) + (s[mid] ?? 0)) / 2;
-};
 
 /** Rounded up to `step`. */
 const upTo = (value: number, step: number): number => Math.round(Math.ceil(value / step - 1e-9) * step * 1e6) / 1e6;
