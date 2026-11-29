@@ -4,6 +4,7 @@
 import { z } from "zod";
 import { PACE_LINE_MOST, RUN_MAX_ELAPSED_MS, RUN_MAX_PAUSES, RUN_MAX_POINTS } from "./runMaths.js";
 import { RUN_SHAPE_MOST_CHARS } from "./runShape.js";
+import { isNumberIn, isWholeIn, isWholePair, quickList } from "./quickList.js";
 import { INDOOR_MOST_STEPS, LEARN_RUNS, STEP_FACTOR_LEAST, STEP_FACTOR_MOST } from "./indoorRun.js";
 import { HEART_BPM_LEAST, HEART_BPM_MOST, heartLineSchema, heartMaxSchema, heartSamplesSchema, heartZonesSchema } from "./heartRate.js";
 
@@ -242,6 +243,18 @@ export const RUN_WORDS = {
 // from them (`runMaths.ts`), so a typed distance can never be saved. Sent twice, saved once: the
 // run's id is the Idempotency-Key.
 const msIntoRun = z.number().int().min(0).max(RUN_MAX_ELAPSED_MS);
+/** A point: [ms into the run, latitude, longitude, how sure in metres or null]. */
+const runPointSchema = z.tuple([msIntoRun, z.number().min(-90).max(90), z.number().min(-180).max(180), z.number().min(0).max(100_000).nullable()]);
+/** `runPointSchema`'s test, quickly: the same items pass. */
+const isRunPoint = (value: unknown): value is [number, number, number, number | null] =>
+  Array.isArray(value) &&
+  value.length === 4 &&
+  isWholeIn(value[0], 0, RUN_MAX_ELAPSED_MS) &&
+  isNumberIn(value[1], -90, 90) &&
+  isNumberIn(value[2], -180, 180) &&
+  (value[3] === null || isNumberIn(value[3], 0, 100_000));
+/** Two times into the run, quickly, as `z.tuple([msIntoRun, msIntoRun])` reads them. */
+const isMsPair = (value: unknown): value is [number, number] => isWholePair(value, [0, RUN_MAX_ELAPSED_MS], [0, RUN_MAX_ELAPSED_MS]);
 const noNul = (text: string): string => text.replace(/\u0000/g, "");
 
 /** Still stretches (37k): each one from before to, each after the one before it. */
@@ -265,21 +278,16 @@ const saveRunObject = z
     effort: z.number().int().min(1).max(10).nullable(),
     note: z.string().max(3000).transform(noNul).pipe(z.string().trim().max(1000)).nullable(),
     // Too many is refused before one point is read: zod would keep a fault for each bad one.
-    points: z
-      .custom<unknown[]>((value) => !Array.isArray(value) || value.length <= RUN_MAX_POINTS, { message: "too many points" })
-      .pipe(z.array(z.tuple([msIntoRun, z.number().min(-90).max(90), z.number().min(-180).max(180), z.number().min(0).max(100_000).nullable()]))),
-    pauses: z
-      .custom<unknown[]>((value) => !Array.isArray(value) || value.length <= RUN_MAX_PAUSES, { message: "too many pauses" })
-      .pipe(z.array(z.tuple([msIntoRun, msIntoRun]))),
+    points: quickList(runPointSchema, isRunPoint, RUN_MAX_POINTS, "too many points"),
+    pauses: quickList(z.tuple([msIntoRun, msIntoRun]), isMsPair, RUN_MAX_PAUSES, "too many pauses"),
     /** The heart rate from the person's strap or watch (37f-i), [ms into the run, bpm]; none sent by a
      *  phone without one, or before it. */
     heart: heartSamplesSchema.optional(),
     /** The stretches the phone felt the person standing with no pause (37k), [from, to] ms into the run, in
      *  order, none overlapping; none sent by a phone with none, or before it. The server works the run out
      *  with them and keeps them nowhere. */
-    still: z
-      .custom<unknown[]>((value) => !Array.isArray(value) || value.length <= RUN_MAX_PAUSES, { message: "too many still stretches" })
-      .pipe(z.array(z.tuple([msIntoRun, msIntoRun])).refine(stillInOrder, { message: "still stretches out of order" }))
+    still: quickList(z.tuple([msIntoRun, msIntoRun]), isMsPair, RUN_MAX_PAUSES, "too many still stretches")
+      .refine(stillInOrder, { message: "still stretches out of order" })
       .optional(),
     /** An indoor run (37q), with no GPS: the phone's counts of the steps since Start, [ms into the run, steps], and the
      *  distance a treadmill showed, in metres, typed after Finish (null with none). The server works the distance out
@@ -287,9 +295,12 @@ const saveRunObject = z
      *  sends no points and no still stretches: indoors the phone may lie on a treadmill while the person runs. */
     indoor: z
       .object({
-        counts: z
-          .custom<unknown[]>((value) => !Array.isArray(value) || value.length <= RUN_MAX_POINTS, { message: "too many step counts" })
-          .pipe(z.array(z.tuple([msIntoRun, z.number().int().min(0).max(INDOOR_MOST_STEPS)]))),
+        counts: quickList(
+          z.tuple([msIntoRun, z.number().int().min(0).max(INDOOR_MOST_STEPS)]),
+          (value): value is [number, number] => isWholePair(value, [0, RUN_MAX_ELAPSED_MS], [0, INDOOR_MOST_STEPS]),
+          RUN_MAX_POINTS,
+          "too many step counts",
+        ),
         // Any whole number is read: one too large is the person's slip and is not taken, never a run refused.
         treadmillM: z.number().int().min(0).max(1_000_000_000).nullable(),
       })

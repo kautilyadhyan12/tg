@@ -11,8 +11,9 @@
 // board: what it says is the phone's guess or the person's own word.
 import { RUN_MAX_ELAPSED_MS, cleanPauses, kcalOfRun, paceLineOf, placeSpansOf, recordSpeed, splitsOf, type RunMark, type RunPause, type RunSums } from "./runMaths.js";
 
-/** Raised whenever a rule below changes, and kept with each saved indoor run (in `run_calc_version`, beside its kind). */
-export const INDOOR_CALC_VERSION = 1;
+/** Raised whenever a rule below changes, and kept with each saved indoor run (in `run_calc_version`, beside its kind).
+ *  2 (the two extra passes over running): a long run is held to the ultra records past the marathon (`recordSpeed`). */
+export const INDOOR_CALC_VERSION = 2;
 
 /** One count of the phone's: milliseconds since the run started, and the steps it has counted since Start. */
 export type IndoorCount = readonly [atMs: number, steps: number];
