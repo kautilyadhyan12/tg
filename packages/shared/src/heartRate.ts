@@ -5,6 +5,7 @@
 // rate is read. Pure: the same bytes always give the same reading.
 import { z } from "zod";
 import { PACE_LINE_MOST, RUN_MAX_ELAPSED_MS, RUN_MAX_POINTS, cleanPauses, type RunPause } from "./runMaths.js";
+import { isWholePair, quickList } from "./quickList.js";
 
 export const HEART_SERVICE_UUID = "0000180d-0000-1000-8000-00805f9b34fb";
 export const HEART_MEASUREMENT_UUID = "00002a37-0000-1000-8000-00805f9b34fb";
@@ -146,9 +147,12 @@ export type HeartSample = readonly [atMs: number, bpm: number];
 
 /** The heart rate sent with a run (POST /v1/geo/runs): at most one a second, so no more than its
  *  points. Too many is refused before one is read. */
-export const heartSamplesSchema = z
-  .custom<unknown[]>((value) => !Array.isArray(value) || value.length <= RUN_MAX_POINTS, { message: "too many heart rates" })
-  .pipe(z.array(z.tuple([z.number().int().min(0).max(RUN_MAX_ELAPSED_MS), z.number().int().min(HEART_BPM_LEAST).max(HEART_BPM_MOST)])));
+export const heartSamplesSchema = quickList(
+  z.tuple([z.number().int().min(0).max(RUN_MAX_ELAPSED_MS), z.number().int().min(HEART_BPM_LEAST).max(HEART_BPM_MOST)]),
+  (value): value is [number, number] => isWholePair(value, [0, RUN_MAX_ELAPSED_MS], [HEART_BPM_LEAST, HEART_BPM_MOST]),
+  RUN_MAX_POINTS,
+  "too many heart rates",
+);
 
 /** A reading stands for the time until the next one, and no longer than this: a strap that stopped
  *  for a minute adds nothing for that minute. */

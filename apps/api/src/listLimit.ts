@@ -23,6 +23,9 @@ declare module "fastify" {
      *  record, and names every unknown key of a strict object: a body of 131,594 keys in one record held the server half a
      *  second and answered 500 (job 64b-i, round one, H1). Not counted for a route that names none. */
     objectMembersMost?: number;
+    /** Waited for once the body has arrived, before it is counted and read: a run's turn (`geo/runWork.ts`). What it
+     *  throws is the request's answer. */
+    beforeRead?: (req: FastifyRequest) => Promise<void>;
   }
 }
 
@@ -160,11 +163,21 @@ export function registerListLimit(app: FastifyInstance): void {
     const text = typeof body === "string" ? body : body.toString("utf8");
     const most = req.routeOptions.config.listItemsMost ?? LIST_ITEMS_MOST;
     const members = req.routeOptions.config.objectMembersMost;
-    if (countJsonListItems(text, most) > most || (members !== undefined && countJsonObjectMembers(text, members) > members)) {
-      done(new TooManyItemsError(), undefined);
+    const read = (): void => {
+      if (countJsonListItems(text, most) > most || (members !== undefined && countJsonObjectMembers(text, members) > members)) {
+        done(new TooManyItemsError(), undefined);
+        return;
+      }
+      void parseJson(req, text, done);
+    };
+    const wait = req.routeOptions.config.beforeRead;
+    if (wait === undefined) {
+      read();
       return;
     }
-    void parseJson(req, text, done);
+    wait(req).then(read, (err: unknown) => {
+      done(err instanceof Error ? err : new Error("the wait before the body was read failed"), undefined);
+    });
   });
   app.addHook("preValidation", (req, _reply, done) => {
     const most = req.routeOptions.config.listItemsMost ?? LIST_ITEMS_MOST;

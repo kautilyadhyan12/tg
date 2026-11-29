@@ -8,8 +8,9 @@
  *  4 (37k): the stretches the phone felt still are standing too; with none, every number is 3's. 5 (37r): such a
  *  stretch is standing wherever its points stay within `travelMetresAt` of its first (40 m, or four times how sure the
  *  point is: up to 120 m), however fast they got there (a GPS just found indoors went 36 m in 5 s while the phone lay
- *  still); with none, every number is 4's. */
-export const RUN_CALC_VERSION = 5;
+ *  still); with none, every number is 4's. 6 (the two extra passes over running): the fastest anybody keeps up goes on
+ *  falling past the marathon (`RECORDS`); every number a person can run is 5's. */
+export const RUN_CALC_VERSION = 6;
 
 /** A point: milliseconds since the run started, latitude, longitude, and how sure the phone was of
  *  it in metres (Android's horizontal accuracy; null when the phone did not say). */
@@ -108,7 +109,10 @@ export function geodesicMetres(lat1: number, lng1: number, lat2: number, lng2: n
 // ── How fast a person can go: the world records (World Athletics, men's outdoor) ───────────────
 // Seconds and metres a second: 100 m 9.58 (Bolt 2009), 400 m 43.03 (van Niekerk 2016), 800 m
 // 1:40.91 (Rudisha 2012), 1500 m 3:26.00 (El Guerrouj 1998), 5000 m 12:35.36 (Cheptegei 2020),
-// 10,000 m 26:11.00 (Cheptegei 2020), marathon 1:59:30 (Sawe 2026).
+// 10,000 m 26:11.00 (Cheptegei 2020), marathon 1:59:30 (Sawe 2026). Past the marathon, the ultra records: 100 km
+// on the road 6:05:35 (Sorokin, Vilnius, 14 May 2023, ratified by World Athletics, its press release of 4 January
+// 2024) and 319.614 km in 24 hours (Sorokin, Verona, 17-18 September 2022, the International Association of
+// Ultrarunners' world record). Without them a treadmill's 500 km typed for a day was taken (security L4).
 const RECORDS: readonly (readonly [seconds: number, metresPerSecond: number])[] = [
   [9.58, 100 / 9.58],
   [43.03, 400 / 43.03],
@@ -117,6 +121,8 @@ const RECORDS: readonly (readonly [seconds: number, metresPerSecond: number])[] 
   [755.36, 5000 / 755.36],
   [1571.0, 10_000 / 1571.0],
   [7170, 42_195 / 7170],
+  [21_935, 100_000 / 21_935],
+  [86_400, 319_614 / 86_400],
 ];
 
 /** The fastest anybody has ever kept up for this many seconds, in metres a second: between two

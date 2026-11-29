@@ -33,7 +33,7 @@ import { HeartMonitorSheet } from "../../heart/HeartMonitor";
 import { HeartPill, noSignalWords } from "../../heart/HeartPill";
 import { HeartCard, HeartMaxSheet } from "../../heart/HeartZones";
 import { loadMonitor, useHeartNow } from "../../heart/monitor";
-import { newGoalId } from "../goals/words";
+import { newWorkoutId } from "../../library/workoutId";
 import { accountUnits } from "../setup/Setup";
 import { batteryLimited } from "./BatteryLimit";
 import {
@@ -269,7 +269,9 @@ export function RunLayerProvider({ children }: { children: ReactNode }) {
     if (count === null || me === null) return;
     Vibration.vibrate(300);
     try {
-      await startRun(me, newGoalId(), count.autoPause, Date.now(), count.guide, count.indoor === null ? null : { basis: runStepBasisFor(me), stepsOff: count.indoor.stepsOff });
+      // The phone's proper random source, as a workout's id (the two extra passes over running, security L3): the id is
+      // the run's key on the server, and whoever saves an id first owns it.
+      await startRun(me, newWorkoutId(), count.autoPause, Date.now(), count.guide, count.indoor === null ? null : { basis: runStepBasisFor(me), stepsOff: count.indoor.stepsOff });
     } catch {
       // The phone locked, or the app left, during the count: Android refuses the location service.
       await forgetRun();

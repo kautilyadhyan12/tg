@@ -32,7 +32,7 @@ export function RunOutboxProvider({ store, children }: { store: (userId: string)
 
   useEffect(() => {
     if (me === null) return undefined;
-    const made = createRunOutbox(store(me), runSender(session));
+    const made = createRunOutbox(store(me), runSender(session, me));
     openOutboxes.set(me, made);
     setOutbox(made);
     const go = () => {

@@ -80,7 +80,7 @@ async function main(): Promise<void> {
   const [user] = await sql<{ id: string }[]>`
     INSERT INTO users (email, display_name, timezone) VALUES (${EMAIL}, 'Cost Runner', 'Asia/Kolkata') RETURNING id`;
   if (user === undefined) throw new Error("no user");
-  const deps = { sql };
+  const deps = { sql, log: { error: () => undefined } };
   const hour = made(3600, 1);
   const line = encodePolyline(hour.track);
   const shape = routeShape(hour.track, hour.trackStarts);

@@ -7,7 +7,7 @@
 // (getLiveGymId duplicated from nutrition/repo.ts — a cross-module repo import
 // would violate R7.1).
 import type { OwnWeek, RunBests, RunChoice, RunClimb, RunPlanAnswers, RunRecordKind, StepLesson } from "@app/shared";
-import type { Sql, TransactionSql } from "postgres";
+import type { PendingQuery, Row, Sql, TransactionSql } from "postgres";
 import { ORS_ROUTE_COST_MICRO } from "./cost.js";
 
 export interface RunRow {
@@ -388,18 +388,26 @@ export async function getRunRecords(sql: Sql, userId: string, timeZone: string):
 
 // ── saved_routes CRUD ────────────────────────────────────────────────────────
 
+/** Keeps a route for the person, or "full" when they keep `most` already: counted and kept under one lock of theirs, so
+ *  two saves at once can never both pass the count (the two extra passes over running, security H2). */
 export async function createSavedRoute(
   sql: Sql,
   userId: string,
   input: { name: string; polyline: string; distanceM: number },
-): Promise<SavedRouteRow> {
-  const rows = await sql<SavedRouteDbRow[]>`
-    INSERT INTO saved_routes (user_id, name, polyline, distance_m)
-    VALUES (${userId}, ${input.name}, ${input.polyline}, ${input.distanceM})
-    RETURNING id, name, polyline, distance_m, created_at`;
-  const row = rows[0];
-  if (row === undefined) throw new Error("saved_route insert returned no row");
-  return toSavedRoute(row);
+  most: number,
+): Promise<SavedRouteRow | "full"> {
+  return await sql.begin(async (tx) => {
+    await tx`SELECT pg_advisory_xact_lock(hashtext(${`saved_routes:${userId}`}))`;
+    const kept = await tx<{ n: number }[]>`SELECT count(*)::int AS n FROM saved_routes WHERE user_id = ${userId}`;
+    if ((kept[0]?.n ?? 0) >= most) return "full" as const;
+    const rows = await tx<SavedRouteDbRow[]>`
+      INSERT INTO saved_routes (user_id, name, polyline, distance_m)
+      VALUES (${userId}, ${input.name}, ${input.polyline}, ${input.distanceM})
+      RETURNING id, name, polyline, distance_m, created_at`;
+    const row = rows[0];
+    if (row === undefined) throw new Error("saved_route insert returned no row");
+    return toSavedRoute(row);
+  });
 }
 
 export async function listSavedRoutes(
@@ -623,6 +631,19 @@ export async function insertRun(sql: Sql, userId: string, run: NewRun): Promise<
   });
 }
 
+/** `getSavedRun` under the lock a delete of that id takes: a delete under way ends before it is read (the two extra
+ *  passes over running, integrity 4). */
+export async function getSavedRunHeld(sql: Sql, userId: string, id: string): Promise<SavedRunRow | null> {
+  return await sql.begin(async (tx) => {
+    await lockRunId(tx, id);
+    const rows = await tx<SavedRunDbRow[]>`
+      SELECT id, started_at, name, effort, note, distance_m, duration_s, elapsed_s, left_out_m, left_out_s,
+             kcal_point, splits, polyline, climb_m, heart_avg, heart_max, kind, steps, treadmill_m
+      FROM runs WHERE id = ${id} AND user_id = ${userId}`;
+    return rows[0] === undefined ? null : toSavedRun(rows[0]);
+  });
+}
+
 /** A run of this person's by its id, as saved; null when they have none by it. */
 export async function getSavedRun(sql: Sql, userId: string, id: string): Promise<SavedRunRow | null> {
   const rows = await sql<SavedRunDbRow[]>`
@@ -657,6 +678,8 @@ export async function getStepLessons(sql: Sql, userId: string): Promise<{ height
 export interface WaitingClimb {
   id: string;
   userId: string;
+  /** Its runner is a member of a gym that is open (`isInGym`). */
+  inGym: boolean;
   polyline: string | null;
   splits: unknown;
 }
@@ -664,12 +687,23 @@ export interface WaitingClimb {
 /** Runs whose elevation gain waits for a piece of the height map, the newest first: one that never
  *  stops waiting can hold up none saved after it (round one of 37b-ii, L3). */
 export async function listWaitingClimbs(sql: Sql, limit: number): Promise<WaitingClimb[]> {
-  const rows = await sql<{ id: string; user_id: string; polyline: string | null; splits: unknown }[]>`
-    SELECT id, user_id, polyline, splits FROM runs
-    WHERE climb_state = 'waiting'
-    ORDER BY created_at DESC, id
+  const rows = await sql<{ id: string; user_id: string; polyline: string | null; splits: unknown; in_gym: boolean }[]>`
+    SELECT r.id, r.user_id, r.polyline, r.splits, ${inGymOf(sql, sql`r.user_id`)} AS in_gym FROM runs r
+    WHERE r.climb_state = 'waiting'
+    ORDER BY r.created_at DESC, r.id
     LIMIT ${limit}`;
-  return rows.map((r) => ({ id: r.id, userId: r.user_id, polyline: r.polyline, splits: r.splits }));
+  return rows.map((r) => ({ id: r.id, userId: r.user_id, inGym: r.in_gym, polyline: r.polyline, splits: r.splits }));
+}
+
+/** Whether the person is a member of a gym that is open: a gym let them in (the height map's share of new squares,
+ *  the two extra passes over running, security M1). */
+const inGymOf = (sql: Sql, userId: PendingQuery<Row[]>): PendingQuery<Row[]> =>
+  sql`EXISTS (SELECT 1 FROM gym_members m JOIN gyms g ON g.id = m.gym_id WHERE m.user_id = ${userId} AND m.removed_at IS NULL AND g.status = 'active')`;
+
+/** `inGymOf` for one person. */
+export async function isInGym(sql: Sql, userId: string): Promise<boolean> {
+  const rows = await sql<{ in_gym: boolean }[]>`SELECT ${inGymOf(sql, sql`${userId}::uuid`)} AS in_gym`;
+  return rows[0]?.in_gym === true;
 }
 
 /** Runs still waiting this many days after they were saved have no number: their map never came. */
@@ -708,13 +742,27 @@ export async function getRunPlan(sql: Sql, userId: string): Promise<RunPlanRow |
   return row === undefined ? null : { answers: row.answers, startedAt: row.started_at, raceAt: row.race_at };
 }
 
-/** The answers with the plan's start and the race time's day the service worked out: one statement, so
- *  two at once leave the newer. */
-export async function putRunPlan(sql: Sql, userId: string, answers: RunPlanAnswers, startedAt: Date, raceAt: Date | null, at: Date): Promise<void> {
-  await sql`
-    INSERT INTO run_plans (user_id, answers, started_at, race_at, updated_at)
-    VALUES (${userId}, ${sql.json(answers)}, ${startedAt}, ${raceAt}, ${at})
-    ON CONFLICT (user_id) DO UPDATE SET answers = EXCLUDED.answers, started_at = EXCLUDED.started_at, race_at = EXCLUDED.race_at, updated_at = EXCLUDED.updated_at`;
+/** The person's answers changed as `change` works them out from those kept, read and written under one lock of theirs:
+ *  two changes at once are made one after the other, each from what the other left (the two extra passes over
+ *  running, integrity 3: a change of the days alone, made at the same instant as a new weekly distance, kept the
+ *  plan's old start). */
+export async function changeRunPlan(
+  sql: Sql,
+  userId: string,
+  change: (before: RunPlanRow | null) => { answers: RunPlanAnswers; startedAt: Date; raceAt: Date | null },
+  at: Date,
+): Promise<void> {
+  await sql.begin(async (tx) => {
+    await tx`SELECT pg_advisory_xact_lock(hashtext(${`run_plan:${userId}`}))`;
+    const rows = await tx<{ answers: unknown; started_at: Date; race_at: Date | null }[]>`
+      SELECT answers, started_at, race_at FROM run_plans WHERE user_id = ${userId}`;
+    const row = rows[0];
+    const next = change(row === undefined ? null : { answers: row.answers, startedAt: row.started_at, raceAt: row.race_at });
+    await tx`
+      INSERT INTO run_plans (user_id, answers, started_at, race_at, updated_at)
+      VALUES (${userId}, ${tx.json(next.answers)}, ${next.startedAt}, ${next.raceAt}, ${at})
+      ON CONFLICT (user_id) DO UPDATE SET answers = EXCLUDED.answers, started_at = EXCLUDED.started_at, race_at = EXCLUDED.race_at, updated_at = EXCLUDED.updated_at`;
+  });
 }
 
 /** One row a day of the person's runs that this app recorded (as XP and the records count them), in

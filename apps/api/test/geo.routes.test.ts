@@ -4,7 +4,7 @@
 // overrides.geo (buildApp seam).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
-import { runPageSchema } from "@app/shared";
+import { SAVED_ROUTES_MOST, encodePolyline, runPageSchema } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createMemoryRedis } from "../src/redis.js";
@@ -186,7 +186,7 @@ d("geo routes + geocode cache (real Postgres, fake ORS)", () => {
   it("saved_routes CRUD round-trip; a foreign user cannot read or delete another's route", async () => {
     const created = await inject("POST", "/v1/geo/saved-routes", cookieA, {
       name: "Morning loop",
-      polyline: "abc_encoded_polyline_xyz",
+      polyline: encodePolyline([[26.1445, 91.7362], [26.1501, 91.7402], [26.1445, 91.7362]]),
       distanceM: 5200,
     });
     expect(created.statusCode, created.body).toBe(201);
@@ -205,6 +205,39 @@ d("geo routes + geocode cache (real Postgres, fake ORS)", () => {
     expect((await inject("GET", `/v1/geo/saved-routes/${id}`, cookieA)).statusCode).toBe(404);
   }, 30_000);
 
+  // The two extra passes over running, security H2: one account wrote 50 routes of 100,000 random characters in a
+  // second, about 59 MB a minute at the app-wide limit, into the database every gym shares.
+  it("a saved route is a real line on the Earth, a person keeps at most SAVED_ROUTES_MOST, two saves at once included", async () => {
+    const p = await session("p26b-many@example.com");
+    const line = encodePolyline([[26.1445, 91.7362], [26.15, 91.74]]);
+    for (const polyline of ["abc_encoded_polyline_xyz", "x".repeat(99_000), "_p~iF~ps|U", "!!!!", encodePolyline([[26.1445, 91.7362]]), "a".repeat(50_001)]) {
+      const refused = await inject("POST", "/v1/geo/saved-routes", p.access, { name: "Junk", polyline, distanceM: 1 });
+      expect(refused.statusCode, polyline.slice(0, 20)).toBe(400);
+    }
+    // Filled to one short of the most straight in the table (each save through the route is limited a minute), then
+    // the last two sent at once: one is kept, the other is told the list is full, never both kept.
+    const me = (await sql<{ id: string }[]>`SELECT id FROM users WHERE email = 'p26b-many@example.com'`)[0]?.id ?? "";
+    await sql`INSERT INTO saved_routes (user_id, name, polyline, distance_m)
+      SELECT ${me}, 'Route ' || n, ${line}, 1000 FROM generate_series(1, ${SAVED_ROUTES_MOST - 1}) AS n`;
+    const both = await Promise.all([0, 1].map((i) => inject("POST", "/v1/geo/saved-routes", p.access, { name: `Last ${String(i)}`, polyline: line, distanceM: 1000 })));
+    expect(both.map((r) => r.statusCode).sort()).toEqual([201, 409]);
+    const full = both.find((r) => r.statusCode === 409);
+    expect(full?.json<{ message: string }>().message).toBe(`You can keep up to ${String(SAVED_ROUTES_MOST)} saved routes. Delete one to save another.`);
+    expect((await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM saved_routes WHERE user_id = ${me}`)[0]?.n).toBe(SAVED_ROUTES_MOST);
+    // Another person is not held back by it.
+    expect((await inject("POST", "/v1/geo/saved-routes", cookieB, { name: "Mine", polyline: line, distanceM: 1000 })).statusCode).toBe(201);
+    await sql`DELETE FROM saved_routes WHERE user_id = ${me}`;
+  }, 60_000);
+
+  it("saving routes is limited to ten a minute for a person, wherever they are", async () => {
+    const p = await session("p26b-fast@example.com");
+    const line = encodePolyline([[26.1445, 91.7362], [26.15, 91.74]]);
+    const codes: number[] = [];
+    for (let i = 0; i < 11; i++) codes.push((await inject("POST", "/v1/geo/saved-routes", p.access, { name: `R${String(i)}`, polyline: line, distanceM: 1000 })).statusCode);
+    expect(codes.slice(0, 10).every((c) => c === 201)).toBe(true);
+    expect(codes[10]).toBe(429);
+  }, 60_000);
+
   it("saved_routes pagination: page 2 via nextCursor returns the remainder with no dupes (T3 finding 2)", async () => {
     // Locks geo's own nextCursor → cursorDecode → (created_at, id) row-comparison
     // round-trip (the house idiom is proven elsewhere; this covers it here).
@@ -213,7 +246,7 @@ d("geo routes + geocode cache (real Postgres, fake ORS)", () => {
     for (let i = 0; i < 3; i++) {
       const res = await inject("POST", "/v1/geo/saved-routes", p.access, {
         name: `Route ${String(i)}`,
-        polyline: `poly_${String(i)}`,
+        polyline: encodePolyline([[26.1445, 91.7362 + i / 1000], [26.15, 91.74]]),
         distanceM: 1000 + i,
       });
       expect(res.statusCode, res.body).toBe(201);

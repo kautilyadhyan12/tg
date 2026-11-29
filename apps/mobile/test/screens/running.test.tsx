@@ -444,6 +444,46 @@ describe("a phone whose clock is wrong (37o, the hunt's A6): the run is recorded
   });
 });
 
+describe("the run kept on the phone read by two at once (the two extra passes over running, integrity H2)", () => {
+  const T1 = 1_790_000_000_000;
+  const point = (i: number) => ({ timestamp: T1 + i * 1000, coords: { latitude: 26.1445 + (i * 3) / 111_132, longitude: 91.7362, accuracy: 5, speed: 3 } });
+  const keep = async () => {
+    await phoneRunFiles.write("run-now.json", JSON.stringify({ runId: "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed", userId: RAVI.id, startedAt: T1, phase: "running", pausedByPerson: false, autoPause: false, pauses: [], finishedMs: null, files: 1 }));
+    await phoneRunFiles.write("run-now-0.json", JSON.stringify([[0, 26.1445, 91.7362, 5]]));
+  };
+
+  it("Android's two batches of points while the closed app reads its run: neither batch is dropped", async () => {
+    await keep();
+    // The app was closed: Android starts it for a batch, and the next comes while the first still reads the run.
+    resetRecorder();
+    const first = Array.from({ length: 30 }, (_, i) => point(i + 1));
+    const second = Array.from({ length: 30 }, (_, i) => point(i + 31));
+    await Promise.all([takeLocations({ locations: first }, T1 + 31_000), takeLocations({ locations: second }, T1 + 61_000)]);
+    const now = runNow();
+    expect(now?.runId).toBe("1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed");
+    expect(now?.points.map((p) => p[0])).toEqual(Array.from({ length: 61 }, (_, i) => i * 1000));
+  });
+
+  it("every reader at once is given the same run, never told there is none", async () => {
+    await keep();
+    resetRecorder();
+    const [a, b, c] = await Promise.all([loadRun(), loadRun(), loadRun()]);
+    expect(a?.runId).toBe("1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed");
+    expect(b).toBe(a);
+    expect(c).toBe(a);
+  });
+
+  it("a run started while the kept one is still being read is never written over by it", async () => {
+    await keep();
+    resetRecorder();
+    const reading = loadRun();
+    const started = await startRun(RAVI.id, "2c9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed", false, T1 + 120_000);
+    await reading;
+    expect(runNow()).toBe(started);
+    expect(await loadRun()).toBe(started);
+  });
+});
+
 describe("the live numbers on a long run (37o, the hunt's A11; round one's untested two)", () => {
   const wait = (ms: number) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
 

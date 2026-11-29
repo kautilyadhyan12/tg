@@ -108,6 +108,22 @@ describe("the worst thing: a treadmill's distance typed ten times too big, taken
     expect(treadmillTaken(atRecord, movingS)).toBe(true);
     expect(treadmillTaken(atRecord + 2, movingS)).toBe(false);
   });
+
+  it("past the marathon the ultra records hold: 500 km typed for a day is not taken, the 24-hour record is (security L4)", () => {
+    // The security pass saved 500 km in 24 hours and 33,144 kcal: the ceiling stayed at the marathon's pace for ever.
+    expect(treadmillTaken(500_000, 86_400)).toBe(false);
+    expect(treadmillTaken(300_000, 86_400)).toBe(true);
+    expect(treadmillTaken(319_614, 86_400)).toBe(true);
+    expect(treadmillTaken(320_000, 86_400)).toBe(false);
+    // 100 km in six hours is faster than the 100 km record (6:05:35); in 6:06, it is not.
+    expect(treadmillTaken(100_000, 6 * 3600)).toBe(false);
+    expect(treadmillTaken(100_000, 21_960)).toBe(true);
+    // Never stricter than the records themselves: each is taken at its own time.
+    expect(recordSpeed(21_935) * 21_935).toBeCloseTo(100_000, 0);
+    expect(recordSpeed(86_400) * 86_400).toBeCloseTo(319_614, 0);
+    // And it only falls: the longer, the slower.
+    for (let s = 7000; s < 86_400; s += 500) expect(recordSpeed(s + 500)).toBeLessThan(recordSpeed(s));
+  });
 });
 
 describe("a step's length, against what was measured on people", () => {
