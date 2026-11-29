@@ -270,6 +270,8 @@ export default function ReferralPanel({ org, readOnly }) {
   const locked = readOnly || saving;
   return (
     <SettingsCard title="Refer a friend" sub={typeof summary === 'string' ? summary : null}>
+      {/* Above the box, and before it loads, as its neighbours say it. */}
+      {readOnly ? <p className="c-s14 c-t2 c-setmsg-intro">{readOnlyNote(org.orgType)}</p> : null}
       {loadError !== null ? (
         <div className="c-stack" style={{ paddingBottom: 16 }}>
           <ConsoleFailed message={loadError} onRetry={retry} newLook />
@@ -280,7 +282,6 @@ export default function ReferralPanel({ org, readOnly }) {
         </div>
       ) : (
         <form onSubmit={save} className="c-stack" style={{ gap: 0 }}>
-          {readOnly ? <p className="c-s14 c-t2 c-setmsg-intro">{readOnlyNote(org.orgType)}</p> : null}
           <p className="c-s14 c-t2 c-setmsg-intro">
             Your members share their own invite link from the app. A friend who opens it can send you their details, and they arrive on Leads marked with who invited them. Choose a
             thank-you gift for the member, a welcome gift for the friend, or both.

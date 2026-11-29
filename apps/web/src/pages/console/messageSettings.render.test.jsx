@@ -13,6 +13,7 @@ vi.mock('../../api/orgsApi', () => ({
 }));
 
 const MessageSettingsPanel = (await import('../../components/console/MessageSettingsPanel')).default;
+const { SettingsSectionContext } = await import('../../components/console/settingsSectionState');
 const view = await import('./messageSettingsView');
 
 const ORG = { id: 'g1', slug: 'iron-house', name: 'Iron House', orgType: 'gym', staffRole: 'owner', privileges: ['org.manage', 'attendance.read', 'memberships.manage'] };
@@ -65,16 +66,37 @@ describe('Automatic messages', () => {
     KINDS.forEach((kind, i) => {
       const on = !offs.has(kind);
       expect(theSwitch(NAMES[i]).getAttribute('aria-checked')).toBe(String(on));
+      // What it looks like: lit when on, and only then.
+      expect(theSwitch(NAMES[i]).className.split(' ').includes('c-switch-on')).toBe(on);
       expect(within(box(NAMES[i])).getByText(on ? 'On' : 'Off')).toBeTruthy();
     });
     fireEvent.click(theSwitch('Welcome'));
     expect(within(box('Welcome')).getByText('Off')).toBeTruthy();
+    expect(theSwitch('Welcome').className.split(' ').includes('c-switch-on')).toBe(false);
     expect(updateMessageSettings).not.toHaveBeenCalled();
     fireEvent.click(save());
     await screen.findByText('Saved. It holds from the next message sent.');
     expect(updateMessageSettings).toHaveBeenCalledTimes(1);
     expect(updateMessageSettings.mock.calls[0][1].messages).toEqual(KINDS.map((kind) => ({ kind, on: kind !== 'welcome' && !offs.has(kind), ownLine: null })));
     expect(screen.getByText('6 of 10 on')).toBeTruthy();
+  });
+
+  it('inside Settings, a button to another page is a plain link: Settings asks Leave this page? in the middle, once', async () => {
+    getMessageSettings.mockResolvedValue({ data: START });
+    const report = vi.fn();
+    render(
+      <MemoryRouter>
+        <SettingsSectionContext.Provider value={{ id: 'messages', report, shown: true }}>
+          <MessageSettingsPanel org={ORG} readOnly={false} />
+        </SettingsSectionContext.Provider>
+      </MemoryRouter>,
+    );
+    await screen.findByText('9 of 10 on');
+    fireEvent.click(theSwitch('Welcome'));
+    expect(within(box('Payment overdue')).getByRole('link', { name: 'Open Billing rules' }).getAttribute('href')).toBe('/console/iron-house/memberships');
+    expect(screen.queryByRole('button', { name: 'Open Billing rules' })).toBeNull();
+    // The side list is told the section holds a change not saved, which is what Settings asks on.
+    expect(report).toHaveBeenLastCalledWith('messages', 'main', { line: '9 of 10 on', attention: false, unsaved: true });
   });
 
   it('shows each message with its switch, when it is sent and the words a member will read, in the gym\'s name', async () => {
@@ -114,6 +136,8 @@ describe('Automatic messages', () => {
     expect(document.body.textContent).not.toContain('Maya');
     // The gym's numbers as kept.
     expect(within(box('Visit milestone')).getAllByRole('checkbox').map((c) => c.checked)).toEqual([false, false, true, true, false, false, false]);
+    // The box is hidden: the chip lit is the only thing that shows a number is ticked.
+    expect(within(box('Visit milestone')).getAllByRole('checkbox').map((c) => c.closest('label').className.split(' ').includes('c-chip-on'))).toEqual([false, false, true, true, false, false, false]);
     expect(within(box('We miss you')).getByLabelText('Days without a check-in').value).toBe('10');
     expect(save().disabled).toBe(true);
     expect(screen.queryByText(/This one counts check-ins/)).toBeNull();
@@ -312,7 +336,7 @@ describe('the class reminder', () => {
     expect([...pick.options].map((o) => o.textContent)).toEqual(['1 hour', '2 hours', '3 hours', '12 hours', '24 hours']);
     expect(screen.queryByTestId('missing-class_reminder')).toBeNull();
     // Nothing is sent before Save.
-    // Save is at the end of nine rows: it stays in view only once something changed.
+    // Save stays at the foot of the window; "You have changes…" appears only once something changed.
     expect(screen.getByTestId('message-settings-save').className).toContain('c-box-foot');
     expect(screen.queryByText("You have changes that aren't saved.")).toBeNull();
     // What a late booking gets follows the hours picked, as the sender's rule has it.

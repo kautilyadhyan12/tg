@@ -14,6 +14,7 @@ vi.mock('../../api/orgsApi', () => ({
 }));
 
 const ReferralPanel = (await import('../../components/console/ReferralPanel')).default;
+const { SettingsSectionContext } = await import('../../components/console/settingsSectionState');
 
 const ORG = { id: 'g1', slug: 'iron-house', name: 'Iron House', orgType: 'gym', staffRole: 'owner', privileges: ['org.manage', 'memberships.manage'] };
 const OFF = { on: false, member: null, friend: null, currency: 'INR', memberLines: [], version: 'v1' };
@@ -54,6 +55,7 @@ describe('Refer a friend', () => {
     await screen.findByRole('group', { name: MEMBER });
     const theSwitch = screen.getByRole('switch', { name: 'Turn on Refer a friend' });
     expect(theSwitch.getAttribute('aria-checked')).toBe('true');
+    expect(theSwitch.className.split(' ').includes('c-switch-on')).toBe(true);
     expect(box(MEMBER).getByLabelText(`${MEMBER}: what they get`).value).toBe('percent');
     expect(box(MEMBER).getByLabelText(`${MEMBER}: percentage`).value).toBe('10');
     expect(box(FRIEND).getByLabelText(`${FRIEND}: what they get`).value).toBe('amount');
@@ -61,6 +63,7 @@ describe('Refer a friend', () => {
     expect(save().disabled).toBe(true);
     fireEvent.click(theSwitch);
     expect(theSwitch.getAttribute('aria-checked')).toBe('false');
+    expect(theSwitch.className.split(' ').includes('c-switch-on')).toBe(false);
     saveReferralSettings.mockResolvedValue({ data: { settings: { ...ON, on: false } } });
     fireEvent.click(save());
     await screen.findByText('Saved. Refer a friend is off.');
@@ -232,5 +235,22 @@ describe('Refer a friend', () => {
     fireEvent.click(save());
     await screen.findByText(REFERRAL_WORDS.too_many);
     expect(screen.queryByText(/^Saved\./)).toBeNull();
+  });
+
+  it('inside Settings, View it in Discounts is a plain link: Settings asks Leave this page? in the middle, once', async () => {
+    getReferralSettings.mockResolvedValue({ data: { settings: { ...OFF, on: true, member: MEMBER_SAVED, friend: FRIEND_SAVED } } });
+    const report = vi.fn();
+    render(
+      <MemoryRouter>
+        <SettingsSectionContext.Provider value={{ id: 'referrals', report, shown: true }}>
+          <ReferralPanel org={ORG} readOnly={false} />
+        </SettingsSectionContext.Provider>
+      </MemoryRouter>,
+    );
+    await screen.findByRole('group', { name: FRIEND });
+    fireEvent.click(screen.getByRole('switch', { name: 'Turn on Refer a friend' }));
+    expect(box(FRIEND).getByRole('link', { name: 'View it in Discounts' }).getAttribute('href')).toBe('/console/iron-house/memberships#discounts');
+    expect(screen.queryByRole('button', { name: 'View it in Discounts' })).toBeNull();
+    expect(report).toHaveBeenLastCalledWith('referrals', 'main', { line: 'On', attention: false, unsaved: true });
   });
 });
