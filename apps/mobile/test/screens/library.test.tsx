@@ -2208,3 +2208,131 @@ describe("heart rate and sounds in a workout (64a-vi)", () => {
     });
   });
 });
+
+describe("the plus on a card and Start on an exercise's page (63e)", () => {
+  const mineFile = () => new File(Paths.document, `my-workout-${RAVI.id}.json`);
+  /** My Workout as the phone keeps it. */
+  const keptWorkout = (items: unknown[]) => {
+    const file = mineFile();
+    if (file.exists) file.delete();
+    file.create();
+    file.write(JSON.stringify({ v: 2, name: "Legs", items }));
+  };
+  const keptIds = async () => (JSON.parse(await mineFile().text()) as { items: { id: string }[] }).items.map((i) => i.id);
+  /** The workout going on, as the phone keeps it. */
+  const runNow = async () => JSON.parse(await new File(Paths.document, `workout-now-${RAVI.id}.json`).text()) as { workoutId: string; name: string; exercises: { exercise: string; sets: { target: number }[] }[] };
+  /** Squat, two sets of 5 at 40 kg; Plank, one of 45 s: the person's own numbers, never the Library's. */
+  const SQUAT = { id: "squat", plan: { measuredIn: "reps", sets: [{ target: 5, weightGrams: 40_000, restSeconds: 90 }, { target: 5, weightGrams: 40_000, restSeconds: 90 }] } };
+  const PLANK = { id: "plank", plan: { measuredIn: "time", sets: [{ target: 45, weightGrams: null, restSeconds: null }] } };
+  type Save = { body: { workoutId: string; name: string; sets: { exercise: string; done: number }[] } };
+  function withSaves() {
+    const library = libraryServer();
+    const saves: Save[] = [];
+    const ask: Ask = async (url, init) => {
+      if (new URL(url).pathname !== "/v1/workouts" || init.method !== "POST") return library.ask(url, init);
+      const body = JSON.parse(init.body ?? "{}") as Save["body"];
+      saves.push({ body });
+      return { ok: true, status: 201, json: () => Promise.resolve({ workoutId: body.workoutId, status: "created" }) };
+    };
+    return { ask, saves };
+  }
+
+  it("the worst thing: Start never changes My Workout, and never starts a second workout over the one going on", async () => {
+    keptWorkout([SQUAT, PLANK]);
+    const before = await mineFile().text();
+    await openLibrary(libraryServer().ask);
+    await openExercise(/^Barbell Curl,/);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start Barbell Curl now" }));
+    expect(await screen.findByText("Exercise 1 of 1 · Set 1 of 3")).toBeTruthy();
+    const started = await runNow();
+    expect(started.name).toBe("Barbell Curl");
+    expect(started.exercises.map((e) => [e.exercise, e.sets.map((s) => s.target)])).toEqual([["barbell_curl", [10, 10, 10]]]);
+    // My Workout as it was: its name, its exercises and their own sets, on the phone and on the tab.
+    expect(await mineFile().text()).toBe(before);
+    expect(screen.getByRole("button", { name: "My Workout, 2" })).toBeTruthy();
+    // Put away: the page opens the workout going on, and has no Start.
+    await fireEvent.press(screen.getByRole("button", { name: "Put workout away" }));
+    expect(await screen.findByRole("button", { name: "Open the workout in progress" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Start Barbell Curl now" })).toBeNull();
+    // Another exercise's page says the same.
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    await openExercise(/^Plank,/);
+    expect(await screen.findByRole("button", { name: "Open the workout in progress" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Start Plank now" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Open the workout in progress" }));
+    expect(await screen.findByText("Exercise 1 of 1 · Set 1 of 3")).toBeTruthy();
+    expect((await runNow()).workoutId).toBe(started.workoutId);
+    expect(await mineFile().text()).toBe(before);
+  });
+
+  it("Start does the exercise alone, saved as any workout under its name; Done goes back to its page", async () => {
+    const server = withSaves();
+    await openLibrary(server.ask);
+    await openExercise(/^Barbell Curl,/);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start Barbell Curl now" }));
+    for (const set of [1, 2, 3]) {
+      expect(await screen.findByText(`Exercise 1 of 1 · Set ${String(set)} of 3`)).toBeTruthy();
+      await fireEvent.press(screen.getByRole("button", { name: "Set done · 10 reps" }));
+      if (set < 3) await fireEvent.press(await screen.findByRole("button", { name: "Skip rest" }));
+    }
+    expect(await screen.findByText("Workout complete")).toBeTruthy();
+    expect(await screen.findByText("Saved to your account")).toBeTruthy();
+    expect(server.saves).toHaveLength(1);
+    expect(server.saves[0]?.body.name).toBe("Barbell Curl");
+    expect(server.saves[0]?.body.sets.map((s) => [s.exercise, s.done])).toEqual([["barbell_curl", 10], ["barbell_curl", 10], ["barbell_curl", 10]]);
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    // Back where it was started, My Workout still empty.
+    expect(await screen.findByRole("button", { name: "Start Barbell Curl now" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add to workout" })).toBeTruthy();
+    expect(mineFile().exists ? await keptIds() : []).toEqual([]);
+  });
+
+  it("the plus adds the exercise in one press and shows a tick; the tick takes it out; the card and its page agree", async () => {
+    await openLibrary(libraryServer().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Add Squat to My Workout" }));
+    expect(await screen.findByRole("button", { name: "Remove Squat from My Workout" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "My Workout, 1" })).toBeTruthy();
+    // The plus opens no page.
+    expect(screen.queryByRole("button", { name: "Added to workout. Press to take it out" })).toBeNull();
+    await waitFor(async () => {
+      expect(await keptIds()).toEqual(["squat"]);
+    });
+    // The card itself still opens the page, which says the same, and taking it out there shows the plus again.
+    await openExercise(/^Squat,/);
+    await fireEvent.press(await screen.findByRole("button", { name: "Added to workout. Press to take it out" }));
+    expect(screen.getByRole("button", { name: "Add Squat to My Workout" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Add to workout" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    // The tick takes it out, and the count goes with it.
+    await fireEvent.press(await screen.findByRole("button", { name: "Remove Squat from My Workout" }));
+    expect(await screen.findByRole("button", { name: "Add Squat to My Workout" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^My Workout, / })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Add Plank to My Workout" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Add Barbell Curl to My Workout" }));
+    expect(screen.getByRole("button", { name: "My Workout, 2" })).toBeTruthy();
+    await waitFor(async () => {
+      expect(await keptIds()).toEqual(["plank", "barbell_curl"]);
+    });
+  });
+
+  it("a full My Workout: the plus and Add to workout say so, add nothing, and open My Workout", async () => {
+    const fifty = Array.from({ length: 50 }, (_, i) => ({ id: `exercise_${String(i)}`, plan: null }));
+    keptWorkout(fifty);
+    await openLibrary(libraryServer().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Add Squat to My Workout" }));
+    expect(await screen.findByText("My Workout is full")).toBeTruthy();
+    expect(screen.getByText("It holds 50 exercises. Remove one to add another.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add Squat to My Workout" })).toBeTruthy();
+    expect(await keptIds()).toEqual(fifty.map((i) => i.id));
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByText("My Workout is full")).toBeNull();
+    // The page's Add to workout says the same, and its button opens My Workout.
+    await openExercise(/^Barbell Curl,/);
+    await fireEvent.press(await screen.findByRole("button", { name: "Add to workout" }));
+    expect(await screen.findByText("My Workout is full")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Open My Workout" }));
+    expect(await screen.findByRole("button", { name: "Start workout" })).toBeTruthy();
+    expect(screen.queryByText("My Workout is full")).toBeNull();
+    expect(await keptIds()).toEqual(fifty.map((i) => i.id));
+  });
+});

@@ -1,5 +1,5 @@
 import { useIsFocused } from "@react-navigation/native";
-import { RUN_SETS_MOST, WORKOUT_SAVE_LIMITS, type PhoneLibraryEntry, type RunExercise } from "@app/shared";
+import { WORKOUT_SAVE_LIMITS, type PhoneLibraryEntry, type RunExercise } from "@app/shared";
 import { useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { cameraHere } from "../../camera/cameraExercises";
@@ -18,8 +18,8 @@ import { EMPTY, NAME_MOST, type Item } from "../../library/myWorkout";
 import { ExerciseThumb } from "./ExerciseImage";
 import type { Units } from "../../library/records";
 import type { LibraryFile } from "../../library/store";
-import { estimate, planLine, planOf, summaryLine } from "../../library/workoutSetup";
-import { clock } from "../workout/words";
+import { estimate, planLine, planOf, runExerciseOf, summaryLine } from "../../library/workoutSetup";
+import { clock, KEEPING_LAST } from "../workout/words";
 import { useWorkoutLayer, WorkoutClock } from "../workout/WorkoutLayer";
 import { ProgressPage } from "../progress/ProgressPage";
 import { savedState, toPlanned } from "../../library/savedWorkouts";
@@ -65,10 +65,8 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
   const toDo: RunExercise[] = items.flatMap((item) => {
     const entry = liveOf(item.id);
     const plan = planOf(item, entry);
-    if (entry === null || plan === null) return [];
     // The camera counts it on this phone (64b-ii): the workout asks, as it starts, how it is counted.
-    const camera = cameraHere(PoseCameraView !== null, entry.id, plan.measuredIn) !== null;
-    return [{ exercise: entry.id, name: entry.text.en.name, kind: entry.kind, measuredIn: plan.measuredIn, barbell: entry.equipment.includes("barbell"), sets: plan.sets.slice(0, RUN_SETS_MOST), ...(camera ? { camera: true as const } : {}) }];
+    return entry === null || plan === null ? [] : [runExerciseOf(entry, plan, (id, measuredIn) => cameraHere(PoseCameraView !== null, id, measuredIn) !== null)];
   });
   const setCount = toDo.reduce((n, e) => n + e.sets.length, 0);
   // As a saved workout holds it (64a-iv), and whether My Workout is one of the person's saved workouts.
@@ -194,7 +192,7 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
           <View style={styles.start}>
             {going === null && busy ? (
               <Txt kind="small" colour="text" style={styles.centre}>
-                Your last workout is still being kept on this phone. Try again in a moment.
+                {KEEPING_LAST}
               </Txt>
             ) : null}
             {going === null && setCount > RUN_SETS_LIMIT ? (

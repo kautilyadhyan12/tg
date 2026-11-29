@@ -11,8 +11,11 @@ import { WholePictureTop } from "../../look/WholePictureTop";
 import { Sheet } from "../../look/Sheet";
 import { fonts, Txt } from "../../look/Txt";
 import { DEEP_UNDER, litMuscles, sideFor, type Sex, type Side } from "../../library/figure";
+import { cameraHere } from "../../camera/cameraExercises";
 import { PoseCameraView } from "../../camera/poseCameraNative";
 import { countedBy } from "../../library/filters";
+import { addPress } from "../../library/myWorkout";
+import { oneExercise } from "../../library/workoutSetup";
 import { exercisePicture } from "../../library/pictures";
 import { weightWords, type Units } from "../../library/records";
 import {
@@ -36,7 +39,10 @@ import { Flames, KitMark, Plates } from "./Marks";
 import { MuscleFigure, MuscleLeader } from "./MuscleFigure";
 import { Records } from "./Records";
 import { ProgressPage } from "../progress/ProgressPage";
-import { useMyWorkout } from "./useLibrary";
+import { KEEPING_LAST } from "../workout/words";
+import { useWorkoutLayer } from "../workout/WorkoutLayer";
+import { MyWorkoutFull } from "./MyWorkoutFull";
+import { useMyWorkout, type MyWorkoutHook } from "./useLibrary";
 
 type Tab = "muscles" | "howto" | "mistakes";
 const TABS = [
@@ -47,7 +53,8 @@ const TABS = [
 
 /** An exercise's page, opened over the Library (63a, as drawn): its picture, one strip of facts, its cautions
  *  always in sight under it, calories a minute for the person and their records (63c), then Muscles, How to and
- *  Mistakes; Add to workout held at the foot. `weightKg` is undefined until the server has said it. */
+ *  Mistakes; Add to workout held at the foot, and Start beside it (63e). `weightKg` is undefined until the server has said
+ *  it. */
 export function ExercisePage({
   entry,
   sex,
@@ -71,6 +78,8 @@ export function ExercisePage({
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [weighing, setWeighing] = useState(false);
   const mine = useMyWorkout();
+  const layer = useWorkoutLayer();
+  const [full, setFull] = useState(false);
   const en = entry.text.en;
   const countedWay = countedBy(entry, PoseCameraView !== null);
   const counted = COUNTED_WORDS[countedWay];
@@ -136,7 +145,24 @@ export function ExercisePage({
       />
     );
   return (
-    <CoverPage open title={en.name} onClose={onClose} hero={hero} foot={mine === null ? undefined : <AddToWorkout id={entry.id} mine={mine} onOpenMine={onOpenMine} />}>
+    <CoverPage
+      open
+      title={en.name}
+      onClose={onClose}
+      hero={hero}
+      foot={
+        mine === null && layer === null ? undefined : (
+          <Foot
+            entry={entry}
+            mine={mine}
+            onOpenMine={onOpenMine}
+            onFull={() => {
+              setFull(true);
+            }}
+          />
+        )
+      }
+    >
       {own === null ? null : (
         <View style={styles.under}>
           <Txt kind="eyebrow">{kindWord(entry.kind)}</Txt>
@@ -187,6 +213,13 @@ export function ExercisePage({
           ))}
         </View>
       </Sheet>
+      <MyWorkoutFull
+        open={full}
+        onClose={() => {
+          setFull(false);
+        }}
+        onOpenMine={onOpenMine}
+      />
       <ProgressPage
         open={weighing}
         first="body"
@@ -217,23 +250,63 @@ function KcalLine({ met, weightKg, units, onWeight }: { met: number; weightKg: n
   );
 }
 
-/** The page's one action: added once, pressed again it comes out; how many My Workout holds, and the way there. */
-function AddToWorkout({ id, mine, onOpenMine }: { id: string; mine: { list: readonly string[]; add: (id: string) => void; remove: (id: string) => void }; onOpenMine: () => void }) {
-  const added = mine.list.includes(id);
+/** The page's foot. Add to workout: added once, pressed again it comes out, a full My Workout says so (`onFull`); how
+ *  many My Workout holds, and the way there. Beside it Start (63e): this exercise alone, at once, on its starting numbers,
+ *  on the workout's own screen, My Workout untouched; while a workout goes on, Open workout opens that one instead, so a
+ *  second never starts over it. */
+function Foot({ entry, mine, onOpenMine, onFull }: { entry: PhoneLibraryEntry; mine: MyWorkoutHook | null; onOpenMine: () => void; onFull: () => void }) {
+  const layer = useWorkoutLayer();
+  // Start pressed while the last workout is still being kept on the phone, as My Workout's Start workout says it.
+  const [busy, setBusy] = useState(false);
+  const id = entry.id;
+  const added = mine?.list.includes(id) ?? false;
+  const going = layer?.run ?? null;
+  const one = layer === null ? null : oneExercise(entry, (x, measuredIn) => cameraHere(PoseCameraView !== null, x, measuredIn) !== null);
   return (
     <View style={styles.foot}>
-      <Button
-        label={added ? "Added to workout" : "Add to workout"}
-        icon={added ? "check" : "plus"}
-        kind={added ? "soft" : "main"}
-        wide
-        say={added ? "Added to workout. Press to take it out" : "Add to workout"}
-        onPress={() => {
-          if (added) mine.remove(id);
-          else mine.add(id);
-        }}
-      />
-      {added ? (
+      {going === null && busy ? (
+        <Txt kind="small" colour="text" style={styles.centre}>
+          {KEEPING_LAST}
+        </Txt>
+      ) : null}
+      <View style={styles.footRow}>
+        {mine === null ? null : (
+          <Button
+            label={added ? "Added to workout" : "Add to workout"}
+            icon={added ? "check" : "plus"}
+            kind={added ? "soft" : "main"}
+            say={added ? "Added to workout. Press to take it out" : "Add to workout"}
+            style={styles.footAdd}
+            onPress={() => {
+              const does = addPress(mine.list, id);
+              if (does === "remove") mine.remove(id);
+              else if (does === "add") mine.add(id);
+              else onFull();
+            }}
+          />
+        )}
+        {one === null ? null : going === null ? (
+          <Button
+            label="Start"
+            kind="plain"
+            icon="play"
+            say={`Start ${entry.text.en.name} now`}
+            onPress={() => {
+              setBusy(layer?.start(one.name, one.exercises) === "busy");
+            }}
+          />
+        ) : (
+          <Button
+            label="Open workout"
+            kind="plain"
+            say="Open the workout in progress"
+            onPress={() => {
+              layer?.open();
+            }}
+          />
+        )}
+      </View>
+      {added && mine !== null ? (
         <View style={styles.footLine}>
           <Txt kind="small">{`${String(mine.list.length)} in My Workout`}</Txt>
           <Button label="Open" kind="link" small say="Open My Workout" onPress={onOpenMine} />
@@ -424,6 +497,9 @@ const styles = StyleSheet.create({
   kcal: { flexDirection: "row", alignItems: "center", gap: 10 },
   kcalMark: { width: 34, height: 34, borderRadius: 12, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colours.orangeLine, backgroundColor: colours.orangeFill },
   foot: { gap: 6 },
+  // One line where both fit; at the largest text on a small phone Start goes under Add to workout, in the middle.
+  footRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 10 },
+  footAdd: { flexGrow: 1 },
   footLine: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   tagRow: { alignItems: "flex-end" },
   tag: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 30, paddingHorizontal: 12, borderRadius: sizes.round, borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.overPicture },

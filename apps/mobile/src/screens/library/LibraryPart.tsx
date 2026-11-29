@@ -14,6 +14,7 @@ import type { Lit, Sex } from "../../library/figure";
 import { PoseCameraView } from "../../camera/poseCameraNative";
 import { applyFilters, drawnMuscle, FILTER_GROUPS, NO_FILTERS, pickedCount, pickedShapes, toggle, type Filters } from "../../library/filters";
 import { searchExercises } from "../../library/search";
+import { addPress } from "../../library/myWorkout";
 import { offered, type LibraryFile } from "../../library/store";
 import { kindWord } from "../../library/words";
 import { ExerciseCard } from "./ExerciseCard";
@@ -21,15 +22,16 @@ import { ExercisePage } from "./ExercisePage";
 import { choiceWord, FiltersPage, Tag } from "./Filters";
 import { FindByMuscle } from "./FindByMuscle";
 import { MuscleFigure } from "./MuscleFigure";
+import { MyWorkoutFull } from "./MyWorkoutFull";
 import type { Units } from "../../library/records";
-import { useLibrary, useSetupFacts } from "./useLibrary";
+import { useLibrary, useMyWorkout, useSetupFacts, type MyWorkoutHook } from "./useLibrary";
 
 const NOTHING_LIT: ReadonlyMap<string, Lit> = new Map<string, Lit>();
 
 /** Workout → Exercises (ROADMAP Stage 5 63a, spec Part 2 §13.6): the Exercise Library kept on the phone,
  *  searched there, narrowed by Filters or Find by muscle (63b) or a kind, each exercise's page opened over the tab
  *  (or over the body). The kind chips and Filters' Kind are one choice. `parts`: Exercises · My Workout · Running,
- *  under the picture. */
+ *  under the picture. Each card's plus adds its exercise to My Workout (63e). */
 export function LibraryPart({ parts, units, onOpenMine, file }: { parts: ReactNode; units: Units; onOpenMine: () => void; file?: LibraryFile }) {
   const { state, again } = useLibrary(file);
   const facts = useSetupFacts();
@@ -39,6 +41,8 @@ export function LibraryPart({ parts, units, onOpenMine, file }: { parts: ReactNo
   const [filtering, setFiltering] = useState(false);
   const [finding, setFinding] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const mine = useMyWorkout();
+  const [full, setFull] = useState(false);
 
   const library = state.kind === "ready" ? state.library : null;
   const live = useMemo(() => (library === null ? [] : offered(library)), [library]);
@@ -167,7 +171,7 @@ export function LibraryPart({ parts, units, onOpenMine, file }: { parts: ReactNo
               <Txt kind="small" colour="textFaint">
                 {`${String(shown.length)} ${shown.length === 1 ? "exercise" : "exercises"}${searching ? "" : " · A to Z"}`}
               </Txt>
-              <Grid entries={shown} sex={sex} onOpen={setOpen} />
+              <Grid entries={shown} sex={sex} mine={mine} onOpen={setOpen} onFull={() => { setFull(true); }} />
             </>
           )}
         </>
@@ -202,6 +206,13 @@ export function LibraryPart({ parts, units, onOpenMine, file }: { parts: ReactNo
           }}
         />
       )}
+      <MyWorkoutFull
+        open={full}
+        onClose={() => {
+          setFull(false);
+        }}
+        onOpenMine={onOpenMine}
+      />
       {opened === null || library === null ? null : (
         <ExercisePage
           entry={opened}
@@ -239,8 +250,28 @@ function MuscleCard({ sex, library, onOpen }: { sex: Sex; library: readonly Phon
   );
 }
 
-/** Two cards a row; an odd last one keeps its half. */
-function Grid({ entries, sex, onOpen }: { entries: readonly PhoneLibraryEntry[]; sex: Sex | null; onOpen: (id: string) => void }) {
+/** Two cards a row; an odd last one keeps its half. Each card's plus adds it to My Workout, or takes it out; a full My
+ *  Workout takes no more and says so (`onFull`). */
+function Grid({
+  entries,
+  sex,
+  mine,
+  onOpen,
+  onFull,
+}: {
+  entries: readonly PhoneLibraryEntry[];
+  sex: Sex | null;
+  mine: MyWorkoutHook | null;
+  onOpen: (id: string) => void;
+  onFull: () => void;
+}) {
+  const plus = (id: string) => {
+    if (mine === null) return;
+    const does = addPress(mine.list, id);
+    if (does === "remove") mine.remove(id);
+    else if (does === "add") mine.add(id);
+    else onFull();
+  };
   const rows: PhoneLibraryEntry[][] = [];
   for (let i = 0; i < entries.length; i += 2) rows.push(entries.slice(i, i + 2));
   return (
@@ -248,7 +279,22 @@ function Grid({ entries, sex, onOpen }: { entries: readonly PhoneLibraryEntry[];
       {rows.map((row) => (
         <View key={row.map((e) => e.id).join("+")} style={styles.row}>
           {row.map((e) => (
-            <ExerciseCard key={e.id} entry={e} sex={sex} onOpen={() => { onOpen(e.id); }} />
+            <ExerciseCard
+              key={e.id}
+              entry={e}
+              sex={sex}
+              onOpen={() => {
+                onOpen(e.id);
+              }}
+              {...(mine === null
+                ? {}
+                : {
+                    added: mine.list.includes(e.id),
+                    onAdd: () => {
+                      plus(e.id);
+                    },
+                  })}
+            />
           ))}
           {row.length === 1 ? <View style={styles.gap} /> : null}
         </View>
