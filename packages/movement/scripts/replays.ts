@@ -36,6 +36,7 @@ import { join } from "node:path";
 import type { Down, MovementFrame, SeenPerson } from "@app/shared";
 import { LIMITS, MAIN_JOINTS, bodySize } from "../src/index.js";
 import { decodeBodyPoints } from "./bodyPoints.js";
+import { median } from "./middle.js";
 import { countedTimes, proofVideos, readMovement } from "./movementCheck.js";
 import { FLOOR_PERSON, MOVEMENT_VIDEOS, labelOf, type MovementVideo } from "./movementVideos.js";
 
@@ -171,14 +172,17 @@ export function tilted(degrees: number) {
   };
 }
 
-/** About `rate` pictures a second: the picture nearest each step. */
+/** About `rate` pictures a second: the picture nearest each step. A picture up to half the video's own gap before a step
+ *  is taken for it: times kept to 0.1 ms put every second picture of a 30-a-second video 0.03 ms short of its step, and
+ *  "15 a second" ran 67, 100 and 33 ms apart (the engine's bug hunt, 2026-11-29, C6). */
 export function everyNth(rate: number) {
   return (frames: Frames): MovementFrame[] => {
     const step = 1000 / rate;
+    const half = median(frames.slice(1).map((f, k) => f.t - (frames[k]?.t ?? f.t))) / 2;
     const out: MovementFrame[] = [];
     let next = frames[0]?.t ?? 0;
     for (const f of frames) {
-      if (f.t + 1e-6 >= next) {
+      if (f.t + half >= next) {
         out.push(f);
         next += step;
       }
