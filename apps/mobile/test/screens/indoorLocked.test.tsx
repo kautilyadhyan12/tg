@@ -51,7 +51,7 @@ const location = jest.requireMock<{ state: Record<string, unknown> }>("expo-loca
 const ME = "5f0c8a52-6f0e-4d59-9a3c-1f2e3d4c5b6b";
 const OTHER = "0b7a6c1e-2d3f-4a5b-8c9d-0e1f2a3b4c5d";
 const RUN_ID = "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed";
-const FILES = ["run-now.json", "run-now-0.json", "run-now-heart-0.json", "run-now-motion-0.json", "run-now-steps-0.json", "run-now-steps-1.json", "run-settings.json"];
+const FILES = ["run-now.json", "run-now.next.json", "run-now-0.json", "run-now-heart-0.json", "run-now-motion-0.json", "run-now-steps-0.json", "run-now-steps-1.json", "run-settings.json"];
 const BASIS = { heightCm: 175, factor: 1 };
 /** A fixed morning, so a test's clock is its own (`Date.now` is set to it where a beat reads the time). */
 const T0 = Date.UTC(2026, 10, 28, 7, 0, 0);

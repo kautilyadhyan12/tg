@@ -285,9 +285,14 @@ function stopByPlace(state: AutoPauseState, fix: Fix): Step {
 /** Paused, a phone that feels still: only moving steadily away from the stop by `travelMetres` starts the clock
  *  (the wander of a standing phone reaches goMetres; a jump of the signal, or a drift that stops, is no pram).
  *  From the last point near the stop, which is the pause's own start for a phone that went straight on; it is
- *  on wheels from then. */
-function goByTravel(state: AutoPauseState, fix: Fix): Step {
-  const base: AutoPauseState = { ...state, leaveRun: null };
+ *  on wheels from then. Also, with `feltStill` false, a point sure to between WORST_ACCURACY_M and
+ *  GPS_WORST_ACCURACY_M whose feel is not known (the second running hunt, A3): judged by the same travel, so a walk
+ *  under a weak signal starts the clock, but it is never on wheels for it, and the points that felt moving are
+ *  left as they were. A point judged here ends the row of far points `goByPlace` counts (A2): three far points
+ *  minutes apart, with still seconds between them, are no walk. */
+function goByTravel(state: AutoPauseState, fix: Fix, feltStill: boolean): Step {
+  const leaveRun = feltStill || stale(state.leaveRun, fix.at) ? null : state.leaveRun;
+  const base: AutoPauseState = { ...state, leaveRun, goCount: 0, farAt: null };
   if (!usable(fix)) return { state: base, change: null };
   const anchor = state.anchor ?? { ...fix, speed: null };
   const m = metresApart(anchor, fix);
@@ -304,7 +309,7 @@ function goByTravel(state: AutoPauseState, fix: Fix): Step {
   // From the last point near the stop. Under a weak signal that is seldom met, so a pram that stood first may be
   // dated back into its standing (as before 37j); dating it from its rise instead lost a pushed pram's metres
   // when its own wander restarted the rise (the second re-check: up to 72 m), which is the worse fault.
-  if (judged && m - rise.fromM >= travelMetres(fix)) return resumedAt(state, fix, stillNearAt ?? state.pausedAt ?? fix.at, true);
+  if (judged && m - rise.fromM >= travelMetres(fix)) return resumedAt(state, fix, stillNearAt ?? state.pausedAt ?? fix.at, feltStill || state.wheels);
   // As near the stop as the phone's wander, the point is one more of the person standing there.
   const n = state.anchor === null ? 0 : state.anchorN;
   const near = state.anchor === null || m <= Math.max(STILL_M, (fix.accuracyM ?? 0) / 2);
@@ -361,14 +366,15 @@ function goByFeel(state: AutoPauseState, fix: Fix): Step {
 
 export function nextAutoPause(state: AutoPauseState, fix: Fix): Step {
   const feel = state.wheels ? null : (fix.feel ?? null);
-  // Not known and not sure: nothing to judge, as before the motion.
-  if (feel === null && !sure(fix)) return { state, change: null };
+  // Not known and not sure: nothing to judge while running, as before the motion. Paused, a point with a usable place
+  // is judged by its travel (A3): otherwise nothing could start the clock for a walk under a weak signal.
+  if (feel === null && !sure(fix)) return state.paused && usable(fix) ? goByTravel(state, fix, false) : { state, change: null };
   if (!state.paused) {
     const byFeel = stopByFeel(state, fix, feel);
     if (byFeel.change !== null) return byFeel;
     return sure(fix) ? stopByPlace(byFeel.state, fix) : byFeel;
   }
-  if (feel === "still") return goByTravel(state, fix);
+  if (feel === "still") return goByTravel(state, fix, true);
   const byPlace = goByPlace(state, fix);
   if (byPlace.change !== null) return byPlace;
   if (feel === null) return { state: stale(byPlace.state.leaveRun, fix.at) ? { ...byPlace.state, leaveRun: null } : byPlace.state, change: null };

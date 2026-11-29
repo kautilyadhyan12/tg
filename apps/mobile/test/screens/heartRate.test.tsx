@@ -51,7 +51,7 @@ const location = jest.requireMock<{ state: Record<string, unknown> }>("expo-loca
 beforeEach(async () => {
   jest.spyOn(AppState, "addEventListener").mockImplementation(() => ({ remove: () => undefined }));
   Object.assign(location, { services: true, granted: true, canAskAgain: true, accuracy: "fine", asked: 0, started: [], running: false, acceptsTurnOn: true });
-  for (const name of ["run-now.json", "run-now-0.json", "run-now-heart-0.json", "run-settings.json", "run-map.json", `heart-monitor-${RAVI.id}.json`]) phoneRunFiles.remove(name);
+  for (const name of ["run-now.json", "run-now.next.json", "run-now-0.json", "run-now-heart-0.json", "run-settings.json", "run-map.json", `heart-monitor-${RAVI.id}.json`]) phoneRunFiles.remove(name);
   strap.reset();
   resetHeart(heartNative);
   resetRecorder();

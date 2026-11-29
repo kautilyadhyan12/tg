@@ -41,7 +41,7 @@ function server(answers: RunPlanAnswers) {
 beforeEach(async () => {
   jest.spyOn(AppState, "addEventListener").mockImplementation(() => ({ remove: () => undefined }));
   Object.assign(location, { services: true, granted: true, canAskAgain: true, accuracy: "fine", asked: 0, started: [], running: false, acceptsTurnOn: true, refusesStart: false });
-  for (const name of ["run-now.json", "run-now-0.json", "run-now-1.json", "run-settings.json", "run-map.json"]) phoneRunFiles.remove(name);
+  for (const name of ["run-now.json", "run-now.next.json", "run-now-0.json", "run-now-1.json", "run-settings.json", "run-map.json"]) phoneRunFiles.remove(name);
   resetRecorder();
   Object.assign(voice, { said: [], quieted: 0, canSpeak: "ok", missing: false, ahead: [], warmed: 0, handed: [] });
   await Promise.resolve();
@@ -263,31 +263,50 @@ describe("the worst thing: a beginner told to keep running when the plan says wa
   it("stopped just as a run began: the Auto-pause starts before it, so the run begins again after the pause", async () => {
     await startRun(RAVI.id, "3a1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b", true, Date.now(), guideOf({ kind: "walk_run", week: 1, run: 1, parts: c25kParts(0) }, "Run 1 · 28½ min"));
     await feed(0, 297, 1.6);
-    // Still from 297 s: the clock begins the first run at 300 s, then the Auto-pause is dated 297 s.
+    // Still from 297 s, a point a second: the clock begins the first run at 300 s, then the Auto-pause is dated 297 s.
+    for (let t = 297; t < 312; t++) await feed(t, 1, 0);
+    const paused = runNow();
+    if (paused === null || paused.guide === null) throw new Error("no guided run");
+    expect(paused.phase).toBe("paused");
+    // The run begins again where the clock stopped, so once the person moves on it is never shorter than itself.
+    const stopped = movingMsOf(paused, paused.startedAt + 312_000);
+    expect(paused.guide.at.index).toBe(1);
+    expect(paused.guide.at.fromMs).toBe(stopped);
+    // Moving again: the whole minute is still to run.
+    let s = 312;
+    while (runNow()?.phase !== "running" && s < 360) {
+      await feed(s, 1, 1.6);
+      s += 1;
+    }
+    const run = runNow();
+    if (run === null || run.guide === null) throw new Error("no run going");
+    expect(run.guide.at.index).toBe(1);
+    expect(run.guide.at.fromMs).toBe(stopped);
+    expect(voice.said.slice(-2)).toEqual(["Run resumed.", expect.stringMatching(/^Now run\. (5\d seconds|1 minute) left\.$/)]);
+  });
+
+  it("stopped just as a run began, the points handed over late in one batch: the run still begins again after the pause (the second running hunt, C3)", async () => {
+    await startRun(RAVI.id, "3b1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b", true, Date.now(), guideOf({ kind: "walk_run", week: 1, run: 1, parts: c25kParts(0) }, "Run 1 · 28½ min"));
+    await feed(0, 297, 1.6);
+    // Still from 297 s, the next 30 s handed over at once (the screen off): the look that moved the guide to the run at
+    // 300 s never came while the person stood. Before, the run was timed from 300 s, and at 5:26 they heard
+    // "Now run. 34 seconds left."
     await feed(297, 30, 0);
-    expect(runNow()?.phase).toBe("paused");
-    expect(runNow()?.guide?.at.index).toBe(0);
-    // Moving again: the run is handed over to begin at 300 s of the run's own time, not before.
+    const paused = runNow();
+    if (paused === null || paused.guide === null) throw new Error("no guided run");
+    expect(paused.phase).toBe("paused");
+    const stopped = movingMsOf(paused, paused.startedAt + 327_000);
+    expect(paused.guide.at.index).toBe(1);
+    expect(paused.guide.at.fromMs).toBe(stopped);
     let s = 327;
     while (runNow()?.phase !== "running" && s < 360) {
       await feed(s, 1, 1.6);
       s += 1;
     }
     const run = runNow();
-    if (run === null) throw new Error("no run going");
-    const moving = movingMsOf(run, run.startedAt + (s - 1) * 1000);
-    // The run begins at 300 s of the run's own time: handed over to be said then, or, where the clock reaches
-    // it at the Resume itself (the Resume is dated back to the last step near where the person stood), begun
-    // there and said with Run resumed.
-    if (run.guide?.at.index === 0) {
-      const first = voice.ahead.find((l) => l.text === "Now run for 1 minute.");
-      if (first === undefined) throw new Error("the run was not handed over");
-      expect(Math.abs(moving + first.inMs - 300_000)).toBeLessThan(1500);
-    } else {
-      expect(run.guide?.at.index).toBe(1);
-      expect(Math.abs((run.guide?.at.fromMs ?? Infinity) - 300_000)).toBeLessThan(1500);
-      expect(voice.said.slice(-2)).toEqual(["Run resumed.", expect.stringMatching(/^Now run\. /)]);
-    }
+    if (run === null || run.guide === null) throw new Error("no run going");
+    expect(run.guide.at.fromMs).toBe(stopped);
+    expect(voice.said.slice(-2)).toEqual(["Run resumed.", expect.stringMatching(/^Now run\. (5\d seconds|1 minute) left\.$/)]);
   });
 
   it("the voice switched off mid-run: nothing is left to be said ahead", async () => {
@@ -356,10 +375,27 @@ describe("a runner's planned run", () => {
   it("a tempo run: the repeat said when its warm-up distance is reached, and the jog after it handed over by the clock", async () => {
     await startRun(RAVI.id, "8a1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b", false, Date.now(), guideOf({ kind: "steady", m: 6000, reps: { count: 2, m: 1000, restS: 60 } }, "Tempo run · 6 km"));
     expect(voice.said).toEqual(["Warm up with easy running for 1.5 kilometres."]);
-    await feed(0, 520, 3);
+    // A point a second as each distance is reached, so each line is said as it is reached.
+    await feed(0, 490, 3);
+    for (let s = 490; s < 520; s++) await feed(s, 1, 3);
     expect(voice.said).toContain("Repeat 1 of 2. Run 1 kilometre at tempo pace.");
-    await feed(520, 340, 3);
+    await feed(520, 300, 3);
+    for (let s = 820; s < 860; s++) await feed(s, 1, 3);
     expect(voice.said).toContain("Jog easy for 1 minute to recover.");
+    expect(voice.ahead.map((l) => l.text)).toEqual(["Repeat 2 of 2. Run 1 kilometre at tempo pace."]);
+  });
+
+  it("a distance reached in a batch handed over late: the line says what is left of the next step, never its whole length (the second running hunt, C4)", async () => {
+    await startRun(RAVI.id, "8b1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b", false, Date.now(), guideOf({ kind: "steady", m: 6000, reps: { count: 2, m: 1000, restS: 60 } }, "Tempo run · 6 km"));
+    // The warm-up's 1.5 km is reached near 500 s; the points come at 519 s, all at once.
+    await feed(0, 520, 3);
+    expect(voice.said).not.toContain("Repeat 1 of 2. Run 1 kilometre at tempo pace.");
+    expect(voice.said.at(-1)).toMatch(/^Tempo 1 of 2\. 9\d\d metres left\.$/);
+    // The tempo's 1 km reached near 833 s, the points at 859 s: the jog's time left, as the card shows it.
+    await feed(520, 340, 3);
+    expect(voice.said).not.toContain("Jog easy for 1 minute to recover.");
+    expect(voice.said.at(-1)).toMatch(/^Recovery jog\. [23]\d seconds left\.$/);
+    // Said in time, the line is the step's own, as before.
     expect(voice.ahead.map((l) => l.text)).toEqual(["Repeat 2 of 2. Run 1 kilometre at tempo pace."]);
   });
 });

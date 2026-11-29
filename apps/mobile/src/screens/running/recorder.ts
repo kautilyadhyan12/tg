@@ -26,6 +26,7 @@ import {
   type StepBasis,
   type KeptRunChoices,
   type KeptRunGuide,
+  type KeptRunState,
   type MapColours,
   type RunPoint,
   type Units,
@@ -39,7 +40,7 @@ import { PAUSE_WORDS, START_HUSH_MS, VOICE_AFTER_LOAD, VOICE_START, heartLine, v
 import { runVoiceNative } from "./runVoiceNative";
 import { runMotionNative } from "./runMotionNative";
 import { runServiceNative } from "./runServiceNative";
-import { judgeClock, type ClockGuess } from "./runClock";
+import { CLOCK_GAP_MS, judgeClock, type ClockGuess } from "./runClock";
 import { holdHeart, loadMonitor, savedHeartNow, takeHeartReadings } from "../../heart/monitor";
 
 // The run's clock is its own pure rules (runLive.ts); the screens read it from here as before.
@@ -149,6 +150,9 @@ export const phoneRunFiles: RunFiles = {
 };
 
 const STATE_FILE = "run-now.json";
+/** The run's small file is written here first, then over STATE_FILE: a phone that dies in either write leaves the other
+ *  whole (the second running hunt, A4). */
+const STATE_NEXT_FILE = "run-now.next.json";
 const pointsFile = (i: number) => `run-now-${String(i)}.json`;
 const heartFile = (i: number) => `run-now-heart-${String(i)}.json`;
 const motionFile = (i: number) => `run-now-motion-${String(i)}.json`;
@@ -181,6 +185,14 @@ const PAUSED_TAIL = 300;
 let pausedTail: RunPoint[] = [];
 /** A big gap between the GPS's clock and the phone's seen once, waiting for the next delivery (A6). */
 let clockGuess: ClockGuess = null;
+/** The phone's clock less the points' (after `clockGapMs` is taken off), at its smallest over this run's deliveries:
+ *  the quickest delivery, so the clocks' true gap to within a point's shortest trip. A motion second is dated by the
+ *  phone's clock and a point by the GPS's, and a gap of 3 to 5 s, too small for `clockGapMs`, left every point's feel
+ *  unknown (the second running hunt, A1). Null (0) until a delivery after the gap is decided; never kept in the file. */
+let phoneLessGpsMs: number | null = null;
+/** How far into the run the app was when it last looked at it and wrote it (ms): kept in the run's file, so an indoor
+ *  run the phone closed is paused there when the app opens again (the second running hunt, B1). */
+let seenMs: number | null = null;
 /** The heart readings taken while Auto-paused, as many as the points: a pause undone (a phone on wheels, 37j)
  *  gives them back to the run. */
 let pausedHeart: [number, number][] = [];
@@ -440,8 +452,15 @@ function guideNow(run: LiveRun, now: number, force: boolean, paused = false): { 
   const last = begun[begun.length - 1];
   if (last === undefined || begun.every((b) => b.byClock)) return { lines: [], moved: last !== undefined };
   scheduleGuide(run, now);
-  return { lines: choices.voice ? [beginLine(next, last.index, choices.units)] : [], moved: true };
+  if (!choices.voice) return { lines: [], moved: true };
+  // Begun more than LATE_LINE_MS before this look (points handed over late): what is left of it, never its whole length
+  // (the second running hunt, C4).
+  const late = !guideDone(next) && last.index === next.at.index && ms - next.at.fromMs > LATE_LINE_MS;
+  return { lines: [late ? nowLine(next, ms, dist(), choices.units) : beginLine(next, last.index, choices.units)], moved: true };
 }
+
+/** A step begun this much or more before the look that finds it is said by what is left of it. */
+const LATE_LINE_MS = 5_000;
 
 /** Said with Run resumed: what to do now. A step the clock began on the second of the pause was
  *  perhaps never said, so it is said here. */
@@ -466,6 +485,8 @@ export function resetRecorder(withFiles: RunFiles = phoneRunFiles): void {
   files = withFiles;
   current = null;
   clockGuess = null;
+  phoneLessGpsMs = null;
+  seenMs = null;
   auto = AUTO_START;
   wheelsAtPause = false;
   pausedTail = [];
@@ -487,39 +508,39 @@ export function resetRecorder(withFiles: RunFiles = phoneRunFiles): void {
 
 async function writeState(run: LiveRun): Promise<void> {
   const fileCount = Math.ceil(run.points.length / POINTS_PER_FILE);
-  await files.write(
-    STATE_FILE,
-    JSON.stringify({
-      runId: run.runId,
-      userId: run.userId,
-      startedAt: run.startedAt,
-      phase: run.phase,
-      pausedByPerson: run.pausedByPerson,
-      autoPause: run.autoPause,
-      pauses: run.pauses,
-      finishedMs: run.finishedMs,
-      files: fileCount,
-      guide: run.guide,
-      heartFiles: Math.ceil(run.heart.length / POINTS_PER_FILE),
-      motionFiles: Math.ceil(run.motion.length / POINTS_PER_FILE),
-      still: run.still,
-      datedBack: run.datedBack,
-      // Not known yet is kept as not known (round one, H1): read back as none, a fast clock lost the run.
-      clockGapMs: run.clockGapMs ?? null,
-      indoor:
-        run.indoor == null
-          ? null
-          : {
-              stepFiles: Math.ceil(run.indoor.counts.length / POINTS_PER_FILE),
-              raw: run.indoor.raw,
-              steps: run.indoor.steps,
-              pausedSteps: run.indoor.pausedSteps,
-              stepsOff: run.indoor.stepsOff,
-              armed: run.indoor.armed,
-              basis: run.indoor.basis,
-            },
-    }),
-  );
+  const text = JSON.stringify({
+    runId: run.runId,
+    userId: run.userId,
+    startedAt: run.startedAt,
+    phase: run.phase,
+    pausedByPerson: run.pausedByPerson,
+    autoPause: run.autoPause,
+    pauses: run.pauses,
+    finishedMs: run.finishedMs,
+    files: fileCount,
+    guide: run.guide,
+    heartFiles: Math.ceil(run.heart.length / POINTS_PER_FILE),
+    motionFiles: Math.ceil(run.motion.length / POINTS_PER_FILE),
+    still: run.still,
+    datedBack: run.datedBack,
+    // Not known yet is kept as not known (round one, H1): read back as none, a fast clock lost the run.
+    clockGapMs: run.clockGapMs ?? null,
+    indoor:
+      run.indoor == null
+        ? null
+        : {
+            stepFiles: Math.ceil(run.indoor.counts.length / POINTS_PER_FILE),
+            raw: run.indoor.raw,
+            steps: run.indoor.steps,
+            pausedSteps: run.indoor.pausedSteps,
+            stepsOff: run.indoor.stepsOff,
+            armed: run.indoor.armed,
+            basis: run.indoor.basis,
+          },
+    seenMs,
+  });
+  await files.write(STATE_NEXT_FILE, text);
+  await files.write(STATE_FILE, text);
 }
 
 /** The open points file, written again whole; a full one is never written again. */
@@ -549,18 +570,41 @@ async function writeMotion(run: LiveRun): Promise<void> {
   motionUnwritten = 0;
 }
 
-/** A list kept beside the points read back from its files. One that does not read loses what it held, never the run:
- *  the files after it are numbered again from the next write, and those past the end are removed, so Save and
- *  Discard find every one (37i's round one, L2). */
-async function readParts<T>(count: number, name: (i: number) => string, read: (text: string) => T[] | null): Promise<{ list: T[]; lost: boolean }> {
+/** A list's file as JSON. One a phone that died in its write left cut short is read up to its last whole entry (the
+ *  second running hunt, A4): every such file is a list of short lists, so it is cut after the last "]," (or the last "]"
+ *  past the first character) and closed. `cut` when it had to be; null when nothing of it reads. */
+export function readListText(text: string): { value: unknown; cut: boolean } | null {
+  try {
+    return { value: JSON.parse(text), cut: false };
+  } catch {
+    const comma = text.lastIndexOf("],");
+    const end = comma >= 0 ? comma : text.lastIndexOf("]");
+    if (end <= 0) return null;
+    try {
+      return { value: JSON.parse(`${text.slice(0, end + 1)}]`), cut: true };
+    } catch {
+      return null;
+    }
+  }
+}
+
+/** A list kept with the run (its points, heart rate, motion, steps) read back from its files. One that does not read
+ *  loses what it held, never the run, and one cut short keeps what it holds whole: the files after it are numbered
+ *  again from the next write, and those past the end are removed, so Save and Discard find every one (37i's round one,
+ *  L2). `lost` when anything was left out, so all of it is written again at the next write. */
+async function readParts<T>(count: number, name: (i: number) => string, read: (value: unknown) => T[] | null): Promise<{ list: T[]; lost: boolean }> {
   const list: T[] = [];
   let lost = false;
   for (let i = 0; i < count; i++) {
     try {
       const part = await files.read(name(i));
-      const kept = part === null ? null : read(part);
+      const whole = part === null ? null : readListText(part);
+      const kept = whole === null ? null : read(whole.value);
       if (kept === null) lost = true;
-      else list.push(...kept);
+      else {
+        list.push(...kept);
+        if (whole?.cut === true) lost = true;
+      }
     } catch {
       lost = true;
     }
@@ -626,8 +670,11 @@ function startIndoor(run: LiveRun): void {
     } catch {
       // No steps for this run; the run goes on.
     }
-    if (said !== "ok") indoor.stepsOff = true;
-    else {
+    if (said !== "ok") {
+      indoor.stepsOff = true;
+      // Nothing can wake a run Auto-pause pauses now (the second running hunt, B3): the steps already counted stay.
+      indoor.armed = false;
+    } else {
       stepsListening = true;
       // A new listener's first reading: a lower one can only be a counter that started again (`tallyStep`).
       stepsFresh = true;
@@ -880,6 +927,10 @@ export async function takeSteps(now: number = Date.now()): Promise<void> {
     fenceAt(run, change.at, false);
     closePause(run, change.at);
     run.phase = "running";
+    // The heart rate kept aside while Auto-paused, from where the clock starts again, is the run's, as outdoors (the
+    // second running hunt, D3).
+    for (const [ms, bpm] of pausedHeart) if (ms >= change.at) keepHeart(run, ms, bpm);
+    pausedHeart = [];
     const last = waking[waking.length - 1];
     if (last !== undefined && change.at >= elapsedMs(run, now)) {
       // Seen as they came: the clock goes on from where it stood, and the steps that started it again are kept in the
@@ -1002,7 +1053,7 @@ let loading: Promise<LiveRun | null> | null = null;
 /** The run kept on the phone, read once: after the app was closed, or in Android's own start of the
  *  app to take a point. Anything that cannot be read is not a run. Asked again while it is read, the same read. A run
  *  started, finished or forgotten meanwhile is the run: the read never writes over it. */
-export function loadRun(): Promise<LiveRun | null> {
+export function loadRun(now: number = Date.now()): Promise<LiveRun | null> {
   if (loaded) return Promise.resolve(current);
   if (loading !== null) return loading;
   const mine = generation;
@@ -1011,7 +1062,7 @@ export function loadRun(): Promise<LiveRun | null> {
     loaded = true;
     loading = null;
   };
-  const read = readKeptRun(mine).then(
+  const read = readKeptRun(mine, now).then(
     (run) => {
       settle();
       return mine === generation ? run : current;
@@ -1025,23 +1076,49 @@ export function loadRun(): Promise<LiveRun | null> {
   return read;
 }
 
-async function readKeptRun(mine: number): Promise<LiveRun | null> {
+/** The run's small file: STATE_FILE, or, when that does not read (the phone died while it was written), the copy
+ *  written just before it; null when neither reads (A4). */
+async function readState(): Promise<KeptRunState | null> {
+  for (const name of [STATE_FILE, STATE_NEXT_FILE]) {
+    try {
+      const text = await files.read(name);
+      const kept = text === null ? null : keptRunStateSchema.safeParse(JSON.parse(text));
+      if (kept?.success === true) return kept.data;
+    } catch {
+      // The other copy.
+    }
+  }
+  return null;
+}
+
+/** An indoor run read back running is paused where the app last saw it, when the app missed more than this (three writes:
+ *  the phone closed the app, not merely slow): the time it was closed is not the run's (B1). */
+const INDOOR_AWAY_MS = 30_000;
+
+/** Where an indoor run read back running is paused (B1): the greatest of where the app last saw it, the last closed
+ *  pause's end and the last step count's time; null for a run outdoors, not running, kept by an older copy (no
+ *  `seen`), or opened again within INDOOR_AWAY_MS of its last write. */
+function indoorAwayFrom(run: LiveRun, seen: number | null, now: number): number | null {
+  const indoor = run.indoor;
+  if (indoor == null || run.phase !== "running" || seen === null || now - run.startedAt - seen <= INDOOR_AWAY_MS) return null;
+  return Math.max(seen, lastOpenEnd(run), indoor.counts[indoor.counts.length - 1]?.[0] ?? 0);
+}
+
+async function readKeptRun(mine: number, now: number): Promise<LiveRun | null> {
   await readRunChoices();
   try {
-    const text = await files.read(STATE_FILE);
-    if (text === null) return null;
-    const state = keptRunStateSchema.parse(JSON.parse(text));
-    const points: RunPoint[] = [];
-    for (let i = 0; i < state.files; i++) {
-      const part = await files.read(pointsFile(i));
-      if (part !== null) points.push(...keptRunPointsSchema.parse(JSON.parse(part)));
-    }
-    const hearts = await readParts(state.heartFiles, heartFile, (text) => {
-      const kept = keptRunHeartSchema.safeParse(JSON.parse(text));
+    const state = await readState();
+    if (state === null) return null;
+    const points = await readParts(state.files, pointsFile, (value) => {
+      const kept = keptRunPointsSchema.safeParse(value);
       return kept.success ? kept.data : null;
     });
-    const motions = await readParts(state.motionFiles, motionFile, (text) => {
-      const kept = keptRunMotionSchema.safeParse(JSON.parse(text));
+    const hearts = await readParts(state.heartFiles, heartFile, (value) => {
+      const kept = keptRunHeartSchema.safeParse(value);
+      return kept.success ? kept.data : null;
+    });
+    const motions = await readParts(state.motionFiles, motionFile, (value) => {
+      const kept = keptRunMotionSchema.safeParse(value);
       return kept.success ? kept.data : null;
     });
     const heart = hearts.list;
@@ -1049,6 +1126,7 @@ async function readKeptRun(mine: number): Promise<LiveRun | null> {
     // A run started, finished or forgotten while this was read is the one there is now: nothing of this read is kept.
     if (mine !== generation) return current;
     // What was read is written again from the first file at the next write.
+    if (points.lost) unwritten = points.list.length;
     if (hearts.lost) heartUnwritten = heart.length;
     if (motions.lost) motionUnwritten = motion.length;
     // An indoor run's step counts (37q-ii-a): one file that does not read loses its counts, never the run.
@@ -1056,14 +1134,14 @@ async function readKeptRun(mine: number): Promise<LiveRun | null> {
     const stepCounts =
       keptIndoor === null
         ? null
-        : await readParts(keptIndoor.stepFiles, stepsFile, (text) => {
-            const kept = keptRunStepsSchema.safeParse(JSON.parse(text));
+        : await readParts(keptIndoor.stepFiles, stepsFile, (value) => {
+            const kept = keptRunStepsSchema.safeParse(value);
             return kept.success ? kept.data : null;
           });
     // A run started, finished or forgotten while this was read is the one there is now.
     if (mine !== generation) return current;
     if (stepCounts?.lost === true) stepsUnwritten = stepCounts.list.length;
-    const last = points[points.length - 1];
+    const last = points.list[points.list.length - 1];
     current = {
       runId: state.runId,
       userId: state.userId,
@@ -1072,7 +1150,7 @@ async function readKeptRun(mine: number): Promise<LiveRun | null> {
       pausedByPerson: state.pausedByPerson,
       autoPause: state.autoPause,
       pauses: state.pauses,
-      points,
+      points: points.list,
       finishedMs: state.finishedMs,
       lastFix: last === undefined ? null : { at: state.startedAt + last[0], accuracyM: last[3] },
       here: last === undefined ? null : [last[1], last[2]],
@@ -1095,6 +1173,19 @@ async function readKeptRun(mine: number): Promise<LiveRun | null> {
               basis: keptIndoor.basis,
             },
     };
+    seenMs = state.seenMs;
+    const away = indoorAwayFrom(current, state.seenMs, now);
+    if (away !== null) {
+      // Paused there, quietly: the person opens the app perhaps hours later, and "Run paused" then would be wrong. The
+      // counter's first reading now comes while the person's pause holds, so its steps are none of the run's (B2).
+      fenceAt(current, away);
+      current.pauses.push([away, null]);
+      current.phase = "paused";
+      current.pausedByPerson = true;
+      seenMs = away;
+      await keep(current);
+      if (mine !== generation) return current;
+    }
     if (current.phase !== "finished") {
       holdMonitor(current.userId);
       // Indoors the steps, never the motion (no still stretches indoors).
@@ -1104,17 +1195,18 @@ async function readKeptRun(mine: number): Promise<LiveRun | null> {
     // A still stretch Auto-pause off had open (37k) is judged as the stop it is: moving on closes it.
     const stillOpen = current.still[current.still.length - 1];
     auto =
-      state.phase === "paused"
+      current.phase === "paused"
         ? autoPausedFrom(current.pausedByPerson ? openPauseFrom(current) : stopFrom(current))
         : !current.autoPause && stillOpen !== undefined && stillOpen[1] === null
           ? autoPausedFrom(stillOpen[0])
           : AUTO_START;
     wheelsAtPause = false;
+    // Learnt again from the first delivery: the points' clock may have moved while the app was closed (A1).
+    phoneLessGpsMs = null;
     primeVoice(current);
     // The app was closed mid-run: a step begun since was said by nobody, so what is left of the step
     // it is on is said now, and the steps ahead are handed over again.
     if (current.guide !== null && current.phase === "running") {
-      const now = Date.now();
       guideLookAt = 0;
       const was = current.guide.at.index;
       guideNow(current, now, true);
@@ -1143,8 +1235,15 @@ export async function takeLocations(data: unknown, now: number = Date.now()): Pr
   const parsed = phoneLocationsSchema.safeParse(data);
   if (!parsed.success) return;
   const mine = generation;
-  const run = current ?? (await loadRun());
-  if (run === null || mine !== generation) return;
+  const run = current ?? (await loadRun(now));
+  if (mine !== generation) return;
+  if (run === null) {
+    // No run to hand these to (its files gone or unreadable): Android's location service is going for nobody, with its
+    // notification and nothing on the screen to stop it (the second running hunt, A4). Start sets the run before it asks
+    // for the location, and Save and Discard stop it themselves.
+    await stopLocations();
+    return;
+  }
   // An indoor run has no route (37q-ii-a): a point Android hands over is none of its.
   if (run.indoor != null) return;
   if (run.phase === "finished") {
@@ -1158,6 +1257,7 @@ export async function takeLocations(data: unknown, now: number = Date.now()): Pr
   takeMotion(run);
   learnClock(run, parsed.data.locations, now);
   const gap = run.clockGapMs ?? 0;
+  learnPhoneLessGps(run, parsed.data.locations, now);
   let full = false;
   let feltFrom = run.feltStillFrom ?? null;
   for (const location of parsed.data.locations) {
@@ -1176,7 +1276,7 @@ export async function takeLocations(data: unknown, now: number = Date.now()): Pr
     // Past the most pauses a run may hold, Auto-pause pauses no more, but still starts one it holds. With
     // Auto-pause off the same rule runs while the run does, and opens and closes still stretches instead (37k).
     if (run.autoPause ? run.pauses.length < RUN_MAX_PAUSES || run.phase === "paused" : run.phase === "running") {
-      const feel = feelAt(run.motion, at);
+      const feel = feelAt(run.motion, at + (phoneLessGpsMs ?? 0));
       const next = nextAutoPause(auto, { at, lat: point[1], lng: point[2], accuracyM, speed: location.coords.speed ?? null, feel });
       auto = next.state;
       // Still felt and not yet decided (37r): the seconds the rule is counting, while the phone felt still within the
@@ -1265,6 +1365,10 @@ async function afterLook(run: LiveRun, was: RunPhase, resumedFrom: number | null
     // Stopped at a crossing as a step began: a step begun after the person stopped (by the clock, or skipped
     // while standing) begins again where the clock stopped, so once they move on it is never shorter or longer
     // than itself (37d-iii-a). The guide reads the screen's own clock, which never goes back (37k, round one, L2).
+    // The guide brought to the pause first, as Pause does: points handed over late in one batch have not yet moved it
+    // to the step the clock began while the person stood (the second running hunt, C3).
+    const step = guideNow(current, now, true, true);
+    if (step.moved) writtenAt = 0;
     const stoppedAt = stopFrom(current);
     const moving = movingMsOf(current, now);
     if (current.guide !== null && stoppedAt !== null && current.guide.at.fromMs > clockAt(current, stoppedAt)) {
@@ -1274,11 +1378,12 @@ async function afterLook(run: LiveRun, was: RunPhase, resumedFrom: number | null
     }
     const from = stopFrom(current);
     hushVoice();
-    say([...markNow(current, true), ...(from !== null && from < START_HUSH_MS ? [] : [PAUSE_WORDS.auto])]);
+    say([...markNow(current, true), ...step.lines, ...(from !== null && from < START_HUSH_MS ? [] : [PAUSE_WORDS.auto])]);
     scheduleGuide(current, now);
   }
   if (now - writtenAt >= WRITE_EVERY_MS) {
     writtenAt = now;
+    seenMs = elapsedMs(current, now);
     await keep(current);
   }
   tell();
@@ -1319,6 +1424,8 @@ function learnClock(run: LiveRun, locations: PhoneLocations["locations"], now: n
   }
   clockGuess = null;
   run.clockGapMs = judged.decided;
+  // The points' clock has just changed: the gap to the phone's is learnt again from here (A1).
+  phoneLessGpsMs = null;
   writtenAt = 0;
   if (judged.decided === 0) return;
   const moved = (list: RunPoint[]): RunPoint[] => list.map(([at, lat, lng, acc]): RunPoint => [at - judged.decided, lat, lng, acc]).filter(([at]) => at >= 0);
@@ -1326,6 +1433,18 @@ function learnClock(run: LiveRun, locations: PhoneLocations["locations"], now: n
   pausedTail = moved(pausedTail);
   unwritten = run.points.length;
   auto = AUTO_START;
+}
+
+/** The phone's clock less the points', at its smallest over this run's deliveries, learnt only once the gap between
+ *  the clocks is decided (A1). A newest point dated more than CLOCK_GAP_MS in the phone's future is a glitch and left
+ *  out: one would hold the number for the whole run. */
+function learnPhoneLessGps(run: LiveRun, locations: PhoneLocations["locations"], now: number): void {
+  if (run.clockGapMs === null || run.clockGapMs === undefined) return;
+  const newest = locations[locations.length - 1];
+  if (newest === undefined) return;
+  const less = now - (newest.timestamp - run.clockGapMs);
+  if (less < -CLOCK_GAP_MS) return;
+  phoneLessGpsMs = phoneLessGpsMs === null ? less : Math.min(phoneLessGpsMs, less);
 }
 
 /** The end of the last closed pause: a new one never starts inside it. */
@@ -1418,6 +1537,8 @@ export async function startRun(
   pausedTail = [];
   pausedHeart = [];
   clockGuess = null;
+  phoneLessGpsMs = null;
+  seenMs = 0;
   loaded = true;
   loading = null;
   unwritten = 0;
@@ -1473,6 +1594,7 @@ export async function pauseRun(now: number = Date.now()): Promise<void> {
   run.pausedByPerson = true;
   wheelsAtPause = auto.wheels;
   auto = autoPausedFrom(openPauseFrom(run), wheelsAtPause);
+  seenMs = elapsedMs(run, now);
   current = { ...run };
   if (was === "running") {
     hushVoice();
@@ -1503,6 +1625,7 @@ export async function resumeRun(now: number = Date.now()): Promise<void> {
   run.feltStillFrom = null;
   pausedTail = [];
   pausedHeart = [];
+  seenMs = resumeAt;
   current = { ...run };
   say([PAUSE_WORDS.resumed, ...resumeLines(current, now)]);
   scheduleGuide(current, now);
@@ -1537,6 +1660,7 @@ export async function skipStep(now: number = Date.now()): Promise<void> {
   run.guide = next;
   // An Auto-pause dated back never brings a skipped step back.
   guideLookAt = 0;
+  seenMs = elapsedMs(run, now);
   current = { ...run };
   say([skipLine(next, choices.units)]);
   scheduleGuide(current, now);
@@ -1563,6 +1687,7 @@ export async function setAutoPause(on: boolean, now: number = Date.now()): Promi
   const wheels = run.pausedByPerson ? wheelsAtPause : auto.wheels;
   auto = run.phase === "paused" ? autoPausedFrom(openPauseFrom(run), wheels) : autoRunning(wheels);
   run.feltStillFrom = null;
+  seenMs = elapsedMs(run, now);
   current = { ...run, autoPause: on };
   await keep(current);
   tell();
@@ -1620,6 +1745,7 @@ export async function finishRun(now: number = Date.now()): Promise<LiveRun | nul
     }
   }
   const done: LiveRun = { ...run, phase: "finished", finishedMs: end, feltStillFrom: null };
+  seenMs = end;
   current = done;
   quietVoice();
   releaseMonitor();
@@ -1649,6 +1775,7 @@ export async function forgetRun(): Promise<void> {
   for (let i = 0; i < Math.max(motions, 1); i++) files.remove(motionFile(i));
   const stepParts = run?.indoor == null ? 0 : Math.ceil(run.indoor.counts.length / POINTS_PER_FILE);
   for (let i = 0; i < Math.max(stepParts, 1); i++) files.remove(stepsFile(i));
+  files.remove(STATE_NEXT_FILE);
   files.remove(STATE_FILE);
   releaseMonitor();
   stopMotion();
@@ -1660,6 +1787,8 @@ export async function forgetRun(): Promise<void> {
   pausedTail = [];
   pausedHeart = [];
   clockGuess = null;
+  phoneLessGpsMs = null;
+  seenMs = null;
   tell();
 }
 

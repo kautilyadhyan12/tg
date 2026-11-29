@@ -3,10 +3,11 @@
 import { recordSpeed, type RunDistanceFrom, type Units } from "@app/shared";
 import { METRES_PER_MILE, distance, unitWord } from "./runWords";
 
-/** The line under an indoor run's distance. */
-export function indoorFromWords(from: RunDistanceFrom, steps: number, stepsOff: boolean): string {
+/** The line under an indoor run's distance: from the steps whenever a step was counted, Physical activity switched off
+ *  part-way or not (the second running hunt, B3). */
+export function indoorFromWords(from: RunDistanceFrom, steps: number): string {
   if (from === "treadmill") return "Indoor · from the treadmill";
-  if (stepsOff || steps <= 0) return "Indoor · no steps counted";
+  if (steps <= 0) return "Indoor · no steps counted";
   return "Indoor · from your steps";
 }
 
