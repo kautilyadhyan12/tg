@@ -511,7 +511,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - V6. [x] **Leads and At risk** · merged 2026-11-28 · PR #672
    - V7. [x] **Attendance and the front desk** · merged 2026-11-28 · PR #674
    - V8. [x] **Classes and personal training** · merged 2026-11-29 · PR #676
-   - V9a. [ ] **Updates and Events** (web folder 2; `Updates*`, `Event*`).
+   - V9a. [x] **Updates and Events** · merged 2026-11-29 · PR #680
    - V9b. [ ] **Challenges and the Leaderboard** (web folder 2; `Challenge*`, `Leaderboard*`).
    - V10. [ ] **Reports** (web folder 2): the side list, the figures, Download payments (`Reports*`).
    - V11. [ ] **Settings** (web folder 2): the side list with each section's state, the ten sections (`Settings*`).
@@ -925,7 +925,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 64b. **With the camera** (split 2026-11-28 by its terminal in two, the server first; `handoff/2026-11-28-64b-i.md` keeps its line as first written):
       - 64b-i. [x] **The server keeps a set counted by the camera** — merged 2026-11-28 (PR #671).
       - 64b-ii. [x] **Camera or Count myself in the workout** — merged 2026-11-28 (PR #673).
-      - 64b-ii-b. [ ] **The form score after the workout and in History** (split from 64b-ii; after 63e, Kd 2026-11-28): drawn for Kd first.
+      - 64b-ii-b. [x] **The form score after the workout and in History** — merged 2026-11-29 (PR #681).
 65. [ ] **Each exercise's Library page**, towards about 200 (§13.2; alongside, from 60): written and checked, never copied across from the old text; Kd's list of names. All camera rules are exercise folder 1's job 54.
 
 **The plan of 2026-09-22 and its items, kept as first written. Where they differ from the lists above, the lists win.**

@@ -79,11 +79,11 @@ export function reactorsTitle(reaction) {
   return `${reaction.word} · ${reaction.count === 1 ? '1 person' : `${reaction.count.toLocaleString('en')} people`}`;
 }
 
-/** What follows the names when there are more than the list carries, or people whose
- *  account is gone: "and 12 more". Null when every one is named. */
+/** Under the names when there are more than the list carries (the newest 100): how many show, and that the
+ *  rest can't be listed. Null when every one is named. */
 export function reactorsMore(who) {
   const left = who.total - who.people.length;
-  return left > 0 ? `and ${left.toLocaleString('en')} more` : null;
+  return left > 0 ? `Showing the newest ${who.people.length.toLocaleString('en')} of ${who.total.toLocaleString('en')}. The others can't be listed here yet.` : null;
 }
 
 /** The post after the reader taps a reaction: tapping their own takes it off. Shown at

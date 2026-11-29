@@ -187,7 +187,7 @@ d("after a workout: the summary and the effort stars (real Postgres)", () => {
       const got = await read(a, id);
       const kcal = (await sql<{ kcal_point: number }[]>`SELECT kcal_point FROM workouts WHERE id = ${id}`)[0]?.kcal_point;
       expect(got).toMatchObject({ workoutId: id, kcalPoint: kcal, weightKg: null, effort: null, records: [] });
-      expect(got.xp).toMatchObject({ earned: 100, forWorkout: 50, forStreak: 0, forBadges: 50 });
+      expect(got.xp).toMatchObject({ earned: 100, forWorkout: 50, forForm: 0, forStreak: 0, forBadges: 50 });
       // Nothing before it: what this workout earned is the whole total, so the screen's +XP and its level agree.
       expect(got.xp.view.total).toBe(got.xp.earned);
       // Done yesterday and read today: today does not count yet, so training today keeps the streak.
@@ -228,7 +228,7 @@ d("after a workout: the summary and the effort stars (real Postgres)", () => {
       );
       const before = (await sql<{ total_xp: number }[]>`SELECT total_xp FROM user_xp WHERE user_id = ${a.id}`)[0]?.total_xp ?? 0;
       const got = await read(a, id);
-      expect(got.xp).toMatchObject({ earned: 60, forWorkout: 50, forStreak: 10, forBadges: 0 });
+      expect(got.xp).toMatchObject({ earned: 60, forWorkout: 50, forForm: 0, forStreak: 10, forBadges: 0 });
       expect(got.streak).toEqual({ days: 2, today: false });
       expect(before).toBeGreaterThan(0);
       const byKind = Object.fromEntries(got.records.map((r) => [`${r.exercise}:${r.kind}`, r]));

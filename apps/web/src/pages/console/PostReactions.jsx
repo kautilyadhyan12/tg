@@ -30,7 +30,7 @@ export default function PostReactions({ thing, readWho, quiet = false }) {
 
   if (reactions.length === 0) {
     return quiet ? null : (
-      <p className="c-s13 c-t2" data-testid="reactions">
+      <p className="c-s14 c-t2" data-testid="reactions">
         No reactions yet
       </p>
     );
@@ -75,7 +75,7 @@ export default function PostReactions({ thing, readWho, quiet = false }) {
           ) : null}
           {state.who !== null ? (
             <>
-              <ul className="flex flex-col gap-1.5">
+              <ul className="c-upd-who flex flex-col gap-1.5">
                 {state.who.people.map((person, i) => (
                   // A list that is read once and never reordered: its position is its key.
                   <li key={i} className={person.name === null ? 'c-s14 c-t2' : 'c-s14 c-t1'}>
@@ -83,7 +83,7 @@ export default function PostReactions({ thing, readWho, quiet = false }) {
                   </li>
                 ))}
               </ul>
-              {more !== null ? <p className="c-s13 c-t2">{more}</p> : null}
+              {more !== null ? <p className="c-s14 c-t2">{more}</p> : null}
             </>
           ) : null}
         </div>
