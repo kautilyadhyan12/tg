@@ -2961,7 +2961,9 @@ walking back, and, put back so far that they stand 1.3 m off their place, it com
 Kd's folders holds a squat refused for its chest, so his own side-on set (`usual_v11`) is used with its second squat's upper
 body turned 25 degrees further forward as deep as it goes: refused "Keep your chest up." with the phone never moved, and the
 same after it was picked up, held 1.5 s and laid back. **Deliberate breaks**, each run red and put back: the gap rule taken out
-(3 tests red); no walking-back time (3 red); the set's count not passed to the new matcher (the chest test red).
+(3 tests red); no walking-back time (3 red); the set's count not passed to the new matcher (the chest test red). **On the
+phone** (Kd's, Exercise 1): the camera taken away for good and then allowed with the app open, Squat picked again opens the
+camera at once; the walk back after a Pause is proved by the tests above only (a set that counts needs the phone standing).
 
 An exercise that does not pass is published as "count by hand", never with a wrong camera
 count. Kd tries one exercise of each kind of movement on the phone, about a dozen, never
