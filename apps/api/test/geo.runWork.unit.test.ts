@@ -62,12 +62,12 @@ describe("the server's turns for a run's maths", () => {
     runSums(run.points, run.pauses, H12, 70, run.still);
     const inOneGo = performance.now() - t0;
     // A request of somebody else's, a turn of the loop at a time: the longest it waits is the longest stall.
-    let stop = false;
+    const others = { stop: false };
     let longest = 0;
     let turns = 0;
-    const others = (async () => {
+    const answering = (async () => {
       let last = performance.now();
-      while (!stop) {
+      while (!others.stop) {
         await nextTurn();
         const now = performance.now();
         longest = Math.max(longest, now - last);
@@ -76,8 +76,8 @@ describe("the server's turns for a run's maths", () => {
       }
     })();
     await createRunWork().run(() => runSumsInSlices(run.points, run.pauses, H12, 70, run.still));
-    stop = true;
-    await others;
+    others.stop = true;
+    await answering;
     expect(turns).toBeGreaterThan(5);
     expect(longest).toBeLessThan(inOneGo / 3);
   });

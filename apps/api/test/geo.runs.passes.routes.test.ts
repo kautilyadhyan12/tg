@@ -180,8 +180,8 @@ d("the two extra passes over running (real Postgres)", () => {
     const read = await call(app, { method: "GET", url: `/v1/geo/runs/${run.runId}`, cookies: stranger.cookies });
     expect(taken.statusCode).toBe(404);
     expect(read.statusCode).toBe(404);
-    expect(JSON.parse(taken.body).message).toBe(RUN_WORDS.not_found);
-    expect(JSON.parse(taken.body).message).toBe(JSON.parse(read.body).message);
+    expect(JSON.parse(taken.body)).toMatchObject({ error: "not_found", message: RUN_WORDS.not_found });
+    expect(JSON.parse(read.body)).toMatchObject({ error: "not_found", message: RUN_WORDS.not_found });
     expect((await sql<{ name: string }[]>`SELECT name FROM runs WHERE id = ${run.runId}`)[0]?.name).toBe("Morning Run");
   });
 
