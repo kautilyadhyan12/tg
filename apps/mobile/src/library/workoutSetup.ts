@@ -1,5 +1,5 @@
-import { KCAL_REST_MET, KCAL_WEIGHT_UNKNOWN_KG, WORKOUT_SAVE_LIMITS, type PhoneLibraryEntry, type PlannedSet } from "@app/shared";
-import { SETS_MOST, type Item, type Plan } from "./myWorkout";
+import { KCAL_REST_MET, KCAL_WEIGHT_UNKNOWN_KG, RUN_SETS_MOST, WORKOUT_SAVE_LIMITS, type PhoneLibraryEntry, type PlannedSet, type RunExercise } from "@app/shared";
+import { nameOf, SETS_MOST, type Item, type Plan } from "./myWorkout";
 import { BAR_KG, clockWords, holdWords, type Units, weightParts, weightWords } from "./records";
 
 // Setting up an exercise's sets in My Workout (ROADMAP Stage 5 64a-i, Kd's drawing of 2026-11-20): what + and − do to
@@ -37,6 +37,31 @@ export function startPlan(entry: PhoneLibraryEntry): Plan | null {
 /** An exercise's sets: the person's own, else the Library's starting numbers; null for one the phone cannot read. */
 export function planOf(item: Item, entry: PhoneLibraryEntry | null): Plan | null {
   return item.plan ?? (entry === null ? null : startPlan(entry));
+}
+
+/** Whether the camera counts an exercise, measured so, on this phone (64b-ii): the workout asks, as it starts, how. */
+export type CameraCounts = (libraryId: string, measuredIn: string) => boolean;
+
+/** One exercise as a workout does it: its sets as set up, the first `RUN_SETS_MOST`, marked where the camera counts it. */
+export function runExerciseOf(entry: PhoneLibraryEntry, plan: Plan, cameraCounts: CameraCounts): RunExercise {
+  const camera = cameraCounts(entry.id, plan.measuredIn);
+  return {
+    exercise: entry.id,
+    name: entry.text.en.name,
+    kind: entry.kind,
+    measuredIn: plan.measuredIn,
+    barbell: entry.equipment.includes("barbell"),
+    sets: plan.sets.slice(0, RUN_SETS_MOST),
+    ...(camera ? { camera: true as const } : {}),
+  };
+}
+
+/** Start on an exercise's page (63e): that exercise alone, on the Library's starting numbers, the workout named after
+ *  it. My Workout is never read or changed. Null for one the Library no longer offers, or whose numbers cannot be read. */
+export function oneExercise(entry: PhoneLibraryEntry, cameraCounts: CameraCounts): { name: string; exercises: RunExercise[] } | null {
+  if (entry.status !== "live") return null;
+  const plan = startPlan(entry);
+  return plan === null ? null : { name: nameOf(entry.text.en.name), exercises: [runExerciseOf(entry, plan, cameraCounts)] };
 }
 
 export type Field = "sets" | "target" | "weight" | "rest";

@@ -3816,6 +3816,27 @@ The camera in the workout (§11.8 steps 3 to 6):
 - **Not in 64b-ii:** the form score after the workout and in History (64b-ii-b); the coach's "Rest." and "Next exercise."
   lines, recorded for 64b and not yet said.
 
+**As built in 63e (2026-11-29, Kd's drawing of that day; `rulings/2026-11-29-63e.md`).** One exercise, from the Library itself:
+- **The plus** on every exercise's card in the Library, in its picture's top corner (the corner the muscle box and the kind leave
+  free): one press adds it to My Workout on its starting numbers, the plus then a tick and My Workout's count one more; a press on
+  the tick takes it out. The card and its page read the same list, so the tick and "Added to workout" always agree. The card and
+  its plus are two buttons side by side, so a screen reader reaches both.
+- **Start** beside Add to workout on an exercise's page (`oneExercise`): that exercise alone, at once, on the Library's starting
+  numbers (the page's "3×12"), on the workout's own screen, the workout named after the exercise, and saved as any workout.
+  Where the camera counts it, the workout asks first, as one started from My Workout does, in the same words (Kd: *"do not give
+  any option like it is done in my workout ?"*, answered: the same question, nothing picked for the person). My Workout is never
+  read or changed. While a workout goes on, Start reads Open workout and opens that one: a second never starts over it. Its Done
+  comes back to the page it was started from.
+- **Back from the first question** (Kd's click-through: he went back without picking and found a workout in progress): leaving
+  the workout's first question before anything was done undoes the start (`notBegun`), from an exercise's Start and from My
+  Workout's Start workout alike; a later question, a set already done, is put away as before.
+- **My Workout full** (50, as a saved workout holds): the plus and Add to workout open "My Workout is full" · "It holds 50
+  exercises. Remove one to add another." · Open My Workout, where before the press did nothing (`addPress`).
+- **The worst thing first:** Start throwing away a workout in progress or changing My Workout. `test/startOne.test.ts` (every
+  exercise of the Library starts alone on its page's numbers; the plus never past a full My Workout) and
+  `test/screens/library.test.tsx`'s 63e block (My Workout's file the same byte for byte after Start; put away, every page offers
+  Open workout, which opens the same workout).
+
 ### 13.7 The jobs (ROADMAP Stage 5, exercise folder 2; ROADMAP wins where they differ)
 
 | Job | What it builds | Waits for |

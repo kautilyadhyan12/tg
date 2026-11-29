@@ -241,23 +241,9 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
             // Run a little nearer the runner, clear of him (Kd, 2026-11-11).
             band={0.76}
             foot={
-              <View style={styles.titleRow}>
-                <View style={styles.runTitle}>
-                  <Icon name="footprints" size={26} colour="orange" />
-                  <Txt kind="h1">Run</Txt>
-                </View>
-                {/* Picked before Start (37q-ii-a): two words beside Run, the picked one underlined, never a box under the
-                    Workout tab's own switch (Kd, the walk: "everything is looking like filled with boxes"). A run going
-                    on is what it is, so they wait for the next. */}
-                {going ? null : (
-                  <WhereTabs
-                    indoor={indoor}
-                    onPick={(on) => {
-                      setProblem(null);
-                      void chooseIndoor(on);
-                    }}
-                  />
-                )}
+              <View style={styles.runTitle}>
+                <Icon name="footprints" size={26} colour="orange" />
+                <Txt kind="h1">Run</Txt>
               </View>
             }
           />
@@ -265,6 +251,18 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
       >
         {parts}
         <View style={styles.page}>
+          {/* Picked before Start (37q-ii-a): two words, the picked one underlined, never a box (Kd, the walk: "everything is
+              looking like filled with boxes"); just under the Workout tab's own three (Kd, 63e's click-through: "should appear
+              below the three options"). A run going on is what it is, so they wait for the next. */}
+          {going ? null : (
+            <WhereTabs
+              indoor={indoor}
+              onPick={(on) => {
+                setProblem(null);
+                void chooseIndoor(on);
+              }}
+            />
+          )}
           {gps === null || going || indoor ? null : (
             <View style={styles.pill} accessible accessibilityLabel={gps.word === "GPS" ? "GPS ready" : gps.word}>
               <View style={[styles.dot, gps.tone === "good" ? styles.dotGood : gps.tone === "weak" ? styles.dotWeak : styles.dotNone]} />
@@ -531,7 +529,7 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
   );
 }
 
-/** Outdoor or Indoor (37q-ii-a): two words on the page's picture, each with its picture, the picked one white and
+/** Outdoor or Indoor (37q-ii-a): two words under the Workout tab's three (63e), each with its picture, the picked one white and
  *  underlined, the other soft; read aloud as a choice of two. */
 function WhereTabs({ indoor, onPick }: { indoor: boolean; onPick: (indoor: boolean) => void }) {
   const tabs: { key: string; label: string; icon: IconName; on: boolean; pick: boolean }[] = [
@@ -603,8 +601,7 @@ const openSpeechSettings = (): void => {
 const styles = StyleSheet.create({
   page: { gap: 16 },
   runTitle: { flexDirection: "row", alignItems: "center", gap: 10 },
-  // Run, and Outdoor · Indoor beside it; on a narrow phone or the largest text the two words go under it.
-  titleRow: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", flexWrap: "wrap", columnGap: 16, rowGap: 6 },
+  // Outdoor · Indoor, the first thing under the Workout tab's three.
   where: { flexDirection: "row", alignItems: "flex-end", gap: 22, paddingBottom: 2 },
   whereTab: { alignItems: "stretch", gap: 6, minHeight: 32, justifyContent: "flex-end" },
   whereWord: { flexDirection: "row", alignItems: "center", gap: 6 },

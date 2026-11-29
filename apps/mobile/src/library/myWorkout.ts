@@ -119,6 +119,13 @@ export function added(w: MyWorkout, id: string): MyWorkout {
   return w.items.some((i) => i.id === id) || w.items.length >= MY_WORKOUT_MOST ? w : { ...w, items: [...w.items, { id, plan: null }] };
 }
 
+/** What a press on an exercise's plus, or on Add to workout, does (63e): one already in My Workout comes out; one more
+ *  than a full My Workout holds is refused, and the screen says so. */
+export function addPress(list: readonly string[], id: string): "add" | "remove" | "full" {
+  if (list.includes(id)) return "remove";
+  return list.length >= MY_WORKOUT_MOST ? "full" : "add";
+}
+
 export function removed(w: MyWorkout, id: string): MyWorkout {
   return w.items.some((i) => i.id === id) ? { ...w, items: w.items.filter((i) => i.id !== id) } : w;
 }

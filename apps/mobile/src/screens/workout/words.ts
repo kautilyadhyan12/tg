@@ -6,6 +6,10 @@ import { leftOf, nextOf, setOf } from "../../library/workoutRun";
 
 const two = (n: number): string => String(n).padStart(2, "0");
 
+/** A start refused while the last workout finished is not yet in the waiting list's file (64a-ii round one, H3): My
+ *  Workout's Start workout and an exercise's own Start (63e) say the same. */
+export const KEEPING_LAST = "Your last workout is still being kept on this phone. Try again in a moment.";
+
 /** The workout's time: "12:31", "1:02:03". */
 export function clock(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
