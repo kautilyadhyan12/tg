@@ -8,8 +8,8 @@ import { movementSchema, type Movement, type MovementFrame, type SeenPerson } fr
 import { MovementMatcher, checkMovement, type RepResult } from "../src/index.js";
 import type { Video } from "../scripts/bodyCheck.js";
 import { LEAD_IN, proofTable, proofVideos, readExercise, readMovement, runMovement } from "../scripts/movementCheck.js";
-import { MOVEMENT_VIDEOS, forMovement, isOther } from "../scripts/movementVideos.js";
-import { phoneTable, type PhoneRow } from "../scripts/phoneCounts.js";
+import { MOVEMENT_VIDEOS, isOther } from "../scripts/movementVideos.js";
+import { phoneRowsFor, type PhoneRow } from "../scripts/phoneCounts.js";
 import { editPeople } from "./helpers/body.js";
 
 const SQUAT_JUMP = readMovement("squat-jump");
@@ -119,7 +119,7 @@ describe("the squat jump and the lunge count every rep a person counts by eye", 
 describe("the phone's own runs of every proof video (test/phone-points), judged under each by what a person would be told", () => {
   const rowsOf = new Map<string, PhoneRow[]>();
   beforeAll(() => {
-    for (const m of [SQUAT_JUMP, LUNGE]) rowsOf.set(m.name, phoneTable(m, MOVEMENT_VIDEOS.map((e) => forMovement(e, m.name))));
+    for (const m of [SQUAT_JUMP, LUNGE]) rowsOf.set(m.name, phoneRowsFor(m));
   }, 600_000);
 
   it("under the lunge the phone counts and says what the laptop does on every video", () => {

@@ -4,10 +4,11 @@
 // It fails unless every video is the same on the phone, but a known open case whose differences are exactly those written
 // beside it (movementVideos.ts `phoneOpen`).
 import { readMovement } from "./movementCheck.js";
-import { CHOSEN_RUN, allSame, asWritten, phoneTable, says, type PhoneRow } from "./phoneCounts.js";
+import { CHOSEN_RUN, allSame, asWritten, phoneRowsFor, says, type PhoneRow } from "./phoneCounts.js";
 
 const name = process.argv[2] ?? "squat";
-const rows = phoneTable(readMovement(name));
+// Each video with its own notes for this movement, never the squat's, as the movement tests read it.
+const rows = phoneRowsFor(readMovement(name));
 const pad = (s: string, n: number): string => (s.length >= n ? s : s + " ".repeat(n - s.length));
 
 /** The video's own known wrong count on the laptop, which the phone shares when it is the same. */
@@ -34,7 +35,6 @@ for (const r of rows) {
 for (const r of rows.filter((x) => x.entry.phoneOpen !== undefined)) console.log(`\nOpen: ${r.label}: ${r.entry.phoneOpen?.why ?? ""}`);
 const by = (v: string): number => rows.filter((r) => r.verdict === v).length;
 console.log(`\n${String(rows.length)} videos: ${String(by("same"))} the same, ${String(by("differs"))} differ, ${String(by("refused"))} refused, ${String(by("no run"))} with no phone run.`);
-console.log("The coach's lines: none exist yet (52b, 53), so none are compared.");
 // An open case that is now the same must lose its note, as one that differs otherwise than written is a fault.
 const faults = rows.filter((r) => (r.entry.phoneOpen === undefined ? r.verdict !== "same" : !asWritten(r)));
 console.log(allSame(rows) ? "The phone counts and speaks as the laptop on every video." : faults.length === 0 ? "Every video is the same on the phone but the open cases above, each exactly as written." : `NOT as it should be: ${faults.map((r) => r.label).join(", ")}.`);
