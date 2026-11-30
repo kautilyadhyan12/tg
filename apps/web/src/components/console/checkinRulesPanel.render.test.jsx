@@ -185,7 +185,7 @@ describe('picking who can check in', () => {
     expect(within(box).getByText('The other 8 would be checked in as now.')).toBeTruthy();
     // People in the app who are on no record are stopped too, and the box says so.
     expect(within(box).getByText('2 people in the app who are not on your Members list would also be sent to staff.')).toBeTruthy();
-    expect(within(box).getByText(/Your own staff are always checked in\./)).toBeTruthy();
+    expect(within(box).getByText(/Staff members are always checked in\./)).toBeTruthy();
     // What the person at the desk reads, and where staff go.
     expect(within(box).getByText(/Please see a member of staff/)).toBeTruthy();
     expect(within(box).getByRole('link', { name: 'Open Attendance' }).getAttribute('href')).toBe('/console/iron-house/attendance');

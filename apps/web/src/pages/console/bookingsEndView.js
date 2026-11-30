@@ -270,7 +270,7 @@ export function bookingSettingsSummary(settings, pt, fees = null, ptFees = null,
 const freeUntil = (minutes) => (minutes === 0 ? 'until it starts' : `until ${span(minutes)} before it starts`);
 
 /** Said under Booking rules' title (V11-d): what the section holds; each rule's own value is on its row. */
-export const BOOKING_RULES_LINE = 'When members can book and cancel, how the waitlist works, and the fees for a late cancel or a no-show.';
+export const BOOKING_RULES_LINE = 'Booking and cancellation rules, waitlists, late cancel and no-show fees, and overdue payments.';
 
 /** Booking rules' line in Settings' side list (V11-d): when classes open. Undefined before
  *  the rules are read, so the side list keeps its own. */
@@ -312,7 +312,7 @@ export const OVERDUE_BOOKING_CHOICES = [
 
 /** What the choice does and does not touch, said under it. */
 export const OVERDUE_BOOKING_HINT =
-  'Stops booking classes, waitlists and personal training in the app. Places already booked stay booked, and your staff can still book a session for them.';
+  'Members cannot book classes, join waitlists or book personal training in the app until they pay. Existing bookings are kept, and staff can still book sessions for them.';
 
 /** How many names the box shows before See all. */
 export const OVERDUE_NAMES_SHOWN = 3;

@@ -218,7 +218,7 @@ describe('Settings → Booking rules', () => {
   it('shows the gym’s four settings and personal training’s two, summed up under the title, and Save waits for a change', async () => {
     render(<BookingSettingsPanel org={ORG} readOnly={false} />);
     expect(
-      await screen.findByText('When members can book and cancel, how the waitlist works, and the fees for a late cancel or a no-show.'),
+      await screen.findByText('Booking and cancellation rules, waitlists, late cancel and no-show fees, and overdue payments.'),
     ).toBeTruthy();
     expect(screen.getByLabelText('Days before a class that booking opens').value).toBe('7');
     expect(screen.getByLabelText('How long before a class cancelling is free').value).toBe('2');
@@ -275,7 +275,7 @@ describe('Settings → Booking rules', () => {
     await waitFor(() => expect(api.updateBookingSettings).toHaveBeenCalledWith('g1', { ...next, pt: PT }));
     expect(await screen.findByText('Saved.')).toBeTruthy();
     // Said only while a shorter time is typed and not saved yet.
-    expect(screen.queryByText(/Saving this gives places that are free now/)).toBeNull();
+    expect(screen.queryByText(/Saving a shorter time books people/)).toBeNull();
     expect([screen.getByLabelText('How long before a class cancelling is free').value, screen.getByLabelText('Free cancelling, in').value, screen.getByLabelText('How many people a waitlist holds').value]).toEqual(['90', 'minutes', '5']);
     expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(true);
   });
@@ -285,10 +285,10 @@ describe('Settings → Booking rules', () => {
     await open();
     fireEvent.change(screen.getByLabelText('The waitlist time, in'), { target: { value: 'hours' } });
     // A shorter time typed says, before Save, what saving it does to people waiting.
-    expect(screen.getByText('Saving this gives places that are free now to people on a waitlist, straight away.')).toBeTruthy();
+    expect(screen.getByText('Saving a shorter time books people from the waitlist into places that are open now.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByText('Saved. 4 people moved in from waitlists.')).toBeTruthy();
-    expect(screen.queryByText(/Saving this gives places/)).toBeNull();
+    expect(screen.queryByText(/Saving a shorter time books people/)).toBeNull();
     // Typing again takes the line away: it was about the last save.
     fireEvent.change(screen.getByLabelText('How many people a waitlist holds'), { target: { value: '8' } });
     expect(screen.queryByText(/^Saved\./)).toBeNull();
@@ -345,12 +345,12 @@ describe('Settings → Booking rules: the class fees (18h-i)', () => {
     await open(FEES);
     expect(screen.getByLabelText('Late cancel fee').value).toBe('5.00');
     expect(screen.getByLabelText('No-show fee').value).toBe('0');
-    expect(screen.getAllByText(/Class pack members never pay it\./)).toHaveLength(2);
+    expect(screen.getAllByText(/Not charged to members on a class pack\./)).toHaveLength(2);
     // Each is charged once for each late cancel or no-show, never monthly (Kd, 2026-10-17).
     expect(screen.getByText('once, for each late cancel')).toBeTruthy();
     expect(screen.getByText('once, for each no-show')).toBeTruthy();
-    expect(screen.getByText(/Marking them Came takes it off\./)).toBeTruthy();
-    expect(screen.getByText(/^Added to their bill once, and shown to them before they cancel\./)).toBeTruthy();
+    expect(screen.getByText(/Marking them as Came removes it\./)).toBeTruthy();
+    expect(screen.getByText(/^Added to the member's bill once for each late cancel, and shown before they confirm\./)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('No-show fee'), { target: { value: '7.50' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -417,8 +417,8 @@ describe("Settings → Booking rules: personal training's own fees (18h-ii)", ()
     expect(screen.getByLabelText('Late cancel fee for personal training').value).toBe('12.00');
     expect(screen.getByLabelText('No-show fee for personal training').value).toBe('0');
     expect(screen.getByLabelText('Late cancel fee').value).toBe('5.00');
-    expect(screen.getByText(/A session your staff give back costs nothing/)).toBeTruthy();
-    expect(screen.getAllByText(/Personal training pack members never pay it\./)).toHaveLength(2);
+    expect(screen.getByText(/Not charged when staff return the session/)).toBeTruthy();
+    expect(screen.getAllByText(/members on a personal training pack\./)).toHaveLength(2);
     fireEvent.change(screen.getByLabelText('No-show fee for personal training'), { target: { value: '15' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() =>
@@ -464,7 +464,7 @@ describe('Settings → Booking rules: no new bookings while a payment is overdue
     expect(screen.getByText('Overdue payments')).toBeTruthy();
     expect(screen.getByText(/A payment is overdue once it is more than 3 days late\./)).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Let them book' }).checked).toBe(true);
-    expect(screen.getByText(/Places already booked stay booked/)).toBeTruthy();
+    expect(screen.getByText(/Existing bookings are kept/)).toBeTruthy();
     const box = screen.getByRole('group', { name: 'Who has an overdue payment today' });
     expect(within(box).getByText('Today 5 people on your list have an overdue payment:')).toBeTruthy();
     expect(within(box).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Ana Lopez', 'Ben Okafor', 'Chloe Martin']);

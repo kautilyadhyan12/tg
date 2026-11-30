@@ -108,7 +108,7 @@ describe('which reader to use', () => {
   it('says a USB scanner is the reliable way, and what the camera cannot do', async () => {
     open([]);
     expect(await screen.findByText(/plug in a USB scanner that reads QR codes/)).toBeTruthy();
-    expect(screen.getByText(/own camera reads passes only/)).toBeTruthy();
+    expect(screen.getByText(/camera reads passes only/)).toBeTruthy();
   });
 });
 
