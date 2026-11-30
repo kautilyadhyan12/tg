@@ -61,16 +61,24 @@ export default function AgreementPanel({ org, readOnly, openAgreementId = null, 
   // A link to another agreement that arrives while the page is open opens it too.
   const linkNow = `${String(openAgreementId)}:${String(openPress)}`;
   const [wasLinked, setWasLinked] = useState(linkNow);
+  // The one opened last, by a press or a link, is brought to the top of its list, the list whole in the
+  // window, so its Save is in sight: once its row is drawn, which for a link may be after the list is read.
+  const [opened, setOpened] = useState(() => (openAgreementId === null ? null : { id: openAgreementId }));
   if (linkNow !== wasLinked) {
     setWasLinked(linkNow);
-    if (openAgreementId !== null) setOpenOthers((now) => new Set(now).add(openAgreementId));
+    if (openAgreementId !== null) {
+      setOpenOthers((now) => new Set(now).add(openAgreementId));
+      setOpened({ id: openAgreementId });
+    }
   }
-  // The one opened last is brought to the top of its list, the list whole in the window, so its Save is in sight.
-  const [opened, setOpened] = useState(null);
+  const broughtUp = useRef(null);
   useEffect(() => {
-    if (opened === null) return;
-    document.getElementById(`agreement-${opened.id}`)?.scrollIntoView?.({ block: 'start' });
-  }, [opened]);
+    if (opened === null || data === null || broughtUp.current === opened) return;
+    const row = document.getElementById(`agreement-${opened.id}`);
+    if (row === null) return;
+    broughtUp.current = opened;
+    row.scrollIntoView?.({ block: 'start' });
+  }, [opened, data]);
   const toggleOther = (id) => {
     if (!openOthers.has(id)) setOpened({ id });
     setOpenOthers((now) => {

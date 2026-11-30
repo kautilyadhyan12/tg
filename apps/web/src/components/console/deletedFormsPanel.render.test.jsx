@@ -172,7 +172,8 @@ describe('the owner', () => {
     expect(orgService.getDeletedForms).toHaveBeenLastCalledWith(ORG.id, { q: '', after: CURSOR });
   });
 
-  it('six years of forms: the count reads with commas, the list scrolls in its own box, and Show more is under it', async () => {
+  // That the list scrolls in its own box is proven in consoleCss.test.js; here, that it is that box and Show more is outside it.
+  it('six years of forms: the count reads with commas, the list is the scrolling box, and Show more is under it', async () => {
     const first = Array.from({ length: 50 }, (_, n) => form(n + 100, { signedName: `Old Member ${String(n + 1)}` }));
     orgService.getDeletedForms.mockResolvedValueOnce(page(first, 12000, 'next'));
     open();

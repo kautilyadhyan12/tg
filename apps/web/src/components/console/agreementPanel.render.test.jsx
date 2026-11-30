@@ -296,11 +296,51 @@ describe('another agreement for some memberships', () => {
     orgService.getGymAgreement.mockResolvedValue({ data: { ...IN_USE, others: [other()], prices: [{ ...PACK, agreementId: OTHER_ID }] } });
     render(
       <MemoryRouter>
-        <AgreementPanel org={ORG} readOnly={false} startOpen openAgreementId={OTHER_ID} />
+        <AgreementPanel org={ORG} readOnly={false} openAgreementId={OTHER_ID} />
       </MemoryRouter>,
     );
     const form = await screen.findByRole('form', { name: 'Change Class pack terms' });
     expect(form.closest(`#agreement-${OTHER_ID}`)).not.toBeNull();
+  });
+
+  it('a linked agreement, or one pressed, is brought to the top of its list once its row is drawn', async () => {
+    const scrolled = vi.fn();
+    const was = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (options) {
+      scrolled(this.id, options);
+    };
+    try {
+      const second = other({ id: '44444444-4444-4444-8444-000000000002', name: 'Student terms' });
+      orgService.getGymAgreement.mockResolvedValue({ data: { ...IN_USE, others: [other(), second], prices: [{ ...PACK, agreementId: OTHER_ID }] } });
+      render(
+        <MemoryRouter>
+          <AgreementPanel org={ORG} readOnly={false} openAgreementId={OTHER_ID} openPress="a" />
+        </MemoryRouter>,
+      );
+      await screen.findByRole('form', { name: 'Change Class pack terms' });
+      await waitFor(() => expect(scrolled).toHaveBeenCalledWith(`agreement-${OTHER_ID}`, { block: 'start' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Student terms/ }));
+      await waitFor(() => expect(scrolled).toHaveBeenLastCalledWith(`agreement-${second.id}`, { block: 'start' }));
+    } finally {
+      Element.prototype.scrollIntoView = was;
+    }
+  });
+
+  it('Open agreement pressed again on Memberships, with Settings open and the agreement closed, opens it again', async () => {
+    orgService.getGymAgreement.mockResolvedValue({ data: { ...IN_USE, others: [other()], prices: [{ ...PACK, agreementId: OTHER_ID }] } });
+    const panel = (press) => (
+      <MemoryRouter>
+        <AgreementPanel org={ORG} readOnly={false} openAgreementId={OTHER_ID} openPress={press} />
+      </MemoryRouter>
+    );
+    const { rerender } = render(panel('first'));
+    await screen.findByRole('form', { name: 'Change Class pack terms' });
+    fireEvent.click(screen.getByRole('button', { name: /^Class pack terms/ }));
+    expect(screen.queryByRole('form', { name: 'Change Class pack terms' })).toBeNull();
+    rerender(panel('first'));
+    expect(screen.queryByRole('form', { name: 'Change Class pack terms' })).toBeNull();
+    rerender(panel('second'));
+    expect(await screen.findByRole('form', { name: 'Change Class pack terms' })).toBeTruthy();
   });
 });
 
