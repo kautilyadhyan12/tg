@@ -626,6 +626,11 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     expect(declarations('.c-set-card .c-chip', '(pointer: coarse), (max-width: 767px)')['min-height']).toBe('44px');
   });
 
+  // V11-d: a part's heading in a Settings section (Classes, Overdue payments) is orange small capitals, apart from its rules (Kd, 2026-11-29).
+  it('a part heading in Settings is orange small capitals', () => {
+    expect(declarations('.c-setbk-h')).toMatchObject({ color: 'var(--link)', 'text-transform': 'uppercase', 'font-weight': '700' });
+  });
+
   it.each(REDESIGNED)('%s has no 12 or 13 px words', (file) => {
     const text = readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8');
     expect(text.match(/\bc-s1[23]\b|fontSize: '?1[0-3](px)?'?\b/g) ?? []).toEqual([]);

@@ -3776,7 +3776,14 @@ button.c-ov-money-who {
    itself; up to 20 devices scroll in their own box, never taller than the window. */
 .c-setbk-part { display: flex; flex-direction: column; gap: 14px; min-width: 0; margin: 0; padding: 18px 0; border: 0; border-top: 1px solid var(--line); }
 .c-setbk-anchor { min-width: 0; scroll-margin-top: 16px; }
-.c-setbk-row { display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+/* A part's heading is orange small capitals, told apart from the rules under it at a glance (Kd, 2026-11-29). */
+.c-setbk-h { margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--link); }
+/* One rule a row: its name and one short line, its boxes beside them on a wide screen, a line between rules. */
+.c-setbk-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px 24px; align-items: start; min-width: 0; padding-top: 14px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.c-setbk-words { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+@media (min-width: 1000px) {
+  .c-setbk-row { grid-template-columns: minmax(0, 1fr) minmax(0, 330px); }
+}
 .c-setbk-boxes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; }
 .c-setbk-num { width: 84px; flex: none; }
 .c-setbk-unit { width: auto; min-width: 120px; flex: none; }

@@ -6,12 +6,12 @@ export const WHO_CHOICES = [
   {
     value: 'everyone',
     label: 'Everyone on your list',
-    hint: 'Anyone on your Members list is checked in, whatever their membership.',
+    hint: 'Anyone on your Members list, whatever their membership.',
   },
   {
     value: 'current_membership',
     label: 'Only people with a current membership',
-    hint: 'A membership that is frozen, ended, cancelled or not started yet is not current. Someone with no membership in the app is not checked in, even if the file you imported says they are active.',
+    hint: 'Frozen, ended, cancelled or not started yet is not current. Nobody without a membership in this app is checked in, whatever an imported file says.',
   },
 ];
 

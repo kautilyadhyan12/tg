@@ -230,12 +230,11 @@ export default function CheckinDevicesPanel({ org, readOnly }) {
       <div className="c-stack" style={{ paddingBottom: 16 }}>
         {readOnly ? <p className="c-s14 c-t2">{readOnlyNote(org.orgType)}</p> : null}
         <p className="c-s14 c-t2">
-          A tablet or computer at your front desk, where people scan their pass from the app or their key tag. It can only check people in: it can&apos;t open your
-          members or your settings.
+          A tablet or computer at your front desk where people scan their pass or key tag. It can only check people in, never open your members or settings.
         </p>
         <p className="c-s14 c-t2">
-          For a busy desk, plug in a USB scanner that reads QR codes: it reads a pass or a key tag at once, in any light. The device&apos;s own camera reads a pass
-          too, but not a key tag, and it needs the phone held close and still.
+          For a busy desk, plug in a USB scanner that reads QR codes: it reads passes and key tags at once. The device&apos;s own camera reads passes only, held
+          close and still.
         </p>
 
         {loadError !== null ? (

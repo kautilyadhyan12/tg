@@ -76,8 +76,8 @@ function Today({ preview, changed, attendanceTo, guard }) {
       {preview.data.stopped > 0 || alsoStopped !== null ? (
         <>
           <p className="c-s14 c-t2">
-            At the desk they read &ldquo;Please see a member of staff&rdquo;, with no name and no reason. Your staff can still check them in on the Attendance page,
-            which says why. Your own staff are always checked in when they scan their own pass.
+            At the desk they read &ldquo;Please see a member of staff&rdquo;. Attendance says why, and your staff can check them in there. Your own staff are
+            always checked in.
           </p>
           <PlaceLink to={attendanceTo} guard={guard}>
             Open Attendance
@@ -213,7 +213,7 @@ export default function CheckinRulesPanel({ org, readOnly, attendanceTo = '../at
         <form onSubmit={save} className="c-stack" style={{ gap: 0 }}>
           {readOnly ? <p className="c-s14 c-t2 c-setmsg-intro">{readOnlyNote(org.orgType)}</p> : null}
           <p className="c-s14 c-t2 c-setmsg-intro">
-            Choose who your front desk checks in when they scan a pass or a key tag. This reads the memberships, payments and waiver signatures you keep in this app.
+            Choose who your front desk checks in when they scan a pass or a key tag.
           </p>
           <Choices legend="Who the front desk checks in" name={`checkin-who-${gymId}`} choices={WHO_CHOICES} value={draft.who} onPick={(value) => pick({ who: value })} disabled={off} wide />
           <Choices

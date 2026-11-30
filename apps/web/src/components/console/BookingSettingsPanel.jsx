@@ -21,7 +21,7 @@ import {
   bookingSettingsDraft,
   bookingSettingsProblem,
   bookingSettingsSavedLine,
-  bookingSettingsSummary,
+  BOOKING_RULES_LINE,
   bookingRulesSideLine,
   overduePartLine,
 } from '../../pages/console/bookingsEndView';
@@ -88,20 +88,25 @@ function MoneyBox({ value, onChange, disabled, label, sign }) {
 function Part({ title, intro, children }) {
   return (
     <fieldset className="c-setbk-part" aria-label={title}>
-      <h3 className="c-h3">{title}</h3>
-      <p className="c-s14 c-t2">{intro}</p>
+      <div className="c-stack-xs">
+        <h3 className="c-setbk-h">{title}</h3>
+        <p className="c-s14 c-t2">{intro}</p>
+      </div>
       {children}
     </fieldset>
   );
 }
 
 /** One rule: its title, its boxes in a sentence, and what it does. */
-function Row({ title, hint, children }) {
+function Row({ title, hint, note = null, children }) {
   return (
     <div className="c-setbk-row">
-      <span className="c-s15 c-w6 c-t1">{title}</span>
+      <div className="c-setbk-words">
+        <span className="c-s15 c-w6 c-t1">{title}</span>
+        <span className="c-s14 c-t2">{hint}</span>
+        {note === null ? null : <span className="c-s14 c-t1">{note}</span>}
+      </div>
       <div className="c-setbk-boxes c-s14 c-t1">{children}</div>
-      <span className="c-s14 c-t2">{hint}</span>
     </div>
   );
 }
@@ -242,6 +247,8 @@ export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnl
     setSaved(null);
     setSaveError(null);
   };
+  const typedRules = ready ? bookingSettingsBody(draft) : null;
+  const handoverShorter = typedRules !== null && settings !== null && typedRules.handoverMinutes < settings.handoverMinutes;
   const feesOff = off || !fees?.canChange;
   const sign = fees === null || fees.currency === null ? '' : currencySign(fees.currency);
   const countryTo = placeFor(orgSlug, privileges, 'country');
@@ -289,7 +296,6 @@ export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnl
     }
   };
 
-  const sub = bookingSettingsSummary(settings, pt, fees, fees !== null && ptFees !== null ? { ...ptFees, currency: fees.currency } : null, overdue?.rule ?? null);
   useSettingsState({ line: bookingRulesSideLine(settings), attention: loadError !== null, unsaved: changed });
   // Inside Settings a link off the page asks Leave this page? in the middle, when anything is not
   // saved; drawn anywhere else, the button asks in place.
@@ -298,7 +304,7 @@ export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnl
   const feesWho = "Only staff who record members' payments can change fees. Ask the owner.";
 
   return (
-    <SettingsCard title="Booking rules" sub={sub}>
+    <SettingsCard title="Booking rules" sub={BOOKING_RULES_LINE}>
       {loadError !== null ? (
         <div className="c-stack" style={{ paddingBottom: 16 }}>
           <ConsoleFailed message={loadError} onRetry={retry} newLook />
@@ -310,13 +316,13 @@ export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnl
       ) : (
         <form onSubmit={save} className="c-stack" style={{ gap: 0 }}>
           {readOnly ? <p className="c-s14 c-t2 c-setmsg-intro">{readOnlyNote(org.orgType)}</p> : null}
-          <Part title="Classes" intro="These apply to every class from now on. Nobody who is booked loses their place.">
+          <Part title="Classes" intro="For every class from now on. Nobody who is booked loses their place.">
             <Row title="When booking opens" hint="Members can book from then until the class starts.">
               <NumberBox label="Days before a class that booking opens" value={draft.opensDays} onChange={(opensDays) => edit({ opensDays })} disabled={off} />
               <span>{draft.opensDays === '1' ? 'day' : 'days'} before the class</span>
             </Row>
 
-            <Row title="Free cancelling" hint="After that it is a late cancel: it counts against the member, and a pack keeps the class as used.">
+            <Row title="Free cancelling" hint="Cancelling later is a late cancel, and a pack keeps the class as used.">
               <span>Until</span>
               <NumberBox label="How long before a class cancelling is free" value={draft.freeAmount} onChange={(freeAmount) => edit({ freeAmount })} disabled={off} />
               <UnitPick label="Free cancelling, in" value={draft.freeUnit} one={draft.freeAmount === '1'} onChange={(freeUnit) => edit({ freeUnit })} disabled={off} />
@@ -325,9 +331,10 @@ export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnl
 
             <Row
               title="When a place comes free"
-              hint="Closer to the class than that, everyone on the waitlist can take it and the first to tap Claim gets it. Saving a shorter time gives places that are free now to people already on a waitlist, straight away. Your events' waitlists use this time too."
+              hint="Until then it goes to the next person on the waitlist by itself. After that, the first to tap Claim gets it."
+              note={handoverShorter ? 'Saving this gives places that are free now to people on a waitlist, straight away.' : null}
             >
-              <span>The first person on the waitlist gets it automatically until</span>
+              <span>Until</span>
               <NumberBox
                 label="How long before a class a free place goes to the waitlist automatically"
                 value={draft.handoverAmount}
@@ -338,7 +345,7 @@ export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnl
               <span>before the class</span>
             </Row>
 
-            <Row title="Waitlist size" hint="0 means a full class has no waitlist. People already waiting stay on it. Your events' waitlists hold this many too.">
+            <Row title="Waitlist size" hint="0 means no waitlist. People already waiting stay on it. Your events' waitlists follow these rules too.">
               <span>Up to</span>
               <NumberBox label="How many people a waitlist holds" value={draft.waitlistMax} onChange={(waitlistMax) => edit({ waitlistMax })} disabled={off} />
               <span>people for each class</span>
@@ -357,17 +364,14 @@ export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnl
 
             {hasFees ? (
               <>
-                <Row
-                  title="Late cancel fee"
-                  hint="A one-time charge, never monthly: added once to the member's bill each time they cancel after free cancelling ends. They see the fee before they confirm. 0 means no fee. Members on a class pack never pay it: the class stays used on their pack."
-                >
+                <Row title="Late cancel fee" hint="Added to their bill once, and shown to them before they cancel. 0 means no fee. Class pack members never pay it.">
                   <MoneyBox label="Late cancel fee" sign={sign} value={feeDraft.lateText} onChange={(lateText) => editFees({ lateText })} disabled={feesOff} />
                   <span>once, for each late cancel</span>
                 </Row>
 
                 <Row
                   title="No-show fee"
-                  hint="A one-time charge, never monthly: added once to the member's bill each time they are marked No-show, by staff, or by itself 15 minutes after the class ends when you check people in and they never checked in. Marking them Came takes an unpaid fee off. 0 means no fee. Class pack members never pay it."
+                  hint="Added to their bill once when staff mark No-show, or 15 minutes after the class if you check people in and they never did. Marking them Came takes it off. Class pack members never pay it."
                 >
                   <MoneyBox label="No-show fee" sign={sign} value={feeDraft.noShowText} onChange={(noShowText) => editFees({ noShowText })} disabled={feesOff} />
                   <span>once, for each no-show</span>
@@ -392,8 +396,8 @@ export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnl
             ) : null}
           </Part>
 
-          <Part title="Personal training" intro="These apply to every personal training session from now on, the ones already booked too. Nobody's session is cancelled.">
-            <Row title="When booking opens" hint="Members can book a session from then until it starts. Your staff can book one for a member further ahead.">
+          <Part title="Personal training" intro="For every session from now on, the ones already booked too. Nobody's session is cancelled.">
+            <Row title="When booking opens" hint="Members can book from then until the session starts. Your staff can book further ahead.">
               <NumberBox
                 label="Days before a personal training session that booking opens"
                 value={draft.ptOpensDays}
@@ -403,10 +407,7 @@ export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnl
               <span>{draft.ptOpensDays === '1' ? 'day' : 'days'} before the session</span>
             </Row>
 
-            <Row
-              title="Free cancelling"
-              hint="After that it is a late cancel: a pack keeps the session as used, and it still counts where a membership has a limit on sessions. Your staff can give the session back."
-            >
+            <Row title="Free cancelling" hint="Cancelling later is a late cancel: a pack keeps the session as used. Your staff can give it back.">
               <span>Until</span>
               <NumberBox
                 label="How long before a personal training session cancelling is free"
@@ -422,16 +423,13 @@ export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnl
               <>
                 <Row
                   title="Late cancel fee"
-                  hint="A one-time charge, never monthly: added once to the member's bill each time a session is cancelled after free cancelling ends and stays used. They see the fee before they confirm. 0 means no fee. A session your staff give back costs nothing. Members on a personal training pack never pay it: the session stays used on their pack."
+                  hint="Added to their bill once, and shown to them before they cancel. 0 means no fee. A session your staff give back costs nothing. Personal training pack members never pay it."
                 >
                   <MoneyBox label="Late cancel fee for personal training" sign={sign} value={ptFeeDraft.lateText} onChange={(lateText) => editPtFees({ lateText })} disabled={feesOff} />
                   <span>once, for each late cancel</span>
                 </Row>
 
-                <Row
-                  title="No-show fee"
-                  hint="A one-time charge, never monthly: added once to the member's bill each time staff mark them No-show. Marking them Came takes an unpaid fee off. 0 means no fee. Members on a personal training pack never pay it."
-                >
+                <Row title="No-show fee" hint="Added to their bill once when staff mark No-show. Marking them Came takes it off. Personal training pack members never pay it.">
                   <MoneyBox label="No-show fee for personal training" sign={sign} value={ptFeeDraft.noShowText} onChange={(noShowText) => editPtFees({ noShowText })} disabled={feesOff} />
                   <span>once, for each no-show</span>
                 </Row>
@@ -448,7 +446,7 @@ export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnl
           {hasOverdue ? (
             <div id={SETTINGS_SECTION.overdueBookings} className="c-setbk-anchor">
               {routed ? <ToPart ready /> : null}
-              <Part title="Overdue payments" intro={`What happens when a member with an overdue payment tries to book in the app. ${overdueHint(overdue.afterDays)}`}>
+              <Part title="Overdue payments" intro={`When a member with an overdue payment tries to book in the app. ${overdueHint(overdue.afterDays)}`}>
                 <fieldset className="c-setbk-pick" aria-label="New bookings">
                   <p className="c-s15 c-w6 c-t1">New bookings</p>
                   <div className="c-stack-s">
