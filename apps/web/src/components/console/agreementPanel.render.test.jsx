@@ -28,7 +28,6 @@ function open(data) {
       <AgreementPanel org={ORG} readOnly={false} membersTo="/console/iron-house/members" membersName="Members & staff" />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: /^membership agreement/i }));
 }
 
 const field = () => screen.findByLabelText('Default agreement');
@@ -36,6 +35,102 @@ const field = () => screen.findByLabelText('Default agreement');
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+// THE WORST THING FIRST (V11-e): a Save or a Turn off reaching an agreement other than the one it
+// sits under, or anything turned off without its question answered.
+describe('each Save and Turn off reaches only its own agreement', () => {
+  const A = () => other();
+  const B = () => other({ id: '44444444-4444-4444-8444-000000000002', name: 'Student terms', signed: 0 });
+  const both = () => ({ ...IN_USE, others: [A(), B()], prices: [{ ...PACK, agreementId: A().id }, { ...TRIAL, agreementId: B().id }, YEARLY] });
+
+  it("another agreement's Save sends its own id and its own words, and nothing else is saved or turned off", async () => {
+    open(both());
+    fireEvent.click(await screen.findByRole('button', { name: /^Class pack terms/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Student terms/ }));
+    const formB = screen.getByRole('form', { name: 'Change Student terms' });
+    fireEvent.change(within(formB).getByLabelText('Terms'), { target: { value: 'Students show a card.' } });
+    // Only the form changed says so.
+    expect(within(formB).getByText("You have changes that aren't saved.")).toBeTruthy();
+    expect(within(screen.getByRole('form', { name: 'Change Class pack terms' })).queryByText("You have changes that aren't saved.")).toBeNull();
+    orgService.saveOtherAgreement.mockResolvedValue({ data: both() });
+    fireEvent.click(within(formB).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(orgService.saveOtherAgreement).toHaveBeenCalledTimes(1));
+    expect(orgService.saveOtherAgreement.mock.calls[0][1]).toBe(B().id);
+    expect(orgService.saveOtherAgreement.mock.calls[0][2]).toMatchObject({ name: 'Student terms', text: 'Students show a card.', usedFor: [TRIAL.id] });
+    expect(orgService.saveGymAgreement).not.toHaveBeenCalled();
+    expect(orgService.stopGymAgreement).not.toHaveBeenCalled();
+    expect(orgService.stopOtherAgreement).not.toHaveBeenCalled();
+  });
+
+  it("another agreement's Turn off turns off that one alone, never the default", async () => {
+    open(both());
+    fireEvent.click(await screen.findByRole('button', { name: /^Student terms/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Class pack terms/ }));
+    const formA = screen.getByRole('form', { name: 'Change Class pack terms' });
+    fireEvent.click(within(formA).getByRole('button', { name: 'Turn off' }));
+    orgService.stopOtherAgreement.mockResolvedValue({ data: { ...both(), others: [A(), B()].map((o) => (o.id === A().id ? { ...o, inUse: false } : o)) } });
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Turn off Class pack terms?' })).getByRole('button', { name: 'Turn off' }));
+    await waitFor(() => expect(orgService.stopOtherAgreement).toHaveBeenCalledTimes(1));
+    expect(orgService.stopOtherAgreement).toHaveBeenCalledWith(ORG.id, A().id);
+    expect(orgService.stopGymAgreement).not.toHaveBeenCalled();
+    expect(orgService.saveOtherAgreement).not.toHaveBeenCalled();
+  });
+
+  it("the default agreement's Turn off asks first: Escape, a press outside and Cancel turn nothing off", async () => {
+    open(both());
+    const turnOff = () => screen.getAllByRole('button', { name: 'Turn off' })[0];
+    fireEvent.click(await waitFor(turnOff));
+    expect(screen.getByRole('dialog', { name: 'Turn off this agreement?' })).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Turn off this agreement?' })).toBeNull());
+    fireEvent.click(turnOff());
+    fireEvent.click(screen.getByTestId('box-outside'));
+    expect(screen.queryByRole('dialog', { name: 'Turn off this agreement?' })).toBeNull();
+    fireEvent.click(turnOff());
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Turn off this agreement?' })).getByRole('button', { name: 'Cancel' }));
+    expect(orgService.stopGymAgreement).not.toHaveBeenCalled();
+    expect(orgService.stopOtherAgreement).not.toHaveBeenCalled();
+    // A refusal is said inside the question, which stays open.
+    fireEvent.click(turnOff());
+    orgService.stopGymAgreement.mockRejectedValue(new Error('down'));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Turn off this agreement?' })).getByRole('button', { name: 'Turn off' }));
+    const ask = await screen.findByRole('dialog', { name: 'Turn off this agreement?' });
+    expect((await within(ask).findByRole('alert')).textContent).not.toBe('');
+    expect(orgService.stopOtherAgreement).not.toHaveBeenCalled();
+  });
+
+  it('a reader who may not change Settings has no Save, Turn off or Add agreement to press', async () => {
+    orgService.getGymAgreement.mockResolvedValue({ data: both() });
+    render(
+      <MemoryRouter>
+        <AgreementPanel org={ORG} readOnly openAgreementId={A().id} />
+      </MemoryRouter>,
+    );
+    const form = await screen.findByRole('form', { name: 'Change Class pack terms' });
+    for (const button of [...screen.getAllByRole('button', { name: 'Turn off' }), screen.getByRole('button', { name: 'Add agreement' }), within(form).getByRole('button', { name: 'Save changes' })]) {
+      expect(button.disabled).toBe(true);
+    }
+    expect(screen.getByLabelText('Default agreement').disabled).toBe(true);
+    for (const tick of within(form).getAllByRole('checkbox')) expect(tick.disabled).toBe(true);
+  });
+
+  it('big counts read with commas, under the title and on each row', async () => {
+    open({ ...IN_USE, signed: 12345, others: [other({ signed: 2048 })], prices: [{ ...PACK, agreementId: OTHER_ID }] });
+    expect(await screen.findByText('In use · 12,345 signed · 1 other agreement')).toBeTruthy();
+    expect(screen.getByText('12,345 signed')).toBeTruthy();
+    expect(screen.getByText('Used for: 10-class pack · 2,048 signed')).toBeTruthy();
+  });
+
+  it('every Save sits in the bar pinned at the foot of the window', async () => {
+    orgService.getAgreementBookings.mockResolvedValueOnce({ data: { rule: 'let_book', inUse: true, stopped: null } });
+    open(both());
+    fireEvent.click(await screen.findByRole('button', { name: /^Class pack terms/ }));
+    expect(screen.getByTestId('agreement-save').className).toContain('c-box-foot');
+    const form = screen.getByRole('form', { name: 'Change Class pack terms' });
+    expect(within(form).getByRole('button', { name: 'Save changes' }).closest('.c-box-foot')).not.toBeNull();
+    expect((await screen.findByTestId('agreement-bookings-save')).className).toContain('c-box-foot');
+  });
 });
 
 describe('a business with no agreement', () => {
@@ -71,14 +166,14 @@ describe('a business whose agreement is in use', () => {
   it('Stop asks first, says who changes and what is kept, and Cancel changes nothing', async () => {
     open(IN_USE);
     fireEvent.click(await screen.findByRole('button', { name: 'Turn off' }));
-    const ask = screen.getByRole('group', { name: 'Turn off this agreement?' });
+    const ask = screen.getByRole('dialog', { name: 'Turn off this agreement?' });
     expect(within(ask).getByText('Members will not be asked to sign an agreement when they get a membership.')).toBeTruthy();
     expect(within(ask).getByText('Signed agreements are kept. You can turn it back on at any time.')).toBeTruthy();
     fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
     expect(orgService.stopGymAgreement).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Turn off' }));
     orgService.stopGymAgreement.mockResolvedValue({ data: { ...IN_USE, inUse: false } });
-    fireEvent.click(within(screen.getByRole('group', { name: 'Turn off this agreement?' })).getByRole('button', { name: 'Turn off' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Turn off this agreement?' })).getByRole('button', { name: 'Turn off' }));
     expect((await screen.findByRole('status')).textContent).toBe('Agreement turned off. Members are not asked to sign it.');
     expect(screen.getByRole('button', { name: 'Use this agreement' })).toBeTruthy();
   });
@@ -168,7 +263,7 @@ describe('another agreement for some memberships', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Class pack terms/ }));
     const form = screen.getByRole('form', { name: 'Change Class pack terms' });
     fireEvent.click(within(form).getByRole('button', { name: 'Turn off' }));
-    const ask = within(form).getByRole('group', { name: 'Turn off Class pack terms?' });
+    const ask = screen.getByRole('dialog', { name: 'Turn off Class pack terms?' });
     expect(within(ask).getByText("Members who get 10-class pack will not be asked to sign an agreement.")).toBeTruthy();
     expect(within(ask).getByText('Signed agreements are kept. You can turn it back on at any time.')).toBeTruthy();
     orgService.stopOtherAgreement.mockResolvedValue({ data: { ...IN_USE, others: [other({ inUse: false })], prices: [{ ...PACK, agreementId: OTHER_ID }, YEARLY] } });
@@ -214,7 +309,7 @@ describe('Before they book: no new bookings until the membership agreement is si
   const NAMES = ['Ana Lopez', 'Ben Okafor', 'Chloe Martin', 'Dev Patel', 'Ella Rossi'];
   const STOPPED = { count: 8, staff: 0, people: NAMES.map((name, n) => ({ entryId: bid(n + 1), name })) };
 
-  it('names who has one to sign, says what the choice does, See all opens Members, and its own Save sends it', async () => {
+  it('names who has one to sign, says what the choice does, View all opens Members, and its own Save sends it', async () => {
     orgService.getAgreementBookings.mockResolvedValueOnce({ data: { rule: 'let_book', inUse: true, stopped: STOPPED } });
     orgService.setAgreementBookings.mockResolvedValueOnce({ data: { rule: 'stop', inUse: true, stopped: STOPPED } });
     open(IN_USE);
@@ -225,13 +320,13 @@ describe('Before they book: no new bookings until the membership agreement is si
     expect(within(box).getByText('Today 8 people on your list have a membership agreement to sign:')).toBeTruthy();
     expect(within(box).getAllByRole('listitem').map((li) => li.textContent)).toEqual(NAMES);
     expect(within(box).getByText('and 3 more')).toBeTruthy();
-    expect(within(box).getByRole('link', { name: 'See all' }).getAttribute('href')).toBe('/console/iron-house/members?show=agreement-not-signed');
+    expect(within(box).getByRole('link', { name: 'View all' }).getAttribute('href')).toBe('/console/iron-house/members?show=agreement-not-signed');
     expect(within(box).getByText('They can still book in the app.')).toBeTruthy();
-    // Changed and not saved: See all asks before leaving.
+    // Changed and not saved: View all asks before leaving.
     fireEvent.click(screen.getByRole('radio', { name: 'Stop new bookings until they sign' }));
-    expect(within(box).queryByRole('link', { name: 'See all' })).toBeNull();
+    expect(within(box).queryByRole('link', { name: 'View all' })).toBeNull();
     fireEvent.click(screen.getByRole('radio', { name: 'Let them book' }));
-    expect(within(box).getByRole('link', { name: 'See all' })).toBeTruthy();
+    expect(within(box).getByRole('link', { name: 'View all' })).toBeTruthy();
     const save = screen.getByRole('button', { name: 'Save' });
     expect(save.disabled).toBe(true);
     fireEvent.click(screen.getByRole('radio', { name: 'Stop new bookings until they sign' }));

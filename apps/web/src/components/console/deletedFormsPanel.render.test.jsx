@@ -31,7 +31,6 @@ const page = (forms, total = forms.length, next = null) => ({ data: { forms, tot
 
 function open(isOwner = true) {
   render(<DeletedFormsPanel org={ORG} isOwner={isOwner} />);
-  fireEvent.click(screen.getByRole('button', { name: /^signed forms of deleted members/i }));
 }
 
 afterEach(() => {
@@ -147,6 +146,17 @@ describe('the owner', () => {
     expect(within(screen.getByRole('list', { name: 'Signed forms' })).getAllByRole('listitem')).toHaveLength(57);
     expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
     expect(orgService.getDeletedForms).toHaveBeenLastCalledWith(ORG.id, { q: '', after: CURSOR });
+  });
+
+  it('six years of forms: the count reads with commas, the list scrolls in its own box, and Show more is under it', async () => {
+    const first = Array.from({ length: 50 }, (_, n) => form(n + 100, { signedName: `Old Member ${String(n + 1)}` }));
+    orgService.getDeletedForms.mockResolvedValueOnce(page(first, 12000, 'next'));
+    open();
+    expect(await screen.findByText('Showing 50 of 12,000.')).toBeTruthy();
+    expect(screen.getByText('12,000 kept')).toBeTruthy();
+    const list = screen.getByTestId('signed-forms');
+    expect(list.className).toBe('c-setdf-list');
+    expect(list.contains(screen.getByRole('button', { name: 'Show more' }))).toBe(false);
   });
 
   it('reads again when staff come back to the window, so a member deleted in another tab shows', async () => {

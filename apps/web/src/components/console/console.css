@@ -3810,6 +3810,46 @@ button.c-ov-money-who {
 .c-setdev-add { padding-top: 4px; }
 .c-setwv-off { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 16px 0; border-top: 1px solid var(--line); }
 .c-setwv-text { min-height: 220px; max-height: 60vh; resize: vertical; font-size: 15px; line-height: 22px; }
+/* Membership agreements, Signed forms of deleted members (V11-e; boards `SettingsAgreement`,
+   `SettingsAgreementAdd`, `SettingsDeletedForms`): each other agreement a row that opens its form
+   under it; the rows, the memberships to tick and the kept forms each scroll in their own box, never
+   taller than the window. While an agreement is open its list does not scroll, so the form's Save
+   stays pinned to the window, not to the box. */
+.c-setag-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); max-height: min(560px, 65vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
+.c-setag-list:has(.c-setag-form) { max-height: none; overflow: visible; }
+.c-setag { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 4px 0 12px; scroll-margin-top: 16px; }
+.c-setag + .c-setag { border-top: 1px solid var(--line); padding-top: 12px; }
+.c-setag-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 12px; box-sizing: border-box; border: 0; border-radius: 12px; background: transparent; color: var(--t1); text-align: left; cursor: pointer; }
+.c-setag-row:hover { background: var(--raise); }
+.c-setag-words { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.c-setag-go { width: 20px; height: 20px; flex: none; color: var(--t2); transition: transform 0.15s; }
+.c-setag-said { padding: 0 12px; }
+.c-setag-form { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 16px 16px 0; border: 1px solid var(--line); border-radius: 14px; background: var(--card); overflow-wrap: anywhere; }
+.c-setag-text { min-height: 180px; max-height: 50vh; resize: vertical; font-size: 15px; line-height: 22px; }
+.c-setag-ticks { display: flex; flex-direction: column; gap: 2px; min-width: 0; max-height: min(360px, 45vh); overflow-y: auto; overscroll-behavior: contain; padding: 2px; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
+.c-setag-tick { display: flex; align-items: flex-start; gap: 12px; flex: none; min-height: 44px; padding: 10px 8px; border: 0; border-radius: 10px; background: transparent; color: var(--t1); text-align: left; cursor: pointer; }
+.c-setag-tick:hover { background: var(--raise); }
+.c-setag-tick:disabled { cursor: default; opacity: 0.6; }
+.c-setag-tick-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.c-setag-foot { margin: 0 -16px; padding-left: 16px; padding-right: 16px; border-radius: 0 0 14px 14px; }
+.c-setag-off { display: flex; padding: 12px 0 16px; border-top: 1px solid var(--line); }
+.c-setdf-pad { padding-bottom: 16px; }
+.c-setdf-search { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; min-width: 0; }
+.c-setdf-find { flex: 1 1 240px; min-width: 0; }
+.c-setdf-box { position: relative; display: block; }
+.c-setdf-ic { position: absolute; left: 12px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: var(--t2); pointer-events: none; }
+.c-setdf-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); max-height: min(620px, 70vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
+.c-setdf { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px 0; }
+.c-setdf + .c-setdf { border-top: 1px solid var(--line); }
+.c-setdf-h { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; min-width: 0; }
+.c-setdf-words { display: flex; flex: 1 1 240px; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.c-setdf-open { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; border-radius: 14px; border: 1px solid var(--line); overflow-wrap: anywhere; }
+.c-setdf-terms { max-height: min(320px, 40vh); overflow-y: auto; overscroll-behavior: contain; white-space: pre-wrap; }
+/* Your account (V11-e; board `Account`): each business the person owns, its line and its own button under it. */
+.c-acct-owned { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.c-acct-gym { display: flex; flex-direction: column; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
+.c-acct-gym + .c-acct-gym { padding-top: 14px; border-top: 1px solid var(--line); }
+.c-acct-gym > .c-btn { height: auto; min-height: 40px; white-space: normal; text-align: left; }
 @media (pointer: coarse), (max-width: 767px) {
   .c-set-card .c-chip { min-height: 44px; }
 }

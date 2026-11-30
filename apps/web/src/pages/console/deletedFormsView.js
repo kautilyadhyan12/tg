@@ -9,7 +9,7 @@ export const deletedFormsNotOwner = (gymName) => `Only the owner of ${gymName} c
 /** The section's line while it is closed: how many are kept, whatever is searched. */
 export function deletedFormsSummary(kept) {
   if (kept === null) return null;
-  return kept === 0 ? 'None kept' : `${kept} kept`;
+  return kept === 0 ? 'None kept' : `${kept.toLocaleString('en')} kept`;
 }
 
 /** Whom the form is about: the member, never a parent who signed for them. A waiver deleted before
@@ -40,7 +40,7 @@ export function deletedFormsEmptyLine(searched) {
     : `No signed forms match “${searched}”.`;
 }
 
-export const deletedFormsShownLine = (shown, total) => (shown < total ? `Showing ${shown} of ${total}.` : null);
+export const deletedFormsShownLine = (shown, total) => (shown < total ? `Showing ${shown.toLocaleString('en')} of ${total.toLocaleString('en')}.` : null);
 
 /** Who was at the front desk when it was signed there; null from the emailed link or when they have left. */
 export function deletedFormDeskLine(signed) {
