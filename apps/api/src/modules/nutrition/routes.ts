@@ -156,13 +156,15 @@ export function registerNutritionRoutes(
   const validateScan = async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
     // A scanner switched off (its key unset) costs no scan and no retake, and
     // neither does one paused for this person after their scans kept failing.
-    // The pause says so, with how long at most: a store build that does not
-    // know the word reads it as any other 503.
-    if (nutritionDeps.vision === null) {
+    // A pause after an outage says so, with how long at most (a store build that
+    // does not know the word reads it as any other 503); one after a refusal is
+    // said as the scanner not working, as no wait mends it.
+    const pause = nutritionDeps.vision === null ? "off" : await service.scannerPause(nutritionDeps, authedUserId(req));
+    if (pause === "off" || pause === "refused") {
       void reply.status(503).send({ error: "nutrition_unavailable", message: "Meal scanning is temporarily unavailable.", requestId: req.id });
       return;
     }
-    if (await service.scannerPaused(nutritionDeps, authedUserId(req))) {
+    if (pause === "outage") {
       void reply.status(503).send({ error: "scanner_paused", message: "Meal scanning is paused for a few minutes.", retryAfterSeconds: service.SCANNER_PAUSE_SECONDS, requestId: req.id });
       return;
     }

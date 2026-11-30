@@ -120,15 +120,21 @@ const refused = (status: number, error: string, more: object = {}) => ({
 const TOKEN = "t".repeat(40);
 
 describe("the worst thing (33d): a scanner that will not come back never tells a member to try again later", () => {
-  // Every 503 the server sends, and one a later server may: OpenAI refusing the key answers nutrition_unavailable.
+  // OpenAI refusing the key answers nutrition_unavailable, and so does a pause a refusal brought on (round one,
+  // H2); a 503 a later server may send is read the same. None promises a wait, for a meal or a label.
   it.each([
     ["the key or the model refused, or scanning switched off", refused(503, "nutrition_unavailable")],
-    ["the person's scans paused after three failures", refused(503, "scanner_paused", { retryAfterSeconds: 300 })],
     ["a 503 this phone has never heard of", refused(503, "something_new")],
-  ] as const)("%s: no \"later\", and the food search offered", (_, answer) => {
-    const said = scanTrouble(answer, NOW);
-    expect(said.words).not.toMatch(/later/i);
-    expect(said.search).toBe(true);
+  ] as const)("%s: no \"later\", no minutes, and the food search offered", (_, answer) => {
+    for (const what of ["meal", "label"] as const) {
+      const said = scanTrouble(answer, NOW, what);
+      expect(said.words).not.toMatch(/later|minute/i);
+      expect(said.search).toBe(true);
+    }
+  });
+
+  it("only an outage's pause (scanner_paused) speaks of minutes", () => {
+    expect(scanTrouble(refused(503, "scanner_paused", { retryAfterSeconds: 300 }), NOW).words).toMatch(/a few minutes/);
   });
 });
 
@@ -155,6 +161,16 @@ describe("a scan that did not read the photo says why, what next, and keeps the 
     ["no answer", { kind: "no_answer" as const }, "No connection. Try again.", "keep", false, false],
   ] as const)("%s", (_, answer, words, retake, search, own) => {
     expect(scanTrouble(answer, NOW)).toEqual({ words, retake, search, own });
+  });
+
+  it.each([
+    // A label's barcode was just found not to be listed: the person's own numbers, never the barcode again (round one, L1).
+    ["the key refused, for a label", refused(503, "nutrition_unavailable"), "Photo scanning isn’t working right now. Search for the food or add your own numbers instead.", true, true],
+    ["a 503 never heard of, for a label", refused(503, "something_new"), "Photo scanning isn’t working right now. Search for the food or add your own numbers instead.", true, true],
+    ["busy, for a label: as a meal's", refused(503, "scanner_unavailable"), "Photo scanning is busy. Try again in a minute.", false, false],
+    ["paused after an outage, for a label: as a meal's", refused(503, "scanner_paused", { retryAfterSeconds: 300 }), "Photo scanning isn’t working right now. Try again in a few minutes, or search for the food.", true, false],
+  ] as const)("%s", (_, answer, words, search, own) => {
+    expect(scanTrouble(answer, NOW, "label")).toMatchObject({ words, search, own });
   });
 
   it("a free try is sent only while the server still keeps it, less a minute", () => {

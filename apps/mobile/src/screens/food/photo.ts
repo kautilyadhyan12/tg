@@ -131,8 +131,9 @@ export function againWords(resetsAt: string | null, now: Date): string | null {
 }
 
 /** What each answer says (33d, the food hunt's A2, A7, A10, A12). Nothing says "later" for a fault no
- *  wait mends: a scanner that is not working points at the search and the barcode, with no promise. */
-export function scanTrouble(answer: Refusal | { kind: "no_answer" }, now: Date): ScanTrouble {
+ *  wait mends: a scanner that is not working points at the search and the barcode, with no promise; for
+ *  a label, whose barcode was just found not to be listed, at the search and the person's own numbers. */
+export function scanTrouble(answer: Refusal | { kind: "no_answer" }, now: Date, what: "meal" | "label" = "meal"): ScanTrouble {
   const say = (words: string, retake: ScanTrouble["retake"], search = false, own = false): ScanTrouble => ({ words, retake, search, own });
   if (answer.kind === "no_answer") return say("No connection. Try again.", "keep");
   const token = field(answer.body, "retakeToken");
@@ -145,6 +146,7 @@ export function scanTrouble(answer: Refusal | { kind: "no_answer" }, now: Date):
   if (answer.status === 503) {
     if (answer.error === "scanner_unavailable") return say(`Photo scanning is busy. Try again in a minute.${free}`, given);
     if (answer.error === "scanner_paused") return say("Photo scanning isn’t working right now. Try again in a few minutes, or search for the food.", given, true);
+    if (what === "label") return say("Photo scanning isn’t working right now. Search for the food or add your own numbers instead.", given, true, true);
     return say("Photo scanning isn’t working right now. Search for the food or scan its barcode instead.", given, true);
   }
   if (answer.status === 429 && answer.error === "quota_exceeded") {

@@ -7,7 +7,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createMemoryRedis, type RedisLike } from "../src/redis.js";
 import { quotaKey } from "../src/modules/quotas/service.js";
-import { RETAKE_TTL_SECONDS, SCANNER_PAUSE_SECONDS } from "../src/modules/nutrition/service.js";
+import { REFUSAL_REPORT_SECONDS, RETAKE_TTL_SECONDS, SCANNER_PAUSE_SECONDS } from "../src/modules/nutrition/service.js";
 import { VisionProviderError, type VisionProvider, type VisionResult } from "../src/modules/nutrition/vision.adapter.js";
 import { labelMore, servingOf, type FoodSearchProvider } from "../src/modules/nutrition/openfoodfacts.adapter.js";
 import { MEAL_PHOTO, MEAL_PHOTO_BYTES } from "./fixtures/mealPhoto.js";
@@ -944,8 +944,9 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
       const fault=await s.scan(freeRetryOf(refused));
       expect(bodyOf(fault)).toEqual({...UNAVAILABLE,retakeToken:freeRetryOf(fault)});
       // Three failures: paused. The free retry held is not spent by the refusal, and no scan is counted.
+      // A refusal and a fault were among them, so the pause promises no time (round one, H2).
       const held=freeRetryOf(fault);
-      expect(bodyOf(await s.scan(held))).toEqual(PAUSED);
+      expect(bodyOf(await s.scan(held))).toEqual(UNAVAILABLE);
       expect([scanner.calls,await s.scansUsed()]).toEqual([4,"1"]);
       // Five minutes after the first failure the pause is over, and the free retry held still works.
       now+=5*60_000-60_000;
@@ -990,7 +991,7 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
     }finally{await s.app.close();}
   },30_000);
 
-  it("a photo OpenAI refuses costs no scan: unavailable with nothing to retry, and after three refusals in five minutes paused, OpenAI not called again",async()=>{
+  it("a photo OpenAI refuses costs no scan: unavailable with nothing to retry, and after three refusals in five minutes OpenAI is not called again, still said as unavailable, never paused",async()=>{
     // A file that starts with JPEG bytes and is no picture, which OpenAI answers 400.
     let calls=0;
     const refuses:typeof fetch=()=>{calls++;return Promise.resolve(providerReply(400,{error:{message:"You uploaded an unsupported image.",type:"invalid_request_error",param:null,code:"invalid_image_format"}}));};
@@ -1000,8 +1001,7 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
       const tries:Scanned[]=[];
       for(let i=0;i<5;i++)tries.push(await s.scan());
       expect(tries.map((r)=>r.statusCode)).toEqual([503,503,503,503,503]);
-      for(const res of tries.slice(0,3))expect(bodyOf(res)).toEqual(UNAVAILABLE);
-      for(const res of tries.slice(3))expect(bodyOf(res)).toEqual(PAUSED);
+      for(const res of tries)expect(bodyOf(res)).toEqual(UNAVAILABLE);
       expect([calls,await s.scansUsed()]).toEqual([3,"0"]);
       expect(loggedFailures(logged.mock.calls)).toEqual(tries.slice(0,3).map((res)=>({event:"nutrition.scan_failed",userId:s.userId,model:"gpt-6-luna",kind:"refused",reason:"vision HTTP 400",requestId:res.json<Failed>().requestId})));
       expect(await s.costRows()).toEqual([]);
@@ -1070,6 +1070,31 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
         expect([calls,await s.scansUsed()]).toEqual([1,"0"]);
       }finally{await s.app.close();}
     }
+  },30_000);
+
+  it("the worst thing (33d, round one H2 and L4): a dead key never promises a time, however long it stays dead, and reaches Sentry once an hour",async()=>{
+    let now=Date.now();
+    let calls=0;
+    const openai:typeof fetch=()=>{calls++;return Promise.resolve(providerReply(401,{error:{message:"Incorrect API key provided.",type:"invalid_request_error",param:null,code:"invalid_api_key"}}));};
+    const s=await scanApp("p26a-dead-key@example.com",{clock:()=>now,env:{OPENAI_API_KEY:"p26a-openai-test-key",SENTRY_DSN:"https://public@sentry.example.com/1"},fetchForScanner:openai}); // gitleaks:allow
+    try{
+      sentry.captureException.mockClear();
+      vi.spyOn(s.app.log,"error").mockImplementation(()=>undefined);
+      const other=await s.person("p26a-dead-key-other@example.com");
+      // Two pauses in a row, and somebody else meeting the same key: never "paused", never a time.
+      for(let round=0;round<2;round++){
+        for(let i=0;i<5;i++)expect(bodyOf(await s.scan())).toEqual(UNAVAILABLE);
+        now+=SCANNER_PAUSE_SECONDS*1000;
+      }
+      for(let i=0;i<4;i++)expect(bodyOf(await other.scan())).toEqual(UNAVAILABLE);
+      // Three tries reached OpenAI in each of the person's pauses, and three of the other's.
+      expect(calls).toBe(9);
+      // One report in the hour, from the first refusal; past the hour, the next refusal is reported again.
+      expect(sentry.captureException.mock.calls.map((c)=>String(c[0]))).toEqual(["Error: meal scanner refused: vision HTTP 401"]);
+      now+=REFUSAL_REPORT_SECONDS*1000;
+      expect(bodyOf(await s.scan())).toEqual(UNAVAILABLE);
+      expect(sentry.captureException).toHaveBeenCalledTimes(2);
+    }finally{await s.app.close();}
   },30_000);
 
   it("an outage is not sent to Sentry: OpenAI's 429 and 500 are busy and logged only",async()=>{

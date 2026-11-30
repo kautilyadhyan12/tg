@@ -211,6 +211,9 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
   useEffect(() => {
     setStage((now) => (now.kind === "label" || now.kind === "labelSaved" ? { kind: "camera" } : now));
     setCameraStart(null);
+    // Nor a photo's words met by the person before.
+    setNotice(null);
+    setNoticeWaits(false);
   }, [me]);
 
   /** The one way out of a label, however it is left: the camera holds no barcode after it, so the next
@@ -297,7 +300,7 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
         setStage({ kind: "label", draft: answer.data, code });
         return;
       }
-      const trouble = scanTrouble(answer, new Date());
+      const trouble = scanTrouble(answer, new Date(), "label");
       keepRetake(retake, trouble);
       tell(trouble);
     },
@@ -320,6 +323,8 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
               setCameraStart(null);
               if (sheet !== null) setStage({ kind: "review" });
             }}
+            // A photo's words, and what they offer, are that mode's: another mode starts without them.
+            onModeSwitch={() => { setNotice(null); }}
             onSaved={onSaved}
             notice={notice}
             onPhoto={(uri) => {
@@ -399,6 +404,7 @@ function Camera({
   startCode,
   onLabelPhoto,
   onMealMode,
+  onModeSwitch,
   onSaved,
   notice,
   onPhoto,
@@ -409,6 +415,7 @@ function Camera({
   startCode: string | null;
   onLabelPhoto: (uri: string, code: string | null) => void;
   onMealMode: () => void;
+  onModeSwitch: () => void;
   onSaved: (type: MealType, name: string) => void;
   notice: Notice | null;
   onPhoto: (uri: string) => void;
@@ -495,6 +502,7 @@ function Camera({
     setFailed(null);
     setLook({ kind: "idle" });
     reads.current = NO_READS;
+    if (next !== mode) onModeSwitch();
     if (next === "meal") onMealMode();
   };
 

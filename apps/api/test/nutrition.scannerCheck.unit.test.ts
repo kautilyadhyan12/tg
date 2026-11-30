@@ -76,5 +76,7 @@ describe("the meal scanner's daily check", () => {
     expect(worker).toContain("job.name !== NUTRITION_SCANNER_CHECK_JOB &&");
     expect(worker).toMatch(/upsertJobScheduler\(\s+NUTRITION_SCANNER_CHECK_JOB,\s+\{ pattern: "54 6 \* \* \*" \}/);
     expect(worker).toMatch(/if \(job\.name === NUTRITION_SCANNER_CHECK_JOB\) \{\s+const found = await runScannerCheck\(\{\s+config,\s+fetchImpl: fetch,/);
+    // Its refusal reaches Sentry, through the scrubber, under the job's name (round one, T5).
+    expect(worker).toMatch(/runScannerCheck\(\{\s+config,\s+fetchImpl: fetch,\s+log,\s+reportError: \(err\) => \{\s+Sentry\.captureException\(scrubbedForSentry\(err\), \{ tags: \{ job: job\.name, queue: ROLLUPS_QUEUE \} \}\);\s+\},\s+\}\);/);
   });
 });

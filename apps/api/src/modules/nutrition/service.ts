@@ -212,18 +212,32 @@ async function issueRetake(deps: NutritionDeps, userId: string): Promise<string>
 export const MAX_SCANNER_FAILURES = 3;
 export const SCANNER_PAUSE_SECONDS = 5 * 60;
 const scannerFailuresKey = (userId: string): string => `meal-scanner-failures:${userId}`;
+/** Set while a failure in this person's count was no outage (a refusal, or a fault of our own). */
+const scannerRefusedKey = (userId: string): string => `meal-scanner-refused:${userId}`;
+/** A refusal goes to Sentry at most once an hour for each reason: one dead key, met by every member, is one
+ *  email and a handful of events a day, never the plan's monthly allowance. */
+export const REFUSAL_REPORT_SECONDS = 60 * 60;
+const refusalReportedKey = (reason: string): string => `meal-scanner-refusal-reported:${reason}`;
 
-/** Whether this person's scans are paused. Redis down reads as not paused: the
- *  free retry and the scan count that come next both fail closed. */
-export async function scannerPaused(deps: Pick<NutritionDeps, "redis">, userId: string): Promise<boolean> {
+/** Why this person's scans are paused: "outage", where every failure was the scanner's own and a few
+ *  minutes may mend it; "refused", where one was a refusal or a fault, which no wait mends, so nothing
+ *  promises a time; null, not paused. Redis down reads as not paused: the free retry and the scan count
+ *  that come next both fail closed. */
+export async function scannerPause(deps: Pick<NutritionDeps, "redis">, userId: string): Promise<"outage" | "refused" | null> {
   const failures = await deps.redis.get(scannerFailuresKey(userId));
-  return failures !== null && Number(failures) >= MAX_SCANNER_FAILURES;
+  if (failures === null || Number(failures) < MAX_SCANNER_FAILURES) return null;
+  return (await deps.redis.get(scannerRefusedKey(userId))) === null ? "outage" : "refused";
+}
+
+/** Whether this person's scans are paused, for whatever reason. */
+export async function scannerPaused(deps: Pick<NutritionDeps, "redis">, userId: string): Promise<boolean> {
+  return (await scannerPause(deps, userId)) !== null;
 }
 
 /** A scan the scanner answered starts the count of failures again: only failures in a row pause.
  *  A count that cannot be cleared is left to run out by itself. */
 async function scannerAnswered(deps: Pick<NutritionDeps, "redis">, userId: string): Promise<void> {
-  await deps.redis.del(scannerFailuresKey(userId)).catch(() => undefined);
+  await Promise.all([scannerFailuresKey(userId), scannerRefusedKey(userId)].map((key) => deps.redis.del(key).catch(() => undefined)));
 }
 
 /** What a scan took from the person before it ran: the free retry it rode, or
@@ -1106,7 +1120,9 @@ export async function analyzePhoto(
  *  A refusal goes to Sentry as well as a fault: a key OpenAI refuses or a model it
  *  no longer serves never mends by itself (the key that expired on 27 Nov 2026 was
  *  logged only, for three days). Its message is the reason alone, so one cause is
- *  one Sentry issue; an outage mends by itself and is logged only. */
+ *  one Sentry issue, sent at most once an hour; an outage mends by itself and is
+ *  logged only. A pause that a refusal or a fault helped bring on is said as the
+ *  scanner not working, never with a time (`scannerPause`). */
 async function scanFailed(
   deps: NutritionDeps,
   userId: string,
@@ -1129,8 +1145,12 @@ async function scanFailed(
     deps.reportError(err, requestId);
   } else {
     deps.log.error(failure, kind === "unavailable" ? "meal scanner unavailable" : "meal scanner request refused");
-    if (kind === "refused") deps.reportError(new Error(`meal scanner refused: ${failure.reason}`), requestId);
+    // Redis down sends it anyway: a report too many is better than a dead key nobody hears of.
+    if (kind === "refused" && (await deps.redis.setNx(refusalReportedKey(failure.reason), REFUSAL_REPORT_SECONDS, "1")) !== false) {
+      deps.reportError(new Error(`meal scanner refused: ${failure.reason}`), requestId);
+    }
   }
+  if (kind !== "unavailable") await deps.redis.setex(scannerRefusedKey(userId), SCANNER_PAUSE_SECONDS, "1");
   const retakeToken = await giveBack(deps, userId, paidWith);
   const failures = await deps.redis.incrWithTtl(scannerFailuresKey(userId), SCANNER_PAUSE_SECONDS);
   return kind === "unavailable" && failures !== null && failures < MAX_SCANNER_FAILURES

@@ -363,6 +363,20 @@ d("a pack's label (real Postgres)", () => {
       next = says(NOODLES);
     });
 
+    it("a label read that answers clears the count of failures: two, a good read, two more, and none is the third's (33d, round one T3)", async () => {
+      const hana = await session("label33-hana@example.com");
+      const down = () => Promise.reject(new VisionProviderError("vision HTTP 500", "unavailable"));
+      const failed = async () => (await read(hana)).json<{ error: string }>().error;
+      next = down;
+      expect([await failed(), await failed()]).toEqual(["scanner_unavailable", "scanner_unavailable"]);
+      next = says(NOODLES);
+      expect((await read(hana)).statusCode).toBe(200);
+      next = down;
+      // Counted afresh: the first and second failures again, so each is busy, never "unavailable" or paused.
+      expect([await failed(), await failed()]).toEqual(["scanner_unavailable", "scanner_unavailable"]);
+      next = says(NOODLES);
+    });
+
     it("the scanner down gives the scan back", async () => {
       const erin = await session("label33-erin@example.com");
       next = () => Promise.reject(new VisionProviderError("vision HTTP 500", "unavailable"));
