@@ -2986,8 +2986,8 @@ remembered floor) its rule says 0.10, but tried at 0.10 with the movements' numb
 proper lunge set 0 of 3 and a kettlebell swing counted a squat; at 0.15 each counts right.
 
 **As tried, the graphics chip (53e, 2026-11-30; `rulings/2026-11-30-53e.md`).** Kd's phone read the laptop's own pictures of
-every proof video (113 files) on its graphics chip, the full model asked for one person (the phone test's `--chips gpu`, 13
-batches in 83 minutes on the charger), and each was judged under the squat, the squat jump, the lunge, the sit-up and the hip
+every proof video (113 files) on its graphics chip, the full model asked for one person (the phone test's `--chips gpu`: 109 in 13
+batches in 83 minutes on the charger, the other 4 in 51b-i's run), and each was judged under the squat, the squat jump, the lunge, the sit-up and the hip
 thrust by what a person would be told, as the main chip's runs are (`phone-counts`). Its points sit a median 0.97 cm from the
 laptop's (95th 5.61) where the main chip's sit 0.73 (5.38), and reps near a rule's line tip over both ways. Told worse than
 on the main chip: the floor man's second set (`floor_phone_test 13.9-21.1 s`) counts 1 of 3 (the main chip 2), the Smith
