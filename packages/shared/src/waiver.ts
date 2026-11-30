@@ -133,7 +133,7 @@ export function waiverSaveAsks(input: { savedText: string | null; inUse: boolean
   if (draft === "" || input.people === 0) return null;
   const sameWords = input.savedText !== null && cleanWaiverText(input.savedText) === draft;
   if (sameWords) return input.inUse ? null : "People in the app who have not signed these words will be asked to sign.";
-  const who = input.people === 1 ? "The 1 person in the app" : `All ${String(input.people)} people in the app`;
+  const who = input.people === 1 ? "The 1 person in the app" : `All ${input.people.toLocaleString("en")} people in the app`;
   // "Again" only where somebody has signed the words in use.
   return input.savedText !== null && input.inUse && input.signed > 0 ? `${who} will be asked to sign again, because the words have changed.` : `${who} will be asked to sign it.`;
 }

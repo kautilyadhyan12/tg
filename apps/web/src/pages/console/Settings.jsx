@@ -229,7 +229,6 @@ function SettingsPage({ org, orgSlug, section }) {
         orgSlug={orgSlug}
         privileges={privileges}
         readOnly={readOnly}
-        startOpen={linked(section === SETTINGS_SECTION.bookingRules || section === SETTINGS_SECTION.overdueBookings)}
       />
     ),
     // MEMBERSHIP AGREEMENT (18u-i): the business's own terms, signed for each membership it gives.
@@ -251,7 +250,7 @@ function SettingsPage({ org, orgSlug, section }) {
     ),
     // CHECK-IN DEVICES (16b-i): the front desk's tablets.
     [SETTINGS_SECTION.frontDesk]: () => (
-      <CheckinDevicesPanel key={`checkin-devices-${org.id}`} org={org} readOnly={readOnly} startOpen={linked(section === SETTINGS_SECTION.frontDesk)} />
+      <CheckinDevicesPanel key={`checkin-devices-${org.id}`} org={org} readOnly={readOnly} />
     ),
     // WHO CAN CHECK IN (16d): whom the front desk checks in.
     [SETTINGS_SECTION.checkinRules]: () => (
@@ -259,7 +258,6 @@ function SettingsPage({ org, orgSlug, section }) {
         key={`checkin-rules-${org.id}`}
         org={org}
         readOnly={readOnly}
-        startOpen={linked(section === SETTINGS_SECTION.checkinRules)}
         attendanceTo={placeTo(orgSlug, 'attendance') ?? '../attendance'}
         waiverTo={placeTo(orgSlug, 'waiver')}
       />
@@ -270,7 +268,6 @@ function SettingsPage({ org, orgSlug, section }) {
         key={`waiver-${org.id}`}
         org={org}
         readOnly={readOnly}
-        startOpen={linked(section === SETTINGS_SECTION.waiver)}
         membersTo={placeTo(orgSlug, 'members') ?? '../members'}
         membersName={membersPageName(privileges, org.orgType)}
       />

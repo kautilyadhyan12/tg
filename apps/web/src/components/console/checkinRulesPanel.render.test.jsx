@@ -21,6 +21,12 @@ vi.mock('../../api/orgsApi', async (importOriginal) => {
 
 const { orgService } = await import('../../api/orgsApi');
 const CheckinRulesPanel = (await import('./CheckinRulesPanel')).default;
+const { SettingsSectionContext } = await import('./settingsSectionState');
+
+/** Drawn inside Settings, as it always is: `report` hears what the side list is told. */
+function InSettings({ report = () => {}, children }) {
+  return <SettingsSectionContext.Provider value={{ id: 'checkin-rules', report, shown: true }}>{children}</SettingsSectionContext.Provider>;
+}
 const { readOnlyNote } = await import('../../pages/console/billingView');
 
 const ORG = { id: '11111111-1111-4111-8111-111111111111', orgType: 'gym', timezone: 'Europe/London', clockFormat: '24h' };
@@ -43,15 +49,16 @@ function previewFor(rules) {
   return { data: { rules, listed: 13, stopped: people.length, notListed: rules.who === 'current_membership' ? 2 : 0, people } };
 }
 
-function open({ rules = START, overdueAfterDays = 0, readOnly = false, waiverInUse = true } = {}) {
+function open({ rules = START, overdueAfterDays = 0, readOnly = false, waiverInUse = true, report } = {}) {
   orgService.getCheckinRules.mockResolvedValue({ data: { rules, overdueAfterDays, waiverInUse } });
   orgService.previewCheckinRules.mockImplementation((_gymId, asked) => Promise.resolve(previewFor(asked)));
   render(
     <MemoryRouter>
-      <CheckinRulesPanel org={ORG} readOnly={readOnly} attendanceTo="/console/iron-house/attendance" waiverTo="/console/iron-house/settings#waiver" />
+      <InSettings report={report}>
+        <CheckinRulesPanel org={ORG} readOnly={readOnly} attendanceTo="/console/iron-house/attendance" waiverTo="/console/iron-house/settings#waiver" />
+      </InSettings>
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: /who can check in/i }));
 }
 
 const saveButton = () => screen.getByRole('button', { name: 'Save changes' });
@@ -62,7 +69,70 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('the closed box says what is saved', () => {
+// THE WORST THING (V11-d's plan): a choice on screen is not the one the desk follows (Check them in
+// reads picked while the desk sends them to staff), or Save sends a choice nobody changed.
+describe('what the front desk follows', () => {
+  it('each question reads the choice the server holds, lit only there, and Save sends only the one changed', async () => {
+    const held = { who: 'current_membership', overdue: 'see_staff', waiver: 'see_staff' };
+    const report = vi.fn();
+    open({ rules: held, overdueAfterDays: 3, report });
+    await today();
+    const picked = (group) =>
+      within(screen.getByRole('group', { name: group }))
+        .getAllByRole('radio')
+        .map((radio) => [radio.value, radio.checked, radio.closest('label').className.includes('c-choice-on')]);
+    expect(picked('Who the front desk checks in')).toEqual([
+      ['everyone', false, false],
+      ['current_membership', true, true],
+    ]);
+    expect(picked('Someone with an overdue payment')).toEqual([
+      ['let_in', false, false],
+      ['see_staff', true, true],
+    ]);
+    expect(picked('Someone who has not signed your waiver')).toEqual([
+      ['let_in', false, false],
+      ['see_staff', true, true],
+    ]);
+    expect(screen.getByText('Only people with a current membership · overdue payments and waivers not signed sent to staff')).toBeTruthy();
+    await waitFor(() => expect(report).toHaveBeenLastCalledWith('checkin-rules', 'main', { line: 'Only people with a current membership', attention: false, unsaved: false }));
+    expect(saveButton().disabled).toBe(true);
+
+    fireEvent.click(within(screen.getByRole('group', { name: 'Someone who has not signed your waiver' })).getByRole('radio', { name: 'Check them in' }));
+    expect(await screen.findByText("You have changes that aren't saved.")).toBeTruthy();
+    await waitFor(() => expect(report).toHaveBeenLastCalledWith('checkin-rules', 'main', { line: 'Only people with a current membership', attention: false, unsaved: true }));
+    const next = { ...held, waiver: 'let_in' };
+    orgService.updateCheckinRules.mockResolvedValue({ data: { rules: next, overdueAfterDays: 3, waiverInUse: true } });
+    await waitFor(() => expect(saveButton().disabled).toBe(false));
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(orgService.updateCheckinRules).toHaveBeenCalledTimes(1));
+    expect(orgService.updateCheckinRules).toHaveBeenCalledWith(ORG.id, next);
+    expect(await screen.findByText('Only people with a current membership · overdue payments sent to staff')).toBeTruthy();
+    expect(screen.getByTestId('checkin-rules-save').className).toContain('c-box-foot');
+  });
+
+  it('a list longer than the server sends by name says how many it shows, and where the others are said', async () => {
+    const people = Array.from({ length: 500 }, (_, i) => ({ entryId: `33333333-3333-4333-8333-${String(i).padStart(12, '0')}`, name: `Member ${String(i + 1)}`, reason: 'ended' }));
+    orgService.getCheckinRules.mockResolvedValue({ data: { rules: { who: 'current_membership', overdue: 'let_in', waiver: 'let_in' }, overdueAfterDays: 0, waiverInUse: true } });
+    orgService.previewCheckinRules.mockResolvedValue({ data: { rules: START, listed: 10000, stopped: 9000, notListed: 0, people } });
+    render(
+      <MemoryRouter>
+        <InSettings>
+          <CheckinRulesPanel org={ORG} readOnly={false} attendanceTo="/console/iron-house/attendance" />
+        </InSettings>
+      </MemoryRouter>,
+    );
+    const box = await today();
+    expect(within(box).getAllByRole('listitem')).toHaveLength(3);
+    expect(within(box).getByText('and 8,997 more')).toBeTruthy();
+    fireEvent.click(within(box).getByRole('button', { name: 'View all' }));
+    expect(within(box).getAllByRole('listitem')).toHaveLength(500);
+    expect(within(box).getByTestId('names-list').className).toContain('c-setnames-all');
+    expect(within(box).getByText('Showing the first 500 of 9,000 by name. When any of the others comes in, Attendance says why the desk sent them to staff.')).toBeTruthy();
+    expect(within(box).getByRole('link', { name: 'Open Attendance' }).getAttribute('href')).toBe('/console/iron-house/attendance');
+  });
+});
+
+describe('the line under the title says what is saved', () => {
   it('where a gym starts', async () => {
     orgService.getCheckinRules.mockResolvedValue({ data: { rules: START, overdueAfterDays: 0 } });
     orgService.previewCheckinRules.mockResolvedValue(previewFor(START));
@@ -71,10 +141,10 @@ describe('the closed box says what is saved', () => {
         <CheckinRulesPanel org={ORG} readOnly={false} />
       </MemoryRouter>,
     );
-    expect(await screen.findByText('Everyone on your list')).toBeTruthy();
+    expect(await screen.findByText('Everyone on your list', { selector: 'p' })).toBeTruthy();
   });
 
-  it('a failed read opens the box and says so, and Try again reads again', async () => {
+  it('a failed read says so, and Try again reads again', async () => {
     orgService.getCheckinRules.mockRejectedValueOnce({ response: { status: 500, data: {} } }).mockResolvedValueOnce({ data: { rules: START, overdueAfterDays: 0 } });
     orgService.previewCheckinRules.mockResolvedValue(previewFor(START));
     render(
@@ -115,7 +185,7 @@ describe('picking who can check in', () => {
     expect(within(box).getByText('The other 8 would be checked in as now.')).toBeTruthy();
     // People in the app who are on no record are stopped too, and the box says so.
     expect(within(box).getByText('2 people in the app who are not on your Members list would also be sent to staff.')).toBeTruthy();
-    expect(within(box).getByText(/Your own staff are always checked in when they scan their own pass\./)).toBeTruthy();
+    expect(within(box).getByText(/Your staff are always checked in when they scan their own pass\./)).toBeTruthy();
     // What the person at the desk reads, and where staff go.
     expect(within(box).getByText(/Please see a member of staff/)).toBeTruthy();
     expect(within(box).getByRole('link', { name: 'Open Attendance' }).getAttribute('href')).toBe('/console/iron-house/attendance');
@@ -123,7 +193,7 @@ describe('picking who can check in', () => {
     expect(orgService.updateCheckinRules).not.toHaveBeenCalled();
     expect(saveButton().disabled).toBe(false);
 
-    fireEvent.click(within(box).getByRole('button', { name: 'See all' }));
+    fireEvent.click(within(box).getByRole('button', { name: 'View all' }));
     expect(within(box).getByText('Noel Nothing')).toBeTruthy();
     expect(within(box).getByText('· No membership')).toBeTruthy();
     expect(within(box).queryByText(/more$/)).toBeNull();

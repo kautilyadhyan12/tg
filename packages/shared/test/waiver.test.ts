@@ -112,6 +112,7 @@ describe("who a save asks to sign, said before Save", () => {
     ["changed words", { savedText: saved, inUse: true, draft: `${saved} And more.`, people: 12, signed: 3 }, "All 12 people in the app will be asked to sign again, because the words have changed."],
     ["changed words that nobody has signed yet", { savedText: saved, inUse: true, draft: `${saved} And more.`, people: 12, signed: 0 }, "All 12 people in the app will be asked to sign it."],
     ["changed words while it is not in use", { savedText: saved, inUse: false, draft: `${saved} And more.`, people: 3, signed: 2 }, "All 3 people in the app will be asked to sign it."],
+    ["a big list, its count with commas", { savedText: saved, inUse: true, draft: `${saved} And more.`, people: 10000, signed: 9876 }, "All 10,000 people in the app will be asked to sign again, because the words have changed."],
     ["the same words while it is not in use", { savedText: saved, inUse: false, draft: saved, people: 3, signed: 1 }, "People in the app who have not signed these words will be asked to sign."],
   ])("%s", (_case, input, line) => {
     expect(waiverSaveAsks(input)).toBe(line);
