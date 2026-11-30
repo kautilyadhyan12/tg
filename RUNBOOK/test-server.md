@@ -101,6 +101,22 @@ is Kd's Neon data. Every statement crosses India to Sydney, so the first full mi
 minutes. Then the USDA table, `RUNBOOK/load-usda-food-table.md`, against the same tunnel address.
 Close the tunnel afterwards (`taskkill` the `ssh.exe` holding port 15432).
 
+## The Exercise Library's pictures and clips
+
+They are not in git and not in the image (job 62a): the laptop command writes them to `media/library/` of an exercise
+folder, each named by its own sha256. On the machine they live in `/srv/kwazo/photos/library-media/`, which the api
+reaches as `/data/photos/library-media` through the photo folder's mount (`LIBRARY_MEDIA_DIR` in `api.env`, since
+2026-11-30); nothing removes a file there but by its name, and the nightly backup carries them. When an exercise's file
+names a new picture or clip, copy the files the Library names before the seed (the sha256 of each must be its name):
+
+```
+cd /d/Projects/ai-home-gym-ex2/media/library
+tar -cf - $(grep -rhoE '[0-9a-f]{64}\.(mp4|webp)' ../../packages/shared/library | sort -u) | ssh -i ~/.ssh/kwazo_oracle ubuntu@13.237.195.91 'tar -x -C /srv/kwazo/photos/library-media && chmod 644 /srv/kwazo/photos/library-media/*'
+```
+
+A file the server lacks answers 404 and the phone shows the app's own picture; a request that is not signed in gets 401.
+Until Cloudflare R2 (Stage 4 item 4).
+
 ## The phone on the online server
 
 The copy already installed reads the server's addresses when its bundler starts:
