@@ -2,6 +2,7 @@ import {
   MEAL_PHOTO_KEPT_MOST,
   MEAL_PHOTO_MAX_BYTES,
   MEAL_SCAN_SAVE_SECONDS,
+  MEAL_SCAN_TTL_SECONDS,
   cleanPhoto,
   photoSheetFileSchema,
   type MealChoice,
@@ -84,12 +85,28 @@ export function photoToSend(base64: string): string | null {
 
 /** What a scan that did not read the photo says, and what becomes of the free try the server gave.
  *  `retake`: a new free try's token, "clear" where the one held is spent, or "keep". `search`: no
- *  scans are left, so the screen offers the food search instead. */
+ *  scan can be had now, so the screen offers the food search instead. `own`: no photo of this label
+ *  can be read, so the screen offers "Add your own numbers". */
 export interface ScanTrouble {
   words: string;
   retake: { token: string } | "keep" | "clear";
   search: boolean;
+  own: boolean;
 }
+
+/** A free try is kept by the server for MEAL_SCAN_TTL_SECONDS; the phone stops sending it a minute
+ *  before, so a photo is never taken, sent and waited on only to be told the try ran out. */
+export const RETAKE_KEPT_MS = (MEAL_SCAN_TTL_SECONDS - 60) * 1000;
+
+/** A free try the phone holds, and when the server gave it. */
+export interface HeldRetake {
+  token: string;
+  at: number;
+}
+
+/** The free try to send with the next photo: the one held while it is still good, else none. */
+export const freshRetake = (held: HeldRetake | null, nowMs: number): string | null =>
+  held !== null && nowMs - held.at < RETAKE_KEPT_MS ? held.token : null;
 
 type Refusal = Extract<Answer<unknown>, { kind: "refused" }>;
 
@@ -99,35 +116,47 @@ const field = (body: unknown, key: string): string | null => {
   return typeof v === "string" && v !== "" ? v : null;
 };
 
-/** When more scans come, as a person reads it: "tomorrow", or "1 November". */
+const sameDay = (a: Date, b: Date): boolean => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+
+/** When more scans come, as a person reads it: "later today", "tomorrow", or "on 1 November", by the
+ *  phone's own day (the allowance's day is the server's, UTC's, so for anybody west of Greenwich it
+ *  can end before their own day does). */
 export function againWords(resetsAt: string | null, now: Date): string | null {
   if (resetsAt === null) return null;
   const at = new Date(resetsAt);
   if (Number.isNaN(at.getTime())) return null;
-  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  if (at.getFullYear() === tomorrow.getFullYear() && at.getMonth() === tomorrow.getMonth() && at.getDate() === tomorrow.getDate()) return "tomorrow";
+  if (sameDay(at, now)) return "later today";
+  if (sameDay(at, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))) return "tomorrow";
   return `on ${String(at.getDate())} ${MONTH_NAMES[at.getMonth()] ?? ""}`;
 }
 
-export function scanTrouble(answer: Refusal | { kind: "no_answer" }, now: Date): ScanTrouble {
-  if (answer.kind === "no_answer") return { words: "No connection. Try again.", retake: "keep", search: false };
+/** What each answer says (33d, the food hunt's A2, A7, A10, A12). Nothing says "later" for a fault no
+ *  wait mends: a scanner that is not working points at the search and the barcode, with no promise; for
+ *  a label, whose barcode was just found not to be listed, at the search and the person's own numbers. */
+export function scanTrouble(answer: Refusal | { kind: "no_answer" }, now: Date, what: "meal" | "label" = "meal"): ScanTrouble {
+  const say = (words: string, retake: ScanTrouble["retake"], search = false, own = false): ScanTrouble => ({ words, retake, search, own });
+  if (answer.kind === "no_answer") return say("No connection. Try again.", "keep");
   const token = field(answer.body, "retakeToken");
+  const given: ScanTrouble["retake"] = token === null ? "keep" : { token };
   const free = token === null ? "" : " This try is free.";
-  if (answer.status === 422) {
-    return { words: token === null ? "Couldn’t read that photo. Try another one." : `Couldn’t read that photo. Try again in better light.${free}`, retake: token === null ? "keep" : { token }, search: false };
+  if (answer.status === 422 && answer.error === "label_no_weight") {
+    return say("This label gives no weight for one serving, so it can’t be read. Add your own numbers instead.", given, false, true);
   }
+  if (answer.status === 422) return say(token === null ? "Couldn’t read that photo. Try another one." : `Couldn’t read that photo. Try again in better light.${free}`, given);
   if (answer.status === 503) {
-    if (answer.error === "scanner_unavailable") return { words: `Photo scanning is busy. Try again in a minute.${free}`, retake: token === null ? "keep" : { token }, search: false };
-    return { words: "Photo scanning isn’t available right now. Try again later.", retake: token === null ? "keep" : { token }, search: true };
+    if (answer.error === "scanner_unavailable") return say(`Photo scanning is busy. Try again in a minute.${free}`, given);
+    if (answer.error === "scanner_paused") return say("Photo scanning isn’t working right now. Try again in a few minutes, or search for the food.", given, true);
+    if (what === "label") return say("Photo scanning isn’t working right now. Search for the food or add your own numbers instead.", given, true, true);
+    return say("Photo scanning isn’t working right now. Search for the food or scan its barcode instead.", given, true);
   }
   if (answer.status === 429 && answer.error === "quota_exceeded") {
     const again = againWords(field(answer.body, "resetsAt"), now);
-    return { words: again === null ? "You’ve used all your photo scans for now." : `You’ve used all your photo scans. More ${again}.`, retake: "keep", search: true };
+    return say(again === null ? "You’ve used all your photo scans for now." : `You’ve used all your photo scans. More ${again}.`, "keep", true);
   }
-  if (answer.status === 429) return { words: "Too many tries. Wait a minute, then try again.", retake: "keep", search: false };
-  if (answer.error === "invalid_retake") return { words: "That free try ran out. Take the photo again.", retake: "clear", search: false };
-  if (answer.error === "invalid_image" || answer.error === "validation_error") return { words: "That photo couldn’t be read. Try another one.", retake: "keep", search: false };
-  return { words: "Photo scanning didn’t work. Try again.", retake: "keep", search: false };
+  if (answer.status === 429) return say("Too many tries. Wait a few minutes, then try again.", "keep");
+  if (answer.error === "invalid_retake") return say("That free try ran out. Take the photo again.", "clear");
+  if (answer.error === "invalid_image" || answer.error === "validation_error") return say("That photo couldn’t be read. Try another one.", "keep");
+  return say("Photo scanning didn’t work. Try again.", "keep");
 }
 
 /** A photo's meal while it is reviewed, as it is kept on the phone (`PhotoSheetFile`). */

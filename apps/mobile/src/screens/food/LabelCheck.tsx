@@ -18,6 +18,10 @@ const CHECK_WORDS = {
   doesnt_add_up: "These numbers don’t add up. Check the pack.",
 } as const;
 
+/** The server's refusals of a save that are written for the person, and say what to do; any other is
+ *  the phone's own "Couldn’t save it. Try again." (the food hunt's A14). */
+const SAID_AS_IS: ReadonlySet<string> = new Set(["label_numbers_impossible", "label_other_barcode", "label_changed", "label_foods_full", "bad_code"]);
+
 export function LabelCheck({
   start,
   code,
@@ -60,7 +64,7 @@ export function LabelCheck({
     const answer = await session.signedIn({ method: "PUT", path: `/v1/nutrition/labels/${saveId.current}`, body: seen === undefined ? made.body : { ...made.body, seen } }, barcodeReplySchema);
     setSaving(false);
     if (answer.kind === "ok" && answer.data.status === "found") onSaved(answer.data);
-    else if (answer.kind === "refused") setSaying(answer.message);
+    else if (answer.kind === "refused") setSaying(SAID_AS_IS.has(answer.error) ? answer.message : "Couldn’t save it. Try again.");
     else setSaying("No connection. Try again.");
   };
   const noAllergens = typed.contains.trim() === "" && typed.mayContain.trim() === "";

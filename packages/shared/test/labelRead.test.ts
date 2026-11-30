@@ -1,7 +1,8 @@
 // ROADMAP Stage 5 33b-iii-c. The worst thing: a misread number (kJ as kcal, a serving as 100 g, a %
 // Daily Value as grams) saved and shown again on every scan. Cases are what real labels print.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { allergensFrom, labelEvidenceSchema, mealVisionEvidenceSchema, panelOfLabel, printedAmount, type LabelColumn } from "../src/index.js";
+import { allergensFrom, labelEvidenceSchema, labelNeedsWeight, mealVisionEvidenceSchema, panelOfLabel, printedAmount, type LabelColumn } from "../src/index.js";
 
 const column = (over: Partial<LabelColumn>): LabelColumn => ({ per: "100g", serving_amount: null, serving_unit: null, prepared: false, kcal: null, kj: null, protein_g: null, carbs_g: null, fat_g: null, ...over });
 
@@ -100,5 +101,45 @@ describe("which column is the product's", () => {
   it("ml stays ml", () => {
     expect(panelOfLabel({ columns: [column({ per: "100ml", kcal: 42 })] })).toMatchObject({ unit: "ml", amount: 100 });
     expect(panelOfLabel({ columns: [column({ per: "serving", serving_amount: 15, serving_unit: "ml", kcal: 120 })] })).toMatchObject({ unit: "ml", amount: 15 });
+  });
+});
+
+// Food hunt 2026-11-30, A7: "Serving size 1 bar" with no grams was answered "Try again in better light", every time.
+describe("a label that gives no weight for its calories (33d)", () => {
+  it.each<[string, LabelColumn[], boolean]>([
+    // As real packs print them, and as Luna writes them down ("per bar" is a column for something else).
+    ["\"Serving size 1 bar\", no grams (a US protein bar)", [column({ per: "serving", kcal: 210, protein_g: 20 })], true],
+    ["\"Per bar\" alone (a UK chocolate bar with no per-100 g column)", [column({ per: "other", kcal: 245, fat_g: 13 })], true],
+    ["\"Per biscuit\" in kJ alone", [column({ per: "other", kj: 330 })], true],
+    ["\"Serving size 0\" misread", [column({ per: "serving", serving_amount: 0, kcal: 170 })], true],
+    ["\"Serving size 1 bar (60g)\"", [column({ per: "serving", serving_amount: 60, serving_unit: "g", kcal: 210 })], false],
+    ["per 100 g beside \"per bar\"", [column({ per: "other", kcal: 245 }), column({ kcal: 510 })], false],
+    ["\"per 100 ml\"", [column({ per: "100ml", kcal: 42 })], false],
+    // A weight printed that the app does not take as a column (round one, H1): a photo to take again, never "no weight".
+    ["\"per 40 g\" alone, Luna's \"other\" with its 40 (00030182 without its 100 g column)", [column({ per: "other", serving_amount: 40, kcal: 198 })], false],
+    ["per 100 g with its energy unread, beside \"1 bar\"", [column({ protein_g: 8 }), column({ per: "serving", kcal: 210 })], false],
+    // Not a weight missing, so still a photo to take again: nothing as sold carries calories.
+    ["only as prepared (\"per bowl with milk\")", [column({ per: "other", prepared: true, kcal: 190 })], false],
+    ["protein and fat, no calories read", [column({ per: "serving", protein_g: 5, fat_g: 2 })], false],
+    ["no columns at all", [], false],
+  ])("%s", (_, columns, needsWeight) => {
+    expect(labelNeedsWeight({ columns })).toBe(needsWeight);
+  });
+
+  // Every real pack prints a weight. Taken whole, and with its per-100 g column taken out (as a pack that
+  // prints only its serving, or a 100 g column Luna could not read), none is called one without, but the
+  // one whose serving Luna left empty on a photo she called poor: the route asks for that photo again.
+  it("Luna's 20 real replies: whole, and without their per-100 g column, none is called one with no weight", () => {
+    const real = JSON.parse(readFileSync(new URL("../../../apps/api/test/fixtures/label-replies.json", import.meta.url), "utf8")) as { code: string; evidence: unknown }[];
+    expect(real).toHaveLength(20);
+    const POOR_PHOTO = "0000247016406";
+    for (const { code, evidence } of real) {
+      const read = labelEvidenceSchema.parse(evidence);
+      expect(labelNeedsWeight(read), code).toBe(false);
+      const cut = { columns: read.columns.filter((c) => c.per !== "100g" && c.per !== "100ml") };
+      expect(labelNeedsWeight(cut), `${code} without its 100 g column`).toBe(code === POOR_PHOTO);
+    }
+    const poor = labelEvidenceSchema.parse(real.find((r) => r.code === POOR_PHOTO)?.evidence);
+    expect(poor.photo_quality).toBe("poor");
   });
 });

@@ -7,14 +7,17 @@ import { AGREEMENT_AGREE_LABEL, AGREEMENT_NAME_MAX, MAIN_AGREEMENT_NAME, WAIVER_
 
 // ── Settings ──
 
-/** The box's line when it is folded shut. */
+/** How many signed it, with commas past a thousand. */
+export const signedLine = (n) => `${n.toLocaleString('en')} signed`;
+
+/** The section's line in the side list. */
 export function agreementSummary(data) {
   if (data === null) return '';
   const others = data.others?.length ?? 0;
   const more = others === 0 ? '' : ` · ${others === 1 ? '1 other agreement' : `${String(others)} other agreements`}`;
   if (data.agreement === null) return others === 0 ? 'Not set up' : `Default agreement not set up${more}`;
   if (!data.inUse) return `Default agreement turned off${more}`;
-  return `In use · ${String(data.signed)} signed${more}`;
+  return `In use · ${signedLine(data.signed)}${more}`;
 }
 
 /** What Save would do with the words typed: nothing to save, too long, or go. */
@@ -216,7 +219,7 @@ export function otherAgreementLine(data, other) {
   if (!other.inUse) return 'Turned off. Members are not asked to sign it.';
   const names = usedForNames(data, other.id);
   const used = names.length === 0 ? 'Not used for any membership' : `Used for: ${someNames(names)}`;
-  return `${used} · ${String(other.signed)} signed`;
+  return `${used} · ${signedLine(other.signed)}`;
 }
 
 /** The line under the main agreement once there are others: the memberships it is for. */

@@ -15,6 +15,8 @@ const REPLACED: Readonly<Record<string, string>> = {
   "kcal today": "the Week tab's \"Line: your daily target, … {unit} today\"",
   // What to eat's box under its tab had its own title (32c-ii-b, drawings 5b and 5c): the What to eat tab is its title.
   "What to eat next": "the What to eat tab",
+  // A scanner that will not mend never says "later" (33d, the food hunt's A2): what is wrong, and the search or the barcode instead.
+  "Photo scanning isn’t available right now. Try again later.": "\"Photo scanning isn’t working right now. Search for the food or scan its barcode instead.\" and the pause's \"… Try again in a few minutes, or search for the food.\"",
 };
 
 const before: readonly string[] = (JSON.parse(readFileSync(join(__dirname, "fixtures", "food-words.json"), "utf8")) as string[]).map((w) => w.trim()).filter((w) => w !== "");

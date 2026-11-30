@@ -1420,7 +1420,7 @@ function AddFood({ type, plan, onClose, onAdded }: { type: MealType | null; plan
         .then((answer) => {
           if (stale) return;
           if (answer.kind === "ok") setFound({ kind: "ok", items: answer.data.items });
-          else setFound({ kind: "failed", words: answer.kind === "refused" ? answer.message : NO_CONNECTION });
+          else setFound({ kind: "failed", words: answer.kind === "refused" ? "Search didn’t work. Try again." : NO_CONNECTION });
         });
     }, 300);
     return () => {

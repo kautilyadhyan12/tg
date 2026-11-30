@@ -519,7 +519,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
      - V11-b. [x] **Payments** · merged 2026-11-30 · PR #689
      - V11-c. [x] **Automatic messages, Refer a friend, Follow-up emails** · merged 2026-11-30 · PR #690
      - V11-d. [x] **Booking rules, the front desk** · merged 2026-11-30 · PR #693
-     - V11-e. [ ] **Agreements, signed forms, Your account**.
+     - V11-e. [x] **Agreements, signed forms, Your account** · merged 2026-11-30 · PR #695
    - **The third look (Kd, 2026-11-18; `rulings/2026-11-18-console-look-3.md`; spec Part 3 §17.11; the boards in `docs/design/console-v3`, whose README names each board's job).** It replaces the second look's layout and colours: one family with the member app, laid out like a CRM, flat colour, standard words, for every fitness business; nothing is taken away. These five jobs come before V2a, in this order, one terminal each; V2a to V11 above then build each page in the third look, from its `console-v3` board where it has one, and change that page's words to the word list.
    - V1-c. [x] **The third look's blocks and the bar across the top** · merged 2026-11-18 · PR #580
    - V1-d. [x] **Counts in the menu, and the bell** · merged 2026-11-18 · PR #583
@@ -772,6 +772,11 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
         - 33b-iii-c. [x] **Read a label with Luna** — merged 2026-11-01 (PR #418).
         - 33b-iii-d. [x] **The food search and the meal scan read our copy** — merged 2026-11-01 (PR #424).
     - 33c. [x] **A meal photo as the screen showed it, and no box over the camera** · merged 2026-11-17 · PR #572
+    - The food hunt (2026-11-30, `reviews/food-bug-hunt-2026-11-30.md`), four jobs before items 36 and 40 (Kd, 2026-11-30: *"yes"*; `rulings/2026-11-30-33d.md`):
+      - 33d. [x] **The scanner says what is wrong, and tells Kd** · merged 2026-11-30 · PR #692
+      - 33e. [ ] **A food the phone cannot read never jams the diary** (A4, A5, B1, B7, D3): server, shared and phone.
+      - 33f. [ ] **The food lists: packs read as printed, allergens outlive an edit, and the search finds the food typed** (E1 to E6, E8, D1, D2, D4): server only. Risky.
+      - 33g. [ ] **A gym's plan says what is not checked for a diet; the Food page's small faults** (F1 to F5, B2 to B6, B8, C1 to C5).
 34. **More food** (split 2026-10-13: the parts on the server need no phone).
     - 34a. [x] **Ten more figures kept with every food in a meal** — merged 2026-10-13 (PR #245).
     - 34b. [x] **The ten figures on the Food screen** — merged 2026-11-01 (PR #429).
