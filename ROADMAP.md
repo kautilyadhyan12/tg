@@ -520,7 +520,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
      - V11-c. [x] **Automatic messages, Refer a friend, Follow-up emails** · merged 2026-11-30 · PR #690
      - V11-d. [x] **Booking rules, the front desk** · merged 2026-11-30 · PR #693
      - V11-e. [x] **Agreements, signed forms, Your account** · merged 2026-11-30 · PR #695
-   - V11-f. [ ] **The last of the old look** (Kd, 2026-11-30; `rulings/2026-11-30-v11f.md`): Share the invitation on a member's page, the Connect Square page's error, Overview's join code card and its panel, in the third look; nothing they do changes.
+   - V11-f. [x] **The last of the old look** · merged 2026-11-30 · PR #697
    - **The third look (Kd, 2026-11-18; `rulings/2026-11-18-console-look-3.md`; spec Part 3 §17.11; the boards in `docs/design/console-v3`, whose README names each board's job).** It replaces the second look's layout and colours: one family with the member app, laid out like a CRM, flat colour, standard words, for every fitness business; nothing is taken away. These five jobs come before V2a, in this order, one terminal each; V2a to V11 above then build each page in the third look, from its `console-v3` board where it has one, and change that page's words to the word list.
    - V1-c. [x] **The third look's blocks and the bar across the top** · merged 2026-11-18 · PR #580
    - V1-d. [x] **Counts in the menu, and the bell** · merged 2026-11-18 · PR #583
