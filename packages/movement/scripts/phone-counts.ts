@@ -4,10 +4,12 @@
 // It fails unless every video is the same on the phone, but a known open case whose differences are exactly those written
 // beside it (movementVideos.ts `phoneOpen`).
 import { readMovement } from "./movementCheck.js";
+import { MOVEMENT_VIDEOS, forMovement } from "./movementVideos.js";
 import { CHOSEN_RUN, allSame, asWritten, phoneTable, says, type PhoneRow } from "./phoneCounts.js";
 
 const name = process.argv[2] ?? "squat";
-const rows = phoneTable(readMovement(name));
+// Each video as it is read under this movement: its notes for it, never the squat's (forMovement, as the movement tests).
+const rows = phoneTable(readMovement(name), MOVEMENT_VIDEOS.map((e) => forMovement(e, name)));
 const pad = (s: string, n: number): string => (s.length >= n ? s : s + " ".repeat(n - s.length));
 
 /** The video's own known wrong count on the laptop, which the phone shares when it is the same. */
