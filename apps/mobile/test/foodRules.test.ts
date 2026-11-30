@@ -42,7 +42,7 @@ describe("the day's meals", () => {
 
   it("say so when the day lies deeper than the pages read", async () => {
     const walked = await walkDay(() => Promise.resolve({ items: [meal(1, at(2026, 10, 28, 9))], nextCursor: "more" }), day);
-    expect(walked).toEqual({ meals: [], cut: true });
+    expect(walked).toEqual({ meals: [], cut: true, unreadable: 0 });
     let pages = 0;
     await walkDay(() => {
       pages += 1;
@@ -53,6 +53,21 @@ describe("the day's meals", () => {
 
   it("are nothing, never an empty day, when a page could not be read", async () => {
     expect(await walkDay(() => Promise.resolve(null), day)).toBeNull();
+  });
+
+  it("count a meal this app cannot read where its time can be read, and stop at one older than the day (33e)", async () => {
+    const asked: (string | null)[] = [];
+    const walked = await walkDay((cursor) => {
+      asked.push(cursor);
+      return Promise.resolve(
+        cursor === null
+          ? { items: [meal(1, at(2026, 10, 27, 20))], unreadable: [{ takenAt: at(2026, 10, 27, 9) }, { takenAt: "not a time" }, null, { takenAt: at(2026, 10, 28, 8) }], nextCursor: "c2" }
+          : { items: [meal(2, at(2026, 10, 27, 7))], unreadable: [{ takenAt: at(2026, 10, 26, 23) }], nextCursor: "c3" },
+      );
+    }, day);
+    expect(walked).toEqual({ meals: [expect.objectContaining({ id: expect.stringMatching(/1$/) as unknown }), expect.objectContaining({ id: expect.stringMatching(/2$/) as unknown })], cut: false, unreadable: 1 });
+    // The second page's meal of the day before ends the walk, as a readable one would.
+    expect(asked).toEqual([null, "c2"]);
   });
 
   it("add up the server's own totals, and leave out a meal whose numbers are not known yet", () => {

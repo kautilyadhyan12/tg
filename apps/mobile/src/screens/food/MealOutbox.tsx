@@ -1,54 +1,11 @@
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AppState } from "react-native";
-import { mealResponseSchema, type WaitingChange, type WaitingMeal } from "@app/shared";
-import type { Answer, Shape } from "../../session/calls";
-import type { Session } from "../../session/session";
 import { useSession } from "../../session/SessionProvider";
-import { createOutbox, saveBody, type Outbox, type OutboxView, type SendResult, type TextStore } from "./outbox";
+import { mealSender } from "./mealSender";
+import { createOutbox, type Outbox, type OutboxView, type TextStore } from "./outbox";
 
 /** While something waits, it is sent again this often, besides on opening and coming back to the app. */
 export const SEND_AGAIN_MS = 15_000;
-
-/** DELETE answers 204 with no body. */
-const nothing: Shape<null> = { safeParse: (raw) => (raw === null ? { success: true, data: null } : { success: false }) };
-
-/** The server cannot take it now: a lost connection, a sign-in being renewed, too many at once, or a
- *  fault of its own. Anything else it refuses, it will refuse again. */
-const now = (answer: Answer<unknown>): boolean =>
-  answer.kind === "no_answer" || (answer.kind === "refused" && (answer.status === 401 || answer.status === 429 || answer.status >= 500));
-
-const REFUSED_WORDS = "This meal couldn't be saved. Add it again.";
-const CHANGED_ELSEWHERE = "The meal was changed on another device. Open it and make the change again.";
-const CHANGE_REFUSED = "Open the meal and make the change again.";
-const SCAN_GONE = "Its photo scan ran out before the phone was back online. Take the photo again.";
-
-export function mealSender(session: Session) {
-  return {
-    save: async (meal: WaitingMeal): Promise<SendResult> => {
-      const answer = await session.signedIn({ method: "POST", path: "/v1/nutrition/meals", body: saveBody(meal) }, mealResponseSchema);
-      if (answer.kind === "ok") return { kind: "done", meal: answer.data.meal };
-      if (now(answer) || answer.kind !== "refused") return { kind: "later" };
-      if (answer.error === "invalid_scan") return { kind: "refused", message: SCAN_GONE };
-      // A shape the server would not read is the app's fault, never words for the person.
-      return { kind: "refused", message: answer.error === "validation_error" ? REFUSED_WORDS : answer.message };
-    },
-    remove: async (id: string): Promise<SendResult> => {
-      const answer = await session.signedIn({ method: "DELETE", path: `/v1/nutrition/meals/${id}` }, nothing);
-      if (answer.kind === "ok") return { kind: "done" };
-      // Already gone, or never there: nothing is left to remove.
-      return now(answer) ? { kind: "later" } : { kind: "done" };
-    },
-    change: async (change: WaitingChange): Promise<SendResult> => {
-      const answer = await session.signedIn({ method: "PATCH", path: `/v1/nutrition/meals/${change.id}`, body: change.body }, mealResponseSchema);
-      if (answer.kind === "ok") return { kind: "done", meal: answer.data.meal };
-      if (now(answer) || answer.kind !== "refused") return { kind: "later" };
-      // Removed, or never saved: there is no meal left to change.
-      if (answer.status === 404) return { kind: "done" };
-      if (answer.error === "meal_changed") return { kind: "refused", message: CHANGED_ELSEWHERE };
-      return { kind: "refused", message: answer.error === "validation_error" ? CHANGE_REFUSED : answer.message };
-    },
-  };
-}
 
 const OutboxContext = createContext<Outbox | null>(null);
 

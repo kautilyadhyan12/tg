@@ -26,9 +26,22 @@ export interface TextStore {
   aside?: (text: string) => Promise<void>;
 }
 
-/** What became of one send. `later`: no answer, or the server cannot take it now; tried again.
- *  `refused`: the server will never take it, and says why. */
-export type SendResult = { kind: "done"; meal?: Meal } | { kind: "later" } | { kind: "refused"; message: string };
+/** What became of one send. `later`: no answer, or the server cannot take it now; tried again, and
+ *  nothing after it is sent before it. `refused`: the server will never take it, and says why. `fault`:
+ *  the server failed on it with a fault in its own code, which the same send will meet again: it is tried
+ *  again, and what comes after it that is not its own meal's is sent meanwhile (the food hunt's A5). */
+export type SendResult = { kind: "done"; meal?: Meal } | { kind: "later" } | { kind: "refused"; message: string } | { kind: "fault" };
+
+/** A meal the server would not take, or still failed on a day after its first fault. */
+export const REFUSED_WORDS = "This meal couldn't be saved. Add it again.";
+/** A change the server would not take, or still failed on a day after its first fault. */
+export const CHANGE_REFUSED = "Open the meal and make the change again.";
+/** How long a send the server keeps failing on is tried before it is said as refused: long enough for a
+ *  fault on the server to be mended, and every one of them reaches Sentry. A removal is tried for ever. */
+export const FAULT_DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The meal an entry is for: a change or a removal never goes before its own meal's save. */
+const mealOf = (entry: MealOutboxEntry): string => (entry.kind === "save" ? entry.meal.id : entry.kind === "change" ? entry.change.id : entry.id);
 
 export interface Sender {
   save: (meal: WaitingMeal) => Promise<SendResult>;
@@ -117,7 +130,8 @@ export function readOutboxFile(text: string): { entries: MealOutboxEntry[]; refu
   return { entries, refused, whole };
 }
 
-export function createOutbox(store: TextStore, sender: Sender): Outbox {
+/** `now`: the phone's clock, in ms; a test's stand-in. */
+export function createOutbox(store: TextStore, sender: Sender, now: () => number = Date.now): Outbox {
   let entries: MealOutboxEntry[] = [];
   let refused: Refused[] = [];
   let landed: { seq: number; meal: Meal }[] = [];
@@ -173,11 +187,13 @@ export function createOutbox(store: TextStore, sender: Sender): Outbox {
     return saving;
   }
 
-  /** Sends from the head of the list until it is empty or the server cannot take the next. */
+  /** Sends in order until the list is empty or the server cannot take the next. A meal the server
+   *  failed on in this pass is stepped over with everything else of its own, and the rest go on. */
   async function drain(): Promise<void> {
     if (unsaved()) await keep();
+    const faulted = new Set<string>();
     for (;;) {
-      const head = entries[0];
+      const head = entries.find((e) => !faulted.has(mealOf(e)));
       if (head === undefined || stopped()) return;
       // Marked before the first wait: a removal made from here on is sent after this save.
       const sending = head.kind === "save" ? head.meal : head.kind === "change" ? head.change : null;
@@ -186,9 +202,25 @@ export function createOutbox(store: TextStore, sender: Sender): Outbox {
         await keep();
         if (stopped()) return;
       }
-      const result =
+      const answer =
         head.kind === "save" ? await sender.save(head.meal) : head.kind === "change" ? await sender.change(head.change) : await sender.remove(head.id);
-      if (stopped() || result.kind === "later") return;
+      if (stopped() || answer.kind === "later") return;
+      let result: Exclude<SendResult, { kind: "fault" | "later" }>;
+      if (answer.kind === "fault") {
+        faulted.add(mealOf(head));
+        // Marked on the entry itself, as `tried` is, and kept: the first fault's time outlives a restart.
+        const marks = head.kind === "save" ? head.meal : head.kind === "change" ? head.change : head;
+        marks.faults = (marks.faults ?? 0) + 1;
+        marks.faultAt ??= now();
+        if (head.kind === "remove" || now() - marks.faultAt < FAULT_DAY_MS) {
+          await keep();
+          changed();
+          continue;
+        }
+        result = { kind: "refused", message: head.kind === "save" ? REFUSED_WORDS : CHANGE_REFUSED };
+      } else {
+        result = answer;
+      }
       entries = entries.filter((e) => e !== head);
       if (result.kind === "refused" && head.kind === "save") {
         refused = [...refused, { id: head.meal.id, name: head.meal.body.mealName.slice(0, 200), message: result.message.slice(0, 500) }];

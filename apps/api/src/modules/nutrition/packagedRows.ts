@@ -1,6 +1,6 @@
 // What one row of the packaged-food lists becomes (ROADMAP Stage 5 33b-iii-a), and what a person is
 // told about a code both lists may hold. Pure: the importer, the nightly update and the lookup share it.
-import { classifyBarcode, isCountMeasure, isPackagedCanonical, offProductSchema, type MoreNutrients, type NutritionSource, type OffDailyLine, type OffProduct, type PackagedCheck } from "@app/shared";
+import { MOST_KCAL_PER_100G, classifyBarcode, isCountMeasure, isPackagedCanonical, offProductSchema, type MoreNutrients, type NutritionSource, type OffDailyLine, type OffProduct, type PackagedCheck } from "@app/shared";
 import { NO_LABEL, labelMore, servingOf, withBrand, type FoodReference } from "./openfoodfacts.adapter.js";
 import { packSize, type PackSize } from "./packSize.js";
 import { usdaWords } from "./usdaWords.js";
@@ -328,7 +328,9 @@ export function packagedFoodOf(off: OffRow | null, usda: PackagedRow | null): Pa
     food: {
       canonical: `pack_${numbers.code}`,
       name: numbers.name,
-      kcal: numbers.kcal,
+      // A label worked out above what any food holds (a 14 g spoon of oil printed "130 kcal" is 928.6) is held
+      // to it, so the search row, the price and the saved meal say one number (the food hunt's A4).
+      kcal: Math.min(MOST_KCAL_PER_100G, numbers.kcal),
       proteinG: numbers.proteinG ?? 0,
       carbsG: numbers.carbsG ?? 0,
       fatG: numbers.fatG ?? 0,

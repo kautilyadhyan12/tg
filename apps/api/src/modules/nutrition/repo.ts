@@ -111,12 +111,12 @@ interface MealDbRow {
   calc_version: number;
 }
 
-const toMeal = (r: MealDbRow): MealRow => ({
+const toMeal = (r: MealDbRow, items: MealItem[] = parseItems(r.items)): MealRow => ({
   id: r.id,
   takenAt: r.taken_at,
   mealType: toMealType(r.meal_type),
   mealName: r.meal_name,
-  items: parseItems(r.items),
+  items,
   kcalPoint: r.kcal_point,
   kcalLow: r.kcal_low,
   kcalHigh: r.kcal_high,
@@ -311,12 +311,21 @@ export async function getMeal(sql: SqlOrTx, userId: string, id: string): Promise
   return rows[0] === undefined ? null : toMeal(rows[0]);
 }
 
+/** A meal of a page: its row, or null where its stored items cannot be read (the food hunt's B1). */
+export interface ListedMeal {
+  id: string;
+  takenAt: Date;
+  row: MealRow | null;
+}
+
+/** A page of meals, newest first. A row whose items cannot be read costs that row, never the page: it is
+ *  given as null for the service to leave out and log; a read of one meal, and every write, still throw. */
 export async function listMeals(
   sql: Sql,
   userId: string,
   limit: number,
   cursor: { at: Date; id: string } | null,
-): Promise<MealRow[]> {
+): Promise<ListedMeal[]> {
   const rows = await sql<MealDbRow[]>`
     SELECT id, taken_at, meal_type, meal_name, items, kcal_point, kcal_low, kcal_high,
              protein_g, carbs_g, fat_g, confirmed, origin, portion_source,
@@ -325,7 +334,10 @@ export async function listMeals(
       AND (${cursor === null} OR (taken_at, id) < (${cursor?.at ?? null}, ${cursor?.id ?? null}))
     ORDER BY taken_at DESC, id DESC
     LIMIT ${limit + 1}`;
-  return rows.map(toMeal);
+  return rows.map((r) => {
+    const items = mealItemSchema.array().safeParse(r.items);
+    return { id: r.id, takenAt: r.taken_at, row: items.success ? toMeal(r, items.data) : null };
+  });
 }
 
 /** An edit of a meal's items made from a state of them the row no longer holds. */

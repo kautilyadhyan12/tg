@@ -1,4 +1,4 @@
-import { mealTypeAtHour, type Meal, type MealItem, type MealPage, type MealType, type NutritionTargetsResponse } from "@app/shared";
+import { mealTypeAtHour, type Meal, type MealItem, type MealPageEach, type MealType, type NutritionTargetsResponse } from "@app/shared";
 import { count } from "../dashboard/words";
 
 // One day of the person's food, in the phone's own days, as the browser reads it
@@ -48,13 +48,23 @@ export function sectionOf(meal: Pick<Meal, "mealType" | "takenAt">): MealType {
   return mealTypeAtHour(new Date(meal.takenAt).getHours());
 }
 
-/** The day's meals from newest-first pages. `cut`: the day lies deeper than the pages read. */
+/** When a meal this app cannot read was eaten, where that much of it can still be read. */
+function takenAtOf(raw: unknown): string | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const at: unknown = Reflect.get(raw, "takenAt");
+  return typeof at === "string" && !Number.isNaN(Date.parse(at)) ? at : null;
+}
+
+/** The day's meals from newest-first pages, each meal read on its own. `cut`: the day lies deeper than the
+ *  pages read. `unreadable`: the day's meals this app version cannot read, counted where their time can be
+ *  read, never drawn (the food hunt's B1). */
 export async function walkDay(
-  readPage: (cursor: string | null) => Promise<MealPage | null>,
+  readPage: (cursor: string | null) => Promise<Pick<MealPageEach, "items" | "nextCursor"> & { unreadable?: readonly unknown[] } | null>,
   day: Date,
-): Promise<{ meals: Meal[]; cut: boolean } | null> {
+): Promise<{ meals: Meal[]; cut: boolean; unreadable: number } | null> {
   const from = startOfDay(day).getTime();
   const meals: Meal[] = [];
+  let unreadable = 0;
   let cursor: string | null = null;
   for (let pages = 0; pages < MOST_MEAL_PAGES; pages += 1) {
     const page = await readPage(cursor);
@@ -64,10 +74,16 @@ export async function walkDay(
       if (inDay(meal.takenAt, day)) meals.push(meal);
       if (Date.parse(meal.takenAt) < from) older = true;
     }
-    if (older || page.nextCursor === null) return { meals, cut: false };
+    for (const raw of page.unreadable ?? []) {
+      const at = takenAtOf(raw);
+      if (at === null) continue;
+      if (inDay(at, day)) unreadable += 1;
+      if (Date.parse(at) < from) older = true;
+    }
+    if (older || page.nextCursor === null) return { meals, cut: false, unreadable };
     cursor = page.nextCursor;
   }
-  return { meals, cut: true };
+  return { meals, cut: true, unreadable };
 }
 
 export interface Sums {
@@ -173,6 +189,16 @@ export function creditsFor(sources: ReadonlySet<string>): Credit[] {
     });
   }
   return credits;
+}
+
+/** Under the day's meals, where some of them this app version cannot read (the food hunt's B1). */
+export function unshownWords(n: number): string {
+  return n === 1 ? "1 meal can’t be shown here. Update the app to see it." : `${count(n)} meals can’t be shown here. Update the app to see them.`;
+}
+
+/** Under the plate, where a meal of the day this app version cannot read is not in its numbers. */
+export function notCountedWords(n: number): string {
+  return n === 1 ? "1 meal isn’t counted. Update the app to see it." : `${count(n)} meals aren’t counted. Update the app to see them.`;
 }
 
 /** The rings' line while a meal logged with no signal has no numbers yet. */

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { STANDARD_DISHES, recentFoodsResponseSchema } from "@app/shared";
+import { STANDARD_DISHES, recentFoodsEachSchema } from "@app/shared";
 import { Chip } from "../../look/Chip";
 import { colours } from "../../look/colours";
 import { FillDish } from "../../look/FillDish";
@@ -38,7 +38,7 @@ function useLastDish(dishes: ReturnType<typeof useDishes>["dishes"]): PickDish {
   const [name, setName] = useState<string | null>(null);
   useEffect(() => {
     let stale = false;
-    void session.signedIn({ method: "GET", path: "/v1/nutrition/foods/recent" }, recentFoodsResponseSchema).then((answer) => {
+    void session.signedIn({ method: "GET", path: "/v1/nutrition/foods/recent" }, recentFoodsEachSchema).then((answer) => {
       if (stale || answer.kind !== "ok") return;
       const m = answer.data.items.map((f) => f.item.measure).find((x) => x?.id === "dish");
       if (m !== undefined) setName(m.name);

@@ -502,7 +502,7 @@ export function registerNutritionRoutes(
   app.post("/v1/nutrition/meals/preview", { preHandler: [app.authenticate] }, async (req, reply) => {
     const v = parse(previewMealRequestSchema, req.body, req, reply);
     if (v === null) return;
-    return reply.send(await service.previewMeal(nutritionDeps, authedUserId(req), v));
+    return reply.send(await service.previewMeal(nutritionDeps, authedUserId(req), v, req.id));
   });
 
   // Photo confirm (scanToken) or manual entry (mealName) — GAP-2 ruling. With the
@@ -513,8 +513,8 @@ export function registerNutritionRoutes(
     if (v === null) return;
     const saved =
       "scanToken" in v
-        ? await service.confirmMeal(nutritionDeps, authedUserId(req), v)
-        : await service.createManualMeal(nutritionDeps, authedUserId(req), v);
+        ? await service.confirmMeal(nutritionDeps, authedUserId(req), v, req.id)
+        : await service.createManualMeal(nutritionDeps, authedUserId(req), v, req.id);
     return reply.status(saved.created ? 201 : 200).send({ meal: saved.meal });
   });
 
@@ -549,7 +549,7 @@ export function registerNutritionRoutes(
       if (!UUID.test(req.params.id)) return notFound(req, reply);
       const v = parse(patchMealRequestSchema, req.body, req, reply);
       if (v === null) return;
-      const meal = await service.patchMeal(nutritionDeps, authedUserId(req), req.params.id, v);
+      const meal = await service.patchMeal(nutritionDeps, authedUserId(req), req.params.id, v, req.id);
       return meal === null ? notFound(req, reply) : reply.send({ meal });
     },
   );
@@ -563,7 +563,7 @@ export function registerNutritionRoutes(
       if (!UUID.test(req.params.id)) return notFound(req, reply);
       const v = parse(mealEditPreviewRequestSchema, req.body, req, reply);
       if (v === null) return;
-      const preview = await service.previewMealEdit(nutritionDeps, authedUserId(req), req.params.id, v);
+      const preview = await service.previewMealEdit(nutritionDeps, authedUserId(req), req.params.id, v, req.id);
       return preview === null ? notFound(req, reply) : reply.send(preview);
     },
   );
