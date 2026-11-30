@@ -176,6 +176,12 @@ describe("the camera as the phone test picked it (51b-ii)", () => {
     expect(view).toMatch(/if \(closed \|\| failed\) return\n\s+if \(!handover\.mayHand\(SystemClock\.uptimeMillis\(\)\)\) return\n\s+val raw = rawOf\(proxy\)/);
     expect(view).toMatch(/handover\.handed\(timestamp\)\n\s+model\.detectAsync\(BitmapImageBuilder\(upright\)\.build\(\), timestamp\)/);
     expect(view).toMatch(/private fun answer\(result: PoseLandmarkerResult, image: MPImage\) \{\n\s+handover\.answered\(result\.timestampMs\(\)\)\n/);
+    // The picture's time is on the clock mayHand is asked with: on one that runs on in sleep, a lost answer would never expire.
+    expect(view).toContain("val ts = maxOf(SystemClock.uptimeMillis(), lastTimestamp + 1)");
+    // GitHub runs no Kotlin, so Handover.kt's two rules are pinned here as HandoverCheck.kt proves them on the laptop.
+    const handover = text(join(MODULE, "src", "main", "java", "expo", "modules", "posecamera", "Handover.kt"));
+    expect(handover).toContain("while (out.isNotEmpty() && now - out.first() > lostMs) out.removeFirst()\n    return out.size < most");
+    expect(handover).toContain("while (out.isNotEmpty() && out.first() <= time) out.removeFirst()");
     expect(view).toContain("private const val TURNED = 6");
   });
 

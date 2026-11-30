@@ -3012,19 +3012,21 @@ waits for the camera after each answer (53a: 11 a second on the graphics chip wh
 lying flat, the screen on, the camera's picture replaced inside the app by one still picture of a standing person from the
 squat reference video (the camera itself still filming at its 20 a second), the copy's measuring switch kept outside git
 (exercise folder 1's `measured/53f-warm-phone`):
-- **Cool** (45 ms a reading): the camera's 20 pictures a second are all answered, so nothing is thrown away either way. The
-  copying thread takes about a tenth of one core; the whole app 3.3 to 3.5 cores.
+- **Cool** (45 ms from a picture to its answer): the camera's 20 pictures a second are all answered, so nothing is thrown away
+  either way. In one reading of the app's threads (`top`, `cool-readings.txt`), the copying thread took a tenth of one core.
 - **Off the charger, 10 minutes each, cooling between** (at least 10 minutes, until the battery was no warmer than at the first
   run's start, at most 30): today's way 33.6 to 35.1 °C, the app 3.28 cores, 5% of the battery; the new way 33.6 to 35.4 °C, 3.45
-  cores, 4%; today's way again 34.5 to 34.5 °C (its cooling stopped at 30 minutes, 0.9 °C warmer than the first start), 3.45
+  cores, 4%; today's way again 34.5 to 35.5 °C (its cooling stopped at 30 minutes, 0.9 °C warmer than the first start), 3.45
   cores, 5%; Android's thermal status 2 in every minute after the first. **Not cooler**: the two runs of today's way differ by
   more than the new way differs from either. The answers a second of these runs were lost (a log filter that kept only
   warnings), so they were measured next, side by side.
 - **Warm (the battery 37.6 °C), on the cable, the two ways switched every 30 seconds for 8 minutes**, each switch's first 2
   seconds left out: today's way 10.9 answers a second (its slowest second 5), 20.0 pictures copied a second, 9 thrown away;
-  the new way 11.3 (its slowest second 7), 11.3 copied, none thrown away and none lost; from a picture to its answer 132 ms in
-  the middle against 136 (90 in 100 within 158 against 160). So the new way stays: no fewer answers, a steadier slowest second,
-  and the screen 4 ms later. A copy of the library on the laptop had said 50 ms or more; it is not used for that.
+  the new way 11.4 (its slowest second 7), 11.4 copied, none thrown away and none lost; from a picture to its answer 132 ms in
+  the middle against 136 (90 in 100 within 158 against 159). Each 30 seconds of the new way gave 10.9 to 11.6 a second, today's
+  9.3 to 11.4. In the 57 seconds after the 8 minutes, the new way left on, it gave 10.7 a second and its slowest
+  second was 5, as low as today's way (`ab.py side-by-side-camera.txt 1796035781` gives the 8 minutes; without the time, the
+  whole log: 11.2 against 10.9). So the new way stays: no fewer answers, 9 copies a second saved, and the screen 4 ms later. A copy of the library on the laptop had said 50 ms or more; it is not used for that.
 - Not measured: a phone whose camera films at 24 a second (Kd's films at 20), and the long run off the charger with its answers
   a second.
 
