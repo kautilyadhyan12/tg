@@ -120,6 +120,17 @@ export function panelOfLabel(evidence: Pick<LabelEvidence, "columns">): LabelPan
   };
 }
 
+/** A label that prints its calories as sold and gives no weight they are for: no column as sold is per
+ *  100 g or ml, and none has a weight ("Serving size 1 bar"), whatever Luna called it ("per 40 g" is a
+ *  column for something else, with its 40). Nothing printed can be turned into per 100 g, and no retake
+ *  mends it; the person types their own numbers instead. A label that prints a weight the app could not
+ *  use, or a per-100 g column whose energy was not read, is a photo to take again, never this. */
+export function labelNeedsWeight(evidence: Pick<LabelEvidence, "columns">): boolean {
+  const sold = evidence.columns.filter((c) => !c.prepared);
+  const weighed = sold.some((c) => c.per === "100g" || c.per === "100ml" || (c.serving_amount !== null && c.serving_amount > 0));
+  return panelOfLabel(evidence) === null && !weighed && sold.some((c) => kcalOf(c) !== null);
+}
+
 // ── The routes (the phone's side of the read, the save and the count) ────────
 
 const labelAmount = z.number().nonnegative().max(10_000);

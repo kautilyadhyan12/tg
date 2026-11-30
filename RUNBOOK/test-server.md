@@ -124,6 +124,23 @@ with its request id and nothing of the request (`apps/api/src/sentry.ts`). Measu
 the machine, the real SDK and the real address: a planted sign-in code, cookie, email and name were
 in none of what was sent. Kd gets an email for each new issue.
 
+## The OpenAI key
+
+Meal photos and label photos are read by OpenAI with the key on the `OPENAI_API_KEY` line of
+`/srv/kwazo/app/infra/api.env`. The api and the worker both read it.
+
+- **Make it with no expiry**: on platform.openai.com, API keys, Create new secret key, and leave its
+  expiry at "Never". The first key had a 30-day life, expired on 27 Nov 2026, and every photo scan
+  answered "try again later" for three days before anyone knew.
+- **To change it**, put the new key on that line on the machine (typed there, never pasted into a
+  terminal's output, a message or a commit), then `$C up -d --force-recreate api worker`. A key costs
+  nothing; the credit is the account's.
+- **How Kd hears of a bad key** (33d): a scan OpenAI refuses (a key wrong, expired or revoked, a model it
+  no longer serves) goes to Sentry as `meal scanner refused: vision HTTP 401` (or 403, 404), and the worker
+  asks OpenAI about the key once a day at 06:54 UTC (12:24 in India) and sends `meal scanner check: HTTP 401`
+  when it is refused. Each arrives as Sentry's email for a new issue. An outage at OpenAI (its rate limit,
+  its credit used up, a fault of its own) is only logged: `$C logs worker | grep scanner_check`.
+
 ## Backups
 
 Every night at 21:30 UTC (03:00 in India) `/etc/cron.d/kwazo-backup` (from `infra/kwazo-backup.cron`)
