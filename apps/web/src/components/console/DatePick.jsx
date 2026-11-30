@@ -120,7 +120,7 @@ export default function DatePick({
               aria-label="Previous month"
               onClick={() => setMonth(shiftMonth(month, -1))}
               disabled={!canBack}
-              className={newLook ? 'c-icon-btn' : 'rounded-lg p-1.5'}
+              className={newLook ? 'c-icon-btn c-dp-nav' : 'rounded-lg p-1.5'}
               style={newLook ? { color: 'var(--link)', opacity: canBack ? 1 : 0.35 } : { color: canBack ? '#FF8A1F' : 'rgba(255,255,255,0.2)' }}
             >
               <ChevronLeft className="w-4 h-4" />
@@ -151,7 +151,7 @@ export default function DatePick({
               aria-label="Next month"
               onClick={() => setMonth(shiftMonth(month, 1))}
               disabled={!canForward}
-              className={newLook ? 'c-icon-btn' : 'rounded-lg p-1.5'}
+              className={newLook ? 'c-icon-btn c-dp-nav' : 'rounded-lg p-1.5'}
               style={
                 newLook
                   ? { color: 'var(--link)', opacity: canForward ? 1 : 0.35 }
@@ -190,7 +190,7 @@ export default function DatePick({
                       onChange(day);
                       setOpen(false);
                     }}
-                    className={newLook ? 'rounded-lg h-11 md:h-10 c-s14 c-num' : 'rounded-lg py-1.5 text-sm'}
+                    className={newLook ? 'rounded-lg c-dp-day c-s14 c-num' : 'rounded-lg py-1.5 text-sm'}
                     style={
                       newLook
                         ? {
