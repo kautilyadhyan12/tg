@@ -2999,7 +2999,34 @@ eye 0). His chair sit-and-stand (`usual_v08`) counts 0 where the laptop counts 1
 count."); the lunge is the same on every video. So the camera stays on the main chip's 4 cores, by the gate Kd said "go" to;
 the L-sit's clock and the squat's form marks were not judged on it, the counts having decided. The readings, the two-chip
 judge and its test are kept outside git, on Kd's laptop only (exercise folder 1's `measured/53e-graphics-chip`), to judge
-the graphics chip again with no phone. The engine hunt's B3 (hold a picture back while the model is busy) stays to be measured on the main chip.
+the graphics chip again with no phone. The engine hunt's B3 (hold a picture back while the model is busy) was measured on the main chip in 53f, next.
+
+**As measured, the warm phone (53f, 2026-11-30; the engine hunt's B3).** The pose library's live mode keeps one picture
+being read and one waiting, and a newer picture throws the waiting one away with no answer (tasks-core 1.0.0's `TaskInfo`: a
+`FlowLimiterCalculator`, at most 1 in flight and 1 in its queue). The camera screen copied and turned every picture before
+handing it over, so on a warm phone about half of them were copied for nothing. Since 53f a picture is held back, before it is
+copied, while two are out (`Handover.kt`, `OUT_MOST` 2); one out 500 ms with no answer is taken as lost, so an answer that
+never comes cannot stop the camera for good (checked on the laptop by `tools/check-kotlin.ps1 handover`, which plays the rule
+against the library's live mode at 40 to 200 ms a reading). Holding back while one is out was not tried again: the model then
+waits for the camera after each answer (53a: 11 a second on the graphics chip where it gives 20). Measured on Kd's moto g35 5G,
+lying flat, the screen on, the camera's picture replaced inside the app by one still picture of a standing person from the
+squat reference video (the camera itself still filming at its 20 a second), the copy's measuring switch kept outside git
+(exercise folder 1's `measured/53f-warm-phone`):
+- **Cool** (45 ms a reading): the camera's 20 pictures a second are all answered, so nothing is thrown away either way. The
+  copying thread takes about a tenth of one core; the whole app 3.3 to 3.5 cores.
+- **Off the charger, 10 minutes each, cooling between** (at least 10 minutes, until the battery was no warmer than at the first
+  run's start, at most 30): today's way 33.6 to 35.1 °C, the app 3.28 cores, 5% of the battery; the new way 33.6 to 35.4 °C, 3.45
+  cores, 4%; today's way again 34.5 to 34.5 °C (its cooling stopped at 30 minutes, 0.9 °C warmer than the first start), 3.45
+  cores, 5%; Android's thermal status 2 in every minute after the first. **Not cooler**: the two runs of today's way differ by
+  more than the new way differs from either. The answers a second of these runs were lost (a log filter that kept only
+  warnings), so they were measured next, side by side.
+- **Warm (the battery 37.6 °C), on the cable, the two ways switched every 30 seconds for 8 minutes**, each switch's first 2
+  seconds left out: today's way 10.9 answers a second (its slowest second 5), 20.0 pictures copied a second, 9 thrown away;
+  the new way 11.3 (its slowest second 7), 11.3 copied, none thrown away and none lost; from a picture to its answer 132 ms in
+  the middle against 136 (90 in 100 within 158 against 160). So the new way stays: no fewer answers, a steadier slowest second,
+  and the screen 4 ms later. A copy of the library on the laptop had said 50 ms or more; it is not used for that.
+- Not measured: a phone whose camera films at 24 a second (Kd's films at 20), and the long run off the charger with its answers
+  a second.
 
 An exercise that does not pass is published as "count by hand", never with a wrong camera
 count. Kd tries one exercise of each kind of movement on the phone, about a dozen, never

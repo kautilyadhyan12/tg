@@ -71,6 +71,8 @@ private fun minute(readMs: Long, handover: Handover?, told: Boolean = true): Min
       waiting = picture
     }
   }
+  // The wait after the last picture handed over, to the minute's end, counts too.
+  if (60_000L - lastHanded > longestHeld) longestHeld = 60_000L - lastHanded
   return Minute(copied, answers, thrown, longestHeld)
 }
 
