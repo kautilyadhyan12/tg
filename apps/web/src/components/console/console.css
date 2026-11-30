@@ -3707,6 +3707,71 @@ button.c-ov-money-who {
 .c-set-closure + .c-set-closure { border-top: 1px solid var(--line); }
 /* View all: every date, in a box that scrolls on its own, never taller than the window. */
 .c-set-closures-all { max-height: min(420px, 60vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
+/* Payments (V11-b): the section's line with its dot, the connected account's facts, the Terminals,
+   the locations to choose from (up to 300, in a box that scrolls), Disconnect at the foot. */
+.c-setpay-state { display: inline-flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.c-dot-bad { background: var(--bad); }
+.c-setpay-facts { display: flex; flex-direction: column; margin: 0; padding: 2px 16px; border-radius: 14px; background: var(--raise); }
+.c-setpay-fact { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 10px 0; font-size: 14px; line-height: 20px; }
+.c-setpay-fact + .c-setpay-fact { border-top: 1px solid var(--line); }
+.c-setpay-fact dt { color: var(--t2); }
+.c-setpay-fact dd { margin: 0; color: var(--t1); font-weight: 600; min-width: 0; overflow-wrap: anywhere; text-align: right; }
+.c-setpay-terms { border-top: 1px solid var(--line); }
+.c-setpay-none { padding-top: 12px; }
+/* Up to 20 Terminals: the list scrolls in its own box, never taller than the window. */
+.c-setpay-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; max-height: min(480px, 60vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
+.c-setpay-term { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 0; min-width: 0; }
+.c-setpay-term + .c-setpay-term { border-top: 1px solid var(--line); }
+.c-setpay-term-ic { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--raise); color: var(--t2); }
+.c-setpay-term-words { display: flex; flex-direction: column; gap: 2px; flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.c-setpay-pick { display: flex; flex-direction: column; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.c-setpay-pick > legend { padding: 0; margin-bottom: 12px; }
+.c-setpay-locs { display: flex; flex-direction: column; gap: 8px; max-height: min(440px, 55vh); overflow-y: auto; overscroll-behavior: contain; padding: 2px; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
+.c-setpay-locs > .c-choice { align-items: center; min-height: 48px; flex: none; }
+.c-setpay-setup { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px; background: var(--raise); }
+.c-setpay-setup > .c-btn { align-self: flex-start; margin-top: 4px; }
+.c-setpay-wrap { height: auto; min-height: 40px; padding-top: 8px; padding-bottom: 8px; white-space: normal; text-align: left; }
+@media (max-width: 767px), (pointer: coarse) {
+  .c-setpay-wrap { min-height: 44px; }
+}
+.c-setpay-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding-top: 16px; border-top: 1px solid var(--line); }
+.c-setpay-steps { display: flex; flex-direction: column; gap: 6px; margin: 0; padding-left: 20px; list-style: decimal; }
+.c-setpay-code { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: 0.3em; color: var(--t1); overflow-wrap: anywhere; }
+/* Automatic messages, Refer a friend and Follow-up emails to leads (V11-c; boards `SettingsMessages`,
+   `SettingsReferral`, `SettingsFollowUp`): each message or gift is a part with a line above it; a
+   switch is 44 px to press, its track 26; what a member reads sits in its own grey box. */
+.c-setmsg-intro { padding-bottom: 14px; }
+.c-setmsg-intro + .c-setmsg-intro { padding-top: 0; }
+.c-setmsg,
+.c-setref-gift,
+.c-setref-switch { display: flex; flex-direction: column; gap: 12px; min-width: 0; margin: 0; padding: 16px 0; border: 0; border-top: 1px solid var(--line); }
+.c-setmsg-h { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
+.c-setmsg-h-words { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.c-setmsg-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; }
+.c-set-card .c-switch { height: 44px; background: transparent; }
+.c-set-card .c-switch::before { content: ''; position: absolute; left: 0; right: 0; top: 9px; height: 26px; border-radius: 999px; background: var(--raise-line); }
+.c-set-card .c-switch-on::before { background: var(--accent); }
+.c-set-card .c-switch::after { top: 12px; }
+.c-set-card .c-switch:disabled { opacity: 0.5; cursor: default; }
+.c-setmsg-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.c-setmsg-chip { cursor: pointer; }
+.c-setmsg-chip:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.c-setmsg-chip:has(input:disabled) { cursor: default; opacity: 0.6; }
+.c-setmsg-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.c-setmsg-sel { width: auto; min-width: 120px; max-width: 100%; }
+.c-setmsg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.c-setmsg-row-words { flex: 1 1 220px; min-width: min(100%, 200px); margin: 0; overflow-wrap: anywhere; }
+.c-set-read { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--raise); white-space: pre-line; overflow-wrap: anywhere; }
+.c-set-foot-line { flex: 1 1 100%; min-width: 0; }
+.c-setref-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+.c-setref-num { width: 140px; flex: none; }
+.c-setref-on { width: auto; flex: 1 1 200px; min-width: 0; max-width: 100%; }
+.c-setref-off { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.c-setref-country { padding-bottom: 16px; }
+.c-setfu-lk { display: inline-flex; align-items: center; align-self: flex-start; min-height: 44px; overflow-wrap: anywhere; }
+@media (pointer: coarse), (max-width: 767px) {
+  .c-set-card .c-chip { min-height: 44px; }
+}
 @media (pointer: coarse) {
   .c-set .c-btn-sm { height: 44px; }
   .c-set .c-btn { min-height: 44px; }

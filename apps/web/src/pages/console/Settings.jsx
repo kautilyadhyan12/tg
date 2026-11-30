@@ -201,7 +201,6 @@ function SettingsPage({ org, orgSlug, section }) {
         key={`payments-${org.id}`}
         org={org}
         readOnly={readOnly}
-        startOpen={linked(section === SETTINGS_SECTION.payments)}
         outcome={squareOutcome}
         countryTo={placeTo(orgSlug, 'country')}
       />
@@ -215,11 +214,11 @@ function SettingsPage({ org, orgSlug, section }) {
     ),
     // AUTOMATIC MESSAGES (20b-i): the messages the app sends members by itself.
     [SETTINGS_SECTION.messages]: () => (
-      <MessageSettingsPanel key={`messages-${org.id}`} org={org} readOnly={readOnly} startOpen={linked(section === SETTINGS_SECTION.messages)} />
+      <MessageSettingsPanel key={`messages-${org.id}`} org={org} readOnly={readOnly} />
     ),
     // REFER A FRIEND (20e-ii-a): the offer and its promo codes.
     [SETTINGS_SECTION.referrals]: () => (
-      <ReferralPanel key={`referrals-${org.id}`} org={org} readOnly={readOnly} startOpen={linked(section === SETTINGS_SECTION.referrals)} />
+      <ReferralPanel key={`referrals-${org.id}`} org={org} readOnly={readOnly} />
     ),
     // BOOKING RULES (17c-ii-a), on `schedule.manage` as the server gates them. The Classes and
     // Personal training pages open Settings here (17e-ii).
@@ -278,7 +277,7 @@ function SettingsPage({ org, orgSlug, section }) {
     ),
     // FOLLOW-UP EMAILS TO LEADS (20c-v): the owner's "Send them for me".
     [SETTINGS_SECTION.leadEmails]: () => (
-      <LeadEmailsPanel key={`lead-emails-${org.id}`} org={org} readOnly={readOnly} startOpen={linked(section === SETTINGS_SECTION.leadEmails)} />
+      <LeadEmailsPanel key={`lead-emails-${org.id}`} org={org} readOnly={readOnly} />
     ),
   };
 
@@ -351,7 +350,7 @@ function SettingsPage({ org, orgSlug, section }) {
           {ids.map((id) => (
             // `id`: a button on another page opens Settings at this section (23d).
             <div key={id} id={id} className="c-set-sec" hidden={id !== shown.id}>
-              <SettingsSectionContext.Provider value={{ id, report }}>
+              <SettingsSectionContext.Provider value={{ id, report, shown: id === shown.id }}>
                 <div id={`set-${id}`}>{panels[id]()}</div>
               </SettingsSectionContext.Provider>
             </div>

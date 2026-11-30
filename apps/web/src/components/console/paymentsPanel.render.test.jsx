@@ -38,13 +38,85 @@ function open(data, { readOnly = false, outcome = null, org = ORG } = {}) {
       <PaymentsPanel org={org} readOnly={readOnly} outcome={outcome} countryTo="/console/iron-house/settings#country" openSquare={assign} />
     </MemoryRouter>,
   );
-  if (outcome === null) fireEvent.click(screen.getByRole('button', { name: /^payments/i }));
 }
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   window.sessionStorage.clear();
+});
+
+// V11-b's worst thing: Square disconnected without its question, or by somebody who isn't the
+// owner, and the gym's card payments stop in the middle of a day.
+describe('the worst thing: Disconnect Square happens only after its question, and only for the owner', () => {
+  const choosing = { ...CONNECTED, state: 'choose_location', locationName: null, locations: [{ id: 'LLEEDS', name: 'Leeds' }] };
+
+  it.each([
+    ['connected', CONNECTED],
+    ['choosing a location', choosing],
+  ])('%s: Escape, pressing outside and Keep connected disconnect nothing; Disconnect in the question does', async (_state, square) => {
+    open(payments({ square }));
+    const button = await screen.findByRole('button', { name: 'Disconnect Square' });
+    fireEvent.click(button);
+    expect(screen.getByRole('dialog', { name: 'Disconnect Square?' })).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Disconnect Square?' })).toBeNull());
+    fireEvent.click(button);
+    fireEvent.click(screen.getByTestId('box-outside'));
+    expect(screen.queryByRole('dialog', { name: 'Disconnect Square?' })).toBeNull();
+    fireEvent.click(button);
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Disconnect Square?' })).getByRole('button', { name: 'Keep connected' }));
+    expect(orgService.disconnectSquare).not.toHaveBeenCalled();
+    expect(screen.queryByText('Square is disconnected.')).toBeNull();
+
+    orgService.disconnectSquare.mockResolvedValue({ data: { payments: payments() } });
+    fireEvent.click(button);
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Disconnect Square?' })).getByRole('button', { name: 'Disconnect' }));
+    expect(await screen.findByText('Square is disconnected.')).toBeTruthy();
+    expect(orgService.disconnectSquare).toHaveBeenCalledTimes(1);
+  });
+
+  it('a refusal keeps the question open, says why there, and Square still reads as connected', async () => {
+    open(payments({ square: CONNECTED }));
+    orgService.disconnectSquare.mockRejectedValue({ response: { status: 503, data: { error: 'square_unavailable', message: "Square didn't answer." } } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Disconnect Square' }));
+    const ask = screen.getByRole('dialog', { name: 'Disconnect Square?' });
+    fireEvent.click(within(ask).getByRole('button', { name: 'Disconnect' }));
+    expect(await within(ask).findByText("Square didn't answer.")).toBeTruthy();
+    expect(screen.getByText('Square is connected.')).toBeTruthy();
+    expect(screen.queryByText('Square is disconnected.')).toBeNull();
+  });
+
+  it.each([
+    ['connected', CONNECTED],
+    ['choosing a location', { ...choosing, locations: [] }],
+  ])('%s: anybody but the owner has no Disconnect, and is told who can', async (_state, square) => {
+    open(payments({ canConnect: false, square }));
+    expect(await screen.findByText('Only the owner of Iron House can disconnect Square.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /disconnect/i })).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('inside Settings, the question is never drawn over another section', async () => {
+    orgService.getGymPayments.mockResolvedValue({ data: { payments: payments({ square: CONNECTED }) } });
+    const report = () => undefined;
+    const panel = (shown) => (
+      <MemoryRouter>
+        <SettingsSectionContext.Provider value={{ id: 'payments', report, shown }}>
+          <PaymentsPanel org={ORG} readOnly={false} outcome={null} countryTo={null} openSquare={assign} />
+        </SettingsSectionContext.Provider>
+      </MemoryRouter>
+    );
+    const { rerender } = render(panel(true));
+    fireEvent.click(await screen.findByRole('button', { name: 'Disconnect Square' }));
+    expect(screen.getByRole('dialog', { name: 'Disconnect Square?' })).toBeTruthy();
+    rerender(panel(false));
+    expect(screen.queryByRole('dialog', { name: 'Disconnect Square?' })).toBeNull();
+    // Back on Payments, the question nobody answered is still asked.
+    rerender(panel(true));
+    expect(screen.getByRole('dialog', { name: 'Disconnect Square?' })).toBeTruthy();
+    expect(orgService.disconnectSquare).not.toHaveBeenCalled();
+  });
 });
 
 describe('a gym in a country Square serves, not connected', () => {
@@ -88,12 +160,17 @@ describe('a gym in a country Square serves, not connected', () => {
 describe('a gym Square does not serve', () => {
   it.each([
     ['India', payments({ availability: 'india_soon', country: 'IN' }), 'Card and UPI payments for gyms in India are coming soon. Until then, record the payments you take at the desk on each person\'s page.', 'Coming soon in India'],
-    ['Germany', payments({ availability: 'not_available', country: 'DE' }), "Card payments aren't available for gyms in Germany yet. Until then, record the payments you take at the desk on each person's page.", 'Not available in Germany yet'],
+    ['Germany', payments({ availability: 'not_available', country: 'DE' }), "Card payments aren't available for gyms in Germany. Record the payments you take at the desk on each person's page.", 'Not available in Germany'],
   ])('%s: one line, and no button', async (_where, data, line, summary) => {
     open(data);
     expect(await screen.findByText(line)).toBeTruthy();
     expect(screen.getByText(summary)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /connect square/i })).toBeNull();
+  });
+
+  it("a studio reads its own word, never only \"gyms\"", async () => {
+    open(payments({ availability: 'india_soon', country: 'IN' }), { org: { ...ORG, orgType: 'studio' } });
+    expect(await screen.findByText(/^Card and UPI payments for studios in India are coming soon./)).toBeTruthy();
   });
 
   it('no country yet: a link to the exact place to add it', async () => {
@@ -110,16 +187,16 @@ describe('connected', () => {
     expect(screen.getAllByRole('term').map((t) => t.textContent)).toEqual(['Business', 'Location', 'Connected']);
     expect(screen.getAllByRole('definition').map((d) => d.textContent)).toEqual(['Iron House Ltd', 'Leeds', '19 Oct 2026']);
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect Square' }));
-    const ask = screen.getByRole('group', { name: 'Disconnect Square?' });
+    const ask = screen.getByRole('dialog', { name: 'Disconnect Square?' });
     expect(within(ask).getByText("Iron House stops using Iron House Ltd's Square account.")).toBeTruthy();
     expect(within(ask).getByText('Your Square account and its money stay as they are, and you can connect it again at any time.')).toBeTruthy();
     fireEvent.click(within(ask).getByRole('button', { name: 'Keep connected' }));
-    expect(screen.queryByRole('group', { name: 'Disconnect Square?' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Disconnect Square?' })).toBeNull();
     expect(orgService.disconnectSquare).not.toHaveBeenCalled();
 
     orgService.disconnectSquare.mockResolvedValue({ data: { payments: payments() } });
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect Square' }));
-    fireEvent.click(within(screen.getByRole('group', { name: 'Disconnect Square?' })).getByRole('button', { name: 'Disconnect' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Disconnect Square?' })).getByRole('button', { name: 'Disconnect' }));
     expect(await screen.findByText('Square is disconnected.')).toBeTruthy();
     expect(orgService.disconnectSquare).toHaveBeenCalledWith(ORG.id);
     expect(screen.getByRole('button', { name: 'Connect Square' })).toBeTruthy();
@@ -231,6 +308,17 @@ describe('a Square account with several locations', () => {
     await waitFor(() => expect(told.at(-1)).toEqual(['main', false]));
   });
 
+  it("Square's most, 300 locations: every one can be picked, in a box that scrolls on its own", async () => {
+    const many = Array.from({ length: 300 }, (_, i) => ({ id: `L${String(i).padStart(3, '0')}`, name: `Studio ${String(i + 1)}` }));
+    open(payments({ square: { ...choosing, locations: many } }));
+    const last = await screen.findByRole('radio', { name: 'Studio 300' });
+    const box = last.closest('.c-setpay-locs');
+    expect(box).not.toBeNull();
+    expect(box.querySelectorAll('input[type="radio"]')).toHaveLength(300);
+    // Use this location sits outside it, at the section's foot, never scrolled away with the list.
+    expect(box.contains(screen.getByRole('button', { name: 'Use this location' }))).toBe(false);
+  });
+
   it('anybody else is told the owner still has to choose', async () => {
     open(payments({ canConnect: false, square: { ...choosing, locations: [] } }));
     expect(await screen.findByText('The owner of Iron House still needs to choose which Square location this is.')).toBeTruthy();
@@ -265,6 +353,16 @@ describe("what Square's answer says, back in the box", () => {
   });
 });
 
+describe('back from Square with a location to choose (round one, Low 1)', () => {
+  it('the sentence is said once, as the news', async () => {
+    const choosing = { ...CONNECTED, state: 'choose_location', locationName: null, locations: [{ id: 'LLEEDS', name: 'Leeds' }] };
+    open(payments({ square: choosing }), { outcome: { outcome: 'choose_location', refusal: null } });
+    const line = 'Square is connected. Choose which of its locations is Iron House.';
+    expect((await screen.findByRole('status')).textContent).toBe(line);
+    expect(screen.getAllByText(line)).toHaveLength(1);
+  });
+});
+
 describe('a connection is shown before anything about the country', () => {
   it.each([
     ['Germany', payments({ availability: 'not_available', country: 'DE', square: CONNECTED })],
@@ -272,7 +370,7 @@ describe('a connection is shown before anything about the country', () => {
     ['no country', payments({ availability: 'no_country', country: null, square: CONNECTED })],
   ])('%s: the connection, its rows and Disconnect, never "not available"', async (_where, data) => {
     open(data);
-    expect(await screen.findByText('Connected to Square')).toBeTruthy();
+    expect(await screen.findByText('Square is connected.')).toBeTruthy();
     expect(screen.getAllByRole('definition').map((d) => d.textContent)).toEqual(['Iron House Ltd', 'Leeds', '19 Oct 2026']);
     expect(screen.getByRole('button', { name: 'Disconnect Square' })).toBeTruthy();
     expect(screen.queryByText(/aren't available|coming soon|Choose your country first/)).toBeNull();

@@ -12,6 +12,13 @@ export function useInSettings() {
   return useContext(SettingsSectionContext) !== null;
 }
 
+/** Whether this section is the one on screen: a box it opens over the page (Pair a Square
+ *  Terminal, Disconnect Square?) waits while another section is shown. True outside Settings. */
+export function useSettingsShown() {
+  const section = useContext(SettingsSectionContext);
+  return section === null || section.shown !== false;
+}
+
 /** Tell the side list this section's state. `line` is a short string (or undefined to keep
  *  the list's own), `attention` marks a section that needs a look, `unsaved` one holding
  *  changes not saved yet. */

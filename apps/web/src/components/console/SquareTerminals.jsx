@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Plus, Smartphone } from 'lucide-react';
 import { orgService, errorText } from '../../api/orgsApi';
 import { readOnlyNote } from '../../pages/console/billingView';
 import {
@@ -21,24 +21,20 @@ import {
   terminalName,
 } from '../../pages/console/paymentsView';
 import { ConsoleFailed } from './ConsoleStates';
+import { AskSheet, OpenUnder } from './ConsoleBoxes';
 import ScreenWords from './ScreenWords';
+import { useSettingsShown } from './settingsSectionState';
 
-// SQUARE TERMINALS (ROADMAP 18d-ii-b-i), in the connected Payments box. Square's own way, and
-// GymMaster's: the owner presses Pair a Terminal, enters the code on the Terminal's sign-in screen
-// within five minutes, and the box asks Square every few seconds until a Terminal signs in with
-// it. The code is shown here once; the server never keeps it. Everybody who reads the box sees
-// the list; only the owner pairs and removes, as only the owner connects Square. The box is the
-// same in Square's sandbox as with a real account (Kd, 2026-10-21): a simulated Terminal for
-// testing is added by `apps/api/tools/square-simulated-terminal.ts`, never from here.
-
-const labelStyle = { color: 'rgba(255,255,255,0.85)' };
-const softStyle = { color: 'rgba(255,255,255,0.55)' };
-const boxStyle = { background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.12)' };
-const mainButton = (on) => ({
-  background: on ? 'linear-gradient(135deg,#FF8A1F,#FFB347)' : 'rgba(255,255,255,0.08)',
-  color: on ? '#0A0908' : 'rgba(255,255,255,0.35)',
-});
-const plainButton = { background: 'rgba(255,255,255,0.07)', color: '#fff' };
+// SQUARE TERMINALS (ROADMAP 18d-ii-b-i; the third look, V11-b), in the connected Payments section.
+// Square's own way, and GymMaster's: the owner presses Pair a Terminal, enters the code on the
+// Terminal's sign-in screen within five minutes, and the box in the middle asks Square every few
+// seconds until a Terminal signs in with it. The code is shown here once; the server never keeps
+// it. Everybody who reads the section sees the list; only the owner pairs and removes, as only the
+// owner connects Square. Remove asks under the Terminal's row (from the bottom on a phone). A code
+// still waiting from before this page opened is said in the section itself, never as a box that
+// opens by itself. The section is the same in Square's sandbox as with a real account (Kd,
+// 2026-10-21): a simulated Terminal for testing is added by
+// `apps/api/tools/square-simulated-terminal.ts`, never from here.
 
 const CHECK_EVERY_MS = 3000;
 /** Asks that got no answer (no connection, too many asks, a server fault) in a row before the
@@ -51,10 +47,21 @@ export default function SquareTerminals({ org, terminals, owner, readOnly, onPay
   const [expired, setExpired] = useState(false);
   // Stopped asking after a fault: the box no longer says it is waiting.
   const [stalled, setStalled] = useState(false);
+  // Pair a Square Terminal, in the middle: opened by the owner's own press, closed by Cancel,
+  // Close, the X or Escape, or by the Terminal signing in.
+  const [boxOpen, setBoxOpen] = useState(false);
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
   const [doneLine, setDoneLine] = useState(null);
   const [asking, setAsking] = useState(null);
+  // Which press the last line is about: a Remove's is said by the list, a code's where the code is.
+  const [lastPress, setLastPress] = useState(null);
+  // The Remove that was pressed: its question opens under it.
+  const removeButton = useRef(null);
+  // Where the keys go back to when Pair a Square Terminal closes.
+  const pairButton = useRef(null);
+  const [opener, setOpener] = useState(null);
+  const onScreen = useSettingsShown();
   const clock = { timezone: org.timezone, clockFormat: org.clockFormat };
   const waitingId = owner ? (terminals.pairing?.id ?? null) : null;
   // The code whose answers the box takes: none while the owner's own press (a new code, Cancel)
@@ -79,7 +86,9 @@ export default function SquareTerminals({ org, terminals, owner, readOnly, onPay
         faults = 0;
         onPayments(res.data.payments);
         if (res.data.outcome === 'paired') {
+          setLastPress('pair');
           setShown(null);
+          setBoxOpen(false);
           setDoneLine(PAIRED_TERMINAL);
         } else if (res.data.outcome === 'expired') {
           setShown(null);
@@ -101,13 +110,14 @@ export default function SquareTerminals({ org, terminals, owner, readOnly, onPay
           return;
         }
         setShown(null);
+        setLastPress('pair');
         if (status === 404) {
           setExpired(true);
           onReload();
         } else {
           setStalled(true);
           setError(errorText(err, "We couldn't reach Square. Get a new code to try again."));
-          // The server may have let the code go (past the limit, say): read the box again.
+          // The server may have let the code go (past the limit, say): read the section again.
           onReload();
         }
       }
@@ -117,12 +127,13 @@ export default function SquareTerminals({ org, terminals, owner, readOnly, onPay
       stopped = true;
       clearTimeout(timer);
     };
-    // `onPayments` and `onReload` are the box's own setters; the asking follows the code alone.
+    // `onPayments` and `onReload` are the section's own setters; the asking follows the code alone.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [org.id, waitingId, checkEveryMs]);
 
   const act = async (what, request, line) => {
     setBusy(what);
+    setLastPress(what);
     setError(null);
     setDoneLine(null);
     try {
@@ -147,41 +158,47 @@ export default function SquareTerminals({ org, terminals, owner, readOnly, onPay
     return data;
   };
   const pair = async () => {
+    // Read before the press disables it; from the line about an older code there is none.
+    if (!boxOpen) setOpener(pairButton.current);
     setExpired(false);
     setStalled(false);
     const data = await ownPress('pair', () => orgService.pairSquareTerminal(org.id));
-    if (data !== null) setShown({ code: data.code, pairBy: data.pairBy });
+    if (data !== null) {
+      setShown({ code: data.code, pairBy: data.pairBy });
+      setBoxOpen(true);
+    }
   };
   const cancelPairing = async () => {
-    if (waitingId === null) {
-      setExpired(false);
-      setStalled(false);
-      return;
-    }
-    if ((await ownPress('cancel', () => orgService.removeSquareTerminal(org.id, waitingId))) !== null) {
-      setShown(null);
-      setStalled(false);
-    }
+    if (busy !== null) return;
+    if (waitingId !== null && (await ownPress('cancel', () => orgService.removeSquareTerminal(org.id, waitingId))) === null) return;
+    setShown(null);
+    setExpired(false);
+    setStalled(false);
+    setBoxOpen(false);
+    setError(null);
   };
   const remove = async (terminal) => {
-    await act('remove', () => orgService.removeSquareTerminal(org.id, terminal.id), () => REMOVED_TERMINAL);
+    // Refused, the question stays open and says why.
+    if ((await act('remove', () => orgService.removeSquareTerminal(org.id, terminal.id), () => REMOVED_TERMINAL)) !== null) setAsking(null);
+  };
+  const closeRemove = () => {
+    if (busy !== null) return;
     setAsking(null);
+    setError(null);
   };
 
   // How a Terminal paired here is used, said under its name.
   const heading = (
-    <div className="flex flex-col gap-1">
-      <p className="text-sm font-semibold m-0" style={{ color: '#fff' }}>
-        Square Terminals
-      </p>
-      <ScreenWords text={TERMINALS_HOW} className="block text-sm" style={softStyle} />
+    <div className="c-stack-xs">
+      <h3 className="c-h3">Square Terminals</h3>
+      <ScreenWords text={TERMINALS_HOW} className="block c-s14 c-t2" />
     </div>
   );
   const doneAndError = (
     <>
-      {error !== null ? <ConsoleFailed message={error} /> : null}
+      {error !== null ? <ConsoleFailed message={error} newLook /> : null}
       {doneLine !== null ? (
-        <p role="status" className="text-sm m-0" style={labelStyle}>
+        <p role="status" className="c-s14 c-t1">
           {doneLine}
         </p>
       ) : null}
@@ -190,198 +207,182 @@ export default function SquareTerminals({ org, terminals, owner, readOnly, onPay
 
   if (terminals.needsAllow) {
     return (
-      <section aria-label="Square Terminals" className="flex flex-col gap-3">
+      <section aria-label="Square Terminals" className="c-stack">
         {heading}
         {owner ? (
-          <>
-            <div className="flex flex-col gap-1">
-              <p className="text-sm m-0" style={labelStyle}>
-                {NEEDS_ALLOW_LINE}
-              </p>
-              <p className="text-sm m-0" style={softStyle}>
-                {NEEDS_ALLOW_HINT}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onConnectAgain}
-              disabled={connecting || readOnly}
-              className="self-start rounded-full px-5 py-3 text-sm font-semibold flex items-center gap-2 disabled:opacity-40 min-h-11"
-              style={mainButton(!connecting && !readOnly)}
-            >
-              {connecting ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+          <div className="c-strip c-strip-warn">
+            <span className="c-strip-words">
+              <span className="c-s14 c-w6 c-t1">{NEEDS_ALLOW_LINE}</span>
+              <span className="c-s14 c-t2">{NEEDS_ALLOW_HINT}</span>
+              {readOnly ? <span className="c-s14 c-t2">{readOnlyNote(org.orgType)}</span> : null}
+            </span>
+            <button type="button" onClick={onConnectAgain} disabled={connecting || readOnly} className="c-btn c-btn-s c-btn-sm">
+              {connecting ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
               {connecting ? 'Opening Square…' : 'Reconnect Square'}
             </button>
-            {readOnly ? (
-              <p className="text-xs m-0" style={softStyle}>
-                {readOnlyNote(org.orgType)}
-              </p>
-            ) : null}
-          </>
+          </div>
         ) : (
-          <p className="text-sm m-0" style={softStyle}>
-            {NEEDS_ALLOW_OTHERS}
-          </p>
+          <p className="c-s14 c-t2">{NEEDS_ALLOW_OTHERS}</p>
         )}
       </section>
     );
   }
 
-  const pairingOpen = owner && (shown !== null || waitingId !== null || expired);
+  // A code waiting from before this page opened, or one that ran out while the box was shut: said
+  // in the section, with the same buttons the box has.
+  const pendingHere = owner && !boxOpen && (waitingId !== null || expired);
+  const asked = asking === null ? null : terminals.list.find((t) => t.id === asking) ?? null;
+  const askWords = asked === null ? null : removeTerminalWords(asked, org.name);
+
+  const pairBody = (
+    <>
+      {expired ? (
+        <p className="c-s14 c-t1">{PAIRING_EXPIRED}</p>
+      ) : shown !== null ? (
+        <>
+          <ol className="c-setpay-steps c-s14 c-t1">
+            {PAIR_STEPS.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+          <p aria-label={`Code ${shown.code.split('').join(' ')}`} className="c-setpay-code">
+            {shown.code}
+          </p>
+          <p className="c-s14 c-t2">{pairingUntilLine(shown.pairBy, clock)}</p>
+        </>
+      ) : waitingId !== null ? (
+        <p className="c-s14 c-t1">{pairingActiveLine(terminals.pairing?.pairBy, clock)}</p>
+      ) : null}
+      {!expired && !stalled && waitingId !== null ? (
+        <p role="status" className="c-s14 c-t2 flex items-center gap-2">
+          <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />
+          {PAIRING_WAITING}
+        </p>
+      ) : null}
+      {lastPress !== 'remove' ? doneAndError : null}
+    </>
+  );
+  const newCodeButton =
+    expired || shown === null ? (
+      <button type="button" onClick={() => void pair()} disabled={busy !== null || readOnly} className="c-btn c-btn-p">
+        {busy === 'pair' ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
+        Get a new code
+      </button>
+    ) : null;
+  const closeLabel = expired || (stalled && waitingId === null) ? 'Close' : 'Cancel';
+  const closeButton = (
+    <button type="button" onClick={() => void cancelPairing()} disabled={busy !== null} className="c-btn c-btn-s">
+      {busy === 'cancel' ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
+      {closeLabel}
+    </button>
+  );
 
   return (
-    <section aria-label="Square Terminals" className="flex flex-col gap-3">
+    <section aria-label="Square Terminals" className="c-stack">
       {heading}
-      {terminals.list.length === 0 ? (
-        <p className="text-sm m-0" style={softStyle}>
-          {NO_TERMINALS}
-        </p>
-      ) : (
-        <ul className="m-0 p-0 list-none flex flex-col gap-2">
-          {terminals.list.map((terminal) => {
-            const words = removeTerminalWords(terminal, org.name);
-            return (
-              <li key={terminal.id} className="flex flex-col gap-2">
-                <div className="rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3" style={boxStyle}>
-                  <div className="flex flex-col gap-0.5">
-                    <span className="text-sm font-semibold" style={{ color: '#fff' }}>
-                      {terminalName(terminal)}
-                    </span>
-                    <span className="text-sm" style={softStyle}>
-                      {terminalDetail(terminal, org.timezone)}
-                    </span>
-                  </div>
-                  {owner && asking !== terminal.id ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAsking(terminal.id);
-                        setDoneLine(null);
-                      }}
-                      disabled={busy !== null}
-                      className="rounded-full px-4 py-2 text-sm font-semibold disabled:opacity-40 min-h-11"
-                      style={{ border: '1px solid rgba(255,255,255,0.2)', color: 'rgba(255,255,255,0.85)' }}
-                    >
-                      Remove
-                    </button>
-                  ) : null}
-                </div>
-                {owner && asking === terminal.id ? (
-                  <div role="group" aria-label={words.question} className="rounded-xl px-4 py-3 flex flex-col gap-2" style={boxStyle}>
-                    <p className="text-sm font-semibold m-0" style={{ color: '#fff' }}>
-                      {words.question}
-                    </p>
-                    <p className="text-sm m-0" style={labelStyle}>
-                      {words.changes}
-                    </p>
-                    <p className="text-sm m-0" style={softStyle}>
-                      {words.kept}
-                    </p>
-                    <div className="flex flex-wrap gap-3 mt-1">
-                      <button
-                        type="button"
-                        onClick={() => void remove(terminal)}
-                        disabled={busy !== null}
-                        className="rounded-full px-4 py-3 text-sm font-semibold flex items-center gap-2 disabled:opacity-40 min-h-11"
-                        style={{ background: 'rgba(239,68,68,0.18)', color: '#fca5a5' }}
-                      >
-                        {busy === 'remove' ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-                        Remove
-                      </button>
-                      <button type="button" onClick={() => setAsking(null)} disabled={busy !== null} className="rounded-full px-4 py-3 text-sm font-semibold min-h-11" style={plainButton}>
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
+      <div className="c-setpay-terms">
+        {terminals.list.length === 0 ? (
+          <p className="c-s14 c-t2 c-setpay-none">{NO_TERMINALS}</p>
+        ) : (
+          <ul className="c-setpay-list">
+            {terminals.list.map((terminal) => (
+              <li key={terminal.id} className="c-setpay-term">
+                <span className="c-setpay-term-ic" aria-hidden="true">
+                  <Smartphone className="w-5 h-5" />
+                </span>
+                <span className="c-setpay-term-words">
+                  <span className="c-s15 c-w6 c-t1">{terminalName(terminal)}</span>
+                  <span className="c-s14 c-t2">{terminalDetail(terminal, org.timezone)}</span>
+                </span>
+                {owner ? (
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      removeButton.current = event.currentTarget;
+                      setAsking(terminal.id);
+                      setDoneLine(null);
+                      setError(null);
+                    }}
+                    disabled={busy !== null}
+                    aria-expanded={asking === terminal.id}
+                    className="c-btn c-btn-s c-btn-sm"
+                  >
+                    Remove
+                  </button>
                 ) : null}
               </li>
-            );
-          })}
-        </ul>
-      )}
+            ))}
+          </ul>
+        )}
+      </div>
 
-      {!pairingOpen ? doneAndError : null}
-
-      {owner && !pairingOpen ? (
-        <>
-          <button
-            type="button"
-            onClick={() => void pair()}
-            disabled={busy !== null || readOnly}
-            className="self-start rounded-full px-5 py-3 text-sm font-semibold flex items-center gap-2 disabled:opacity-40 min-h-11"
-            style={mainButton(busy === null && !readOnly)}
-          >
-            {busy === 'pair' ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-            {busy === 'pair' ? 'Getting a code…' : 'Pair a Terminal'}
-          </button>
-          {readOnly ? (
-            <p className="text-xs m-0" style={softStyle}>
-              {readOnlyNote(org.orgType)}
+      {owner && askWords !== null && onScreen ? (
+        <OpenUnder anchorRef={removeButton} label={askWords.question} onClose={closeRemove}>
+          <h2 className="c-h2">{askWords.question}</h2>
+          <div className="c-stack-xs">
+            <p className="c-s14 c-t1">{askWords.changes}</p>
+            <p className="c-s14 c-t2">{askWords.kept}</p>
+          </div>
+          {error !== null ? (
+            <p role="alert" className="c-err c-s14">
+              {error}
             </p>
           ) : null}
-        </>
+          <div className="c-flow-s">
+            <button type="button" onClick={() => void remove(asked)} disabled={busy !== null} className="c-btn c-btn-lg c-btn-ds">
+              {busy === 'remove' ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
+              Remove
+            </button>
+            <button type="button" onClick={closeRemove} disabled={busy !== null} className="c-btn c-btn-lg c-btn-s" data-autofocus>
+              Cancel
+            </button>
+          </div>
+        </OpenUnder>
       ) : null}
 
-      {pairingOpen ? (
-        <div role="group" aria-label="Pair a Square Terminal" className="rounded-xl px-4 py-3 flex flex-col gap-3" style={boxStyle}>
-          <p className="text-sm font-semibold m-0" style={{ color: '#fff' }}>
-            Pair a Square Terminal
-          </p>
-          {expired ? (
-            <p className="text-sm m-0" style={labelStyle}>
-              {PAIRING_EXPIRED}
-            </p>
-          ) : shown !== null ? (
-            <>
-              <ol className="m-0 pl-5 list-decimal flex flex-col gap-1.5 text-sm" style={labelStyle}>
-                {PAIR_STEPS.map((step) => (
-                  <li key={step}>{step}</li>
-                ))}
-              </ol>
-              <p aria-label={`Code ${shown.code.split('').join(' ')}`} className="m-0 font-mono text-3xl font-bold tracking-[0.3em]" style={{ color: '#fff' }}>
-                {shown.code}
-              </p>
-              <p className="text-sm m-0" style={softStyle}>
-                {pairingUntilLine(shown.pairBy, clock)}
-              </p>
-            </>
-          ) : (
-            <p className="text-sm m-0" style={labelStyle}>
-              {pairingActiveLine(terminals.pairing?.pairBy, clock)}
-            </p>
-          )}
-          {!expired && !stalled ? (
-            <p role="status" className="text-sm m-0 flex items-center gap-2" style={softStyle}>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              {PAIRING_WAITING}
-            </p>
-          ) : null}
-          {doneAndError}
-          <div className="flex flex-wrap gap-3">
-            {expired || shown === null ? (
-              <button
-                type="button"
-                onClick={() => void pair()}
-                disabled={busy !== null || readOnly}
-                className="rounded-full px-4 py-3 text-sm font-semibold flex items-center gap-2 disabled:opacity-40 min-h-11"
-                style={mainButton(busy === null && !readOnly)}
-              >
-                {busy === 'pair' ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-                Get a new code
-              </button>
-            ) : null}
-            <button type="button" onClick={() => void cancelPairing()} disabled={busy !== null} className="rounded-full px-4 py-3 text-sm font-semibold min-h-11" style={plainButton}>
-              {expired ? 'Close' : 'Cancel'}
-            </button>
+      {pendingHere && lastPress === 'remove' && asking === null ? doneAndError : null}
+
+      {pendingHere ? (
+        <div role="group" aria-label="Pair a Square Terminal" className="c-callout c-callout-plain c-stack">
+          {pairBody}
+          <div className="c-flow-s">
+            {newCodeButton}
+            {closeButton}
           </div>
         </div>
       ) : null}
 
-      {!owner ? (
-        <p className="text-sm m-0" style={softStyle}>
-          {TERMINAL_OWNER_ONLY}
-        </p>
+      {owner && !pendingHere ? (
+        <div className="c-stack-xs">
+          <button ref={pairButton} type="button" onClick={() => void pair()} disabled={busy !== null || readOnly} className="c-btn c-btn-s self-start">
+            {busy === 'pair' && !boxOpen ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : <Plus aria-hidden="true" className="w-4 h-4" />}
+            {busy === 'pair' && !boxOpen ? 'Getting a code…' : 'Pair a Terminal'}
+          </button>
+          {!boxOpen && asking === null ? doneAndError : null}
+          {readOnly ? <p className="c-s14 c-t2">{readOnlyNote(org.orgType)}</p> : null}
+        </div>
       ) : null}
+
+      {owner && boxOpen && onScreen ? (
+        <AskSheet
+          title="Pair a Square Terminal"
+          testId="pair-terminal"
+          onClose={() => void cancelPairing()}
+          busy={busy !== null}
+          outsideCloses={false}
+          opener={opener}
+          footer={
+            <>
+              {newCodeButton}
+              {closeButton}
+            </>
+          }
+        >
+          {pairBody}
+        </AskSheet>
+      ) : null}
+
+      {!owner ? <p className="c-s14 c-t2">{TERMINAL_OWNER_ONLY}</p> : null}
     </section>
   );
 }

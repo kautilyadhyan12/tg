@@ -14,6 +14,7 @@ vi.mock('../../api/orgsApi', () => ({
 }));
 
 const ReferralPanel = (await import('../../components/console/ReferralPanel')).default;
+const { SettingsSectionContext } = await import('../../components/console/settingsSectionState');
 
 const ORG = { id: 'g1', slug: 'iron-house', name: 'Iron House', orgType: 'gym', staffRole: 'owner', privileges: ['org.manage', 'memberships.manage'] };
 const OFF = { on: false, member: null, friend: null, currency: 'INR', memberLines: [], version: 'v1' };
@@ -45,6 +46,36 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Refer a friend', () => {
+  // THE WORST THING (V11-c's plan): the switch reads Off while the offer is on, or a gift reads
+  // other than the one saved, or Save sends what nobody changed.
+  it('the switch and both gifts say what the server holds, and switching it off sends only that', async () => {
+    const ON = { ...OFF, on: true, member: MEMBER_SAVED, friend: FRIEND_SAVED };
+    getReferralSettings.mockResolvedValue({ data: { settings: ON } });
+    draw();
+    await screen.findByRole('group', { name: MEMBER });
+    const theSwitch = screen.getByRole('switch', { name: 'Turn on Refer a friend' });
+    expect(theSwitch.getAttribute('aria-checked')).toBe('true');
+    expect(theSwitch.className.split(' ').includes('c-switch-on')).toBe(true);
+    expect(box(MEMBER).getByLabelText(`${MEMBER}: what they get`).value).toBe('percent');
+    expect(box(MEMBER).getByLabelText(`${MEMBER}: percentage`).value).toBe('10');
+    expect(box(FRIEND).getByLabelText(`${FRIEND}: what they get`).value).toBe('amount');
+    expect(box(FRIEND).getByLabelText(`${FRIEND}: amount`).value).toBe('500.00');
+    expect(save().disabled).toBe(true);
+    fireEvent.click(theSwitch);
+    expect(theSwitch.getAttribute('aria-checked')).toBe('false');
+    expect(theSwitch.className.split(' ').includes('c-switch-on')).toBe(false);
+    saveReferralSettings.mockResolvedValue({ data: { settings: { ...ON, on: false } } });
+    fireEvent.click(save());
+    await screen.findByText('Saved. Refer a friend is off.');
+    expect(saveReferralSettings).toHaveBeenCalledTimes(1);
+    expect(saveReferralSettings).toHaveBeenCalledWith('g1', {
+      on: false,
+      member: { kind: 'percent', percentBp: 1000, amountMinor: null, on: 'membership', days: null },
+      friend: { kind: 'amount', percentBp: null, amountMinor: 50000, on: 'first' },
+      version: 'v1',
+    });
+  });
+
   it('both gifts are set in the box: the member gets an amount off their next membership payment, the friend a code, and both read exactly that', async () => {
     getReferralSettings.mockResolvedValue({ data: { settings: OFF } });
     draw();
@@ -81,7 +112,7 @@ describe('Refer a friend', () => {
     expect(box(FRIEND).getByText('Its promo code: WELCOME500.')).toBeTruthy();
     expect(box(MEMBER).queryByText(/promo code/)).toBeNull();
     expect(screen.getByText('Your welcome offer: ₹500.00 off the first payment of a membership. Iron House adds it for you when you join.')).toBeTruthy();
-    expect(box(FRIEND).getByRole('link', { name: 'See it in Discounts' }).getAttribute('href')).toBe('/console/iron-house/memberships#discounts');
+    expect(box(FRIEND).getByRole('link', { name: 'View it in Discounts' }).getAttribute('href')).toBe('/console/iron-house/memberships#discounts');
   });
 
   it('free days on their membership, with money off for a member who has none, read and saved as typed', async () => {
@@ -140,7 +171,7 @@ describe('Refer a friend', () => {
     expect(bar().queryByText(/aren't saved/)).toBeNull();
     fireEvent.click(screen.getByLabelText('Turn on Refer a friend'));
     expect(bar().getByText("You have changes that aren't saved.")).toBeTruthy();
-    expect(screen.getByTestId('referral-save-bar').className).toMatch(/sticky/);
+    expect(screen.getByTestId('referral-save-bar').className).toMatch(/c-box-foot/);
     expect(save().disabled).toBe(false);
   });
 
@@ -204,5 +235,22 @@ describe('Refer a friend', () => {
     fireEvent.click(save());
     await screen.findByText(REFERRAL_WORDS.too_many);
     expect(screen.queryByText(/^Saved\./)).toBeNull();
+  });
+
+  it('inside Settings, View it in Discounts is a plain link: Settings asks Leave this page? in the middle, once', async () => {
+    getReferralSettings.mockResolvedValue({ data: { settings: { ...OFF, on: true, member: MEMBER_SAVED, friend: FRIEND_SAVED } } });
+    const report = vi.fn();
+    render(
+      <MemoryRouter>
+        <SettingsSectionContext.Provider value={{ id: 'referrals', report, shown: true }}>
+          <ReferralPanel org={ORG} readOnly={false} />
+        </SettingsSectionContext.Provider>
+      </MemoryRouter>,
+    );
+    await screen.findByRole('group', { name: FRIEND });
+    fireEvent.click(screen.getByRole('switch', { name: 'Turn on Refer a friend' }));
+    expect(box(FRIEND).getByRole('link', { name: 'View it in Discounts' }).getAttribute('href')).toBe('/console/iron-house/memberships#discounts');
+    expect(screen.queryByRole('button', { name: 'View it in Discounts' })).toBeNull();
+    expect(report).toHaveBeenLastCalledWith('referrals', 'main', { line: 'On', attention: false, unsaved: true });
   });
 });
