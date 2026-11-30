@@ -299,11 +299,22 @@ describe("a code with no product says what to do next", () => {
     expect(await screen.findByText("Nutella")).toBeTruthy();
   });
 
-  it("the server's refusal is said in its own words, with no Try again", async () => {
-    await openScan({ [`/v1/nutrition/barcode/${NUTELLA_CODE}`]: () => refusal(429, "rate_limited", "Too many requests. Try again in a minute.") });
+  it("too many lookups is said in the phone's own words, with no Try again (33d, A14)", async () => {
+    await openScan({ [`/v1/nutrition/barcode/${NUTELLA_CODE}`]: () => refusal(429, "rate_limited", "Too many requests. Please try again shortly.") });
     await read("ean13", NUTELLA_CODE);
-    expect(await screen.findByText("Too many requests. Try again in a minute.")).toBeTruthy();
+    expect(await screen.findByText("Too many tries. Wait a minute, then try again.")).toBeTruthy();
+    expect(screen.queryByText("Too many requests. Please try again shortly.")).toBeNull();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("any other refusal says it couldn't be looked up, never the server's words, and Try again asks again (33d, A14)", async () => {
+    let asked = 0;
+    await openScan({ [`/v1/nutrition/barcode/${NUTELLA_CODE}`]: () => { asked += 1; return asked === 1 ? refusal(500, "internal", "Something went wrong") : { status: 200, body: found() }; } });
+    await read("ean13", NUTELLA_CODE);
+    expect(await screen.findByText("Couldn’t look that up. Try again.")).toBeTruthy();
+    expect(screen.queryByText("Something went wrong")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Nutella")).toBeTruthy();
   });
 });
 
@@ -474,6 +485,56 @@ describe("a pack's label (33b-iii-c)", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Remove" }));
     expect(await screen.findByText("Meals you logged keep their numbers.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Keep it" })).toBeTruthy();
+  });
+
+  it.each([
+    ["a refusal written for the person is said as it is", () => refusal(409, "label_changed", "This label was changed somewhere else. Close it and open it again."), "This label was changed somewhere else. Close it and open it again."],
+    ["any other is the phone's own words (33d, A14)", () => refusal(500, "internal", "Something went wrong"), "Couldn’t save it. Try again."],
+  ] as const)("a save refused: %s", async (_, answer, words) => {
+    await openScan(labelRoutes({ "/v1/nutrition/labels/saved": answer }));
+    await toLabel();
+    await fireEvent.changeText(await screen.findByLabelText("Food name"), "Toffee");
+    await fireEvent.changeText(screen.getByLabelText("Protein (g)"), "1");
+    await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(words)).toBeTruthy();
+    expect(screen.queryByText("Something went wrong")).toBeNull();
+  });
+
+  it("a label with no weight for its serving says so, and offers their own numbers (33d, A7)", async () => {
+    await openScan(labelRoutes({ "/v1/nutrition/labels/read": () => refusal(422, "label_no_weight", "This label gives no weight for one serving.", { retakeToken: "free-try" }) }));
+    await toLabel();
+    expect(await screen.findByText("This label gives no weight for one serving, so it can’t be read. Add your own numbers instead.")).toBeTruthy();
+    expect(screen.queryByText(/better light/)).toBeNull();
+    expect(screen.getByRole("radio", { name: "Label" }).props.accessibilityState).toMatchObject({ selected: true });
+    await fireEvent.press(screen.getByRole("button", { name: "Add your own numbers" }));
+    expect(await screen.findByText("Your own food")).toBeTruthy();
+  });
+
+  it("a label's words and its Add your own numbers are the label's: switched to Meal, they are gone (33d, round one L2)", async () => {
+    await openScan(labelRoutes({ "/v1/nutrition/labels/read": () => refusal(422, "label_no_weight", "This label gives no weight for one serving.") }));
+    await toLabel();
+    expect(await screen.findByText("This label gives no weight for one serving, so it can’t be read. Add your own numbers instead.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("radio", { name: "Meal" }));
+    expect(screen.getByRole("radio", { name: "Meal" }).props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.queryByText(/no weight for one serving/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add your own numbers" })).toBeNull();
+  });
+
+  it("a label photo that fails after the scanner was closed opens on Label with its words (33d, round one T4 and L1)", async () => {
+    let answer: (reply: Reply) => void = () => undefined;
+    await openScan(labelRoutes({ "/v1/nutrition/labels/read": () => new Promise<Reply>((resolve) => { answer = resolve; }) }));
+    await toLabel();
+    expect(await screen.findByText("Reading the label…")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    await act(async () => {
+      answer(refusal(503, "nutrition_unavailable", "Meal scanning is temporarily unavailable."));
+      await Promise.resolve();
+    });
+    await fireEvent.press(await screen.findByRole("button", { name: "Scan food" }));
+    expect(await screen.findByText("Photo scanning isn’t working right now. Search for the food or add your own numbers instead.")).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Label" }).props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByRole("button", { name: "Search food instead" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add your own numbers" })).toBeTruthy();
   });
 
   it("leaving a label just read is asked first: it used a scan, and what was typed is still there", async () => {

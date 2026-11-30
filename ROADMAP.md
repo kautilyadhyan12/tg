@@ -772,6 +772,11 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
         - 33b-iii-c. [x] **Read a label with Luna** — merged 2026-11-01 (PR #418).
         - 33b-iii-d. [x] **The food search and the meal scan read our copy** — merged 2026-11-01 (PR #424).
     - 33c. [x] **A meal photo as the screen showed it, and no box over the camera** · merged 2026-11-17 · PR #572
+    - The food hunt (2026-11-30, `reviews/food-bug-hunt-2026-11-30.md`), four jobs before items 36 and 40 (Kd, 2026-11-30: *"yes"*; `rulings/2026-11-30-33d.md`):
+      - 33d. [x] **The scanner says what is wrong, and tells Kd** · merged 2026-11-30 · PR #692
+      - 33e. [ ] **A food the phone cannot read never jams the diary** (A4, A5, B1, B7, D3): server, shared and phone.
+      - 33f. [ ] **The food lists: packs read as printed, allergens outlive an edit, and the search finds the food typed** (E1 to E6, E8, D1, D2, D4): server only. Risky.
+      - 33g. [ ] **A gym's plan says what is not checked for a diet; the Food page's small faults** (F1 to F5, B2 to B6, B8, C1 to C5).
 34. **More food** (split 2026-10-13: the parts on the server need no phone).
     - 34a. [x] **Ten more figures kept with every food in a meal** — merged 2026-10-13 (PR #245).
     - 34b. [x] **The ten figures on the Food screen** — merged 2026-11-01 (PR #429).
@@ -899,6 +904,9 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 53c. [x] **The phone moved in a set** — merged 2026-11-28 (PR #668).
     - 53d. [x] **Back in place after a Pause** — merged 2026-11-29 (PR #685).
     - 53e. [x] **The camera on the graphics chip, tried** — merged 2026-11-30 (PR #691).
+    - 53f. [ ] **The warm phone** (the engine hunt's B3, `reviews/engine-bug-hunt-2026-11-29.md`; before 54 at Kd's word, 2026-11-30):
+      the camera copies and turns every picture even while the model is busy; one 10-minute run on the phone, answers a
+      second and the battery's temperature, before and after a picture is skipped while an answer is still out.
 54. [ ] **Exercises, movement by movement** (§12.4), towards about 200, with no fixed first list: Kd names one and gives its videos and research file; an exercise that does not pass the proof is published as "count by hand". Since 52b-ii-a: the squat's stance width with its twins, and its hips rising first and knees far forward once more bodies are filmed from the floor (`exercises/squat.json`). Since 52c-i: the squat jack (Kd's two videos jump up out of each wide squat, which the squat jump counts) and the Smith machine split squat, a twin of the lunge that stays split between reps (4 of 10 counted). Since 52c-ii: more hip-thrust and L-sit videos (two people each pass with both, neither with the other left out), the tuck L-sit (a seated body's shape), a long sit on the floor (it reads as an L-sit) and the decline crunch. Since 52d-i (Kd's choice): his sit-and-stand on a chair (`usual_v08`) counts its chair squat under the squat and says "Go lower to count." at 8 pictures a second and on the phone's reading of his first sit.
 55. Folded into 54 on 2026-11-16.
 

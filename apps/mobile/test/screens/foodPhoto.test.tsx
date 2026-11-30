@@ -424,6 +424,78 @@ describe("a scan that did not read the photo", () => {
     expect(await screen.findByText("No connection. Try again.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Take photo" })).toBeTruthy();
   });
+
+  it("the worst thing (33d): a scanner OpenAI refuses says it isn't working and offers the search, never \"later\"", async () => {
+    await openFood({ meals: [], scans: [() => refusal(503, "nutrition_unavailable", "Meal scanning is temporarily unavailable.")] });
+    await takePhoto();
+    expect(await screen.findByText("Photo scanning isn’t working right now. Search for the food or scan its barcode instead.")).toBeTruthy();
+    expect(screen.queryByText(/later/i)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Search food instead" }));
+    const section = mealTypeName(sectionOf({ mealType: null, takenAt: new Date().toISOString() }));
+    expect(await screen.findByText(`Add to ${section}`)).toBeTruthy();
+  });
+
+  it("paused after three failures says a few minutes, and offers the search (33d)", async () => {
+    await openFood({ meals: [], scans: [() => refusal(503, "scanner_paused", "Meal scanning is paused for a few minutes.", { retryAfterSeconds: 300 })] });
+    await takePhoto();
+    expect(await screen.findByText("Photo scanning isn’t working right now. Try again in a few minutes, or search for the food.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Search food instead" })).toBeTruthy();
+  });
+
+  it("opened at Barcode beside a kept meal, a new photo opens on Meal, and a failed one comes back on Meal with its words (33d, A6)", async () => {
+    const server = await openFood({ meals: [], scans: [ok(SCAN), () => refusal(503, "scanner_unavailable", "Meal scanning is busy right now. Please try again in a minute.")] });
+    await takePhoto();
+    await screen.findByText("Toast and eggs");
+    const closes = await screen.findAllByRole("button", { name: "Close" });
+    await fireEvent.press(closes[0] ?? screen.getByRole("button", { name: "Close" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Scan a barcode" }));
+    expect(screen.getByRole("radio", { name: "Barcode" }).props.accessibilityState).toMatchObject({ selected: true });
+    await fireEvent.press(screen.getByRole("radio", { name: "Meal" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "New photo" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Take new photo" }));
+    expect(screen.getByRole("radio", { name: "Meal" }).props.accessibilityState).toMatchObject({ selected: true });
+    await fireEvent.press(screen.getByRole("button", { name: "Take photo" }));
+    expect(await screen.findByText("Photo scanning is busy. Try again in a minute.")).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Meal" }).props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.queryByTestId("barcode-box")).toBeNull();
+    expect(scansAsked(server)).toHaveLength(2);
+  });
+
+  it("a free try held past nine minutes is not sent: the next photo is a scan of its own (33d, A8)", async () => {
+    const token = "r".repeat(43);
+    const server = await openFood({ meals: [], scans: [() => refusal(422, "retake_required", "Photo too dark.", { retakeToken: token })] });
+    await takePhoto();
+    expect(await screen.findByText("Couldn’t read that photo. Try again in better light. This try is free.")).toBeTruthy();
+    const real = Date.now.bind(Date);
+    const clock = jest.spyOn(Date, "now").mockImplementation(() => real() + 9 * 60 * 1000);
+    try {
+      await fireEvent.press(screen.getByRole("button", { name: "Take photo" }));
+      expect(await screen.findByText("Toast and eggs")).toBeTruthy();
+    } finally {
+      clock.mockRestore();
+    }
+    expect(scansAsked(server).map((a) => (a.body as { retakeToken?: string }).retakeToken)).toEqual([undefined, undefined]);
+  });
+
+  it("a scan that fails after the scanner was closed is explained when it is opened again, on Meal (33d, A9)", async () => {
+    let answer: (reply: Reply) => void = () => undefined;
+    await openFood({ meals: [], scans: [() => new Promise<Reply>((resolve) => { answer = resolve; })] });
+    await takePhoto();
+    expect(await screen.findByText("Reading your meal…")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    await act(async () => {
+      answer(refusal(503, "scanner_unavailable", "Meal scanning is busy right now. Please try again in a minute."));
+      await Promise.resolve();
+    });
+    await fireEvent.press(await screen.findByRole("button", { name: "Scan food" }));
+    expect(await screen.findByText("Photo scanning is busy. Try again in a minute.")).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Meal" }).props.accessibilityState).toMatchObject({ selected: true });
+    // Shown once: closed and opened again, it is gone.
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Scan food" }));
+    await screen.findByRole("button", { name: "Take photo" });
+    expect(screen.queryByText("Photo scanning is busy. Try again in a minute.")).toBeNull();
+  });
 });
 
 describe("a photo meal is never thrown away by leaving it", () => {

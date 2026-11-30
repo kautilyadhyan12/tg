@@ -3,7 +3,7 @@
 // precedence over v1 §6.1's R2 path); the image exists only as a request
 // value handed to the vision adapter. Reformatted to house style at T3.
 import { randomUUID } from "node:crypto";
-import { labelFoodParamSchema, packagedFactsSchema, panelOfLabel, type LabelDraft, type LabelFoodSave } from "@app/shared";
+import { labelFoodParamSchema, labelNeedsWeight, packagedFactsSchema, panelOfLabel, type LabelDraft, type LabelFoodSave } from "@app/shared";
 import * as labelRepo from "./labelRepo.js";
 import { numbersFit } from "./packagedRows.js";
 import type { LabelReader, LabelResult } from "./vision.adapter.js";
@@ -102,15 +102,16 @@ export class NutritionError extends Error {
 /** A scan that failed, with the free retry the person holds next. §3.5: a photo
  *  the scanner could not read answers 422 "retake_required" with a single-use
  *  retake token (null when this attempt already rode one — tokens never chain
- *  for a photo). A scan the scanner failed answers 503, "scanner_unavailable"
- *  (busy) or "nutrition_unavailable", with a new free retry only where the scan
- *  rode one; a scan it counted is given back instead (scanFailed). */
+ *  for a photo); a label that gives no weight for its serving answers 422
+ *  "label_no_weight" the same way. A scan the scanner failed answers 503,
+ *  "scanner_unavailable" (busy) or "nutrition_unavailable", with a new free retry
+ *  only where the scan rode one; a scan it counted is given back instead (scanFailed). */
 export class ScanFailedError extends NutritionError {
   constructor(
     readonly retakeToken: string | null,
     message: string,
     statusCode: 422 | 503 = 422,
-    code: "retake_required" | "scanner_unavailable" | "nutrition_unavailable" = "retake_required",
+    code: "retake_required" | "label_no_weight" | "scanner_unavailable" | "nutrition_unavailable" = "retake_required",
   ) {
     super(statusCode, code, message);
     this.name = "ScanFailedError";
@@ -211,12 +212,27 @@ async function issueRetake(deps: NutritionDeps, userId: string): Promise<string>
 export const MAX_SCANNER_FAILURES = 3;
 export const SCANNER_PAUSE_SECONDS = 5 * 60;
 const scannerFailuresKey = (userId: string): string => `meal-scanner-failures:${userId}`;
+/** Set while a failure in this person's count was no outage (a refusal, or a fault of our own). */
+const scannerRefusedKey = (userId: string): string => `meal-scanner-refused:${userId}`;
+/** A refusal goes to Sentry at most once an hour for each reason: one dead key, met by every member, is one
+ *  email and a handful of events a day, never the plan's monthly allowance. */
+export const REFUSAL_REPORT_SECONDS = 60 * 60;
+const refusalReportedKey = (reason: string): string => `meal-scanner-refusal-reported:${reason}`;
 
-/** Whether this person's scans are paused. Redis down reads as not paused: the
- *  free retry and the scan count that come next both fail closed. */
-export async function scannerPaused(deps: Pick<NutritionDeps, "redis">, userId: string): Promise<boolean> {
+/** Why this person's scans are paused: "outage", where every failure was the scanner's own and a few
+ *  minutes may mend it; "refused", where one was a refusal or a fault, which no wait mends, so nothing
+ *  promises a time; null, not paused. Redis down reads as not paused: the free retry and the scan count
+ *  that come next both fail closed. */
+export async function scannerPause(deps: Pick<NutritionDeps, "redis">, userId: string): Promise<"outage" | "refused" | null> {
   const failures = await deps.redis.get(scannerFailuresKey(userId));
-  return failures !== null && Number(failures) >= MAX_SCANNER_FAILURES;
+  if (failures === null || Number(failures) < MAX_SCANNER_FAILURES) return null;
+  return (await deps.redis.get(scannerRefusedKey(userId))) === null ? "outage" : "refused";
+}
+
+/** A scan the scanner answered starts the count of failures again: only failures in a row pause.
+ *  A count that cannot be cleared is left to run out by itself. */
+async function scannerAnswered(deps: Pick<NutritionDeps, "redis">, userId: string): Promise<void> {
+  await Promise.all([scannerFailuresKey(userId), scannerRefusedKey(userId)].map((key) => deps.redis.del(key).catch(() => undefined)));
 }
 
 /** What a scan took from the person before it ran: the free retry it rode, or
@@ -1079,7 +1095,9 @@ export async function analyzePhoto(
     throw new NutritionError(503, "nutrition_unavailable", SCAN_UNAVAILABLE);
   }
   try {
-    return await readMealPhoto(deps, deps.vision, userId, imageBase64, mimeType, "retake" in paidWith, requestId);
+    const draft = await readMealPhoto(deps, deps.vision, userId, imageBase64, mimeType, "retake" in paidWith, requestId);
+    await scannerAnswered(deps, userId);
+    return draft;
   } catch (err) {
     // A photo that asks for a retake is answered as it is, and so is a store
     // that cannot be reached (its typed 503), where nothing could be given back.
@@ -1093,7 +1111,13 @@ export async function analyzePhoto(
  *  (Part 8 §5.3: no quota consumed on failures): what the scan took is given
  *  back, and the failure counts toward this person's pause. They are told the
  *  scanner is busy while a try soon may work (an outage, before the pause), and
- *  that it is unavailable otherwise; never that the photo was bad. */
+ *  that it is unavailable otherwise; never that the photo was bad.
+ *  A refusal goes to Sentry as well as a fault: a key OpenAI refuses or a model it
+ *  no longer serves never mends by itself (the key that expired on 27 Nov 2026 was
+ *  logged only, for three days). Its message is the reason alone, so one cause is
+ *  one Sentry issue, sent at most once an hour; an outage mends by itself and is
+ *  logged only. A pause that a refusal or a fault helped bring on is said as the
+ *  scanner not working, never with a time (`scannerPause`). */
 async function scanFailed(
   deps: NutritionDeps,
   userId: string,
@@ -1116,7 +1140,12 @@ async function scanFailed(
     deps.reportError(err, requestId);
   } else {
     deps.log.error(failure, kind === "unavailable" ? "meal scanner unavailable" : "meal scanner request refused");
+    // Redis down sends it anyway: a report too many is better than a dead key nobody hears of.
+    if (kind === "refused" && (await deps.redis.setNx(refusalReportedKey(failure.reason), REFUSAL_REPORT_SECONDS, "1")) !== false) {
+      deps.reportError(new Error(`meal scanner refused: ${failure.reason}`), requestId);
+    }
   }
+  if (kind !== "unavailable") await deps.redis.setex(scannerRefusedKey(userId), SCANNER_PAUSE_SECONDS, "1");
   const retakeToken = await giveBack(deps, userId, paidWith);
   const failures = await deps.redis.incrWithTtl(scannerFailuresKey(userId), SCANNER_PAUSE_SECONDS);
   return kind === "unavailable" && failures !== null && failures < MAX_SCANNER_FAILURES
@@ -1169,8 +1198,15 @@ export async function readLabel(deps: NutritionDeps, userId: string, imageBase64
     }
     await ledger(deps, userId, result);
     // A poor photo is asked for again, as a meal's is: what it gave may be misread (Part 2B §3.5).
-    const panel = result.evidence.is_nutrition_label && result.evidence.photo_quality === "good" ? panelOfLabel(result.evidence) : null;
+    const readable = result.evidence.is_nutrition_label && result.evidence.photo_quality === "good";
+    const panel = readable ? panelOfLabel(result.evidence) : null;
+    // A good photo of a label that prints calories for "1 bar" and no grams: no light mends that, so it
+    // is said, and the person is pointed at typing their own numbers. The free retake is given as for any 422.
+    if (readable && labelNeedsWeight(result.evidence)) {
+      throw new ScanFailedError(usedRetake ? null : await issueRetake(deps, userId), "This label gives no weight for one serving.", 422, "label_no_weight");
+    }
     if (panel === null) throw await askAgain();
+    await scannerAnswered(deps, userId);
     const { proteinG, carbsG, fatG } = panel;
     const scale = 100 / panel.amount;
     const part = (n: number | null): number | null => (n === null ? null : n * scale);

@@ -170,8 +170,9 @@ describe("the worst thing: the person's day before Start made into the run", () 
     expect(going().indoor?.steps).toBe(1100);
     expect(await screen.findByText("1,100")).toBeTruthy();
     // 0.43 of 1.75 m a step at a walk, the height the server measures with: 827 m.
-    // Distance, and This km with it under the first kilometre.
-    expect(await screen.findAllByText(/^0\.82 km$/)).toHaveLength(2);
+    // Distance, and This km with it under the first kilometre. The screen's numbers move on its own 1 s tick (RunLayer's
+    // useLiveNumbers), as long as findAllByText's own wait: a slow machine (GitHub, 2026-11-29 and 30) passed it.
+    expect(await screen.findAllByText(/^0\.82 km$/, {}, { timeout: 5_000 })).toHaveLength(2);
     await finishAndOpenSummary();
     const body = await saveAndSent(s);
     expect(body.indoor?.counts.at(-1)?.[1]).toBe(1100);

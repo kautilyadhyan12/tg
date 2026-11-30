@@ -1,12 +1,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { MEAL_PHOTO_KEPT_MOST, MEAL_SCAN_SAVE_SECONDS, type MealPhotoAnalysis, type WaitingMeal } from "@app/shared";
+import { MEAL_PHOTO_KEPT_MOST, MEAL_SCAN_SAVE_SECONDS, MEAL_SCAN_TTL_SECONDS, type MealPhotoAnalysis, type WaitingMeal } from "@app/shared";
 import { saveBody } from "../src/screens/food/outbox";
 import {
+  RETAKE_KEPT_MS,
   againWords,
   atScan,
   fitWithin,
+  freshRetake,
   fromBase64,
   newSheet,
   onSheet,
@@ -117,24 +119,67 @@ const refused = (status: number, error: string, more: object = {}) => ({
 });
 const TOKEN = "t".repeat(40);
 
+describe("the worst thing (33d): a scanner that will not come back never tells a member to try again later", () => {
+  // OpenAI refusing the key answers nutrition_unavailable, and so does a pause a refusal brought on (round one,
+  // H2); a 503 a later server may send is read the same. None promises a wait, for a meal or a label.
+  it.each([
+    ["the key or the model refused, or scanning switched off", refused(503, "nutrition_unavailable")],
+    ["a 503 this phone has never heard of", refused(503, "something_new")],
+  ] as const)("%s: no \"later\", no minutes, and the food search offered", (_, answer) => {
+    for (const what of ["meal", "label"] as const) {
+      const said = scanTrouble(answer, NOW, what);
+      expect(said.words).not.toMatch(/later|minute/i);
+      expect(said.search).toBe(true);
+    }
+  });
+
+  it("only an outage's pause (scanner_paused) speaks of minutes", () => {
+    expect(scanTrouble(refused(503, "scanner_paused", { retryAfterSeconds: 300 }), NOW).words).toMatch(/a few minutes/);
+  });
+});
+
 describe("a scan that did not read the photo says why, what next, and keeps the free try", () => {
   it.each([
-    ["a photo it could not read, with a free try", refused(422, "retake_required", { retakeToken: TOKEN }), "Couldn’t read that photo. Try again in better light. This try is free.", { token: TOKEN }, false],
-    ["a photo it could not read, the free try used", refused(422, "retake_required"), "Couldn’t read that photo. Try another one.", "keep", false],
-    ["the scanner busy, a free try given", refused(503, "scanner_unavailable", { retakeToken: TOKEN }), "Photo scanning is busy. Try again in a minute. This try is free.", { token: TOKEN }, false],
-    ["the scanner busy", refused(503, "scanner_unavailable"), "Photo scanning is busy. Try again in a minute.", "keep", false],
-    ["scanning switched off", refused(503, "nutrition_unavailable"), "Photo scanning isn’t available right now. Try again later.", "keep", true],
-    ["no scans left this month", refused(429, "quota_exceeded", { resetsAt: "2026-11-01T00:00:00.000Z" }), "You’ve used all your photo scans. More on 1 November.", "keep", true],
-    ["no scans left today", refused(429, "quota_exceeded", { resetsAt: new Date(2026, 9, 30, 0, 0).toISOString() }), "You’ve used all your photo scans. More tomorrow.", "keep", true],
-    ["no scans left, no date sent", refused(429, "quota_exceeded"), "You’ve used all your photo scans for now.", "keep", true],
-    ["too many tries", refused(429, "rate_limited"), "Too many tries. Wait a minute, then try again.", "keep", false],
-    ["the free try ran out", refused(400, "invalid_retake"), "That free try ran out. Take the photo again.", "clear", false],
-    ["a picture it would not take", refused(400, "invalid_image"), "That photo couldn’t be read. Try another one.", "keep", false],
-    ["a request it would not read", refused(400, "validation_error"), "That photo couldn’t be read. Try another one.", "keep", false],
-    ["a fault of the server's", refused(500, "internal"), "Photo scanning didn’t work. Try again.", "keep", false],
-    ["no answer", { kind: "no_answer" as const }, "No connection. Try again.", "keep", false],
-  ] as const)("%s", (_, answer, words, retake, search) => {
-    expect(scanTrouble(answer, NOW)).toEqual({ words, retake, search });
+    ["a photo it could not read, with a free try", refused(422, "retake_required", { retakeToken: TOKEN }), "Couldn’t read that photo. Try again in better light. This try is free.", { token: TOKEN }, false, false],
+    ["a photo it could not read, the free try used", refused(422, "retake_required"), "Couldn’t read that photo. Try another one.", "keep", false, false],
+    ["a label with no weight for its serving, a free try given", refused(422, "label_no_weight", { retakeToken: TOKEN }), "This label gives no weight for one serving, so it can’t be read. Add your own numbers instead.", { token: TOKEN }, false, true],
+    ["a label with no weight for its serving", refused(422, "label_no_weight"), "This label gives no weight for one serving, so it can’t be read. Add your own numbers instead.", "keep", false, true],
+    ["the scanner busy, a free try given", refused(503, "scanner_unavailable", { retakeToken: TOKEN }), "Photo scanning is busy. Try again in a minute. This try is free.", { token: TOKEN }, false, false],
+    ["the scanner busy", refused(503, "scanner_unavailable"), "Photo scanning is busy. Try again in a minute.", "keep", false, false],
+    ["the person's scans paused", refused(503, "scanner_paused", { retryAfterSeconds: 300 }), "Photo scanning isn’t working right now. Try again in a few minutes, or search for the food.", "keep", true, false],
+    ["the key refused, or scanning switched off", refused(503, "nutrition_unavailable"), "Photo scanning isn’t working right now. Search for the food or scan its barcode instead.", "keep", true, false],
+    ["the key refused, a free try given back", refused(503, "nutrition_unavailable", { retakeToken: TOKEN }), "Photo scanning isn’t working right now. Search for the food or scan its barcode instead.", { token: TOKEN }, true, false],
+    ["no scans left this month", refused(429, "quota_exceeded", { resetsAt: "2026-11-01T00:00:00.000Z" }), "You’ve used all your photo scans. More on 1 November.", "keep", true, false],
+    ["no scans left today", refused(429, "quota_exceeded", { resetsAt: new Date(2026, 9, 30, 0, 0).toISOString() }), "You’ve used all your photo scans. More tomorrow.", "keep", true, false],
+    ["no scans left, more later on the phone's own day (west of Greenwich)", refused(429, "quota_exceeded", { resetsAt: new Date(2026, 9, 29, 19, 0).toISOString() }), "You’ve used all your photo scans. More later today.", "keep", true, false],
+    ["no scans left, no date sent", refused(429, "quota_exceeded"), "You’ve used all your photo scans for now.", "keep", true, false],
+    ["too many tries, or a photo that took too long to send", refused(429, "rate_limited"), "Too many tries. Wait a few minutes, then try again.", "keep", false, false],
+    ["the free try ran out", refused(400, "invalid_retake"), "That free try ran out. Take the photo again.", "clear", false, false],
+    ["a picture it would not take", refused(400, "invalid_image"), "That photo couldn’t be read. Try another one.", "keep", false, false],
+    ["a request it would not read", refused(400, "validation_error"), "That photo couldn’t be read. Try another one.", "keep", false, false],
+    ["a fault of the server's", refused(500, "internal"), "Photo scanning didn’t work. Try again.", "keep", false, false],
+    ["no answer", { kind: "no_answer" as const }, "No connection. Try again.", "keep", false, false],
+  ] as const)("%s", (_, answer, words, retake, search, own) => {
+    expect(scanTrouble(answer, NOW)).toEqual({ words, retake, search, own });
+  });
+
+  it.each([
+    // A label's barcode was just found not to be listed: the person's own numbers, never the barcode again (round one, L1).
+    ["the key refused, for a label", refused(503, "nutrition_unavailable"), "Photo scanning isn’t working right now. Search for the food or add your own numbers instead.", true, true],
+    ["a 503 never heard of, for a label", refused(503, "something_new"), "Photo scanning isn’t working right now. Search for the food or add your own numbers instead.", true, true],
+    ["busy, for a label: as a meal's", refused(503, "scanner_unavailable"), "Photo scanning is busy. Try again in a minute.", false, false],
+    ["paused after an outage, for a label: as a meal's", refused(503, "scanner_paused", { retryAfterSeconds: 300 }), "Photo scanning isn’t working right now. Try again in a few minutes, or search for the food.", true, false],
+  ] as const)("%s", (_, answer, words, search, own) => {
+    expect(scanTrouble(answer, NOW, "label")).toMatchObject({ words, search, own });
+  });
+
+  it("a free try is sent only while the server still keeps it, less a minute", () => {
+    const at = NOW.getTime();
+    expect(RETAKE_KEPT_MS).toBe((MEAL_SCAN_TTL_SECONDS - 60) * 1000);
+    expect(freshRetake({ token: TOKEN, at }, at)).toBe(TOKEN);
+    expect(freshRetake({ token: TOKEN, at }, at + RETAKE_KEPT_MS - 1)).toBe(TOKEN);
+    expect(freshRetake({ token: TOKEN, at }, at + RETAKE_KEPT_MS)).toBeNull();
+    expect(freshRetake(null, at)).toBeNull();
   });
 
   it("never shows the server's own words for a refusal", () => {

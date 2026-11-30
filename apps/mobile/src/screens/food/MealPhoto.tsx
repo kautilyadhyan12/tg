@@ -47,6 +47,7 @@ import { typedAmount } from "./rows";
 import {
   JPEG_QUALITY,
   fitWithin,
+  freshRetake,
   newSheet,
   onSheet,
   photoToSend,
@@ -63,7 +64,9 @@ import {
   withoutWholeDish,
   withSharesAsGrams,
   rowNeeds,
+  type HeldRetake,
   type PhotoSheet,
+  type ScanTrouble,
   type SheetRow,
 } from "./photo";
 import { FiguresLink, FiguresList, useDailyAmounts } from "./MoreFigures";
@@ -127,6 +130,22 @@ interface MealPhotoProps {
   onSearch: () => void;
 }
 
+/** What a photo that was not read says on the camera, and what it offers instead. */
+type Notice = Pick<ScanTrouble, "words" | "search" | "own">;
+
+/** The free try to send with this photo; one past its time is dropped. */
+function retakeToSend(held: { current: HeldRetake | null }): string | null {
+  const token = freshRetake(held.current, Date.now());
+  if (token === null) held.current = null;
+  return token;
+}
+
+/** What a failed read did to the free try held. */
+function keepRetake(held: { current: HeldRetake | null }, trouble: ScanTrouble): void {
+  if (trouble.retake === "clear") held.current = null;
+  else if (trouble.retake !== "keep") held.current = { token: trouble.retake.token, at: Date.now() };
+}
+
 /** A photo, drawn again no longer than 768 px on its longest side as a JPEG: the camera's own tags
  *  stay on the phone. The first drawing turns it the way up the camera said. */
 async function drawnSmall(uri: string): Promise<string | null> {
@@ -144,16 +163,25 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
   const { session, state } = useSession();
   const me = state.kind === "in" ? state.user.id : null;
   const [stage, setStage] = useState<Stage>({ kind: "camera" });
-  const [notice, setNotice] = useState<{ words: string; search: boolean } | null>(null);
-  // A free try the server gave for a photo it could not read, or for a scan its scanner failed.
-  const retake = useRef<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  // A free try the server gave for a photo it could not read, or for a scan its scanner failed, and
+  // when: one held past its time is dropped before a photo is sent with it (`freshRetake`).
+  const retake = useRef<HeldRetake | null>(null);
   const sheet = kept.sheet ?? null;
-  // What the camera comes back to after a label photo, and the barcode that photo is for.
+  // What the camera comes back to after a photo, and the barcode a label photo is for.
   const [cameraStart, setCameraStart] = useState<{ mode: CameraMode; code: string | null } | null>(null);
+  // Whether the scanner is on screen, for a read that ends after it was closed; and a notice that read
+  // left, shown at the next opening instead of being cleared with it.
+  const shown = useRef(open);
+  useEffect(() => {
+    shown.current = open;
+  }, [open]);
+  const [noticeWaits, setNoticeWaits] = useState(false);
 
   // Each opening starts clean, decided while drawing, before the camera takes its start: with a photo
   // meal kept, its review; else the camera on Meal, or on Barcode where that was asked for, holding no
-  // barcode. Only a read under way, or a read that has used a scan and is not yet saved, is kept.
+  // barcode. Only a read under way, or a read that has used a scan and is not yet saved, is kept, and
+  // a photo that failed while the scanner was closed, which opens on its words in its own mode.
   const [wasOpen, setWasOpen] = useState(false);
   // On a phone, a box opened in the same moment as the scanner under it is never drawn: the page stays
   // black, on every opening, until the app is closed. So a kept read waits for the scanner to show.
@@ -161,19 +189,31 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
-      setNotice(null);
+      if (!noticeWaits) setNotice(null);
+      setNoticeWaits(false);
       setWaitingToShow(stage.kind === "reading" || stage.kind === "label");
       if (stage.kind !== "reading" && stage.kind !== "label") {
-        setCameraStart(null);
-        setStage(!barcode && kept.sheet !== null && kept.sheet !== undefined ? { kind: "review" } : { kind: "camera" });
+        if (!noticeWaits) setCameraStart(null);
+        setStage(!noticeWaits && !barcode && kept.sheet !== null && kept.sheet !== undefined ? { kind: "review" } : { kind: "camera" });
       }
     }
   }
+
+  /** A photo that was not read: its words on the camera, and kept for the next opening where the
+   *  scanner was closed while it was read. */
+  const tell = useCallback((said: Notice) => {
+    setNotice(said);
+    setStage({ kind: "camera" });
+    if (!shown.current) setNoticeWaits(true);
+  }, []);
 
   // Somebody else signed in: nothing of another person's label stays.
   useEffect(() => {
     setStage((now) => (now.kind === "label" || now.kind === "labelSaved" ? { kind: "camera" } : now));
     setCameraStart(null);
+    // Nor a photo's words met by the person before.
+    setNotice(null);
+    setNoticeWaits(false);
   }, [me]);
 
   /** The one way out of a label, however it is left: the camera holds no barcode after it, so the next
@@ -186,6 +226,8 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
   const scan = useCallback(
     async (uri: string) => {
       setNotice(null);
+      // The camera comes back in Meal, where the words of a failed photo are shown, whatever mode it opened in.
+      setCameraStart({ mode: "meal", code: null });
       setStage({ kind: "reading", uri, what: "meal" });
       let drawn: string | null = null;
       try {
@@ -195,11 +237,10 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
       }
       const sending = drawn === null ? null : photoToSend(drawn);
       if (sending === null) {
-        setNotice({ words: UNREADABLE, search: false });
-        setStage({ kind: "camera" });
+        tell({ words: UNREADABLE, search: false, own: false });
         return;
       }
-      const token = retake.current;
+      const token = retakeToSend(retake);
       const answer = await session.signedIn(
         {
           method: "POST",
@@ -219,12 +260,10 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
         return;
       }
       const trouble = scanTrouble(answer, new Date());
-      if (trouble.retake === "clear") retake.current = null;
-      else if (trouble.retake !== "keep") retake.current = trouble.retake.token;
-      setNotice({ words: trouble.words, search: trouble.search });
-      setStage({ kind: "camera" });
+      keepRetake(retake, trouble);
+      tell(trouble);
     },
-    [session, me, kept],
+    [session, me, kept, tell],
   );
 
   const scanLabel = useCallback(
@@ -240,11 +279,10 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
       }
       const sending = drawn === null ? null : photoToSend(drawn);
       if (sending === null) {
-        setNotice({ words: UNREADABLE, search: false });
-        setStage({ kind: "camera" });
+        tell({ words: UNREADABLE, search: false, own: false });
         return;
       }
-      const token = retake.current;
+      const token = retakeToSend(retake);
       const answer = await session.signedIn(
         {
           method: "POST",
@@ -262,13 +300,11 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
         setStage({ kind: "label", draft: answer.data, code });
         return;
       }
-      const trouble = scanTrouble(answer, new Date());
-      if (trouble.retake === "clear") retake.current = null;
-      else if (trouble.retake !== "keep") retake.current = trouble.retake.token;
-      setNotice({ words: trouble.words, search: trouble.search });
-      setStage({ kind: "camera" });
+      const trouble = scanTrouble(answer, new Date(), "label");
+      keepRetake(retake, trouble);
+      tell(trouble);
     },
-    [session, me],
+    [session, me, tell],
   );
 
   if (!open) return null;
@@ -287,6 +323,8 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
               setCameraStart(null);
               if (sheet !== null) setStage({ kind: "review" });
             }}
+            // A photo's words, and what they offer, are that mode's: another mode starts without them.
+            onModeSwitch={() => { setNotice(null); }}
             onSaved={onSaved}
             notice={notice}
             onPhoto={(uri) => {
@@ -328,6 +366,8 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
             onNewPhoto={() => {
               kept.forget();
               setNotice(null);
+              // A new photo of a meal opens on Meal, even where the scanner was opened at Barcode.
+              setCameraStart({ mode: "meal", code: null });
               setStage({ kind: "camera" });
             }}
             onSaved={(type, name) => {
@@ -364,6 +404,7 @@ function Camera({
   startCode,
   onLabelPhoto,
   onMealMode,
+  onModeSwitch,
   onSaved,
   notice,
   onPhoto,
@@ -374,8 +415,9 @@ function Camera({
   startCode: string | null;
   onLabelPhoto: (uri: string, code: string | null) => void;
   onMealMode: () => void;
+  onModeSwitch: () => void;
   onSaved: (type: MealType, name: string) => void;
-  notice: { words: string; search: boolean } | null;
+  notice: Notice | null;
   onPhoto: (uri: string) => void;
   onClose: () => void;
   onSearch: () => void;
@@ -430,7 +472,10 @@ function Camera({
     const now = session.state();
     if (now.kind !== "in" || now.user.id !== me) return;
     if (answer.kind !== "ok") {
-      setLook({ kind: "trouble", words: answer.kind === "refused" ? answer.message : NO_CONNECTION, notListed: false, lost: answer.kind === "refused" ? null : code, code: null });
+      // The phone's own words: the server's are written for whoever reads the log, not for the person.
+      const tooMany = answer.kind === "refused" && answer.status === 429;
+      const words = answer.kind === "no_answer" ? NO_CONNECTION : tooMany ? "Too many tries. Wait a minute, then try again." : "Couldn’t look that up. Try again.";
+      setLook({ kind: "trouble", words, notListed: false, lost: tooMany ? null : code, code: null });
       return;
     }
     const reply = answer.data;
@@ -457,6 +502,7 @@ function Camera({
     setFailed(null);
     setLook({ kind: "idle" });
     reads.current = NO_READS;
+    if (next !== mode) onModeSwitch();
     if (next === "meal") onMealMode();
   };
 
@@ -558,6 +604,7 @@ function Camera({
               {words}
             </Txt>
             {!scanning && notice?.search === true && failed === null ? <Button label="Search food instead" kind="link" onPress={onSearch} style={styles.centreSelf} /> : null}
+            {!scanning && notice?.own === true && failed === null ? <Button label="Add your own numbers" kind="link" onPress={() => { setOwn(true); }} style={styles.centreSelf} /> : null}
             {trouble?.lost != null ? <Button label="Try again" kind="link" onPress={() => { void lookUp(trouble.lost ?? ""); }} style={styles.centreSelf} /> : null}
             {trouble?.notListed === true ? (
               <>
@@ -1215,7 +1262,7 @@ function FindFood({
       void session.signedIn({ method: "GET", path: `/v1/nutrition/foods?q=${encodeURIComponent(q.slice(0, 100))}&limit=10` }, foodSearchResponseSchema).then((answer) => {
         if (stale) return;
         if (answer.kind === "ok") setFound({ kind: "ok", items: answer.data.items });
-        else setFound({ kind: "failed", words: answer.kind === "refused" ? answer.message : NO_CONNECTION });
+        else setFound({ kind: "failed", words: answer.kind === "refused" ? "Search didn’t work. Try again." : NO_CONNECTION });
       });
     }, 300);
     return () => {

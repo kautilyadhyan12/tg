@@ -58,6 +58,7 @@ import { expireLapsedGymTrials } from "./modules/orgs/trialSweep.js";
 import { sweepGoneForGood } from "./modules/orgs/goneForGood/sweep.js";
 import { clearOldRemovedLabels } from "./modules/nutrition/labelRepo.js";
 import { updatePackagedFoods } from "./modules/nutrition/packagedSync.js";
+import { runScannerCheck } from "./modules/nutrition/scannerCheck.js";
 import { heightMapFor } from "./modules/geo/heights.adapter.js";
 import { workOutWaitingClimbs } from "./modules/geo/service.js";
 import { purgeDueUsers, purgeShortfall } from "./modules/privacy/purge.js";
@@ -112,6 +113,7 @@ export const ORGS_CLASS_NO_SHOWS_JOB = "orgs.class_no_shows";
 export const ORGS_MEMBER_LIST_ANALYSE_JOB = "orgs.member_list_analyse";
 export const ORGS_GONE_FOR_GOOD_JOB = "orgs.gone_for_good";
 export const NUTRITION_PACKAGED_UPDATE_JOB = "nutrition.packaged_update";
+export const NUTRITION_SCANNER_CHECK_JOB = "nutrition.scanner_check";
 export const ACCOUNT_EMAIL_CHANGED_NOTES_JOB = "account.email_changed_notes";
 export const GEO_CLIMB_SWEEP_JOB = "geo.climb_sweep";
 
@@ -329,6 +331,23 @@ if (config.PACKAGED_FOOD_UPDATES) {
 } else {
   // Switched off after being on: the schedule stays in Redis until it is taken out.
   await queue.removeJobScheduler(NUTRITION_PACKAGED_UPDATE_JOB).catch(() => false);
+}
+
+// THE MEAL SCANNER'S KEY AND MODEL (food hunt 2026-11-30, A1), once a day at 06:54 UTC, a minute no other
+// schedule on this queue uses: one free call to OpenAI. A refusal reaches Sentry, so Kd hears of an
+// expired key before a member does; an outage is logged and the next day tries again.
+try {
+  await queue.upsertJobScheduler(
+    NUTRITION_SCANNER_CHECK_JOB,
+    { pattern: "54 6 * * *" },
+    {
+      name: NUTRITION_SCANNER_CHECK_JOB,
+      opts: { attempts: 1, removeOnComplete: { count: 50 }, removeOnFail: { count: 200 } },
+    },
+  );
+} catch (err) {
+  log.fatal({ err }, "failed to register the meal scanner check schedule");
+  process.exit(1);
 }
 
 // A RUN'S ELEVATION GAIN THAT WAITED FOR THE HEIGHT MAP (ROADMAP Stage 5 37b-ii): every fifteen
@@ -1035,6 +1054,7 @@ const worker = new Worker(
       job.name !== ORGS_MEMBER_LIST_ANALYSE_JOB &&
       job.name !== ORGS_GONE_FOR_GOOD_JOB &&
       job.name !== NUTRITION_PACKAGED_UPDATE_JOB &&
+      job.name !== NUTRITION_SCANNER_CHECK_JOB &&
       job.name !== ACCOUNT_EMAIL_CHANGED_NOTES_JOB &&
       job.name !== GEO_CLIMB_SWEEP_JOB
     ) {
@@ -1133,6 +1153,20 @@ const worker = new Worker(
         log,
       });
       log.info({ ...report, durationMs: Date.now() - startedAt, event: "job.finished", job: job.name }, "job finished");
+      return;
+    }
+    // A refusal is sent to Sentry here and the run still finishes: the failed handler would send it
+    // again under the job's name, and a retry would only ask OpenAI the same question.
+    if (job.name === NUTRITION_SCANNER_CHECK_JOB) {
+      const found = await runScannerCheck({
+        config,
+        fetchImpl: fetch,
+        log,
+        reportError: (err) => {
+          Sentry.captureException(scrubbedForSentry(err), { tags: { job: job.name, queue: ROLLUPS_QUEUE } });
+        },
+      });
+      log.info({ result: found.kind, durationMs: Date.now() - startedAt, event: "job.finished", job: job.name }, "job finished");
       return;
     }
     if (job.name === GEO_CLIMB_SWEEP_JOB) {
