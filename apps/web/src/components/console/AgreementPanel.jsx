@@ -65,13 +65,21 @@ export default function AgreementPanel({ org, readOnly, openAgreementId = null, 
     setWasLinked(linkNow);
     if (openAgreementId !== null) setOpenOthers((now) => new Set(now).add(openAgreementId));
   }
-  const toggleOther = (id) =>
+  // The one opened last is brought to the top of its list, the list whole in the window, so its Save is in sight.
+  const [opened, setOpened] = useState(null);
+  useEffect(() => {
+    if (opened === null) return;
+    document.getElementById(`agreement-${opened.id}`)?.scrollIntoView?.({ block: 'start' });
+  }, [opened]);
+  const toggleOther = (id) => {
+    if (!openOthers.has(id)) setOpened({ id });
     setOpenOthers((now) => {
       const next = new Set(now);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
+  };
   const otherDone = (next, line, id) => {
     setData(withLists(next));
     setEditing(null);

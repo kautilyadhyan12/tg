@@ -103,7 +103,7 @@ export default function Account() {
         </p>
       ) : null}
 
-      <section className="c-card" aria-label="Delete account" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <section className="c-card c-acct" aria-label="Delete account" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <h2 className="c-h2 m-0">Delete account</h2>
         {step === 'closed' ? (
           <>

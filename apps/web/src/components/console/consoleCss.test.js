@@ -648,14 +648,16 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
   });
 
   // V11-e: the other agreements, the memberships to tick (up to 60) and the kept forms (50 a page, Show more) each
-  // scroll inside their own box, never taller than the window; while an agreement is open its list stops scrolling,
-  // so the form's Save is pinned to the window and not to the box; a signed form's terms scroll inside it.
+  // scroll inside their own box, never taller than the window; with an agreement open its list grows to nearly the
+  // window's height and the form's Save is pinned at the box's foot; a signed form's terms scroll inside it.
   it('the agreements, the memberships to tick and the kept forms scroll in their own box', () => {
     expect(declarations('.c-setag-list')).toMatchObject({ 'max-height': 'min(560px, 65vh)', 'overflow-y': 'auto' });
-    expect(declarations('.c-setag-list:has(.c-setag-form)')).toMatchObject({ 'max-height': 'none', overflow: 'visible' });
+    expect(declarations('.c-setag-list:has(.c-setag-form)')['max-height']).toBe('calc(100dvh - 120px)');
+    expect(declarations('.c-setag-list .c-box-foot').bottom).toBe('0');
     expect(declarations('.c-setag-ticks')).toMatchObject({ 'max-height': 'min(360px, 45vh)', 'overflow-y': 'auto' });
     expect(declarations('.c-setdf-list')).toMatchObject({ 'max-height': 'min(620px, 70vh)', 'overflow-y': 'auto' });
     expect(declarations('.c-setdf-terms')).toMatchObject({ 'max-height': 'min(320px, 40vh)', 'overflow-y': 'auto' });
+    expect(declarations('.c-acct-owned')).toMatchObject({ 'max-height': 'min(480px, 60vh)', 'overflow-y': 'auto' });
   });
 
   it.each(REDESIGNED)('%s has no 12 or 13 px words', (file) => {
