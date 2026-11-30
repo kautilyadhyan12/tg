@@ -165,6 +165,11 @@ describe('codeSummary', () => {
     expect(codeSummary(code({ joined: 12, maxUses: 10 }), formatJoinedAt)).toContain('0 of 10 left');
   });
 
+  it('reads big counts with commas (V11-f)', () => {
+    expect(codeSummary(code({ joined: 12345, maxUses: 20000 }), formatJoinedAt)).toBe('12,345 people are in through it · 7,655 of 20,000 left');
+    expect(codeSummary(code({ joined: null, maxUses: 5000 }), formatJoinedAt)).toBe('Limit 5,000');
+  });
+
   it('mentions an end date only when there is one, and never an unreadable one', () => {
     expect(codeSummary(code(), formatJoinedAt)).not.toMatch(/ends/i);
     expect(codeSummary(code({ expiresAt: '2026-09-30T18:29:59.000Z' }), formatJoinedAt)).toMatch(

@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { Copy, Check } from 'lucide-react';
 import { codeState, orgWords } from '../../pages/console/consoleView';
-import { ConsoleCard } from './ConsoleStates';
 
 // The join code, big enough to read across a front desk — Part 3 §4.0 step 4
 // ("show code big") and §4.3's invite sheet, minus the QR and the poster PDF,
-// neither of which has a server side yet.
+// neither of which has a server side yet. Drawn from `console.css` (the third look, V11-f).
 //
 // THE STATE LINE IS NOT DECORATION. A paused, expired or used-up code is
 // refused by the join path, so printing one under "share this with your
@@ -42,37 +41,24 @@ export default function JoinCodeCard({ code, orgType }) {
   };
 
   return (
-    <ConsoleCard>
-      <div data-testid="join-code-card" className="flex items-start justify-between gap-3 flex-wrap">
-        <div>
-          <div className="text-xs uppercase tracking-wider" style={{ color: 'rgba(255,255,255,0.35)' }}>
-            Join code · {code.label}
-          </div>
-          <div
-            className="font-mono font-bold tracking-[0.3em] mt-2"
-            style={{ fontSize: '2rem', color: state.live ? '#FF8A1F' : 'rgba(255,255,255,0.45)' }}
-          >
-            {code.code}
-          </div>
+    <section className="c-card c-jcode" aria-label="Join code">
+      <div data-testid="join-code-card" className="c-jcode-top">
+        <div className="c-jcode-words">
+          <span className="c-eyebrow">Join code · {code.label}</span>
+          <span className={state.live ? 'c-jcode-big' : 'c-jcode-big c-jcode-off'}>{code.code}</span>
         </div>
-
-        <button
-          type="button"
-          onClick={copy}
-          className="rounded-xl px-4 py-2 text-sm font-medium flex items-center gap-2"
-          style={{ background: 'rgba(255,138,31,0.15)', color: '#FF8A1F' }}
-        >
-          {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+        <button type="button" onClick={copy} className="c-btn c-btn-soft">
+          {copied ? <Check aria-hidden="true" className="w-4 h-4" /> : <Copy aria-hidden="true" className="w-4 h-4" />}
           {copied ? 'Copied' : 'Copy'}
         </button>
       </div>
 
       {state.live ? (
-        <p className="text-sm mt-4" style={{ color: 'rgba(255,255,255,0.55)' }}>
+        <p className="c-s15 c-t2 m-0">
           Give this code to your {words.people}. They enter it in the app to join your {words.it}.
         </p>
       ) : (
-        <p className="text-sm mt-4" style={{ color: '#ef4444' }}>
+        <p className="c-s15 c-w6 m-0" style={{ color: 'var(--bad)' }}>
           {state.reason === 'paused'
             ? 'This code is paused — nobody can join with it right now.'
             : state.reason === 'expired'
@@ -80,6 +66,6 @@ export default function JoinCodeCard({ code, orgType }) {
               : 'This code has been used the maximum number of times — nobody else can join with it.'}
         </p>
       )}
-    </ConsoleCard>
+    </section>
   );
 }

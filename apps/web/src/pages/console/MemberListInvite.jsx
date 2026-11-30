@@ -292,7 +292,7 @@ export default function MemberListInvite({
             <p className="c-s14 c-t2">
               You can also send this invitation by WhatsApp, text message or email. Only someone who signs in with the invited email address can join.
             </p>
-            <ShareInvite gymName={gym.name} slug={gym.slug} newLook />
+            <ShareInvite gymName={gym.name} slug={gym.slug} />
           </section>
         ) : null}
       </>
