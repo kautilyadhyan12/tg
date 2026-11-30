@@ -21,6 +21,10 @@ const NOODLES = replyFor("8901042954516");
 const US_PANEL = replyFor("0010700021526");
 /** Allergens as the pack names them. */
 const WITH_ALLERGENS = replyFor("0008077102146");
+/** A protein bar's US panel as Luna would write it: "Serving size 1 bar", no grams printed. */
+const ONE_BAR = labelEvidenceSchema.parse({ is_nutrition_label: true, name: "Protein bar", columns: [{ per: "serving", serving_amount: null, serving_unit: null, prepared: false, kcal: "210", kj: null, protein_g: "20g", carbs_g: "22g", fat_g: "7g" }], contains: ["Milk"], may_contain: [], photo_quality: "good" });
+/** The same bar where the pack prints "1 bar (60g)". */
+const ONE_BAR_60G = labelEvidenceSchema.parse({ ...ONE_BAR, columns: [{ per: "serving", serving_amount: "60g", serving_unit: "g", prepared: false, kcal: "210", kj: null, protein_g: "20g", carbs_g: "22g", fat_g: "7g" }] });
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -339,6 +343,24 @@ d("a pack's label (real Postgres)", () => {
       expect((await read(dan, token)).statusCode).toBe(200);
       expect((await left(dan)).left).toBe(2);
       expect((await read(dan, token)).statusCode).toBe(400);
+    });
+
+    it("a good photo of a label with no weight for its serving says so, with a free retake; with its grams printed it reads (33d)", async () => {
+      const gail = await session("label33-gail@example.com");
+      next = says(ONE_BAR);
+      const first = await read(gail);
+      expect(first.statusCode, first.body).toBe(422);
+      expect(first.json()).toMatchObject({ error: "label_no_weight", message: "This label gives no weight for one serving." });
+      const token = first.json<{ retakeToken?: string }>().retakeToken;
+      expect(typeof token).toBe("string");
+      next = says(ONE_BAR_60G);
+      const second = await read(gail, token);
+      expect(second.statusCode, second.body).toBe(200);
+      expect(labelDraftSchema.parse(second.json())).toMatchObject({ per: "serving", amount: 60, unit: "g", kcal: 210 });
+      // A poor photo of the same pack is still a photo to take again, never "no weight".
+      next = says({ ...ONE_BAR, photo_quality: "poor" });
+      expect((await read(gail)).json()).toMatchObject({ error: "retake_required" });
+      next = says(NOODLES);
     });
 
     it("the scanner down gives the scan back", async () => {

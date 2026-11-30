@@ -120,6 +120,13 @@ export function panelOfLabel(evidence: Pick<LabelEvidence, "columns">): LabelPan
   };
 }
 
+/** A label that prints its calories as sold and gives no weight they are for: no column per 100 g or
+ *  ml, and no serving with its grams or ml ("Serving size 1 bar"). Nothing printed can be turned into
+ *  per 100 g, and no retake mends it; the person types their own numbers instead. */
+export function labelNeedsWeight(evidence: Pick<LabelEvidence, "columns">): boolean {
+  return panelOfLabel(evidence) === null && evidence.columns.some((c) => !c.prepared && kcalOf(c) !== null);
+}
+
 // ── The routes (the phone's side of the read, the save and the count) ────────
 
 const labelAmount = z.number().nonnegative().max(10_000);

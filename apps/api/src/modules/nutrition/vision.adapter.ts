@@ -79,6 +79,43 @@ export class VisionProviderError extends Error {
 const httpFailure = (status: number): VisionProviderError =>
   new VisionProviderError(`vision HTTP ${String(status)}`, status === 408 || status === 429 || status >= 500 ? "unavailable" : "refused");
 
+/** The daily check of the scanner's key and model must not hold the worker's queue. */
+export const SCANNER_CHECK_TIMEOUT_MS = 15_000;
+
+/** What the daily check found: the key and the model answered; no key on this server; OpenAI refused
+ *  them (a key wrong, expired or revoked, a model it does not serve), which no wait mends; or OpenAI
+ *  could not answer for now, as an outage the scan itself would call busy. */
+export type ScannerCheck =
+  | { kind: "ok" }
+  | { kind: "off" }
+  | { kind: "refused"; status: number }
+  | { kind: "unavailable"; reason: string };
+
+/** OpenAI's "Retrieve model" (GET /v1/models/{model}; its public API description, read 2026-11-30):
+ *  free, and it sends the key and the model's name only, nothing of a person. Its reply's status is
+ *  read and nothing else. An HTTP status is sorted as a scan's is (`httpFailure`). */
+export async function checkScannerKey(
+  config: Pick<AppConfig, "OPENAI_API_KEY" | "MEAL_VISION_MODEL">,
+  fetchImpl: typeof fetch = fetch,
+): Promise<ScannerCheck> {
+  const key = config.OPENAI_API_KEY;
+  if (key === undefined) return { kind: "off" };
+  let response: Response;
+  try {
+    response = await fetchImpl(`https://api.openai.com/v1/models/${encodeURIComponent(config.MEAL_VISION_MODEL)}`, {
+      method: "GET",
+      headers: { authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(SCANNER_CHECK_TIMEOUT_MS),
+    });
+  } catch {
+    return { kind: "unavailable", reason: "vision network failure" };
+  }
+  await response.body?.cancel().catch(() => undefined);
+  if (response.ok) return { kind: "ok" };
+  const failure = httpFailure(response.status);
+  return failure.kind === "refused" ? { kind: "refused", status: response.status } : { kind: "unavailable", reason: failure.message };
+}
+
 // The instructions on reading the plate are Kd's (RULINGS 2026-08-24), word for
 // word: what to identify, a name and a canonical_hint on every item, the local
 // name before a generic one, counting only what is reliably countable, and

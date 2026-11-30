@@ -868,11 +868,13 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
   const freeRetryOf=(res:Scanned):string=>{const t=res.json<Failed>().retakeToken;if(t===undefined)throw new Error(`no free retry: ${res.body}`);return t;};
   const BUSY="Meal scanning is busy right now. Please try again in a minute.";
   const UNAVAILABLE={error:"nutrition_unavailable",message:"Meal scanning is temporarily unavailable."};
+  /** A person's scans paused after three failures: said as a pause, never as the scanner switched off. */
+  const PAUSED={error:"scanner_paused",message:"Meal scanning is paused for a few minutes.",retryAfterSeconds:SCANNER_PAUSE_SECONDS};
   /** A failed scan's body without its request id, which is checked to be there. */
   const bodyOf=(res:Scanned)=>{const{requestId,...body}=res.json<Failed>();expect(typeof requestId).toBe("string");return body;};
   const providerReply=(status:number,body:unknown)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json"}});
 
-  it("a scanner outage is never blamed on the photo and costs no scan: busy twice, then unavailable and not called for five minutes; per person; nothing ledgered; a log line each",async()=>{
+  it("a scanner outage is never blamed on the photo and costs no scan: busy twice, then unavailable, then paused and not called for five minutes; per person; nothing ledgered; a log line each",async()=>{
     let now=Date.now();
     const scanner=scripted(
       new VisionProviderError("vision HTTP 429","unavailable"),
@@ -897,8 +899,8 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
       // Each scan given back is taken off the admin page's count too (14a-ii).
       expect((await sql<{n:number}[]>`SELECT count(*)::int AS n FROM metered_uses WHERE user_id=${s.userId} AND feature='meal_scan'`)[0]?.n).toBe(0);
       expect(scanner.calls).toBe(3);
-      // Paused: refused before it takes anything, and the scanner is not called.
-      expect(bodyOf(await s.scan())).toEqual(UNAVAILABLE);
+      // Paused: refused before it takes anything, said as a pause, and the scanner is not called.
+      expect(bodyOf(await s.scan())).toEqual(PAUSED);
       expect([scanner.calls,await s.scansUsed()]).toEqual([3,"0"]);
       // The pause is this person's: someone else meeting the same outage reaches the scanner, and is told it is busy.
       const other=await s.person("p26a-outage-other@example.com");
@@ -907,7 +909,7 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
       expect(scanner.calls).toBe(4);
       // A moment before five minutes from the first failure, still paused; at five minutes, the scan goes through and is counted.
       now+=5*60_000-1;
-      expect(bodyOf(await s.scan())).toEqual(UNAVAILABLE);
+      expect(bodyOf(await s.scan())).toEqual(PAUSED);
       expect(scanner.calls).toBe(4);
       now+=1;
       const good=await s.scan();
@@ -943,7 +945,7 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
       expect(bodyOf(fault)).toEqual({...UNAVAILABLE,retakeToken:freeRetryOf(fault)});
       // Three failures: paused. The free retry held is not spent by the refusal, and no scan is counted.
       const held=freeRetryOf(fault);
-      expect(bodyOf(await s.scan(held))).toEqual(UNAVAILABLE);
+      expect(bodyOf(await s.scan(held))).toEqual(PAUSED);
       expect([scanner.calls,await s.scansUsed()]).toEqual([4,"1"]);
       // Five minutes after the first failure the pause is over, and the free retry held still works.
       now+=5*60_000-60_000;
@@ -988,7 +990,7 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
     }finally{await s.app.close();}
   },30_000);
 
-  it("a photo OpenAI refuses costs no scan: unavailable with nothing to retry, and after three refusals in five minutes OpenAI is not called again",async()=>{
+  it("a photo OpenAI refuses costs no scan: unavailable with nothing to retry, and after three refusals in five minutes paused, OpenAI not called again",async()=>{
     // A file that starts with JPEG bytes and is no picture, which OpenAI answers 400.
     let calls=0;
     const refuses:typeof fetch=()=>{calls++;return Promise.resolve(providerReply(400,{error:{message:"You uploaded an unsupported image.",type:"invalid_request_error",param:null,code:"invalid_image_format"}}));};
@@ -998,7 +1000,8 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
       const tries:Scanned[]=[];
       for(let i=0;i<5;i++)tries.push(await s.scan());
       expect(tries.map((r)=>r.statusCode)).toEqual([503,503,503,503,503]);
-      for(const res of tries)expect(bodyOf(res)).toEqual(UNAVAILABLE);
+      for(const res of tries.slice(0,3))expect(bodyOf(res)).toEqual(UNAVAILABLE);
+      for(const res of tries.slice(3))expect(bodyOf(res)).toEqual(PAUSED);
       expect([calls,await s.scansUsed()]).toEqual([3,"0"]);
       expect(loggedFailures(logged.mock.calls)).toEqual(tries.slice(0,3).map((res)=>({event:"nutrition.scan_failed",userId:s.userId,model:"gpt-6-luna",kind:"refused",reason:"vision HTTP 400",requestId:res.json<Failed>().requestId})));
       expect(await s.costRows()).toEqual([]);
@@ -1027,7 +1030,7 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
     }finally{await s.app.close();}
   },30_000);
 
-  it("a fault in the scanner is never called busy: temporarily unavailable, costing no scan, logged with its error and sent to Sentry with the request id; a refusal is not sent",async()=>{
+  it("a fault in the scanner is never called busy: temporarily unavailable, costing no scan, logged with its error and sent to Sentry with the request id; a refusal is sent by its reason alone (33d)",async()=>{
     const fault=new TypeError("Cannot read properties of undefined (reading 'parts')");
     const s=await scanApp("p26a-fault@example.com",{env:{SENTRY_DSN:"https://public@sentry.example.com/1"},vision:scripted(fault,new VisionProviderError("vision HTTP 403","refused"))});
     try{
@@ -1040,13 +1043,65 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
       expect(sentry.captureException.mock.calls).toEqual([[fault,{extra:{requestId:body.requestId}}]]);
       const refused=await s.scan();
       expect(bodyOf(refused)).toEqual(UNAVAILABLE);
-      expect(sentry.captureException).toHaveBeenCalledTimes(1);
+      expect(sentry.captureException.mock.calls.slice(1)).toEqual([[new Error("meal scanner refused: vision HTTP 403"),{extra:{requestId:refused.json<Failed>().requestId}}]]);
       expect(await s.scansUsed()).toBe("0");
       expect(loggedFailures(logged.mock.calls)).toEqual([
         {event:"nutrition.scan_failed",userId:s.userId,model:"gpt-6-luna",kind:"fault",reason:"TypeError",requestId:body.requestId,err:fault},
         {event:"nutrition.scan_failed",userId:s.userId,model:"gpt-6-luna",kind:"refused",reason:"vision HTTP 403",requestId:refused.json<Failed>().requestId},
       ]);
       expect(await s.costRows()).toEqual([]);
+    }finally{await s.app.close();}
+  },30_000);
+
+  // 33d's worst thing: a member told "try again later" for days by a scanner that will never come back, and Kd never told.
+  it("the worst thing (33d): OpenAI refusing the key or the model is sent to Sentry once a scan, with the reason only, never the key, and costs no scan",async()=>{
+    for(const [status,code] of [[401,"invalid_api_key"],[404,"model_not_found"]] as const){
+      let calls=0;
+      const openai:typeof fetch=()=>{calls++;return Promise.resolve(providerReply(status,{error:{message:"Incorrect API key provided: p26a-ope***-key.",type:"invalid_request_error",param:null,code}}));};
+      const s=await scanApp(`p26a-key-${String(status)}@example.com`,{env:{OPENAI_API_KEY:"p26a-openai-test-key",SENTRY_DSN:"https://public@sentry.example.com/1"},fetchForScanner:openai}); // gitleaks:allow
+      try{
+        sentry.captureException.mockClear();
+        vi.spyOn(s.app.log,"error").mockImplementation(()=>undefined);
+        const res=await s.scan();
+        expect(res.statusCode,res.body).toBe(503);
+        expect(bodyOf(res)).toEqual(UNAVAILABLE);
+        expect(sentry.captureException.mock.calls).toEqual([[new Error(`meal scanner refused: vision HTTP ${String(status)}`),{extra:{requestId:res.json<Failed>().requestId}}]]);
+        expect(JSON.stringify(sentry.captureException.mock.calls)).not.toContain("p26a-openai-test-key");
+        expect([calls,await s.scansUsed()]).toEqual([1,"0"]);
+      }finally{await s.app.close();}
+    }
+  },30_000);
+
+  it("an outage is not sent to Sentry: OpenAI's 429 and 500 are busy and logged only",async()=>{
+    const answers=[providerReply(429,{error:{message:"Rate limit reached",type:"requests",code:"rate_limit_exceeded"}}),providerReply(500,{error:{message:"The server had an error",type:"server_error"}})];
+    const openai:typeof fetch=()=>{const next=answers.shift();return next===undefined?Promise.reject(new Error("no answer left")):Promise.resolve(next);};
+    const s=await scanApp("p26a-outage-quiet@example.com",{env:{OPENAI_API_KEY:"p26a-openai-test-key",SENTRY_DSN:"https://public@sentry.example.com/1"},fetchForScanner:openai}); // gitleaks:allow
+    try{
+      sentry.captureException.mockClear();
+      vi.spyOn(s.app.log,"error").mockImplementation(()=>undefined);
+      expect(bodyOf(await s.scan())).toEqual({error:"scanner_unavailable",message:BUSY});
+      expect(bodyOf(await s.scan())).toEqual({error:"scanner_unavailable",message:BUSY});
+      expect(answers).toEqual([]);
+      expect(sentry.captureException).not.toHaveBeenCalled();
+    }finally{await s.app.close();}
+  },30_000);
+
+  it("a scan that answers clears the count: two failures, a good scan, two more, and the person is not paused",async()=>{
+    const busy=()=>new VisionProviderError("vision HTTP 429","unavailable");
+    const scanner=scripted(busy(),busy(),goodEvidence,busy(),busy(),goodEvidence);
+    const s=await scanApp("p26a-cleared@example.com",{vision:scanner});
+    try{
+      vi.spyOn(s.app.log,"error").mockImplementation(()=>undefined);
+      expect(bodyOf(await s.scan())).toEqual({error:"scanner_unavailable",message:BUSY});
+      expect(bodyOf(await s.scan())).toEqual({error:"scanner_unavailable",message:BUSY});
+      const good=await s.scan();
+      expect(good.statusCode,good.body).toBe(200);
+      // Counted afresh: these are the first and second failures, so each is busy, never the third's "unavailable".
+      expect(bodyOf(await s.scan())).toEqual({error:"scanner_unavailable",message:BUSY});
+      expect(bodyOf(await s.scan())).toEqual({error:"scanner_unavailable",message:BUSY});
+      const again=await s.scan();
+      expect(again.statusCode,again.body).toBe(200);
+      expect(scanner.calls).toBe(6);
     }finally{await s.app.close();}
   },30_000);
 
