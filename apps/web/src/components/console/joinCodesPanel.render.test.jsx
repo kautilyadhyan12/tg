@@ -47,10 +47,11 @@ afterEach(() => {
 
 describe('the worst thing: a button on one code changes another', () => {
   it('Switch off and Switch on reach only the code whose row they are in', async () => {
-    draw([AAAAAA, BBBBBB, CCCCCC]);
-    fireEvent.click(rowOf('BBBBBB').getByRole('button', { name: 'Switch off' }));
+    // Two working codes: the one pressed is not the first in the list.
+    draw([AAAAAA, BBBBBB, code('DDDDDD'), CCCCCC]);
+    fireEvent.click(rowOf('DDDDDD').getByRole('button', { name: 'Switch off' }));
     await waitFor(() => expect(orgService.updateCode).toHaveBeenCalledTimes(1));
-    expect(orgService.updateCode).toHaveBeenCalledWith(GYM, 'BBBBBB', { paused: true });
+    expect(orgService.updateCode).toHaveBeenCalledWith(GYM, 'DDDDDD', { paused: true });
     fireEvent.click(rowOf('CCCCCC').getByRole('button', { name: 'Switch on' }));
     await waitFor(() => expect(orgService.updateCode).toHaveBeenCalledTimes(2));
     expect(orgService.updateCode).toHaveBeenLastCalledWith(GYM, 'CCCCCC', { paused: false });
