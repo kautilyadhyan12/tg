@@ -161,3 +161,17 @@ describe('the line staff read on Attendance', () => {
     expect(stoppedLine({ stopped: 'something_new' })).toBe('');
   });
 });
+
+// V11-d's walk at the biggest list: a count in the thousands reads with its commas, as Members writes it.
+describe('a big list', () => {
+  it('writes each count with its commas', () => {
+    expect(previewWords({ listed: 10000, stopped: 9000, notListed: 250, people: [] }, true)).toEqual({
+      title: 'Today 9,000 of the 10,000 people on your list would be sent to staff:',
+      rest: 'The other 1,000 would be checked in as now.',
+    });
+    expect(notListedLine({ notListed: 1250 }, false)).toBe('1,250 people in the app who are not on your Members list are also sent to staff.');
+    expect(rulesSavedLine({ who: 'current_membership', overdue: 'let_in', waiver: 'let_in' }, { stopped: 9000 })).toBe(
+      'Saved. Your front desk follows this from the next scan. 9,000 people on your list would be sent to staff if they came today.',
+    );
+  });
+});

@@ -21,27 +21,22 @@ import {
   bookingSettingsDraft,
   bookingSettingsProblem,
   bookingSettingsSavedLine,
-  bookingSettingsSummary,
+  BOOKING_RULES_LINE,
+  bookingRulesSideLine,
+  overduePartLine,
 } from '../../pages/console/bookingsEndView';
-import { ConsoleFailed, ConsoleLoading, ConsoleSection } from './ConsoleStates';
+import { ConsoleFailed, ConsoleLoading } from './ConsoleStates';
+import SettingsNames from './SettingsNames';
+import { SettingsCard } from './SettingsSection';
+import { useInSettings, useSettingsState } from './settingsSectionState';
 
-// BOOKING RULES (ROADMAP 17c-ii-a, 17e-vi; spec Part 3 §13.4, §13.5): the gym's four
+// BOOKING RULES (ROADMAP 17c-ii-a, 17e-vi; spec Part 3 §13.4, §13.5; the third look, V11-d): the gym's four
 // booking settings for classes, and personal training's own two (when a member can book
 // a session, and until when a cancel is free), each a starting value it can change
 // (RULINGS 2026-09-21, 2026-10-08). All six wait for one Save, as the gym's details do
 // above, and so do the late cancel and no-show fees, the classes' (18h-i) and personal
 // training's own (18h-ii), which only staff who record members' payments can change; so
 // does whether a member books while a payment is overdue (17i), which names who it stops today.
-
-const inputStyle = {
-  background: '#0A0908',
-  border: '1px solid rgba(255,255,255,0.10)',
-  color: '#fff',
-};
-const labelStyle = { color: 'rgba(255,255,255,0.85)' };
-const hintStyle = { color: 'rgba(255,255,255,0.45)' };
-const softStyle = { color: 'rgba(255,255,255,0.55)' };
-const boxStyle = { background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.12)' };
 
 function NumberBox({ id, value, onChange, disabled, label }) {
   return (
@@ -53,8 +48,7 @@ function NumberBox({ id, value, onChange, disabled, label }) {
       value={value}
       onChange={(e) => onChange(e.target.value.replace(/[^0-9]/g, '').slice(0, 5))}
       disabled={disabled}
-      className="rounded-xl px-3 py-3 text-base sm:text-sm w-20"
-      style={inputStyle}
+      className="c-input c-setbk-num"
     />
   );
 }
@@ -62,14 +56,7 @@ function NumberBox({ id, value, onChange, disabled, label }) {
 /** `one`: the number beside it is 1, so the units read "minute", "hour", "day". */
 function UnitPick({ value, onChange, disabled, label, one }) {
   return (
-    <select
-      aria-label={label}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      disabled={disabled}
-      className="rounded-xl px-3 py-3 text-base sm:text-sm"
-      style={inputStyle}
-    >
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} className="c-input c-set-native c-setbk-unit">
       {BOOKING_TIME_UNITS.map((unit) => (
         <option key={unit} value={unit}>
           {one ? unit.slice(0, -1) : unit}
@@ -82,8 +69,8 @@ function UnitPick({ value, onChange, disabled, label, one }) {
 /** An amount of money, behind its sign. */
 function MoneyBox({ value, onChange, disabled, label, sign }) {
   return (
-    <span className="flex items-center gap-1.5">
-      <span>{sign}</span>
+    <span className="c-setbk-money">
+      {sign === '' ? null : <span className="c-s15 c-w6 c-t1">{sign}</span>}
       <input
         type="text"
         inputMode="decimal"
@@ -91,79 +78,73 @@ function MoneyBox({ value, onChange, disabled, label, sign }) {
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/[^0-9.,]/g, '').slice(0, 12))}
         disabled={disabled}
-        className="rounded-xl px-3 py-3 text-base sm:text-sm w-28"
-        style={inputStyle}
+        className="c-input c-setbk-amount"
       />
     </span>
   );
 }
 
+/** Classes, Personal training, Overdue payments: a part with a line above it. */
 function Part({ title, intro, children }) {
   return (
-    <fieldset className="flex flex-col gap-5 m-0 p-0 border-0 min-w-0">
-      <legend className="text-base font-bold p-0 mb-2" style={{ color: '#fff' }}>
-        {title}
-      </legend>
-      <p className="text-sm m-0" style={{ color: 'rgba(255,255,255,0.55)' }}>
-        {intro}
-      </p>
+    <fieldset className="c-setbk-part" aria-label={title}>
+      <div className="c-stack-xs">
+        <h3 className="c-setbk-h">{title}</h3>
+        <p className="c-s14 c-t2">{intro}</p>
+      </div>
       {children}
     </fieldset>
   );
 }
 
-function Row({ title, hint, children }) {
+/** One rule: its title, its boxes in a sentence, and what it does. */
+function Row({ title, hint, note = null, children }) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-sm font-semibold" style={labelStyle}>
-        {title}
-      </span>
-      <div className="flex flex-wrap items-center gap-2 text-sm" style={labelStyle}>
-        {children}
+    <div className="c-setbk-row">
+      <div className="c-setbk-words">
+        <span className="c-s15 c-w6 c-t1">{title}</span>
+        <span className="c-s14 c-t2">{hint}</span>
+        {note === null ? null : <span className="c-s14 c-t1">{note}</span>}
       </div>
-      <span className="text-xs" style={hintStyle}>
-        {hint}
+      <div className="c-setbk-boxes c-s14 c-t1">{children}</div>
+    </div>
+  );
+}
+
+/** Where a fee cannot be set yet: why, and the button to where it is set up, or who can. */
+function Missing({ testId, note, to, ask, button, guard }) {
+  return (
+    <div className="c-strip c-strip-warn" data-testid={testId}>
+      <span className="c-strip-words">
+        <span className="c-s14 c-t1">{note}</span>
+        {to === null ? <span className="c-s14 c-t2">{ask}</span> : null}
       </span>
+      {to === null ? null : (
+        <PlaceLink to={to} guard={guard}>
+          {button}
+        </PlaceLink>
+      )}
     </div>
   );
 }
 
 /** Who has an overdue payment today, and what the choice picked does to them. */
-function OverduePeople({ stopped, rule, changed }) {
-  const [all, setAll] = useState(false);
+function OverduePeople({ stopped, rule, changed, restTo, guard }) {
   const words = overduePeopleWords(stopped, rule, changed);
   if (words === null) return null;
-  const names = overdueNames(stopped, all);
   return (
-    <div role="group" aria-label="Who has an overdue payment today" className="rounded-xl px-4 py-3 flex flex-col gap-2" style={boxStyle}>
-      <p className="text-sm font-semibold m-0" style={{ color: '#fff' }}>
-        {words.title}
-      </p>
-      {names.shown.length > 0 ? (
-        <ul className={`m-0 p-0 list-none flex flex-col gap-1 ${all ? 'max-h-64 overflow-y-auto' : ''}`}>
-          {names.shown.map((person) => (
-            <li key={person.entryId} className="text-sm" style={labelStyle}>
-              {person.name}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {names.more > 0 ? (
-        <p className="text-sm m-0 flex flex-wrap items-center gap-2" style={softStyle}>
-          <span>{all ? `and ${String(names.notSent)} more, not listed here` : `and ${String(names.more)} more`}</span>
-          {names.canSeeAll ? (
-            <button type="button" onClick={() => setAll(true)} className="text-sm font-semibold underline min-h-11 sm:min-h-0" style={{ color: '#FFB347' }}>
-              See all
-            </button>
-          ) : null}
-        </p>
-      ) : null}
-      {words.rest !== null ? (
-        <p className="text-sm m-0" style={softStyle}>
-          {words.rest}
-        </p>
-      ) : null}
-    </div>
+    <SettingsNames
+      label="Who has an overdue payment today"
+      title={words.title}
+      names={(all) => overdueNames(stopped, all)}
+      person={(one) => one.name}
+      partLine={overduePartLine}
+      restTo={restTo}
+      restButton="Open Payment due"
+      guard={guard}
+    >
+      {words.rest !== null ? <p className="c-s14 c-t2">{words.rest}</p> : null}
+    </SettingsNames>
   );
 }
 
@@ -174,10 +155,12 @@ function ToPart({ ready }) {
   return null;
 }
 
-// `startOpen`: the page was opened by a link to this box (the Classes and Personal training pages).
-export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnly, startOpen = false }) {
+// Settings shows one section at a time, always open; a link to it (the Classes and Personal
+// training pages) opens Settings here.
+export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnly }) {
   const gymId = org.id;
   const routed = useInRouterContext();
+  const inSettings = useInSettings();
   const [settings, setSettings] = useState(null);
   const [pt, setPt] = useState(null);
   const [draft, setDraft] = useState(null);
@@ -264,6 +247,8 @@ export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnl
     setSaved(null);
     setSaveError(null);
   };
+  const typedRules = ready ? bookingSettingsBody(draft) : null;
+  const handoverShorter = typedRules !== null && settings !== null && typedRules.handoverMinutes < settings.handoverMinutes;
   const feesOff = off || !fees?.canChange;
   const sign = fees === null || fees.currency === null ? '' : currencySign(fees.currency);
   const countryTo = placeFor(orgSlug, privileges, 'country');
@@ -311,29 +296,33 @@ export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnl
     }
   };
 
+  useSettingsState({ line: bookingRulesSideLine(settings), attention: loadError !== null, unsaved: changed });
+  // Inside Settings a link off the page asks Leave this page? in the middle, when anything is not
+  // saved; drawn anywhere else, the button asks in place.
+  const guard = !inSettings;
+  const paymentDueTo = placeFor(orgSlug, privileges, 'paymentDue');
+  const feesWho = "Only staff who record members' payments can change fees. Ask the owner.";
+
   return (
-    <ConsoleSection title="Booking rules" summary={bookingSettingsSummary(settings, pt, fees, fees !== null && ptFees !== null ? { ...ptFees, currency: fees.currency } : null, overdue?.rule ?? null)} forceOpen={loadError !== null} defaultOpen={startOpen} unsaved={changed}>
-      {readOnly ? (
-        <p className="text-xs mb-3" style={hintStyle}>
-          {readOnlyNote(org.orgType)}
-        </p>
-      ) : null}
+    <SettingsCard title="Booking rules" sub={BOOKING_RULES_LINE}>
       {loadError !== null ? (
-        <ConsoleFailed message={loadError} onRetry={retry} />
+        <div className="c-stack" style={{ paddingBottom: 16 }}>
+          <ConsoleFailed message={loadError} onRetry={retry} newLook />
+        </div>
       ) : !ready ? (
-        <ConsoleLoading label="Loading…" />
+        <div className="c-stack" style={{ paddingBottom: 16 }}>
+          <ConsoleLoading label="Loading…" newLook />
+        </div>
       ) : (
-        <form onSubmit={save} className="flex flex-col gap-8">
-          <Part title="Classes" intro="These apply to every class from now on. Nobody who is booked loses their place.">
-            <Row title="When booking opens" hint="Members can book from then until the class starts.">
+        <form onSubmit={save} className="c-stack" style={{ gap: 0 }}>
+          {readOnly ? <p className="c-s14 c-t2 c-setmsg-intro">{readOnlyNote(org.orgType)}</p> : null}
+          <Part title="Classes" intro="These rules apply to all classes from now on, including classes already booked. Nobody loses their place.">
+            <Row title="Booking opens" hint="How far ahead members can book a class.">
               <NumberBox label="Days before a class that booking opens" value={draft.opensDays} onChange={(opensDays) => edit({ opensDays })} disabled={off} />
               <span>{draft.opensDays === '1' ? 'day' : 'days'} before the class</span>
             </Row>
 
-            <Row
-              title="Free cancelling"
-              hint="After that it is a late cancel: it counts against the member, and a pack keeps the class as used."
-            >
+            <Row title="Free cancellation" hint="Cancelling after this counts as a late cancel. Members on a class pack lose that class.">
               <span>Until</span>
               <NumberBox label="How long before a class cancelling is free" value={draft.freeAmount} onChange={(freeAmount) => edit({ freeAmount })} disabled={off} />
               <UnitPick label="Free cancelling, in" value={draft.freeUnit} one={draft.freeAmount === '1'} onChange={(freeUnit) => edit({ freeUnit })} disabled={off} />
@@ -341,88 +330,91 @@ export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnl
             </Row>
 
             <Row
-              title="When a place comes free"
-              hint="Closer to the class than that, everyone on the waitlist can take it and the first to tap Claim gets it. Saving a shorter time gives places that are free now to people already on a waitlist, straight away. Your events' waitlists use this time too."
+              title="Automatic waitlist booking"
+              hint="When a place opens, the next person on the waitlist is booked automatically until this time. After it, the first person on the waitlist to claim the place gets it."
+              note={handoverShorter ? 'Saving a shorter time books people from the waitlist into places that are open now.' : null}
             >
-              <span>The first person on the waitlist gets it automatically until</span>
-              <NumberBox label="How long before a class a free place goes to the waitlist automatically" value={draft.handoverAmount} onChange={(handoverAmount) => edit({ handoverAmount })} disabled={off} />
+              <span>Until</span>
+              <NumberBox
+                label="How long before a class a free place goes to the waitlist automatically"
+                value={draft.handoverAmount}
+                onChange={(handoverAmount) => edit({ handoverAmount })}
+                disabled={off}
+              />
               <UnitPick label="The waitlist time, in" value={draft.handoverUnit} one={draft.handoverAmount === '1'} onChange={(handoverUnit) => edit({ handoverUnit })} disabled={off} />
               <span>before the class</span>
             </Row>
 
-            <Row title="Waitlist size" hint="0 means a full class has no waitlist. People already waiting stay on it. Your events' waitlists hold this many too.">
+            <Row title="Waitlist size" hint="The most people who can join a class waitlist. Enter 0 to turn waitlists off; people already waiting keep their place. Events use the same waitlist rules.">
               <span>Up to</span>
               <NumberBox label="How many people a waitlist holds" value={draft.waitlistMax} onChange={(waitlistMax) => edit({ waitlistMax })} disabled={off} />
               <span>people for each class</span>
             </Row>
 
-            {ready && fees !== null && fees.currency === null ? (
-              <p className="text-sm m-0 flex flex-wrap items-center gap-x-3 gap-y-1" style={labelStyle} data-testid="fees-need-country">
-                <span>Late cancel and no-show fees are in your country's own money, so they start once your country is set.</span>
-                {countryTo === null ? (
-                  <span style={hintStyle}>The owner can set it in Gym details.</span>
-                ) : (
-                  <PlaceLink to={countryTo} className="c-lk c-w6">
-                    Set your country
-                  </PlaceLink>
-                )}
-              </p>
+            {fees !== null && fees.currency === null ? (
+              <Missing
+                testId="fees-need-country"
+                note="Late cancel and no-show fees are in your country's own money, so they start once your country is set."
+                to={countryTo}
+                ask="The owner can set it in Gym details."
+                button="Set your country"
+                guard={guard}
+              />
             ) : null}
 
             {hasFees ? (
               <>
-                <Row
-                  title="Late cancel fee"
-                  hint="A one-time charge, never monthly: added once to the member's bill each time they cancel after free cancelling ends. They see the fee before they confirm. 0 means no fee. Members on a class pack never pay it: the class stays used on their pack."
-                >
+                <Row title="Late cancel fee" hint="Added to the member's bill once for each late cancel, and shown before they confirm. Enter 0 for no fee. Not charged to members on a class pack.">
                   <MoneyBox label="Late cancel fee" sign={sign} value={feeDraft.lateText} onChange={(lateText) => editFees({ lateText })} disabled={feesOff} />
                   <span>once, for each late cancel</span>
                 </Row>
 
                 <Row
                   title="No-show fee"
-                  hint="A one-time charge, never monthly: added once to the member's bill each time they are marked No-show, by staff, or by itself 15 minutes after the class ends when you check people in and they never checked in. Marking them Came takes an unpaid fee off. 0 means no fee. Class pack members never pay it."
+                  hint="Added once when staff mark a member as No-show, or automatically 15 minutes after the class ends if you use check-in and they did not check in. Marking them as Came removes an unpaid fee. Not charged to members on a class pack."
                 >
                   <MoneyBox label="No-show fee" sign={sign} value={feeDraft.noShowText} onChange={(noShowText) => editFees({ noShowText })} disabled={feesOff} />
                   <span>once, for each no-show</span>
                 </Row>
 
                 {fees.canChange ? null : (
-                  <p className="text-xs m-0" style={hintStyle} data-testid="fees-who">
-                    Only staff who record members' payments can change fees. Ask the owner.
+                  <p className="c-s14 c-t2" data-testid="fees-who">
+                    {feesWho}
                   </p>
                 )}
                 {fees.onBills ? null : (
-                  <p className="text-sm m-0 flex flex-wrap items-center gap-x-3 gap-y-1" style={labelStyle} data-testid="fees-need-membership">
-                    <span>A fee goes on the bills of the membership a member booked with, so fees start once you sell memberships here.</span>
-                    {membershipsTo === null ? (
-                      <span style={hintStyle}>The owner or a manager can add one on Memberships.</span>
-                    ) : (
-                      <PlaceLink to={membershipsTo} className="c-lk c-w6">
-                        Add a membership
-                      </PlaceLink>
-                    )}
-                  </p>
+                  <Missing
+                    testId="fees-need-membership"
+                    note="A fee goes on the bills of the membership a member booked with, so fees start once you sell memberships here."
+                    to={membershipsTo}
+                    ask="The owner or a manager can add one on Memberships."
+                    button="Add a membership"
+                    guard={guard}
+                  />
                 )}
               </>
             ) : null}
           </Part>
 
-          <Part
-            title="Personal training"
-            intro="These apply to every personal training session from now on, the ones already booked too. Nobody's session is cancelled."
-          >
-            <Row title="When booking opens" hint="Members can book a session from then until it starts. Your staff can book one for a member further ahead.">
-              <NumberBox label="Days before a personal training session that booking opens" value={draft.ptOpensDays} onChange={(ptOpensDays) => edit({ ptOpensDays })} disabled={off} />
+          <Part title="Personal training" intro="These rules apply to all personal training sessions from now on, including sessions already booked. No session is cancelled.">
+            <Row title="Booking opens" hint="How far ahead members can book a session. Staff can book further ahead.">
+              <NumberBox
+                label="Days before a personal training session that booking opens"
+                value={draft.ptOpensDays}
+                onChange={(ptOpensDays) => edit({ ptOpensDays })}
+                disabled={off}
+              />
               <span>{draft.ptOpensDays === '1' ? 'day' : 'days'} before the session</span>
             </Row>
 
-            <Row
-              title="Free cancelling"
-              hint="After that it is a late cancel: a pack keeps the session as used, and it still counts where a membership has a limit on sessions. Your staff can give the session back."
-            >
+            <Row title="Free cancellation" hint="Cancelling after this counts as a late cancel. Members on a pack lose that session, and it counts toward any session limit. Staff can return it.">
               <span>Until</span>
-              <NumberBox label="How long before a personal training session cancelling is free" value={draft.ptFreeAmount} onChange={(ptFreeAmount) => edit({ ptFreeAmount })} disabled={off} />
+              <NumberBox
+                label="How long before a personal training session cancelling is free"
+                value={draft.ptFreeAmount}
+                onChange={(ptFreeAmount) => edit({ ptFreeAmount })}
+                disabled={off}
+              />
               <UnitPick label="Free cancelling for personal training, in" value={draft.ptFreeUnit} one={draft.ptFreeAmount === '1'} onChange={(ptFreeUnit) => edit({ ptFreeUnit })} disabled={off} />
               <span>before the session</span>
             </Row>
@@ -431,23 +423,20 @@ export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnl
               <>
                 <Row
                   title="Late cancel fee"
-                  hint="A one-time charge, never monthly: added once to the member's bill each time a session is cancelled after free cancelling ends and stays used. They see the fee before they confirm. 0 means no fee. A session your staff give back costs nothing. Members on a personal training pack never pay it: the session stays used on their pack."
+                  hint="Added to the member's bill once for each late cancel, and shown before they confirm. Enter 0 for no fee. Not charged when staff return the session, or to members on a personal training pack."
                 >
                   <MoneyBox label="Late cancel fee for personal training" sign={sign} value={ptFeeDraft.lateText} onChange={(lateText) => editPtFees({ lateText })} disabled={feesOff} />
                   <span>once, for each late cancel</span>
                 </Row>
 
-                <Row
-                  title="No-show fee"
-                  hint="A one-time charge, never monthly: added once to the member's bill each time staff mark them No-show. Marking them Came takes an unpaid fee off. 0 means no fee. Members on a personal training pack never pay it."
-                >
+                <Row title="No-show fee" hint="Added once when staff mark a member as No-show. Marking them as Came removes an unpaid fee. Not charged to members on a personal training pack.">
                   <MoneyBox label="No-show fee for personal training" sign={sign} value={ptFeeDraft.noShowText} onChange={(noShowText) => editPtFees({ noShowText })} disabled={feesOff} />
                   <span>once, for each no-show</span>
                 </Row>
 
                 {fees.canChange ? null : (
-                  <p className="text-xs m-0" style={hintStyle} data-testid="pt-fees-who">
-                    Only staff who record members' payments can change fees. Ask the owner.
+                  <p className="c-s14 c-t2" data-testid="pt-fees-who">
+                    {feesWho}
                   </p>
                 )}
               </>
@@ -455,80 +444,77 @@ export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnl
           </Part>
 
           {hasOverdue ? (
-            <div id={SETTINGS_SECTION.overdueBookings} style={{ scrollMarginTop: 16 }}>
+            <div id={SETTINGS_SECTION.overdueBookings} className="c-setbk-anchor">
               {routed ? <ToPart ready /> : null}
-              <Part title="Overdue payments" intro={`What happens when a member with an overdue payment tries to book in the app. ${overdueHint(overdue.afterDays)}`}>
-                <fieldset className="flex flex-col gap-1 m-0 p-0 border-0 min-w-0">
-                  <legend className="text-sm font-semibold p-0 mb-1" style={labelStyle}>
-                    New bookings
-                  </legend>
-                  {OVERDUE_BOOKING_CHOICES.map((choice) => (
-                    <label key={choice.value} className="flex items-center gap-3 py-2 min-h-11 cursor-pointer text-sm" style={labelStyle}>
-                      <input
-                        type="radio"
-                        name="overdue-bookings"
-                        value={choice.value}
-                        checked={overdueDraft === choice.value}
-                        onChange={() => pickOverdue(choice.value)}
-                        disabled={feesOff}
-                        className="w-4 h-4 flex-shrink-0"
-                        style={{ accentColor: '#FF8A1F' }}
-                      />
-                      <span>{choice.label}</span>
-                    </label>
-                  ))}
-                  <span className="text-xs" style={hintStyle}>
-                    {OVERDUE_BOOKING_HINT}
-                  </span>
+              <Part title="Overdue payments" intro={`Choose what happens when a member with an overdue payment tries to book in the app. ${overdueHint(overdue.afterDays)}`}>
+                <fieldset className="c-setbk-pick" aria-label="New bookings">
+                  <p className="c-s15 c-w6 c-t1">New bookings</p>
+                  <div className="c-stack-s">
+                    {OVERDUE_BOOKING_CHOICES.map((choice) => (
+                      <label key={choice.value} className={`c-choice c-setbk-choice${overdueDraft === choice.value ? ' c-choice-on' : ''}`}>
+                        <input
+                          type="radio"
+                          name="overdue-bookings"
+                          value={choice.value}
+                          checked={overdueDraft === choice.value}
+                          onChange={() => pickOverdue(choice.value)}
+                          disabled={feesOff}
+                        />
+                        <span className="c-stack-xs">
+                          <span className="c-s15 c-w6">{choice.label}</span>
+                          {choice.value === 'stop' ? <span className="c-s14 c-t2">{OVERDUE_BOOKING_HINT}</span> : null}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
                 </fieldset>
-                <p className="text-sm m-0 flex flex-wrap items-center gap-x-3 gap-y-1" style={labelStyle} data-testid="overdue-grace">
-                  <span>The grace period is set in Billing rules on Memberships.</span>
+                <div className="c-setmsg-row" data-testid="overdue-grace">
+                  <p className="c-s14 c-t2 c-setmsg-row-words">The grace period is set in Billing rules on Memberships.</p>
                   {billsTo === null ? (
-                    <span style={hintStyle}>Staff who record members' payments change it there.</span>
+                    <p className="c-s14 c-t2">Staff who record members&apos; payments change it there.</p>
                   ) : (
-                    <PlaceLink to={billsTo} className="c-lk c-w6">
+                    <PlaceLink to={billsTo} guard={guard}>
                       Change the grace period
                     </PlaceLink>
                   )}
-                </p>
+                </div>
                 {fees.canChange ? (
-                  <OverduePeople stopped={overdue.stopped} rule={overdueDraft} changed={overdueChanged} />
+                  <OverduePeople stopped={overdue.stopped} rule={overdueDraft} changed={overdueChanged} restTo={paymentDueTo} guard={guard} />
                 ) : (
-                  <p className="text-xs m-0" style={hintStyle} data-testid="overdue-who">
-                    Only staff who record members' payments can change this. Ask the owner.
+                  <p className="c-s14 c-t2" data-testid="overdue-who">
+                    Only staff who record members&apos; payments can change this. Ask the owner.
                   </p>
                 )}
               </Part>
             </div>
           ) : null}
 
-          {problem === null ? null : (
-            <p className="text-sm" style={{ color: '#ef4444' }}>
-              {problem}
-            </p>
-          )}
-          {saveError !== null ? <ConsoleFailed message={saveError} /> : null}
-          <div className="flex items-center gap-3">
-            <button
-              type="submit"
-              disabled={!canSave}
-              className="rounded-xl px-5 py-3 text-sm font-semibold flex items-center gap-2 disabled:opacity-40"
-              style={{
-                background: canSave ? 'linear-gradient(135deg,#FF8A1F,#FFB347)' : 'rgba(255,255,255,0.08)',
-                color: canSave ? '#0A0908' : 'rgba(255,255,255,0.35)',
-              }}
-            >
-              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+          {/* Save stays at the foot of the window while the section is on it (Kd, 2026-11-29). */}
+          <div className="c-box-foot c-set-foot" data-testid="booking-settings-save">
+            {saveError !== null ? (
+              <div className="c-set-foot-line">
+                <ConsoleFailed message={saveError} newLook />
+              </div>
+            ) : null}
+            {problem !== null ? (
+              <p className="c-err c-set-foot-line" role="alert">
+                {problem}
+              </p>
+            ) : null}
+            <button type="submit" disabled={!canSave} className="c-btn c-btn-p">
+              {saving ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
               {saving ? 'Saving…' : 'Save changes'}
             </button>
             {saved !== null ? (
-              <span className="text-sm" style={{ color: 'rgba(255,255,255,0.55)' }}>
+              <span className="c-s14 c-t2" role="status">
                 {saved}
               </span>
+            ) : changed ? (
+              <span className="c-s14 c-t2">You have changes that aren&apos;t saved.</span>
             ) : null}
           </div>
         </form>
       )}
-    </ConsoleSection>
+    </SettingsCard>
   );
 }

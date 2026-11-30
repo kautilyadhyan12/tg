@@ -14,6 +14,7 @@ vi.mock('../../api/orgsApi', async (importOriginal) => {
 
 const { orgService } = await import('../../api/orgsApi');
 const WaiverPanel = (await import('./WaiverPanel')).default;
+const { SettingsSectionContext } = await import('./settingsSectionState');
 const { readOnlyNote } = await import('../../pages/console/billingView');
 
 const ORG = { id: '11111111-1111-4111-8111-111111111111', orgType: 'gym' };
@@ -22,14 +23,16 @@ const waiver = (text = WORDS, version = 1) => ({ id: `22222222-2222-4222-8222-00
 const NONE = { waiver: null, inUse: false, people: 4, signed: 0 };
 const IN_USE = { waiver: waiver(), inUse: true, people: 12, signed: 3 };
 
-function open(data, { readOnly = false } = {}) {
+// Drawn inside Settings, as it always is: `report` hears what the side list is told.
+function open(data, { readOnly = false, report = () => {} } = {}) {
   orgService.getGymWaiver.mockResolvedValue({ data });
   render(
     <MemoryRouter>
-      <WaiverPanel org={ORG} readOnly={readOnly} membersTo="/console/iron-house/members" membersName="Members & staff" />
+      <SettingsSectionContext.Provider value={{ id: 'waiver', report, shown: true }}>
+        <WaiverPanel org={ORG} readOnly={readOnly} membersTo="/console/iron-house/members" membersName="Members & staff" />
+      </SettingsSectionContext.Provider>
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: /^waiver/i }));
 }
 
 const field = () => screen.findByLabelText('Your waiver');
@@ -37,6 +40,44 @@ const field = () => screen.findByLabelText('Your waiver');
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+// THE WORST THING (V11-d's plan): the waiver reads In use while members are not asked to sign it,
+// or Turned off while they are, or Save sends words nobody typed, or one press turns it off.
+describe('what members are asked to sign', () => {
+  it.each([
+    ['in use', IN_USE, 'In use', 'In use · signed by 3 of 12 people in the app', 'Save changes'],
+    ['turned off', { ...IN_USE, inUse: false }, 'Turned off', 'Turned off', 'Use this waiver'],
+    ['not written yet', NONE, 'Not set up', 'Not set up', 'Save waiver'],
+  ])('a waiver %s says so under the title and in the side list', async (_name, data, line, sub, saveLabel) => {
+    const report = vi.fn();
+    open(data, { report });
+    await field();
+    expect(screen.getByText(sub, { selector: 'p' })).toBeTruthy();
+    await waitFor(() => expect(report).toHaveBeenLastCalledWith('waiver', 'main', { line, attention: false, unsaved: false }));
+    expect(screen.getByRole('button', { name: saveLabel })).toBeTruthy();
+    // Only a waiver in use can be turned off, and the box saying who signed is its alone.
+    expect(screen.queryByRole('button', { name: 'Turn off' }) !== null).toBe(data.inUse);
+    expect(screen.queryByRole('group', { name: 'Who has signed' }) !== null).toBe(data.inUse);
+  });
+
+  it('Save sends exactly the words typed, and Turn off sends nothing until it is answered', async () => {
+    const report = vi.fn();
+    open(IN_USE, { report });
+    const typed = `${WORDS} I follow the staff's instructions.`;
+    fireEvent.change(await field(), { target: { value: typed } });
+    expect(screen.getByText("You have changes that aren't saved.")).toBeTruthy();
+    await waitFor(() => expect(report).toHaveBeenLastCalledWith('waiver', 'main', { line: 'In use', attention: false, unsaved: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off' }));
+    expect(orgService.stopGymWaiver).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Turn off this waiver?' })).getByRole('button', { name: 'Cancel' }));
+    orgService.saveGymWaiver.mockResolvedValue({ data: { ...IN_USE, waiver: waiver(typed, 2), signed: 0 } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(orgService.saveGymWaiver).toHaveBeenCalledTimes(1));
+    expect(orgService.saveGymWaiver).toHaveBeenCalledWith(ORG.id, typed);
+    expect(orgService.stopGymWaiver).not.toHaveBeenCalled();
+    expect(screen.getByTestId('waiver-save').className).toContain('c-box-foot');
+  });
 });
 
 describe('a gym with no waiver', () => {
@@ -118,12 +159,12 @@ describe('a gym whose waiver is in use', () => {
     open(IN_USE);
     await field();
     fireEvent.click(screen.getByRole('button', { name: 'Turn off' }));
-    const ask = screen.getByRole('group', { name: 'Turn off this waiver?' });
+    const ask = screen.getByRole('dialog', { name: 'Turn off this waiver?' });
     expect(within(ask).getByText('Members will not be asked to sign it, including members already in the app.')).toBeTruthy();
     expect(within(ask).getByText('Signed waivers are kept. You can turn it back on at any time.')).toBeTruthy();
     expect(orgService.stopGymWaiver).not.toHaveBeenCalled();
     fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('group', { name: 'Turn off this waiver?' })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Turn off this waiver?' })).toBeNull());
     expect(orgService.stopGymWaiver).not.toHaveBeenCalled();
   });
 
@@ -132,7 +173,7 @@ describe('a gym whose waiver is in use', () => {
     await field();
     fireEvent.click(screen.getByRole('button', { name: 'Turn off' }));
     orgService.stopGymWaiver.mockResolvedValue({ data: { ...IN_USE, inUse: false } });
-    fireEvent.click(screen.getByRole('button', { name: 'Turn off' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Turn off this waiver?' })).getByRole('button', { name: 'Turn off' }));
     expect((await screen.findByRole('status')).textContent).toBe('Waiver turned off. Members are not asked to sign it.');
     expect(screen.getByText('Turned off')).toBeTruthy();
     expect(screen.queryByRole('note')).toBeNull();
@@ -148,6 +189,17 @@ describe('a gym whose waiver is in use', () => {
 });
 
 describe('when it cannot be read or changed', () => {
+  it('a refused Turn off keeps the question open, says why inside it, and the waiver stays in use', async () => {
+    open(IN_USE);
+    await field();
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off' }));
+    orgService.stopGymWaiver.mockRejectedValue({ response: { status: 500, data: {} } });
+    const ask = screen.getByRole('dialog', { name: 'Turn off this waiver?' });
+    fireEvent.click(within(ask).getByRole('button', { name: 'Turn off' }));
+    expect(await within(ask).findByText("We couldn't stop your waiver.")).toBeTruthy();
+    expect(screen.getByText('In use · signed by 3 of 12 people in the app')).toBeTruthy();
+  });
+
   it('a failed read says so, and Try again reads it', async () => {
     orgService.getGymWaiver.mockRejectedValueOnce({ response: { status: 500, data: {} } }).mockResolvedValueOnce({ data: IN_USE });
     render(
