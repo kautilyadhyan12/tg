@@ -41,6 +41,7 @@ export default function DatePick({
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(() => openingMonth(value, yearSelect ? '' : min, today, max));
   const wrap = useRef(null);
+  const sheet = useRef(null);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -57,6 +58,14 @@ export default function DatePick({
       document.removeEventListener('keydown', escape);
     };
   }, [open]);
+
+  // In the console's look the calendar comes whole into view as it opens, also inside a box that scrolls on
+  // its own (a join code's Limits in its list, V11-f), clear of a phone's bars (`.c-dp-cal`).
+  useEffect(() => {
+    if (!open || !newLook || floating || button !== null) return;
+    const el = sheet.current;
+    if (el !== null && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' });
+  }, [open, newLook, floating, button]);
 
   const show = () => {
     if (disabled) return;
@@ -105,9 +114,10 @@ export default function DatePick({
 
       {open ? (
         <div
+          ref={sheet}
           role="dialog"
           aria-label={`${label}: pick a date`}
-          className={`${newLook ? 'c-sheet mt-2 w-80 rounded-xl p-3' : 'mt-2 w-72 rounded-xl p-3'} ${floating || button !== null ? 'absolute z-30 left-0 md:left-auto md:right-0 max-w-[calc(100vw-32px)]' : 'max-w-full'}`}
+          className={`${newLook ? 'c-sheet c-dp-cal mt-2 w-80 rounded-xl p-3' : 'mt-2 w-72 rounded-xl p-3'} ${floating || button !== null ? 'absolute z-30 left-0 md:left-auto md:right-0 max-w-[calc(100vw-32px)]' : 'max-w-full'}`}
           style={
             newLook
               ? { border: '1px solid var(--card-line)' }

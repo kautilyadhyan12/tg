@@ -101,7 +101,7 @@ function RestrictionFields({ endDate, setEndDate, limit, setLimit, disabled, idP
  *  step they open; `busy` means only that a request is in flight. Cancel and Keep it carry no
  *  `readOnly`: backing out of a step is not a change, and somebody who opened one on a business that
  *  has just lapsed still has to be able to put it down. */
-function CodeRow({ code, later, busy, readOnly, words, error, onPause, onWake, onRotate, onSaveLimits, onRemove }) {
+function CodeRow({ code, later, busy, readOnly, words, error, onOpen, onPause, onWake, onRotate, onSaveLimits, onRemove }) {
   const [editing, setEditing] = useState(false);
   const [asking, setAsking] = useState(null);
   const [endDate, setEndDate] = useState('');
@@ -140,7 +140,13 @@ function CodeRow({ code, later, busy, readOnly, words, error, onPause, onWake, o
     setSeededEndDate(seeded);
     setLimit(typeof code.maxUses === 'number' ? String(code.maxUses) : '');
     setFieldError(null);
+    onOpen();
     setEditing(true);
+  };
+  // A question opens with nothing said in it yet: an earlier refusal on this code is not its answer.
+  const ask = (kind) => {
+    onOpen();
+    setAsking(kind);
   };
 
   const save = () => {
@@ -228,7 +234,7 @@ function CodeRow({ code, later, busy, readOnly, words, error, onPause, onWake, o
             <button
               ref={replaceButton}
               type="button"
-              onClick={() => setAsking('replace')}
+              onClick={() => ask('replace')}
               disabled={busy || readOnly}
               aria-expanded={asking === 'replace'}
               className="c-btn c-btn-s c-btn-sm"
@@ -242,7 +248,7 @@ function CodeRow({ code, later, busy, readOnly, words, error, onPause, onWake, o
               <button
                 ref={removeButton}
                 type="button"
-                onClick={() => setAsking('remove')}
+                onClick={() => ask('remove')}
                 disabled={busy || readOnly}
                 aria-expanded={asking === 'remove'}
                 className="c-btn c-btn-d c-btn-sm"
@@ -354,7 +360,7 @@ export default function JoinCodesPanel({ gymId, codes, orgType, privileges, read
     <section className="c-card c-jcodes" aria-label="Join codes">
       <div className="c-jcodes-top">
         <h2 className="c-h2 m-0">Join codes</h2>
-        {busy ? <Loader2 aria-label="Saving" className="w-4 h-4 animate-spin c-t2" /> : null}
+        {busy ? <Loader2 aria-label="Please wait" className="w-4 h-4 animate-spin c-t2" /> : null}
       </div>
 
       {/* The sentence sits with the controls: one line for the list, not one per code. */}
@@ -370,6 +376,7 @@ export default function JoinCodesPanel({ gymId, codes, orgType, privileges, read
             readOnly={readOnly}
             words={words}
             error={errorAt(code.code)}
+            onOpen={() => setError((was) => (was !== null && was.at === code.code ? null : was))}
             onPause={() => run(code.code, () => orgService.updateCode(gymId, code.code, { paused: true }))}
             onWake={() => run(code.code, () => orgService.updateCode(gymId, code.code, { paused: false }))}
             onRotate={() => run(code.code, () => orgService.rotateCode(gymId, code.code))}

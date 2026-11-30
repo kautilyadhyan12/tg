@@ -675,10 +675,11 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     expect(declarations('.c-jcodes .c-btn-sm', '(pointer: coarse)').height).toBe('44px');
   });
 
-  // V11-f: a long email address in a question on a member's page (Share the invitation, Invite again) wraps
-  // inside the box rather than running past its edge on a narrow phone.
-  it("a question's words wrap anywhere, so a long email address stays inside it", () => {
-    expect(declarations('.c-inbox')['overflow-wrap']).toBe('anywhere');
+  // V11-f: a long email address in a question on a member's page (Share the invitation, Invite again) breaks
+  // inside the box rather than running past its edge on a narrow phone. `break-word`, not `anywhere`, which would
+  // shrink every question box sized by its words.
+  it("a question's long words break inside it, without changing any box's size", () => {
+    expect(declarations('.c-inbox')['overflow-wrap']).toBe('break-word');
   });
 
   // V11-f, found by the walk: a join code's Limits or New code, opened, comes into the window clear of a phone's tabs
@@ -688,6 +689,7 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     expect(declarations('.c-share-words')['max-height']).toBe('max(66px, calc(100dvh - 320px))');
     expect(declarations('.c-dp-day', '(pointer: coarse)').height).toBe('44px');
     expect(declarations('.c-dp-nav', '(pointer: coarse)')).toMatchObject({ width: '44px', height: '44px' });
+    expect(declarations('.c-dp-cal', '(max-width: 767px)')['scroll-margin']).toBe('72px 0 84px');
   });
 
   it.each(REDESIGNED)('%s has no 12 or 13 px words', (file) => {

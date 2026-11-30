@@ -41,6 +41,10 @@ describe('the month grid', () => {
     expect(openingMonth('', '2026-09-14', '2026-10-15', '2027-10-15')).toBe('2026-10-01');
     // Today past the last day that can be picked: the first allowed, as before.
     expect(openingMonth('', '2026-08-01', '2026-10-15', '2026-09-30')).toBe('2026-08-01');
+    // A picked date in a month before the first allowed (a join code that ended in January): today's month.
+    expect(openingMonth('2026-01-31', '2026-11-30', '2026-11-30')).toBe('2026-11-01');
+    // A picked date earlier in the first allowed month still opens on it.
+    expect(openingMonth('2026-11-02', '2026-11-30', '2026-11-30')).toBe('2026-11-01');
   });
 
   it.each([
@@ -131,5 +135,22 @@ describe('a date many years back (5b-i: a date of birth)', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Year' }), { target: { value: '1988' } });
     fireEvent.click(screen.getByRole('button', { name: /\b14 Sep/ }));
     expect(onChange).toHaveBeenCalledWith('1988-09-14');
+  });
+
+  it("in the console's look the calendar comes into view as it opens (V11-f: inside a list that scrolls on its own)", () => {
+    const into = vi.fn();
+    const was = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = into;
+    try {
+      render(<DatePick newLook label="Stop working after" value="" min="2026-11-30" today="2026-11-30" onChange={vi.fn()} />);
+      expect(into).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByLabelText("Stop working after"));
+      const sheet = screen.getByRole("dialog", { name: "Stop working after: pick a date" });
+      expect(into).toHaveBeenCalledTimes(1);
+      expect(into.mock.contexts[0]).toBe(sheet);
+      expect(into).toHaveBeenCalledWith({ block: "nearest" });
+    } finally {
+      Element.prototype.scrollIntoView = was;
+    }
   });
 });

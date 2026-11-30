@@ -1838,7 +1838,7 @@
 /* A question box a page draws (cancel, freeze, refund, void, waive): a raised box under what was
    pressed, or, inside the middle box (V2b-ii), the sheet itself, its question the box's title and
    its last row of buttons the box's foot. */
-.c-inbox { border-radius: 14px; padding: 12px; background: var(--raise); overflow-wrap: anywhere; }
+.c-inbox { border-radius: 14px; padding: 12px; background: var(--raise); overflow-wrap: break-word; }
 .c-inbox-a { display: flex; flex-wrap: wrap; gap: 8px; }
 .c-ask .c-inbox { border-radius: 0; padding: 0; background: none; }
 .c-ask .c-inbox-t { font-size: 17px; line-height: 22px; font-weight: 650; letter-spacing: -0.012em; }
@@ -3924,3 +3924,8 @@ button.c-ov-money-who {
 /* Share the invitation (V11-f): in a short window (a phone turned sideways, a laptop zoomed in) the invitation's
    words shrink and scroll inside their box, so Copy and Back stay in the window; Copy still copies all of them. */
 .c-share-words { max-height: max(66px, calc(100dvh - 320px)); }
+/* The calendar brought into view as it opens stops clear of the top bar and of a phone's tabs. */
+.c-dp-cal { scroll-margin: 96px 0 16px; }
+@media (max-width: 767px) {
+  .c-dp-cal { scroll-margin: 72px 0 84px; }
+}

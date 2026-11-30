@@ -122,6 +122,22 @@ describe('the worst thing: a button on one code changes another', () => {
     expect(rowOf('BBBBBB').queryByRole('alert')).toBeNull();
   });
 
+  it("a refusal is not carried into the next question or Limits on that code", async () => {
+    orgService.updateCode.mockRejectedValue(refusal('2 people have already joined with this code.'));
+    draw([AAAAAA, BBBBBB, CCCCCC]);
+    fireEvent.click(rowOf('BBBBBB').getByRole('button', { name: 'Switch off' }));
+    expect(await rowOf('BBBBBB').findByRole('alert')).toBeTruthy();
+    fireEvent.click(rowOf('BBBBBB').getByRole('button', { name: 'Replace' }));
+    const dialog = screen.getByRole('dialog', { name: 'Replace BBBBBB?' });
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep it' }));
+    expect(rowOf('BBBBBB').queryByRole('alert')).toBeNull();
+    fireEvent.click(rowOf('BBBBBB').getByRole('button', { name: 'Switch off' }));
+    expect(await rowOf('BBBBBB').findByRole('alert')).toBeTruthy();
+    fireEvent.click(rowOf('BBBBBB').getByRole('button', { name: 'Limits' }));
+    expect(rowOf('BBBBBB').queryByRole('alert')).toBeNull();
+  });
+
   it("a refused Switch off is said under that code's buttons", async () => {
     orgService.updateCode.mockRejectedValue(refusal('2 people have already joined with this code.'));
     draw([AAAAAA, BBBBBB, CCCCCC]);
@@ -131,7 +147,8 @@ describe('the worst thing: a button on one code changes another', () => {
     expect(rowOf('CCCCCC').queryByRole('alert')).toBeNull();
   });
 
-  it('a business that has lapsed: every change is greyed, and Keep it still puts a question down', () => {
+  // Keep it on a question left open as a business lapses: readOnlyConsole.render.test.jsx.
+  it('a business that has lapsed: every change is greyed', () => {
     draw([AAAAAA, BBBBBB], { readOnly: true });
     for (const name of ['Switch on', 'Switch off', 'Limits', 'New code']) {
       for (const b of screen.getAllByRole('button', { name })) expect(b.disabled).toBe(true);

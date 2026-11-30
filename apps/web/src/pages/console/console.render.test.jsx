@@ -1131,7 +1131,7 @@ describe('The gym', () => {
     expect(orgService.updateCode.mock.calls[0][2]).toEqual({ maxUses: 1 });
   });
 
-  it('still sends a past date the owner DID choose, and lets the server refuse it', async () => {
+  it('sends a new date the owner picked for a code that has ended', async () => {
     orgService.getCodes.mockResolvedValue({
       data: {
         codes: [{ ...LIVE_CODE, expiresAt: '2020-01-01T00:00:00.000Z', maxUses: null, joined: 0 }],
@@ -1139,15 +1139,33 @@ describe('The gym', () => {
     });
     drawOverview();
     fireEvent.click(await screen.findByText('Limits'));
-    // A DIFFERENT date, chosen from the calendar. The exemption above is for an
-    // untouched field only; widening it would swallow a real choice.
-    fireEvent.click(screen.getByText('Clear the end date'));
-    pickLastOpenDay();
+    // The calendar opens on a month where a day can be picked, not on January 2020.
+    const chosen = pickLastOpenDay();
+    expect(chosen >= new Date().toISOString().slice(0, 7)).toBe(true);
     fireEvent.click(screen.getByText('Save'));
     await waitFor(() => {
       expect(orgService.updateCode).toHaveBeenCalled();
     });
-    expect(orgService.updateCode.mock.calls[0][2].expiresAt).not.toBeUndefined();
+    expect(new Date(orgService.updateCode.mock.calls[0][2].expiresAt).getDate()).toBe(Number(chosen.slice(8, 10)));
+  });
+
+  it('sends an untouched end date that has not passed: only a PAST untouched date is left out (T3 L-10)', async () => {
+    orgService.getCodes.mockResolvedValue({
+      data: {
+        codes: [{ ...LIVE_CODE, expiresAt: '2099-06-15T12:00:00.000Z', maxUses: null, joined: 0 }],
+      },
+    });
+    drawOverview();
+    fireEvent.click(await screen.findByText('Limits'));
+    fireEvent.click(screen.getByLabelText('One more'));
+    fireEvent.click(screen.getByText('Save'));
+    await waitFor(() => {
+      expect(orgService.updateCode).toHaveBeenCalled();
+    });
+    // Widening the exemption to "any untouched date" would drop it here.
+    const sent = orgService.updateCode.mock.calls[0][2];
+    expect(Object.keys(sent).sort()).toEqual(['expiresAt', 'maxUses']);
+    expect(new Date(sent.expiresAt).getFullYear()).toBe(2099);
   });
 
   it('offers Remove only on a code that cannot let anybody in', async () => {
@@ -1278,6 +1296,8 @@ describe('The gym', () => {
     const today = new Date().getDate();
     if (today > 1) expect(days.find((b) => b.textContent === String(today - 1)).disabled).toBe(true);
     expect(days.find((b) => b.textContent === String(today)).disabled).toBe(false);
+    // Every day of an earlier month is out of reach, on the 1st too: the calendar cannot go back.
+    expect(within(field.parentElement).getByRole('button', { name: 'Previous month' }).disabled).toBe(true);
   });
 
   it('shows the server’s own words when a change is refused', async () => {

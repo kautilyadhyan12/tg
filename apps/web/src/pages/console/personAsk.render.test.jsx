@@ -103,9 +103,14 @@ beforeEach(() => {
   orgService.getMemberListEntry.mockImplementation((_gym, id) => Promise.resolve(entryAnswer({ [ADA]: ada, [BEA]: bea }[id])));
 });
 
+const CLIPBOARD = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+
 afterEach(() => {
   cleanup();
   document.documentElement.style.overflow = '';
+  // A test that stands in its own clipboard puts the real one back.
+  if (CLIPBOARD === undefined) delete navigator.clipboard;
+  else Object.defineProperty(navigator, 'clipboard', CLIPBOARD);
 });
 
 describe('the worst thing: the box in the middle acts on somebody else', () => {
