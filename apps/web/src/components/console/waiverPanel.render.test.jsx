@@ -54,7 +54,7 @@ describe('what members are asked to sign', () => {
     open(data, { report });
     await field();
     expect(screen.getByText(sub, { selector: 'p' })).toBeTruthy();
-    expect(report).toHaveBeenLastCalledWith('waiver', 'main', { line, attention: false, unsaved: false });
+    await waitFor(() => expect(report).toHaveBeenLastCalledWith('waiver', 'main', { line, attention: false, unsaved: false }));
     expect(screen.getByRole('button', { name: saveLabel })).toBeTruthy();
     // Only a waiver in use can be turned off, and the box saying who signed is its alone.
     expect(screen.queryByRole('button', { name: 'Turn off' }) !== null).toBe(data.inUse);
@@ -67,7 +67,7 @@ describe('what members are asked to sign', () => {
     const typed = `${WORDS} I follow the staff's instructions.`;
     fireEvent.change(await field(), { target: { value: typed } });
     expect(screen.getByText("You have changes that aren't saved.")).toBeTruthy();
-    expect(report).toHaveBeenLastCalledWith('waiver', 'main', { line: 'In use', attention: false, unsaved: true });
+    await waitFor(() => expect(report).toHaveBeenLastCalledWith('waiver', 'main', { line: 'In use', attention: false, unsaved: true }));
     fireEvent.click(screen.getByRole('button', { name: 'Turn off' }));
     expect(orgService.stopGymWaiver).not.toHaveBeenCalled();
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Turn off this waiver?' })).getByRole('button', { name: 'Cancel' }));

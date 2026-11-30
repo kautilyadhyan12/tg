@@ -631,6 +631,16 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     expect(declarations('.c-setbk-h')).toMatchObject({ color: 'var(--link)', 'text-transform': 'uppercase', 'font-weight': '700' });
   });
 
+  // V11-d: up to 20 devices and up to 500 names scroll inside their own box, never taller than the window; Save stays at
+  // the window's foot; a disabled choice keeps its words' colours (only its round button is greyed).
+  it('the devices and the names scroll in their own box, Save stays pinned, a disabled choice keeps its words', () => {
+    expect(declarations('.c-setdev-list')).toMatchObject({ 'max-height': 'min(560px, 65vh)', 'overflow-y': 'auto' });
+    expect(declarations('.c-setnames-all')).toMatchObject({ 'max-height': 'min(420px, 60vh)', 'overflow-y': 'auto' });
+    expect(declarations('.c-box-foot')).toMatchObject({ position: 'sticky', bottom: '64px' });
+    expect(declarations('.c-setbk-choice:has(input:disabled)').opacity).toBeUndefined();
+    expect(declarations('.c-setbk-choice input:disabled').opacity).toBe('0.5');
+  });
+
   it.each(REDESIGNED)('%s has no 12 or 13 px words', (file) => {
     const text = readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8');
     expect(text.match(/\bc-s1[23]\b|fontSize: '?1[0-3](px)?'?\b/g) ?? []).toEqual([]);

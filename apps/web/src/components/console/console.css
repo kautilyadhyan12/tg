@@ -3792,7 +3792,8 @@ button.c-ov-money-who {
 .c-setbk-pick { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .c-setbk-choice { align-items: flex-start; min-height: 48px; }
 .c-setbk-choice input { accent-color: var(--accent); }
-.c-setbk-choice:has(input:disabled) { cursor: default; opacity: 0.6; }
+.c-setbk-choice:has(input:disabled) { cursor: default; }
+.c-setbk-choice input:disabled { opacity: 0.5; }
 .c-setnames { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px; border-radius: 14px; background: var(--raise); overflow-wrap: anywhere; }
 .c-setnames-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .c-setnames-all { max-height: min(420px, 60vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }

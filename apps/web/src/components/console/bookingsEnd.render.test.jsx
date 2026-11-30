@@ -176,13 +176,13 @@ describe('Settings → Booking rules', () => {
     expect([stop.closest('label').className.includes('c-choice-on'), letBook.closest('label').className.includes('c-choice-on')]).toEqual([true, false]);
     expect(screen.getByText("They can't book classes or personal training in the app until they pay.")).toBeTruthy();
     // The side list's line, and nothing to save yet.
-    expect(report).toHaveBeenLastCalledWith('booking-rules', 'main', { line: 'Classes open 9 days before', attention: false, unsaved: false });
+    await waitFor(() => expect(report).toHaveBeenLastCalledWith('booking-rules', 'main', { line: 'Classes open 9 days before', attention: false, unsaved: false }));
     expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(true);
     expect(screen.queryByText("You have changes that aren't saved.")).toBeNull();
 
     fireEvent.change(screen.getByLabelText('Late cancel fee for personal training'), { target: { value: '3' } });
     expect(screen.getByText("You have changes that aren't saved.")).toBeTruthy();
-    expect(report).toHaveBeenLastCalledWith('booking-rules', 'main', { line: 'Classes open 9 days before', attention: false, unsaved: true });
+    await waitFor(() => expect(report).toHaveBeenLastCalledWith('booking-rules', 'main', { line: 'Classes open 9 days before', attention: false, unsaved: true }));
     expect(api.updateBookingSettings).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByText('Saved.')).toBeTruthy();
@@ -349,7 +349,7 @@ describe('Settings → Booking rules: the class fees (18h-i)', () => {
     // Each is charged once for each late cancel or no-show, never monthly (Kd, 2026-10-17).
     expect(screen.getByText('once, for each late cancel')).toBeTruthy();
     expect(screen.getByText('once, for each no-show')).toBeTruthy();
-    expect(screen.getByText(/Marking them as Came removes it\./)).toBeTruthy();
+    expect(screen.getByText(/Marking them as Came removes an unpaid fee\./)).toBeTruthy();
     expect(screen.getByText(/^Added to the member's bill once for each late cancel, and shown before they confirm\./)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('No-show fee'), { target: { value: '7.50' } });

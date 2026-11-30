@@ -316,7 +316,7 @@ export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnl
       ) : (
         <form onSubmit={save} className="c-stack" style={{ gap: 0 }}>
           {readOnly ? <p className="c-s14 c-t2 c-setmsg-intro">{readOnlyNote(org.orgType)}</p> : null}
-          <Part title="Classes" intro="These rules apply to all classes from now on. Existing bookings are not affected.">
+          <Part title="Classes" intro="These rules apply to all classes from now on, including classes already booked. Nobody loses their place.">
             <Row title="Booking opens" hint="How far ahead members can book a class.">
               <NumberBox label="Days before a class that booking opens" value={draft.opensDays} onChange={(opensDays) => edit({ opensDays })} disabled={off} />
               <span>{draft.opensDays === '1' ? 'day' : 'days'} before the class</span>
@@ -345,7 +345,7 @@ export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnl
               <span>before the class</span>
             </Row>
 
-            <Row title="Waitlist size" hint="The most people who can join a class waitlist. Enter 0 to turn waitlists off. Events use the same waitlist rules.">
+            <Row title="Waitlist size" hint="The most people who can join a class waitlist. Enter 0 to turn waitlists off; people already waiting keep their place. Events use the same waitlist rules.">
               <span>Up to</span>
               <NumberBox label="How many people a waitlist holds" value={draft.waitlistMax} onChange={(waitlistMax) => edit({ waitlistMax })} disabled={off} />
               <span>people for each class</span>
@@ -371,7 +371,7 @@ export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnl
 
                 <Row
                   title="No-show fee"
-                  hint="Added once when staff mark a member as No-show, or automatically 15 minutes after the class if you use check-in and they did not check in. Marking them as Came removes it. Not charged to members on a class pack."
+                  hint="Added once when staff mark a member as No-show, or automatically 15 minutes after the class ends if you use check-in and they did not check in. Marking them as Came removes an unpaid fee. Not charged to members on a class pack."
                 >
                   <MoneyBox label="No-show fee" sign={sign} value={feeDraft.noShowText} onChange={(noShowText) => editFees({ noShowText })} disabled={feesOff} />
                   <span>once, for each no-show</span>
@@ -407,7 +407,7 @@ export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnl
               <span>{draft.ptOpensDays === '1' ? 'day' : 'days'} before the session</span>
             </Row>
 
-            <Row title="Free cancellation" hint="Cancelling after this counts as a late cancel. Members on a pack lose that session, and staff can return it.">
+            <Row title="Free cancellation" hint="Cancelling after this counts as a late cancel. Members on a pack lose that session, and it counts toward any session limit. Staff can return it.">
               <span>Until</span>
               <NumberBox
                 label="How long before a personal training session cancelling is free"
@@ -429,7 +429,7 @@ export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnl
                   <span>once, for each late cancel</span>
                 </Row>
 
-                <Row title="No-show fee" hint="Added once when staff mark a member as No-show. Marking them as Came removes it. Not charged to members on a personal training pack.">
+                <Row title="No-show fee" hint="Added once when staff mark a member as No-show. Marking them as Came removes an unpaid fee. Not charged to members on a personal training pack.">
                   <MoneyBox label="No-show fee for personal training" sign={sign} value={ptFeeDraft.noShowText} onChange={(noShowText) => editPtFees({ noShowText })} disabled={feesOff} />
                   <span>once, for each no-show</span>
                 </Row>

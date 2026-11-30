@@ -94,12 +94,12 @@ describe('what the front desk follows', () => {
       ['see_staff', true, true],
     ]);
     expect(screen.getByText('Only people with a current membership · overdue payments and waivers not signed sent to staff')).toBeTruthy();
-    expect(report).toHaveBeenLastCalledWith('checkin-rules', 'main', { line: 'Only people with a current membership', attention: false, unsaved: false });
+    await waitFor(() => expect(report).toHaveBeenLastCalledWith('checkin-rules', 'main', { line: 'Only people with a current membership', attention: false, unsaved: false }));
     expect(saveButton().disabled).toBe(true);
 
     fireEvent.click(within(screen.getByRole('group', { name: 'Someone who has not signed your waiver' })).getByRole('radio', { name: 'Check them in' }));
     expect(await screen.findByText("You have changes that aren't saved.")).toBeTruthy();
-    expect(report).toHaveBeenLastCalledWith('checkin-rules', 'main', { line: 'Only people with a current membership', attention: false, unsaved: true });
+    await waitFor(() => expect(report).toHaveBeenLastCalledWith('checkin-rules', 'main', { line: 'Only people with a current membership', attention: false, unsaved: true }));
     const next = { ...held, waiver: 'let_in' };
     orgService.updateCheckinRules.mockResolvedValue({ data: { rules: next, overdueAfterDays: 3, waiverInUse: true } });
     await waitFor(() => expect(saveButton().disabled).toBe(false));
@@ -185,7 +185,7 @@ describe('picking who can check in', () => {
     expect(within(box).getByText('The other 8 would be checked in as now.')).toBeTruthy();
     // People in the app who are on no record are stopped too, and the box says so.
     expect(within(box).getByText('2 people in the app who are not on your Members list would also be sent to staff.')).toBeTruthy();
-    expect(within(box).getByText(/Staff members are always checked in\./)).toBeTruthy();
+    expect(within(box).getByText(/Your staff are always checked in when they scan their own pass\./)).toBeTruthy();
     // What the person at the desk reads, and where staff go.
     expect(within(box).getByText(/Please see a member of staff/)).toBeTruthy();
     expect(within(box).getByRole('link', { name: 'Open Attendance' }).getAttribute('href')).toBe('/console/iron-house/attendance');

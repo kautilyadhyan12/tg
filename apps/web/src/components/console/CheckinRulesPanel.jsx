@@ -76,8 +76,8 @@ function Today({ preview, changed, attendanceTo, guard }) {
       {preview.data.stopped > 0 || alsoStopped !== null ? (
         <>
           <p className="c-s14 c-t2">
-            At the desk they see &ldquo;Please see a member of staff&rdquo;. The Attendance page shows the reason, and staff can check them in there. Staff
-            members are always checked in.
+            At the desk they see &ldquo;Please see a member of staff&rdquo;. The Attendance page shows the reason, and staff can check them in there. Your
+            staff are always checked in when they scan their own pass.
           </p>
           <PlaceLink to={attendanceTo} guard={guard}>
             Open Attendance
