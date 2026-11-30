@@ -2,6 +2,7 @@
 // (ROADMAP 17c-ii-a). Only the network is mocked.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 const api = {
   getEndingBookings: vi.fn(),
@@ -15,6 +16,7 @@ vi.mock('../../api/orgsApi', async (importOriginal) => {
 
 const BookingsEndBox = (await import('./BookingsEndBox')).default;
 const BookingSettingsPanel = (await import('./BookingSettingsPanel')).default;
+const { SettingsSectionContext } = await import('./settingsSectionState');
 
 const bid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const person = (n, over = {}) => ({
@@ -135,7 +137,6 @@ describe('Settings → Booking rules', () => {
   const PT_FREE_UNIT = 'Free cancelling for personal training, in';
   const open = async (props = {}) => {
     render(<BookingSettingsPanel org={ORG} readOnly={false} {...props} />);
-    fireEvent.click(await screen.findByRole('button', { name: /Booking rules/ }));
     await screen.findByLabelText('Days before a class that booking opens');
   };
 
@@ -143,12 +144,82 @@ describe('Settings → Booking rules', () => {
     api.getBookingSettings.mockResolvedValue({ data: { settings: START, pt: PT } });
   });
 
-  it('shows the gym’s four settings and personal training’s two, summed up while closed, and Save waits for a change', async () => {
+  // THE WORST THING (V11-d's plan): a rule or a fee on screen is not the one saved (it reads "no
+  // late cancel fee" while members are charged, or Let them book while they are stopped), or Save
+  // sends a rule nobody changed.
+  it('every rule, fee and the overdue choice reads what the server holds, and Save sends only what was changed', async () => {
+    const fees = { lateCancelMinor: 1250, noShowMinor: 0, currency: 'USD', canChange: true, onBills: true };
+    const ptFees = { lateCancelMinor: 0, noShowMinor: 2000 };
+    const overdue = { rule: 'stop', afterDays: 3, stopped: { count: 1, people: [{ entryId: bid(300), name: 'Ben Okafor' }] } };
+    const held = { settings: { opensDays: 9, freeCancelMinutes: 45, handoverMinutes: 180, waitlistMax: 0 }, pt: { opensDays: 1, freeCancelMinutes: 2880 }, fees, ptFees, overdue };
+    api.getBookingSettings.mockResolvedValue({ data: held });
+    api.updateBookingSettings.mockResolvedValue({ data: { ...held, ptFees: { ...ptFees, lateCancelMinor: 300 } } });
+    const report = vi.fn();
+    render(
+      <MemoryRouter>
+        <SettingsSectionContext.Provider value={{ id: 'booking-rules', report, shown: true }}>
+          <BookingSettingsPanel org={ORG} orgSlug="iron-house" privileges={['schedule.manage', 'billing.members']} readOnly={false} />
+        </SettingsSectionContext.Provider>
+      </MemoryRouter>,
+    );
+    await screen.findByLabelText('Days before a class that booking opens');
+    const value = (label) => screen.getByLabelText(label).value;
+    expect([value('Days before a class that booking opens'), value('How long before a class cancelling is free'), value('Free cancelling, in')]).toEqual(['9', '45', 'minutes']);
+    expect([value('How long before a class a free place goes to the waitlist automatically'), value('The waitlist time, in'), value('How many people a waitlist holds')]).toEqual(['3', 'hours', '0']);
+    expect([value(PT_OPENS), value(PT_FREE), value(PT_FREE_UNIT)]).toEqual(['1', '2', 'days']);
+    expect([value('Late cancel fee'), value('No-show fee'), value('Late cancel fee for personal training'), value('No-show fee for personal training')]).toEqual(['12.50', '0', '0', '20.00']);
+    expect(screen.getAllByText('$')).toHaveLength(4);
+    // The overdue choice: ticked and lit only where the server says, and what it does to who owes.
+    const stop = screen.getByRole('radio', { name: /^Stop new bookings until they pay/ });
+    const letBook = screen.getByRole('radio', { name: 'Let them book' });
+    expect([stop.checked, letBook.checked]).toEqual([true, false]);
+    expect([stop.closest('label').className.includes('c-choice-on'), letBook.closest('label').className.includes('c-choice-on')]).toEqual([true, false]);
+    expect(screen.getByText("They can't book classes or personal training in the app until they pay.")).toBeTruthy();
+    // The side list's line, and nothing to save yet.
+    await waitFor(() => expect(report).toHaveBeenLastCalledWith('booking-rules', 'main', { line: 'Classes open 9 days before', attention: false, unsaved: false }));
+    expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(true);
+    expect(screen.queryByText("You have changes that aren't saved.")).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Late cancel fee for personal training'), { target: { value: '3' } });
+    expect(screen.getByText("You have changes that aren't saved.")).toBeTruthy();
+    await waitFor(() => expect(report).toHaveBeenLastCalledWith('booking-rules', 'main', { line: 'Classes open 9 days before', attention: false, unsaved: true }));
+    expect(api.updateBookingSettings).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Saved.')).toBeTruthy();
+    expect(api.updateBookingSettings).toHaveBeenCalledTimes(1);
+    expect(api.updateBookingSettings.mock.calls[0][1]).toEqual({
+      ...held.settings,
+      pt: held.pt,
+      fees: { lateCancelMinor: 1250, noShowMinor: 0 },
+      ptFees: { lateCancelMinor: 300, noShowMinor: 2000 },
+      overdue: 'stop',
+    });
+    expect(value('Late cancel fee for personal training')).toBe('3.00');
+  });
+
+  it('Save stays at the foot of the window, and inside Settings a button to another page is a plain link', async () => {
+    const fees = { lateCancelMinor: 0, noShowMinor: 0, currency: 'USD', canChange: true, onBills: false };
+    api.getBookingSettings.mockResolvedValue({ data: { settings: START, pt: PT, fees, ptFees: { lateCancelMinor: 0, noShowMinor: 0 }, overdue: { rule: 'let_book', afterDays: 0, stopped: { count: 0, people: [] } } } });
+    render(
+      <MemoryRouter>
+        <SettingsSectionContext.Provider value={{ id: 'booking-rules', report: vi.fn(), shown: true }}>
+          <BookingSettingsPanel org={ORG} orgSlug="iron-house" privileges={['schedule.manage', 'billing.members', 'memberships.manage']} readOnly={false} />
+        </SettingsSectionContext.Provider>
+      </MemoryRouter>,
+    );
+    await screen.findByLabelText('Days before a class that booking opens');
+    expect(screen.getByTestId('booking-settings-save').className).toContain('c-box-foot');
+    fireEvent.change(screen.getByLabelText('How many people a waitlist holds'), { target: { value: '8' } });
+    expect(within(screen.getByTestId('fees-need-membership')).getByRole('link', { name: 'Add a membership' }).getAttribute('href')).toBe('/console/iron-house/memberships');
+    expect(within(screen.getByTestId('overdue-grace')).getByRole('link', { name: 'Change the grace period' }).getAttribute('href')).toBe('/console/iron-house/memberships#bills');
+    expect(screen.queryByRole('button', { name: 'Add a membership' })).toBeNull();
+  });
+
+  it('shows the gym’s four settings and personal training’s two, summed up under the title, and Save waits for a change', async () => {
     render(<BookingSettingsPanel org={ORG} readOnly={false} />);
     expect(
-      await screen.findByText('Classes: opens 7 days before · free to cancel until 2 hours before · waitlist of 20. Personal training: opens 3 days before · free to cancel until 1 day before.'),
+      await screen.findByText('Booking and cancellation rules, waitlists, late cancel and no-show fees, and overdue payments.'),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Booking rules/ }));
     expect(screen.getByLabelText('Days before a class that booking opens').value).toBe('7');
     expect(screen.getByLabelText('How long before a class cancelling is free').value).toBe('2');
     expect(screen.getByLabelText('Free cancelling, in').value).toBe('hours');
@@ -175,9 +246,7 @@ describe('Settings → Booking rules', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(api.updateBookingSettings).toHaveBeenCalledWith('g1', { ...START, pt: next }));
     expect(await screen.findByText('Saved.')).toBeTruthy();
-    expect(
-      screen.getByText('Classes: opens 7 days before · free to cancel until 2 hours before · waitlist of 20. Personal training: opens 14 days before · free to cancel until 45 minutes before.'),
-    ).toBeTruthy();
+    expect([screen.getByLabelText(PT_OPENS).value, screen.getByLabelText(PT_FREE).value, screen.getByLabelText(PT_FREE_UNIT).value]).toEqual(['14', '45', 'minutes']);
     expect(screen.getByLabelText('Days before a class that booking opens').value).toBe('7');
     expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(true);
   });
@@ -205,10 +274,9 @@ describe('Settings → Booking rules', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(api.updateBookingSettings).toHaveBeenCalledWith('g1', { ...next, pt: PT }));
     expect(await screen.findByText('Saved.')).toBeTruthy();
-    expect(screen.getByText(/Saving a shorter time gives places that are free now to people already on a waitlist, straight away/)).toBeTruthy();
-    expect(
-      screen.getByText('Classes: opens 14 days before · free to cancel until 90 minutes before · waitlist of 5. Personal training: opens 3 days before · free to cancel until 1 day before.'),
-    ).toBeTruthy();
+    // Said only while a shorter time is typed and not saved yet.
+    expect(screen.queryByText(/Saving a shorter time books people/)).toBeNull();
+    expect([screen.getByLabelText('How long before a class cancelling is free').value, screen.getByLabelText('Free cancelling, in').value, screen.getByLabelText('How many people a waitlist holds').value]).toEqual(['90', 'minutes', '5']);
     expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(true);
   });
 
@@ -216,8 +284,11 @@ describe('Settings → Booking rules', () => {
     api.updateBookingSettings.mockResolvedValue({ data: { settings: { opensDays: 7, freeCancelMinutes: 120, handoverMinutes: 60, waitlistMax: 20 }, pt: PT, movedIn: 4 } });
     await open();
     fireEvent.change(screen.getByLabelText('The waitlist time, in'), { target: { value: 'hours' } });
+    // A shorter time typed says, before Save, what saving it does to people waiting.
+    expect(screen.getByText('Saving a shorter time books people from the waitlist into places that are open now.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByText('Saved. 4 people moved in from waitlists.')).toBeTruthy();
+    expect(screen.queryByText(/Saving a shorter time books people/)).toBeNull();
     // Typing again takes the line away: it was about the last save.
     fireEvent.change(screen.getByLabelText('How many people a waitlist holds'), { target: { value: '8' } });
     expect(screen.queryByText(/^Saved\./)).toBeNull();
@@ -266,7 +337,6 @@ describe('Settings → Booking rules: the class fees (18h-i)', () => {
   const open = async (fees) => {
     api.getBookingSettings.mockResolvedValue({ data: { settings: START, pt: PT, fees } });
     render(<BookingSettingsPanel org={ORG} readOnly={false} />);
-    fireEvent.click(await screen.findByRole('button', { name: /Booking rules/ }));
     await screen.findByLabelText('Days before a class that booking opens');
   };
 
@@ -275,12 +345,12 @@ describe('Settings → Booking rules: the class fees (18h-i)', () => {
     await open(FEES);
     expect(screen.getByLabelText('Late cancel fee').value).toBe('5.00');
     expect(screen.getByLabelText('No-show fee').value).toBe('0');
-    expect(screen.getByText(/Members on a class pack never pay it/)).toBeTruthy();
+    expect(screen.getAllByText(/Not charged to members on a class pack\./)).toHaveLength(2);
     // Each is charged once for each late cancel or no-show, never monthly (Kd, 2026-10-17).
     expect(screen.getByText('once, for each late cancel')).toBeTruthy();
     expect(screen.getByText('once, for each no-show')).toBeTruthy();
-    expect(screen.getByText(/Marking them Came takes an unpaid fee off./)).toBeTruthy();
-    expect(screen.getByText(/A one-time charge, never monthly: added once to the member's bill each time they cancel/)).toBeTruthy();
+    expect(screen.getByText(/Marking them as Came removes an unpaid fee\./)).toBeTruthy();
+    expect(screen.getByText(/^Added to the member's bill once for each late cancel, and shown before they confirm\./)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('No-show fee'), { target: { value: '7.50' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -338,7 +408,6 @@ describe("Settings → Booking rules: personal training's own fees (18h-ii)", ()
   const open = async (fees, ptFees = PT_FEES) => {
     api.getBookingSettings.mockResolvedValue({ data: { settings: START, pt: PT, fees, ptFees } });
     render(<BookingSettingsPanel org={ORG} readOnly={false} />);
-    fireEvent.click(await screen.findByRole('button', { name: /Booking rules/ }));
     await screen.findByLabelText('Days before a class that booking opens');
   };
 
@@ -348,8 +417,8 @@ describe("Settings → Booking rules: personal training's own fees (18h-ii)", ()
     expect(screen.getByLabelText('Late cancel fee for personal training').value).toBe('12.00');
     expect(screen.getByLabelText('No-show fee for personal training').value).toBe('0');
     expect(screen.getByLabelText('Late cancel fee').value).toBe('5.00');
-    expect(screen.getByText(/A session your staff give back costs nothing/)).toBeTruthy();
-    expect(screen.getByText(/Members on a personal training pack never pay it: the session stays used on their pack/)).toBeTruthy();
+    expect(screen.getByText(/Not charged when staff return the session/)).toBeTruthy();
+    expect(screen.getAllByText(/members on a personal training pack\./)).toHaveLength(2);
     fireEvent.change(screen.getByLabelText('No-show fee for personal training'), { target: { value: '15' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() =>
@@ -385,7 +454,6 @@ describe('Settings → Booking rules: no new bookings while a payment is overdue
   const open = async (data) => {
     api.getBookingSettings.mockResolvedValue({ data: { settings: START, pt: PT, fees: FEES, ptFees: { lateCancelMinor: 0, noShowMinor: 0 }, ...data } });
     render(<BookingSettingsPanel org={ORG} readOnly={false} />);
-    fireEvent.click(await screen.findByRole('button', { name: /Booking rules/ }));
     await screen.findByLabelText('Days before a class that booking opens');
   };
 
@@ -396,16 +464,16 @@ describe('Settings → Booking rules: no new bookings while a payment is overdue
     expect(screen.getByText('Overdue payments')).toBeTruthy();
     expect(screen.getByText(/A payment is overdue once it is more than 3 days late\./)).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Let them book' }).checked).toBe(true);
-    expect(screen.getByText(/Places already booked stay booked/)).toBeTruthy();
+    expect(screen.getByText(/Existing bookings are kept/)).toBeTruthy();
     const box = screen.getByRole('group', { name: 'Who has an overdue payment today' });
     expect(within(box).getByText('Today 5 people on your list have an overdue payment:')).toBeTruthy();
     expect(within(box).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Ana Lopez', 'Ben Okafor', 'Chloe Martin']);
     expect(within(box).getByText('and 2 more')).toBeTruthy();
     expect(within(box).getByText('They can still book in the app.')).toBeTruthy();
-    fireEvent.click(within(box).getByRole('button', { name: 'See all' }));
+    fireEvent.click(within(box).getByRole('button', { name: 'View all' }));
     expect(within(box).getAllByRole('listitem')).toHaveLength(5);
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Stop new bookings until they pay' }));
+    fireEvent.click(screen.getByRole('radio', { name: /^Stop new bookings until they pay/ }));
     expect(within(box).getByText("Once you save, they can't book classes or personal training in the app until they pay.")).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() =>
@@ -413,7 +481,28 @@ describe('Settings → Booking rules: no new bookings while a payment is overdue
     );
     expect(await screen.findByText('Saved.')).toBeTruthy();
     expect(within(box).getByText("They can't book classes or personal training in the app until they pay.")).toBeTruthy();
-    expect(screen.getByRole('button', { name: /No new bookings while a payment is overdue\./ })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /^Stop new bookings until they pay/ }).checked).toBe(true);
+  });
+
+  it('a list longer than the server sends by name says how many it shows, and where the rest are', async () => {
+    const people = Array.from({ length: 500 }, (_, n) => ({ entryId: bid(1000 + n), name: `Member ${String(n + 1)}` }));
+    api.getBookingSettings.mockResolvedValue({
+      data: { settings: START, pt: PT, fees: FEES, ptFees: { lateCancelMinor: 0, noShowMinor: 0 }, overdue: { rule: 'stop', afterDays: 3, stopped: { count: 10000, people } } },
+    });
+    render(
+      <MemoryRouter>
+        <BookingSettingsPanel org={ORG} orgSlug="iron-house" privileges={['schedule.manage', 'billing.members']} readOnly={false} />
+      </MemoryRouter>,
+    );
+    const box = await screen.findByRole('group', { name: 'Who has an overdue payment today' });
+    expect(within(box).getAllByRole('listitem')).toHaveLength(3);
+    expect(within(box).getByText('and 9,997 more')).toBeTruthy();
+    fireEvent.click(within(box).getByRole('button', { name: 'View all' }));
+    expect(within(box).getAllByRole('listitem')).toHaveLength(500);
+    // Every name sent, in a box that scrolls in itself.
+    expect(within(box).getByTestId('names-list').className).toContain('c-setnames-all');
+    expect(within(box).getByText('Showing the first 500 of 10,000 by name. Everyone with a payment due is on Members, under Payment due.')).toBeTruthy();
+    expect(within(box).getByRole('button', { name: 'Open Payment due' })).toBeTruthy();
   });
 
   it('nobody owes today: it says so', async () => {
@@ -425,7 +514,7 @@ describe('Settings → Booking rules: no new bookings while a payment is overdue
   it('staff who do not record payments read the choice, cannot change it, see no names, and their save leaves it be', async () => {
     api.updateBookingSettings.mockResolvedValue({ data: { settings: { ...START, waitlistMax: 8 }, pt: PT, fees: { ...FEES, canChange: false }, overdue: { rule: 'stop', afterDays: 3, stopped: null } } });
     await open({ fees: { ...FEES, canChange: false }, overdue: { rule: 'stop', afterDays: 3, stopped: null } });
-    expect(screen.getByRole('radio', { name: 'Stop new bookings until they pay' }).checked).toBe(true);
+    expect(screen.getByRole('radio', { name: /^Stop new bookings until they pay/ }).checked).toBe(true);
     expect(screen.getByRole('radio', { name: 'Let them book' }).disabled).toBe(true);
     expect(screen.getByTestId('overdue-who').textContent).toBe("Only staff who record members' payments can change this. Ask the owner.");
     expect(screen.queryByRole('group', { name: 'Who has an overdue payment today' })).toBeNull();

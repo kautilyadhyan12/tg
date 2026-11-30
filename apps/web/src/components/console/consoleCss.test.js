@@ -511,6 +511,12 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     './MessageSettingsPanel.jsx',
     './ReferralPanel.jsx',
     './LeadEmailsPanel.jsx',
+    // V11-d: Booking rules, Check-in devices, Who can check in and Waiver.
+    './BookingSettingsPanel.jsx',
+    './CheckinDevicesPanel.jsx',
+    './CheckinRulesPanel.jsx',
+    './WaiverPanel.jsx',
+    './SettingsNames.jsx',
   ];
   // V3a-ii: a member's page opened from Invite to app dims the box in the middle under it too.
   it("a cover drawn after a box in the middle is over that box, and a panel after it is over the cover", () => {
@@ -618,6 +624,21 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     expect(declarations('.c-set-card .c-switch::before')).toMatchObject({ height: '26px', background: 'var(--raise-line)' });
     expect(declarations('.c-set-card .c-switch-on::before').background).toBe('var(--accent)');
     expect(declarations('.c-set-card .c-chip', '(pointer: coarse), (max-width: 767px)')['min-height']).toBe('44px');
+  });
+
+  // V11-d: a part's heading in a Settings section (Classes, Overdue payments) is orange small capitals, apart from its rules (Kd, 2026-11-29).
+  it('a part heading in Settings is orange small capitals', () => {
+    expect(declarations('.c-setbk-h')).toMatchObject({ color: 'var(--link)', 'text-transform': 'uppercase', 'font-weight': '700' });
+  });
+
+  // V11-d: up to 20 devices and up to 500 names scroll inside their own box, never taller than the window; Save stays at
+  // the window's foot; a disabled choice keeps its words' colours (only its round button is greyed).
+  it('the devices and the names scroll in their own box, Save stays pinned, a disabled choice keeps its words', () => {
+    expect(declarations('.c-setdev-list')).toMatchObject({ 'max-height': 'min(560px, 65vh)', 'overflow-y': 'auto' });
+    expect(declarations('.c-setnames-all')).toMatchObject({ 'max-height': 'min(420px, 60vh)', 'overflow-y': 'auto' });
+    expect(declarations('.c-box-foot')).toMatchObject({ position: 'sticky', bottom: '64px' });
+    expect(declarations('.c-setbk-choice:has(input:disabled)').opacity).toBeUndefined();
+    expect(declarations('.c-setbk-choice input:disabled').opacity).toBe('0.5');
   });
 
   it.each(REDESIGNED)('%s has no 12 or 13 px words', (file) => {

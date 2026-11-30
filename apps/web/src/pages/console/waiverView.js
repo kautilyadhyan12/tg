@@ -3,7 +3,7 @@ import { WAIVER_AGREE_LABEL, WAIVER_MAX_CHARS, cleanWaiverText, waiverSaveAsks }
 // The words of Settings' Waiver box (ROADMAP 3e-i), worked out from what the server sent
 // (`gymWaiverResponseSchema`) and what is typed. Pure.
 
-const people = (n) => (n === 1 ? '1 person' : `${String(n)} people`);
+const people = (n) => (n === 1 ? '1 person' : `${n.toLocaleString('en')} people`);
 
 /** The box's line when it is folded shut. */
 export function waiverSummary(data) {
@@ -13,12 +13,19 @@ export function waiverSummary(data) {
   return `In use · ${signedCount(data)}`;
 }
 
+/** Waiver's line in Settings' side list (V11-d): In use, Turned off or Not set up. */
+export function waiverSideLine(data) {
+  if (data === null) return undefined;
+  if (data.waiver === null) return 'Not set up';
+  return data.inUse ? 'In use' : 'Turned off';
+}
+
 /** "signed by 3 of 12 people in the app, and 2 at the desk". */
 export function signedCount(data) {
-  const atDesk = typeof data.atDesk === 'number' && data.atDesk > 0 ? `${String(data.atDesk)} signed at the desk` : null;
+  const atDesk = typeof data.atDesk === 'number' && data.atDesk > 0 ? `${data.atDesk.toLocaleString('en')} signed at the desk` : null;
   if (data.people === 0) return atDesk === null ? 'nobody is in the app yet' : `${atDesk}, nobody in the app yet`;
-  const inApp = `signed by ${String(data.signed)} of ${people(data.people)} in the app`;
-  return atDesk === null ? inApp : `${inApp}, and ${String(data.atDesk)} at the desk`;
+  const inApp = `signed by ${data.signed.toLocaleString('en')} of ${people(data.people)} in the app`;
+  return atDesk === null ? inApp : `${inApp}, and ${data.atDesk.toLocaleString('en')} at the desk`;
 }
 
 /** What Save would do with the words typed: nothing to save, too long, or go. */
@@ -48,8 +55,8 @@ export function waiverAsksLine(data, draft) {
 export function waiverSavedLine(after) {
   if (after.people === 0) return 'Waiver saved. Members sign it in the app when they join, or at the front desk on your screen.';
   const toSign = after.people - after.signed;
-  if (toSign === 0) return `Waiver saved. ${after.people === 1 ? 'The 1 member in the app has' : `All ${String(after.people)} members in the app have`} already signed it.`;
-  return `Waiver saved. ${toSign === 1 ? '1 member' : `${String(toSign)} members`} in the app ${toSign === 1 ? 'is' : 'are'} now asked to sign it.`;
+  if (toSign === 0) return `Waiver saved. ${after.people === 1 ? 'The 1 member in the app has' : `All ${after.people.toLocaleString('en')} members in the app have`} already signed it.`;
+  return `Waiver saved. ${toSign === 1 ? '1 member' : `${toSign.toLocaleString('en')} members`} in the app ${toSign === 1 ? 'is' : 'are'} now asked to sign it.`;
 }
 
 /** The box that asks before the waiver is stopped: who changes and who does not. */

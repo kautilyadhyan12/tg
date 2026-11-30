@@ -8,8 +8,8 @@ import { movementSchema, type Movement } from "@app/shared";
 import { MATCH_LIMITS, MovementMatcher, checkMovement, type RepResult } from "../src/index.js";
 import { LEAD_IN, proofTable, proofVideos, readMovement, runMovement, withLeadIn } from "../scripts/movementCheck.js";
 import { runOf } from "../scripts/measureCheck.js";
-import { MOVEMENT_VIDEOS, forMovement, isOther } from "../scripts/movementVideos.js";
-import { asWritten, phoneTable, type PhoneRow } from "../scripts/phoneCounts.js";
+import { MOVEMENT_VIDEOS, isOther } from "../scripts/movementVideos.js";
+import { asWritten, phoneRowsFor, type PhoneRow } from "../scripts/phoneCounts.js";
 
 const SIT_UP = readMovement("sit-up");
 const HIP_THRUST = readMovement("hip-thrust");
@@ -150,7 +150,7 @@ describe("a set may end sat up after its last sit-up, held there: that sit-up is
 describe("the phone's own runs of every proof video (test/phone-points), judged under each by what a person would be told", () => {
   const rowsOf = new Map<string, PhoneRow[]>();
   beforeAll(() => {
-    for (const m of [SIT_UP, HIP_THRUST]) rowsOf.set(m.name, phoneTable(m, MOVEMENT_VIDEOS.map((e) => forMovement(e, m.name))));
+    for (const m of [SIT_UP, HIP_THRUST]) rowsOf.set(m.name, phoneRowsFor(m));
   }, 600_000);
 
   it.each([SIT_UP, HIP_THRUST].map((m) => [m.name] as const))("under the %s the phone counts and says what the laptop does on every video, but the cases written on them", (name) => {
