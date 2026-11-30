@@ -3873,3 +3873,38 @@ button.c-ov-money-who {
   .c-set-day-b { padding: 0 6px 12px; }
   .c-set-session { --tp-num: 58px; --tp-ampm: 66px; }
 }
+/* Overview's join code and Join codes (V11-f): the code to hand out large; every code a row with its state
+   tag and its buttons. Up to 100 codes (the server's limit) scroll in their own box, never taller than the
+   window; on a tablet or a phone the first few show until View all. The page after Connect Square says a
+   refusal in a box with the way back as its one button. */
+.c-jcode, .c-jcodes, .c-sqback { display: flex; flex-direction: column; gap: 14px; padding: 20px; min-width: 0; overflow-wrap: anywhere; }
+.c-jcode-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; min-width: 0; }
+.c-jcode-words { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.c-jcode-big, .c-jcodes-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; color: var(--link); overflow-wrap: anywhere; }
+.c-jcode-big { font-size: 32px; line-height: 40px; letter-spacing: 0.3em; }
+.c-jcodes-code { font-size: 18px; line-height: 24px; letter-spacing: 0.2em; }
+.c-jcode-off { color: var(--t2); }
+.c-jcodes-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.c-jcodes-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); max-height: min(560px, 65vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
+.c-jcodes-row { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px 4px 14px 0; }
+.c-jcodes-row + .c-jcodes-row { border-top: 1px solid var(--line); }
+.c-jcodes-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.c-jcodes-edit { display: flex; flex-direction: column; gap: 12px; min-width: 0; scroll-margin: 8px; }
+.c-jcodes-new { padding-top: 14px; border-top: 1px solid var(--line); }
+.c-jcodes-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 640px) {
+  .c-jcodes-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.c-jcodes-step { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.c-jcodes-pm { width: 44px; padding: 0; }
+.c-jcodes-n { width: 96px; text-align: center; }
+@media (min-width: 1024px) {
+  .c-jcodes-more { display: none; }
+}
+@media (max-width: 1023px) {
+  .c-jcodes-later { display: none; }
+}
+@media (pointer: coarse) {
+  .c-jcode .c-btn, .c-jcodes .c-btn, .c-sqback .c-btn { min-height: 44px; }
+  .c-jcodes .c-btn-sm { height: 44px; }
+}

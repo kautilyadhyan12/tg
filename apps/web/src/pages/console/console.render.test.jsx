@@ -218,6 +218,16 @@ const chooseCountry = async (name) => {
   fireEvent.click(await screen.findByText(name));
 };
 
+/** Opens the end date's calendar and picks its last day that can be chosen; answers the day picked. */
+function pickLastOpenDay() {
+  const field = screen.getByLabelText(/Stop working after/i);
+  fireEvent.click(field);
+  const open = within(field.parentElement)
+    .getAllByRole('button')
+    .filter((b) => b.hasAttribute('aria-pressed') && !b.disabled);
+  fireEvent.click(open[open.length - 1]);
+  return screen.getByLabelText(/Stop working after/i).getAttribute('value');
+}
 const drawOverview = () => drawAt('/console/iron-house', <Overview />, '/console/:orgSlug');
 const drawMembers = () => drawAt('/console/iron-house/members?view=app', <Members />, '/console/:orgSlug/members');
 /** Open one person in the app: their row opens their panel, as a lead's does (One Remove). */
@@ -1129,11 +1139,10 @@ describe('The gym', () => {
     });
     drawOverview();
     fireEvent.click(await screen.findByText('Limits'));
-    // A DIFFERENT past date — still past, but chosen. The exemption above is for
-    // an untouched field only; widening it would swallow a real mistake.
-    fireEvent.change(screen.getByLabelText(/Stop working after/i), {
-      target: { value: '2020-02-02' },
-    });
+    // A DIFFERENT date, chosen from the calendar. The exemption above is for an
+    // untouched field only; widening it would swallow a real choice.
+    fireEvent.click(screen.getByText('Clear the end date'));
+    pickLastOpenDay();
     fireEvent.click(screen.getByText('Save'));
     await waitFor(() => {
       expect(orgService.updateCode).toHaveBeenCalled();
@@ -1209,19 +1218,18 @@ describe('The gym', () => {
   it('sends the END of the chosen day, so a code works THROUGH that date', async () => {
     drawOverview();
     fireEvent.click(await screen.findByText('New code'));
-    fireEvent.change(screen.getByLabelText(/Stop working after/i), {
-      target: { value: '2026-12-31' },
-    });
+    const chosen = pickLastOpenDay();
     fireEvent.click(screen.getByText('Make the code'));
     await waitFor(() => {
       expect(orgService.createCode).toHaveBeenCalled();
     });
     const sent = orgService.createCode.mock.calls[0][1].expiresAt;
     const at = new Date(sent);
-    // Local parts, because that is the promise: the owner's own 31st, late in
+    // Local parts, because that is the promise: the owner's own day, late in
     // the evening. A UTC-midnight implementation would kill it a day early.
-    expect(at.getDate()).toBe(31);
-    expect(at.getMonth()).toBe(11);
+    expect(at.getFullYear()).toBe(Number(chosen.slice(0, 4)));
+    expect(at.getMonth() + 1).toBe(Number(chosen.slice(5, 7)));
+    expect(at.getDate()).toBe(Number(chosen.slice(8, 10)));
     expect(at.getHours()).toBe(23);
   });
 
@@ -1253,19 +1261,23 @@ describe('The gym', () => {
     expect(orgService.createCode.mock.calls[0][1].maxUses).toBe(1);
   });
 
-  it('swallows typing in the date box, which is how 19-07 became 19-09', async () => {
+  it('takes no typing in the date box, which is how 19-07 became 19-09 (Kd, 2026-08-21)', async () => {
     drawOverview();
     fireEvent.click(await screen.findByText('New code'));
-    const date = screen.getByLabelText(/Stop working after/i);
-    // A native date input consumes digits SEGMENT BY SEGMENT in the browser's
-    // own order, so typed digits can land in the wrong one and leave a valid
-    // date nobody chose. Every digit is refused; Tab and Escape are not, or the
-    // field becomes a keyboard trap.
-    expect(fireEvent.keyDown(date, { key: '1' })).toBe(false);
-    expect(fireEvent.keyDown(date, { key: '9' })).toBe(false);
-    expect(fireEvent.keyDown(date, { key: 'Backspace' })).toBe(false);
-    expect(fireEvent.keyDown(date, { key: 'Tab' })).toBe(true);
-    expect(fireEvent.keyDown(date, { key: 'Escape' })).toBe(true);
+    // A typed date can land digits in the wrong part and leave a valid date
+    // nobody chose. The end date is a button that opens the console's own
+    // calendar, so every value is one the owner saw before choosing it, and no
+    // day before today can be chosen.
+    const field = screen.getByLabelText(/Stop working after/i);
+    expect(field.tagName).toBe('BUTTON');
+    expect(screen.queryByRole('textbox', { name: /Stop working after/i })).toBeNull();
+    fireEvent.click(field);
+    const days = within(field.parentElement)
+      .getAllByRole('button')
+      .filter((b) => b.hasAttribute('aria-pressed'));
+    const today = new Date().getDate();
+    if (today > 1) expect(days.find((b) => b.textContent === String(today - 1)).disabled).toBe(true);
+    expect(days.find((b) => b.textContent === String(today)).disabled).toBe(false);
   });
 
   it('shows the server’s own words when a change is refused', async () => {

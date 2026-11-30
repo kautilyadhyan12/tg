@@ -2,7 +2,7 @@
 // tests find the computer menu, the phone's bars and More in the page at once. This reads
 // the stylesheet itself, so deleting the rule that shows the menu from 768 px, or hiding
 // the phone's tabs, turns a test red.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import postcss from 'postcss';
@@ -523,6 +523,11 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     './AgreementBookingsPart.jsx',
     './DeletedFormsPanel.jsx',
     '../../pages/console/Account.jsx',
+    // V11-f: the last of the old look: Share the invitation, the page after Connect Square, Overview's join codes.
+    '../../pages/console/ShareInvite.jsx',
+    '../../pages/console/SquareReturn.jsx',
+    './JoinCodeCard.jsx',
+    './JoinCodesPanel.jsx',
   ];
   // V3a-ii: a member's page opened from Invite to app dims the box in the middle under it too.
   it("a cover drawn after a box in the middle is over that box, and a panel after it is over the cover", () => {
@@ -660,8 +665,33 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     expect(declarations('.c-acct-owned')).toMatchObject({ 'max-height': 'min(480px, 60vh)', 'overflow-y': 'auto' });
   });
 
+  // V11-f: up to 100 join codes scroll inside their own box, never taller than the window; on a tablet or a phone
+  // the first 3 show until View all, which a laptop does not need; every button is 44 px on a touch screen.
+  it('the join codes scroll in their own box, the first few on a tablet or a phone until View all', () => {
+    expect(declarations('.c-jcodes-list')).toMatchObject({ 'max-height': 'min(560px, 65vh)', 'overflow-y': 'auto' });
+    expect(declarations('.c-jcodes-more', '(min-width: 1024px)').display).toBe('none');
+    expect(declarations('.c-jcodes-later', '(max-width: 1023px)').display).toBe('none');
+    expect(declarations('.c-jcodes .c-btn', '(pointer: coarse)')['min-height']).toBe('44px');
+    expect(declarations('.c-jcodes .c-btn-sm', '(pointer: coarse)').height).toBe('44px');
+  });
+
   it.each(REDESIGNED)('%s has no 12 or 13 px words', (file) => {
     const text = readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8');
     expect(text.match(/\bc-s1[23]\b|fontSize: '?1[0-3](px)?'?\b/g) ?? []).toEqual([]);
+  });
+
+  // V11-f: no console screen writes the old look's fixed white or orange. Only the shared pieces that keep an
+  // old-look branch for a caller outside the console (the admin page's DatePick) may.
+  it("no console screen writes the old look's fixed white or orange", () => {
+    const dir = (rel) => fileURLToPath(new URL(rel, import.meta.url));
+    const files = [
+      ...readdirSync(dir('./')).map((n) => `./${n}`),
+      ...readdirSync(dir('../../pages/console/')).map((n) => `../../pages/console/${n}`),
+    ].filter((n) => /\.jsx$/.test(n) && !/\.test\./.test(n));
+    const kept = ['./ConsoleStates.jsx', './DatePick.jsx', './TimePick.jsx'];
+    const found = files
+      .filter((n) => !kept.includes(n))
+      .filter((n) => /rgba\(255, ?255, ?255|#FF8A1F|#121110|#0A0908/i.test(readFileSync(dir(n), 'utf8')));
+    expect(found).toEqual([]);
   });
 });
