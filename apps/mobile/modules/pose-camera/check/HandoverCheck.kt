@@ -8,7 +8,9 @@ package expo.modules.posecamera
 // never came holds every later picture back. So that comes first. Then the rule in front of the library's live mode as its
 // code sets it (one picture read, one waiting, a newer picture throwing the waiting one away with no answer), fed by a
 // camera at 24 pictures a second, at the speeds the phone has read at: no picture is copied for nothing, and the model is
-// never left waiting for one.
+// never left waiting for one. How much older the picture read becomes was measured on the phone, never here: a copy of
+// the library this simple said 50 ms or more, and Kd's warm phone, switched between the two ways every 30 s, said 4 ms
+// (spec Part 2 section 12.5, "As measured, the warm phone").
 
 import kotlin.system.exitProcess
 
@@ -26,8 +28,6 @@ private data class Minute(
   val copied: Int,
   val answers: Int,
   val thrown: Int,
-  val meanAge: Double,
-  val oldest: Long,
   val longestHeld: Long,
 )
 
@@ -43,8 +43,6 @@ private fun minute(readMs: Long, handover: Handover?, told: Boolean = true): Min
   var copied = 0
   var answers = 0
   var thrown = 0
-  var ageSum = 0L
-  var oldest = 0L
   var lastHanded = 0L
   var longestHeld = 0L
   var k = 0L
@@ -55,9 +53,6 @@ private fun minute(readMs: Long, handover: Handover?, told: Boolean = true): Min
     // Every answer the library gives before this picture comes, the waiting picture read at once after each.
     while (reading >= 0 && readingEnds <= picture) {
       answers += 1
-      val age = readingEnds - reading
-      ageSum += age
-      if (age > oldest) oldest = age
       if (told) handover?.answered(reading)
       reading = waiting
       waiting = -1L
@@ -76,7 +71,7 @@ private fun minute(readMs: Long, handover: Handover?, told: Boolean = true): Min
       waiting = picture
     }
   }
-  return Minute(copied, answers, thrown, if (answers == 0) 0.0 else ageSum.toDouble() / answers, oldest, longestHeld)
+  return Minute(copied, answers, thrown, longestHeld)
 }
 
 fun main() {
@@ -116,20 +111,18 @@ fun main() {
 
   // In front of the library, at the speeds the phone has read at: 25 a second cool, 17 to 20 warm, 5 to 8 with its chip
   // held down (51b-ii, 53a).
-  println("read ms | before 53f: copied  answers  thrown  age (mean, oldest) | two out: copied  answers  thrown  age | one out: answers")
+  println("read ms | before 53f: copied  answers  thrown | two out: copied  answers  thrown | one out: answers")
   for (readMs in listOf(40L, 50L, 58L, 74L, 95L, 125L, 166L, 200L)) {
     val before = minute(readMs, null)
     val twoOut = minute(readMs, Handover(2, LOST_MS))
     val oneOut = minute(readMs, Handover(1, LOST_MS))
     println(
-      "%7d | %6d %8d %7d  %5.0f %4d ms | %6d %8d %7d  %5.0f %4d ms | %6d".format(
-        readMs, before.copied, before.answers, before.thrown, before.meanAge, before.oldest,
-        twoOut.copied, twoOut.answers, twoOut.thrown, twoOut.meanAge, twoOut.oldest, oneOut.answers,
+      "%7d | %6d %8d %7d | %6d %8d %7d | %6d".format(
+        readMs, before.copied, before.answers, before.thrown, twoOut.copied, twoOut.answers, twoOut.thrown, oneOut.answers,
       ),
     )
     check("reading at $readMs ms, two out: no picture copied for nothing", twoOut.thrown == 0 && twoOut.copied - twoOut.answers <= 2,"${twoOut.copied} copied, ${twoOut.answers} answers, ${twoOut.thrown} thrown")
     check("reading at $readMs ms, two out: as many answers as before", twoOut.answers >= before.answers - 1, "${twoOut.answers} against ${before.answers}")
-    check("reading at $readMs ms, two out: the picture read never older than two readings and a picture", twoOut.oldest <= 2 * readMs + 42L, "oldest ${twoOut.oldest} ms")
     // One out leaves the model waiting for the camera after each answer (53a measured it: 11 answers a second where 20
     // were given). A reading of a whole number of camera pictures (125 ms is three) ties.
     val cool = readMs in 50L..95L
