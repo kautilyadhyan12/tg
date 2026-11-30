@@ -2744,8 +2744,8 @@ fell to 6 to 8 once the phone had capped its chip at 768 MHz, and Kd saw the lin
 one stream only, the model's, at its steadiest speed no faster than 24 (the selfie camera's 20 to 20, where it had taken 8
 to 20), and the phone draws the body on each picture the model read. On the graphics chip, off the charger, the model
 answered 19.2 to 20.2 a second for 8½ minutes with her body in every answer, for 1% of the battery, and Kd saw the lines stay
-on her body through a whole set of 10 (2026-11-27); but read on the graphics chip, every proof video in 53e, 4 are told
-worse than on the main chip, so the app reads on the main chip ("As tried, the graphics chip", below). A set is a minute or two and the camera rests
+on her body through a whole set of 10 (2026-11-27); but when every proof video was read on the graphics chip in 53e, 4
+were told worse than on the main chip, so the app reads on the main chip ("As tried, the graphics chip", below). A set is a minute or two and the camera rests
 between sets (§11.8), so the long runs are the hardest case, never the usual one. On this development copy the script runs
 in its slower checking mode; a store build's would be faster.
 
@@ -2987,7 +2987,7 @@ proper lunge set 0 of 3 and a kettlebell swing counted a squat; at 0.15 each cou
 
 **As tried, the graphics chip (53e, 2026-11-30; `rulings/2026-11-30-53e.md`).** Kd's phone read the laptop's own pictures of
 every proof video (113 files) on its graphics chip, the full model asked for one person (the phone test's `--chips gpu`, 13
-batches in 82 minutes on the charger), and each was judged under the squat, the squat jump, the lunge, the sit-up and the hip
+batches in 83 minutes on the charger), and each was judged under the squat, the squat jump, the lunge, the sit-up and the hip
 thrust by what a person would be told, as the main chip's runs are (`phone-counts`). Its points sit a median 0.97 cm from the
 laptop's (95th 5.61) where the main chip's sit 0.73 (5.38), and reps near a rule's line tip over both ways. Told worse than
 on the main chip: the floor man's second set (`floor_phone_test 13.9-21.1 s`) counts 1 of 3 (the main chip 2), the Smith
@@ -2998,8 +2998,8 @@ counts a thrust the laptop does not see), and Kd's first squat jack 2 under the 
 eye 0). His chair sit-and-stand (`usual_v08`) counts 0 where the laptop counts 1 (the main chip 1, after "Go lower to
 count."); the lunge is the same on every video. So the camera stays on the main chip's 4 cores, by the gate Kd said "go" to;
 the L-sit's clock and the squat's form marks were not judged on it, the counts having decided. The readings, the two-chip
-judge and its test are kept outside git in the folder's `measured/53e-graphics-chip`, to judge the graphics chip again with
-no phone. The engine hunt's B3 (hold a picture back while the model is busy) stays to be measured on the main chip.
+judge and its test are kept outside git, on Kd's laptop only (exercise folder 1's `measured/53e-graphics-chip`), to judge
+the graphics chip again with no phone. The engine hunt's B3 (hold a picture back while the model is busy) stays to be measured on the main chip.
 
 An exercise that does not pass is published as "count by hand", never with a wrong camera
 count. Kd tries one exercise of each kind of movement on the phone, about a dozen, never

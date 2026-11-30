@@ -24,7 +24,7 @@ import type { RepResult } from "../src/index.js";
 import { KEPT_MODEL } from "./keptVideos.js";
 import { readKept, type KeptFile, type Video } from "./bodyCheck.js";
 import { LEAD_IN, runMovement, type Run } from "./movementCheck.js";
-import { MOVEMENT_VIDEOS, framesOf, labelOf, type MovementVideo } from "./movementVideos.js";
+import { MOVEMENT_VIDEOS, forMovement, framesOf, labelOf, type MovementVideo } from "./movementVideos.js";
 import { PHONE_GAPS, phoneLabel } from "./replays.js";
 import { saidOf } from "./coachCheck.js";
 
@@ -158,6 +158,11 @@ export function phoneTable(movement: Movement, entries: readonly MovementVideo[]
     return { ...row, label: labelOf(entry, row.label) };
   });
 }
+
+/** Every proof video judged under one movement, each with its own notes for that movement (`forMovement`): the table
+ *  `phone-counts` prints and the movement tests read. */
+export const phoneRowsFor = (movement: Movement, run: string = CHOSEN_RUN): PhoneRow[] =>
+  phoneTable(movement, MOVEMENT_VIDEOS.map((e) => forMovement(e, movement.name)), run);
 
 /** A known open case that differs exactly as its note says, no more and no less. */
 export const asWritten = (r: PhoneRow): boolean =>
