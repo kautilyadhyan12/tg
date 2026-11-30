@@ -4,7 +4,7 @@
 // had it not), or a co-owner or member stopped from deleting their own account.
 // That the server refuses an owner is proven in apps/api/test/users.ownerDeletes.routes.test.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 
 const auth = { user: { id: 'u1', displayName: 'Odette Owner', email: 'odette@gmail.com' }, logout: vi.fn() };
@@ -83,6 +83,20 @@ describe('Your account → Delete account (the worst thing: an owner deleted, or
     expect((await screen.findByTestId('where')).textContent).toBe('/console/iron-house/members?view=staff&handOver=1');
     expect(auths.requestDeleteCode).not.toHaveBeenCalled();
     expect(auths.deleteAccount).not.toHaveBeenCalled();
+  });
+
+  it('an owner of two businesses reads each one with its own button under it, each to its own Staff tab', async () => {
+    const SECOND = gym('Core Pilates', { staffRole: 'owner', handOver: { url: ACCOUNT, askedName: null } });
+    draw([OWNED, SECOND]);
+    await openDelete();
+    const rows = within(await screen.findByRole('list', { name: 'Businesses you own' })).getAllByRole('listitem');
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]).getByText(OWNS_LINE)).toBeTruthy();
+    expect(within(rows[0]).getByRole('link', { name: 'Choose a new owner for Iron House' }).getAttribute('href')).toBe('/console/iron-house/members?view=staff&handOver=1');
+    expect(within(rows[1]).getByText('You own Core Pilates. Before you delete your account, make someone else its owner.')).toBeTruthy();
+    expect(within(rows[1]).getByRole('link', { name: 'Choose a new owner for Core Pilates' }).getAttribute('href')).toBe('/console/core-pilates/members?view=staff&handOver=1');
+    expect(screen.queryByRole('button', { name: 'Email me a code' })).toBeNull();
+    expect(auths.requestDeleteCode).not.toHaveBeenCalled();
   });
 
   it('an owner who has asked someone is told who, and that they can delete once that person accepts', async () => {

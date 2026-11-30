@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useSettingsUnsaved } from './settingsSectionState';
-import PlaceLink from './PlaceLink';
 import { Loader2 } from 'lucide-react';
+import { useInSettings, useSettingsUnsaved } from './settingsSectionState';
+import PlaceLink from './PlaceLink';
 import { orgService, errorText } from '../../api/orgsApi';
 import {
   UNSIGNED_BOOKING_CHOICES,
@@ -11,15 +11,11 @@ import {
   unsignedPeopleWords,
 } from '../../pages/console/agreementView';
 
-// BEFORE THEY BOOK (ROADMAP 18u-iv), the last part of Membership agreements: Let them book, or
-// Stop new bookings until they sign, with its own Save, and who has one to sign today (for staff
-// who see Members), See all opening Members already showing them. `version`: changes whenever the
-// agreements do, so who has one to sign is read again.
-
-const labelStyle = { color: 'rgba(255,255,255,0.85)' };
-const softStyle = { color: 'rgba(255,255,255,0.55)' };
-const hintStyle = { color: 'rgba(255,255,255,0.45)' };
-const boxStyle = { background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.12)' };
+// BEFORE THEY BOOK (ROADMAP 18u-iv; the third look, V11-e), the last part of Membership
+// agreements: Let them book, or Stop new bookings until they sign, with its own Save, and who has
+// one to sign today (for staff who see Members). The server sends the first few names; View all
+// opens Members already showing every one. `version`: changes whenever the agreements do, so who
+// has one to sign is read again.
 
 export default function AgreementBookingsPart({ gymId, readOnly, membersTo, version }) {
   const [data, setData] = useState(null);
@@ -55,12 +51,17 @@ export default function AgreementBookingsPart({ gymId, readOnly, membersTo, vers
 
   // Inside Settings, a choice here not saved marks Membership agreements Not saved (V11-a).
   useSettingsUnsaved('bookings', data !== null && draft !== null && draft !== data.rule);
+  // Inside Settings a link off the page asks Leave this page? in the middle; anywhere else, in place.
+  const guard = !useInSettings();
 
   if (loadError !== null) {
     return (
-      <p className="text-sm m-0" style={softStyle} role="alert">
-        {loadError}
-      </p>
+      <div className="c-setbk-part">
+        <h3 className="c-setbk-h">Before they book</h3>
+        <p className="c-err" role="alert">
+          {loadError}
+        </p>
+      </div>
     );
   }
   if (data === null || draft === null) return null;
@@ -88,16 +89,12 @@ export default function AgreementBookingsPart({ gymId, readOnly, membersTo, vers
   };
 
   return (
-    <form onSubmit={(event) => void save(event)} id="agreement-bookings" className="flex flex-col gap-3" style={{ scrollMarginTop: 16 }}>
-      <fieldset className="flex flex-col gap-1 m-0 p-0 border-0 min-w-0">
-        <legend className="text-base font-bold p-0 mb-1" style={{ color: '#fff' }}>
-          Before they book
-        </legend>
-        <p className="text-sm m-0 mb-1" style={softStyle}>
-          {UNSIGNED_BOOKING_INTRO}
-        </p>
+    <form onSubmit={(event) => void save(event)} id="agreement-bookings" className="c-setbk-part c-setbk-anchor" aria-label="Before they book">
+      <fieldset className="c-setbk-pick">
+        <legend className="c-setbk-h">Before they book</legend>
+        <p className="c-s14 c-t2">{UNSIGNED_BOOKING_INTRO}</p>
         {UNSIGNED_BOOKING_CHOICES.map((choice) => (
-          <label key={choice.value} className="flex items-center gap-3 py-2 min-h-11 cursor-pointer text-sm" style={labelStyle}>
+          <label key={choice.value} className={draft === choice.value ? 'c-choice c-choice-on c-setbk-choice' : 'c-choice c-setbk-choice'}>
             <input
               type="radio"
               name="agreement-bookings"
@@ -109,67 +106,52 @@ export default function AgreementBookingsPart({ gymId, readOnly, membersTo, vers
                 setSaveError(null);
               }}
               disabled={readOnly || saving}
-              className="w-4 h-4 flex-shrink-0"
-              style={{ accentColor: '#FF8A1F' }}
             />
-            <span>{choice.label}</span>
+            <span className="c-s15 c-t1">{choice.label}</span>
           </label>
         ))}
-        <span className="text-xs" style={hintStyle}>
-          {UNSIGNED_BOOKING_HINT}
-        </span>
+        <p className="c-s14 c-t2">{UNSIGNED_BOOKING_HINT}</p>
       </fieldset>
       {words !== null ? (
-        <div role="group" aria-label="Who has a membership agreement to sign today" className="rounded-xl px-4 py-3 flex flex-col gap-2" style={boxStyle}>
-          <p className="text-sm font-semibold m-0" style={{ color: '#fff' }}>
-            {words.title}
-          </p>
+        <div role="group" aria-label="Who has a membership agreement to sign today" className="c-setnames">
+          <p className="c-s15 c-w6 c-t1">{words.title}</p>
           {names.shown.length > 0 ? (
-            <ul className="m-0 p-0 list-none flex flex-col gap-1">
+            <ul className="c-setnames-list">
               {names.shown.map((person) => (
-                <li key={person.entryId} className="text-sm" style={labelStyle}>
+                <li key={person.entryId} className="c-s14 c-t1">
                   {person.name}
                 </li>
               ))}
             </ul>
           ) : null}
           {names.shown.length > 0 ? (
-            <p className="text-sm m-0 flex flex-wrap items-center gap-2" style={softStyle}>
-              {names.more > 0 ? <span>{`and ${String(names.more)} more`}</span> : null}
-              <PlaceLink to={`${membersTo}?show=agreement-not-signed`} guard={changed} className="c-lk c-w6">
-                See all
+            <p className="c-setnames-more">
+              {names.more > 0 ? <span className="c-s14 c-t2">{`and ${names.more.toLocaleString('en')} more`}</span> : null}
+              <PlaceLink to={`${membersTo}?show=agreement-not-signed`} guard={guard && changed}>
+                View all
               </PlaceLink>
             </p>
           ) : null}
-          {words.rest !== null ? (
-            <p className="text-sm m-0" style={softStyle}>
-              {words.rest}
-            </p>
-          ) : null}
+          {words.rest !== null ? <p className="c-s14 c-t1">{words.rest}</p> : null}
         </div>
       ) : null}
-      {saveError !== null ? (
-        <p className="text-sm m-0" style={{ color: '#ef4444' }} role="alert">
-          {saveError}
-        </p>
-      ) : null}
-      <div className="flex items-center gap-3">
-        <button
-          type="submit"
-          disabled={!canSave}
-          className="rounded-xl px-5 py-3 text-sm font-semibold flex items-center gap-2 disabled:opacity-40"
-          style={{
-            background: canSave ? 'linear-gradient(135deg,#FF8A1F,#FFB347)' : 'rgba(255,255,255,0.08)',
-            color: canSave ? '#0A0908' : 'rgba(255,255,255,0.35)',
-          }}
-        >
-          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+      {/* Its own Save, at the foot of the window while this part is on it. */}
+      <div className="c-box-foot c-set-foot" data-testid="agreement-bookings-save">
+        {saveError !== null ? (
+          <p className="c-err c-set-foot-line" role="alert">
+            {saveError}
+          </p>
+        ) : null}
+        <button type="submit" disabled={!canSave} className="c-btn c-btn-p">
+          {saving ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
           {saving ? 'Saving…' : 'Save'}
         </button>
         {saved && !changed ? (
-          <span role="status" className="text-sm" style={softStyle}>
+          <span role="status" className="c-s14 c-t2">
             Saved.
           </span>
+        ) : changed ? (
+          <span className="c-s14 c-t2">You have changes that aren&apos;t saved.</span>
         ) : null}
       </div>
     </form>
