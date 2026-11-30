@@ -195,3 +195,11 @@ describe("a person's page", () => {
     expect(deskSignedLine('Ben Stone')).toBe("Signed. Ben Stone's waiver is kept with their record.");
   });
 });
+
+// V11-d's walk at the biggest list: a count in the thousands reads with its commas, as Members writes it.
+describe('a big list', () => {
+  it('writes each count with its commas', () => {
+    expect(signedCount({ people: 10000, signed: 9876, atDesk: 1234 })).toBe('signed by 9,876 of 10,000 people in the app, and 1,234 at the desk');
+    expect(signedCount({ people: 0, signed: 0, atDesk: 1234 })).toBe('1,234 signed at the desk, nobody in the app yet');
+  });
+});

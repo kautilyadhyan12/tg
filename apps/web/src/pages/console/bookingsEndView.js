@@ -269,6 +269,13 @@ export function bookingSettingsSummary(settings, pt, fees = null, ptFees = null,
 
 const freeUntil = (minutes) => (minutes === 0 ? 'until it starts' : `until ${span(minutes)} before it starts`);
 
+/** Booking rules' line in Settings' side list (V11-d): when classes open. Undefined before
+ *  the rules are read, so the side list keeps its own. */
+export function bookingRulesSideLine(settings) {
+  if (settings === null || settings === undefined || !Number.isInteger(settings.opensDays)) return undefined;
+  return `Classes open ${String(settings.opensDays)} ${settings.opensDays === 1 ? 'day' : 'days'} before`;
+}
+
 /** The rules in one sentence, on the page they apply to: the classes' on Classes, personal
  *  training's own two on Personal training. `fees`: that page's own fees, said after (18h-i,
  *  18h-ii). */
@@ -332,6 +339,12 @@ export function overdueNames(stopped, all) {
     /** How many were not sent by name (a very long list). */
     notSent: count - list.length,
   };
+}
+
+/** Said under the names when the server sent only the first of a very long list (V11-d), and
+ *  where the rest are. */
+export function overduePartLine(sent, total) {
+  return `Showing the first ${sent.toLocaleString('en')} of ${total.toLocaleString('en')} by name. Everyone with a payment due is on Members, under Payment due.`;
 }
 
 /** The line on a person's page, beside their overdue bill, while the gym stops their new

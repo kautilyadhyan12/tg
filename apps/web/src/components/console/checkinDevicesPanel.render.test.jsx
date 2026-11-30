@@ -1,6 +1,6 @@
 // Settings → Check-in devices, as the owner sees it (spec Part 3 §12.3; ROADMAP 16b-i).
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { CHECKIN_DEVICES_MAX, CHECKIN_WORDS } from '@app/shared';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
@@ -38,7 +38,6 @@ const device = (over) => ({
 function open(devices, { readOnly = false } = {}) {
   orgService.getCheckinDevices.mockResolvedValue({ data: { devices } });
   render(<CheckinDevicesPanel org={ORG} readOnly={readOnly} />);
-  fireEvent.click(screen.getByRole('button', { name: /check-in devices/i }));
 }
 
 afterEach(() => {
@@ -47,7 +46,42 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('the closed box says what is there', () => {
+// THE WORST THING (V11-d's plan): a device reads On while it checks nobody in, or Off while it
+// still checks people in, or Switch off stops a device other than the one pressed.
+describe('each device says what it is doing', () => {
+  it('each tag reads the state the server holds, and Switch off sends only the device pressed', async () => {
+    const front = device({ name: 'Front desk', state: 'on', lastSeenAt: '2026-10-01T09:30:00.000Z' });
+    const studio = device({ name: 'Studio', state: 'waiting', linkExpiresAt: '2099-01-01T10:00:00.000Z' });
+    const office = device({ name: 'Back office', state: 'off' });
+    orgService.switchOffCheckinDevice.mockResolvedValue({ data: { device: { ...studio, state: 'off' } } });
+    open([front, studio, office]);
+    const row = (name) => within(screen.getByText(name).closest('li'));
+    await screen.findByText('Back office');
+    expect(row('Front desk').getByText('On').className).toContain('c-tag-good');
+    expect(row('Front desk').getByText(/^Checking people in\./)).toBeTruthy();
+    expect(row('Studio').getByText('Waiting').className).toContain('c-tag-plain');
+    expect(row('Back office').getByText('Off').className).toContain('c-tag-plain');
+    expect(row('Back office').getByText('Not checking anybody in. Make a new link to use it again.')).toBeTruthy();
+    expect(row('Back office').queryByRole('button', { name: 'Switch off' })).toBeNull();
+    expect(screen.getByText('3 devices · 1 on')).toBeTruthy();
+
+    fireEvent.click(row('Studio').getByRole('button', { name: 'Switch off' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: /^Switch off Studio\?/ })).getByRole('button', { name: 'Switch off' }));
+    await waitFor(() => expect(orgService.switchOffCheckinDevice).toHaveBeenCalledTimes(1));
+    expect(orgService.switchOffCheckinDevice).toHaveBeenCalledWith(ORG.id, studio.id);
+    expect(await row('Studio').findByText('Off')).toBeTruthy();
+    expect(row('Front desk').getByText('On')).toBeTruthy();
+  });
+
+  it('the biggest number of devices scrolls inside its own box, with Add a device under it', async () => {
+    open(Array.from({ length: CHECKIN_DEVICES_MAX }, (_, i) => device({ name: `Desk ${String(i + 1)}` })));
+    const list = await screen.findByRole('list', { name: 'Your check-in devices' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(CHECKIN_DEVICES_MAX);
+    expect(list.className).toContain('c-setdev-list');
+  });
+});
+
+describe('the line under the title says what is there', () => {
   it('none yet', async () => {
     orgService.getCheckinDevices.mockResolvedValue({ data: { devices: [] } });
     render(<CheckinDevicesPanel org={ORG} readOnly={false} />);
@@ -60,7 +94,7 @@ describe('the closed box says what is there', () => {
     expect(await screen.findByText('2 devices · 1 on')).toBeTruthy();
   });
 
-  it('a failed read opens the box and says so, and Try again reads again', async () => {
+  it('a failed read says so, and Try again reads again', async () => {
     orgService.getCheckinDevices.mockRejectedValueOnce({ response: { status: 500, data: {} } }).mockResolvedValueOnce({ data: { devices: [] } });
     render(<CheckinDevicesPanel org={ORG} readOnly={false} />);
     expect(await screen.findByText("We couldn't load your check-in devices.")).toBeTruthy();
@@ -136,16 +170,23 @@ describe('a device in use', () => {
     expect(screen.getByText('Switch off Front desk? It stops checking people in at once. You can turn it back on with a new link.')).toBeTruthy();
     expect(orgService.switchOffCheckinDevice).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Switch off' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: /^Switch off Front desk\?/ })).getByRole('button', { name: 'Switch off' }));
     await waitFor(() => expect(orgService.switchOffCheckinDevice).toHaveBeenCalledWith(ORG.id, on.id));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await screen.findByText('Off')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Turn on with a new link' })).toBeTruthy();
   });
 
-  it('Keep it leaves it on', async () => {
+  it('Cancel leaves it on, and so do Escape and a press outside the question', async () => {
     open([device({})]);
     fireEvent.click(await screen.findByRole('button', { name: 'Switch off' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Keep it' }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Switch off' }));
+    fireEvent.click(screen.getByTestId('box-outside'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Switch off' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     expect(orgService.switchOffCheckinDevice).not.toHaveBeenCalled();
     expect(screen.getByText('On')).toBeTruthy();
   });
@@ -160,6 +201,17 @@ describe('a device in use', () => {
     expect(screen.getByText('Make a new link for Front desk? It stops checking people in until the new link is opened on it.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Make a new link' }));
     expect(await screen.findByText('Open this link on Front desk')).toBeTruthy();
+  });
+
+  it('a refused switch off keeps the question open and says why inside it', async () => {
+    const on = device({ name: 'Front desk' });
+    orgService.switchOffCheckinDevice.mockRejectedValue({ response: { status: 500, data: {} } });
+    open([on]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Switch off' }));
+    const ask = screen.getByRole('dialog', { name: /^Switch off Front desk\?/ });
+    fireEvent.click(within(ask).getByRole('button', { name: 'Switch off' }));
+    expect(await within(ask).findByText("We couldn't switch that device off. Please try again.")).toBeTruthy();
+    expect(screen.getByText('On')).toBeTruthy();
   });
 
   it('a device whose key tags are paused says so, and that passes still work', async () => {

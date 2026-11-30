@@ -3769,6 +3769,39 @@ button.c-ov-money-who {
 .c-setref-off { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
 .c-setref-country { padding-bottom: 16px; }
 .c-setfu-lk { display: inline-flex; align-items: center; align-self: flex-start; min-height: 44px; overflow-wrap: anywhere; }
+/* Booking rules, Check-in devices, Who can check in and Waiver (V11-d; boards `SettingsBooking`,
+   `SettingsBookingOverdue`, `SettingsDevices`, `SettingsWho`, `SettingsWaiver`, `PhoneSettingsDesk`):
+   each part or question has a line above it; a rule's boxes read as a sentence that wraps; a
+   choice is a box, the picked one lit; who a rule stops is a grey box whose View all scrolls in
+   itself; up to 20 devices scroll in their own box, never taller than the window. */
+.c-setbk-part { display: flex; flex-direction: column; gap: 14px; min-width: 0; margin: 0; padding: 18px 0; border: 0; border-top: 1px solid var(--line); }
+.c-setbk-anchor { min-width: 0; scroll-margin-top: 16px; }
+.c-setbk-row { display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.c-setbk-boxes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; }
+.c-setbk-num { width: 84px; flex: none; }
+.c-setbk-unit { width: auto; min-width: 120px; flex: none; }
+.c-setbk-money { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.c-setbk-amount { width: 120px; }
+.c-setbk-pick { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.c-setbk-choice { align-items: flex-start; min-height: 48px; }
+.c-setbk-choice input { accent-color: var(--accent); }
+.c-setbk-choice:has(input:disabled) { cursor: default; opacity: 0.6; }
+.c-setnames { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px; border-radius: 14px; background: var(--raise); overflow-wrap: anywhere; }
+.c-setnames-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.c-setnames-all { max-height: min(420px, 60vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
+.c-setnames-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; margin: 0; }
+.c-setnames-part { flex: 1 1 220px; min-width: min(100%, 200px); }
+.c-setdev-link { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; border-radius: 14px; background: var(--soft); box-shadow: inset 0 0 0 1px var(--soft-line); overflow-wrap: anywhere; }
+.c-setdev-copy { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.c-setdev-url { flex: 1 1 220px; width: auto; min-width: 0; }
+.c-setdev-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); max-height: min(560px, 65vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }
+.c-setdev { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px 0; }
+.c-setdev + .c-setdev { border-top: 1px solid var(--line); }
+.c-setdev-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.c-setdev-name { min-width: 0; overflow-wrap: anywhere; }
+.c-setdev-add { padding-top: 4px; }
+.c-setwv-off { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 16px 0; border-top: 1px solid var(--line); }
+.c-setwv-text { min-height: 220px; max-height: 60vh; resize: vertical; font-size: 15px; line-height: 22px; }
 @media (pointer: coarse), (max-width: 767px) {
   .c-set-card .c-chip { min-height: 44px; }
 }

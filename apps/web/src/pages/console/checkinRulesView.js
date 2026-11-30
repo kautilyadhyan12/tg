@@ -45,6 +45,18 @@ export function rulesSummary(rules) {
   return sent.length === 0 ? who : `${who} · ${sent.join(' and ')} sent to staff`;
 }
 
+/** Who can check in's line in Settings' side list (V11-d): who the desk checks in. */
+export function rulesSideLine(rules) {
+  if (rules === null || typeof rules !== 'object') return undefined;
+  return rules.who === 'current_membership' ? 'Only people with a current membership' : 'Everyone on your list';
+}
+
+/** Said under the names when the server sent only the first of a very long list (V11-d), and
+ *  where the others are said. */
+export function previewPartLine(sent, total) {
+  return `Showing the first ${sent.toLocaleString('en')} of ${total.toLocaleString('en')} by name. When any of the others comes in, Attendance says why the desk sent them to staff.`;
+}
+
 export function rulesChanged(draft, saved) {
   return draft !== null && saved !== null && (draft.who !== saved.who || draft.overdue !== saved.overdue || draft.waiver !== saved.waiver);
 }
@@ -61,7 +73,7 @@ export function stoppedLine(person) {
   return why === '' ? '' : `Your front desk sends them to staff: ${why}. You can still check them in here.`;
 }
 
-const people = (n) => `${String(n)} ${n === 1 ? 'person' : 'people'}`;
+const people = (n) => `${n.toLocaleString('en')} ${n === 1 ? 'person' : 'people'}`;
 
 /** How many names the box shows before "See all". */
 export const PREVIEW_NAMES_SHOWN = 3;
@@ -87,11 +99,11 @@ export function previewWords(preview, changed) {
   }
   const others = listed - stopped;
   return {
-    title: `Today ${String(stopped)} of the ${people(listed)} on your list ${would} sent to staff:`,
+    title: `Today ${stopped.toLocaleString('en')} of the ${people(listed)} on your list ${would} sent to staff:`,
     rest:
       others === 0
         ? `Nobody on your list ${changed ? 'would be' : 'is'} checked in at the front desk.`
-        : `The other ${String(others)} ${changed ? 'would be' : others === 1 ? 'is' : 'are'} checked in as now.`,
+        : `The other ${others.toLocaleString('en')} ${changed ? 'would be' : others === 1 ? 'is' : 'are'} checked in as now.`,
   };
 }
 
@@ -100,7 +112,7 @@ export function previewWords(preview, changed) {
 export function notListedLine(preview, changed) {
   const n = typeof preview?.notListed === 'number' ? preview.notListed : 0;
   if (n <= 0) return null;
-  const who = n === 1 ? '1 person in the app who is not on your Members list' : `${String(n)} people in the app who are not on your Members list`;
+  const who = n === 1 ? '1 person in the app who is not on your Members list' : `${n.toLocaleString('en')} people in the app who are not on your Members list`;
   return `${who} ${changed ? 'would also be' : n === 1 ? 'is also' : 'are also'} sent to staff.`;
 }
 
