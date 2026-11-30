@@ -57,6 +57,54 @@ const BUILD_458835 = [
   "me.everything.badger.permission.BADGE_COUNT_WRITE",
 ];
 
+// Build 480294's own manifest (the store version of 2026-11-30, from fe78930), read the same way: 43 permissions, in its
+// order. Its store check refused it for MODIFY_AUDIO_SETTINGS, the sound player's, until that was answered.
+const BUILD_480294 = [
+  "android.permission.ACCESS_COARSE_LOCATION",
+  "android.permission.ACCESS_FINE_LOCATION",
+  "android.permission.CAMERA",
+  "android.permission.FOREGROUND_SERVICE",
+  "android.permission.FOREGROUND_SERVICE_LOCATION",
+  "android.permission.INTERNET",
+  "android.permission.VIBRATE",
+  "android.permission.WRITE_EXTERNAL_STORAGE",
+  "android.permission.ACCESS_NETWORK_STATE",
+  "android.permission.ACCESS_WIFI_STATE",
+  "android.permission.MODIFY_AUDIO_SETTINGS",
+  "android.permission.DETECT_SCREEN_CAPTURE",
+  "android.permission.USE_BIOMETRIC",
+  "android.permission.USE_FINGERPRINT",
+  "android.permission.BLUETOOTH_SCAN",
+  "android.permission.BLUETOOTH_CONNECT",
+  "android.permission.BLUETOOTH",
+  "android.permission.BLUETOOTH_ADMIN",
+  "android.permission.ACTIVITY_RECOGNITION",
+  "android.permission.FOREGROUND_SERVICE_HEALTH",
+  "android.permission.HIGH_SAMPLING_RATE_SENSORS",
+  "android.permission.WAKE_LOCK",
+  "android.permission.RECEIVE_BOOT_COMPLETED",
+  "android.permission.POST_NOTIFICATIONS",
+  "com.google.android.c2dm.permission.RECEIVE",
+  "com.kwazo.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+  "com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE",
+  "com.sec.android.provider.badge.permission.READ",
+  "com.sec.android.provider.badge.permission.WRITE",
+  "com.htc.launcher.permission.READ_SETTINGS",
+  "com.htc.launcher.permission.UPDATE_SHORTCUT",
+  "com.sonyericsson.home.permission.BROADCAST_BADGE",
+  "com.sonymobile.home.permission.PROVIDER_INSERT_BADGE",
+  "com.anddoes.launcher.permission.UPDATE_COUNT",
+  "com.majeur.launcher.permission.UPDATE_BADGE",
+  "com.huawei.android.launcher.permission.CHANGE_BADGE",
+  "com.huawei.android.launcher.permission.READ_SETTINGS",
+  "com.huawei.android.launcher.permission.WRITE_SETTINGS",
+  "android.permission.READ_APP_BADGE",
+  "com.oppo.launcher.permission.READ_SETTINGS",
+  "com.oppo.launcher.permission.WRITE_SETTINGS",
+  "me.everything.badger.permission.BADGE_COUNT_READ",
+  "me.everything.badger.permission.BADGE_COUNT_WRITE",
+];
+
 /** The headings of the privacy policy's "Personal Information We Collect", as the published page shows them. */
 function policyParts(): string[] {
   const section = privacyPolicy().sections.find((s) => s.id === "what-we-collect");
@@ -72,6 +120,11 @@ describe("Google's page never tells people something false about their data", ()
   it("every permission the store's app asks for is answered, and today's answers have no fault", () => {
     expect(BUILD_458835).toHaveLength(39);
     expect(dataSafetyFaults(today())).toEqual([]);
+  });
+
+  it("build 480294's permissions, the sound player's among them, are all answered", () => {
+    expect(BUILD_480294).toHaveLength(43);
+    expect(dataSafetyFaults({ ...today(), permissions: BUILD_480294 })).toEqual([]);
   });
 
   // From Android's own permission list, none of them in the app today: each one a door to data the answers never declared.
