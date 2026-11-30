@@ -139,15 +139,15 @@ export function codeSummary(code, formatDate) {
   } else if (joined === 0) {
     parts.push('Nobody is using this code yet');
   } else {
-    parts.push(`${String(joined)} ${joined === 1 ? 'person is' : 'people are'} in through it`);
+    parts.push(`${joined.toLocaleString('en-US')} ${joined === 1 ? 'person is' : 'people are'} in through it`);
   }
 
   if (typeof code.maxUses === 'number' && Number.isFinite(code.maxUses)) {
     const left = joined === null ? null : Math.max(0, code.maxUses - joined);
     parts.push(
       left === null
-        ? `Limit ${String(code.maxUses)}`
-        : `${String(left)} of ${String(code.maxUses)} left`,
+        ? `Limit ${code.maxUses.toLocaleString('en-US')}`
+        : `${left.toLocaleString('en-US')} of ${code.maxUses.toLocaleString('en-US')} left`,
     );
   }
 
