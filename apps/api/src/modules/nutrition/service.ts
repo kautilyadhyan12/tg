@@ -229,11 +229,6 @@ export async function scannerPause(deps: Pick<NutritionDeps, "redis">, userId: s
   return (await deps.redis.get(scannerRefusedKey(userId))) === null ? "outage" : "refused";
 }
 
-/** Whether this person's scans are paused, for whatever reason. */
-export async function scannerPaused(deps: Pick<NutritionDeps, "redis">, userId: string): Promise<boolean> {
-  return (await scannerPause(deps, userId)) !== null;
-}
-
 /** A scan the scanner answered starts the count of failures again: only failures in a row pause.
  *  A count that cannot be cleared is left to run out by itself. */
 async function scannerAnswered(deps: Pick<NutritionDeps, "redis">, userId: string): Promise<void> {
