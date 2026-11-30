@@ -3,7 +3,7 @@
 // The worst thing this box could do: show a deleted person's signed forms to somebody who is not
 // the gym's own owner. So for anybody else it reads who can see them and asks the server nothing.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -12,6 +12,7 @@ vi.mock('../../api/orgsApi', async (importOriginal) => {
 
 const { orgService } = await import('../../api/orgsApi');
 const DeletedFormsPanel = (await import('./DeletedFormsPanel')).default;
+const { SettingsSectionContext } = await import('./settingsSectionState');
 
 const ORG = { id: '11111111-1111-4111-8111-111111111111', name: 'Iron House', orgType: 'gym', timezone: 'America/Chicago' };
 const SIGNED = '2026-03-02T17:00:00.000Z';
@@ -41,7 +42,7 @@ afterEach(() => {
 describe('anybody but the gym’s own owner', () => {
   it('reads who can see them, and the server is never asked', async () => {
     open(false);
-    expect(screen.getByText('Owner only')).toBeTruthy();
+    expect(screen.queryByText('Owner only')).toBeNull();
     expect(screen.getByText('Only the owner of Iron House can see the signed forms of deleted members.')).toBeTruthy();
     await Promise.resolve();
     expect(orgService.getDeletedForms).not.toHaveBeenCalled();
@@ -50,11 +51,34 @@ describe('anybody but the gym’s own owner', () => {
   });
 });
 
+describe("the side list's line, in words a new business reads alone", () => {
+  const inSettings = (isOwner, report) =>
+    render(
+      <SettingsSectionContext.Provider value={{ id: 'deleted-forms', report, shown: true }}>
+        <DeletedFormsPanel org={ORG} isOwner={isOwner} />
+      </SettingsSectionContext.Provider>,
+    );
+
+  it.each([
+    [true, 0, 'No signed forms yet'],
+    [true, 1, '1 signed form kept'],
+    [true, 12000, '12,000 signed forms kept'],
+    [false, null, 'Only the owner can see these'],
+  ])('owner %s with %s kept reads "%s"', async (isOwner, total, line) => {
+    if (total !== null) orgService.getDeletedForms.mockResolvedValue(page(total === 0 ? [] : FORMS.slice(0, 1), total));
+    const report = vi.fn();
+    inSettings(isOwner, report);
+    await waitFor(() => expect(report).toHaveBeenLastCalledWith('deleted-forms', 'main', { line, attention: false, unsaved: false }));
+  });
+});
+
 describe('the owner', () => {
   it('with none kept: says so, and offers no search', async () => {
     orgService.getDeletedForms.mockResolvedValue(page([]));
     open();
-    expect(await screen.findByText('None kept')).toBeTruthy();
+    expect(await screen.findByText(/^No signed forms are kept./)).toBeTruthy();
+    // No shorthand under the title (Kd at V11-e's click-through: "what is none kept ?").
+    expect(screen.queryByText('None kept')).toBeNull();
     expect(screen.getByText(/^When you delete a member for good, the waivers and membership agreements they signed at Iron House are kept here for six years/)).toBeTruthy();
     expect(screen.getByText('No signed forms are kept. When you delete a member for good, the waiver and membership agreements they signed appear here.')).toBeTruthy();
     expect(screen.queryByRole('search')).toBeNull();
@@ -63,7 +87,7 @@ describe('the owner', () => {
   it('reads each form: whom it is about, what it is, who signed, and until when it is kept', async () => {
     orgService.getDeletedForms.mockResolvedValue(page(FORMS));
     open();
-    expect(await screen.findByText('5 kept')).toBeTruthy();
+    expect(await screen.findByText('5 signed forms kept.')).toBeTruthy();
     const rows = within(screen.getByRole('list', { name: 'Signed forms' })).getAllByRole('listitem');
     expect(rows.map((row) => [...row.querySelectorAll('p')].map((p) => p.textContent))).toEqual([
       ['Maya Patel', 'Waiver. Signed on 2 March 2026.', 'Deleted on 15 October 2026. Kept until 15 October 2032.'],
@@ -127,7 +151,7 @@ describe('the owner', () => {
     expect(await screen.findByText('No signed forms match “Ravi”.')).toBeTruthy();
     expect(orgService.getDeletedForms).toHaveBeenLastCalledWith(ORG.id, { q: 'Ravi', after: null });
     // The closed section still counts what is kept, not what the search found.
-    expect(screen.getByText('5 kept')).toBeTruthy();
+    expect(screen.getByText('5 signed forms kept.')).toBeTruthy();
     orgService.getDeletedForms.mockResolvedValue(page(FORMS));
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
     expect(await screen.findAllByText('Maya Patel')).toHaveLength(2);
@@ -153,7 +177,7 @@ describe('the owner', () => {
     orgService.getDeletedForms.mockResolvedValueOnce(page(first, 12000, 'next'));
     open();
     expect(await screen.findByText('Showing 50 of 12,000.')).toBeTruthy();
-    expect(screen.getByText('12,000 kept')).toBeTruthy();
+    expect(screen.getByText('12,000 signed forms kept.')).toBeTruthy();
     const list = screen.getByTestId('signed-forms');
     expect(list.className).toBe('c-setdf-list');
     expect(list.contains(screen.getByRole('button', { name: 'Show more' }))).toBe(false);
@@ -162,9 +186,9 @@ describe('the owner', () => {
   it('reads again when staff come back to the window, so a member deleted in another tab shows', async () => {
     orgService.getDeletedForms.mockResolvedValueOnce(page(FORMS.slice(0, 1))).mockResolvedValueOnce(page(FORMS));
     open();
-    expect(await screen.findByText('1 kept')).toBeTruthy();
+    expect(await screen.findByText('1 signed form kept.')).toBeTruthy();
     window.dispatchEvent(new Event('focus'));
-    expect(await screen.findByText('5 kept')).toBeTruthy();
+    expect(await screen.findByText('5 signed forms kept.')).toBeTruthy();
     expect(orgService.getDeletedForms).toHaveBeenCalledTimes(2);
   });
 });

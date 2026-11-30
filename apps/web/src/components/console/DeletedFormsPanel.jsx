@@ -14,6 +14,8 @@ import {
   deletedFormsNotOwner,
   deletedFormsShownLine,
   deletedFormsSummary,
+  DELETED_FORMS_NOT_OWNER_LINE,
+  signedFormsKept,
 } from '../../pages/console/deletedFormsView';
 import { noteDay } from '../../pages/console/memberListPeople';
 import { useCameBack } from '../../pages/console/useCameBack';
@@ -146,7 +148,7 @@ export default function DeletedFormsPanel({ org, isOwner }) {
   }, [isOwner, read]);
 
   useSettingsState({
-    line: isOwner ? (deletedFormsSummary(kept) ?? undefined) : 'Owner only',
+    line: isOwner ? (deletedFormsSummary(kept) ?? undefined) : DELETED_FORMS_NOT_OWNER_LINE,
     attention: isOwner && loadError !== null && forms === null,
   });
 
@@ -171,7 +173,7 @@ export default function DeletedFormsPanel({ org, isOwner }) {
 
   if (!isOwner) {
     return (
-      <SettingsCard title="Signed forms of deleted members" sub="Owner only">
+      <SettingsCard title="Signed forms of deleted members">
         <p className="c-s14 c-t1 c-setdf-pad">{deletedFormsNotOwner(org.name)}</p>
       </SettingsCard>
     );
@@ -179,7 +181,7 @@ export default function DeletedFormsPanel({ org, isOwner }) {
 
   const shown = forms === null ? null : deletedFormsShownLine(forms.length, total);
   return (
-    <SettingsCard title="Signed forms of deleted members" sub={deletedFormsSummary(kept)}>
+    <SettingsCard title="Signed forms of deleted members" sub={kept === null || kept === 0 ? null : `${signedFormsKept(kept)}.`}>
       <div className="c-stack-s c-setdf-pad">
         <p className="c-s14 c-t1">{deletedFormsAbout(org.name)}</p>
         {forms === null && loadError !== null ? (

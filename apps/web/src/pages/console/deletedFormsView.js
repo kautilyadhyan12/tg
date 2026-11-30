@@ -6,11 +6,18 @@ export const deletedFormsAbout = (gymName) =>
 
 export const deletedFormsNotOwner = (gymName) => `Only the owner of ${gymName} can see the signed forms of deleted members.`;
 
-/** The section's line while it is closed: how many are kept, whatever is searched. */
+/** The side list's line: how many are kept, whatever is searched, in words a new business reads
+ *  alone (Kd at V11-e's click-through asked what "None kept" meant). */
 export function deletedFormsSummary(kept) {
   if (kept === null) return null;
-  return kept === 0 ? 'None kept' : `${kept.toLocaleString('en')} kept`;
+  return kept === 0 ? 'No signed forms yet' : signedFormsKept(kept);
 }
+
+/** The line under the section's title once there are some; none before, where the list's own sentence says so. */
+export const signedFormsKept = (kept) => `${kept.toLocaleString('en')} signed ${kept === 1 ? 'form' : 'forms'} kept`;
+
+/** The side list's line for staff who are not the owner. */
+export const DELETED_FORMS_NOT_OWNER_LINE = 'Only the owner can see these';
 
 /** Whom the form is about: the member, never a parent who signed for them. A waiver deleted before
  *  its member's name was kept, and signed by a parent, has no name of its own to show. */
