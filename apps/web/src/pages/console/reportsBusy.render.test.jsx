@@ -118,7 +118,7 @@ beforeEach(() => {
   svc.members.mockResolvedValue(MEMBERS);
   svc.attendance.mockResolvedValue(NO_CLASSES);
   svc.money.mockResolvedValue(money());
-  svc.paymentsSummary.mockResolvedValue({ lines: 0, from: '2026-10-01', to: TODAY, totals: [] });
+  svc.paymentsSummary.mockResolvedValue({ lines: 0, transactions: 0, from: '2026-10-01', to: TODAY, totals: [] });
   saved.length = 0;
   const real = globalThis.Blob;
   vi.stubGlobal('Blob', function Blob(parts, options) {

@@ -57,6 +57,8 @@ export const paymentsDownloadSummarySchema = z
     to: daySchema,
     /** Every line, voided ones too. */
     lines: z.number().int().min(0),
+    /** Payments, refunds and sales, voided ones too, each once: a sale of three products is one. */
+    transactions: z.number().int().min(0),
     totals: z.array(paymentsTotalsSchema),
   })
   .strict();

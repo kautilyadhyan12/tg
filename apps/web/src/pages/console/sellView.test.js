@@ -48,7 +48,7 @@ import {
   voidSaleQuestion,
   basketRefundTag,
 } from './sellView';
-import { saleDiscountWords, dayRevenue, questionParts, salesHeading } from './sellView';
+import { saleDiscountWords, dayRevenue, questionParts, salesHeading, productsMatching, saleHint } from './sellView';
 
 const water = (over = {}) => ({ id: 'p1', name: 'Water', priceMinor: 199, currency: 'USD', taxRateIds: ['r1'], stock: null, archivedAt: null, updatedAt: '2026-10-12T10:00:00.000Z', ...over });
 const rate = (over = {}) => ({ id: 'r1', name: 'Sales tax', pcm: 8250, products: 0, membershipTypes: 0, memberships: 0, ...over });
@@ -80,6 +80,34 @@ const sale = (over = {}) => ({
 const totals = (over = {}) => ({ count: 0, payments: 0, totalMinor: 0, taxMinor: 0, cash: 0, upi: 0, card_at_desk: 0, bank_transfer: 0, link: 0, company: 0, refundedMinor: 0, otherCurrency: 0, ...over });
 const page = (over = {}) => ({ currency: 'USD', today: '2026-10-12', sales: [], payments: [], salesNotShown: 0, paymentsNotShown: 0, totals: totals(), ...over });
 const kind = (over = {}) => ({ count: 0, totalMinor: 0, cash: 0, upi: 0, card_at_desk: 0, bank_transfer: 0, link: 0, company: 0, terminal: 0, refundedMinor: 0, otherCurrency: 0, notShown: 0, ...over });
+
+describe('what the desk does before Take payment, and finding a product (Kd, 2026-12-01)', () => {
+  it.each([
+    ['cash', 'Collect $23.50 in cash, then press Take payment to record the sale.'],
+    ['card_at_desk', 'Take $23.50 on your own card machine, then press Take payment to record the sale.'],
+    ['bank_transfer', 'Check that $23.50 has reached your bank, then press Take payment to record the sale.'],
+    ['upi', 'Check that $23.50 has arrived by UPI, then press Take payment to record the sale.'],
+  ])('%s says what to do, with the total', (method, line) => {
+    expect(saleHint(method, '$23.50')).toBe(line);
+  });
+
+  it('says nothing while the sale is empty, and never the old line', () => {
+    for (const method of ['cash', 'card_at_desk', 'bank_transfer', 'upi']) {
+      expect(saleHint(method, null)).toBeNull();
+      expect(saleHint(method, '$1.00')).not.toMatch(/yourself|does not charge/);
+    }
+  });
+
+  it('finds a product by any part of its name, whatever the capitals or spaces around it', () => {
+    const products = [{ name: 'Gym towel' }, { name: 'Bottle 07356' }, { name: 'Day pass' }, { name: 'Review Towel 70745' }];
+    expect(productsMatching(products, '').map((p) => p.name)).toEqual(['Gym towel', 'Bottle 07356', 'Day pass', 'Review Towel 70745']);
+    expect(productsMatching(products, '   ').map((p) => p.name)).toHaveLength(4);
+    expect(productsMatching(products, 'TOW').map((p) => p.name)).toEqual(['Gym towel', 'Review Towel 70745']);
+    expect(productsMatching(products, ' day ').map((p) => p.name)).toEqual(['Day pass']);
+    expect(productsMatching(products, '0735').map((p) => p.name)).toEqual(['Bottle 07356']);
+    expect(productsMatching(products, 'protein')).toEqual([]);
+  });
+});
 
 describe("the day's takings by kind (18q-ii)", () => {
   // A day of one water, a month by card with 10.00 refunded, and a late cancel fee in cash.

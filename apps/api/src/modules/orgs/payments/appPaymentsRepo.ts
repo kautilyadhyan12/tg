@@ -21,6 +21,7 @@ import { membershipFee, recordFeePaymentIn, stillOwedSql } from "../memberships/
 import { lockedEntry, lockedHeld, settle } from "../memberships/heldRepo.js";
 import { lockGym } from "../memberList/repo.js";
 import { homeOf } from "./appPurchaseHome.js";
+import { stillConnectedTo } from "./repo.js";
 import type { SquareEnvironment } from "./square.js";
 
 type SqlOrTx = Sql | TransactionSql;
@@ -326,7 +327,8 @@ export interface NewAppPay extends Pressing {
   url: string;
 }
 
-export type OpenOutcome = { kind: "new"; row: AppPayRow } | Exclude<PayableOutcome, { kind: "ok" }> | { kind: "key_reused"; row: AppPayRow };
+/** `disconnected`: the gym disconnected Square, or connected another account, while Square made the page. */
+export type OpenOutcome = { kind: "new"; row: AppPayRow } | Exclude<PayableOutcome, { kind: "ok" }> | { kind: "key_reused"; row: AppPayRow } | { kind: "disconnected" };
 
 /** The page Square made, written once the same check passes again under the record's lock: anything that changed
  *  meanwhile refuses it, and the caller deletes the page at Square. */
@@ -336,6 +338,7 @@ export async function writeOpen(sql: Sql, s: NewAppPay): Promise<OpenOutcome> {
     if (check.kind !== "ok") return check;
     const [same] = await tx<RawPay[]>`SELECT ${COLUMNS(tx)} FROM gym_app_payments a WHERE a.gym_id = ${s.gymId} AND a.request_key = ${s.requestKey}`;
     if (same !== undefined) return { kind: "key_reused", row: toRow(same) };
+    if (!(await stillConnectedTo(tx, s.gymId, s.environment, s.accountId, s.locationId))) return { kind: "disconnected" };
     const periodIndex = s.target.kind === "period" ? s.target.periodIndex : null;
     const feeBillId = s.target.kind === "fee" ? s.target.billId : null;
     await tx`

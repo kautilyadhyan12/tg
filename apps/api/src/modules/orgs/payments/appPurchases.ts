@@ -277,6 +277,7 @@ export async function startPurchase(
   // Something changed while Square made the page: nobody was given its address, and Square is told to delete it.
   const gone = await ready.square.api.deletePaymentLink(token, link.linkId);
   if (gone.kind !== "ok") deps.log.warn({ event: "square.app_purchase_link_left", gymId }, "a purchase's payment page nobody was given could not be deleted");
+  if (written.kind === "disconnected") throw notOffered();
   if (written.kind === "key_reused") return { answer: sameOr(written.row, userId, body), tell: null };
   return { answer: refusalOf(written, own.gymName, userId, body), tell: null };
 }
@@ -307,6 +308,7 @@ async function chargeCard(
     closesAt: new Date(at.getTime() + APP_PAYMENT.giveUpMs),
   });
   if (written.kind === "key_reused") return { answer: sameOr(written.row, userId, body), tell: null };
+  if (written.kind === "disconnected") throw notOffered();
   if (written.kind !== "new") return { answer: refusalOf(written, gymName, userId, body), tell: null };
   const row = written.row;
   let step: Awaited<ReturnType<typeof chargeStep>>;

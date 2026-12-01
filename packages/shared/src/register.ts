@@ -134,6 +134,8 @@ export function saleAmounts(input: {
   const together = taxPcms.reduce((n, p) => n + p, 0);
   if (together > SALES_TAX_PCM_MAX) return { ok: false, reason: "not_an_amount" };
   const full = unitPriceMinor * quantity;
+  // Past the limit before the discount too: a discount is never larger than a sale's list or the table can keep.
+  if (full > MEMBERSHIP_PRICE_MINOR_MAX) return { ok: false, reason: "too_much" };
   if (!Number.isSafeInteger(discountMinor) || discountMinor < 0 || discountMinor > full) return { ok: false, reason: "not_an_amount" };
   const listed = full - discountMinor;
   if (listed < 1) return { ok: false, reason: "nothing_to_pay" };

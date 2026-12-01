@@ -57,7 +57,30 @@ export function canSellMemberships(privileges) {
 export const NO_SELLING_LINE = 'You can change products and tax here, but you can\'t record a sale. Ask the owner to turn on "Record members\' payments" for you.';
 export const NO_MANAGING_LINE = 'The owner, or staff who can change membership types and prices, can add and change products and tax.';
 export const SELL_REFUSED = "Your role doesn't allow you to sell or to change products. Ask the owner if you need to.";
-export const SALE_HINT = 'This records the sale. Take the money yourself: the app does not charge anybody.';
+/** What the desk does before pressing Take payment, in the words of how it is paid (Kd, 2026-12-01: the line it replaced,
+ *  "Take the money yourself", read as nonsense). The app records the sale; it charges nobody. Null while the sale is empty:
+ *  the sale's own line then says to add a product. */
+export function saleHint(method, total) {
+  if (total === null) return null;
+  switch (method) {
+    case 'cash':
+      return `Collect ${total} in cash, then press Take payment to record the sale.`;
+    case 'card_at_desk':
+      return `Take ${total} on your own card machine, then press Take payment to record the sale.`;
+    case 'bank_transfer':
+      return `Check that ${total} has reached your bank, then press Take payment to record the sale.`;
+    case 'upi':
+      return `Check that ${total} has arrived by UPI, then press Take payment to record the sale.`;
+    default:
+      return `Collect ${total}, then press Take payment to record the sale.`;
+  }
+}
+
+/** The products whose name holds what was typed, in the list's own order; all of them for nothing typed. */
+export function productsMatching(products, typed) {
+  const words = typed.trim().toLowerCase();
+  return words === '' ? products : products.filter((p) => p.name.toLowerCase().includes(words));
+}
 
 /** How a sale is paid by hand at a gym in this country: UPI in India alone (18r). */
 export const payChoicesFor = (country) => paymentMethodsByHand(country ?? null).map((value) => ({ value, label: MEMBER_PAYMENT_METHOD_WORDS[value] }));
