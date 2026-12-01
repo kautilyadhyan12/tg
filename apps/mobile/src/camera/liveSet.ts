@@ -133,6 +133,8 @@ export class LiveSet {
   private readonly record: SetRecord | HoldRecord | null;
   /** Whether the coach says the exercise's how-to as this set is set up: the first set of its exercise the camera counts. */
   private readonly sayHowTo: boolean;
+  /** Whether this set has said it. */
+  private saidHowTo = false;
   private firstAt: number | null = null;
   private lastT = -1;
   private seenAt: number | null = null;
@@ -279,6 +281,7 @@ export class LiveSet {
     const settleSay = this.coach.settling(t, settleShown && !still);
     // The exercise's how-to (54a), once, as the first set of it the camera counts is set up, when nothing else is to be said.
     say = movedSay ?? lostSay ?? waitSay ?? settleSay ?? say ?? (this.sayHowTo && stage === "setUp" ? this.coach.howTo(t) : null);
+    if (say?.kind === "how to") this.saidHowTo = true;
     // The camera can count now: the person first read ready (a rep's start position, a hold's position), or had again, for
     // `HAD_MS` in a row, after a line that said it did not have them or waited for them, the set-up's own words, or the phone
     // moving: once for each such wait.
@@ -288,6 +291,12 @@ export class LiveSet {
     if (back) this.owed = false;
     this.view = { stage, reps, heldMs, flash: t < this.flashUntil, line, say, body, aspect: frame.aspect, still, settling, back };
     return this.view;
+  }
+
+  /** Whether the exercise's how-to is still owed: this set was to say it and has not yet. A set started again in its place
+   *  (Reset set, back from Follow along) says it only then, so that it is said once (the camera hunt's B9). */
+  get howToOwed(): boolean {
+    return this.sayHowTo && !this.saidHowTo;
   }
 
   /** The set has ended: a rep held at its far end, or a hold going on, is judged at the last answer, once. The reps the

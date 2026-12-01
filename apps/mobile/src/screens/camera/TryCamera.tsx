@@ -135,8 +135,8 @@ function TrySetScreen({ exercise, onClose }: { exercise: CameraExercise; onClose
       // Paused, counted by hand from here, or the set thrown away: the coach falls silent at once (round one, L1; the
       // engine hunt's A4).
       if (p.kind === "pause" || p.kind === "stopped" || p.kind === "reset") soundNative?.hush();
-      // The set started again: the how-to was said as it was first set up, and is not said again (the camera hunt's B9).
-      if (p.kind === "reset") setLive(new LiveSet(exercise.counts, exercise.camera, 1, false));
+      // The set started again: the how-to is said only if the set before had not yet said it (the camera hunt's B9).
+      if (p.kind === "reset") setLive((old) => new LiveSet(exercise.counts, exercise.camera, 1, old.howToOwed));
       setSet((s) => pressTry(s, p));
     },
     [exercise],
@@ -180,7 +180,7 @@ function TrySetScreen({ exercise, onClose }: { exercise: CameraExercise; onClose
     setFollow(null);
     setFollowBox(false);
     setBox(false);
-    setLive(new LiveSet(exercise.counts, exercise.camera, 1, false));
+    setLive((old) => new LiveSet(exercise.counts, exercise.camera, 1, old.howToOwed));
     const again = { ...startTry(set.measuredIn, target), weightGrams: set.weightGrams };
     setSet(byHand ? pressTry(again, { kind: "stopped" }) : again);
     setStopped(byHand ? "byHand" : null);

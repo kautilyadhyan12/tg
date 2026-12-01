@@ -320,6 +320,9 @@ describe("I stand my phone up, step back, do my squats, and the phone counts the
     const done = await screen.findByTestId("camera-done");
     expect(within(done).getByText("10 reps")).toBeTruthy();
     expect(within(done).queryByText(/^Form score/)).toBeNull();
+    // Nor "Great form.": the count is not the camera's alone (the camera hunt's B7). "Set complete." is true whenever heard.
+    expect(sounds.spoken[sounds.spoken.length - 1]).toEqual({ id: "set_complete", index: 0 });
+    expect(sounds.lasting).toEqual([{ id: "set_complete", index: 0 }]);
   });
 
   it("a tick for each rep counted, even squat jumps counted 0.4 s apart, while the green of the one before is still on (the camera hunt's B10)", async () => {
@@ -793,9 +796,23 @@ describe("Follow along (53b-ii): the worst thing first, the camera is off and co
     expect(screen.queryByTestId("follow-screen")).toBeNull();
     expect(countSays()).toBe("00 / 10");
     expect(screen.getByText(SET_UP_WORDS)).toBeTruthy();
-    // And the camera counts again, a minute later.
+    // And the camera counts again, a minute later; the how-to, said before Follow along, is not said again (the camera
+    // hunt's B9).
     await play(SQUATS.map((e) => ({ ...e, t: e.t + 60_000 })));
     expect(countSays()).toBe("03 / 10");
+    expect(sounds.spoken.filter((c) => c.id === "how_squat")).toHaveLength(1);
+  });
+
+  it("Follow along before the coach had said the how-to: back to the camera, it is said then, once (the camera hunt's B9, round one)", async () => {
+    await openTry();
+    await turnOn();
+    await fireEvent.press(screen.getByRole("button", { name: FOLLOW_WORDS }));
+    await fireEvent.press(screen.getByRole("button", { name: CAMERA_BACK }));
+    expect(await screen.findByTestId("pose-camera")).toBeTruthy();
+    expect(sounds.spoken.filter((c) => c.id === "how_squat")).toEqual([]);
+    await play(SQUATS);
+    expect(countSays()).toBe("03 / 10");
+    expect(sounds.spoken.filter((c) => c.id === "how_squat")).toHaveLength(1);
   });
 });
 
@@ -863,6 +880,8 @@ describe("Follow along (53b-ii): the gym is busy, so I tap the clip, follow it o
     // Ended, the only thing left is my own answer: no way back to the camera that would throw it away.
     expect(screen.queryByRole("button", { name: CAMERA_BACK })).toBeNull();
     expect(sounds.spoken[sounds.spoken.length - 1]).toEqual({ id: "set_complete", index: 0 });
+    // True whenever heard: never dropped for waiting behind a long line (the camera hunt's B4); nothing else is.
+    expect(sounds.lasting).toEqual([{ id: "set_complete", index: 0 }]);
     await fireEvent.press(within(done).getByRole("button", { name: "One rep less" }));
     await fireEvent.press(within(done).getByRole("button", { name: "One rep less" }));
     await fireEvent.press(within(done).getByRole("button", { name: "Done · 10 reps" }));
@@ -925,6 +944,7 @@ describe("Follow along (53b-ii): the gym is busy, so I tap the clip, follow it o
     expect(await screen.findByTestId("follow-done")).toBeTruthy();
     expect(sounds.played).toEqual(["count", "count"]);
     expect(sounds.spoken).toEqual([{ id: "set_complete", index: 0 }]);
+    expect(sounds.lasting).toEqual([{ id: "set_complete", index: 0 }]);
   });
 
   it("Sound off pressed in Follow along's own box: the coach falls silent at once and the timer makes no sound after it (round one, tests)", async () => {

@@ -634,9 +634,13 @@ describe("53h: kept pictures and clips cleaned up, and fetched two at a time", (
   it("cleaned only once the server has answered: opened with no internet, an old file stays; opened online, it goes and the named ones stay", async () => {
     const picture = named("the goblet squat's own picture", "webp");
     const clip = named("the goblet squat's own clip", "mp4");
+    const retired = named("a retired exercise's own picture", "webp");
     const real = JSON.parse(readFileSync(`${FOLDER}kettlebell_goblet_squat.json`, "utf8")) as Record<string, unknown>;
     const goblet = { ...real, status: "live", met: 5, picture: { file: picture, width: 720, height: 1280, bytes: 30, ground: "#D5D5D5" }, clip: { file: clip, width: 720, height: 1280, bytes: 30, seconds: 4 } };
-    const server = libraryServer({ library: () => ({ status: 200, body: download([goblet]) }) });
+    // An exercise taken off the list stays in the download for history, and a workout may still hold it: its files stay.
+    const rdl = JSON.parse(readFileSync(`${FOLDER}dumbbell_romanian_deadlift.json`, "utf8")) as Record<string, unknown>;
+    const old = { ...rdl, status: "retired", met: 5, picture: { file: retired, width: 720, height: 1280, bytes: 30, ground: "#D1D1D1" }, clip: null };
+    const server = libraryServer({ library: () => ({ status: 200, body: download([goblet, old]) }) });
     // Pictures land at once here: this test is about what is deleted, not the order.
     jest.mocked(File.downloadFileAsync).mockImplementation((url, to) => {
       const name = url.slice(url.lastIndexOf("/") + 1);
@@ -647,19 +651,67 @@ describe("53h: kept pictures and clips cleaned up, and fetched two at a time", (
     expect(await screen.findByText("4 Exercises")).toBeTruthy();
     await settle(100);
     await screen.unmount();
-    // An old picture the Library no longer names, beside its own two (the clip is asked for only where it plays).
-    put(C, picture, clip);
+    // An old picture the Library no longer names, beside its own three (the clip is asked for only where it plays).
+    put(C, picture, clip, retired);
     server.set(noInternet);
     await openLibrary(server.ask);
     expect(await screen.findByText("4 Exercises")).toBeTruthy();
     await settle(500);
     expect(has(C)).toBe(true);
     await screen.unmount();
-    server.set(() => ({ status: 200, body: download([goblet]) }));
+    server.set(() => ({ status: 200, body: download([goblet, old]) }));
     await openLibrary(server.ask);
     expect(await screen.findByText("4 Exercises")).toBeTruthy();
     await settle(500);
-    expect([C, picture, clip].map(has)).toEqual([false, true, true]);
+    expect([C, picture, clip, retired].map(has)).toEqual([false, true, true, true]);
+  });
+
+  /** The goblet squat with this picture of its own, and no clip. */
+  const gobletWith = (picture: string) => {
+    const real = JSON.parse(readFileSync(`${FOLDER}kettlebell_goblet_squat.json`, "utf8")) as Record<string, unknown>;
+    return { ...real, status: "live", met: 5, picture: { file: picture, width: 720, height: 1280, bytes: 30, ground: "#D5D5D5" }, clip: null };
+  };
+  const landAtOnce = () => {
+    jest.mocked(File.downloadFileAsync).mockImplementation((url, to) => {
+      (to as File).write(BYTES.get(url.slice(url.lastIndexOf("/") + 1)) ?? "");
+      return Promise.resolve(to as File);
+    });
+  };
+
+  it("a newest Library the phone could not keep (its disk full) deletes nothing the copy it still keeps names (round one, L1)", async () => {
+    const before = named("the goblet squat's picture before", "webp");
+    const after = named("the goblet squat's picture after", "webp");
+    landAtOnce();
+    const server = libraryServer({ library: () => ({ status: 200, body: download([gobletWith(before)]) }) });
+    await openLibrary(server.ask);
+    expect(await screen.findByText("4 Exercises")).toBeTruthy();
+    await settle(100);
+    await screen.unmount();
+    put(before, C);
+    server.set(() => ({ status: 200, body: download([gobletWith(after)], "b".repeat(64)) }));
+    // Every file moved into place fails while it opens, as on a full disk: the newest copy is never kept (each page that
+    // reads the Library asks for it), and no picture lands either.
+    const spy = jest.spyOn(File.prototype, "move").mockImplementation(() => Promise.reject(new Error("no space left")));
+    await openLibrary(server.ask);
+    expect(await screen.findByText("4 Exercises")).toBeTruthy();
+    await settle(500);
+    spy.mockRestore();
+    expect(await new File(Paths.document, `library-${RAVI.id}.json`).text()).toContain(before);
+    expect([before, C].map(has)).toEqual([true, false]);
+  });
+
+  it("another person's Library kept on this phone (a beta tester's own copy) keeps its files (round one, L2)", async () => {
+    const theirs = named("a picture only the beta copy names", "webp");
+    const ours = named("the goblet squat's own picture, live", "webp");
+    landAtOnce();
+    const other = new File(Paths.document, "library-another-person.json");
+    other.create();
+    other.write(JSON.stringify(download([gobletWith(theirs)], "c".repeat(64))));
+    put(theirs, C);
+    await openLibrary(libraryServer({ library: () => ({ status: 200, body: download([gobletWith(ours)]) }) }).ask);
+    expect(await screen.findByText("4 Exercises")).toBeTruthy();
+    await settle(500);
+    expect([theirs, C].map(has)).toEqual([true, false]);
   });
 });
 

@@ -367,6 +367,8 @@ describe("leaving the camera in a set", () => {
     expect(cameraOn()).toBe(false);
     await fireEvent.press(screen.getByRole("button", { name: "Time, weight, pause" }));
     await fireEvent.press(screen.getByRole("button", { name: /^Set done/ }));
+    // "Set complete." is true whenever heard: never dropped for waiting behind a long line (the camera hunt's B4).
+    expect(sounds.lasting.map((c) => c.id)).toEqual(["set_complete"]);
     await fireEvent.press(await screen.findByRole("button", { name: "One rep more" }));
     await fireEvent.press(screen.getByRole("button", { name: /^Done · \d+ reps?$/ }));
     expect(await screen.findByText("Workout complete")).toBeTruthy();
