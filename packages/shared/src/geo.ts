@@ -470,6 +470,9 @@ export const keptRunGuideSchema = z.object({
   title: z.string().max(80),
   /** Couch to 5K: walks and runs by the clock, and no kilometre lines. */
   walkRun: z.boolean(),
+  /** How hard the coach of a gym's plan said to go (37w), said with an easy or long run; the app's own plans
+   *  leave it out and say an easy pace. */
+  effort: z.enum(["easy", "steady", "hard"]).optional(),
   steps: z
     .array(
       z.object({

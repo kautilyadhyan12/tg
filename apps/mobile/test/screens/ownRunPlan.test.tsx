@@ -35,10 +35,10 @@ function planServer(start: { answers?: RunPlanAnswers | null; week?: OwnWeek | n
   const reply = (): RunPlanResponse => {
     const today = phoneToday();
     const choice = runChoiceOf(state.choice, state.week);
-    if (state.safe) return { answers: state.answers, plan: { kind: "none", why: "safe_mode" }, today, choice, own: null, capM: null };
+    if (state.safe) return { answers: state.answers, plan: { kind: "none", why: "safe_mode" }, today, choice, own: null, capM: null, gymChoice: null, gyms: [] };
     const own = hasOwnRun(state.week) ? { week: state.week, days: ownPlanOf({ week: state.week, today, runs: [], after: [] }) } : null;
     const plan = state.answers === null ? null : runPlanOf({ answers: state.answers, startDay: today, raceDay: today, today, safeMode: false, runs: [] });
-    return { answers: state.answers, plan, today, choice, own, capM: state.capM };
+    return { answers: state.answers, plan, today, choice, own, capM: state.capM, gymChoice: null, gyms: [] };
   };
   const server = fakeServer({
     "/v1/auth/refresh": () => ({ status: 200, body: { tokens: tokens(2) } }),
@@ -112,9 +112,9 @@ describe("the worst thing: a run from one's own plan shown in Safe mode", () => 
 
   it("today's guide comes from no plan at all in Safe mode, whichever is picked", () => {
     const today = phoneToday();
-    const data: RunPlanResponse = { answers: null, plan: { kind: "none", why: "safe_mode" }, today, choice: "mine", own: null, capM: null };
+    const data: RunPlanResponse = { answers: null, plan: { kind: "none", why: "safe_mode" }, today, choice: "mine", own: null, capM: null, gymChoice: null, gyms: [] };
     expect(todayGuide({ kind: "ok", data }, "metric")).toBeNull();
-    expect(todayGuide({ kind: "ok", data }, "metric", "suggested")).toBeNull();
+    expect(todayGuide({ kind: "ok", data }, "metric", { choice: "suggested", gymId: null })).toBeNull();
   });
 });
 

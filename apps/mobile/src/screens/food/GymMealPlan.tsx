@@ -11,7 +11,7 @@ import { useRead } from "../dashboard/useRead";
 import { count } from "../dashboard/words";
 import { newGoalId } from "../goals/words";
 import { mealTypeName } from "./day";
-import { GYM_NOTHING_TODAY, gymMeal, mealPlanEmail, noGymPlanLine, notCheckedFoods, notCheckedLine, underLine, writtenByLine, type GymOfMine } from "./gymPlanRules";
+import { GYM_NOTHING_TODAY, gymMeal, noGymPlanLine, planEmail, notCheckedFoods, notCheckedLine, underLine, writtenByLine, type GymOfMine } from "./gymPlanRules";
 import { ideaName } from "./ideaRules";
 import { AllergyFoot, DayBar, FoodBox, foodsLine, FromRow, initialsOf, LoggedPill, MealThumb, nextMealWords, Notice, PlanMealCard } from "./MealCard";
 import { MealIdeas } from "./MealIdeas";
@@ -50,15 +50,16 @@ export function useNamedGym(gyms: ReturnType<typeof useGymPlans>, gymId: string 
   return tried?.gymId === gymId && shownFrom > tried.after ? "missing" : "loading";
 }
 
-/** The gym's name and its "hasn't given you a meal plan" line, with Contact the gym under it. */
-export function NoGymPlan({ gym }: { gym: GymOfMine }) {
+/** The gym's line, its "hasn't given you a meal plan" unless another is given, with Contact the gym under it;
+ *  an email to the gym is titled for the plan it is about ("Meal plan", or a run plan's, 37w). */
+export function NoGymPlan({ gym, line = noGymPlanLine(gym.name), subject = "Meal plan" }: { gym: Pick<GymOfMine, "name" | "orgType" | "contact">; line?: string; subject?: string }) {
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
   const contact = gymContactWays(gym.contact, gym.name);
   const label = contactGymLabel(gym.orgType);
   return (
     <>
-      <Txt kind="small">{noGymPlanLine(gym.name)}</Txt>
+      <Txt kind="small">{line}</Txt>
       {contact.none === null ? (
         <Button label={label} kind="soft" icon="phone" compact style={styles.start} onPress={() => { setFailed(false); setOpen(true); }} />
       ) : (
@@ -76,7 +77,7 @@ export function NoGymPlan({ gym }: { gym: GymOfMine }) {
               wide
               onPress={() => {
                 setOpen(false);
-                Linking.openURL(mealPlanEmail(way.href)).catch(() => { setFailed(true); });
+                Linking.openURL(planEmail(way.href, subject)).catch(() => { setFailed(true); });
               }}
             />
           ))}

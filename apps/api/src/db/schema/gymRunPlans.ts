@@ -2,7 +2,7 @@
 // who wrote it and who changed it last are `ON DELETE set null`, as `gym_meal_plans`' are, so both
 // tables are on `USER_LINKED_NOT_PURGED_TABLES`.
 import { sql } from "drizzle-orm";
-import { check, foreignKey, index, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { check, date, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { gymMemberListEntries, gymMemberTags } from "./memberList.js";
 import { gymMembershipTypes } from "./memberships.js";
 import { createdAt } from "./common.js";
@@ -77,5 +77,28 @@ export const gymRunPlanAudiences = pgTable(
     uniqueIndex("gym_run_plan_audiences_type_uq").on(t.gymId, t.membershipTypeId).where(sql`${t.kind} = 'membership_type'`),
     uniqueIndex("gym_run_plan_audiences_tag_uq").on(t.gymId, t.tagId).where(sql`${t.kind} = 'tag'`),
     uniqueIndex("gym_run_plan_audiences_entry_uq").on(t.gymId, t.entryId).where(sql`${t.kind} = 'member'`),
+  ],
+);
+
+// The day a gym's run plan first reached each member (migration 0252; ROADMAP Stage 5 37w): their week 1
+// starts on the Monday after it. One row a member and gym; a different plan from the gym replaces it, so that
+// plan starts again at week 1. The member's own record, deleted and exported with them.
+export const gymRunPlanStarts = pgTable(
+  "gym_run_plan_starts",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    planId: uuid("plan_id").notNull(),
+    reachedOn: date("reached_on").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "gym_run_plan_starts_user_id_gym_id_pk", columns: [t.userId, t.gymId] }),
+    foreignKey({ name: "gym_run_plan_starts_plan_fk", columns: [t.gymId, t.planId], foreignColumns: [gymRunPlans.gymId, gymRunPlans.id] }).onDelete("cascade"),
+    index("gym_run_plan_starts_plan_idx").on(t.gymId, t.planId),
   ],
 );

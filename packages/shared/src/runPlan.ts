@@ -112,7 +112,9 @@ const dayOf = (n: number): string => new Date(n * DAY_MS).toISOString().slice(0,
 /** 1 for Monday to 7 for Sunday. */
 export const planWeekdayOf = (day: string): number => ((((dayNumber(day) + 3) % 7) + 7) % 7) + 1;
 export const planDayPlus = (day: string, n: number): string => dayOf(dayNumber(day) + n);
-const daysBetween = (from: string, to: string): number => dayNumber(to) - dayNumber(from);
+/** Days from one day to another, YYYY-MM-DD both. */
+export const planDaysBetween = (from: string, to: string): number => dayNumber(to) - dayNumber(from);
+const daysBetween = planDaysBetween;
 const mondayOf = (day: string): string => planDayPlus(day, 1 - planWeekdayOf(day));
 
 // ── Couch to 5K: the NHS printable plan, run for run ───────────────────────────────────────────
@@ -707,9 +709,6 @@ export type OwnWeek = z.infer<typeof ownWeekSchema>;
 /** PUT /v1/geo/run-plan/own: the whole week each time, so a PUT sent twice leaves the same row. */
 export const putOwnRunPlanRequestSchema = z.object({ days: ownWeekSchema }).strict();
 export type PutOwnRunPlanRequest = z.infer<typeof putOwnRunPlanRequestSchema>;
-/** PUT /v1/geo/run-plan/choice. */
-export const putRunChoiceRequestSchema = z.object({ choice: z.enum(RUN_CHOICES) }).strict();
-export type PutRunChoiceRequest = z.infer<typeof putRunChoiceRequestSchema>;
 
 /** Steady running in one tempo run of one's own, at most: the terminal's own, about 30 minutes at most
  *  runners' threshold pace, since a week written by hand gives no race time to set it by (Daniels: about
@@ -792,20 +791,5 @@ export const overCap = (session: PlanSession | null, capM: number | null): boole
 export const ownPlanSchema = z.object({ week: ownWeekSchema, days: z.array(planDaySchema).length(7) });
 export type OwnPlanReply = z.infer<typeof ownPlanSchema>;
 
-/** GET and PUT /v1/geo/run-plan, and the PUTs of the choice and one's own week: the answers (null before
- *  any), the plan from them (null with no answers, except in Safe mode, which says why), the person's
- *  pick and their own week. */
-export const runPlanResponseSchema = z.object({
-  answers: runPlanAnswersSchema.nullable(),
-  plan: runPlanSchema.nullable(),
-  /** Today in the person's own time zone, as the plan was worked out: the phone lights this day. */
-  today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  /** Suggested or My plan: the person's pick, kept on the server; before they pick, My plan where they have one. */
-  choice: z.enum(RUN_CHOICES),
-  /** This week of the person's own plan; null with none, and in Safe mode, which shows no run from any plan. */
-  own: ownPlanSchema.nullable(),
-  /** A run of one's own past this many metres is said to be more than 10 % longer than the longest of the
-   *  last 30 days; null when none is known, and in Safe mode. */
-  capM: z.number().int().positive().nullable(),
-});
-export type RunPlanResponse = z.infer<typeof runPlanResponseSchema>;
+// The reply of GET and PUT /v1/geo/run-plan, and the PUT of the choice, is in `gymRunPlanMember.ts` (37w), which
+// also reads a gym's run plan.

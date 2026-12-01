@@ -6,7 +6,7 @@
 // module; written here like the nutrition/coach tasks' disclosed crossings
 // (getLiveGymId duplicated from nutrition/repo.ts — a cross-module repo import
 // would violate R7.1).
-import { stepBasisOf, type OwnWeek, type RunBests, type RunChoice, type RunClimb, type RunPlanAnswers, type RunRecordKind, type StepLesson } from "@app/shared";
+import { stepBasisOf, type OwnWeek, type RunBests, type RunClimb, type RunPick, type RunPlanAnswers, type RunRecordKind, type StepLesson } from "@app/shared";
 import type { PendingQuery, Row, Sql, TransactionSql } from "postgres";
 import { ORS_ROUTE_COST_MICRO } from "./cost.js";
 
@@ -804,6 +804,8 @@ export async function getRunPlanDays(
 
 export interface OwnRunPlanRow {
   choice: string | null;
+  /** The gym of a gym's pick (37w); null where a deleted gym took it with it. */
+  gymId: string | null;
   days: unknown;
   /** When the week last changed; null before any. */
   daysSavedAt: Date | null;
@@ -833,17 +835,18 @@ export async function putHeartMax(sql: Sql, userId: string, own: number | null, 
 
 /** The person's pick and own week, by their own id only. */
 export async function getOwnRunPlan(sql: Sql, userId: string): Promise<OwnRunPlanRow | null> {
-  const rows = await sql<{ choice: string | null; days: unknown; days_saved_at: Date | null }[]>`
-    SELECT choice, days, days_saved_at FROM own_run_plans WHERE user_id = ${userId}`;
+  const rows = await sql<{ choice: string | null; gym_id: string | null; days: unknown; days_saved_at: Date | null }[]>`
+    SELECT choice, gym_id, days, days_saved_at FROM own_run_plans WHERE user_id = ${userId}`;
   const row = rows[0];
-  return row === undefined ? null : { choice: row.choice, days: row.days, daysSavedAt: row.days_saved_at };
+  return row === undefined ? null : { choice: row.choice, gymId: row.gym_id, days: row.days, daysSavedAt: row.days_saved_at };
 }
 
-/** The pick alone: one statement, the week left as it is. */
-export async function putRunChoice(sql: Sql, userId: string, choice: RunChoice, at: Date): Promise<void> {
+/** The pick alone, a gym's with its gym (37w): one statement, the week left as it is. */
+export async function putRunChoice(sql: Sql, userId: string, pick: RunPick, at: Date): Promise<void> {
+  const gymId = pick.choice === "gym" ? pick.gymId : null;
   await sql`
-    INSERT INTO own_run_plans (user_id, choice, updated_at) VALUES (${userId}, ${choice}, ${at})
-    ON CONFLICT (user_id) DO UPDATE SET choice = EXCLUDED.choice, updated_at = EXCLUDED.updated_at`;
+    INSERT INTO own_run_plans (user_id, choice, gym_id, updated_at) VALUES (${userId}, ${pick.choice}, ${gymId}, ${at})
+    ON CONFLICT (user_id) DO UPDATE SET choice = EXCLUDED.choice, gym_id = EXCLUDED.gym_id, updated_at = EXCLUDED.updated_at`;
 }
 
 /** The whole week, and My plan picked with it: one statement, so two at once leave the newer. When it was
@@ -851,7 +854,7 @@ export async function putRunChoice(sql: Sql, userId: string, choice: RunChoice, 
 export async function putOwnWeek(sql: Sql, userId: string, days: OwnWeek, at: Date): Promise<void> {
   await sql`
     INSERT INTO own_run_plans (user_id, choice, days, days_saved_at, updated_at) VALUES (${userId}, 'mine', ${sql.json(days)}, ${at}, ${at})
-    ON CONFLICT (user_id) DO UPDATE SET choice = 'mine', days = EXCLUDED.days,
+    ON CONFLICT (user_id) DO UPDATE SET choice = 'mine', gym_id = NULL, days = EXCLUDED.days,
       days_saved_at = CASE WHEN own_run_plans.days IS NOT DISTINCT FROM EXCLUDED.days THEN own_run_plans.days_saved_at ELSE EXCLUDED.days_saved_at END,
       updated_at = EXCLUDED.updated_at`;
 }
