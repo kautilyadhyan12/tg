@@ -18,7 +18,7 @@ import type { PoseEvent } from "../../src/camera/poseFrame";
 import { CAMERA_OFF } from "../../src/look/cameraWords";
 import { forgetStores } from "../../src/library/myWorkout";
 import { LIBRARY_PATH } from "../../src/library/store";
-import { STOPPED_WORDS } from "../../src/screens/camera/CameraSet";
+import { PAUSED_WORDS, SET_UP_WORDS, STOPPED_WORDS } from "../../src/screens/camera/CameraSet";
 import { ASK_PRIVACY, RESUMES_WORDS } from "../../src/screens/workout/cameraWords";
 import type { Ask } from "../../src/session/calls";
 import { fakeServer, kept, memoryStore, RAVI, tokens, type Reply } from "../kit";
@@ -349,6 +349,8 @@ describe("leaving the camera in a set", () => {
     expect(screen.getByLabelText("02 / 10")).toBeTruthy();
     await play(SQUATS);
     expect(screen.getByLabelText("05 / 10")).toBeTruthy();
+    // The first set of the squat the camera counts: the how-to is said, though the set already held reps (53g's round one, L1).
+    expect(sounds.spoken.map((c) => c.id)).toContain("how_squat");
   });
 
   it("Follow along: the camera off, the clip's timer runs the set, and it is kept as the person's own count", async () => {
@@ -450,6 +452,104 @@ describe("round one's cases", () => {
     expect(await screen.findByTestId("camera-rest")).toBeTruthy();
     expect(screen.getByText("PAUSED")).toBeTruthy();
     expect(cameraOn()).toBe(false);
+  });
+});
+
+// The camera hunt of 2026-12-01 (53g). Testers: the count stuck after the app was closed and opened in a camera set; a paused
+// camera set that said nothing; no Sets or Rest in a set's box.
+describe("the camera set in a workout (53g)", () => {
+  const inBox = () => within(screen.getByTestId("camera-box"));
+
+  it("the app closed and opened again in a camera set: the next squat goes on from the kept number, and the how-to is not said again", async () => {
+    keptWorkout([{ id: "squat", sets: 1, reps: 10, rest: null }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await play(SQUATS);
+    expect(screen.getByLabelText("03 / 10")).toBeTruthy();
+    expect(sounds.spoken.map((c) => c.id)).toContain("how_squat");
+    await settle(50);
+    // A new app over the same files: the phone closed this one.
+    await screen.unmount();
+    forgetStores();
+    sounds.spoken.length = 0;
+    sounds.played.length = 0;
+    await render(<App extra={extra} store={memoryStore(kept(1))} ask={server().ask} />);
+    expect(await screen.findByText("Workout in progress")).toBeTruthy();
+    const open = screen.getAllByRole("button", { name: "Open workout" })[0];
+    if (open === undefined) throw new Error("no Open workout");
+    await fireEvent.press(open);
+    expect(await screen.findByTestId("pose-camera")).toBeTruthy();
+    expect(screen.getByLabelText("03 / 10")).toBeTruthy();
+    await play(SQUATS);
+    expect(screen.getByLabelText("06 / 10")).toBeTruthy();
+    expect(sounds.played).toContain("go");
+    expect(sounds.spoken.map((c) => c.id)).not.toContain("how_squat");
+  });
+
+  it("paused with its box shut: dimmed, Paused where the line goes, and Resume on the screen, which turns the camera on again", async () => {
+    keptWorkout([{ id: "squat", sets: 1, reps: 10, rest: null }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await screen.findByTestId("pose-camera");
+    expect(screen.getByText(SET_UP_WORDS)).toBeTruthy();
+    await openBox();
+    await fireEvent.press(screen.getByRole("button", { name: "Pause" }));
+    // With the box open there is one Resume, the box's own.
+    expect(screen.getAllByRole("button", { name: "Resume" })).toHaveLength(1);
+    expect(screen.queryByText(PAUSED_WORDS)).toBeNull();
+    await fireEvent.press(screen.getByTestId("camera-box-close"));
+    expect(screen.getByText(PAUSED_WORDS)).toBeTruthy();
+    expect(screen.getByTestId("camera-paused-scrim")).toBeTruthy();
+    expect(screen.queryByText(SET_UP_WORDS)).toBeNull();
+    expect(poseCamera.actives.at(-1)).toBe(false);
+    await fireEvent.press(screen.getByRole("button", { name: "Resume" }));
+    expect(poseCamera.actives.at(-1)).toBe(true);
+    expect(screen.queryByText(PAUSED_WORDS)).toBeNull();
+    expect(screen.queryByTestId("camera-paused-scrim")).toBeNull();
+  });
+
+  it("Sets and Rest in the camera's box: the title follows, the rest after the set runs for its new length, and one set fewer is faint on the last set", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 10, rest: 60 }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await play(SQUATS);
+    expect(screen.getByText("Squat · Set 1 of 2")).toBeTruthy();
+    await openBox();
+    expect(inBox().getByText("SETS")).toBeTruthy();
+    expect(inBox().getByLabelText("2 sets")).toBeTruthy();
+    expect(inBox().getByLabelText("Rest 01:00")).toBeTruthy();
+    await fireEvent.press(inBox().getByRole("button", { name: "One more set" }));
+    expect(inBox().getByLabelText("3 sets")).toBeTruthy();
+    expect(screen.getByText("Squat · Set 1 of 3")).toBeTruthy();
+    await fireEvent.press(inBox().getByRole("button", { name: "15 seconds more rest" }));
+    await fireEvent.press(inBox().getByRole("button", { name: "15 seconds more rest" }));
+    expect(inBox().getByLabelText("Rest 01:30")).toBeTruthy();
+    await fireEvent.press(inBox().getByRole("button", { name: "Set done · 3 reps" }));
+    expect(await screen.findByTestId("camera-rest")).toBeTruthy();
+    expect(screen.getByLabelText(/^rest 01:(29|30)$/)).toBeTruthy();
+    // The next set: one fewer twice takes it to 2, and then it can do nothing more.
+    await fireEvent.press(screen.getByRole("button", { name: "Skip rest" }));
+    expect(await screen.findByTestId("pose-camera")).toBeTruthy();
+    await openBox();
+    await fireEvent.press(inBox().getByRole("button", { name: "One set fewer" }));
+    expect(inBox().getByLabelText("2 sets")).toBeTruthy();
+    expect(inBox().getByRole("button", { name: "One set fewer" })).toBeDisabled();
+    expect(inBox().getByRole("button", { name: "One more set" })).toBeEnabled();
+  });
+
+  it("Follow along with no rest between sets: Done on set 1 opens set 2 on its own get-ready, never on Set done", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: null }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await screen.findByTestId("pose-camera");
+    await fireEvent.press(screen.getByRole("button", { name: "Follow along" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Time, weight, pause" }));
+    expect(within(screen.getByTestId("follow-box")).getByLabelText("2 sets")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: /^Set done/ }));
+    await fireEvent.press(await screen.findByRole("button", { name: /^Done · \d+ reps?$/ }));
+    expect(await screen.findByText(/Set 2 of 2/)).toBeTruthy();
+    expect(screen.queryByTestId("follow-done")).toBeNull();
+    expect(screen.getByText("GET READY")).toBeTruthy();
   });
 });
 

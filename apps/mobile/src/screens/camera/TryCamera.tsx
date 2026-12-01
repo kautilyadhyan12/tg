@@ -270,6 +270,7 @@ function TrySetScreen({ exercise, onClose }: { exercise: CameraExercise; onClose
       onTap={() => { setBox(true); }}
       boxWords={timed ? TIME_BOX_WORDS : REPS_BOX_WORDS}
       onFollow={result === null ? startFollowing : undefined}
+      onResume={result === null ? () => { press({ kind: "resume" }); } : undefined}
     >
       {result !== null ? (
         <Done result={result} timed={timed} onDone={onClose} />
