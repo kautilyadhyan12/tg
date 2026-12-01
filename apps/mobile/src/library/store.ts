@@ -69,3 +69,14 @@ export async function refreshLibrary(ask: Ask, file: LibraryFile, kept: PhoneLib
 export function offered(library: PhoneLibrary): PhoneLibrary["exercises"] {
   return library.exercises.filter((e) => e.status === "live");
 }
+
+/** Every picture and clip the Library names, of every exercise in it, live or not: a workout in progress may hold an
+ *  exercise the Library has since taken off its list, and its files stay while the download still names them. */
+export function mediaNames(library: PhoneLibrary): Set<string> {
+  const names = new Set<string>();
+  for (const e of library.exercises) {
+    if (e.picture !== null) names.add(e.picture.file);
+    if (e.clip !== null) names.add(e.clip.file);
+  }
+  return names;
+}

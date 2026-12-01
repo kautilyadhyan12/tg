@@ -2767,7 +2767,8 @@ in the set's own time) reads what the engine decided and says at most one line: 
 every other one after while the same reason comes back; what the camera could not see from the second rep running (one
 hidden rep, a passer-by, is nobody's fault); a correction once the mistake was made in two counted reps running (a rep where
 it was unseen neither breaks nor adds), the camera file's order first, its run then starting again so the same correction
-never follows itself, in its next wording when it comes back; "Better." on the first counted rep where a corrected mistake
+never follows itself, and again only after twice as many reps running as the time before (the 2nd, the 6th, the 14th; a rep
+done right says "Better." and does not take that back: 53h, the camera hunt's B8), in its next wording when it comes back; "Better." on the first counted rep where a corrected mistake
 is seen fine, "That one counts." on the first counted rep after a reason; the count against the set's target as the screen
 shows it, the person's own changes included ("Halfway." from 8 reps or 20 s held, "Two more." from 4, "Last one."); "Set
 complete." at the end; the person lost once, and not again within 10 s. A correction outranks praise, praise the count; a
@@ -2943,8 +2944,10 @@ ready, the first that holds: (1) somebody waiting in the place, "Stand still whe
 silent; (2) somebody it does not take, seen in a row for less than 6 s (`WALK_BACK_MS`: 2 to 3 m at an easy walk and a turn,
 then the place's 3 s), no line; (3) after that, the phone having moved, "Turn the phone back towards you."; (4) unseen 2 s, "The
 camera can't see you.", said aloud as before. An answer more than a second after the one before (`PHONE_LIMITS.stopped`: a
-Pause, the app away) starts the 2 s afresh. The answer in which the camera has the person again after (1), (3) or (4) is `back`,
-and the camera screen plays the short "go" sound then, with Sound on: start now. "Keep the phone still." still wins over all of
+Pause, the app away) starts the 2 s afresh. The answer in which the camera has had the person again for half a second in a row
+(`HAD_MS`, 53h: one picture at the picture's edge is not the person back) after (1), (3), (4), "Hold still so the camera can
+find you." or "Keep the phone still." is `back`, once for each wait, the line staying until then; the camera screen plays the
+short "go" sound then, with Sound on: start now. "Keep the phone still." still wins over all of
 these. **Four small faults with it:** Try the camera shows no form score beside a count made or changed by hand (Count this set
 myself, or a rep put right in the box); the camera allowed or taken away in the phone's settings is read again when the app
 comes back to the front and when an exercise is picked; Reset set silences the coach, in Try the camera and in the workout;
@@ -3918,7 +3921,8 @@ workouts are kept day by day (Part 6 §2: Progress holds history), with doors to
   server's own rule (`heartSums`), the same line as History (`HeartLine`), and none with under a minute of it.
 - **Sounds** (`library/workoutSounds.ts`, pure and table-tested; the browser's four tones, made as the app's own files by
   `apps/mobile/tools/make-workout-sounds.mjs`): a tick for a rep counted by +, two beeps when a set ends, a beep at each of the last
-  3 seconds of a rest, a get-ready or a set measured in time, a rising "go" when the next set starts after a rest or a get-ready.
+  3 seconds of a rest, a get-ready or a set measured in time, a rising "go" when the next set starts after a rest or a get-ready,
+  except a set the camera counts or the question of how it is counted (53h: the camera's own "go" says when it can count).
   None while paused, for Pause or Resume, on coming back to the app, or after a tick more than 1.5 s late. The one player
   (`sound/soundNative.ts`, expo-audio 57.0.5) mixes with the person's music, never pausing it, and asks for no microphone; a copy
   of the app built before it plays nothing. Sound on or off beside the heart rate, kept for the person

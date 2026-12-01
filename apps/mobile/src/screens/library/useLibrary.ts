@@ -2,9 +2,10 @@ import { onboardingResponseSchema, type PhoneLibraryEntry } from "@app/shared";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSession } from "../../session/SessionProvider";
 import type { Sex } from "../../library/figure";
-import { figureFile, libraryFile, myWorkoutFile } from "../../library/files";
+import { figureFile, keptLibraryMedia, libraryFile, myWorkoutFile } from "../../library/files";
 import { EMPTY, storeFor, type MyWorkout, type MyWorkoutStore } from "../../library/myWorkout";
-import { readKept, refreshLibrary, type LibraryFile, type LibraryState } from "../../library/store";
+import { cleanMedia } from "../../library/media";
+import { mediaNames, readKept, refreshLibrary, type LibraryFile, type LibraryState } from "../../library/store";
 import { setupPath } from "../setup/useSetupAnswers";
 import { namedFrom, type Named } from "../workout/pastWords";
 
@@ -32,6 +33,17 @@ export function useLibrary(file?: LibraryFile): { state: LibraryState; again: ()
       live.current = false;
     };
   }, [load]);
+  // The server has answered, so the phone holds the newest Library: every kept picture and clip that neither it nor any
+  // Library copy kept on this phone names is deleted, once for each answer. Never from the kept copy alone: with no
+  // internet it may be older than the newest.
+  useEffect(() => {
+    if (state.kind !== "ready" || !state.fresh) return;
+    const named = mediaNames(state.library);
+    void keptLibraryMedia().then((kept) => {
+      for (const name of kept) named.add(name);
+      cleanMedia(named);
+    });
+  }, [state]);
   const again = useCallback(() => {
     setState({ kind: "loading" });
     void load();
