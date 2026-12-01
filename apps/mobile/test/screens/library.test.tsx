@@ -4,6 +4,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { heartSums, type OnboardingAnswers } from "@app/shared";
+import { Children, isValidElement, type ReactNode } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { AccessibilityInfo, AppState, StyleSheet, TextInput, type AppStateStatus, type StyleProp, type ViewStyle } from "react-native";
 import { Directory, File, Paths } from "expo-file-system";
@@ -1021,11 +1022,14 @@ describe("Filters and Find by muscle (63b)", () => {
     expect(screen.getByRole("checkbox", { name: "Strength, 3 exercises" }).props.accessibilityState).toMatchObject({ checked: true });
   });
 
-  it("the Find by muscle card is not shown while searching", async () => {
+  it("the Find by muscle card is not shown while searching; the small body button beside Filters is (63f)", async () => {
     await openLibrary(libraryServer({ gender: "male" }).ask);
     expect(await screen.findByRole("button", { name: "Find by muscle. Tap a muscle on the body." })).toBeTruthy();
+    // Its card is on screen: no second way in beside Filters.
+    expect(screen.queryByRole("button", { name: "Find by muscle" })).toBeNull();
     await fireEvent.changeText(screen.getByPlaceholderText("Search exercises"), "squat");
-    await waitFor(() => { expect(screen.queryByRole("button", { name: /^Find by muscle/ })).toBeNull(); });
+    await waitFor(() => { expect(screen.queryByRole("button", { name: "Find by muscle. Tap a muscle on the body." })).toBeNull(); });
+    expect(screen.getByRole("button", { name: "Find by muscle" })).toBeTruthy();
   });
 });
 
@@ -1122,7 +1126,7 @@ describe("your records, calories and My Workout on an exercise's page (63c)", ()
     await render(<App extra={extra} store={memoryStore(kept(1, SITA))} ask={libraryServer().ask} />);
     await fireEvent.press(await screen.findByRole("tab", { name: "Workout" }));
     await fireEvent.press(await screen.findByRole("button", { name: "My Workout" }));
-    expect(await screen.findByText("No exercises yet")).toBeTruthy();
+    expect(await screen.findByText("Add exercises to your workout")).toBeTruthy();
     expect(screen.queryByText("Squat")).toBeNull();
     await screen.unmount();
     // Ravi again: his own list, read from his own file.
@@ -1209,7 +1213,7 @@ describe("your records, calories and My Workout on an exercise's page (63c)", ()
     expect(await screen.findByText("About 5 kcal a minute for you, at 82 kg")).toBeTruthy();
   });
 
-  it("Add to workout once, no repeats; Open shows My Workout with its count; ✕ removes; Browse exercises goes back", async () => {
+  it("Add to workout once, no repeats; Open shows My Workout with its count; ✕ removes; Add exercises goes back", async () => {
     await openLibrary(libraryServer().ask);
     await openExercise(/^Barbell Curl,/);
     await fireEvent.press(await screen.findByRole("button", { name: "Add to workout" }));
@@ -1226,8 +1230,8 @@ describe("your records, calories and My Workout on an exercise's page (63c)", ()
     expect(screen.getByText("3 × 10 reps · rest 1:00")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Start workout" }).props.accessibilityState).toMatchObject({ disabled: false });
     await fireEvent.press(screen.getByRole("button", { name: "Remove Barbell Curl" }));
-    expect(await screen.findByText("No exercises yet")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Browse exercises" }));
+    expect(await screen.findByText("Add exercises to your workout")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Add exercises" }));
     expect(await screen.findByText("3 Exercises")).toBeTruthy();
   });
 
@@ -1444,7 +1448,7 @@ describe("setting up My Workout's sets (64a-i)", () => {
     expect(names()).toEqual(["Plank", "Barbell Curl"]);
     await fireEvent.press(screen.getByRole("button", { name: "Clear this workout" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Clear workout" }));
-    expect(await screen.findByText("No exercises yet")).toBeTruthy();
+    expect(await screen.findByText("Add exercises to Arms and core")).toBeTruthy();
     expect(screen.getByLabelText("Workout name").props.value).toBe("Arms and core");
     expect(screen.getByRole("button", { name: "My Workout" })).toBeTruthy();
   });
@@ -1570,7 +1574,7 @@ describe("doing a workout (64a-ii)", () => {
     waiting.write(JSON.stringify({ version: 1, waiting: [], refused: [{ workoutId: "44444444-4444-4444-8444-444444444444", name: "Legs", endedAt: "2026-12-01T10:00:00.000Z", message: "This workout couldn't be saved." }] }));
     await openLibrary(withSaves().ask);
     await openMine();
-    expect(await screen.findByText("No exercises yet")).toBeTruthy();
+    expect(await screen.findByText("Add exercises to your workout")).toBeTruthy();
     expect(await screen.findByText("A workout couldn't be saved.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "OK" }));
     expect(screen.queryByText("A workout couldn't be saved.")).toBeNull();
@@ -2094,9 +2098,11 @@ describe("saved workouts (64a-iv)", () => {
     expect(screen.getByRole("button", { name: "Create" }).props.accessibilityState).toMatchObject({ disabled: true });
     await fireEvent.changeText(screen.getByLabelText("Name"), "Pull");
     await fireEvent.press(screen.getByRole("button", { name: "Create" }));
-    expect(await screen.findByText("Pull is ready. Add exercises from the Library.")).toBeTruthy();
+    // The empty workout's own box says what to do next (63f); no line far below it says it again.
+    expect(await screen.findByRole("button", { name: "Add exercises" })).toBeTruthy();
+    expect(screen.queryByText(/is ready/)).toBeNull();
     expect((screen.getByLabelText("Workout name").props as { value: string }).value).toBe("Pull");
-    expect(screen.getByText("No exercises yet")).toBeTruthy();
+    expect(screen.getByText("Add exercises to Pull")).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Load Legs/ })).toBeTruthy();
     // Round one L1: on the empty page too, so Push, Pull and Legs can be made one after another.
     expect(screen.getByRole("button", { name: "Create workout" })).toBeTruthy();
@@ -2144,7 +2150,7 @@ describe("saved workouts (64a-iv)", () => {
     const server = withSaved({ [PUSH]: push });
     await openLibrary(server.ask);
     await openMine();
-    expect(await screen.findByText("No exercises yet")).toBeTruthy();
+    expect(await screen.findByText("Add exercises to your workout")).toBeTruthy();
     expect(await screen.findByText("Saved workouts")).toBeTruthy();
     server.state.online = false;
     await fireEvent.press(await screen.findByRole("button", { name: /^Load Push day/ }));
@@ -2584,5 +2590,107 @@ describe("the plus on a card and Start on an exercise's page (63e)", () => {
     expect(await screen.findByRole("button", { name: "Start workout" })).toBeTruthy();
     expect(screen.queryByText("My Workout is full")).toBeNull();
     expect(await keptIds()).toEqual(fifty.map((i) => i.id));
+  });
+});
+
+describe("the Library's bar stays, and an empty workout says what to do (63f)", () => {
+  /** The page with a bar: the one scroller that keeps a child at its top. */
+  const scroller = () => screen.getByTestId("page-with-bar");
+  const scrollTo = async (y: number) => {
+    await fireEvent.scroll(scroller(), { nativeEvent: { contentOffset: { x: 0, y } } });
+  };
+  /** The phone's layout, as a phone reports it: the bar 220 tall at 300, under the picture; Find by muscle's card in the
+   *  boxes under it from 4 to 120. */
+  const laidOut = async () => {
+    await fireEvent(screen.getByTestId("page-bar"), "layout", { nativeEvent: { layout: { x: 0, y: 300, width: 432, height: 220 } } });
+    await fireEvent(screen.getByTestId("muscle-card"), "layout", { nativeEvent: { layout: { x: 16, y: 4, width: 400, height: 116 } } });
+  };
+
+  it("the worst thing: the cards scroll, and only the tabs, the search, Filters and the chips stay at the top", async () => {
+    await openLibrary(libraryServer({ gender: "male" }).ask);
+    const bar = await screen.findByTestId("page-bar");
+    // What stays is the child the page names, counted as React Native counts it (Children.toArray, nothing empty): the
+    // bar, never the picture, never the boxes with the cards. The stand-in scroller in tests holds them in one View.
+    const page = scroller();
+    const content = page.children.find((c) => typeof c !== "string");
+    if (content === undefined || typeof content === "string") throw new Error("the page holds nothing");
+    const kids = Children.toArray((content.props as { children: ReactNode }).children);
+    const [index] = (page.props as { stickyHeaderIndices: number[] }).stickyHeaderIndices;
+    const kept = kids[index ?? -1];
+    expect(isValidElement<{ testID?: string }>(kept) ? kept.props.testID : null).toBe("page-bar");
+    const inBar = within(bar);
+    for (const name of ["Exercises", "My Workout", "Running", "Filters"]) expect(inBar.getByRole("button", { name })).toBeTruthy();
+    for (const name of ["All", "Strength"]) expect(inBar.getByRole("radio", { name })).toBeTruthy();
+    expect(inBar.getByPlaceholderText("Search exercises")).toBeTruthy();
+    expect(inBar.queryByRole("button", { name: /^Barbell Curl,/ })).toBeNull();
+    expect(inBar.queryByRole("button", { name: "Find by muscle. Tap a muscle on the body." })).toBeNull();
+    expect(inBar.queryByText(/exercises · A to Z$/)).toBeNull();
+    // The cards, Find by muscle's card and the count are in the boxes, which scroll.
+    const boxes = within(screen.getAllByTestId("page-boxes").find((b) => within(b).queryByRole("button", { name: /^Barbell Curl,/ }) !== null) ?? bar);
+    expect(boxes.getByRole("button", { name: "Find by muscle. Tap a muscle on the body." })).toBeTruthy();
+    expect(boxes.getByText("3 exercises · A to Z")).toBeTruthy();
+    // A filter picked stays with them, its tag and Clear all on the bar.
+    await fireEvent.press(inBar.getByRole("button", { name: "Filters" }));
+    await fireEvent.press(await screen.findByRole("checkbox", { name: /^No equipment, / }));
+    await fireEvent.press(await screen.findByRole("button", { name: /^Show [0-9]+ exercises?$/ }));
+    const barNow = within(await screen.findByTestId("page-bar"));
+    expect(await barNow.findByRole("button", { name: "Remove No equipment" })).toBeTruthy();
+    expect(barNow.getByRole("button", { name: "Clear all" })).toBeTruthy();
+    expect(barNow.getByRole("button", { name: "Filters, 1 on" })).toBeTruthy();
+  });
+
+  it("once it stays, the bar has the page's own colour under it and a line at its foot; back at the top, none", async () => {
+    await openLibrary(libraryServer({ gender: "male" }).ask);
+    await screen.findByTestId("muscle-card");
+    await laidOut();
+    const ground = () => StyleSheet.flatten(screen.getByTestId("page-bar").props.style as StyleProp<ViewStyle>).backgroundColor;
+    expect(ground()).toBeUndefined();
+    await scrollTo(299);
+    expect(ground()).toBeUndefined();
+    await scrollTo(301);
+    expect(ground()).toBe("#0A0908");
+    await scrollTo(0);
+    expect(ground()).toBeUndefined();
+  });
+
+  it("Find by muscle stays: a body button beside Filters once its card is out of sight, opening the same page", async () => {
+    await openLibrary(libraryServer({ gender: "male" }).ask);
+    await screen.findByTestId("muscle-card");
+    await laidOut();
+    const small = () => screen.queryByRole("button", { name: "Find by muscle" });
+    expect(small()).toBeNull();
+    // The bar stays from 300: at 350 it covers 50 of the boxes, and the card's foot is at 120.
+    await scrollTo(350);
+    expect(small()).toBeNull();
+    await scrollTo(419);
+    expect(small()).toBeNull();
+    await scrollTo(420);
+    expect(small()).toBeTruthy();
+    expect(within(screen.getByTestId("page-bar")).getByRole("button", { name: "Find by muscle" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Find by muscle" }));
+    expect(await screen.findByText("Pinch to zoom · tap a muscle")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    await scrollTo(0);
+    expect(small()).toBeNull();
+  });
+
+  it("an empty workout says to add exercises to it, by its name; its one button opens the Library", async () => {
+    await openLibrary(libraryServer().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "My Workout" }));
+    expect(await screen.findByText("Add exercises to your workout")).toBeTruthy();
+    expect(screen.getByText("It has no exercises yet.")).toBeTruthy();
+    expect(screen.queryByText("No exercises yet")).toBeNull();
+    await fireEvent.press(await screen.findByRole("button", { name: "Create workout" }));
+    await fireEvent.changeText(await screen.findByLabelText("Name"), "Monday Strength");
+    await fireEvent.press(screen.getByRole("button", { name: "Create" }));
+    expect(await screen.findByText("Add exercises to Monday Strength")).toBeTruthy();
+    // Said once, in the box under the name; never again far below it.
+    expect(screen.queryByText(/is ready/)).toBeNull();
+    // A name cleared: the box follows at once.
+    await fireEvent.changeText(screen.getByLabelText("Workout name"), "");
+    expect(await screen.findByText("Add exercises to your workout")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Workout name"), "Monday Strength");
+    await fireEvent.press(screen.getByRole("button", { name: "Add exercises" }));
+    expect(await screen.findByText("3 Exercises")).toBeTruthy();
   });
 });
