@@ -149,7 +149,7 @@ function NewPlanBox({ gymId, onMade, onClose }) {
       <Notice notice={null} error={error} />
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={create} disabled={saving} className="c-btn c-btn-p">
-          {saving ? 'Making…' : 'Make plan'}
+          {saving ? 'Creating…' : 'Create plan'}
         </button>
         <button type="button" onClick={onClose} disabled={saving} className="c-btn c-btn-quiet">
           Cancel
@@ -258,11 +258,11 @@ function DayBox({ dayName, start, units, busy, leaving, onSave, onClose, onDirty
   const repTimed = run !== null && (run.kind === 'steady' || run.kind === 'fast') && 's' in run.reps.each;
   return (
     <div className="c-callout flex flex-col gap-4" data-testid="day-box" role="group" aria-label={dayName}>
-      <Choice legend="Run" options={RUN_KINDS.map((k) => ({ value: k.kind, label: k.name }))} value={run?.kind ?? null} disabled={busy} onChange={(k) => setRun(runAs(k, run, units))} />
+      <Choice legend="Type of run" options={RUN_KINDS.map((k) => ({ value: k.kind, label: k.name }))} value={run?.kind ?? null} disabled={busy} onChange={(k) => setRun(runAs(k, run, units))} />
       {run !== null && (run.kind === 'easy' || run.kind === 'long') ? (
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
           <Choice
-            legend="Set by"
+            legend="How long"
             options={[{ value: 'm', label: 'Distance' }, { value: 's', label: 'Time' }]}
             value={timed ? 's' : 'm'}
             disabled={busy}
@@ -281,7 +281,7 @@ function DayBox({ dayName, start, units, busy, leaving, onSave, onClose, onDirty
             <Pick label="Warm-up" value={run.warmS} rows={WARM_ROWS} shown={(s) => (s === 0 ? 'None' : minutes(s))} disabled={busy} onChange={(warmS) => set({ warmS })} width={140} />
             <Pick label="Repeats" value={run.reps.count} rows={COUNT_ROWS} shown={(n) => `${String(n)} ×`} disabled={busy} onChange={(count) => set({ reps: { ...run.reps, count } })} width={120} />
             <Choice
-              legend="Each repeat by"
+              legend="Repeat length"
               options={[{ value: 'm', label: 'Distance' }, { value: 's', label: 'Time' }]}
               value={repTimed ? 's' : 'm'}
               disabled={busy}
@@ -290,11 +290,11 @@ function DayBox({ dayName, start, units, busy, leaving, onSave, onClose, onDirty
           </div>
           <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
             {repTimed ? (
-              <Pick label="Each repeat" value={run.reps.each.s} rows={REP_TIME_ROWS} shown={seconds} disabled={busy} onChange={(s) => set({ reps: { ...run.reps, each: { s } } })} width={160} />
+              <Pick label="Repeat time" value={run.reps.each.s} rows={REP_TIME_ROWS} shown={seconds} disabled={busy} onChange={(s) => set({ reps: { ...run.reps, each: { s } } })} width={160} />
             ) : (
-              <Pick label="Each repeat" value={run.reps.each.m} rows={REP_DISTANCE_ROWS} shown={(m) => repText({ m })} disabled={busy} onChange={(m) => set({ reps: { ...run.reps, each: { m } } })} width={160} />
+              <Pick label="Repeat distance" value={run.reps.each.m} rows={REP_DISTANCE_ROWS} shown={(m) => repText({ m })} disabled={busy} onChange={(m) => set({ reps: { ...run.reps, each: { m } } })} width={160} />
             )}
-            <Pick label="Recovery between" value={run.reps.restS} rows={REST_ROWS} shown={(s) => (s === 0 ? 'None' : seconds(s))} disabled={busy} onChange={(restS) => set({ reps: { ...run.reps, restS } })} width={160} />
+            <Pick label="Recovery" value={run.reps.restS} rows={REST_ROWS} shown={(s) => (s === 0 ? 'None' : seconds(s))} disabled={busy} onChange={(restS) => set({ reps: { ...run.reps, restS } })} width={160} />
             <Pick label="Cool-down" value={run.coolS} rows={WARM_ROWS} shown={(s) => (s === 0 ? 'None' : minutes(s))} disabled={busy} onChange={(coolS) => set({ coolS })} width={140} />
           </div>
         </div>
@@ -323,7 +323,7 @@ function DayBox({ dayName, start, units, busy, leaving, onSave, onClose, onDirty
               placeholder={RUN_PLAN_WORDS.notePlaceholder}
               onChange={(e) => set({ note: e.target.value })}
             />
-            <span className="c-s14 c-t2">{`${String(run.note.length)} of ${String(GYM_RUN_NOTE_MAX)}`}</span>
+            <span className="c-s14 c-t2">{RUN_PLAN_WORDS.noteCount(run.note.length, GYM_RUN_NOTE_MAX)}</span>
           </div>
         </>
       ) : null}
@@ -519,7 +519,7 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
   const addWeek = async (copyOf) => {
     const next = await write(
       () => runPlansService.addWeek(gymId, planId, { changeId: newId(), version: plan.version, copyOf }),
-      (p) => RUN_PLAN_WORDS.weekAdded(p.weeks),
+      (p) => RUN_PLAN_WORDS.weekAdded(p.weeks, copyOf),
       "We couldn't add a week. Please try again.",
     );
     if (next !== null) setWeekAt(next.weeks - 1);
@@ -749,8 +749,8 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
                     ) : null}
                   </div>
                   {!readOnly && !here ? (
-                    <button type="button" onClick={guard(() => openDay(i))} disabled={busy} className="c-btn c-btn-s c-btn-sm" aria-label={`Change ${dayName}`}>
-                      {d.run === null ? 'Plan' : 'Change'}
+                    <button type="button" onClick={guard(() => openDay(i))} disabled={busy} className="c-btn c-btn-s c-btn-sm" aria-label={d.run === null ? `${RUN_PLAN_WORDS.addRun} on ${dayName}` : `Change ${dayName}`}>
+                      {d.run === null ? RUN_PLAN_WORDS.addRun : 'Change'}
                     </button>
                   ) : null}
                 </div>

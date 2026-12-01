@@ -96,7 +96,7 @@ function NewPlanBox({ gymId, onMade, onClose }) {
       <Notice notice={null} error={error} />
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={create} disabled={saving} className="c-btn c-btn-p">
-          {saving ? 'Making…' : 'Make plan'}
+          {saving ? 'Creating…' : 'Create plan'}
         </button>
         <button type="button" onClick={onClose} disabled={saving} className="c-btn c-btn-quiet">
           Cancel

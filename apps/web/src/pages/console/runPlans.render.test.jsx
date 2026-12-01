@@ -97,8 +97,8 @@ describe('Fitness plans’ Run plans tab', () => {
     expect(made.getByText('9 weeks, 3 runs a week, for people new to running. The NHS plan, run for run.')).toBeTruthy();
     expect((made.getByRole('radio', { name: /^Couch to 5K/ })).checked).toBe(true);
     fireEvent.change(made.getByRole('textbox'), { target: { value: 'Club 10K' } });
-    fireEvent.click(made.getByRole('radio', { name: /^10K builder/ }));
-    fireEvent.click(made.getByRole('button', { name: 'Make plan' }));
+    fireEvent.click(made.getByRole('radio', { name: /^10K plan/ }));
+    fireEvent.click(made.getByRole('button', { name: 'Create plan' }));
     await waitFor(() => expect(svc.create).toHaveBeenCalledTimes(1));
     const [gymId, id, name, start] = svc.create.mock.calls[0];
     expect([gymId, name, start]).toEqual(['g1', 'Club 10K', '10k']);
@@ -130,11 +130,11 @@ describe('a run plan’s weeks', () => {
     expect(dayRow(3).getByText('Interval run · 6 × 400 m')).toBeTruthy();
     expect(dayRow(3).getByText(/^10\smin warm-up, 6 × 400 m with 1 min 30 s recovery, 10\smin cool-down$/)).toBeTruthy();
     expect(dayRow(3).getByText('Hard: only a word or two.')).toBeTruthy();
-    expect(dayRow(4).getByText('No run yet')).toBeTruthy();
-    expect(dayRow(4).getByRole('button', { name: 'Change Thursday' }).textContent).toBe('Plan');
+    expect(dayRow(4).getByText('Not planned yet')).toBeTruthy();
+    expect(dayRow(4).getByRole('button', { name: 'Add run on Thursday' }).textContent).toBe('Add run');
     expect(dayRow(5).getByText(/^Walk and run · Week 1 · Run 1 · 28½\smin$/)).toBeTruthy();
     expect(dayRow(7).getByText(/^Long run · 40\smin$/)).toBeTruthy();
-    expect(screen.getByText('Each member starts week 1 on the Monday after the plan reaches them. After week 1, the plan is finished.')).toBeTruthy();
+    expect(screen.getByText('Each member starts week 1 on the Monday after they get this plan. The plan ends after week 1.')).toBeTruthy();
   });
 
   it('a run more than 10 % longer than the plan’s longest of the 30 days before it is said beside it, never changed', async () => {
@@ -144,7 +144,7 @@ describe('a run plan’s weeks', () => {
     expect(screen.queryByTestId('too-long')).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Week 2' }));
     expect(dayRow(7).getByTestId('too-long').textContent).toBe(
-      'More than 10 % longer than the longest run in the 30 days before it. Runs that jump like this raise the chance of injury.',
+      'This run is more than 10% longer than any run in the 30 days before it in this plan. Big jumps like this raise the risk of injury.',
     );
     expect(dayRow(7).getByText('Long run · 6 km')).toBeTruthy();
   });
@@ -166,14 +166,14 @@ describe('a run plan’s weeks', () => {
     svc.putDay.mockResolvedValue(planOf([{ 1: EASY_5K }, { 1: EASY_5K, 3: INTERVALS }]));
     open();
     fireEvent.click(await screen.findByRole('tab', { name: 'Week 2' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Change Wednesday' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add run on Wednesday' }));
     expect(dayRow(3).getByTestId('day-box')).toBeTruthy();
     expect(box().getByRole('button', { name: 'Save Wednesday' }).hasAttribute('disabled')).toBe(true);
     fireEvent.click(box().getByRole('radio', { name: 'Interval run' }));
     expect(box().getByRole('combobox', { name: 'Repeats' }).value).toBe('6');
     expect(box().getByRole('radio', { name: 'Hard' }).checked).toBe(true);
     fireEvent.change(box().getByRole('combobox', { name: 'Repeats' }), { target: { value: '8' } });
-    fireEvent.change(box().getByRole('combobox', { name: 'Recovery between' }), { target: { value: '120' } });
+    fireEvent.change(box().getByRole('combobox', { name: 'Recovery' }), { target: { value: '120' } });
     fireEvent.change(box().getByRole('textbox', { name: 'Coach’s note' }), { target: { value: 'Track, lane 2.' } });
     expect(box().getByTestId('day-detail').textContent).toMatch(/^10\smin warm-up, 8 × 400 m with 2\smin recovery, 10\smin cool-down$/);
     fireEvent.click(box().getByRole('button', { name: 'Save Wednesday' }));
@@ -182,7 +182,7 @@ describe('a run plan’s weeks', () => {
     expect([gymId, planId, week, day]).toEqual(['g1', 'r1', 2, 3]);
     expect(body).toMatchObject({ version: version(2, 3), run: { kind: 'fast', warmS: 600, reps: { count: 8, each: { m: 400 }, restS: 120 }, coolS: 600, effort: 'hard', note: 'Track, lane 2.' } });
     expect(body.changeId).toMatch(/^[0-9a-f-]{36}$/);
-    expect(await screen.findByText('Wednesday of week 2 saved.')).toBeTruthy();
+    expect(await screen.findByText('Week 2, Wednesday saved.')).toBeTruthy();
     expect(screen.queryByTestId('day-box')).toBeNull();
   });
 
@@ -190,19 +190,19 @@ describe('a run plan’s weeks', () => {
     svc.get.mockResolvedValue(planOf([{}]));
     svc.putDay.mockResolvedValue(planOf([{}]));
     open();
-    fireEvent.click(await screen.findByRole('button', { name: 'Change Monday' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add run on Monday' }));
     fireEvent.click(box().getByRole('radio', { name: 'Easy run' }));
     fireEvent.click(box().getByRole('radio', { name: 'Time' }));
     fireEvent.change(box().getByRole('combobox', { name: 'Time' }), { target: { value: '2700' } });
     fireEvent.click(box().getByRole('radio', { name: 'Steady' }));
     fireEvent.click(box().getByRole('button', { name: 'Save Monday' }));
     await waitFor(() => expect(svc.putDay).toHaveBeenCalledWith('g1', 'r1', 1, 1, expect.objectContaining({ run: { kind: 'easy', go: { s: 2700 }, effort: 'steady', note: '' } })));
-    fireEvent.click(screen.getByRole('button', { name: 'Change Tuesday' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add run on Tuesday' }));
     fireEvent.click(box().getByRole('radio', { name: 'Walk and run' }));
     fireEvent.change(box().getByRole('combobox', { name: 'Couch to 5K' }), { target: { value: '4' } });
     expect(box().getByTestId('day-detail').textContent).toMatch(/^5\smin warm-up walk, then alternate 1½\smin running and 2\smin walking \(6 runs\)/);
     fireEvent.click(box().getByRole('button', { name: 'Cancel' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Change Wednesday' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add run on Wednesday' }));
     fireEvent.click(box().getByRole('radio', { name: 'Rest day' }));
     expect(box().queryByRole('combobox')).toBeNull();
     expect(box().queryByRole('textbox')).toBeNull();
@@ -216,18 +216,18 @@ describe('a run plan’s weeks', () => {
     svc.addWeek.mockResolvedValue(planOf([{ 1: EASY_5K }, { 1: EASY_5K }, { 1: EASY_5K }], { version: 'cd00000000000000' }));
     svc.removeWeek.mockResolvedValue(planOf([{ 1: EASY_5K }, { 1: EASY_5K }]));
     open();
-    fireEvent.click(await screen.findByRole('button', { name: 'Copy week 1 to the end' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Duplicate week 1' }));
     await waitFor(() => expect(svc.addWeek).toHaveBeenCalledWith('g1', 'r1', expect.objectContaining({ version: 'ab00000000000000', copyOf: 1 })));
-    expect(await screen.findByText('Week 3 added.')).toBeTruthy();
+    expect(await screen.findByText('Week 3 added, a copy of week 1.')).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Week 3' }).getAttribute('aria-selected')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Remove week 3' }));
     const ask = within(screen.getByRole('dialog', { name: 'Remove week 3?' }));
-    expect(ask.getByText('Its runs are removed with it.')).toBeTruthy();
+    expect(ask.getByText('Its runs are removed too.')).toBeTruthy();
     expect(svc.removeWeek).not.toHaveBeenCalled();
     fireEvent.click(ask.getByRole('button', { name: 'Remove week' }));
     await waitFor(() => expect(svc.removeWeek).toHaveBeenCalledWith('g1', 'r1', 3, expect.objectContaining({ version: 'cd00000000000000' })));
     expect(await screen.findByText('Week 3 removed.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Add a blank week' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add an empty week' }));
     await waitFor(() => expect(svc.addWeek).toHaveBeenLastCalledWith('g1', 'r1', expect.objectContaining({ copyOf: null })));
   });
 
@@ -235,7 +235,7 @@ describe('a run plan’s weeks', () => {
     svc.get.mockResolvedValueOnce(planOf()).mockResolvedValue(planOf([{ 4: { ...EASY_5K, go: { m: 6000 } } }], { changedBy: 'Ana' }));
     svc.putDay.mockRejectedValue(refusal(409, 'plan_changed', 'This plan was changed by someone else. Open it again to make this change.'));
     open();
-    fireEvent.click(await screen.findByRole('button', { name: 'Change Thursday' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add run on Thursday' }));
     fireEvent.click(box().getByRole('radio', { name: 'Easy run' }));
     fireEvent.click(box().getByRole('button', { name: 'Save Thursday' }));
     expect(await screen.findByText('This plan was changed by someone else. Open it again to make this change.')).toBeTruthy();
@@ -248,7 +248,7 @@ describe('a run plan’s weeks', () => {
     svc.putDay.mockResolvedValue(planOf([{ 1: EASY_5K }]));
     svc.list.mockResolvedValue({ plans: [] });
     open();
-    fireEvent.click(await screen.findByRole('button', { name: 'Change Monday' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add run on Monday' }));
     fireEvent.click(box().getByRole('radio', { name: 'Easy run' }));
     fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
     expect(box().getByText('Save your changes?')).toBeTruthy();

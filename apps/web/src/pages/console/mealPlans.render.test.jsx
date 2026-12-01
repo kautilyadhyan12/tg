@@ -204,10 +204,10 @@ describe('the page', () => {
     expect(screen.getAllByTestId('plan-given').map((p) => p.textContent)).toEqual(['Given to everybody, Gold Monthly and 2 members · 140 get it', 'Not given to anyone yet']);
     fireEvent.click(screen.getByRole('button', { name: 'New meal plan' }));
     const made = within(screen.getByTestId('new-plan'));
-    fireEvent.click(made.getByRole('button', { name: 'Make plan' }));
+    fireEvent.click(made.getByRole('button', { name: 'Create plan' }));
     expect(made.getByRole('alert').textContent).toBe('Give the plan a name.');
     fireEvent.change(made.getByRole('textbox', { name: 'Name' }), { target: { value: ' Lean week ' } });
-    fireEvent.click(made.getByRole('button', { name: 'Make plan' }));
+    fireEvent.click(made.getByRole('button', { name: 'Create plan' }));
     await screen.findByText('Lean week is ready. Add its meals, a day at a time.');
     expect(svc.create).toHaveBeenCalledWith('g1', '00000000-0000-4000-8000-000000000001', 'Lean week');
     expect(screen.getByText('No meals on Monday yet.')).toBeTruthy();

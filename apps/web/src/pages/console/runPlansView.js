@@ -34,10 +34,10 @@ export const effortLine = (effort) => EFFORTS.find((e) => e.effort === effort)?.
 /** Where a new plan starts. */
 export const STARTS = [
   { start: 'c25k', name: 'Couch to 5K', line: '9 weeks, 3 runs a week, for people new to running. The NHS plan, run for run.' },
-  { start: '5k', name: '5K builder', line: '8 weeks, 3 runs a week, for runners who can already run for 30 minutes.' },
-  { start: '10k', name: '10K builder', line: '10 weeks, 4 runs a week, with a tempo or interval run each week.' },
-  { start: 'half', name: 'Half marathon builder', line: '12 weeks, 4 runs a week, building up to a long run of about 10 km.' },
-  { start: 'blank', name: 'Blank', line: 'One week with nothing planned yet. You write every run.' },
+  { start: '5k', name: '5K plan', line: '8 weeks, 3 runs a week, for runners who can already run for 30 minutes.' },
+  { start: '10k', name: '10K plan', line: '10 weeks, 4 runs a week, with a tempo or interval run each week.' },
+  { start: 'half', name: 'Half marathon plan', line: '12 weeks, 4 runs a week, building up to a long run of about 10 km.' },
+  { start: 'blank', name: 'Start from scratch', line: 'One empty week. You plan every day yourself.' },
 ];
 
 export const UNITS = [
@@ -128,7 +128,7 @@ function walkRunWords(parts) {
 
 /** A day's name: "Easy run · 5 km", "Interval run · 6 × 400 m", "Walk and run · Week 1 · Run 1 · 28½ min". */
 export function runTitle(day, units) {
-  if (day === null) return 'No run yet';
+  if (day === null) return 'Not planned yet';
   if (day.kind === 'rest') return 'Rest day';
   if (day.kind === 'walk_run') return `Walk and run · ${c25kName(day.index)} · ${minutes(totalSeconds(c25kParts(day.index)))}`;
   if (day.kind === 'easy' || day.kind === 'long') return `${kindName(day.kind)} · ${goText(day.go, units)}`;
@@ -156,25 +156,27 @@ export const isRunDay = (d) => d !== null && d.kind !== 'rest';
 export const RUN_PLAN_WORDS = {
   none: 'No run plans yet. Write your first one with New run plan.',
   startLabel: 'Start from',
-  created: (name) => `${name} is ready. Change any run to make it your own.`,
+  created: (name) => `${name} is ready. Change any day to make the plan your own.`,
   renamed: 'Name saved.',
   unitsSaved: (units) => (units === 'imperial' ? 'Distances are now in miles.' : 'Distances are now in kilometres.'),
   deleted: (name) => `${name} was deleted.`,
-  daySaved: (day, week) => `${day} of week ${String(week)} saved.`,
+  daySaved: (day, week) => `Week ${String(week)}, ${day} saved.`,
   deleteAsk: (name) => `Delete ${name}?`,
   leaveAsk: 'Save your changes?',
   leaveWhy: (day) => `Your change to ${day} isn’t saved yet.`,
   weeksHeading: 'Weeks',
-  start: (n) => `Each member starts week 1 on the Monday after the plan reaches them. After week ${String(n)}, the plan is finished.`,
-  copyWeek: (n) => `Copy week ${String(n)} to the end`,
-  blankWeek: 'Add a blank week',
+  start: (n) => `Each member starts week 1 on the Monday after they get this plan. The plan ends after week ${String(n)}.`,
+  copyWeek: (n) => `Duplicate week ${String(n)}`,
+  blankWeek: 'Add an empty week',
   removeWeek: (n) => `Remove week ${String(n)}`,
   removeAsk: (n) => `Remove week ${String(n)}?`,
-  removeWhy: (n, last) => (n === last ? 'Its runs are removed with it.' : `Its runs are removed with it, and weeks ${String(n + 1)} to ${String(last)} move up one.`),
-  weekAdded: (n) => `Week ${String(n)} added.`,
+  removeWhy: (n, last) => (n === last ? 'Its runs are removed too.' : `Its runs are removed too, and weeks ${String(n + 1)} to ${String(last)} each move up one week.`),
+  weekAdded: (n, from) => (from === null ? `Week ${String(n)} added. It is empty.` : `Week ${String(n)} added, a copy of week ${String(from)}.`),
   weekRemoved: (n) => `Week ${String(n)} removed.`,
-  weeksMost: `A run plan holds ${String(GYM_RUN_PLAN_WEEKS_MOST)} weeks at most.`,
-  tooLong: 'More than 10 % longer than the longest run in the 30 days before it. Runs that jump like this raise the chance of injury.',
+  weeksMost: `A run plan can have up to ${String(GYM_RUN_PLAN_WEEKS_MOST)} weeks.`,
+  tooLong: 'This run is more than 10% longer than any run in the 30 days before it in this plan. Big jumps like this raise the risk of injury.',
   notePlaceholder: 'What should they know? A route, a pace, how it should feel.',
   noteLabel: 'Coach’s note',
+  noteCount: (n, most) => `${String(n)} of ${String(most)} characters`,
+  addRun: 'Add run',
 };
