@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { readPhoneLibrary, type PhoneLibraryEntry } from "@app/shared";
 import { describe, expect, it } from "vitest";
+import { CAMERA_EXERCISES, coaches } from "../src/camera/cameraExercises";
 import {
   applyFilters,
   choicesOf,
@@ -122,6 +123,23 @@ describe("the rule, case by case", () => {
     expect(countWith(LIST, NO_FILTERS, "counted", "hand", false)).toBe(LIST.length);
     // The same list, on a phone with it.
     expect(countedBy(real("squat"), true)).toBe("camera_coaches");
+  });
+
+  it("the camera coaches only where its file checks a mistake: a file whose every mistake is marked not checked counts only (54a, the squat jump)", () => {
+    const level = Object.fromEntries(CAMERA_EXERCISES.map((e) => [e.key, coaches(e) ? "coaches" : "counts"]));
+    expect(level).toEqual({
+      squat: "coaches",
+      goblet: "counts",
+      "prisoner-squat": "coaches",
+      "sumo-squat": "coaches",
+      "squat-jump": "counts",
+      lunge: "counts",
+      "sit-up": "counts",
+      "hip-thrust": "counts",
+      "l-sit": "counts",
+    });
+    // The squat jump has a camera file now, its research file's every mistake marked, none checked yet.
+    expect(CAMERA_EXERCISES.find((e) => e.key === "squat-jump")?.camera?.mistakes.length).toBe(10);
   });
 
   it("a choice that is on is always offered, even when the list no longer holds it, so it can be seen and let go", () => {

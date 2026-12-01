@@ -13,14 +13,21 @@ import { z } from "zod";
 export const VOICE_FORMAT = 1;
 
 /** What a line is said for:
- *   - "rule": the words a movement or an exercise file gives (a rep's reason, a mistake's correction), the first wording
- *     being those words exactly;
+ *   - "rule": the words a movement or an exercise file gives (a rep's reason, a mistake's correction, an exercise's
+ *     how-to, 54a), the first wording being those words exactly;
  *   - "halfway", "two more", "last one": the set's count against its target;
  *   - "set complete": the set has ended;
  *   - "lost": the camera has not seen the person for a while;
  *   - "moved": the phone itself is moving (knocked, picked up or held by hand), so nothing it sees counts (53c);
+ *   - "hold still": the camera sees the person and waits for them to stand still in their start position before it can
+ *     count, as they set up or after they turn to face another way (54a, Kd: else "they would think it is a fault");
+ *   - "waiting": somebody stands in the person's place and the camera has not yet taken them, most often the member back
+ *     from the phone after a Pause (52d-i's 3 s there; 54a);
  *   - "counts now": a rep counts after the coach said why the one before did not;
  *   - "better": a mistake the coach corrected is fine on the next rep it is seen;
+ *   - "good form": reps in a row in which every mistake the camera checks and saw was done right (54a);
+ *   - "keep pushing": a rep that took clearly longer than the person's own first reps, as they tire (54a);
+ *   - "great set": the set has ended, every counted rep's checked mistakes seen and done right (54a);
  *   - "get ready", "rest", "next exercise", "workout complete": the workout's own (job 64b), recorded once with the rest;
  *     "get ready" also begins a set followed along with its clip (53b-ii). */
 export const VOICE_WHENS = [
@@ -31,8 +38,13 @@ export const VOICE_WHENS = [
   "set complete",
   "lost",
   "moved",
+  "hold still",
+  "waiting",
   "counts now",
   "better",
+  "good form",
+  "keep pushing",
+  "great set",
   "get ready",
   "rest",
   "next exercise",

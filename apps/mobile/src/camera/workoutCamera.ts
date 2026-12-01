@@ -1,4 +1,4 @@
-import { cameraSummarySchema, type CameraSummary, type EngineSetSummary } from "@app/shared";
+import { cameraSummarySchema, type CameraSummary, type EngineSetSummary, type WorkoutRun } from "@app/shared";
 import type { CameraEnd } from "../library/workoutRun";
 
 // The camera in a workout (ROADMAP Stage 5 64b-ii): what a set keeps of the camera's judgement, in the save's own shape
@@ -19,6 +19,13 @@ export function cameraSummaryOf(s: EngineSetSummary | null): CameraSummary | nul
     view: s.view,
   });
   return kept.success ? kept.data : null;
+}
+
+/** Whether the set the camera is about to count is the first of its exercise the camera counts in this workout, where the
+ *  coach says the exercise's how-to (54a): no set of that exercise done before it was the camera's. A member who counted
+ *  the first set by hand and turns the camera on for the second hears it then (round one, L2). */
+export function firstCameraSet(run: WorkoutRun, exercise: string): boolean {
+  return !run.done.some((d) => d.exercise === exercise && d.counted === "camera");
 }
 
 /** What `LiveSet.end` says of a set, as the workout takes it: the camera's count in all, a hold's time (its summary's, where

@@ -2,7 +2,7 @@
 // and kind, each choice with its count. Pure, and tested as a table: a choice's count is always exactly what the
 // list then shows.
 import { EXERCISE_EQUIPMENT, EXERCISE_KINDS, EXERCISE_LEVELS, type PhoneLibraryEntry } from "@app/shared";
-import { cameraHere } from "../camera/cameraExercises";
+import { cameraHere, coaches } from "../camera/cameraExercises";
 import { DEEP_UNDER, type Lit } from "./figure";
 import type { CountedBy } from "./words";
 
@@ -40,7 +40,7 @@ export function roleOf(entry: PhoneLibraryEntry, muscle: string): "Primary" | "S
 export function countedBy(entry: PhoneLibraryEntry, here: boolean): CountedBy {
   const camera = cameraHere(here, entry.id, entry.set.measuredIn);
   if (camera === null) return "hand";
-  return camera.camera === null ? "camera_counts" : "camera_coaches";
+  return coaches(camera) ? "camera_coaches" : "camera_counts";
 }
 
 /** The muscles an exercise works (main and also), never the steadying row, as search reads them: a squat is not an "Abs"

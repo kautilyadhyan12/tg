@@ -216,6 +216,10 @@ export interface MatchFrame {
    *  null in a rep, with no standing, or when either way is not known. Past `MatchLimits.turned`, the next standing found
    *  replaces it. */
   readonly turned: number | null;
+  /** Whether this frame holds every condition of the movement's start position (`Movement.ready`: for the squat, standing
+   *  tall) with the drive read: what a standing needs but stillness and the feet on the floor line. The camera screen asks
+   *  a person in it, not yet read standing, to hold still (54a); one out of it is not in the start position at all. */
+  readonly poised: boolean;
 }
 
 /** Whether the camera must see a rule for the rep to be judged: "always" (unseen, the rep decides nothing) or "or another
@@ -509,6 +513,8 @@ export class MovementMatcher {
   private seenNow = false;
   /** This frame's `MatchFrame.turned`. */
   private turnedNow: number | null = null;
+  /** This frame's `MatchFrame.poised`. */
+  private poisedNow = false;
   /** "Down" as the picture shows it this frame, a unit vector; null when not known. */
   private flatDown: readonly [number, number] | null = null;
   /** The feet at the top between reps (not in a rep, or in a rep's moment after), frame by frame, over the last
@@ -606,6 +612,7 @@ export class MovementMatcher {
     const dn = Math.hypot(dx, dy);
     this.flatDown = body.down === null || !(dn > 0) ? null : [dx / dn, dy / dn];
     const ready = this.movement.ready.every((c) => this.holds(c, measured));
+    this.poisedNow = ready && drive !== null;
     this.recent.push({ t, drive, ready, heights, feet, size: body.size, measured, facing });
     // The last `stillFor` of frames, and the newest one older than that, so the window always spans `stillFor` of seen
     // time however few frames a second the phone gives.
@@ -790,7 +797,7 @@ export class MovementMatcher {
   /** A frame that decides nothing. */
   private still(t: number): MatchFrame {
     const state: MatchState = this.rep !== null ? "rep" : this.standing !== null ? "ready" : "waiting";
-    return { t, state, count: this.count, progress: null, rep: null, seen: false, turned: null };
+    return { t, state, count: this.count, progress: null, rep: null, seen: false, turned: null, poised: this.poisedNow };
   }
 
   private deepest(rep: Rep): number {
@@ -835,6 +842,7 @@ export class MovementMatcher {
     this.rep = null;
     this.lastDrive = null;
     this.turnedNow = null;
+    this.poisedNow = false;
   }
 
   private end(t: number, result: RepResult): MatchFrame {
@@ -845,7 +853,7 @@ export class MovementMatcher {
   private frame(t: number, drop: number | null, rep: RepResult | null): MatchFrame {
     if (rep?.verdict === "counted") this.count++;
     const state: MatchState = this.rep !== null ? "rep" : this.standing !== null ? "ready" : "waiting";
-    return { t, state, count: this.count, progress: this.rep !== null && drop !== null ? drop / this.depth : null, rep, seen: this.seenNow, turned: this.turnedNow };
+    return { t, state, count: this.count, progress: this.rep !== null && drop !== null ? drop / this.depth : null, rep, seen: this.seenNow, turned: this.turnedNow, poised: this.poisedNow };
   }
 
   /** Whether the person has stood ready, the drive seen and still, for the whole of the last `lower`. */

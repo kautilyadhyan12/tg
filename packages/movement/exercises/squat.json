@@ -1,9 +1,13 @@
 {
   "format": 1,
   "id": "squat",
-  "version": 3,
+  "version": 4,
   "movement": "squat",
   "research": "Kd's research file, \"Normal Squat (Bodyweight Squat) Guide\" (his folder, squat normal), its eleven common mistakes; and the Library's source for the squat, ACE's Exercise Library: Bodyweight Squat.",
+  "cue": {
+    "words": "Feet shoulder-width apart. Push your hips back and keep your chest up.",
+    "source": "Research file, \"Normal Squat (Bodyweight Squat) Guide\", correct procedure: feet about shoulder-width apart; start by pushing your hips back, then bend your knees; keep your chest up."
+  },
   "mistakes": [
     {
       "id": "lean_forward",

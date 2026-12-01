@@ -84,19 +84,21 @@ export function readFiles(): { movements: { name: string; file: MovementFile }[]
   return { movements, exercises };
 }
 
-/** Every sentence the engine can give the screen, from the movement and exercise files: a rep's reason, a hold's, and
- *  each mistake's correction the coach says. */
+/** Every sentence the engine can give the screen or the coach says from the movement and exercise files: a rep's reason,
+ *  a hold's, each mistake's correction, and each exercise's how-to (54a). */
 export function ruleWords(files: ReturnType<typeof readFiles>): string[] {
   const out = new Set<string>();
   for (const { file } of files.movements) {
     if ("rules" in file) for (const r of file.rules) for (const w of [r.short, r.unseen]) if (w !== undefined) out.add(w);
     if ("unseen" in file) out.add(file.unseen);
   }
-  for (const e of files.exercises)
+  for (const e of files.exercises) {
+    if (e.cue !== undefined) out.add(e.cue.words);
     for (const m of checkedOf(e)) {
       if (m.refused !== undefined) out.add(m.refused.words);
       if ("words" in m.coach) out.add(m.coach.words);
     }
+  }
   return [...out].sort();
 }
 

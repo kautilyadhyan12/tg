@@ -217,8 +217,9 @@ describe("the worst thing first", () => {
     expect(screen.getByText("Camera off")).toBeTruthy();
     expect(screen.getByText(RESUMES_WORDS)).toBeTruthy();
     expect(screen.getByText("Set 2 of 2 · 3 reps")).toBeTruthy();
-    // The coach said the set was complete.
-    expect(sounds.spoken.map((c) => c.id)).toContain("set_complete");
+    // The coach said the squat's how-to as its first set began, and that the set was complete: her squats' knees seen and
+    // right, "Set complete. Great form." (54a).
+    expect(sounds.spoken.map((c) => c.id)).toEqual(["how_squat", "last_one", "great_set"]);
     // Skip rest: the next set is the camera's, nothing asked.
     await fireEvent.press(screen.getByRole("button", { name: "Skip rest" }));
     expect(await screen.findByTestId("pose-camera")).toBeTruthy();

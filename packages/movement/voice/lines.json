@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 2,
+  "version": 3,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -12,6 +12,10 @@
     { "id": "hips_higher", "when": "rule", "wordings": ["Push your hips higher to count.", "Drive your hips a little higher to count."] },
     { "id": "whole_body", "when": "rule", "wordings": ["Keep your whole body in view.", "Make sure the camera can see your whole body."] },
     { "id": "chest_up", "when": "rule", "wordings": ["Keep your chest up.", "Lift your chest.", "Chest up."] },
+    { "id": "how_squat", "when": "rule", "wordings": ["Feet shoulder-width apart. Push your hips back and keep your chest up."] },
+    { "id": "how_prisoner_squat", "when": "rule", "wordings": ["Hands behind your head, elbows wide. Push your hips back, chest up."] },
+    { "id": "how_sumo_squat", "when": "rule", "wordings": ["Take a wide stance, toes turned out. Keep your chest up as you sit down."] },
+    { "id": "how_squat_jump", "when": "rule", "wordings": ["Sink into a half squat, then jump straight up. Land softly with bent knees."] },
     {
       "id": "knees_out",
       "when": "rule",
@@ -23,8 +27,13 @@
     { "id": "set_complete", "when": "set complete", "wordings": ["Set complete.", "That's the set."] },
     { "id": "lost", "when": "lost", "wordings": ["The camera can't see you.", "Step back into view of the camera."] },
     { "id": "phone_still", "when": "moved", "wordings": ["Keep the phone still.", "Stand the phone and keep it still."] },
+    { "id": "hold_still", "when": "hold still", "wordings": ["Hold still so the camera can find you.", "Hold still for a moment."] },
+    { "id": "stand_still", "when": "waiting", "wordings": ["Stand still where you started.", "Hold still where you started."] },
     { "id": "counts_now", "when": "counts now", "wordings": ["That one counts.", "Better. That one counts."] },
     { "id": "better", "when": "better", "wordings": ["Better.", "That's better."] },
+    { "id": "good_form", "when": "good form", "wordings": ["Good form. Keep it up.", "That's good form."] },
+    { "id": "keep_pushing", "when": "keep pushing", "wordings": ["Keep pushing. Stay strong.", "Stay strong. Keep going."] },
+    { "id": "great_set", "when": "great set", "wordings": ["Set complete. Great form.", "That's the set. Great form."] },
     { "id": "get_ready", "when": "get ready", "wordings": ["Get ready."] },
     { "id": "rest", "when": "rest", "wordings": ["Rest.", "Take a rest."] },
     { "id": "next_exercise", "when": "next exercise", "wordings": ["Next exercise."] },
