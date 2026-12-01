@@ -3,6 +3,7 @@ import { orgWords } from '@app/shared';
 import { NavLink, Link, useLocation, useParams } from 'react-router-dom';
 import { Bell, Search, Building2, ChevronDown, ChevronsUpDown, CircleCheck, Ellipsis, LogOut, Plus, UserRound } from 'lucide-react';
 import ConsoleBanner from './ConsoleBanner';
+import ConsolePageGuard from './ConsolePageGuard';
 import PlanModal from './PlanModal';
 import SizeDecisionPrompt from './SizeDecisionPrompt';
 import { OpenUnder } from './ConsoleBoxes';
@@ -509,7 +510,9 @@ export default function ConsoleLayout({ children }) {
           <AttentionContext.Provider value={{ attention, counts, reload: reloadAttention, paymentSetup }}>
             <div ref={setOverSlot} data-testid="console-page-over" />
             <div style={{ display: overHides ? 'none' : 'contents' }} data-testid="console-page">
-              <Fragment key={`screen:${orgSlug ?? 'no-gym'}`}>{children}</Fragment>
+              <Fragment key={`screen:${orgSlug ?? 'no-gym'}`}>
+                <ConsolePageGuard resetKey={pathname}>{children}</ConsolePageGuard>
+              </Fragment>
             </div>
           </AttentionContext.Provider>
         </PageOverContext.Provider>
