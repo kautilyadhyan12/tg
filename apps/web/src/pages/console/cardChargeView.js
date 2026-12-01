@@ -45,7 +45,7 @@ export function cardChargeOutcome(charge, name) {
     case 'declined':
       return { good: false, line: `${card} was declined. ${CARD_DECLINE_WORDS[charge.reason] ?? CARD_DECLINE_WORDS.declined} Nothing was charged: ask ${name} for another card or another way to pay.` };
     case 'refused':
-      return { good: false, line: `Square wouldn't charge ${card}. Nothing was charged: check the card on file, or record the payment another way.` };
+      return { good: false, line: `Square wouldn't charge ${card}. Nothing was charged: check the card on file and your Square account, or record the payment another way.` };
     case 'not_recorded':
       return { good: false, line: `Square took ${amount} from ${card}, but this bill had changed, so it isn't recorded here. Check it in your Square Dashboard.` };
     default:

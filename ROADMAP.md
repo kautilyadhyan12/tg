@@ -556,6 +556,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 27. **The money bugs** (Kd, 2026-11-20, after the payments bug hunt; the plan and briefs stay in the web folder's `reviews/`, outside git): M1 to M8 and M10 here, P1 on Kd's own laptop.
    - M1. [x] **Five small fixes on the server** · merged 2026-12-01 · PR #705
    - M2. [x] **An open box keeps the bill it was opened for** · merged 2026-12-02 · PR #707
+   - M3. [x] **A card is stopped only when the card itself is finished** · merged 2026-12-02 · PR #711
 
 ## Stage 3 — Money
 

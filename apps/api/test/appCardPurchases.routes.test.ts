@@ -618,6 +618,39 @@ d("Buy a repeating membership in the app: on their own card, once, given only fo
     expect(square.cardPaymentBodies().filter((b) => b.cardId === caraCard.cardId).map((b) => [b.pass, b.initiated])).toEqual([[pass, "member"]]);
   });
 
+  it("M3: an answer about the business's Square account is never called the member's decline; one nobody named still is", async () => {
+    clock = new Date();
+    const gym = await makeGym("Card Buy Square Fault");
+    const gold = await addType(gym, { name: "Gold Monthly" });
+    // Square files the business's limit under a card problem, with the FAILED payment it keeps.
+    const lia = await member(gym, "Lia Limit");
+    await cardFor(gym, lia.entryId, { declines: "PAYMENT_LIMIT_EXCEEDED" });
+    const key = randomUUID();
+    const first = await buyPress(gym, lia.app, await lineOf(gym, lia.app, gold), { requestKey: key });
+    expect(first.statusCode, first.body).toBe(409);
+    expect(errorOf(first)).toBe("app_purchase_card_refused");
+    expect(messageOf(first)).toBe("Your card couldn't be charged, so nothing was taken. Try again, or buy this at the front desk.");
+    const again = await buyPress(gym, lia.app, await lineOf(gym, lia.app, gold), { requestKey: key });
+    expect(errorOf(again)).toBe("app_purchase_card_refused");
+    expect((await held(gym, lia.entryId)).memberships).toHaveLength(0);
+    // The same answer to a later ask, after the first was lost: Square may have taken the money then, so staff check it in
+    // Square; never "nothing was taken".
+    const lou = await member(gym, "Lou Later");
+    await cardFor(gym, lou.entryId, { declines: "PAYMENT_LIMIT_EXCEEDED" });
+    square.state.loseAnswers = true;
+    const open = parsed(await buyPress(gym, lou.app, await lineOf(gym, lou.app, gold)));
+    square.state.loseAnswers = false;
+    expect(open.purchase.state).toBe("open");
+    expect((await check(gym, lou.app, open.purchase.id)).purchase.state).toBe("check");
+    expect((await held(gym, lou.entryId)).appBuyChecks).toMatchObject([{ id: open.purchase.id, typeName: "Gold Monthly", why: "unknown" }]);
+    // A code Square may add one day is the card's decline, as any decline with no reason.
+    const una = await member(gym, "Una Unnamed");
+    await cardFor(gym, una.entryId, { declines: "SOMETHING_SQUARE_ADDED" });
+    const unnamed = await buyPress(gym, una.app, await lineOf(gym, una.app, gold));
+    expect(errorOf(unnamed)).toBe("app_purchase_declined");
+    expect(messageOf(unnamed)).toBe("Visa ending 1111 was declined, so nothing was charged. Update your card or try again later.");
+  });
+
   it("round one H2: a repeating membership with a last day still to bill counts, so two never bill at once", async () => {
     clock = new Date();
     const gym = await makeGym("Card Buy Term");

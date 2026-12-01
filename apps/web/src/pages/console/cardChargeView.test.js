@@ -32,7 +32,7 @@ describe('Record payment: Card on file', () => {
       expect(said.line).toMatch(/^Visa ending 1111 was declined\. .+\. Nothing was charged: ask Tara Singh for another card or another way to pay\.$/);
     }
     expect(cardChargeOutcome(charge({ outcome: 'refused', receiptNumber: null }), 'Tara Singh').line).toBe(
-      "Square wouldn't charge Visa ending 1111. Nothing was charged: check the card on file, or record the payment another way.",
+      "Square wouldn't charge Visa ending 1111. Nothing was charged: check the card on file and your Square account, or record the payment another way.",
     );
     expect(cardChargeOutcome(charge({ outcome: 'not_recorded', receiptNumber: null }), 'Tara Singh').line).toContain('Check it in your Square Dashboard');
     expect(cardChargeOutcome(charge({ outcome: 'gone', receiptNumber: null }), 'Tara Singh').line).toContain('Check your Square Dashboard before taking payment another way');
@@ -52,6 +52,13 @@ describe("a decline's reason, from Square's own codes", () => {
     ['TRANSACTION_LIMIT', 'call_bank'],
     ['INVALID_ACCOUNT', 'closed'],
     ['ACCOUNT_UNUSABLE', 'closed'],
+    // The card is stopped for these (M3), so never read as no reason given.
+    ['PAN_FAILURE', 'not_accepted'],
+    ['INVALID_CARD', 'not_accepted'],
+    ['INVALID_CARD_DATA', 'not_accepted'],
+    ['CARD_NOT_SUPPORTED', 'not_accepted'],
+    ['UNSUPPORTED_CARD_BRAND', 'not_accepted'],
+    ['CARDHOLDER_INSUFFICIENT_PERMISSIONS', 'call_bank'],
     ['GENERIC_DECLINE', 'declined'],
     ['CARD_DECLINED', 'declined'],
     ['CVV_FAILURE', 'declined'],

@@ -40,6 +40,7 @@ const REASONS = {
   expired: 'Card expired',
   call_bank: 'The bank asked the cardholder to contact them',
   closed: 'Card account closed',
+  not_accepted: 'Card not valid or not accepted',
   declined: 'No reason given by the bank',
 };
 
