@@ -127,12 +127,15 @@ export function BoxFoot({ words, onPress, onEnd }: { words: string; onPress: () 
   );
 }
 
-/** The box from the bottom, over the screen: a tap above it closes it, or, with no `onClose`, it stays. */
+/** The box from the bottom, over the screen: a tap above it closes it, or, with no `onClose`, it stays. Room for that tap is
+ *  always left above it: on a small phone at its largest text the box's rows scroll instead (53g's walk: with Sets and Rest
+ *  the box left a strip of about 30 dp). */
 export function BoxSheet({ testID, closeID, onClose, children }: { testID: string; closeID?: string; onClose: (() => void) | null; children: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const above = [styles.above, { minHeight: insets.top + ABOVE_LEAST }];
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      {onClose === null ? <View style={styles.above} pointerEvents="none" /> : <Pressable testID={closeID} style={styles.above} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />}
+      {onClose === null ? <View style={above} pointerEvents="none" /> : <Pressable testID={closeID} style={above} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />}
       <View testID={testID} style={[styles.box, { paddingBottom: insets.bottom + 18 }]}>
         <View style={styles.grab} />
         {children}
@@ -251,6 +254,9 @@ export function Pill({ icon, words, danger = false, onPress }: { icon?: IconName
   );
 }
 
+/** The least of the screen left above a box, under the phone's top bar, for the tap that closes it. */
+const ABOVE_LEAST = 64;
+
 const styles = StyleSheet.create({
   pills: { flexDirection: "row", gap: 8 },
   // Side by side, centred; on a narrow phone at its largest text End goes under the box's button.
@@ -259,6 +265,7 @@ const styles = StyleSheet.create({
   links: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
   above: { flex: 1 },
   box: {
+    flexShrink: 1,
     backgroundColor: colours.box,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
@@ -277,7 +284,7 @@ const styles = StyleSheet.create({
   roundSpace: { width: 48 },
   // As the workout's own screen draws a button that can do nothing now.
   faint: { opacity: 0.35 },
-  rowsScroll: { flexGrow: 0 },
+  rowsScroll: { flexGrow: 0, flexShrink: 1 },
   pill: { flex: 1, minHeight: sizes.button, borderRadius: sizes.round, borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.raised, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 10 },
   privacy: { textAlign: "center" },
   open: { alignSelf: "center", minHeight: sizes.button, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 18, paddingVertical: 8, borderRadius: sizes.round, borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.raised },
