@@ -5,7 +5,7 @@ import { cameraRun, countedTimes, proofVideos, readMovement, seedOf, withLeadIn,
 import { REPLAYS } from "../../../packages/movement/scripts/replays";
 import { MOVEMENT_VIDEOS } from "../../../packages/movement/scripts/movementVideos";
 import { CAMERA_EXERCISES, type CameraExercise } from "../src/camera/cameraExercises";
-import { FLASH_MS, LINE_MS, LiveSet, LOST_MS, LOST_WORDS, SETTLE_MS, SETTLE_WORDS, STILL_WORDS, TURN_BACK_WORDS, WAIT_WORDS, WALK_BACK_MS, waitsForStill, type LiveView, type SetNow } from "../src/camera/liveSet";
+import { FLASH_MS, HAD_MS, LINE_MS, LiveSet, LOST_MS, LOST_WORDS, SETTLE_MS, SETTLE_WORDS, STILL_WORDS, TURN_BACK_WORDS, WAIT_WORDS, WALK_BACK_MS, waitsForStill, type LiveView, type SetNow } from "../src/camera/liveSet";
 import { furtherBack, middleOf, placed } from "../../../packages/movement/test/helpers/people";
 import { MATCH_LIMITS, PERSON_LIMITS, type MatchFrame } from "@app/movement";
 import type { PoseEvent } from "../src/camera/poseFrame";
@@ -141,7 +141,7 @@ describe("what the screen says, and for how long", () => {
     expect(views[after]?.flash).toBe(false);
   });
 
-  it("the person lost for 2 s says so until they are back", () => {
+  it("the person lost for 2 s says so until the camera has had them back half a second", () => {
     const v = video("prisoner_squat_1");
     const frames = withLeadIn(v.video).frames;
     const counting = play(exercise("squat"), v).views.findIndex((w) => w.stage === "counting");
@@ -150,8 +150,9 @@ describe("what the screen says, and for how long", () => {
     const { views } = play(exercise("squat"), v, (f) => (gone(f) ? { ...f, people: [] } : f));
     const said = views.map((w, k) => ({ t: frames[k]?.t ?? 0, lost: w.line?.words === LOST_WORDS }));
     expect(said.filter((s) => s.t < from + LOST_MS - 50).every((s) => !s.lost)).toBe(true);
-    expect(said.filter((s) => s.t >= from + LOST_MS && s.t < from + LOST_MS + 1000).every((s) => s.lost)).toBe(true);
-    expect(said.filter((s) => s.t >= from + LOST_MS + 1100).every((s) => !s.lost)).toBe(true);
+    // Back at `from + LOST_MS + 1000`: the line stays until the camera has had her `HAD_MS` in a row (the camera hunt's B2).
+    expect(said.filter((s) => s.t >= from + LOST_MS && s.t < from + LOST_MS + 1000 + HAD_MS - 50).every((s) => s.lost)).toBe(true);
+    expect(said.filter((s) => s.t >= from + LOST_MS + 1000 + HAD_MS + 100).every((s) => !s.lost)).toBe(true);
   });
 
   it("a rep that tried and fell short says why, for 4 s, then the line goes", () => {
@@ -332,6 +333,13 @@ describe("the phone moved in a set (53c)", () => {
     const holdEnd = at.t + 800;
     const views = played.map((f, k) => set.next(eventOf(f, 1_234_567, f.t > at.t && f.t <= holdEnd ? handSpin(k) : STILL_SPIN)));
     expect(views.some((w) => w.still)).toBe(true);
+    // "go" once more after "Keep the phone still.", once the phone stands and the camera has had her `HAD_MS` (the camera
+    // hunt's B11), and never while it moves.
+    const lastStill = views.map((w) => w.still).lastIndexOf(true);
+    const goes = views.flatMap((w, k) => (w.back ? [k] : []));
+    expect(goes).toHaveLength(2);
+    expect((played[goes[1] ?? 0]?.t ?? 0) - (played[lastStill + 1]?.t ?? 0)).toBeGreaterThanOrEqual(HAD_MS);
+    expect((played[goes[1] ?? 0]?.t ?? 0) - (played[lastStill + 1]?.t ?? 0)).toBeLessThan(HAD_MS + step);
     const counts = views.map((w) => w.reps);
     expect(counts.every((c, k) => k === 0 || c >= (counts[k - 1] ?? 0))).toBe(true);
     expect(counts[counts.length - 1]).toBe(plain[plain.length - 1]?.reps);
@@ -479,9 +487,10 @@ describe("back in place after a Pause (the engine hunt's A1)", () => {
     expect(waits.length).toBeGreaterThan(0);
     expect(waits).toEqual(Array.from({ length: waits.length }, (_, i) => (waits[0] ?? 0) + i));
     expect(waits[waits.length - 1]).toBe(back - 1);
+    // Her place takes her after its 3 s, and "back" comes once the camera has had her `HAD_MS` more (the camera hunt's B2).
     const held = (seen[back]?.t ?? 0) - (seen[waits[0] ?? 0]?.t ?? 0);
-    expect(held).toBeGreaterThanOrEqual(PERSON_LIMITS.takeOver);
-    expect(held).toBeLessThan(PERSON_LIMITS.takeOver + 2 * step);
+    expect(held).toBeGreaterThanOrEqual(PERSON_LIMITS.takeOver + HAD_MS);
+    expect(held).toBeLessThan(PERSON_LIMITS.takeOver + HAD_MS + 2 * step);
     expect(seen[back]?.w.line).toBeNull();
     // Nothing else at the foot from the Resume to then; and said aloud once, as the wait begins (54a: else she would take it
     // for a fault), nothing else.
@@ -541,6 +550,79 @@ describe("back in place after a Pause (the engine hunt's A1)", () => {
     expect(set.next({ ...eventOf(backAt), width: -1 }).back).toBe(false);
     expect(set.next(eventOf({ ...backAt, t: backAt.t - 100 })).back).toBe(false);
     expect(set.next(eventOf({ ...backAt, t: backAt.t + step })).back).toBe(false);
+  });
+});
+
+// The camera hunt of 2026-12-01 (B2, B11): the short "go" says the camera can count now, once for each wait, and only once
+// it has had the person half a second in a row; a line saying it does not have them stays until then.
+describe("\"go\" only when the camera can count (the camera hunt's B2)", () => {
+  const e = exercise("squat");
+  const real = withLeadIn(video("prisoner_squat_1").video).frames;
+  const step = (real[1]?.t ?? 0) - (real[0]?.t ?? 0);
+  /** One answer: a picture, with its person found in it or with nobody. */
+  interface Shot {
+    readonly f: MovementFrame;
+    readonly found: boolean;
+  }
+  /** Each answer's time and view, one picture a `step`, and the reps the set counted in all at its end (its last squat,
+   *  held at the bottom as the video ends, is judged then). */
+  function run(shots: readonly Shot[]): { t: number; w: LiveView }[] & { reps: number } {
+    const set = new LiveSet(e.counts, e.camera, LATER);
+    const views = shots.map((s, i) => {
+      const t = i * step;
+      return { t, w: set.next(eventOf({ ...s.f, t, people: s.found ? s.f.people : [] }), { byHand: 0, target: null }) };
+    });
+    return Object.assign(views, { reps: set.end().reps });
+  }
+  const filmed: Shot[] = real.map((f) => ({ f, found: true }));
+  const firstRep = run(filmed).findIndex((x) => x.w.reps === 1);
+  const stand = real[firstRep];
+  if (stand === undefined) throw new Error("no squat");
+  const n = (ms: number): number => Math.round(ms / step);
+  /** Her standing picture at her first counted squat, with nobody found in it (out of the picture), or with her. */
+  const gone = (ms: number): Shot[] => Array.from({ length: n(ms) }, () => ({ f: stand, found: false }));
+  const still = (ms: number): Shot[] => Array.from({ length: n(ms) }, () => ({ f: stand, found: true }));
+  /** Her set as filmed to its first counted squat, and after it. */
+  const head = filmed.slice(0, firstRep + 1);
+  const rest = filmed.slice(firstRep + 1);
+
+  it("the worst thing first: out of the picture and found in one picture every 3 s for 21 s, \"go\" never sounds after the set's first, and \"The camera can't see you.\" stays all the while, said once", () => {
+    const flicker: Shot[] = [];
+    for (let k = 0; k < 7; k++) flicker.push(...gone(3000), { f: stand, found: true });
+    const views = run([...head, ...flicker, ...gone(3000)]);
+    const out = head.length;
+    // The set's own first ready, before she stepped out, is its only "go" (seven before the hunt's fix).
+    expect(views.filter((x) => x.w.back)).toHaveLength(1);
+    expect(views.slice(out).filter((x) => x.w.back)).toEqual([]);
+    const lostFrom = views.findIndex((x, k) => k >= out && x.w.line?.words === LOST_WORDS);
+    expect(lostFrom).toBeGreaterThan(out);
+    expect((views[lostFrom]?.t ?? 0) - (views[out - 1]?.t ?? 0)).toBeGreaterThanOrEqual(LOST_MS);
+    expect((views[lostFrom]?.t ?? 0) - (views[out - 1]?.t ?? 0)).toBeLessThan(LOST_MS + step + 1);
+    // Unbroken to the end: one picture now and then is not the person back (on and off seven times before the fix).
+    expect(views.slice(lostFrom).every((x) => x.w.line?.words === LOST_WORDS)).toBe(true);
+    expect(views.filter((x) => x.w.say?.kind === "lost").map((x) => x.t)).toEqual([views[lostFrom]?.t]);
+  });
+
+  it.each([500, 1000, 2000, 3500, 5000])("out 4 s, back and standing still %i ms, then her squats at once: the lost line until \"go\", \"go\" half a second after she is back, and every squat counts", (wait) => {
+    const views = run([...head, ...gone(4000), ...still(wait), ...rest]);
+    expect(views[head.length - 1]?.w.reps).toBe(1);
+    const back = head.length + n(4000);
+    const backAt = views[back]?.t ?? 0;
+    const goes = views.flatMap((x, k) => (x.w.back && k > head.length ? [k] : []));
+    expect(goes).toHaveLength(1);
+    const go = goes[0] ?? -1;
+    expect((views[go]?.t ?? 0) - backAt).toBeGreaterThanOrEqual(HAD_MS);
+    expect((views[go]?.t ?? 0) - backAt).toBeLessThan(HAD_MS + step);
+    expect(views.slice(back, go).every((x) => x.w.line?.words === LOST_WORDS)).toBe(true);
+    expect(views[go]?.w.line).toBeNull();
+    expect(views.reps).toBe(video("prisoner_squat_1").entry.reps);
+  });
+
+  it("a hold has its \"go\" when its position is first read: the L-sit, which never had one, once", () => {
+    const { views } = play(exercise("l-sit"), video("l_sit_bars_1"));
+    const ready = views.findIndex((w) => w.stage === "counting");
+    expect(ready).toBeGreaterThan(0);
+    expect(views.flatMap((w, k) => (w.back ? [k] : []))).toEqual([ready]);
   });
 });
 
@@ -719,5 +801,16 @@ describe("the coach's how-to and encouragement (54a)", () => {
     const kinds = withLeadIn(v.video).frames.flatMap((f) => live.next(eventOf(f), { byHand: 0, target: null }).say?.kind ?? []);
     expect(kinds.filter((k) => k === "good form")).toEqual([]);
     expect(live.end().say?.words).toBe("Set complete.");
+  });
+
+  it("\"Set complete. Great form.\" only for a count that is the camera's alone: the same three squats with the count changed by hand end \"Set complete.\" (the camera hunt's B7)", () => {
+    const e = exercise("squat");
+    const ending = (byHand: boolean): string | undefined => {
+      const live = new LiveSet(e.counts, e.camera, LATER);
+      for (const f of withLeadIn(video("prisoner_squat_2").video).frames) live.next(eventOf(f), { byHand: 0, target: null });
+      return live.end(byHand).say?.words;
+    };
+    expect(ending(false)).toBe("Set complete. Great form.");
+    expect(ending(true)).toBe("Set complete.");
   });
 });

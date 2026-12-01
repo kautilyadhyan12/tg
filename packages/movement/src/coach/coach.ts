@@ -79,7 +79,8 @@ export interface CoachWords {
 }
 
 export interface CoachLimits {
-  /** A correction is said once the mistake was made in this many counted reps running. */
+  /** A correction is said once the mistake was made in this many counted reps running; again only after twice as many as
+   *  the time before (2, then 4, then 8), so that a mistake kept is not nagged (the camera hunt's B8). */
   readonly repsMade: number;
   /** A line that only encourages is left out within this long of the line before, ms. */
   readonly quiet: number;
@@ -157,6 +158,8 @@ export class Coach {
   private readonly runs = new Map<string, number>();
   /** Mistakes corrected and not yet seen fine. */
   private readonly told = new Set<string>();
+  /** How many times each mistake's correction was said this set: a rep done right does not take it back. */
+  private readonly toldTimes = new Map<string, number>();
   /** A reason was said, and no rep has counted since. */
   private reasonTold = false;
   /** The reason of the last reps not counted that gave one, and how many ran. */
@@ -236,10 +239,12 @@ export class Coach {
       const run = (this.runs.get(f.mistake) ?? 0) + 1;
       this.runs.set(f.mistake, run);
       const words = this.corrections.get(f.mistake);
-      if (correction === null && words !== undefined && run >= this.limits.repsMade) {
+      const times = this.toldTimes.get(f.mistake) ?? 0;
+      if (correction === null && words !== undefined && run >= this.limits.repsMade * 2 ** times) {
         correction = f.mistake;
         this.runs.set(f.mistake, 0);
         this.told.add(f.mistake);
+        this.toldTimes.set(f.mistake, times + 1);
       }
     }
     const countsNow = this.reasonTold;
@@ -348,11 +353,12 @@ export class Coach {
     return null;
   }
 
-  /** The set has ended: "Great form." with it when every counted rep's checked mistakes the camera saw were done right. */
-  end(t: number): Say | null {
+  /** The set has ended: "Great form." with it when every counted rep's checked mistakes the camera saw were done right, and
+   *  the count is the camera's alone (`byHand`: the person changed it, or counted the set by hand; the camera hunt's B7). */
+  end(t: number, byHand = false): Say | null {
     if (this.ended) return null;
     this.ended = true;
-    const great = this.allGood && this.times.length >= this.limits.greatFrom;
+    const great = !byHand && this.allGood && this.times.length >= this.limits.greatFrom;
     return this.say(great ? this.words.greatSet : this.words.setComplete, "set complete", t);
   }
 

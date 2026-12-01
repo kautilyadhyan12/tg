@@ -135,7 +135,8 @@ function TrySetScreen({ exercise, onClose }: { exercise: CameraExercise; onClose
       // Paused, counted by hand from here, or the set thrown away: the coach falls silent at once (round one, L1; the
       // engine hunt's A4).
       if (p.kind === "pause" || p.kind === "stopped" || p.kind === "reset") soundNative?.hush();
-      if (p.kind === "reset") setLive(new LiveSet(exercise.counts, exercise.camera, 1));
+      // The set started again: the how-to was said as it was first set up, and is not said again (the camera hunt's B9).
+      if (p.kind === "reset") setLive(new LiveSet(exercise.counts, exercise.camera, 1, false));
       setSet((s) => pressTry(s, p));
     },
     [exercise],
@@ -154,7 +155,7 @@ function TrySetScreen({ exercise, onClose }: { exercise: CameraExercise; onClose
     const heard = followSounds(before, after, p, now);
     for (const beep of heard.beeps) soundNative?.play(beep);
     const clip = heard.say === null ? null : clipFor(heard.say);
-    if (clip !== null) soundNative?.speak(clip);
+    if (clip !== null) soundNative?.speak(clip, heard.say === "set complete");
   }, []);
   // The clip made the set: the camera's set is put aside and the set starts again, its target made a time, its weight
   // kept. A set is counted one way: the camera's reps and the person's own count of the clip are never added together.
@@ -179,7 +180,7 @@ function TrySetScreen({ exercise, onClose }: { exercise: CameraExercise; onClose
     setFollow(null);
     setFollowBox(false);
     setBox(false);
-    setLive(new LiveSet(exercise.counts, exercise.camera, 1));
+    setLive(new LiveSet(exercise.counts, exercise.camera, 1, false));
     const again = { ...startTry(set.measuredIn, target), weightGrams: set.weightGrams };
     setSet(byHand ? pressTry(again, { kind: "stopped" }) : again);
     setStopped(byHand ? "byHand" : null);
@@ -200,15 +201,16 @@ function TrySetScreen({ exercise, onClose }: { exercise: CameraExercise; onClose
   // The set reached its end, by its target or by Set done: the camera's last rep judged, and its summary read once.
   useEffect(() => {
     if (!set.done || result !== null) return;
-    const end = live.end();
-    const last = ended(set, end.reps);
-    // A score only for a count that is the camera's alone: none beside reps counted or changed by hand (the engine hunt's A2).
+    // A score, and "Great form.", only for a count that is the camera's alone: none beside reps counted or changed by hand
+    // (the engine hunt's A2, the camera hunt's B7).
     const byHand = stopped !== null || set.stopped || set.byHand !== 0;
+    const end = live.end(byHand);
+    const last = ended(set, end.reps);
     setResult({ reps: shownReps(last), heldMs: last.heldMs, form: byHand ? null : (end.summary?.avgFormScore ?? null) });
     setBox(false);
     // "Set complete.", by the coach (53b-i).
     const clip = end.say === null ? null : clipOf(end.say);
-    if (clip !== null && soundOn) soundNative?.speak(clip);
+    if (clip !== null && soundOn) soundNative?.speak(clip, true);
   }, [set, live, result, soundOn, stopped]);
 
   const referenceOf = useReference(exercise);
@@ -219,8 +221,12 @@ function TrySetScreen({ exercise, onClose }: { exercise: CameraExercise; onClose
     flip: () => {
       const next = !soundNow.current;
       soundNow.current = next;
-      if (layerSound === null) setAloneOn(next);
-      else layerSound.flip();
+      // Sound off silences the coach at once; the workout's own switch does so itself (the camera hunt's B3).
+      if (layerSound !== null) {
+        layerSound.flip();
+        return;
+      }
+      setAloneOn(next);
       if (!next) soundNative?.hush();
     },
   };

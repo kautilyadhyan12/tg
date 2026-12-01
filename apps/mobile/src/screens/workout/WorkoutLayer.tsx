@@ -271,6 +271,8 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
         const next = !soundRef.current;
         soundRef.current = next;
         setSoundOn(next);
+        // Sound off: the coach falls silent at once, as in Try the camera (the camera hunt's B3).
+        if (!next) soundNative?.hush();
         void soundFiles.current?.write(soundText(next)).catch(() => undefined);
       },
     }),

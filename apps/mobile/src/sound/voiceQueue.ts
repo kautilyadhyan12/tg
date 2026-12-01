@@ -4,7 +4,9 @@
 // drops what waits and stops what speaks: Sound off, Pause, the count taken by hand, the screen closed (L1), the app
 // sent to the background (the re-check's B: expo-audio plays again, on return, a player it paused itself). Each clip has
 // its turn: a clip still starting up when the voice is hushed, or replaced, never plays, and its failure ends nobody
-// else's clip (the re-check's A). Pure but for its timer and the app's state, which a test hands in.
+// else's clip (the re-check's A). A line that waited too long behind a long one is dropped, unless it is true whenever it is
+// heard ("Set complete."): what the camera saw a moment ago may no longer be so (the camera hunt's B4). Pure but for its
+// timer, its clock and the app's state, which a test hands in.
 
 export interface VoiceDeck {
   /** Lowers other sound and plays the clip from its start, unless `current` says, after each wait, that its turn has
@@ -16,12 +18,25 @@ export interface VoiceDeck {
   rest(): void;
 }
 
-/** The longest clip is about 2.5 s: a clip that never said it ended frees the voice after this long, ms. */
-export const LONGEST_CLIP_MS = 6000;
+/** The longest clip is 5.13 s (a how-to; `packages/movement/voice/heard.json`): a clip that never said it ended frees the
+ *  voice after this long, ms, and is stopped. */
+export const LONGEST_CLIP_MS = 8000;
+
+/** A line asked for while another speaks, and still waiting this long after it was asked, ms, is dropped when its turn
+ *  comes: said 2 s late, "Stand still where you started." may be said to somebody already counting. */
+export const STALE_MS = 1500;
+
+interface Waiting {
+  readonly file: number;
+  /** When it was asked for, by the queue's clock. */
+  readonly at: number;
+  /** True whenever it is heard: never dropped for its wait. */
+  readonly lasting: boolean;
+}
 
 export class VoiceQueue<Timer = ReturnType<typeof setTimeout>> {
   private speaking = false;
-  private waiting: number | null = null;
+  private waiting: Waiting | null = null;
   private timer: Timer | null = null;
   /** The turn of the clip that speaks: raised for each clip started and at each hush. */
   private turn = 0;
@@ -30,21 +45,24 @@ export class VoiceQueue<Timer = ReturnType<typeof setTimeout>> {
     private readonly deck: VoiceDeck,
     private readonly wait: (then: () => void, ms: number) => Timer,
     private readonly unwait: (timer: Timer) => void,
+    private readonly clock: () => number,
     private readonly longest: number = LONGEST_CLIP_MS,
   ) {}
 
-  speak(file: number): void {
-    if (this.speaking) this.waiting = file;
+  /** `lasting`: the line is true whenever it is heard ("Set complete.", "Workout complete."), so a long wait never drops it. */
+  speak(file: number, lasting = false): void {
+    if (this.speaking) this.waiting = { file, at: this.clock(), lasting };
     else this.start(file);
   }
 
-  /** The clip that speaks has ended, or its time ran out: the waiting one speaks, or the voice rests. */
+  /** The clip that speaks has ended, or its time ran out: the waiting one speaks, unless it has waited past `STALE_MS` and
+   *  is not lasting; else the voice rests. */
   ended(): void {
     this.clear();
     const next = this.waiting;
     this.waiting = null;
-    if (next !== null) {
-      this.start(next);
+    if (next !== null && (next.lasting || this.clock() - next.at <= STALE_MS)) {
+      this.start(next.file);
       return;
     }
     if (this.speaking) this.deck.rest();
@@ -68,6 +86,8 @@ export class VoiceQueue<Timer = ReturnType<typeof setTimeout>> {
     this.clear();
     this.timer = this.wait(() => {
       this.timer = null;
+      // The clip that never said it ended must not go on speaking under the next.
+      this.deck.stop();
       this.ended();
     }, this.longest);
     // A clip that could not play has ended, if it is still the one speaking.
