@@ -428,7 +428,8 @@ export function press(r: WorkoutRun, p: Press, now: number): Outcome {
     }
     case "restAfter": {
       // Every coming rest of this exercise takes the number shown, as the set-up's own row does; the rests before are kept.
-      if (!planning) return on(run);
+      // After the workout's last set no rest comes: the workout ends (round one, L2).
+      if (!planning || nextOf(run) === null) return on(run);
       const now = restSeconds ?? 0;
       const next = Math.max(0, Math.min(REST_MOST, now + p.by * REST_STEP));
       if (next === now) return on(run);

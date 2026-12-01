@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MOVEMENT_ENGINE_VERSION } from "@app/movement";
 import { setFormScore, WORKOUT_SAVE_LIMITS, workoutRunSchema, workoutSaveSchema, type CameraSummary, type EngineSetSummary, type RunExercise, type SavedSet, type WorkoutRun } from "@app/shared";
 import { cameraFor } from "../src/camera/cameraExercises";
-import { cameraEndOf, cameraSummaryOf, firstCameraSet } from "../src/camera/workoutCamera";
+import { cameraEndOf, cameraSummaryOf, firstCameraSet, sayHowTo } from "../src/camera/workoutCamera";
 import { asking, cameraReached, cameraSetOf, endsAt, following, notBegun, press, reopened, startRun, toSave, tracking, type CameraEnd, type Press } from "../src/library/workoutRun";
 
 // The camera in a workout (ROADMAP Stage 5 64b-ii; spec Part 2 §11.8 steps 3 to 6, §13.5): the workout's steps for a set the
@@ -174,6 +174,22 @@ describe("the app closed in a camera set, and opened again", () => {
     expect(cameraSetOf(back)).toBe(cameraSetOf(threeReps));
     expect([back.count, back.cam?.done, back.cam?.heldMs, back.cam?.left, back.cam?.at, back.ex, back.set]).toEqual([3, 3, 0, null, threeReps.cam?.at, 0, 0]);
     expect([back.cam?.seenReps, back.cam?.seenHeldMs, back.cam?.again]).toEqual([0, 0, true]);
+  });
+
+  // Round one, L1: the set's count could not tell (a hold's is always 0; a set begun by hand has one before the camera starts).
+  it.each<[string, () => WorkoutRun, boolean]>([
+    ["the exercise's first camera set, just begun", () => play([squat], [camera]), true],
+    ["closed at 3 reps", () => closed(threeReps), false],
+    ["closed just after it began, at none", () => closed(play([squat], [camera])), false],
+    ["a hold closed at 5 s (its count is 0)", () => closed(play([hold], [camera, [8, { kind: "camera", of: NOW, reps: 0, heldMs: 5000 }]])), false],
+    ["closed with 3 reps put in by hand, none by the camera", () => closed(play([squat], [camera, [3, { kind: "count", by: 1 }], [4, { kind: "count", by: 1 }], [5, { kind: "count", by: 1 }]])), false],
+    ["2 reps counted by hand, then Start with camera", () => play([squat], [[2, { kind: "way", way: "hand" }], [3, { kind: "count", by: 1 }], [4, { kind: "count", by: 1 }], [5, { kind: "way", way: "camera" }]]), true],
+    ["Reset set after it was closed", () => more(closed(threeReps), [[20, { kind: "reset" }]]), true],
+    ["the exercise's second camera set", () => play([squat], [camera, [40, { kind: "cameraDone", of: NOW, end: end(10) }], [101, { kind: "tick" }]]), false],
+  ])("the how-to: %s", (_, made, says) => {
+    const run = made();
+    expect(run.cam).toBeDefined();
+    expect(sayHowTo(run, run.exercises[run.ex]?.exercise ?? "none")).toBe(says);
   });
 
   it("a workout with no camera set comes back the very same", () => {

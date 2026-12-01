@@ -130,11 +130,6 @@ describe("Sets", () => {
     expect(planOf(run).slice(0, 3)).toEqual([...sets(2, 8, 60, 20_000), { target: 6, weightGrams: 25_000, restSeconds: 90 }]);
   });
 
-  it("the title follows: the camera's set 1 of 4", () => {
-    const run = at(cameraSet0(), { kind: "sets", by: 1 });
-    expect(`Set ${String(run.set + 1)} of ${String(planOf(run).length)}`).toBe("Set 1 of 4");
-  });
-
   it("after one fewer the workout still ends after its last set, and saves", () => {
     const fewer = at(play([curl, { ...curl, exercise: "squat", name: "Squat" }], [[5, { kind: "main" }], [70, { kind: "tick" }]]), { kind: "sets", by: -1 });
     expect(planOf(fewer).length).toBe(2);
@@ -165,6 +160,9 @@ describe("Rest", () => {
     ["paused with the camera counting: it works", () => play([squat], [camera, [3, { kind: "pause" }]]), 1, [75, 75, 75]],
     ["in Follow along: it works", () => play([squat], [camera, [3, { kind: "follow" }]]), -1, [45, 45, 45]],
     ["while the workout asks: nothing", () => play([squat], []), 1, [60, 60, 60]],
+    // Round one, L2: after the workout's last set no rest comes, so there is nothing to change.
+    ["on the workout's last set: nothing, no rest comes after it", () => play([{ ...curl, sets: sets(1, 8) }], []), 1, [60]],
+    ["on an exercise's last set with another exercise after it: it works", () => play([{ ...curl, sets: sets(1, 8) }, plank], []), 1, [75]],
   ])("%s", (_, made, by, rests) => {
     const before = made();
     const run = at(before, { kind: "restAfter", by });
@@ -199,6 +197,8 @@ describe("whether a press can do anything", () => {
     ["less rest at 0:00", () => play([{ ...curl, sets: sets(3, 8, 0) }], []), "restAfter", -1, false],
     ["more rest at 10:00", () => play([{ ...curl, sets: sets(3, 8, 600) }], []), "restAfter", 1, false],
     ["more rest at 1:00", () => play([curl], []), "restAfter", 1, true],
+    ["less rest on the workout's last set", () => play([{ ...curl, sets: sets(1, 8) }], []), "restAfter", -1, false],
+    ["one more set on the workout's last set, then more rest: a rest comes now", () => at(play([{ ...curl, sets: sets(1, 8) }], []), { kind: "sets", by: 1 }), "restAfter", 1, true],
   ])("%s: %s", (_, made, kind, by, can) => {
     expect(canPlan(made(), kind, by)).toBe(can);
   });

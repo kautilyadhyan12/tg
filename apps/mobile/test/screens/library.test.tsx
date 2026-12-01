@@ -1354,9 +1354,12 @@ describe("doing a workout (64a-ii)", () => {
     expect(screen.getByLabelText("1 set")).toBeTruthy();
     expect(screen.getByLabelText("Rest 01:00")).toBeTruthy();
     expect(screen.getByRole("button", { name: "One set fewer" })).toBeDisabled();
+    // The workout's last set: no rest comes after it, so Rest's buttons can do nothing (round one, L2).
+    expect(screen.getByRole("button", { name: "15 seconds more rest" })).toBeDisabled();
     await fireEvent.press(screen.getByRole("button", { name: "One more set" }));
     expect(screen.getByText("Exercise 1 of 1 · Set 1 of 2")).toBeTruthy();
     expect(screen.getByRole("button", { name: "One set fewer" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "15 seconds more rest" })).toBeEnabled();
     await fireEvent.press(screen.getByRole("button", { name: "15 seconds more rest" }));
     expect(screen.getByLabelText("Rest 01:15")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Set done · 2 reps" }));

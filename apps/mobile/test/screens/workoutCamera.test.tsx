@@ -349,6 +349,8 @@ describe("leaving the camera in a set", () => {
     expect(screen.getByLabelText("02 / 10")).toBeTruthy();
     await play(SQUATS);
     expect(screen.getByLabelText("05 / 10")).toBeTruthy();
+    // The first set of the squat the camera counts: the how-to is said, though the set already held reps (53g's round one, L1).
+    expect(sounds.spoken.map((c) => c.id)).toContain("how_squat");
   });
 
   it("Follow along: the camera off, the clip's timer runs the set, and it is kept as the person's own count", async () => {
