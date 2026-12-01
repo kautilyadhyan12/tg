@@ -17,7 +17,7 @@ import {
   type LabelDraft,
   type PhotoScansLeft,
   PHOTO_SCAN_CAUTION,
-  foodSearchResponseSchema,
+  foodSearchEachSchema,
   mealPhotoAnalysisSchema,
   mealPreviewSchema,
   type FoodSearchItem,
@@ -1259,7 +1259,7 @@ function FindFood({
     let stale = false;
     const timer = setTimeout(() => {
       setFound({ kind: "looking" });
-      void session.signedIn({ method: "GET", path: `/v1/nutrition/foods?q=${encodeURIComponent(q.slice(0, 100))}&limit=10` }, foodSearchResponseSchema).then((answer) => {
+      void session.signedIn({ method: "GET", path: `/v1/nutrition/foods?q=${encodeURIComponent(q.slice(0, 100))}&limit=10` }, foodSearchEachSchema).then((answer) => {
         if (stale) return;
         if (answer.kind === "ok") setFound({ kind: "ok", items: answer.data.items });
         else setFound({ kind: "failed", words: answer.kind === "refused" ? "Search didn’t work. Try again." : NO_CONNECTION });

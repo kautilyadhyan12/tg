@@ -5,11 +5,11 @@ import { useRoute } from "@react-navigation/native";
 import {
   MEAL_MOST_FOODS,
   MORE_NUTRIENTS,
-  foodSearchResponseSchema,
+  foodSearchEachSchema,
   mealMeasuresResponseSchema,
   mealPreviewSchema,
   nutritionTargetsResponseSchema,
-  recentFoodsResponseSchema,
+  recentFoodsEachSchema,
   type ChosenItem,
   type FoodMeasure,
   type FoodSearchItem,
@@ -59,6 +59,8 @@ import {
   monthWords,
   noCutWords,
   uncountedWords,
+  unshownWords,
+  notCountedWords,
   sameDay,
   sectionOf,
   startOfDay,
@@ -319,6 +321,7 @@ export function FoodScreen() {
         })}
         eaten={rows === null || rows.some((r) => r.totals === null) ? null : daySums(rows)}
         uncounted={rows === null ? 0 : rows.filter((r) => r.totals === null).length}
+        unshown={read.kind === "ok" ? read.unreadable : 0}
         about={rows !== null && rows.some((r) => hasEstimate(r.items))}
         onSetup={setSetupAt}
         foot={rows === null || rows.length === 0 ? null : <NutrientsLine onPress={() => { setDayFigures(true); }} />}
@@ -327,13 +330,15 @@ export function FoodScreen() {
         <FiguresList
           items={(rows ?? []).flatMap((r) => r.items ?? [])}
           daily={daily}
-          partial={(rows ?? []).some((r) => r.items === null) || (read.kind === "ok" && read.cut)}
+          partial={(rows ?? []).some((r) => r.items === null) || (read.kind === "ok" && (read.cut || read.unreadable > 0))}
           partialWords={
             (rows ?? []).some((r) => r.items === null)
               ? "* A meal waiting to send isn’t counted yet."
               : read.kind === "ok" && read.cut
                 ? "* Meals this far back couldn’t all be read."
-                : null
+                : read.kind === "ok" && read.unreadable > 0
+                  ? `* ${notCountedWords(read.unreadable)}`
+                  : null
           }
         />
       </Sheet>
@@ -380,6 +385,7 @@ export function FoodScreen() {
                 />
               ))}
               {read.kind === "ok" && read.cut ? <Txt kind="small">Meals this far back couldn’t all be read.</Txt> : null}
+              {read.kind === "ok" && read.unreadable > 0 ? <Txt kind="small">{unshownWords(read.unreadable)}</Txt> : null}
             </>
           )
         ) : null}
@@ -521,6 +527,8 @@ interface MacrosProps {
   eaten: Sums | null;
   /** Meals logged with no signal before the server priced them: their numbers come once sent. */
   uncounted: number;
+  /** The day's meals this app version cannot read: not in `eaten`, and said under the plate. */
+  unshown: number;
   /** A food on the day holds the scan's estimate: what is left is "about". */
   about: boolean;
   onSetup: (at: SetupScreenId | "where") => void;
@@ -535,7 +543,7 @@ interface MacrosProps {
 /** The day's plate against the person's daily numbers (32c-i: a plate, not four rings), what is left of
  *  them today, and why the calories hold no cut where the plan holds none. With no daily numbers it says
  *  which answer is missing and opens setup on it. */
-function Macros({ title, today, targets, retry, eaten, uncounted, about, onSetup, said, onChange, foot }: MacrosProps) {
+function Macros({ title, today, targets, retry, eaten, uncounted, unshown, about, onSetup, said, onChange, foot }: MacrosProps) {
   const left = (target: number, had: number, unit: "kcal" | "g") => `${about ? "about " : ""}${leftWords(target, had, unit)}`;
   const heading = (
     <View style={styles.titleRow}>
@@ -627,6 +635,7 @@ function Macros({ title, today, targets, retry, eaten, uncounted, about, onSetup
           {uncountedWords(uncounted)}
         </Txt>
       ) : null}
+      {unshown > 0 ? <Txt kind="small">{notCountedWords(unshown)}</Txt> : null}
       {t.source === "own" && said === null ? <Txt kind="tiny">These are your own daily numbers.</Txt> : null}
       {hold === null ? null : (
         <Txt kind="small" colour="gold">
@@ -1006,7 +1015,13 @@ function MealSheet({
   return (
     <Sheet open title={row.name} thumb={MEAL_PICTURES[row.section]} onClose={onClose}>
       {row.waiting ? (
-        <Txt kind="small">{unsaved ? "Waiting to send. It couldn’t be saved on this phone yet, so keep the app open." : "Saved on this phone. It’s sent when you’re online."}</Txt>
+        <Txt kind="small">
+          {unsaved
+            ? "Waiting to send. It couldn’t be saved on this phone yet, so keep the app open."
+            : row.faulted
+              ? "Couldn’t be saved yet. Trying again."
+              : "Saved on this phone. It’s sent when you’re online."}
+        </Txt>
       ) : null}
       <View style={styles.row}>
         <Txt kind="small" style={styles.grow}>
@@ -1397,7 +1412,7 @@ function AddFood({ type, plan, onClose, onAdded }: { type: MealType | null; plan
     setRecent([]);
     if (type === null) return undefined;
     let stale = false;
-    void session.signedIn({ method: "GET", path: "/v1/nutrition/foods/recent" }, recentFoodsResponseSchema).then((answer) => {
+    void session.signedIn({ method: "GET", path: "/v1/nutrition/foods/recent" }, recentFoodsEachSchema).then((answer) => {
       if (!stale && answer.kind === "ok") setRecent(answer.data.items);
     });
     return () => {
@@ -1416,7 +1431,7 @@ function AddFood({ type, plan, onClose, onAdded }: { type: MealType | null; plan
     const timer = setTimeout(() => {
       setFound({ kind: "looking" });
       void session
-        .signedIn({ method: "GET", path: `/v1/nutrition/foods?q=${encodeURIComponent(q.slice(0, 100))}&limit=10` }, foodSearchResponseSchema)
+        .signedIn({ method: "GET", path: `/v1/nutrition/foods?q=${encodeURIComponent(q.slice(0, 100))}&limit=10` }, foodSearchEachSchema)
         .then((answer) => {
           if (stale) return;
           if (answer.kind === "ok") setFound({ kind: "ok", items: answer.data.items });

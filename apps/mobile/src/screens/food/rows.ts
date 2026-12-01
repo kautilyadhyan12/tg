@@ -25,6 +25,8 @@ export interface Row {
   totals: Meal["totals"] | null;
   /** Something about it waits to be sent: the meal itself, or a change to it. */
   waiting: boolean;
+  /** The server failed on what waits with a fault of its own: it is tried again (33e). */
+  faulted: boolean;
   /** The meal as the server has it, whose foods a change names by place; null while it waits to be sent. */
   saved: { items: MealItem[]; itemsVersion: string } | null;
   /** The newest change to its foods still waiting to be sent: its foods read from it. */
@@ -41,6 +43,7 @@ export function serverRow(meal: Meal): Row {
     items: meal.items,
     totals: meal.totals,
     waiting: false,
+    faulted: false,
     saved: { items: meal.items, itemsVersion: meal.itemsVersion },
     foodsChange: null,
   };
@@ -57,6 +60,7 @@ export function waitingRow(meal: WaitingMeal): Row {
     items: meal.items,
     totals: meal.totals,
     waiting: true,
+    faulted: meal.faults !== undefined,
     saved: null,
     foodsChange: null,
   };
@@ -65,7 +69,7 @@ export function waitingRow(meal: WaitingMeal): Row {
 /** The meal as its changes still waiting leave it, in the order they were made. */
 export function withChanges(row: Row, changes: readonly WaitingChange[] | undefined): Row {
   if (changes === undefined || changes.length === 0) return row;
-  const next: Row = { ...row, waiting: true };
+  const next: Row = { ...row, waiting: true, faulted: row.faulted || changes.some((c) => c.faults !== undefined) };
   for (const change of changes) {
     const body = change.body;
     if (body.mealName !== undefined) next.name = body.mealName;

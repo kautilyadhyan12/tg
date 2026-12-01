@@ -6,13 +6,13 @@
 //
 // The table lookups are handed in, so the order below is tested on its own; the
 // service gives it our list, the USDA table and packaged products.
-import { DIET_LADDER, MAX_MATCH_ENTRIES, MEAL_CLOSE_FOODS_MOST, isNoValueWord, saysNotIdentified, shownFoodName, type Diet, type Per100g, type VisionItem } from "@app/shared";
+import { DIET_LADDER, MAX_MATCH_ENTRIES, MEAL_CLOSE_FOODS_MOST, MOST_KCAL_PER_100G, isNoValueWord, saysNotIdentified, shownFoodName, type Diet, type Per100g, type VisionItem } from "@app/shared";
 import { NOISE_WORDS, slug } from "./foods.js";
 import type { FoodReference } from "./openfoodfacts.adapter.js";
 
 /** The most energy an estimate may carry per 100 g: pure fat is 900 kcal, and
  *  USDA's highest foods, beef tallow and lard, 902 (measured 2026-09-16). */
-export const MAX_ESTIMATE_KCAL_PER_100G = 900;
+export const MAX_ESTIMATE_KCAL_PER_100G = MOST_KCAL_PER_100G;
 
 /** How far an estimate's macros may put its energy from its kcal: 30 % either way
  *  (the plan's 0.7–1.3), or 10 kcal where that is more. The 10 kcal is rounding,

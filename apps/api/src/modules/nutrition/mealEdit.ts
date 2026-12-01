@@ -3,7 +3,7 @@
 // the items it was made from, which of the saved items each edited item is, and
 // the person's own numbers per 100 g.
 import { createHash } from "node:crypto";
-import type { MealEditItem, MealItem, OwnNumbers, Per100g } from "@app/shared";
+import { MOST_KCAL_PER_100G, type MealEditItem, type MealItem, type OwnNumbers, type Per100g } from "@app/shared";
 
 /** A fingerprint of a meal's items: equal exactly when the items are, so an edit
  *  that sends back the one it read was made from the items as they are now. The
@@ -58,5 +58,5 @@ export function ownPer100g(own: OwnNumbers, grams: number): Per100g | null {
   // Divided before multiplied, and held to the contract's bounds: at a sum equal
   // to the grams the other order can come out a hair past 100 (0.69 g of 0.69 g).
   const per = (value: number, most: number): number => Math.min(most, (value / grams) * 100);
-  return { kcal: per(kcal, 900), proteinG: per(own.proteinG, 100), carbsG: per(own.carbsG, 100), fatG: per(own.fatG, 100) };
+  return { kcal: per(kcal, MOST_KCAL_PER_100G), proteinG: per(own.proteinG, 100), carbsG: per(own.carbsG, 100), fatG: per(own.fatG, 100) };
 }
