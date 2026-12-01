@@ -78,7 +78,8 @@ export function Page({
             stuck ? styles.barStuck : null,
           ]}
         >
-          {bar}
+          {/* React Native moves the stuck child's own style onto its wrapper: the gap between the bar's lines is kept here. */}
+          <View style={styles.barLines}>{bar}</View>
         </View>
       )}
       <View
@@ -96,7 +97,8 @@ const BAR_FOOT = 10;
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
-  bar: { paddingHorizontal: sizes.edge, paddingBottom: BAR_FOOT, gap: sizes.gap, borderBottomWidth: 1, borderBottomColor: "transparent" },
+  bar: { paddingHorizontal: sizes.edge, paddingBottom: BAR_FOOT, borderBottomWidth: 1, borderBottomColor: "transparent" },
+  barLines: { gap: sizes.gap },
   barStuck: { backgroundColor: colours.page, borderBottomColor: colours.line, boxShadow: shadows.lift },
   boxes: { paddingHorizontal: sizes.edge, paddingBottom: 24, gap: sizes.gap },
 });
