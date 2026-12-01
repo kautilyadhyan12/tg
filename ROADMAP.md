@@ -553,6 +553,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - 24b. [ ] **A workout plan**, once Stage 5's items 36 and 60 are built.
    - 24c. [x] **A run plan** — merged 2026-12-01 (PR #702).
 25. [x] **Every member email in the new layout** · merged 2026-11-14 · PR #548
+27. **The money bugs** (Kd, 2026-11-20, after the payments bug hunt; the plan and briefs stay in the web folder's `reviews/`, outside git): M1 to M8 and M10 here, P1 on Kd's own laptop.
+   - M1. [ ] **Five small fixes on the server**: a fee's receipt, the list of things to buy, Disconnect during a member's Pay, a large discounted sale, Transactions in the download.
 
 ## Stage 3 — Money
 
