@@ -18,6 +18,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { createdAt } from "./common.js";
 import { users } from "./identity.js";
+import { gyms } from "./tenancy.js";
 
 export const runs = pgTable(
   "runs",
@@ -178,12 +179,16 @@ export const ownRunPlans = pgTable(
       .primaryKey()
       .references(() => users.id, { onDelete: "cascade" }),
     choice: text("choice"),
+    // The gym whose run plan is picked (migration 0252, ROADMAP Stage 5 37w); a gym deleted leaves the pick naming none.
+    gymId: uuid("gym_id").references(() => gyms.id, { onDelete: "set null" }),
     days: jsonb("days"),
     daysSavedAt: timestamp("days_saved_at", { withTimezone: true }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    check("own_run_plans_choice_check", sql`${t.choice} IN ('suggested', 'mine')`),
+    check("own_run_plans_choice_check", sql`${t.choice} IN ('suggested', 'mine', 'gym')`),
+    check("own_run_plans_gym_check", sql`${t.gymId} IS NULL OR ${t.choice} = 'gym'`),
+    index("own_run_plans_gym_idx").on(t.gymId),
     check("own_run_plans_days_check", sql`jsonb_typeof(${t.days}) = 'array'`),
   ],
 );

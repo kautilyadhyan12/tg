@@ -181,3 +181,24 @@ export async function deletePlan(sql: Sql, gymId: string, planId: string): Promi
   const rows = await sql<{ id: string }[]>`DELETE FROM gym_run_plans WHERE gym_id = ${gymId} AND id = ${planId} RETURNING id`;
   return rows.length > 0;
 }
+
+// ── The day a plan first reached a member (ROADMAP Stage 5 37w): `gym_run_plan_starts` ───────────
+
+/** The member's own rows, by their own id only: each gym's plan and the day it first reached them. */
+export async function startsOf(sql: Sql, userId: string): Promise<Map<string, { planId: string; reachedOn: string }>> {
+  const rows = await sql<{ gym_id: string; plan_id: string; reached_on: string }[]>`
+    SELECT gym_id, plan_id, reached_on::text AS reached_on FROM gym_run_plan_starts WHERE user_id = ${userId}`;
+  return new Map(rows.map((r) => [r.gym_id, { planId: r.plan_id, reachedOn: r.reached_on }]));
+}
+
+/** This gym's plan reached the member `day`: kept where the row names another plan or none, left where it
+ *  already names this one. One statement, so two reads at once keep one row. The day kept is returned; a
+ *  row another read wrote that same instant is that read's day, today too. */
+export async function markReached(sql: Sql, userId: string, gymId: string, planId: string, day: string): Promise<string> {
+  const rows = await sql<{ reached_on: string }[]>`
+    INSERT INTO gym_run_plan_starts (user_id, gym_id, plan_id, reached_on) VALUES (${userId}, ${gymId}, ${planId}, ${day}::date)
+    ON CONFLICT (user_id, gym_id) DO UPDATE SET plan_id = EXCLUDED.plan_id, reached_on = EXCLUDED.reached_on, updated_at = now()
+    WHERE gym_run_plan_starts.plan_id <> EXCLUDED.plan_id
+    RETURNING reached_on::text AS reached_on`;
+  return rows[0]?.reached_on ?? day;
+}

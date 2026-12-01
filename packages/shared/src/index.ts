@@ -149,6 +149,7 @@ export * from "./deletedForms.js";
 export * from "./gymMealPlans.js";
 export * from "./gymMealPlanGiving.js";
 export * from "./gymRunPlans.js";
+export * from "./gymRunPlanMember.js";
 export * from "./appMinutes.js";
 export * from "./admin.js";
 export * from "./legal.js";

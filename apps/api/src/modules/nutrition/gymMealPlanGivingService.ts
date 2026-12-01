@@ -21,6 +21,8 @@ import * as audiences from "./gymMealPlanAudienceRepo.js";
 import type { PlanKind } from "./gymMealPlanAudienceRepo.js";
 import { pickAll, reaching, typesOf, type Given, type PersonFacts } from "./gymMealPlanPick.js";
 import * as plans from "./gymMealPlanRepo.js";
+import * as runPlans from "./gymRunPlanRepo.js";
+import type { StoredRunPlan } from "./gymRunPlanRepo.js";
 import { dayOf, planSummaries } from "./gymMealPlanService.js";
 import { NutritionError } from "./service.js";
 
@@ -308,17 +310,36 @@ export async function myGymMealPlan(deps: GivingDeps, userId: string, gymId: str
   return memberGymMealPlanResponseSchema.parse({ plan: await planGivenTo(deps, userId, gymId) });
 }
 
+/** The group of this gym whose plan of this kind reaches this member, or none; the caller has checked they
+ *  are a live member. Only somebody on the gym's list gets one, as the console counts: their own record's;
+ *  where the list holds them but cannot say which record is theirs (a family sharing one email), only
+ *  Everybody's; off the list, nothing. One rule for every kind (31g's meals, 37w's runs). */
+async function givenTo(deps: GivingDeps, kind: PlanKind, userId: string, gymId: string): Promise<Given | undefined> {
+  const member = (await membersAgainstList(deps.sql, gymId, { email: null, phone: null, userIds: [userId] })).find((m) => m.userId === userId);
+  const entryId = member === undefined ? null : currentRecordOf(member);
+  if (entryId !== null) return (await whoGets(deps, kind, gymId, [entryId])).got.get(entryId);
+  if (member?.unsure !== null && member?.unsure !== undefined) return (await audiences.givenOfGym(deps.sql, kind, gymId, [])).find((g) => g.kind === "everyone");
+  return undefined;
+}
+
+/** Each gym this person is a live member of, and the run plan it gives them as written, with when it was
+ *  given (Stage 5's 37w). Keyed on the caller's own id alone, by `givenTo`'s rule. */
+export async function gymRunPlansOf(deps: GivingDeps, userId: string): Promise<{ gym: audiences.LiveGymRow; given: { plan: StoredRunPlan; givenAt: Date } | null }[]> {
+  const gyms = await audiences.liveGymsOf(deps.sql, userId);
+  return await Promise.all(
+    gyms.map(async (gym) => {
+      const got = await givenTo(deps, "run", userId, gym.gymId);
+      // Deleted between the two reads: nothing is given now.
+      const plan = got === undefined ? null : await runPlans.getPlan(deps.sql, gym.gymId, got.planId);
+      return { gym, given: plan === null || got === undefined ? null : { plan, givenAt: got.givenAt } };
+    }),
+  );
+}
+
 /** The plan this gym gives this member, as written, or null; the caller has checked they are a live
  *  member. The rule of `myGymMealPlan`, read once for each gym on the phone (31g). */
 async function planGivenTo(deps: GivingDeps, userId: string, gymId: string): Promise<MemberGymMealPlan | null> {
-  const member = (await membersAgainstList(deps.sql, gymId, { email: null, phone: null, userIds: [userId] })).find((m) => m.userId === userId);
-  const entryId = member === undefined ? null : currentRecordOf(member);
-  const got =
-    entryId !== null
-      ? (await whoGets(deps, "meal", gymId, [entryId])).got.get(entryId)
-      : member?.unsure !== null && member?.unsure !== undefined
-        ? (await audiences.givenOfGym(deps.sql, "meal", gymId, [])).find((g) => g.kind === "everyone")
-        : undefined;
+  const got = await givenTo(deps, "meal", userId, gymId);
   if (got === undefined) return null;
   const plan = await plans.getPlan(deps.sql, gymId, got.planId);
   // Deleted between the two reads: nothing is given now.

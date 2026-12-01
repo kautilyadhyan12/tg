@@ -392,11 +392,11 @@ export function registerGeoRoutes(
     return reply.send(await service.setRunPlan(planDeps, authedUserId(req), answers));
   });
 
-  // Suggested or My plan (ROADMAP 37d-iii-b), the person's own only.
+  // Suggested, My plan (ROADMAP 37d-iii-b) or a gym's plan (37w), the person's own only.
   app.put("/v1/geo/run-plan/choice", { preHandler: [app.authenticate, changeLimit] }, async (req, reply) => {
     const input = parse(putRunChoiceRequestSchema, req.body, req, reply);
     if (input === null) return;
-    return reply.send(await service.setRunChoice(planDeps, authedUserId(req), input.choice));
+    return reply.send(await service.setRunChoice(planDeps, authedUserId(req), input));
   });
 
   // The person's own week, the whole of it each time: a PUT sent twice leaves the same row.

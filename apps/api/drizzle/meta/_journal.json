@@ -1758,6 +1758,13 @@
       "when": 1790985600251,
       "tag": "0251_gym_run_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 251,
+      "version": "7",
+      "when": 1790985600252,
+      "tag": "0252_gym_run_plan_phone",
+      "breakpoints": true
     }
   ]
 }
