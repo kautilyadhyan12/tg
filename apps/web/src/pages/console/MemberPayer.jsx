@@ -129,7 +129,8 @@ function PayForm({ gymId, country, item, person, payerName, today, onDone, onBac
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState(null);
   const { problem, body } = item.kind === 'bill' ? paymentBody(m, draft) : feePayBody(draft, item.fee);
-  const words = item.kind === 'bill' ? paymentWords(m, person.name, today) : null;
+  // The bill the form keeps (M2): what it says and what it sends are both that bill.
+  const words = item.kind === 'bill' && draft.target !== null ? paymentWords(m, person.name, today, draft.target) : null;
   const send = async () => {
     if (body === null) {
       setDraft((d) => ({ ...d, tried: true }));
