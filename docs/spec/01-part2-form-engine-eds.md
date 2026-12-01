@@ -3030,6 +3030,47 @@ squat reference video (the camera itself still filming at its 20 a second), the 
 - Not measured: a phone whose camera films at 24 a second (Kd's films at 20), and the long run off the charger with its answers
   a second.
 
+**As built, the squat's family (54a, 2026-12-01; `rulings/2026-12-01-54a.md`).** Kd's squat folder first: the prisoner
+squat and the sumo squat on the squat's movement, the squat jump on its own, each a camera file of its research file's ten
+common mistakes, every one checked by the camera or marked with why (`exercises/prisoner_squat.json`, `sumo_squat.json`,
+`squat_jump.json`); the squat jack, a new kind of counting, is 54b. **What the camera checks:** on the two squats, what the
+squat checks, to the same line (knees caving inward, leaning too far forward; `squatFamily.test.ts` holds every mistake two
+exercises of a movement check to one reading and one line, and the squat's form proof already runs those checks on every
+good-form squat video, the four prisoner squatters and the two sumo squatters among them). **What it does not, measured:**
+the prisoner squat's elbows dropping forward: with the hands behind the head the 3D points put the elbows 0.22 to 0.30 of a
+trunk nearer together than the picture does (the middle, on three of the four people; 0.40 to 0.47 in 95 pictures of 100),
+past the 0.15 within which the engine takes a width from the picture, so it is read in 28 to 97 of 235 to 318 pictures; the
+sumo squat's feet too narrow: on the picture alone the feet stand 1.9 to 2.9 times as wide as the shoulders in the sumo
+videos and 0.7 to 1.6 times in the other squats facing the phone, but both sumo squatters stand half turned, where the
+picture and the 3D points disagree on the shoulders' width by 0.24 to 0.35, so the engine reads their shoulders in no
+picture; on the squat jump, knees caving inward (only the one jumper facing the phone reads it, on 1 rep, and the line set
+without him marks his own proper rep), squatting too deep (the four jumpers bend their knees to 55 to 105 degrees, two
+below the research file's 90 on proper jumps), the arm swing (the most the arms reach, which the form check does not read)
+and soft landings (a joint's angle, which it does not read either). So the squat jump is counted and coached on nothing yet:
+"the camera coaches" (the Library's level, the workout's "Live form check") is read from a camera file that checks at least
+one mistake, never from having one (`coaches`). **The judge, made safe both ways:** a mistake is "made" only when it is
+past its line at any turn of the body (a lean, or a gap closing below nothing, as before; a width that must be at least a
+line above nothing never, when a turned body only shows it narrower). **Measured:** as filmed, the four prisoner squatters'
+13 reps, the two sumo squatters' 6 and the four squat jumpers' 16 all count as by eye under their own files, no mistake is
+marked and the coach, every check spoken, says nothing. Kd's squat folder's `squat3.mp4` (2026-11-20), never measured until
+this job, counts 0 of its 3 squats: its camera tilts with each squat (the floor under him rises 29 pixels, 3.9 in 100 of
+the picture, at each bottom, as far as his feet seem to) and it holds two cuts (8.87 and 17.53 s), so it is not kept, as a
+moving camera's video is never judged.
+
+**As built, every wait told (54a, 2026-12-01).** Kd, after his goblet squat took about 3 s to count again when he turned to
+its other side: *"it should be said with the voice ... other wise they would think it is a fault"*. Measured first, on his
+own turns between squats (his dull floor and his raised phone, played whole through the lock, the laptop's reading and the
+phone's): the camera reads his standing again 0.1 to 0.3 s after he stands still facing the new way, and the lock never
+refuses him; the 3 s on the phone was most likely the lock's own 3 s in the place (52d-i), whose line the screen showed
+silently. Now, on the camera screen (`LiveSet`, `waitsForStill`): while the person sets up, seen whole (a rep's drive read)
+and not yet ready for a second (`SETTLE_MS`), and once counting, between reps, turned past 45 degrees from the way their
+standing was read for a second, the screen says "Hold still so the camera can find you." (the set-up's words, or the line
+at the foot) and the coach says it once, not again within 10 s; their place holding them after a Pause, "Stand still where
+you started." is said aloud as well as shown; and the short "go" sound plays the answer the camera can count, the first
+ready included. A hold has no such wait. Played whole through the screen, his two turn videos, as filmed and twice as
+slowly, say no wait and count every squat; a barbell deadlift seen as a squat, bent over the bar as it sets up, is told only
+"Hold still so the camera can find you.", then "go" as he stands. Two voice lines more (version 3), recorded by Kd.
+
 An exercise that does not pass is published as "count by hand", never with a wrong camera
 count. Kd tries one exercise of each kind of movement on the phone, about a dozen, never
 each one. After launch the server sees, for each exercise, how often members changed the
