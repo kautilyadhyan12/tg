@@ -56,6 +56,10 @@ export const WAIT_WORDS = COACH_WORDS.waiting;
  *  videos, 2026-12-01): read again 0.1 to 0.3 s after he stood still, so a wait shorter than a second says nothing. */
 export const SETTLE_MS = 1_000;
 export const SETTLE_WORDS = COACH_WORDS.holdStill;
+/** The camera has the person again, and can count, once it has had them this long in a row: one picture in which the model
+ *  finds somebody at the picture's edge is not the person back (the camera hunt's B2). A line that said it did not have
+ *  them, or waited for them, stays until then, and "go" sounds then, once. */
+export const HAD_MS = 500;
 
 /** Whether, in this answer, the camera sees the person in their start position and waits for them to hold still before it
  *  can count: every condition of the movement's start position held, the drive read (`MatchFrame.poised`), with the phone
@@ -98,9 +102,10 @@ export interface LiveView {
   /** The camera sees the person and waits for them to hold still before it can count (`SETTLE_WORDS`): the set-up's words
    *  while they set up, the line at the foot after. */
   readonly settling: boolean;
-  /** The camera can count now: the person first read ready (a rep's start position), or had again after the screen said
-   *  it did not have them or waited for them (`WAIT_WORDS`, `LOST_WORDS`, `TURN_BACK_WORDS`, `SETTLE_WORDS`): true in that
-   *  one answer only, for the "go" sound. */
+  /** The camera can count now: the person first read ready (a rep's start position, a hold's position), or had again for
+   *  `HAD_MS` in a row after the screen said it did not have them or waited for them (`WAIT_WORDS`, `LOST_WORDS`,
+   *  `TURN_BACK_WORDS`, `SETTLE_WORDS`), or after the phone moved: true in that one answer only, once for each wait, for the
+   *  "go" sound. */
   readonly back: boolean;
 }
 
@@ -128,6 +133,8 @@ export class LiveSet {
   private readonly record: SetRecord | HoldRecord | null;
   /** Whether the coach says the exercise's how-to as this set is set up: the first set of its exercise the camera counts. */
   private readonly sayHowTo: boolean;
+  /** Whether this set has said it. */
+  private saidHowTo = false;
   private firstAt: number | null = null;
   private lastT = -1;
   private seenAt: number | null = null;
@@ -145,6 +152,10 @@ export class LiveSet {
   private waitingAt: number | null = null;
   /** Since when the camera has seen the person and waited for them to hold still (`SETTLE_MS`), in a row; null otherwise. */
   private settlingSince: number | null = null;
+  /** A "go" is owed: a line said the camera did not have the person, or waited for them, or the phone was moving. */
+  private owed = false;
+  /** Since when the camera has had the person, counting, with nothing to wait for (`HAD_MS`), in a row; null otherwise. */
+  private hadSince: number | null = null;
   private view: LiveView = NO_VIEW;
   private ended: { readonly reps: number; readonly summary: EngineSetSummary | null; readonly say: Say | null } | null = null;
 
@@ -177,6 +188,7 @@ export class LiveSet {
       if (this.seenAt !== null) this.seenAt = t;
       this.refusedSince = null;
       this.settlingSince = null;
+      this.hadSince = null;
     }
     this.lastT = t;
     const seen = this.camera.next(frame);
@@ -247,6 +259,15 @@ export class LiveSet {
     else if (lost) line = { words: LOST_WORDS, tone: "unseen" };
     else if (settling && stage === "counting") line = { words: SETTLE_WORDS, tone: "coach" };
     else if (line !== null && NOT_SEEN.has(line.words)) line = null;
+    const had = body !== null && !moving && stage === "counting" && this.settlingSince === null && !waiting && !turnBack && !lost;
+    this.hadSince = had ? (this.hadSince ?? t) : null;
+    const hadLong = this.hadSince !== null && t - this.hadSince >= HAD_MS;
+    // A line that says the camera does not have the person stays until it has had them HAD_MS in a row.
+    const shownBefore = this.view.line;
+    if (shownBefore !== null && NOT_SEEN.has(shownBefore.words) && (line === null || !NOT_SEEN.has(line.words)) && !hadLong) line = shownBefore;
+    const lostShown = line?.words === LOST_WORDS;
+    const waitShown = line?.words === WAIT_WORDS;
+    const settleShown = line?.words === SETTLE_WORDS || (stage === "setUp" && settling);
     // The phone moving: said until it stands again, at the foot once the set has seen the person ready. While the person
     // sets up, only once it has moved `SET_UP_STILL_MS` in a row: a phone being put in its place is no fault, and one held in
     // a hand from the start would otherwise never count and never say why (Kd's walk, 2026-11-28).
@@ -254,30 +275,39 @@ export class LiveSet {
     if (still && stage === "counting") line = { words: STILL_WORDS, tone: "unseen" };
     else if (line?.words === STILL_WORDS) line = null;
     const movedSay = this.coach.moved(t, still);
-    const lostSay = this.coach.seen(t, lost && !waiting);
-    const waitSay = this.coach.waiting(t, waiting);
-    const settleSay = this.coach.settling(t, settling && !still && !waiting && !turnBack && !lost);
+    // The coach is told what the screen shows, so that a line held on the screen is not said a second time.
+    const lostSay = this.coach.seen(t, lostShown);
+    const waitSay = this.coach.waiting(t, waitShown);
+    const settleSay = this.coach.settling(t, settleShown && !still);
     // The exercise's how-to (54a), once, as the first set of it the camera counts is set up, when nothing else is to be said.
     say = movedSay ?? lostSay ?? waitSay ?? settleSay ?? say ?? (this.sayHowTo && stage === "setUp" ? this.coach.howTo(t) : null);
-    // The camera can count now: a rep's start position first read, or the person had again after a line that said it did not
-    // have them or waited for them (the set-up's own words too).
-    const before = this.view.line;
-    const waited = (before !== null && NOT_SEEN.has(before.words)) || (this.view.stage === "setUp" && this.view.settling);
-    const first = match !== null && this.view.stage === "setUp" && stage === "counting";
-    const back = body !== null && (first || (waited && stage === "counting" && (line === null || !NOT_SEEN.has(line.words))));
+    if (say?.kind === "how to") this.saidHowTo = true;
+    // The camera can count now: the person first read ready (a rep's start position, a hold's position), or had again, for
+    // `HAD_MS` in a row, after a line that said it did not have them or waited for them, the set-up's own words, or the phone
+    // moving: once for each such wait.
+    const first = this.view.stage === "setUp" && stage === "counting";
+    if ((line !== null && NOT_SEEN.has(line.words)) || still || (stage === "setUp" && settling)) this.owed = true;
+    const back = body !== null && (first || (this.owed && hadLong));
+    if (back) this.owed = false;
     this.view = { stage, reps, heldMs, flash: t < this.flashUntil, line, say, body, aspect: frame.aspect, still, settling, back };
     return this.view;
   }
 
+  /** Whether the exercise's how-to is still owed: this set was to say it and has not yet. A set started again in its place
+   *  (Reset set, back from Follow along) says it only then, so that it is said once (the camera hunt's B9). */
+  get howToOwed(): boolean {
+    return this.sayHowTo && !this.saidHowTo;
+  }
+
   /** The set has ended: a rep held at its far end, or a hold going on, is judged at the last answer, once. The reps the
    *  camera counted in all, the set's summary (§2.4) where the exercise has a camera file (null otherwise), and the
-   *  coach's "Set complete.". */
-  end(): { readonly reps: number; readonly summary: EngineSetSummary | null; readonly say: Say | null } {
+   *  coach's "Set complete.", never with "Great form." when `byHand`: the count is not the camera's alone. */
+  end(byHand = false): { readonly reps: number; readonly summary: EngineSetSummary | null; readonly say: Say | null } {
     if (this.ended === null) {
       const last = this.camera.finish();
       if (this.record instanceof SetRecord && last.match !== null) this.record.add(last.match);
       if (this.record instanceof HoldRecord && last.hold !== null) this.record.add(last.hold);
-      this.ended = { reps: last.match?.count ?? this.view.reps, summary: this.record?.summary() ?? null, say: this.coach.end(Math.max(0, this.lastT)) };
+      this.ended = { reps: last.match?.count ?? this.view.reps, summary: this.record?.summary() ?? null, say: this.coach.end(Math.max(0, this.lastT), byHand) };
     }
     return this.ended;
   }

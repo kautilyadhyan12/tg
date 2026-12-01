@@ -137,7 +137,8 @@ export function CameraSet({ live, title, digits, of, paused, sound, now, stopped
         setView(next);
         // A hold's time goes to the set in whole seconds: its target is a number of seconds.
         if (next.reps !== last.reps || second(next.heldMs) !== second(last.heldMs)) onCamera(next.reps, second(next.heldMs) * 1000);
-        if (next.flash && !last.flash && sound) soundNative?.play("rep");
+        // A tick for each rep counted, even two close enough that their green runs together (the camera hunt's B10).
+        if (next.reps > last.reps && sound) soundNative?.play("rep");
       }
     },
     [live, onCamera, sound],

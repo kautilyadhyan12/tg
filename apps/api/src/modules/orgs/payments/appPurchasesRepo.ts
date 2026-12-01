@@ -47,6 +47,7 @@ import { detailsRecordOf, homeOf } from "./appPurchaseHome.js";
 import { insertAgreement } from "./cardsRepo.js";
 import { COLUMNS, toRow, type AppPayRow, type RawPay } from "./appPaymentsRepo.js";
 import { soldInAppLine } from "./forSaleRepo.js";
+import { stillConnectedTo } from "./repo.js";
 import type { SquareEnvironment } from "./square.js";
 
 type SqlOrTx = Sql | TransactionSql;
@@ -324,7 +325,8 @@ export interface NewPurchase extends Buying {
   url: string;
 }
 
-export type OpenPurchaseOutcome = { kind: "new"; row: AppPayRow } | Exclude<PurchasableOutcome, { kind: "ok" }> | { kind: "key_reused"; row: AppPayRow };
+/** `disconnected`: the gym disconnected Square, or connected another account, while Square made the page. */
+export type OpenPurchaseOutcome = { kind: "new"; row: AppPayRow } | Exclude<PurchasableOutcome, { kind: "ok" }> | { kind: "key_reused"; row: AppPayRow } | { kind: "disconnected" };
 
 /** The page Square made, written once the same check passes again under the locks: anything that changed meanwhile
  *  refuses it, and the caller deletes the page at Square. What it gives is the check's own, never the screen's. */
@@ -334,6 +336,7 @@ export async function writeOpenPurchase(sql: Sql, s: NewPurchase): Promise<OpenP
     if (check.kind !== "ok") return check;
     const [same] = await tx<RawPay[]>`SELECT ${COLUMNS(tx)} FROM gym_app_payments a WHERE a.gym_id = ${s.gymId} AND a.request_key = ${s.requestKey}`;
     if (same !== undefined) return { kind: "key_reused", row: toRow(same) };
+    if (!(await stillConnectedTo(tx, s.gymId, s.environment, s.accountId, s.locationId))) return { kind: "disconnected" };
     const closesAt = check.deadline !== null && check.deadline < s.closesAt ? check.deadline : s.closesAt;
     await tx`
       INSERT INTO gym_app_payments (id, gym_id, entry_id, membership_type_id, bought, amount_minor, currency, environment, account_id,
@@ -371,6 +374,7 @@ export async function writeOpenCharge(sql: Sql, s: NewCharge): Promise<OpenPurch
     if (check.card === null) return { kind: "changed" };
     const [same] = await tx<RawPay[]>`SELECT ${COLUMNS(tx)} FROM gym_app_payments a WHERE a.gym_id = ${s.gymId} AND a.request_key = ${s.requestKey}`;
     if (same !== undefined) return { kind: "key_reused", row: toRow(same) };
+    if (!(await stillConnectedTo(tx, s.gymId, s.square.environment, s.square.accountId, s.locationId))) return { kind: "disconnected" };
     await tx`
       INSERT INTO gym_app_payments (id, gym_id, entry_id, membership_type_id, bought, amount_minor, currency, environment, account_id, location_id,
                                     request_key, opened_by, opened_at, closes_at, card_id, card_customer_id, card_brand, card_last4, state,

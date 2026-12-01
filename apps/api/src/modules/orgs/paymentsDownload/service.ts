@@ -54,8 +54,8 @@ const shownTotals = (days: Days, totals: readonly PaymentsTotals[]): readonly Pa
   totals.length > 0 ? totals : [{ currency: days.currency, paidMinor: 0, soldMinor: 0, refundedMinor: 0, netMinor: 0 }];
 
 export async function summary(deps: PaymentsDownloadDeps, gymId: string, days: Days): Promise<PaymentsDownloadSummary> {
-  const { lines, totals } = await repo.totals(deps.sql, gymId, days.from, days.to);
-  return paymentsDownloadSummarySchema.parse({ from: days.from, to: days.to, lines, totals: shownTotals(days, totals) });
+  const { lines, transactions, totals } = await repo.totals(deps.sql, gymId, days.from, days.to);
+  return paymentsDownloadSummarySchema.parse({ from: days.from, to: days.to, lines, transactions, totals: shownTotals(days, totals) });
 }
 
 const WIDTHS = [13, 10, 21, 26, 26, 36, 11, 20, 18, 14, 12, 18, 30, 20];
@@ -71,12 +71,12 @@ export function reportsSentence(gymCurrency: string, totals: readonly PaymentsTo
 }
 
 /** The Totals sheet: each currency's column, in Reports' and the Download box's own words. */
-function totalsSheet(days: Days, lines: number, totals: readonly PaymentsTotals[]): Sheet {
+function totalsSheet(days: Days, transactions: number, totals: readonly PaymentsTotals[]): Sheet {
   const money = (pick: (t: PaymentsTotals) => number, bold = false): Cell[] => totals.map((t) => ({ kind: "money", minor: pick(t), currency: t.currency, bold }));
   const reports = reportsSentence(days.currency, totals);
   const rows: Cell[][] = [
     [{ kind: "text", value: "Days" }, { kind: "text", value: days.from === days.to ? dayWords(days.from) : coversWords(days.from, days.to) }],
-    [{ kind: "text", value: "Transactions" }, { kind: "int", value: lines }],
+    [{ kind: "text", value: "Transactions" }, { kind: "int", value: transactions }],
     [],
     [{ kind: "text", value: "Memberships" }, ...money((t) => t.paidMinor)],
     [{ kind: "text", value: "Product sales" }, ...money((t) => t.soldMinor)],
@@ -100,7 +100,7 @@ export interface PaymentsFile {
  *  in Totals: one snapshot would hold a pooled connection for as long as the asker reads,
  *  which a slow reader could stretch across the pool. */
 export async function file(deps: PaymentsDownloadDeps, userId: string, gymId: string, days: Days): Promise<PaymentsFile> {
-  const { lines, lastReceipt, totals } = await repo.totals(deps.sql, gymId, days.from, days.to);
+  const { lines, transactions, lastReceipt, totals } = await repo.totals(deps.sql, gymId, days.from, days.to);
   await deps.sql.begin(async (tx) => {
     await insertAudit(tx, {
       actorUserId: userId,
@@ -150,7 +150,7 @@ export async function file(deps: PaymentsDownloadDeps, userId: string, gymId: st
 
   const sheets: Sheet[] = [
     { name: "Payments", widths: mixed ? [...WIDTHS, 10] : WIDTHS, header, filter: true, rows: rows() },
-    totalsSheet(days, lines, shownTotals(days, totals)),
+    totalsSheet(days, transactions, shownTotals(days, totals)),
   ];
   return { filename: paymentsFileName(days.from, days.to, days.everyDay), chunks: xlsxFile(sheets) };
 }

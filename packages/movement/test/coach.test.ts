@@ -86,13 +86,13 @@ describe("the worst thing: a proper set is never told to change, and another mov
   });
 });
 
-describe("a correction: made in two counted reps running, one at a time, never twice in a row", () => {
+describe("a correction: made in two counted reps running, one at a time, never twice in a row, then twice as many each time", () => {
   it.each([
     ["made once: nothing", ["made"], ["-"]],
     ["made twice running: the correction after the second", ["made", "made"], ["-", KNEES]],
     ["made, unseen, made: the unseen rep neither breaks nor adds", ["made", "unseen", "made"], ["-", "-", KNEES]],
     ["made, fine, made: fine breaks the run", ["made", "fine", "made"], ["-", "-", "-"]],
-    ["made four times: said after the second and the fourth, never two reps running", ["made", "made", "made", "made"], ["-", KNEES, "-", KNEES]],
+    ["made four times: said after the second only; again only after four more (the camera hunt's B8)", ["made", "made", "made", "made"], ["-", KNEES, "-", "-"]],
     ["corrected, then fine: \"Better.\"", ["made", "made", "fine"], ["-", KNEES, "Better."]],
     ["corrected, unseen, then fine: \"Better.\" when it is seen fine", ["made", "made", "unseen", "fine"], ["-", KNEES, "-", "Better."]],
     ["fine with nothing corrected: no praise", ["fine", "fine"], ["-", "-"]],
@@ -102,9 +102,28 @@ describe("a correction: made in two counted reps running, one at a time, never t
 
   it("when it comes back it is said in its next wording", () => {
     const coach = new Coach(EXERCISE, WORDS);
-    const knees: FormStatus[] = ["made", "made", "fine", "made", "made"];
+    const knees: FormStatus[] = ["made", "made", "fine", "made", "made", "made", "made"];
     const out = knees.map((k, i) => coach.rep(rep("counted", { knees: k }), i + 1, null));
-    expect(out.map((s) => (s === null ? "-" : `${s.words} ${String(s.times)}`))).toEqual(["-", `${KNEES} 0`, "Better. 0", "-", `${KNEES} 1`]);
+    expect(out.map((s) => (s === null ? "-" : `${s.words} ${String(s.times)}`))).toEqual(["-", `${KNEES} 0`, "Better. 0", "-", "-", "-", `${KNEES} 1`]);
+  });
+
+  it("a mistake kept is not nagged: twenty reps with the knees in, said at the 2nd, the 6th and the 14th, nothing else (the camera hunt's B8)", () => {
+    const said = talk(Array.from({ length: 20 }, () => rep("counted", { lean: "fine", knees: "made" })));
+    expect(said.flatMap((s, i) => (s === KNEES ? [i + 1] : []))).toEqual([2, 6, 14]);
+    expect(said.filter((s) => s !== "-" && s !== KNEES)).toEqual([]);
+  });
+
+  it("a rep done right at the 3rd says \"Better.\" and does not take back how often it was said: again only after 4 wrong in a row", () => {
+    const knees = ["made", "made", "fine", "made", "made", "made", "made", "made", "made", "made", "made", "made", "made", "made", "made"] as const;
+    const said = talk(knees.map((k) => rep("counted", { lean: "fine", knees: k })));
+    expect(said.slice(0, 7)).toEqual(["-", KNEES, "Better.", "-", "-", "-", KNEES]);
+    // Said twice: the next needs 8 wrong in a row, the 15th rep.
+    expect(said.flatMap((s, i) => (s === KNEES ? [i + 1] : []))).toEqual([2, 7, 15]);
+  });
+
+  it("each mistake keeps its own count: the lean said twice does not hold back the knees' first", () => {
+    const reps = [...Array.from({ length: 6 }, () => rep("counted", { lean: "made", knees: "fine" })), rep("counted", { lean: "fine", knees: "made" }), rep("counted", { lean: "fine", knees: "made" })];
+    expect(talk(reps, null, BOTH).flatMap((s, i) => (s === CHEST || s === KNEES ? [[i + 1, s]] : []))).toEqual([[2, CHEST], [6, CHEST], [8, KNEES]]);
   });
 
   it("two mistakes due on one rep: the camera file's first, then the other on the next rep it is still made", () => {
@@ -166,9 +185,13 @@ describe("the count against the set's target", () => {
       coach.rep(at(rep("counted", { knees: "fine" }), 2500), 3, 4),
       coach.rep(at(rep("counted", { knees: "made" }), 6000), 4, 9),
       coach.rep(at(rep("counted", { knees: "made" }), 7000), 5, 9),
+      coach.rep(at(rep("counted", { knees: "made" }), 7200), 6, 9),
+      coach.rep(at(rep("counted", { knees: "made" }), 7400), 7, 9),
     ].map((s) => s?.words ?? "-");
     expect(COACH_LIMITS.quiet).toBe(800);
-    expect(said).toEqual(["-", KNEES, "-", "-", KNEES]);
+    // Said once already, the correction needs four reps running the second time (the camera hunt's B8): it comes 0.4 s after
+    // "Halfway.", and is said all the same.
+    expect(said).toEqual(["-", KNEES, "-", "-", "Halfway.", "-", KNEES]);
   });
 
   it("\"Set complete.\" once, when the set ends", () => {
@@ -255,6 +278,14 @@ describe("encouragement: good form, keeping going, a great set", () => {
     ["the squat jump's own file, nothing checked: the plain line", [timed(1000, {}), timed(1000, {})], JUMP_FILE, "Set complete."],
   ] as const)("the set's end: %s", (_, reps, exercise, words) => {
     expect(ends(reps, exercise)).toBe(words);
+  });
+
+  it("\"Great form.\" only for a count that is the camera's alone: the same set with the count changed by hand ends \"Set complete.\" (the camera hunt's B7)", () => {
+    const reps = [timed(1000), timed(1000)];
+    expect(ends(reps)).toBe("Set complete. Great form.");
+    const coach = new Coach(EXERCISE, WORDS);
+    reps.forEach((r, i) => coach.rep(r, i + 1, null));
+    expect(coach.end(clock + 1000, true)?.words).toBe("Set complete.");
   });
 });
 

@@ -358,6 +358,7 @@ d("download payments (real Postgres)", () => {
         from: "2026-10-15",
         to: "2026-10-15",
         lines: 3,
+        transactions: 3,
         totals: [{ currency: "USD", paidMinor: 0, soldMinor: 1200, refundedMinor: 600, netMinor: 600 }],
       });
       const today = await download(gymId, owner.cookies, { from: "2026-10-15", to: "2026-10-15" });
@@ -394,6 +395,7 @@ d("download payments (real Postgres)", () => {
         from: "2026-09-01",
         to: "2026-09-30",
         lines: 0,
+        transactions: 0,
         totals: [{ currency: "USD", paidMinor: 0, soldMinor: 0, refundedMinor: 0, netMinor: 0 }],
       });
       const empty = await download(gymId, owner.cookies, { from: "2026-09-01", to: "2026-09-30" });
@@ -534,6 +536,41 @@ d("download payments (real Postgres)", () => {
       expect(rows.map((r) => r[1])).toEqual([...yesterday, ...today]);
       expect(rows.map((r) => r[0])).toEqual([...yesterday.map(() => "2026-10-14"), ...today.map(() => "2026-10-15")]);
       expect(sheetOf(sheets, "Totals")[2]).toEqual(["Transactions", lines]);
+    },
+    T,
+  );
+
+  it(
+    "M1: Transactions counts a sale of three products once, in the file and on the Download box",
+    async () => {
+      const owner = await makeUser("basket-owner");
+      const gymId = await makeGym(owner, "Pd Basket Gym");
+      const water = await addProduct(gymId, owner.cookies, "Water", 250);
+      const bar = await addProduct(gymId, owner.cookies, "Protein bar", 1200);
+      const towel = await addProduct(gymId, owner.cookies, "Towel", 900);
+      const basket = await post(
+        `${register(gymId)}/sales`,
+        {
+          requestKey: nextForm(),
+          entryId: null,
+          method: "cash",
+          totalMinor: 2350,
+          lines: [
+            { productId: water.id, quantity: 1, totalMinor: 250 },
+            { productId: bar.id, quantity: 1, totalMinor: 1200 },
+            { productId: towel.id, quantity: 1, totalMinor: 900 },
+          ],
+        },
+        owner.cookies,
+      );
+      expect(basket.statusCode, basket.body).toBe(201);
+      await sold(gymId, owner.cookies, water.id, 250);
+
+      // Four lines in the file, two transactions: the three products share one receipt.
+      expect(await summary(gymId, owner.cookies)).toMatchObject({ lines: 4, transactions: 2 });
+      const { sheets } = await download(gymId, owner.cookies);
+      expect(sheetOf(sheets, "Payments").slice(1).map((r) => r[1])).toEqual([1, 1, 1, 2]);
+      expect(sheetOf(sheets, "Totals")[2]).toEqual(["Transactions", 2]);
     },
     T,
   );

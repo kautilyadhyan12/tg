@@ -1,8 +1,9 @@
+import { readPhoneLibrary } from "@app/shared";
 import { File, Paths } from "expo-file-system";
 import { isForgotten } from "../session/personFiles";
 import type { Sex } from "./figure";
 import { myWorkoutFileName, type ListFile } from "./myWorkout";
-import type { LibraryFile } from "./store";
+import { mediaNames, type LibraryFile } from "./store";
 import type { TextStore } from "../screens/food/outbox";
 
 /** The kept Library: one file for each person on this phone, since the server gives each person their own channel's
@@ -26,6 +27,30 @@ export function libraryFile(userId: string): LibraryFile {
       await next.move(new File(Paths.document, name), { overwrite: true });
     },
   };
+}
+
+/** Every picture and clip named by a Library copy kept on this phone, anybody's: each person may have another channel's
+ *  copy (beta or live), and a newest copy that could not be written leaves the one before kept. A clean-up keeps all of
+ *  them, so every kept copy still finds its files with no internet. Never throws. */
+export async function keptLibraryMedia(): Promise<Set<string>> {
+  const names = new Set<string>();
+  let inside: ReturnType<typeof Paths.document.list>;
+  try {
+    inside = Paths.document.list();
+  } catch {
+    return names;
+  }
+  for (const one of inside) {
+    if (!(one instanceof File) || !/^library-.+\.json(?:\.next)?$/.test(one.name)) continue;
+    try {
+      const raw: unknown = JSON.parse(await one.text());
+      const library = readPhoneLibrary(raw);
+      if (library !== null) for (const name of mediaNames(library)) names.add(name);
+    } catch {
+      // A copy that cannot be read names nothing.
+    }
+  }
+  return names;
 }
 
 /** The figure a person's setup answer chose (male or female), as the server last said it: kept on the phone so

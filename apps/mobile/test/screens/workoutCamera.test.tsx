@@ -36,7 +36,7 @@ interface PoseCameraFake {
 }
 const poseCamera = jest.requireMock<{ poseCamera: PoseCameraFake }>("../../src/camera/poseCameraNative").poseCamera;
 const camera = jest.requireMock<{ camera: { permission: unknown; afterAsk: unknown; asked: number } }>("expo-camera").camera;
-const sounds = jest.requireMock<{ sounds: { played: string[]; spoken: { id: string; index: number }[]; hushed: number } }>("../../src/sound/soundNative").sounds;
+const sounds = jest.requireMock<{ sounds: { played: string[]; spoken: { id: string; index: number }[]; lasting: { id: string; index: number }[]; hushed: number } }>("../../src/sound/soundNative").sounds;
 
 const GRANTED = { granted: true, canAskAgain: true, status: "granted", expires: "never" };
 const BLOCKED = { granted: false, canAskAgain: false, status: "denied", expires: "never" };
@@ -178,6 +178,7 @@ beforeEach(() => {
   camera.asked = 0;
   sounds.played.length = 0;
   sounds.spoken.length = 0;
+  sounds.lasting.length = 0;
   sounds.hushed = 0;
 });
 
@@ -220,6 +221,8 @@ describe("the worst thing first", () => {
     // The coach said the squat's how-to as its first set began, and that the set was complete: her squats' knees seen and
     // right, "Set complete. Great form." (54a).
     expect(sounds.spoken.map((c) => c.id)).toEqual(["how_squat", "last_one", "great_set"]);
+    // "Set complete. Great form." is true whenever heard: never dropped for waiting behind a long line (the camera hunt's B4).
+    expect(sounds.lasting.map((c) => c.id)).toEqual(["great_set"]);
     // Skip rest: the next set is the camera's, nothing asked.
     await fireEvent.press(screen.getByRole("button", { name: "Skip rest" }));
     expect(await screen.findByTestId("pose-camera")).toBeTruthy();
@@ -364,6 +367,8 @@ describe("leaving the camera in a set", () => {
     expect(cameraOn()).toBe(false);
     await fireEvent.press(screen.getByRole("button", { name: "Time, weight, pause" }));
     await fireEvent.press(screen.getByRole("button", { name: /^Set done/ }));
+    // "Set complete." is true whenever heard: never dropped for waiting behind a long line (the camera hunt's B4).
+    expect(sounds.lasting.map((c) => c.id)).toEqual(["set_complete"]);
     await fireEvent.press(await screen.findByRole("button", { name: "One rep more" }));
     await fireEvent.press(screen.getByRole("button", { name: /^Done · \d+ reps?$/ }));
     expect(await screen.findByText("Workout complete")).toBeTruthy();
@@ -550,6 +555,39 @@ describe("the camera set in a workout (53g)", () => {
     expect(await screen.findByText(/Set 2 of 2/)).toBeTruthy();
     expect(screen.queryByTestId("follow-done")).toBeNull();
     expect(screen.getByText("GET READY")).toBeTruthy();
+  });
+});
+
+describe("the camera's sounds and voice (53h)", () => {
+  it("Sound off in a camera set: the coach falls silent at once; Sound on again hushes nothing (the camera hunt's B3)", async () => {
+    keptWorkout([{ id: "squat", sets: 1, reps: 10, rest: null }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await play(SQUATS.slice(0, 40));
+    await openBox();
+    // The person's own Sound choice is kept on the phone: on first.
+    const off = screen.queryByRole("button", { name: "Sound off" });
+    if (off !== null) await fireEvent.press(off);
+    const hushed = sounds.hushed;
+    await fireEvent.press(screen.getByRole("button", { name: "Sound on" }));
+    expect(screen.getByRole("button", { name: "Sound off" })).toBeTruthy();
+    expect(sounds.hushed - hushed).toBe(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Sound off" }));
+    expect(sounds.hushed - hushed).toBe(1);
+  });
+
+  it("a rep added by hand to the camera's three: the set ends \"Set complete.\", never \"Great form.\" (the camera hunt's B7)", async () => {
+    keptWorkout([{ id: "squat", sets: 2, reps: 4, rest: 60 }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    await play(SQUATS);
+    expect(screen.getByLabelText("03 / 4")).toBeTruthy();
+    await openBox();
+    await fireEvent.press(within(screen.getByTestId("camera-box")).getByRole("button", { name: "One rep more" }));
+    expect(await screen.findByTestId("camera-rest")).toBeTruthy();
+    expect(sounds.spoken[sounds.spoken.length - 1]?.id).toBe("set_complete");
+    expect(sounds.spoken.some((c) => c.id === "great_set")).toBe(false);
+    expect(sounds.lasting.map((c) => c.id)).toEqual(["set_complete"]);
   });
 });
 

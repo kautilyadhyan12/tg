@@ -519,4 +519,58 @@ d("billing everyone on one day of the month (real Postgres)", () => {
     },
     T,
   );
+
+  it(
+    "M1: a fee paid on a membership that began with a part month opens as a receipt, for staff and in the member's app, and is not called a part month",
+    async () => {
+      clock = at("2026-10-15");
+      const owner = await makeUser("fee-receipt-owner");
+      const gymId = (await makeGym(owner, "Bday Fee Receipt Gym")).org.id;
+      const gold = await addType(gymId, owner.cookies, monthly("Gold Monthly", 5000));
+      await setBillDay(gymId, owner.cookies, 1);
+      const maya = await addPerson(gymId, owner.cookies, "Maya Rao");
+      const given = await give(gymId, maya, owner.cookies, giveBody(gold, 5000, 2741, "2026-11-01"));
+      expect(given.statusCode, given.body).toBe(201);
+      const [membershipId] = await idsOf(gymId, maya);
+      if (membershipId === undefined) throw new Error("no membership");
+      const receiptOf = async (billId: string) =>
+        (await sql<{ n: number }[]>`SELECT receipt_number AS n FROM gym_member_payments WHERE gym_id = ${gymId} AND bill_id = ${billId}`)[0]?.n;
+      const maysApp = await makeUser("fee-receipt-member");
+      await sql`INSERT INTO gym_members (gym_id, user_id, entry_id) VALUES (${gymId}, ${maysApp.userId}, ${maya})`;
+
+      // Each kind of fee, paid at the desk: its receipt opens for staff and for Maya, as a fee, not a part month.
+      for (const [kind, forName] of [
+        ["no_show", "Morning yoga"],
+        ["late_cancel", "Spin"],
+        ["freeze", "Gold Monthly"],
+        ["leave_early", "Gold Monthly"],
+      ] as const) {
+        const [fee] = await sql<{ id: string }[]>`
+          INSERT INTO gym_member_bills (gym_id, held_membership_id, period_index, fee, fee_for, amount_minor, currency, due_on, covers_from, covers_to)
+          VALUES (${gymId}, ${membershipId}, NULL, ${kind}, ${forName}, 500, 'USD', '2026-10-15', '2026-10-15', '2026-10-15')
+          RETURNING id`;
+        if (fee === undefined) throw new Error("no fee");
+        const paid = await post(`${heldUrl(gymId, maya)}/${membershipId}/fees/${fee.id}/payments`, { requestKey: nextForm(), amountMinor: 500, method: "cash" }, owner.cookies);
+        expect(paid.statusCode, `${kind}: ${paid.body}`).toBe(200);
+        const number = await receiptOf(fee.id);
+        const staffs = await get(`/v1/orgs/${gymId}/receipts/${String(number)}`, owner.cookies);
+        expect(staffs.statusCode, `${kind}: ${staffs.body}`).toBe(200);
+        const theirs = await get(`/v1/orgs/${gymId}/my-membership/receipts/${String(number)}`, maysApp.cookies);
+        expect(theirs.statusCode, `${kind}: ${theirs.body}`).toBe(200);
+        for (const res of [staffs, theirs]) {
+          const receipt = receiptSchema.parse(JSON.parse(res.body));
+          if (receipt.kind !== "payment") throw new Error("not a payment's receipt");
+          expect(receipt.item.part, kind).toBe(false);
+          expect(receipt.paidMinor, kind).toBe(500);
+        }
+      }
+
+      // The part month's own receipt still says it is one.
+      const [first] = await sql<{ id: string }[]>`SELECT id FROM gym_member_bills WHERE gym_id = ${gymId} AND held_membership_id = ${membershipId} AND period_index = 0`;
+      const partReceipt = receiptSchema.parse(JSON.parse((await get(`/v1/orgs/${gymId}/receipts/${String(await receiptOf(first?.id ?? ""))}`, owner.cookies)).body));
+      if (partReceipt.kind !== "payment") throw new Error("not a payment's receipt");
+      expect(partReceipt.item.part).toBe(true);
+    },
+    T,
+  );
 });

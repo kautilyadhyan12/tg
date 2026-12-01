@@ -413,6 +413,29 @@ d("Buy in the app: given once, on their own record, only for what Square took (r
     expect(page.purchase).toMatchObject({ state: "open", typeId: pack, amountMinor: 9000 });
   });
 
+  it("M1: Square disconnected while Square makes a purchase's page: nothing is kept or given, and the page's delete is tried", async () => {
+    clock = new Date();
+    const acct = account(`ABDC${uniq().slice(-6)}`);
+    const gym = await makeGym("App Buy Disconnect", acct);
+    const pack = await addType(gym, { name: "10-class pack", packDays: 60 });
+    const ivy = await member(gym, "Ivy Chen");
+    const shown = await lineOf(gym, ivy.app, pack);
+    square.linkState.afterLinkMade = async () => {
+      const off = await send("DELETE", `/v1/orgs/${gym.id}/payments/square`, gym.owner.cookies);
+      expect(off.statusCode, off.body).toBe(200);
+    };
+    const res = await buyPress(gym, ivy.app, shown);
+    expect(res.statusCode, res.body).toBe(409);
+    expect(errorOf(res)).toBe("app_payment_not_offered");
+    expect(await sql`SELECT id FROM gym_app_payments WHERE gym_id = ${gym.id}`).toHaveLength(0);
+    const made = [...square.links.values()].filter((l) => l.accountId === acct.merchantId);
+    expect(made).toHaveLength(1);
+    expect(square.linkState.deleteAsks.filter((id) => id === made[0]?.id)).toHaveLength(1);
+    // Square has taken the old access back, so the delete is refused and logged; the page's address was given to nobody.
+    expect(made[0]?.deleted).toBe(false);
+    expect((await held(gym, ivy.entryId)).memberships).toEqual([]);
+  });
+
   it("a page left, or closed by staff, gives nothing and can no longer be paid", async () => {
     clock = new Date();
     const acct = account(`ABCL${uniq().slice(-6)}`);

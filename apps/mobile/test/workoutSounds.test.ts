@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RunExercise, WorkoutRun } from "@app/shared";
-import { press, startRun, type Press } from "../src/library/workoutRun";
+import { cameraSetOf, press, startRun, type Press } from "../src/library/workoutRun";
 import { SOUND_LATE_MS, soundsOf, type WorkoutSound } from "../src/library/workoutSounds";
 
 // The workout's sounds (64a-vi; the browser's four): each row is a workout, presses at seconds from Start, and the
@@ -12,14 +12,21 @@ const set = (target: number, rest: number | null): RunExercise["sets"][number] =
 const curl: RunExercise = { exercise: "barbell_curl", name: "Barbell Curl", kind: "strength", measuredIn: "reps", barbell: true, sets: [set(3, 10), set(3, 10)] };
 const plank: RunExercise = { exercise: "plank", name: "Plank", kind: "strength", measuredIn: "time", barbell: false, sets: [set(10, 10), set(10, null)] };
 const squat: RunExercise = { exercise: "squat", name: "Squat", kind: "strength", measuredIn: "reps", barbell: false, sets: [set(5, null)] };
+/** Exercises the camera counts on this phone. */
+const camSquat: RunExercise = { exercise: "squat", name: "Squat", kind: "strength", measuredIn: "reps", barbell: false, sets: [set(3, 10), set(3, 10)], camera: true };
+const camHold: RunExercise = { exercise: "l_sit", name: "L-sit", kind: "core", measuredIn: "time", barbell: false, sets: [set(10, 10), set(10, null)], camera: true };
+/** The camera's set ends at its target, its own `of` read from the workout at that moment. */
+const cameraDone = (r: WorkoutRun): Press => ({ kind: "cameraDone", of: cameraSetOf(r) ?? "no camera set", end: { reps: 3, heldMs: 0, summary: null } });
+type Step = [number, Press | ((r: WorkoutRun) => Press)];
 
 /** Plays the presses; the sounds of the last one. A tick every 250 ms runs between presses, as the screen's clock does. */
-function last(exercises: RunExercise[], presses: [number, Press][], ticking = true): WorkoutSound[] {
+function last(exercises: RunExercise[], presses: Step[], ticking = true): WorkoutSound[] {
   const start = startRun({ workoutId: ID, name: "", now: T0, timeZone: "UTC", exercises });
   if (start === null) throw new Error("no run");
   let run: WorkoutRun = start;
   let heard: WorkoutSound[] = [];
-  const at = (ms: number, p: Press) => {
+  const at = (ms: number, made: Step[1]) => {
+    const p = typeof made === "function" ? made(run) : made;
     const out = press(run, p, T0 + ms);
     heard = soundsOf(run, out.kind === "gone" ? null : out.run, p, T0 + ms);
     if (out.kind === "on") run = out.run;
@@ -63,6 +70,17 @@ describe("the workout's sounds", () => {
     ["Reset set: nothing", [curl], [[1, { kind: "count", by: 1 }], [2, { kind: "reset" }]], []],
     ["Skip exercise into a set by hand: nothing", [curl, squat], [[1, { kind: "skipExercise" }]], []],
     ["End and save: nothing", [curl], [[5, { kind: "main" }], [6, { kind: "end" }]], []],
+  ])("%s", (_name, exercises, presses, sounds) => {
+    expect(last(exercises, presses)).toEqual(sounds);
+  });
+
+  // The camera hunt's B1: the camera's own "go" says when it can count; the rest's three beeps still say the rest ends.
+  it.each<[string, RunExercise[], Step[], WorkoutSound[]]>([
+    ["the rest runs out into a set the camera counts: no go", [camSquat], [[1, { kind: "way", way: "camera" }], [5, cameraDone], [15, { kind: "tick" }]], []],
+    ["the rest's last second before a set the camera counts: its beep still", [camSquat], [[1, { kind: "way", way: "camera" }], [5, cameraDone], [14, { kind: "tick" }]], ["count"]],
+    ["the rest runs out into the question of how the next exercise is counted: no go", [curl, camSquat], [[5, { kind: "main" }], [6, { kind: "main" }], [7, { kind: "main" }], [17, { kind: "tick" }]], []],
+    ["Start with camera on a hold in its get-ready: no go", [camHold], [[1, { kind: "way", way: "hand" }], [2, { kind: "way", way: "camera" }]], []],
+    ["the rest runs out into a set counted by hand, of an exercise the camera could count: go", [camSquat], [[1, { kind: "way", way: "hand" }], [2, { kind: "main" }], [12, { kind: "tick" }]], ["go"]],
   ])("%s", (_name, exercises, presses, sounds) => {
     expect(last(exercises, presses)).toEqual(sounds);
   });

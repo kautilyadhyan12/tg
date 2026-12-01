@@ -553,6 +553,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - 24b. [ ] **A workout plan**, once Stage 5's items 36 and 60 are built.
    - 24c. [x] **A run plan** — merged 2026-12-01 (PR #702).
 25. [x] **Every member email in the new layout** · merged 2026-11-14 · PR #548
+27. **The money bugs** (Kd, 2026-11-20, after the payments bug hunt; the plan and briefs stay in the web folder's `reviews/`, outside git): M1 to M8 and M10 here, P1 on Kd's own laptop.
+   - M1. [x] **Five small fixes on the server** · merged 2026-12-01 · PR #705
 
 ## Stage 3 — Money
 
@@ -908,6 +910,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 53e. [x] **The camera on the graphics chip, tried** — merged 2026-11-30 (PR #691).
     - 53f. [x] **The warm phone** — merged 2026-11-30 (PR #696).
     - 53g. [x] **The camera set in a workout** — merged 2026-12-01 (PR #703).
+    - 53h. [x] **The camera's sounds and voice say only what is true; kept clips cleaned up** — merged 2026-12-01 (PR #704).
 54. [ ] **Exercises, movement by movement** (§12.4), towards about 200, with no fixed first list: Kd names one and gives its videos and research file; an exercise that does not pass the proof is published as "count by hand". Since 52b-ii-a: the squat's stance width with its twins, and its hips rising first and knees far forward once more bodies are filmed from the floor (`exercises/squat.json`). Since 52c-i: the squat jack (Kd's two videos jump up out of each wide squat, which the squat jump counts) and the Smith machine split squat, a twin of the lunge that stays split between reps (4 of 10 counted). Since 52c-ii: more hip-thrust and L-sit videos (two people each pass with both, neither with the other left out), the tuck L-sit (a seated body's shape), a long sit on the floor (it reads as an L-sit) and the decline crunch. Since 52d-i (Kd's choice): his sit-and-stand on a chair (`usual_v08`) counts its chair squat under the squat and says "Go lower to count." at 8 pictures a second and on the phone's reading of his first sit.
     - 54a. [x] **The squat's family, and every wait told** — merged 2026-12-01 (PR #700).
     - 54b. [ ] **The squat jack** (after 54a): a new kind of counting, the feet jumping out and in while the body stays low; Kd's two videos stand up between jacks, the research file's main mistake.

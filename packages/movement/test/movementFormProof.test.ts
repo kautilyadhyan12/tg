@@ -9,7 +9,7 @@
 //     the reading follows what was drawn (the search for each rep's size makes the reading meet its target, so that alone
 //     would prove nothing about the reading).
 import { describe, expect, it } from "vitest";
-import { Coach, checkedOf, coachWords } from "../src/index.js";
+import { COACH_LIMITS, Coach, checkedOf, coachWords } from "../src/index.js";
 import { fitForm, formRows } from "../scripts/formCheck.js";
 import { bendOf, drawnTo, kneesIn, leanForward, perRep, trunkOf, type DrawnRep } from "../scripts/mistakes.js";
 import { runOf } from "../scripts/measureCheck.js";
@@ -147,6 +147,21 @@ describe("the chest drawn past chest up onto real squats: told to keep it up, or
   });
 });
 
+/** How often a correction is said over `made` counted reps running that make its mistake: after `repsMade`, then after
+ *  twice as many as the time before (the camera hunt's B8). */
+function toldAfter(made: number): number {
+  let told = 0;
+  let run = 0;
+  for (let k = 0; k < made; k++) {
+    run += 1;
+    if (run >= COACH_LIMITS.repsMade * 2 ** told) {
+      told += 1;
+      run = 0;
+    }
+  }
+  return told;
+}
+
 describe("each mistake drawn onto real squats is marked, and no other", () => {
   // `edge`: reps at the edge of what the camera sees of them, which the search cannot draw to the target, just past or just
   // short of the line (`past`, `short`): on a sumo squat, half turned, knees drawn in just under what passes -0.15 leave the
@@ -267,8 +282,9 @@ describe("each mistake drawn onto real squats is marked, and no other", () => {
       });
 
       // 53b-i: the coach over each drawn set, every mistake spoken: past the line, this mistake's correction and nothing
-      // else, after the second rep it is made in and every second one after; short of it, nothing.
-      it(`${word}: the coach says ${off > 0 ? "this mistake's correction, after every second rep it is made in, and nothing else" : "nothing"}`, () => {
+      // else, after the second rep it is made in, then after twice as many each time (the 6th, the 14th: the camera hunt's
+      // B8); short of it, nothing.
+      it(`${word}: the coach says ${off > 0 ? "this mistake's correction, after the 2nd, 6th and 14th rep it is made in, and nothing else" : "nothing"}`, () => {
         const words = correctionsOf(LOUD).get(id);
         const sets = [...new Set(all.map((r) => r.label))];
         const heard = sets.map((label) => {
@@ -292,7 +308,7 @@ describe("each mistake drawn onto real squats is marked, and no other", () => {
         expect(heard.filter((h) => h.praisedMade.length > 0 || (h.made > 0 && h.great)).map((h) => `${h.label}: praised ${h.praisedMade.join(", ")}, great ${String(h.great)}`)).toEqual([]);
         expect(heard.filter((h) => h.said.some((w) => w !== words)).map((h) => `${h.label}: ${h.said.join(" / ")}`)).toEqual([]);
         if (off > 0) {
-          expect(heard.filter((h) => h.said.length !== Math.floor(h.made / 2)).map((h) => `${h.label}: made ${String(h.made)}, said ${String(h.said.length)}`)).toEqual([]);
+          expect(heard.filter((h) => h.said.length !== toldAfter(h.made)).map((h) => `${h.label}: made ${String(h.made)}, said ${String(h.said.length)}`)).toEqual([]);
           expect(heard.some((h) => h.said.length > 0)).toBe(true);
         } else expect(heard.flatMap((h) => h.said)).toEqual([]);
       });
