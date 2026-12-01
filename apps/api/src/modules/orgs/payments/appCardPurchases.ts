@@ -21,7 +21,7 @@ import * as repo from "./repo.js";
 import type { PaymentsDeps } from "./service.js";
 import type { SquareSettings } from "./settings.js";
 import type { CardPaymentResult } from "./square.js";
-import type { SquarePayment } from "@app/shared";
+import { cardDeclineClassOf, type SquarePayment } from "@app/shared";
 
 /** What the gym's Square Dashboard lists the payment as: no name of the person goes to Square. */
 const NOTE = "Bought in the app";
@@ -54,13 +54,15 @@ function ours(row: pays.AppPayRow, payment: SquarePayment): boolean {
 async function answered(deps: PaymentsDeps, row: pays.AppPayRow, result: CardPaymentResult, first: boolean, tell: boolean): Promise<ChargeStep> {
   const now = deps.now();
   if (result.kind === "unavailable") return { kind: "wait" };
-  if (result.kind === "declined") {
+  // An answer about the business's Square account or what the app sent is Square's refusal, never the card's decline:
+  // the member is never told their card was declined for it (M3).
+  if (result.kind === "declined" && cardDeclineClassOf(result.code) !== "not_card") {
     // The bank said no to this very charge, or asked to confirm it was them: nothing was taken.
     await pays.finish(deps.sql, row.gymId, row.id, "closed", now);
     await pays.noteChargeCode(deps.sql, row.gymId, row.id, result.code);
     return { kind: "declined", code: result.code };
   }
-  if (result.kind === "refused") {
+  if (result.kind === "refused" || result.kind === "declined") {
     deps.log.warn({ event: "square.app_card_purchase_refused", gymId: row.gymId, status: result.status, code: result.code }, "Square refused a card purchase");
     await pays.finish(deps.sql, row.gymId, row.id, first ? "closed" : "gone", now);
     // Kept as Square's refusal, never as a decline, unless the bank asked to confirm.

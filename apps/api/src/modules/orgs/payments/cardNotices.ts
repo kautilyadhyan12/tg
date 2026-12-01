@@ -50,6 +50,7 @@ const REASON_WORDS: Readonly<Record<CardDeclineReason, string>> = {
   expired: "The card has expired.",
   call_bank: "Your bank has asked you to contact them.",
   closed: "The card's account is closed.",
+  not_accepted: "The card is not valid or not accepted.",
   declined: "Your bank did not provide a reason for the decline, so we recommend contacting your bank for more information.",
 };
 

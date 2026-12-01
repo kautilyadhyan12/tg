@@ -24,6 +24,7 @@ import type { InviteEmail } from "../src/email/resend.js";
 import { openDueBills } from "../src/modules/orgs/memberships/billsRepo.js";
 import { sendDueCardNotices } from "../src/modules/orgs/payments/cardNotices.js";
 import { squareSettings } from "../src/modules/orgs/payments/settings.js";
+import { createSquareApi, type SquareApi } from "../src/modules/orgs/payments/square.js";
 import { processSquareWork } from "../src/modules/orgs/payments/work.js";
 import { account, fakeSquare, type Account, type CardBehaviour } from "./fakeSquareTerminal.js";
 import { proveAddress } from "./proveAddress.js";
@@ -89,6 +90,34 @@ const weekly = {
 d("A declined card tried again, and the cardholder told (real Postgres)", { timeout: T }, () => {
   const sql = postgres(url ?? "", { prepare: false, max: 8 });
   const square = fakeSquare();
+  // Square's own HTTP answer for chosen cards, read by the app's real Square adapter, so a test reaches the code that
+  // sorts Square's refusal into a decline (M3), not only the fake's ready-sorted result. Every other card is the fake's.
+  const httpAnswers = new Map<string, (asked: Record<string, unknown>) => { status: number; json: unknown }>();
+  const httpAsked: { cardId: string; key: string }[] = [];
+  const squareApi: SquareApi = {
+    ...square.api,
+    createCardPayment: (token, p) => {
+      const answer = httpAnswers.get(p.cardId);
+      if (answer === undefined) return square.api.createCardPayment(token, p);
+      const fetchImpl: typeof fetch = (_input, init) => {
+        const asked = JSON.parse(typeof init?.body === "string" ? init.body : "{}") as Record<string, unknown>;
+        const { status, json } = answer(asked);
+        httpAsked.push({ cardId: p.cardId, key: p.idempotencyKey });
+        return Promise.resolve(new Response(JSON.stringify(json), { status, headers: { "content-type": "application/json" } }));
+      };
+      return createSquareApi({ applicationId: baseEnv.SQUARE_APPLICATION_ID, applicationSecret: baseEnv.SQUARE_APPLICATION_SECRET, environment: "production", fetchImpl }).createCardPayment(token, p);
+    },
+  };
+  /** A FAILED payment as Square keeps it for this very charge: our amount, location, customer and charge. */
+  const failedFor = (asked: Record<string, unknown>) => ({
+    id: `PAYF${uniq()}`,
+    status: "FAILED",
+    amount_money: asked["amount_money"],
+    location_id: asked["location_id"],
+    customer_id: asked["customer_id"],
+    reference_id: asked["reference_id"],
+  });
+  const httpAskedOf = (cardId: string) => httpAsked.filter((a) => a.cardId === cardId);
   let clock = new Date();
   let app: App | undefined;
   const api = (): App => {
@@ -98,7 +127,7 @@ d("A declined card tried again, and the cardholder told (real Postgres)", { time
   const config = () => loadConfig(baseEnv);
   const quiet = { info: () => undefined, warn: () => undefined, error: () => undefined };
   const gyms: Gym[] = [];
-  const work = () => processSquareWork({ sql, square: squareSettings(config(), square.api), log: quiet, now: () => clock }, [], gyms.map((g) => g.id));
+  const work = () => processSquareWork({ sql, square: squareSettings(config(), squareApi), log: quiet, now: () => clock }, [], gyms.map((g) => g.id));
   const mail: InviteEmail[] = [];
   const HMAC_KEY = Buffer.alloc(32, 3);
   // The app's daily cap is 0: these emails are owed, so no cap holds them.
@@ -262,7 +291,7 @@ d("A declined card tried again, and the cardholder told (real Postgres)", { time
       VALUES (${LIVE_PLAN}, 'org', ${"plan." + LIVE_PLAN}, 0, 'USD', 'month', 100000, 0, 10, '{}'::jsonb, '{}'::jsonb)
       ON CONFLICT (code) DO UPDATE SET active = true`;
     app = await buildApp(config(), {
-      squareApi: square.api,
+      squareApi,
       orgs: { now: () => clock, gymLimits: { perAccount: 1000, perAddress: 1000, unpaid: 1000 } },
       emailSender: { sendVerificationEmail: () => Promise.resolve(), sendPasswordResetEmail: () => Promise.resolve(), sendSignInCodeEmail: () => Promise.resolve() },
     });
@@ -273,6 +302,115 @@ d("A declined card tried again, and the cardholder told (real Postgres)", { time
     await app?.close();
     await sql.end();
   }, T);
+
+  it("an answer that is not about the card never stops it, never emails the cardholder, and the app still charges their next bill (M3, the worst thing)", async () => {
+    const gym = await makeGym(`Square Fault Gym ${uniq()}`);
+    const typeId = await typeOf(gym);
+    const today = (await held(gym, await person(gym, "Clock Reader"))).today;
+    const noon = new Date(`${today}T18:00:00Z`);
+    const dayOn = (n: number) => new Date(noon.getTime() + n * DAY);
+    clock = noon;
+    const mia = await renewingToday(gym, typeId, await person(gym, "Mia Limit", "crty-mia@example.com"));
+    const leo = await renewingToday(gym, typeId, await person(gym, "Leo Location", "crty-leo@example.com"));
+    const miaCard = await cardFor(gym, mia.entryId, "pays");
+    const leoCard = await cardFor(gym, leo.entryId, "pays");
+    // The business's own Square account answers, as Square does: HTTP 400 filed as a card problem. Leo's as measured in
+    // Square's test area on 2026-10-21 (18d-ii-b), with the FAILED payment Square keeps.
+    httpAnswers.set(miaCard, () => ({
+      status: 400,
+      json: { errors: [{ category: "PAYMENT_METHOD_ERROR", code: "PAYMENT_LIMIT_EXCEEDED", detail: "Square declined the request because the payment amount exceeded the processing limit for this merchant." }] },
+    }));
+    httpAnswers.set(leoCard, (asked) => ({ status: 400, json: { errors: [{ category: "PAYMENT_METHOD_ERROR", code: "INVALID_LOCATION" }], payment: failedFor(asked) } }));
+    await work();
+
+    for (const [h, card, code] of [[mia, miaCard, "PAYMENT_LIMIT_EXCEEDED"], [leo, leoCard, "INVALID_LOCATION"]] as const) {
+      expect(httpAskedOf(card), code).toHaveLength(1);
+      // Refused, never declined: nothing taken, and the bill carries no decline.
+      expect(await sql`SELECT outcome, decline_code FROM gym_card_charges WHERE held_membership_id = ${h.membershipId}`, code).toEqual([{ outcome: "refused", decline_code: code }]);
+      expect((await shown(gym, h))?.cardDeclined ?? null, code).toBeNull();
+    }
+    // Nobody is emailed that their payment could not be processed.
+    expect(await sql`SELECT id FROM gym_card_decline_notices WHERE gym_id = ${gym.id}`).toHaveLength(0);
+    await notify();
+    expect(mail.filter((m) => m.to === "crty-mia@example.com" || m.to === "crty-leo@example.com")).toHaveLength(0);
+    // Staff activity says Square would not charge, never that the card was declined.
+    const told = await sql<{ action: string }[]>`SELECT action FROM audit_log WHERE gym_id = ${gym.id} AND target_type = 'gym_card_charge'`;
+    expect(told.map((t) => t.action)).toEqual(["org.card_charge_refused", "org.card_charge_refused"]);
+    // The app does not ask again by itself for a refused bill.
+    for (const n of [1, 3]) {
+      clock = dayOn(n);
+      await work();
+    }
+    expect(httpAsked.filter((a) => a.cardId === miaCard || a.cardId === leoCard)).toHaveLength(2);
+
+    // The business puts its Square account right: staff charge both bills at once, with no day's wait.
+    httpAnswers.delete(miaCard);
+    httpAnswers.delete(leoCard);
+    for (const h of [mia, leo]) {
+      const res = await press(gym, h);
+      expect(res.statusCode, res.body).toBe(200);
+      expect(cardChargeResponseSchema.parse(JSON.parse(res.body)).charge.outcome).toBe("paid");
+    }
+    // Their next week is charged by the app on its own day: neither card was ever stopped.
+    clock = dayOn(7);
+    await openDueBills({ sql, log: quiet }, { now: clock, gymIds: [gym.id] });
+    await work();
+    for (const [h, card] of [[mia, miaCard], [leo, leoCard]] as const) {
+      const [third] = await sql<{ id: string; status: string }[]>`SELECT id, status FROM gym_member_bills WHERE held_membership_id = ${h.membershipId} AND period_index = 2 AND fee IS NULL`;
+      expect(third?.status, card).toBe("paid");
+      expect(askedOf(card).filter((p) => p.key === third?.id).map((p) => p.status), card).toEqual(["COMPLETED"]);
+    }
+  });
+
+  it("an answer nobody named stops no card: the app leaves it to staff, who wait a day and charge a bill three times at most (M3)", async () => {
+    const gym = await makeGym(`Unnamed Gym ${uniq()}`);
+    const typeId = await typeOf(gym);
+    const today = (await held(gym, await person(gym, "Clock Reader"))).today;
+    const noon = new Date(`${today}T18:00:00Z`);
+    const hoursOn = (n: number) => new Date(noon.getTime() + n * 60 * 60_000);
+    clock = noon;
+    const una = await renewingToday(gym, typeId, await person(gym, "Una Unknown", "crty-una@example.com"));
+    const fay = await renewingToday(gym, typeId, await person(gym, "Fay Failed", "crty-fay@example.com"));
+    // A code Square may add one day; and a FAILED payment with no code at all, through the real adapter.
+    const unaCard = await cardFor(gym, una.entryId, { declines: "SOMETHING_SQUARE_ADDED" });
+    const fayCard = await cardFor(gym, fay.entryId, "pays");
+    httpAnswers.set(fayCard, (asked) => ({ status: 200, json: { payment: failedFor(asked) } }));
+    await work();
+    for (const [h, code] of [[una, "SOMETHING_SQUARE_ADDED"], [fay, "UNKNOWN"]] as const) {
+      expect(await sql`SELECT outcome, decline_code FROM gym_card_charges WHERE held_membership_id = ${h.membershipId}`, code).toEqual([{ outcome: "declined", decline_code: code }]);
+      // No day for the app to try again; staff's, once the cardholder has spoken to their bank.
+      expect((await shown(gym, h))?.cardDeclined, code).toMatchObject({ reason: "declined", next: null, stop: "bank" });
+    }
+    // Each cardholder emailed once, never told the card cannot be charged again.
+    await notify();
+    for (const to of ["crty-una@example.com", "crty-fay@example.com"]) {
+      const sent = mail.filter((m) => m.to === to);
+      expect(sent, to).toHaveLength(1);
+      expect(sent[0]?.text, to).toContain("We will not automatically retry this payment.");
+      expect(sent[0]?.text, to).not.toContain("cannot be charged again");
+    }
+    // Staff: not within a day of the decline; then a second and a third charge of the bill; never a fourth.
+    clock = hoursOn(23);
+    expect(errorOf(await press(gym, una)).error).toBe("card_charge_wait");
+    clock = hoursOn(24);
+    const second = await press(gym, una);
+    expect(second.statusCode, second.body).toBe(200);
+    expect(cardChargeResponseSchema.parse(JSON.parse(second.body)).charge.outcome).toBe("declined");
+    clock = hoursOn(48);
+    expect(cardChargeResponseSchema.parse(JSON.parse((await press(gym, una)).body)).charge.outcome).toBe("declined");
+    clock = hoursOn(72);
+    await work();
+    const fourth = await press(gym, una);
+    expect(fourth.statusCode, fourth.body).toBe(409);
+    expect(errorOf(fourth).error).toBe("card_charge_tried_out");
+    expect(askedOf(unaCard)).toHaveLength(3);
+    // Fay's card was never stopped: once her bank has cleared it, staff charge it.
+    httpAnswers.delete(fayCard);
+    const fayAgain = await press(gym, fay);
+    expect(fayAgain.statusCode, fayAgain.body).toBe(200);
+    expect(cardChargeResponseSchema.parse(JSON.parse(fayAgain.body)).charge.outcome).toBe("paid");
+    expect(httpAskedOf(fayCard)).toHaveLength(1);
+  });
 
   it("never charges a card again after its bank said never, never a bill more than 3 times or twice in a day, and never one paid at the desk", async () => {
     const gym = await makeGym(`Retry Gym ${uniq()}`);
@@ -286,13 +424,13 @@ d("A declined card tried again, and the cardholder told (real Postgres)", { time
     const nina = await renewingToday(gym, typeId, await person(gym, "Nina Short")); // not enough money, every time
     const ezra = await renewingToday(gym, typeId, await person(gym, "Ezra Expired")); // the bank says the card is expired
     const cora = await renewingToday(gym, typeId, await person(gym, "Cora Closed")); // the account is closed
-    const nora = await renewingToday(gym, typeId, await person(gym, "Nora New")); // a code nobody has placed
+    const nora = await renewingToday(gym, typeId, await person(gym, "Nora Number")); // the card number is invalid
     const gabe = await renewingToday(gym, typeId, await person(gym, "Gabe Generic")); // no reason given
     const pete = await renewingToday(gym, typeId, await person(gym, "Pete Paid")); // pays cash at the desk on day 2
     const ninaCard = await cardFor(gym, nina.entryId, "insufficient");
     const ezraCard = await cardFor(gym, ezra.entryId, "expired");
     const coraCard = await cardFor(gym, cora.entryId, { declines: "INVALID_ACCOUNT" });
-    const noraCard = await cardFor(gym, nora.entryId, { declines: "CARD_DECLINED_TEMPORARILY" });
+    const noraCard = await cardFor(gym, nora.entryId, { declines: "PAN_FAILURE" });
     const gabeCard = await cardFor(gym, gabe.entryId, "declines");
     const peteCard = await cardFor(gym, pete.entryId, "insufficient");
 
@@ -328,13 +466,15 @@ d("A declined card tried again, and the cardholder told (real Postgres)", { time
     expect(ninaTries?.days).toEqual([0, 3, 7].map((n) => dayOn(n).toISOString().slice(0, 10)));
     expect(ninaBill.status).toBe("open");
 
-    // The bank said never (expired, closed, or a code nobody has placed), or gave no reason: one try.
+    // The bank said never (expired, closed, an invalid number), or gave no reason: one try.
     // Ezra's third week too: the card is stopped for every bill of the gym.
     for (const [who, card] of [["Ezra", ezraCard], ["Cora", coraCard], ["Nora", noraCard], ["Gabe", gabeCard]] as const) {
       expect(askedOf(card).map((p) => [p.key, p.status]), who).toHaveLength(1);
     }
     const [ezraThird] = await sql<{ status: string }[]>`SELECT status FROM gym_member_bills WHERE held_membership_id = ${ezra.membershipId} AND period_index = 2 AND fee IS NULL`;
     expect(ezraThird?.status, "Ezra's third week is open and due").toBe("open");
+    // An invalid number is said as such beside "declined permanently", never as no reason given.
+    expect((await shown(gym, nora))?.cardDeclined).toMatchObject({ reason: "not_accepted", stop: "new_card" });
     // Paid at the desk on day 2: day 3's try never asked (his third week is a bill of its own).
     const peteBill = await secondWeek(pete);
     expect(askedOf(peteCard).filter((p) => p.key.startsWith(peteBill.id))).toHaveLength(1);

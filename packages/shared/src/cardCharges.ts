@@ -15,7 +15,7 @@ export const cardChargeOutcomeSchema = z.enum(["paid", "declined", "refused", "n
 export type CardChargeOutcome = z.infer<typeof cardChargeOutcomeSchema>;
 
 /** Why a card was declined, from Square's own code, as staff read it. */
-export const CARD_DECLINE_REASONS = ["insufficient_funds", "expired", "call_bank", "closed", "declined"] as const;
+export const CARD_DECLINE_REASONS = ["insufficient_funds", "expired", "call_bank", "closed", "not_accepted", "declined"] as const;
 export const cardDeclineReasonSchema = z.enum(CARD_DECLINE_REASONS);
 export type CardDeclineReason = z.infer<typeof cardDeclineReasonSchema>;
 
@@ -26,10 +26,13 @@ const DECLINE_CODES: Readonly<Record<Exclude<CardDeclineReason, "declined">, rea
   expired: ["CARD_EXPIRED", "EXPIRATION_FAILURE", "INVALID_EXPIRATION", "BAD_EXPIRATION"],
   call_bank: ["CARD_DECLINED_CALL_ISSUER", "CARD_DECLINED_VERIFICATION_REQUIRED", "VOICE_FAILURE", "CARDHOLDER_INSUFFICIENT_PERMISSIONS", "TRANSACTION_LIMIT"],
   closed: ["INVALID_ACCOUNT", "ACCOUNT_UNUSABLE"],
+  // The card's number or details are invalid, or this business cannot take it (M3): the card is stopped, so never
+  // "no reason given" beside it.
+  not_accepted: ["PAN_FAILURE", "INVALID_CARD", "INVALID_CARD_DATA", "CARD_NOT_SUPPORTED", "UNSUPPORTED_CARD_BRAND"],
 };
 
 export function cardDeclineReasonOf(code: string): CardDeclineReason {
-  for (const reason of ["insufficient_funds", "expired", "call_bank", "closed"] as const) {
+  for (const reason of ["insufficient_funds", "expired", "call_bank", "closed", "not_accepted"] as const) {
     if (DECLINE_CODES[reason].includes(code)) return reason;
   }
   return "declined";
@@ -41,6 +44,7 @@ export const CARD_DECLINE_WORDS: Readonly<Record<CardDeclineReason, string>> = {
   expired: "The card has expired.",
   call_bank: "The bank asked the cardholder to contact them.",
   closed: "The card's account is closed.",
+  not_accepted: "The card is not valid or not accepted.",
   declined: "The bank did not provide a reason for the decline.",
 };
 

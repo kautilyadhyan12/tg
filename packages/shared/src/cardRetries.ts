@@ -7,11 +7,17 @@
 // a closed or unknown account, an expired card, a card not allowed this payment; Stripe's own list of
 // declines it never retries is the same kind).
 //
-// So the rule is built the safe way round: the app tries a card again BY ITSELF only after a decline
-// Square names as one a later try may cure; staff may charge it again only after a decline Square
-// names as one the cardholder can clear with their bank; and every other code, one Square adds
-// tomorrow among them, stops that card until another is saved. One bill is charged to one card at
-// most three times in all, by the app and by staff together, never twice within a day.
+// A card is stopped for good only for an answer Square names as one that says the card itself is
+// finished (expired, closed, an invalid number, not accepted), and never for an answer that is not
+// about the card: Square files the business's own faults (card processing off, a limit, the wrong
+// location) and the app's (a token, an email) under a card problem too, and a stop then would mark
+// every member's good card "cannot be charged" and email each of them (the money bugs' M3; Kd,
+// 2026-11-20, turning round the building terminal's rule of 2026-10-23). So: the app tries a card
+// again BY ITSELF only after a decline a later try may cure; an answer about the business or the app
+// ends the charge as refused, with the card untouched; and every other answer, one Square adds
+// tomorrow among them, lets staff charge again once the cardholder has spoken to their bank, and
+// never the app by itself. One bill is charged to one card at most three times in all, by the app
+// and by staff together, never twice within a day.
 import { addDays, daysBetween } from "./heldMemberships.js";
 import type { CardChargeOutcome } from "./cardCharges.js";
 
@@ -26,28 +32,53 @@ export const CARD_RETRY = {
   noticeDays: 7,
 } as const;
 
-/** What a decline allows next. `later`: the app tries again on its days; `bank`: only staff, once the
- *  cardholder has spoken to their bank; `new_card`: never this card again. */
-export type CardDeclineClass = "later" | "bank" | "new_card";
+/** What an answer allows next. `later`: the app tries again on its days; `new_card`: never this card
+ *  again; `not_card`: not about the card, so the charge is refused and the card untouched; `bank`,
+ *  every other answer: only staff, once the cardholder has spoken to their bank. */
+export type CardDeclineClass = "later" | "bank" | "new_card" | "not_card";
 
 /** Square's decline codes (its ErrorCode list, read 2026-10-23) a later try may cure. */
 const LATER: ReadonlySet<string> = new Set(["INSUFFICIENT_FUNDS", "TRANSACTION_LIMIT"]);
-/** Declines the cardholder can clear with their bank: staff may charge again after that. */
-const BANK: ReadonlySet<string> = new Set([
-  "GENERIC_DECLINE",
-  "CARD_DECLINED",
-  "CARD_DECLINED_CALL_ISSUER",
-  "CARD_DECLINED_VERIFICATION_REQUIRED",
-  "VOICE_FAILURE",
-  "CVV_FAILURE",
-  "ADDRESS_VERIFICATION_FAILURE",
+/** The card itself is finished, in Square's own words (CreatePayment, read 2026-11-20): "the card is
+ *  expired", "the issuer was not able to locate the account", "the specified card number is invalid",
+ *  "not supported", "not from a supported issuer". No later try cures any of them. */
+const NEW_CARD: ReadonlySet<string> = new Set([
+  "CARD_EXPIRED",
+  "EXPIRATION_FAILURE",
+  "INVALID_EXPIRATION",
+  "BAD_EXPIRATION",
+  "INVALID_ACCOUNT",
+  "ACCOUNT_UNUSABLE",
+  "PAN_FAILURE",
+  "INVALID_CARD",
+  "INVALID_CARD_DATA",
+  "CARD_NOT_SUPPORTED",
+  "UNSUPPORTED_CARD_BRAND",
+]);
+/** Not about the card: the business's Square account or location, or what the app sent. */
+const NOT_CARD: ReadonlySet<string> = new Set([
+  "CARD_PROCESSING_NOT_ENABLED",
+  "INSUFFICIENT_PERMISSIONS",
+  "INVALID_LOCATION",
+  "PAYMENT_LIMIT_EXCEEDED",
+  "PAYMENT_SOURCE_NOT_ENABLED_FOR_TARGET",
+  "CARD_TOKEN_EXPIRED",
+  "CARD_TOKEN_USED",
+  "INVALID_EMAIL_ADDRESS",
+  "INVALID_FEES",
+  "INVALID_PHONE_NUMBER",
+  "PAYMENT_AMOUNT_MISMATCH",
 ]);
 
 export function cardDeclineClassOf(code: string): CardDeclineClass {
   if (LATER.has(code)) return "later";
-  if (BANK.has(code)) return "bank";
-  return "new_card";
+  if (NEW_CARD.has(code)) return "new_card";
+  if (NOT_CARD.has(code)) return "not_card";
+  return "bank";
 }
+
+/** A decline kept with no code is one nobody named. */
+const finished = (t: CardChargeTry): boolean => t.code !== null && cardDeclineClassOf(t.code) === "new_card";
 
 /** One earlier charge of the bill, as the rule reads it. */
 export interface CardChargeTry {
@@ -82,7 +113,7 @@ const declinesOn = (tries: readonly CardChargeTry[], cardId: string) => tries.fi
 export function staffCardRetry(tries: readonly CardChargeTry[], cardId: string, cardStopped: boolean, now: Date): StaffRetry {
   if (cardStopped) return { kind: "no", why: "new_card" };
   const declined = declinesOn(tries, cardId);
-  if (declined.some((t) => t.code === null || cardDeclineClassOf(t.code) === "new_card")) return { kind: "no", why: "new_card" };
+  if (declined.some(finished)) return { kind: "no", why: "new_card" };
   if (declined.length >= CARD_RETRY.tries) return { kind: "no", why: "tried_out" };
   const last = declined.reduce<Date | null>((at, t) => (at === null || t.startedAt > at ? t.startedAt : at), null);
   if (last !== null && now.getTime() < last.getTime() + CARD_RETRY.gapMs) return { kind: "wait", from: new Date(last.getTime() + CARD_RETRY.gapMs) };
@@ -100,9 +131,11 @@ export function appCardRetry(tries: readonly CardChargeTry[], cardId: string, ca
   if (newest.outcome !== "declined" || newest.code === null) return { kind: "no", why: "not_declined" };
   if (newest.cardId !== cardId) return { kind: "no", why: "card_changed" };
   const cls = cardDeclineClassOf(newest.code);
-  if (cls !== "later") return { kind: "no", why: cls };
+  // An answer not about the card is ended as refused, never kept as a decline; one kept so before
+  // 2026-12-02 is staff's, as any other.
+  if (cls !== "later") return { kind: "no", why: cls === "new_card" ? "new_card" : "bank" };
   const declined = declinesOn(tries, cardId);
-  if (declined.some((t) => t.code === null || cardDeclineClassOf(t.code) === "new_card")) return { kind: "no", why: "new_card" };
+  if (declined.some(finished)) return { kind: "no", why: "new_card" };
   const after = CARD_RETRY.afterDays[declined.length - 1];
   if (declined.length >= CARD_RETRY.tries || after === undefined) return { kind: "no", why: "tried_out" };
   const first = declined.reduce((a, b) => (b.startedAt < a.startedAt ? b : a));
