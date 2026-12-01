@@ -1,39 +1,25 @@
-import { useId, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useId, useRef, useState } from 'react';
 import { Check, Loader2 } from 'lucide-react';
 import { AGREEMENT_NAME_MAX, WAIVER_MAX_CHARS, cleanWaiverText } from '@app/shared';
-import { useSettingsUnsaved } from './settingsSectionState';
+import { useInSettings, useSettingsShown, useSettingsUnsaved } from './settingsSectionState';
 import { orgService, errorCode, errorText } from '../../api/orgsApi';
-import { otherDraftFrom, otherDraftState, otherSaveChanges, otherSaveLabel, otherSavedLine, otherStopWords } from '../../pages/console/agreementView';
+import { otherDraftFrom, otherDraftState, otherSaveChanges, otherSaveLabel, otherSavedLine, otherStopWords, signedLine } from '../../pages/console/agreementView';
+import { OpenUnder } from './ConsoleBoxes';
+import PlaceLink from './PlaceLink';
 
-// ANOTHER OF THE BUSINESS'S AGREEMENTS (ROADMAP 18u-ii-a), in Settings under its row or under
-// Add agreement: its name, its words and the lines of the price list it is used for. Everything
-// waits for Save; before it, the form says which lines move from another agreement or go back
-// to the main one. Stop asks first, as the main agreement's does.
-
-const labelStyle = { color: 'rgba(255,255,255,0.85)' };
-const softStyle = { color: 'rgba(255,255,255,0.55)' };
-const boxStyle = { background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.12)' };
-const fieldStyle = { background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.15)', color: '#fff' };
+// ANOTHER OF THE BUSINESS'S AGREEMENTS (ROADMAP 18u-ii-a; the third look, V11-e; board
+// `SettingsAgreementAdd`), in Settings under its row or under Add agreement: its name, its words
+// and the lines of the price list it is used for. Everything waits for Save, which stays at the
+// foot of the window while the form is on it; before it, the form says which lines move from
+// another agreement or go back to the main one. Turn off asks under its button first.
 
 function Tick({ checked, onChange, disabled, children, note }) {
   return (
-    <button type="button" role="checkbox" aria-checked={checked} onClick={() => onChange(!checked)} disabled={disabled} className="flex items-start gap-3 min-h-11 text-left disabled:opacity-40">
-      <span
-        className="mt-0.5 w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0"
-        style={{ background: checked ? '#FF8A1F' : 'transparent', border: `1px solid ${checked ? '#FF8A1F' : 'rgba(255,255,255,0.35)'}` }}
-      >
-        {checked ? <Check aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={3} style={{ color: '#0A0908' }} /> : null}
-      </span>
-      <span className="flex flex-col">
-        <span className="text-sm" style={{ color: '#fff' }}>
-          {children}
-        </span>
-        {note !== null ? (
-          <span className="text-xs" style={softStyle}>
-            {note}
-          </span>
-        ) : null}
+    <button type="button" role="checkbox" aria-checked={checked} onClick={() => onChange(!checked)} disabled={disabled} className="c-setag-tick">
+      <span className={checked ? 'c-check c-check-on' : 'c-check'}>{checked ? <Check aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={3} /> : null}</span>
+      <span className="c-setag-tick-words">
+        <span className="c-s15 c-t1">{children}</span>
+        {note !== null ? <span className="c-s14 c-t2">{note}</span> : null}
       </span>
     </button>
   );
@@ -45,15 +31,20 @@ function Tick({ checked, onChange, disabled, children, note }) {
 export default function OtherAgreementForm({ gymId, data, other, readOnly, membersTo = '../members', membersName = 'Members', onDone, onStale = () => {}, onCancel }) {
   const nameId = useId();
   const textId = useId();
+  const turnOffButton = useRef(null);
+  const onScreen = useSettingsShown();
   const [draft, setDraft] = useState(() => otherDraftFrom(data, other));
   const [busy, setBusy] = useState(null);
   const [problem, setProblem] = useState(null);
+  const [stopError, setStopError] = useState(null);
   const [asking, setAsking] = useState(false);
 
   const state = otherDraftState(data, other, draft);
   // Inside Settings, a change here marks Membership agreements Not saved (V11-a).
   const plainDraft = (d) => JSON.stringify([d.name.trim(), cleanWaiverText(d.text), [...d.usedFor].sort()]);
-  useSettingsUnsaved(`other-${other?.id ?? 'new'}`, plainDraft(draft) !== plainDraft(otherDraftFrom(data, other)));
+  const unsaved = plainDraft(draft) !== plainDraft(otherDraftFrom(data, other));
+  useSettingsUnsaved(`other-${other?.id ?? 'new'}`, unsaved);
+  const guard = !useInSettings() && unsaved;
   const canSave = state.canSave && busy === null && !readOnly;
   const changes = state.canSave ? otherSaveChanges(data, other, draft) : [];
   const off = readOnly || busy !== null;
@@ -84,22 +75,29 @@ export default function OtherAgreementForm({ gymId, data, other, readOnly, membe
 
   const stop = async () => {
     setBusy('stop');
-    setProblem(null);
+    setStopError(null);
     try {
       const res = await orgService.stopOtherAgreement(gymId, other.id);
       onDone(res.data, `${other.name} turned off. Members are not asked to sign it.`, other.id);
     } catch (err) {
-      setProblem(errorText(err, "We couldn't stop this agreement."));
+      // Said inside the question, which stays open.
+      setStopError(errorText(err, "We couldn't stop this agreement."));
       setBusy(null);
     }
+  };
+
+  const closeAsk = () => {
+    if (busy !== null) return;
+    setAsking(false);
+    setStopError(null);
   };
 
   const stopWords = other === null ? null : otherStopWords(data, other);
 
   return (
-    <form onSubmit={save} className="rounded-xl px-4 py-4 flex flex-col gap-4" style={boxStyle} aria-label={other === null ? 'Add agreement' : `Change ${other.name}`}>
-      <div className="flex flex-col gap-2">
-        <label htmlFor={nameId} className="text-sm font-bold" style={{ color: '#fff' }}>
+    <form onSubmit={save} className="c-setag-form" aria-label={other === null ? 'Add agreement' : `Change ${other.name}`}>
+      <div className="c-field">
+        <label htmlFor={nameId} className="c-label">
           Name
         </label>
         <input
@@ -110,13 +108,12 @@ export default function OtherAgreementForm({ gymId, data, other, readOnly, membe
           disabled={off}
           maxLength={AGREEMENT_NAME_MAX + 20}
           placeholder="Class pack terms"
-          className="w-full rounded-xl px-4 py-3 text-sm"
-          style={fieldStyle}
+          className="c-input"
         />
       </div>
 
-      <div className="flex flex-col gap-2">
-        <label htmlFor={textId} className="text-sm font-bold" style={{ color: '#fff' }}>
+      <div className="c-field">
+        <label htmlFor={textId} className="c-label">
           Terms
         </label>
         <textarea
@@ -127,138 +124,114 @@ export default function OtherAgreementForm({ gymId, data, other, readOnly, membe
           rows={10}
           maxLength={WAIVER_MAX_CHARS * 2}
           placeholder="Write or paste the terms for these memberships."
-          className="w-full rounded-xl px-4 py-3 text-sm leading-relaxed"
-          style={{ ...fieldStyle, resize: 'vertical' }}
+          className="c-area c-setag-text"
         />
       </div>
 
-      <div role="group" aria-label="Used for" className="flex flex-col gap-1">
-        <span className="text-sm font-bold" style={{ color: '#fff' }}>
-          Used for
-        </span>
+      <div role="group" aria-label="Used for" className="c-field">
+        <span className="c-label">Used for</span>
         {data.prices.length === 0 ? (
-          <p className="text-sm m-0" style={softStyle}>
-            Your price list is empty. Add memberships on the Memberships page, then select them here.
-          </p>
+          <p className="c-s14 c-t2">Your price list is empty. Add memberships on the Memberships page, then select them here.</p>
         ) : (
-          data.prices.map((price) => {
-            const elsewhere = price.agreementId !== null && price.agreementId !== other?.id ? data.others.find((o) => o.id === price.agreementId) : undefined;
-            return (
-              <Tick key={price.id} checked={draft.usedFor.includes(price.id)} onChange={(on) => tick(price.id, on)} disabled={off} note={elsewhere === undefined ? null : `Currently uses ${elsewhere.name}`}>
-                {price.name}
-              </Tick>
-            );
-          })
+          // Up to 60 memberships: never taller than the window, they scroll in their own box.
+          <div className="c-setag-ticks" data-testid="used-for">
+            {data.prices.map((price) => {
+              const elsewhere = price.agreementId !== null && price.agreementId !== other?.id ? data.others.find((o) => o.id === price.agreementId) : undefined;
+              return (
+                <Tick key={price.id} checked={draft.usedFor.includes(price.id)} onChange={(on) => tick(price.id, on)} disabled={off} note={elsewhere === undefined ? null : `Currently uses ${elsewhere.name}`}>
+                  {price.name}
+                </Tick>
+              );
+            })}
+          </div>
         )}
-        <p className="text-sm m-0 mt-1" style={softStyle}>
-          Memberships you don&apos;t select use the default agreement.
-        </p>
+        <p className="c-s14 c-t2">Memberships you don&apos;t select use the default agreement.</p>
       </div>
 
       {state.problem !== null ? (
-        <p role="alert" className="text-sm m-0" style={{ color: '#f87171' }}>
+        <p role="alert" className="c-err">
           {state.problem}
         </p>
       ) : null}
       {other !== null && other.inUse ? (
         // The same box as under the default agreement.
-        <div role="group" aria-label="Who has signed" className="rounded-xl px-4 py-3 flex flex-col gap-2" style={boxStyle}>
-          <p className="text-sm font-semibold m-0" style={{ color: '#fff' }}>
-            {other.signed === 1 ? '1 signed' : `${String(other.signed)} signed`}
-          </p>
-          <p className="text-sm m-0" style={softStyle}>
-            To view a member&apos;s signed agreement, open the member on {membersName} and go to Memberships.
-          </p>
-          <Link to={membersTo} className="self-start rounded-xl px-3.5 text-sm font-semibold inline-flex items-center min-h-11" style={{ background: 'rgba(255,255,255,0.07)', color: '#fff' }}>
+        <div role="group" aria-label="Who has signed" className="c-setnames">
+          <p className="c-s15 c-w6 c-t1">Who has signed</p>
+          <p className="c-s14 c-t1">{signedLine(other.signed)}</p>
+          <p className="c-s14 c-t2">To view a member&apos;s signed agreement, open the member on {membersName} and go to Memberships.</p>
+          <PlaceLink to={membersTo} guard={guard}>
             Open {membersName}
-          </Link>
+          </PlaceLink>
         </div>
       ) : null}
       {changes.length > 0 ? (
-        <div className="flex flex-col gap-1">
+        <div className="c-stack-xs">
           {changes.map((line) => (
-            <p key={line} className="text-sm m-0" style={labelStyle}>
+            <p key={line} className="c-s14 c-t1">
               {line}
             </p>
           ))}
         </div>
       ) : null}
-      {problem !== null ? (
-        <p role="alert" className="text-sm m-0" style={{ color: '#f87171' }}>
-          {problem}
-        </p>
-      ) : null}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="submit"
-          disabled={!canSave}
-          className="rounded-xl px-5 py-3 text-sm font-semibold flex items-center gap-2 disabled:opacity-40 min-h-11"
-          style={{
-            background: canSave ? 'linear-gradient(135deg,#FF8A1F,#FFB347)' : 'rgba(255,255,255,0.08)',
-            color: canSave ? '#0A0908' : 'rgba(255,255,255,0.35)',
-          }}
-        >
-          {busy === 'save' ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+      {/* Save stays at the foot of the window while this form is on it. */}
+      <div className="c-box-foot c-set-foot c-setag-foot">
+        {problem !== null ? (
+          <p role="alert" className="c-err c-set-foot-line">
+            {problem}
+          </p>
+        ) : null}
+        <button type="submit" disabled={!canSave} className="c-btn c-btn-p">
+          {busy === 'save' ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
           {busy === 'save' ? 'Saving…' : otherSaveLabel(other)}
         </button>
         {onCancel !== null ? (
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={busy !== null}
-            className="rounded-xl px-4 py-3 text-sm font-semibold min-h-11"
-            style={{ background: 'rgba(255,255,255,0.07)', color: '#fff' }}
-          >
+          <button type="button" onClick={onCancel} disabled={busy !== null} className="c-btn c-btn-s">
             Cancel
           </button>
         ) : null}
-        {other !== null && other.inUse && !asking ? (
+        {unsaved ? <span className="c-s14 c-t2">You have changes that aren&apos;t saved.</span> : null}
+      </div>
+
+      {other !== null && other.inUse ? (
+        <div className="c-setag-off">
           <button
+            ref={turnOffButton}
             type="button"
-            onClick={() => setAsking(true)}
+            onClick={() => {
+              setAsking(true);
+              setStopError(null);
+            }}
             disabled={off}
-            className="rounded-xl px-4 py-3 text-sm font-semibold disabled:opacity-40 min-h-11"
-            style={{ border: '1px solid rgba(255,255,255,0.2)', color: 'rgba(255,255,255,0.85)' }}
+            aria-expanded={asking}
+            className="c-btn c-btn-d"
           >
             Turn off
           </button>
-        ) : null}
-      </div>
-
-      {asking && stopWords !== null ? (
-        <div role="group" aria-label={stopWords.question} className="rounded-xl px-4 py-3 flex flex-col gap-2" style={boxStyle}>
-          <p className="text-sm font-semibold m-0" style={{ color: '#fff' }}>
-            {stopWords.question}
-          </p>
-          <p className="text-sm m-0" style={labelStyle}>
-            {stopWords.changes}
-          </p>
-          <p className="text-sm m-0" style={softStyle}>
-            {stopWords.kept}
-          </p>
-          <div className="flex flex-wrap gap-3 mt-1">
-            <button
-              type="button"
-              onClick={() => void stop()}
-              disabled={off}
-              className="rounded-xl px-4 py-3 text-sm font-semibold flex items-center gap-2 disabled:opacity-40 min-h-11"
-              style={{ background: 'rgba(239,68,68,0.18)', color: '#fca5a5' }}
-            >
-              {busy === 'stop' ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+        </div>
+      ) : null}
+      {asking && stopWords !== null && onScreen ? (
+        <OpenUnder anchorRef={turnOffButton} label={stopWords.question} onClose={closeAsk}>
+          <h2 className="c-h2">{stopWords.question}</h2>
+          <div className="c-stack-xs">
+            <p className="c-s14 c-t1">{stopWords.changes}</p>
+            <p className="c-s14 c-t2">{stopWords.kept}</p>
+          </div>
+          {stopError !== null ? (
+            <p role="alert" className="c-err">
+              {stopError}
+            </p>
+          ) : null}
+          <div className="c-flow-s">
+            <button type="button" onClick={() => void stop()} disabled={busy !== null} className="c-btn c-btn-lg c-btn-ds">
+              {busy === 'stop' ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
               Turn off
             </button>
-            <button
-              type="button"
-              onClick={() => setAsking(false)}
-              disabled={busy !== null}
-              className="rounded-xl px-4 py-3 text-sm font-semibold min-h-11"
-              style={{ background: 'rgba(255,255,255,0.07)', color: '#fff' }}
-            >
+            <button type="button" onClick={closeAsk} disabled={busy !== null} className="c-btn c-btn-lg c-btn-s" data-autofocus>
               Cancel
             </button>
           </div>
-        </div>
+        </OpenUnder>
       ) : null}
     </form>
   );

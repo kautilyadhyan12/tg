@@ -103,9 +103,14 @@ beforeEach(() => {
   orgService.getMemberListEntry.mockImplementation((_gym, id) => Promise.resolve(entryAnswer({ [ADA]: ada, [BEA]: bea }[id])));
 });
 
+const CLIPBOARD = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+
 afterEach(() => {
   cleanup();
   document.documentElement.style.overflow = '';
+  // A test that stands in its own clipboard puts the real one back.
+  if (CLIPBOARD === undefined) delete navigator.clipboard;
+  else Object.defineProperty(navigator, 'clipboard', CLIPBOARD);
 });
 
 describe('the worst thing: the box in the middle acts on somebody else', () => {
@@ -191,6 +196,30 @@ describe('the worst thing: the box in the middle acts on somebody else', () => {
     expect(within(ask).getAllByText(/ada@members\.example/).length).toBeGreaterThan(0);
     fireEvent.click(within(ask).getByRole('button', { name: 'Back' }));
     expect(screen.queryByTestId('person-ask')).toBeNull();
+  });
+
+  it("Share the invitation (V11-f): its words name only this member, in the third look, and Copy copies those words", async () => {
+    const invited = { state: 'pending', invitedAt: '2026-09-28T10:00:00.000Z', email: null, sentAgain: 0, waitingSince: null, notMeAt: null };
+    const app = { word: 'invited', tone: 'grey', at: '2026-09-28T10:00:00.000Z', line: null, lineTone: 'plain' };
+    orgService.getMemberListEntry.mockImplementation((_gym, id) => Promise.resolve(entryAnswer({ ...{ [ADA]: ada, [BEA]: bea }[id], invitation: invited, app })));
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    render(<MemberListPerson gymId={GYM} gym={{ id: GYM, name: 'Northside', slug: 'northside', privileges: [] }} entryId={BEA} list={LIST} words={WORDS} readOnly={false} canRemove onClose={vi.fn()} onChanged={vi.fn()} />);
+    await pickMore('Share the invitation');
+    const ask = within(screen.getByRole('alertdialog', { name: 'Share the invitation' }));
+    const words = ask.getByLabelText("The invitation's words");
+    expect(words.value).toContain('bea@members.example');
+    expect(words.value).not.toContain('ada@members.example');
+    expect(words.value).toContain('/join/northside');
+    // Drawn from the console's own blocks, never the old fixed colours.
+    expect(words.className).toContain('c-area');
+    expect(words.getAttribute('style')).toBeNull();
+    const copy = ask.getByRole('button', { name: 'Copy' });
+    expect(copy.className).toContain('c-btn');
+    fireEvent.click(copy);
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText).toHaveBeenCalledWith(words.value);
+    expect(await ask.findByRole('button', { name: 'Copied' })).toBeTruthy();
   });
 
   it("Remove app access asks in the middle, naming who uses the app as them, and takes out only that account", async () => {

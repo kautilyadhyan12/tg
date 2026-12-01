@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Search } from 'lucide-react';
 import { DELETED_FORMS_SEARCH_MAX } from '@app/shared';
 import { orgService, errorText } from '../../api/orgsApi';
 import { agreementSignedBy } from '../../pages/console/agreementView';
@@ -14,32 +14,29 @@ import {
   deletedFormsNotOwner,
   deletedFormsShownLine,
   deletedFormsSummary,
+  DELETED_FORMS_NOT_OWNER_LINE,
+  signedFormsKept,
 } from '../../pages/console/deletedFormsView';
 import { noteDay } from '../../pages/console/memberListPeople';
 import { useCameBack } from '../../pages/console/useCameBack';
-import { ConsoleFailed, ConsoleLoading, ConsoleSection } from './ConsoleStates';
+import { ConsoleFailed, ConsoleLoading } from './ConsoleStates';
+import { SettingsCard } from './SettingsSection';
+import { useSettingsState } from './settingsSectionState';
 
-// SIGNED FORMS OF DELETED MEMBERS (ROADMAP 18u-iii; rulings/2026-10-23-18u-i.md). The desk waivers
-// and membership agreements of people deleted for good, kept six years as the business's proof,
-// for the gym's own owner alone, as the server gates it; anybody else who manages Settings reads
-// who can. Nothing here changes or removes a form: the nightly purge ends each one.
-
-const labelStyle = { color: 'rgba(255,255,255,0.85)' };
-const softStyle = { color: 'rgba(255,255,255,0.55)' };
-const boxStyle = { background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.12)' };
-const quietButton = { background: 'rgba(255,255,255,0.07)', color: '#fff' };
+// SIGNED FORMS OF DELETED MEMBERS (ROADMAP 18u-iii; rulings/2026-10-23-18u-i.md; the third look,
+// V11-e; board `SettingsDeletedForms`). The desk waivers and membership agreements of people
+// deleted for good, kept six years as the business's proof, for the gym's own owner alone, as the
+// server gates it; anybody else who manages Settings reads who can. Nothing here changes or
+// removes a form: the nightly purge ends each one. The list comes 50 at a time; it scrolls in its
+// own box, never taller than the window, and says how many of how many are shown.
 
 function Facts({ facts }) {
   return (
-    <dl className="m-0 grid gap-x-4 gap-y-1" style={{ gridTemplateColumns: 'minmax(7rem, max-content) 1fr' }}>
+    <dl className="c-setpay-facts">
       {facts.map((fact) => (
-        <div key={fact.label} className="contents">
-          <dt className="text-sm" style={softStyle}>
-            {fact.label}
-          </dt>
-          <dd className="text-sm m-0" style={{ color: '#fff', overflowWrap: 'anywhere' }}>
-            {fact.value}
-          </dd>
+        <div key={fact.label} className="c-setpay-fact">
+          <dt>{fact.label}</dt>
+          <dd>{fact.value}</dd>
         </div>
       ))}
     </dl>
@@ -67,37 +64,30 @@ function SignedForm({ gymId, form, when, onClose }) {
 
   const desk = data === null ? null : deskLineOf(data);
   return (
-    <div role="group" aria-label={`${deletedFormWhat(form)} signed for ${deletedFormPerson(form)}`} className="rounded-xl px-4 py-3 flex flex-col gap-3" style={boxStyle}>
+    <div role="group" aria-label={`${deletedFormWhat(form)} signed for ${deletedFormPerson(form)}`} className="c-setdf-open">
       {error !== null ? (
-        <ConsoleFailed message={error} />
+        <ConsoleFailed message={error} newLook />
       ) : data === null ? (
-        <ConsoleLoading label="Opening the form…" />
+        <ConsoleLoading label="Opening the form…" newLook />
       ) : (
         <>
-          <p className="text-sm font-semibold m-0" style={{ color: '#fff' }}>
-            {agreementSignedBy(data.signed, when)}
-          </p>
-          {desk !== null ? (
-            <p className="text-sm m-0" style={labelStyle}>
-              {desk}
-            </p>
-          ) : null}
+          <div className="c-stack-xs">
+            <p className="c-s15 c-w6 c-t1">{agreementSignedBy(data.signed, when)}</p>
+            {desk !== null ? <p className="c-s14 c-t1">{desk}</p> : null}
+          </div>
           {data.kind === 'agreement' ? <Facts facts={data.signed.facts} /> : null}
           <div
             role="region"
             aria-label={data.kind === 'waiver' ? `${data.gymName}'s waiver, as signed` : `${data.gymName}'s terms, as signed`}
             tabIndex={0}
-            className="rounded-xl px-4 py-3 text-sm leading-relaxed max-h-72 overflow-y-auto"
-            style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.15)', color: '#fff', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+            className="c-set-read c-setdf-terms c-s14 c-t1"
           >
             {data.signed.text}
           </div>
-          <p className="text-sm m-0" style={softStyle}>
-            {deletedFormKeptLine(data, when)}
-          </p>
+          <p className="c-s14 c-t2">{deletedFormKeptLine(data, when)}</p>
         </>
       )}
-      <button type="button" onClick={onClose} className="self-start rounded-xl px-4 py-2.5 text-sm font-semibold min-h-11" style={quietButton}>
+      <button type="button" onClick={onClose} className="c-btn c-btn-s self-start">
         Close
       </button>
     </div>
@@ -106,7 +96,7 @@ function SignedForm({ gymId, form, when, onClose }) {
 
 const deskLineOf = (data) => deletedFormDeskLine({ by: data.signed.by, via: data.kind === 'agreement' ? data.signed.via : 'desk' });
 
-export default function DeletedFormsPanel({ org, isOwner, startOpen = false }) {
+export default function DeletedFormsPanel({ org, isOwner }) {
   const gymId = org.id;
   const searchId = useId();
   const [forms, setForms] = useState(null);
@@ -157,6 +147,11 @@ export default function DeletedFormsPanel({ org, isOwner, startOpen = false }) {
     };
   }, [isOwner, read]);
 
+  useSettingsState({
+    line: isOwner ? (deletedFormsSummary(kept) ?? undefined) : DELETED_FORMS_NOT_OWNER_LINE,
+    attention: isOwner && loadError !== null && forms === null,
+  });
+
   // A press says it is working at once; the first read, from the effect, shows Loading instead.
   const press = (q, after) => {
     setBusy(true);
@@ -178,106 +173,99 @@ export default function DeletedFormsPanel({ org, isOwner, startOpen = false }) {
 
   if (!isOwner) {
     return (
-      <ConsoleSection title="Signed forms of deleted members" summary="Owner only" defaultOpen={startOpen}>
-        <p className="text-sm m-0" style={labelStyle}>
-          {deletedFormsNotOwner(org.name)}
-        </p>
-      </ConsoleSection>
+      <SettingsCard title="Signed forms of deleted members">
+        <p className="c-s14 c-t1 c-setdf-pad">{deletedFormsNotOwner(org.name)}</p>
+      </SettingsCard>
     );
   }
 
   const shown = forms === null ? null : deletedFormsShownLine(forms.length, total);
   return (
-    <ConsoleSection title="Signed forms of deleted members" summary={deletedFormsSummary(kept)} forceOpen={loadError !== null && forms === null} defaultOpen={startOpen}>
-      <p className="text-sm m-0 mb-3" style={labelStyle}>
-        {deletedFormsAbout(org.name)}
-      </p>
-      {forms === null && loadError !== null ? (
-        <ConsoleFailed message={loadError} onRetry={() => press(searched, null)} />
-      ) : forms === null ? (
-        <ConsoleLoading label="Loading…" />
-      ) : (
-        <div className="flex flex-col gap-3">
-          {kept !== 0 || searched !== '' ? (
-            <form onSubmit={search} role="search" className="flex flex-wrap items-end gap-2">
-              <div className="flex flex-col gap-1.5 grow" style={{ minWidth: '12rem' }}>
-                <label htmlFor={searchId} className="text-sm font-semibold" style={{ color: '#fff' }}>
-                  Search by name
-                </label>
-                <input
-                  id={searchId}
-                  type="search"
-                  value={typed}
-                  onChange={(event) => setTyped(event.target.value)}
-                  maxLength={DELETED_FORMS_SEARCH_MAX}
-                  placeholder="Name of the member or who signed"
-                  className="w-full rounded-xl px-4 py-2.5 text-sm min-h-11"
-                  style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.15)', color: '#fff' }}
-                />
-              </div>
-              <button type="submit" disabled={busy} className="rounded-xl px-4 py-2.5 text-sm font-semibold min-h-11 disabled:opacity-40" style={quietButton}>
-                Search
-              </button>
-              {searched !== '' ? (
-                <button type="button" onClick={clear} disabled={busy} className="rounded-xl px-4 py-2.5 text-sm font-semibold min-h-11 disabled:opacity-40" style={quietButton}>
-                  Clear
-                </button>
-              ) : null}
-            </form>
-          ) : null}
+    <SettingsCard title="Signed forms of deleted members" sub={kept === null || kept === 0 ? null : `${signedFormsKept(kept)}.`}>
+      <div className="c-stack-s c-setdf-pad">
+        <p className="c-s14 c-t1">{deletedFormsAbout(org.name)}</p>
+        {forms === null && loadError !== null ? (
+          <ConsoleFailed message={loadError} onRetry={() => press(searched, null)} newLook />
+        ) : forms === null ? (
+          <ConsoleLoading label="Loading…" newLook />
+        ) : (
+          <>
+            {kept !== 0 || searched !== '' ? (
+              <form onSubmit={search} role="search" className="c-setdf-search">
+                <div className="c-field c-setdf-find">
+                  <label htmlFor={searchId} className="c-label">
+                    Search by name
+                  </label>
+                  <span className="c-setdf-box">
+                    <Search aria-hidden="true" className="c-setdf-ic" />
+                    <input
+                      id={searchId}
+                      type="search"
+                      value={typed}
+                      onChange={(event) => setTyped(event.target.value)}
+                      maxLength={DELETED_FORMS_SEARCH_MAX}
+                      placeholder="Name of the member or who signed"
+                      className="c-input c-input-icon"
+                    />
+                  </span>
+                </div>
+                <div className="c-flow-s">
+                  <button type="submit" disabled={busy} className="c-btn c-btn-s">
+                    Search
+                  </button>
+                  {searched !== '' ? (
+                    <button type="button" onClick={clear} disabled={busy} className="c-btn c-btn-s">
+                      Clear
+                    </button>
+                  ) : null}
+                </div>
+              </form>
+            ) : null}
 
-          {forms.length === 0 ? (
-            <p className="text-sm m-0" style={softStyle}>
-              {deletedFormsEmptyLine(searched)}
-            </p>
-          ) : (
-            <ul className="m-0 p-0 flex flex-col gap-2" style={{ listStyle: 'none' }} aria-label="Signed forms">
-              {forms.map((form) => {
-                const key = `${form.kind}-${form.id}`;
-                const open = openId === key;
-                return (
-                  <li key={key} className="rounded-xl px-4 py-3 flex flex-col gap-2" style={boxStyle}>
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="flex flex-col gap-0.5 min-w-0">
-                        <p className="text-sm font-semibold m-0" style={{ color: '#fff', overflowWrap: 'anywhere' }}>
-                          {deletedFormPerson(form)}
-                        </p>
-                        <p className="text-sm m-0" style={labelStyle}>
-                          {deletedFormWhat(form)}. {deletedFormSignedLine(form, when)}
-                        </p>
-                        <p className="text-sm m-0" style={softStyle}>
-                          {deletedFormKeptLine(form, when)}
-                        </p>
+            {forms.length === 0 ? (
+              <p className="c-s14 c-t2">{deletedFormsEmptyLine(searched)}</p>
+            ) : (
+              // Six years of deletions, 50 at a time: never taller than the window, it scrolls in its own box.
+              <ul className="c-setdf-list" aria-label="Signed forms" data-testid="signed-forms">
+                {forms.map((form) => {
+                  const key = `${form.kind}-${form.id}`;
+                  const open = openId === key;
+                  return (
+                    <li key={key} className="c-setdf">
+                      <div className="c-setdf-h">
+                        <div className="c-setdf-words">
+                          <p className="c-s15 c-w6 c-t1">{deletedFormPerson(form)}</p>
+                          <p className="c-s14 c-t1">
+                            {deletedFormWhat(form)}. {deletedFormSignedLine(form, when)}
+                          </p>
+                          <p className="c-s14 c-t2">{deletedFormKeptLine(form, when)}</p>
+                        </div>
+                        {open ? null : (
+                          <button type="button" onClick={() => setOpenId(key)} className="c-btn c-btn-s">
+                            View
+                          </button>
+                        )}
                       </div>
-                      {open ? null : (
-                        <button type="button" onClick={() => setOpenId(key)} className="rounded-xl px-4 py-2.5 text-sm font-semibold min-h-11" style={quietButton}>
-                          View
-                        </button>
-                      )}
-                    </div>
-                    {open ? <SignedForm gymId={gymId} form={form} when={when} onClose={() => setOpenId(null)} /> : null}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+                      {open ? <SignedForm gymId={gymId} form={form} when={when} onClose={() => setOpenId(null)} /> : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
 
-          {loadError !== null ? <ConsoleFailed message={loadError} /> : null}
-          {next !== null ? (
-            <div className="flex flex-wrap items-center gap-3">
-              {shown !== null ? (
-                <span className="text-sm" style={softStyle}>
-                  {shown}
-                </span>
-              ) : null}
-              <button type="button" onClick={() => press(searched, next)} disabled={busy} className="rounded-xl px-4 py-2.5 text-sm font-semibold min-h-11 flex items-center gap-2 disabled:opacity-40" style={quietButton}>
-                {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-                Show more
-              </button>
-            </div>
-          ) : null}
-        </div>
-      )}
-    </ConsoleSection>
+            {loadError !== null ? <ConsoleFailed message={loadError} newLook /> : null}
+            {next !== null ? (
+              <div className="c-setnames-more">
+                {shown !== null ? <span className="c-s14 c-t2">{shown}</span> : null}
+                <button type="button" onClick={() => press(searched, next)} disabled={busy} className="c-btn c-btn-s">
+                  {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
+                  Show more
+                </button>
+              </div>
+            ) : null}
+          </>
+        )}
+      </div>
+    </SettingsCard>
   );
 }

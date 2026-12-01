@@ -89,6 +89,11 @@ private const val TAG = "PoseCamera"
  *  up to 20 a second and with an answer taking up to about 150 ms, so six are never drawn over while the model or the
  *  screen's copy still reads one. */
 private const val TURNED = 6
+/** Pictures out with the model at once, as its live mode keeps them: one being read and one waiting (53f, `Handover`). */
+private const val OUT_MOST = 2
+/** A picture out this long with no answer is taken as lost (53f): more than two answers' time on the warmest phone
+ *  measured, 5 a second (53a). */
+private const val LOST_MS = 500L
 
 // The body's drawing, as Kd's drawing of 2026-11-26 has it, in the screen's points: a gold halo and glow round each white
 // line, a dark ring on each joint with a gold dot, gold corners round the person, the words 22 above them.
@@ -426,6 +431,7 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
       return raw
     }
     private var lastTimestamp = 0L
+    private val handover = Handover(OUT_MOST, LOST_MS)
     // Counts for the laptop's log while a folder's copy is measured (51b-ii's numbers again): never a point.
     private var answered = 0
     private var found = 0
@@ -527,16 +533,17 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
       }, ContextCompat.getMainExecutor(context))
     }
 
-    /** One camera picture, on the worker: turned upright, never mirrored, and handed to the model, which drops it if it
-     *  cannot take it now (its live mode), as 53a's first runs measured it on the main chip (15 to 20 answers a second). The
-     *  pictures' memory is made once and used again for every picture: two new pictures each time
-     *  (CameraX's own and the turned one) were about 40 MB of throwaway memory a second, and on Kd's phone Android's
+    /** One camera picture, on the worker: turned upright, never mirrored, and handed to the model, unless it already has
+     *  one being read and one waiting (`Handover`, 53f): the library would throw that waiting one away, so it is not copied
+     *  and turned for nothing. The pictures' memory is made once and used again for every picture: two new pictures each
+     *  time (CameraX's own and the turned one) were about 40 MB of throwaway memory a second, and on Kd's phone Android's
      *  clean-up of it took nearly half a core away from the model (53a, the 20-minute run). */
     private fun picture(proxy: ImageProxy) {
       lastPicture = SystemClock.elapsedRealtime()
       try {
         val model = landmarker ?: return
         if (closed || failed) return
+        if (!handover.mayHand(SystemClock.uptimeMillis())) return
         val raw = rawOf(proxy)
         val turn = proxy.imageInfo.rotationDegrees
         val sideways = turn % 180 != 0
@@ -555,6 +562,8 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
           lastTimestamp = ts
           ts
         }
+        // Told before the model is given it: its answer may come first.
+        handover.handed(timestamp)
         model.detectAsync(BitmapImageBuilder(upright).build(), timestamp)
       } catch (e: Throwable) {
         fail("model", e)
@@ -565,6 +574,7 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
 
     /** One answer, on the model's own thread: to the screen with the picture it read, and gone. */
     private fun answer(result: PoseLandmarkerResult, image: MPImage) {
+      handover.answered(result.timestampMs())
       if (closed) return
       val picture = showingCopy(image)
       val points = result.landmarks().firstOrNull()?.takeIf { it.size == POINTS }

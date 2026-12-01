@@ -68,9 +68,11 @@ export function withYear(monthStart, year) {
 
 /** The month the calendar opens on: the picked date's; else `today`'s where today
  *  can be picked (a range reaching back, such as a challenge's first day, still opens
- *  on today); else the first date that can be picked. */
+ *  on today); else the first date that can be picked. A picked date in a month before the
+ *  first that can be picked (a join code that ended months ago, V11-f) opens where a day can be
+ *  picked, never on a month of greyed days. */
 export function openingMonth(value, min, today, max = '') {
-  if (isDay(value)) return monthOf(value);
+  if (isDay(value) && (!isDay(min) || monthOf(value) >= monthOf(min))) return monthOf(value);
   if (isDay(today) && (!isDay(min) || today >= min) && (!isDay(max) || today <= max)) return monthOf(today);
   return monthOf([min, today].find(isDay) ?? '');
 }

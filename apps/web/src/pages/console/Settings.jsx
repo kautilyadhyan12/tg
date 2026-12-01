@@ -133,9 +133,8 @@ const stateOf = (parts) => (parts === undefined ? undefined : { ...parts.main, u
 
 function SettingsPage({ org, orgSlug, section }) {
   const navigate = useNavigate();
-  // Each press of a link to a section opens it again: the section is told which press.
+  // Each press of a link to one of the other agreements opens it again: the section is told which press.
   const { key: press, state: arrived, pathname } = useLocation();
-  const linked = (named) => (named ? press : false);
 
   // What each section has told the side list, form by form ('main' is the section's own): its
   // line, whether it needs a look, whether it holds changes not saved.
@@ -237,8 +236,8 @@ function SettingsPage({ org, orgSlug, section }) {
         key={`agreement-${org.id}`}
         org={org}
         readOnly={readOnly}
-        startOpen={linked(section === SETTINGS_SECTION.agreement || agreementOfSection(section) !== null)}
         openAgreementId={agreementOfSection(section)}
+        openPress={agreementOfSection(section) === null ? null : press}
         membersTo={placeTo(orgSlug, 'members') ?? '../members'}
         membersName={membersPageName(privileges, org.orgType)}
       />
@@ -246,7 +245,7 @@ function SettingsPage({ org, orgSlug, section }) {
     // SIGNED FORMS OF DELETED MEMBERS (18u-iii): the gym's own owner's alone, as the server gates
     // it; anybody else who manages Settings reads who can see them.
     [SETTINGS_SECTION.deletedForms]: () => (
-      <DeletedFormsPanel key={`deleted-forms-${org.id}`} org={org} isOwner={isGymOwner} startOpen={linked(section === SETTINGS_SECTION.deletedForms)} />
+      <DeletedFormsPanel key={`deleted-forms-${org.id}`} org={org} isOwner={isGymOwner} />
     ),
     // CHECK-IN DEVICES (16b-i): the front desk's tablets.
     [SETTINGS_SECTION.frontDesk]: () => (

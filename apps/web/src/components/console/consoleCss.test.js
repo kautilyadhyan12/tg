@@ -2,7 +2,7 @@
 // tests find the computer menu, the phone's bars and More in the page at once. This reads
 // the stylesheet itself, so deleting the rule that shows the menu from 768 px, or hiding
 // the phone's tabs, turns a test red.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import postcss from 'postcss';
@@ -517,6 +517,17 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     './CheckinRulesPanel.jsx',
     './WaiverPanel.jsx',
     './SettingsNames.jsx',
+    // V11-e: Membership agreements, Signed forms of deleted members and Your account.
+    './AgreementPanel.jsx',
+    './OtherAgreementForm.jsx',
+    './AgreementBookingsPart.jsx',
+    './DeletedFormsPanel.jsx',
+    '../../pages/console/Account.jsx',
+    // V11-f: the last of the old look: Share the invitation, the page after Connect Square, Overview's join codes.
+    '../../pages/console/ShareInvite.jsx',
+    '../../pages/console/SquareReturn.jsx',
+    './JoinCodeCard.jsx',
+    './JoinCodesPanel.jsx',
   ];
   // V3a-ii: a member's page opened from Invite to app dims the box in the middle under it too.
   it("a cover drawn after a box in the middle is over that box, and a panel after it is over the cover", () => {
@@ -641,8 +652,63 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     expect(declarations('.c-setbk-choice input:disabled').opacity).toBe('0.5');
   });
 
+  // V11-e: the other agreements, the memberships to tick (up to 60) and the kept forms (50 a page, Show more) each
+  // scroll inside their own box, never taller than the window; with an agreement open its list grows to nearly the
+  // window's height and the form's Save is pinned at the box's foot; a signed form's terms scroll inside it.
+  it('the agreements, the memberships to tick and the kept forms scroll in their own box', () => {
+    expect(declarations('.c-setag-list')).toMatchObject({ 'max-height': 'min(560px, 65vh)', 'overflow-y': 'auto' });
+    expect(declarations('.c-setag-list:has(.c-setag-form)')['max-height']).toBe('calc(100dvh - 120px)');
+    expect(declarations('.c-setag-list .c-box-foot').bottom).toBe('0');
+    expect(declarations('.c-setag-ticks')).toMatchObject({ 'max-height': 'min(360px, 45vh)', 'overflow-y': 'auto' });
+    expect(declarations('.c-setdf-list')).toMatchObject({ 'max-height': 'min(620px, 70vh)', 'overflow-y': 'auto' });
+    expect(declarations('.c-setdf-terms')).toMatchObject({ 'max-height': 'min(320px, 40vh)', 'overflow-y': 'auto' });
+    expect(declarations('.c-acct-owned')).toMatchObject({ 'max-height': 'min(480px, 60vh)', 'overflow-y': 'auto' });
+  });
+
+  // V11-f: up to 100 join codes scroll inside their own box, never taller than the window; on a tablet or a phone
+  // the first 3 show until View all, which a laptop does not need; every button is 44 px on a touch screen.
+  it('the join codes scroll in their own box, the first few on a tablet or a phone until View all', () => {
+    expect(declarations('.c-jcodes-list')).toMatchObject({ 'max-height': 'min(560px, 65vh)', 'overflow-y': 'auto' });
+    expect(declarations('.c-jcodes-more', '(min-width: 1024px)').display).toBe('none');
+    expect(declarations('.c-jcodes-later', '(max-width: 1023px)').display).toBe('none');
+    expect(declarations('.c-jcodes .c-btn', '(pointer: coarse)')['min-height']).toBe('44px');
+    expect(declarations('.c-jcodes .c-btn-sm', '(pointer: coarse)').height).toBe('44px');
+  });
+
+  // V11-f: a long email address in a question on a member's page (Share the invitation, Invite again) breaks
+  // inside the box rather than running past its edge on a narrow phone. `break-word`, not `anywhere`, which would
+  // shrink every question box sized by its words.
+  it("a question's long words break inside it, without changing any box's size", () => {
+    expect(declarations('.c-inbox')['overflow-wrap']).toBe('break-word');
+  });
+
+  // V11-f, found by the walk: a join code's Limits or New code, opened, comes into the window clear of a phone's tabs
+  // (it stopped under them at 430x932 and 540x720); Share's words shrink in a short window so Copy and Back stay in it.
+  it('an opened join code form clears the phone tabs, and Share fits a short window', () => {
+    expect(declarations('.c-jcodes-edit', '(max-width: 767px)')['scroll-margin']).toBe('72px 0 84px');
+    expect(declarations('.c-share-words')['max-height']).toBe('max(66px, calc(100dvh - 320px))');
+    expect(declarations('.c-dp-day', '(pointer: coarse)').height).toBe('44px');
+    expect(declarations('.c-dp-nav', '(pointer: coarse)')).toMatchObject({ width: '44px', height: '44px' });
+    expect(declarations('.c-dp-cal', '(max-width: 767px)')['scroll-margin']).toBe('72px 0 84px');
+  });
+
   it.each(REDESIGNED)('%s has no 12 or 13 px words', (file) => {
     const text = readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8');
     expect(text.match(/\bc-s1[23]\b|fontSize: '?1[0-3](px)?'?\b/g) ?? []).toEqual([]);
+  });
+
+  // V11-f: no console screen writes the old look's fixed white or orange. Only the shared pieces that keep an
+  // old-look branch for a caller outside the console (the admin page's DatePick) may.
+  it("no console screen writes the old look's fixed white or orange", () => {
+    const dir = (rel) => fileURLToPath(new URL(rel, import.meta.url));
+    const files = [
+      ...readdirSync(dir('./')).map((n) => `./${n}`),
+      ...readdirSync(dir('../../pages/console/')).map((n) => `../../pages/console/${n}`),
+    ].filter((n) => /\.jsx$/.test(n) && !/\.test\./.test(n));
+    const kept = ['./ConsoleStates.jsx', './DatePick.jsx', './TimePick.jsx'];
+    const found = files
+      .filter((n) => !kept.includes(n))
+      .filter((n) => /rgba\(255, ?255, ?255|#FF8A1F|#121110|#0A0908/i.test(readFileSync(dir(n), 'utf8')));
+    expect(found).toEqual([]);
   });
 });

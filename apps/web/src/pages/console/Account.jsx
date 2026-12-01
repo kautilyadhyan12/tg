@@ -14,6 +14,8 @@ import { handOverPath, leavesOnDelete, namesText, ownedForDelete } from '../dele
 // same emailed code and the same server routes as the training side's Settings. A gym's own owner
 // is told to make someone else the owner first, with the button to the gym's Staff tab: the server
 // refuses to delete an owner, so no gym is left with nobody to run it (Kd's "A", 2026-11-04).
+// The third look (V11-e; boards `Account`, `PhoneSettingsDesk`): opened from your name at the foot
+// of the menu, or from More on a phone; each step in the one Delete account box.
 
 export default function Account() {
   const { user, logout } = useAuth();
@@ -101,7 +103,7 @@ export default function Account() {
         </p>
       ) : null}
 
-      <section className="c-card" aria-label="Delete account" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <section className="c-card c-acct" aria-label="Delete account" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <h2 className="c-h2 m-0">Delete account</h2>
         {step === 'closed' ? (
           <>
@@ -116,30 +118,31 @@ export default function Account() {
             </div>
           </>
         ) : step === 'ask' && owned.length > 0 ? (
-          <div data-testid="owner-first" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {owned.map((gym) => (
-              <p key={gym.id} className="c-s15 m-0">
-                {ownedGymLine(gym)}
-              </p>
-            ))}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+          <div data-testid="owner-first" className="c-stack-s">
+            {/* Each business they own: its line, and under it the button to choose its new owner. */}
+            <ul className="c-acct-owned" aria-label="Businesses you own">
               {owned.map((gym) => (
-                <Link key={gym.id} to={handOverPath(gym.slug)} className="c-btn c-btn-p c-btn-lg">
-                  {owned.length === 1 ? 'Choose a new owner' : `Choose a new owner for ${gym.name}`}
-                </Link>
+                <li key={gym.id} className="c-acct-gym">
+                  <p className="c-s15 c-t1">{ownedGymLine(gym)}</p>
+                  <Link to={handOverPath(gym.slug)} className="c-btn c-btn-p self-start">
+                    {owned.length === 1 ? 'Choose a new owner' : `Choose a new owner for ${gym.name}`}
+                  </Link>
+                </li>
               ))}
-              <button type="button" onClick={close} className="c-btn c-btn-s c-btn-lg">
+            </ul>
+            <div className="c-flow-s">
+              <button type="button" onClick={close} className="c-btn c-btn-s">
                 Cancel
               </button>
             </div>
           </div>
         ) : step === 'ask' ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="c-stack-s">
             <p className="c-s15 m-0">
               Your workouts, meals, goals and progress are deleted for good after {String(ACCOUNT_UNDO_DAYS)} days. Until then, the link we email you brings them back.
             </p>
             {leaves.length > 0 ? <p className="c-s15 m-0">You leave {namesText(leaves)} today. To come back later, ask them to add you again.</p> : null}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            <div className="c-flow-s">
               <button type="button" onClick={() => void sendCode()} disabled={busy} className="c-btn c-btn-danger c-btn-lg">
                 {busy ? 'Sending…' : 'Email me a code'}
               </button>
@@ -149,7 +152,7 @@ export default function Account() {
             </div>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="c-stack-s">
             <p className="c-s15 m-0">We emailed a 6-digit code to {email}.</p>
             <div className="c-field">
               <label className="c-label" htmlFor="delete-code">
@@ -169,7 +172,7 @@ export default function Account() {
                 }}
               />
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            <div className="c-flow-s">
               <button type="button" onClick={() => void remove()} disabled={busy || code.length !== 6} className="c-btn c-btn-danger c-btn-lg">
                 <Trash2 size={18} aria-hidden="true" />
                 {busy ? 'Deleting…' : 'Delete my account'}

@@ -230,6 +230,9 @@ export const PERMISSIONS = {
   "android.permission.ACCESS_NETWORK_STATE": { none: NOTHING_LEAVES },
   "android.permission.ACCESS_WIFI_STATE": { none: NOTHING_LEAVES },
   "android.permission.VIBRATE": { none: NOTHING_LEAVES },
+  // The sound player (expo-audio, 64a-vi and 53b-i: the workout's beeps and the coach's voice) sets how sound plays each time
+  // it starts; it reads nothing and records nothing (`allowsRecording: false`, and RECORD_AUDIO is never asked for).
+  "android.permission.MODIFY_AUDIO_SETTINGS": { none: "Lets the workout's sounds and the coach's voice choose how they play; nothing is read or recorded, and nothing leaves the phone." },
   "android.permission.WAKE_LOCK": { none: NOTHING_LEAVES },
   "android.permission.RECEIVE_BOOT_COMPLETED": { none: "Sets the person's reminders again after the phone restarts; nothing leaves the phone." },
   "android.permission.POST_NOTIFICATIONS": { none: "Shows notifications; the token that reaches them is under Device or other IDs." },
