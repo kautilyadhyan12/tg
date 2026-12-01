@@ -1,12 +1,13 @@
 import { engineSetSummarySchema, type MovementFrame } from "@app/shared";
 import { describe, expect, it } from "vitest";
 import { cameraHolds, heldIn } from "../../../packages/movement/scripts/holdCheck";
-import { cameraRun, proofVideos, withLeadIn, type ProofVideo } from "../../../packages/movement/scripts/movementCheck";
+import { cameraRun, countedTimes, proofVideos, readMovement, seedOf, withLeadIn, type ProofVideo } from "../../../packages/movement/scripts/movementCheck";
+import { REPLAYS } from "../../../packages/movement/scripts/replays";
 import { MOVEMENT_VIDEOS } from "../../../packages/movement/scripts/movementVideos";
 import { CAMERA_EXERCISES, type CameraExercise } from "../src/camera/cameraExercises";
-import { FLASH_MS, LINE_MS, LiveSet, LOST_MS, LOST_WORDS, STILL_WORDS, TURN_BACK_WORDS, WAIT_WORDS, WALK_BACK_MS, type LiveView, type SetNow } from "../src/camera/liveSet";
+import { FLASH_MS, LINE_MS, LiveSet, LOST_MS, LOST_WORDS, SETTLE_MS, SETTLE_WORDS, STILL_WORDS, TURN_BACK_WORDS, WAIT_WORDS, WALK_BACK_MS, waitsForStill, type LiveView, type SetNow } from "../src/camera/liveSet";
 import { furtherBack, middleOf, placed } from "../../../packages/movement/test/helpers/people";
-import { PERSON_LIMITS } from "@app/movement";
+import { MATCH_LIMITS, PERSON_LIMITS, type MatchFrame } from "@app/movement";
 import type { PoseEvent } from "../src/camera/poseFrame";
 import { frameOf } from "../src/camera/poseFrame";
 
@@ -203,8 +204,8 @@ describe("what the coach says (53b-i)", () => {
     expect(said).toEqual(expected);
   });
 
-  it("another movement says nothing: a barbell deadlift, seen as a squat", () => {
-    expect(talk(exercise("squat"), video("deadlift_barbell"), { byHand: 0, target: 10 })).toEqual([]);
+  it("another movement says nothing of its reps: a barbell deadlift, seen as a squat; bent over the bar as it sets up, only the set-up's \"Hold still so the camera can find you.\"", () => {
+    expect(talk(exercise("squat"), video("deadlift_barbell"), { byHand: 0, target: 10 })).toEqual([SETTLE_WORDS]);
   });
 
   it("the person's own rep added by hand: \"Last one.\" comes exactly one counted rep earlier, where \"Two more.\" was", () => {
@@ -455,8 +456,8 @@ describe("back in place after a Pause (the engine hunt's A1)", () => {
     expect((strangerLost?.t ?? 0) - seenFrom).toBeLessThan(WALK_BACK_MS + step + 1);
     expect(stranger.seen.slice(stranger.from).filter((s) => s.t - seenFrom >= WALK_BACK_MS).every((s) => s.w.line?.words === LOST_WORDS)).toBe(true);
     expect(lostSaid(stranger.seen).map((s) => s.t)).toEqual([strangerLost?.t]);
-    // Never told to stand still, never "back".
-    expect(stranger.seen.some((s) => s.w.line?.words === WAIT_WORDS || s.w.back)).toBe(false);
+    // Never told to stand still, never "back" (her set's own first ready, before the Pause, aside).
+    expect(stranger.seen.slice(stranger.from).some((s) => s.w.line?.words === WAIT_WORDS || s.w.back)).toBe(false);
   });
 
   it("a Pause of 10 s, four answers of nobody, she walks back 3 s and stands in her place: never told the camera can't see her; \"Stand still where you started.\" while her place holds her, then \"back\" once; her next squats count", () => {
@@ -464,7 +465,8 @@ describe("back in place after a Pause (the engine hunt's A1)", () => {
     expect(lines(seen, LOST_WORDS)).toEqual([]);
     expect(lines(seen, TURN_BACK_WORDS)).toEqual([]);
     expect(lostSaid(seen)).toEqual([]);
-    const backs = seen.flatMap((s, k) => (s.w.back ? [k] : []));
+    // Her set's first ready, before the Pause, is a "back" of its own (54a).
+    const backs = seen.flatMap((s, k) => (s.w.back && k >= from ? [k] : []));
     expect(backs).toHaveLength(1);
     const back = backs[0] ?? -1;
     // The line says to stand still from the picture her place starts holding her to the one before it takes her: its 3 s.
@@ -476,9 +478,10 @@ describe("back in place after a Pause (the engine hunt's A1)", () => {
     expect(held).toBeGreaterThanOrEqual(PERSON_LIMITS.takeOver);
     expect(held).toBeLessThan(PERSON_LIMITS.takeOver + 2 * step);
     expect(seen[back]?.w.line).toBeNull();
-    // Nothing else at the foot from the Resume to then, and nothing said.
+    // Nothing else at the foot from the Resume to then; and said aloud once, as the wait begins (54a: else she would take it
+    // for a fault), nothing else.
     expect(seen.slice(from, back).every((s) => s.w.line === null || s.w.line.words === WAIT_WORDS)).toBe(true);
-    expect(seen.slice(from, back + 1).every((s) => s.w.say === null)).toBe(true);
+    expect(seen.slice(from, back + 1).flatMap((s) => (s.w.say === null ? [] : [[s.t, s.w.say.words, s.w.say.kind]]))).toEqual([[seen[waits[0] ?? 0]?.t, WAIT_WORDS, "waiting"]]);
     // The squats she does once taken all count: every one of her set.
     expect(seen[seen.length - 1]?.w.reps).toBe(3);
   });
@@ -487,7 +490,7 @@ describe("back in place after a Pause (the engine hunt's A1)", () => {
     const { seen, from } = walked([...nobody(4 * step), ...walk(3000), ...standing(4000)], 10_000, { after: tilted });
     expect(lines(seen, TURN_BACK_WORDS)).toEqual([]);
     expect(lines(seen, LOST_WORDS)).toEqual([]);
-    expect(seen.filter((s) => s.w.back)).toHaveLength(1);
+    expect(seen.slice(from).filter((s) => s.w.back)).toHaveLength(1);
     expect(lines(seen, WAIT_WORDS).length).toBeGreaterThan(0);
     expect(seen[seen.length - 1]?.w.reps).toBe(3);
     expect(from).toBeGreaterThan(0);
@@ -500,7 +503,7 @@ describe("back in place after a Pause (the engine hunt's A1)", () => {
     expect((turn?.t ?? 0) - walkFrom).toBeLessThan(WALK_BACK_MS + step + 1);
     expect(lines(off.seen, LOST_WORDS)).toEqual([]);
     expect(lostSaid(off.seen)).toEqual([]);
-    expect(off.seen.some((s) => s.w.line?.words === WAIT_WORDS || s.w.back)).toBe(false);
+    expect(off.seen.slice(off.from).some((s) => s.w.line?.words === WAIT_WORDS || s.w.back)).toBe(false);
   });
 
   it("a Pause with nobody in view after it: \"The camera can't see you.\" 2 s after the first answer, not at it", () => {
@@ -577,5 +580,79 @@ describe("the set's end", () => {
     const at = set.end().reps;
     for (const f of frames.slice(half)) set.next(eventOf(f));
     expect(set.end().reps).toBe(at);
+  });
+});
+
+// 54a, Kd 2026-12-01: "it should be said with the voice so that the user knows to not do any movement ... otherwise they would
+// think it is a fault". A wait the camera makes before it can count is said on the screen and aloud, and the short "go" sound
+// says when it can count.
+describe("the camera waiting for the person to hold still (54a)", () => {
+  const frame = (over: Partial<MatchFrame>): MatchFrame => ({ t: 0, state: "ready", count: 0, progress: null, seen: true, rep: null, turned: null, ...over });
+  it.each([
+    ["setting up, read whole, not yet ready: waits", "setUp", frame({ state: "waiting" }), true, false, true],
+    ["setting up, the drive not read (a foot or the hips out of view): no", "setUp", frame({ state: "waiting", seen: false }), true, false, false],
+    ["setting up, nobody taken: no", "setUp", frame({ state: "waiting" }), false, false, false],
+    ["setting up, the phone moving (its own line says so): no", "setUp", frame({ state: "waiting" }), true, true, false],
+    ["counting, between reps, facing the way the camera read them standing: no", "counting", frame({ turned: 10 }), true, false, false],
+    ["counting, between reps, turned just to the limit: no", "counting", frame({ turned: MATCH_LIMITS.turned }), true, false, false],
+    ["counting, between reps, turned past the limit: waits", "counting", frame({ turned: MATCH_LIMITS.turned + 1 }), true, false, true],
+    ["counting, in a rep (no way read): no", "counting", frame({ state: "rep", turned: null }), true, false, false],
+    ["a hold (no rep's frame): no", "counting", null, true, false, false],
+  ] as const)("%s", (_name, stage, match, seen, moving, waits) => {
+    expect(waitsForStill(stage, match, seen, moving)).toBe(waits);
+  });
+
+  /** Each answer's view over a video as the camera runs it. */
+  const viewsOf = (key: string, v: ProofVideo, frames = v.video.frames): { t: number; w: LiveView }[] => {
+    const e = exercise(key);
+    const set = new LiveSet(e.counts, e.camera, 1);
+    return withLeadIn({ ...v.video, frames }).frames.map((f) => ({ t: f.t, w: set.next(eventOf(f), { byHand: 0, target: null }) }));
+  };
+
+  it("a proper squat set: \"go\" once, at the answer the camera first reads her ready, and nothing said as she sets up", () => {
+    const views = viewsOf("squat", video("prisoner_squat_1"));
+    const ready = views.findIndex((x) => x.w.stage === "counting");
+    const firstRep = views.findIndex((x) => x.w.reps === 1);
+    expect(ready).toBeGreaterThan(0);
+    expect(views.slice(0, firstRep + 1).flatMap((x, k) => (x.w.back ? [k] : []))).toEqual([ready]);
+    expect(views.slice(0, ready + 1).filter((x) => x.w.say !== null || x.w.settling)).toEqual([]);
+  });
+
+  it("bent over the bar as he sets up: from a second read whole and not ready, the set-up's words are \"Hold still so the camera can find you.\", said once; \"go\" the answer he is first read ready, and the words gone", () => {
+    const views = viewsOf("squat", video("deadlift_barbell"));
+    const waiting = views.flatMap((x, k) => (x.w.settling ? [k] : []));
+    expect(waiting.length).toBeGreaterThan(0);
+    const from = waiting[0] ?? 0;
+    // The second of waiting first: every answer before it read him whole and not ready from its first.
+    const since = views.findIndex((x) => x.w.stage === "setUp" && x.w.body !== null);
+    expect((views[from]?.t ?? 0) - (views[since]?.t ?? 0)).toBeGreaterThanOrEqual(SETTLE_MS);
+    expect(views.slice(from).every((x, k) => k >= waiting.length || x.w.stage === "setUp")).toBe(true);
+    expect(views.flatMap((x) => (x.w.say === null ? [] : [[x.t, x.w.say.words, x.w.say.kind]]))).toEqual([[views[from]?.t, SETTLE_WORDS, "hold still"]]);
+    const ready = views.findIndex((x) => x.w.stage === "counting");
+    expect(ready).toBe((waiting[waiting.length - 1] ?? 0) + 1);
+    expect(views[ready]?.w.back).toBe(true);
+    expect(views[ready]?.w.settling).toBe(false);
+    expect(views.filter((x) => x.w.back).length).toBe(1);
+  });
+
+  it("his own turns between squats (his dull floor and his raised phone, played whole, as filmed and twice as slowly): read again within a second of standing still, so nothing is said of a wait and \"go\" sounds only at the start", () => {
+    const squat = readMovement("squat");
+    const sets = [
+      { file: "usual_v04", cut: [9.8, 23.2] as const, reps: 3 },
+      { file: "usual_v11", cut: [1.3, 39] as const, reps: 10 },
+    ];
+    for (const { file, cut, reps } of sets) {
+      const entry = MOVEMENT_VIDEOS.find((x) => x.file === `movement-points/${file}`);
+      if (entry === undefined) throw new Error(file);
+      const [v] = proofVideos([{ ...entry, cut, reps }]);
+      if (v === undefined) throw new Error(file);
+      for (const replay of [null, REPLAYS.find((r) => r.name === "twice as slow") ?? null]) {
+        const frames = replay === null ? v.video.frames : replay.edit(v.video.frames, seedOf(v.video.label, replay.name), countedTimes(squat, v.video));
+        const views = viewsOf("squat", v, frames);
+        const name = `${file} ${replay?.name ?? "as filmed"}`;
+        expect([name, views.filter((x) => x.w.settling || x.w.line?.words === SETTLE_WORDS).length, views.filter((x) => x.w.back).length]).toEqual([name, 0, 1]);
+        expect([name, views[views.length - 1]?.w.reps]).toEqual([name, reps]);
+      }
+    }
   });
 });

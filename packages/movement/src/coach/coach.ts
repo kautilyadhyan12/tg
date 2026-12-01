@@ -17,7 +17,10 @@
 //   - the count: "Halfway.", "Two more.", "Last one." against the set's target; "Set complete." when it ends;
 //   - the person lost: once, until they are back, and not again within 10 s;
 //   - the phone moving (53c): "Keep the phone still.", once, until it stands again, and not again within 10 s; it outranks
-//     every other line, since nothing the camera sees while it moves is read.
+//     every other line, since nothing the camera sees while it moves is read;
+//   - the camera waiting for the person to hold still before it can count (54a: as they set up, or after they turn to face
+//     another way), and somebody standing in their place not yet taken (back from the phone after a Pause): each once,
+//     until it is over, and not again within 10 s, so that a wait is never taken for a fault (Kd, 2026-12-01).
 // A correction outranks praise, praise the count. A line that only encourages (praise, the count) is left out when it
 // would come within 0.8 s of the line before, about the length of the short count lines; the app's player makes any other line wait for
 // the one speaking, so lines never talk over each other.
@@ -26,7 +29,7 @@ import { checkedOf } from "../movement/form.js";
 import type { HoldFrame } from "../movement/hold.js";
 import type { RepResult } from "../movement/matcher.js";
 
-export type SayKind = "reason" | "correction" | "better" | "counts now" | "count" | "lost" | "moved" | "set complete";
+export type SayKind = "reason" | "correction" | "better" | "counts now" | "count" | "lost" | "moved" | "hold still" | "waiting" | "set complete";
 
 export interface Say {
   /** The line, by its first wording: the screen's own words where the screen says it. */
@@ -46,6 +49,8 @@ export interface CoachWords {
   readonly setComplete: string;
   readonly lost: string;
   readonly moved: string;
+  readonly holdStill: string;
+  readonly waiting: string;
   readonly countsNow: string;
   readonly better: string;
 }
@@ -55,7 +60,7 @@ export interface CoachLimits {
   readonly repsMade: number;
   /** A line that only encourages is left out within this long of the line before, ms. */
   readonly quiet: number;
-  /** The person lost, or the phone moving, is said again only this long after it was last said, ms. */
+  /** The person lost, the phone moving, or a wait, is said again only this long after it was last said, ms. */
   readonly lostAgain: number;
   /** A hold's reason is said once the camera has not read the position this long, ms. */
   readonly holdUnseen: number;
@@ -86,6 +91,8 @@ export function coachWords(voice: Voice): CoachWords {
     setComplete: first("set complete"),
     lost: first("lost"),
     moved: first("moved"),
+    holdStill: first("hold still"),
+    waiting: first("waiting"),
     countsNow: first("counts now"),
     better: first("better"),
   };
@@ -103,10 +110,9 @@ export class Coach {
   private reasonTold = false;
   /** The reason of the last reps not counted that gave one, and how many ran. */
   private reason: { words: string; run: number } | null = null;
-  private lost = false;
-  private lostAt = Number.NEGATIVE_INFINITY;
-  private moving = false;
-  private movedAt = Number.NEGATIVE_INFINITY;
+  /** Each state said once while it lasts (the person lost, the phone moving, a wait): whether it is on, and when it was
+   *  last said. */
+  private readonly states = new Map<SayKind, { on: boolean; at: number }>();
   private halfwayHeld = false;
   private unreadSince: number | null = null;
   private holdTold = false;
@@ -176,28 +182,38 @@ export class Coach {
 
   /** Each answer: whether the screen has lost the person (unseen long enough that it says so). */
   seen(t: number, lost: boolean): Say | null {
-    if (!lost) {
-      this.lost = false;
-      return null;
-    }
-    if (this.lost) return null;
-    this.lost = true;
-    if (t - this.lostAt < this.limits.lostAgain) return null;
-    this.lostAt = t;
-    return this.say(this.words.lost, "lost", t);
+    return this.state("lost", this.words.lost, t, lost);
   }
 
   /** Each answer: whether the phone itself is moving (knocked, picked up or held by hand), so that nothing it sees counts. */
   moved(t: number, moving: boolean): Say | null {
-    if (!moving) {
-      this.moving = false;
+    return this.state("moved", this.words.moved, t, moving);
+  }
+
+  /** Each answer: whether the camera sees the person and waits for them to hold still before it can count (as they set up,
+   *  or after they turned to face another way). */
+  settling(t: number, settling: boolean): Say | null {
+    return this.state("hold still", this.words.holdStill, t, settling);
+  }
+
+  /** Each answer: whether somebody stands in the person's place and the camera has not yet taken them. */
+  waiting(t: number, waiting: boolean): Say | null {
+    return this.state("waiting", this.words.waiting, t, waiting);
+  }
+
+  /** A state said once when it begins, until it is over, and not again within `lostAgain` of when it was last said. */
+  private state(kind: SayKind, words: string, t: number, on: boolean): Say | null {
+    const was = this.states.get(kind) ?? { on: false, at: Number.NEGATIVE_INFINITY };
+    if (!on || was.on) {
+      this.states.set(kind, { ...was, on });
       return null;
     }
-    if (this.moving) return null;
-    this.moving = true;
-    if (t - this.movedAt < this.limits.lostAgain) return null;
-    this.movedAt = t;
-    return this.say(this.words.moved, "moved", t);
+    if (t - was.at < this.limits.lostAgain) {
+      this.states.set(kind, { ...was, on: true });
+      return null;
+    }
+    this.states.set(kind, { on: true, at: t });
+    return this.say(words, kind, t);
   }
 
   /** A hold's frame: `target`, the seconds to hold (null with none). */

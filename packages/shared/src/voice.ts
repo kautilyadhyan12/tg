@@ -19,6 +19,10 @@ export const VOICE_FORMAT = 1;
  *   - "set complete": the set has ended;
  *   - "lost": the camera has not seen the person for a while;
  *   - "moved": the phone itself is moving (knocked, picked up or held by hand), so nothing it sees counts (53c);
+ *   - "hold still": the camera sees the person and waits for them to stand still in their start position before it can
+ *     count, as they set up or after they turn to face another way (54a, Kd: else "they would think it is a fault");
+ *   - "waiting": somebody stands in the person's place and the camera has not yet taken them, most often the member back
+ *     from the phone after a Pause (52d-i's 3 s there; 54a);
  *   - "counts now": a rep counts after the coach said why the one before did not;
  *   - "better": a mistake the coach corrected is fine on the next rep it is seen;
  *   - "get ready", "rest", "next exercise", "workout complete": the workout's own (job 64b), recorded once with the rest;
@@ -31,6 +35,8 @@ export const VOICE_WHENS = [
   "set complete",
   "lost",
   "moved",
+  "hold still",
+  "waiting",
   "counts now",
   "better",
   "get ready",

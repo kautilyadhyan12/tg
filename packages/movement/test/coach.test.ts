@@ -208,6 +208,37 @@ describe("the phone moving (53c)", () => {
   });
 });
 
+// 54a, Kd 2026-12-01: a wait said aloud, so that nobody takes it for a fault. Each once while it lasts, never again within
+// 10 s, in its next wording when it comes back; and neither is a line that only encourages, so it is never left out for
+// coming right after another line.
+describe("the camera waiting for the person: to hold still, or in their place", () => {
+  const steps: [number, boolean][] = [
+    [1000, false],
+    [3000, true],
+    [3100, true],
+    [5000, false],
+    [8000, true],
+    [9000, false],
+    [14_000, true],
+    [14_100, true],
+  ];
+  it.each([
+    ["settling", "Hold still so the camera can find you.", "hold still"],
+    ["waiting", "Stand still where you started.", "waiting"],
+  ] as const)("%s: said once while it lasts, not again within 10 s, again after", (method, words, kind) => {
+    const coach = new Coach(EXERCISE, WORDS);
+    const out = steps.map(([t, on]) => coach[method](t, on));
+    expect(out.map((s) => (s === null ? "-" : `${s.words} ${s.kind} ${String(s.times)}`))).toEqual(["-", `${words} ${kind} 0`, "-", "-", "-", "-", `${words} ${kind} 1`, "-"]);
+  });
+
+  it("each keeps its own time: a wait in the place right after a wait to hold still is said, and the person lost after both", () => {
+    const coach = new Coach(EXERCISE, WORDS);
+    expect(coach.settling(1000, true)?.words).toBe("Hold still so the camera can find you.");
+    expect(coach.waiting(1100, true)?.words).toBe("Stand still where you started.");
+    expect(coach.seen(1200, true)?.words).toBe("The camera can't see you.");
+  });
+});
+
 describe("a hold", () => {
   const frame = (t: number, holding: boolean, heldMs: number, unseen = false): HoldFrame => ({ t, holding, heldMs, unseen, reason: unseen ? "Keep your whole body in view." : null, hold: null });
   it("its reason once the position has been unread 2 s, and again only after it was held again; \"Halfway.\" at half its time, after the quiet", () => {
@@ -249,7 +280,18 @@ describe("a camera file's corrections", () => {
 
 describe("the voice file holds every line the coach says", () => {
   it("its own lines are found by their first wording", () => {
-    expect(Object.values(WORDS).sort()).toEqual(["Better.", "Halfway.", "Keep the phone still.", "Last one.", "Set complete.", "That one counts.", "The camera can't see you.", "Two more."]);
+    expect(Object.values(WORDS).sort()).toEqual([
+      "Better.",
+      "Halfway.",
+      "Hold still so the camera can find you.",
+      "Keep the phone still.",
+      "Last one.",
+      "Set complete.",
+      "Stand still where you started.",
+      "That one counts.",
+      "The camera can't see you.",
+      "Two more.",
+    ]);
   });
 
   it("a voice file without one of them is refused", () => {
