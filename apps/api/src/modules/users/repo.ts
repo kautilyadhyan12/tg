@@ -670,7 +670,7 @@ export interface UserSyncContext {
  *  the workouts/gamification sync path; displayName/units feed the coach
  *  prompt (P2.5b GAP-1 — only stored fields). No status filter: callers are
  *  behind authenticate (active-only), and reads must not flap mid-request. */
-export async function getSyncContext(sql: Sql, userId: string): Promise<UserSyncContext> {
+export async function getSyncContext(sql: SqlOrTx, userId: string): Promise<UserSyncContext> {
   const rows = await sql<{ timezone: string | null; display_name: string; units: string }[]>`
     SELECT timezone, display_name, units FROM users WHERE id = ${userId}`;
   const r = rows[0];

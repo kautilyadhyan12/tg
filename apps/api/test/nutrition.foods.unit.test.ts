@@ -808,6 +808,12 @@ describe("the food a name means", () => {
     expect(searchCurated("ham", 5).map((f) => f.name)).toEqual(["Ham (sliced)", "Hamburger (fast food)"]);
   });
 
+  it("a word that only ends a compound name finds it where no food holds the word whole: berries", () => {
+    expect(searchCurated("berries", 10).map((f) => f.name).slice(0, 4)).toEqual(["Strawberries", "Blueberries", "Raspberries", "Blackberries"]);
+    // Never beside a food that holds the word whole: "apples" is Apple, not Pineapple.
+    expect(searchCurated("apples", 50).map((f) => f.name)).not.toContain("Pineapple");
+  });
+
   it("a word nobody's list holds, another script, or nothing but signs: no rows, no throw", () => {
     for (const typed of ["zzyzx", "दूध", "牛奶", "   ", "'; DROP TABLE foods;--"]) expect(searchCurated(typed, 10), typed).toEqual([]);
   });

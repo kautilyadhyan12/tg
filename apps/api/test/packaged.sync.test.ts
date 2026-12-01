@@ -5,14 +5,15 @@ import type { AddressInfo } from "node:net";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
+import { Readable } from "node:stream";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import postgres from "postgres";
-import { PackagedFileRefused, readDailyFile, updatePackagedFoods, type PackagedSyncDeps } from "../src/modules/nutrition/packagedSync.js";
+import { PackagedFileRefused, PackagedFileUnavailable, linesOf, readDailyFile, updatePackagedFoods, type PackagedSyncDeps } from "../src/modules/nutrition/packagedSync.js";
 import { packagedRowsFor } from "../src/modules/nutrition/packagedRepo.js";
 import { offProductOfDaily, offRowOf, type WrittenRow } from "../src/modules/nutrition/packagedRows.js";
 import { offRowsOfFile, usdaRowsOfDir } from "../tools/packaged-files.js";
 import { downloadStillCovered, fillPackagedList, PackagedListRefused, recordFullLoad } from "../tools/packaged-table.js";
-import { OFF_LIST_LOCK, PackagedListBusy, applyDailyFile, packagedCodesFor } from "../src/modules/nutrition/packagedRepo.js";
+import { OFF_LIST_LOCK, PackagedListBusy, applyDailyFile, packagedCodesFor, passOverDailyFile } from "../src/modules/nutrition/packagedRepo.js";
 import { createMemoryRedis, type RedisLike } from "../src/redis.js";
 
 const url = process.env["DATABASE_URL"];
@@ -201,7 +202,7 @@ d("filling the lists and the nightly update (real Postgres)", () => {
       expect(server.agents[0]).toBe("AIHomeGym/1.0 (test)");
       expect((await packagedRowsFor(sql, "8718452980437")).off).toMatchObject({ kcal: 113 });
       // Only their estimates now: the row stays, its numbers marked, its allergens the edit's.
-      expect((await packagedRowsFor(sql, "0194346516261")).off).toMatchObject({ name: "Had numbers", kcal: 76, numbersFit: false, allergens: [] });
+      expect((await packagedRowsFor(sql, "0194346516261")).off).toMatchObject({ name: "Organic Immune Support Mango & Kiwi Puree with Banana, Coconut & O · bettergoods", kcal: 76, numbersFit: false, allergens: [] });
       expect(report.demoted).toBeGreaterThanOrEqual(1);
     });
 
@@ -246,8 +247,8 @@ d("filling the lists and the nightly update (real Postgres)", () => {
       const before = await count("off_products");
       const notJson = Array.from({ length: 300 }, () => "<html>maintenance</html>").join(NEWLINE);
       await expect(updatePackagedFoods(deps({ fetch: fakeFetch({ "index.txt": A, [A]: gzipSync(Buffer.from(notJson)) }).fetch }))).rejects.toBeInstanceOf(PackagedFileRefused);
-      await expect(updatePackagedFoods(deps({ fetch: fakeFetch({ "index.txt": A, [A]: Buffer.from("not gzip") }).fetch }))).rejects.toThrow();
-      await expect(updatePackagedFoods(deps({ fetch: fakeFetch({ "index.txt": A, [A]: 503 }).fetch }))).rejects.toBeInstanceOf(PackagedFileRefused);
+      await expect(updatePackagedFoods(deps({ fetch: fakeFetch({ "index.txt": A, [A]: Buffer.from("not gzip") }).fetch }))).rejects.toBeInstanceOf(PackagedFileRefused);
+      await expect(updatePackagedFoods(deps({ fetch: fakeFetch({ "index.txt": A, [A]: 503 }).fetch }))).rejects.toBeInstanceOf(PackagedFileUnavailable);
       await expect(updatePackagedFoods(deps({ fetch: fakeFetch({ "index.txt": 503 }).fetch }))).rejects.toBeInstanceOf(PackagedFileRefused);
       await expect(updatePackagedFoods(deps({ fetch: fakeFetch({ "index.txt": "<html>nothing here</html>" }).fetch }))).rejects.toBeInstanceOf(PackagedFileRefused);
       expect(await count("off_products")).toBe(before);
@@ -452,6 +453,50 @@ d("filling the lists and the nightly update (real Postgres)", () => {
         expect(await updatePackagedFoods(deps({ fetch: next.fetch, now: night(3) }))).toMatchObject({ outcome: "up_to_date", files: 0, passedOver: 0 });
       });
 
+      it("broken packing is the file's own fault, and counts the same way", async () => {
+        await load();
+        const server = fakeFetch({ "index.txt": index, [A]: Buffer.from("not gzip"), [B]: gzipSync(DAILY) });
+        for (const n of [0, 1]) await expect(updatePackagedFoods(deps({ fetch: server.fetch, now: night(n) }))).rejects.toBeInstanceOf(PackagedFileRefused);
+        expect(await updatePackagedFoods(deps({ fetch: server.fetch, now: night(2) }))).toMatchObject({ files: 1, passedOver: 1 });
+      });
+
+      it("their server failing to send a file is never counted: on the fourth night it answers, and its edit is applied", async () => {
+        await load();
+        const code = codeOf(70_002);
+        await sql`INSERT INTO off_products (code, name, kcal, numbers_fit, allergens, traces, listed_as_typed) VALUES (${code}, 'Biscuits', 480, true, '{milk}', '{}', '{}')`;
+        for (const [n, status] of [[0, 503], [1, 502], [2, 429]] as const) {
+          await expect(updatePackagedFoods(deps({ fetch: fakeFetch({ "index.txt": A, [A]: status }).fetch, now: night(n) }))).rejects.toBeInstanceOf(PackagedFileUnavailable);
+        }
+        expect(await sql`SELECT 1 FROM off_daily_files WHERE name = ${A}`).toHaveLength(0);
+        const edit = JSON.stringify({ code, product_name: "Biscuits", allergens_tags: ["en:milk", "en:peanuts"], nutrition: { aggregated_set: { per: "100g", nutrients: { "energy-kcal": { value: 480, unit: "kcal", source: "packaging" } } } } });
+        expect(await updatePackagedFoods(deps({ fetch: fakeFetch({ "index.txt": A, [A]: gzipSync(Buffer.from(edit)) }).fetch, now: night(3) }))).toMatchObject({ files: 1, passedOver: 0 });
+        expect((await packagedRowsFor(sql, code)).off?.allergens).toEqual(["milk", "peanuts"]);
+        expect(reported).toEqual([]);
+      });
+
+      it("two runs on the third night: one record, one email, neither fails", async () => {
+        await load();
+        const server = fakeFetch({ "index.txt": index, [A]: junk, [B]: gzipSync(DAILY) });
+        for (const n of [0, 1]) await expect(updatePackagedFoods(deps({ fetch: server.fetch, now: night(n) }))).rejects.toBeInstanceOf(PackagedFileRefused);
+        const both = await Promise.all([updatePackagedFoods(deps({ fetch: server.fetch, now: night(2) })), updatePackagedFoods(deps({ fetch: server.fetch, now: night(2) }))]);
+        expect(both.reduce((sum, r) => sum + r.passedOver, 0)).toBe(1);
+        expect(both.reduce((sum, r) => sum + r.files, 0)).toBe(1);
+        expect(reported).toHaveLength(1);
+        expect(await sql`SELECT 1 FROM off_daily_files WHERE name = ${A}`).toHaveLength(1);
+      });
+
+      it("a good read of a file another run of the night passed over still applies it", async () => {
+        await load();
+        expect(await passOverDailyFile(sql, { name: A, toSecond: 1793086400 })).toBe(true);
+        const code = codeOf(70_003);
+        const edit = JSON.stringify({ code, product_name: "Wafers", allergens_tags: ["en:soybeans"], nutrition: { aggregated_set: { per: "100g", nutrients: { "energy-kcal": { value: 500, unit: "kcal", source: "packaging" } } } } });
+        const read = await readDailyFile(linesOf(Readable.from([Buffer.from(edit)])));
+        expect(await applyDailyFile(sql, { name: A, toSecond: 1793086400, products: read.products }, read.rows, read.removeCodes, read.demote)).toEqual({ written: 1, removed: 0, demoted: 0 });
+        expect((await packagedRowsFor(sql, code)).off?.allergens).toEqual(["soybeans"]);
+        // Once applied, never again.
+        expect(await applyDailyFile(sql, { name: A, toSecond: 1793086400, products: read.products }, read.rows, read.removeCodes, read.demote)).toBeNull();
+      });
+
       it("a file that answers 404 is counted the same way", async () => {
         await load();
         const server = fakeFetch({ "index.txt": index, [B]: gzipSync(DAILY) });
@@ -461,7 +506,7 @@ d("filling the lists and the nightly update (real Postgres)", () => {
 
       it("Redis not answering: the night fails, and no file is ever passed over on a count it could not read", async () => {
         await load();
-        const down: RedisLike = { ...createMemoryRedis(), incrWithTtl: () => Promise.resolve(null), setNx: () => Promise.resolve(null), get: () => Promise.resolve(null) };
+        const down: RedisLike = { ...createMemoryRedis(), setNx: () => Promise.resolve(null), get: () => Promise.resolve(null) };
         const server = fakeFetch({ "index.txt": index, [A]: junk, [B]: gzipSync(DAILY) });
         for (const n of [0, 1, 2, 3, 4]) await expect(updatePackagedFoods(deps({ fetch: server.fetch, now: night(n), redis: down }))).rejects.toBeInstanceOf(PackagedFileRefused);
         expect(await sql`SELECT 1 FROM off_daily_files`).toHaveLength(0);
@@ -480,7 +525,7 @@ d("filling the lists and the nightly update (real Postgres)", () => {
         } finally {
           await holder.end();
         }
-        expect(await redis.get(`packaged:refused:${A}`)).toBeNull();
+        for (const n of [0, 1, 2]) expect(await redis.get(`packaged:refused:${A}:${night(n)().toISOString().slice(0, 10)}`)).toBeNull();
         expect(await updatePackagedFoods(deps({ fetch: server.fetch, now: night(3) }))).toMatchObject({ files: 1, passedOver: 0 });
       }, 120_000);
     });

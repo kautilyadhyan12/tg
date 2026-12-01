@@ -27,7 +27,7 @@ import type {
 
 /** Reads that run both standalone and inside a tx (postgres.js's Sql and
  *  TransactionSql are siblings, neither assignable to the other). */
-type SqlOrTx = Sql | TransactionSql;
+export type SqlOrTx = Sql | TransactionSql;
 
 export interface DishwareRow {
   id: string;

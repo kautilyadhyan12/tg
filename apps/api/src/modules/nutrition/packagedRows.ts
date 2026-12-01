@@ -36,6 +36,9 @@ export interface WrittenRow extends OffRow {
 export interface NumbersRefused {
   refused: "no_calories" | "out_of_bounds";
   code: string;
+  /** The name as the edit now has it, so a demoted row is never half old and half new. */
+  name: string;
+  searchText: string;
   allergens: string[];
   traces: string[];
   listedAsTyped: string[];
@@ -94,12 +97,18 @@ export function numbersFit(kcal: number, protein: number | null, carbs: number |
   return apart <= FIT_KCAL || apart / Math.max(kcal, worked, 1) <= FIT_SHARE;
 }
 
-/** The kJ figure typed into the kcal box too (the food hunt's E5): over 1,000, which no food holds, or the
- *  same number as the kJ one, which no food is either. Both 0 is a diet drink, and stays. */
-function joulesInKcalBox(kcal: number, joules: number | null): boolean {
-  if (joules === null) return false;
+/** The kJ figure typed into the kcal box (the food hunt's E5). Over 1,000 kcal no food holds, so a kJ figure
+ *  beside it is the one to read. The same number in both boxes is one figure typed twice, and which it is
+ *  the protein, carbs and fat say: it is read as kJ only where they fit kJ / 4.184 and do not fit the kcal
+ *  figure (a smoked trout's "707 kcal, 704.6 kJ" is 168, as its macros are; a sauce's "152.72 and 152.72"
+ *  stays 152.72, as its macros are). With no macros to tell, the kcal figure stays, as it always has. */
+function joulesInKcalBox(kcal: number, joules: number | null, macros: { protein: number | null; carbs: number | null; fat: number | null; alcohol: number | null }): boolean {
+  if (joules === null || joules <= 0) return false;
   if (kcal > 1000) return true;
-  return !(kcal === 0 && joules === 0) && Math.abs(kcal - joules) <= 0.01 * Math.max(kcal, joules);
+  if (Math.abs(kcal - joules) > 0.01 * Math.max(kcal, joules)) return false;
+  const { protein, carbs, fat, alcohol } = macros;
+  if (protein === null || carbs === null || fat === null) return false;
+  return numbersFit(joules / 4.184, protein, carbs, fat, alcohol) && !numbersFit(kcal, protein, carbs, fat, alcohol);
 }
 
 /** One product of either file, or why it is not kept. Blank is never a zero: a stated 0 kcal is
@@ -112,31 +121,30 @@ export function offRowOf(product: OffProduct): RowResult {
   const rawName = clean(first(product.name)) || clean(first(product.genericName));
   if (rawName === "") return { refused: "no_name", code };
   // Read before the numbers: a product whose numbers are refused keeps these.
+  const name = clean(withBrand(rawName, clean(first(product.brands))));
   const allergens = allergenLists(product.allergens);
   const traces = allergenLists(product.traces);
-  const lists = { allergens: allergens.listed, traces: traces.listed, listedAsTyped: [...new Set([...allergens.typed, ...traces.typed])] };
+  const kept = { name, searchText: packagedSearchText(name), allergens: allergens.listed, traces: traces.listed, listedAsTyped: [...new Set([...allergens.typed, ...traces.typed])] };
   const f = product.figures;
-  const stated = figure(f, "energy-kcal_100g");
-  const joules = figure(f, "energy_100g");
-  const kcalRaw = stated !== null && stated !== 0 && !joulesInKcalBox(stated, joules) ? stated : joules !== null ? joules / 4.184 : stated;
-  if (kcalRaw === null) return { refused: "no_calories", code, ...lists };
-  const kcal = round(kcalRaw, 1);
   const protein = figure(f, "proteins_100g");
   const carbs = figure(f, "carbohydrates_100g");
   const fat = figure(f, "fat_100g");
   const fiber = figure(f, "fiber_100g");
+  const alcohol = figure(f, "alcohol_100g");
+  const stated = figure(f, "energy-kcal_100g");
+  const joules = figure(f, "energy_100g");
+  const kcalRaw = stated !== null && stated !== 0 && !joulesInKcalBox(stated, joules, { protein, carbs, fat, alcohol }) ? stated : joules !== null ? joules / 4.184 : stated;
+  if (kcalRaw === null) return { refused: "no_calories", code, ...kept };
+  const kcal = round(kcalRaw, 1);
   // Physical bounds: pure fat is 884 kcal per 100 g, and nothing holds more than 100 g of anything in 100 g.
-  if (kcal < 0 || kcal > 1000 || [protein, carbs, fat, fiber].some((v) => v !== null && (v < 0 || v > 100))) return { refused: "out_of_bounds", code, ...lists };
+  if (kcal < 0 || kcal > 1000 || [protein, carbs, fat, fiber].some((v) => v !== null && (v < 0 || v > 100))) return { refused: "out_of_bounds", code, ...kept };
   // Cleaned again after each cut: a cut can leave half an emoji, which Postgres' JSON refuses.
   const quantity = clean(clean(product.quantity ?? "").slice(0, 40));
   const serving = clean(clean(product.servingSize ?? "").slice(0, 60));
-  const name = clean(withBrand(rawName, clean(first(product.brands))));
   return {
     row: {
       code,
-      name,
       scans: product.scans ?? 0,
-      searchText: packagedSearchText(name),
       kcal,
       proteinG: protein === null ? null : round(protein, 3),
       carbsG: carbs === null ? null : round(carbs, 3),
@@ -144,8 +152,8 @@ export function offRowOf(product: OffProduct): RowResult {
       more: labelMore(f),
       servingSize: serving === "" ? null : serving,
       quantity: quantity === "" ? null : quantity,
-      numbersFit: numbersFit(kcal, protein, carbs, fat, figure(f, "alcohol_100g")),
-      ...lists,
+      numbersFit: numbersFit(kcal, protein, carbs, fat, alcohol),
+      ...kept,
     },
   };
 }

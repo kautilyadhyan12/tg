@@ -43,7 +43,7 @@ migration `0185` has no search words or scan counts until it is imported again.
 It runs at 04:37. A file it refuses (mostly unusable, or not their shape) changes nothing and reaches
 Sentry as a failed job; the next night tries again. A refused file holds back the days after it, so a
 second night of the same refusal means reading it, and this page's import. On the third night it is
-refused (counted in Redis, `packaged:refused:<file>`, kept 30 days; a file that answers 404 counts the
+refused (one Redis key a night, `packaged:refused:<file>:<date>`, kept 30 days; a file that answers 404 counts the
 same) it is passed over so the days after it are applied, and Sentry hears **"packaged update: <file>
 passed over after 3 refusals; run the full import"** (log line `packaged.file_passed_over`). That email
 means that day's edits are missing until the full import above is run: run it, on the JSONL, as **Run
@@ -54,7 +54,11 @@ import forgets the days after two days before it, so the update applies those ag
 **An edit that takes a product's numbers away** (no calories, or a figure past what any food holds)
 keeps the product, marks its numbers "check the pack", and takes the edit's allergens (33f). A product
 that never had usable numbers is still not kept: nothing could price it, and its barcode says it is not
-on our list.
+on our list. A full import does not keep such a product: it loads only products with usable numbers, so
+one the nightly update kept with "check the pack" is not found after the import until an edit gives it
+numbers again. Its barcode then says it is not on our list; it never shows a false allergen.
+Only a 404 or 410, or a file that is refused for what it holds, counts towards passing it over: their
+server failing (5xx, 429, a slow read) fails the night and is never counted.
 
 **Licence.** ODbL 1.0 for Open Food Facts: the notice under the foods stays (section 4.3), and because
 our copy is filtered, a free public file must give the method of making it (section 4.6). That is owed

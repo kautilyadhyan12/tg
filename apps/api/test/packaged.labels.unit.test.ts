@@ -126,13 +126,38 @@ describe("energy typed by a volunteer (E5)", () => {
   });
 });
 
+describe("one figure typed in both boxes: the macros say which it is", () => {
+  const line = (kcal: number | null, kj: number | null, macros: { protein: number; carbs: number; fat: number } | null) =>
+    offRowOf(offProductOfDaily(offDailyLineSchema.parse({ code: "8901063092617", product_name: "Real row", nutrition: { aggregated_set: { per: "100g", nutrients: {
+      ...(kcal === null ? {} : { "energy-kcal": { value: kcal, unit: "kcal", source: "packaging" } }),
+      ...(kj === null ? {} : { "energy-kj": { value: kj, unit: "kJ", source: "packaging" } }),
+      ...(macros === null ? {} : { proteins: { value: macros.protein, unit: "g", source: "packaging" }, carbohydrates: { value: macros.carbs, unit: "g", source: "packaging" }, fat: { value: macros.fat, unit: "g", source: "packaging" } }),
+    } } } })));
+  const kcalOf = (read: ReturnType<typeof line>) => ("row" in read ? read.row.kcal : read.refused);
+
+  it("a smoked trout, '707 kcal' and '704.6 kJ', its macros 168: kJ, 168.4", () => {
+    expect(kcalOf(line(707, 704.6, { protein: 23, carbs: 0.6, fat: 8.2 }))).toBe(168.4);
+  });
+  it("a sauce, '152.72' in both boxes, its macros 153: the kcal figure stays, never a quarter of it", () => {
+    expect(kcalOf(line(152.72, 152.72, { protein: 3, carbs: 20, fat: 7 }))).toBe(152.7);
+  });
+  it("the same figure twice with no macros to tell: the kcal figure, as before", () => {
+    expect(kcalOf(line(400, 400, null))).toBe(400);
+    expect(kcalOf(line(302, 301.8, null))).toBe(302);
+  });
+  it("over 1,000 kcal with a kJ figure of 0, or none: refused, never kept at 0", () => {
+    expect(kcalOf(line(1569, 0, { protein: 7, carbs: 70, fat: 18 }))).toBe("out_of_bounds");
+    expect(kcalOf(line(1569, null, { protein: 7, carbs: 70, fat: 18 }))).toBe("out_of_bounds");
+  });
+});
+
 describe("the worst thing: an edit that takes a product's numbers away never takes its allergens (E1)", () => {
   const line = (over: Record<string, unknown>) => JSON.stringify({ code: "3017620422003", product_name: "Nutella", allergens_tags: ["en:milk", "en:nuts", "en:soybeans"], traces_tags: ["en:gluten"], ...over });
   const withKcal = (value: number) => ({ nutrition: { aggregated_set: { per: "100g", nutrients: { "energy-kcal": { value, unit: "kcal", source: "packaging" }, proteins: { value: 6.3, unit: "g", source: "packaging" }, carbohydrates: { value: 57.5, unit: "g", source: "packaging" }, fat: { value: 30.9, unit: "g", source: "packaging" } } } } });
   const readLines = async (...lines: string[]) => {
     return await readDailyFile(linesOf(Readable.from([Buffer.from(lines.join("\n"))])));
   };
-  const nutella = { code: "3017620422003", allergens: ["milk", "nuts", "soybeans"], traces: ["gluten"], listedAsTyped: [] };
+  const nutella = { code: "3017620422003", name: "Nutella", searchText: "nutella", allergens: ["milk", "nuts", "soybeans"], traces: ["gluten"], listedAsTyped: [] };
 
   it("a refusal for the numbers carries the product's allergens; one for the name or the code does not need them", () => {
     expect(offRowOf(offProductOfDaily(offDailyLineSchema.parse(JSON.parse(line({})))))).toEqual({ refused: "no_calories", ...nutella });
@@ -143,6 +168,10 @@ describe("the worst thing: an edit that takes a product's numbers away never tak
   it("the daily file marks it to check the pack, never removes it; a lost name still removes it", async () => {
     expect(await readLines(line({}))).toMatchObject({ rows: [], removeCodes: [], demote: [nutella] });
     expect(await readLines(line({ product_name: "" }))).toMatchObject({ rows: [], removeCodes: ["3017620422003"], demote: [] });
+  });
+
+  it("an edit that renames the product and takes its numbers: the row takes the new name too", async () => {
+    expect(await readLines(line({ product_name: "Nutella Plus" }))).toMatchObject({ demote: [{ ...nutella, name: "Nutella Plus", searchText: "nutella plus" }] });
   });
 
   it("a later line for the same code in the same file wins, whichever way round", async () => {

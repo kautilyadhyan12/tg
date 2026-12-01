@@ -301,13 +301,13 @@ describe("the daily file, real lines", () => {
 
   it("a product with no numbers now is marked to check the pack, never taken off; a store's own code is ignored", async () => {
     const read = await fromFixture();
-    expect(read.demote).toContainEqual({ code: "9556663189008", allergens: [], traces: [], listedAsTyped: [] });
+    expect(read.demote).toContainEqual({ code: "9556663189008", name: "15000871 Double Swallow salt fine green", searchText: "15000871 double swallow salt fine green", allergens: [], traces: [], listedAsTyped: [] });
     expect(read.removeCodes).not.toContain("9556663189008");
     expect([...read.removeCodes, ...read.demote.map((d) => d.code)]).not.toContain("23579477");
   });
 
   it("refuses a whole file that cannot be what they mean to send, and judges a small one as it is", () => {
-    const file = (products: number, rows: number, bad = 0, removes = 0, demotes = 0) => ({ products, bad, rows: Array.from({ length: rows }, () => withLists({})), removeCodes: Array.from({ length: removes }, () => "1"), demote: Array.from({ length: demotes }, () => ({ code: "2", allergens: [], traces: [], listedAsTyped: [] })) });
+    const file = (products: number, rows: number, bad = 0, removes = 0, demotes = 0) => ({ products, bad, rows: Array.from({ length: rows }, () => withLists({})), removeCodes: Array.from({ length: removes }, () => "1"), demote: Array.from({ length: demotes }, () => ({ code: "2", name: "x", searchText: "x", allergens: [], traces: [], listedAsTyped: [] })) });
     expect(() => { judgeDailyFile(file(6010, 4500)); }).not.toThrow();
     expect(() => { judgeDailyFile(file(6010, 100)); }).toThrow(PackagedFileRefused);
     expect(() => { judgeDailyFile(file(6010, 4500, 100)); }).toThrow(PackagedFileRefused);

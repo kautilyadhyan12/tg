@@ -1101,6 +1101,16 @@ function searchScore(food: CuratedFood, q: string, typed: readonly Word[], alias
   return anywhere ? 60 : 0;
 }
 
+/** The end of a word of the name, as "berries" ends "Strawberries" and "nut" "Peanuts": three letters or
+ *  more typed, three or more before them. Asked only where no food of ours holds the words whole, so a
+ *  compound food is still found and "apples" never lists Pineapple beside Apple. */
+const MOST_ENDING_SCORE = 20;
+const endsAWord = (typed: Word, word: Word): boolean => typed.stem.length >= 3 && word.stem.length - typed.stem.length >= 3 && word.stem.endsWith(typed.stem);
+const endingScore = (food: CuratedFood, typed: readonly Word[]): number => {
+  const name = NAME_WORDS.get(food.canonical) ?? [];
+  return typed.length > 0 && typed.every((word) => name.some((own) => isWhole(word, own) || endsAWord(word, own))) ? MOST_ENDING_SCORE : 0;
+};
+
 /** Foods for the search box, best match first; the box shows several and the
  *  person picks, so a word still being typed counts here. */
 export function searchCurated(query: string, limit: number): CuratedFood[] {
@@ -1111,7 +1121,9 @@ export function searchCurated(query: string, limit: number): CuratedFood[] {
   const typed = wordsOf(q);
   // A nickname is looked up as it was typed, "pb&j" as "pb_j", and then with the "&" as "and" (D2).
   const aliasTarget = aliasTargetFor(slug(asTyped)) ?? aliasTargetFor(slug(q));
-  return CURATED_FOODS.map((food) => ({ food, score: searchScore(food, q, typed, aliasTarget) }))
+  const scored = CURATED_FOODS.map((food) => ({ food, score: searchScore(food, q, typed, aliasTarget) }));
+  const found = scored.some((v) => v.score > 0) ? scored : CURATED_FOODS.map((food) => ({ food, score: endingScore(food, typed) }));
+  return found
     .filter((v) => v.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)

@@ -138,14 +138,18 @@ export class PackagedListBusy extends Error {}
 /** A product an edit left with numbers that cannot be kept: what the edit now lists of its allergens. */
 export interface Demotion {
   code: string;
+  name: string;
+  searchText: string;
   allergens: string[];
   traces: string[];
   listedAsTyped: string[];
 }
 
-/** The one statement that claims a file's name, or null where another run already did. A full import
- *  that already covers the file means nothing is written either. */
-async function claimDailyFile(tx: TransactionSql, file: { name: string; toSecond: number; products: number }): Promise<boolean> {
+/** The one statement that claims a file's name, or false where another run already did. A full import
+ *  that already covers the file means nothing is written either. A real read of the file (`apply`) takes
+ *  the name from a pass-over a second run of the same night recorded, so a good read is never dropped for
+ *  a refusal of the same file (a pass-over records 0 products; a file applied once never is again). */
+async function claimDailyFile(tx: TransactionSql, file: { name: string; toSecond: number; products: number }, apply: boolean): Promise<boolean> {
   // A full import running: tonight's file waits for the next night, which applies it after the import.
   await tx`SET LOCAL lock_timeout = '30s'`;
   const [free] = await tx<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock_shared(${OFF_LIST_LOCK}) AS ok`;
@@ -153,17 +157,24 @@ async function claimDailyFile(tx: TransactionSql, file: { name: string; toSecond
   // A file whose read began before an import finished, and which that import already covers.
   const [mark] = await tx<{ to_second: string | null }[]>`SELECT max(to_second) AS to_second FROM off_daily_files WHERE name LIKE 'full\_%'`;
   if (mark?.to_second != null && file.toSecond <= Number(mark.to_second)) return false;
-  const claimed = await tx`
-    INSERT INTO off_daily_files (name, to_second, products, written, removed)
-    VALUES (${file.name}, ${file.toSecond}, ${file.products}, 0, 0)
-    ON CONFLICT (name) DO NOTHING RETURNING name`;
+  const claimed = apply
+    ? await tx`
+      INSERT INTO off_daily_files AS f (name, to_second, products, written, removed)
+      VALUES (${file.name}, ${file.toSecond}, ${file.products}, 0, 0)
+      ON CONFLICT (name) DO UPDATE SET products = EXCLUDED.products
+        WHERE f.products = 0 AND f.written = 0 AND f.removed = 0 AND EXCLUDED.products > 0
+      RETURNING name`
+    : await tx`
+      INSERT INTO off_daily_files (name, to_second, products, written, removed)
+      VALUES (${file.name}, ${file.toSecond}, 0, 0, 0)
+      ON CONFLICT (name) DO NOTHING RETURNING name`;
   return claimed.length > 0;
 }
 
 /** A file refused on enough nights, recorded as applied with nothing written, so the nights after it are
  *  applied. True where this run recorded it. */
 export async function passOverDailyFile(sql: Sql, file: { name: string; toSecond: number }): Promise<boolean> {
-  return await sql.begin(async (tx: TransactionSql) => await claimDailyFile(tx, { ...file, products: 0 }));
+  return await sql.begin(async (tx: TransactionSql) => await claimDailyFile(tx, { ...file, products: 0 }, false));
 }
 
 /** One daily file, in one transaction, or nothing: the rows it changed written, the codes that lost their
@@ -179,7 +190,7 @@ export async function applyDailyFile(
   demote: readonly Demotion[] = [],
 ): Promise<{ written: number; removed: number; demoted: number } | null> {
   return await sql.begin(async (tx: TransactionSql) => {
-    if (!(await claimDailyFile(tx, file))) return null;
+    if (!(await claimDailyFile(tx, file, true))) return null;
     const written = rows.length === 0 ? [] : await tx`
       INSERT INTO off_products AS p (${sql(WRITTEN_COLUMNS)})
         SELECT ${sql(WRITTEN_COLUMNS)} FROM jsonb_populate_recordset(NULL::off_products, ${JSON.stringify(rows.map(recordOf))}::text::jsonb) ORDER BY code
@@ -194,8 +205,8 @@ export async function applyDailyFile(
     const removed = removeCodes.length === 0 ? [] : await tx`DELETE FROM off_products WHERE code = ANY(${tx.array([...removeCodes])}) RETURNING code`;
     // No row, nothing done: a product that never had usable numbers is not kept (nothing can price it).
     const demoted = demote.length === 0 ? [] : await tx`
-      UPDATE off_products AS p SET numbers_fit = false, allergens = d.allergens, traces = d.traces, listed_as_typed = d.listed_as_typed
-      FROM jsonb_populate_recordset(NULL::off_products, ${JSON.stringify(demote.map((d) => ({ code: d.code, allergens: d.allergens, traces: d.traces, listed_as_typed: d.listedAsTyped })))}::text::jsonb) AS d
+      UPDATE off_products AS p SET numbers_fit = false, name = d.name, search_text = d.search_text, allergens = d.allergens, traces = d.traces, listed_as_typed = d.listed_as_typed
+      FROM jsonb_populate_recordset(NULL::off_products, ${JSON.stringify(demote.map((d) => ({ code: d.code, name: d.name, search_text: d.searchText, allergens: d.allergens, traces: d.traces, listed_as_typed: d.listedAsTyped })))}::text::jsonb) AS d
       WHERE p.code = d.code
       RETURNING p.code`;
     await tx`UPDATE off_daily_files SET written = ${written.length}, removed = ${removed.length} WHERE name = ${file.name}`;

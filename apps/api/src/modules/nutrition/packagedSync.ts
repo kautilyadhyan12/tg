@@ -44,10 +44,14 @@ const MOST_READ_MS = 10 * 60 * 1000;
 /** A file refused on this many nights is passed over, so the nights after it are applied (the food hunt's
  *  E6): their list keeps a file two weeks, and one bad file would otherwise stop every later one. */
 const NIGHTS_BEFORE_PASSING_OVER = 3;
-const REFUSALS_KEPT_SECONDS = 30 * 24 * 3600;
-const NIGHT_KEPT_SECONDS = 2 * 24 * 3600;
+/** The nights a refusal is remembered: each night's mark lives this long. */
+const REFUSAL_NIGHTS_KEPT = 30;
+const DAY_SECONDS = 24 * 3600;
 
 export class PackagedFileRefused extends Error {}
+/** A file their server could not send tonight (an error, a refusal to answer, a slow connection): nothing
+ *  about the file itself, so it never counts towards passing the file over. The night fails, as before. */
+export class PackagedFileUnavailable extends Error {}
 
 /** Lines split on the newline byte alone. Node's `readline` also splits on U+2028, which real rows of
  *  this list hold, and would cut a product in two. */
@@ -105,7 +109,7 @@ export async function readDailyFile(lines: AsyncIterable<Buffer>, mostLines = DA
     // Empty lines count too: a small file can unpack to nothing but them.
     seen++;
     if (seen > mostLines) throw new PackagedFileRefused(`more than ${String(mostLines)} lines in one file`);
-    if (seen % 4096 === 0 && Date.now() - started > MOST_READ_MS) throw new PackagedFileRefused("one file took too long to read");
+    if (seen % 4096 === 0 && Date.now() - started > MOST_READ_MS) throw new PackagedFileUnavailable("one file took too long to read");
     if (line.length === 0) continue;
     products++;
     const result = rowOfJsonLine(line);
@@ -118,7 +122,7 @@ export async function readDailyFile(lines: AsyncIterable<Buffer>, mostLines = DA
       removeCodes.delete(result.row.code);
       demote.delete(result.row.code);
     } else if (result.refused === "no_calories" || result.refused === "out_of_bounds") {
-      demote.set(result.code, { code: result.code, allergens: result.allergens, traces: result.traces, listedAsTyped: result.listedAsTyped });
+      demote.set(result.code, { code: result.code, name: result.name, searchText: result.searchText, allergens: result.allergens, traces: result.traces, listedAsTyped: result.listedAsTyped });
       rows.delete(result.code);
       removeCodes.delete(result.code);
     } else if (result.code !== null) {
@@ -147,8 +151,8 @@ export interface PackagedSyncDeps {
   userAgent: string;
   now: () => Date;
   log: { info: (data: object, message: string) => void; warn: (data: object, message: string) => void; error: (data: object, message: string) => void };
-  /** Counts the nights a file was refused. */
-  redis: Pick<RedisLike, "incrWithTtl" | "setNx" | "get">;
+  /** Marks the nights a file was refused. */
+  redis: Pick<RedisLike, "setNx" | "get">;
   /** Sentry: a file passed over means a day's edits are missing until the full import is run. */
   reportError: (err: Error) => void;
   limits?: Partial<DailyLimits>;
@@ -255,7 +259,9 @@ export async function updatePackagedFoods(deps: PackagedSyncDeps): Promise<Packa
     let read: DailyFile;
     try {
       const answer = await deps.fetch(`${OFF_DAILY_BASE}${file.name}`, asked());
-      if (!answer.ok) throw new PackagedFileRefused(`${file.name} answered ${String(answer.status)}`);
+      // Gone (404, 410) is the file's own answer, and counts; any other failure is their server's tonight.
+      if (answer.status === 404 || answer.status === 410) throw new PackagedFileRefused(`${file.name} answered ${String(answer.status)}`);
+      if (!answer.ok) throw new PackagedFileUnavailable(`${file.name} answered ${String(answer.status)}`);
       read = await readDownload(answer, limits);
       judgeDailyFile(read);
     } catch (err) {
@@ -280,14 +286,14 @@ export async function updatePackagedFoods(deps: PackagedSyncDeps): Promise<Packa
   return report;
 }
 
-/** Counts tonight's refusal of a file, once a night however many runs refuse it, and says whether it has
- *  now been refused on enough nights to pass it over. Redis not answering is never enough: the night
- *  fails as before, and no file is passed over on a count that could not be read. */
+/** Marks tonight as a night the file was refused, and says whether it has now been refused on enough
+ *  nights of the last 30 to pass it over. Each night is one key, set once however many runs refuse it, and
+ *  every run counts the keys after setting its own, so two runs of one night read one count. Redis not
+ *  answering is never enough: a night it cannot mark or read is not counted, the night fails as before,
+ *  and no file is passed over on a count that could not be read. */
 async function refusedOnEnoughNights(deps: PackagedSyncDeps, name: string): Promise<boolean> {
-  const night = deps.now().toISOString().slice(0, 10);
-  const nights = `packaged:refused:${name}`;
-  const first = await deps.redis.setNx(`${nights}:${night}`, NIGHT_KEPT_SECONDS, "1");
-  if (first === null) return false;
-  const count = first ? await deps.redis.incrWithTtl(nights, REFUSALS_KEPT_SECONDS) : Number(await deps.redis.get(nights));
-  return count !== null && Number.isFinite(count) && count >= NIGHTS_BEFORE_PASSING_OVER;
+  const nightKey = (back: number) => `packaged:refused:${name}:${new Date(deps.now().getTime() - back * DAY_SECONDS * 1000).toISOString().slice(0, 10)}`;
+  if ((await deps.redis.setNx(nightKey(0), REFUSAL_NIGHTS_KEPT * DAY_SECONDS, "1")) === null) return false;
+  const marks = await Promise.all(Array.from({ length: REFUSAL_NIGHTS_KEPT }, async (_, back) => await deps.redis.get(nightKey(back))));
+  return marks.filter((mark) => mark !== null).length >= NIGHTS_BEFORE_PASSING_OVER;
 }
