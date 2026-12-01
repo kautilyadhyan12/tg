@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { TryPress, TrySet } from "../../camera/trySet";
 import { shownReps } from "../../camera/trySet";
 import { holdWords, weightParts, type Units } from "../../library/records";
+import { clockDigits } from "../../library/workoutSetup";
 import { Button } from "../../look/Button";
 import { colours, shadows, sizes } from "../../look/colours";
 import { Icon, type IconName } from "../../look/Icon";
@@ -16,11 +17,22 @@ import { FIRST_LINE } from "./CameraFirst";
 // from the bottom while the camera goes on counting above it. Once the camera has stopped, it stays open: the set goes on
 // by hand. Follow along's box (53b-ii) is built of the same pieces.
 
+/** Sets and Rest while a set is being done (Kd, 2026-12-01), in a workout's box: how many sets the exercise has now, the rest
+ *  after this set, whether each − and + can do anything, and the press. */
+export interface BoxPlan {
+  sets: number;
+  restSeconds: number;
+  can: (kind: "sets" | "restAfter", by: 1 | -1) => boolean;
+  press: (kind: "sets" | "restAfter", by: 1 | -1) => void;
+}
+
 export interface CameraBoxProps {
   set: TrySet;
   units: Units;
   sound: { on: boolean; flip: () => void };
   press: (p: TryPress) => void;
+  /** A workout's set: its Sets and Rest rows. None in Try the camera (one set, no rest). */
+  plan?: BoxPlan | undefined;
   /** The camera is off for the rest of the set: the box stays open, with no Count this set myself. */
   byHand: boolean;
   onClose: () => void;
@@ -31,8 +43,11 @@ export interface CameraBoxProps {
 
 /** "7 reps", "1 rep", "20 s". */
 export const repsWords = (n: number): string => `${String(n)} ${n === 1 ? "rep" : "reps"}`;
+/** The Sets and Rest rows as a screen reader reads them: "3 sets", "Rest 01:00". */
+export const setsWords = (n: number): string => `${String(n)} ${n === 1 ? "set" : "sets"}`;
+export const restRowWords = (seconds: number): string => `Rest ${clockDigits(seconds)}`;
 
-export function CameraBox({ set, units, sound, press, byHand, onClose, onByHand, onEnd, onSkip }: CameraBoxProps) {
+export function CameraBox({ set, units, sound, press, plan, byHand, onClose, onByHand, onEnd, onSkip }: CameraBoxProps) {
   const timed = set.measuredIn === "time";
   const reps = shownReps(set);
   const main = timed ? `Set done · ${holdWords(set.heldMs / 1000)}` : `Set done · ${repsWords(reps)}`;
@@ -61,6 +76,7 @@ export function CameraBox({ set, units, sound, press, byHand, onClose, onByHand,
           </Txt>
         </Row>
         <WeightRow grams={set.weightGrams} units={units} onPress={(by) => { press({ kind: "weight", by, units }); }} />
+        {plan === undefined ? null : <PlanRows plan={plan} />}
       </BoxRows>
       <Button label={main} onPress={() => { press({ kind: "done" }); }} raised wide />
       <BoxPills>
@@ -125,9 +141,47 @@ export function BoxSheet({ testID, closeID, onClose, children }: { testID: strin
   );
 }
 
-/** The box's lit rows, on the wall timer's own dark face. */
+/** The box's lit rows, on the wall timer's own dark face. Never taller than 45% of the phone: on a small phone at its largest
+ *  text they scroll, and Set done, the round buttons and the words that act stay in view under them. */
 export function BoxRows({ children }: { children: ReactNode }) {
-  return <View style={styles.rows}>{children}</View>;
+  const screen = useWindowDimensions();
+  return (
+    <ScrollView style={[styles.rowsScroll, { maxHeight: screen.height * 0.45 }]} bounces={false}>
+      <View style={styles.rows}>{children}</View>
+    </ScrollView>
+  );
+}
+
+/** Sets and Rest, as the set-up names them: one set fewer or one more, and the rest after this set 15 seconds less or more. */
+export function PlanRows({ plan }: { plan: BoxPlan }) {
+  return (
+    <>
+      <Row
+        label="SETS"
+        less="One set fewer"
+        more="One more set"
+        onPress={(by) => { plan.press("sets", by); }}
+        canLess={plan.can("sets", -1)}
+        canMore={plan.can("sets", 1)}
+        line
+        say={setsWords(plan.sets)}
+      >
+        <Led text={String(plan.sets)} colour="ledAmber" height={30} />
+      </Row>
+      <Row
+        label="REST"
+        less="15 seconds less rest"
+        more="15 seconds more rest"
+        onPress={(by) => { plan.press("restAfter", by); }}
+        canLess={plan.can("restAfter", -1)}
+        canMore={plan.can("restAfter", 1)}
+        line
+        say={restRowWords(plan.restSeconds)}
+      >
+        <Led text={clockDigits(plan.restSeconds)} colour="ledGreen" height={30} />
+      </Row>
+    </>
+  );
 }
 
 /** The box's row of round buttons: Pause, Sound, End. */
@@ -161,22 +215,26 @@ export function WeightRow({ grams, units, onPress }: { grams: number | null; uni
   );
 }
 
-export function Row({ label, less, more, onPress, line = false, children }: { label: string; less?: string; more?: string; onPress?: (by: 1 | -1) => void; line?: boolean; children: ReactNode }) {
+/** One lit row: its name, −, what it shows, +. A − or + that can do nothing now (`canLess`, `canMore` false) is faint. `say`:
+ *  what the lit number reads as to a screen reader. */
+export function Row({ label, less, more, onPress, canLess = true, canMore = true, line = false, say, children }: { label: string; less?: string; more?: string; onPress?: (by: 1 | -1) => void; canLess?: boolean; canMore?: boolean; line?: boolean; say?: string; children: ReactNode }) {
   return (
     <View style={[styles.row, line ? styles.rowLine : null]}>
       <Txt kind="tiny" colour="timerWords" style={styles.label}>
         {label}
       </Txt>
-      {onPress === undefined ? <View style={styles.roundSpace} /> : <Round mark="minus" say={less ?? ""} onPress={() => { onPress(-1); }} />}
-      <View style={styles.value}>{children}</View>
-      {onPress === undefined ? <View style={styles.roundSpace} /> : <Round mark="plus" say={more ?? ""} onPress={() => { onPress(1); }} />}
+      {onPress === undefined ? <View style={styles.roundSpace} /> : <Round mark="minus" say={less ?? ""} disabled={!canLess} onPress={() => { onPress(-1); }} />}
+      <View style={styles.value} {...(say === undefined ? {} : { accessible: true, accessibilityLabel: say })}>
+        {children}
+      </View>
+      {onPress === undefined ? <View style={styles.roundSpace} /> : <Round mark="plus" say={more ?? ""} disabled={!canMore} onPress={() => { onPress(1); }} />}
     </View>
   );
 }
 
-function Round({ mark, say, onPress }: { mark: IconName; say: string; onPress: () => void }) {
+function Round({ mark, say, disabled, onPress }: { mark: IconName; say: string; disabled: boolean; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={say} onPress={onPress} style={styles.round} hitSlop={4}>
+    <Pressable accessibilityRole="button" accessibilityLabel={say} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.round, disabled ? styles.faint : null]} hitSlop={4}>
       <Icon name={mark} size={22} colour="text" />
     </Pressable>
   );
@@ -217,6 +275,9 @@ const styles = StyleSheet.create({
   value: { flex: 1, flexDirection: "row", alignItems: "flex-end", justifyContent: "center", gap: 6, minHeight: 48 },
   round: { width: 48, height: 48, borderRadius: sizes.round, borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.raised, alignItems: "center", justifyContent: "center" },
   roundSpace: { width: 48 },
+  // As the workout's own screen draws a button that can do nothing now.
+  faint: { opacity: 0.35 },
+  rowsScroll: { flexGrow: 0 },
   pill: { flex: 1, minHeight: sizes.button, borderRadius: sizes.round, borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.raised, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 10 },
   privacy: { textAlign: "center" },
   open: { alignSelf: "center", minHeight: sizes.button, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 18, paddingVertical: 8, borderRadius: sizes.round, borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.raised },

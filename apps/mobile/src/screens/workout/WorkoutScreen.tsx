@@ -13,9 +13,11 @@ import { Sheet } from "../../look/Sheet";
 import { fonts, Txt } from "../../look/Txt";
 import { exercisePicture } from "../../library/pictures";
 import { weightParts, type Units } from "../../library/records";
-import { asking as askingWay, following, leftOf, setOf, setsInAll, tracking, type Press } from "../../library/workoutRun";
+import { asking as askingWay, canPlan, following, leftOf, setOf, setsInAll, tracking, type Press } from "../../library/workoutRun";
+import { clockDigits } from "../../library/workoutSetup";
 import type { Finished } from "../../library/workoutRunStore";
 import { PoseCameraView } from "../../camera/poseCameraNative";
+import { restRowWords, setsWords } from "../camera/CameraBox";
 import { STOPPED_WORDS } from "../camera/CameraSet";
 import { lastCameraSet, lastSetNumber } from "./cameraWords";
 import { CameraAsk, CameraRest, StartCameraLink, WorkoutCameraSet, type CameraKeep } from "./WorkoutCamera";
@@ -127,7 +129,7 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
   const askEnd = useCallback(() => {
     setAsking(true);
   }, []);
-  const { exercise, target, weightGrams } = setOf(run);
+  const { exercise, target, weightGrams, restSeconds } = setOf(run);
   const timed = exercise.measuredIn === "time";
   const inSet = run.phase === "set";
   const share = ringShare(run);
@@ -375,6 +377,21 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
                 <Plate grams={weightGrams} units={units} />
               </Row>
             ) : null}
+            {/* Sets and Rest while a set is being done (Kd, 2026-12-01), as the camera's box and Follow along's show them. */}
+            {inSet ? (
+              <>
+                <Row label="Sets" less="One set fewer" more="One more set" onPress={(by) => { press({ kind: "sets", by }); }} disabled={run.paused} canLess={canPlan(run, "sets", -1)} canMore={canPlan(run, "sets", 1)}>
+                  <View accessible accessibilityLabel={setsWords(exercise.sets.length)}>
+                    <Led text={String(exercise.sets.length)} colour={LED_AMBER} height={30} />
+                  </View>
+                </Row>
+                <Row label="Rest" less="15 seconds less rest" more="15 seconds more rest" onPress={(by) => { press({ kind: "restAfter", by }); }} disabled={run.paused} canLess={canPlan(run, "restAfter", -1)} canMore={canPlan(run, "restAfter", 1)}>
+                  <View accessible accessibilityLabel={restRowWords(restSeconds ?? 0)}>
+                    <Led text={clockDigits(restSeconds ?? 0)} colour={LED_GREEN} height={30} />
+                  </View>
+                </Row>
+              </>
+            ) : null}
             {run.paused ? (
               <View style={styles.pausedCover} accessible accessibilityLabel="Paused">
                 <Led text="PAUSED" colour={LED_AMBER} height={34} />
@@ -459,16 +476,16 @@ function Round({ mark, say, disabled, onPress }: { mark: string; say: string; di
   );
 }
 
-/** One row of the wall timer: its name, −, what it shows, +. */
-function Row({ label, less, more, onPress, disabled, children }: { label: string; less: string; more: string; onPress: (by: -1 | 1) => void; disabled: boolean; children: ReactNode }) {
+/** One row of the wall timer: its name, −, what it shows, +. A − or + that can do nothing now is faint too. */
+function Row({ label, less, more, onPress, disabled, canLess = true, canMore = true, children }: { label: string; less: string; more: string; onPress: (by: -1 | 1) => void; disabled: boolean; canLess?: boolean; canMore?: boolean; children: ReactNode }) {
   return (
     <View style={styles.row}>
       <View style={styles.rowName}>
         <Label>{label}</Label>
       </View>
-      <Round mark="−" say={less} disabled={disabled} onPress={() => { onPress(-1); }} />
+      <Round mark="−" say={less} disabled={disabled || !canLess} onPress={() => { onPress(-1); }} />
       <View style={styles.rowValue}>{children}</View>
-      <Round mark="+" say={more} disabled={disabled} onPress={() => { onPress(1); }} />
+      <Round mark="+" say={more} disabled={disabled || !canMore} onPress={() => { onPress(1); }} />
     </View>
   );
 }

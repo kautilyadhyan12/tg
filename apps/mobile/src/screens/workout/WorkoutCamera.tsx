@@ -11,7 +11,7 @@ import type { TryPress, TrySet } from "../../camera/trySet";
 import { clipFor, clipOf } from "../../camera/voice";
 import { cameraEndOf, firstCameraSet } from "../../camera/workoutCamera";
 import { holdWords, type Units } from "../../library/records";
-import { cameraReached, cameraSetOf, following, leftOf, nextOf, setOf, type Press } from "../../library/workoutRun";
+import { cameraReached, cameraSetOf, canPlan, following, leftOf, nextOf, setOf, type Press } from "../../library/workoutRun";
 import { Button } from "../../look/Button";
 import { CAMERA_OFF } from "../../look/cameraWords";
 import { colours, shadows, sizes } from "../../look/colours";
@@ -20,7 +20,7 @@ import { followDigits } from "../../look/sizing";
 import { fonts, Txt } from "../../look/Txt";
 import { soundNative } from "../../sound/soundNative";
 import { Led } from "../library/Records";
-import { BoxFoot, BoxPills, BoxRows, BoxSheet, CameraBox, Pill, Row } from "../camera/CameraBox";
+import { BoxFoot, BoxPills, BoxRows, BoxSheet, CameraBox, Pill, Row, type BoxPlan } from "../camera/CameraBox";
 import { CameraSet, REPS_BOX_WORDS, TIME_BOX_WORDS } from "../camera/CameraSet";
 import { CAMERA_OFF_WORDS, FollowAlong, FollowBox, FollowDone } from "../camera/FollowAlong";
 import { useReference } from "../camera/Reference";
@@ -159,9 +159,23 @@ interface HostProps {
 }
 
 /** What the camera's screens change with: the set, never the workout's clocks, which move four times a second and would draw
- *  the camera screen again each time for nothing (53a: drawing it for every picture took the phone's chip from the model). */
+ *  the camera screen again each time for nothing (53a: drawing it for every picture took the phone's chip from the model).
+ *  The exercise's number of sets too: its title and its box's Sets row show it. */
 export function cameraKey(r: WorkoutRun): string {
-  return JSON.stringify([r.workoutId, r.ex, r.set, r.phase, r.phaseAt, r.count, r.paused, r.way, r.follow, r.own, r.cam, r.exercises[r.ex]?.sets[r.set]]);
+  return JSON.stringify([r.workoutId, r.ex, r.set, r.phase, r.phaseAt, r.count, r.paused, r.way, r.follow, r.own, r.cam, r.exercises[r.ex]?.sets[r.set], r.exercises[r.ex]?.sets.length]);
+}
+
+/** Sets and Rest in a set's box (Kd, 2026-12-01): what the rows show, whether each − and + can do anything, and the press. */
+function planOf(run: WorkoutRun, press: (p: Press) => void): BoxPlan {
+  const { exercise, restSeconds } = setOf(run);
+  return {
+    sets: exercise.sets.length,
+    restSeconds: restSeconds ?? 0,
+    can: (kind, by) => canPlan(run, kind, by),
+    press: (kind, by) => {
+      press({ kind, by });
+    },
+  };
 }
 
 /** The set being counted by the camera, or followed with its clip (boards 2 and 3, and Follow along's). */
@@ -174,7 +188,7 @@ export const WorkoutCameraSet = memo(
     // One screen for one set: the next set, begun with no rest, gets its own, with its box shut and nothing of the set before
     // still on its way. Reset set keeps the screen, and its box open, and changes the set's name (`of`).
     const place = [props.run.workoutId, props.run.ex, props.run.set, props.run.done.length].join("/");
-    return following(props.run) ? <FollowHost {...props} camera={camera} /> : <TrackHost key={place} {...props} of={of} camera={camera} />;
+    return following(props.run) ? <FollowHost key={place} {...props} camera={camera} /> : <TrackHost key={place} {...props} of={of} camera={camera} />;
   },
   (a, b) => cameraKey(a.run) === cameraKey(b.run) && a.sound === b.sound && a.units === b.units && a.press === b.press && a.keep === b.keep && a.onEnd === b.onEnd,
 );
@@ -211,8 +225,9 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
   const { exercise, target } = setOf(run);
   const timed = exercise.measuredIn === "time";
   // This camera set's own engine, kept by the set's name (`cameraSetOf`): Reset set, and the next set, each get a new one.
-  // The exercise's how-to is said on the first set of it the camera counts in this workout, whatever its number.
-  const live = keep.live(`${run.workoutId}/${of}`, () => new LiveSet(camera.counts, camera.camera, run.set + 1, firstCameraSet(run, exercise.exercise)));
+  // The exercise's how-to is said on the first set of it the camera counts in this workout, whatever its number, and only
+  // where the set holds no rep yet: never in the middle of a set the app was closed in.
+  const live = keep.live(`${run.workoutId}/${of}`, () => new LiveSet(camera.counts, camera.camera, run.set + 1, firstCameraSet(run, exercise.exercise) && run.count === 0));
   const [box, setBox] = useState(false);
   const soundNow = useRef(sound.on);
   soundNow.current = sound.on;
@@ -311,6 +326,9 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
         press({ kind: "follow" });
       }}
       onEnd={onEnd}
+      onResume={() => {
+        press({ kind: "resume" });
+      }}
     >
       {box ? (
         <CameraBox
@@ -318,6 +336,7 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
           units={units}
           sound={sound}
           press={boxPress}
+          plan={planOf(run, press)}
           byHand={false}
           onClose={() => {
             setBox(false);
@@ -432,6 +451,7 @@ function FollowHost({ run, units, sound, press, keep, onEnd, camera }: HostProps
           onWeight={(by) => {
             press({ kind: "weight", by, units });
           }}
+          plan={planOf(run, press)}
           onClose={() => {
             setBox(false);
           }}

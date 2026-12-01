@@ -10,7 +10,7 @@ import { followDigits } from "../../look/sizing";
 import { Txt, fonts } from "../../look/Txt";
 import { Led } from "../library/Records";
 import { countdown } from "../workout/words";
-import { BoxFoot, BoxLinks, BoxPills, BoxRows, BoxSheet, Pill, Row, WeightRow, repsWords } from "./CameraBox";
+import { BoxFoot, BoxLinks, BoxPills, BoxRows, BoxSheet, PlanRows, Pill, Row, WeightRow, repsWords, type BoxPlan } from "./CameraBox";
 
 // Follow along (ROADMAP Stage 5 53b-ii; Kd's drawing of 2026-11-27, boards 3 to 6; RULINGS 2026-08-17): the exercise's clip
 // fills the phone and a timer runs the set, for a room where the camera may not be able to follow the person. The camera is
@@ -107,6 +107,8 @@ export interface FollowBoxProps {
   sound: { on: boolean; flip: () => void };
   press: (p: FollowPress) => void;
   onWeight: (by: 1 | -1) => void;
+  /** A workout's set: its Sets and Rest rows, as the camera's box shows them. None in Try the camera. */
+  plan?: BoxPlan | undefined;
   onClose: () => void;
   onByHand: () => void;
   onEnd: () => void;
@@ -115,7 +117,7 @@ export interface FollowBoxProps {
 
 /** A tap while following (board 5): the timer's length and the weight, Set done with the time followed, Pause, Sound, End,
  *  and the camera box's three words that act. Its clip and timer go on above it. */
-export function FollowBox({ follow, weightGrams, units, sound, press, onWeight, onClose, onByHand, onEnd, onSkip }: FollowBoxProps) {
+export function FollowBox({ follow, weightGrams, units, sound, press, onWeight, plan, onClose, onByHand, onEnd, onSkip }: FollowBoxProps) {
   return (
     <BoxSheet testID="follow-box" closeID="follow-box-close" onClose={onClose}>
       <BoxRows>
@@ -126,6 +128,7 @@ export function FollowBox({ follow, weightGrams, units, sound, press, onWeight, 
           </Txt>
         </Row>
         <WeightRow grams={weightGrams} units={units} onPress={onWeight} />
+        {plan === undefined ? null : <PlanRows plan={plan} />}
       </BoxRows>
       <Button label={`Set done · ${holdWords(followedMs(follow) / 1000)}`} onPress={() => { press({ kind: "done" }); }} raised wide />
       <BoxPills>
