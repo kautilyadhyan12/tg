@@ -236,6 +236,9 @@ d("DPDP Day-14 purge (real Postgres)", () => {
     await sql`INSERT INTO saved_workout_sets (saved_workout_id, exercise_place, set_place, exercise_id, measured_in, target)
               VALUES (${savedWorkoutId}, 0, 0, ${exerciseId}, 'reps', 12)`;
     await sql`INSERT INTO saved_workout_removed_ids (id, user_id) VALUES (gen_random_uuid(), ${userId})`;
+    // An exercise's own numbers (63g).
+    await sql`INSERT INTO own_exercise_sets (user_id, exercise_id, measured_in, sets, edited_at)
+              VALUES (${userId}, ${exerciseId}, 'reps', ${sql.json([{ target: 8, weightGrams: 20000, restSeconds: 90 }])}, now())`;
     await sql`INSERT INTO body_measurements (user_id, measured_at, weight_kg)
               VALUES (${userId}, now(), 72.50)`;
     const meal = await sql<{ id: string }[]>`

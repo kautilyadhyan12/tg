@@ -79,6 +79,9 @@ export const DIRECT_DELETE_TABLES = [
   // 61c), on meal_removed_ids' footing: their own, deleted and exported. Their sets go by cascade, below.
   "saved_workouts",
   "saved_workout_removed_ids",
+  // The sets, reps or time, weight and rest the person set for each exercise on its page (migration 0253,
+  // ROADMAP Stage 5 63g): their own, deleted and exported.
+  "own_exercise_sets",
   "workouts", // §5.2 "workouts(+sets CASCADE)" — sets go by cascade, see below
   "user_achievements",
   "streaks",
