@@ -1,0 +1,79 @@
+{
+  "format": 1,
+  "id": "squat_jump",
+  "version": 1,
+  "movement": "squat-jump",
+  "research": "Kd's research file, \"Squat Jump Guide\" (his folder, squat/Squat Jump), its ten common mistakes.",
+  "mistakes": [
+    {
+      "id": "landing_locked",
+      "name": "Landing with straight or locked knees",
+      "source": "Research file: \"Landing with straight or locked knees: This sends the impact straight into the knees and spine. Always land with soft, bent knees.\"",
+      "camera": "not checked",
+      "why": "Soft knees at a landing are a joint's angle as the feet come down; the form check reads leans side on and widths facing the phone, never a joint's angle, since on the picture a joint's angle lies up to 30 degrees from the 3D points' where the limb turns from the phone (50c-iii)."
+    },
+    {
+      "id": "landing_loud",
+      "name": "Landing noisily or flat-footed",
+      "source": "Research file: \"Landing noisily or flat-footed: A loud thud means you aren't absorbing the force. Land softly and quietly.\"",
+      "camera": "cannot see",
+      "why": "A landing's sound is not in the picture, and a foot rolling from its toes to its heel is over in a few pictures, where the pose model's own foot points wander up to 5.1 cm from hip height (measured 2026-11-22)."
+    },
+    {
+      "id": "knees_cave_in",
+      "name": "Knees caving inward on landing",
+      "source": "Research file: \"Knees caving inward on landing: This is a common cause of knee ligament injuries. Push the knees out over the toes.\" ACE: keep your knees in line with your second toes.",
+      "camera": "not checked",
+      "why": "Read as the squat reads it (the knees' width less the feet's, against standing, facing the phone), only one of the four squat jumpers, the one facing the phone, gives a reading, on 1 rep as filmed; set from the other three, the line marks his own proper rep (measured 2026-12-01). Job 54, with squat jumps filmed facing the phone."
+    },
+    {
+      "id": "too_deep",
+      "name": "Squatting too deep before the jump",
+      "source": "Research file: \"Squatting too deep before the jump: You lose elastic energy and jump lower. Use a quarter to half squat.\" Its key angles: knees about 90 to 120 degrees at the bottom.",
+      "camera": "not checked",
+      "why": "The four squat jumpers bend their knees to 55 to 105 degrees at the bottom (measured 2026-12-01): two go deeper than the research file's 90 on proper jumps, so a line at 90 would tell good jumps they are too deep."
+    },
+    {
+      "id": "no_arm_swing",
+      "name": "Skipping the arm swing",
+      "source": "Research file: \"Skipping the arm swing: This costs you height and power.\"",
+      "camera": "not checked",
+      "why": "An arm swing is the most the arms reach in a jump, while the form check reads how far a rep went towards a mistake; and only one of the four squat jumpers is filmed side on, where the picture shows an arm swing forward."
+    },
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file: \"Rounding the lower back: This stresses the spine. Keep your chest up and your core tight.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "toes_only",
+      "name": "Staying on the toes only",
+      "source": "Research file: \"Staying on the toes only: Landing on the toes alone strains the calves and Achilles tendon. Roll through to the mid-foot.\"",
+      "camera": "cannot see",
+      "why": "On proper squats the heel point alone reads up to 11.5 cm above where it stood, its toes down, from a phone on the floor (5.3 in the middle), and up to 5.1 cm from hip height (4.2 in 95 of 100): a heel lifted less than that cannot be told from the pose model's own wander (measured 2026-11-22, 72 feet of 43 reps)."
+    },
+    {
+      "id": "long_pause",
+      "name": "Pausing too long between reps",
+      "source": "Research file: \"Pausing too long between reps: The exercise is about explosive power. If you need a long pause, the set is too long.\"",
+      "camera": "not checked",
+      "why": "A pause is the time between two reps, and the form check reads inside a rep only; the research file gives no length of pause that is too long."
+    },
+    {
+      "id": "fatigue",
+      "name": "Continuing when fatigued",
+      "source": "Research file: \"Continuing when fatigued: Form breaks down quickly. Stop the set when your landings get sloppy.\"",
+      "camera": "cannot see",
+      "why": "Tiredness is not a place of the body's points: it shows as the other mistakes in this list, each checked by the camera or not as it says."
+    },
+    {
+      "id": "breath_held",
+      "name": "Holding your breath for the whole rep",
+      "source": "Research file: \"Holding your breath for the whole rep: Brace on the way down and exhale on the jump.\"",
+      "camera": "cannot see",
+      "why": "Breathing is not a movement of the body's points."
+    }
+  ]
+}

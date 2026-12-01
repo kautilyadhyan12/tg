@@ -3,7 +3,7 @@ import { useCameraPermissions } from "expo-camera";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Linking, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { cameraFor, type CameraExercise } from "../../camera/cameraExercises";
+import { cameraFor, coaches, type CameraExercise } from "../../camera/cameraExercises";
 import { FOLLOW_TICK_MS, followPress, followSounds, startFollow, type Follow, type FollowPress } from "../../camera/followAlong";
 import { LiveSet } from "../../camera/liveSet";
 import { PoseCameraView } from "../../camera/poseCameraNative";
@@ -95,7 +95,7 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
   const insets = useSafeAreaInsets();
   const { exercise } = setOf(run);
   const camera = cameraFor(exercise.exercise, exercise.measuredIn);
-  const words = askWords(exercise.name, exercise.measuredIn, camera !== null && camera.camera !== null);
+  const words = askWords(exercise.name, exercise.measuredIn, camera !== null && coaches(camera));
   const start = useStartCamera(() => {
     press({ kind: "way", way: "camera" });
   });

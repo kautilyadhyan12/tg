@@ -186,6 +186,11 @@ describe("the judge", () => {
     ["facing the phone half turned, a width inside its line yet truly past it: unseen", mistake({ ...across, against: "standing" }, -0.06), rep(() => 0.25, 0.7), 0.3, "unseen", -0.05],
     ["facing the phone square on, the same width: fine", mistake({ ...across, against: "standing" }, -0.06), rep(() => 0.25, 1), 0.3, "fine", -0.05],
     ["the body's turn not seen: unseen, however far inside its line", mistake({}), rep(() => 10, null), null, "unseen", 10],
+    // 54a: made only when it is past its line at any turn the body may stand at.
+    ["the body's turn not seen, a lean past its line: made (a turned body only shows less of it)", mistake({}), rep(() => 45, null), null, "made", 45],
+    ["a width at least a line above nothing, half turned, read short of it: unseen, never made (truly it may be wide enough)", mistake(across, 1.2), rep(() => 1, 0.7), null, "unseen", 1],
+    ["the same width read square on: made", mistake(across, 1.2), rep(() => 1, 1), null, "made", 1],
+    ["the same width, the body's turn not seen: unseen", mistake(across, 1.2), rep(() => 1, null), null, "unseen", 1],
     ["no drop seen at all: unseen", mistake({}), rep(() => 50).map((f) => ({ ...f, drop: null })), null, "unseen", null],
     ["on the way up, the chest falling forward out of the bottom: made", mistake({ at: "way up", against: "bottom", atMost: 10 }), rep((t) => (t > 1450 && t < 1700 ? 45 : 30)), null, "made", 15],
     ["on the way up, rising together: fine", mistake({ at: "way up", against: "bottom", atMost: 10 }), rep((_t, d) => (d >= 0.45 ? 30 : 10 + 40 * d)), null, "fine", 0],

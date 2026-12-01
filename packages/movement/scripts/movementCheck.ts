@@ -31,7 +31,7 @@
 // one, in turn.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ExerciseCamera, Movement, MovementFrame, MovementRule } from "@app/shared";
+import { exerciseCameraSchema, type ExerciseCamera, type Movement, type MovementFrame, type MovementRule } from "@app/shared";
 import {
   CAMERA_SETTINGS,
   CameraSet,
@@ -93,9 +93,10 @@ export function readMovement(name: string): Movement {
   return parseMovement(JSON.parse(readFileSync(join(MOVEMENTS, `${name}.json`), "utf8")));
 }
 
-/** An exercise's camera file, checked against its movement. */
-export function readExercise(id: string, movement: Movement = readMovement(id)): ExerciseCamera {
-  return parseExercise(JSON.parse(readFileSync(join(EXERCISES, `${id}.json`), "utf8")), movement);
+/** An exercise's camera file, checked against its movement: the one given, or the one the file names. */
+export function readExercise(id: string, movement?: Movement): ExerciseCamera {
+  const json: unknown = JSON.parse(readFileSync(join(EXERCISES, `${id}.json`), "utf8"));
+  return parseExercise(json, movement ?? readMovement(exerciseCameraSchema.parse(json).movement));
 }
 
 export interface ProofVideo {

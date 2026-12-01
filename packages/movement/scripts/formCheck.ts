@@ -11,14 +11,29 @@
 //     video, so a reading any of them reached is not a mistake.
 // Rounded outward, to a whole degree or a hundredth of a trunk. A person's videos are left out together: the lines are
 // set from all the people but one and tried on that one, in turn.
-import type { CheckedMistake, ExerciseCamera, Movement } from "@app/shared";
-import { MEASURE_LIST, checkedOf, type RepResult } from "../src/index.js";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { exerciseCameraSchema, type CheckedMistake, type ExerciseCamera, type Movement } from "@app/shared";
+import { MEASURE_LIST, checkedOf, parseExercise, type RepResult } from "../src/index.js";
 import { median } from "./middle.js";
-import { asReplayed, countedTimes, fit, proofVideos, repsOf, roomOfReading, runMovement, seedOf, withNumbers, type ProofVideo } from "./movementCheck.js";
+import { EXERCISES, asReplayed, countedTimes, fit, proofVideos, repsOf, roomOfReading, runMovement, seedOf, withNumbers, type ProofVideo } from "./movementCheck.js";
 import { REPLAYS, type Replay } from "./replays.js";
 import { saidOf, speaking, type Said } from "./coachCheck.js";
 
 const UNIT: ReadonlyMap<string, string> = new Map(MEASURE_LIST.map((m) => [m.name, m.unit]));
+
+/** Every exercise's camera file on this movement (exercises/), each checked against it. Several exercises sit on one
+ *  movement (the squat, the prisoner squat, the sumo squat): each one's lines are set from the movement's people, so a
+ *  mistake two of them check is one line (`movementFormProof.test.ts` holds them the same). */
+export function exercisesOf(movement: Movement): ExerciseCamera[] {
+  return readdirSync(EXERCISES)
+    .filter((f) => f.endsWith(".json"))
+    .sort()
+    .flatMap((f) => {
+      const json: unknown = JSON.parse(readFileSync(join(EXERCISES, f), "utf8"));
+      return exerciseCameraSchema.parse(json).movement === movement.name ? [parseExercise(json, movement)] : [];
+    });
+}
 
 /** A whole degree, or a hundredth of anything else. */
 function stepOf(m: CheckedMistake): number {
