@@ -150,14 +150,16 @@ export function billDays(covers) {
 
 /** The bills a membership's box draws: the newest `BILLS_FOLDED`, or all of them; and
  *  always the one a payment can be taken for, so what is owed is never folded away, and
- *  the one holding the payment that can be voided, whose ⋯ offers it. */
-export function billsToDraw(billing, all) {
+ *  the one holding the payment that can be voided, whose ⋯ offers it. `open`: the bill a box
+ *  is open on, which stays drawn whatever the page reads meanwhile (M2). */
+export function billsToDraw(billing, all, open = null) {
   const newest = all ? billing.bills : billing.bills.slice(0, BILLS_FOLDED);
   const owed = billing.pay === null ? undefined : billing.bills.find((b) => b.periodIndex === billing.pay.periodIndex);
   const undo = billing.undo?.kind === 'payment' ? billing.undo.paymentId : null;
   const voidable = undo === null ? undefined : billing.bills.find((b) => b.payments.some((p) => p.id === undo));
+  const boxOn = open === null ? undefined : billing.bills.find((b) => b.id === open);
   const bills = [...newest];
-  for (const extra of [owed, voidable]) if (extra !== undefined && !bills.includes(extra)) bills.push(extra);
+  for (const extra of [owed, voidable, boxOn]) if (extra !== undefined && !bills.includes(extra)) bills.push(extra);
   return { bills, hidden: billing.bills.length - bills.length };
 }
 
@@ -364,7 +366,8 @@ export function feesOwed(m) {
 
 /** The Record payment form of a fee: it is paid all at once, so only how is asked. */
 export function feePayDraft(fee, newKey) {
-  return { billId: fee.id, requestKey: newKey(), method: '' };
+  // The amount and the payment it can void as the box showed them (M2): `feeStill` compares them.
+  return { billId: fee.id, requestKey: newKey(), method: '', amountMinor: fee.amountMinor, voidPaymentId: fee.can.voidPaymentId };
 }
 
 /** Why a fee's payment cannot be sent as it stands, or null; and the body it sends. */
@@ -433,9 +436,9 @@ export function billToCancel(m) {
 }
 
 /** The box Void bill opens (the server's "cancel" of a bill): whose bill, what stops being
- *  owed and what stays as it is. `live`: the membership is in use. */
-export function cancelBillWords(m, name, live) {
-  const bill = billToCancel(m);
+ *  owed and what stays as it is. `live`: the membership is in use. `bill`: the one the box was
+ *  opened for. */
+export function cancelBillWords(m, name, live, bill) {
   const amount = formatMinor(bill.amountMinor, m.currency);
   const days = bill.covers === null ? '' : ` for ${dayWords(bill.covers.from)} to ${dayWords(bill.covers.to)}`;
   const keeps = live ? ` ${capital(name)} keeps the membership and its dates.` : '';
@@ -559,9 +562,71 @@ export function voidBody(draft) {
   return draft.reason === '' ? { problem: 'Pick why you are voiding it.', body: null } : { problem: null, body: { reason: draft.reason } };
 }
 
-/** The form a press of Record payment opens: the amount starts at what is left. */
+// ── A box keeps what it was opened for (M2) ──────────────────────────────────
+// The page reads the person again whenever anybody changes them, and leaves an open box open. So
+// each box keeps, when it opens, the bill, payment or fee it is for, and its press sends that; when
+// the page as read now no longer has it, the box says so in its place and sends nothing.
+
+/** Said in place of a box whose bill, fee or payment changed while it was open: another desk, the
+ *  member's app or an automatic charge got there first. */
+export const BOX_CHANGED = {
+  record: 'This bill changed since you opened it. Nothing was recorded.',
+  charge: 'This bill changed since you opened it. Nothing was charged.',
+  terminal: 'This bill changed since you opened it. Nothing was sent to the Terminal.',
+  terminalEnded: 'This bill changed since this payment was sent. Check what is owed now before taking another payment.',
+  voidPayment: 'This payment changed since you opened it. Nothing was voided.',
+  voidBill: 'This bill changed since you opened it. Nothing was voided.',
+  undoMark: 'Their payments changed since you opened this. Nothing was taken back.',
+  feeRecord: 'This fee changed since you opened it. Nothing was recorded.',
+  feeCharge: 'This fee changed since you opened it. Nothing was charged.',
+  feeTerminal: 'This fee changed since you opened it. Nothing was sent to the Terminal.',
+  feeWaive: 'This fee changed since you opened it. Nothing was waived.',
+};
+export const BOX_OPEN_AGAIN = 'Open again';
+
+/** What Record payment is for, kept when its box opens: the bill owed then, or null where none is. */
+export function payTarget(m) {
+  const pay = m.billing?.pay ?? null;
+  return pay === null ? null : { periodIndex: pay.periodIndex, leftMinor: pay.leftMinor, covers: pay.covers, dueOn: pay.dueOn };
+}
+
+/** Whether the bill a Record payment box was opened for is still the one owed, with the same amount left. */
+export function payStillOwed(m, target) {
+  const pay = m.billing?.pay ?? null;
+  return target !== null && target !== undefined && pay !== null && pay.periodIndex === target.periodIndex && pay.leftMinor === target.leftMinor;
+}
+
+/** What Void payment or Undo mark paid is for, kept when its box opens, or null where nothing can be taken back. */
+export function undoTarget(m) {
+  const undo = m.billing?.undo ?? null;
+  return undo === null ? null : { ...undo };
+}
+
+/** Whether what a Void payment or Undo mark paid box was opened for is still what can be taken back. */
+export function undoStill(m, target) {
+  const undo = m.billing?.undo ?? null;
+  if (target === null || target === undefined || undo === null || undo.kind !== target.kind) return false;
+  return undo.kind === 'payment' ? undo.paymentId === target.paymentId : undo.paidPeriods === target.paidPeriods;
+}
+
+/** Whether the bill a Void bill box was opened for is still the one that can be voided. */
+export function billStillCancellable(m, billId) {
+  return billId !== null && billId !== undefined && (m.billing?.cancel?.billId ?? null) === billId;
+}
+
+/** Whether a fee's box can still do what it was opened for: pay the amount it showed, waive it, or void the payment it named. */
+export function feeStill(fee, draft) {
+  if (fee === null || fee === undefined) return false;
+  if (draft.what === 'payFee') return fee.can.pay && fee.amountMinor === draft.amountMinor;
+  if (draft.what === 'waiveFee') return fee.can.waive;
+  return fee.can.voidPaymentId !== null && fee.can.voidPaymentId === draft.voidPaymentId;
+}
+
+/** The form a press of Record payment opens: the amount starts at what is left, and it keeps the
+ *  bill it is for. */
 export function paymentDraft(m, newKey) {
-  return { requestKey: newKey(), amount: minorToPriceText(m.billing.pay.leftMinor, m.currency), method: '' };
+  const target = payTarget(m);
+  return { requestKey: newKey(), amount: target === null ? '' : minorToPriceText(target.leftMinor, m.currency), method: '', target };
 }
 
 /** Whether the payment that can be recorded is for a period not due yet. */
@@ -576,12 +641,12 @@ export function payLabel(m, today) {
 
 /** What the form says above its fields: what is left, for which days, and when it is
  *  due where that day is still to come. `today` is the gym's own day. `left` is that part
- *  alone, for the box when the Terminal takes the money (18d-vi-a). */
-export function paymentWords(m, name, today) {
-  const pay = m.billing.pay;
+ *  alone, for the box when the Terminal takes the money (18d-vi-a). `pay`: the bill the box
+ *  was opened for (`payTarget`). */
+export function paymentWords(m, name, today, pay) {
   const left = formatMinor(pay.leftMinor, m.currency);
   const what = pay.covers === null ? '' : ` for ${dayWords(pay.covers.from)} to ${dayWords(pay.covers.to)}`;
-  const early = paysEarly(m, today) ? ` It is not due until ${dayWords(pay.dueOn)}.` : '';
+  const early = pay.dueOn > today ? ` It is not due until ${dayWords(pay.dueOn)}.` : '';
   const leftWords = `${left} is due${what}.${early}`;
   return {
     title: `Record a payment for ${name}'s ${m.typeName}`,
@@ -591,9 +656,11 @@ export function paymentWords(m, name, today) {
   };
 }
 
-/** Why the form cannot be sent as it stands, or null; and the body it sends. */
+/** Why the form cannot be sent as it stands, or null; and the body it sends: always for the bill
+ *  the box was opened for, never the one owed as the page reads now. */
 export function paymentBody(m, draft) {
-  const pay = m.billing.pay;
+  const pay = draft.target ?? null;
+  if (pay === null) return { problem: BOX_CHANGED.record, body: null };
   const amountMinor = priceToMinor(draft.amount, m.currency);
   if (amountMinor === null || amountMinor <= 0) {
     const decimals = currencyDecimals(m.currency) ?? 2;
@@ -608,16 +675,15 @@ export function paymentBody(m, draft) {
 
 /** What a recorded payment says back: that bill is paid, or what is still owed on it.
  *  Never that the membership is paid: another of its bills may still be owed. */
-export function paidWords(m, amountMinor) {
-  const left = m.billing.pay.leftMinor - amountMinor;
+export function paidWords(m, pay, amountMinor) {
+  const left = pay.leftMinor - amountMinor;
   const amount = formatMinor(amountMinor, m.currency);
   return left > 0 ? `${amount} recorded. ${formatMinor(left, m.currency)} is still due.` : `${amount} recorded. That bill is paid.`;
 }
 
 /** The box the Void payment button opens, and the question Undo mark paid asks for an
- *  older mark with no payment behind it. */
-export function undoWords(m, name) {
-  const undo = m.billing.undo;
+ *  older mark with no payment behind it. `undo`: what the box was opened for (`undoTarget`). */
+export function undoWords(m, name, undo) {
   if (undo.kind === 'mark') {
     return {
       link: 'Undo mark paid',
@@ -627,7 +693,7 @@ export function undoWords(m, name) {
       done: `The last payment noted for ${m.typeName} was taken back.`,
     };
   }
-  const payment = m.billing.bills.flatMap((b) => b.payments).find((p) => p.id === undo.paymentId) ?? null;
+  const payment = (m.billing?.bills ?? []).flatMap((b) => b.payments).find((p) => p.id === undo.paymentId) ?? null;
   const what = payment === null ? 'the last payment' : `the ${formatMinor(payment.amountMinor, m.currency)} payment recorded on ${dayWords(payment.paidOn)}`;
   return {
     link: 'Void payment',

@@ -367,6 +367,7 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
   const REDESIGNED = [
     '../../pages/console/PaymentsOverview.jsx',
     './ConsoleLayout.jsx',
+    './ConsolePageGuard.jsx',
     './ConsoleSearch.jsx',
     '../../pages/console/More.jsx',
     './MenuCount.jsx',
