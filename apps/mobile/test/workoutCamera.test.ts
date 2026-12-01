@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MOVEMENT_ENGINE_VERSION } from "@app/movement";
 import { setFormScore, WORKOUT_SAVE_LIMITS, workoutRunSchema, workoutSaveSchema, type CameraSummary, type EngineSetSummary, type RunExercise, type SavedSet, type WorkoutRun } from "@app/shared";
 import { cameraFor } from "../src/camera/cameraExercises";
-import { cameraEndOf, cameraSummaryOf } from "../src/camera/workoutCamera";
+import { cameraEndOf, cameraSummaryOf, firstCameraSet } from "../src/camera/workoutCamera";
 import { asking, cameraReached, cameraSetOf, endsAt, following, notBegun, press, startRun, toSave, tracking, type CameraEnd, type Press } from "../src/library/workoutRun";
 
 // The camera in a workout (ROADMAP Stage 5 64b-ii; spec Part 2 §11.8 steps 3 to 6, §13.5): the workout's steps for a set the
@@ -92,6 +92,27 @@ describe("the worst thing first: a form score only for a set the camera counted"
     expect([a?.counted, b?.counted]).toEqual(["camera", "hand"]);
     expect(score(a)).toBe(80);
     expect(b?.camera).toBeUndefined();
+  });
+});
+
+// 54a, round one's L2: the coach says an exercise's how-to on the first set of it the camera counts in the workout.
+describe("the first set of an exercise the camera counts, where its how-to is said", () => {
+  const two = { ...squat, sets: sets(2, 10, 0) };
+  it("at the workout's first set: yes", () => {
+    expect(firstCameraSet(play([two], []), "squat")).toBe(true);
+  });
+
+  it("its first set counted by hand, the camera turned on for the second: yes, the how-to comes then", () => {
+    const run = play([two], [[5, { kind: "way", way: "hand" }], [40, { kind: "main" }]]);
+    expect(run.done.map((d) => d.counted)).toEqual(["hand"]);
+    expect(firstCameraSet(run, "squat")).toBe(true);
+  });
+
+  it("its first set counted by the camera: no, it was said then; another exercise's first: yes", () => {
+    const run = play([two], [[2, { kind: "way", way: "camera" }], ...counts(5, 10), [40, { kind: "cameraDone", of: NOW, end: end(10) }]]);
+    expect(run.done.map((d) => d.counted)).toEqual(["camera"]);
+    expect(firstCameraSet(run, "squat")).toBe(false);
+    expect(firstCameraSet(run, "kettlebell_goblet_squat")).toBe(true);
   });
 });
 

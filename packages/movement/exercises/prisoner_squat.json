@@ -21,7 +21,7 @@
       "name": "Elbows dropping forward",
       "source": "Research file: \"Elbows dropping forward: The chest collapses and the back rounds. Keep your elbows wide and your chest proud.\" Its key angles: elbows pointing out to the sides, kept open and back.",
       "camera": "cannot see",
-      "why": "With the hands behind the head the pose model's 3D points put the elbows nearer together than the picture does, by 0.22 to 0.30 of a trunk in the middle on three of the four prisoner squat videos, past the 0.15 within which the engine takes a width from the picture: their elbows' width is read in 28 to 97 of 235 to 318 pictures (measured 2026-12-01)."
+      "why": "With the hands behind the head the pose model's 3D points put the elbows nearer together than the picture does, by 0.22 to 0.30 of a trunk in the middle on three of the four prisoner squat videos, both facing the phone among them, past the 0.15 within which the engine takes a width from the picture: the pose, not where the phone stands (measured 2026-12-01)."
     },
     {
       "id": "knees_cave_in",
@@ -43,7 +43,7 @@
       "atLeast": -0.11,
       "standard": {
         "at": 0,
-        "source": "ACE: keep your knees in line with your second toes; the research file: let your knees track outward over your toes. So the knees never come closer together, against the feet, than they stood."
+        "source": "ACE: keep your knees in line with your second toes; the research file: knee tracking in line with the 2nd to 3rd toe, push your knees out slightly as you rise. So the knees never come closer together, against the feet, than they stood."
       },
       "coach": {
         "words": "Keep your knees in line with your toes."
@@ -81,7 +81,7 @@
       "atMost": 46,
       "standard": {
         "at": 45,
-        "source": "Research file, key angles: torso lean moderate, about 30 to 45 degrees forward from vertical."
+        "source": "Research file (\"Prisoner Squat Guide\"), key angles: torso lean moderate, about 30 to 45 degrees forward from vertical."
       },
       "refused": {
         "rule": "chest up",

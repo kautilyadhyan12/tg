@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { voiceSchema, type ExerciseCamera } from "@app/shared";
 import { COACH_LIMITS, Coach, coachWords, parseExercise, type FormStatus, type HoldFrame, type RepResult, type Say } from "../src/index.js";
 import { readExercise, readMovement } from "../scripts/movementCheck.js";
+const JUMP_FILE = readExercise("squat_jump");
 import { VOICE_FILE } from "../scripts/voiceLines.js";
 
 const SQUAT = readMovement("squat");
@@ -197,8 +198,15 @@ describe("encouragement: good form, keeping going, a great set", () => {
     expect(talk(knees.map((k) => rep("counted", { knees: k })))).toEqual(said);
   });
 
-  it("an exercise whose form the camera does not check never hears \"Good form.\" (the squat jump, 54a)", () => {
+  it("a quarter rep between (\"Go lower to count.\", the camera file's own mistake) breaks the run: three more needed (round one, H1)", () => {
+    const lower = "Go lower to count.";
+    const reps = [rep("counted", { knees: "fine" }), rep("counted", { knees: "fine" }), rep("short", {}, lower), rep("counted", { knees: "fine" }), rep("counted", { knees: "fine" }), rep("counted", { knees: "fine" })];
+    expect(talk(reps)).toEqual(["-", "-", lower, "That one counts.", "-", GOOD]);
+  });
+
+  it("an exercise whose form the camera does not check never hears \"Good form.\": with no camera file, and with the squat jump's own, whose every mistake is marked not checked (54a)", () => {
     expect(talk(counted(12, {}), null, null).filter((s) => s !== "-")).toEqual([]);
+    expect(talk(counted(12, {}), null, JUMP_FILE).filter((s) => s !== "-")).toEqual([]);
   });
 
   it("praise left out within the quiet after another line is said at the next rep done right", () => {
@@ -239,8 +247,11 @@ describe("encouragement: good form, keeping going, a great set", () => {
     ["one rep's mistake made: the plain line", [timed(1000), timed(1000, { lean: "fine", knees: "made" })], EXERCISE, "Set complete."],
     ["a rep the camera saw no form of: the plain line", [timed(1000), timed(1000, UNSEEN)], EXERCISE, "Set complete."],
     ["a rep refused for its chest: the plain line", [timed(1000), rep("refused", {}, CHEST), timed(1000)], EXERCISE, "Set complete."],
+    ["a quarter rep told \"Go lower to count.\": the plain line (round one, H1)", [timed(1000), rep("short", {}, "Go lower to count."), timed(1000)], EXERCISE, "Set complete."],
+    ["another movement between, said nothing of: great form still", [timed(1000), rep("other"), timed(1000)], EXERCISE, "Set complete. Great form."],
     ["one counted rep only: the plain line", [timed(1000)], EXERCISE, "Set complete."],
     ["an exercise whose form the camera does not check: the plain line", [timed(1000, {}), timed(1000, {})], null, "Set complete."],
+    ["the squat jump's own file, nothing checked: the plain line", [timed(1000, {}), timed(1000, {})], JUMP_FILE, "Set complete."],
   ] as const)("the set's end: %s", (_, reps, exercise, words) => {
     expect(ends(reps, exercise)).toBe(words);
   });

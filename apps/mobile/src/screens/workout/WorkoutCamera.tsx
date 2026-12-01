@@ -9,7 +9,7 @@ import { LiveSet } from "../../camera/liveSet";
 import { PoseCameraView } from "../../camera/poseCameraNative";
 import type { TryPress, TrySet } from "../../camera/trySet";
 import { clipFor, clipOf } from "../../camera/voice";
-import { cameraEndOf } from "../../camera/workoutCamera";
+import { cameraEndOf, firstCameraSet } from "../../camera/workoutCamera";
 import { holdWords, type Units } from "../../library/records";
 import { cameraReached, cameraSetOf, following, leftOf, nextOf, setOf, type Press } from "../../library/workoutRun";
 import { Button } from "../../look/Button";
@@ -211,7 +211,8 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
   const { exercise, target } = setOf(run);
   const timed = exercise.measuredIn === "time";
   // This camera set's own engine, kept by the set's name (`cameraSetOf`): Reset set, and the next set, each get a new one.
-  const live = keep.live(`${run.workoutId}/${of}`, () => new LiveSet(camera.counts, camera.camera, run.set + 1));
+  // The exercise's how-to is said on the first set of it the camera counts in this workout, whatever its number.
+  const live = keep.live(`${run.workoutId}/${of}`, () => new LiveSet(camera.counts, camera.camera, run.set + 1, firstCameraSet(run, exercise.exercise)));
   const [box, setBox] = useState(false);
   const soundNow = useRef(sound.on);
   soundNow.current = sound.on;

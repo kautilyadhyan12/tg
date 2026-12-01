@@ -9,13 +9,14 @@
 //     the reading follows what was drawn (the search for each rep's size makes the reading meet its target, so that alone
 //     would prove nothing about the reading).
 import { describe, expect, it } from "vitest";
-import { checkedOf } from "../src/index.js";
+import { Coach, checkedOf, coachWords } from "../src/index.js";
 import { fitForm, formRows } from "../scripts/formCheck.js";
 import { bendOf, drawnTo, kneesIn, leanForward, perRep, trunkOf, type DrawnRep } from "../scripts/mistakes.js";
 import { runOf } from "../scripts/measureCheck.js";
 import { LEAD_IN, proofVideos, readExercise, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";
 import { REPLAYS } from "../scripts/replays.js";
 import { correctionsOf, saidOf, speaking } from "../scripts/coachCheck.js";
+import { readVoice } from "../scripts/voiceLines.js";
 
 const SQUAT = readMovement("squat");
 const EXERCISE = readExercise("squat");
@@ -276,8 +277,19 @@ describe("each mistake drawn onto real squats is marked, and no other", () => {
           const mine = all.filter((r) => r.label === label);
           const reps = runMovement(SQUAT, { ...v.video, frames: draw(perRep(mine))(v.video.frames) }, EXERCISE).reps;
           const made = reps.filter((r) => r.verdict === "counted" && r.form.some((f) => f.mistake === id && f.status === "made")).length;
-          return { label, made, said: saidOf(reps, LOUD).map((x) => x.words) };
+          // 54a, round one's test gap 4: the whole coach, praise on, over the same reps: never "Good form." on a rep the
+          // mistake was made in, never "Great form." at the end of a set that made it.
+          const whole = new Coach(LOUD, coachWords(readVoice()));
+          let n = 0;
+          const praisedMade = reps.flatMap((r) => {
+            if (r.verdict === "counted") n += 1;
+            const say = whole.rep(r, n, null);
+            return say?.kind === "good form" && r.form.some((f) => f.mistake === id && f.status === "made") ? [r.start] : [];
+          });
+          const great = whole.end((reps[reps.length - 1]?.end ?? 0) + 1000)?.words === "Set complete. Great form.";
+          return { label, made, said: saidOf(reps, LOUD).map((x) => x.words), praisedMade, great };
         });
+        expect(heard.filter((h) => h.praisedMade.length > 0 || (h.made > 0 && h.great)).map((h) => `${h.label}: praised ${h.praisedMade.join(", ")}, great ${String(h.great)}`)).toEqual([]);
         expect(heard.filter((h) => h.said.some((w) => w !== words)).map((h) => `${h.label}: ${h.said.join(" / ")}`)).toEqual([]);
         if (off > 0) {
           expect(heard.filter((h) => h.said.length !== Math.floor(h.made / 2)).map((h) => `${h.label}: made ${String(h.made)}, said ${String(h.said.length)}`)).toEqual([]);

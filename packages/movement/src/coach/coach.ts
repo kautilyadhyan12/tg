@@ -173,7 +173,8 @@ export class Coach {
   /** Counted reps in a row in which every checked mistake the camera saw was done right, and how often praise was said. */
   private goodRun = 0;
   private praised = 0;
-  /** Whether every counted rep so far was so (a rep refused for a mistake breaks it), and the counted reps' times. */
+  /** Whether every counted rep so far was so (a rep refused for a mistake, or one that fell short, breaks it), and the
+   *  counted reps' times. */
   private allGood = true;
   private readonly times: number[] = [];
   private pushed = false;
@@ -203,7 +204,10 @@ export class Coach {
   rep(rep: RepResult, count: number, target: number | null): Say | null {
     const t = rep.end;
     if (rep.verdict === "counted") return this.counted(rep, count, target, t);
-    if (rep.verdict === "refused") {
+    // A rep refused for a mistake, or one that fell short (a quarter rep: the camera file's "counting" mistake, told "Go
+    // lower to count."), is a mistake the camera saw: no praise run goes through it, and the set is not "great form"
+    // (round one, H1). Another movement, or a rep it could not see, is neither.
+    if (rep.verdict === "refused" || rep.verdict === "short") {
       this.allGood = false;
       this.goodRun = 0;
     }

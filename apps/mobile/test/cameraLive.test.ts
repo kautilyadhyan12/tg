@@ -209,8 +209,8 @@ describe("what the coach says (53b-i)", () => {
     expect(said).toEqual(expected);
   });
 
-  it("another movement says nothing of its reps: a barbell deadlift, seen as a squat; bent over the bar as it sets up, only the set-up's \"Hold still so the camera can find you.\"", () => {
-    expect(talk(exercise("squat"), video("deadlift_barbell"), { byHand: 0, target: 10 })).toEqual([SETTLE_WORDS]);
+  it("another movement says nothing: a barbell deadlift, seen as a squat; bent over the bar as it sets up, it is not told to hold still (round one, H2)", () => {
+    expect(talk(exercise("squat"), video("deadlift_barbell"), { byHand: 0, target: 10 })).toEqual([]);
   });
 
   it("the person's own rep added by hand: \"Last one.\" comes exactly one counted rep earlier, where \"Two more.\" was", () => {
@@ -593,9 +593,11 @@ describe("the set's end", () => {
 // think it is a fault". A wait the camera makes before it can count is said on the screen and aloud, and the short "go" sound
 // says when it can count.
 describe("the camera waiting for the person to hold still (54a)", () => {
-  const frame = (over: Partial<MatchFrame>): MatchFrame => ({ t: 0, state: "ready", count: 0, progress: null, seen: true, rep: null, turned: null, ...over });
+  const frame = (over: Partial<MatchFrame>): MatchFrame => ({ t: 0, state: "ready", count: 0, progress: null, seen: true, rep: null, turned: null, poised: true, ...over });
   it.each([
-    ["setting up, read whole, not yet ready: waits", "setUp", frame({ state: "waiting" }), true, false, true],
+    ["setting up, in the start position, not yet ready: waits", "setUp", frame({ state: "waiting" }), true, false, true],
+    ["setting up, out of the start position (bent over, crouched): no, the set-up's words stay (round one, H2)", "setUp", frame({ state: "waiting", poised: false }), true, false, false],
+    ["counting, between reps, turned past the limit but out of the start position: no", "counting", frame({ turned: MATCH_LIMITS.turned + 1, poised: false }), true, false, false],
     ["setting up, the drive not read (a foot or the hips out of view): no", "setUp", frame({ state: "waiting", seen: false }), true, false, false],
     ["setting up, nobody taken: no", "setUp", frame({ state: "waiting" }), false, false, false],
     ["setting up, the phone moving (its own line says so): no", "setUp", frame({ state: "waiting" }), true, true, false],
@@ -624,21 +626,38 @@ describe("the camera waiting for the person to hold still (54a)", () => {
     expect(views.slice(0, ready + 1).filter((x) => x.w.say !== null || x.w.settling)).toEqual([]);
   });
 
-  it("bent over the bar as he sets up: from a second read whole and not ready, the set-up's words are \"Hold still so the camera can find you.\", said once; \"go\" the answer he is first read ready, and the words gone", () => {
-    const views = viewsOf("squat", video("deadlift_barbell"));
+  it("standing tall but bouncing on the spot as she sets up: from a second in her start position and not yet still, the set-up's words are \"Hold still so the camera can find you.\", said once; \"go\" the answer she is first read ready, and the words gone", () => {
+    // No proof video holds such a wait: on every one, a person in the start position is read ready within a second. So her
+    // own first picture, standing tall, bounces 4 cm up and down on the picture every tenth of a second for 3 s (her knees
+    // and trunk as they are: in the start position, never still), then her set as filmed.
+    const v = video("prisoner_squat_1");
+    const real = withLeadIn(v.video).frames;
+    const stand = real[0];
+    if (stand === undefined) throw new Error("no picture");
+    const step = (real[1]?.t ?? 0) - stand.t;
+    const lift = 0.04 * middleOf(real).size;
+    const bounce: MovementFrame[] = Array.from({ length: Math.round(3000 / step) }, (_, k) => {
+      const dy = Math.floor(k / 3) % 2 === 0 ? lift : -lift;
+      return { ...stand, t: stand.t + k * step, people: stand.people.map((pp) => ({ ...pp, points: pp.points.map(([x, y, z, vis, pres]) => [x, y + dy, z, vis, pres] as const) })) };
+    });
+    const frames = [...bounce, ...real.map((f) => ({ ...f, t: f.t + bounce.length * step }))];
+    const e = exercise("squat");
+    const live = new LiveSet(e.counts, e.camera, LATER);
+    const views = frames.map((f) => ({ t: f.t, w: live.next(eventOf(f), { byHand: 0, target: null }) }));
     const waiting = views.flatMap((x, k) => (x.w.settling ? [k] : []));
     expect(waiting.length).toBeGreaterThan(0);
     const from = waiting[0] ?? 0;
-    // The second of waiting first: every answer before it read him whole and not ready from its first.
-    const since = views.findIndex((x) => x.w.stage === "setUp" && x.w.body !== null);
-    expect((views[from]?.t ?? 0) - (views[since]?.t ?? 0)).toBeGreaterThanOrEqual(SETTLE_MS);
-    expect(views.slice(from).every((x, k) => k >= waiting.length || x.w.stage === "setUp")).toBe(true);
-    expect(views.flatMap((x) => (x.w.say === null ? [] : [[x.t, x.w.say.words, x.w.say.kind]]))).toEqual([[views[from]?.t, SETTLE_WORDS, "hold still"]]);
+    expect(views[from]?.t ?? 0).toBeGreaterThanOrEqual(SETTLE_MS);
+    expect(views[from]?.w.stage).toBe("setUp");
+    // Said once, as the wait begins; nothing else in the set-up.
     const ready = views.findIndex((x) => x.w.stage === "counting");
-    expect(ready).toBe((waiting[waiting.length - 1] ?? 0) + 1);
+    expect(views.slice(0, ready + 1).flatMap((x) => (x.w.say === null ? [] : [[x.t, x.w.say.words, x.w.say.kind]]))).toEqual([[views[from]?.t, SETTLE_WORDS, "hold still"]]);
+    // Ready once the bouncing stops, never while it goes on; "go" then, and the set-up's words gone.
+    expect(views[ready]?.t ?? 0).toBeGreaterThanOrEqual(bounce.length * step);
     expect(views[ready]?.w.back).toBe(true);
     expect(views[ready]?.w.settling).toBe(false);
     expect(views.filter((x) => x.w.back).length).toBe(1);
+    expect(views[views.length - 1]?.w.reps).toBe(v.entry.reps);
   });
 
   it("his own turns between squats (his dull floor and his raised phone, played whole, as filmed and twice as slowly): read again within a second of standing still, so nothing is said of a wait and \"go\" sounds only at the start", () => {
