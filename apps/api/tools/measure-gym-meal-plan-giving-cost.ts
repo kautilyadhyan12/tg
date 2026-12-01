@@ -85,7 +85,7 @@ async function seedGym(people: number): Promise<Gym> {
   await sql`INSERT INTO gym_members (gym_id, user_id, joined_at, entry_id) VALUES (${id}, ${member}, now() - interval '30 days', ${ids[0] ?? null})`;
   const plans = Array.from({ length: 5 }, () => randomUUID());
   for (const [at, p] of plans.entries()) {
-    if (KIND === "run") await sql`INSERT INTO gym_run_plans (id, gym_id, name, days, written_by_user_id) VALUES (${p}, ${id}, ${`Plan ${String(at)}`}, '[null,null,null,null,null,null,null]'::jsonb, ${owner})`;
+    if (KIND === "run") await sql`INSERT INTO gym_run_plans (id, gym_id, name, units, weeks, written_by_user_id) VALUES (${p}, ${id}, ${`Plan ${String(at)}`}, 'metric', '[[null,null,null,null,null,null,null]]'::jsonb, ${owner})`;
     else await sql`INSERT INTO gym_meal_plans (id, gym_id, name, days, written_by_user_id) VALUES (${p}, ${id}, ${`Plan ${String(at)}`}, '[[],[],[],[],[],[],[]]'::jsonb, ${owner})`;
   }
   const deps = { sql };

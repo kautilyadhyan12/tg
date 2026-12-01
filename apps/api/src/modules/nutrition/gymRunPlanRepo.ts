@@ -2,16 +2,18 @@
 // `gym_run_plans`. Every statement is keyed on the gym as well as the plan, so one gym's id never
 // reaches another gym's plan. Who gets a plan is `gymMealPlanAudienceRepo.ts`, for both kinds.
 import type { Sql } from "postgres";
-import { ownWeekSchema, type OwnWeek } from "@app/shared";
+import { GYM_RUN_UNITS, gymRunWeeksSchema, type GymRunUnits, type GymRunWeeks } from "@app/shared";
+import { z } from "zod";
 
-export const REST_WEEK: OwnWeek = [null, null, null, null, null, null, null];
 /** How many change ids are kept to know a change sent twice. */
 const KEPT_CHANGES = 200;
+const unitsSchema = z.enum(GYM_RUN_UNITS);
 
 export interface StoredRunPlan {
   id: string;
   name: string;
-  days: OwnWeek;
+  units: GymRunUnits;
+  weeks: GymRunWeeks;
   recentChanges: readonly string[];
   writtenBy: string | null;
   changedBy: string | null;
@@ -22,7 +24,8 @@ export interface StoredRunPlan {
 interface PlanRow {
   id: string;
   name: string;
-  days: unknown;
+  units: string;
+  weeks: unknown;
   recent_changes: string[] | null;
   written_by: string | null;
   changed_by: string | null;
@@ -33,7 +36,8 @@ interface PlanRow {
 const asPlan = (r: PlanRow): StoredRunPlan => ({
   id: r.id,
   name: r.name,
-  days: ownWeekSchema.parse(r.days),
+  units: unitsSchema.parse(r.units),
+  weeks: gymRunWeeksSchema.parse(r.weeks),
   recentChanges: r.recent_changes ?? [],
   writtenBy: r.written_by,
   changedBy: r.changed_by,
@@ -43,7 +47,7 @@ const asPlan = (r: PlanRow): StoredRunPlan => ({
 
 /** A name is shown only for an account still in use, as a meal plan's writer is. */
 const PLAN_COLUMNS = (sql: Sql) => sql`
-  p.id, p.name, p.days, p.recent_changes, p.created_at, p.updated_at,
+  p.id, p.name, p.units, p.weeks, p.recent_changes, p.created_at, p.updated_at,
   CASE WHEN w.status = 'active' THEN nullif(btrim(w.display_name), '') END AS written_by,
   CASE WHEN c.status = 'active' THEN nullif(btrim(c.display_name), '') END AS changed_by`;
 
@@ -69,31 +73,38 @@ export async function getPlan(sql: Sql, gymId: string, planId: string): Promise<
   return row === undefined ? null : asPlan(row);
 }
 
+/** The gym's country, where a new plan's units start from. */
+export async function gymCountry(sql: Sql, gymId: string): Promise<string | null> {
+  const rows = await sql<{ country: string | null }[]>`SELECT country FROM gyms WHERE id = ${gymId}`;
+  return rows[0]?.country ?? null;
+}
+
 export type CreateOutcome = "made" | "already" | "elsewhere" | "name_taken" | "too_many";
 
 const isUniqueViolation = (err: unknown): boolean => typeof err === "object" && err !== null && "code" in err && err.code === "23505";
 
-/** A new plan, every day a rest day, under the browser's own id. The same id sent again is the plan
- *  already made; an id another gym holds is refused, as is a name the gym already uses and a gym at its
- *  most. */
-export async function createPlan(sql: Sql, gymId: string, staffId: string, planId: string, name: string, most: number): Promise<CreateOutcome> {
+/** A new plan under the browser's own id. The same id sent again is the plan already made; an id another
+ *  gym holds is refused, as is a name the gym already uses and a gym at its most. */
+export async function createPlan(
+  sql: Sql, gymId: string, staffId: string, plan: { id: string; name: string; units: GymRunUnits; weeks: GymRunWeeks }, most: number,
+): Promise<CreateOutcome> {
   try {
     return await sql.begin(async (tx) => {
       // One gym's new run plans one at a time: two at once cannot both pass the count. NO KEY UPDATE, so
       // the gym's other writes never wait on it.
       await tx`SELECT id FROM gyms WHERE id = ${gymId} FOR NO KEY UPDATE`;
-      const held = await tx<{ gym_id: string }[]>`SELECT gym_id FROM gym_run_plans WHERE id = ${planId}`;
+      const held = await tx<{ gym_id: string }[]>`SELECT gym_id FROM gym_run_plans WHERE id = ${plan.id}`;
       const owner = held[0];
       if (owner !== undefined) return owner.gym_id === gymId ? "already" : "elsewhere";
       const counted = await tx<{ n: number; taken: boolean }[]>`
-        SELECT count(*)::int AS n, coalesce(bool_or(lower(name) = lower(${name})), false) AS taken
+        SELECT count(*)::int AS n, coalesce(bool_or(lower(name) = lower(${plan.name})), false) AS taken
         FROM gym_run_plans WHERE gym_id = ${gymId}`;
       const count = counted[0];
       if (count?.taken === true) return "name_taken";
       if ((count?.n ?? 0) >= most) return "too_many";
       await tx`
-        INSERT INTO gym_run_plans (id, gym_id, name, days, written_by_user_id, changed_by_user_id)
-        VALUES (${planId}, ${gymId}, ${name}, ${tx.json(REST_WEEK)}, ${staffId}, ${staffId})`;
+        INSERT INTO gym_run_plans (id, gym_id, name, units, weeks, written_by_user_id, changed_by_user_id)
+        VALUES (${plan.id}, ${gymId}, ${plan.name}, ${plan.units}, ${tx.json(plan.weeks)}, ${staffId}, ${staffId})`;
       return "made";
     });
   } catch (err) {
@@ -103,14 +114,22 @@ export async function createPlan(sql: Sql, gymId: string, staffId: string, planI
   }
 }
 
-/** The plan's new name; false where the gym has no such plan, "name_taken" where another of its plans has it. */
-export async function renamePlan(sql: Sql, gymId: string, planId: string, staffId: string, name: string): Promise<boolean | "name_taken"> {
-  const taken = await sql<{ id: string }[]>`
-    SELECT id FROM gym_run_plans WHERE gym_id = ${gymId} AND lower(name) = lower(${name}) AND id <> ${planId}`;
-  if (taken.length > 0) return "name_taken";
+/** A new name, other units, or both; false where the gym has no such plan, "name_taken" where another of
+ *  its plans has the name. */
+export async function changePlan(
+  sql: Sql, gymId: string, planId: string, staffId: string, change: { name?: string; units?: GymRunUnits },
+): Promise<boolean | "name_taken"> {
+  if (change.name !== undefined) {
+    const taken = await sql<{ id: string }[]>`
+      SELECT id FROM gym_run_plans WHERE gym_id = ${gymId} AND lower(name) = lower(${change.name}) AND id <> ${planId}`;
+    if (taken.length > 0) return "name_taken";
+  }
   try {
     const rows = await sql<{ id: string }[]>`
-      UPDATE gym_run_plans SET name = ${name}, changed_by_user_id = ${staffId}, updated_at = now()
+      UPDATE gym_run_plans
+      SET name = coalesce(${change.name ?? null}::text, name),
+          units = coalesce(${change.units ?? null}::text, units),
+          changed_by_user_id = ${staffId}, updated_at = now()
       WHERE gym_id = ${gymId} AND id = ${planId}
       RETURNING id`;
     return rows.length > 0;
@@ -121,28 +140,28 @@ export async function renamePlan(sql: Sql, gymId: string, planId: string, staffI
   }
 }
 
-/** One change to a plan's week, under a lock on its row: `change` reads the week as it is and returns it
- *  changed, or throws to change nothing. A change id already made is not made again. False where the gym
- *  has no such plan. */
-export async function changePlanDays(
+/** One change to a plan's weeks, under a lock on its row: `change` reads the weeks as they are and returns
+ *  them changed, or throws to change nothing. A change id already made is not made again. False where the
+ *  gym has no such plan. */
+export async function changePlanWeeks(
   sql: Sql,
   gymId: string,
   planId: string,
   staffId: string,
   changeId: string,
-  change: (days: OwnWeek) => OwnWeek,
+  change: (weeks: GymRunWeeks) => GymRunWeeks,
 ): Promise<boolean> {
   return await sql.begin(async (tx) => {
-    const rows = await tx<{ days: unknown; made: boolean }[]>`
-      SELECT days, ${changeId}::uuid = ANY(recent_changes) AS made
+    const rows = await tx<{ weeks: unknown; made: boolean }[]>`
+      SELECT weeks, ${changeId}::uuid = ANY(recent_changes) AS made
       FROM gym_run_plans WHERE gym_id = ${gymId} AND id = ${planId} FOR UPDATE`;
     const row = rows[0];
     if (row === undefined) return false;
     if (row.made) return true;
-    const next = ownWeekSchema.parse(change(ownWeekSchema.parse(row.days)));
+    const next = gymRunWeeksSchema.parse(change(gymRunWeeksSchema.parse(row.weeks)));
     await tx`
       UPDATE gym_run_plans
-      SET days = ${tx.json(next)},
+      SET weeks = ${tx.json(next)},
           recent_changes = (${changeId}::uuid || recent_changes)[1:${KEPT_CHANGES}],
           changed_by_user_id = ${staffId},
           updated_at = now()

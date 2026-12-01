@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ChevronLeft, Copy, Pencil, Plus, Trash2 } from 'lucide-react';
 import { errorCode, errorStatus, errorText } from '../../api/orgsApi';
 import { runPlansService } from '../../api/runPlansApi';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
@@ -10,16 +10,19 @@ import PlanTabs from './PlanTabs';
 import { placeFor } from './consolePlaces';
 import { DAY_NAMES, PLAN_WORDS, byLine, giveWordsFor, givenLine } from './mealPlansView';
 import {
-  C25K_COUNT, GYM_RUN_PLAN_NAME_MAX, RUN_KINDS, RUN_PLAN_WORDS, c25kName, distanceRows, distanceText, runAs, runDetail, runTitle, runsLine, unitsFor,
+  C25K_COUNT, COUNT_ROWS, EFFORTS, GYM_RUN_NOTE_MAX, GYM_RUN_PLAN_NAME_MAX, GYM_RUN_PLAN_WEEKS_MOST, REP_DISTANCE_ROWS, REP_TIME_ROWS, REST_ROWS, RUN_KINDS,
+  RUN_PLAN_WORDS, STARTS, TIME_ROWS, UNITS, WARM_ROWS, c25kName, distanceRows, distanceText, effortLine, isRunDay, minutes, repText, runAs, runParts, runTitle,
+  runsCount, seconds, tooLongDays, weeksCount,
 } from './runPlansView';
 import { useConsoleOrg } from './useConsoleOrg';
 import { orgWords, viewerPrivileges } from './consoleView';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
 
 // RUN PLANS: the run plans a gym gives its members (ROADMAP Stage 2 24c; spec Part 6 §16.6), a tab of
-// Fitness plans beside Meal plans. The list of the gym's run plans, and one plan written a day at a time:
-// each day a rest day or a run a member could pick for their own week on the phone; and who it is given
-// to, as a meal plan is. `plans.manage`'s; the server refuses anyone else whatever this screen shows.
+// Fitness plans beside Meal plans. A plan starts from Couch to 5K, a 5K, 10K or half-marathon builder, or
+// blank; its weeks are written a day at a time, each run with its effort and the coach's note; weeks are
+// copied, added and taken out; it is given to members as a meal plan is. `plans.manage`'s; the server
+// refuses anyone else whatever this screen shows.
 
 const newId = () => globalThis.crypto.randomUUID();
 const GIVE = giveWordsFor('run');
@@ -57,8 +60,46 @@ function useReadOnReturn(load) {
   }, [load]);
 }
 
+/** Radio buttons in a row, each a label a finger can hit. */
+function Choice({ legend, options, value, onChange, disabled }) {
+  const name = useId();
+  return (
+    <fieldset className="flex flex-col gap-1">
+      <legend className="c-label">{legend}</legend>
+      <div className="flex flex-wrap gap-x-5">
+        {options.map((o) => (
+          <label key={o.value} className="flex items-center gap-2 c-s15 c-t1" style={{ minHeight: 44 }}>
+            <input type="radio" name={name} checked={value === o.value} disabled={disabled} onChange={() => onChange(o.value)} />
+            {o.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** A list to pick from, under its label. */
+function Pick({ label, value, rows, shown, onChange, disabled, width = 200 }) {
+  const id = useId();
+  return (
+    <div className="c-field">
+      <label className="c-label" htmlFor={id}>
+        {label}
+      </label>
+      <select id={id} className="c-input" style={{ maxWidth: width }} value={value} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))}>
+        {rows.map((r) => (
+          <option key={r} value={r}>
+            {shown(r)}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 function NewPlanBox({ gymId, onMade, onClose }) {
   const [name, setName] = useState('');
+  const [start, setStart] = useState('c25k');
   const [id] = useState(newId);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -70,14 +111,15 @@ function NewPlanBox({ gymId, onMade, onClose }) {
     setSaving(true);
     setError(null);
     try {
-      onMade(await runPlansService.create(gymId, id, name.trim()));
+      onMade(await runPlansService.create(gymId, id, name.trim(), start));
     } catch (err) {
       setError(errorText(err, "We couldn't make this plan. Please try again."));
       setSaving(false);
     }
   };
+  const radio = useId();
   return (
-    <section className="c-card p-5 flex flex-col gap-3" data-testid="new-run-plan">
+    <section className="c-card p-5 flex flex-col gap-4" data-testid="new-run-plan">
       <h2 className="c-s16 c-w6 c-t1">New run plan</h2>
       <Field label="Name">
         <input
@@ -92,6 +134,18 @@ function NewPlanBox({ gymId, onMade, onClose }) {
           placeholder="5K starter"
         />
       </Field>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="c-label">{RUN_PLAN_WORDS.startLabel}</legend>
+        {STARTS.map((s) => (
+          <label key={s.start} className="flex items-start gap-3 c-t1" style={{ minHeight: 44 }}>
+            <input type="radio" name={radio} className="mt-1" checked={start === s.start} disabled={saving} onChange={() => setStart(s.start)} />
+            <span className="flex flex-col">
+              <span className="c-s15 c-w6">{s.name}</span>
+              <span className="c-s14 c-t2">{s.line}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
       <Notice notice={null} error={error} />
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={create} disabled={saving} className="c-btn c-btn-p">
@@ -108,7 +162,6 @@ function NewPlanBox({ gymId, onMade, onClose }) {
 function PlanList({ org, gymId, readOnly, words, notice: startNotice }) {
   const { orgSlug } = useParams();
   const navigate = useNavigate();
-  const units = unitsFor(org.country);
   const [state, setState] = useState({ loading: true, error: null, refused: false, plans: null });
   const [adding, setAdding] = useState(false);
   const load = useCallback(
@@ -173,7 +226,7 @@ function PlanList({ org, gymId, readOnly, words, notice: startNotice }) {
                       <Link to={`/console/${orgSlug}/plans/runs/${p.id}`} className="c-s16 c-w6 c-lk">
                         {p.name}
                       </Link>
-                      <p className="c-s14 c-t2">{`${runsLine(p.runs, p.weekM, units)} · ${byLine(p, org.timezone)}`}</p>
+                      <p className="c-s14 c-t2">{`${weeksCount(p.weeks)} · ${runsCount(p.runs)} · ${byLine(p, org.timezone)}`}</p>
                       <p className="c-s14 c-t2" data-testid="plan-given">{givenLine(p, words)}</p>
                     </div>
                     <Link to={`/console/${orgSlug}/plans/runs/${p.id}`} className="c-btn c-btn-s c-btn-sm self-start md:self-auto">
@@ -192,60 +245,88 @@ function PlanList({ org, gymId, readOnly, words, notice: startNotice }) {
 
 const sameRun = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-/** One day's box, under its row: a rest day or a kind of run, its distance or its Couch to 5K run, what
- *  the member will be guided through, and Save. */
-function DayBox({ dayName, start, week, at, units, busy, leaving, onSave, onClose, onDirty, onLeave, onStay }) {
+/** One day's box, under its row: a rest day or a kind of run; its distance or time, or its warm-up, repeats
+ *  and cool-down, or its Couch to 5K run; its effort; the coach's note; and Save. */
+function DayBox({ dayName, start, units, busy, leaving, onSave, onClose, onDirty, onLeave, onStay }) {
   const [run, setRun] = useState(start);
-  const name = useId();
-  const distanceId = useId();
-  const c25kId = useId();
-  const dirty = !sameRun(run, start);
+  const noteId = useId();
+  const dirty = !sameRun(run, start) && run !== null;
   useEffect(() => onDirty(dirty), [dirty, onDirty]);
-  const draftWeek = week.map((r, i) => (i === at ? run : r));
-  const rows = run !== null && run.kind !== 'walk_run' ? distanceRows(run.kind, units) : [];
-  const detail = runDetail(run, draftWeek, units);
+  const set = (change) => setRun((r) => ({ ...r, ...change }));
+  const parts = runParts(run);
+  const timed = run !== null && (run.kind === 'easy' || run.kind === 'long') && 's' in run.go;
+  const repTimed = run !== null && (run.kind === 'steady' || run.kind === 'fast') && 's' in run.reps.each;
   return (
     <div className="c-callout flex flex-col gap-4" data-testid="day-box" role="group" aria-label={dayName}>
-      <fieldset className="flex flex-col gap-1">
-        <legend className="c-label">Run</legend>
-        <div className="flex flex-wrap gap-x-5">
-          {RUN_KINDS.map((k) => (
-            <label key={k.name} className="flex items-center gap-2 c-s15 c-t1" style={{ minHeight: 44 }}>
-              <input type="radio" name={name} checked={(run?.kind ?? null) === k.kind} disabled={busy} onChange={() => setRun(runAs(k.kind, run, units))} />
-              {k.name}
-            </label>
-          ))}
+      <Choice legend="Run" options={RUN_KINDS.map((k) => ({ value: k.kind, label: k.name }))} value={run?.kind ?? null} disabled={busy} onChange={(k) => setRun(runAs(k, run, units))} />
+      {run !== null && (run.kind === 'easy' || run.kind === 'long') ? (
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+          <Choice
+            legend="Set by"
+            options={[{ value: 'm', label: 'Distance' }, { value: 's', label: 'Time' }]}
+            value={timed ? 's' : 'm'}
+            disabled={busy}
+            onChange={(v) => set({ go: v === 's' ? { s: run.kind === 'long' ? 3600 : 1800 } : { m: run.kind === 'long' ? distanceRows(units)[18] : distanceRows(units)[8] } })}
+          />
+          {timed ? (
+            <Pick label="Time" value={run.go.s} rows={TIME_ROWS} shown={minutes} disabled={busy} onChange={(s) => set({ go: { s } })} />
+          ) : (
+            <Pick label="Distance" value={run.go.m} rows={distanceRows(units)} shown={(m) => distanceText(m, units)} disabled={busy} onChange={(m) => set({ go: { m } })} />
+          )}
         </div>
-      </fieldset>
-      {run !== null && run.kind !== 'walk_run' ? (
-        <div className="c-field">
-          <label className="c-label" htmlFor={distanceId}>
-            Distance
-          </label>
-          <select id={distanceId} className="c-input" style={{ maxWidth: 200 }} value={run.m} disabled={busy} onChange={(e) => setRun({ kind: run.kind, m: Number(e.target.value) })}>
-            {rows.map((m) => (
-              <option key={m} value={m}>
-                {distanceText(m, units)}
-              </option>
-            ))}
-          </select>
+      ) : null}
+      {run !== null && (run.kind === 'steady' || run.kind === 'fast') ? (
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+            <Pick label="Warm-up" value={run.warmS} rows={WARM_ROWS} shown={(s) => (s === 0 ? 'None' : minutes(s))} disabled={busy} onChange={(warmS) => set({ warmS })} width={140} />
+            <Pick label="Repeats" value={run.reps.count} rows={COUNT_ROWS} shown={(n) => `${String(n)} ×`} disabled={busy} onChange={(count) => set({ reps: { ...run.reps, count } })} width={120} />
+            <Choice
+              legend="Each repeat by"
+              options={[{ value: 'm', label: 'Distance' }, { value: 's', label: 'Time' }]}
+              value={repTimed ? 's' : 'm'}
+              disabled={busy}
+              onChange={(v) => set({ reps: { ...run.reps, each: v === 's' ? { s: 180 } : { m: 400 } } })}
+            />
+          </div>
+          <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+            {repTimed ? (
+              <Pick label="Each repeat" value={run.reps.each.s} rows={REP_TIME_ROWS} shown={seconds} disabled={busy} onChange={(s) => set({ reps: { ...run.reps, each: { s } } })} width={160} />
+            ) : (
+              <Pick label="Each repeat" value={run.reps.each.m} rows={REP_DISTANCE_ROWS} shown={(m) => repText({ m })} disabled={busy} onChange={(m) => set({ reps: { ...run.reps, each: { m } } })} width={160} />
+            )}
+            <Pick label="Recovery between" value={run.reps.restS} rows={REST_ROWS} shown={(s) => (s === 0 ? 'None' : seconds(s))} disabled={busy} onChange={(restS) => set({ reps: { ...run.reps, restS } })} width={160} />
+            <Pick label="Cool-down" value={run.coolS} rows={WARM_ROWS} shown={(s) => (s === 0 ? 'None' : minutes(s))} disabled={busy} onChange={(coolS) => set({ coolS })} width={140} />
+          </div>
         </div>
       ) : null}
       {run?.kind === 'walk_run' ? (
-        <div className="c-field">
-          <label className="c-label" htmlFor={c25kId}>
-            Couch to 5K
-          </label>
-          <select id={c25kId} className="c-input" style={{ maxWidth: 240 }} value={run.index} disabled={busy} onChange={(e) => setRun({ kind: 'walk_run', index: Number(e.target.value) })}>
-            {Array.from({ length: C25K_COUNT }, (_, i) => (
-              <option key={i} value={i}>
-                {c25kName(i)}
-              </option>
-            ))}
-          </select>
-        </div>
+        <Pick label="Couch to 5K" value={run.index} rows={Array.from({ length: C25K_COUNT }, (_, i) => i)} shown={c25kName} disabled={busy} onChange={(index) => set({ index })} width={240} />
       ) : null}
-      {detail !== null ? <p className="c-s14 c-t2" data-testid="day-detail">{detail}</p> : null}
+      {parts !== null ? <p className="c-s14 c-t2" data-testid="day-detail">{parts}</p> : null}
+      {isRunDay(run) ? (
+        <>
+          <div className="flex flex-col gap-1">
+            <Choice legend="Effort" options={EFFORTS.map((e) => ({ value: e.effort, label: e.name }))} value={run.effort} disabled={busy} onChange={(effort) => set({ effort })} />
+            <p className="c-s14 c-t2">{effortLine(run.effort)}</p>
+          </div>
+          <div className="c-field">
+            <label className="c-label" htmlFor={noteId}>
+              {RUN_PLAN_WORDS.noteLabel}
+            </label>
+            <textarea
+              id={noteId}
+              className="c-input"
+              rows={3}
+              maxLength={GYM_RUN_NOTE_MAX}
+              value={run.note}
+              disabled={busy}
+              placeholder={RUN_PLAN_WORDS.notePlaceholder}
+              onChange={(e) => set({ note: e.target.value })}
+            />
+            <span className="c-s14 c-t2">{`${String(run.note.length)} of ${String(GYM_RUN_NOTE_MAX)}`}</span>
+          </div>
+        </>
+      ) : null}
       {leaving ? (
         <div className="flex flex-col gap-2" role="alertdialog" aria-label={RUN_PLAN_WORDS.leaveAsk}>
           <p className="c-s15 c-w6 c-t1">{RUN_PLAN_WORDS.leaveAsk}</p>
@@ -280,9 +361,9 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
   const { orgSlug } = useParams();
   const navigate = useNavigate();
   const listTo = `/console/${orgSlug}/plans/runs`;
-  const units = unitsFor(org.country);
   const [state, setState] = useState({ loading: true, error: null, refused: false, gone: false, plan: null });
-  /** What is open: `{ kind: 'day', at, version, start }`, `{ kind: 'rename' }`, `{ kind: 'delete' }`, `{ kind: 'give' }`. */
+  const [weekAt, setWeekAt] = useState(0);
+  /** What is open: `{ kind: 'day', week, at, version, start }`, `{ kind: 'rename' }`, `{ kind: 'delete' }`, `{ kind: 'give' }`, `{ kind: 'removeWeek' }`. */
   const [open, setOpen] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(startNotice);
@@ -372,7 +453,11 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
     return <Page>{state.loading ? <ConsoleLoading label="Loading this run plan…" newLook /> : <ConsoleFailed message={state.error} onRetry={load} newLook />}</Page>;
   }
 
-  const week = plan.days.map((d) => d.run);
+  const units = plan.units;
+  const at = Math.min(weekAt, plan.plan.length - 1);
+  const week = plan.plan[at];
+  const weekNo = at + 1;
+  const flagged = tooLongDays(plan.plan.map((w) => w.days.map((d) => d.run)));
   const say = (n, e = null) => {
     setNotice(n);
     setError(e);
@@ -391,12 +476,29 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
     // Changed or deleted by someone else meanwhile: show what is true now.
     if (errorCode(err) === 'plan_changed' || errorStatus(err) === 404) await load();
   };
+  /** A press that changes the plan: the plan as it comes back, and a line in the same place. */
+  const write = async (send, line, fallback) => {
+    setBusy(true);
+    try {
+      const next = await send();
+      setState((s) => ({ ...s, plan: next }));
+      setOpen(null);
+      say(typeof line === 'function' ? line(next) : line);
+      return next;
+    } catch (err) {
+      setOpen(null);
+      await failed(err, fallback);
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  };
   /** A day saved from its box, at that day's version as the box opened it, so a change made by somebody else
    *  since is refused and never laid over. Refused or deleted, the box closes and the day is shown as it is now. */
   const saveDay = async (opened, run) => {
     setBusy(true);
     try {
-      const next = await runPlansService.putDay(gymId, planId, opened.at + 1, { changeId: newId(), version: opened.version, run });
+      const next = await runPlansService.putDay(gymId, planId, opened.week, opened.at + 1, { changeId: newId(), version: opened.version, run });
       setState((s) => ({ ...s, plan: next }));
     } catch (err) {
       closeBox();
@@ -410,20 +512,21 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
     const then = leaving?.then;
     setLeaving(null);
     then?.();
-    say(RUN_PLAN_WORDS.daySaved(DAY_NAMES[opened.at]));
+    say(RUN_PLAN_WORDS.daySaved(DAY_NAMES[opened.at], opened.week));
   };
-  const rename = async () => {
-    setBusy(true);
-    try {
-      const next = await runPlansService.rename(gymId, planId, name.trim());
-      setState((s) => ({ ...s, plan: next }));
-      setOpen(null);
-      say(RUN_PLAN_WORDS.renamed);
-    } catch (err) {
-      await failed(err, "We couldn't save the name. Please try again.");
-    } finally {
-      setBusy(false);
-    }
+  const rename = () => void write(() => runPlansService.change(gymId, planId, { name: name.trim() }), RUN_PLAN_WORDS.renamed, "We couldn't save the name. Please try again.");
+  const setUnits = (next) => void write(() => runPlansService.change(gymId, planId, { units: next }), RUN_PLAN_WORDS.unitsSaved(next), "We couldn't change the units. Please try again.");
+  const addWeek = async (copyOf) => {
+    const next = await write(
+      () => runPlansService.addWeek(gymId, planId, { changeId: newId(), version: plan.version, copyOf }),
+      (p) => RUN_PLAN_WORDS.weekAdded(p.weeks),
+      "We couldn't add a week. Please try again.",
+    );
+    if (next !== null) setWeekAt(next.weeks - 1);
+  };
+  const removeWeek = async () => {
+    const next = await write(() => runPlansService.removeWeek(gymId, planId, weekNo, { changeId: newId(), version: plan.version }), RUN_PLAN_WORDS.weekRemoved(weekNo), "We couldn't remove this week. Please try again.");
+    if (next !== null) setWeekAt(Math.min(at, next.weeks - 1));
   };
   const remove = async () => {
     setBusy(true);
@@ -435,12 +538,14 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
       await failed(err, "We couldn't delete this plan. Please try again.");
     }
   };
-  const openDay = (at) => {
+  const openDay = (d) => {
     say(null);
-    const day = plan.days[at];
-    setOpen({ kind: 'day', at, version: day.version, start: day.run });
+    const day = week.days[d];
+    setOpen({ kind: 'day', week: weekNo, at: d, version: day.version, start: day.run });
   };
-  const editing = open?.kind === 'day' ? open : null;
+  const editing = open?.kind === 'day' && open.week === weekNo ? open : null;
+  const full = plan.weeks >= GYM_RUN_PLAN_WEEKS_MOST;
+  const weekRuns = week.days.filter((d) => isRunDay(d.run)).length;
 
   return (
     <Page>
@@ -451,7 +556,7 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
       <header className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between min-w-0">
         <div className="flex flex-col gap-1.5 min-w-0">
           <h1 className="c-h1">{plan.name}</h1>
-          <p className="c-sub">{`${runsLine(plan.runs, plan.weekM, units)} · ${byLine(plan, org.timezone)}`}</p>
+          <p className="c-sub">{`${weeksCount(plan.weeks)} · ${runsCount(plan.runs)} · ${byLine(plan, org.timezone)}`}</p>
         </div>
         {!readOnly ? (
           <div className="flex gap-2 self-start md:self-auto">
@@ -532,42 +637,132 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
         onCloseBox={() => setOpen(null)}
       />
 
-      <section className="c-card p-5 md:p-6 flex flex-col gap-4" aria-label={RUN_PLAN_WORDS.weekHeading}>
-        <div className="flex flex-col gap-1">
-          <h2 className="c-h2">{RUN_PLAN_WORDS.weekHeading}</h2>
-          <p className="c-s14 c-t2">{`${RUN_PLAN_WORDS.weekNote} ${RUN_PLAN_WORDS.units(units)}`}</p>
+      <section className="c-card p-5 md:p-6 flex flex-col gap-4" aria-label={RUN_PLAN_WORDS.weeksHeading}>
+        <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+          <div className="flex flex-col gap-1">
+            <h2 className="c-h2">{RUN_PLAN_WORDS.weeksHeading}</h2>
+            <p className="c-s14 c-t2">{RUN_PLAN_WORDS.start(plan.weeks)}</p>
+          </div>
+          <div className="c-utabs" role="radiogroup" aria-label="Distances in">
+            {UNITS.map((u) => (
+              <button
+                key={u.units}
+                type="button"
+                role="radio"
+                aria-checked={units === u.units}
+                disabled={readOnly || busy}
+                onClick={units === u.units ? undefined : guard(() => setUnits(u.units))}
+                className={units === u.units ? 'c-utab c-utab-on' : 'c-utab'}
+              >
+                {u.name}
+              </button>
+            ))}
+          </div>
         </div>
-        {open === null || open.kind === 'day' || open.kind === 'give' ? <Notice notice={notice} error={error} /> : null}
+        <div className="c-utabs" role="tablist" aria-label="Week">
+          {plan.plan.map((w, i) => (
+            <button
+              key={w.week}
+              type="button"
+              role="tab"
+              aria-selected={at === i}
+              onClick={guard(() => {
+                setWeekAt(i);
+                setOpen((o) => (o?.kind === 'rename' || o?.kind === 'delete' || o?.kind === 'give' ? o : null));
+                say(null);
+              })}
+              className={at === i ? 'c-utab c-utab-on' : 'c-utab'}
+            >
+              {`Week ${String(w.week)}`}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <h3 className="c-s16 c-w6 c-t1">{`Week ${String(weekNo)} · ${runsCount(weekRuns)}`}</h3>
+          {!readOnly ? (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={guard(() => void addWeek(weekNo))} disabled={busy || full} className="c-btn c-btn-s c-btn-sm">
+                <Copy aria-hidden="true" className="w-4 h-4" />
+                {RUN_PLAN_WORDS.copyWeek(weekNo)}
+              </button>
+              <button type="button" onClick={guard(() => void addWeek(null))} disabled={busy || full} className="c-btn c-btn-s c-btn-sm">
+                <Plus aria-hidden="true" className="w-4 h-4" />
+                {RUN_PLAN_WORDS.blankWeek}
+              </button>
+              {plan.weeks > 1 ? (
+                <button
+                  type="button"
+                  onClick={guard(() => {
+                    say(null);
+                    setOpen({ kind: 'removeWeek' });
+                  })}
+                  disabled={busy}
+                  className="c-btn c-btn-quiet c-btn-sm"
+                >
+                  <Trash2 aria-hidden="true" className="w-4 h-4" />
+                  {RUN_PLAN_WORDS.removeWeek(weekNo)}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+        {full && !readOnly ? <p className="c-s14 c-t2">{RUN_PLAN_WORDS.weeksMost}</p> : null}
+        {open?.kind === 'removeWeek' ? (
+          <div className="c-callout flex flex-col gap-3" role="dialog" aria-label={RUN_PLAN_WORDS.removeAsk(weekNo)}>
+            <p className="c-s15 c-w6 c-t1">{RUN_PLAN_WORDS.removeAsk(weekNo)}</p>
+            <p className="c-s14 c-t2">{RUN_PLAN_WORDS.removeWhy(weekNo, plan.weeks)}</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => void removeWeek()} disabled={busy} className="c-btn c-btn-danger c-btn-sm">
+                Remove week
+              </button>
+              <button type="button" onClick={() => setOpen(null)} disabled={busy} className="c-btn c-btn-quiet c-btn-sm">
+                Keep it
+              </button>
+            </div>
+          </div>
+        ) : null}
+        {open === null || open.kind === 'day' || open.kind === 'give' || open.kind === 'removeWeek' ? <Notice notice={notice} error={error} /> : null}
         <ul className="flex flex-col">
-          {plan.days.map((d, at) => {
-            const dayName = DAY_NAMES[at];
-            const detail = runDetail(d.run, week, units);
-            const here = editing !== null && editing.at === at;
+          {week.days.map((d, i) => {
+            const dayName = DAY_NAMES[i];
+            const parts = runParts(d.run);
+            const here = editing !== null && editing.at === i;
+            const run = isRunDay(d.run) ? d.run : null;
             return (
-              <li key={dayName} className="flex flex-col gap-3 py-3 border-b" style={{ borderColor: 'var(--line)' }} data-testid={`day-${String(at + 1)}`}>
+              <li key={dayName} className="flex flex-col gap-3 py-3 border-b" style={{ borderColor: 'var(--line)' }} data-testid={`day-${String(i + 1)}`}>
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 className="c-s15 c-w6 c-t1">{dayName}</h3>
-                    <p className={d.run === null ? 'c-s15 c-t2' : 'c-s15 c-t1'}>{runTitle(d.run, units)}</p>
-                    {detail !== null ? <p className="c-s14 c-t2">{detail}</p> : null}
+                  <div className="min-w-0 flex flex-col gap-0.5">
+                    <h4 className="c-s15 c-w6 c-t1">{dayName}</h4>
+                    <p className={run === null ? 'c-s15 c-t2' : 'c-s15 c-t1'}>{runTitle(d.run, units)}</p>
+                    {parts !== null ? <p className="c-s14 c-t2">{parts}</p> : null}
+                    {run !== null ? <p className="c-s14 c-t2">{effortLine(run.effort)}</p> : null}
+                    {run !== null && run.note !== '' ? (
+                      <p className="c-s14 c-t1" data-testid="day-note">
+                        <span className="c-w6">{`${RUN_PLAN_WORDS.noteLabel}: `}</span>
+                        {run.note}
+                      </p>
+                    ) : null}
+                    {flagged.has(`${String(weekNo)}:${String(i + 1)}`) ? (
+                      <p className="c-s14" style={{ color: 'var(--warn)' }} data-testid="too-long">
+                        {RUN_PLAN_WORDS.tooLong}
+                      </p>
+                    ) : null}
                   </div>
                   {!readOnly && !here ? (
-                    <button type="button" onClick={guard(() => openDay(at))} disabled={busy} className="c-btn c-btn-s c-btn-sm" aria-label={`Change ${dayName}`}>
-                      Change
+                    <button type="button" onClick={guard(() => openDay(i))} disabled={busy} className="c-btn c-btn-s c-btn-sm" aria-label={`Change ${dayName}`}>
+                      {d.run === null ? 'Plan' : 'Change'}
                     </button>
                   ) : null}
                 </div>
                 {here ? (
                   <DayBox
-                    key={`${String(at)}-${editing.version}`}
+                    key={`${String(weekNo)}-${String(i)}-${editing.version}`}
                     dayName={dayName}
                     start={editing.start}
-                    week={week}
-                    at={at}
                     units={units}
                     busy={busy}
                     leaving={leaving !== null}
-                    onSave={(run) => void saveDay(editing, run)}
+                    onSave={(next) => void saveDay(editing, next)}
                     onClose={closeBox}
                     onDirty={setBoxHeld}
                     onLeave={() => {

@@ -3,8 +3,8 @@
 // is the meal plan's rule, asked for run plans.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
-  createGymRunPlanRequestSchema, giveGymMealPlanRequestSchema, gymMealPlanEntryParamsSchema, gymRunPlanDayParamsSchema, gymRunPlanParamsSchema,
-  putGymRunPlanDayRequestSchema, renameGymRunPlanRequestSchema, stopGymMealPlanRequestSchema,
+  addGymRunPlanWeekRequestSchema, changeGymRunPlanRequestSchema, createGymRunPlanRequestSchema, giveGymMealPlanRequestSchema, gymMealPlanEntryParamsSchema, gymRunPlanDayParamsSchema,
+  gymRunPlanParamsSchema, gymRunPlanWeekParamsSchema, putGymRunPlanDayRequestSchema, removeGymRunPlanWeekRequestSchema, stopGymMealPlanRequestSchema,
 } from "@app/shared";
 import { createDualRateLimit } from "../auth/rateLimit.js";
 import { parseOr400, requireUserId } from "../orgs/posts/routes.js";
@@ -25,7 +25,7 @@ export function registerGymRunPlanRoutes(app: FastifyInstance, deps: NutritionDe
       ipScope: gymInPath,
       redis: deps.redis,
     });
-  // Several staff of one gym share its wi-fi, hence each explicit `ipMax`. A week is written a day at a time.
+  // Several staff of one gym share its wi-fi, hence each explicit `ipMax`. A plan is written a day at a time.
   const readLimit = limiter("gym_run_plans_read", 1200, 6000);
   const writeLimit = limiter("gym_run_plans_write", 600, 3000);
   const gate =
@@ -73,9 +73,9 @@ export function registerGymRunPlanRoutes(app: FastifyInstance, deps: NutritionDe
   app.patch("/v1/orgs/:gymId/run-plans/:planId", { preHandler: app.authenticate }, async (req, reply) => {
     const p = parseOr400(gymRunPlanParamsSchema, req.params, req, reply);
     if (p === null) return;
-    const body = parseOr400(renameGymRunPlanRequestSchema, req.body, req, reply);
+    const body = parseOr400(changeGymRunPlanRequestSchema, req.body, req, reply);
     if (body === null) return;
-    const plan = await service.renameGymRunPlan(deps, requireUserId(req), p.gymId, p.planId, body, gate(writeLimit)(req, reply));
+    const plan = await service.changeGymRunPlan(deps, requireUserId(req), p.gymId, p.planId, body, gate(writeLimit)(req, reply));
     if (plan === null) return;
     return reply.status(200).send(plan);
   });
@@ -87,12 +87,32 @@ export function registerGymRunPlanRoutes(app: FastifyInstance, deps: NutritionDe
     return reply.status(204).send();
   });
 
-  app.put("/v1/orgs/:gymId/run-plans/:planId/days/:day", { preHandler: app.authenticate }, async (req, reply) => {
+  app.put("/v1/orgs/:gymId/run-plans/:planId/weeks/:week/days/:day", { preHandler: app.authenticate }, async (req, reply) => {
     const p = parseOr400(gymRunPlanDayParamsSchema, req.params, req, reply);
     if (p === null) return;
     const body = parseOr400(putGymRunPlanDayRequestSchema, req.body, req, reply);
     if (body === null) return;
-    const plan = await service.putGymRunPlanDay(deps, requireUserId(req), p.gymId, p.planId, p.day, body, gate(writeLimit)(req, reply));
+    const plan = await service.putGymRunPlanDay(deps, requireUserId(req), p.gymId, p.planId, p.week, p.day, body, gate(writeLimit)(req, reply));
+    if (plan === null) return;
+    return reply.status(200).send(plan);
+  });
+
+  app.post("/v1/orgs/:gymId/run-plans/:planId/weeks", { preHandler: app.authenticate }, async (req, reply) => {
+    const p = parseOr400(gymRunPlanParamsSchema, req.params, req, reply);
+    if (p === null) return;
+    const body = parseOr400(addGymRunPlanWeekRequestSchema, req.body, req, reply);
+    if (body === null) return;
+    const plan = await service.addGymRunPlanWeek(deps, requireUserId(req), p.gymId, p.planId, body, gate(writeLimit)(req, reply));
+    if (plan === null) return;
+    return reply.status(200).send(plan);
+  });
+
+  app.post("/v1/orgs/:gymId/run-plans/:planId/weeks/:week/remove", { preHandler: app.authenticate }, async (req, reply) => {
+    const p = parseOr400(gymRunPlanWeekParamsSchema, req.params, req, reply);
+    if (p === null) return;
+    const body = parseOr400(removeGymRunPlanWeekRequestSchema, req.body, req, reply);
+    if (body === null) return;
+    const plan = await service.removeGymRunPlanWeek(deps, requireUserId(req), p.gymId, p.planId, p.week, body, gate(writeLimit)(req, reply));
     if (plan === null) return;
     return reply.status(200).send(plan);
   });

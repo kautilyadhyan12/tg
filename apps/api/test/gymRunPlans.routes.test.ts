@@ -11,7 +11,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import {
-  GYM_RUN_PLAN_WORDS, gymMealPlanForEntryResponseSchema, gymMealPlanGivePreviewResponseSchema, gymMealPlanGivenResponseSchema,
+  GYM_RUN_PLAN_WORDS, gymRunTemplate, gymMealPlanForEntryResponseSchema, gymMealPlanGivePreviewResponseSchema, gymMealPlanGivenResponseSchema,
   gymMealPlanGivenToSelectedResponseSchema, gymMealPlanGroupsResponseSchema, gymMealPlanResponseSchema, gymRunPlanResponseSchema, gymRunPlansResponseSchema,
   type GymRunPlanResponse,
 } from "@app/shared";
@@ -51,9 +51,10 @@ const cookieMap = (res: { cookies: { name: string; value: string }[] }): Cookies
 let uniqN = 0;
 const uniq = () => `${String(Date.now())}${String(uniqN++)}`;
 
-const EASY_3K = { kind: "easy", m: 3000 } as const;
-const C25K_W1R1 = { kind: "walk_run", index: 0 } as const;
-const LONG_8K = { kind: "long", m: 8000 } as const;
+const EASY_3K = { kind: "easy", go: { m: 3000 }, effort: "easy", note: "Flat loop round the park." } as const;
+const LONG_8K = { kind: "long", go: { m: 8000 }, effort: "easy", note: "" } as const;
+const INTERVALS = { kind: "fast", warmS: 600, reps: { count: 6, each: { m: 400 }, restS: 90 }, coolS: 600, effort: "hard", note: "Track, lane 2." } as const;
+const BLANK = [null, null, null, null, null, null, null];
 
 d("the run plans a gym gives its members (real Postgres)", () => {
   const sql = postgres(url ?? "", { prepare: false, max: 5 });
@@ -140,16 +141,17 @@ d("the run plans a gym gives its members (real Postgres)", () => {
 
   const plansUrl = (gymId: string) => `/v1/orgs/${gymId}/run-plans`;
   const planUrl = (gymId: string, planId: string) => `${plansUrl(gymId)}/${planId}`;
-  const dayUrl = (gymId: string, planId: string, day: number) => `${planUrl(gymId, planId)}/days/${String(day)}`;
+  const dayUrl = (gymId: string, planId: string, day: number, week = 1) => `${planUrl(gymId, planId)}/weeks/${String(week)}/days/${String(day)}`;
   const ok = (res: Res, status = 200) => {
     expect(res.statusCode, res.body).toBe(status);
     return JSON.parse(res.body) as unknown;
   };
   const errorOf = (res: Res) => (JSON.parse(res.body) as { error: string }).error;
   const parsed = (res: Res): GymRunPlanResponse => gymRunPlanResponseSchema.parse(ok(res));
-  const create = async (gymId: string, cookies: Cookies, name: string, id: string = randomUUID()) => parsed(await post(plansUrl(gymId), { id, name }, cookies));
-  const putDay = (gymId: string, planId: string, day: number, cookies: Cookies, run: unknown, version?: string, changeId: string = randomUUID()) =>
-    put(dayUrl(gymId, planId, day), { changeId, run, ...(version === undefined ? {} : { version }) }, cookies);
+  const create = async (gymId: string, cookies: Cookies, name: string, id: string = randomUUID(), start = "blank") => parsed(await post(plansUrl(gymId), { id, name, start }, cookies));
+  const putDay = (gymId: string, planId: string, day: number, cookies: Cookies, run: unknown, version?: string, changeId: string = randomUUID(), week = 1) =>
+    put(dayUrl(gymId, planId, day, week), { changeId, run, ...(version === undefined ? {} : { version }) }, cookies);
+  const runsOf = (plan: GymRunPlanResponse, week = 1) => plan.plan[week - 1]?.days.map((d) => d.run);
   const give = async (gymId: string, planId: string, cookies: Cookies, to: unknown) =>
     gymMealPlanGivenResponseSchema.parse(ok(await post(`${planUrl(gymId, planId)}/give`, { to }, cookies))).given;
   const giveTicked = async (gymId: string, planId: string, cookies: Cookies, entryIds: string[]) =>
@@ -157,7 +159,7 @@ d("the run plans a gym gives its members (real Postgres)", () => {
   const forRecord = async (gymId: string, entryId: string, cookies: Cookies, kind: "run" | "meal" = "run") =>
     gymMealPlanForEntryResponseSchema.parse(ok(await get(`/v1/orgs/${gymId}/member-list/entries/${entryId}/${kind}-plan`, cookies)));
   const stored = async (planId: string) => {
-    const [row] = await sql<{ name: string; days: unknown; updated_at: Date }[]>`SELECT name, days, updated_at FROM gym_run_plans WHERE id = ${planId}`;
+    const [row] = await sql<{ name: string; units: string; weeks: unknown; updated_at: Date }[]>`SELECT name, units, weeks, updated_at FROM gym_run_plans WHERE id = ${planId}`;
     return row;
   };
 
@@ -199,20 +201,22 @@ d("the run plans a gym gives its members (real Postgres)", () => {
     const theirTrainer = await makeUser("w-their-trainer");
     await staffOf(other.org.id, nextDoor, theirTrainer, ["members.read", "members.confirm", "plans.manage"]);
 
-    const plan = await create(gymId, owner.cookies, "5K starter");
-    parsed(await putDay(gymId, plan.id, 1, owner.cookies, EASY_3K));
+    const plan = parsed(await putDay(gymId, (await create(gymId, owner.cookies, "5K starter")).id, 1, owner.cookies, EASY_3K));
     const given = await give(gymId, plan.id, owner.cookies, { kind: "everyone" });
     const audienceId = given.groups[0]?.audienceId ?? "";
     const before = await stored(plan.id);
-    const monday = plan.days[0]?.version;
+    const monday = plan.plan[0]?.days[0]?.version;
 
     const doors = (cookies: Cookies) => [
       get(plansUrl(gymId), cookies),
       get(planUrl(gymId, plan.id), cookies),
       send("PATCH", planUrl(gymId, plan.id), cookies, { name: "Taken over" }),
       putDay(gymId, plan.id, 1, cookies, LONG_8K, monday),
+      post(`${planUrl(gymId, plan.id)}/weeks`, { changeId: randomUUID(), version: plan.version, copyOf: 1 }, cookies),
+      post(`${planUrl(gymId, plan.id)}/weeks/1/remove`, { changeId: randomUUID(), version: plan.version }, cookies),
+      send("PATCH", planUrl(gymId, plan.id), cookies, { units: "metric" }),
       send("DELETE", planUrl(gymId, plan.id), cookies),
-      post(plansUrl(gymId), { id: randomUUID(), name: "Sneaked in" }, cookies),
+      post(plansUrl(gymId), { id: randomUUID(), name: "Sneaked in", start: "blank" }, cookies),
       get(`${plansUrl(gymId)}/groups`, cookies),
       get(`${planUrl(gymId, plan.id)}/given`, cookies),
       post(`${planUrl(gymId, plan.id)}/give-preview`, { to: { kind: "everyone" } }, cookies),
@@ -233,6 +237,7 @@ d("the run plans a gym gives its members (real Postgres)", () => {
         expect(codes, `${who}: ${res.body}`).toContain(res.statusCode);
         expect(res.body, who).not.toContain("5K starter");
         expect(res.body, who).not.toContain("Mo Member");
+        expect(res.body, who).not.toContain("Flat loop round the park.");
       }
     }
 
@@ -242,6 +247,7 @@ d("the run plans a gym gives its members (real Postgres)", () => {
         get(planUrl(other.org.id, plan.id), cookies),
         send("PATCH", planUrl(other.org.id, plan.id), cookies, { name: "Taken over" }),
         putDay(other.org.id, plan.id, 1, cookies, LONG_8K, monday),
+        post(`${planUrl(other.org.id, plan.id)}/weeks`, { changeId: randomUUID(), version: plan.version, copyOf: null }, cookies),
         post(`${planUrl(other.org.id, plan.id)}/give`, { to: { kind: "everyone" } }, cookies),
         get(`${planUrl(other.org.id, plan.id)}/given`, cookies),
       ])) {
@@ -249,7 +255,7 @@ d("the run plans a gym gives its members (real Postgres)", () => {
         expect(errorOf(res)).toBe("plan_not_found");
       }
       expect((await send("DELETE", planUrl(other.org.id, plan.id), cookies)).statusCode).toBe(204);
-      expect((await post(plansUrl(other.org.id), { id: plan.id, name: "Same id" }, cookies)).statusCode).toBe(404);
+      expect((await post(plansUrl(other.org.id), { id: plan.id, name: "Same id", start: "c25k" }, cookies)).statusCode).toBe(404);
     }
     expect(gymRunPlansResponseSchema.parse(ok(await get(plansUrl(other.org.id), nextDoor.cookies))).plans).toEqual([]);
 
@@ -308,81 +314,114 @@ d("the run plans a gym gives its members (real Postgres)", () => {
     expect((await forRecord(other.org.id, tia, nextDoor.cookies)).plan).toBeNull();
   });
 
-  it("writes a week a day at a time: a run or a rest day, a change sent twice made once, a day changed meanwhile refused", { timeout: T }, async () => {
+  it("starts from a plan, writes a day at a time with the coach's own words, adds and takes out weeks; a change sent twice is made once, a change laid over another's refused", { timeout: T }, async () => {
     const owner = await makeUser("d-owner");
     const gym = await makeGym(owner, "Runs Days");
     const gymId = gym.org.id;
-    const plan = await create(gymId, owner.cookies, "Couch to 5K club");
-    expect(plan.days.map((d) => d.run)).toEqual([null, null, null, null, null, null, null]);
-    expect(plan.writtenBy).toBe("Sam d-owner");
+    // Couch to 5K: the NHS plan's nine weeks, as the server makes them, in miles for a US gym.
+    const c25k = await create(gymId, owner.cookies, "Couch to 5K club", randomUUID(), "c25k");
+    expect(c25k).toMatchObject({ units: "imperial", weeks: 9, runs: 27, writtenBy: "Sam d-owner" });
+    expect(c25k.plan.map((w) => w.days.map((d) => d.run))).toEqual(gymRunTemplate("c25k"));
+    const builder = await create(gymId, owner.cookies, "Half builder", randomUUID(), "half");
+    expect(builder.weeks).toBe(12);
+    expect(builder.plan.map((w) => w.days.map((d) => d.run))).toEqual(gymRunTemplate("half"));
 
+    const plan = await create(gymId, owner.cookies, "Club week");
+    expect(runsOf(plan)).toEqual(BLANK);
     const changeId = randomUUID();
-    const first = parsed(await putDay(gymId, plan.id, 1, owner.cookies, C25K_W1R1, plan.days[0]?.version, changeId));
+    const first = parsed(await putDay(gymId, plan.id, 1, owner.cookies, EASY_3K, plan.plan[0]?.days[0]?.version, changeId));
     // The same change sent again (a lost reply) changes nothing more, whatever version it carries.
-    const again = parsed(await putDay(gymId, plan.id, 1, owner.cookies, C25K_W1R1, plan.days[0]?.version, changeId));
-    expect(again.days).toEqual(first.days);
-    const week = parsed(await putDay(gymId, plan.id, 3, owner.cookies, EASY_3K, first.days[2]?.version));
-    const full = parsed(await putDay(gymId, plan.id, 6, owner.cookies, LONG_8K, week.days[5]?.version));
-    expect(full.days.map((d) => d.run)).toEqual([C25K_W1R1, null, EASY_3K, null, null, LONG_8K, null]);
-    expect(full.runs).toBe(3);
-    expect(full.weekM).toBe(11_000);
+    const again = parsed(await putDay(gymId, plan.id, 1, owner.cookies, EASY_3K, plan.plan[0]?.days[0]?.version, changeId));
+    expect(again.plan).toEqual(first.plan);
+    const week = parsed(await putDay(gymId, plan.id, 3, owner.cookies, INTERVALS, first.plan[0]?.days[2]?.version));
+    const full = parsed(await putDay(gymId, plan.id, 2, owner.cookies, { kind: "rest" }, week.plan[0]?.days[1]?.version));
+    expect(runsOf(full)).toEqual([EASY_3K, { kind: "rest" }, INTERVALS, null, null, null, null]);
+    expect(full.runs).toBe(2);
 
-    // Somebody else changed Wednesday after this screen read it: refused, never laid over.
-    const stale = full.days[2]?.version;
-    parsed(await putDay(gymId, plan.id, 3, owner.cookies, { kind: "easy", m: 4000 }, stale));
-    const late = await putDay(gymId, plan.id, 3, owner.cookies, null, stale);
+    // Add a week, a copy of week 1; then a blank one; then take week 1 out: the others move up.
+    const two = parsed(await post(`${planUrl(gymId, plan.id)}/weeks`, { changeId: randomUUID(), version: full.version, copyOf: 1 }, owner.cookies));
+    expect(two.weeks).toBe(2);
+    expect(runsOf(two, 2)).toEqual(runsOf(full, 1));
+    // Week 2's own day is written, not week 1's.
+    const second = parsed(await putDay(gymId, plan.id, 7, owner.cookies, LONG_8K, two.plan[1]?.days[6]?.version, randomUUID(), 2));
+    expect(runsOf(second, 1)?.[6]).toBeNull();
+    expect(runsOf(second, 2)?.[6]).toEqual(LONG_8K);
+    const three = parsed(await post(`${planUrl(gymId, plan.id)}/weeks`, { changeId: randomUUID(), version: second.version, copyOf: null }, owner.cookies));
+    expect(runsOf(three, 3)).toEqual(BLANK);
+    // A week added on a plan somebody else changed meanwhile is refused.
+    const stale = await post(`${planUrl(gymId, plan.id)}/weeks`, { changeId: randomUUID(), version: second.version, copyOf: 1 }, owner.cookies);
+    expect(stale.statusCode, stale.body).toBe(409);
+    expect(errorOf(stale)).toBe("plan_changed");
+    const removed = parsed(await post(`${planUrl(gymId, plan.id)}/weeks/1/remove`, { changeId: randomUUID(), version: three.version }, owner.cookies));
+    expect(removed.weeks).toBe(2);
+    expect(runsOf(removed, 1)?.[6]).toEqual(LONG_8K);
+
+    // Somebody else changed a day after this screen read it: refused, never laid over.
+    const was = removed.plan[0]?.days[0]?.version;
+    parsed(await putDay(gymId, plan.id, 1, owner.cookies, { ...EASY_3K, note: "Hills today." }, was));
+    const late = await putDay(gymId, plan.id, 1, owner.cookies, null, was);
     expect(late.statusCode, late.body).toBe(409);
     expect(errorOf(late)).toBe("plan_changed");
-    expect((await stored(plan.id))?.days).toEqual([C25K_W1R1, null, { kind: "easy", m: 4000 }, null, null, LONG_8K, null]);
+    // A day in a week that is not there is refused too.
+    expect(errorOf(await putDay(gymId, plan.id, 1, owner.cookies, EASY_3K, undefined, randomUUID(), 5))).toBe("plan_changed");
+    const kept = (await stored(plan.id))?.weeks as unknown[][];
+    expect(kept[0]?.[0]).toEqual({ ...EASY_3K, note: "Hills today." });
 
-    // A rest day again.
-    const rest = parsed(await putDay(gymId, plan.id, 6, owner.cookies, null));
-    expect(rest.days[5]?.run).toBeNull();
-
-    // The list's line.
-    const list = gymRunPlansResponseSchema.parse(ok(await get(plansUrl(gymId), owner.cookies))).plans;
-    expect(list).toHaveLength(1);
-    expect(list[0]).toMatchObject({ name: "Couch to 5K club", runs: 2, weekM: 4000, gets: 0, givenTo: { everyone: false, groups: [], members: 0 } });
-
-    // Rename: one name for one run plan in a gym, whatever its capitals; a meal plan's name is its own.
-    const other = await create(gymId, owner.cookies, "10K builder");
-    const taken = await send("PATCH", planUrl(gymId, other.id), owner.cookies, { name: "couch to 5k CLUB" });
+    // The plan's only week stays; units change; one name for one run plan in a gym, whatever its capitals.
+    const one = await create(gymId, owner.cookies, "One week");
+    const last = await post(`${planUrl(gymId, one.id)}/weeks/1/remove`, { changeId: randomUUID(), version: one.version }, owner.cookies);
+    expect(JSON.parse(last.body)).toMatchObject({ error: "last_week", message: GYM_RUN_PLAN_WORDS.last_week });
+    expect(parsed(await send("PATCH", planUrl(gymId, one.id), owner.cookies, { units: "metric" })).units).toBe("metric");
+    const taken = await send("PATCH", planUrl(gymId, one.id), owner.cookies, { name: "couch to 5k CLUB" });
     expect(taken.statusCode, taken.body).toBe(409);
     expect(JSON.parse(taken.body)).toMatchObject({ error: "name_taken", message: GYM_RUN_PLAN_WORDS.name_taken });
-    expect((await post(plansUrl(gymId), { id: randomUUID(), name: "COUCH to 5K club" }, owner.cookies)).statusCode).toBe(409);
+    expect((await post(plansUrl(gymId), { id: randomUUID(), name: "COUCH to 5K club", start: "blank" }, owner.cookies)).statusCode).toBe(409);
     ok(await post(`/v1/orgs/${gymId}/meal-plans`, { id: randomUUID(), name: "Couch to 5K club" }, owner.cookies));
-    expect(parsed(await send("PATCH", planUrl(gymId, other.id), owner.cookies, { name: "10K build" })).name).toBe("10K build");
     // The same new plan sent twice is one plan.
     const id = randomUUID();
     await create(gymId, owner.cookies, "Hills", id);
     await create(gymId, owner.cookies, "Hills", id);
     const [count] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM gym_run_plans WHERE gym_id = ${gymId}`;
-    expect(count?.n).toBe(3);
+    expect(count?.n).toBe(5);
+    const list = gymRunPlansResponseSchema.parse(ok(await get(plansUrl(gymId), owner.cookies))).plans;
+    expect(list.find((p) => p.name === "Couch to 5K club")).toMatchObject({ weeks: 9, runs: 27, units: "imperial", gets: 0, givenTo: { everyone: false, groups: [], members: 0 } });
   });
 
-  it("refuses a run no member's own week could hold, a bad day and a bad body; Delete takes who it was given to", { timeout: T }, async () => {
+  it("refuses a run no plan should hold, a bad day or week and a bad body; holds 24 weeks at most; Delete takes who it was given to", { timeout: T }, async () => {
     const owner = await makeUser("v-owner");
     const gym = await makeGym(owner, "Runs Checks");
     const gymId = gym.org.id;
     const plan = await create(gymId, owner.cookies, "Checks");
     for (const run of [
-      { kind: "easy", m: 500 },
-      { kind: "easy", m: 3050 },
-      { kind: "long", m: 61_000 },
-      { kind: "steady", m: 1000 },
-      { kind: "fast", m: 2000 },
-      { kind: "walk_run", index: 27 },
-      { kind: "sprint", m: 3000 },
-      { kind: "easy", m: 3000, reps: 4 },
+      { kind: "easy", go: { m: 500 }, effort: "easy", note: "" },
+      { kind: "easy", go: { m: 3050 }, effort: "easy", note: "" },
+      { kind: "long", go: { m: 61_000 }, effort: "easy", note: "" },
+      { kind: "easy", go: { m: 3000 }, effort: "flat out", note: "" },
+      { kind: "easy", go: { m: 3000 }, effort: "easy", note: "x".repeat(281) },
+      { kind: "fast", warmS: 600, reps: { count: 40, each: { m: 400 }, restS: 90 }, coolS: 600, effort: "hard", note: "" },
+      { kind: "walk_run", index: 27, effort: "easy", note: "" },
+      { kind: "sprint", go: { m: 3000 }, effort: "hard", note: "" },
+      { kind: "easy", m: 3000 },
     ]) {
       const res = await putDay(gymId, plan.id, 2, owner.cookies, run);
       expect(res.statusCode, JSON.stringify(run)).toBe(400);
     }
     for (const day of [0, 8]) expect((await putDay(gymId, plan.id, day, owner.cookies, EASY_3K)).statusCode).toBe(400);
+    expect((await putDay(gymId, plan.id, 1, owner.cookies, EASY_3K, undefined, randomUUID(), 25)).statusCode).toBe(400);
     expect((await put(dayUrl(gymId, plan.id, 1), { run: EASY_3K }, owner.cookies)).statusCode).toBe(400);
-    expect((await post(plansUrl(gymId), { id: randomUUID(), name: " " }, owner.cookies)).statusCode).toBe(400);
-    expect((await post(plansUrl(gymId), { id: randomUUID(), name: "x".repeat(61) }, owner.cookies)).statusCode).toBe(400);
-    expect((await stored(plan.id))?.days).toEqual([null, null, null, null, null, null, null]);
+    expect((await post(plansUrl(gymId), { id: randomUUID(), name: " ", start: "blank" }, owner.cookies)).statusCode).toBe(400);
+    expect((await post(plansUrl(gymId), { id: randomUUID(), name: "Marathon", start: "marathon" }, owner.cookies)).statusCode).toBe(400);
+    expect((await post(plansUrl(gymId), { id: randomUUID(), name: "No start" }, owner.cookies)).statusCode).toBe(400);
+    expect((await send("PATCH", planUrl(gymId, plan.id), owner.cookies, {})).statusCode).toBe(400);
+    expect((await send("PATCH", planUrl(gymId, plan.id), owner.cookies, { units: "furlongs" })).statusCode).toBe(400);
+    expect((await stored(plan.id))?.weeks).toEqual([BLANK]);
+
+    // 24 weeks at most.
+    let at = plan;
+    for (let w = 1; w < 24; w += 1) at = parsed(await post(`${planUrl(gymId, plan.id)}/weeks`, { changeId: randomUUID(), version: at.version, copyOf: null }, owner.cookies));
+    expect(at.weeks).toBe(24);
+    const most = await post(`${planUrl(gymId, plan.id)}/weeks`, { changeId: randomUUID(), version: at.version, copyOf: null }, owner.cookies);
+    expect(JSON.parse(most.body)).toMatchObject({ error: "weeks_most", message: GYM_RUN_PLAN_WORDS.weeks_most });
 
     const ann = await record(gymId, "Ann Lee");
     await give(gymId, plan.id, owner.cookies, { kind: "everyone" });

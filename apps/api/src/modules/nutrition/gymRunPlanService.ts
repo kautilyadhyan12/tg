@@ -1,12 +1,12 @@
-// The run plans a gym gives its members (spec Part 6 §16.6; ROADMAP Stage 2 24c). Staff with the
-// Fitness plans tick write a week of runs, a day at a time, from the runs a person picks for their own
-// week on the phone. A plan is never resized for anybody; who gets it is
-// `gymMealPlanGivingService.ts`, one rule for every kind of plan.
+// The run plans a gym gives its members (spec Part 6 §16.6; ROADMAP Stage 2 24c). Staff with the Fitness
+// plans tick start a plan from Couch to 5K, a 5K, 10K or half-marathon builder, or blank, and write its
+// weeks a day at a time: rest days and runs, each with its effort and the coach's note. A plan is never
+// resized for anybody; who gets it is `gymMealPlanGivingService.ts`, one rule for every kind of plan.
 import { createHash } from "node:crypto";
 import {
-  GYM_RUN_PLANS_MOST, GYM_RUN_PLAN_WORDS, gymRunPlanResponseSchema, gymRunPlansResponseSchema, ownWeekM,
-  type CreateGymRunPlanRequest, type GymRunPlanResponse, type GymRunPlansResponse, type GymRunPlanSummary, type OwnRun,
-  type PutGymRunPlanDayRequest, type RenameGymRunPlanRequest,
+  GYM_RUN_PLANS_MOST, GYM_RUN_PLAN_WEEKS_MOST, GYM_RUN_PLAN_WORDS, gymRunPlanResponseSchema, gymRunPlansResponseSchema, gymRunTemplate, gymRunUnitsFor, isRun,
+  type AddGymRunPlanWeekRequest, type ChangeGymRunPlanRequest, type CreateGymRunPlanRequest, type GymRunDay, type GymRunPlanResponse, type GymRunPlansResponse,
+  type GymRunPlanSummary, type GymRunWeeks, type PutGymRunPlanDayRequest, type RemoveGymRunPlanWeekRequest,
 } from "@app/shared";
 import { requirePrivilege, requireWritablePrivilege } from "../orgs/service.js";
 import { reachOfPlans, type GivingDeps } from "./gymMealPlanGivingService.js";
@@ -17,26 +17,35 @@ const TICK = "plans.manage";
 type Limit = () => Promise<boolean>;
 
 const notFound = (): NutritionError => new NutritionError(404, "plan_not_found", GYM_RUN_PLAN_WORDS.not_found);
+const changed = (): NutritionError => new NutritionError(409, "plan_changed", GYM_RUN_PLAN_WORDS.plan_changed);
 
-/** A day's version: its run, its keys in one order, so the same day always reads the same. */
-const dayVersion = (run: OwnRun | null): string => {
-  const steady = run === null ? "null" : run.kind === "walk_run" ? `walk_run:${String(run.index)}` : `${run.kind}:${String(run.m)}`;
-  return createHash("sha256").update(steady).digest("hex").slice(0, 16);
-};
+/** JSON with every object's keys in one order, so the same day always reads the same. */
+const steady = (value: unknown): string =>
+  Array.isArray(value)
+    ? `[${value.map(steady).join(",")}]`
+    : value !== null && typeof value === "object"
+      ? `{${Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${JSON.stringify(k)}:${steady(v)}`).join(",")}}`
+      : JSON.stringify(value);
+const versionOf = (value: unknown): string => createHash("sha256").update(steady(value)).digest("hex").slice(0, 16);
 
 const summaryOf = (p: repo.StoredRunPlan): GymRunPlanSummary => ({
   id: p.id,
   name: p.name,
+  units: p.units,
   writtenBy: p.writtenBy,
   changedBy: p.changedBy,
   createdAt: p.createdAt.toISOString(),
   updatedAt: p.updatedAt.toISOString(),
-  runs: p.days.filter((d) => d !== null).length,
-  weekM: ownWeekM(p.days),
+  weeks: p.weeks.length,
+  runs: p.weeks.flat().filter(isRun).length,
 });
 
 const planReply = (p: repo.StoredRunPlan): GymRunPlanResponse =>
-  gymRunPlanResponseSchema.parse({ ...summaryOf(p), days: p.days.map((run, at) => ({ day: at + 1, run, version: dayVersion(run) })) });
+  gymRunPlanResponseSchema.parse({
+    ...summaryOf(p),
+    version: versionOf(p.weeks),
+    plan: p.weeks.map((days, w) => ({ week: w + 1, days: days.map((run, d) => ({ day: d + 1, run, version: versionOf(run) })) })),
+  });
 
 async function readPlan(deps: Pick<GivingDeps, "sql">, gymId: string, planId: string): Promise<repo.StoredRunPlan> {
   const plan = await repo.getPlan(deps.sql, gymId, planId);
@@ -61,24 +70,30 @@ export async function getGymRunPlan(deps: Pick<GivingDeps, "sql">, staffId: stri
   return planReply(await readPlan(deps, gymId, planId));
 }
 
+/** A new plan from where it starts; its units from the gym's country. */
 export async function createGymRunPlan(
   deps: Pick<GivingDeps, "sql">, staffId: string, gymId: string, input: CreateGymRunPlanRequest, limit: Limit,
 ): Promise<GymRunPlanResponse | null> {
   await requireWritablePrivilege(deps, gymId, staffId, TICK);
   if (!(await limit())) return null;
-  const made = await repo.createPlan(deps.sql, gymId, staffId, input.id, input.name, GYM_RUN_PLANS_MOST);
+  const units = gymRunUnitsFor(await repo.gymCountry(deps.sql, gymId));
+  const made = await repo.createPlan(deps.sql, gymId, staffId, { id: input.id, name: input.name, units, weeks: gymRunTemplate(input.start) }, GYM_RUN_PLANS_MOST);
   if (made === "elsewhere") throw notFound();
   if (made === "name_taken") throw new NutritionError(409, "name_taken", GYM_RUN_PLAN_WORDS.name_taken);
   if (made === "too_many") throw new NutritionError(409, "too_many", GYM_RUN_PLAN_WORDS.too_many);
   return planReply(await readPlan(deps, gymId, input.id));
 }
 
-export async function renameGymRunPlan(
-  deps: Pick<GivingDeps, "sql">, staffId: string, gymId: string, planId: string, input: RenameGymRunPlanRequest, limit: Limit,
+/** A new name, other units, or both. */
+export async function changeGymRunPlan(
+  deps: Pick<GivingDeps, "sql">, staffId: string, gymId: string, planId: string, input: ChangeGymRunPlanRequest, limit: Limit,
 ): Promise<GymRunPlanResponse | null> {
   await requireWritablePrivilege(deps, gymId, staffId, TICK);
   if (!(await limit())) return null;
-  const done = await repo.renamePlan(deps.sql, gymId, planId, staffId, input.name);
+  const done = await repo.changePlan(deps.sql, gymId, planId, staffId, {
+    ...(input.name === undefined ? {} : { name: input.name }),
+    ...(input.units === undefined ? {} : { units: input.units }),
+  });
   if (done === "name_taken") throw new NutritionError(409, "name_taken", GYM_RUN_PLAN_WORDS.name_taken);
   if (!done) throw notFound();
   return planReply(await readPlan(deps, gymId, planId));
@@ -92,19 +107,55 @@ export async function deleteGymRunPlan(deps: Pick<GivingDeps, "sql">, staffId: s
   return true;
 }
 
-/** One day as the writer sent it: a run, or a rest day. Refused where the day changed since the screen
- *  showed it, so one member of staff never lays a change over another's. */
+/** One change to the weeks, made once whatever times it is sent; not found where the plan is not the gym's. */
+async function changeWeeks(
+  deps: Pick<GivingDeps, "sql">, staffId: string, gymId: string, planId: string, changeId: string, change: (weeks: GymRunWeeks) => GymRunWeeks,
+): Promise<GymRunPlanResponse> {
+  if (!(await repo.changePlanWeeks(deps.sql, gymId, planId, staffId, changeId, change))) throw notFound();
+  return planReply(await readPlan(deps, gymId, planId));
+}
+
+/** One day as the coach sent it. Refused where the day changed since the screen showed it, or its week is
+ *  gone, so one member of staff never lays a change over another's. */
 export async function putGymRunPlanDay(
-  deps: Pick<GivingDeps, "sql">, staffId: string, gymId: string, planId: string, day: number, input: PutGymRunPlanDayRequest, limit: Limit,
+  deps: Pick<GivingDeps, "sql">, staffId: string, gymId: string, planId: string, week: number, day: number, input: PutGymRunPlanDayRequest, limit: Limit,
 ): Promise<GymRunPlanResponse | null> {
   await requireWritablePrivilege(deps, gymId, staffId, TICK);
   if (!(await limit())) return null;
-  const found = await repo.changePlanDays(deps.sql, gymId, planId, staffId, input.changeId, (current) => {
-    if (input.version !== undefined && dayVersion(current[day - 1] ?? null) !== input.version) {
-      throw new NutritionError(409, "plan_changed", GYM_RUN_PLAN_WORDS.plan_changed);
-    }
-    return current.map((old, at) => (at === day - 1 ? input.run : old));
+  return await changeWeeks(deps, staffId, gymId, planId, input.changeId, (weeks) => {
+    const days = weeks[week - 1];
+    if (days === undefined) throw changed();
+    if (input.version !== undefined && versionOf(days[day - 1] ?? null) !== input.version) throw changed();
+    return weeks.map((d, w) => (w === week - 1 ? d.map((old, at): GymRunDay => (at === day - 1 ? input.run : old)) : d));
   });
-  if (!found) throw notFound();
-  return planReply(await readPlan(deps, gymId, planId));
+}
+
+/** A week at the end: a copy of one, or undecided days. Refused where the plan changed since the screen
+ *  showed it, or holds its most. */
+export async function addGymRunPlanWeek(
+  deps: Pick<GivingDeps, "sql">, staffId: string, gymId: string, planId: string, input: AddGymRunPlanWeekRequest, limit: Limit,
+): Promise<GymRunPlanResponse | null> {
+  await requireWritablePrivilege(deps, gymId, staffId, TICK);
+  if (!(await limit())) return null;
+  return await changeWeeks(deps, staffId, gymId, planId, input.changeId, (weeks) => {
+    if (versionOf(weeks) !== input.version) throw changed();
+    if (weeks.length >= GYM_RUN_PLAN_WEEKS_MOST) throw new NutritionError(409, "weeks_most", GYM_RUN_PLAN_WORDS.weeks_most);
+    const copy = input.copyOf === null ? null : weeks[input.copyOf - 1];
+    if (copy === undefined) throw changed();
+    return [...weeks, copy === null ? [null, null, null, null, null, null, null] : [...copy]];
+  });
+}
+
+/** A week taken out; the weeks after it move up. Refused where the plan changed since the screen showed it,
+ *  or it is the plan's only week. */
+export async function removeGymRunPlanWeek(
+  deps: Pick<GivingDeps, "sql">, staffId: string, gymId: string, planId: string, week: number, input: RemoveGymRunPlanWeekRequest, limit: Limit,
+): Promise<GymRunPlanResponse | null> {
+  await requireWritablePrivilege(deps, gymId, staffId, TICK);
+  if (!(await limit())) return null;
+  return await changeWeeks(deps, staffId, gymId, planId, input.changeId, (weeks) => {
+    if (versionOf(weeks) !== input.version || week > weeks.length) throw changed();
+    if (weeks.length === 1) throw new NutritionError(409, "last_week", GYM_RUN_PLAN_WORDS.last_week);
+    return weeks.filter((_, w) => w !== week - 1);
+  });
 }

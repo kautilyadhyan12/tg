@@ -18,8 +18,9 @@ export const gymRunPlans = pgTable(
       .notNull()
       .references(() => gyms.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
-    // Seven days, Monday first: a run, or null for a rest day, as `own_run_plans.days`.
-    days: jsonb("days").notNull(),
+    units: text("units").notNull(),
+    // 1 to 24 weeks of seven days, Monday first: undecided (null), a rest day or a run (`gymRunWeeksSchema`).
+    weeks: jsonb("weeks").notNull(),
     // The ids of the last changes made, newest first: a change sent twice is made once.
     recentChanges: uuid("recent_changes").array().notNull().default(sql`'{}'::uuid[]`),
     writtenByUserId: uuid("written_by_user_id").references(() => users.id, { onDelete: "set null" }),
@@ -29,7 +30,8 @@ export const gymRunPlans = pgTable(
   },
   (t) => [
     unique("gym_run_plans_gym_id_uq").on(t.gymId, t.id),
-    check("gym_run_plans_days_check", sql`jsonb_typeof(${t.days}) = 'array' AND jsonb_array_length(${t.days}) = 7`),
+    check("gym_run_plans_units_check", sql`${t.units} IN ('metric', 'imperial')`),
+    check("gym_run_plans_weeks_check", sql`jsonb_typeof(${t.weeks}) = 'array' AND jsonb_array_length(${t.weeks}) BETWEEN 1 AND 24`),
     check("gym_run_plans_name_check", sql`char_length(${t.name}) BETWEEN 1 AND 60`),
     uniqueIndex("gym_run_plans_gym_name_uq").on(t.gymId, sql`lower(${t.name})`),
     index("gym_run_plans_written_by_idx").on(t.writtenByUserId),

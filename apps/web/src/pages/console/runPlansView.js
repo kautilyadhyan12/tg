@@ -1,23 +1,20 @@
 import {
-  C25K_RUNS_A_WEEK, GYM_RUN_PLAN_NAME_MAX, OWN_FAST_LEAST_M, OWN_RUN_LEAST_M, OWN_STEADY_LEAST_M, RUN_LONGEST_MOST_M, c25kParts, ownSessionOf, ownWeekM,
+  C25K_RUNS_A_WEEK, GYM_RUN_NOTE_MAX, GYM_RUN_PLAN_NAME_MAX, GYM_RUN_PLAN_WEEKS_MOST, RUN_LONGEST_MOST_M, c25kParts, effortOfKind, tooLongDays,
 } from '@app/shared';
 
 // THE RUN PLANS A GYM GIVES ITS MEMBERS, the console's words and rules (ROADMAP Stage 2 24c; spec Part 6
-// §16.6). A plan is a week, Monday first, of a run or a rest day each day: the runs a member picks for
-// their own week on the phone, by the names running apps give them (the phone's `runPlanWords.ts`), so
-// the console and the phone say one thing the same way. Distances are kept in metres and shown in miles
-// for a business in the United States, in kilometres elsewhere; the member's phone shows its own units.
+// §16.6). A plan is 1 to 24 weeks, Monday first; each day is undecided, a rest day or a run with its effort
+// and the coach's note. The kinds of run are named as running apps name them (the phone's
+// `runPlanWords.ts`), so the console and the phone say one thing the same way. Distances are kept in metres
+// and shown in the plan's own units.
 
-export { GYM_RUN_PLAN_NAME_MAX };
+export { GYM_RUN_NOTE_MAX, GYM_RUN_PLAN_NAME_MAX, GYM_RUN_PLAN_WEEKS_MOST, tooLongDays };
 
 const METRES_PER_MILE = 1609.344;
-/** Where runners count in miles. */
-const MILE_COUNTRIES = new Set(['US', 'LR', 'MM']);
-export const unitsFor = (country) => (MILE_COUNTRIES.has(country ?? '') ? 'imperial' : 'metric');
 
-/** The kinds a day can hold, in the phone's order; `null` is a rest day. */
+/** What a day can be, in the phone's order. */
 export const RUN_KINDS = [
-  { kind: null, name: 'Rest day' },
+  { kind: 'rest', name: 'Rest day' },
   { kind: 'easy', name: 'Easy run' },
   { kind: 'long', name: 'Long run' },
   { kind: 'steady', name: 'Tempo run' },
@@ -26,6 +23,28 @@ export const RUN_KINDS = [
 ];
 export const kindName = (kind) => RUN_KINDS.find((k) => k.kind === kind)?.name ?? 'Run';
 
+/** By the talk test, the words coaches use. */
+export const EFFORTS = [
+  { effort: 'easy', name: 'Easy', line: 'Easy: you can talk in full sentences.' },
+  { effort: 'steady', name: 'Steady', line: 'Steady: comfortably hard, a few words at a time.' },
+  { effort: 'hard', name: 'Hard', line: 'Hard: only a word or two.' },
+];
+export const effortLine = (effort) => EFFORTS.find((e) => e.effort === effort)?.line ?? '';
+
+/** Where a new plan starts. */
+export const STARTS = [
+  { start: 'c25k', name: 'Couch to 5K', line: '9 weeks, 3 runs a week, for people new to running. The NHS plan, run for run.' },
+  { start: '5k', name: '5K builder', line: '8 weeks, 3 runs a week, for runners who can already run for 30 minutes.' },
+  { start: '10k', name: '10K builder', line: '10 weeks, 4 runs a week, with a tempo or interval run each week.' },
+  { start: 'half', name: 'Half marathon builder', line: '12 weeks, 4 runs a week, building up to a long run of about 10 km.' },
+  { start: 'blank', name: 'Blank', line: 'One week with nothing planned yet. You write every run.' },
+];
+
+export const UNITS = [
+  { units: 'metric', name: 'Kilometres' },
+  { units: 'imperial', name: 'Miles' },
+];
+
 /** "5.5 km" or "3.4 mi": one place, never rounded up, as the phone writes it. */
 export function distanceText(metres, units) {
   const per = units === 'imperial' ? METRES_PER_MILE : 1000;
@@ -33,43 +52,67 @@ export function distanceText(metres, units) {
   return `${tenths.toFixed(tenths % 1 === 0 ? 0 : 1)} ${units === 'imperial' ? 'mi' : 'km'}`;
 }
 
-const leastFor = (kind) => (kind === 'steady' ? OWN_STEADY_LEAST_M : kind === 'fast' ? OWN_FAST_LEAST_M : OWN_RUN_LEAST_M);
+/** "1 min", "1½ min", "28½ min", "1 h 30 min". */
+export function minutes(seconds) {
+  if (seconds >= 3600) {
+    const h = Math.floor(seconds / 3600);
+    const m = Math.round((seconds % 3600) / 60);
+    return m === 0 ? `${String(h)} h` : `${String(h)} h ${String(m)}\u00a0min`;
+  }
+  const whole = Math.floor(seconds / 60);
+  const half = seconds % 60 >= 30;
+  return `${whole === 0 && half ? '' : String(whole)}${half ? '½' : ''}\u00a0min`;
+}
+export const seconds = (s) => (s < 60 ? `${String(s)} s` : s % 60 === 0 ? minutes(s) : `${String(Math.floor(s / 60))} min ${String(s % 60)} s`);
 
-/** The distances offered: every half kilometre or half mile, each a whole 100 m, never under the kind's least
- *  (the phone's own list). */
-export function distanceRows(kind, units) {
+/** A run's whole length, or one repeat's. */
+const goText = (go, units) => ('m' in go ? distanceText(go.m, units) : minutes(go.s));
+export const repText = (each) => ('m' in each ? (each.m >= 1000 ? `${String(each.m / 1000)} km` : `${String(each.m)} m`) : seconds(each.s));
+
+/** The distances offered: every half kilometre or half mile, each a whole 100 m (the phone's own list). */
+export function distanceRows(units) {
   const step = units === 'imperial' ? METRES_PER_MILE / 2 : 500;
   const rows = [];
-  for (let i = 1; i * step <= RUN_LONGEST_MOST_M + 100; i += 1) {
+  for (let i = 2; i * step <= RUN_LONGEST_MOST_M + 100; i += 1) {
     const m = Math.ceil((i * step) / 100) * 100;
-    if (m >= leastFor(kind) && m <= RUN_LONGEST_MOST_M && rows.at(-1) !== m) rows.push(m);
+    if (m >= 1000 && m <= RUN_LONGEST_MOST_M && rows.at(-1) !== m) rows.push(m);
   }
   return rows;
 }
+/** 10 minutes to 4 hours, every 5 minutes. */
+export const TIME_ROWS = Array.from({ length: 47 }, (_, i) => 600 + i * 300);
+/** A repeat: the distances a track measures. */
+export const REP_DISTANCE_ROWS = [100, 200, 300, 400, 500, 600, 800, 1000, 1200, 1500, 1600, 2000, 3000, 5000];
+export const REP_TIME_ROWS = [30, 45, 60, 90, 120, 180, 240, 300, 360, 480, 600, 900, 1200, 1800];
+export const REST_ROWS = [0, 30, 45, 60, 90, 120, 150, 180, 240, 300];
+export const WARM_ROWS = [0, 300, 600, 900, 1200];
+export const COUNT_ROWS = Array.from({ length: 30 }, (_, i) => i + 1);
 
-const nearest = (rows, m) => rows.reduce((best, r) => (Math.abs(r - m) < Math.abs(best - m) ? r : best), rows[0]);
+const nearest = (rows, x) => rows.reduce((best, r) => (Math.abs(r - x) < Math.abs(best - x) ? r : best), rows[0]);
 
 /** Couch to 5K's 27 runs: "Week 1 · Run 1". */
 export const C25K_COUNT = 27;
 export const c25kName = (index) => `Week ${String(Math.floor(index / C25K_RUNS_A_WEEK) + 1)} · Run ${String((index % C25K_RUNS_A_WEEK) + 1)}`;
 
-/** A day changed to another kind: a run keeps its distance where the kind allows it. */
+/** A day changed to another kind: what it had (its note, a distance) is kept where the kind allows it. */
 export function runAs(kind, before, units) {
-  if (kind === null) return null;
-  if (kind === 'walk_run') return before?.kind === 'walk_run' ? before : { kind, index: 0 };
-  const rows = distanceRows(kind, units);
-  const wanted = before !== null && before.kind !== 'walk_run' ? before.m : kind === 'long' ? 10_000 : 5_000;
-  return { kind, m: nearest(rows, wanted) };
+  if (kind === 'rest') return { kind: 'rest' };
+  const note = before !== null && before.kind !== 'rest' ? before.note : '';
+  const effort = effortOfKind(kind);
+  if (kind === 'walk_run') return { kind, index: before?.kind === 'walk_run' ? before.index : 0, effort, note };
+  if (kind === 'easy' || kind === 'long') {
+    const was = before !== null && (before.kind === 'easy' || before.kind === 'long') ? before.go : null;
+    const go = was ?? { m: nearest(distanceRows(units), kind === 'long' ? 10_000 : 5_000) };
+    return { kind, go, effort, note };
+  }
+  const was = before !== null && (before.kind === 'steady' || before.kind === 'fast') ? before : null;
+  if (was !== null) return { ...was, kind, effort, note };
+  return kind === 'steady'
+    ? { kind, warmS: 600, reps: { count: 4, each: { m: 1000 }, restS: 60 }, coolS: 600, effort, note }
+    : { kind, warmS: 600, reps: { count: 6, each: { m: 400 }, restS: 90 }, coolS: 600, effort, note };
 }
 
-/** "1 min", "1½ min", "28½ min". */
-export function minutes(seconds) {
-  const whole = Math.floor(seconds / 60);
-  const half = seconds % 60 >= 30;
-  return `${whole === 0 && half ? '' : String(whole)}${half ? '½' : ''}\u00a0min`;
-}
-
-const repDistance = (metres, units) => (metres === 1600 && units === 'imperial' ? '1 mi' : metres >= 1000 ? `${String(metres / 1000)} km` : `${String(metres)} m`);
+const totalSeconds = (parts) => parts.reduce((t, p) => t + p.s, 0);
 
 function walkRunWords(parts) {
   const middle = parts.slice(1, -1);
@@ -83,47 +126,55 @@ function walkRunWords(parts) {
   return `${minutes(parts[0]?.s ?? 0)} warm-up walk, then ${core}, then ${minutes(parts.at(-1)?.s ?? 0)} cool-down walk`;
 }
 
-const totalSeconds = (parts) => parts.reduce((t, p) => t + p.s, 0);
-
-/** A day's name: "Easy run · 3 km", "Walk and run · Week 1 · Run 1 · 30 min", "Rest day". */
-export function runTitle(run, units) {
-  if (run === null) return 'Rest day';
-  if (run.kind === 'walk_run') return `Walk and run · ${c25kName(run.index)} · ${minutes(totalSeconds(c25kParts(run.index)))}`;
-  return `${kindName(run.kind)} · ${distanceText(run.m, units)}`;
+/** A day's name: "Easy run · 5 km", "Interval run · 6 × 400 m", "Walk and run · Week 1 · Run 1 · 28½ min". */
+export function runTitle(day, units) {
+  if (day === null) return 'No run yet';
+  if (day.kind === 'rest') return 'Rest day';
+  if (day.kind === 'walk_run') return `Walk and run · ${c25kName(day.index)} · ${minutes(totalSeconds(c25kParts(day.index)))}`;
+  if (day.kind === 'easy' || day.kind === 'long') return `${kindName(day.kind)} · ${goText(day.go, units)}`;
+  return `${kindName(day.kind)} · ${String(day.reps.count)} × ${repText(day.reps.each)}`;
 }
 
-/** What the member will be guided through, in one line, as the phone says it: a tempo or interval run's
- *  repeats follow the week's distance, by feel, since a gym's plan carries no race time. */
-export function runDetail(run, week, units) {
-  if (run === null) return null;
-  const session = ownSessionOf(run, ownWeekM(week));
-  if (session.kind === 'walk_run') return walkRunWords(session.parts);
-  if (session.kind === 'easy' || session.kind === 'long' || session.reps === null) return 'Easy, conversational pace';
-  const reps = session.reps;
-  const rep = repDistance(reps.m, units);
-  const rest = reps.restS >= 60 ? minutes(reps.restS) : `${String(reps.restS)} s`;
-  const how = session.kind === 'steady' ? 'at tempo pace (comfortably hard)' : 'at interval pace (hard but controlled)';
-  if (reps.count === 1) return `Warm up, ${rep} ${how}, cool down`;
-  return `Warm up, ${String(reps.count)} × ${rep} ${how} with ${rest} jog recovery, cool down`;
+/** How the run goes, in one line, where it has parts: the walks and runs, or the warm-up, repeats and cool-down. */
+export function runParts(day) {
+  if (day === null || day.kind === 'rest' || day.kind === 'easy' || day.kind === 'long') return null;
+  if (day.kind === 'walk_run') return walkRunWords(c25kParts(day.index));
+  const r = day.reps;
+  const parts = [
+    ...(day.warmS > 0 ? [`${minutes(day.warmS)} warm-up`] : []),
+    `${String(r.count)} × ${repText(r.each)}${r.count > 1 && r.restS > 0 ? ` with ${seconds(r.restS)} recovery` : ''}`,
+    ...(day.coolS > 0 ? [`${minutes(day.coolS)} cool-down`] : []),
+  ];
+  return parts.join(', ');
 }
 
-/** "3 runs · 11 km a week"; a walk and run is run by the clock, so only the runs' distance is counted. */
-export function runsLine(runs, weekM, units) {
-  if (runs === 0) return 'No runs yet';
-  const n = `${String(runs)} ${runs === 1 ? 'run' : 'runs'} a week`;
-  return weekM > 0 ? `${n} · ${distanceText(weekM, units)}` : n;
-}
+/** "3 runs", "1 run", "No runs yet". */
+export const runsCount = (n) => (n === 0 ? 'No runs yet' : `${String(n)} ${n === 1 ? 'run' : 'runs'}`);
+export const weeksCount = (n) => `${String(n)} ${n === 1 ? 'week' : 'weeks'}`;
+export const isRunDay = (d) => d !== null && d.kind !== 'rest';
 
 export const RUN_PLAN_WORDS = {
   none: 'No run plans yet. Write your first one with New run plan.',
-  created: (name) => `${name} is ready. Pick a run for each day you want one.`,
+  startLabel: 'Start from',
+  created: (name) => `${name} is ready. Change any run to make it your own.`,
   renamed: 'Name saved.',
+  unitsSaved: (units) => (units === 'imperial' ? 'Distances are now in miles.' : 'Distances are now in kilometres.'),
   deleted: (name) => `${name} was deleted.`,
-  daySaved: (day) => `${day} saved.`,
+  daySaved: (day, week) => `${day} of week ${String(week)} saved.`,
   deleteAsk: (name) => `Delete ${name}?`,
   leaveAsk: 'Save your changes?',
   leaveWhy: (day) => `Your change to ${day} isn’t saved yet.`,
-  weekHeading: 'The week',
-  weekNote: 'The same week repeats every week.',
-  units: (units) => (units === 'imperial' ? 'Distances in miles.' : 'Distances in kilometres.'),
+  weeksHeading: 'Weeks',
+  start: (n) => `Each member starts week 1 on the Monday after the plan reaches them. After week ${String(n)}, the plan is finished.`,
+  copyWeek: (n) => `Copy week ${String(n)} to the end`,
+  blankWeek: 'Add a blank week',
+  removeWeek: (n) => `Remove week ${String(n)}`,
+  removeAsk: (n) => `Remove week ${String(n)}?`,
+  removeWhy: (n, last) => (n === last ? 'Its runs are removed with it.' : `Its runs are removed with it, and weeks ${String(n + 1)} to ${String(last)} move up one.`),
+  weekAdded: (n) => `Week ${String(n)} added.`,
+  weekRemoved: (n) => `Week ${String(n)} removed.`,
+  weeksMost: `A run plan holds ${String(GYM_RUN_PLAN_WEEKS_MOST)} weeks at most.`,
+  tooLong: 'More than 10 % longer than the longest run in the 30 days before it. Runs that jump like this raise the chance of injury.',
+  notePlaceholder: 'What should they know? A route, a pace, how it should feel.',
+  noteLabel: 'Coach’s note',
 };

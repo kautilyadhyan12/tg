@@ -28,13 +28,18 @@ const planPath = (gymId, planId) => `${plansPath(gymId)}/${encodeURIComponent(pl
 export const runPlansService = {
   list: (gymId) => readThrough(gymRunPlansResponseSchema, 'the run plans', authApi.get(plansPath(gymId))),
   get: (gymId, planId) => readThrough(gymRunPlanResponseSchema, 'the run plan', authApi.get(planPath(gymId, planId))),
-  /** A new plan, every day a rest day. `id` is made here: pressed again after a lost reply, it is one plan. */
-  create: (gymId, id, name) => readThrough(gymRunPlanResponseSchema, 'the run plan', authApi.post(plansPath(gymId), { id, name })),
-  rename: (gymId, planId, name) => readThrough(gymRunPlanResponseSchema, 'the run plan', authApi.patch(planPath(gymId, planId), { name })),
+  /** A new plan from where it starts (`start`). `id` is made here: pressed again after a lost reply, it is one plan. */
+  create: (gymId, id, name, start) => readThrough(gymRunPlanResponseSchema, 'the run plan', authApi.post(plansPath(gymId), { id, name, start })),
+  /** `{ name }`, `{ units }` or both. */
+  change: (gymId, planId, change) => readThrough(gymRunPlanResponseSchema, 'the run plan', authApi.patch(planPath(gymId, planId), change)),
   remove: (gymId, planId) => authApi.delete(planPath(gymId, planId)).then(() => undefined),
-  /** One day: `{ changeId, version, run }`, `run` null for a rest day. `version` is the day as the screen showed it. */
-  putDay: (gymId, planId, day, body) =>
-    readThrough(gymRunPlanResponseSchema, 'the run plan', authApi.put(`${planPath(gymId, planId)}/days/${encodeURIComponent(String(day))}`, body)),
+  /** One day of one week: `{ changeId, version, run }`. `version` is the day as the screen showed it. */
+  putDay: (gymId, planId, week, day, body) =>
+    readThrough(gymRunPlanResponseSchema, 'the run plan', authApi.put(`${planPath(gymId, planId)}/weeks/${encodeURIComponent(String(week))}/days/${encodeURIComponent(String(day))}`, body)),
+  /** A week at the end: `{ changeId, version, copyOf }`, `copyOf` a week's number or null for a blank one. */
+  addWeek: (gymId, planId, body) => readThrough(gymRunPlanResponseSchema, 'the run plan', authApi.post(`${planPath(gymId, planId)}/weeks`, body)),
+  removeWeek: (gymId, planId, week, body) =>
+    readThrough(gymRunPlanResponseSchema, 'the run plan', authApi.post(`${planPath(gymId, planId)}/weeks/${encodeURIComponent(String(week))}/remove`, body)),
   // Who gets a plan.
   groups: (gymId) => readThrough(gymMealPlanGroupsResponseSchema, 'the memberships and tags', authApi.get(`${plansPath(gymId)}/groups`)),
   given: (gymId, planId) => readThrough(gymMealPlanGivenResponseSchema, 'who gets this plan', authApi.get(`${planPath(gymId, planId)}/given`)).then((d) => d.given),
