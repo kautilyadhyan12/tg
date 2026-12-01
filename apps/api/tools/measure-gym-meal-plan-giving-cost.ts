@@ -8,12 +8,15 @@
 //   $env:DATABASE_URL='postgres://aihg:aihg@localhost:5433/aihg'
 //   corepack pnpm --filter api exec tsx tools/measure-gym-meal-plan-giving-cost.ts
 //
+// With KIND=run, the same for a gym's run plans (24c), which ask the same rule of their own tables.
+//
 // LOCAL DATABASES ONLY: it writes gyms, their lists and plans, and removes them.
 import { createHash, randomUUID } from "node:crypto";
 import { cpus } from "node:os";
 import { performance } from "node:perf_hooks";
 import postgres from "postgres";
 import * as giving from "../src/modules/nutrition/gymMealPlanGivingService.js";
+import { listGymRunPlans } from "../src/modules/nutrition/gymRunPlanService.js";
 
 const url = process.env["DATABASE_URL"] ?? "";
 if (!/localhost|127\.0\.0\.1/.test(url)) {
@@ -26,10 +29,12 @@ const RUNS = 7;
 const PLAN = "zz_meal_giving_cost";
 const PREFIX = "meal-giving-cost-";
 const yes = () => Promise.resolve(true);
+const KIND: giving.PlanKind = process.env["KIND"] === "run" ? "run" : "meal";
 
 async function cleanup(): Promise<void> {
   const gyms = sql`SELECT id FROM gyms WHERE slug LIKE ${PREFIX + "%"}`;
   await sql`DELETE FROM gym_meal_plans WHERE gym_id IN (${gyms})`;
+  await sql`DELETE FROM gym_run_plans WHERE gym_id IN (${gyms})`;
   await sql`DELETE FROM gym_held_memberships WHERE gym_id IN (${gyms})`;
   await sql`DELETE FROM gym_membership_types WHERE gym_id IN (${gyms})`;
   await sql`DELETE FROM gym_member_entry_tags WHERE gym_id IN (${gyms})`;
@@ -80,13 +85,14 @@ async function seedGym(people: number): Promise<Gym> {
   await sql`INSERT INTO gym_members (gym_id, user_id, joined_at, entry_id) VALUES (${id}, ${member}, now() - interval '30 days', ${ids[0] ?? null})`;
   const plans = Array.from({ length: 5 }, () => randomUUID());
   for (const [at, p] of plans.entries()) {
-    await sql`INSERT INTO gym_meal_plans (id, gym_id, name, days, written_by_user_id) VALUES (${p}, ${id}, ${`Plan ${String(at)}`}, '[[],[],[],[],[],[],[]]'::jsonb, ${owner})`;
+    if (KIND === "run") await sql`INSERT INTO gym_run_plans (id, gym_id, name, days, written_by_user_id) VALUES (${p}, ${id}, ${`Plan ${String(at)}`}, '[null,null,null,null,null,null,null]'::jsonb, ${owner})`;
+    else await sql`INSERT INTO gym_meal_plans (id, gym_id, name, days, written_by_user_id) VALUES (${p}, ${id}, ${`Plan ${String(at)}`}, '[[],[],[],[],[],[],[]]'::jsonb, ${owner})`;
   }
   const deps = { sql };
-  await giving.giveToGroup(deps, "meal", owner, id, plans[0] ?? "", { kind: "everyone" }, yes);
-  await giving.giveToGroup(deps, "meal", owner, id, plans[1] ?? "", { kind: "membership_type", membershipTypeId: gold }, yes);
-  await giving.giveToGroup(deps, "meal", owner, id, plans[2] ?? "", { kind: "tag", tagId: tag }, yes);
-  await giving.giveToRecords(deps, "meal", owner, id, plans[3] ?? "", ids.slice(0, 50));
+  await giving.giveToGroup(deps, KIND, owner, id, plans[0] ?? "", { kind: "everyone" }, yes);
+  await giving.giveToGroup(deps, KIND, owner, id, plans[1] ?? "", { kind: "membership_type", membershipTypeId: gold }, yes);
+  await giving.giveToGroup(deps, KIND, owner, id, plans[2] ?? "", { kind: "tag", tagId: tag }, yes);
+  await giving.giveToRecords(deps, KIND, owner, id, plans[3] ?? "", ids.slice(0, 50));
   return { id, owner, member, entryIds: ids, plans };
 }
 
@@ -111,16 +117,17 @@ try {
     await sql`ANALYZE gym_member_list_entries`;
     await sql`ANALYZE gym_held_memberships`;
     await sql`ANALYZE gym_meal_plan_audiences`;
+    await sql`ANALYZE gym_run_plan_audiences`;
     const deps = { sql };
     const ticked = gym.entryIds.slice(100, 600);
     const steps: [string, () => Promise<unknown>][] = [
-      ["the Plans list", () => giving.listGymMealPlans(deps, gym.owner, gym.id, yes)],
-      ["a plan's Who gets it", () => giving.givenOf(deps, "meal", gym.owner, gym.id, gym.plans[3] ?? "", yes)],
-      ["the box before Give to everybody", () => giving.previewGiveToGroup(deps, "meal", gym.owner, gym.id, gym.plans[4] ?? "", { kind: "everyone" }, yes)],
-      ["the box before Give to 500 ticked", () => giving.previewGiveToRecords(deps, "meal", gym.id, gym.plans[4] ?? "", ticked)],
-      ["Give to 500 ticked", () => giving.giveToRecords(deps, "meal", gym.owner, gym.id, gym.plans[4] ?? "", ticked)],
-      ["a person's page", () => giving.planForRecord(deps, "meal", gym.owner, gym.id, gym.entryIds[7] ?? "", yes)],
-      ["a member's own read (the phone)", () => giving.myGymMealPlan(deps, gym.member, gym.id, yes)],
+      ["the Plans list", () => (KIND === "run" ? listGymRunPlans(deps, gym.owner, gym.id, yes) : giving.listGymMealPlans(deps, gym.owner, gym.id, yes))],
+      ["a plan's Who gets it", () => giving.givenOf(deps, KIND, gym.owner, gym.id, gym.plans[3] ?? "", yes)],
+      ["the box before Give to everybody", () => giving.previewGiveToGroup(deps, KIND, gym.owner, gym.id, gym.plans[4] ?? "", { kind: "everyone" }, yes)],
+      ["the box before Give to 500 ticked", () => giving.previewGiveToRecords(deps, KIND, gym.id, gym.plans[4] ?? "", ticked)],
+      ["Give to 500 ticked", () => giving.giveToRecords(deps, KIND, gym.owner, gym.id, gym.plans[4] ?? "", ticked)],
+      ["a person's page", () => giving.planForRecord(deps, KIND, gym.owner, gym.id, gym.entryIds[7] ?? "", yes)],
+      ...(KIND === "run" ? [] : [["a member's own read (the phone)", () => giving.myGymMealPlan(deps, gym.member, gym.id, yes)] as [string, () => Promise<unknown>]]),
     ];
     console.log(`\na gym of ${size.toLocaleString("en")}`);
     for (const [name, fn] of steps) {
