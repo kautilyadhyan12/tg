@@ -882,7 +882,7 @@ export async function mergeEntries(
     await moveCards(tx, gymId, goneId, keepId, at);
     // A pause of automatic payments on either stands on the kept record (18d-iv-f).
     await movePauses(tx, gymId, goneId, keepId, at);
-    // A meal plan chosen for either is the kept record's, the one given last if both (24a-ii).
+    // A meal or run plan chosen for either is the kept record's, the one given last if both (24a-ii, 24c).
     await moveChosen(tx, gymId, goneId, keepId);
     // Who pays for either, and whom either pays for (18i): one person keeps one payer.
     const payers = await movePayerLinks(tx, gymId, goneId, keepId);

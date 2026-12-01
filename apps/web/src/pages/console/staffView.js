@@ -326,10 +326,10 @@ function privilegeCopy(orgType) {
     },
     {
       // Spec Part 3 §14.2 (18a-i): owner and manager by default.
-      // Spec Part 6 §16.6 (24a-i): the owner by default.
+      // Spec Part 6 §16.6 (24a-i, 24c): the owner by default.
       value: 'plans.manage',
-      label: 'Write meal plans',
-      hint: `Write the meal plans on Plans for your ${words.people}, change them and delete them.`,
+      label: 'Write fitness plans',
+      hint: `Write the meal plans and run plans on Fitness plans for your ${words.people}, give them, change them and delete them.`,
     },
     {
       // Spec Part 3 §14.2 (18a-i): owner and manager by default.

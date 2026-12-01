@@ -1,10 +1,21 @@
-// Who gets a gym's meal plan (ROADMAP Stage 2 24a-ii; spec Part 6 §16.6): the only file that reads or
-// writes `gym_meal_plan_audiences`. Every statement is keyed on the gym. Which plan a person gets is
-// worked out from these reads by `gymMealPlanPick.ts`.
+// Who gets a gym's meal plan (ROADMAP Stage 2 24a-ii; spec Part 6 §16.6) or run plan (24c): the only
+// file that reads or writes the plans' audiences. The two kinds' tables have one shape, and each
+// statement names its kind's tables from the fixed pair below, never from anything sent. Every
+// statement is keyed on the gym. Which plan a person gets is worked out from these reads by
+// `gymMealPlanPick.ts`.
 import type { Sql, TransactionSql } from "postgres";
 import type { AudienceKind, Given } from "./gymMealPlanPick.js";
 
 type SqlOrTx = Sql | TransactionSql;
+/** The kinds of plan a gym gives its members. */
+export type PlanKind = "meal" | "run";
+export const PLAN_KINDS: readonly PlanKind[] = ["meal", "run"];
+const TABLES = {
+  meal: { plans: "gym_meal_plans", audiences: "gym_meal_plan_audiences" },
+  run: { plans: "gym_run_plans", audiences: "gym_run_plan_audiences" },
+} as const satisfies Record<PlanKind, { plans: string; audiences: string }>;
+/** A kind's tables, as escaped identifiers. */
+const tables = (sql: SqlOrTx, kind: PlanKind) => ({ plans: sql(TABLES[kind].plans), audiences: sql(TABLES[kind].audiences) });
 export type Group = { kind: "everyone" } | { kind: "membership_type"; membershipTypeId: string } | { kind: "tag"; tagId: string };
 
 interface GivenDbRow {
@@ -25,11 +36,11 @@ const asGiven = (r: GivenDbRow): Given => ({
 });
 
 /** Every group of the gym a plan is given to. With `entryIds`, the people ticked are only those. */
-export async function givenOfGym(sql: SqlOrTx, gymId: string, entryIds: readonly string[] | null = null): Promise<Given[]> {
+export async function givenOfGym(sql: SqlOrTx, kind: PlanKind, gymId: string, entryIds: readonly string[] | null = null): Promise<Given[]> {
   const ids = entryIds === null ? null : [...entryIds];
   const rows = await sql<GivenDbRow[]>`
     SELECT id, plan_id, kind, membership_type_id, tag_id, entry_id, given_at
-    FROM gym_meal_plan_audiences
+    FROM ${tables(sql, kind).audiences}
     WHERE gym_id = ${gymId} AND (kind <> 'member' OR ${ids}::uuid[] IS NULL OR entry_id = ANY(${ids}::uuid[]))`;
   return rows.map(asGiven);
 }
@@ -93,11 +104,11 @@ export interface GroupLabel {
 }
 
 /** Each group's name (a type's or tag's) and who gave it, for these plans' rows. */
-export async function labels(sql: SqlOrTx, gymId: string): Promise<Map<string, GroupLabel>> {
+export async function labels(sql: SqlOrTx, kind: PlanKind, gymId: string): Promise<Map<string, GroupLabel>> {
   const rows = await sql<{ id: string; name: string | null; given_by: string | null }[]>`
     SELECT a.id, coalesce(t.name, g.name) AS name,
            CASE WHEN u.status = 'active' THEN nullif(btrim(u.display_name), '') END AS given_by
-    FROM gym_meal_plan_audiences a
+    FROM ${tables(sql, kind).audiences} a
     LEFT JOIN gym_membership_types t ON t.gym_id = a.gym_id AND t.id = a.membership_type_id
     LEFT JOIN gym_member_tags g ON g.gym_id = a.gym_id AND g.id = a.tag_id
     LEFT JOIN users u ON u.id = a.given_by_user_id
@@ -106,9 +117,15 @@ export async function labels(sql: SqlOrTx, gymId: string): Promise<Map<string, G
 }
 
 /** The plans' names, for a plan somebody gets instead. */
-export async function planNames(sql: SqlOrTx, gymId: string): Promise<Map<string, string>> {
-  const rows = await sql<{ id: string; name: string }[]>`SELECT id, name FROM gym_meal_plans WHERE gym_id = ${gymId}`;
+export async function planNames(sql: SqlOrTx, kind: PlanKind, gymId: string): Promise<Map<string, string>> {
+  const rows = await sql<{ id: string; name: string }[]>`SELECT id, name FROM ${tables(sql, kind).plans} WHERE gym_id = ${gymId}`;
   return new Map(rows.map((r) => [r.id, r.name]));
+}
+
+/** One plan of the gym, by its id and name; null where the gym has no such plan of this kind. */
+export async function planNamed(sql: SqlOrTx, kind: PlanKind, gymId: string, planId: string): Promise<{ id: string; name: string } | null> {
+  const rows = await sql<{ id: string; name: string }[]>`SELECT id, name FROM ${tables(sql, kind).plans} WHERE gym_id = ${gymId} AND id = ${planId}`;
+  return rows[0] ?? null;
 }
 
 /** The name of the group asked for, or null when it is not this gym's. Everybody is always there. */
@@ -123,22 +140,23 @@ export async function groupName(sql: SqlOrTx, gymId: string, group: Group): Prom
 }
 
 /** Give a plan to a group: the group's row moves to this plan, given now, or is made. */
-export async function giveToGroup(sql: SqlOrTx, gymId: string, planId: string, userId: string, group: Group): Promise<void> {
+export async function giveToGroup(sql: SqlOrTx, kind: PlanKind, gymId: string, planId: string, userId: string, group: Group): Promise<void> {
+  const { audiences } = tables(sql, kind);
   if (group.kind === "everyone") {
     await sql`
-      INSERT INTO gym_meal_plan_audiences (gym_id, plan_id, kind, given_by_user_id)
+      INSERT INTO ${audiences} (gym_id, plan_id, kind, given_by_user_id)
       VALUES (${gymId}, ${planId}, 'everyone', ${userId})
       ON CONFLICT (gym_id) WHERE kind = 'everyone'
       DO UPDATE SET plan_id = EXCLUDED.plan_id, given_by_user_id = EXCLUDED.given_by_user_id, given_at = now()`;
   } else if (group.kind === "tag") {
     await sql`
-      INSERT INTO gym_meal_plan_audiences (gym_id, plan_id, kind, tag_id, given_by_user_id)
+      INSERT INTO ${audiences} (gym_id, plan_id, kind, tag_id, given_by_user_id)
       VALUES (${gymId}, ${planId}, 'tag', ${group.tagId}, ${userId})
       ON CONFLICT (gym_id, tag_id) WHERE kind = 'tag'
       DO UPDATE SET plan_id = EXCLUDED.plan_id, given_by_user_id = EXCLUDED.given_by_user_id, given_at = now()`;
   } else {
     await sql`
-      INSERT INTO gym_meal_plan_audiences (gym_id, plan_id, kind, membership_type_id, given_by_user_id)
+      INSERT INTO ${audiences} (gym_id, plan_id, kind, membership_type_id, given_by_user_id)
       VALUES (${gymId}, ${planId}, 'membership_type', ${group.membershipTypeId}, ${userId})
       ON CONFLICT (gym_id, membership_type_id) WHERE kind = 'membership_type'
       DO UPDATE SET plan_id = EXCLUDED.plan_id, given_by_user_id = EXCLUDED.given_by_user_id, given_at = now()`;
@@ -147,10 +165,10 @@ export async function giveToGroup(sql: SqlOrTx, gymId: string, planId: string, u
 
 /** Give a plan to these records, each its own row: only the gym's current records are written.
  *  How many were given. */
-export async function giveToRecords(sql: SqlOrTx, gymId: string, planId: string, userId: string, ids: readonly string[]): Promise<number> {
+export async function giveToRecords(sql: SqlOrTx, kind: PlanKind, gymId: string, planId: string, userId: string, ids: readonly string[]): Promise<number> {
   if (ids.length === 0) return 0;
   const rows = await sql<{ id: string }[]>`
-    INSERT INTO gym_meal_plan_audiences (gym_id, plan_id, kind, entry_id, given_by_user_id)
+    INSERT INTO ${tables(sql, kind).audiences} (gym_id, plan_id, kind, entry_id, given_by_user_id)
     SELECT e.gym_id, ${planId}, 'member', e.id, ${userId}
     FROM gym_member_list_entries e
     WHERE e.gym_id = ${gymId} AND e.former_at IS NULL AND e.id = ANY(${[...ids]}::uuid[])
@@ -161,9 +179,9 @@ export async function giveToRecords(sql: SqlOrTx, gymId: string, planId: string,
 }
 
 /** Stop giving a plan to these of its groups. A row of another plan or gym is left alone. */
-export async function stop(sql: SqlOrTx, gymId: string, planId: string, audienceIds: readonly string[]): Promise<number> {
+export async function stop(sql: SqlOrTx, kind: PlanKind, gymId: string, planId: string, audienceIds: readonly string[]): Promise<number> {
   const rows = await sql<{ id: string }[]>`
-    DELETE FROM gym_meal_plan_audiences WHERE gym_id = ${gymId} AND plan_id = ${planId} AND id = ANY(${[...audienceIds]}::uuid[])
+    DELETE FROM ${tables(sql, kind).audiences} WHERE gym_id = ${gymId} AND plan_id = ${planId} AND id = ANY(${[...audienceIds]}::uuid[])
     RETURNING id`;
   return rows.length;
 }
@@ -176,18 +194,23 @@ export async function groupChoices(sql: SqlOrTx, gymId: string): Promise<{ membe
   return { membershipTypes: [...membershipTypes], tags: [...tags] };
 }
 
-/** Two records joined (Merge duplicate): a plan chosen for either is the kept record's; chosen for
- *  both, the one given last stands. */
+/** Two records joined (Merge duplicate): a plan of each kind chosen for either is the kept record's;
+ *  chosen for both, the one given last stands. */
 export async function moveChosen(tx: SqlOrTx, gymId: string, goneId: string, keepId: string): Promise<void> {
+  for (const kind of PLAN_KINDS) await moveChosenOf(tx, kind, gymId, goneId, keepId);
+}
+
+async function moveChosenOf(tx: SqlOrTx, kind: PlanKind, gymId: string, goneId: string, keepId: string): Promise<void> {
+  const { audiences } = tables(tx, kind);
   await tx`
-    DELETE FROM gym_meal_plan_audiences a
+    DELETE FROM ${audiences} a
     WHERE a.gym_id = ${gymId} AND a.kind = 'member' AND a.entry_id IN (${goneId}, ${keepId})
       AND EXISTS (
-        SELECT 1 FROM gym_meal_plan_audiences b
+        SELECT 1 FROM ${audiences} b
         WHERE b.gym_id = a.gym_id AND b.kind = 'member' AND b.entry_id IN (${goneId}, ${keepId}) AND b.id <> a.id
           AND (b.given_at, b.id) > (a.given_at, a.id)
       )`;
-  await tx`UPDATE gym_meal_plan_audiences SET entry_id = ${keepId} WHERE gym_id = ${gymId} AND kind = 'member' AND entry_id = ${goneId}`;
+  await tx`UPDATE ${audiences} SET entry_id = ${keepId} WHERE gym_id = ${gymId} AND kind = 'member' AND entry_id = ${goneId}`;
 }
 
 /** A live member of this gym. */

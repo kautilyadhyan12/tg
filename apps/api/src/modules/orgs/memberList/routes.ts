@@ -89,7 +89,7 @@ import * as duplicates from "./duplicates.js";
 import * as exporter from "./exportCsv.js";
 import * as notes from "./notes.js";
 import * as tags from "./tags.js";
-import { giveMealPlanSelected, previewMealPlanSelected } from "./mealPlan.js";
+import { givePlanSelected, previewPlanSelected } from "./mealPlan.js";
 import * as removal from "./removeSelected.js";
 import { deleteSelected, previewDeleteSelected } from "./deleteSelected.js";
 import { keepListed } from "./tidy.js";
@@ -787,36 +787,38 @@ export function registerMemberListRoutes(app: FastifyInstance, deps: MemberListR
     }
   });
 
-  /** Give a meal plan to the people selected (24a-ii). */
-  app.post("/v1/orgs/:gymId/member-list/selected/meal-plan-preview", { preHandler: [app.authenticate] }, async (req, reply) => {
-    const params = parseOr400(orgParamsSchema, req.params, req, reply);
-    if (params === null) return;
-    const body = parseOr400(giveGymMealPlanToSelectedRequestSchema, req.body, req, reply);
-    if (body === null) return;
-    try {
-      const preview = await previewMealPlanSelected(listDeps, requireUserId(req), params.gymId, body, readGate(req, reply));
-      if (preview === null) return;
-      return await reply.status(200).send({ preview });
-    } catch (err) {
-      if (err instanceof SelectionChanged) return await sendSelectionChanged(err, req, reply);
-      throw err;
-    }
-  });
+  /** Give a meal plan (24a-ii) or a run plan (24c) to the people selected. */
+  for (const [kind, path] of [["meal", "meal-plan"], ["run", "run-plan"]] as const) {
+    app.post(`/v1/orgs/:gymId/member-list/selected/${path}-preview`, { preHandler: [app.authenticate] }, async (req, reply) => {
+      const params = parseOr400(orgParamsSchema, req.params, req, reply);
+      if (params === null) return;
+      const body = parseOr400(giveGymMealPlanToSelectedRequestSchema, req.body, req, reply);
+      if (body === null) return;
+      try {
+        const preview = await previewPlanSelected(listDeps, kind, requireUserId(req), params.gymId, body, readGate(req, reply));
+        if (preview === null) return;
+        return await reply.status(200).send({ preview });
+      } catch (err) {
+        if (err instanceof SelectionChanged) return await sendSelectionChanged(err, req, reply);
+        throw err;
+      }
+    });
 
-  app.post("/v1/orgs/:gymId/member-list/selected/meal-plan", { preHandler: [app.authenticate] }, async (req, reply) => {
-    const params = parseOr400(orgParamsSchema, req.params, req, reply);
-    if (params === null) return;
-    const body = parseOr400(giveGymMealPlanToSelectedRequestSchema, req.body, req, reply);
-    if (body === null) return;
-    try {
-      const given = await giveMealPlanSelected(listDeps, requireUserId(req), params.gymId, body, notesGate(req, reply));
-      if (given === null) return;
-      return await reply.status(200).send({ given });
-    } catch (err) {
-      if (err instanceof SelectionChanged) return await sendSelectionChanged(err, req, reply);
-      throw err;
-    }
-  });
+    app.post(`/v1/orgs/:gymId/member-list/selected/${path}`, { preHandler: [app.authenticate] }, async (req, reply) => {
+      const params = parseOr400(orgParamsSchema, req.params, req, reply);
+      if (params === null) return;
+      const body = parseOr400(giveGymMealPlanToSelectedRequestSchema, req.body, req, reply);
+      if (body === null) return;
+      try {
+        const given = await givePlanSelected(listDeps, kind, requireUserId(req), params.gymId, body, notesGate(req, reply));
+        if (given === null) return;
+        return await reply.status(200).send({ given });
+      } catch (err) {
+        if (err instanceof SelectionChanged) return await sendSelectionChanged(err, req, reply);
+        throw err;
+      }
+    });
+  }
 
   /** A message to a chosen group (20f-i): a gym sends three a day, so a few presses an hour
    *  each is plenty; the address is counted a gym at a time. */

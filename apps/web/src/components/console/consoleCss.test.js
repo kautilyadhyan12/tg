@@ -379,6 +379,11 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     '../../pages/console/MemberPayer.jsx',
     '../../pages/console/MemberCard.jsx',
     '../../pages/console/MealPlanGiving.jsx',
+    // 24c: Fitness plans, its Meal plans and Run plans tabs.
+    '../../pages/console/MealPlans.jsx',
+    '../../pages/console/MealPlanMealBox.jsx',
+    '../../pages/console/RunPlans.jsx',
+    '../../pages/console/PlanTabs.jsx',
     // V2a-ii: Memberships and bills, and the boxes drawn inside them.
     '../../pages/console/MemberMemberships.jsx',
     '../../pages/console/MembershipAgreement.jsx',

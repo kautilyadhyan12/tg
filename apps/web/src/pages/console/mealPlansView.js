@@ -185,6 +185,7 @@ export function allergensLine(food) {
 
 export const PLAN_WORDS = {
   pageSub: (words) => `Plans you write once and give to your ${words.people}.`,
+  refused: 'Only the owner, and staff the owner has given Write fitness plans on the Staff page, can open Fitness plans.',
   none: 'No meal plans yet. Write your first one with New meal plan.',
   created: (name) => `${name} is ready. Add its meals, a day at a time.`,
   renamed: 'Name saved.',
@@ -239,58 +240,87 @@ export function throughLine(through) {
   return through.kind === 'membership_type' ? `From their ${through.name} membership` : `From the ${through.name} tag`;
 }
 
-export const GIVE_WORDS = {
-  heading: 'Who gets it',
-  none: 'Not given to anyone yet.',
-  give: 'Give to members',
-  choose: (plan) => `Give ${plan} to`,
-  everyone: 'Everybody',
-  membership: 'A membership',
-  tag: 'A tag',
-  members: 'Members you choose',
-  pickMembership: 'Membership',
-  pickTag: 'Tag',
-  noMemberships: 'You have no memberships yet.',
-  noMembershipsAsk: 'The owner can add memberships on the Memberships page.',
-  noTags: 'You have no tags yet. Tags are added on Members.',
-  chooseHow: 'Tick the members on Members, then press Meal plan.',
-  chooseButton: 'Choose on Members',
-  willGet: (n, plan, words, named = true) =>
-    n === 0 ? `Nobody gets ${plan} this way right now.` : `${peopleCount(n, words)} will get ${plan}${named ? ':' : '.'}`,
-  switching: (n, plan) => `${count(n)} of them ${n === 1 ? 'gets' : 'get'} another meal plan now. ${plan} takes its place.`,
-  replaces: (to, was, plan) => `${capital(to)} had ${was}. ${plan} takes its place there.`,
-  already: (plan, n) => (n === 1 ? `They already get ${plan}.` : `All of them already get ${plan}.`),
-  getsNow: (n, words) => `${peopleCount(n, words)} ${n === 1 ? 'gets' : 'get'} it now`,
-  later: (kind) =>
-    kind === 'everyone'
-      ? 'Anyone who joins later gets it too.'
-      : kind === 'membership_type'
-        ? 'Anyone who takes this membership later gets it too.'
-        : 'Anyone given this tag later gets it too.',
-  gone: (n) => `${count(n)} ${n === 1 ? 'is' : 'are'} no longer on your list and won’t get it.`,
-  press: (n, words) => (n === 0 ? 'Give it' : `Give to ${peopleCount(n, words)}`),
-  given: (plan, to) => `${plan} given to ${to}.`,
-  givenMembers: (plan, n, words) => `${plan} given to ${peopleCount(n, words)}.`,
-  groupSize: (g, words) => peopleCount(g.size, words),
-  newer: (g) => `${count(g.gets)} of them ${g.gets === 1 ? 'gets' : 'get'} it. ${count(g.size - g.gets)} ${g.size - g.gets === 1 ? 'was' : 'were'} given a newer meal plan.`,
-  namesHidden: 'Only staff who can open Members see their names.',
-  chosen: (n) => `Chosen members (${count(n)})`,
-  instead: (plan) => `Gets ${plan} instead`,
-  stop: 'Stop',
-  stopAll: 'Stop for all of them',
-  stopAsk: (plan, to) => `Stop giving ${plan} to ${to}?`,
-  stopWhy: 'They stop getting it. Where another meal plan is given to them, they get that one.',
-  stopped: (plan, to) => `${plan} is no longer given to ${to}.`,
-  deleteWhy: (gets, words) =>
-    gets === 0 ? PLAN_WORDS.deleteWhy : `Its meals are deleted with it, and the ${peopleCount(gets, words)} who get it stop getting it. This can’t be undone.`,
-  sheetTitle: 'Assign meal plan',
-  pickPlan: 'Meal plan',
-  pickPlanFirst: 'Choose a meal plan',
-  noPlans: 'You have no meal plans yet.',
-  writePlan: 'Write a meal plan',
-  openPlan: (plan) => `View ${plan}`,
-  personHeading: 'Meal plan',
-  personNone: 'No meal plan assigned.',
-  personGive: 'Assign meal plan',
-  personChange: 'Change',
+/** The words of who gets a plan, for a meal plan or a run plan (24c): one set, the kind's own noun. */
+export function giveWordsFor(kind) {
+  const noun = kind === 'run' ? 'run plan' : 'meal plan';
+  const Noun = capital(noun);
+  return {
+    heading: 'Who gets it',
+    none: 'Not given to anyone yet.',
+    give: 'Give to members',
+    choose: (plan) => `Give ${plan} to`,
+    everyone: 'Everybody',
+    membership: 'A membership',
+    tag: 'A tag',
+    members: 'Members you choose',
+    pickMembership: 'Membership',
+    pickTag: 'Tag',
+    noMemberships: 'You have no memberships yet.',
+    noMembershipsAsk: 'The owner can add memberships on the Memberships page.',
+    noTags: 'You have no tags yet. Tags are added on Members.',
+    chooseHow: 'Tick the members on Members, then press Fitness plan.',
+    chooseButton: 'Choose on Members',
+    willGet: (n, plan, words, named = true) =>
+      n === 0 ? `Nobody gets ${plan} this way right now.` : `${peopleCount(n, words)} will get ${plan}${named ? ':' : '.'}`,
+    switching: (n, plan) => `${count(n)} of them ${n === 1 ? 'gets' : 'get'} another ${noun} now. ${plan} takes its place.`,
+    replaces: (to, was, plan) => `${capital(to)} had ${was}. ${plan} takes its place there.`,
+    already: (plan, n) => (n === 1 ? `They already get ${plan}.` : `All of them already get ${plan}.`),
+    getsNow: (n, words) => `${peopleCount(n, words)} ${n === 1 ? 'gets' : 'get'} it now`,
+    later: (kind) =>
+      kind === 'everyone'
+        ? 'Anyone who joins later gets it too.'
+        : kind === 'membership_type'
+          ? 'Anyone who takes this membership later gets it too.'
+          : 'Anyone given this tag later gets it too.',
+    gone: (n) => `${count(n)} ${n === 1 ? 'is' : 'are'} no longer on your list and won’t get it.`,
+    press: (n, words) => (n === 0 ? 'Give it' : `Give to ${peopleCount(n, words)}`),
+    given: (plan, to) => `${plan} given to ${to}.`,
+    givenMembers: (plan, n, words) => `${plan} given to ${peopleCount(n, words)}.`,
+    groupSize: (g, words) => peopleCount(g.size, words),
+    newer: (g) => `${count(g.gets)} of them ${g.gets === 1 ? 'gets' : 'get'} it. ${count(g.size - g.gets)} ${g.size - g.gets === 1 ? 'was' : 'were'} given a newer ${noun}.`,
+    namesHidden: 'Only staff who can open Members see their names.',
+    chosen: (n) => `Chosen members (${count(n)})`,
+    instead: (plan) => `Gets ${plan} instead`,
+    stop: 'Stop',
+    stopAll: 'Stop for all of them',
+    stopAsk: (plan, to) => `Stop giving ${plan} to ${to}?`,
+    stopWhy: `They stop getting it. Where another ${noun} is given to them, they get that one.`,
+    stopped: (plan, to) => `${plan} is no longer given to ${to}.`,
+    deleteWhy: (gets, words) =>
+      kind === 'run'
+        ? gets === 0
+          ? 'This can’t be undone.'
+          : `The ${peopleCount(gets, words)} who get it stop getting it. This can’t be undone.`
+        : gets === 0
+          ? PLAN_WORDS.deleteWhy
+          : `Its meals are deleted with it, and the ${peopleCount(gets, words)} who get it stop getting it. This can’t be undone.`,
+    sheetTitle: `Assign ${noun}`,
+    pickPlan: Noun,
+    pickPlanFirst: `Choose a ${noun}`,
+    noPlans: `You have no ${noun}s yet.`,
+    writePlan: `Write a ${noun}`,
+    openPlan: (plan) => `View ${plan}`,
+    personHeading: Noun,
+    personNone: `No ${noun} assigned.`,
+    personGive: `Assign ${noun}`,
+    personChange: 'Change',
+  };
+}
+export const GIVE_WORDS = giveWordsFor('meal');
+
+/** Members' action bar opens one box for every kind of plan, the kind picked first. */
+export const FITNESS_PLAN_WORDS = {
+  button: 'Fitness plan',
+  sheetTitle: 'Assign a fitness plan',
+  kindLabel: 'Kind of plan',
+  heading: 'Fitness plans',
+  pick: 'Plan',
+  pickFirst: 'Choose a plan',
+  group: { meal: 'Meal plans', run: 'Run plans' },
+  none: 'You have no meal plans or run plans yet.',
+  write: 'Open Fitness plans',
 };
+
+/** Where a plan of each kind opens. */
+export const planPath = (slug, kind, planId) => (kind === 'run' ? `/console/${slug}/plans/runs/${planId}` : `/console/${slug}/plans/${planId}`);
+export const plansPath = (slug, kind) => (kind === 'run' ? `/console/${slug}/plans/runs` : `/console/${slug}/plans`);
