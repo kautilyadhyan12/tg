@@ -6,10 +6,11 @@ import { describe, expect, it } from "vitest";
 import { voiceSchema, type ExerciseCamera } from "@app/shared";
 import { COACH_LIMITS, Coach, coachWords, parseExercise, type FormStatus, type HoldFrame, type RepResult, type Say } from "../src/index.js";
 import { readExercise, readMovement } from "../scripts/movementCheck.js";
-const JUMP_FILE = readExercise("squat_jump");
 import { VOICE_FILE } from "../scripts/voiceLines.js";
 
 const SQUAT = readMovement("squat");
+/** The squat jump's camera file: its research file's every mistake, none checked yet (54a). */
+const JUMP_FILE = readExercise("squat_jump");
 const EXERCISE = readExercise("squat", SQUAT);
 const WORDS = coachWords(voiceSchema.parse(JSON.parse(readFileSync(VOICE_FILE, "utf8"))));
 const KNEES = "Keep your knees in line with your toes.";

@@ -162,6 +162,8 @@ describe("every mistake of each research file is in its camera file, each marked
   });
 });
 
+// A file not yet on master keeps its first version through the job that makes it (no saved set has named it): from its
+// merge on, any change to it or its movement raises its version here (round one, L3).
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
