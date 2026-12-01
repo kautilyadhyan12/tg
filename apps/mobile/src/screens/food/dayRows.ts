@@ -89,3 +89,4 @@ export function dayRows(read: DayRead, view: Pick<OutboxView, "landed" | "waitin
         .sort((a, b) => Date.parse(a.takenAt) - Date.parse(b.takenAt))
     : null;
 }
+

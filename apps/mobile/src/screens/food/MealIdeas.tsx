@@ -40,7 +40,9 @@ function useIdeas(fresh: number) {
   }, [view.sent, seen.sent, begun, again]);
   const waiting = view.waiting.length > 0 || view.changing.size > 0;
   const old = view.sent !== seen.sent || ideas.shownFrom <= seen.read;
-  return { read: ideas.read, again, outbox, view, waiting, old };
+  // The read begun after the meal came back with nothing: said, never "Getting new ideas…" for good.
+  const oldFailed = old && view.sent === seen.sent && ideas.failedFrom > seen.read;
+  return { read: ideas.read, again, outbox, view, waiting, old, oldFailed };
 }
 
 interface MealIdeasProps {
@@ -59,7 +61,7 @@ interface MealIdeasProps {
   /** The Dashboard's Log meal: it opens the Food page's What to eat, never logs by itself (Kd, 2026-11-02). */
   onLog?: () => void;
   /** A line above the ideas, with its one button: on a day the person's own plan has no meals, it says so. */
-  lead?: { words: string; action: { label: string; onPress: () => void } };
+  lead?: { words: string; action: { label: string; onPress: () => void }; from?: ReactNode };
   /** Above the box: Suggested, each gym or My plan (31f). */
   choices?: ReactNode;
 }
@@ -70,14 +72,14 @@ export type PlannedNow =
   | "loading"
   | { failed: string; retry: () => void }
   | { build: () => void }
-  | { meal: DietPlanMeal | null; canLog: boolean; caution: string; labelCaution: string | null; from?: ReactNode; note?: ReactNode }
+  | { meal: DietPlanMeal | null; canLog: boolean; caution: string; labelCaution: string | null; from?: ReactNode; note?: ReactNode; notChecked?: string | null }
   /** Another choice's own words in the box: the gym's plan that hasn't been given (31g). */
   | { words: ReactNode }
 
 export function MealIdeas({ onMore, onAnswered, fresh = 0, below = null, bare = false, planned, onLog, lead, choices = null }: MealIdeasProps) {
   // While the person looks at the app before setup (14d), a meal logged waits for setup.
   const look = useLookOpen();
-  const { read, again, outbox, view, waiting, old } = useIdeas(fresh);
+  const { read, again, outbox, view, waiting, old, oldFailed } = useIdeas(fresh);
   const onDashboard = onMore !== undefined;
   const [said, setSaid] = useState<{ words: string; meal: string | null } | null>(null);
   const [later, setLater] = useState(false);
@@ -165,7 +167,7 @@ export function MealIdeas({ onMore, onAnswered, fresh = 0, below = null, bare = 
   } else if (plannedNow !== null && "words" in plannedNow) {
     body = plannedNow.words;
   } else if (plannedNow !== null && onMore !== undefined) {
-    const { meal, caution, labelCaution, from = <MyPlanFrom />, note = null } = plannedNow;
+    const { meal, caution, labelCaution, from = <MyPlanFrom />, note = null, notChecked = null } = plannedNow;
     if (meal === null) {
       body = (
         <>
@@ -192,6 +194,11 @@ export function MealIdeas({ onMore, onAnswered, fresh = 0, below = null, bare = 
               Not in your diet: {meal.outsideDiet.join(", ")}.
             </Txt>
           )}
+          {notChecked === null ? null : (
+            <Txt kind="tiny" colour="gold">
+              {notChecked}
+            </Txt>
+          )}
           {note}
           <View style={styles.actions}>
             <Button label="Log meal" compact say={`Log ${ideaName(meal)}`} onPress={onLog ?? onMore} />
@@ -210,7 +217,7 @@ export function MealIdeas({ onMore, onAnswered, fresh = 0, below = null, bare = 
         </Txt>
       </View>
     );
-  } else if (read.kind === "failed") {
+  } else if (read.kind === "failed" || oldFailed) {
     body = (
       <View style={styles.row}>
         <Txt kind="small" style={styles.grow}>
@@ -342,7 +349,7 @@ export function MealIdeas({ onMore, onAnswered, fresh = 0, below = null, bare = 
   const leadLine =
     lead === undefined ? null : (
       <View style={styles.lead}>
-        <MyPlanFrom />
+        {lead.from === undefined ? <MyPlanFrom /> : lead.from}
         <EmptyBox title={lead.words} line={null} />
         <Button label={lead.action.label} kind="link" compact style={styles.start} onPress={lead.action.onPress} />
       </View>

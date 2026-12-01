@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { STANDARD_DISHES, standardDish, dishwarePageSchema, dishwareResponseSchema, type Dishware, type FoodMeasure } from "@app/shared";
 import { Button } from "../../look/Button";
@@ -354,9 +354,14 @@ export function NewDish({ onCancel, onSaved }: { onCancel: () => void; onSaved: 
 type Editing = { kind: "list" } | { kind: "edit"; dish: PickDish } | { kind: "remove"; dish: PickDish };
 
 /** The person's dishes, each with its name and size changed, or removed; a removal asks first. */
+/** The dishes the foods already on the meal being built are weighed with: removed now, that meal would be
+ *  refused when it is logged (food hunt C1). Empty where no meal is being built. */
+export const DishesOnMeal = createContext<readonly string[]>([]);
+
 export function EditDishes({ list, onChanged, onDone }: { list: readonly PickDish[]; onChanged: (removed: string | null) => void; onDone: () => void }) {
   const { session } = useSession();
   const { view } = useMealOutbox();
+  const onMeal = useContext(DishesOnMeal);
   const [editing, setEditing] = useState<Editing>({ kind: "list" });
   const [name, setName] = useState("");
   const [ml, setMl] = useState("");
@@ -445,8 +450,9 @@ export function EditDishes({ list, onChanged, onDone }: { list: readonly PickDis
   if (editing.kind === "remove") {
     const dish = editing.dish;
     const waiting = dishWaiting(view, dish.id);
+    const onThisMeal = onMeal.includes(dish.id);
     const remove = async () => {
-      if (busy || waiting) return;
+      if (busy || waiting || onThisMeal) return;
       setBusy(true);
       setTrouble(null);
       const answer = await session.signedIn({ method: "DELETE", path: `/v1/nutrition/dishware/${dish.id}` }, nothing);
@@ -461,16 +467,18 @@ export function EditDishes({ list, onChanged, onDone }: { list: readonly PickDis
       <>
         <Txt kind="h3">Remove {dish.label}?</Txt>
         <Txt kind="small">
-          {waiting
-            ? `A meal waiting to be sent uses ${dish.label}. Go online to send it, then remove the dish.`
-            : `${dish.label} comes off your dishes. Meals you logged with it keep their amounts.`}
+          {onThisMeal
+            ? `A food on this meal uses ${dish.label}. Log the meal, then remove the dish.`
+            : waiting
+              ? `A meal waiting to be sent uses ${dish.label}. Go online to send it, then remove the dish.`
+              : `${dish.label} comes off your dishes. Meals you logged with it keep their amounts.`}
         </Txt>
         {trouble === null ? null : (
           <Txt kind="small" colour="badText">
             {trouble}
           </Txt>
         )}
-        {waiting ? null : <Button label="Remove dish" kind="danger" wide busy={busy} onPress={() => { void remove(); }} />}
+        {waiting || onThisMeal ? null : <Button label="Remove dish" kind="danger" wide busy={busy} onPress={() => { void remove(); }} />}
         <Button label="Keep it" kind="quiet" wide onPress={() => { setEditing({ kind: "list" }); }} />
       </>
     );

@@ -3,7 +3,7 @@ import { STANDARD_DISHES, type Dishware, type Meal, type NutritionTargetsRespons
 import { App } from "../../src/App";
 import type { TextStore } from "../../src/screens/food/outbox";
 import type { Ask, AskInit } from "../../src/session/calls";
-import { fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
+import { fakeServer, foodWeekReply, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
 
 // ROADMAP 32b-ii-b: the rings' own numbers, and saved dishes, on the Food tab.
 //
@@ -92,6 +92,7 @@ function server(state: State) {
     "/v1/auth/refresh": () => ({ status: 200, body: { tokens: tokens(2) } }),
     "/v1/nutrition/foods": () => ({ status: 200, body: { items: [OATS] } }),
     "/v1/nutrition/foods/recent": () => ({ status: 200, body: { items: state.recent ?? [] } }),
+    "/v1/nutrition/food-week": (_body, search) => ({ status: 200, body: foodWeekReply(search === "?days=30" ? 30 : 7) }),
   });
   const sent: Sent[] = [];
   const answer = (reply: Reply) => ({ ok: reply.status < 300, status: reply.status, json: () => Promise.resolve(reply.body) });
@@ -811,5 +812,75 @@ describe("Kd's click-through (32b-ii-b): back goes one step, a count shows its g
     expect(await screen.findByLabelText("Amount")).toBeTruthy();
     expect(screen.getByLabelText("Amount").props.value).toBe("1");
     expect(screen.getByRole("radio", { name: "cup · 81 g", selected: true })).toBeTruthy();
+  });
+});
+
+describe("33g: dishes, amounts and the 30 days (the food hunt, 2026-11-30)", () => {
+  it("C1: a dish a food on the meal being built uses cannot be removed until the meal is logged", async () => {
+    const state: State = { targets: targets(), dishes: [BOWL], meals: [] };
+    const s = await openFood(state);
+    await pickOats();
+    await fireEvent.press(await screen.findByRole("radio", { name: "My blue bowl · 375 ml" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "My blue bowl, half full" }));
+    await fireEvent.press(await screen.findByRole("button", { name: /^Add Oats, rolled · / }, { timeout: 5000 }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Add another food" }));
+    await fireEvent.changeText(screen.getByLabelText("Search food"), "oats");
+    await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup, USDA" }, { timeout: 5000 }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Edit your dishes" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Remove My blue bowl" }));
+    expect(screen.getByText("A food on this meal uses My blue bowl. Log the meal, then remove the dish.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Remove dish" })).toBeNull();
+    expect(s.sent.filter((a) => a.method === "DELETE")).toHaveLength(0);
+  });
+
+  it("C2: removing the dish a logged meal was shared out over keeps the meal's amounts, as the box promises", async () => {
+    const shared = { id: "dish", name: BOWL.label, amount: 1, share: 0.5 };
+    const halves = [item(75, 284, shared), { ...item(75, 120, shared), name: "Banana", canonical: "banana" }] as Meal["items"];
+    const meal: Meal = {
+      id: "99999999-9999-4999-8999-999999999999", takenAt: new Date().toISOString(), mealType: "lunch", mealName: "Lunch plate", items: halves, totals: totals(404),
+      confirmed: true, origin: "manual", portionSource: "user_dishware", nutritionSources: ["usda"], calcVersion: 1, itemsVersion: "v1",
+    };
+    const state: State = { targets: targets(), dishes: [BOWL], meals: [meal] };
+    const s = await openFood(state);
+    await fireEvent.press(await screen.findByRole("button", { name: "Lunch plate, 404 kcal" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Edit your dishes" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Remove My blue bowl" }));
+    expect(screen.getByText("My blue bowl comes off your dishes. Meals you logged with it keep their amounts.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Remove dish" }));
+    expect(await screen.findByText("My blue bowl removed.")).toBeTruthy();
+    expect(s.sent.filter((a) => a.method === "PATCH")).toHaveLength(0);
+    expect(screen.queryByText(/no longer shared out/)).toBeNull();
+    expect(state.meals[0]?.items.map((i) => i.gramsPoint)).toEqual([75, 75]);
+  });
+
+  it("C3: an amount over what the server takes for one food is said and can't be added, with or without a signal", async () => {
+    const state: State = { targets: targets(), dishes: [], meals: [] };
+    await openFood(state);
+    await pickOats();
+    // 130 cups of oats at 81 g each is 10.5 kg.
+    await fireEvent.changeText(await screen.findByLabelText("Amount"), "130");
+    expect(await screen.findByText("That comes to more than 10 kg. Pick a smaller amount.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Add Oats, rolled · / })).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText("Amount"), "123");
+    expect(screen.queryByText("That comes to more than 10 kg. Pick a smaller amount.")).toBeNull();
+  });
+
+  it("B5: a save of the daily numbers reads the 30 days again too, so its bars move to them", async () => {
+    const state: State = { targets: targets(), dishes: [], meals: [] };
+    const s = await openFood(state);
+    await fireEvent.press(await screen.findByRole("tab", { name: "Week" }));
+    await fireEvent.press(await screen.findByRole("radio", { name: "30 days" }));
+    const monthReads = () => s.asked.filter((a) => a.path === "/v1/nutrition/food-week" && a.search === "?days=30").length;
+    await waitFor(() => { expect(monthReads()).toBeGreaterThan(0); });
+    const before = monthReads();
+    await changeNumbers();
+    await fireEvent.press(screen.getByRole("button", { name: "My own. Set your own numbers" }));
+    await fireEvent.changeText(screen.getByLabelText("Calories (kcal)"), "2000");
+    await fireEvent.changeText(screen.getByLabelText("Protein (g)"), "150");
+    await fireEvent.changeText(screen.getByLabelText("Carbs (g)"), "200");
+    await fireEvent.changeText(screen.getByLabelText("Fat (g)"), "60");
+    await fireEvent.press(screen.getByRole("button", { name: "Use my numbers" }));
+    expect(await screen.findByText("Now using your own numbers.")).toBeTruthy();
+    await waitFor(() => { expect(monthReads()).toBeGreaterThan(before); });
   });
 });

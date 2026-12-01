@@ -24,5 +24,23 @@ export function underLine(under: LowestKcal | null): string | null {
  *  doesn't eat named, to say so only. */
 export const gymMeal = (meal: MyGymMealPlan["days"][number]["meals"][number]): DietPlanMeal => ({ ...meal });
 
+/** The foods of a gym's meal the app cannot check against a diet (food hunt F1): only a food of the app's
+ *  own list carries one, so a USDA food, a packed product or a coach's own food is never checked. Named
+ *  for a person whose diet is not "eats everything", the one person the plan gives the label line to; a
+ *  food already named as not in their diet is not named again. Worked out here, from what the reply
+ *  already carries, so the app testers hold reads the same reply. */
+export function notCheckedFoods(meal: Pick<DietPlanMeal, "items" | "outsideDiet">, labelCaution: string | null): string[] {
+  if (labelCaution === null) return [];
+  const named = new Set(meal.outsideDiet);
+  return [...new Set(meal.items.filter((i) => i.nutritionSource !== "curated").map((i) => i.name))].filter((name) => !named.has(name));
+}
+
+/** The line under a meal with foods the app cannot check for the person's diet. */
+export const notCheckedLine = (foods: readonly string[]): string | null =>
+  foods.length === 0 ? null : `Not checked for your diet: ${foods.join(", ")}.`;
+
+/** A gym's day with no meals, on Food and the Dashboard alike (food hunt F2). */
+export const GYM_NOTHING_TODAY = "No meals in this plan today.";
+
 /** The email to the gym, already about the meal plan. */
 export const mealPlanEmail = (href: string): string => (href.startsWith("mailto:") ? `${href}?subject=${encodeURIComponent("Meal plan")}` : href);

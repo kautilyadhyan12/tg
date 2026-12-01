@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Meal, MealPage, NutritionTargetsResponse } from "@app/shared";
 import { MOST_MEAL_PAGES, aboutKcal, addDays, creditsFor, hasEstimate, itemMark, monthWeeks, monthWords, uncountedWords, daySums, dayWords, leftWords, noCutWords, sectionOf, walkDay } from "../src/screens/food/day";
-import { amountFor, startWords, chosenItem, shownMeasures, loggedAmount, measureWords, startingAmount, stepped, underAGram, unitWords } from "../src/screens/food/measures";
+import { OVER_THE_MOST_WORDS, amountFor, startWords, chosenItem, overTheMost, parseAmount, shownMeasures, loggedAmount, measureWords, startingAmount, stepped, underAGram, unitWords } from "../src/screens/food/measures";
+import { typedAmount } from "../src/screens/food/rows";
 
 const at = (y: number, m: number, d: number, h: number) => new Date(y, m - 1, d, h).toISOString();
 
@@ -275,5 +276,49 @@ describe("a meal still waiting for its numbers", () => {
   it("is said, one or many", () => {
     expect(uncountedWords(1)).toBe("1 meal is waiting for its numbers. They come once it is sent.");
     expect(uncountedWords(3)).toBe("3 meals are waiting for their numbers. They come once they are sent.");
+  });
+});
+
+describe("an amount typed with a comma for its decimal point (food hunt C4)", () => {
+  const cup = { id: "usda-1", name: "cup", grams: 240 };
+  it.each([
+    ["1,5", 1.5],
+    ["1.5", 1.5],
+    [" 2 ", 2],
+    ["0,25", 0.25],
+    ["", Number.NaN],
+    ["abc", Number.NaN],
+  ])("%s reads as %s", (typed, n) => {
+    expect(parseAmount(typed)).toBe(n);
+  });
+  it("reads the same in every place: sent, stepped, under a gram and as the list shows it", () => {
+    const amount = { measure: cup.id, amount: "1,5" };
+    expect(chosenItem("milk", amount)).toEqual({ canonical: "milk", measure: cup.id, amount: 1.5 });
+    expect(stepped(amount, -1).amount).toBe("1");
+    expect(stepped(amount, 1).amount).toBe("2");
+    expect(typedAmount(cup, parseAmount(amount.amount))).toBe("1.5 × cup");
+  });
+});
+
+describe("an amount over what the server takes for one food is refused on the phone too (food hunt C3)", () => {
+  // Real measures: USDA's cup of whole milk weighs 244 g; its cup of honey 339 g.
+  const milk = [{ id: "g", name: "g", grams: 1 }, { id: "usda-1", name: "cup", grams: 244 }];
+  const honey = [{ id: "g", name: "g", grams: 1 }, { id: "usda-2", name: "cup", grams: 339 }];
+  const bigPot = { volumeMl: 10_000 };
+  it.each([
+    ["50 cups of milk (12.2 kg)", milk, { measure: "usda-1", amount: "50" }, null, true],
+    ["40 cups of milk (9.76 kg)", milk, { measure: "usda-1", amount: "40" }, null, false],
+    ["10,000 g, the most", milk, { measure: "g", amount: "10000" }, null, false],
+    ["10,001 g", milk, { measure: "g", amount: "10001" }, null, true],
+    ["a 10 litre pot of honey, full (14.1 kg)", honey, { measure: "dish:pot", amount: "1" }, bigPot, true],
+    ["the same pot of honey, half full (7.1 kg)", honey, { measure: "dish:pot", amount: "0.5" }, bigPot, false],
+    ["a 10 litre pot of milk, full (10.2 kg)", milk, { measure: "dish:pot", amount: "1" }, bigPot, true],
+    ["a food with no cup, weighed at 1 g a ml, full pot", [{ id: "g", name: "g", grams: 1 }], { measure: "dish:pot", amount: "1" }, bigPot, false],
+    ["no amount yet", milk, { measure: "usda-1", amount: "" }, null, false],
+  ])("%s", (_case, measures, amount, dish, refused) => {
+    expect(overTheMost(measures, amount, dish)).toBe(refused);
+  });
+  it("says so in a whole sentence", () => {
+    expect(OVER_THE_MOST_WORDS).toBe("That comes to more than 10 kg. Pick a smaller amount.");
   });
 });

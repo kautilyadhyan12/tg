@@ -21,7 +21,7 @@ import { ideaName } from "./ideaRules";
 import { FoodChoiceRow, shownOf, useFoodChoice, type Shown } from "./FoodChoice";
 import { GymFrom, GymPlanBox, NoGymPlan, UnderLine, useGymPlans, useNamedGym, type WeekAsk } from "./GymMealPlan";
 import { AllergyFoot, DayBar, FoodBox, foodsLine, FromRow, LoggedPill, MealThumb, nextMealWords, PlanMealCard } from "./MealCard";
-import { gymMeal, type GymOfMine } from "./gymPlanRules";
+import { GYM_NOTHING_TODAY, gymMeal, notCheckedFoods, notCheckedLine, type GymOfMine } from "./gymPlanRules";
 import { MealIdeas, NO_PLAN_YET, type PlannedNow } from "./MealIdeas";
 import { useMealOutbox } from "./MealOutbox";
 import { useLookOpen } from "../setupFirst";
@@ -618,10 +618,11 @@ function RecommendedFromGym({ gym, onMore, onIdeas, onLog, choices }: { gym: Gym
   const plan = gym.plan;
   if (plan === null) return <MealIdeas onMore={onIdeas} onLog={onLog} choices={choices} planned={{ words: <NoGymPlan gym={gym} /> }} />;
   const days = plan.days.map((d) => ({ meals: d.meals.map(gymMeal), under: d.under }));
-  return <RecommendedFromPlan plan={{ days, caution: plan.caution, labelCaution: plan.labelCaution }} from={<GymFrom gym={gym} plan={plan} />} onMore={onMore} onIdeas={onIdeas} onLog={onLog} choices={choices} />;
+  return <RecommendedFromPlan plan={{ days, caution: plan.caution, labelCaution: plan.labelCaution, gym: true }} from={<GymFrom gym={gym} plan={plan} />} onMore={onMore} onIdeas={onIdeas} onLog={onLog} choices={choices} />;
 }
 
-type PlanToday = { days: readonly { meals: readonly DietPlanMeal[]; under: DietPlanDayReply["under"] }[]; caution: string; labelCaution: string | null };
+/** `gym`: a gym's plan, whose foods the app may not be able to check for the person's diet (food hunt F1). */
+type PlanToday = { days: readonly { meals: readonly DietPlanMeal[]; under: DietPlanDayReply["under"] }[]; caution: string; labelCaution: string | null; gym?: true };
 
 function RecommendedFromPlan({ plan, from, onMore, onIdeas, onLog, choices }: { plan: PlanToday; from?: ReactNode; onMore: () => void; onIdeas: () => void; onLog: () => void; choices: ReactNode }) {
   const { view } = useMealOutbox();
@@ -637,15 +638,23 @@ function RecommendedFromPlan({ plan, from, onMore, onIdeas, onLog, choices }: { 
   const today = plan.days[planDayOf(day) - 1];
   const meals = today?.meals ?? [];
   // Today has no meals in the plan: the app's ideas, as on the Food page.
-  if (meals.length === 0) return <MealIdeas onMore={onIdeas} onLog={onLog} choices={choices} lead={{ words: NOTHING_TODAY, action: { label: "See meal plan", onPress: onMore } }} />;
+  // A gym's day says whose plan it is, in the words Food uses (food hunt F2).
+  if (meals.length === 0) {
+    const lead = plan.gym === true && from !== undefined
+      ? { words: GYM_NOTHING_TODAY, from, action: { label: "See meal plan", onPress: onMore } }
+      : { words: NOTHING_TODAY, action: { label: "See meal plan", onPress: onMore } };
+    return <MealIdeas onMore={onIdeas} onLog={onLog} choices={choices} lead={lead} />;
+  }
   const foods = rows.map((r) => foodsOfRow(r, view.waiting));
+  const meal = meals[loggedOfDay(meals, foods).indexOf(false)] ?? null;
   const planned: PlannedNow = {
-    meal: meals[loggedOfDay(meals, foods).indexOf(false)] ?? null,
+    meal,
     canLog: true,
     caution: plan.caution,
     labelCaution: plan.labelCaution,
     ...(from === undefined ? {} : { from }),
     note: <UnderLine under={today?.under} />,
+    notChecked: plan.gym === true && meal !== null ? notCheckedLine(notCheckedFoods(meal, plan.labelCaution)) : null,
   };
   return <MealIdeas onMore={onMore} onLog={onLog} planned={planned} choices={choices} />;
 }

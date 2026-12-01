@@ -42,7 +42,7 @@ import { newGoalId } from "../goals/words";
 import { AmountPicker, useDishes } from "./AmountPicker";
 import { MEAL_TYPES, kcalWords } from "./day";
 import { useMealOutbox } from "./MealOutbox";
-import { amountRefusal, loggedAmount, startWords, startingAmount } from "./measures";
+import { amountRefusal, loggedAmount, parseAmount, startWords, startingAmount } from "./measures";
 import { typedAmount } from "./rows";
 import {
   JPEG_QUALITY,
@@ -1097,7 +1097,7 @@ function FoodRow({ row, item, onPress }: { row: SheetRow; item: MealItem | null;
           ? loggedAmount(item)
           : measure === undefined
             ? NOT_KNOWN
-            : typedAmount(measure, Number(row.amount.amount));
+            : typedAmount(measure, parseAmount(row.amount.amount));
   // The scan's guess of how much, still untouched, a food whose numbers are the scan's own, and the
   // person's own food. On screen the line above says where the numbers come from, so the amount
   // marks only the guess of how much.
