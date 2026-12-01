@@ -3069,7 +3069,26 @@ at the foot) and the coach says it once, not again within 10 s; their place hold
 you started." is said aloud as well as shown; and the short "go" sound plays the answer the camera can count, the first
 ready included. A hold has no such wait. Played whole through the screen, his two turn videos, as filmed and twice as
 slowly, say no wait and count every squat; a barbell deadlift seen as a squat, bent over the bar as it sets up, is told only
-"Hold still so the camera can find you.", then "go" as he stands. Two voice lines more (version 3), recorded by Kd.
+"Hold still so the camera can find you.", then "go" as he stands.
+
+**As built, the how-to and encouragement (54a, 2026-12-01).** Kd: *"the coach should advice the user how to do the exercises
+any way that is what a human coach would do"* · *"a human coach would also give encouragements"*, then *"yes add both"* to
+the boundary that a correction is still said only for what the camera saw. **The how-to:** each camera file may hold `cue`,
+its research file's own procedure in one or two short sentences with that source, said once while the exercise's first set
+is set up (the screen's set number 1; Try the camera's every set), when nothing else is to be said: the squat "Feet
+shoulder-width apart. Push your hips back and keep your chest up.", the prisoner squat "Hands behind your head, elbows wide.
+Push your hips back, chest up.", the sumo squat "Take a wide stance, toes turned out. Keep your chest up as you sit down.",
+the squat jump "Sink into a half squat, then jump straight up. Land softly with bent knees." An exercise with no camera file
+has none yet. **Encouragement**, each only for what the camera saw (`Coach`): "Good form. Keep it up." after 3 counted reps
+in a row in which every checked mistake the camera saw was done right, at least one seen (then 5 more), shown at the foot as
+"Better." is; "Keep pushing. Stay strong." once a set, when a counted rep takes 1.5 times the middle of the set's first three
+(measured on Kd's proper sets of 4 reps or more: each later rep 0.81 to 1.17 times it); "Set complete. Great form." at the
+end of a set of 2 counted reps or more, every one so. The count's lines outrank the push, the push praise; neither is said
+on the rep that reaches the target, nor within the quiet after another line; an exercise whose form the camera does not
+check (the squat jump) never hears praise or great form. The proof's coach check (`saidOf`) leaves the two that encourage
+out, so that "nothing said" on a good-form video still means no correction and no reason; the coach's own tests hold each.
+The squat's camera file is version 4. Voice lines version 3: the two waits, the four how-tos, the three encouragements,
+14 wordings recorded by Kd.
 
 An exercise that does not pass is published as "count by hand", never with a wrong camera
 count. Kd tries one exercise of each kind of movement on the phone, about a dozen, never
