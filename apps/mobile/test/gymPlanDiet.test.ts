@@ -39,11 +39,12 @@ describe("the worst thing: a vegetarian is never handed meat from a gym's plan u
     const m = meal(["Chicken tikka"], food("Chicken tikka", "curated"), food(USDA_CHICKEN, "usda"), food(USDA_CHICKEN, "usda"), food("Rice", "curated"), food(PACKED_JERKY, "openfoodfacts"));
     const foods = notCheckedFoods(m, DIET_LABEL_CAUTION);
     expect(foods).toEqual([USDA_CHICKEN, PACKED_JERKY]);
-    expect(notCheckedLine(foods)).toBe(`Not checked for your diet: ${USDA_CHICKEN}, ${PACKED_JERKY}.`);
+    // A plain fact and who to ask, never a warning against the gym's plan (Kd, 33g's click-through).
+    expect(notCheckedLine(foods, "Iron House")).toBe(`Diet info isn’t available for ${USDA_CHICKEN}, ${PACKED_JERKY}. Ask Iron House if it suits your diet.`);
   });
 
   it("is said to nobody who eats everything (their plan has no label line), and a meal of the app's own foods has no line", () => {
     expect(notCheckedFoods(meal([], food(USDA_CHICKEN, "usda")), null)).toEqual([]);
-    expect(notCheckedLine(notCheckedFoods(meal([], food("Paneer", "curated"), food("Rice", "curated")), DIET_LABEL_CAUTION))).toBeNull();
+    expect(notCheckedLine(notCheckedFoods(meal([], food("Paneer", "curated"), food("Rice", "curated")), DIET_LABEL_CAUTION), "Iron House")).toBeNull();
   });
 });

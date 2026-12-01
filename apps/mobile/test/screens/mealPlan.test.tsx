@@ -1017,7 +1017,7 @@ describe("the gym's meal plan (31g)", () => {
   // folder's own USDA table.
   const USDA_CHICKEN = "Chicken, broilers or fryers, breast, meat and skin, cooked, roasted";
   const CHICKEN_RICE = planned("lunch", 600, item("usda_171477", USDA_CHICKEN, 150, 330), { ...item("rice_white", "Rice", 200, 270), nutritionSource: "curated" });
-  const NOT_CHECKED = `Not checked for your diet: ${USDA_CHICKEN}.`;
+  const NOT_CHECKED = `Diet info isn’t available for ${USDA_CHICKEN}. Ask Iron House if it suits your diet.`;
 
   it("the worst thing (food hunt F1): a vegetarian is told a gym meal's foods the app cannot check, in the box, in the week and on the Dashboard", async () => {
     const world = member([gym(IRON, "Iron House", gymPlan([CHICKEN_RICE], null, [], DIET_LABEL_CAUTION))]);
@@ -1025,7 +1025,7 @@ describe("the gym's meal plan (31g)", () => {
     const card = within(await box.findByTestId("gym-plan-box"));
     expect(await card.findByText(NOT_CHECKED)).toBeTruthy();
     // The food of the app's own list is checked by the server, so it is never named.
-    expect(card.queryByText(/Not checked for your diet: .*Rice/)).toBeNull();
+    expect(card.queryByText(/Diet info isn’t available for .*Rice/)).toBeNull();
     expect(card.getByRole("button", { name: `Log ${USDA_CHICKEN} + Rice` })).toBeTruthy();
     await fireEvent.press(card.getByRole("button", { name: "See the week" }));
     const sheet = within(await screen.findByTestId("sheet"));
@@ -1046,19 +1046,19 @@ describe("the gym's meal plan (31g)", () => {
     const sheet = within(await screen.findByTestId("sheet"));
     // Salmon is said as not in the diet, never again as not checked; Oatmeal, a USDA food, as not checked.
     expect(sheet.getAllByText("Not in your diet: Salmon.").length).toBeGreaterThanOrEqual(1);
-    expect(sheet.queryByText(/Not checked for your diet: .*Salmon/)).toBeNull();
-    expect(sheet.getAllByText("Not checked for your diet: Oatmeal.").length).toBeGreaterThanOrEqual(1);
+    expect(sheet.queryByText(/Diet info isn’t available for .*Salmon/)).toBeNull();
+    expect(sheet.getAllByText("Diet info isn’t available for Oatmeal. Ask Iron House if it suits your diet.").length).toBeGreaterThanOrEqual(1);
   });
 
   it("somebody who eats everything is never told a food was not checked", async () => {
     const world = member([gym(IRON, "Iron House", gymPlan([CHICKEN_RICE]))]);
     const box = await open(world);
     expect(await box.findByRole("button", { name: `Log ${USDA_CHICKEN} + Rice` })).toBeTruthy();
-    expect(box.queryByText(/Not checked for your diet/)).toBeNull();
+    expect(box.queryByText(/Diet info isn’t available/)).toBeNull();
     await fireEvent.press(screen.getByRole("tab", { name: "Dashboard" }));
     const dash = within(await screen.findByTestId("recommended-box"));
     expect(await dash.findByText("By Sam · Iron House")).toBeTruthy();
-    expect(dash.queryByText(/Not checked for your diet/)).toBeNull();
+    expect(dash.queryByText(/Diet info isn’t available/)).toBeNull();
   });
 
   it("a gym's day with no meals reads the same on Food and the Dashboard (food hunt F2): whose plan, the line, the app's ideas and the week", async () => {

@@ -198,7 +198,7 @@ export function GymPlanBox({ gym, retry, choices, foodsToday, todayFailed, retry
           <>
             <PlanMealCard meal={next} eyebrow={nextMealWords(next)} />
             <NotInDiet foods={next.outsideDiet} />
-            <NotChecked foods={notCheckedFoods(next, plan.labelCaution)} />
+            <NotChecked foods={notCheckedFoods(next, plan.labelCaution)} gymName={gym.name} />
             <UnderLine under={day?.under} />
             <View style={styles.actions}>
               <Button label="Log meal" compact disabled={held} say={`Log ${ideaName(next)}`} onPress={() => { void log(next); }} />
@@ -275,7 +275,7 @@ function GymWeek({ open, gymName, plan, today, foodsToday, held, said, trouble, 
             <View style={styles.mealRight}>
               <GymMealWords meal={meal} />
               <NotInDiet foods={meal.outsideDiet} />
-              <NotChecked foods={notCheckedFoods(meal, plan.labelCaution)} />
+              <NotChecked foods={notCheckedFoods(meal, plan.labelCaution)} gymName={gymName} />
               {shownDay !== today ? null : logged[at] === true ? (
                 <View style={styles.actions}>
                   <LoggedPill />
@@ -302,11 +302,12 @@ export function NotInDiet({ foods }: { foods: readonly string[] }) {
   return <Notice>Not in your diet: {foods.join(", ")}.</Notice>;
 }
 
-/** The foods of a meal the app cannot check for the person's diet: said, never taken out of the gym's plan. */
-export function NotChecked({ foods }: { foods: readonly string[] }) {
-  const words = notCheckedLine(foods);
+/** The foods of a meal the app has no diet info for: said in a plain note, never a warning, and never taken
+ *  out of the gym's plan. */
+export function NotChecked({ foods, gymName }: { foods: readonly string[]; gymName: string }) {
+  const words = notCheckedLine(foods, gymName);
   if (words === null) return null;
-  return <Notice>{words}</Notice>;
+  return <Txt kind="small" colour="textSoft">{words}</Txt>;
 }
 
 export function UnderLine({ under }: { under: LowestKcal | null | undefined }) {

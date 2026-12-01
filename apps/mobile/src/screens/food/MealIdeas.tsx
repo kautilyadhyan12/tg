@@ -195,7 +195,7 @@ export function MealIdeas({ onMore, onAnswered, fresh = 0, below = null, bare = 
             </Txt>
           )}
           {notChecked === null ? null : (
-            <Txt kind="tiny" colour="gold">
+            <Txt kind="tiny" colour="textSoft">
               {notChecked}
             </Txt>
           )}

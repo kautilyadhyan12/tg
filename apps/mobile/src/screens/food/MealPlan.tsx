@@ -618,11 +618,11 @@ function RecommendedFromGym({ gym, onMore, onIdeas, onLog, choices }: { gym: Gym
   const plan = gym.plan;
   if (plan === null) return <MealIdeas onMore={onIdeas} onLog={onLog} choices={choices} planned={{ words: <NoGymPlan gym={gym} /> }} />;
   const days = plan.days.map((d) => ({ meals: d.meals.map(gymMeal), under: d.under }));
-  return <RecommendedFromPlan plan={{ days, caution: plan.caution, labelCaution: plan.labelCaution, gym: true }} from={<GymFrom gym={gym} plan={plan} />} onMore={onMore} onIdeas={onIdeas} onLog={onLog} choices={choices} />;
+  return <RecommendedFromPlan plan={{ days, caution: plan.caution, labelCaution: plan.labelCaution, gymName: gym.name }} from={<GymFrom gym={gym} plan={plan} />} onMore={onMore} onIdeas={onIdeas} onLog={onLog} choices={choices} />;
 }
 
-/** `gym`: a gym's plan, whose foods the app may not be able to check for the person's diet (food hunt F1). */
-type PlanToday = { days: readonly { meals: readonly DietPlanMeal[]; under: DietPlanDayReply["under"] }[]; caution: string; labelCaution: string | null; gym?: true };
+/** `gymName`: a gym's plan, whose foods the app may have no diet info for (food hunt F1). */
+type PlanToday = { days: readonly { meals: readonly DietPlanMeal[]; under: DietPlanDayReply["under"] }[]; caution: string; labelCaution: string | null; gymName?: string };
 
 function RecommendedFromPlan({ plan, from, onMore, onIdeas, onLog, choices }: { plan: PlanToday; from?: ReactNode; onMore: () => void; onIdeas: () => void; onLog: () => void; choices: ReactNode }) {
   const { view } = useMealOutbox();
@@ -640,7 +640,7 @@ function RecommendedFromPlan({ plan, from, onMore, onIdeas, onLog, choices }: { 
   // Today has no meals in the plan: the app's ideas, as on the Food page.
   // A gym's day says whose plan it is, in the words Food uses (food hunt F2).
   if (meals.length === 0) {
-    const lead = plan.gym === true && from !== undefined
+    const lead = plan.gymName !== undefined && from !== undefined
       ? { words: GYM_NOTHING_TODAY, from, action: { label: "See meal plan", onPress: onMore } }
       : { words: NOTHING_TODAY, action: { label: "See meal plan", onPress: onMore } };
     return <MealIdeas onMore={onIdeas} onLog={onLog} choices={choices} lead={lead} />;
@@ -654,7 +654,7 @@ function RecommendedFromPlan({ plan, from, onMore, onIdeas, onLog, choices }: { 
     labelCaution: plan.labelCaution,
     ...(from === undefined ? {} : { from }),
     note: <UnderLine under={today?.under} />,
-    notChecked: plan.gym === true && meal !== null ? notCheckedLine(notCheckedFoods(meal, plan.labelCaution)) : null,
+    notChecked: plan.gymName !== undefined && meal !== null ? notCheckedLine(notCheckedFoods(meal, plan.labelCaution), plan.gymName) : null,
   };
   return <MealIdeas onMore={onMore} onLog={onLog} planned={planned} choices={choices} />;
 }
