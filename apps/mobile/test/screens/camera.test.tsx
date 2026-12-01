@@ -11,7 +11,7 @@ import { FIRST_LINE, FIRST_TITLE } from "../../src/screens/camera/CameraFirst";
 import type { BodyDrawing } from "../../src/camera/poseCameraNative";
 import { BODY_LINES } from "../../src/camera/skeleton";
 import { colours } from "../../src/look/colours";
-import { FOLLOW_LINE, FOLLOW_WORDS, REPS_BOX_WORDS, SET_UP_LINE, SET_UP_WORDS, STOPPED_WORDS, TIME_BOX_WORDS } from "../../src/screens/camera/CameraSet";
+import { FOLLOW_LINE, FOLLOW_WORDS, PAUSED_WORDS, REPS_BOX_WORDS, SET_UP_LINE, SET_UP_WORDS, STOPPED_WORDS, TIME_BOX_WORDS } from "../../src/screens/camera/CameraSet";
 import { ASK_REPS_WORDS, CAMERA_OFF_WORDS, CAMERA_ON_WORDS, FOLLOW_BOX_WORDS } from "../../src/screens/camera/FollowAlong";
 import { FOLLOW_TICK_MS } from "../../src/screens/camera/TryCamera";
 import { RAVI, fakeServer, kept, memoryStore, tokens } from "../kit";
@@ -454,6 +454,48 @@ describe("I stand my phone up, step back, do my squats, and the phone counts the
     // The same three squats a minute later: counted now.
     await play(SQUATS.map((e) => ({ ...e, t: e.t + 60_000 })));
     expect(countSays()).toBe("03 / 10");
+  });
+
+  // 53g (the camera hunt's B9): a paused set with its box shut showed a still picture and said nothing.
+  it("paused with the box shut: the screen says Paused, with Resume, and no set-up words; Resume turns the camera on again", async () => {
+    await openTry();
+    await turnOn();
+    expect(screen.getByText(SET_UP_WORDS)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("camera-tap"));
+    await fireEvent.press(screen.getByRole("button", { name: "Pause" }));
+    // With the box open there is one Resume, the box's own.
+    expect(screen.getAllByRole("button", { name: "Resume" })).toHaveLength(1);
+    expect(screen.queryByText(PAUSED_WORDS)).toBeNull();
+    await fireEvent.press(screen.getByTestId("camera-box-close"));
+    expect(screen.getByText(PAUSED_WORDS)).toBeTruthy();
+    expect(screen.queryByText(SET_UP_WORDS)).toBeNull();
+    expect(screen.queryByText(SET_UP_LINE)).toBeNull();
+    expect(poseCamera.actives.at(-1)).toBe(false);
+    await fireEvent.press(screen.getByRole("button", { name: "Resume" }));
+    expect(poseCamera.actives.at(-1)).toBe(true);
+    expect(screen.queryByText(PAUSED_WORDS)).toBeNull();
+    expect(screen.getByText(SET_UP_WORDS)).toBeTruthy();
+  });
+
+  it("the set over, its result is said, never Paused (Try the camera holds the camera still once the set is over)", async () => {
+    await openTry();
+    await turnOn();
+    await play(SQUATS);
+    await fireEvent.press(screen.getByTestId("camera-tap"));
+    await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
+    expect(await screen.findByTestId("camera-done")).toBeTruthy();
+    expect(screen.queryByText(PAUSED_WORDS)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Resume" })).toBeNull();
+  });
+
+  it("Try the camera's box has no Sets or Rest: one set, no rest", async () => {
+    await openTry();
+    await turnOn();
+    await fireEvent.press(screen.getByTestId("camera-tap"));
+    const box = within(screen.getByTestId("camera-box"));
+    expect(box.queryByText("SETS")).toBeNull();
+    expect(box.queryByText("REST")).toBeNull();
+    expect(box.queryByRole("button", { name: "One more set" })).toBeNull();
   });
 
   it("Reset set starts the set again: its count, and its form score only from the reps after it", async () => {

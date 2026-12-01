@@ -1344,6 +1344,46 @@ describe("doing a workout (64a-ii)", () => {
     expect(server.saves).toHaveLength(1);
   });
 
+  // 53g, the camera hunt's A3: Sets and Rest while a set is being done, as the camera's box shows them.
+  it("Sets and Rest on the workout's own screen in a set: one more set, the rest after it longer, and one fewer faint on the last set", async () => {
+    keptWorkout([{ id: "squat", plan: { measuredIn: "reps", sets: [{ target: 2, weightGrams: null, restSeconds: 60 }] } }]);
+    await openLibrary(withSaves().ask);
+    await openMine();
+    await fireEvent.press(await screen.findByRole("button", { name: "Start workout" }));
+    expect(await screen.findByText("Exercise 1 of 1 · Set 1 of 1")).toBeTruthy();
+    expect(screen.getByLabelText("1 set")).toBeTruthy();
+    expect(screen.getByLabelText("Rest 01:00")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "One set fewer" })).toBeDisabled();
+    // The workout's last set: no rest comes after it, so Rest's buttons can do nothing (round one, L2).
+    expect(screen.getByRole("button", { name: "15 seconds more rest" })).toBeDisabled();
+    await fireEvent.press(screen.getByRole("button", { name: "One more set" }));
+    expect(screen.getByText("Exercise 1 of 1 · Set 1 of 2")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "One set fewer" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "15 seconds more rest" })).toBeEnabled();
+    await fireEvent.press(screen.getByRole("button", { name: "15 seconds more rest" }));
+    expect(screen.getByLabelText("Rest 01:15")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Set done · 2 reps" }));
+    expect(await screen.findByText("Coming up next")).toBeTruthy();
+    expect(screen.getByText(/^Set 2 of 2/)).toBeTruthy();
+    // In the rest, the rows wait for the next set: the rest that runs is moved by its own ±15.
+    expect(screen.queryByRole("button", { name: "One more set" })).toBeNull();
+    expect(screen.getByRole("button", { name: "15 seconds more rest" })).toBeTruthy();
+  });
+
+  // 53g, the camera hunt's C3: refused after My Workout was cleared, the line is still said.
+  it("a workout the server refused is said on My Workout with no exercises in it, until OK", async () => {
+    const waiting = new File(Paths.document, `workouts-${RAVI.id}.json`);
+    if (waiting.exists) waiting.delete();
+    waiting.create();
+    waiting.write(JSON.stringify({ version: 1, waiting: [], refused: [{ workoutId: "44444444-4444-4444-8444-444444444444", name: "Legs", endedAt: "2026-12-01T10:00:00.000Z", message: "This workout couldn't be saved." }] }));
+    await openLibrary(withSaves().ask);
+    await openMine();
+    expect(await screen.findByText("No exercises yet")).toBeTruthy();
+    expect(await screen.findByText("A workout couldn't be saved.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "OK" }));
+    expect(screen.queryByText("A workout couldn't be saved.")).toBeNull();
+  });
+
   it("with no answer the workout is kept on the phone, and its screen says so", async () => {
     keptWorkout([SQUAT]);
     const server = withSaves(noInternet);

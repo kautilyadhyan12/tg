@@ -54,6 +54,9 @@ export const runCameraSchema = z
     summary: cameraSummarySchema.nullable(),
     /** The workout's whole clock when this camera set began: a new one each time it begins again. */
     at: ms,
+    /** The app was closed during this camera set: the counter that judged its first part is gone, so the set keeps no
+     *  judgement. Absent otherwise, as in a file kept before it. */
+    again: z.literal(true).optional(),
   })
   .strict();
 export type RunCamera = z.infer<typeof runCameraSchema>;

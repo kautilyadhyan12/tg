@@ -125,6 +125,22 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
   return (
     <Page top={top}>
       {parts}
+      {/* Said whether My Workout holds exercises or not: a workout refused after the list was cleared is still said. */}
+      {refused.length === 0 ? null : (
+        <View style={styles.refused}>
+          <Icon name="warn" size={18} colour="badText" />
+          <Txt kind="strong" colour="badText" style={styles.grow}>
+            {refused.length === 1 ? "A workout couldn't be saved." : `${String(refused.length)} workouts couldn't be saved.`}
+          </Txt>
+          <Button
+            label="OK"
+            kind="link"
+            onPress={() => {
+              for (const r of refused) layer?.dismissRefused(r.workoutId);
+            }}
+          />
+        </View>
+      )}
       {count === 0 ? (
         <Card style={styles.middle}>
           <Badge icon="dumbbell" />
@@ -175,21 +191,6 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
             ))}
           </View>
           <Button label="Add exercises" kind="link" icon="plus" style={styles.self} onPress={onBrowse} />
-          {refused.length === 0 ? null : (
-            <View style={styles.refused}>
-              <Icon name="warn" size={18} colour="badText" />
-              <Txt kind="strong" colour="badText" style={styles.grow}>
-                {refused.length === 1 ? "A workout couldn't be saved." : `${String(refused.length)} workouts couldn't be saved.`}
-              </Txt>
-              <Button
-                label="OK"
-                kind="link"
-                onPress={() => {
-                  for (const r of refused) layer?.dismissRefused(r.workoutId);
-                }}
-              />
-            </View>
-          )}
           <View style={styles.start}>
             {going === null && busyFor !== null && busyFor === (layer?.keeping ?? null) ? (
               <Txt kind="small" colour="text" style={styles.centre}>

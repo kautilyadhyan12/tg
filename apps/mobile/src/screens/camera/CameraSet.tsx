@@ -6,6 +6,7 @@ import { PoseCameraView, type BodyDrawing } from "../../camera/poseCameraNative"
 import type { PoseEvent } from "../../camera/poseFrame";
 import { BODY_RULES } from "../../camera/skeleton";
 import { clipOf } from "../../camera/voice";
+import { Button } from "../../look/Button";
 import { colours, shadows } from "../../look/colours";
 import { Icon } from "../../look/Icon";
 import { MOST_TEXT_GROWTH, cameraSizes } from "../../look/sizing";
@@ -34,6 +35,8 @@ export const FOLLOW_WORDS = "Follow along";
 export const FOLLOW_LINE = "In a busy room? Tap the clip to follow along.";
 /** Over the corners round the person the camera follows. */
 export const TRACKING_WORDS = "Tracking you";
+/** Where the line at the foot goes, while the set is paused with its box shut: the by-hand screen's own word. */
+export const PAUSED_WORDS = "Paused";
 
 const argb = (colour: string): number => {
   const n = processColor(colour);
@@ -85,11 +88,13 @@ export interface CameraSetProps {
   onFollow?: (() => void) | undefined;
   /** A workout's End, beside the box's button (64b-ii-b); none in Try the camera. */
   onEnd?: (() => void) | undefined;
+  /** Resume, on the screen itself while the set is paused with its box shut. */
+  onResume?: (() => void) | undefined;
   /** The box over the camera, while open. */
   children?: ReactNode;
 }
 
-export function CameraSet({ live, title, digits, of, paused, sound, now, stopped, reference, onCamera, onProblem, onTap, boxWords, onFollow, onEnd, children }: CameraSetProps) {
+export function CameraSet({ live, title, digits, of, paused, sound, now, stopped, reference, onCamera, onProblem, onTap, boxWords, onFollow, onEnd, onResume, children }: CameraSetProps) {
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
   const sizes = cameraSizes(screen.height);
@@ -140,7 +145,10 @@ export function CameraSet({ live, title, digits, of, paused, sound, now, stopped
 
   const on = Camera !== null && stopped === null;
   const line: FootLine | null = stopped === "failed" ? { words: STOPPED_WORDS, tone: "stopped" } : on ? view.line : null;
-  const setUp = on && view.stage === "setUp";
+  // Paused with the box shut, the screen says so (the camera hunt's B9: a still or black picture said nothing). With a box open
+  // its own Resume is there; a set over in Try the camera has its result box.
+  const pausedNow = paused && stopped === null && children === undefined;
+  const setUp = on && view.stage === "setUp" && !pausedNow;
   // Follow along follows the reference: no tile, nothing to follow.
   const follow = reference === null ? undefined : onFollow;
   return (
@@ -156,6 +164,7 @@ export function CameraSet({ live, title, digits, of, paused, sound, now, stopped
           style={StyleSheet.absoluteFill}
         />
       ) : null}
+      {pausedNow ? <View testID="camera-paused-scrim" pointerEvents="none" style={[StyleSheet.absoluteFill, styles.scrim]} /> : null}
       <Pressable testID="camera-tap" style={StyleSheet.absoluteFill} onPress={onTap} accessibilityRole="button" accessibilityLabel={TAP_WORDS}>
         <View pointerEvents="none" style={[styles.foot, styles.shade]} />
         <View style={[styles.corners, { top: insets.top + 10 }]} pointerEvents="box-none">
@@ -205,7 +214,18 @@ export function CameraSet({ live, title, digits, of, paused, sound, now, stopped
             </View>
           ) : (
             <>
-              {line === null ? null : <Foot line={line} />}
+              {pausedNow ? (
+                <>
+                  <View testID="camera-paused" style={[styles.line, styles.lineDark]} accessibilityLiveRegion="polite">
+                    <Txt kind="big" colour="text" style={styles.centre}>
+                      {PAUSED_WORDS}
+                    </Txt>
+                  </View>
+                  {onResume === undefined ? null : <Button label="Resume" raised wide onPress={onResume} style={styles.resume} />}
+                </>
+              ) : line === null ? null : (
+                <Foot line={line} />
+              )}
               <Txt kind="strong" style={[styles.centre, styles.shadow]}>
                 {title}
               </Txt>
@@ -267,5 +287,7 @@ const styles = StyleSheet.create({
   lineRed: { backgroundColor: colours.footRed },
   lineDark: { backgroundColor: colours.raised, borderWidth: 1, borderColor: colours.lineStrong },
   centre: { textAlign: "center" },
+  scrim: { backgroundColor: colours.scrim },
+  resume: { marginBottom: 8 },
   shadow: { textShadowColor: colours.wordShadow, textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
 });

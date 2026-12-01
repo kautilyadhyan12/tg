@@ -3,7 +3,7 @@ import { workoutSaveSchema, type RunExercise, type WorkoutSave } from "@app/shar
 import type { TextStore } from "../src/screens/food/outbox";
 import type { Answer } from "../src/session/calls";
 import type { SendAnswer } from "../src/session/waitingList";
-import { press, startRun } from "../src/library/workoutRun";
+import { cameraSetOf, press, startRun } from "../src/library/workoutRun";
 import { createRunStore, type RunStore } from "../src/library/workoutRunStore";
 import { readAnswer, readRun, REFUSED_WORDS, workoutWaiting, type WorkoutWaiting } from "../src/library/workoutSaving";
 
@@ -239,6 +239,36 @@ describe("a finished workout is never lost, and reaches the server once", () => 
     expect(app.store.start(next)).toBe("started");
     await settle();
     expect(readRun(runFile.text)?.workoutId).toBe(next.workoutId);
+  });
+});
+
+// 53g (the camera hunt's A1): a camera set at 3 reps, the app closed by the phone. Opened again, a new counter counts from 1:
+// its first rep is the set's 4th, never lost under the old counter's 3.
+describe("a camera set read back from its file", () => {
+  it("the new counter's first rep is the next on the screen, and the set keeps no judgement", async () => {
+    const squat: RunExercise = { exercise: "squat", name: "Squat", kind: "strength", measuredIn: "reps", barbell: false, sets: [{ target: 10, weightGrams: null, restSeconds: 60 }], camera: true };
+    const begun = startRun({ workoutId: ID, name: "Legs", now: T0, timeZone: "UTC", exercises: [squat] });
+    if (begun === null) throw new Error("no run");
+    let run = begun;
+    const step = (p: Parameters<RunStore["press"]>[0], at: number) => {
+      const out = press(run, p, T0 + at);
+      if (out.kind !== "on") throw new Error("gone");
+      run = out.run;
+    };
+    step({ kind: "way", way: "camera" }, 2000);
+    const of = cameraSetOf(run) ?? "no camera set";
+    for (const [reps, at] of [[1, 5000], [2, 8000], [3, 11_000]] as const) step({ kind: "camera", of, reps, heldMs: 0 }, at);
+    expect([run.count, run.cam?.seenReps]).toEqual([3, 3]);
+    const runFile = file(JSON.stringify(run));
+    const now = { t: T0 + 30_000 };
+    const app = openApp(runFile, file(), server().send, now);
+    await app.store.ready;
+    app.store.press({ kind: "camera", of, reps: 1, heldMs: 0 }, now.t);
+    expect(app.store.run()?.count).toBe(4);
+    expect(app.store.run()?.cam?.again).toBe(true);
+    await settle();
+    expect(readRun(runFile.text)?.cam?.again).toBe(true);
+    app.waiting.stop();
   });
 });
 

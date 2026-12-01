@@ -24,7 +24,7 @@ import { soundNative } from "../../sound/soundNative";
 import type { TextStore } from "../food/outbox";
 import { accountUnits } from "../setup/Setup";
 import { clock } from "./words";
-import { createCameraKeep } from "./WorkoutCamera";
+import { createCameraKeep, type CameraKeep } from "./WorkoutCamera";
 import { WorkoutScreen } from "./WorkoutScreen";
 
 // The workout being done (ROADMAP Stage 5 64a-ii), over every tab, as a run is: Start workout on My Workout opens its
@@ -121,11 +121,11 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
   const { session, state } = useSession();
   const me = state.kind === "in" ? state.user.id : null;
   const units: Units = (state.kind === "in" ? accountUnits(state.user.units) : null) ?? "metric";
-  const [made, setMade] = useState<{ store: RunStore; waiting: WorkoutWaiting; effort: EffortWaiting; saved: SavedStore } | null>(null);
+  // The camera's set, kept while the workout's screen is put away (64b-ii), is made with the store and lives exactly as long:
+  // a store read again from the file while an old counter was still kept would take that counter's whole count twice.
+  const [made, setMade] = useState<{ store: RunStore; waiting: WorkoutWaiting; effort: EffortWaiting; saved: SavedStore; keep: CameraKeep } | null>(null);
   const [shown, setShown] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  // The camera's set, kept while the workout's screen is put away (64b-ii).
-  const [cameraKeep] = useState(createCameraKeep);
   // Sound on until the person's own file says off; read once they sign in.
   const [soundOn, setSoundOn] = useState(true);
   const soundRef = useRef(true);
@@ -170,7 +170,7 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
     // Saved workouts' saves and deletes go from here too, whichever page is on screen; the list is read only when My
     // Workout is open (SavedPart), so a member who never opens it costs the server nothing.
     const saved = createSavedStore({ copy: files.savedCopy(me), waiting: files.savedWaiting(me), signedIn: (request, shape) => session.signedIn(request, shape), newId: newWorkoutId });
-    setMade({ store, waiting, effort, saved });
+    setMade({ store, waiting, effort, saved, keep: createCameraKeep() });
     void saved.ready.then(() => saved.send(true));
     void waiting.start().then(() => waiting.send(true));
     void effort.start().then(() => effort.send(true));
@@ -356,7 +356,7 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
           putAway();
         }}
       >
-        {run !== null || finished !== null ? (
+        {(run !== null || finished !== null) && made !== null ? (
           <WorkoutScreen
             run={run}
             finished={finished}
@@ -375,7 +375,7 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
               store?.closeFinished();
               setShown(false);
             }}
-            keep={cameraKeep}
+            keep={made.keep}
             onNewWorkout={() => {
               store?.closeFinished();
               setShown(false);
@@ -388,10 +388,11 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
   );
 }
 
-/** What the pages' copy of a workout changes with: everything but its clocks. */
+/** What the pages' copy of a workout changes with: everything but its clocks and the set's count, which no page under the
+ *  workout shows (a rep the camera counts drew them all again). */
 export function placeKey(r: WorkoutRun | null): string | null {
   if (r === null) return null;
-  return [r.workoutId, r.name, r.phase, r.ex, r.set, r.paused, r.count, r.done.length, r.startedFrom ?? "", r.way ?? "", r.follow === true, r.own === true, r.cam?.left ?? ""].join("/");
+  return [r.workoutId, r.name, r.phase, r.ex, r.set, r.paused, r.done.length, r.startedFrom ?? "", r.way ?? "", r.follow === true, r.own === true, r.cam?.left ?? ""].join("/");
 }
 
 /** A workout's time trained, moving on by itself each second while it runs: for a page that shows it (My Workout's
@@ -400,8 +401,10 @@ export function WorkoutClock({ run, children }: { run: WorkoutRun; children: (ms
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (run.paused) return undefined;
-    // As often as the workout's own screen and bar, so two places never show two times.
+    // As often as the workout's own screen and bar, so two places never show two times; and, as theirs, never while the app
+    // is away: back in front, the next tick shows the whole time at once.
     const timer = setInterval(() => {
+      if (AppState.currentState !== "active") return;
       setNow(Date.now());
     }, TICK_MS);
     return () => {

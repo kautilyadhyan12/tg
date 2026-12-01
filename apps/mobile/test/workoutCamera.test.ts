@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { MOVEMENT_ENGINE_VERSION } from "@app/movement";
 import { setFormScore, WORKOUT_SAVE_LIMITS, workoutRunSchema, workoutSaveSchema, type CameraSummary, type EngineSetSummary, type RunExercise, type SavedSet, type WorkoutRun } from "@app/shared";
 import { cameraFor } from "../src/camera/cameraExercises";
-import { cameraEndOf, cameraSummaryOf, firstCameraSet } from "../src/camera/workoutCamera";
-import { asking, cameraReached, cameraSetOf, endsAt, following, notBegun, press, startRun, toSave, tracking, type CameraEnd, type Press } from "../src/library/workoutRun";
+import { cameraEndOf, cameraSummaryOf, firstCameraSet, sayHowTo } from "../src/camera/workoutCamera";
+import { asking, cameraReached, cameraSetOf, endsAt, following, notBegun, press, reopened, startRun, toSave, tracking, type CameraEnd, type Press } from "../src/library/workoutRun";
 
 // The camera in a workout (ROADMAP Stage 5 64b-ii; spec Part 2 §11.8 steps 3 to 6, §13.5): the workout's steps for a set the
 // camera counts, as a table. Each row is a workout, presses at seconds from Start, and what it must then be.
@@ -38,7 +38,12 @@ const counts = (from: number, n: number, every = 3, first = 1): [number, Press][
 function play(exercises: RunExercise[], presses: [number, Press][]): WorkoutRun {
   const start = startRun({ workoutId: ID, name: "Legs", now: T0, timeZone: "Asia/Kolkata", exercises });
   if (start === null) throw new Error("no run");
-  let run = start;
+  return more(start, presses);
+}
+
+/** The same workout going on: more presses, at seconds from its Start. */
+function more(from: WorkoutRun, presses: [number, Press][]): WorkoutRun {
+  let run = from;
   for (const [at, p] of presses) {
     const sent: Press = "of" in p && p.of === NOW ? { ...p, of: cameraSetOf(run) ?? "no camera set" } : p;
     const out = press(run, sent, T0 + at * 1000);
@@ -92,6 +97,104 @@ describe("the worst thing first: a form score only for a set the camera counted"
     expect([a?.counted, b?.counted]).toEqual(["camera", "hand"]);
     expect(score(a)).toBe(80);
     expect(b?.camera).toBeUndefined();
+  });
+});
+
+// 53g (the camera hunt's A1): the app closed by the phone in a camera set and opened again. The counter that judged the set's
+// first part is gone; a new one counts from 1. THE WORST THING HERE: a form score kept for reps no camera judged (the new
+// counter's score covers only the later reps), or the new counter's first reps lost to the old one's count.
+describe("the app closed in a camera set, and opened again", () => {
+  /** What the store does as it reads the workout back from its file. */
+  const closed = (run: WorkoutRun): WorkoutRun => {
+    const back = reopened(run);
+    expect(workoutRunSchema.safeParse(JSON.parse(JSON.stringify(back))).success).toBe(true);
+    return back;
+  };
+  const camera: [number, Press] = [2, { kind: "way", way: "camera" }];
+  const threeReps = play([squat], [camera, ...counts(5, 3)]);
+
+  it("the worst thing first: 3 reps, closed and opened, 3 more, ended with a judgement of 3: the set keeps 6 and no form score", () => {
+    expect(threeReps.count).toBe(3);
+    const run = more(closed(threeReps), [...counts(20, 3), [40, { kind: "cameraDone", of: NOW, end: end(3, judged([80, 80, 80])) }]]);
+    const kept = saved(run)[0];
+    expect(kept?.done).toBe(6);
+    expect(kept?.counted).toBe("camera");
+    expect(kept?.camera?.done).toBe(6);
+    expect(kept?.camera?.summary).toBeNull();
+    expect(score(kept)).toBeNull();
+  });
+
+  it.each<[string, () => WorkoutRun, number]>([
+    ["closed at none", () => more(closed(play([squat], [camera])), [...counts(10, 4), [30, { kind: "cameraDone", of: NOW, end: end(4) }]]), 4],
+    ["closed at 3", () => more(closed(threeReps), [...counts(20, 2), [30, { kind: "cameraDone", of: NOW, end: end(2) }]]), 5],
+    ["closed twice: 3, 2 more, closed, 2 more", () => more(closed(more(closed(threeReps), counts(20, 2))), [...counts(40, 2), [50, { kind: "cameraDone", of: NOW, end: end(2) }]]), 7],
+  ])("%s: the count goes on from the kept number, with no form score", (_, made, done) => {
+    const kept = saved(made())[0];
+    expect([kept?.done, kept?.counted, kept?.camera?.done]).toEqual([done, "camera", done]);
+    expect(kept?.camera?.summary).toBeNull();
+  });
+
+  it("the next rep the new counter sees is the next on the screen: 4", () => {
+    expect(more(closed(threeReps), counts(20, 1)).count).toBe(4);
+  });
+
+  it("closed while paused: the new counter's reps are not taken until Resume, as before", () => {
+    const paused = closed(more(threeReps, [[15, { kind: "pause" }]]));
+    const still = more(paused, counts(20, 2));
+    expect(still.count).toBe(3);
+    const resumed = more(still, [[30, { kind: "resume" }], [33, { kind: "camera", of: NOW, reps: 3, heldMs: 0 }]]);
+    expect(resumed.count).toBe(4);
+  });
+
+  it("a hold: held 5 s, closed, 3 s more: 8 s", () => {
+    const held = play([hold], [camera, [8, { kind: "camera", of: NOW, reps: 0, heldMs: 5000 }]]);
+    const run = more(closed(held), [1000, 2000, 3000].map((ms, i): [number, Press] => [20 + i, { kind: "camera", of: NOW, reps: 0, heldMs: ms }]));
+    expect(run.cam?.heldMs).toBe(8000);
+    const kept = saved(more(run, [[30, { kind: "cameraDone", of: NOW, end: end(0, null, 3000) }]]))[0];
+    expect([kept?.done, kept?.counted]).toEqual([8, "camera"]);
+  });
+
+  it("Reset set after it: the set is whole again, and keeps its judgement", () => {
+    const reset = more(closed(threeReps), [[20, { kind: "reset" }]]);
+    expect(reset.cam?.again).toBeUndefined();
+    const kept = saved(more(reset, [...counts(25, 10), [60, { kind: "cameraDone", of: NOW, end: end(10) }]]))[0];
+    expect(kept?.done).toBe(10);
+    expect(score(kept)).toBe(80);
+  });
+
+  it("Count this set myself after it: left by choice, still no form score", () => {
+    const run = more(closed(threeReps), [...counts(20, 2), [30, { kind: "leave", of: NOW, why: "chosen", end: end(2) }], [40, { kind: "main" }]]);
+    const kept = saved(run)[0];
+    expect([kept?.done, kept?.counted, kept?.camera?.left]).toEqual([5, "camera", "chosen"]);
+    expect(kept?.camera?.summary).toBeNull();
+  });
+
+  it("it is the same set: its name, its count, its time held and its place stay", () => {
+    const back = reopened(threeReps);
+    expect(cameraSetOf(back)).toBe(cameraSetOf(threeReps));
+    expect([back.count, back.cam?.done, back.cam?.heldMs, back.cam?.left, back.cam?.at, back.ex, back.set]).toEqual([3, 3, 0, null, threeReps.cam?.at, 0, 0]);
+    expect([back.cam?.seenReps, back.cam?.seenHeldMs, back.cam?.again]).toEqual([0, 0, true]);
+  });
+
+  // Round one, L1: the set's count could not tell (a hold's is always 0; a set begun by hand has one before the camera starts).
+  it.each<[string, () => WorkoutRun, boolean]>([
+    ["the exercise's first camera set, just begun", () => play([squat], [camera]), true],
+    ["closed at 3 reps", () => closed(threeReps), false],
+    ["closed just after it began, at none", () => closed(play([squat], [camera])), false],
+    ["a hold closed at 5 s (its count is 0)", () => closed(play([hold], [camera, [8, { kind: "camera", of: NOW, reps: 0, heldMs: 5000 }]])), false],
+    ["closed with 3 reps put in by hand, none by the camera", () => closed(play([squat], [camera, [3, { kind: "count", by: 1 }], [4, { kind: "count", by: 1 }], [5, { kind: "count", by: 1 }]])), false],
+    ["2 reps counted by hand, then Start with camera", () => play([squat], [[2, { kind: "way", way: "hand" }], [3, { kind: "count", by: 1 }], [4, { kind: "count", by: 1 }], [5, { kind: "way", way: "camera" }]]), true],
+    ["Reset set after it was closed", () => more(closed(threeReps), [[20, { kind: "reset" }]]), true],
+    ["the exercise's second camera set", () => play([squat], [camera, [40, { kind: "cameraDone", of: NOW, end: end(10) }], [101, { kind: "tick" }]]), false],
+  ])("the how-to: %s", (_, made, says) => {
+    const run = made();
+    expect(run.cam).toBeDefined();
+    expect(sayHowTo(run, run.exercises[run.ex]?.exercise ?? "none")).toBe(says);
+  });
+
+  it("a workout with no camera set comes back the very same", () => {
+    const byHand = play([curl], [[5, { kind: "count", by: 1 }]]);
+    expect(reopened(byHand)).toBe(byHand);
   });
 });
 

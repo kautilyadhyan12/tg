@@ -28,6 +28,13 @@ export function firstCameraSet(run: WorkoutRun, exercise: string): boolean {
   return !run.done.some((d) => d.exercise === exercise && d.counted === "camera");
 }
 
+/** Whether the coach says the exercise's how-to as this camera set's counter starts: on its first camera set in the workout,
+ *  and never in a set the app was closed in (53g), which is under way whatever its count says (a hold's count is always 0;
+ *  a set begun by hand has one before the camera counts anything). */
+export function sayHowTo(run: WorkoutRun, exercise: string): boolean {
+  return firstCameraSet(run, exercise) && run.cam?.again !== true;
+}
+
 /** What `LiveSet.end` says of a set, as the workout takes it: the camera's count in all, a hold's time (its summary's, where
  *  it has one; the workout keeps the most the camera said), and its judgement. */
 export function cameraEndOf(end: { readonly reps: number; readonly summary: EngineSetSummary | null }): CameraEnd {
