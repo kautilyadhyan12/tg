@@ -1069,6 +1069,8 @@ describe("the gym's meal plan (31g)", () => {
     expect(card.getByText("By Sam · Iron House")).toBeTruthy();
     expect(await card.findByRole("button", { name: "Log Paneer + Rice" })).toBeTruthy();
     expect(card.queryByText("Your plan")).toBeNull();
+    // The allergy line once, never the gym's and the ideas' both (round one, L1).
+    expect(card.getAllByText(FOOD_ALLERGY_CAUTION)).toHaveLength(1);
     await fireEvent.press(card.getByRole("button", { name: "See the week" }));
     expect(await screen.findByText("Iron House’s meal plan")).toBeTruthy();
     await fireEvent.press(within(screen.getByTestId("sheet")).getByRole("button", { name: "Close" }));

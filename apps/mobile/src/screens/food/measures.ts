@@ -1,5 +1,5 @@
 import { count } from "../dashboard/words";
-import { MAX_ITEM_GRAMS, isCountMeasure, isWeightMeasure, type ChosenItem, type FoodMeasure, type FoodSearchItem, type MealItem } from "@app/shared";
+import { MAX_ITEM_GRAMS, gramsPerMl, isCountMeasure, isWeightMeasure, type ChosenItem, type FoodMeasure, type FoodSearchItem, type MealItem } from "@app/shared";
 
 // Adding a food by one of its own measures, as the browser does (apps/web/src/components/nutrition/
 // measures.js, RULINGS 2026-09-16). The SERVER works out every gram and calorie from its own list of
@@ -84,24 +84,14 @@ export function underAGram(measure: FoodMeasure | undefined, amount: Amount): bo
   return measure !== undefined && Number.isFinite(n) && n > 0 && Math.round(n * measure.grams) < 1;
 }
 
-/** What a millilitre of the food weighs, as the server weighs a dish of it: by its own cup or half cup
- *  where its measures have one, else 1 g (apps/api/src/modules/nutrition/measures.ts, `gramsPerMl`). */
-function gramsPerMlOf(measures: readonly FoodMeasure[]): number {
-  for (const m of measures) {
-    const name = m.name.trim().toLowerCase();
-    if (name === "cup") return m.grams / 240;
-    if (name === "half cup") return m.grams / 120;
-  }
-  return 1;
-}
-
 /** Whether the amount weighs more than the server takes for one food: a count of a measure by what one
  *  weighs, a dish by its millilitres, how full, and what a millilitre of the food weighs. Refused here,
  *  so with no signal a meal the server would refuse never looks saved (food hunt C3). */
 export function overTheMost(measures: readonly FoodMeasure[], amount: Amount, dish: { volumeMl: number } | null): boolean {
   const n = parseAmount(amount.amount);
   if (!Number.isFinite(n) || n <= 0) return false;
-  if (dishOf(amount.measure) !== null) return dish !== null && Math.round(dish.volumeMl * n * gramsPerMlOf(measures)) > MAX_ITEM_GRAMS;
+  // A part of one dish the whole meal was eaten from weighs its share of it, as the server weighs it.
+  if (dishOf(amount.measure) !== null) return dish !== null && Math.round(dish.volumeMl * n * (amount.share ?? 1) * gramsPerMl(measures)) > MAX_ITEM_GRAMS;
   const measure = measures.find((m) => m.id === amount.measure);
   return measure !== undefined && Math.round(n * measure.grams) > MAX_ITEM_GRAMS;
 }

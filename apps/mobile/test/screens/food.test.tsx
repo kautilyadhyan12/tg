@@ -1233,6 +1233,41 @@ describe("33g: the Food page's small faults (the food hunt, 2026-11-30)", () => 
     }
   });
 
+  it("B3: a page left open past midnight is on the new today when its tab is opened again", async () => {
+    await openFood({ meals: [] });
+    expect(await screen.findByText("Today’s Macros")).toBeTruthy();
+    const RealDate = Date;
+    const later = RealDate.now() + 24 * 60 * 60 * 1000;
+    class NextDay extends RealDate {
+      constructor(...args: unknown[]) {
+        if (args.length === 0) super(later);
+        else super(...(args as [string]));
+      }
+      static override now() {
+        return later;
+      }
+    }
+    global.Date = NextDay as DateConstructor;
+    try {
+      await fireEvent.press(screen.getByRole("tab", { name: "Dashboard" }));
+      await fireEvent.press(screen.getByRole("tab", { name: "Food" }));
+      expect(await screen.findByText("Today’s Macros")).toBeTruthy();
+      expect(screen.queryByText("Macros · Yesterday")).toBeNull();
+    } finally {
+      global.Date = RealDate;
+    }
+  });
+
+  it("C3: a logged food's amount over what the server takes is said, and Save waits", async () => {
+    await openFood({ meals: [savedMeal(LUNCH, { mealName: "Oats, rolled", takenAt: noonToday(), mealType: "lunch" })] });
+    await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Change Oats, rolled, 1 × cup · 81 g" }));
+    // 124 cups of 81 g is 10.04 kg.
+    await fireEvent.changeText(await screen.findByLabelText("Amount"), "124");
+    expect(await screen.findByText("That comes to more than 10 kg. Pick a smaller amount.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
   it("B3: a day picked by hand stays picked when the app comes back", async () => {
     await openFood({ meals: [] });
     await fireEvent.press(await screen.findByRole("button", { name: "Previous day" }));
@@ -1274,7 +1309,12 @@ describe("33g: the Food page's small faults (the food hunt, 2026-11-30)", () => 
     expect(screen.queryByText(/wasn’t saved/)).toBeNull();
   });
 
-  it("B6: a change not kept because too much is waiting leaves Save to press again once the rest is sent", async () => {
+  it("B6: a change not kept because too much is waiting leaves Save to press again, and the line goes once the rest is sent", async () => {
+    const listeners: ((state: string) => void)[] = [];
+    jest.spyOn(AppState, "addEventListener").mockImplementation((_type, handler) => {
+      listeners.push(handler as (state: string) => void);
+      return { remove: () => undefined };
+    });
     const phone = files();
     // The phone holds the most it may: yesterday's meals, waiting with no signal.
     const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
@@ -1292,6 +1332,21 @@ describe("33g: the Food page's small faults (the food hunt, 2026-11-30)", () => 
     await fireEvent.press(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Too many changes are waiting to be sent. Go online to send them, then make this one.")).toBeTruthy();
     await waitFor(() => { expect(screen.getByRole("button", { name: "Save" })).not.toBeDisabled(); });
+    // The signal is back for a moment: the app comes to the front, the first waiting meal goes, and the line
+    // goes with it, as the list is now shorter.
+    let took = false;
+    food.save = (sent) => {
+      if (took) return lost();
+      took = true;
+      return { status: 201, body: { meal: savedMeal(sent.id, sent as unknown as { mealName: string; takenAt: string }) } };
+    };
+    await act(async () => {
+      for (const one of listeners) one("active");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    await waitFor(() => {
+      expect(screen.queryByText("Too many changes are waiting to be sent. Go online to send them, then make this one.")).toBeNull();
+    });
   });
 
   it("B8: a past day's big plate is measured by the target that day had, as its small plate is", async () => {

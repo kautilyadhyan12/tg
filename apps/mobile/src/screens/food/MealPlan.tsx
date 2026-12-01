@@ -471,6 +471,8 @@ export function WhatToEatNext({ foodsToday, fresh, onAnswered, todayFailed, retr
           retryToday={retryToday}
           openWeekAt={openWeekAt}
           onWeekOpened={onWeekOpened}
+          fresh={fresh}
+          onAnswered={onAnswered}
         />
         {sheets}
       </>

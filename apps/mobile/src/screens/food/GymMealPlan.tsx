@@ -98,13 +98,16 @@ interface GymPlanBoxProps {
   /** Another page asks for a week to open (the Dashboard's See meal plan). */
   openWeekAt: WeekAsk | null;
   onWeekOpened: () => void;
+  /** As My plan's box: moves when setup answers change, and is told when they are answered from the ideas. */
+  fresh: number;
+  onAnswered: () => void;
 }
 
 /** A request from another page to open a week: the gym's, or the person's own when gymId is null. */
 export interface WeekAsk { at: number; gymId: string | null }
 
 /** The Food page's What to eat with the gym's plan picked. */
-export function GymPlanBox({ gym, retry, choices, foodsToday, todayFailed, retryToday, openWeekAt, onWeekOpened }: GymPlanBoxProps) {
+export function GymPlanBox({ gym, retry, choices, foodsToday, todayFailed, retryToday, openWeekAt, onWeekOpened, fresh, onAnswered }: GymPlanBoxProps) {
   // While the person looks at the app before setup (14d), a meal logged waits for setup, as on My plan.
   const look = useLookOpen();
   const { outbox } = useMealOutbox();
@@ -188,7 +191,7 @@ export function GymPlanBox({ gym, retry, choices, foodsToday, todayFailed, retry
           )
         ) : meals.length === 0 ? (
           // A day of the gym's plan with no meals: the app's ideas in its place, as on My plan and the Dashboard.
-          <MealIdeas bare lead={{ words: GYM_NOTHING_TODAY, from: null, action: { label: "See the week", onPress: () => { setSaid(null); setWeek(true); } } }} />
+          <MealIdeas bare fresh={fresh} onAnswered={onAnswered} lead={{ words: GYM_NOTHING_TODAY, from: null, action: { label: "See the week", onPress: () => { setSaid(null); setWeek(true); } } }} />
         ) : next === undefined ? (
           <>
             <Txt kind="small">All of today’s meals are logged.</Txt>
@@ -206,7 +209,8 @@ export function GymPlanBox({ gym, retry, choices, foodsToday, todayFailed, retry
             </View>
           </>
         )}
-        <AllergyFoot lines={[plan.caution, plan.labelCaution]} />
+        {/* A day with no meals has the ideas' own allergy lines: never the same lines twice (round one, L1). */}
+        {meals.length === 0 ? null : <AllergyFoot lines={[plan.caution, plan.labelCaution]} />}
       </>
     );
   }

@@ -353,11 +353,11 @@ export function NewDish({ onCancel, onSaved }: { onCancel: () => void; onSaved: 
 
 type Editing = { kind: "list" } | { kind: "edit"; dish: PickDish } | { kind: "remove"; dish: PickDish };
 
-/** The person's dishes, each with its name and size changed, or removed; a removal asks first. */
 /** The dishes the foods already on the meal being built are weighed with: removed now, that meal would be
  *  refused when it is logged (food hunt C1). Empty where no meal is being built. */
 export const DishesOnMeal = createContext<readonly string[]>([]);
 
+/** The person's dishes, each with its name and size changed, or removed; a removal asks first. */
 export function EditDishes({ list, onChanged, onDone }: { list: readonly PickDish[]; onChanged: (removed: string | null) => void; onDone: () => void }) {
   const { session } = useSession();
   const { view } = useMealOutbox();
