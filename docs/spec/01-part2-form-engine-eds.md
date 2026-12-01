@@ -3033,10 +3033,12 @@ squat reference video (the camera itself still filming at its 20 a second), the 
 **As built, the squat's family (54a, 2026-12-01; `rulings/2026-12-01-54a.md`).** Kd's squat folder first: the prisoner
 squat and the sumo squat on the squat's movement, the squat jump on its own, each a camera file of its research file's ten
 common mistakes, every one checked by the camera or marked with why (`exercises/prisoner_squat.json`, `sumo_squat.json`,
-`squat_jump.json`); the squat jack, a new kind of counting, is 54b. **What the camera checks:** on the two squats, what the
-squat checks, to the same line (knees caving inward, leaning too far forward; `squatFamily.test.ts` holds every mistake two
-exercises of a movement check to one reading and one line, and the squat's form proof already runs those checks on every
-good-form squat video, the four prisoner squatters and the two sumo squatters among them). **What it does not, measured:**
+`squat_jump.json`); the squat jack, a new kind of counting, is 54b. **What the camera checks:** on the prisoner squat, what the
+squat checks, to the same line (knees caving inward, leaning too far forward); on the sumo squat, knees caving inward, its
+lean not (round one: its own standard is a slight lean of 10 to 20 degrees, half the squat's, and a lean is read only side
+on, where none of its three videos is filmed); `squatFamily.test.ts` holds every mistake two exercises of a movement check
+to one reading and one line, and the squat's form proof already runs those checks on every good-form squat video, the four
+prisoner squatters and the two sumo squatters among them. **What it does not, measured:**
 the prisoner squat's elbows dropping forward: with the hands behind the head the 3D points put the elbows 0.22 to 0.30 of a
 trunk nearer together than the picture does (the middle, on three of the four people; 0.40 to 0.47 in 95 pictures of 100),
 past the 0.15 within which the engine takes a width from the picture, so it is read in 28 to 97 of 235 to 318 pictures; the
@@ -3062,20 +3064,24 @@ its other side: *"it should be said with the voice ... other wise they would thi
 own turns between squats (his dull floor and his raised phone, played whole through the lock, the laptop's reading and the
 phone's): the camera reads his standing again 0.1 to 0.3 s after he stands still facing the new way, and the lock never
 refuses him; the 3 s on the phone was most likely the lock's own 3 s in the place (52d-i), whose line the screen showed
-silently. Now, on the camera screen (`LiveSet`, `waitsForStill`): while the person sets up, seen whole (a rep's drive read)
-and not yet ready for a second (`SETTLE_MS`), and once counting, between reps, turned past 45 degrees from the way their
-standing was read for a second, the screen says "Hold still so the camera can find you." (the set-up's words, or the line
+silently. Now, on the camera screen (`LiveSet`, `waitsForStill`): while the person sets up in their start position (every
+condition of it held, the drive read: `MatchFrame.poised`) and not yet ready for a second (`SETTLE_MS`), and once
+counting, between reps, in it and turned past 45 degrees from the way their standing was read for a second, the screen says "Hold still so the camera can find you." (the set-up's words, or the line
 at the foot) and the coach says it once, not again within 10 s; their place holding them after a Pause, "Stand still where
 you started." is said aloud as well as shown; and the short "go" sound plays the answer the camera can count, the first
 ready included. A hold has no such wait. Played whole through the screen, his two turn videos, as filmed and twice as
-slowly, say no wait and count every squat; a barbell deadlift seen as a squat, bent over the bar as it sets up, is told only
-"Hold still so the camera can find you.", then "go" as he stands.
+slowly, say no wait and count every squat; a barbell deadlift seen as a squat, bent over the bar as it sets up, is told nothing: out of the
+start position it is no wait, and the set-up's words stay (round one; first built, it was told to hold still). No proof
+video holds such a wait (on every one a person in the start position is read ready within a second), so it is proven on her
+own standing picture bounced 4 cm up and down for 3 s: "Hold still so the camera can find you." from a second in, once,
+and "go" when it stops.
 
 **As built, the how-to and encouragement (54a, 2026-12-01).** Kd: *"the coach should advice the user how to do the exercises
 any way that is what a human coach would do"* · *"a human coach would also give encouragements"*, then *"yes add both"* to
 the boundary that a correction is still said only for what the camera saw. **The how-to:** each camera file may hold `cue`,
-its research file's own procedure in one or two short sentences with that source, said once while the exercise's first set
-is set up (the screen's set number 1; Try the camera's every set), when nothing else is to be said: the squat "Feet
+its research file's own procedure in one or two short sentences with that source, said once while the first set of the exercise
+the camera counts in a workout is set up (round one: the first set counted by hand, the second hears it; Try the camera's
+every set), when nothing else is to be said: the squat "Feet
 shoulder-width apart. Push your hips back and keep your chest up.", the prisoner squat "Hands behind your head, elbows wide.
 Push your hips back, chest up.", the sumo squat "Take a wide stance, toes turned out. Keep your chest up as you sit down.",
 the squat jump "Sink into a half squat, then jump straight up. Land softly with bent knees." An exercise with no camera file
@@ -3083,7 +3089,8 @@ has none yet. **Encouragement**, each only for what the camera saw (`Coach`): "G
 in a row in which every checked mistake the camera saw was done right, at least one seen (then 5 more), shown at the foot as
 "Better." is; "Keep pushing. Stay strong." once a set, when a counted rep takes 1.5 times the middle of the set's first three
 (measured on Kd's proper sets of 4 reps or more: each later rep 0.81 to 1.17 times it); "Set complete. Great form." at the
-end of a set of 2 counted reps or more, every one so. The count's lines outrank the push, the push praise; neither is said
+end of a set of 2 counted reps or more, every one so; a rep refused for a mistake, or one short ("Go lower to count.", a
+quarter rep, the file's "counting" mistake), breaks a praise run and great form (round one). The count's lines outrank the push, the push praise; neither is said
 on the rep that reaches the target, nor within the quiet after another line; an exercise whose form the camera does not
 check (the squat jump) never hears praise or great form. The proof's coach check (`saidOf`) leaves the two that encourage
 out, so that "nothing said" on a good-form video still means no correction and no reason; the coach's own tests hold each.
