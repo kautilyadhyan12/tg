@@ -42,9 +42,19 @@ migration `0185` has no search words or scan counts until it is imported again.
 `OPEN_FOOD_FACTS_CONTACT=<the app's address>`: their page asks for "AppName/Version (ContactEmail)".
 It runs at 04:37. A file it refuses (mostly unusable, or not their shape) changes nothing and reaches
 Sentry as a failed job; the next night tries again. A refused file holds back the days after it, so a
-second night of the same refusal means reading it, and this page's import. Their list of files keeps two
+second night of the same refusal means reading it, and this page's import. On the third night it is
+refused (counted in Redis, `packaged:refused:<file>`, kept 30 days; a file that answers 404 counts the
+same) it is passed over so the days after it are applied, and Sentry hears **"packaged update: <file>
+passed over after 3 refusals; run the full import"** (log line `packaged.file_passed_over`). That email
+means that day's edits are missing until the full import above is run: run it, on the JSONL, as **Run
+it** says. Their list of files keeps two
 weeks: the log line `packaged.update_gap` means days were missed, and the import puts them right. The
 import forgets the days after two days before it, so the update applies those again.
+
+**An edit that takes a product's numbers away** (no calories, or a figure past what any food holds)
+keeps the product, marks its numbers "check the pack", and takes the edit's allergens (33f). A product
+that never had usable numbers is still not kept: nothing could price it, and its barcode says it is not
+on our list.
 
 **Licence.** ODbL 1.0 for Open Food Facts: the notice under the foods stays (section 4.3), and because
 our copy is filtered, a free public file must give the method of making it (section 4.6). That is owed
