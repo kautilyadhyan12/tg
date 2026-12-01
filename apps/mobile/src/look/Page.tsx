@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode, type RefObject } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Keyboard, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomRoom } from "./BottomRoom";
 import { colours, shadows, sizes } from "./colours";
@@ -10,8 +10,10 @@ import { colours, shadows, sizes } from "./colours";
  *  `room`: space kept free at its foot for what stays over the page there (the Running page's START);
  *  the run's bar, while a run is put away, keeps its own (`BottomRoom`), and the larger of the two is kept.
  *  `bar` (63f, Kd 2026-12-01): what stays at the top while the rest scrolls (the Library's tabs, search and chips). It
- *  sits under the picture, goes up with it, and stays once it reaches the phone's top bar, on the page's own colour;
- *  `onCovered` says, as the page scrolls, how far down the boxes under it the bar's foot reaches (0 until it stays). */
+ *  sits under the picture and goes up with it; once it reaches the phone's top bar the same bar, fixed over the page on
+ *  the page's own colour, takes its place. Never React Native's sticky header: it only moves its header on the screen, so
+ *  a finger that moves a little while pressing was judged against the header's old place and every press was lost (Kd's
+ *  click-through). `onCovered` says, as the page scrolls, how far down the boxes the fixed bar's foot reaches. */
 export function Page({
   top,
   bar,
@@ -35,31 +37,39 @@ export function Page({
   const insets = useSafeAreaInsets();
   const below = Math.max(room, useBottomRoom());
   const hasTop = top !== undefined && top !== null && top !== false;
-  // Where the bar sits when the page is not scrolled; it stays from there on.
+  // The bar in the page starts clear of the phone's top bar only where there is no picture; the fixed one always does.
+  const flowTop = hasTop ? sizes.gap : insets.top + sizes.edge;
+  const keptTop = insets.top + (hasTop ? sizes.gap : sizes.edge);
+  // Where the bar sits in the page, and how tall it is; the fixed one takes over where the two lie on each other.
   const barAt = useRef<number | null>(null);
+  const [barHeight, setBarHeight] = useState(0);
+  const [viewHeight, setViewHeight] = useState(0);
   const [stuck, setStuck] = useState(false);
   const stuckNow = useRef(false);
   const watching = onScrolled !== undefined || bar !== undefined;
   const scrolled = (y: number) => {
     onScrolled?.(y);
-    const at = barAt.current;
-    if (bar === undefined || at === null) return;
-    const now = y > at;
+    if (bar === undefined || barAt.current === null) return;
+    const from = barAt.current - (keptTop - flowTop);
+    const now = y > from;
     if (now !== stuckNow.current) {
       stuckNow.current = now;
       setStuck(now);
     }
-    onCovered?.(Math.max(0, y - at));
+    onCovered?.(Math.max(0, y - from));
   };
-  return (
+  const page = (
     <ScrollView
       ref={scroller}
       testID={bar === undefined ? undefined : "page-with-bar"}
       style={styles.page}
       keyboardShouldPersistTaps="handled"
-      onScrollBeginDrag={onDrag}
-      // The bar is the child after the picture: a missing picture is no child at all.
-      stickyHeaderIndices={bar === undefined ? undefined : [hasTop ? 1 : 0]}
+      onLayout={bar === undefined ? undefined : (e) => { setViewHeight(e.nativeEvent.layout.height); }}
+      onScrollBeginDrag={() => {
+        // A search being typed in one bar is never left behind in the other as it changes over.
+        if (bar !== undefined) Keyboard.dismiss();
+        onDrag?.();
+      }}
       scrollEventThrottle={watching ? 16 : undefined}
       onScroll={watching ? (e) => { scrolled(e.nativeEvent.contentOffset.y); } : undefined}
     >
@@ -69,26 +79,41 @@ export function Page({
           testID="page-bar"
           onLayout={(e) => {
             barAt.current = e.nativeEvent.layout.y;
+            setBarHeight(e.nativeEvent.layout.height);
           }}
-          // Its top reaches up under the phone's top bar, so that once it stays the page's colour runs behind the clock;
-          // under a picture it starts that much higher, so nothing moves where the page is not scrolled.
-          style={[
-            styles.bar,
-            { paddingTop: insets.top + (hasTop ? sizes.gap : sizes.edge), marginTop: hasTop ? -insets.top : 0 },
-            stuck ? styles.barStuck : null,
-          ]}
+          aria-hidden={stuck}
+          pointerEvents={stuck ? "none" : "auto"}
+          style={[styles.bar, { paddingTop: flowTop }]}
         >
-          {/* React Native moves the stuck child's own style onto its wrapper: the gap between the bar's lines is kept here. */}
           <View style={styles.barLines}>{bar}</View>
         </View>
       )}
       <View
         testID="page-boxes"
-        style={[styles.boxes, { paddingTop: bar !== undefined ? sizes.gap - BAR_FOOT : top === undefined ? insets.top + sizes.edge : sizes.gap, paddingBottom: 24 + below }]}
+        style={[
+          styles.boxes,
+          { paddingTop: bar !== undefined ? sizes.gap - BAR_FOOT : top === undefined ? insets.top + sizes.edge : sizes.gap, paddingBottom: 24 + below },
+          // Room enough to scroll the bar to the top whatever the list holds, so a search typed there never drops it back.
+          bar !== undefined && viewHeight > 0 ? { minHeight: viewHeight - (keptTop - flowTop) - barHeight } : null,
+        ]}
       >
         {children}
       </View>
     </ScrollView>
+  );
+  if (bar === undefined) return page;
+  return (
+    <View style={styles.page}>
+      {page}
+      <View
+        testID="page-bar-kept"
+        aria-hidden={!stuck}
+        pointerEvents={stuck ? "auto" : "none"}
+        style={[styles.bar, styles.kept, { paddingTop: keptTop, opacity: stuck ? 1 : 0 }]}
+      >
+        <View style={styles.barLines}>{bar}</View>
+      </View>
+    </View>
   );
 }
 
@@ -99,6 +124,6 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
   bar: { paddingHorizontal: sizes.edge, paddingBottom: BAR_FOOT, borderBottomWidth: 1, borderBottomColor: "transparent" },
   barLines: { gap: sizes.gap },
-  barStuck: { backgroundColor: colours.page, borderBottomColor: colours.line, boxShadow: shadows.lift },
+  kept: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: colours.page, borderBottomColor: colours.line, boxShadow: shadows.lift },
   boxes: { paddingHorizontal: sizes.edge, paddingBottom: 24, gap: sizes.gap },
 });

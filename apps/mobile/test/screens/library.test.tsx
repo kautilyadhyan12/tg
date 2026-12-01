@@ -4,9 +4,8 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { heartSums, type OnboardingAnswers } from "@app/shared";
-import { Children, isValidElement, type ReactNode } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { AccessibilityInfo, AppState, StyleSheet, TextInput, type AppStateStatus, type StyleProp, type ViewStyle } from "react-native";
+import { AccessibilityInfo, AppState, Keyboard, StyleSheet, TextInput, type AppStateStatus, type StyleProp, type ViewStyle } from "react-native";
 import { Directory, File, Paths } from "expo-file-system";
 import { App } from "../../src/App";
 import { Gesture, State } from "react-native-gesture-handler";
@@ -2594,43 +2593,49 @@ describe("the plus on a card and Start on an exercise's page (63e)", () => {
 });
 
 describe("the Library's bar stays, and an empty workout says what to do (63f)", () => {
-  /** The page with a bar: the one scroller that keeps a child at its top. */
+  /** The page with a bar: its scroller, the bar in it, and the same bar fixed over it. */
   const scroller = () => screen.getByTestId("page-with-bar");
+  const kept = () => screen.getByTestId("page-bar-kept", { includeHiddenElements: true });
   const scrollTo = async (y: number) => {
     await fireEvent.scroll(scroller(), { nativeEvent: { contentOffset: { x: 0, y } } });
   };
   /** The phone's layout, as a phone reports it: the bar 220 tall at 300, under the picture; Find by muscle's card in the
-   *  boxes under it from 4 to 120. */
+   *  boxes under it from 4 to 120. The phone's top bar is 0 tall in tests, so the fixed bar takes over at 300. */
   const laidOut = async () => {
-    await fireEvent(screen.getByTestId("page-bar"), "layout", { nativeEvent: { layout: { x: 0, y: 300, width: 432, height: 220 } } });
+    await fireEvent(screen.getByTestId("page-bar", { includeHiddenElements: true }), "layout", { nativeEvent: { layout: { x: 0, y: 300, width: 432, height: 220 } } });
     await fireEvent(screen.getByTestId("muscle-card"), "layout", { nativeEvent: { layout: { x: 16, y: 4, width: 400, height: 116 } } });
   };
+  type Node = ReturnType<typeof screen.getByTestId>;
+  const inside = (node: Node, outer: Node) => {
+    for (let n: Node | null = node; n !== null; n = n.parent) if (n === outer) return true;
+    return false;
+  };
+  const shown = (node: Node) => (node.props as { "aria-hidden"?: boolean })["aria-hidden"] !== true && StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>).opacity !== 0;
 
-  it("the worst thing: the cards scroll, and only the tabs, the search, Filters and the chips stay at the top", async () => {
+  it("the worst thing: the bar that stays is never moved by the scroller, so a finger pressing it is never judged against an old place", async () => {
     await openLibrary(libraryServer({ gender: "male" }).ask);
     const bar = await screen.findByTestId("page-bar");
-    // What stays is the child the page names, counted as React Native counts it (Children.toArray, nothing empty): the
-    // bar, never the picture, never the boxes with the cards. The stand-in scroller in tests holds them in one View.
-    const page = scroller();
-    const content = page.children.find((c) => typeof c !== "string");
-    if (content === undefined || typeof content === "string") throw new Error("the page holds nothing");
-    const kids = Children.toArray((content.props as { children: ReactNode }).children);
-    const [index] = (page.props as { stickyHeaderIndices: number[] }).stickyHeaderIndices;
-    const kept = kids[index ?? -1];
-    expect(isValidElement<{ testID?: string }>(kept) ? kept.props.testID : null).toBe("page-bar");
-    const inBar = within(bar);
-    for (const name of ["Exercises", "My Workout", "Running", "Filters"]) expect(inBar.getByRole("button", { name })).toBeTruthy();
-    for (const name of ["All", "Strength"]) expect(inBar.getByRole("radio", { name })).toBeTruthy();
-    expect(inBar.getByPlaceholderText("Search exercises")).toBeTruthy();
-    expect(inBar.queryByRole("button", { name: /^Barbell Curl,/ })).toBeNull();
-    expect(inBar.queryByRole("button", { name: "Find by muscle. Tap a muscle on the body." })).toBeNull();
-    expect(inBar.queryByText(/exercises · A to Z$/)).toBeNull();
-    // The cards, Find by muscle's card and the count are in the boxes, which scroll.
+    // React Native's sticky header only moved its header on the screen: a finger that moved a little while pressing was
+    // judged against the header's old place, and every press in the bar was lost (Kd's click-through). The fixed bar is
+    // outside the scroller, and the scroller keeps no header of its own.
+    expect((scroller().props as { stickyHeaderIndices?: number[] }).stickyHeaderIndices).toBeUndefined();
+    expect(inside(kept(), scroller())).toBe(false);
+    expect(inside(bar, scroller())).toBe(true);
+    // Both hold the tabs, the search, Filters and the chips; never a card, Find by muscle's card or the count.
+    for (const one of [bar, kept()]) {
+      const inBar = within(one);
+      for (const name of ["Exercises", "My Workout", "Running", "Filters"]) expect(inBar.getByRole("button", { name, includeHiddenElements: true })).toBeTruthy();
+      for (const name of ["All", "Strength"]) expect(inBar.getByRole("radio", { name, includeHiddenElements: true })).toBeTruthy();
+      expect(inBar.getByPlaceholderText("Search exercises", { includeHiddenElements: true })).toBeTruthy();
+      expect(inBar.queryByRole("button", { name: /^Barbell Curl,/, includeHiddenElements: true })).toBeNull();
+      expect(inBar.queryByRole("button", { name: "Find by muscle. Tap a muscle on the body.", includeHiddenElements: true })).toBeNull();
+      expect(inBar.queryByText(/exercises · A to Z$/, { includeHiddenElements: true })).toBeNull();
+    }
     const boxes = within(screen.getAllByTestId("page-boxes").find((b) => within(b).queryByRole("button", { name: /^Barbell Curl,/ }) !== null) ?? bar);
     expect(boxes.getByRole("button", { name: "Find by muscle. Tap a muscle on the body." })).toBeTruthy();
     expect(boxes.getByText("3 exercises · A to Z")).toBeTruthy();
-    // A filter picked stays with them, its tag and Clear all on the bar.
-    await fireEvent.press(inBar.getByRole("button", { name: "Filters" }));
+    // A filter picked shows in the bar, its tag and Clear all.
+    await fireEvent.press(within(bar).getByRole("button", { name: "Filters" }));
     await fireEvent.press(await screen.findByRole("checkbox", { name: /^No equipment, / }));
     await fireEvent.press(await screen.findByRole("button", { name: /^Show [0-9]+ exercises?$/ }));
     const barNow = within(await screen.findByTestId("page-bar"));
@@ -2639,18 +2644,32 @@ describe("the Library's bar stays, and an empty workout says what to do (63f)", 
     expect(barNow.getByRole("button", { name: "Filters, 1 on" })).toBeTruthy();
   });
 
-  it("once it stays, the bar has the page's own colour under it and a line at its foot; back at the top, none", async () => {
+  it("the fixed bar takes over only where the bar reaches the top, and its buttons work; back at the top, the bar in the page", async () => {
     await openLibrary(libraryServer({ gender: "male" }).ask);
     await screen.findByTestId("muscle-card");
     await laidOut();
-    const ground = () => StyleSheet.flatten(screen.getByTestId("page-bar").props.style as StyleProp<ViewStyle>).backgroundColor;
-    expect(ground()).toBeUndefined();
-    await scrollTo(299);
-    expect(ground()).toBeUndefined();
+    const flow = () => screen.getByTestId("page-bar", { includeHiddenElements: true });
+    expect(shown(flow())).toBe(true);
+    expect(shown(kept())).toBe(false);
+    expect((kept().props as { pointerEvents?: string }).pointerEvents).toBe("none");
+    await scrollTo(300);
+    expect(shown(kept())).toBe(false);
     await scrollTo(301);
-    expect(ground()).toBe("#0A0908");
+    expect(shown(kept())).toBe(true);
+    expect((kept().props as { pointerEvents?: string }).pointerEvents).toBe("auto");
+    expect((flow().props as { "aria-hidden"?: boolean })["aria-hidden"]).toBe(true);
+    // Its own colour, so nothing scrolls into view behind it.
+    expect(StyleSheet.flatten(kept().props.style as StyleProp<ViewStyle>).backgroundColor).toBe("#0A0908");
+    // Only one of each button for a screen reader: the fixed bar's.
+    expect(screen.getAllByRole("button", { name: "Running" })).toHaveLength(1);
+    await fireEvent.press(within(kept()).getByRole("radio", { name: "Strength" }));
+    expect(within(kept()).getByRole("button", { name: "Filters, 1 on" })).toBeTruthy();
+    await fireEvent.press(within(kept()).getByRole("button", { name: "Filters, 1 on" }));
+    expect(await screen.findByRole("button", { name: /^Show [0-9]+ exercises?$/ })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
     await scrollTo(0);
-    expect(ground()).toBeUndefined();
+    expect(shown(kept())).toBe(false);
+    expect(shown(flow())).toBe(true);
   });
 
   it("Find by muscle stays: a body button beside Filters once its card is out of sight, opening the same page", async () => {
@@ -2659,19 +2678,28 @@ describe("the Library's bar stays, and an empty workout says what to do (63f)", 
     await laidOut();
     const small = () => screen.queryByRole("button", { name: "Find by muscle" });
     expect(small()).toBeNull();
-    // The bar stays from 300: at 350 it covers 50 of the boxes, and the card's foot is at 120.
+    // The fixed bar takes over at 300: at 350 it covers 50 of the boxes, and the card's foot is at 120.
     await scrollTo(350);
     expect(small()).toBeNull();
     await scrollTo(419);
     expect(small()).toBeNull();
     await scrollTo(420);
     expect(small()).toBeTruthy();
-    expect(within(screen.getByTestId("page-bar")).getByRole("button", { name: "Find by muscle" })).toBeTruthy();
+    expect(within(kept()).getByRole("button", { name: "Find by muscle" })).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Find by muscle" }));
     expect(await screen.findByText("Pinch to zoom · tap a muscle")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Close" }));
     await scrollTo(0);
     expect(small()).toBeNull();
+  });
+
+  it("a search typed in the bar is never left in the other one: a drag closes the keyboard", async () => {
+    await openLibrary(libraryServer({ gender: "male" }).ask);
+    await screen.findByTestId("muscle-card");
+    const dismiss = jest.spyOn(Keyboard, "dismiss");
+    await fireEvent(scroller(), "scrollBeginDrag", { nativeEvent: { contentOffset: { x: 0, y: 0 } } });
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    dismiss.mockRestore();
   });
 
   it("an empty workout says to add exercises to it, by its name; its one button opens the Library", async () => {
