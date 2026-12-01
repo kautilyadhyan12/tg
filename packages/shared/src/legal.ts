@@ -196,7 +196,7 @@ export const KEPT_AFTER_DELETION = [
   },
   {
     id: "business_content",
-    what: "Information created or configured by a user while acting as business staff, including posts, events, classes, challenges, and meal plans",
+    what: "Information created or configured by a user while acting as business staff, including posts, events, classes, challenges, meal plans, and run plans",
     howLong: "Retained for as long as the participating business continues to maintain the relevant information.",
   },
   {

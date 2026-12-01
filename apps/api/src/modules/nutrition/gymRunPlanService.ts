@@ -44,6 +44,7 @@ const planReply = (p: repo.StoredRunPlan): GymRunPlanResponse =>
   gymRunPlanResponseSchema.parse({
     ...summaryOf(p),
     version: versionOf(p.weeks),
+    layout: p.layout,
     plan: p.weeks.map((days, w) => ({ week: w + 1, days: days.map((run, d) => ({ day: d + 1, run, version: versionOf(run) })) })),
   });
 
@@ -109,23 +110,23 @@ export async function deleteGymRunPlan(deps: Pick<GivingDeps, "sql">, staffId: s
 
 /** One change to the weeks, made once whatever times it is sent; not found where the plan is not the gym's. */
 async function changeWeeks(
-  deps: Pick<GivingDeps, "sql">, staffId: string, gymId: string, planId: string, changeId: string, change: (weeks: GymRunWeeks) => GymRunWeeks,
+  deps: Pick<GivingDeps, "sql">, staffId: string, gymId: string, planId: string, changeId: string, change: (weeks: GymRunWeeks, layout: number) => GymRunWeeks,
 ): Promise<GymRunPlanResponse> {
   if (!(await repo.changePlanWeeks(deps.sql, gymId, planId, staffId, changeId, change))) throw notFound();
   return planReply(await readPlan(deps, gymId, planId));
 }
 
-/** One day as the coach sent it. Refused where the day changed since the screen showed it, or its week is
- *  gone, so one member of staff never lays a change over another's. */
+/** One day as the coach sent it. Refused where the day changed since the screen showed it, or a week was
+ *  added or taken out since (the weeks after a removed one move up, so the same number is another week), so
+ *  one member of staff never lays a change over another's or into the wrong week. */
 export async function putGymRunPlanDay(
   deps: Pick<GivingDeps, "sql">, staffId: string, gymId: string, planId: string, week: number, day: number, input: PutGymRunPlanDayRequest, limit: Limit,
 ): Promise<GymRunPlanResponse | null> {
   await requireWritablePrivilege(deps, gymId, staffId, TICK);
   if (!(await limit())) return null;
-  return await changeWeeks(deps, staffId, gymId, planId, input.changeId, (weeks) => {
+  return await changeWeeks(deps, staffId, gymId, planId, input.changeId, (weeks, layout) => {
     const days = weeks[week - 1];
-    if (days === undefined) throw changed();
-    if (input.version !== undefined && versionOf(days[day - 1] ?? null) !== input.version) throw changed();
+    if (days === undefined || layout !== input.layout || versionOf(days[day - 1] ?? null) !== input.version) throw changed();
     return weeks.map((d, w) => (w === week - 1 ? d.map((old, at): GymRunDay => (at === day - 1 ? input.run : old)) : d));
   });
 }

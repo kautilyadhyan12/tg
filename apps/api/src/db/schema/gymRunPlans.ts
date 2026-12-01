@@ -2,7 +2,7 @@
 // who wrote it and who changed it last are `ON DELETE set null`, as `gym_meal_plans`' are, so both
 // tables are on `USER_LINKED_NOT_PURGED_TABLES`.
 import { sql } from "drizzle-orm";
-import { check, foreignKey, index, jsonb, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { check, foreignKey, index, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { gymMemberListEntries, gymMemberTags } from "./memberList.js";
 import { gymMembershipTypes } from "./memberships.js";
 import { createdAt } from "./common.js";
@@ -21,6 +21,8 @@ export const gymRunPlans = pgTable(
     units: text("units").notNull(),
     // 1 to 24 weeks of seven days, Monday first: undecided (null), a rest day or a run (`gymRunWeeksSchema`).
     weeks: jsonb("weeks").notNull(),
+    // Counts up each time a week is added or taken out: a day saved from a screen older than that is refused.
+    layout: integer("layout").notNull().default(0),
     // The ids of the last changes made, newest first: a change sent twice is made once.
     recentChanges: uuid("recent_changes").array().notNull().default(sql`'{}'::uuid[]`),
     writtenByUserId: uuid("written_by_user_id").references(() => users.id, { onDelete: "set null" }),
@@ -33,6 +35,7 @@ export const gymRunPlans = pgTable(
     check("gym_run_plans_units_check", sql`${t.units} IN ('metric', 'imperial')`),
     check("gym_run_plans_weeks_check", sql`jsonb_typeof(${t.weeks}) = 'array' AND jsonb_array_length(${t.weeks}) BETWEEN 1 AND 24`),
     check("gym_run_plans_name_check", sql`char_length(${t.name}) BETWEEN 1 AND 60`),
+    check("gym_run_plans_layout_check", sql`${t.layout} >= 0`),
     uniqueIndex("gym_run_plans_gym_name_uq").on(t.gymId, sql`lower(${t.name})`),
     index("gym_run_plans_written_by_idx").on(t.writtenByUserId),
     index("gym_run_plans_changed_by_idx").on(t.changedByUserId),

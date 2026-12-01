@@ -118,78 +118,125 @@ function couchTo5k(): GymRunWeeks {
   );
 }
 
-/** The builders: for somebody who can already run 30 minutes (Couch to 5K's end). Their weeks, where the
- *  first week starts, and the weekdays they run (Monday is 0): an easy run, the week's tempo or interval
- *  run, an easy run where there are four, and the long run on Sunday. */
-const BUILDERS: Record<RunGoal, { weeks: number; startM: number; days: readonly number[]; repM: number }> = {
-  "5k": { weeks: 8, startM: 12_000, days: [1, 3, 6], repM: 400 },
-  "10k": { weeks: 10, startM: 16_000, days: [1, 3, 4, 6], repM: 800 },
-  half: { weeks: 12, startM: 20_000, days: [1, 3, 4, 6], repM: 800 },
+/** The builders, each four runs a week: an easy run on Tuesday, the week's tempo or interval run (an easy
+ *  run until the week carries one) on Thursday, an easy run on Friday and the long run on Sunday. Their
+ *  weeks, the first week's distance and the interval repeat. */
+const BUILDERS: Record<RunGoal, { weeks: number; startM: number; repM: number }> = {
+  "5k": { weeks: 8, startM: 13_000, repM: 400 },
+  "10k": { weeks: 10, startM: 16_000, repM: 800 },
+  half: { weeks: 12, startM: 24_000, repM: 800 },
 };
+const EASY_DAYS = [1, 4] as const;
+const QUALITY_DAY = 3;
+const LONG_DAY = 6;
 /** A week with a tempo or interval run (Daniels: hard running only once the week can carry it). */
-const QUALITY_FROM_M = 15_000;
+export const GYM_RUN_QUALITY_FROM_M = 15_000;
 /** A slow easy pace for the long run's time limit: 7:30 a kilometre. */
 const SLOW_S_PER_KM = 450;
-/** The warm-up and cool-down of a tempo or interval run, about 1.5 km each at an easy pace. */
-const WARM_S = 600;
-const WARM_M = 1_500;
-/** An easy run is at most this share of the week's long run, so the long run is the week's longest. */
-const EASY_OF_LONG = 0.85;
+/** A tempo or interval run's warm-up and cool-down are counted at an easy 6:40 a kilometre. */
+export const GYM_RUN_WARM_M_PER_S = 2.5;
+const WARM_LEAST_S = 600;
+const WARM_MOST_S = 1_800;
+/** From week 2 an easy run is at most this share of the week's long run, so the long run stands out. */
+export const GYM_RUN_EASY_OF_LONG = 0.85;
+const TEMPO_REP_M = 1_000;
 
-/** The week's planned distance: up by 10 % at most after each ordinary week, never past the goal's week;
- *  every fourth week 80 % of the week before it, the next week growing from where it was. */
-export function builderWeeksM(goal: RunGoal): number[] {
-  const b = BUILDERS[goal];
-  const out: number[] = [];
-  let grow = b.startM;
-  for (let w = 0; w < b.weeks; w += 1) {
-    const easier = (w + 1) % EASIER_EVERY === 0;
-    out.push(down(easier ? grow * EASIER_SHARE : grow));
-    // From the week as planned (rounded), so no week is more than 10 % past the one before it.
-    if (!easier) grow = Math.min(down(grow * WEEK_GROWTH), RUN_GOAL_PEAK[goal].weekM);
+/** A week's distance as the member runs it: each easy and long run set by distance, and each tempo or
+ *  interval run's warm-up, repeats and cool-down. A run set by time and the jogs between repeats are not
+ *  counted, so every share worked out from it is on the safe side. */
+export function weekDistanceM(week: readonly GymRunDay[]): number {
+  let m = 0;
+  for (const d of week) {
+    if (d === null || d.kind === "rest" || d.kind === "walk_run") continue;
+    if ("go" in d) m += "m" in d.go ? d.go.m : 0;
+    else if ("reps" in d) m += (d.warmS + d.coolS) * GYM_RUN_WARM_M_PER_S + ("m" in d.reps.each ? d.reps.count * d.reps.each.m : 0);
   }
-  return out;
+  return m;
 }
 
+type Quality = { kind: "steady" | "fast"; count: number } | null;
+
+/** One week from its planned distance, the long run wanted and the tempo or interval run. In the plan's
+ *  first week the long run has only that week's easy runs before it, so it is at most 10 % past them. */
+function weekOf(repM: number, targetM: number, longM: number, first: boolean, q: Quality): GymRunDay[] {
+  const each = q === null ? 0 : q.kind === "steady" ? TEMPO_REP_M : repM;
+  const repsM = q === null ? 0 : q.count * each;
+  // The tempo or interval run takes about what an easy run does, its warm-up and cool-down making it up.
+  const share = (targetM - longM) / 3;
+  const warmS = q === null ? 0 : Math.min(WARM_MOST_S, Math.max(WARM_LEAST_S, Math.floor((share - repsM) / 2 / GYM_RUN_WARM_M_PER_S / 60) * 60));
+  const qualityM = q === null ? 0 : 2 * warmS * GYM_RUN_WARM_M_PER_S + repsM;
+  const easyCount = q === null ? 3 : 2;
+  let easyM: number;
+  let long: number;
+  if (first) {
+    easyM = Math.min(down((targetM - qualityM) / (easyCount + GYM_RUN_JUMP)), down(longM / GYM_RUN_JUMP));
+    long = Math.min(longM, down(easyM * GYM_RUN_JUMP));
+  } else {
+    easyM = Math.min(down((targetM - longM - qualityM) / easyCount), down(longM * GYM_RUN_EASY_OF_LONG));
+    long = longM;
+  }
+  const days: GymRunDay[] = [REST, REST, REST, REST, REST, REST, REST];
+  for (const d of EASY_DAYS) days[d] = easy(easyM);
+  days[QUALITY_DAY] =
+    q === null
+      ? easy(easyM)
+      : q.kind === "steady"
+        ? { kind: "steady", warmS, reps: { count: q.count, each: { m: TEMPO_REP_M }, restS: 60 }, coolS: warmS, effort: "steady", note: "" }
+        : { kind: "fast", warmS, reps: { count: q.count, each: { m: repM }, restS: repM <= 400 ? 90 : 120 }, coolS: warmS, effort: "hard", note: "" };
+  days[LONG_DAY] = easy(long, "long");
+  return days;
+}
+
+/** The week's planned distance grows from the week as built: up 10 % at most after each ordinary week,
+ *  never past the goal's week; every fourth week 80 % of the week before it. Then every limit is checked
+ *  on the week as built and the week is made smaller until it holds: a tempo or interval run only from
+ *  15 km, its repeats 10 % (tempo) or 8 % (interval) of the week, the long run 30 % of the week. */
 function builder(goal: RunGoal): GymRunWeeks {
   const b = BUILDERS[goal];
+  const peak = RUN_GOAL_PEAK[goal];
   const weeks: GymRunWeeks = [];
+  let lastOrdinaryM = 0;
   let lastLong = 0;
-  builderWeeksM(goal).forEach((weekM, w) => {
-    const flat = weeks.flat();
+  for (let w = 0; w < b.weeks; w += 1) {
     const easier = (w + 1) % EASIER_EVERY === 0;
-    // The longest of the 30 days before Sunday (the week's last day, the narrowest window): no run this
-    // week may pass it by more than 10 %.
-    const before = flat.slice(-24).map(runDistanceM).filter((x): x is number => x !== null);
+    const targetM = w === 0 ? b.startM : easier ? down(lastOrdinaryM * EASIER_SHARE) : Math.min(down(lastOrdinaryM * WEEK_GROWTH), peak.weekM);
+    // The longest of the 30 days before Sunday: the long run passes it by 10 % at most.
+    const before = weeks.flat().slice(-24).map(runDistanceM).filter((x): x is number => x !== null);
     const cap = before.length === 0 ? Infinity : down(Math.max(...before) * GYM_RUN_JUMP);
-    const longest = Math.min(down(weekM * LONG_SHARE), RUN_GOAL_PEAK[goal].longM, down((LONG_MOST_S / SLOW_S_PER_KM) * 1000), cap, easier ? down(lastLong * EASIER_SHARE) : Infinity);
-    let quality: GymRun | null = null;
-    let qualityM = 0;
-    if (weekM >= QUALITY_FROM_M) {
-      if (w % 2 === 0) {
-        const count = Math.max(1, Math.floor(Math.min(weekM * STEADY_SHARE, 5_000) / 1_000));
-        quality = { kind: "steady", warmS: WARM_S, reps: { count, each: { m: 1_000 }, restS: 60 }, coolS: WARM_S, effort: "steady", note: "" };
-        qualityM = 2 * WARM_M + count * 1_000;
-      } else {
-        const count = Math.max(2, Math.floor(Math.min(weekM * FAST_SHARE, 10_000) / b.repM));
-        quality = { kind: "fast", warmS: WARM_S, reps: { count, each: { m: b.repM }, restS: b.repM <= 400 ? 90 : 120 }, coolS: WARM_S, effort: "hard", note: "" };
-        qualityM = 2 * WARM_M + count * b.repM;
-      }
+    let longM = Math.min(down(targetM * LONG_SHARE), peak.longM, down((LONG_MOST_S / SLOW_S_PER_KM) * 1000), cap, easier ? down(lastLong * EASIER_SHARE) : Infinity);
+    let q: Quality = null;
+    if (targetM >= GYM_RUN_QUALITY_FROM_M) {
+      q = w % 2 === 0
+        ? { kind: "steady", count: Math.floor(Math.min(targetM * STEADY_SHARE, 5 * TEMPO_REP_M) / TEMPO_REP_M) }
+        : { kind: "fast", count: Math.floor(Math.min(targetM * FAST_SHARE, 10_000) / b.repM) };
     }
-    const easyDays = b.days.length - 1 - (quality === null ? 0 : 1);
-    const easyM = Math.max(2_000, Math.min(down((weekM - longest - qualityM) / easyDays), down(longest * EASY_OF_LONG)));
-    // The plan's first week has only its own easy runs before Sunday: the long run is held to them too.
-    const long = before.length === 0 ? Math.min(longest, down(easyM * GYM_RUN_JUMP)) : longest;
-    lastLong = long;
-    const days: GymRunDay[] = [REST, REST, REST, REST, REST, REST, REST];
-    const [first, second, ...rest] = b.days;
-    const sunday = b.days[b.days.length - 1];
-    if (first !== undefined) days[first] = easy(easyM);
-    if (second !== undefined && second !== sunday) days[second] = quality ?? easy(easyM);
-    for (const d of rest) if (d !== sunday) days[d] = easy(easyM);
-    if (sunday !== undefined) days[sunday] = easy(long, "long");
-    weeks.push(days);
-  });
+    for (;;) {
+      if (q !== null && q.count < (q.kind === "steady" ? 1 : 2)) q = null;
+      const week = weekOf(b.repM, targetM, longM, before.length === 0, q);
+      const total = weekDistanceM(week);
+      const quality = week[QUALITY_DAY];
+      if (q !== null && total < GYM_RUN_QUALITY_FROM_M) {
+        q = null;
+        continue;
+      }
+      if (q !== null && quality !== undefined && quality !== null && (quality.kind === "steady" || quality.kind === "fast") && "m" in quality.reps.each) {
+        const most = total * (quality.kind === "steady" ? STEADY_SHARE : FAST_SHARE);
+        if (quality.reps.count * quality.reps.each.m > most) {
+          q = { kind: q.kind, count: q.count - 1 };
+          continue;
+        }
+      }
+      const long = runDistanceM(week[LONG_DAY] ?? null) ?? 0;
+      if (long > total * LONG_SHARE) {
+        longM = long - 100;
+        continue;
+      }
+      weeks.push(week);
+      lastLong = long;
+      if (!easier) lastOrdinaryM = total;
+      break;
+    }
+  }
   return weeks;
 }
 
@@ -218,8 +265,9 @@ export const changeGymRunPlanRequestSchema = z
   .refine((x) => x.name !== undefined || x.units !== undefined, { message: "name or units" });
 export type ChangeGymRunPlanRequest = z.infer<typeof changeGymRunPlanRequestSchema>;
 
-/** One day as the coach wants it; `version` is the day as the screen showed it (`plan_changed` if not). */
-export const putGymRunPlanDayRequestSchema = z.object({ changeId: changeIdSchema, version: dayVersionSchema.optional(), run: gymRunDaySchema }).strict();
+/** One day as the coach wants it. `version` is the day and `layout` the plan's weeks as the screen showed
+ *  them: where either changed, or a week was added or taken out since, it is `plan_changed`. */
+export const putGymRunPlanDayRequestSchema = z.object({ changeId: changeIdSchema, version: dayVersionSchema, layout: z.number().int().nonnegative(), run: gymRunDaySchema }).strict();
 export type PutGymRunPlanDayRequest = z.infer<typeof putGymRunPlanDayRequestSchema>;
 
 /** A week added at the end: a copy of week `copyOf`, or undecided days. `version` is the plan's. */
@@ -274,6 +322,8 @@ export type GymRunPlansResponse = z.infer<typeof gymRunPlansResponseSchema>;
 export const gymRunPlanResponseSchema = gymRunPlanSummarySchema.extend({
   /** The whole plan as the screen showed it: adding or taking out a week names it. */
   version: dayVersionSchema,
+  /** Counts up each time a week is added or taken out; a day is saved at it. */
+  layout: z.number().int().nonnegative(),
   plan: z.array(z.object({ week: z.number().int().min(1), days: z.array(gymRunPlanDayReplySchema).length(7) }).strict()).min(1).max(GYM_RUN_PLAN_WEEKS_MOST),
 }).strict();
 export type GymRunPlanResponse = z.infer<typeof gymRunPlanResponseSchema>;

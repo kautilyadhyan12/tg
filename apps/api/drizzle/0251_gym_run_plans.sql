@@ -5,13 +5,16 @@
 -- rest day or a run with its effort and the coach's note (`gymRunWeeksSchema` in `@app/shared`).
 -- Who wrote it and who changed it last are the only user links, both `ON DELETE set null`, as
 -- `gym_meal_plans`'. Who gets it: one row a group, as
--- `gym_meal_plan_audiences` (0213), each group one run plan, the newest given wins.
+-- `gym_meal_plan_audiences` (0213), each group one run plan, the newest given wins. `layout` counts up
+-- each time a week is added or taken out, so a day saved from a screen that showed the weeks before
+-- they moved is refused, never written into the week that moved into its place.
 CREATE TABLE "gym_run_plans" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"gym_id" uuid NOT NULL,
 	"name" text NOT NULL,
 	"units" text NOT NULL,
 	"weeks" jsonb NOT NULL,
+	"layout" integer DEFAULT 0 NOT NULL,
 	"recent_changes" uuid[] DEFAULT '{}'::uuid[] NOT NULL,
 	"written_by_user_id" uuid,
 	"changed_by_user_id" uuid,
@@ -20,7 +23,8 @@ CREATE TABLE "gym_run_plans" (
 	CONSTRAINT "gym_run_plans_gym_id_uq" UNIQUE ("gym_id", "id"),
 	CONSTRAINT "gym_run_plans_units_check" CHECK ("units" IN ('metric', 'imperial')),
 	CONSTRAINT "gym_run_plans_weeks_check" CHECK (jsonb_typeof("weeks") = 'array' AND jsonb_array_length("weeks") BETWEEN 1 AND 24),
-	CONSTRAINT "gym_run_plans_name_check" CHECK (char_length("name") BETWEEN 1 AND 60)
+	CONSTRAINT "gym_run_plans_name_check" CHECK (char_length("name") BETWEEN 1 AND 60),
+	CONSTRAINT "gym_run_plans_layout_check" CHECK ("layout" >= 0)
 );--> statement-breakpoint
 ALTER TABLE "gym_run_plans" ADD CONSTRAINT "gym_run_plans_gym_id_gyms_id_fk" FOREIGN KEY ("gym_id") REFERENCES "public"."gyms"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "gym_run_plans" ADD CONSTRAINT "gym_run_plans_written_by_user_id_users_id_fk" FOREIGN KEY ("written_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint

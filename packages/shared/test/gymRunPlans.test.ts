@@ -2,15 +2,26 @@
 //
 // The worst thing the builders could do to a real person: hand a whole gym a week in which one run is more
 // than 10 % longer than any run in the 30 days before it (Frandsen and colleagues, BJSM 2025), a long run
-// past 30 % of the week or the goal's longest, or a week growing more than 10 %. Those blocks come first.
+// past 30 % of the week or the goal's longest, or a week growing more than 10 %. Those blocks come first,
+// and every week is added up here from its own days, never from what the builder aimed at.
 import { describe, expect, it } from "vitest";
 import {
-  GYM_RUN_PLAN_WEEKS_MOST, LONG_SHARE, RUN_GOAL_PEAK, builderWeeksM, c25kParts, gymRunTemplate, gymRunWeeksSchema, runDistanceM, tooLongDays,
+  GYM_RUN_PLAN_WEEKS_MOST, RUN_GOAL_PEAK, c25kParts, gymRunTemplate, gymRunWeeksSchema, runDistanceM, tooLongDays, weekDistanceM,
   type GymRunDay, type GymRunWeeks,
 } from "../src/index.js";
 
 const GOALS = ["5k", "10k", "half"] as const;
 const days = (w: GymRunWeeks) => w.flat();
+/** The week as a member runs it, added up here: easy and long runs by distance, a tempo or interval run's
+ *  warm-up and cool-down at 6:40 a kilometre (2.5 m a second) and its repeats. */
+const ranM = (week: readonly GymRunDay[]): number =>
+  week.reduce((m, d) => {
+    if (d === null || d.kind === "rest" || d.kind === "walk_run") return m;
+    if ("go" in d) return m + ("m" in d.go ? d.go.m : 0);
+    if (!("reps" in d)) return m;
+    return m + (d.warmS + d.coolS) * 2.5 + ("m" in d.reps.each ? d.reps.count * d.reps.each.m : 0);
+  }, 0);
+const isEasier = (w: number) => (w + 1) % 4 === 0;
 
 describe("the builders never hand out a run that jumps, a long run too long or a week that grows too fast", () => {
   for (const goal of GOALS) {
@@ -26,47 +37,66 @@ describe("the builders never hand out a run that jumps, a long run too long or a
       });
     });
 
-    it(`${goal}: the long run is Sunday's, at most 30 % of the week and the goal's longest, and no easy run is longer`, () => {
+    it(`${goal}: the long run is Sunday's, at most 30 % of the week as built, the goal's longest and 150 minutes, and it stands out`, () => {
       const plan = gymRunTemplate(goal);
-      const targets = builderWeeksM(goal);
       plan.forEach((week, w) => {
         const sunday = week[6];
-        expect(sunday?.kind).toBe("long");
+        expect(sunday?.kind, `week ${String(w + 1)}`).toBe("long");
         const long = runDistanceM(sunday ?? null) ?? 0;
-        // Every fourth week is easier, its long run too.
-        if ((w + 1) % 4 === 0) expect(long).toBeLessThan(runDistanceM(plan[w - 1]?.[6] ?? null) ?? 0);
-        expect(long).toBeLessThanOrEqual((targets[w] ?? 0) * LONG_SHARE);
+        if (isEasier(w)) expect(long).toBeLessThanOrEqual((runDistanceM(plan[w - 1]?.[6] ?? null) ?? 0) * 0.8);
+        expect(long, `week ${String(w + 1)}: ${String(long)} of ${String(ranM(week))}`).toBeLessThanOrEqual(ranM(week) * 0.3);
         expect(long).toBeLessThanOrEqual(RUN_GOAL_PEAK[goal].longM);
+        // 150 minutes at a slow 7:30 a kilometre.
+        expect(long).toBeLessThanOrEqual(20_000);
         for (const d of week.slice(0, 6)) {
           const m = runDistanceM(d);
-          if (m !== null) expect(m).toBeLessThanOrEqual(long);
+          if (m === null) continue;
+          expect(m).toBeLessThan(long);
+          // From week 2 an easy run is at most 85 % of the long run; week 1's long run has only that
+          // week's easy runs before it, so it is 10 % past them at most.
+          if (w > 0) expect(m).toBeLessThanOrEqual(long * 0.85);
         }
       });
     });
 
-    it(`${goal}: each week grows 10 % at most from the last ordinary week, every fourth is easier`, () => {
-      const t = builderWeeksM(goal);
-      let last = t[0] ?? 0;
-      t.forEach((m, w) => {
-        if ((w + 1) % 4 === 0) {
-          expect(m).toBeLessThan(last);
+    it(`${goal}: each week as built grows 10 % at most from the last ordinary week, every fourth is 80 % of the week before`, () => {
+      const plan = gymRunTemplate(goal);
+      expect(weekDistanceM(plan[0] ?? [])).toBe(ranM(plan[0] ?? []));
+      let last = ranM(plan[0] ?? []);
+      plan.forEach((week, w) => {
+        const m = ranM(week);
+        expect(weekDistanceM(week)).toBe(m);
+        if (isEasier(w)) {
+          expect(m, `week ${String(w + 1)}`).toBeLessThanOrEqual(ranM(plan[w - 1] ?? []) * 0.8);
           return;
         }
-        expect(m).toBeLessThanOrEqual(Math.ceil(last * 1.1));
+        expect(m, `week ${String(w + 1)}: ${String(m)} after ${String(last)}`).toBeLessThanOrEqual(last * 1.1);
         expect(m).toBeLessThanOrEqual(RUN_GOAL_PEAK[goal].weekM);
         last = m;
       });
     });
 
-    it(`${goal}: rest days between the runs, and a tempo or interval run only once the week carries it`, () => {
-      for (const week of gymRunTemplate(goal)) {
-        const hard = week.filter((d) => d !== null && (d.kind === "steady" || d.kind === "fast"));
-        expect(hard.length).toBeLessThanOrEqual(1);
+    it(`${goal}: three rest days, and one tempo or interval run only from 15 km a week, its repeats 10 % or 8 % of the week`, () => {
+      gymRunTemplate(goal).forEach((week, w) => {
         expect(week.every((d) => d !== null)).toBe(true);
-        expect(week.filter((d) => d?.kind === "rest").length).toBeGreaterThanOrEqual(3);
-      }
+        expect(week.filter((d) => d?.kind === "rest").length).toBe(3);
+        const hard = week.flatMap((d) => (d !== null && (d.kind === "steady" || d.kind === "fast") ? [d] : []));
+        expect(hard.length).toBeLessThanOrEqual(1);
+        for (const h of hard) {
+          const m = ranM(week);
+          const repsM = "m" in h.reps.each ? h.reps.count * h.reps.each.m : Infinity;
+          expect(m, `week ${String(w + 1)}`).toBeGreaterThanOrEqual(15_000);
+          expect(repsM, `week ${String(w + 1)}: ${h.kind} ${String(repsM)} of ${String(m)}`).toBeLessThanOrEqual(m * (h.kind === "steady" ? 0.1 : 0.08));
+        }
+      });
     });
   }
+
+  it("a week under 15 km has no tempo or interval run: the 5K plan starts with easy runs", () => {
+    const first = gymRunTemplate("5k")[0] ?? [];
+    expect(ranM(first)).toBeLessThan(15_000);
+    expect(first.map((d) => d?.kind)).toEqual(["rest", "easy", "rest", "easy", "easy", "rest", "long"]);
+  });
 });
 
 describe("what a new plan starts from", () => {

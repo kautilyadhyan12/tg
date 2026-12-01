@@ -149,8 +149,13 @@ d("the run plans a gym gives its members (real Postgres)", () => {
   const errorOf = (res: Res) => (JSON.parse(res.body) as { error: string }).error;
   const parsed = (res: Res): GymRunPlanResponse => gymRunPlanResponseSchema.parse(ok(res));
   const create = async (gymId: string, cookies: Cookies, name: string, id: string = randomUUID(), start = "blank") => parsed(await post(plansUrl(gymId), { id, name, start }, cookies));
-  const putDay = (gymId: string, planId: string, day: number, cookies: Cookies, run: unknown, version?: string, changeId: string = randomUUID(), week = 1) =>
-    put(dayUrl(gymId, planId, day, week), { changeId, run, ...(version === undefined ? {} : { version }) }, cookies);
+  /** A day saved as a screen that read the plan `from` would save it: at that day's version and the plan's
+   *  layout. Without `from`, the plan is read first, as it is now. */
+  const putDay = async (gymId: string, planId: string, day: number, cookies: Cookies, run: unknown, from?: GymRunPlanResponse, changeId: string = randomUUID(), week = 1) => {
+    const seen = from ?? gymRunPlanResponseSchema.safeParse(JSON.parse((await get(planUrl(gymId, planId), cookies)).body)).data;
+    const version = seen?.plan[week - 1]?.days[day - 1]?.version ?? "0".repeat(16);
+    return await put(dayUrl(gymId, planId, day, week), { changeId, version, layout: seen?.layout ?? 0, run }, cookies);
+  };
   const runsOf = (plan: GymRunPlanResponse, week = 1) => plan.plan[week - 1]?.days.map((d) => d.run);
   const give = async (gymId: string, planId: string, cookies: Cookies, to: unknown) =>
     gymMealPlanGivenResponseSchema.parse(ok(await post(`${planUrl(gymId, planId)}/give`, { to }, cookies))).given;
@@ -205,13 +210,12 @@ d("the run plans a gym gives its members (real Postgres)", () => {
     const given = await give(gymId, plan.id, owner.cookies, { kind: "everyone" });
     const audienceId = given.groups[0]?.audienceId ?? "";
     const before = await stored(plan.id);
-    const monday = plan.plan[0]?.days[0]?.version;
 
     const doors = (cookies: Cookies) => [
       get(plansUrl(gymId), cookies),
       get(planUrl(gymId, plan.id), cookies),
       send("PATCH", planUrl(gymId, plan.id), cookies, { name: "Taken over" }),
-      putDay(gymId, plan.id, 1, cookies, LONG_8K, monday),
+      putDay(gymId, plan.id, 1, cookies, LONG_8K, plan),
       post(`${planUrl(gymId, plan.id)}/weeks`, { changeId: randomUUID(), version: plan.version, copyOf: 1 }, cookies),
       post(`${planUrl(gymId, plan.id)}/weeks/1/remove`, { changeId: randomUUID(), version: plan.version }, cookies),
       send("PATCH", planUrl(gymId, plan.id), cookies, { units: "metric" }),
@@ -246,7 +250,7 @@ d("the run plans a gym gives its members (real Postgres)", () => {
       for (const res of await Promise.all([
         get(planUrl(other.org.id, plan.id), cookies),
         send("PATCH", planUrl(other.org.id, plan.id), cookies, { name: "Taken over" }),
-        putDay(other.org.id, plan.id, 1, cookies, LONG_8K, monday),
+        putDay(other.org.id, plan.id, 1, cookies, LONG_8K, plan),
         post(`${planUrl(other.org.id, plan.id)}/weeks`, { changeId: randomUUID(), version: plan.version, copyOf: null }, cookies),
         post(`${planUrl(other.org.id, plan.id)}/give`, { to: { kind: "everyone" } }, cookies),
         get(`${planUrl(other.org.id, plan.id)}/given`, cookies),
@@ -329,12 +333,12 @@ d("the run plans a gym gives its members (real Postgres)", () => {
     const plan = await create(gymId, owner.cookies, "Club week");
     expect(runsOf(plan)).toEqual(BLANK);
     const changeId = randomUUID();
-    const first = parsed(await putDay(gymId, plan.id, 1, owner.cookies, EASY_3K, plan.plan[0]?.days[0]?.version, changeId));
+    const first = parsed(await putDay(gymId, plan.id, 1, owner.cookies, EASY_3K, plan, changeId));
     // The same change sent again (a lost reply) changes nothing more, whatever version it carries.
-    const again = parsed(await putDay(gymId, plan.id, 1, owner.cookies, EASY_3K, plan.plan[0]?.days[0]?.version, changeId));
+    const again = parsed(await putDay(gymId, plan.id, 1, owner.cookies, EASY_3K, plan, changeId));
     expect(again.plan).toEqual(first.plan);
-    const week = parsed(await putDay(gymId, plan.id, 3, owner.cookies, INTERVALS, first.plan[0]?.days[2]?.version));
-    const full = parsed(await putDay(gymId, plan.id, 2, owner.cookies, { kind: "rest" }, week.plan[0]?.days[1]?.version));
+    const week = parsed(await putDay(gymId, plan.id, 3, owner.cookies, INTERVALS, first));
+    const full = parsed(await putDay(gymId, plan.id, 2, owner.cookies, { kind: "rest" }, week));
     expect(runsOf(full)).toEqual([EASY_3K, { kind: "rest" }, INTERVALS, null, null, null, null]);
     expect(full.runs).toBe(2);
 
@@ -343,7 +347,7 @@ d("the run plans a gym gives its members (real Postgres)", () => {
     expect(two.weeks).toBe(2);
     expect(runsOf(two, 2)).toEqual(runsOf(full, 1));
     // Week 2's own day is written, not week 1's.
-    const second = parsed(await putDay(gymId, plan.id, 7, owner.cookies, LONG_8K, two.plan[1]?.days[6]?.version, randomUUID(), 2));
+    const second = parsed(await putDay(gymId, plan.id, 7, owner.cookies, LONG_8K, two, randomUUID(), 2));
     expect(runsOf(second, 1)?.[6]).toBeNull();
     expect(runsOf(second, 2)?.[6]).toEqual(LONG_8K);
     const three = parsed(await post(`${planUrl(gymId, plan.id)}/weeks`, { changeId: randomUUID(), version: second.version, copyOf: null }, owner.cookies));
@@ -357,13 +361,15 @@ d("the run plans a gym gives its members (real Postgres)", () => {
     expect(runsOf(removed, 1)?.[6]).toEqual(LONG_8K);
 
     // Somebody else changed a day after this screen read it: refused, never laid over.
-    const was = removed.plan[0]?.days[0]?.version;
-    parsed(await putDay(gymId, plan.id, 1, owner.cookies, { ...EASY_3K, note: "Hills today." }, was));
-    const late = await putDay(gymId, plan.id, 1, owner.cookies, null, was);
+    const changedNow = parsed(await putDay(gymId, plan.id, 1, owner.cookies, { ...EASY_3K, note: "Hills today." }, removed));
+    const late = await putDay(gymId, plan.id, 1, owner.cookies, null, removed);
     expect(late.statusCode, late.body).toBe(409);
     expect(errorOf(late)).toBe("plan_changed");
+    // Another day changed by somebody else meanwhile is no reason to refuse this one: the weeks did not move.
+    expect(runsOf(parsed(await putDay(gymId, plan.id, 2, owner.cookies, EASY_3K, removed)))?.[1]).toEqual(EASY_3K);
+    expect(changedNow.layout).toBe(removed.layout);
     // A day in a week that is not there is refused too.
-    expect(errorOf(await putDay(gymId, plan.id, 1, owner.cookies, EASY_3K, undefined, randomUUID(), 5))).toBe("plan_changed");
+    expect(errorOf(await putDay(gymId, plan.id, 1, owner.cookies, EASY_3K, removed, randomUUID(), 5))).toBe("plan_changed");
     const kept = (await stored(plan.id))?.weeks as unknown[][];
     expect(kept[0]?.[0]).toEqual({ ...EASY_3K, note: "Hills today." });
 
@@ -385,6 +391,46 @@ d("the run plans a gym gives its members (real Postgres)", () => {
     expect(count?.n).toBe(5);
     const list = gymRunPlansResponseSchema.parse(ok(await get(plansUrl(gymId), owner.cookies))).plans;
     expect(list.find((p) => p.name === "Couch to 5K club")).toMatchObject({ weeks: 9, runs: 27, units: "imperial", gets: 0, givenTo: { everyone: false, groups: [], members: 0 } });
+  });
+
+  it("a day saved after somebody else took out an earlier week is refused, never written into the week that moved up into its place", { timeout: T }, async () => {
+    const owner = await makeUser("m-owner");
+    const gym = await makeGym(owner, "Runs Moved");
+    const gymId = gym.org.id;
+    const coach = await makeUser("m-coach");
+    await staffOf(gymId, owner, coach, ["members.read", "plans.manage"]);
+    const addWeek = async (at: GymRunPlanResponse, copyOf: number | null) =>
+      parsed(await post(`${planUrl(gymId, at.id)}/weeks`, { changeId: randomUUID(), version: at.version, copyOf }, owner.cookies));
+    const removeWeek = async (at: GymRunPlanResponse, week: number) =>
+      parsed(await post(`${planUrl(gymId, at.id)}/weeks/${String(week)}/remove`, { changeId: randomUUID(), version: at.version }, owner.cookies));
+
+    // Four weeks with nothing planned: the coach opens week 3's Tuesday, the owner takes out week 2.
+    let blank = await create(gymId, owner.cookies, "Four empty weeks");
+    for (let i = 0; i < 3; i += 1) blank = await addWeek(blank, null);
+    const coachSaw = parsed(await get(planUrl(gymId, blank.id), coach.cookies));
+    const afterRemove = await removeWeek(blank, 2);
+    expect(afterRemove.layout).not.toBe(coachSaw.layout);
+    const late = await putDay(gymId, blank.id, 2, coach.cookies, LONG_8K, coachSaw, randomUUID(), 3);
+    expect(late.statusCode, late.body).toBe(409);
+    expect(errorOf(late)).toBe("plan_changed");
+    expect((await stored(blank.id))?.weeks).toEqual([BLANK, BLANK, BLANK]);
+    // Read again, the coach's save lands where the coach now sees it.
+    const reread = parsed(await get(planUrl(gymId, blank.id), coach.cookies));
+    const saved = parsed(await putDay(gymId, blank.id, 2, coach.cookies, LONG_8K, reread, randomUUID(), 2));
+    expect(saved.plan.map((w) => w.days[1]?.run)).toEqual([null, LONG_8K, null]);
+
+    // A 10K plan with week 1 copied twice (weeks 11 and 12, the same days): the coach opens week 11's
+    // Sunday, the owner takes out week 3; week 12 is now where week 11 was, and the same as it.
+    let tenK = await create(gymId, owner.cookies, "10K club", randomUUID(), "10k");
+    tenK = await addWeek(await addWeek(tenK, 1), 1);
+    const coachOpened = parsed(await get(planUrl(gymId, tenK.id), coach.cookies));
+    const before = (await stored(tenK.id))?.weeks;
+    const shorter = await removeWeek(tenK, 3);
+    const refused = await putDay(gymId, tenK.id, 7, coach.cookies, { ...LONG_8K, note: "Race pace for the last 2 km." }, coachOpened, randomUUID(), 11);
+    expect(refused.statusCode, refused.body).toBe(409);
+    expect(errorOf(refused)).toBe("plan_changed");
+    expect((await stored(tenK.id))?.weeks).toEqual((before as unknown[]).filter((_, w) => w !== 2));
+    expect(shorter.weeks).toBe(11);
   });
 
   it("refuses a run no plan should hold, a bad day or week and a bad body; holds 24 weeks at most; Delete takes who it was given to", { timeout: T }, async () => {
@@ -409,6 +455,10 @@ d("the run plans a gym gives its members (real Postgres)", () => {
     for (const day of [0, 8]) expect((await putDay(gymId, plan.id, day, owner.cookies, EASY_3K)).statusCode).toBe(400);
     expect((await putDay(gymId, plan.id, 1, owner.cookies, EASY_3K, undefined, randomUUID(), 25)).statusCode).toBe(400);
     expect((await put(dayUrl(gymId, plan.id, 1), { run: EASY_3K }, owner.cookies)).statusCode).toBe(400);
+    // A save without the day's version or the plan's layout is refused, never taken unchecked.
+    const monday = plan.plan[0]?.days[0]?.version;
+    expect((await put(dayUrl(gymId, plan.id, 1), { changeId: randomUUID(), layout: plan.layout, run: EASY_3K }, owner.cookies)).statusCode).toBe(400);
+    expect((await put(dayUrl(gymId, plan.id, 1), { changeId: randomUUID(), version: monday, run: EASY_3K }, owner.cookies)).statusCode).toBe(400);
     expect((await post(plansUrl(gymId), { id: randomUUID(), name: " ", start: "blank" }, owner.cookies)).statusCode).toBe(400);
     expect((await post(plansUrl(gymId), { id: randomUUID(), name: "Marathon", start: "marathon" }, owner.cookies)).statusCode).toBe(400);
     expect((await post(plansUrl(gymId), { id: randomUUID(), name: "No start" }, owner.cookies)).statusCode).toBe(400);

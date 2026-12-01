@@ -78,16 +78,18 @@ function Choice({ legend, options, value, onChange, disabled }) {
   );
 }
 
-/** A list to pick from, under its label. */
+/** A list to pick from, under its label. A value the list does not offer (a ready-made plan's 3.3 km, or a
+ *  run after the units changed) is added in its place, so the list always shows the run as it is. */
 function Pick({ label, value, rows, shown, onChange, disabled, width = 200 }) {
   const id = useId();
+  const all = rows.includes(value) ? rows : [...rows, value].sort((a, b) => a - b);
   return (
     <div className="c-field">
       <label className="c-label" htmlFor={id}>
         {label}
       </label>
       <select id={id} className="c-input" style={{ maxWidth: width }} value={value} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))}>
-        {rows.map((r) => (
+        {all.map((r) => (
           <option key={r} value={r}>
             {shown(r)}
           </option>
@@ -363,7 +365,7 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
   const listTo = `/console/${orgSlug}/plans/runs`;
   const [state, setState] = useState({ loading: true, error: null, refused: false, gone: false, plan: null });
   const [weekAt, setWeekAt] = useState(0);
-  /** What is open: `{ kind: 'day', week, at, version, start }`, `{ kind: 'rename' }`, `{ kind: 'delete' }`, `{ kind: 'give' }`, `{ kind: 'removeWeek' }`. */
+  /** What is open: `{ kind: 'day', week, at, version, layout, start }`, `{ kind: 'rename' }`, `{ kind: 'delete' }`, `{ kind: 'give' }`, `{ kind: 'removeWeek' }`. */
   const [open, setOpen] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(startNotice);
@@ -498,7 +500,7 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
   const saveDay = async (opened, run) => {
     setBusy(true);
     try {
-      const next = await runPlansService.putDay(gymId, planId, opened.week, opened.at + 1, { changeId: newId(), version: opened.version, run });
+      const next = await runPlansService.putDay(gymId, planId, opened.week, opened.at + 1, { changeId: newId(), version: opened.version, layout: opened.layout, run });
       setState((s) => ({ ...s, plan: next }));
     } catch (err) {
       closeBox();
@@ -541,7 +543,7 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
   const openDay = (d) => {
     say(null);
     const day = week.days[d];
-    setOpen({ kind: 'day', week: weekNo, at: d, version: day.version, start: day.run });
+    setOpen({ kind: 'day', week: weekNo, at: d, version: day.version, layout: plan.layout, start: day.run });
   };
   const editing = open?.kind === 'day' && open.week === weekNo ? open : null;
   const full = plan.weeks >= GYM_RUN_PLAN_WEEKS_MOST;

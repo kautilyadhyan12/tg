@@ -14,6 +14,8 @@ export interface StoredRunPlan {
   name: string;
   units: GymRunUnits;
   weeks: GymRunWeeks;
+  /** Counts up each time a week is added or taken out. */
+  layout: number;
   recentChanges: readonly string[];
   writtenBy: string | null;
   changedBy: string | null;
@@ -26,6 +28,7 @@ interface PlanRow {
   name: string;
   units: string;
   weeks: unknown;
+  layout: number;
   recent_changes: string[] | null;
   written_by: string | null;
   changed_by: string | null;
@@ -38,6 +41,7 @@ const asPlan = (r: PlanRow): StoredRunPlan => ({
   name: r.name,
   units: unitsSchema.parse(r.units),
   weeks: gymRunWeeksSchema.parse(r.weeks),
+  layout: r.layout,
   recentChanges: r.recent_changes ?? [],
   writtenBy: r.written_by,
   changedBy: r.changed_by,
@@ -47,7 +51,7 @@ const asPlan = (r: PlanRow): StoredRunPlan => ({
 
 /** A name is shown only for an account still in use, as a meal plan's writer is. */
 const PLAN_COLUMNS = (sql: Sql) => sql`
-  p.id, p.name, p.units, p.weeks, p.recent_changes, p.created_at, p.updated_at,
+  p.id, p.name, p.units, p.weeks, p.layout, p.recent_changes, p.created_at, p.updated_at,
   CASE WHEN w.status = 'active' THEN nullif(btrim(w.display_name), '') END AS written_by,
   CASE WHEN c.status = 'active' THEN nullif(btrim(c.display_name), '') END AS changed_by`;
 
@@ -140,28 +144,30 @@ export async function changePlan(
   }
 }
 
-/** One change to a plan's weeks, under a lock on its row: `change` reads the weeks as they are and returns
- *  them changed, or throws to change nothing. A change id already made is not made again. False where the
- *  gym has no such plan. */
+/** One change to a plan's weeks, under a lock on its row: `change` reads the weeks and their layout as they
+ *  are and returns the weeks changed, or throws to change nothing. A week added or taken out counts the
+ *  layout up. A change id already made is not made again. False where the gym has no such plan. */
 export async function changePlanWeeks(
   sql: Sql,
   gymId: string,
   planId: string,
   staffId: string,
   changeId: string,
-  change: (weeks: GymRunWeeks) => GymRunWeeks,
+  change: (weeks: GymRunWeeks, layout: number) => GymRunWeeks,
 ): Promise<boolean> {
   return await sql.begin(async (tx) => {
-    const rows = await tx<{ weeks: unknown; made: boolean }[]>`
-      SELECT weeks, ${changeId}::uuid = ANY(recent_changes) AS made
+    const rows = await tx<{ weeks: unknown; layout: number; made: boolean }[]>`
+      SELECT weeks, layout, ${changeId}::uuid = ANY(recent_changes) AS made
       FROM gym_run_plans WHERE gym_id = ${gymId} AND id = ${planId} FOR UPDATE`;
     const row = rows[0];
     if (row === undefined) return false;
     if (row.made) return true;
-    const next = gymRunWeeksSchema.parse(change(gymRunWeeksSchema.parse(row.weeks)));
+    const weeks = gymRunWeeksSchema.parse(row.weeks);
+    const next = gymRunWeeksSchema.parse(change(weeks, row.layout));
     await tx`
       UPDATE gym_run_plans
       SET weeks = ${tx.json(next)},
+          layout = layout + ${next.length === weeks.length ? 0 : 1},
           recent_changes = (${changeId}::uuid || recent_changes)[1:${KEPT_CHANGES}],
           changed_by_user_id = ${staffId},
           updated_at = now()

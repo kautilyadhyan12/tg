@@ -34,9 +34,9 @@ export const effortLine = (effort) => EFFORTS.find((e) => e.effort === effort)?.
 /** Where a new plan starts. */
 export const STARTS = [
   { start: 'c25k', name: 'Couch to 5K', line: '9 weeks, 3 runs a week, for people new to running. The NHS plan, run for run.' },
-  { start: '5k', name: '5K plan', line: '8 weeks, 3 runs a week, for runners who can already run for 30 minutes.' },
-  { start: '10k', name: '10K plan', line: '10 weeks, 4 runs a week, with a tempo or interval run each week.' },
-  { start: 'half', name: 'Half marathon plan', line: '12 weeks, 4 runs a week, building up to a long run of about 10 km.' },
+  { start: '5k', name: '5K plan', line: '8 weeks, 4 runs a week, for runners who can already run for 30 minutes.' },
+  { start: '10k', name: '10K plan', line: '10 weeks, 4 runs a week, for runners who can run 5K. Adds tempo and interval runs.' },
+  { start: 'half', name: 'Half marathon plan', line: '12 weeks, 4 runs a week, for runners who can run 10K. Builds up to a long run of about 13 km (8 miles).' },
   { start: 'blank', name: 'Start from scratch', line: 'One empty week. You plan every day yourself.' },
 ];
 
@@ -85,7 +85,7 @@ export const TIME_ROWS = Array.from({ length: 47 }, (_, i) => 600 + i * 300);
 export const REP_DISTANCE_ROWS = [100, 200, 300, 400, 500, 600, 800, 1000, 1200, 1500, 1600, 2000, 3000, 5000];
 export const REP_TIME_ROWS = [30, 45, 60, 90, 120, 180, 240, 300, 360, 480, 600, 900, 1200, 1800];
 export const REST_ROWS = [0, 30, 45, 60, 90, 120, 150, 180, 240, 300];
-export const WARM_ROWS = [0, 300, 600, 900, 1200];
+export const WARM_ROWS = [0, 300, 600, 900, 1200, 1500, 1800];
 export const COUNT_ROWS = Array.from({ length: 30 }, (_, i) => i + 1);
 
 const nearest = (rows, x) => rows.reduce((best, r) => (Math.abs(r - x) < Math.abs(best - x) ? r : best), rows[0]);

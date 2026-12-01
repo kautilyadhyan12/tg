@@ -47,7 +47,7 @@ const planOf = (weeks = [{}], over = {}) => {
   const runs = plan.flatMap((w) => w.days).filter((d) => d.run !== null && d.run.kind !== 'rest').length;
   return {
     id: 'r1', name: '5K starter', units: 'metric', writtenBy: 'Sam Lee', changedBy: 'Sam Lee', createdAt: '2026-11-05T10:00:00.000Z', updatedAt: '2026-11-05T10:00:00.000Z',
-    weeks: plan.length, runs, version: 'ab00000000000000', plan, ...over,
+    weeks: plan.length, runs, version: 'ab00000000000000', layout: 3, plan, ...over,
   };
 };
 const refusal = (status, error, message) => Object.assign(new Error(message), { response: { status, data: { error, message } } });
@@ -180,10 +180,42 @@ describe('a run plan’s weeks', () => {
     await waitFor(() => expect(svc.putDay).toHaveBeenCalledTimes(1));
     const [gymId, planId, week, day, body] = svc.putDay.mock.calls[0];
     expect([gymId, planId, week, day]).toEqual(['g1', 'r1', 2, 3]);
-    expect(body).toMatchObject({ version: version(2, 3), run: { kind: 'fast', warmS: 600, reps: { count: 8, each: { m: 400 }, restS: 120 }, coolS: 600, effort: 'hard', note: 'Track, lane 2.' } });
+    expect(body).toMatchObject({ version: version(2, 3), layout: 3, run: { kind: 'fast', warmS: 600, reps: { count: 8, each: { m: 400 }, restS: 120 }, coolS: 600, effort: 'hard', note: 'Track, lane 2.' } });
     expect(body.changeId).toMatch(/^[0-9a-f-]{36}$/);
     expect(await screen.findByText('Week 2, Wednesday saved.')).toBeTruthy();
     expect(screen.queryByTestId('day-box')).toBeNull();
+  });
+
+  it('a run whose distance or warm-up the list does not offer is shown as it is, never as the list’s first row', async () => {
+    const LONG_3300 = { kind: 'long', go: { m: 3300 }, effort: 'easy', note: '' };
+    const TEMPO = { kind: 'steady', warmS: 1380, reps: { count: 2, each: { m: 1000 }, restS: 60 }, coolS: 1380, effort: 'steady', note: '' };
+    svc.get.mockResolvedValue(planOf([{ 4: TEMPO, 7: LONG_3300 }]));
+    svc.putDay.mockResolvedValue(planOf([{ 4: TEMPO, 7: LONG_3300 }]));
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Change Sunday' }));
+    const distance = box().getByRole('combobox', { name: 'Distance' });
+    expect(distance.value).toBe('3300');
+    expect(distance.selectedOptions[0].textContent).toBe('3.3 km');
+    // Saved untouched, it stays 3.3 km.
+    fireEvent.change(box().getByRole('textbox', { name: 'Coach’s note' }), { target: { value: 'Easy all the way.' } });
+    fireEvent.click(box().getByRole('button', { name: 'Save Sunday' }));
+    await waitFor(() => expect(svc.putDay).toHaveBeenCalledWith('g1', 'r1', 1, 7, expect.objectContaining({ run: { ...LONG_3300, note: 'Easy all the way.' } })));
+    await screen.findByText('Week 1, Sunday saved.');
+    fireEvent.click(screen.getByRole('button', { name: 'Change Thursday' }));
+    for (const name of ['Warm-up', 'Cool-down']) {
+      const warm = box().getByRole('combobox', { name });
+      expect(warm.value).toBe('1380');
+      expect(warm.selectedOptions[0].textContent).toMatch(/^23\smin$/);
+    }
+  });
+
+  it('in miles, a 5 km run reads 3.1 mi in its list', async () => {
+    svc.get.mockResolvedValue(planOf([{ 1: EASY_5K }], { units: 'imperial' }));
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Change Monday' }));
+    const distance = box().getByRole('combobox', { name: 'Distance' });
+    expect(distance.value).toBe('5000');
+    expect(distance.selectedOptions[0].textContent).toBe('3.1 mi');
   });
 
   it('an easy run set by time, a walk and run, and a rest day', async () => {
