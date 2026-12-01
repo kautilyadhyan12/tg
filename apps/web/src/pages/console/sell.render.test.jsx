@@ -337,6 +337,34 @@ describe('the till (V4a-i)', () => {
   });
 });
 
+describe('finding a product, and what to do before Take payment (Kd, 2026-12-01)', () => {
+  it('Search products shows only the products named so; Enter adds the one left and empties the box; none found says so', async () => {
+    open();
+    await screen.findByRole('region', { name: 'New sale' });
+    // An empty sale says to add a product, and nothing about the money yet.
+    expect(within(newSale()).queryByTestId('sale-hint')).toBeNull();
+    const search = within(pickBox()).getByLabelText('Search products');
+    fireEvent.change(search, { target: { value: 'wat' } });
+    expect(tiles().map((b) => b.dataset.product)).toEqual(['p-water']);
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(within(newSale()).getAllByTestId('basket-line')).toHaveLength(1);
+    expect(search.value).toBe('');
+    expect(tiles().map((b) => b.dataset.product)).toEqual(['p-towel', 'p-water']);
+    // Cash is the payment method: the line says to collect the total in cash.
+    expect(within(newSale()).getByTestId('sale-hint').textContent).toBe('Collect $2.15 in cash, then press Take payment to record the sale.');
+
+    // Two products left: Enter adds neither.
+    fireEvent.change(search, { target: { value: 'e' } });
+    expect(tiles()).toHaveLength(2);
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(within(newSale()).getAllByTestId('basket-line')).toHaveLength(1);
+    // Nothing of that name: said in the box, and no tile to press.
+    fireEvent.change(search, { target: { value: 'protein' } });
+    expect(within(pickBox()).getByText('No product matches "protein".')).toBeTruthy();
+    expect(within(screen.getByRole('list', { name: 'Products to add' })).queryAllByRole('button')).toHaveLength(0);
+  });
+});
+
 describe('a sale (V4a-ii)', () => {
   const water = sale({ id: 's1', canRefund: true, canUndo: true, stockCounted: true, refunds: [], refundedMinor: 0, person: { entryId: 'e-maya', name: 'Maya Patel' } });
   const towel = sale({ id: 's2', itemName: 'Towel', quantity: 1, unitPriceMinor: 500, netMinor: 500, taxMinor: 0, totalMinor: 500, taxes: [], soldAt: '2026-10-12T13:00:00.000Z', canRefund: true, canUndo: true, stockCounted: false, refunds: [], refundedMinor: 0 });
@@ -534,7 +562,7 @@ describe('a product sale', () => {
     pick('Payment method', 'card_at_desk');
     expect(within(newSale()).getByTestId('sale-summary').textContent).toBe('Price$3.98Sales tax 8.25%$0.33Total$4.31');
     expect(takeButton().textContent).toBe('Take payment · $4.31');
-    expect(within(newSale()).getByText('This records the sale. Take the money yourself: the app does not charge anybody.')).toBeTruthy();
+    expect(within(newSale()).getByTestId('sale-hint').textContent).toBe('Take $4.31 on your own card machine, then press Take payment to record the sale.');
 
     let finish;
     svc.sell.mockReturnValue(new Promise((resolve) => (finish = resolve)));

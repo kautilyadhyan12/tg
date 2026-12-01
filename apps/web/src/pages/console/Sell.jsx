@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { Check, ChevronDown, Info, Loader2, Plus, ReceiptText, TriangleAlert } from 'lucide-react';
+import { Check, ChevronDown, Info, Loader2, Plus, ReceiptText, Search, TriangleAlert } from 'lucide-react';
 import { registerService } from '../../api/registerApi';
 import { orgService, errorStatus, errorText } from '../../api/orgsApi';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
@@ -35,7 +35,8 @@ import { CARD_REFUND_LATE_LINE, SALE_LINES_MAX, formatMinor, saleBaskets } from 
 import {
   NO_SELLING_LINE,
   payChoicesFor,
-  SALE_HINT,
+  productsMatching,
+  saleHint,
   SELL_REFUSED,
   canOpenSell,
   canSellMemberships,
@@ -266,6 +267,7 @@ function BasketLine({ row, offered, disabled, onQuantity, onDiscount, onRemove, 
  *  discount, then who is buying and how they paid, and one press records the whole sale. */
 function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMemberTo, paymentsTo, canAdd, onAddProduct, onPage, below = null, onOpenTab = null }) {
   const [lines, setLines] = useState([]);
+  const [find, setFind] = useState('');
   const [who, setWho] = useState(firstPerson === null ? 'walkin' : 'member');
   const [person, setPerson] = useState(firstPerson);
   const [method, setMethod] = useState('cash');
@@ -528,6 +530,17 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
   const empty = page.products.length === 0 && recorded === null;
   const full = lines.length >= SALE_LINES_MAX;
   const still = locked || state.busy || waiting || lostKey !== null;
+  const found = productsMatching(page.products, find);
+  const canAddTile = (p) => !still && !(full && tileInSale(shownLines, p.id) === null);
+  // Enter with one product left adds it, and the box is cleared for the next, as a till's search does.
+  const addOnlyMatch = (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const only = found.length === 1 ? found[0] : undefined;
+    if (only === undefined || !canAddTile(only)) return;
+    change(addToBasket(shownLines, only));
+    setFind('');
+  };
   return (
     <div className={empty ? 'c-till c-till-empty' : 'c-till'}>
       <section className="c-card p-4 md:p-5 flex flex-col gap-4 c-till-pick" aria-label="Pick a product">
@@ -556,8 +569,22 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
             </button>
           ) : null}
         </div>
+        <label className="c-search w-full md:w-[340px]">
+          <Search aria-hidden="true" className="w-[18px] h-[18px]" />
+          <input
+            type="search"
+            aria-label="Search products"
+            placeholder="Search products"
+            maxLength={100}
+            value={find}
+            onChange={(e) => setFind(e.target.value)}
+            onKeyDown={addOnlyMatch}
+            className="c-input"
+          />
+        </label>
+        {found.length === 0 ? <p className="c-s14 c-t2 m-0">{`No product matches "${find.trim()}".`}</p> : null}
         <ul className="c-tiles" aria-label="Products to add">
-          {page.products.map((p) => {
+          {found.map((p) => {
             const inSale = tileInSale(shownLines, p.id);
             return (
               <li key={p.id}>
@@ -565,7 +592,7 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
                   type="button"
                   className={inSale === null ? 'c-tile' : 'c-tile c-tile-on'}
                   data-product={p.id}
-                  disabled={still || (full && inSale === null)}
+                  disabled={!canAddTile(p)}
                   aria-label={`Add ${p.name} · ${productTileFacts(p, page.tax)}${inSale === null ? '' : `, ${inSale}`}`}
                   onClick={() => change(addToBasket(shownLines, p))}
                 >
@@ -775,7 +802,13 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
                 </button>
               </div>
               {view.problem !== null && lines.length > 0 && view.rows.every((r) => r.problem === null) ? <TabLine text={view.problem} onOpenTab={onOpenTab} /> : null}
-              <p className="c-s14 c-t3 m-0">{onTerminal ? TERMINAL_SALE_HINT : SALE_HINT}</p>
+              {onTerminal ? (
+                <p className="c-s14 c-t3 m-0">{TERMINAL_SALE_HINT}</p>
+              ) : saleHint(chosen, view.summary === null ? null : view.summary.total) !== null ? (
+                <p className="c-s14 c-t2 m-0" data-testid="sale-hint">
+                  {saleHint(chosen, view.summary === null ? null : view.summary.total)}
+                </p>
+              ) : null}
               {lostKey !== null ? (
                 <div className="c-strip c-strip-warn" data-testid="terminal-pay-lost">
                   <p className="c-strip-words c-s14 c-t1 m-0" role="alert">
