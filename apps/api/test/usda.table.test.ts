@@ -141,6 +141,10 @@ d("the USDA food table (real Postgres)", () => {
     [90_000_067, "fndds", "Zqxsleaf, raw", 135],
     [90_000_068, "fndds", "Zqxsroot, frozen, cooked, boiled, drained", 125],
     [90_000_069, "fndds", "Zqxsroot, raw", 136],
+    // Eggs as USDA has them: the food in SR Legacy, and a drink of the survey release whose one word
+    // begins with it (the food hunt's D1: "eggs" answered Eggnog first).
+    [90_000_070, "sr_legacy", "Zqxegg, whole, raw", 143],
+    [90_000_071, "fndds", "Zqxeggnog", 88],
   ];
 
   const load = async (): Promise<void> => {
@@ -243,6 +247,11 @@ d("the USDA food table (real Postgres)", () => {
       expect(await found("zqxplain muffin")).toEqual([90_000_013, 90_000_010]);
       // Typed in full, a two-word head is the food itself.
       expect(await found("zqxplain split")).toEqual([90_000_011]);
+    });
+
+    it("a plural typed finds the food as its singular does, never a longer word first", async () => {
+      expect(await found("zqxegg")).toEqual([90_000_070, 90_000_071]);
+      expect(await found("zqxeggs")).toEqual([90_000_070, 90_000_071]);
     });
 
     it("never offers a food missing any of the four figures a meal is priced from", async () => {

@@ -773,6 +773,51 @@ describe("the food a name means", () => {
     for (const f of CURATED_FOODS) expect(searchCurated(f.name, 1)[0], f.name).toBe(f);
   });
 
+  // What people type into a food search, plural and single, short and half typed (the food hunt's D1 and
+  // D2, measured on the phone's box): the first row, and what must never be in our list's part.
+  it.each<[string, string, readonly string[]]>([
+    ["eggs", "Egg (whole, large)", []],
+    ["egg", "Egg (whole, large)", []],
+    ["tea", "Tea (unsweetened)", ["Steak", "steak", "Idli", "Potstickers"]],
+    ["ice", "Ice cream (vanilla)", ["Rice", "rice", "Turkey (deli slices)", "Ham (sliced)", "juice"]],
+    ["oat", "Oats (dry)", ["Goat cheese", "Goat milk", "Fried fish (coated)"]],
+    ["oats", "Oats (dry)", ["Goat"]],
+    ["apples", "Apple", ["Pineapple"]],
+    ["bananas", "Banana", []],
+    ["rice", "Rice (white, cooked)", ["Licorice"]],
+    ["fried rice", "Fried rice", []],
+    ["pb&j", "Peanut butter and jelly sandwich", []],
+    ["pbj", "Peanut butter and jelly sandwich", []],
+    ["PB & J", "Peanut butter and jelly sandwich", []],
+    ["rice & beans", "Rice and beans, meatless (black beans and white rice)", []],
+    ["ham", "Ham (sliced)", ["Graham", "Shawarma"]],
+    ["pea", "Peas (green, cooked)", ["Chickpea"]],
+    ["cappucc", "Cappuccino", []],
+  ])("%s: %s first, by whole words", (typed, first, never) => {
+    const names = searchCurated(typed, 10).map((f) => f.name);
+    expect(names[0], names.join(" | ")).toBe(first);
+    for (const word of never) expect(names.filter((name) => name.includes(word)), `${typed}: ${names.join(" | ")}`).toEqual([]);
+  });
+
+  it("letters inside a word never count: 'nan' is no banana, 'tea' no steak, 'ice' no slices", () => {
+    expect(searchCurated("nan", 10).map((f) => f.name)).toEqual([]);
+    for (const [typed, inside] of [["tea", "steak"], ["ice", "slices"], ["ice", "juice"], ["oat", "goat"], ["ham", "graham"]] as const) {
+      expect(searchCurated(typed, 50).map((f) => f.name.toLowerCase()).filter((name) => name.includes(inside) && !name.split(/[^a-z]+/).some((w) => w.startsWith(typed))), typed).toEqual([]);
+    }
+    // Ham before Hamburger: "ham" begins it, so it is listed, after the whole word.
+    expect(searchCurated("ham", 5).map((f) => f.name)).toEqual(["Ham (sliced)", "Hamburger (fast food)"]);
+  });
+
+  it("a word that only ends a compound name finds it where no food holds the word whole: berries", () => {
+    expect(searchCurated("berries", 10).map((f) => f.name).slice(0, 4)).toEqual(["Strawberries", "Blueberries", "Raspberries", "Blackberries"]);
+    // Never beside a food that holds the word whole: "apples" is Apple, not Pineapple.
+    expect(searchCurated("apples", 50).map((f) => f.name)).not.toContain("Pineapple");
+  });
+
+  it("a word nobody's list holds, another script, or nothing but signs: no rows, no throw", () => {
+    for (const typed of ["zzyzx", "दूध", "牛奶", "   ", "'; DROP TABLE foods;--"]) expect(searchCurated(typed, 10), typed).toEqual([]);
+  });
+
   it("lists an Indian dish when its English name is typed, and both rotis for roti", () => {
     const names = (q: string, limit = 15): string[] => searchCurated(q, limit).map((f) => f.canonical);
     expect(names("cottage cheese")).toEqual(expect.arrayContaining(["cottage_cheese_low_fat", "cottage_cheese_full_fat", "paneer"]));

@@ -14,16 +14,22 @@ export function createPackagedSearch(sql: Sql): FoodSearchProvider {
     async search(query, limit) {
       const codes = await packagedCodesFor(sql, query, limit * READ_PER_PLACE);
       const rows = await packagedRowsForCodes(sql, codes);
-      const seen = new Set<string>();
-      const foods: { food: FoodReference; sinks: boolean }[] = [];
+      // Where each product, by its name and rounded calories, sits in the list.
+      const seen = new Map<string, number>();
+      const foods: { food: FoodReference; sinks: boolean; listsAllergens: boolean }[] = [];
       for (const code of codes) {
         const found = packagedFoodOf(rows.off.get(code) ?? null, rows.usda.get(code) ?? null);
         if (found === null) continue;
         const same = `${found.food.name.toLowerCase()}|${String(Math.round(found.food.kcal))}`;
-        if (seen.has(same)) continue;
-        seen.add(same);
-        const sinks = isDoubtful(found);
-        foods.push({ food: { ...found.food, canonical: `off_${code}`, packaged: { check: found.check, allergens: found.allergens, mayContain: found.mayContain, listedAsTyped: found.listedAsTyped, allergensFrom: found.allergensFrom } }, sinks });
+        const shown = { food: { ...found.food, canonical: `off_${code}`, packaged: { check: found.check, allergens: found.allergens, mayContain: found.mayContain, listedAsTyped: found.listedAsTyped, allergensFrom: found.allergensFrom } }, sinks: isDoubtful(found), listsAllergens: found.allergens.length + found.mayContain.length + found.listedAsTyped.length > 0 };
+        const at = seen.get(same);
+        if (at === undefined) {
+          seen.set(same, foods.length);
+          foods.push(shown);
+        } else if (shown.listsAllergens && foods[at]?.listsAllergens === false) {
+          // Of two codes alike, the one that says what it contains (the food hunt's E8), in the first's place.
+          foods[at] = shown;
+        }
       }
       // The other list can put a row right, so this is decided on what will be shown, not on the row.
       return [...foods.filter((f) => !f.sinks), ...foods.filter((f) => f.sinks)].slice(0, limit).map((f) => f.food);

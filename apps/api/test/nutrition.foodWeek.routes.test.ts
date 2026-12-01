@@ -64,7 +64,7 @@ d("your week in food (real Postgres)", { timeout: 60_000 }, () => {
     return app;
   };
 
-  const inject = (opts: { method: "GET" | "POST" | "PATCH" | "PUT"; url: string; body?: unknown; cookies?: Cookies }) =>
+  const inject = (opts: { method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE"; url: string; body?: unknown; cookies?: Cookies }) =>
     api().inject({
       method: opts.method,
       url: opts.url,
@@ -106,6 +106,9 @@ d("your week in food (real Postgres)", { timeout: 60_000 }, () => {
               'default', ${[...new Set(items.map((i) => i.nutritionSource))]}, 1)`;
   };
   const todayIn = (tz: string) => dayInTz(new Date(), tz);
+  /** Setup's answers keep today's targets themselves (the food hunt's D4): a test of what a meal keeps
+   *  starts from none. */
+  const noneKept = async (userId: string) => { await sql`DELETE FROM food_day_targets WHERE user_id = ${userId}`; };
   /** Noon UTC on a day: the same day in every zone from UTC-11 to UTC+11. */
   const noonOf = (day: string) => new Date(`${day}T12:00:00Z`);
 
@@ -265,6 +268,7 @@ d("your week in food (real Postgres)", { timeout: 60_000 }, () => {
 
   it("a keep that fails never fails the meal: it answers once, saved", async () => {
     const { cookies, id } = await makeUser("keepfails");
+    await noneKept(id);
     // Refuse this one person's kept targets, and nobody else's.
     await sql.unsafe(`CREATE OR REPLACE FUNCTION foodweek_test_refuse() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN IF NEW.user_id = '${id}'::uuid THEN RAISE EXCEPTION 'refused by the test'; END IF; RETURN NEW; END $$`);
@@ -290,6 +294,7 @@ d("your week in food (real Postgres)", { timeout: 60_000 }, () => {
       const name = `zonekeep-${zone.split("/")[1]?.toLowerCase() ?? ""}`;
       const { cookies, id } = await makeUser(name);
       await sql`UPDATE users SET timezone = ${zone} WHERE id = ${id}`;
+      await noneKept(id);
       const res = await inject({
         method: "POST", url: "/v1/nutrition/meals", cookies,
         body: { mealName: "Lunch", takenAt: new Date().toISOString(), items: [{ canonical: "rice_white_cooked", grams: 200 }] },
@@ -302,6 +307,7 @@ d("your week in food (real Postgres)", { timeout: 60_000 }, () => {
 
   it("keeps them on the phone's own-id save and on a change to a meal of today", async () => {
     const phone = await makeUser("ownid");
+    await noneKept(phone.id);
     const res = await inject({
       method: "POST", url: "/v1/nutrition/meals", cookies: phone.cookies,
       body: { id: randomUUID(), mealName: "Lunch", takenAt: new Date().toISOString(), items: [{ canonical: "rice_white_cooked", grams: 200 }] },
@@ -310,12 +316,107 @@ d("your week in food (real Postgres)", { timeout: 60_000 }, () => {
     expect((await sql`SELECT 1 FROM food_day_targets WHERE user_id = ${phone.id}`).length).toBe(1);
 
     const changed = await makeUser("patched");
+    await noneKept(changed.id);
     await putMeal(changed.id, new Date(), [item(500, 20)]);
     expect((await sql`SELECT 1 FROM food_day_targets WHERE user_id = ${changed.id}`).length).toBe(0);
     const rows = await sql<{ id: string }[]>`SELECT id FROM meal_logs WHERE user_id = ${changed.id}`;
     const patch = await inject({ method: "PATCH", url: `/v1/nutrition/meals/${rows[0]?.id ?? ""}`, cookies: changed.cookies, body: { mealName: "Renamed" } });
     expect(patch.statusCode, patch.body).toBe(200);
     expect((await sql`SELECT 1 FROM food_day_targets WHERE user_id = ${changed.id}`).length).toBe(1);
+  });
+
+  it("a weigh-in in the afternoon that moves the targets: tomorrow, the day is read against the afternoon's (the food hunt's D4)", async () => {
+    const { cookies, id } = await makeUser("weighin");
+    const targetsNow = async () => {
+      const t = nutritionTargetsResponseSchema.parse(JSON.parse((await inject({ method: "GET", url: "/v1/nutrition/targets", cookies })).body)).targets;
+      if (t === null) throw new Error("the golden person has targets");
+      return t;
+    };
+    const morning = await targetsNow();
+    const logged = await inject({ method: "POST", url: "/v1/nutrition/meals", cookies, body: { mealName: "Breakfast", takenAt: new Date().toISOString(), items: [{ canonical: "rice_white_cooked", grams: 200 }] } });
+    expect(logged.statusCode, logged.body).toBe(201);
+    const weighIn = await inject({ method: "POST", url: "/v1/nutrition/body-measurements", cookies, body: { measuredAt: new Date().toISOString(), weightKg: 95 } });
+    expect(weighIn.statusCode, weighIn.body).toBe(201);
+    const afternoon = await targetsNow();
+    expect(afternoon.kcal).toBeGreaterThan(morning.kcal);
+    // Tomorrow: the day and its meal are a day older, as midnight makes them.
+    await sql`UPDATE food_day_targets SET day = day - 1 WHERE user_id = ${id}`;
+    await sql`UPDATE meal_logs SET taken_at = taken_at - interval '1 day' WHERE user_id = ${id}`;
+    const yesterday = spanDays(todayIn("UTC"), 7).at(-2);
+    expect((await week(cookies)).days.find((x) => x.day === yesterday)).toMatchObject({ targets: { kcal: afternoon.kcal, proteinG: afternoon.proteinG }, targetsOfTheDay: true });
+  });
+
+  it.each<[string, (cookies: Cookies) => Promise<{ statusCode: number; body: string }>]>([
+    ["the weight on the profile", async (cookies) => await inject({ method: "PATCH", url: "/v1/users/me", cookies, body: { weightKg: 52 } })],
+    ["a setup answer", async (cookies) => await inject({ method: "PATCH", url: "/v1/users/me/onboarding", cookies, body: { trainingDays: 6, dayActivity: "on_feet" } })],
+    ["a weigh-in changed", async (cookies) => {
+      const made = await inject({ method: "POST", url: "/v1/nutrition/body-measurements", cookies, body: { measuredAt: new Date().toISOString(), weightKg: 70 } });
+      const kept = JSON.parse(made.body) as { measurement: { id: string } };
+      return await inject({ method: "PATCH", url: `/v1/nutrition/body-measurements/${kept.measurement.id}`, cookies, body: { weightKg: 98 } });
+    }],
+  ])("%s that moves the targets keeps today's again", async (_name, change) => {
+    const { cookies, id } = await makeUser(`moves-${randomUUID().slice(0, 8)}`);
+    const before = await sql<{ kcal: number }[]>`SELECT kcal FROM food_day_targets WHERE user_id = ${id} AND day = ${todayIn("UTC")}::date`;
+    const res = await change(cookies);
+    expect(res.statusCode, res.body).toBe(200);
+    const now = nutritionTargetsResponseSchema.parse(JSON.parse((await inject({ method: "GET", url: "/v1/nutrition/targets", cookies })).body)).targets;
+    expect(now?.kcal).not.toBe(before[0]?.kcal);
+    const kept = await sql<{ kcal: number }[]>`SELECT kcal FROM food_day_targets WHERE user_id = ${id} AND day = ${todayIn("UTC")}::date`;
+    expect(kept.map((r) => r.kcal)).toEqual([now?.kcal]);
+  });
+
+  it.each<[string, (cookies: Cookies) => Promise<{ statusCode: number; body: string }>]>([
+    ["the health questions", async (cookies) => await inject({ method: "PUT", url: "/v1/users/me/health-screening", cookies, body: { hasCondition: false } })],
+    ["the profile's time zone", async (cookies) => await inject({ method: "PATCH", url: "/v1/users/me", cookies, body: { timezone: "Europe/London" } })],
+    ["the fitness profile", async (cookies) => {
+      const read = JSON.parse((await inject({ method: "GET", url: "/v1/users/me/fitness-profile", cookies })).body) as { fitnessProfile: Record<string, unknown> };
+      const profile = Object.fromEntries(Object.entries(read.fitnessProfile).filter(([key]) => key !== "updatedAt"));
+      return await inject({ method: "PUT", url: "/v1/users/me/fitness-profile", cookies, body: { ...profile, sessionDurationMin: 60 } });
+    }],
+    ["a weigh-in removed", async (cookies) => {
+      const made = await inject({ method: "POST", url: "/v1/nutrition/body-measurements", cookies, body: { measuredAt: new Date().toISOString(), weightKg: 98 } });
+      const kept = JSON.parse(made.body) as { measurement: { id: string } };
+      return await inject({ method: "DELETE", url: `/v1/nutrition/body-measurements/${kept.measurement.id}`, cookies });
+    }],
+  ])("%s keeps today's targets", async (_name, change) => {
+    const { cookies, id } = await makeUser(`keeps-${randomUUID().slice(0, 8)}`);
+    await noneKept(id);
+    const res = await change(cookies);
+    expect([200, 204], res.body).toContain(res.statusCode);
+    const now = nutritionTargetsResponseSchema.parse(JSON.parse((await inject({ method: "GET", url: "/v1/nutrition/targets", cookies })).body)).targets;
+    if (now === null) throw new Error("the golden person has targets");
+    const zone = (await sql<{ timezone: string | null }[]>`SELECT timezone FROM users WHERE id = ${id}`)[0]?.timezone ?? "UTC";
+    const kept = await sql<{ kcal: number }[]>`SELECT kcal FROM food_day_targets WHERE user_id = ${id} AND day = ${todayIn(zone)}::date`;
+    expect(kept.map((r) => r.kcal)).toEqual([now.kcal]);
+  });
+
+  it("a meal and a weigh-in at the same moment: the newest weight's targets are the day's, whichever keep ends last", async () => {
+    const { cookies, id } = await makeUser("race");
+    const lockKey = `food_day_targets:${id}`;
+    const holder = postgres(url ?? "", { prepare: false, max: 1 });
+    try {
+      let release = (): void => undefined;
+      const released = new Promise<void>((resolve) => { release = resolve; });
+      // Hold the person's keep lock, as a keep already running would.
+      const held = holder.begin(async (tx) => {
+        await tx`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+        await released;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      // The meal is saved, and its keep waits on the lock.
+      const meal = inject({ method: "POST", url: "/v1/nutrition/meals", cookies, body: { mealName: "Lunch", takenAt: new Date().toISOString(), items: [{ canonical: "rice_white_cooked", grams: 200 }] } });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      // Meanwhile a weigh-in commits.
+      await sql`INSERT INTO body_measurements (user_id, measured_at, weight_kg, metrics, source) VALUES (${id}, now(), 95, '{}', 'manual')`;
+      release();
+      await held;
+      expect((await meal).statusCode).toBe(201);
+      const now = nutritionTargetsResponseSchema.parse(JSON.parse((await inject({ method: "GET", url: "/v1/nutrition/targets", cookies })).body)).targets;
+      const kept = await sql<{ kcal: number }[]>`SELECT kcal FROM food_day_targets WHERE user_id = ${id} AND day = ${todayIn("UTC")}::date`;
+      expect(kept.map((r) => r.kcal)).toEqual([now?.kcal]);
+    } finally {
+      await holder.end();
+    }
   });
 
   it("changing one's own numbers keeps them as today's", async () => {

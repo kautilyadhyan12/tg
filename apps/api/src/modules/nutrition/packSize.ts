@@ -4,8 +4,11 @@
 // a net weight means the size is not understood, and no whole pack is offered.
 import { MAX_ITEM_GRAMS } from "@app/shared";
 
+/** Every way a label writes grams that the lists hold: "gm" and "gms" are how most Indian packs print it
+ *  (the food hunt's E2). One list, read here and by a serving's label (`servingOf`), so the two never differ. */
+export const GRAM_WORDS = ["g", "gr", "grs", "gm", "gms", "gram", "grams", "gramm", "gramme", "grammes", "г", "гр"] as const;
 const WEIGHT_UNITS: Readonly<Record<string, number>> = {
-  g: 1, gr: 1, grs: 1, gram: 1, grams: 1, gramm: 1, gramme: 1, grammes: 1, "г": 1, "гр": 1,
+  ...Object.fromEntries(GRAM_WORDS.map((word) => [word, 1])),
   kg: 1000, kgs: 1000, kilo: 1000, kilos: 1000, "кг": 1000,
 };
 const VOLUME_UNITS: Readonly<Record<string, number>> = {

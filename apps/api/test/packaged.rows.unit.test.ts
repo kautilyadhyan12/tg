@@ -95,10 +95,16 @@ describe("what the real file holds", () => {
   });
 
   it("calories far from what the protein, carbs and fat come to read as not adding up", () => {
-    // Smoked trout "707 kcal": its kilojoules typed as calories, and its macros come to 168.
-    expect(row("0002000012151").numbersFit).toBe(false);
-    expect(packagedFoodOf(row("0002000012151"), null)?.check).toBe("doesnt_add_up");
+    // A mirin printed at 200 kcal whose carbs come to 160 (its alcohol is not on the label).
+    expect(row("0008017310112").numbersFit).toBe(false);
+    expect(packagedFoodOf(row("0008017310112"), null)?.check).toBe("doesnt_add_up");
     expect(row("3017620422003").numbersFit).toBe(true);
+  });
+
+  it("kilojoules typed as calories are read as kilojoules (the food hunt's E5)", () => {
+    // Smoked trout: "707 kcal" beside "704.6 kJ", the same figure twice; its macros come to 168.
+    expect(row("0002000012151")).toMatchObject({ kcal: 168.4, numbersFit: true });
+    expect(packagedFoodOf(row("0002000012151"), null)?.check).toBe("fine");
   });
 });
 
@@ -280,9 +286,10 @@ describe("the daily file, real lines", () => {
     expect(byCode.get("8904335607090")?.kcal).toBeCloseTo(420.4, 1);
   });
 
-  it("never reads their estimates as a label: a product with only estimates is taken off the list", async () => {
+  it("never reads their estimates as a label: a product with only estimates loses its numbers, not its row", async () => {
     const read = await fromFixture();
-    expect(read.removeCodes).toContain("0194346516261");
+    expect(read.demote.map((d) => d.code)).toContain("0194346516261");
+    expect(read.removeCodes).not.toContain("0194346516261");
     expect(read.rows.map((r) => r.code)).not.toContain("0194346516261");
     // A figure marked estimate never reaches a row, while the label's beside it do.
     const raw = readFileSync(join(FIXTURES, "off-daily.jsonl"), "utf8").trim().split(String.fromCharCode(10));
@@ -292,14 +299,15 @@ describe("the daily file, real lines", () => {
     expect(more?.ironMg).toBeNull();
   });
 
-  it("a product with no numbers now is taken off, a store's own code is ignored", async () => {
+  it("a product with no numbers now is marked to check the pack, never taken off; a store's own code is ignored", async () => {
     const read = await fromFixture();
-    expect(read.removeCodes).toContain("9556663189008");
-    expect(read.removeCodes).not.toContain("23579477");
+    expect(read.demote).toContainEqual({ code: "9556663189008", name: "15000871 Double Swallow salt fine green", searchText: "15000871 double swallow salt fine green", allergens: [], traces: [], listedAsTyped: [] });
+    expect(read.removeCodes).not.toContain("9556663189008");
+    expect([...read.removeCodes, ...read.demote.map((d) => d.code)]).not.toContain("23579477");
   });
 
   it("refuses a whole file that cannot be what they mean to send, and judges a small one as it is", () => {
-    const file = (products: number, rows: number, bad = 0, removes = 0) => ({ products, bad, rows: Array.from({ length: rows }, () => withLists({})), removeCodes: Array.from({ length: removes }, () => "1") });
+    const file = (products: number, rows: number, bad = 0, removes = 0, demotes = 0) => ({ products, bad, rows: Array.from({ length: rows }, () => withLists({})), removeCodes: Array.from({ length: removes }, () => "1"), demote: Array.from({ length: demotes }, () => ({ code: "2", name: "x", searchText: "x", allergens: [], traces: [], listedAsTyped: [] })) });
     expect(() => { judgeDailyFile(file(6010, 4500)); }).not.toThrow();
     expect(() => { judgeDailyFile(file(6010, 100)); }).toThrow(PackagedFileRefused);
     expect(() => { judgeDailyFile(file(6010, 4500, 100)); }).toThrow(PackagedFileRefused);
@@ -307,6 +315,10 @@ describe("the daily file, real lines", () => {
     // A real day removes at most 1,311. A file can never empty the list, whatever else it holds.
     expect(() => { judgeDailyFile(file(134_000, 34_000, 0, 100_000)); }).toThrow(PackagedFileRefused);
     expect(() => { judgeDailyFile(file(6010, 4500, 0, 1311)); }).not.toThrow();
+    // A demotion changes a row as a removal does: the two together are held to the one limit.
+    expect(() => { judgeDailyFile(file(134_000, 100_000, 0, 10_001, 10_000)); }).toThrow(PackagedFileRefused);
+    expect(() => { judgeDailyFile(file(134_000, 100_000, 0, 10_000, 10_000)); }).not.toThrow();
+    expect(() => { judgeDailyFile(file(134_000, 100_000, 0, 0, 20_001)); }).toThrow(PackagedFileRefused);
   });
 });
 

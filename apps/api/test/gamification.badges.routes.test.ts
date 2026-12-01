@@ -193,7 +193,8 @@ d("every badge (real Postgres)", () => {
       const today = dayInTz(new Date(), "UTC");
       // Six days up to yesterday, each saved afterwards: no target was kept on any of them.
       for (let back = 6; back >= 1; back--) await putMeal(eater.id, new Date(`${plus(today, -back)}T12:00:00Z`), target + 5);
-      expect(await sql`SELECT 1 FROM food_day_targets WHERE user_id = ${eater.id}`).toHaveLength(0);
+      // Setup's answers keep today's targets (the food hunt's D4); none of the six days has any.
+      expect(await sql`SELECT 1 FROM food_day_targets WHERE user_id = ${eater.id} AND day < ${today}::date`).toHaveLength(0);
       const week = foodWeekResponseSchema.parse(JSON.parse((await inject({ method: "GET", url: "/v1/nutrition/food-week?days=7", cookies: eater.cookies })).body));
       const onInWeek = week.days.filter((d) => !d.today && d.bands?.proteinG !== undefined && d.bands.proteinG !== "under").length;
       expect(onInWeek).toBe(6);

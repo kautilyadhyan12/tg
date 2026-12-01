@@ -777,7 +777,7 @@ const FOOD_NAMES: ReadonlyMap<string, string> = new Map(Object.entries({
   coca_cola: "coke_cola", vodka: "spirits_vodka_gin_rum_whiskey", gin: "spirits_vodka_gin_rum_whiskey",
   rum: "spirits_vodka_gin_rum_whiskey", whiskey: "spirits_vodka_gin_rum_whiskey",
   whisky: "spirits_vodka_gin_rum_whiskey", hotdog: "hot_dog", cheese_burger: "cheeseburger",
-  grilled_cheese: "grilled_cheese_sandwich", pb_j: "peanut_butter_and_jelly_sandwich",
+  grilled_cheese: "grilled_cheese_sandwich", pb_j: "peanut_butter_and_jelly_sandwich", pbj: "peanut_butter_and_jelly_sandwich",
   macaroni_and_cheese: "mac_and_cheese", chicken_soup: "chicken_noodle_soup", doner: "gyro",
   doner_kebab: "gyro", california_roll: "sushi_roll", egg_fried_rice: "fried_rice",
   battered_fish: "fried_fish_coated",
@@ -895,8 +895,8 @@ function denoise(slugged: string): string | null {
 
 /** One spelling for a word and its plural, used on both sides of every
  *  comparison: eggs and egg, berries and berry, cookies and cookie, tomatoes and
- *  tomato, sandwiches and sandwich. */
-function stem(word: string): string {
+ *  tomato, sandwiches and sandwich. The USDA search's order reads it too. */
+export function stem(word: string): string {
   if (word.length > 4 && word.endsWith("ies")) return `${word.slice(0, -3)}y`;
   if (word.length > 4 && word.endsWith("ie")) return `${word.slice(0, -2)}y`;
   if (word.length > 4 && /(?:ches|shes|sses|xes|oes)$/.test(word)) return word.slice(0, -2);
@@ -1059,39 +1059,71 @@ function aliasTargetFor(slugged: string): string | undefined {
   return aliasFor(slugged) ?? (stripped === null ? undefined : aliasFor(stripped));
 }
 
-const isWordChar = (ch: string): boolean => /[a-z0-9]/.test(ch);
-
-const endsWord = (name: string, at: number): boolean =>
-  !isWordChar(name.charAt(at)) || (name.charAt(at) === "s" && !isWordChar(name.charAt(at + 1)));
-
-function holdsAtWordStart(name: string, q: string): boolean {
-  for (let at = name.indexOf(q); at !== -1; at = name.indexOf(q, at + 1)) {
-    if (at === 0 || !isWordChar(name.charAt(at - 1))) return true;
-  }
-  return false;
+/** A word as typed, and as the list compares it (its plural as its food). */
+interface Word {
+  raw: string;
+  stem: string;
 }
+const wordsOf = (text: string): Word[] => toTokens(slug(text)).map((raw) => ({ raw, stem: stem(raw) }));
 
-/** How well a food's name answers what was typed in the search box. */
-function searchScore(food: CuratedFood, q: string, aliasTarget: string | undefined): number {
-  const name = food.name.toLowerCase();
-  if (name === q) return 100;
+/** Each food's name in words, read once. */
+const NAME_WORDS: ReadonlyMap<string, readonly Word[]> = new Map(CURATED_FOODS.map((food) => [food.canonical, wordsOf(food.name)]));
+
+const isWhole = (typed: Word, word: Word): boolean => typed.stem === word.stem;
+/** The last word typed may be half typed: the start of a word of the name. */
+const isBegun = (typed: Word, word: Word): boolean => isWhole(typed, word) || word.raw.startsWith(typed.raw);
+
+/** How well a food's name answers what was typed in the search box, by whole words (the food hunt's D1):
+ *  letters inside another word never count, so "tea" is never a steak and "ice" never a rice, and a
+ *  plural is its food. The last word typed may be the start of a word, as the box answers while a word
+ *  is still being typed.
+ *  - 100 the name is what was typed; 90 the nickname's food;
+ *  - 85 the name's first words are the typed words, each whole ("egg" and "eggs" for "Egg (whole, large)");
+ *  - 80 the same, the last only begun ("oat" for "Oatmeal (cooked)");
+ *  - 60 every typed word is a word of the name, anywhere ("rice" for "Fried rice");
+ *  - 0 anything else. */
+function searchScore(food: CuratedFood, q: string, typed: readonly Word[], aliasTarget: string | undefined): number {
+  if (food.name.toLowerCase() === q) return 100;
   if (food.canonical === aliasTarget) return 90;
-  // A whole word, or its plural, first: typing "ham" lists Ham before Hamburger,
-  // and "pea" lists Peas before Peach.
-  if (name.startsWith(q)) return endsWord(name, q.length) ? 85 : 80;
-  if (holdsAtWordStart(name, q)) return 60;
-  if (name.includes(q)) return 50;
-  return q.split(/\s+/).every((word) => name.includes(word)) ? 30 : 0;
+  const name = NAME_WORDS.get(food.canonical) ?? [];
+  const last = typed.length - 1;
+  const lastTyped = typed[last];
+  if (lastTyped === undefined || name.length < typed.length) return 0;
+  const leads = typed.every((word, at) => {
+    const own = name[at];
+    return own !== undefined && (at === last ? isBegun(word, own) : isWhole(word, own));
+  });
+  if (leads) {
+    const own = name[last];
+    return own !== undefined && isWhole(lastTyped, own) ? 85 : 80;
+  }
+  const anywhere = typed.every((word, at) => name.some((own) => (at === last ? isBegun(word, own) : isWhole(word, own))));
+  return anywhere ? 60 : 0;
 }
+
+/** The end of a word of the name, as "berries" ends "Strawberries" and "nut" "Peanuts": three letters or
+ *  more typed, three or more before them. Asked only where no food of ours holds the words whole, so a
+ *  compound food is still found and "apples" never lists Pineapple beside Apple. */
+const MOST_ENDING_SCORE = 20;
+const endsAWord = (typed: Word, word: Word): boolean => typed.stem.length >= 3 && word.stem.length - typed.stem.length >= 3 && word.stem.endsWith(typed.stem);
+const endingScore = (food: CuratedFood, typed: readonly Word[]): number => {
+  const name = NAME_WORDS.get(food.canonical) ?? [];
+  return typed.length > 0 && typed.every((word) => name.some((own) => isWhole(word, own) || endsAWord(word, own))) ? MOST_ENDING_SCORE : 0;
+};
 
 /** Foods for the search box, best match first; the box shows several and the
- *  person picks, so part of a word still counts here. */
+ *  person picks, so a word still being typed counts here. */
 export function searchCurated(query: string, limit: number): CuratedFood[] {
+  const asTyped = query.toLowerCase().replaceAll(/\s+/g, " ").trim();
   // "rice & beans" is typed for "rice and beans".
-  const q = query.toLowerCase().replaceAll("&", " and ").replaceAll(/\s+/g, " ").trim();
+  const q = asTyped.replaceAll("&", " and ").replaceAll(/\s+/g, " ").trim();
   if (q === "") return [];
-  const aliasTarget = aliasTargetFor(slug(q));
-  return CURATED_FOODS.map((food) => ({ food, score: searchScore(food, q, aliasTarget) }))
+  const typed = wordsOf(q);
+  // A nickname is looked up as it was typed, "pb&j" as "pb_j", and then with the "&" as "and" (D2).
+  const aliasTarget = aliasTargetFor(slug(asTyped)) ?? aliasTargetFor(slug(q));
+  const scored = CURATED_FOODS.map((food) => ({ food, score: searchScore(food, q, typed, aliasTarget) }));
+  const found = scored.some((v) => v.score > 0) ? scored : CURATED_FOODS.map((food) => ({ food, score: endingScore(food, typed) }));
+  return found
     .filter((v) => v.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)

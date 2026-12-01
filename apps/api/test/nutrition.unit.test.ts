@@ -151,7 +151,7 @@ describe("P2.6a nutrition pure pipeline", () => {
       // No weight, or more than a meal item may weigh, is no label: 100 g by the gram.
       ["1 bottle", 100, "g"], ["", 100, "g"], [undefined, 100, "g"], ["99999 g", 100, "g"], ["0 g", 100, "g"],
     ];
-    for (const [label, grams, unit] of labels) expect(servingOf(label), String(label)).toEqual({ grams, unit });
+    for (const [label, grams, unit] of labels) expect(servingOf(label), String(label)).toMatchObject({ grams, unit });
   });
 
   // ── Vision model swap card (2026-07-16): the browser smoke proved BOTH real

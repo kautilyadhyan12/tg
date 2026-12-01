@@ -367,8 +367,10 @@ try {
   log.fatal({ err }, "failed to register the elevation gain schedule");
   process.exit(1);
 }
-// Its own Redis seam, beside BullMQ's connection: a person's new squares are counted with the api's.
-const heights = heightMapFor(config, log, createIoRedis(redisUrl));
+// Its own Redis seam, beside BullMQ's connection: a person's new squares are counted with the api's, and
+// the nights a packaged-food file was refused are counted here.
+const seamRedis = createIoRedis(redisUrl);
+const heights = heightMapFor(config, log, seamRedis);
 
 // THE GYM'S DAY GETS WRITTEN DOWN (Part 3 §3.2; Kd rulings :26469 and :29961).
 // **THE ONLY SCHEDULE ON THIS QUEUE THAT IS NOT NIGHTLY, AND THE REASON IS THE
@@ -1151,6 +1153,10 @@ const worker = new Worker(
         now: () => new Date(),
         userAgent: contact === undefined ? "AIHomeGym/1.0" : `AIHomeGym/1.0 (${contact})`,
         log,
+        redis: seamRedis,
+        reportError: (err) => {
+          Sentry.captureException(scrubbedForSentry(err), { tags: { job: job.name, queue: ROLLUPS_QUEUE } });
+        },
       });
       log.info({ ...report, durationMs: Date.now() - startedAt, event: "job.finished", job: job.name }, "job finished");
       return;

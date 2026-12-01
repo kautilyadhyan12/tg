@@ -786,7 +786,7 @@ export const totals = (items: readonly MealItem[]) => ({
 /** Daily calorie + macro targets for the signed-in user (R3.1: derived
  *  server-side from stored profile data, never from anything the client sends).
  *  Returns targets OR the list of details still missing — never a default. */
-export async function getTargets(deps: Pick<NutritionDeps, "sql">, userId: string): Promise<NutritionTargetsResponse> {
+export async function getTargets(deps: { sql: repo.SqlOrTx }, userId: string): Promise<NutritionTargetsResponse> {
   // The rings' numbers ARE the plan's (ROADMAP 4a-iii), unless the person has
   // picked their own (7a-iv-e). No time zone is sent: it only dates the finish,
   // which the rings do not show, so the stored zone serves. targetsFromPlan
@@ -910,7 +910,7 @@ export async function putTargets(
   }
   const pick = await repo.putRingTargets(deps.sql, userId, body.source, own);
   const answer = targetsFromPlan(planResult, pick, noCutReasons);
-  await keepTargetsOn(deps, userId, () => Promise.resolve(answer), null);
+  await keepTargetsOn(deps, userId, null);
   return answer;
 }
 
@@ -922,29 +922,42 @@ const dayTargetsOf = (t: NutritionTargetsResponse["targets"]): FoodDayTargets | 
  *  another day keeps nothing, as that day's targets are not known now.
  *
  *  It runs after the meal or the numbers are saved, so it never fails them: a keep
- *  that fails is logged, and that day is read against today's targets later. */
+ *  that fails is logged, and that day is read against today's targets later.
+ *
+ *  The targets are read and kept under one lock for the person, so two keeps at once
+ *  (a meal and a weigh-in sent together) never leave the older reading kept: each save
+ *  commits before its keep takes the lock, so the last keep to take it reads the newest. */
 async function keepTargetsOn(
   deps: Pick<NutritionDeps, "sql" | "log">,
   userId: string,
-  answer: () => Promise<NutritionTargetsResponse>,
   takenAt: Date | null,
   now: Date = new Date(),
 ): Promise<void> {
   try {
-    const targets = dayTargetsOf((await answer()).targets);
-    if (targets === null) return;
-    const timeZone = safeTimeZone((await getUserSyncContext(deps.sql, userId)).timezone);
-    const today = dayInTz(now, timeZone);
-    if (takenAt !== null && dayInTz(takenAt, timeZone) !== today) return;
-    await repo.keepDayTargets(deps.sql, userId, today, targets);
+    await deps.sql.begin(async (tx) => {
+      await tx`SELECT pg_advisory_xact_lock(hashtextextended(${`food_day_targets:${userId}`}, 0))`;
+      const timeZone = safeTimeZone((await getUserSyncContext(tx, userId)).timezone);
+      const today = dayInTz(now, timeZone);
+      if (takenAt !== null && dayInTz(takenAt, timeZone) !== today) return;
+      const targets = dayTargetsOf((await getTargets({ sql: tx }, userId)).targets);
+      if (targets === null) return;
+      await repo.keepDayTargets(tx, userId, today, targets);
+    });
   } catch (err) {
     deps.log.error({ event: "nutrition.day_targets_not_kept", userId, err }, "a day's targets could not be kept");
   }
 }
 
+/** Keep today's targets again after a save that can change them: a weigh-in, a setup or plan answer,
+ *  the health questions (the food hunt's D4). Without it a day keeps the morning's targets, kept with its
+ *  first meal, and Week judges it by them after midnight. Never fails the save it follows. */
+export async function keepTodaysTargetsAfterChange(deps: Pick<NutritionDeps, "sql" | "log">, userId: string): Promise<void> {
+  await keepTargetsOn(deps, userId, null);
+}
+
 /** Keep today's targets once a meal of today is saved or changed. */
 async function keepTodaysTargets(deps: Pick<NutritionDeps, "sql" | "log">, userId: string, takenAt: Date): Promise<void> {
-  await keepTargetsOn(deps, userId, () => getTargets(deps, userId), takenAt);
+  await keepTargetsOn(deps, userId, takenAt);
 }
 
 /** Your week in food (ROADMAP 34f-i): the last 7 or 30 days of the person's own

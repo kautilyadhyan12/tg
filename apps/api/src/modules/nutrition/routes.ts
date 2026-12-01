@@ -661,7 +661,10 @@ export function registerNutritionRoutes(
     // service — the answer sign-in gives every request after a deletion.
     const measurement = await service.createMeasurement(readDeps, authedUserId(req), v);
     // The phone's id is somebody else's, or the entry was removed: nothing is kept.
-    return measurement === null ? notFound(req, reply) : reply.status(201).send({ measurement });
+    if (measurement === null) return notFound(req, reply);
+    // A weight can move the day's targets: Week reads today against what they became.
+    if (measurement.weightKg !== null) await service.keepTodaysTargetsAfterChange(nutritionDeps, authedUserId(req));
+    return reply.status(201).send({ measurement });
   });
 
   app.patch<{ Params: { id: string } }>(
@@ -672,7 +675,9 @@ export function registerNutritionRoutes(
       const v = parse(patchBodyMeasurementSchema, req.body, req, reply);
       if (v === null) return;
       const row = await service.updateMeasurement(readDeps, authedUserId(req), req.params.id, v);
-      return row === null ? notFound(req, reply) : reply.send({ measurement: row });
+      if (row === null) return notFound(req, reply);
+      if (v.weightKg !== undefined) await service.keepTodaysTargetsAfterChange(nutritionDeps, authedUserId(req));
+      return reply.send({ measurement: row });
     },
   );
 
@@ -682,7 +687,10 @@ export function registerNutritionRoutes(
     async (req, reply) => {
       if (!UUID.test(req.params.id)) return notFound(req, reply);
       const deleted = await service.deleteMeasurement(readDeps, authedUserId(req), req.params.id);
-      return deleted ? reply.status(204).send() : notFound(req, reply);
+      if (!deleted) return notFound(req, reply);
+      // The newest weight may have been the one removed.
+      await service.keepTodaysTargetsAfterChange(nutritionDeps, authedUserId(req));
+      return reply.status(204).send();
     },
   );
 }

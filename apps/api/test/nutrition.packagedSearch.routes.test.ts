@@ -139,6 +139,20 @@ d("the food search reads our own copy", () => {
     expect((await search("zqxfive")).map((f) => f.canonical)).toEqual([`off_${most}`, `off_${fewer}`]);
   });
 
+  it("of one product listed twice, the copy that lists its allergens is shown, in the first one's place (the food hunt's E8)", async () => {
+    const bare = await addOff({ name: "Digestive zqxeight", kcal: 480, carbs: 62, fat: 21, protein: 7, scans: 900 });
+    const listed = await addOff({ name: "Digestive zqxeight", kcal: 480, carbs: 62, fat: 21, protein: 7, scans: 40, allergens: ["gluten", "milk"] });
+    const other = await addOff({ name: "Digestive zqxeight thins", kcal: 470, carbs: 62, fat: 20, protein: 7, scans: 300 });
+    const found = await search("zqxeight");
+    expect(found.map((f) => f.canonical)).toEqual([`off_${listed}`, `off_${other}`]);
+    expect(found[0]?.packaged?.allergens).toEqual(["gluten", "milk"]);
+    expect(found.map((f) => f.canonical)).not.toContain(`off_${bare}`);
+    // Two that both list theirs: the first by rank stays, as before.
+    const first = await addOff({ name: "Wafer zqxnine", kcal: 520, carbs: 60, fat: 28, protein: 6, scans: 900, allergens: ["gluten"] });
+    await addOff({ name: "Wafer zqxnine", kcal: 520, carbs: 60, fat: 28, protein: 6, scans: 40, allergens: ["milk"] });
+    expect((await search("zqxnine")).map((f) => f.canonical)).toEqual([`off_${first}`]);
+  });
+
   it("a full page of scanned products is the answer: the rest of the list is not read for that word", async () => {
     const page: string[] = [];
     for (let n = 0; n < 12; n++) page.push(await addOff({ name: `Zqxfull product ${String(n)}`, kcal: 100 + n, carbs: 20, fat: 1, protein: 1, scans: 100 - n }));

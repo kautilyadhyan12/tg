@@ -72,7 +72,7 @@ import type {
 /** Narrow service-interface export (R7.1) for workouts/gamification: the
  *  users-owned columns the sync path needs (P2.3). */
 export async function getUserSyncContext(
-  sql: Sql,
+  sql: repo.SqlOrTx,
   userId: string,
 ): Promise<repo.UserSyncContext> {
   return await repo.getSyncContext(sql, userId);
