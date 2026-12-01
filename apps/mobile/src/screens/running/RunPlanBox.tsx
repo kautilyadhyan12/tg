@@ -5,7 +5,7 @@
 // a member of between them (37w): the run plan it gave them, as written.
 import { useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
-import { CHECK_FIRST_OPTIONS, healthScreeningResponseSchema, type CheckFirst, type KeptRunGuide, type MemberGymRunDay, type PlanDay, type RunPlan, type RunPlanResponse, type Units } from "@app/shared";
+import { CHECK_FIRST_OPTIONS, RUN_PLAN_SHOWS_GYMS, healthScreeningResponseSchema, type CheckFirst, type KeptRunGuide, type MemberGymRunDay, type PlanDay, type RunPlan, type RunPlanResponse, type Units } from "@app/shared";
 import { Button } from "../../look/Button";
 import { Options } from "../../look/Choice";
 import { colours, shadows, sizes } from "../../look/colours";
@@ -20,9 +20,9 @@ import { gymRunTitle, isGymRun } from "./gymRunWords";
 import { guideOf, gymGuideOf } from "./runGuide";
 import { OwnRunWeek } from "./OwnRunWeek";
 import { RunChoiceRow, isSafeMode, runShownOf, shownDays, shownGym, useRunChoice, type RunShown } from "./RunChoice";
-import { GOAL_WORDS, dayName, ownLine, overCapLine, planDistance, sessionDetail, sessionTitle, weekdayLetter } from "./runPlanWords";
+import { GOAL_WORDS, dayName, ownLine, overCapLine, planDistance, sessionDetail, sessionTitle, weekLeftLine, weekdayLetter } from "./runPlanWords";
 
-export const RUN_PLAN_PATH = "/v1/geo/run-plan";
+export const RUN_PLAN_PATH = `/v1/geo/run-plan${RUN_PLAN_SHOWS_GYMS}`;
 
 export type PlanRead = { kind: "loading" } | { kind: "failed"; again: () => void } | { kind: "ok"; data: RunPlanResponse };
 
@@ -77,9 +77,9 @@ export const phoneToday = (now: Date = new Date()): string =>
   `${String(now.getFullYear())}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
 /** A day's footprint: planned, done. */
-export interface Print { day: string; weekday: number; planned: boolean; done: boolean }
-export const printsOf = (days: readonly PlanDay[]): Print[] => days.map((d) => ({ day: d.day, weekday: d.weekday, planned: d.session !== null, done: d.done }));
-export const gymPrintsOf = (days: readonly MemberGymRunDay[]): Print[] => days.map((d) => ({ day: d.day, weekday: d.weekday, planned: isGymRun(d.run), done: d.done }));
+export interface Print { day: string; weekday: number; planned: boolean; done: boolean; /** A gym's day its coach has not planned yet, said as such (24c). */ unplanned: boolean }
+export const printsOf = (days: readonly PlanDay[]): Print[] => days.map((d) => ({ day: d.day, weekday: d.weekday, planned: d.session !== null, done: d.done, unplanned: false }));
+export const gymPrintsOf = (days: readonly MemberGymRunDay[]): Print[] => days.map((d) => ({ day: d.day, weekday: d.weekday, planned: isGymRun(d.run), done: d.done, unplanned: d.run === null }));
 
 /** This week: a footprint a day, lit when its run is done, outlined where one is planned, the day's
  *  letter gold today. */
@@ -89,7 +89,7 @@ export function FootprintWeek({ days, today }: { days: readonly Print[]; today: 
       {days.map((d) => {
         const isToday = d.day === today;
         const planned = d.planned;
-        const said = `${weekdayLetter(d.weekday)}: ${d.done ? "run done" : planned ? "run planned" : "rest"}${isToday ? ", today" : ""}`;
+        const said = `${weekdayLetter(d.weekday)}: ${d.done ? "run done" : planned ? "run planned" : d.unplanned ? "not planned yet" : "rest"}${isToday ? ", today" : ""}`;
         return (
           <View key={d.day} style={styles.day} accessible accessibilityLabel={said}>
             <Txt kind="tiny" colour={isToday ? "gold" : "textFaint"} style={styles.letter}>
@@ -118,7 +118,7 @@ function NextRunPart({ days, today, paces, units, guide, onStartToday }: {
   return (
     <View style={styles.next}>
       {next === null || next.day.session === null ? (
-        <Txt kind="small">{days.some((d) => d.done) ? "All runs done this week." : "No more runs this week."}</Txt>
+        <Txt kind="small">{weekLeftLine(days.filter((d) => d.session !== null).map((d) => d.done))}</Txt>
       ) : (
         <>
           <Txt kind="eyebrow">{next.today ? "Today’s run" : `Next run · ${dayName(next.day.weekday)}`}</Txt>

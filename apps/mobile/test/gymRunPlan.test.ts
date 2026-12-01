@@ -4,7 +4,8 @@
 import { describe, expect, it } from "vitest";
 import { c25kParts, type GymRunDay, type GymRunToDo, type KeptRunGuide } from "@app/shared";
 import { beginLine, guideAdvance, guideOf, guideSchedule, gymGuideOf, leftWords, nextWords, stepName } from "../src/screens/running/runGuide";
-import { gymMinutes, gymPlanSub, gymRunParts, gymRunTitle, gymWeekLine, mondayWords, startsLine } from "../src/screens/running/gymRunWords";
+import { finishedLine, gymMinutes, gymPlanSub, gymRunParts, gymRunTitle, gymWeekLine, mondayWords, startsLine } from "../src/screens/running/gymRunWords";
+import { weekLeftLine } from "../src/screens/running/runPlanWords";
 
 const easyS = (s: number, effort: "easy" | "steady" | "hard" = "easy"): GymRunToDo => ({ kind: "easy", go: { s }, effort, note: "" });
 const easyM = (m: number): GymRunToDo => ({ kind: "easy", go: { m }, effort: "easy", note: "" });
@@ -57,6 +58,17 @@ describe("a gym's run in words, as the console writes it", () => {
     expect(gymPlanSub({ writtenBy: null, week: null, weeks: 1 })).toBe("1 week");
   });
 
+  it("all runs done this week only when every run of the week is done; a missed one is never called done", () => {
+    expect(weekLeftLine([true, true, true])).toBe("All runs done this week.");
+    expect(weekLeftLine([true, false, false])).toBe("No more runs this week.");
+    expect(weekLeftLine([false, false])).toBe("No more runs this week.");
+    expect(weekLeftLine([])).toBe("No more runs this week.");
+  });
+
+  it("after the last week, the plan's end is said, never that its runs were done", () => {
+    expect(finishedLine("10K builder")).toBe("You’ve reached the end of 10K builder.");
+  });
+
   it("when week 1 starts, as a date is said", () => {
     expect(mondayWords("2026-12-07")).toBe("Monday 7 December");
     expect(startsLine("2027-01-04")).toBe("Starts Monday 4 January");
@@ -92,11 +104,11 @@ describe("today's run said step by step", () => {
     ]);
     expect(beginLine(g, 0, "metric")).toBe("Warm up with easy running for 10 minutes.");
     expect(guideSchedule(g, 0, "metric").map((l) => [l.inMs / 1000, l.text])).toEqual([
-      [600, "Repeat 1 of 3. Run 2 minutes at interval pace."],
+      [600, "Repeat 1 of 3. Run 2 minutes at a hard effort."],
       [720, "Jog easy for 1 and a half minutes to recover."],
-      [810, "Repeat 2 of 3. Run 2 minutes at interval pace."],
+      [810, "Repeat 2 of 3. Run 2 minutes at a hard effort."],
       [930, "Jog easy for 1 and a half minutes to recover."],
-      [1020, "Repeat 3 of 3. Run 2 minutes at interval pace."],
+      [1020, "Repeat 3 of 3. Run 2 minutes at a hard effort."],
       [1140, "Now cool down with easy running for 10 minutes."],
       [1740, DONE],
     ]);
@@ -110,16 +122,16 @@ describe("today's run said step by step", () => {
   it("no warm-up, no rest between and no cool-down where the coach set none", () => {
     const g = gymGuideOf(fastS(2, 60, 0, 0, 0), "Interval run · 2 × 1 min");
     expect(g.steps.map((s) => s.kind)).toEqual(["fast", "fast"]);
-    expect(beginLine(g, 0, "metric")).toBe("Repeat 1 of 2. Run 1 minute at interval pace.");
+    expect(beginLine(g, 0, "metric")).toBe("Repeat 1 of 2. Run 1 minute at a hard effort.");
     expect(guideSchedule(g, 0, "metric").map((l) => [l.inMs / 1000, l.text])).toEqual([
-      [60, "Repeat 2 of 2. Run 1 minute at interval pace."],
+      [60, "Repeat 2 of 2. Run 1 minute at a hard effort."],
       [120, DONE],
     ]);
   });
 
   it("repeats by distance after a warm-up by time: the clock ends the warm-up, the distance each repeat", () => {
     const g = gymGuideOf({ kind: "fast", warmS: 600, reps: { count: 2, each: { m: 400 }, restS: 90 }, coolS: 300, effort: "hard", note: "" }, "Interval run · 2 × 400 m");
-    expect(guideSchedule(g, 0, "metric").map((l) => [l.inMs / 1000, l.text])).toEqual([[600, "Repeat 1 of 2. Run 400 metres at interval pace."]]);
+    expect(guideSchedule(g, 0, "metric").map((l) => [l.inMs / 1000, l.text])).toEqual([[600, "Repeat 1 of 2. Run 400 metres at a hard effort."]]);
     // Ten minutes in, 1.6 km run: the first repeat counts from there; 400 m later, the jog.
     const onRep = guideAdvance(g, 600_000, () => 1600, () => 600_000, () => 1600).guide;
     expect(onRep.at).toEqual({ index: 1, fromMs: 600_000, fromM: 1600 });
@@ -127,6 +139,15 @@ describe("today's run said step by step", () => {
     expect(nameAt(onJog)).toBe("Recovery jog");
     expect(onJog.at.fromMs).toBe(690_000);
     expect(beginLine(g, g.steps.length - 1, "metric")).toBe("Now cool down with easy running for 5 minutes.");
+  });
+
+  it("a repeat is said at the coach's effort, as the screen shows it; the app's own plans keep their paces", () => {
+    const steadyIntervals: GymRunToDo = { kind: "fast", warmS: 0, reps: { count: 2, each: { s: 60 }, restS: 0 }, coolS: 0, effort: "steady", note: "" };
+    expect(beginLine(gymGuideOf(steadyIntervals, "x"), 0, "metric")).toBe("Repeat 1 of 2. Run 1 minute at a steady effort.");
+    const easyTempo: GymRunToDo = { kind: "steady", warmS: 0, reps: { count: 1, each: { m: 3000 }, restS: 0 }, coolS: 0, effort: "easy", note: "" };
+    expect(beginLine(gymGuideOf(easyTempo, "x"), 0, "metric")).toBe("Run 3 kilometres at an easy pace.");
+    const own = guideOf({ kind: "fast", m: 6000, reps: { count: 2, m: 800, restS: 180 } }, "Interval run");
+    expect(beginLine(own, 1, "metric")).toBe("Repeat 1 of 2. Run 800 metres at interval pace.");
   });
 
   it("a walk and run is Couch to 5K's own guide", () => {

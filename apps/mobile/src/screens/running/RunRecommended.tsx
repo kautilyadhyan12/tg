@@ -25,7 +25,7 @@ import { GymNextRun, GymNoPlan, GymPlanFinished, GymPlanStarts, GymRunFrom, GymR
 import { RunChoiceRow, isSafeMode, runShownOf, shownGym, useRunChoice, useRunPlan } from "./RunChoice";
 import { ClearedSheet, dayName, heldLine, nextRun, todayGuide, weekLine } from "./RunPlanBox";
 import { RunPlanPage } from "./RunPlanPage";
-import { ownCount, overCapLine, sessionDetail, sessionTitle } from "./runPlanWords";
+import { ownCount, overCapLine, sessionDetail, sessionTitle, weekLeftLine } from "./runPlanWords";
 
 export const SAFE_MODE_WORDS = "No training plan until a professional has cleared you to exercise. You can still record a run.";
 
@@ -244,7 +244,7 @@ export function RunRecommended({ units, onOpenRunning }: { units: Units; onOpenR
 /** The day's run, or the next one this week. */
 function NextRun({ days, today, paces, units }: { days: readonly PlanDay[]; today: string; paces: Parameters<typeof sessionDetail>[1]; units: Units }) {
   const next = nextRun(days, today);
-  if (next === null || next.day.session === null) return <EmptyBox icon="footprints" title={days.some((d) => d.done) ? "All runs done this week." : "No more runs this week."} line={null} />;
+  if (next === null || next.day.session === null) return <EmptyBox icon="footprints" title={weekLeftLine(days.filter((d) => d.session !== null).map((d) => d.done))} line={null} />;
   return (
     <View style={styles.words}>
       <Eyebrow words={next.today ? "Today’s run" : `Next run · ${dayName(next.day.weekday)}`} />

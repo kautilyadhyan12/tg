@@ -34,14 +34,20 @@ function weeks(): GymRunWeeks {
 }
 const monday = (): string => planDayPlus(phoneToday(), 1 - planWeekdayOf(phoneToday()));
 
-type Where = "during" | "before" | "finished" | "none";
+type Where = "during" | "before" | "finished" | "none" | "missed";
 function gymServer(start: { where?: Where; pick?: "gym" | "suggested" | "mine" | null; safe?: boolean; capM?: number | null; gymsInSafeMode?: boolean }) {
   const state = { where: start.where ?? "during", pick: start.pick ?? null, safe: start.safe === true };
   const choicePuts: unknown[] = [];
   const gym = (): MyGymRunPlan => {
     const today = phoneToday();
     const startsOn = state.where === "before" ? planDayPlus(monday(), 7) : state.where === "finished" ? planDayPlus(monday(), -21) : planDayPlus(monday(), -7);
-    const plan = state.where === "none" ? null : { id: PLAN, name: "10K builder", writtenBy: "Maya Okafor", weeks: 3, startsOn, ...memberGymWeek({ weeks: weeks(), startsOn, today, runs: [], capM: start.capM ?? null }) };
+    // "missed": a week whose days have all gone by, the intervals run and the long run missed (round one's H2).
+    const missedToday = planDayPlus(monday(), -1);
+    const intervalsDay = planDayPlus(planDayPlus(monday(), -7), planWeekdayOf(today) - 1);
+    const week = state.where === "missed"
+      ? memberGymWeek({ weeks: weeks(), startsOn, today: missedToday, runs: [{ day: intervalsDay, distanceM: 6000, longestM: 6000, movingS: 2400, effort: null }], capM: null })
+      : memberGymWeek({ weeks: weeks(), startsOn, today, runs: [], capM: start.capM ?? null });
+    const plan = state.where === "none" ? null : { id: PLAN, name: "10K builder", writtenBy: "Maya Okafor", weeks: 3, startsOn, ...week };
     return { gymId: GYM, name: GYM_NAME, orgType: "gym", contact: { phone: null, email: "desk@northside.example" }, plan };
   };
   const reply = (): RunPlanResponse => {
@@ -161,7 +167,7 @@ describe("the gym's plan picked", () => {
     expect(voice.said).toEqual(["Warm up with easy running for 10 minutes."]);
     const at = voice.ahead.map((l) => [Math.round(l.inMs / 1000), l.text]);
     expect(at.slice(0, 2)).toEqual([
-      [600, "Repeat 1 of 6. Run 2 minutes at interval pace."],
+      [600, "Repeat 1 of 6. Run 2 minutes at a hard effort."],
       [720, "Jog easy for 1 and a half minutes to recover."],
     ]);
     expect(at.at(-1)).toEqual([2370, "Today's run is complete. Well done. To save it, pause, then press Finish."]);
@@ -205,11 +211,19 @@ describe("before week 1, after the last week, and a gym that gave none", () => {
   it("after the last week: finished, and who to ask for the next one, with Contact the gym", async () => {
     const s = gymServer({ where: "finished" });
     const box = await openDashboard(s);
-    expect(within(box()).getByText("You finished 10K builder.")).toBeTruthy();
+    expect(within(box()).getByText("You’ve reached the end of 10K builder.")).toBeTruthy();
     expect(within(box()).getByText(`Ask ${GYM_NAME} for your next plan.`)).toBeTruthy();
     expect(within(box()).getByRole("button", { name: "Contact the gym" })).toBeTruthy();
     expect(within(box()).queryByRole("button", { name: GO_RUNNING })).toBeNull();
     expect(within(box()).queryByText(/Interval run/)).toBeNull();
+  });
+
+  it("a week gone by with a run missed reads No more runs this week, never All runs done", async () => {
+    const s = gymServer({ where: "missed" });
+    const box = await openRunning(s);
+    expect(within(box()).getByText("No more runs this week.")).toBeTruthy();
+    expect(within(box()).queryByText("All runs done this week.")).toBeNull();
+    expect(within(box()).queryByRole("button", { name: START_TODAY })).toBeNull();
   });
 
   it("a gym that gave no run plan says so, with Contact the gym, on both screens", async () => {

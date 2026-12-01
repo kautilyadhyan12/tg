@@ -251,9 +251,9 @@ export function beginLine(guide: KeptRunGuide, index: number, units: Units): str
     case "warm":
       return `Warm up with easy running for ${length}.`;
     case "tempo":
-      return `${rep}Run ${length} at tempo pace.`;
+      return `${rep}Run ${length} ${guide.effort === undefined ? "at tempo pace" : EFFORT_SAID[guide.effort]}.`;
     case "fast":
-      return `${rep}Run ${length} at interval pace.`;
+      return `${rep}Run ${length} ${guide.effort === undefined ? "at interval pace" : EFFORT_SAID[guide.effort]}.`;
     case "recover":
       return `Jog easy for ${length} to recover.`;
     case "cool":
@@ -265,7 +265,7 @@ export function beginLine(guide: KeptRunGuide, index: number, units: Units): str
   }
 }
 
-/** An easy or long run's pace as said: the app's own plans' easy pace, or the coach's effort (37w). */
+/** How hard to go, as said: the app's own plans' easy pace, or the coach's effort for any run of a gym's (37w). */
 const EFFORT_SAID = { easy: "at an easy pace", steady: "at a steady effort", hard: "at a hard effort" } as const;
 
 /** What is left of the step the run is on, as a voice says it: after the app was closed mid-step. */

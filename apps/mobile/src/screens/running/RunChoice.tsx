@@ -2,15 +2,16 @@
 // person is a member of, or their own week, kept on the server, so the Dashboard, the Running page and a
 // second phone show the same one.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { runPlanResponseSchema, type MyGymRunPlan, type PlanDay, type RunChoice, type RunPlanResponse } from "@app/shared";
+import { RUN_PLAN_SHOWS_GYMS, runPlanResponseSchema, type MyGymRunPlan, type PlanDay, type RunChoice, type RunPlanResponse } from "@app/shared";
 import { ChoiceSwitch } from "../../look/ChoiceSwitch";
 import { useSession } from "../../session/SessionProvider";
 import { useRead } from "../dashboard/useRead";
 import type { PlanRead } from "./RunPlanBox";
 
-const RUN_PLAN_READ = "/v1/geo/run-plan";
-export const RUN_CHOICE_PATH = "/v1/geo/run-plan/choice";
-export const OWN_PLAN_PATH = "/v1/geo/run-plan/own";
+// gyms=1: this app shows a gym's run plan, so a plan the server shows it is kept as reached the member (37w).
+const RUN_PLAN_READ = `/v1/geo/run-plan${RUN_PLAN_SHOWS_GYMS}`;
+export const RUN_CHOICE_PATH = `/v1/geo/run-plan/choice${RUN_PLAN_SHOWS_GYMS}`;
+export const OWN_PLAN_PATH = `/v1/geo/run-plan/own${RUN_PLAN_SHOWS_GYMS}`;
 const NO_CONNECTION = "No connection. Try again.";
 
 /** A pick as shown: a gym's names the gym. */

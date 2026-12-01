@@ -94,7 +94,8 @@ export function gymPlanSub(plan: Pick<MemberGymRunPlan, "writtenBy" | "week" | "
 }
 
 export const noGymRunPlanLine = (gymName: string): string => `${gymName} hasn’t given you a run plan.`;
-export const finishedLine = (planName: string): string => `You finished ${planName}.`;
+/** After the plan's last week: its weeks have run out, which says nothing of the runs done (37w round one, L2). */
+export const finishedLine = (planName: string): string => `You’ve reached the end of ${planName}.`;
 export const nextPlanLine = (gymName: string): string => `Ask ${gymName} for your next plan.`;
 export const startsLine = (startsOn: string): string => `Starts ${mondayWords(startsOn)}`;
 /** Said beside a run past the 10 % line, never changing it (Frandsen and colleagues, BJSM 2025). */

@@ -30,7 +30,7 @@ import {
   runsWord,
   startsLine,
 } from "./gymRunWords";
-import { dayName, weekdayShort } from "./runPlanWords";
+import { dayName, weekLeftLine, weekdayShort } from "./runPlanWords";
 
 /** Whose plan: the writer's initials, the plan's name, who wrote it and where the member is in it. */
 export function GymRunFrom({ gym, plan }: { gym: Pick<MyGymRunPlan, "name">; plan: MemberGymRunPlan }) {
@@ -79,7 +79,7 @@ export function GymNextRun({ plan, today, units, guide, onStartToday, compact = 
 }) {
   const next = nextGymRun(plan.days, today);
   if (next === null) {
-    return <Txt kind="small">{plan.days.some((d) => d.done) ? "All runs done this week." : "No more runs this week."}</Txt>;
+    return <Txt kind="small">{weekLeftLine(plan.days.filter((d) => isGymRun(d.run)).map((d) => d.done))}</Txt>;
   }
   return (
     <>
