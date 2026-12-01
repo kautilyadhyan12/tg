@@ -7,10 +7,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { mistakeMark, type CheckedMistake, type ExerciseCamera } from "@app/shared";
-import { checkedOf } from "../src/index.js";
+import { Coach, checkedOf, coachWords } from "../src/index.js";
 import { exercisesOf } from "../scripts/formCheck.js";
 import { proofVideos, readExercise, readMovement, runMovement } from "../scripts/movementCheck.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
+import { readVoice } from "../scripts/voiceLines.js";
 
 const SQUAT = readMovement("squat");
 const JUMP = readMovement("squat-jump");
@@ -45,6 +46,16 @@ describe("the worst thing: a proper rep of each is never told to change its form
       // Every check spoken, a silent one in its own name: the coach's worst case.
       const said = saidOf(run.reps, speaking(file, movement)).map((s) => s.words);
       expect([label, run.count, made, said]).toEqual([label, v.entry.reps, [], []]);
+      // And the whole coach, its count's target the set's own, encouragement and all (54a): the count, praise for form it
+      // saw done right, a push when a rep slows, never anything else.
+      const coach = new Coach(speaking(file, movement), coachWords(readVoice()));
+      let n = 0;
+      const kinds = run.reps.flatMap((r) => {
+        if (r.verdict === "counted") n += 1;
+        const say = coach.rep(r, n, v.entry.reps);
+        return say === null ? [] : [say.kind];
+      });
+      expect([label, kinds.filter((k) => k !== "count" && k !== "good form" && k !== "keep pushing")]).toEqual([label, []]);
     }
   });
 });
@@ -152,9 +163,9 @@ describe("every mistake of each research file is in its camera file, each marked
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
-    ["prisoner_squat", "squat", 1, "7750e63e9f4aa1fb67a6e6d6d85b465487a6e93e75ccdd104b4d70139741f9e1"],
-    ["sumo_squat", "squat", 1, "fa1ba63040dd7e9789f0171d11d090ef166de945a11e7404c791a79afc9b22b0"],
-    ["squat_jump", "squat-jump", 1, "fbedc85a9bae948a6dbb5d25498beeb184af492341b37b10d3578d554238fdec"],
+    ["prisoner_squat", "squat", 1, "c99525e067d59763563b827dab6ad8c8302c8432c8f5e025f4a1d6d4adbaff43"],
+    ["sumo_squat", "squat", 1, "edbd75a411080a0a92f05ddd0ae1c25dcc1a49ea6124c30cded0a44e460648c1"],
+    ["squat_jump", "squat-jump", 1, "e741c63c66e211f89450b6b664a5a5fd884ab35fcc2c7d9a6a13e4dbb7daa7fd"],
   ] as const)("%s: its file and its movement's are what version %s was made from: change either and raise it here", (id, movement, version, sha) => {
     const made = createHash("sha256").update(text(`exercises/${id}.json`)).update(text(`movements/${movement}.json`)).digest("hex");
     expect([fileOf(id).version, made]).toEqual([version, sha]);

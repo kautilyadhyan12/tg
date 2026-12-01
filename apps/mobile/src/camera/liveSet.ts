@@ -117,13 +117,15 @@ export const NO_VIEW: LiveView = { stage: "setUp", reps: 0, heldMs: 0, flash: fa
  *  the camera can count again. */
 const NOT_SEEN: ReadonlySet<string> = new Set([LOST_WORDS, TURN_BACK_WORDS, WAIT_WORDS, SETTLE_WORDS]);
 
-/** The coach's lines the foot shows as they are said: what to change, and that it is better. The count is the digits'. */
-const SHOWN: ReadonlySet<Say["kind"]> = new Set(["correction", "better", "counts now"]);
+/** The coach's lines the foot shows as they are said: what to change, that it is better, and good form. The count is the digits'. */
+const SHOWN: ReadonlySet<Say["kind"]> = new Set(["correction", "better", "counts now", "good form"]);
 
 export class LiveSet {
   private readonly camera: CameraSet;
   private readonly coach: Coach;
   private readonly record: SetRecord | HoldRecord | null;
+  /** The set's number within its exercise, from 1: the first set is where the coach says the exercise's how-to. */
+  private readonly set: number;
   private firstAt: number | null = null;
   private lastT = -1;
   private seenAt: number | null = null;
@@ -149,6 +151,7 @@ export class LiveSet {
   constructor(counts: CameraCounts, exercise: ExerciseCamera | null, set: number) {
     this.camera = new CameraSet(counts);
     this.coach = new Coach(exercise, COACH_WORDS);
+    this.set = set;
     this.record = exercise === null ? null : "hold" in counts ? new HoldRecord(exercise, counts.hold, set) : new SetRecord(exercise, counts.movement, set);
   }
 
@@ -251,7 +254,8 @@ export class LiveSet {
     const lostSay = this.coach.seen(t, lost && !waiting);
     const waitSay = this.coach.waiting(t, waiting);
     const settleSay = this.coach.settling(t, settling && !still && !waiting && !turnBack && !lost);
-    say = movedSay ?? lostSay ?? waitSay ?? settleSay ?? say;
+    // The exercise's how-to (54a), once, as its first set is set up, when nothing else is to be said.
+    say = movedSay ?? lostSay ?? waitSay ?? settleSay ?? say ?? (this.set === 1 && stage === "setUp" ? this.coach.howTo(t) : null);
     // The camera can count now: a rep's start position first read, or the person had again after a line that said it did not
     // have them or waited for them (the set-up's own words too).
     const before = this.view.line;

@@ -120,14 +120,18 @@ describe("the lines file and the movement files agree", () => {
     expect(voiceGaps(VOICE, ruleWords(readFiles()))).toEqual([]);
   });
 
-  it("the sentences the files give, today", () => {
+  it("the sentences the files give, today: each exercise's how-to among them (54a)", () => {
     expect(ruleWords(readFiles())).toEqual([
+      "Feet shoulder-width apart. Push your hips back and keep your chest up.",
       "Go lower to count.",
+      "Hands behind your head, elbows wide. Push your hips back, chest up.",
       "Keep your chest up.",
       "Keep your knees in line with your toes.",
       "Keep your whole body in view.",
       "Push your hips higher to count.",
+      "Sink into a half squat, then jump straight up. Land softly with bent knees.",
       "Sit up higher to count.",
+      "Take a wide stance, toes turned out. Keep your chest up as you sit down.",
     ]);
   });
 
@@ -137,7 +141,7 @@ describe("the lines file and the movement files agree", () => {
 
   it("the script: every wording once, in parts of at most 12 as even as they can be, a pause written for Eleven v4 between two", () => {
     const parts = scriptParts(VOICE);
-    expect(parts.map((p) => p.length)).toEqual([11, 11, 11, 8]);
+    expect(parts.map((p) => p.length)).toEqual([11, 11, 11, 11, 7]);
     expect(parts.flat().map((w) => w.words)).toEqual(wordingsOf(VOICE).map((w) => w.words));
     const text = scriptText(parts[0] ?? []);
     expect(text.split(PAUSE).length).toBe(11);

@@ -4,6 +4,10 @@
   "version": 1,
   "movement": "squat",
   "research": "Kd's research file, \"Prisoner Squat Guide\" (his folder, squat/Prisoner Squat), its ten common mistakes.",
+  "cue": {
+    "words": "Hands behind your head, elbows wide. Push your hips back, chest up.",
+    "source": "Research file, \"Prisoner Squat Guide\", correct procedure: interlace your fingers lightly behind your head with your elbows pointing out; start by pushing your hips back; keep your elbows wide and your chest up."
+  },
   "mistakes": [
     {
       "id": "neck_pull",

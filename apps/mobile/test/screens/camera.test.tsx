@@ -274,7 +274,7 @@ describe("I stand my phone up, step back, do my squats, and the phone counts the
     expect(screen.getByRole("button", { name: "Try the camera" })).toBeTruthy();
   });
 
-  it("the coach says the count as I near my target, and \"Set complete.\" when I end the set (53b-i)", async () => {
+  it("the coach says the squat's how-to as I set up, the count as I near my target, and \"Set complete. Great form.\" when I end the set (53b-i, 54a)", async () => {
     await openTry();
     await turnOn();
     // Her three squats against a target of 4: "Two more." after the second, "Last one." after the third.
@@ -283,7 +283,9 @@ describe("I stand my phone up, step back, do my squats, and the phone counts the
     await fireEvent.press(screen.getByTestId("camera-box-close"));
     await play(SQUATS);
     expect(countSays()).toBe("03 / 4");
+    // First, as she sets up, the squat's how-to (54a): Try the camera's set is the exercise's first.
     expect(sounds.spoken).toEqual([
+      { id: "how_squat", index: 0 },
       { id: "two_more", index: 0 },
       { id: "last_one", index: 0 },
     ]);
@@ -292,7 +294,8 @@ describe("I stand my phone up, step back, do my squats, and the phone counts the
     await fireEvent.press(screen.getByTestId("camera-tap"));
     await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
     const done = await screen.findByTestId("camera-done");
-    expect(sounds.spoken[sounds.spoken.length - 1]).toEqual({ id: "set_complete", index: 0 });
+    // Her three squats' knees seen and right: "Set complete. Great form." (54a).
+    expect(sounds.spoken[sounds.spoken.length - 1]).toEqual({ id: "great_set", index: 0 });
     // Every rep the camera's own: the squat's form is judged on each (52b-ii), and its score is said.
     expect(within(done).getByText(/^Form score \d+$/)).toBeTruthy();
   });

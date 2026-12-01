@@ -4,6 +4,10 @@
   "version": 1,
   "movement": "squat",
   "research": "Kd's research file, \"Sumo Squat Guide\" (his folder, squat/sumo squat), its ten common mistakes.",
+  "cue": {
+    "words": "Take a wide stance, toes turned out. Keep your chest up as you sit down.",
+    "source": "Research file, \"Sumo Squat Guide\", correct procedure: feet about 1.5 to 2 times shoulder width apart, toes turned out 30 to 45 degrees; push your hips down as if sitting between your heels; stand tall with your chest up."
+  },
   "mistakes": [
     {
       "id": "knees_cave_in",

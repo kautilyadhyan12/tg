@@ -4,6 +4,10 @@
   "version": 1,
   "movement": "squat-jump",
   "research": "Kd's research file, \"Squat Jump Guide\" (his folder, squat/Squat Jump), its ten common mistakes.",
+  "cue": {
+    "words": "Sink into a half squat, then jump straight up. Land softly with bent knees.",
+    "source": "Research file, \"Squat Jump Guide\", correct procedure: lower to a quarter or half squat; drive through the whole foot into a vertical jump; land softly, absorbing the impact by sinking into the next squat."
+  },
   "mistakes": [
     {
       "id": "landing_locked",
