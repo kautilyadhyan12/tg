@@ -6,7 +6,7 @@
 // candidates only.
 import type { FastifyBaseLogger } from "fastify";
 import type { Sql } from "postgres";
-import { INDOOR_CALC_VERSION, SAVED_ROUTES_MOST, indoorSumsInSlices, stepBasisOf, RUN_CALC_VERSION, GYM_MEAL_PLAN_GIVING_WORDS, RUN_CHOICES, choiceBefore37w, gymPlanStartOf, hasOwnRun, memberGymWeek, ownCapOf, ownPlanOf, ownWeekSchema, planDayPlus, restartsPlan, runPickOf, runPlanAnswersSchema, runPlanOf, runsFrom, sameRace, climbFromHeights, climbSamples, heartLineFrom, heartLineSchema, heartMaxOf, heartStretches, heartSumsFrom, heartZoneSecondsFrom, heartZonesSchema, type HeartMaxResponse, type HeartZones, decodePolyline, encodePolyline, hillLineOf, hillLineSchema, paceLineSchema, routeShape, runSplitSchema, runSumsInSlices } from "@app/shared";
+import { INDOOR_CALC_VERSION, SAVED_ROUTES_MOST, indoorSumsInSlices, stepBasisOf, RUN_CALC_VERSION, GYM_MEAL_PLAN_GIVING_WORDS, RUN_CHOICES, choiceBefore37w, hasOwnRun, ownCapOf, ownPlanOf, ownWeekSchema, planDayPlus, restartsPlan, runPickOf, runPlanAnswersSchema, runPlanOf, runsFrom, sameRace, climbFromHeights, climbSamples, heartLineFrom, heartLineSchema, heartMaxOf, heartStretches, heartSumsFrom, heartZoneSecondsFrom, heartZonesSchema, type HeartMaxResponse, type HeartZones, decodePolyline, encodePolyline, hillLineOf, hillLineSchema, paceLineSchema, routeShape, runSplitSchema, runSumsInSlices } from "@app/shared";
 import type {
   GenerateRoutesRequest,
   RouteCandidate,
@@ -22,10 +22,7 @@ import type {
   RunSums,
   RunRecord,
   RunRecordKind,
-  MemberGymRunPlan,
-  MyGymRunPlan,
   OwnWeek,
-  RunDay,
   RunPick,
   RunPlanAnswers,
   RunPlanResponse,
@@ -38,9 +35,7 @@ import type {
 import { z } from "zod";
 import { onWorkoutSynced } from "../gamification/service.js";
 import { dayInTz, safeTimeZone } from "../gamification/streak.js";
-import { isLiveMember } from "../nutrition/gymMealPlanAudienceRepo.js";
-import { gymRunPlansOf } from "../nutrition/gymMealPlanGivingService.js";
-import * as gymRunPlanRepo from "../nutrition/gymRunPlanRepo.js";
+import { isLiveMemberOf, memberGymRunPlans } from "../nutrition/gymRunPlanService.js";
 import { getUserPlanAndCutRules, getUserSyncContext } from "../users/service.js";
 import { GeoError } from "./errors.js";
 import type { HeightAsker, HeightMap } from "./heights.adapter.js";
@@ -635,39 +630,9 @@ const pickOf = (row: repo.OwnRunPlanRow | null): RunPick | null => {
   return choice === undefined ? null : { choice };
 };
 
-/** Each gym's run plan for this member as they run it (37w): the week of it today, from the Monday after it
- *  first reached them, kept the first time it is shown to them; a different plan from the gym starts again. */
-async function memberGymPlans(
-  sql: Sql,
-  userId: string,
-  got: Awaited<ReturnType<typeof gymRunPlansOf>>,
-  week: { today: string; runs: readonly RunDay[]; capM: number | null },
-): Promise<MyGymRunPlan[]> {
-  const starts = got.some((g) => g.given !== null) ? await gymRunPlanRepo.startsOf(sql, userId) : new Map<string, { planId: string; reachedOn: string }>();
-  return await Promise.all(
-    got.map(async ({ gym, given }) => {
-      let plan: MemberGymRunPlan | null = null;
-      if (given !== null) {
-        const kept = starts.get(gym.gymId);
-        const reachedOn = kept !== undefined && kept.planId === given.plan.id ? kept.reachedOn : await gymRunPlanRepo.markReached(sql, userId, gym.gymId, given.plan.id, week.today);
-        const startsOn = gymPlanStartOf(reachedOn);
-        plan = {
-          id: given.plan.id,
-          name: given.plan.name,
-          writtenBy: given.plan.writtenBy,
-          weeks: given.plan.weeks.length,
-          startsOn,
-          ...memberGymWeek({ weeks: given.plan.weeks, startsOn, today: week.today, runs: week.runs, capM: week.capM }),
-        };
-      }
-      return { gymId: gym.gymId, name: gym.name, orgType: gym.orgType, contact: { phone: gym.contactPhone, email: gym.contactEmail }, plan };
-    }),
-  );
-}
-
 /** The person's answers and the plan from them and from the runs they recorded, their pick, their own week
  *  and each gym's run plan for them. Safe mode makes no plan of any kind, answered or not, and says so. */
-export async function runPlan(deps: ReadDeps & { now: () => Date }, userId: string): Promise<RunPlanResponse> {
+export async function runPlan(deps: ReadDeps & { now: () => Date }, userId: string, canShow = false): Promise<RunPlanResponse> {
   const [row, ownRow, ctx, rules] = await Promise.all([
     repo.getRunPlan(deps.sql, userId),
     repo.getOwnRunPlan(deps.sql, userId),
@@ -694,16 +659,17 @@ export async function runPlan(deps: ReadDeps & { now: () => Date }, userId: stri
   const after = runs.flatMap((x) => (x.longestAfterM > 0 ? [{ ...x, longestM: x.longestAfterM }] : []));
   const own = hasOwnRun(week) ? { week, days: ownPlanOf({ week, today, runs, after }) } : null;
   const capM = ownCapOf({ today, runs, answeredLongest: startDay !== null && answers?.longestM != null ? { day: startDay, m: answers.longestM } : null });
-  const got = await gymRunPlansOf({ sql: deps.sql, now: deps.now }, userId);
-  const gyms = await memberGymPlans(deps.sql, userId, got, { today, runs, capM });
-  const shown = runPickOf(picked, got.map((g) => ({ gymId: g.gym.gymId, givenAt: g.given?.givenAt.toISOString() ?? null })), hasOwnRun(week));
+  // A gym's plan reaches the member when an app that shows it asks with it shown (`canShow`, the query's gyms=1).
+  const { gyms, shown } = await memberGymRunPlans({ sql: deps.sql, now: deps.now }, userId, {
+    today, runs, capM, canShow, pick: (given) => runPickOf(picked, given, hasOwnRun(week)),
+  });
   const ofGyms = { gymChoice: shown.choice === "gym" ? shown.gymId : null, gyms };
   if (row === null || answers === null || startDay === null) return { answers: null, plan: null, today, choice, own, capM, ...ofGyms };
   const raceDay = row.raceAt === null ? null : dayInTz(row.raceAt, timeZone);
   return { answers, plan: runPlanOf({ answers, startDay, raceDay, today, safeMode, runs: planFrom === null ? [] : runs }), today, choice, own, capM, ...ofGyms };
 }
 
-export async function setRunPlan(deps: ReadDeps & { now: () => Date }, userId: string, answers: RunPlanAnswers): Promise<RunPlanResponse> {
+export async function setRunPlan(deps: ReadDeps & { now: () => Date }, userId: string, answers: RunPlanAnswers, canShow = false): Promise<RunPlanResponse> {
   const now = deps.now();
   await repo.changeRunPlan(
     deps.sql,
@@ -717,21 +683,21 @@ export async function setRunPlan(deps: ReadDeps & { now: () => Date }, userId: s
     },
     now,
   );
-  return runPlan(deps, userId);
+  return runPlan(deps, userId, canShow);
 }
 
 /** Suggested, My plan or a gym's plan, kept on the server so every screen and phone shows the same. A gym the
  *  person is not a live member of is refused, as Food's pick of a gym is (31g). */
-export async function setRunChoice(deps: ReadDeps & { now: () => Date }, userId: string, pick: RunPick): Promise<RunPlanResponse> {
-  if (pick.choice === "gym" && !(await isLiveMember(deps.sql, pick.gymId, userId))) {
+export async function setRunChoice(deps: ReadDeps & { now: () => Date }, userId: string, pick: RunPick, canShow = false): Promise<RunPlanResponse> {
+  if (pick.choice === "gym" && !(await isLiveMemberOf({ sql: deps.sql }, pick.gymId, userId))) {
     throw new GeoError(404, "not_member", GYM_MEAL_PLAN_GIVING_WORDS.not_member);
   }
   await repo.putRunChoice(deps.sql, userId, pick, deps.now());
-  return runPlan(deps, userId);
+  return runPlan(deps, userId, canShow);
 }
 
 /** The person's own week, the whole of it each time; writing it picks My plan. */
-export async function setOwnRunPlan(deps: ReadDeps & { now: () => Date }, userId: string, days: OwnWeek): Promise<RunPlanResponse> {
+export async function setOwnRunPlan(deps: ReadDeps & { now: () => Date }, userId: string, days: OwnWeek, canShow = false): Promise<RunPlanResponse> {
   await repo.putOwnWeek(deps.sql, userId, days, deps.now());
-  return runPlan(deps, userId);
+  return runPlan(deps, userId, canShow);
 }

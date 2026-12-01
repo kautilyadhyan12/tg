@@ -16,7 +16,7 @@ import { mapSourceFor } from "./mapSource.js";
 import { createOrsRouteProvider, type RouteProvider } from "./ors.adapter.js";
 import { ForeignRunError } from "./repo.js";
 import { createRunWork, type RunWork } from "./runWork.js";
-import { RUN_MAX_PAUSES, RUN_MAX_POINTS, RUN_WORDS, RUNS_A_DAY_MOST, SAVED_ROUTES_MOST, runPlanAnswersSchema, putHeartMaxRequestSchema, putOwnRunPlanRequestSchema, putRunChoiceRequestSchema, changeRunRequestSchema, runDaysQuerySchema, runListQuerySchema } from "@app/shared";
+import { RUN_MAX_PAUSES, RUN_MAX_POINTS, RUN_WORDS, RUNS_A_DAY_MOST, SAVED_ROUTES_MOST, runPlanAnswersSchema, runPlanQuerySchema, putHeartMaxRequestSchema, putOwnRunPlanRequestSchema, putRunChoiceRequestSchema, changeRunRequestSchema, runDaysQuerySchema, runListQuerySchema } from "@app/shared";
 import { generateRoutesRequestSchema, geoListQuerySchema, runClimbRequestSchema, saveRunRequestSchema, savedRouteCreateSchema } from "./schemas.js";
 import * as service from "./service.js";
 import type { GeoDeps } from "./service.js";
@@ -383,27 +383,42 @@ export function registerGeoRoutes(
 
   // ── The run plan (ROADMAP 37d-i): the person's own answers and the plan from them ─────────────
   const planDeps = { sql: deps.sql, now: overrides.now ?? (() => new Date()) };
-  app.get("/v1/geo/run-plan", { preHandler: [app.authenticate] }, async (req, reply) => reply.send(await service.runPlan(planDeps, authedUserId(req))));
+  // gyms=1: an app that shows a gym's run plan (37w); only its read marks a plan as reached. null: refused, 400 sent.
+  const showsGyms = (req: FastifyRequest, reply: FastifyReply): boolean | null => {
+    const q = parse(runPlanQuerySchema, req.query, req, reply);
+    return q === null ? null : q.gyms === "1";
+  };
+  app.get("/v1/geo/run-plan", { preHandler: [app.authenticate] }, async (req, reply) => {
+    const canShow = showsGyms(req, reply);
+    if (canShow === null) return;
+    return reply.send(await service.runPlan(planDeps, authedUserId(req), canShow));
+  });
 
   // The whole answers each time: a PUT sent twice leaves the same row.
   app.put("/v1/geo/run-plan", { preHandler: [app.authenticate, changeLimit] }, async (req, reply) => {
+    const canShow = showsGyms(req, reply);
+    if (canShow === null) return;
     const answers = parse(runPlanAnswersSchema, req.body, req, reply);
     if (answers === null) return;
-    return reply.send(await service.setRunPlan(planDeps, authedUserId(req), answers));
+    return reply.send(await service.setRunPlan(planDeps, authedUserId(req), answers, canShow));
   });
 
   // Suggested, My plan (ROADMAP 37d-iii-b) or a gym's plan (37w), the person's own only.
   app.put("/v1/geo/run-plan/choice", { preHandler: [app.authenticate, changeLimit] }, async (req, reply) => {
+    const canShow = showsGyms(req, reply);
+    if (canShow === null) return;
     const input = parse(putRunChoiceRequestSchema, req.body, req, reply);
     if (input === null) return;
-    return reply.send(await service.setRunChoice(planDeps, authedUserId(req), input));
+    return reply.send(await service.setRunChoice(planDeps, authedUserId(req), input, canShow));
   });
 
   // The person's own week, the whole of it each time: a PUT sent twice leaves the same row.
   app.put("/v1/geo/run-plan/own", { preHandler: [app.authenticate, changeLimit] }, async (req, reply) => {
+    const canShow = showsGyms(req, reply);
+    if (canShow === null) return;
     const input = parse(putOwnRunPlanRequestSchema, req.body, req, reply);
     if (input === null) return;
-    return reply.send(await service.setOwnRunPlan(planDeps, authedUserId(req), input.days));
+    return reply.send(await service.setOwnRunPlan(planDeps, authedUserId(req), input.days, canShow));
   });
 
   // The maximum heart rate the five heart rate zones are worked from (ROADMAP 37f-ii-a), the person's own only.

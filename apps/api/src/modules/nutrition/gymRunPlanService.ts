@@ -4,12 +4,13 @@
 // resized for anybody; who gets it is `gymMealPlanGivingService.ts`, one rule for every kind of plan.
 import { createHash } from "node:crypto";
 import {
-  GYM_RUN_PLANS_MOST, GYM_RUN_PLAN_WEEKS_MOST, GYM_RUN_PLAN_WORDS, gymRunPlanResponseSchema, gymRunPlansResponseSchema, gymRunTemplate, gymRunUnitsFor, isRun,
+  GYM_RUN_PLANS_MOST, GYM_RUN_PLAN_WEEKS_MOST, GYM_RUN_PLAN_WORDS, gymPlanStartOf, gymRunPlanResponseSchema, gymRunPlansResponseSchema, gymRunTemplate, gymRunUnitsFor, isRun, memberGymWeek,
   type AddGymRunPlanWeekRequest, type ChangeGymRunPlanRequest, type CreateGymRunPlanRequest, type GymRunDay, type GymRunPlanResponse, type GymRunPlansResponse,
-  type GymRunPlanSummary, type GymRunWeeks, type PutGymRunPlanDayRequest, type RemoveGymRunPlanWeekRequest,
+  type GymRunPlanSummary, type GymRunWeeks, type MemberGymRunPlan, type MyGymRunPlan, type PutGymRunPlanDayRequest, type RemoveGymRunPlanWeekRequest, type RunDay, type RunPick,
 } from "@app/shared";
 import { requirePrivilege, requireWritablePrivilege } from "../orgs/service.js";
-import { reachOfPlans, type GivingDeps } from "./gymMealPlanGivingService.js";
+import { isLiveMember } from "./gymMealPlanAudienceRepo.js";
+import { gymRunPlansOf, reachOfPlans, type GivingDeps } from "./gymMealPlanGivingService.js";
 import * as repo from "./gymRunPlanRepo.js";
 import { NutritionError } from "./service.js";
 
@@ -159,4 +160,50 @@ export async function removeGymRunPlanWeek(
     if (weeks.length === 1) throw new NutritionError(409, "last_week", GYM_RUN_PLAN_WORDS.last_week);
     return weeks.filter((_, w) => w !== week - 1);
   });
+}
+
+// ── The member's side (ROADMAP Stage 5 37w) ─────────────────────────────────────────────────────
+
+/** A live member of this gym: who may pick its run plan. */
+export const isLiveMemberOf = (deps: GivingDeps, gymId: string, userId: string): Promise<boolean> => isLiveMember(deps.sql, gymId, userId);
+
+/** Each gym the member is a live member of, with its run plan as they run it: the week of it today, from the
+ *  Monday after it first reached them. `pick` chooses the plan shown from the gyms and when each gave its plan.
+ *  A plan reaches the member when it is shown to them: only the shown gym's, and only when the app that asked
+ *  can show it (`canShow`), is kept as reached; a plan kept for an earlier day goes on from there, and a different
+ *  plan from the gym starts again. Any other gym's plan reads from today, keeping nothing, until it is shown. */
+export async function memberGymRunPlans(
+  deps: GivingDeps,
+  userId: string,
+  input: { today: string; runs: readonly RunDay[]; capM: number | null; canShow: boolean; pick: (gyms: readonly { gymId: string; givenAt: string | null }[]) => RunPick },
+): Promise<{ gyms: MyGymRunPlan[]; shown: RunPick }> {
+  const got = await gymRunPlansOf(deps, userId);
+  const shown = input.pick(got.map((g) => ({ gymId: g.gym.gymId, givenAt: g.given?.givenAt.toISOString() ?? null })));
+  const mark = input.canShow && shown.choice === "gym" ? shown.gymId : null;
+  const starts = got.some((g) => g.given !== null) ? await repo.startsOf(deps.sql, userId) : new Map<string, { planId: string; reachedOn: string }>();
+  const gyms = await Promise.all(
+    got.map(async ({ gym, given }): Promise<MyGymRunPlan> => {
+      let plan: MemberGymRunPlan | null = null;
+      if (given !== null) {
+        const kept = starts.get(gym.gymId);
+        const reachedOn =
+          kept !== undefined && kept.planId === given.plan.id
+            ? kept.reachedOn
+            : gym.gymId === mark
+              ? await repo.markReached(deps.sql, userId, gym.gymId, given.plan.id, input.today)
+              : input.today;
+        const startsOn = gymPlanStartOf(reachedOn);
+        plan = {
+          id: given.plan.id,
+          name: given.plan.name,
+          writtenBy: given.plan.writtenBy,
+          weeks: given.plan.weeks.length,
+          startsOn,
+          ...memberGymWeek({ weeks: given.plan.weeks, startsOn, today: input.today, runs: input.runs, capM: input.capM }),
+        };
+      }
+      return { gymId: gym.gymId, name: gym.name, orgType: gym.orgType, contact: { phone: gym.contactPhone, email: gym.contactEmail }, plan };
+    }),
+  );
+  return { gyms, shown };
 }

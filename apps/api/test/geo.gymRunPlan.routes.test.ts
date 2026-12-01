@@ -5,7 +5,8 @@
 //
 // The first two blocks are the worst thing this job could do to a real person (CLAUDE.md §2.1): a run from a
 // gym's plan shown to somebody in Safe mode, or a gym's plan shown to somebody it was not given to: another
-// gym's member, a removed member, or a member outside the group the plan was given to.
+// gym's member, a removed member, or a member outside the group the plan was given to. The third: a plan counted as
+// reached, and its weeks run, before the member is ever shown it (round one's H1).
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
@@ -14,6 +15,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { FoodSearchProvider } from "../src/modules/nutrition/openfoodfacts.adapter.js";
 import { insertRun } from "../src/modules/geo/repo.js";
+import { markReached } from "../src/modules/nutrition/gymRunPlanRepo.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
 
@@ -41,6 +43,8 @@ const T = 240_000;
 const LIVE_PLAN = "zz_gym_run_plan_phone";
 const MAIL = "grphone-t-";
 const PATH = "/v1/geo/run-plan";
+/** The new phone says it shows a gym's plan; the app the testers hold sends nothing. */
+const SHOWS = "?gyms=1";
 
 // Tuesday 1 December 2026, 10:00 in Kolkata: week 1 starts Monday 7 December.
 let clock = new Date("2026-12-01T04:30:00.000Z");
@@ -156,9 +160,10 @@ d("a gym's run plan on the member's phone (real Postgres)", () => {
   const give = async (gymId: string, planId: string, owner: Person, to: unknown) =>
     gymMealPlanGivenResponseSchema.parse(ok(await post(`${planUrl(gymId, planId)}/give`, { to }, owner.cookies))).given;
 
-  const read = async (p: Person): Promise<RunPlanResponse> => runPlanResponseSchema.parse(ok(await get(PATH, p.cookies)));
+  const read = async (p: Person): Promise<RunPlanResponse> => runPlanResponseSchema.parse(ok(await get(PATH + SHOWS, p.cookies)));
+  /** The app the testers hold: the raw reply, its plan never asked to be shown. */
   const raw = async (p: Person): Promise<Record<string, unknown>> => ok(await get(PATH, p.cookies)) as Record<string, unknown>;
-  const pick = (p: Person, body: unknown) => put(`${PATH}/choice`, body, p.cookies);
+  const pick = (p: Person, body: unknown) => put(`${PATH}/choice${SHOWS}`, body, p.cookies);
   const health = async (p: Person, body: Record<string, unknown>) => {
     ok(await put("/v1/users/me/health-screening", body, p.cookies));
   };
@@ -301,7 +306,7 @@ d("a gym's run plan on the member's phone (real Postgres)", () => {
     expect(await stored(ann)).toEqual([{ choice: "suggested", gymId: null }]);
     expect((runPlanResponseSchema.parse(ok(await pick(ann, { choice: "gym", gymId: iron })))).gymChoice).toBe(iron);
     expect(await stored(ann)).toEqual([{ choice: "gym", gymId: iron }]);
-    ok(await put(`${PATH}/own`, { days: [{ kind: "easy", m: 3000 }, null, null, null, null, null, null] }, ann.cookies));
+    ok(await put(`${PATH}/own${SHOWS}`, { days: [{ kind: "easy", m: 3000 }, null, null, null, null, null, null] }, ann.cookies));
     expect(await stored(ann)).toEqual([{ choice: "mine", gymId: null }]);
     await pick(ann, { choice: "gym", gymId: iron });
     expect(await stored(bob)).toEqual([{ choice: "gym", gymId: iron }]);
@@ -311,6 +316,55 @@ d("a gym's run plan on the member's phone (real Postgres)", () => {
     const gone = await read(ann);
     expect(gone.gyms).toEqual([]);
     expect([gone.gymChoice, gone.choice]).toEqual([null, "mine"]);
+  });
+
+  it("THE WORST THING: a plan reaches the member only when it is shown to them, on an app that can show it; until then its weeks do not run", { timeout: T }, async () => {
+    clock = at("2026-12-01");
+    const owner = await makeUser("shown-owner");
+    const gymId = await makeGym(owner, "Phone Shown Gym");
+    const ann = await makeUser("shown-ann");
+    await memberOf(gymId, ann, "Ann Shown");
+    const bob = await makeUser("shown-bob");
+    await memberOf(gymId, bob, "Bob Shown");
+    // Ann writes her own week first: My plan is picked.
+    ok(await put(`${PATH}/own${SHOWS}`, { days: [{ kind: "easy", m: 3000 }, null, null, null, null, null, null] }, ann.cookies));
+    const plan = await create(gymId, owner, "Two weeks", "blank");
+    ok(await post(`${planUrl(gymId, plan.id)}/weeks`, { changeId: randomUUID(), version: plan.version, copyOf: null }, owner.cookies));
+    await give(gymId, plan.id, owner, { kind: "everyone" });
+
+    // Ann reads with My plan shown: the gym's plan is in the reply, starting the Monday after today, and nothing is kept.
+    const mine = await read(ann);
+    expect([mine.gymChoice, mine.choice]).toEqual([null, "mine"]);
+    expect([mine.gyms[0]?.plan?.startsOn, mine.gyms[0]?.plan?.week]).toEqual(["2026-12-07", null]);
+    expect(await starts(ann)).toEqual([]);
+    // Bob's app is the one the testers hold: the gym's plan is what it would start at, but it cannot show it.
+    expect((await raw(bob))["choice"]).toBe("suggested");
+    expect(ok(await put(`${PATH}/choice`, { choice: "suggested" }, bob.cookies))).toMatchObject({ choice: "suggested" });
+    expect(await starts(bob)).toEqual([]);
+
+    // Three weeks on, Ann picks the gym for the first time: week 1 is the Monday after today, never "finished".
+    clock = at("2026-12-23");
+    const picked = runPlanResponseSchema.parse(ok(await pick(ann, { choice: "gym", gymId })));
+    expect(picked.gymChoice).toBe(gymId);
+    expect([picked.gyms[0]?.plan?.startsOn, picked.gyms[0]?.plan?.week, picked.gyms[0]?.plan?.finished]).toEqual(["2026-12-28", null, false]);
+    expect(await starts(ann)).toEqual([{ gymId, reachedOn: "2026-12-23" }]);
+
+    // Bob updates the app and opens it: two reads at the same instant keep one day.
+    await sql`DELETE FROM own_run_plans WHERE user_id = ${bob.userId}`;
+    const [a, b] = await Promise.all([read(bob), read(bob)]);
+    expect([a.gymChoice, b.gymChoice]).toEqual([gymId, gymId]);
+    expect(await starts(bob)).toEqual([{ gymId, reachedOn: "2026-12-23" }]);
+
+    // The day kept is the first: the same plan marked again later keeps it; a different plan replaces it.
+    expect(await markReached(sql, bob.userId, gymId, plan.id, "2027-01-05")).toBe("2026-12-23");
+    expect(await starts(bob)).toEqual([{ gymId, reachedOn: "2026-12-23" }]);
+    const next = await create(gymId, owner, "Next block", "blank");
+    expect(await markReached(sql, bob.userId, gymId, next.id, "2027-01-05")).toBe("2027-01-05");
+    expect(await starts(bob)).toEqual([{ gymId, reachedOn: "2027-01-05" }]);
+
+    // A query this server does not know is refused, never read as the app that shows a gym's plan.
+    expect((await get(`${PATH}?gyms=yes`, ann.cookies)).statusCode).toBe(400);
+    expect((await get(`${PATH}?other=1`, ann.cookies)).statusCode).toBe(400);
   });
 
   it("each member's week 1 is the Monday after the plan first reached them; a different plan starts again; then it is finished", { timeout: T }, async () => {

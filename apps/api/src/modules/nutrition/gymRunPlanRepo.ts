@@ -191,14 +191,19 @@ export async function startsOf(sql: Sql, userId: string): Promise<Map<string, { 
   return new Map(rows.map((r) => [r.gym_id, { planId: r.plan_id, reachedOn: r.reached_on }]));
 }
 
-/** This gym's plan reached the member `day`: kept where the row names another plan or none, left where it
- *  already names this one. One statement, so two reads at once keep one row. The day kept is returned; a
- *  row another read wrote that same instant is that read's day, today too. */
+/** This gym's plan reached the member `day`: kept where the row names another plan or none, left as it is where
+ *  it already names this one, so the first day stays. The write is one statement on the row's key, so two reads at
+ *  once keep one row. The day kept is returned: this one, or the one already there. */
 export async function markReached(sql: Sql, userId: string, gymId: string, planId: string, day: string): Promise<string> {
   const rows = await sql<{ reached_on: string }[]>`
     INSERT INTO gym_run_plan_starts (user_id, gym_id, plan_id, reached_on) VALUES (${userId}, ${gymId}, ${planId}, ${day}::date)
     ON CONFLICT (user_id, gym_id) DO UPDATE SET plan_id = EXCLUDED.plan_id, reached_on = EXCLUDED.reached_on, updated_at = now()
     WHERE gym_run_plan_starts.plan_id <> EXCLUDED.plan_id
     RETURNING reached_on::text AS reached_on`;
-  return rows[0]?.reached_on ?? day;
+  const written = rows[0];
+  if (written !== undefined) return written.reached_on;
+  // The row already named this plan: its own day stands.
+  const kept = await sql<{ reached_on: string }[]>`
+    SELECT reached_on::text AS reached_on FROM gym_run_plan_starts WHERE user_id = ${userId} AND gym_id = ${gymId}`;
+  return kept[0]?.reached_on ?? day;
 }

@@ -171,6 +171,12 @@ export const myGymRunPlanSchema = z.object({
 });
 export type MyGymRunPlan = z.infer<typeof myGymRunPlanSchema>;
 
+/** The query of GET and PUT /v1/geo/run-plan, and of the PUTs of the choice and one's own week: `gyms=1` from an
+ *  app that shows a gym's run plan. Only such an app's read, with a gym's plan shown, keeps the day the plan
+ *  reached the member; the app the testers hold sends nothing and keeps nothing. */
+export const runPlanQuerySchema = z.object({ gyms: z.literal("1").optional() }).strict();
+export const RUN_PLAN_SHOWS_GYMS = "?gyms=1";
+
 /** PUT /v1/geo/run-plan/choice: Suggested, My plan, or a gym's plan, named by the gym. */
 export const putRunChoiceRequestSchema = z.union([
   z.object({ choice: z.enum(RUN_CHOICES) }).strict(),
