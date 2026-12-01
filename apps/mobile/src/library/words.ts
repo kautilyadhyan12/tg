@@ -77,14 +77,26 @@ export function effortOf(met: number | null): Effort | null {
 export const EFFORT_FLAMES: Readonly<Record<Effort, 1 | 2 | 3>> = { light: 1, moderate: 2, vigorous: 3 };
 export const EFFORT_WORDS: Readonly<Record<Effort, string>> = { light: "Light intensity", moderate: "Moderate intensity", vigorous: "Vigorous intensity" };
 
-/** A set's starting target: "3 × 12 reps", "3 × 30 s"; null when the phone cannot say it. */
-export function targetLine(entry: PhoneLibraryEntry, short = true): string | null {
+const timeWord = (seconds: number): string => (seconds >= 60 && seconds % 60 === 0 ? `${String(seconds / 60)} min` : `${String(seconds)} s`);
+
+/** A set's starting target: "3 × 12 reps", "3 × 30 s"; null when the phone cannot say it. With the person's own numbers
+ *  for it (63g, `numbersOf`), those: "4 × 8 reps", and "4 × 6–8 reps" where the sets differ, so the card, Find by muscle
+ *  and the page say the numbers the exercise starts on. */
+export function targetLine(entry: PhoneLibraryEntry, short = true, own: { measuredIn: "reps" | "time"; sets: readonly { target: number }[] } | null = null): string | null {
+  if (own !== null && own.sets.length > 0) {
+    const targets = own.sets.map((s) => s.target);
+    const lo = Math.min(...targets);
+    const hi = Math.max(...targets);
+    const n = String(own.sets.length);
+    const each = own.measuredIn === "time" ? (lo === hi ? timeWord(lo) : `${timeWord(lo)}–${timeWord(hi)}`) : `${lo === hi ? String(lo) : `${String(lo)}–${String(hi)}`} ${hi === 1 ? "rep" : "reps"}`;
+    return short ? `${n} × ${each}` : `${n} ${own.sets.length === 1 ? "set" : "sets"} of ${each}`;
+  }
   const { measuredIn, start } = entry.set;
   if (measuredIn === "reps" && start.reps !== undefined) {
     return short ? `${String(start.sets)} × ${String(start.reps)} reps` : `${String(start.sets)} sets of ${String(start.reps)} reps`;
   }
   if (measuredIn === "time" && start.seconds !== undefined) {
-    const t = start.seconds >= 60 && start.seconds % 60 === 0 ? `${String(start.seconds / 60)} min` : `${String(start.seconds)} s`;
+    const t = timeWord(start.seconds);
     return short ? `${String(start.sets)} × ${t}` : `${String(start.sets)} sets of ${t}`;
   }
   return null;
