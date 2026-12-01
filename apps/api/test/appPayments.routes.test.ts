@@ -32,6 +32,7 @@ import { openDueFreezeFees } from "../src/modules/orgs/memberships/freezeFees.js
 import { appointmentById } from "../src/modules/orgs/pt/repo.js";
 import { loadConfig } from "../src/config.js";
 import { APP_PAYMENT } from "../src/modules/orgs/payments/appPayments.js";
+import { writeOpen } from "../src/modules/orgs/payments/appPaymentsRepo.js";
 import { squareSettings } from "../src/modules/orgs/payments/settings.js";
 import { processSquareWork } from "../src/modules/orgs/payments/work.js";
 import { account, fakeSquare, type Account } from "./fakeSquareTerminal.js";
@@ -526,6 +527,107 @@ d("Pay what they owe in the app: charged once, on this bill alone (real Postgres
     });
     expect((await check(gym, kimApp, page.payment.id)).payment.state).toBe("paid");
     expect((await paymentsOf(gym.id)).map((p) => p.amount_minor)).toEqual([4999]);
+  });
+
+  it("the worst thing of M1: Square disconnected, or another account connected, while Square makes the page: nothing is kept, the page is deleted", async () => {
+    clock = new Date();
+    const gym = await makeGym("App Pay Disconnect");
+    const first = account(`APD${uniq().slice(-6)}`);
+    const other = account(`APE${uniq().slice(-6)}`);
+    await connect(gym, first);
+    const typeId = await typeOf(gym);
+    const { holder: dana, app: danaApp } = await member(gym, typeId, "Dana Cruz");
+    const disconnect = async () => {
+      const off = await send("DELETE", `/v1/orgs/${gym.id}/payments/square`, gym.owner.cookies);
+      expect(off.statusCode, off.body).toBe(200);
+    };
+    const keptPages = async () => (await sql`SELECT id FROM gym_app_payments WHERE gym_id = ${gym.id}`).length;
+
+    // Disconnect lands in the seconds Square takes to make the page: the member is never given it, nothing is kept that
+    // the app could no longer read or close, and the page is asked deleted once.
+    square.linkState.afterLinkMade = disconnect;
+    const gone = await payPress(gym, danaApp, dana);
+    expect(gone.statusCode, gone.body).toBe(409);
+    expect(errorOf(gone)).toBe("app_payment_not_offered");
+    expect(await keptPages()).toBe(0);
+    const [firstPage] = linksOf(first);
+    if (firstPage === undefined) throw new Error("Square made no page");
+    expect(square.linkState.deleteAsks.filter((id) => id === firstPage.id)).toHaveLength(1);
+
+    // Disconnected and another Square account connected in those seconds: the page belongs to the old account.
+    await connect(gym, first);
+    square.linkState.afterLinkMade = async () => {
+      await disconnect();
+      await connect(gym, other);
+    };
+    const moved = await payPress(gym, danaApp, dana);
+    expect(moved.statusCode, moved.body).toBe(409);
+    expect(errorOf(moved)).toBe("app_payment_not_offered");
+    expect(await keptPages()).toBe(0);
+    const secondPage = linksOf(first).find((l) => l.id !== firstPage.id);
+    if (secondPage === undefined) throw new Error("Square made no second page");
+    expect(square.linkState.deleteAsks.filter((id) => id === secondPage.id)).toHaveLength(1);
+
+    // Pressed again, the page is made at the account the gym is connected to now.
+    const now = await pay(gym, danaApp, dana);
+    expect(now.payment.state).toBe("open");
+    expect(linksOf(other)).toHaveLength(1);
+    expect(await keptPages()).toBe(1);
+  });
+
+  it("Disconnect holding the gym while a page is written: the write waits, then sees Square gone", async () => {
+    clock = new Date();
+    const gym = await makeGym("App Pay Disconnect Lock");
+    const acct = account(`APL${uniq().slice(-6)}`);
+    await connect(gym, acct);
+    const typeId = await typeOf(gym);
+    const { holder: eli, app: eliApp } = await member(gym, typeId, "Eli Moss");
+    const today = (await held(gym, gym.owner, eli.entryId)).today;
+
+    // As Disconnect does: the gym's lock first, then the connection, deleted at the end of the same transaction.
+    let holding = (): void => undefined;
+    let release = (): void => undefined;
+    const locked = new Promise<void>((r) => (holding = r));
+    const released = new Promise<void>((r) => (release = r));
+    const disconnecting = sql.begin(async (tx) => {
+      await tx`SELECT 1 FROM gyms WHERE id = ${gym.id} FOR UPDATE`;
+      await tx`SELECT gym_id FROM gym_payment_connections WHERE gym_id = ${gym.id} FOR UPDATE`;
+      holding();
+      await released;
+      await tx`DELETE FROM gym_payment_connections WHERE gym_id = ${gym.id}`;
+    });
+    await locked;
+    const writing = writeOpen(sql, {
+      gymId: gym.id,
+      entryId: eli.entryId,
+      membershipId: eli.membershipId,
+      target: { kind: "period", periodIndex: 0 },
+      amountMinor: 4999,
+      accountCurrency: "USD",
+      today,
+      now: clock,
+      id: randomUUID(),
+      environment: "production",
+      accountId: acct.merchantId,
+      locationId: `L${acct.merchantId}`,
+      requestKey: randomUUID(),
+      openedBy: eliApp.userId,
+      closesAt: new Date(clock.getTime() + APP_PAYMENT.openMs),
+      linkKey: randomUUID(),
+      linkId: `LINKLOCK${uniq()}`,
+      orderId: `orderlock${uniq()}`,
+      url: `https://square.link/u/LOCK${uniq()}`,
+    });
+    let settled = false;
+    void writing.then(() => {
+      settled = true;
+    });
+    await new Promise((r) => setTimeout(r, 400));
+    expect(settled).toBe(false);
+    release();
+    await disconnecting;
+    expect((await writing).kind).toBe("disconnected");
+    expect(await sql`SELECT id FROM gym_app_payments WHERE gym_id = ${gym.id}`).toHaveLength(0);
   });
 
   it("refused before Square is asked: another amount or bill, the desk paying it, a gym not able to, Square refusing", async () => {

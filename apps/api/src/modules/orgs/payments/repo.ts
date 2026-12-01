@@ -85,6 +85,16 @@ function toRow(raw: RawConnection): ConnectionRow {
   };
 }
 
+/** Whether the gym is still connected to the Square account and location a member's payment page was made with. Read
+ *  only under the gym's lock, which Disconnect and Connect take too: either they wait for the write, or it sees them. */
+export async function stillConnectedTo(tx: TransactionSql, gymId: string, environment: SquareEnvironment, accountId: string, locationId: string): Promise<boolean> {
+  const [row] = await tx<{ gym_id: string }[]>`
+    SELECT gym_id FROM gym_payment_connections
+    WHERE gym_id = ${gymId} AND provider = 'square' AND environment = ${environment}
+      AND state = 'connected' AND account_id = ${accountId} AND location_id = ${locationId}`;
+  return row !== undefined;
+}
+
 /** The gym's Square row in this environment, or null. `lock`: held for the transaction. */
 export async function readConnection(sql: SqlOrTx, gymId: string, environment: SquareEnvironment, lock = false): Promise<ConnectionRow | null> {
   const rows = lock

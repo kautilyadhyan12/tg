@@ -413,6 +413,7 @@ export async function startAppPayment(deps: PaymentsDeps, userId: string, gymId:
   // Something changed while Square made the page: nobody was given its address, and Square is told to delete it.
   const gone = await ready.square.api.deletePaymentLink(token, link.linkId);
   if (gone.kind !== "ok") deps.log.warn({ event: "square.app_payment_link_left", gymId }, "a payment page nobody was given could not be deleted");
+  if (written.kind === "disconnected") throw notOffered();
   if (written.kind === "key_reused") {
     const repeat = written.row.openedBy === userId && written.row.membershipId === body.membershipId && pays.paysTarget(written.row, target);
     if (!repeat) throw changed();
