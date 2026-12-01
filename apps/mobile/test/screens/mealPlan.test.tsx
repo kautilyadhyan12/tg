@@ -974,7 +974,7 @@ describe("the gym's meal plan (31g)", () => {
   });
 
   it("a day under what the person may eat says so beside it, in the box, in the week and on the Dashboard", async () => {
-    const LINE = "This day is under 1,200 kcal, the least we plan for anyone.";
+    const LINE = "This day is under 1,200 kcal. Eating less than 1,200 kcal a day isn’t recommended.";
     const world = member([gym(IRON, "Iron House", gymPlan([OATS], under))]);
     const box = await open(world);
     expect(await box.findByText(LINE)).toBeTruthy();
@@ -1013,6 +1013,76 @@ describe("the gym's meal plan (31g)", () => {
     expect(card.getByText(DIET_LABEL_CAUTION)).toBeTruthy();
   });
 
+  // The food hunt's F1: only a food of the app's own list carries a diet. A real USDA name, read from this
+  // folder's own USDA table.
+  const USDA_CHICKEN = "Chicken, broilers or fryers, breast, meat and skin, cooked, roasted";
+  const CHICKEN_RICE = planned("lunch", 600, item("usda_171477", USDA_CHICKEN, 150, 330), { ...item("rice_white", "Rice", 200, 270), nutritionSource: "curated" });
+  const NOT_CHECKED = `Diet info isn’t available for ${USDA_CHICKEN}. Ask Iron House if it suits your diet.`;
+
+  it("the worst thing (food hunt F1): a vegetarian is told a gym meal's foods the app cannot check, in the box, in the week and on the Dashboard", async () => {
+    const world = member([gym(IRON, "Iron House", gymPlan([CHICKEN_RICE], null, [], DIET_LABEL_CAUTION))]);
+    const box = await open(world);
+    const card = within(await box.findByTestId("gym-plan-box"));
+    expect(await card.findByText(NOT_CHECKED)).toBeTruthy();
+    // The food of the app's own list is checked by the server, so it is never named.
+    expect(card.queryByText(/Diet info isn’t available for .*Rice/)).toBeNull();
+    expect(card.getByRole("button", { name: `Log ${USDA_CHICKEN} + Rice` })).toBeTruthy();
+    await fireEvent.press(card.getByRole("button", { name: "See the week" }));
+    const sheet = within(await screen.findByTestId("sheet"));
+    expect(sheet.getByText(NOT_CHECKED)).toBeTruthy();
+    // The week has the label line too (food hunt F4), as the person's own week does.
+    expect(sheet.getByText(DIET_LABEL_CAUTION)).toBeTruthy();
+    expect(sheet.getByText(FOOD_ALLERGY_CAUTION)).toBeTruthy();
+    await fireEvent.press(sheet.getByRole("button", { name: "Close" }));
+    await fireEvent.press(screen.getByRole("tab", { name: "Dashboard" }));
+    const dash = within(await screen.findByTestId("recommended-box"));
+    expect(await dash.findByText(NOT_CHECKED)).toBeTruthy();
+  });
+
+  it("the week says which foods are not in the diet beside each meal, as the box does", async () => {
+    const world = member([gym(IRON, "Iron House", gymPlan([OATS, SALMON], null, ["Salmon"], DIET_LABEL_CAUTION))]);
+    const box = await open(world);
+    await fireEvent.press(within(await box.findByTestId("gym-plan-box")).getByRole("button", { name: "See the week" }));
+    const sheet = within(await screen.findByTestId("sheet"));
+    // Salmon is said as not in the diet, never again as not checked; Oatmeal, a USDA food, as not checked.
+    expect(sheet.getAllByText("Not in your diet: Salmon.").length).toBeGreaterThanOrEqual(1);
+    expect(sheet.queryByText(/Diet info isn’t available for .*Salmon/)).toBeNull();
+    expect(sheet.getAllByText("Diet info isn’t available for Oatmeal. Ask Iron House if it suits your diet.").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("somebody who eats everything is never told a food was not checked", async () => {
+    const world = member([gym(IRON, "Iron House", gymPlan([CHICKEN_RICE]))]);
+    const box = await open(world);
+    expect(await box.findByRole("button", { name: `Log ${USDA_CHICKEN} + Rice` })).toBeTruthy();
+    expect(box.queryByText(/Diet info isn’t available/)).toBeNull();
+    await fireEvent.press(screen.getByRole("tab", { name: "Dashboard" }));
+    const dash = within(await screen.findByTestId("recommended-box"));
+    expect(await dash.findByText("By Sam · Iron House")).toBeTruthy();
+    expect(dash.queryByText(/Diet info isn’t available/)).toBeNull();
+  });
+
+  it("a gym's day with no meals reads the same on Food and the Dashboard (food hunt F2): whose plan, the line, the app's ideas and the week", async () => {
+    const world = member([gym(IRON, "Iron House", gymPlan([]))]);
+    const box = await open(world);
+    const card = within(await box.findByTestId("gym-plan-box"));
+    expect(await card.findByText("No meals in this plan today.")).toBeTruthy();
+    expect(card.getByText("By Sam · Iron House")).toBeTruthy();
+    expect(await card.findByRole("button", { name: "Log Paneer + Rice" })).toBeTruthy();
+    expect(card.queryByText("Your plan")).toBeNull();
+    // The allergy line once, never the gym's and the ideas' both (round one, L1).
+    expect(card.getAllByText(FOOD_ALLERGY_CAUTION)).toHaveLength(1);
+    await fireEvent.press(card.getByRole("button", { name: "See the week" }));
+    expect(await screen.findByText("Iron House’s meal plan")).toBeTruthy();
+    await fireEvent.press(within(screen.getByTestId("sheet")).getByRole("button", { name: "Close" }));
+    await fireEvent.press(screen.getByRole("tab", { name: "Dashboard" }));
+    const dash = within(await screen.findByTestId("recommended-box"));
+    expect(await dash.findByText("No meals in this plan today.")).toBeTruthy();
+    expect(dash.getByText("By Sam · Iron House")).toBeTruthy();
+    expect(dash.queryByText("Your plan")).toBeNull();
+    expect(dash.queryByText("No meals in your plan today.")).toBeNull();
+    expect(await dash.findByText("Paneer")).toBeTruthy();
+  });
+
   it("a gym named by the choice that the gyms read doesn't hold is read again once, then the box shows what the server would start", async () => {
     let gymReads = 0;
     const world = serverOf(() => ok(week([], { choice: "gym", choiceGymId: OAK })), {
@@ -1033,7 +1103,7 @@ describe("the gym's meal plan (31g)", () => {
 
   it("the person's own plan's day under what they may eat says so too, never changed", async () => {
     // One line true for each reason a person holds no cut: under 18, pregnancy, a health yes.
-    const LINE = "This day is under 2,150 kcal, what keeps your weight. Eat at least that.";
+    const LINE = "This day is under 2,150 kcal, the amount that keeps your weight. Your plan has no calorie cut, so eat at least that.";
     const own = week([OATS], { choice: "mine" });
     const days = own.days.map((d) => (d.day === TODAY ? { ...d, under: { kcal: 2150, why: "keeps_weight" as const } } : d));
     const world = serverOf(() => ok({ ...own, days }), { "/v1/nutrition/suggestions": () => ok(WITH_IDEA) });

@@ -54,7 +54,7 @@ vi.mock("expo-file-system", () => {
 });
 vi.mock("../src/session/personFiles", () => ({ isForgotten: () => false }));
 
-const { bodyFile, mealFile, minutesFile, runFile } = await import("../src/screens/food/fileStore");
+const { bodyFile, mealFile, minutesFile, photoSheetFile, runFile } = await import("../src/screens/food/fileStore");
 
 beforeEach(() => {
   disk.clear();
@@ -88,5 +88,25 @@ describe("a kept file written twice at once (integrity H1)", () => {
     expect([after.status, other.status]).toEqual(["fulfilled", "fulfilled"]);
     expect(await mine.read()).toBe("b");
     expect(await theirs.read()).toBe("x");
+  });
+});
+
+describe("the photo meal not yet saved (food hunt C5)", () => {
+  it("a write the phone fails part way never loses the meal already kept: it was deleted before the new copy was written", async () => {
+    const sheet = photoSheetFile("person-1");
+    await sheet.write('{"foods":["rice","dal"]}');
+    // The app closed, or the phone refused the file, between the two steps.
+    refuse.next = true;
+    await expect(sheet.write('{"foods":["rice","dal","curd"]}')).rejects.toThrow("disk full");
+    expect(await sheet.read()).toBe('{"foods":["rice","dal"]}');
+  });
+
+  it("is written as the waiting meals are, and an empty write removes it, in its turn after a write asked before it", async () => {
+    const sheet = photoSheetFile("person-1");
+    await Promise.all([sheet.write('{"foods":["rice"]}'), sheet.write("")]);
+    expect(await sheet.read()).toBeNull();
+    expect([...disk.keys()]).toEqual([]);
+    await sheet.write('{"foods":["oats"]}');
+    expect(await sheet.read()).toBe('{"foods":["oats"]}');
   });
 });

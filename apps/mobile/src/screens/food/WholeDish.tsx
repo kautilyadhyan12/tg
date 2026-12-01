@@ -50,8 +50,9 @@ function useLastDish(dishes: ReturnType<typeof useDishes>["dishes"]): PickDish {
   return (name === null ? null : dishByName(dishes, name)) ?? BOWL;
 }
 
-/** The dishes and the filled pictures. `held`: why it cannot be used yet, said in place of the pictures. */
-export function WholeDish({ applied, held, onUse, onClear, onDishChanged }: { applied: DishShown | null; held: string | null; onUse: (picked: DishPicked) => void; onClear: () => boolean; onDishChanged?: () => void }) {
+/** The dishes and the filled pictures. `held`: why it cannot be used yet, said in place of the pictures.
+ *  `saved`: a meal already logged, which keeps its amounts when its dish is removed, as the box promises. */
+export function WholeDish({ applied, held, onUse, onClear, onDishChanged, saved = false }: { applied: DishShown | null; held: string | null; onUse: (picked: DishPicked) => void; onClear: () => boolean; onDishChanged?: () => void; saved?: boolean }) {
   const { dishes, again } = useDishes();
   // A dish of the person's own, made here as in a food's own box.
   const [making, setMaking] = useState(false);
@@ -100,8 +101,9 @@ export function WholeDish({ applied, held, onUse, onClear, onDishChanged }: { ap
               onDishChanged?.();
               if (removed === null) return;
               if (picked?.id === removed) setPicked(null);
-              // A dish taken off cannot stay the meal's dish: its foods go back to their amounts.
-              if (applied !== null && shown?.id === removed) onClear();
+              // A dish taken off cannot stay the dish of a photo meal not yet saved: its foods go back to their
+              // amounts. A meal already logged keeps its amounts (food hunt C2).
+              if (!saved && applied !== null && shown?.id === removed) onClear();
             }}
             onDone={() => { setEditing(false); }}
           />

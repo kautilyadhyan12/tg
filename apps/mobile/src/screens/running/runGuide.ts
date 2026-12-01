@@ -10,7 +10,7 @@
 // The lines that begin a step ended by the clock are handed to the phone's own voice ahead of time
 // (`schedule`), so they are said on the second with the screen locked, or with no GPS (a
 // treadmill); the lines after a step ended by distance are said as the points show it.
-import { RUN_WARM_M, type GuidePlace, type GuideStep, type KeptRunGuide, type PlanSession, type Units } from "@app/shared";
+import { C25K_RUNS_A_WEEK, RUN_WARM_M, c25kParts, type GuidePlace, type GuideStep, type GymRunToDo, type KeptRunGuide, type PlanSession, type Units } from "@app/shared";
 import { planDistance, repDistance } from "./runPlanWords";
 import { spokenTime } from "./runVoice";
 import { METRES_PER_MILE, clock } from "./runWords";
@@ -41,6 +41,28 @@ export function guideOf(session: PlanSession, title: string): KeptRunGuide {
   }
   steps.push({ kind: "cool", until: { totalM: session.m, leastM: COOL_LEAST_M }, rep: null });
   return { title, walkRun: false, steps, at };
+}
+
+/** The guide for a run of a gym's plan (37w), as the coach wrote it: an easy or long run by its distance or
+ *  its time, said at the coach's effort; a tempo or interval run as its warm-up and cool-down by the clock,
+ *  its repeats by distance or by time and the jog between them by the clock, each left out where the coach
+ *  set none; a walk and run as Couch to 5K's. */
+export function gymGuideOf(run: GymRunToDo, title: string): KeptRunGuide {
+  const at: GuidePlace = { index: 0, fromMs: 0, fromM: 0 };
+  if (run.kind === "walk_run") {
+    return guideOf({ kind: "walk_run", week: Math.floor(run.index / C25K_RUNS_A_WEEK) + 1, run: (run.index % C25K_RUNS_A_WEEK) + 1, parts: c25kParts(run.index) }, title);
+  }
+  if ("go" in run) {
+    return { title, walkRun: false, effort: run.effort, steps: [{ kind: run.kind === "long" ? "long" : "easy", until: "m" in run.go ? { m: run.go.m } : { s: run.go.s }, rep: null }], at };
+  }
+  const { count, each, restS } = run.reps;
+  const steps: GuideStep[] = run.warmS > 0 ? [{ kind: "warm", until: { s: run.warmS }, rep: null }] : [];
+  for (let i = 1; i <= count; i++) {
+    steps.push({ kind: run.kind === "steady" ? "tempo" : "fast", until: "m" in each ? { m: each.m } : { s: each.s }, rep: [i, count] });
+    if (i < count && restS > 0) steps.push({ kind: "recover", until: { s: restS }, rep: [i, count] });
+  }
+  if (run.coolS > 0) steps.push({ kind: "cool", until: { s: run.coolS }, rep: null });
+  return { title, walkRun: false, effort: run.effort, steps, at };
 }
 
 export const guideDone = (guide: KeptRunGuide): boolean => guide.at.index >= guide.steps.length;
@@ -229,19 +251,22 @@ export function beginLine(guide: KeptRunGuide, index: number, units: Units): str
     case "warm":
       return `Warm up with easy running for ${length}.`;
     case "tempo":
-      return `${rep}Run ${length} at tempo pace.`;
+      return `${rep}Run ${length} ${guide.effort === undefined ? "at tempo pace" : EFFORT_SAID[guide.effort]}.`;
     case "fast":
-      return `${rep}Run ${length} at interval pace.`;
+      return `${rep}Run ${length} ${guide.effort === undefined ? "at interval pace" : EFFORT_SAID[guide.effort]}.`;
     case "recover":
       return `Jog easy for ${length} to recover.`;
     case "cool":
-      return "Now cool down with easy running.";
+      return "s" in u ? `Now cool down with easy running for ${length}.` : "Now cool down with easy running.";
     case "easy":
-      return `Today's run: ${length} at an easy pace.`;
+      return `Today's run: ${length} ${EFFORT_SAID[guide.effort ?? "easy"]}.`;
     case "long":
-      return `Today's long run: ${length} at an easy pace.`;
+      return `Today's long run: ${length} ${EFFORT_SAID[guide.effort ?? "easy"]}.`;
   }
 }
+
+/** How hard to go, as said: the app's own plans' easy pace, or the coach's effort for any run of a gym's (37w). */
+const EFFORT_SAID = { easy: "at an easy pace", steady: "at a steady effort", hard: "at a hard effort" } as const;
 
 /** What is left of the step the run is on, as a voice says it: after the app was closed mid-step. */
 export function nowLine(guide: KeptRunGuide, movingMs: number, metres: number, units: Units): string {

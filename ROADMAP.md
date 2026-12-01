@@ -780,7 +780,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 33d. [x] **The scanner says what is wrong, and tells Kd** · merged 2026-11-30 · PR #692
       - 33e. [x] **A food the phone cannot read never jams the diary** · merged 2026-12-01 · PR #699
       - 33f. [x] **The food lists: packs read as printed, allergens outlive an edit, and the search finds the food typed** · merged 2026-12-01 · PR #701
-      - 33g. [ ] **A gym's plan says what is not checked for a diet; the Food page's small faults** (F1 to F5, B2 to B6, B8, C1 to C5).
+      - 33g. [x] **A gym's plan says what is not checked for a diet; the Food page's small faults** · merged 2026-12-01 · PR #706
 34. **More food** (split 2026-10-13: the parts on the server need no phone).
     - 34a. [x] **Ten more figures kept with every food in a meal** — merged 2026-10-13 (PR #245).
     - 34b. [x] **The ten figures on the Food screen** — merged 2026-11-01 (PR #429).
@@ -855,7 +855,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 37t. [x] **Recording** · merged 2026-11-29 · PR #679
       - 37u. [x] **Said, shown and the server** · merged 2026-11-29 · PR #683
       - 37v. [x] **Heart rate's Android code** · merged 2026-11-30 · PR #688
-    - 37w. [ ] **The gym’s run plan on the phone** (§16.6; feature folder 2, as 31g was for meals; waits for Stage 2’s 24c, `rulings/2026-12-01-24c.md`): the gym’s name between Suggested and My plan on Running and the Dashboard, by who wrote it; the member’s week of the plan from the Monday after it reached them, each run with its effort and the coach’s note, today’s guided (runs by time and repeats by time too); finished after its last week; no run in Safe mode; the 10 % line beside a run longer than is safe for the member.
+    - 37w. [x] **The gym’s run plan on the phone** · merged 2026-12-02 · PR #709
 38. [ ] **The global board** (its reminders moved to item 19e on 2026-11-05): last, as Kd ruled on 2026-11-01 (`rulings/2026-11-01-17c-ii-a.md`): Active days and Running, the server's checks, a stranger's profile, and follow requests for somebody who chose Hide me, seen from outside their gym; Follow with Followers and Following counts everywhere, gyms included (`rulings/2026-11-01-17c-ii-b.md`). It waits for items 18, 37, 53 and 64.
 40. [ ] **Workouts and runs from your watch** (Kd, 2026-11-12, `rulings/2026-11-12-37f-i.md`), after 37f: Android's Health Connect and a file upload (GPX, TCX, FIT) first, then Garmin's and Polar's own connections (Kd applies to Garmin's); Apple Health with the iPhone version. Workouts and runs with their heart rate, calories and distance, and weight from a smart scale; never sleep or heart rate variability. Steps too, the phone's own and a watch's, through Health Connect on Android 14 and later and Apple Health on the iPhone (Kd, 2026-11-27, `rulings/2026-11-27-37p.md`).
 39. [ ] **Share with your photo** (Kd, 2026-10-18; spec Part 2 §11.8): after a workout, a meal photo or a run, the person takes or picks a photo and the stats are drawn on it, made on the phone and sent through the phone's own share menu. A run's map drawn on it hides its start and end near the person's home, as Strava's does (37a's plan, 2026-11-05). Built once for all three, after items 33 and 37 and exercise folder 2's 64; it brings Part 7 §5's share cards forward from After launch.
@@ -936,6 +936,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 63c. [x] **Your records and Add to workout on the page** — merged 2026-11-20 (PR #605).
     - 63d. [ ] **Goals' exercise picker on the Library's list** (split from 63c, not built there; when, Kd's call): names and "measured in reps" from the Library, the goal check on the server reading the same list.
     - 63e. [x] **A plus on each exercise's card, and Start on its page** — merged 2026-11-29 (PR #678).
+    - 63f. [x] **The Library's bar stays, and an empty workout says what to do** — merged 2026-12-02 (PR #708).
+    - 63g. [ ] **Sets and reps on an exercise's page, remembered** (Kd, 2026-12-01; next after 63f): the Library's numbers until the person sets their own, kept on their account; the page's Start and Add to workout use them. Drawn for Kd first.
 64. **Build a workout, do it, and after it** (Stage 1's 6c; §13.6, §11.8's steps).
     - 64a. **By hand and by timer** (after 61 and 63). Split 2026-11-20 by its terminal in six, each a terminal of its own.
       - 64a-i. [x] **Set up your workout** — merged 2026-11-21 (PR #610).
@@ -949,6 +951,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 64b-i. [x] **The server keeps a set counted by the camera** — merged 2026-11-28 (PR #671).
       - 64b-ii. [x] **Camera or Count myself in the workout** — merged 2026-11-28 (PR #673).
       - 64b-ii-b. [x] **The form score after the workout and in History** — merged 2026-11-29 (PR #681).
+    - 64c. [ ] **A workout saves by itself** (Kd, 2026-12-01, `rulings/2026-12-01-63f.md`; after 63g): every change to a named workout is kept with no Save workout button and no "Save changes?" question, a small Saved line in their place. Drawn for Kd first.
 65. [ ] **Each exercise's Library page**, towards about 200 (§13.2; alongside, from 60): written and checked, never copied across from the old text; Kd's list of names. All camera rules are exercise folder 1's job 54.
 
 **The plan of 2026-09-22 and its items, kept as first written. Where they differ from the lists above, the lists win.**

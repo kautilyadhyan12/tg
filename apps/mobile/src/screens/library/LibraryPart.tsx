@@ -1,6 +1,6 @@
 import { EXERCISE_KINDS, type PhoneLibraryEntry } from "@app/shared";
-import { useMemo, useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { Button } from "../../look/Button";
 import { Card } from "../../look/Card";
 import { Chip } from "../../look/Chip";
@@ -31,7 +31,9 @@ const NOTHING_LIT: ReadonlyMap<string, Lit> = new Map<string, Lit>();
 /** Workout → Exercises (ROADMAP Stage 5 63a, spec Part 2 §13.6): the Exercise Library kept on the phone,
  *  searched there, narrowed by Filters or Find by muscle (63b) or a kind, each exercise's page opened over the tab
  *  (or over the body). The kind chips and Filters' Kind are one choice. `parts`: Exercises · My Workout · Running,
- *  under the picture. Each card's plus adds its exercise to My Workout (63e). */
+ *  under the picture. Each card's plus adds its exercise to My Workout (63e). The tabs, the search, Filters, the picked
+ *  filters and the kind chips stay at the top while the cards scroll (63f, Kd 2026-12-01); once Find by muscle's card is
+ *  out of sight, a small body button beside Filters opens it. */
 export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { parts: ReactNode; units: Units; onOpenMine: () => void; file?: LibraryFile; asked?: number }) {
   const { state, again } = useLibrary(file);
   const facts = useSetupFacts();
@@ -45,6 +47,18 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
   const [full, setFull] = useState(false);
   // The Library asked for from outside (the workout's New workout): its list, never the page a workout was started from.
   const [askedSeen, setAskedSeen] = useState(asked);
+  // Find by muscle's card under the bar (63f): where its foot is in the boxes, how far the bar covers them, and so whether
+  // it is out of sight. Said only when it changes, so the cards are not drawn again as the page scrolls.
+  const cardFoot = useRef<number | null>(null);
+  const covered = useRef(0);
+  const [cardUnder, setCardUnder] = useState(false);
+  // Where the picked filters' line and the kinds' line are slid to, the same for the bar in the page and the fixed one.
+  const tagsAt = useRef(0);
+  const kindsAt = useRef(0);
+  const judge = () => {
+    const under = cardFoot.current !== null && covered.current >= cardFoot.current;
+    setCardUnder((was) => (was === under ? was : under));
+  };
   if (askedSeen !== asked) {
     setAskedSeen(asked);
     setOpen(null);
@@ -68,6 +82,7 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
   const picked = pickedCount(filters);
   // The choices beside the kind, shown as tags: the kind has its own chips.
   const tags = FILTER_GROUPS.filter((g) => g !== "kind").flatMap((g) => filters[g].map((v) => ({ group: g, value: v })));
+  const cardShown = !searching && tags.length === 0 && sex !== null;
   const clearAll = () => {
     setSearch("");
     setFilters(NO_FILTERS);
@@ -86,28 +101,18 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
     />
   );
 
-  return (
-    <Page top={top}>
+  const ready = state.kind === "ready";
+  // Drawn twice by the page, in the page and fixed over it (63f): each sideways line keeps one place for both copies.
+  const bar = (shown: boolean) => (
+    <>
       {parts}
-      {state.kind === "failed" || state.kind === "none" ? (
-        <Card style={styles.middle}>
-          <View style={styles.badge}>
-            <Icon name={state.kind === "none" ? "dumbbell" : "wifioff"} size={24} colour="orange" />
-          </View>
-          <Txt kind="h3">{state.kind === "none" ? "Exercises aren’t available yet" : "Couldn’t load the exercises"}</Txt>
-          {state.kind === "none" ? null : <Txt kind="small">Check your connection.</Txt>}
-          <Button label="Try again" kind="plain" small style={styles.self} onPress={again} />
-        </Card>
-      ) : state.kind === "loading" ? (
-        <Txt kind="small" style={styles.centre}>
-          Loading exercises…
-        </Txt>
-      ) : (
+      {ready ? (
         <>
           <View style={styles.searchRow}>
             <View style={styles.grow}>
               <Field label="Search exercises" bare icon="search" iconBare value={search} onChange={setSearch} placeholder="Search exercises" maxLength={60} />
             </View>
+            {sex === null || (cardShown && !cardUnder) ? null : <BodyButton sex={sex} library={live} onOpen={() => { setFinding(true); }} />}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={picked === 0 ? "Filters" : `Filters, ${String(picked)} on`}
@@ -124,17 +129,19 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
               )}
             </Pressable>
           </View>
-          {searching || tags.length > 0 || sex === null ? null : <MuscleCard sex={sex} library={live} onOpen={() => { setFinding(true); }} />}
           {tags.length === 0 ? null : (
-            <View style={styles.tags}>
-              {tags.map((t) => (
-                <Tag key={`${t.group}-${t.value}`} label={choiceWord(t.group, t.value)} onRemove={() => { setFilters((f) => toggle(f, t.group, t.value)); }} />
-              ))}
+            // One line that slides sideways, so the bar never grows with the choices; Clear all always in sight beside it.
+            <View style={styles.tagRow}>
+              <SideLine testID="tags-line" shown={shown} at={tagsAt} style={styles.tagLine} contentStyle={styles.tags}>
+                {tags.map((t) => (
+                  <Tag key={`${t.group}-${t.value}`} label={choiceWord(t.group, t.value)} onRemove={() => { setFilters((f) => toggle(f, t.group, t.value)); }} />
+                ))}
+              </SideLine>
               <Button label="Clear all" kind="link" small onPress={() => { setFilters(NO_FILTERS); }} />
             </View>
           )}
           {kinds.length === 0 ? null : (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.kinds} style={styles.kindsRow}>
+            <SideLine testID="kinds-line" shown={shown} at={kindsAt} style={styles.sideways} contentStyle={styles.kinds}>
               <Chip label="All" on={filters.kind.length === 0} onPress={() => { setFilters((f) => ({ ...f, kind: [] })); }} />
               {kinds.map((k) => (
                 <Chip
@@ -147,7 +154,47 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
                   }}
                 />
               ))}
-            </ScrollView>
+            </SideLine>
+          )}
+        </>
+      ) : null}
+    </>
+  );
+
+  return (
+    <Page
+      top={top}
+      bar={bar}
+      onCovered={(y) => {
+        covered.current = y;
+        judge();
+      }}
+    >
+      {state.kind === "failed" || state.kind === "none" ? (
+        <Card style={styles.middle}>
+          <View style={styles.badge}>
+            <Icon name={state.kind === "none" ? "dumbbell" : "wifioff"} size={24} colour="orange" />
+          </View>
+          <Txt kind="h3">{state.kind === "none" ? "Exercises aren’t available yet" : "Couldn’t load the exercises"}</Txt>
+          {state.kind === "none" ? null : <Txt kind="small">Check your connection.</Txt>}
+          <Button label="Try again" kind="plain" small style={styles.self} onPress={again} />
+        </Card>
+      ) : state.kind === "loading" ? (
+        <Txt kind="small" style={styles.centre}>
+          Loading exercises…
+        </Txt>
+      ) : (
+        <>
+          {!cardShown ? null : (
+            <MuscleCard
+              sex={sex}
+              library={live}
+              onOpen={() => { setFinding(true); }}
+              onFoot={(foot) => {
+                cardFoot.current = foot;
+                judge();
+              }}
+            />
           )}
           {shown.length === 0 ? (
             <View style={styles.none}>
@@ -241,10 +288,19 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
 
 /** The card that opens Find by muscle (as drawn): the person's own figure, front and back, lit where
  *  the Library's exercises work most. */
-function MuscleCard({ sex, library, onOpen }: { sex: Sex; library: readonly PhoneLibraryEntry[]; onOpen: () => void }) {
-  const lit = useMemo(() => pickedShapes({ ...NO_FILTERS, muscle: [...new Set(library.flatMap((e) => e.muscles.main).map(drawnMuscle))] }), [library]);
+function MuscleCard({ sex, library, onOpen, onFoot }: { sex: Sex; library: readonly PhoneLibraryEntry[]; onOpen: () => void; onFoot: (y: number) => void }) {
+  const lit = useLit(library);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Find by muscle. Tap a muscle on the body." onPress={onOpen} style={({ pressed }) => [styles.muscleCard, pressed ? styles.pressed : null]}>
+    <Pressable
+      testID="muscle-card"
+      accessibilityRole="button"
+      accessibilityLabel="Find by muscle. Tap a muscle on the body."
+      onPress={onOpen}
+      onLayout={(e) => {
+        onFoot(e.nativeEvent.layout.y + e.nativeEvent.layout.height);
+      }}
+      style={({ pressed }) => [styles.muscleCard, pressed ? styles.pressed : null]}
+    >
       <View style={[styles.grow, styles.muscleWords]}>
         <Txt kind="eyebrow">Find by muscle</Txt>
         <Txt kind="strong">Tap a muscle on the body</Txt>
@@ -252,6 +308,61 @@ function MuscleCard({ sex, library, onOpen }: { sex: Sex; library: readonly Phon
       </View>
       <MuscleFigure sex={sex} side="front" lit={lit} width={34} />
       <MuscleFigure sex={sex} side="back" lit={lit} width={34} />
+    </Pressable>
+  );
+}
+
+/** A line that slides sideways, in one copy of the bar: where it is slid to is kept in `at` while it is the copy shown,
+ *  and it goes there when it comes into view, so the bar does not jump as the two copies change over (63f review L2). */
+function SideLine({
+  testID,
+  shown,
+  at,
+  style,
+  contentStyle,
+  children,
+}: {
+  testID: string;
+  shown: boolean;
+  at: RefObject<number>;
+  style: StyleProp<ViewStyle>;
+  contentStyle: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  const line = useRef<ScrollView>(null);
+  useEffect(() => {
+    if (shown) line.current?.scrollTo({ x: at.current, animated: false });
+  }, [shown, at]);
+  return (
+    <ScrollView
+      ref={line}
+      testID={testID}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      scrollEventThrottle={32}
+      onScroll={(e) => {
+        if (shown) at.current = e.nativeEvent.contentOffset.x;
+      }}
+      style={style}
+      contentContainerStyle={contentStyle}
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
+/** Where the Library's exercises work most, lit on the body. */
+function useLit(library: readonly PhoneLibraryEntry[]): ReadonlyMap<string, Lit> {
+  return useMemo(() => pickedShapes({ ...NO_FILTERS, muscle: [...new Set(library.flatMap((e) => e.muscles.main).map(drawnMuscle))] }), [library]);
+}
+
+/** Find by muscle beside Filters once its card is out of sight (63f): the same body, front and back, small. */
+function BodyButton({ sex, library, onOpen }: { sex: Sex; library: readonly PhoneLibraryEntry[]; onOpen: () => void }) {
+  const lit = useLit(library);
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Find by muscle" onPress={onOpen} style={({ pressed }) => [styles.filter, styles.body, pressed ? styles.pressed : null]}>
+      <MuscleFigure sex={sex} side="front" lit={lit} width={15} />
+      <MuscleFigure sex={sex} side="back" lit={lit} width={15} />
     </Pressable>
   );
 }
@@ -319,8 +430,11 @@ const styles = StyleSheet.create({
   badgeCount: { position: "absolute", top: -2, right: -2, minWidth: 20, minHeight: 20, paddingHorizontal: 5, alignItems: "center", justifyContent: "center", borderRadius: sizes.round, backgroundColor: colours.orange },
   muscleCard: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 14, paddingHorizontal: 16, borderRadius: sizes.boxRadius, borderWidth: 1, borderColor: colours.orangeLine, backgroundColor: colours.box, experimental_backgroundImage: stageGlow },
   muscleWords: { gap: 4 },
-  tags: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
-  kindsRow: { marginHorizontal: -sizes.edge },
+  body: { flexDirection: "row", gap: 2 },
+  tagRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  tagLine: { flex: 1, marginLeft: -sizes.edge },
+  tags: { alignItems: "center", gap: 8, paddingLeft: sizes.edge, paddingRight: 4 },
+  sideways: { marginHorizontal: -sizes.edge },
   kinds: { gap: 10, paddingHorizontal: sizes.edge },
   grid: { gap: 10 },
   row: { flexDirection: "row", gap: 10 },

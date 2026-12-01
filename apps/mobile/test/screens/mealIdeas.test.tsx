@@ -195,6 +195,26 @@ describe("the worst thing: one tap saves one meal, at the calories it showed", (
     expect(screen.getByText(/^Logged to /)).toBeTruthy();
   });
 
+  it("a read begun after the meal that comes back with nothing says so, never \"Getting new ideas…\" for good (food hunt F5)", async () => {
+    let failing = false;
+    const world: World = { ideas: () => (failing ? { status: 503, body: { error: "unavailable", message: "Down." } } : { status: 200, body: answer() }), meals: [] };
+    await open(world, "Food");
+    const log = await logRice();
+    failing = true;
+    await fireEvent.press(log);
+    await waitFor(() => {
+      expect(world.meals).toHaveLength(1);
+    });
+    expect(await screen.findByText("Meal ideas couldn’t load.")).toBeTruthy();
+    expect(screen.queryByText("Getting new ideas…")).toBeNull();
+    // Nothing old to log meanwhile, and Try again brings the new ideas.
+    expect(screen.queryByRole("button", { name: /^Log / })).toBeNull();
+    failing = false;
+    world.ideas = () => ({ status: 200, body: AFTER_LOG });
+    await fireEvent.press(screen.getByRole("button", { name: "Try meal ideas again" }));
+    expect(await screen.findByRole("button", { name: "Log Salmon" })).toBeTruthy();
+  });
+
   it("a meal the server refuses never reads as logged, after OK too", async () => {
     const tab = "Food";
     const world: World = {

@@ -400,22 +400,9 @@ export function scanStart(
   return { measure: GRAM.id, amount: seen, grams: seen, estimated: true };
 }
 
-/** A cup, in millilitres: Appendix B's global starter set (Part 2B). */
-export const CUP_ML = 240;
-/** Appendix B's "medium" density class — dal, sambar and most curries — which a
- *  food with no cup of its own is weighed by. */
-export const MEDIUM_G_PER_ML = 1;
-
-/** What a millilitre of the food weighs: its own cup, where its measures have one
- *  named "cup" or "half cup" (a cup of cornflakes is 30 g, not 240), else
- *  Appendix B's medium density. */
-export function gramsPerMl(measures: readonly FoodMeasure[]): number {
-  for (const m of measures) {
-    if (sameName(m.name, "cup")) return m.grams / CUP_ML;
-    if (sameName(m.name, "half cup")) return m.grams / (CUP_ML / 2);
-  }
-  return MEDIUM_G_PER_ML;
-}
+// A cup's millilitres, the medium density and what a millilitre of a food weighs are one rule with the
+// phone's (it refuses a dish over the most by it): kept in packages/shared.
+export { CUP_ML, MEDIUM_G_PER_ML, gramsPerMl } from "@app/shared";
 
 /** Grams from a saved dish: volume (ml) × how full (0–1) × what a millilitre of
  *  the food weighs. The ONE saved-dish formula, read wherever a person picks a

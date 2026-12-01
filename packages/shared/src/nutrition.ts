@@ -219,6 +219,23 @@ export const foodMeasureSchema = z.object({
   id: measureIdSchema, name: z.string().min(1).max(60), grams: z.number().positive().max(MAX_ITEM_GRAMS),
 }).strict();
 export type FoodMeasure = z.infer<typeof foodMeasureSchema>;
+/** A cup, in millilitres: Appendix B's global starter set (Part 2B). */
+export const CUP_ML = 240;
+/** Appendix B's "medium" density class — dal, sambar and most curries — which a
+ *  food with no cup of its own is weighed by. */
+export const MEDIUM_G_PER_ML = 1;
+/** What a millilitre of the food weighs: its own cup, where its measures have one
+ *  named "cup" or "half cup" (a cup of cornflakes is 30 g, not 240), else
+ *  Appendix B's medium density. The server weighs a dish by it, and the phone
+ *  refuses a dish over the most by it, so the two never differ. */
+export function gramsPerMl(measures: readonly Pick<FoodMeasure, "name" | "grams">[]): number {
+  for (const m of measures) {
+    const name = m.name.trim().toLowerCase();
+    if (name === "cup") return m.grams / CUP_ML;
+    if (name === "half cup") return m.grams / (CUP_ML / 2);
+  }
+  return MEDIUM_G_PER_ML;
+}
 /** Whether a measure is a count of the food — an apple, a slice, a large one, a serving — and not
  *  a weight or a volume (an ounce, a cup, a tablespoon), read off its name (ROADMAP 32b-ii-b). The
  *  server starts a food at a count, and the phone's amount box offers its counts first. */

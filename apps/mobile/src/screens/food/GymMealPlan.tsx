@@ -11,10 +11,12 @@ import { useRead } from "../dashboard/useRead";
 import { count } from "../dashboard/words";
 import { newGoalId } from "../goals/words";
 import { mealTypeName } from "./day";
-import { gymMeal, mealPlanEmail, noGymPlanLine, underLine, writtenByLine, type GymOfMine } from "./gymPlanRules";
+import { GYM_NOTHING_TODAY, gymMeal, noGymPlanLine, planEmail, notCheckedFoods, notCheckedLine, underLine, writtenByLine, type GymOfMine } from "./gymPlanRules";
 import { ideaName } from "./ideaRules";
 import { AllergyFoot, DayBar, FoodBox, foodsLine, FromRow, initialsOf, LoggedPill, MealThumb, nextMealWords, Notice, PlanMealCard } from "./MealCard";
+import { MealIdeas } from "./MealIdeas";
 import { useMealOutbox } from "./MealOutbox";
+import { useLookOpen } from "../setupFirst";
 import { loggedOfDay, planDayName, planDayOf, planMealAsMeal, stepDay } from "./planRules";
 
 // The plan a gym gave the person, on the Food page's What to eat (ROADMAP Stage 5 31g; spec Part 6
@@ -48,15 +50,16 @@ export function useNamedGym(gyms: ReturnType<typeof useGymPlans>, gymId: string 
   return tried?.gymId === gymId && shownFrom > tried.after ? "missing" : "loading";
 }
 
-/** The gym's name and its "hasn't given you a meal plan" line, with Contact the gym under it. */
-export function NoGymPlan({ gym }: { gym: GymOfMine }) {
+/** The gym's line, its "hasn't given you a meal plan" unless another is given, with Contact the gym under it;
+ *  an email to the gym is titled for the plan it is about ("Meal plan", or a run plan's, 37w). */
+export function NoGymPlan({ gym, line = noGymPlanLine(gym.name), subject = "Meal plan" }: { gym: Pick<GymOfMine, "name" | "orgType" | "contact">; line?: string; subject?: string }) {
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
   const contact = gymContactWays(gym.contact, gym.name);
   const label = contactGymLabel(gym.orgType);
   return (
     <>
-      <Txt kind="small">{noGymPlanLine(gym.name)}</Txt>
+      <Txt kind="small">{line}</Txt>
       {contact.none === null ? (
         <Button label={label} kind="soft" icon="phone" compact style={styles.start} onPress={() => { setFailed(false); setOpen(true); }} />
       ) : (
@@ -74,7 +77,7 @@ export function NoGymPlan({ gym }: { gym: GymOfMine }) {
               wide
               onPress={() => {
                 setOpen(false);
-                Linking.openURL(mealPlanEmail(way.href)).catch(() => { setFailed(true); });
+                Linking.openURL(planEmail(way.href, subject)).catch(() => { setFailed(true); });
               }}
             />
           ))}
@@ -96,13 +99,18 @@ interface GymPlanBoxProps {
   /** Another page asks for a week to open (the Dashboard's See meal plan). */
   openWeekAt: WeekAsk | null;
   onWeekOpened: () => void;
+  /** As My plan's box: moves when setup answers change, and is told when they are answered from the ideas. */
+  fresh: number;
+  onAnswered: () => void;
 }
 
 /** A request from another page to open a week: the gym's, or the person's own when gymId is null. */
 export interface WeekAsk { at: number; gymId: string | null }
 
 /** The Food page's What to eat with the gym's plan picked. */
-export function GymPlanBox({ gym, retry, choices, foodsToday, todayFailed, retryToday, openWeekAt, onWeekOpened }: GymPlanBoxProps) {
+export function GymPlanBox({ gym, retry, choices, foodsToday, todayFailed, retryToday, openWeekAt, onWeekOpened, fresh, onAnswered }: GymPlanBoxProps) {
+  // While the person looks at the app before setup (14d), a meal logged waits for setup, as on My plan.
+  const look = useLookOpen();
   const { outbox } = useMealOutbox();
   const today = planDayOf(new Date());
   const [week, setWeek] = useState(false);
@@ -127,6 +135,10 @@ export function GymPlanBox({ gym, retry, choices, foodsToday, todayFailed, retry
   }, [openWeekAt, onWeekOpened, plan, gymId]);
 
   const log = async (meal: DietPlanMeal) => {
+    if (look !== null) {
+      look();
+      return;
+    }
     if (outbox === null || foodsToday === null || loggingNow.current) return;
     loggingNow.current = true;
     setLogging(true);
@@ -179,10 +191,8 @@ export function GymPlanBox({ gym, retry, choices, foodsToday, todayFailed, retry
             <SoftBar width="70%" />
           )
         ) : meals.length === 0 ? (
-          <>
-            <Txt kind="small">No meals in this plan today.</Txt>
-            {seeWeek}
-          </>
+          // A day of the gym's plan with no meals: the app's ideas in its place, as on My plan and the Dashboard.
+          <MealIdeas bare fresh={fresh} onAnswered={onAnswered} lead={{ words: GYM_NOTHING_TODAY, from: null, action: { label: "See the week", onPress: () => { setSaid(null); setWeek(true); } } }} />
         ) : next === undefined ? (
           <>
             <Txt kind="small">All of today’s meals are logged.</Txt>
@@ -192,6 +202,7 @@ export function GymPlanBox({ gym, retry, choices, foodsToday, todayFailed, retry
           <>
             <PlanMealCard meal={next} eyebrow={nextMealWords(next)} />
             <NotInDiet foods={next.outsideDiet} />
+            <NotChecked foods={notCheckedFoods(next, plan.labelCaution)} gymName={gym.name} />
             <UnderLine under={day?.under} />
             <View style={styles.actions}>
               <Button label="Log meal" compact disabled={held} say={`Log ${ideaName(next)}`} onPress={() => { void log(next); }} />
@@ -199,7 +210,8 @@ export function GymPlanBox({ gym, retry, choices, foodsToday, todayFailed, retry
             </View>
           </>
         )}
-        <AllergyFoot lines={[plan.caution, plan.labelCaution]} />
+        {/* A day with no meals has the ideas' own allergy lines: never the same lines twice (round one, L1). */}
+        {meals.length === 0 ? null : <AllergyFoot lines={[plan.caution, plan.labelCaution]} />}
       </>
     );
   }
@@ -267,6 +279,8 @@ function GymWeek({ open, gymName, plan, today, foodsToday, held, said, trouble, 
             <MealThumb type={meal.mealType} />
             <View style={styles.mealRight}>
               <GymMealWords meal={meal} />
+              <NotInDiet foods={meal.outsideDiet} />
+              <NotChecked foods={notCheckedFoods(meal, plan.labelCaution)} gymName={gymName} />
               {shownDay !== today ? null : logged[at] === true ? (
                 <View style={styles.actions}>
                   <LoggedPill />
@@ -280,6 +294,7 @@ function GymWeek({ open, gymName, plan, today, foodsToday, held, said, trouble, 
           </View>
         ))}
         <Txt kind="tiny">{plan.caution}</Txt>
+        {plan.labelCaution === null ? null : <Txt kind="tiny">{plan.labelCaution}</Txt>}
       </ScrollView>
     </Sheet>
   );
@@ -290,6 +305,14 @@ function GymWeek({ open, gymName, plan, today, foodsToday, held, said, trouble, 
 export function NotInDiet({ foods }: { foods: readonly string[] }) {
   if (foods.length === 0) return null;
   return <Notice>Not in your diet: {foods.join(", ")}.</Notice>;
+}
+
+/** The foods of a meal the app has no diet info for: said in a plain note, never a warning, and never taken
+ *  out of the gym's plan. */
+export function NotChecked({ foods, gymName }: { foods: readonly string[]; gymName: string }) {
+  const words = notCheckedLine(foods, gymName);
+  if (words === null) return null;
+  return <Txt kind="small" colour="textSoft">{words}</Txt>;
 }
 
 export function UnderLine({ under }: { under: LowestKcal | null | undefined }) {

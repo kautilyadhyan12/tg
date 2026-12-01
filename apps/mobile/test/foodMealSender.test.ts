@@ -85,11 +85,14 @@ describe("what each answer of the server becomes", () => {
     ["a store of the server's not answering", refused(503, "nutrition_unavailable"), "later"],
     ["a shape it will never take", refused(400, "validation_error"), "refused"],
     ["a meal it cannot store", refused(400, "meal_unreadable", "This meal couldn’t be saved. Add it again."), "refused"],
+    // The food hunt's C1: a dish removed before the meal was sent, said in the app's words, never "Dishware not found.".
+    ["a dish removed before it was sent", refused(400, "unknown_dishware", "Dishware not found."), "refused"],
   ] as const)("a save answered %s is %s", async (_name, answer, kind) => {
     const { session } = sessionAnswering(answer);
     const result = await mealSender(session).save(waiting(A, "Oats"));
     expect(result.kind).toBe(kind);
-    if (result.kind === "refused") expect(result.message).toBe(answer.kind === "refused" && answer.error === "validation_error" ? REFUSED_WORDS : answer.kind === "refused" ? answer.message : "");
+    const ownWords = answer.kind === "refused" && (answer.error === "validation_error" || answer.error === "unknown_dishware");
+    if (result.kind === "refused") expect(result.message).toBe(ownWords ? REFUSED_WORDS : answer.kind === "refused" ? answer.message : "");
   });
 
   it.each([
@@ -102,6 +105,7 @@ describe("what each answer of the server becomes", () => {
     ["a shape it will never take", refused(400, "validation_error"), "refused"],
     ["a change the server cannot keep", refused(400, "change_unreadable", "This change couldn’t be saved. Open the meal and make the change again."), "refused"],
     ["a meal's words from an older server", refused(400, "meal_unreadable", "This meal couldn’t be saved. Add it again."), "refused"],
+    ["a dish removed before it was sent", refused(400, "unknown_dishware", "Dishware not found."), "refused"],
   ] as const)("a change answered %s is %s", async (_name, answer, kind) => {
     const { session, asked } = sessionAnswering(answer);
     const result = await mealSender(session).change(RENAME);

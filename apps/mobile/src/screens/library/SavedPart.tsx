@@ -130,8 +130,8 @@ export function SavedPart({ mine, planned, entryOf }: Props) {
     const name = cleanName(newName).trim();
     if (name === "") return;
     mine.load({ name, items: [], from: null, base: null });
+    // The empty workout's own box now says what to do next, under its name (63f); no second line far below it.
     close();
-    setSaid({ text: `${name} is ready. Add exercises from the Library.`, bad: false });
   };
 
   const remove = async (id: string) => {

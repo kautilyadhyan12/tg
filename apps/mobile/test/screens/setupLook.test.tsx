@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { AppState } from "react-native";
 import { FOOD_ALLERGY_CAUTION, missingPlanInputSchema, type OnboardingAnswers } from "@app/shared";
 import { App } from "../../src/App";
@@ -175,6 +175,26 @@ describe("the worst thing: nobody starts a workout, run, meal or plan before the
     const [shown] = await screen.findAllByRole("button", { name: button });
     if (shown === undefined) throw new Error(`no ${button}`);
     await fireEvent.press(shown);
+    await setupIsUp();
+    expect(started(server)).toEqual([]);
+  });
+
+  it("a gym's meal plan's Log meal opens setup at once too, and nothing is logged (food hunt F3)", async () => {
+    const GYM = "6f1c2d3e-4a5b-4c6d-8e7f-001122334455";
+    const gymDays = [1, 2, 3, 4, 5, 6, 7].map((day) => {
+      const meals = day === planDayOf(new Date()) ? [OATMEAL] : [];
+      return { day, meals, planned: ZERO, version: versionOf(day, meals), under: null };
+    });
+    const plan = { id: "6f1c2d3e-4a5b-4c6d-8e7f-0011223344aa", name: "Lean week", writtenBy: "Sam", updatedAt: "2026-11-01T10:00:00.000Z", givenAt: "2026-11-01T10:00:00.000Z", days: gymDays, caution: FOOD_ALLERGY_CAUTION, labelCaution: null };
+    const empty = WEEK.days.map((d) => ({ ...d, meals: [], version: versionOf(d.day, []) }));
+    const { server } = await signIn(notSetUp, 60_000, {
+      ...fed(false),
+      "/v1/nutrition/diet-plan": () => ({ status: 200, body: { ...WEEK, days: empty, choice: "gym", choiceGymId: GYM } }),
+      "/v1/nutrition/gym-meal-plans": () => ({ status: 200, body: { gyms: [{ gymId: GYM, name: "Iron House", orgType: "gym", contact: { phone: null, email: null }, plan }] } }),
+    });
+    await fireEvent.press(await screen.findByRole("tab", { name: "Food" }));
+    await fireEvent.press(await screen.findByRole("tab", { name: "What to eat" }));
+    await fireEvent.press(await within(await screen.findByTestId("gym-plan-box")).findByRole("button", { name: "Log Oatmeal" }));
     await setupIsUp();
     expect(started(server)).toEqual([]);
   });

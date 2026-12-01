@@ -50,6 +50,9 @@ export const DIRECT_DELETE_TABLES = [
   "run_plans",
   // Suggested or My plan, and the person's own week of runs (migration 0232, 37d-iii-b): their own, deleted and exported.
   "own_run_plans",
+  // The day each gym's run plan first reached the person (migration 0252, 37w), from which its weeks count:
+  // their own, deleted and exported.
+  "gym_run_plan_starts",
   // The person's own maximum heart rate (migration 0238, 37f-ii-a): their own, deleted and exported.
   "user_heart_max",
   // Kd's own number of meal scans or route plans a day for the person (migration 0226, ROADMAP
