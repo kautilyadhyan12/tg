@@ -38,9 +38,14 @@ export type MealType = z.infer<typeof mealTypeSchema>;
 
 const gramRangeSchema = z.tuple([z.number().positive(), z.number().positive()]);
 
+/** The most calories 100 g of any food holds: pure fat is 9 kcal a gram. A label worked out above it
+ *  (a 14 g spoon of oil printed "130 kcal" is 928.6) is the rounding of a spoon's calories, and is held
+ *  to it where a product or a label becomes a food (the food hunt's A4). */
+export const MOST_KCAL_PER_100G = 900;
+
 /** A food's energy and macros per 100 g. */
 export const per100gSchema = z.object({
-  kcal: z.number().nonnegative().max(900), proteinG: z.number().nonnegative().max(100),
+  kcal: z.number().nonnegative().max(MOST_KCAL_PER_100G), proteinG: z.number().nonnegative().max(100),
   carbsG: z.number().nonnegative().max(100), fatG: z.number().nonnegative().max(100),
 }).strict();
 export type Per100g = z.infer<typeof per100gSchema>;
@@ -140,6 +145,10 @@ export const mealItemSchema = z.object({
   /** The ten further figures for this item's grams (ROADMAP 34a). An item saved
    *  before they were kept has none: all not known. */
   more: moreNutrientsSchema.optional(),
+  /** A packaged product's or a label's ten further figures per 100 g, kept beside `per100g`, so a later
+   *  change of amount is priced from them and never from `more`'s rounded figures (the food hunt's D3).
+   *  An item saved before has none. The shape is not strict: an older phone reads the item without it. */
+  more100: moreNutrientsSchema.optional(),
   /** What the photo's scanner saw, where it is not the name of the food the numbers are from: the
    *  phone shows it as the title and `name` under it (ROADMAP Stage 5 33b-ii). `name` is always the
    *  food the numbers are from. */
@@ -380,6 +389,27 @@ export type Meal = z.infer<typeof mealSchema>;
 /** GET /v1/nutrition/meals: a page of the person's meals, newest first. */
 export const mealPageSchema = z.object({ items: z.array(mealSchema), nextCursor: z.string().nullable() });
 export type MealPage = z.infer<typeof mealPageSchema>;
+
+/** A list's items read one at a time: those the shape refuses are given back as they came, for the reader
+ *  to count, never the whole list lost (the food hunt's B1 and B7). */
+export function readEach<T>(items: readonly unknown[], shape: z.ZodType<T>): { read: T[]; unreadable: unknown[] } {
+  const read: T[] = [];
+  const unreadable: unknown[] = [];
+  for (const item of items) {
+    const parsed = shape.safeParse(item);
+    if (parsed.success) read.push(parsed.data);
+    else unreadable.push(item);
+  }
+  return { read, unreadable };
+}
+
+/** A page of meals as the phone reads it: each meal on its own, so one this app version cannot read costs
+ *  that meal, never the page or the day (B1). `unreadable` holds those, as they came. */
+export const mealPageEachSchema = z.object({ items: z.array(z.unknown()), nextCursor: z.string().nullable() }).transform(({ items, nextCursor }) => {
+  const { read, unreadable } = readEach(items, mealSchema);
+  return { items: read, unreadable, nextCursor };
+});
+export type MealPageEach = z.output<typeof mealPageEachSchema>;
 /** POST, GET and PATCH of one meal answer with it. */
 export const mealResponseSchema = z.object({ meal: mealSchema });
 
@@ -529,6 +559,8 @@ export const foodSearchItemSchema = z.object({
 });
 export type FoodSearchItem = z.infer<typeof foodSearchItemSchema>;
 export const foodSearchResponseSchema = z.object({ items: z.array(foodSearchItemSchema) }).strict();
+/** The search as the phone reads it: a food it cannot read is left out, never "No connection" (B7). */
+export const foodSearchEachSchema = z.object({ items: z.array(z.unknown()) }).transform(({ items }) => ({ items: readEach(items, foodSearchItemSchema).read }));
 
 // ── Recent foods (ROADMAP Stage 5 32b-ii-a; Kd, 2026-10-28) ──
 /** The most recent foods Add to a meal opens on. */
@@ -549,6 +581,8 @@ export const recentFoodSchema = z.object({
 }).strict();
 export type RecentFood = z.infer<typeof recentFoodSchema>;
 export const recentFoodsResponseSchema = z.object({ items: z.array(recentFoodSchema).max(RECENT_FOODS_MOST) }).strict();
+/** "Previously logged" as the phone reads it: a food it cannot read is left out, never the whole list (B1). */
+export const recentFoodsEachSchema = z.object({ items: z.array(z.unknown()).max(RECENT_FOODS_MOST) }).transform(({ items }) => ({ items: readEach(items, recentFoodSchema).read }));
 export type RecentFoodsResponse = z.infer<typeof recentFoodsResponseSchema>;
 
 /** The most close foods a scanned food offers (ROADMAP Stage 5 33b-ii). */
@@ -1056,6 +1090,13 @@ export const MEAL_OUTBOX_MOST = 500;
  *  clock was ahead and is put right must not lose the meal. */
 export const waitingMealBodySchema = manualMealRequestSchema.extend({ takenAt: z.iso.datetime() });
 
+/** A send the server failed on with a fault of its own (a 500): how many times, and when it was first
+ *  met (the phone's clock, in ms). One still met a day later is taken off and said (the food hunt's A5). */
+const faultMarks = {
+  faults: z.number().int().positive().optional(),
+  faultAt: z.number().int().nonnegative().optional(),
+};
+
 /** A meal waiting to be sent: what is sent, and what the day's list shows of it. */
 export const waitingMealSchema = z.object({
   /** The meal's own id, the one `body` carries: the server keeps one meal for it (32a). */
@@ -1069,6 +1110,7 @@ export const waitingMealSchema = z.object({
   /** A meal logged from a photo (33b-i): sent as the scan's save, `body` without its name, which
    *  the server keeps from the scan. */
   scanToken: z.string().min(32).max(256).optional(),
+  ...faultMarks,
 }).strict().refine((m) => m.body.id === m.id, { message: "the body carries the meal's own id" });
 export type WaitingMeal = z.infer<typeof waitingMealSchema>;
 
@@ -1099,12 +1141,13 @@ export const waitingChangeSchema = z.object({
     numbersFrom: z.object({ name: z.string().max(200), source: mealItemSourceSchema }).strict().optional(),
   }).strict()).max(30).nullable(),
   tried: z.boolean(),
+  ...faultMarks,
 }).strict();
 export type WaitingChange = z.infer<typeof waitingChangeSchema>;
 
 export const mealOutboxEntrySchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("save"), meal: waitingMealSchema }).strict(),
-  z.object({ kind: z.literal("remove"), id: z.uuid().toLowerCase() }).strict(),
+  z.object({ kind: z.literal("remove"), id: z.uuid().toLowerCase(), ...faultMarks }).strict(),
   z.object({ kind: z.literal("change"), change: waitingChangeSchema }).strict(),
 ]);
 export type MealOutboxEntry = z.infer<typeof mealOutboxEntrySchema>;

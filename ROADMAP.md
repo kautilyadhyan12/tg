@@ -775,7 +775,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 33c. [x] **A meal photo as the screen showed it, and no box over the camera** · merged 2026-11-17 · PR #572
     - The food hunt (2026-11-30, `reviews/food-bug-hunt-2026-11-30.md`), four jobs before items 36 and 40 (Kd, 2026-11-30: *"yes"*; `rulings/2026-11-30-33d.md`):
       - 33d. [x] **The scanner says what is wrong, and tells Kd** · merged 2026-11-30 · PR #692
-      - 33e. [ ] **A food the phone cannot read never jams the diary** (A4, A5, B1, B7, D3): server, shared and phone.
+      - 33e. [x] **A food the phone cannot read never jams the diary** · merged 2026-12-01 · PR #699
       - 33f. [ ] **The food lists: packs read as printed, allergens outlive an edit, and the search finds the food typed** (E1 to E6, E8, D1, D2, D4): server only. Risky.
       - 33g. [ ] **A gym's plan says what is not checked for a diet; the Food page's small faults** (F1 to F5, B2 to B6, B8, C1 to C5).
 34. **More food** (split 2026-10-13: the parts on the server need no phone).

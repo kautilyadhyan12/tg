@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
-import { mealPageSchema } from "@app/shared";
+import { mealPageEachSchema } from "@app/shared";
 import { useZoneSaved } from "../../session/TimeZoneSync";
 import { useSession } from "../../session/SessionProvider";
 import { MEAL_PAGE_SIZE, inDay, walkDay } from "./day";
@@ -10,7 +10,8 @@ import { serverRow, waitingRow, withChanges, type Row } from "./rows";
 
 // The meals of a day, on the Food page and behind the Dashboard's Recommended box.
 
-export type DayRead = { kind: "loading" } | { kind: "ok"; rows: Row[]; cut: boolean } | { kind: "failed" };
+/** `unreadable`: the day's meals this app version cannot read, said in a line and never drawn. */
+export type DayRead = { kind: "loading" } | { kind: "ok"; rows: Row[]; cut: boolean; unreadable: number } | { kind: "failed" };
 
 /** The day's meals from the server, read when the tab opens, when the day changes, when the app comes
  *  back, and each time the server takes a waiting meal; only the newest read is drawn. A read that
@@ -35,7 +36,7 @@ export function useDayMeals(day: Date, sent: number, settle: (upTo: number) => v
     if (shown.current !== dayKey) setRead({ kind: "loading" });
     void walkDay(async (cursor) => {
       const query = cursor === null ? `limit=${String(MEAL_PAGE_SIZE)}` : `limit=${String(MEAL_PAGE_SIZE)}&cursor=${encodeURIComponent(cursor)}`;
-      const answer = await session.signedIn({ method: "GET", path: `/v1/nutrition/meals?${query}` }, mealPageSchema);
+      const answer = await session.signedIn({ method: "GET", path: `/v1/nutrition/meals?${query}` }, mealPageEachSchema);
       return answer.kind === "ok" ? answer.data : null;
     }, day).then((walked) => {
       if (latest.current !== mine) return;
@@ -46,7 +47,7 @@ export function useDayMeals(day: Date, sent: number, settle: (upTo: number) => v
         return;
       }
       shown.current = dayKey;
-      setRead({ kind: "ok", rows: walked.meals.map(serverRow), cut: walked.cut });
+      setRead({ kind: "ok", rows: walked.meals.map(serverRow), cut: walked.cut, unreadable: walked.unreadable });
       settle(upTo);
     });
   }, [session, me, day, settle]);

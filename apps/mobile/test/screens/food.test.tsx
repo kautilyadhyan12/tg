@@ -516,7 +516,7 @@ describe("round one's findings, on the screen", () => {
       save: () => ({ status: 400, body: { error: "validation_error", message: "takenAt: custom", requestId: "r" } }),
     });
     await addOats();
-    expect(await screen.findByText("Oats, rolled wasn’t saved. This meal couldn't be saved. Add it again.")).toBeTruthy();
+    expect(await screen.findByText("Oats, rolled wasn’t saved. This meal couldn’t be saved. Add it again.")).toBeTruthy();
     expect(screen.queryByText(/takenAt/)).toBeNull();
   });
 });
@@ -1087,5 +1087,87 @@ describe("See all only where a food is hidden (32c-i, the re-check's Low)", () =
     expect(screen.getByText("Waiting to send")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: /^Oats( one| two|, rolled)/ })).toHaveLength(3);
     expect(screen.queryByRole("button", { name: /^See all \d+ in Breakfast$/ })).toBeNull();
+  });
+});
+
+describe("33e: a food the phone cannot read never jams the diary", () => {
+  const today = (h: number, m: number): string => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m).toISOString();
+  };
+  /** A meal a newer server sends that this app version cannot read: its food above the ceiling it knows. */
+  const unreadable = (id: string, takenAt: string): Meal => {
+    const meal = savedMeal(id, { mealName: "Coconut oil", takenAt, mealType: "lunch" });
+    const first = meal.items[0];
+    return { ...meal, items: first === undefined ? [] : [{ ...first, per100g: { kcal: 950, proteinG: 0, carbsG: 0, fatG: 100 } }] };
+  };
+  const recentOats: RecentFood = {
+    canonical: "oats_rolled",
+    source: "usda",
+    add: { measure: "usda-1", amount: 1.5 },
+    item: { ...item(121.5, 461), measure: { id: "usda-1", name: "cup", amount: 1.5 } } as RecentFood["item"],
+    measures: OATS.measures,
+  };
+
+  it("a day of three meals, one this app cannot read, draws the two and says why, never \"couldn't load\"", async () => {
+    await openFood({
+      meals: [
+        savedMeal("11111111-1111-4111-8111-111111111111", { mealName: "Oats, rolled", takenAt: today(0, 30), mealType: "breakfast" }),
+        savedMeal("22222222-2222-4222-8222-222222222222", { mealName: "Oats again", takenAt: today(0, 40), mealType: "lunch" }),
+        unreadable("33333333-3333-4333-8333-333333333333", today(0, 50)),
+      ],
+    });
+    expect(await screen.findByText("1 meal can’t be shown here. Update the app to see it.")).toBeTruthy();
+    expect(screen.getByText("1 meal isn’t counted. Update the app to see it.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Oats, rolled, 307 kcal" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Oats again, 307 kcal" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Coconut oil/ })).toBeNull();
+    expect(screen.queryByText("Your meals couldn’t load.")).toBeNull();
+    expect(screen.getByLabelText("Calories, 614 of 2,300 kcal")).toBeTruthy();
+  });
+
+  it("a search whose one food this app cannot read draws the rest, never \"No connection\"", async () => {
+    await openFood({ meals: [] }, undefined, { "/v1/nutrition/foods": ok({ items: [{ ...OATS, canonical: "oats_newer", name: "Oats, newer", measures: [] }, OATS] }) });
+    await foodTab("Meals");
+    await fireEvent.press(await screen.findByRole("button", { name: "Add to Breakfast" }));
+    await fireEvent.changeText(screen.getByLabelText("Search food"), "oats");
+    expect(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup, USDA" })).toBeTruthy();
+    expect(screen.queryByText(/Oats, newer/)).toBeNull();
+    expect(screen.queryByText("No connection. Try again.")).toBeNull();
+  });
+
+  it("\"Previously logged\" with one food this app cannot read shows the other", async () => {
+    const newer = { ...recentOats, canonical: "oil_newer", item: { ...recentOats.item, name: "Oil, newer", canonical: "oil_newer", per100g: { kcal: 950, proteinG: 0, carbsG: 0, fatG: 100 } } } as RecentFood;
+    await openFood({ meals: [], recent: [newer, recentOats] });
+    await fireEvent.press(await screen.findByRole("button", { name: "Add to Lunch" }));
+    expect(await screen.findByText("Previously logged")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Add Oats, rolled" })).toBeTruthy();
+    expect(screen.queryByText(/Oil, newer/)).toBeNull();
+  });
+
+  it("a meal the server keeps failing on reads \"Couldn’t be saved yet\", and the next meal logged still lands", async () => {
+    let first: string | null = null;
+    const food: Food = {
+      meals: [],
+      save: (body) => {
+        first ??= body.id;
+        return body.id === first
+          ? { status: 500, body: { error: "internal_error", message: "Something went wrong", requestId: "r" } }
+          : { status: 201, body: { meal: savedMeal(body.id, { mealName: "Oats, rolled", takenAt: new Date().toISOString(), mealType: "breakfast" }) } };
+      },
+    };
+    const server = await openFood(food);
+    await addOats();
+    await waitFor(() => {
+      expect(posts(server).length).toBeGreaterThan(0);
+    });
+    await addOats();
+    await waitFor(() => {
+      expect(food.meals.map((m) => m.id)).toHaveLength(1);
+    });
+    expect(food.meals[0]?.id).not.toBe(first);
+    await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal, waiting to send" }));
+    expect(await screen.findByText("Couldn’t be saved yet. Trying again.")).toBeTruthy();
+    expect(screen.queryByText("Saved on this phone. It’s sent when you’re online.")).toBeNull();
   });
 });

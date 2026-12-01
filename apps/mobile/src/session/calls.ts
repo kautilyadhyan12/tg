@@ -19,7 +19,9 @@ export interface Shape<T> {
 
 /** `no_answer`: no reply, a late one, or one that is not this api's. It never signs anybody out. `gateway`: the
  *  server's front door answered for the api, which could not (502, 503 or 504 in words not the api's: it was down,
- *  restarting or broke on the request); a sender that must tell a fault of the server's from no signal reads it. */
+ *  restarting or broke on the request); a sender that must tell a fault of the server's from no signal reads it.
+ *  `unreadable`: the api said yes (2xx) in a shape this app cannot read: what was sent got there, and a sender that
+ *  must not send it again for ever reads it (the food hunt's A5). Every other caller reads it as no answer. */
 export type Answer<T> =
   | { kind: "ok"; data: T }
   | {
@@ -32,7 +34,7 @@ export type Answer<T> =
       /** The whole reply, for a refusal that says more than its words (a finish names what is open). */
       body: unknown;
     }
-  | { kind: "no_answer"; gateway?: true };
+  | { kind: "no_answer"; gateway?: true; unreadable?: true };
 
 export interface Server {
   apiUrl: string;
@@ -105,7 +107,7 @@ export async function call<T>(server: Server, request: Request, shape: Shape<T>,
     if (raw === LATE) return { kind: "no_answer" };
     if (reply.ok || notChanged) {
       const parsed = shape.safeParse(raw);
-      return parsed.success ? { kind: "ok", data: parsed.data } : { kind: "no_answer" };
+      return parsed.success ? { kind: "ok", data: parsed.data } : { kind: "no_answer", unreadable: true };
     }
     const refusal = apiRefusalSchema.safeParse(raw);
     if (!refusal.success) return gateway ? { kind: "no_answer", gateway: true } : { kind: "no_answer" };

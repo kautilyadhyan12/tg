@@ -18,6 +18,8 @@ import {
   MEAL_SCAN_SAVE_SECONDS,
   MEAL_SCAN_TTL_SECONDS,
   MORE_NOT_KNOWN,
+  MOST_KCAL_PER_100G,
+  mealItemSchema,
   isNoValueWord,
   mealIdeasResponseSchema,
   type FoodDayTargets,
@@ -700,13 +702,16 @@ function nutritionItem(
   measure: LoggedMeasure | null = null,
 ): MealItem {
   const scale = gramsPoint / 100;
+  // Held to what any food holds, for the price and for `per100g`: a product remembered from before the
+  // list held it (`canonicalCached` keeps one a day) still prices, and its meal can be read (the food hunt's A4).
+  const kcal = Math.min(MOST_KCAL_PER_100G, food.kcal);
   // Kd DEVIATION ruling 2026-07-16 (supersedes §3.3's round-to-10 display
   // standard): kcal are exact integers — 2 apples read 187, not 190. The
   // point still lives INSIDE its own range (T3 P2.6a finding 1); with whole-
   // kcal rounding the clamp is only reachable on adversarial float edges.
-  const kcalLow = Math.max(0, Math.round((food.kcal * gramsRange[0]) / 100));
-  const kcalHigh = Math.max(0, Math.round((food.kcal * gramsRange[1]) / 100));
-  const kcalPoint = Math.min(Math.max(Math.round(food.kcal * scale), kcalLow), kcalHigh);
+  const kcalLow = Math.max(0, Math.round((kcal * gramsRange[0]) / 100));
+  const kcalHigh = Math.max(0, Math.round((kcal * gramsRange[1]) / 100));
+  const kcalPoint = Math.min(Math.max(Math.round(kcal * scale), kcalLow), kcalHigh);
   return {
     name: food.name,
     canonical: food.canonical,
@@ -724,7 +729,10 @@ function nutritionItem(
     // figures, and the saved meal can change its grams later (patchMeal).
     // So does a packaged product: its list changes nightly, and a later change of amount must not
     // re-price what was eaten, or fail if the product has left the list.
-    ...(food.source === "estimate" || food.source === "label" || isPackagedCanonical(food.canonical) ? { per100g: { kcal: food.kcal, proteinG: food.proteinG, carbsG: food.carbsG, fatG: food.fatG } } : {}),
+    ...(food.source === "estimate" || food.source === "label" || isPackagedCanonical(food.canonical) ? { per100g: { kcal, proteinG: food.proteinG, carbsG: food.carbsG, fatG: food.fatG } } : {}),
+    // A packaged product's or a label's ten further figures per 100 g as well, so a later change of amount
+    // is priced from them and never from `more`'s rounded ones: 2 g then 200 g kept no salt (the hunt's D3).
+    ...((food.source === "label" || isPackagedCanonical(food.canonical)) && food.more !== undefined ? { more100: food.more } : {}),
     ...(measure === null ? {} : { measure }),
     more: moreForGrams(food.more ?? MORE_NOT_KNOWN, gramsPoint),
   };
@@ -1161,7 +1169,8 @@ const LABEL_MOST_GRAMS_PER_100 = 110;
 
 function labelFoodReference(row: labelRepo.LabelFoodRow): FoodReference {
   return {
-    canonical: `${LABEL_CANONICAL_PREFIX}${row.id}`, name: row.name, kcal: row.kcal, proteinG: row.protein_g, carbsG: row.carbs_g, fatG: row.fat_g,
+    // Held to what any food holds; the label as kept is not changed (A4).
+    canonical: `${LABEL_CANONICAL_PREFIX}${row.id}`, name: row.name, kcal: Math.min(MOST_KCAL_PER_100G, row.kcal), proteinG: row.protein_g, carbsG: row.carbs_g, fatG: row.fat_g,
     fiberG: null, serving: row.serving_amount ?? 100, unit: row.unit, source: "label", more: MORE_NOT_KNOWN,
   };
 }
@@ -1573,6 +1582,24 @@ async function buildConfirmItems(
  *  already was this person's meal, and nothing was written. */
 export interface SavedMeal { meal: Meal; created: boolean }
 
+/** Every meal's items are read back by the server and by the phones through `mealItemSchema`: one it
+ *  refuses, kept, would answer 500 on every send of its save, which the phone tries again for a day
+ *  (the food hunt's A4, A5), or be shown on no phone. It is our own fault, so it is reported, with where
+ *  the shape refused it and never the values, and answered with `refusal`. */
+function storable(deps: Pick<NutritionDeps, "log" | "reportError">, items: readonly MealItem[], requestId: string, refusal: () => NutritionError): void {
+  const parsed = mealItemSchema.array().safeParse(items);
+  if (parsed.success) return;
+  const issues = parsed.error.issues.slice(0, 5).map((issue) => `${issue.path.join(".")}:${issue.code}`).join(", ");
+  deps.log.error({ event: "nutrition.meal_unreadable", issues, requestId }, "meal items the shape refuses");
+  deps.reportError(new Error(`meal items unreadable: ${issues}`), requestId);
+  throw refusal();
+}
+
+const mealUnreadable = (): NutritionError => new NutritionError(400, "meal_unreadable", "This meal couldn’t be saved. Add it again.");
+const foodUnreadable = (): NutritionError => new NutritionError(400, "food_unreadable", "This food’s numbers can’t be used. Pick another food.");
+// A change the server cannot keep leaves the meal as it was saved: it is never "add it again" (round one, High 2).
+const changeUnreadable = (): NutritionError => new NutritionError(400, "change_unreadable", "This change couldn’t be saved. Open the meal and make the change again.");
+
 /** Writes the meal: under the phone's own id once (ROADMAP 32a), or as a new meal
  *  each time where no id was sent. `claim`, with an id, runs before the meal is
  *  kept and its throw leaves none. An id that is somebody else's meal is a 404,
@@ -1582,8 +1609,10 @@ async function writeMeal(
   userId: string,
   id: string | undefined,
   write: repo.MealWrite,
+  requestId: string,
   claim?: () => Promise<unknown>,
 ): Promise<SavedMeal> {
+  storable(deps, write.items, requestId, mealUnreadable);
   if (id === undefined) {
     await claim?.();
     const row = await repo.createMeal(deps.sql, userId, write);
@@ -1621,11 +1650,11 @@ const confirmWrite = (
   originalItems: built.originalItems,
 });
 
-export async function confirmMeal(deps: NutritionDeps, userId: string, input: ConfirmMealRequest): Promise<SavedMeal> {
+export async function confirmMeal(deps: NutritionDeps, userId: string, input: ConfirmMealRequest, requestId: string): Promise<SavedMeal> {
   const kept = await alreadySaved(deps, userId, input.id);
   if (kept !== null) return kept;
   try {
-    return await confirmNewMeal(deps, userId, input);
+    return await confirmNewMeal(deps, userId, input, requestId);
   } catch (err) {
     // The photo is gone: a send of this same meal may have taken it and be saving
     // now. Wait for that save to end, and answer with its meal.
@@ -1636,7 +1665,7 @@ export async function confirmMeal(deps: NutritionDeps, userId: string, input: Co
   }
 }
 
-async function confirmNewMeal(deps: NutritionDeps, userId: string, input: ConfirmMealRequest): Promise<SavedMeal> {
+async function confirmNewMeal(deps: NutritionDeps, userId: string, input: ConfirmMealRequest, requestId: string): Promise<SavedMeal> {
   // Resolve EVERYTHING before consuming the single-use draft (T3 Card 5c).
   // takeDraft is destructive, so resolving after it meant one unresolvable
   // item (an added ingredient whose canonical has aged out of the food cache)
@@ -1652,7 +1681,7 @@ async function confirmNewMeal(deps: NutritionDeps, userId: string, input: Confir
     const claim = { held: false };
     let saved: SavedMeal;
     try {
-      saved = await writeMeal(deps, userId, input.id, confirmWrite(input, peeked, built), async () => {
+      saved = await writeMeal(deps, userId, input.id, confirmWrite(input, peeked, built), requestId, async () => {
         await claimScan(deps, userId, input.scanToken, mealId);
         claim.held = true;
       });
@@ -1683,7 +1712,7 @@ async function confirmNewMeal(deps: NutritionDeps, userId: string, input: Confir
   await claimScan(deps, userId, input.scanToken, input.id ?? randomUUID(), 60);
   const recovered = await takeDraft(deps, userId, input.scanToken);
   const built = await buildConfirmItems(deps, userId, recovered, input);
-  return await writeMeal(deps, userId, input.id, confirmWrite(input, recovered, built));
+  return await writeMeal(deps, userId, input.id, confirmWrite(input, recovered, built), requestId);
 }
 
 /** Search-resolved items for the manual flow — ONE implementation shared by
@@ -1714,7 +1743,7 @@ export async function resolveChosenItems(
 
 /** GAP-2 ruling: manual logging — items resolve via food search; grams are
  *  user-chosen so ranges collapse; origin='manual'. */
-export async function createManualMeal(deps: NutritionDeps, userId: string, input: ManualMealRequest): Promise<SavedMeal> {
+export async function createManualMeal(deps: NutritionDeps, userId: string, input: ManualMealRequest, requestId: string): Promise<SavedMeal> {
   const kept = await alreadySaved(deps, userId, input.id);
   if (kept !== null) return kept;
   const items = (await plannedItems(deps, userId, input)) ?? (await withOwnFoods(input.items, (table) => resolveChosenItems(deps, userId, table), (item) => item));
@@ -1724,7 +1753,7 @@ export async function createManualMeal(deps: NutritionDeps, userId: string, inpu
     mealName: input.mealName,
     items,
     origin: "manual",
-  });
+  }, requestId);
 }
 
 /** A meal logged from the person's own plan (34e-ii-b): the plan's own items, at the numbers it showed,
@@ -1761,14 +1790,17 @@ export async function previewMeal(
   deps: NutritionDeps,
   userId: string,
   input: PreviewMealRequest,
+  requestId: string,
 ): Promise<MealPreview> {
   if (input.scanToken === undefined) {
     const items = await withOwnFoods(input.items, (table) => resolveChosenItems(deps, userId, table), (item) => item);
+    storable(deps, items, requestId, foodUnreadable);
     return { items, totals: totals(items) };
   }
   const draft = await peekDraft(deps, userId, input.scanToken);
   // Same resolution as confirmMeal (extras + dishware included) so preview == save.
   const items = await withOwnFoods(input.items, async (table) => (await resolveDraftItems(deps, userId, draft, table)).map(({ item }) => item), (item) => item);
+  storable(deps, items, requestId, foodUnreadable);
   return { items, totals: totals(items) };
 }
 
@@ -1779,10 +1811,21 @@ export async function listMeals(
   userId: string,
   limit: number,
   cursor: { at: Date; id: string } | null,
-): Promise<{ items: Meal[]; next: repo.MealRow | null }> {
-  const rows = await repo.listMeals(deps.sql, userId, limit, cursor);
-  const page = rows.slice(0, limit);
-  return { items: page.map(asMeal), next: rows.length > limit ? (page.at(-1) ?? null) : null };
+  requestId: string,
+): Promise<{ items: Meal[]; next: { takenAt: Date; id: string } | null }> {
+  const listed = await repo.listMeals(deps.sql, userId, limit, cursor);
+  const page = listed.slice(0, limit);
+  const items: Meal[] = [];
+  for (const meal of page) {
+    // Left out, logged and reported, the meal's id only: one row must not cost the page (the food hunt's B1),
+    // and a meal nobody sees is a fault of ours Kd hears of (round one, Low 1).
+    if (meal.row === null) {
+      deps.log.error({ event: "nutrition.meal_unreadable", mealId: meal.id, requestId }, "a stored meal's items cannot be read");
+      deps.reportError(new Error(`stored meal unreadable: ${meal.id}`), requestId);
+    } else items.push(asMeal(meal.row));
+  }
+  // The page goes on from its last row, read or not.
+  return { items, next: listed.length > limit ? (page.at(-1) ?? null) : null };
 }
 
 export async function getMeal(deps: NutritionDeps, userId: string, id: string): Promise<Meal | null> {
@@ -1831,9 +1874,10 @@ async function foodOfItem(deps: NutritionDeps, userId: string, item: MealItem | 
   const figures = item?.per100g;
   if (item === undefined || figures === undefined || (source !== "openfoodfacts" && source !== "usda" && source !== "label")) return now;
   // The same packaged product at a new amount: the figures it was saved at, by today's measures where
-  // the list still has it, and its ten further figures grown from the saved ones.
+  // the list still has it, and its ten further figures as it was saved with them per 100 g, or, for a
+  // meal saved before those were kept, grown from the saved ones.
   const base = now ?? savedFood(item, figures);
-  return { ...base, canonical, name: item.name, ...figures, source, more: morePer100g(item) };
+  return { ...base, canonical, name: item.name, ...figures, source, more: item.more100 ?? morePer100g(item) };
 }
 
 /** The person's own numbers an edited food is priced by, per 100 g, or null for its
@@ -1946,10 +1990,12 @@ export async function previewMealEdit(
   userId: string,
   id: string,
   input: MealEditPreviewRequest,
+  requestId: string,
 ): Promise<MealPreview | null> {
   const meal = await repo.getMeal(deps.sql, userId, id);
   if (meal === null) return null;
   const items = await editedItems(deps, userId, meal.items, input.items, input.itemsVersion);
+  storable(deps, items, requestId, foodUnreadable);
   return { items, totals: totals(items) };
 }
 
@@ -1977,6 +2023,7 @@ export async function patchMeal(
   userId: string,
   id: string,
   input: PatchMealRequest,
+  requestId: string,
 ): Promise<Meal | null> {
   // Sent again after it was made: answered with the meal, as a save sent twice is (32a).
   if (input.changeId !== undefined) {
@@ -1990,6 +2037,7 @@ export async function patchMeal(
     const items = input.items === undefined || input.itemsVersion === undefined
       ? undefined
       : { items: await editedItems(deps, userId, before.items, input.items, input.itemsVersion), readAt: input.itemsVersion };
+    if (items !== undefined) storable(deps, items.items, requestId, changeUnreadable);
     const row = await repo.updateMeal(deps.sql, userId, id, {
       ...(input.takenAt === undefined ? {} : { takenAt: new Date(input.takenAt) }),
       // undefined = keep; explicit null = clear the label.

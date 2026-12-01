@@ -4,7 +4,7 @@ import { useIsFocused, useNavigation, type NavigationProp, type ParamListBase } 
 import {
   gamificationMeSchema,
   goalsResponseSchema,
-  mealPageSchema,
+  mealPageEachSchema,
   myOrgsResponseSchema,
   progressOverviewSchema,
   MY_GYM_MEAL_PLANS_PATH,
@@ -117,7 +117,8 @@ export function DashboardScreen() {
   const runs = useRead(DASHBOARD_READS.runs, runPageSchema, runsSent.sent);
   // A meal logged from the Recommended box shows in Recent Activity once the server has it.
   const { view: mealsSent } = useMealOutbox();
-  const meals = useRead(DASHBOARD_READS.meals, mealPageSchema, mealsSent.sent);
+  // Each meal read on its own: one this app version cannot read is left out, never the whole box (33e, B1).
+  const meals = useRead(DASHBOARD_READS.meals, mealPageEachSchema, mealsSent.sent);
   // A goal's days are the person's own: read again once the zone is saved.
   const goals = useRead(DASHBOARD_READS.goals, goalsResponseSchema, zoneSaved);
   const [goalsOpen, setGoalsOpen] = useState<GoalsOpen | null>(null);
