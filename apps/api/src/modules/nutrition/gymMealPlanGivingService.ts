@@ -1,9 +1,10 @@
-// Who gets a gym's meal plan (spec Part 6 §16.6; ROADMAP Stage 2 24a-ii). Staff with the Plans tick
-// give a plan to everybody, a membership type, a tag or members ticked; the member reads the newest
-// one that reaches them, as written. Gates in CLAUDE.md §4's order: privilege (a live plan for a
+// Who gets a gym's meal plan (spec Part 6 §16.6; ROADMAP Stage 2 24a-ii) or run plan (24c). Staff with
+// the Plans tick give a plan to everybody, a membership type, a tag or members ticked; the member reads
+// the newest one of each kind that reaches them, as written. One rule for both kinds: each press names
+// its kind, and the kind picks its tables (`gymMealPlanAudienceRepo.ts`). Gates in CLAUDE.md §4's order: privilege (a live plan for a
 // write), then the rate limit, then the handler.
 import {
-  FOOD_ALLERGY_CAUTION, GYM_MEAL_PLAN_BOX_NAMES_MAX, GYM_MEAL_PLAN_GIVING_WORDS, GYM_MEAL_PLAN_WORDS,
+  FOOD_ALLERGY_CAUTION, GYM_MEAL_PLAN_BOX_NAMES_MAX, GYM_RUN_PLAN_WORDS, GYM_MEAL_PLAN_GIVING_WORDS, GYM_MEAL_PLAN_WORDS,
   gymMealPlanForEntryResponseSchema, gymMealPlanGivePreviewSchema, gymMealPlansResponseSchema, gymMealPlanGivenSchema, gymMealPlanGroupsResponseSchema, memberGymMealPlanResponseSchema,
   type GymMealPlanForEntryResponse, type GymMealPlanGivePreview, type GymMealPlanGiven, type GymMealPlanGivenToSelected,
   type GymMealPlanGroup, type GymMealPlanGroupsResponse, type GymMealPlansResponse, type HeldMembership, type MemberGymMealPlanResponse,
@@ -17,6 +18,7 @@ import { currentRecordOf } from "../orgs/memberList/whose.js";
 import { inUseTypesForList } from "../orgs/memberships/heldRepo.js";
 import { requirePrivilege, requireWritablePrivilege } from "../orgs/service.js";
 import * as audiences from "./gymMealPlanAudienceRepo.js";
+import type { PlanKind } from "./gymMealPlanAudienceRepo.js";
 import { pickAll, reaching, typesOf, type Given, type PersonFacts } from "./gymMealPlanPick.js";
 import * as plans from "./gymMealPlanRepo.js";
 import { dayOf, planSummaries } from "./gymMealPlanService.js";
@@ -33,7 +35,9 @@ export interface GivingDeps {
   now?: () => Date;
 }
 
-const planGone = (): NutritionError => new NutritionError(404, "plan_not_found", GYM_MEAL_PLAN_WORDS.not_found);
+export type { PlanKind };
+const planGone = (kind: PlanKind): NutritionError =>
+  new NutritionError(404, "plan_not_found", kind === "run" ? GYM_RUN_PLAN_WORDS.not_found : GYM_MEAL_PLAN_WORDS.not_found);
 const groupGone = (group: GymMealPlanGroup): NutritionError =>
   group.kind === "tag"
     ? new NutritionError(404, "tag_not_found", GYM_MEAL_PLAN_GIVING_WORDS.tag_not_found)
@@ -52,10 +56,10 @@ interface WhoGets {
 /** The people asked about (every current record, for null), what reaches each, and what each gets.
  *  Memberships are read only for the types a plan is given to (and `alsoType`, a box's own), and for
  *  the people whose list's word is one of them: no other type changes what anybody gets. */
-async function whoGets(deps: GivingDeps, gymId: string, ids: readonly string[] | null, alsoType: string | null = null): Promise<WhoGets> {
+async function whoGets(deps: GivingDeps, kind: PlanKind, gymId: string, ids: readonly string[] | null, alsoType: string | null = null): Promise<WhoGets> {
   const people = await audiences.people(deps.sql, gymId, ids);
   const asked = ids === null ? null : people.map((p) => p.id);
-  const given = await audiences.givenOfGym(deps.sql, gymId, asked);
+  const given = await audiences.givenOfGym(deps.sql, kind, gymId, asked);
   const types = new Set([...given.flatMap((g) => (g.kind === "membership_type" && g.target !== null ? [g.target] : [])), ...(alsoType === null ? [] : [alsoType])]);
   const held = new Map<string, { typeId: string; membership: HeldMembership }[]>();
   let today = "";
@@ -77,10 +81,10 @@ async function whoGets(deps: GivingDeps, gymId: string, ids: readonly string[] |
   return { people, facts, given, got: pickAll(given, facts) };
 }
 
-async function planNamed(sql: Sql, gymId: string, planId: string): Promise<{ id: string; name: string }> {
-  const plan = await plans.getPlan(sql, gymId, planId);
-  if (plan === null) throw planGone();
-  return { id: plan.id, name: plan.name };
+async function planNamed(sql: Sql, kind: PlanKind, gymId: string, planId: string): Promise<{ id: string; name: string }> {
+  const plan = await audiences.planNamed(sql, kind, gymId, planId);
+  if (plan === null) throw planGone(kind);
+  return plan;
 }
 
 /** Who a press reaches and what it changes for them. */
@@ -126,66 +130,66 @@ const sameGroup = (a: Given, b: Given): boolean => a.kind === b.kind && a.target
 
 /** The box before Give, for a group. */
 export async function previewGiveToGroup(
-  deps: GivingDeps, staffId: string, gymId: string, planId: string, group: GymMealPlanGroup, limit: Limit,
+  deps: GivingDeps, kind: PlanKind, staffId: string, gymId: string, planId: string, group: GymMealPlanGroup, limit: Limit,
 ): Promise<GymMealPlanGivePreview | null> {
   const { privileges } = await requirePrivilege(deps, gymId, staffId, TICK);
   if (!(await limit())) return null;
-  const plan = await planNamed(deps.sql, gymId, planId);
+  const plan = await planNamed(deps.sql, kind, gymId, planId);
   const groupName = await groupAsked(deps.sql, gymId, group);
-  const who = await whoGets(deps, gymId, null, group.kind === "membership_type" ? group.membershipTypeId : null);
+  const who = await whoGets(deps, kind, gymId, null, group.kind === "membership_type" ? group.membershipTypeId : null);
   const asked = asGiven(group);
   const reached = who.people.filter((_, at) => {
     const facts = who.facts[at];
     return facts !== undefined && reaching([asked], facts).length > 0;
   });
   const held = who.given.find((g) => sameGroup(g, asked));
-  const names = held !== undefined && held.planId !== plan.id ? await audiences.planNames(deps.sql, gymId) : null;
+  const names = held !== undefined && held.planId !== plan.id ? await audiences.planNames(deps.sql, kind, gymId) : null;
   return previewOf(who, plan, reached, { groupName, replaces: held === undefined ? null : names?.get(held.planId) ?? null, gone: 0 }, seesNames(privileges));
 }
 
 /** Give a plan to a group: it takes the place of the one the group held. */
 export async function giveToGroup(
-  deps: GivingDeps, staffId: string, gymId: string, planId: string, group: GymMealPlanGroup, limit: Limit,
+  deps: GivingDeps, kind: PlanKind, staffId: string, gymId: string, planId: string, group: GymMealPlanGroup, limit: Limit,
 ): Promise<GymMealPlanGiven | null> {
   const { privileges } = await requireWritablePrivilege(deps, gymId, staffId, TICK);
   if (!(await limit())) return null;
-  await planNamed(deps.sql, gymId, planId);
+  await planNamed(deps.sql, kind, gymId, planId);
   await groupAsked(deps.sql, gymId, group);
   try {
-    await audiences.giveToGroup(deps.sql, gymId, planId, staffId, group);
+    await audiences.giveToGroup(deps.sql, kind, gymId, planId, staffId, group);
   } catch (err) {
     if (!keyWent(err)) throw err;
-    if ((await plans.getPlan(deps.sql, gymId, planId)) === null) throw planGone();
+    if ((await audiences.planNamed(deps.sql, kind, gymId, planId)) === null) throw planGone(kind);
     throw groupGone(group);
   }
-  return await givenReply(deps, gymId, planId, seesNames(privileges));
+  return await givenReply(deps, kind, gymId, planId, seesNames(privileges));
 }
 
 /** The box before Give, for the records ticked (the caller has checked the asker opens the list). */
-export async function previewGiveToRecords(deps: GivingDeps, gymId: string, planId: string, ids: readonly string[]): Promise<GymMealPlanGivePreview> {
-  const plan = await planNamed(deps.sql, gymId, planId);
+export async function previewGiveToRecords(deps: GivingDeps, kind: PlanKind, gymId: string, planId: string, ids: readonly string[]): Promise<GymMealPlanGivePreview> {
+  const plan = await planNamed(deps.sql, kind, gymId, planId);
   const unique = [...new Set(ids)];
-  const who = await whoGets(deps, gymId, unique);
+  const who = await whoGets(deps, kind, gymId, unique);
   return previewOf(who, plan, who.people, { groupName: null, replaces: null, gone: unique.length - who.people.length }, true);
 }
 
 /** Give a plan to the records ticked: each its own row; a past or another gym's record is nobody. */
-export async function giveToRecords(deps: GivingDeps, staffId: string, gymId: string, planId: string, ids: readonly string[]): Promise<GymMealPlanGivenToSelected> {
-  const plan = await planNamed(deps.sql, gymId, planId);
+export async function giveToRecords(deps: GivingDeps, kind: PlanKind, staffId: string, gymId: string, planId: string, ids: readonly string[]): Promise<GymMealPlanGivenToSelected> {
+  const plan = await planNamed(deps.sql, kind, gymId, planId);
   try {
-    const count = await audiences.giveToRecords(deps.sql, gymId, planId, staffId, [...new Set(ids)]);
+    const count = await audiences.giveToRecords(deps.sql, kind, gymId, planId, staffId, [...new Set(ids)]);
     return { count, plan: plan.name };
   } catch (err) {
-    if (keyWent(err)) throw planGone();
+    if (keyWent(err)) throw planGone(kind);
     throw err;
   }
 }
 
 /** A plan's Who gets it. Without the list's tick, the people chosen are a count, never names. */
-async function givenReply(deps: GivingDeps, gymId: string, planId: string, showNames: boolean): Promise<GymMealPlanGiven> {
-  const who = await whoGets(deps, gymId, null);
-  const labels = await audiences.labels(deps.sql, gymId);
-  const names = await audiences.planNames(deps.sql, gymId);
+async function givenReply(deps: GivingDeps, kind: PlanKind, gymId: string, planId: string, showNames: boolean): Promise<GymMealPlanGiven> {
+  const who = await whoGets(deps, kind, gymId, null);
+  const labels = await audiences.labels(deps.sql, kind, gymId);
+  const names = await audiences.planNames(deps.sql, kind, gymId);
   const mine = who.given.filter((g) => g.planId === planId).sort((a, b) => a.givenAt.getTime() - b.givenAt.getTime() || (a.audienceId < b.audienceId ? -1 : 1));
   const groups = mine.filter((g) => g.kind !== "member").sort((a, b) => Number(b.kind === "everyone") - Number(a.kind === "everyone"));
   const byId = new Map(who.people.map((p) => [p.id, p]));
@@ -225,40 +229,40 @@ export async function groupChoices(deps: GivingDeps, staffId: string, gymId: str
 }
 
 /** A plan's Given to. */
-export async function givenOf(deps: GivingDeps, staffId: string, gymId: string, planId: string, limit: Limit): Promise<GymMealPlanGiven | null> {
+export async function givenOf(deps: GivingDeps, kind: PlanKind, staffId: string, gymId: string, planId: string, limit: Limit): Promise<GymMealPlanGiven | null> {
   const { privileges } = await requirePrivilege(deps, gymId, staffId, TICK);
   if (!(await limit())) return null;
-  await planNamed(deps.sql, gymId, planId);
-  return await givenReply(deps, gymId, planId, seesNames(privileges));
+  await planNamed(deps.sql, kind, gymId, planId);
+  return await givenReply(deps, kind, gymId, planId, seesNames(privileges));
 }
 
 /** Stop giving a plan to some of its groups or people. Stopped already is not a fault. */
 export async function stopGiving(
-  deps: GivingDeps, staffId: string, gymId: string, planId: string, audienceIds: readonly string[], limit: Limit,
+  deps: GivingDeps, kind: PlanKind, staffId: string, gymId: string, planId: string, audienceIds: readonly string[], limit: Limit,
 ): Promise<GymMealPlanGiven | null> {
   const { privileges } = await requireWritablePrivilege(deps, gymId, staffId, TICK);
   if (!(await limit())) return null;
-  await planNamed(deps.sql, gymId, planId);
-  await audiences.stop(deps.sql, gymId, planId, audienceIds);
-  return await givenReply(deps, gymId, planId, seesNames(privileges));
+  await planNamed(deps.sql, kind, gymId, planId);
+  await audiences.stop(deps.sql, kind, gymId, planId, audienceIds);
+  return await givenReply(deps, kind, gymId, planId, seesNames(privileges));
 }
 
 /** The Plans list: each plan with who it is given to and how many on the list get it now. */
 export async function listGymMealPlans(deps: GivingDeps, staffId: string, gymId: string, limit: Limit): Promise<GymMealPlansResponse | null> {
   const summaries = await planSummaries(deps, staffId, gymId, limit);
   if (summaries === null) return null;
-  const reach = await reachOfPlans(deps, gymId);
+  const reach = await reachOfPlans(deps, "meal", gymId);
   return gymMealPlansResponseSchema.parse({
     plans: summaries.map((p) => ({ ...p, ...(reach.get(p.id) ?? { givenTo: { everyone: false, groups: [], members: 0 }, gets: 0 }) })),
   });
 }
 
-/** For each plan of the gym: who it is given to, and how many on the list get it now. */
-async function reachOfPlans(
-  deps: GivingDeps, gymId: string,
+/** For each plan of the gym of this kind: who it is given to, and how many on the list get it now. */
+export async function reachOfPlans(
+  deps: GivingDeps, kind: PlanKind, gymId: string,
 ): Promise<Map<string, { givenTo: { everyone: boolean; groups: string[]; members: number }; gets: number }>> {
-  const who = await whoGets(deps, gymId, null);
-  const labels = await audiences.labels(deps.sql, gymId);
+  const who = await whoGets(deps, kind, gymId, null);
+  const labels = await audiences.labels(deps.sql, kind, gymId);
   const current = new Set(who.people.map((p) => p.id));
   const out = new Map<string, { givenTo: { everyone: boolean; groups: string[]; members: number }; gets: number }>();
   const of = (planId: string) => {
@@ -280,16 +284,16 @@ async function reachOfPlans(
 
 /** A person's page: the plan this record gets, and through which group. For staff who open the list
  *  and give plans; a record that is not one of this gym's current ones is not found. */
-export async function planForRecord(deps: GivingDeps, staffId: string, gymId: string, entryId: string, limit: Limit): Promise<GymMealPlanForEntryResponse | null> {
+export async function planForRecord(deps: GivingDeps, kind: PlanKind, staffId: string, gymId: string, entryId: string, limit: Limit): Promise<GymMealPlanForEntryResponse | null> {
   await requirePrivilege(deps, gymId, staffId, TICK);
   await requirePrivilege(deps, gymId, staffId, NAMES);
   if (!(await limit())) return null;
-  const who = await whoGets(deps, gymId, [entryId]);
+  const who = await whoGets(deps, kind, gymId, [entryId]);
   if (who.people.length === 0) throw new NutritionError(404, "entry_not_found", GYM_MEAL_PLAN_GIVING_WORDS.entry_not_found);
   const got = who.got.get(entryId);
   if (got === undefined) return gymMealPlanForEntryResponseSchema.parse({ plan: null, through: null });
-  const plan = await planNamed(deps.sql, gymId, got.planId);
-  const name = got.kind === "membership_type" || got.kind === "tag" ? (await audiences.labels(deps.sql, gymId)).get(got.audienceId)?.name ?? null : null;
+  const plan = await planNamed(deps.sql, kind, gymId, got.planId);
+  const name = got.kind === "membership_type" || got.kind === "tag" ? (await audiences.labels(deps.sql, kind, gymId)).get(got.audienceId)?.name ?? null : null;
   return gymMealPlanForEntryResponseSchema.parse({ plan, through: { kind: got.kind, name } });
 }
 
@@ -311,9 +315,9 @@ async function planGivenTo(deps: GivingDeps, userId: string, gymId: string): Pro
   const entryId = member === undefined ? null : currentRecordOf(member);
   const got =
     entryId !== null
-      ? (await whoGets(deps, gymId, [entryId])).got.get(entryId)
+      ? (await whoGets(deps, "meal", gymId, [entryId])).got.get(entryId)
       : member?.unsure !== null && member?.unsure !== undefined
-        ? (await audiences.givenOfGym(deps.sql, gymId, [])).find((g) => g.kind === "everyone")
+        ? (await audiences.givenOfGym(deps.sql, "meal", gymId, [])).find((g) => g.kind === "everyone")
         : undefined;
   if (got === undefined) return null;
   const plan = await plans.getPlan(deps.sql, gymId, got.planId);

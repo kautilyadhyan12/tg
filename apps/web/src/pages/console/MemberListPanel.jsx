@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AGREEMENT_NOT_SIGNED_SHOW, NO_CARD_SHOW, PAST_PAYMENT_DUE_SHOW, PAST_SHOW, PAYMENT_DUE_SHOW } from './weekView';
 import { Link, useParams } from 'react-router-dom';
-import { AlertTriangle, Check, ChevronRight, CreditCard, Download, ListChecks, Loader2, Mail, MessageSquare, Minus, Search, SlidersHorizontal, Tag, Trash2, Upload, UserMinus, UserPlus, Utensils, X } from 'lucide-react';
+import { AlertTriangle, Check, ChevronRight, ClipboardList, CreditCard, Download, ListChecks, Loader2, Mail, MessageSquare, Minus, Search, SlidersHorizontal, Tag, Trash2, Upload, UserMinus, UserPlus, X } from 'lucide-react';
 import { HELD_PAYMENT_WORDS, MEMBER_APP_FILTER_WORDS, MEMBER_LIST_QUERY_MAX_CHARS, MEMBER_LIST_TICKED_MAX } from '@app/shared';
 import { orgService, errorText, blobError, selectionChanged } from '../../api/orgsApi';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
@@ -14,8 +14,8 @@ import MemberListDelete from './MemberListDelete';
 import { MemberTagsManage, MemberTagsSelected } from './MemberListTags';
 import MemberListMessage from './MemberListMessage';
 import MemberListCardAsk from './MemberListCardAsk';
-import { GiveMealPlanSheet } from './MealPlanGiving';
-import { canManagePlans } from './mealPlansView';
+import { GivePlanSheet } from './MealPlanGiving';
+import { FITNESS_PLAN_WORDS, canManagePlans } from './mealPlansView';
 import MemberListUpload from './MemberListUpload';
 import { saveFile } from './saveFile';
 import { staffTag, viewerPrivileges } from './consoleView';
@@ -513,7 +513,7 @@ export default function MemberListPanel({
   /** The selection the Ask to add card box is open for (18d-vii). */
   const [cardAskFor, setCardAskFor] = useState(null);
   /** The selection the Meal plan box is open for (24a-ii). */
-  const [mealPlanFor, setMealPlanFor] = useState(null);
+  const [mealPlanFor, setMealPlanFor] = useState(null); // the selection the Fitness plan box is open for (24c: meal or run)
   /** The newest request for a page: an answer to an older one is dropped. */
   const latest = useRef(0);
   /** How many names were loaded when a change asked for the list again, so the re-read
@@ -961,9 +961,9 @@ export default function MemberListPanel({
         </button>
       ) : null}
       {current && !readOnly && canManagePlans(viewerPrivileges(gym)) ? (
-        <button type="button" onClick={() => setMealPlanFor(selection)} data-testid="bar-meal-plan" className="c-btn c-btn-s c-btn-sm">
-          <Utensils aria-hidden="true" className="w-4 h-4" />
-          Meal plan
+        <button type="button" onClick={() => setMealPlanFor(selection)} data-testid="bar-fitness-plan" className="c-btn c-btn-s c-btn-sm">
+          <ClipboardList aria-hidden="true" className="w-4 h-4" />
+          {FITNESS_PLAN_WORDS.button}
         </button>
       ) : null}
       {!readOnly ? (
@@ -1271,7 +1271,7 @@ export default function MemberListPanel({
       ) : null}
 
       {mealPlanFor !== null ? (
-        <GiveMealPlanSheet
+        <GivePlanSheet
           gymId={gymId}
           gymSlug={gym?.slug ?? ''}
           selection={mealPlanFor}

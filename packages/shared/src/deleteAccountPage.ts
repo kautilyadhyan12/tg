@@ -33,7 +33,7 @@ export const DELETE_PAGE_KEPT: Record<KeptAfterDeletionId, readonly [what: strin
     "Retained until the participating business deletes the information or the records are removed through KWAZO's cleanup process for businesses that have discontinued use of the Services.",
   ],
   business_content: [
-    "Information created or configured while acting as business staff, including posts, events, classes, challenges, and meal plans",
+    "Information created or configured while acting as business staff, including posts, events, classes, challenges, meal plans, and run plans",
     "Retained for as long as the participating business continues to maintain the relevant information.",
   ],
   money_records: [

@@ -551,7 +551,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
      - 24a-i. [x] **Write a meal plan** — merged 2026-11-06 (PR #477).
      - 24a-ii. [x] **Give it to members** — merged 2026-11-06 (PR #480).
    - 24b. [ ] **A workout plan**, once Stage 5's items 36 and 60 are built.
-   - 24c. [ ] **A run plan**, once Stage 5's item 37 is built.
+   - 24c. [x] **A run plan** — merged 2026-12-01 (PR #702).
 25. [x] **Every member email in the new layout** · merged 2026-11-14 · PR #548
 
 ## Stage 3 — Money
@@ -852,6 +852,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 37t. [x] **Recording** · merged 2026-11-29 · PR #679
       - 37u. [x] **Said, shown and the server** · merged 2026-11-29 · PR #683
       - 37v. [x] **Heart rate's Android code** · merged 2026-11-30 · PR #688
+    - 37w. [ ] **The gym’s run plan on the phone** (§16.6; feature folder 2, as 31g was for meals; waits for Stage 2’s 24c, `rulings/2026-12-01-24c.md`): the gym’s name between Suggested and My plan on Running and the Dashboard, by who wrote it; the member’s week of the plan from the Monday after it reached them, each run with its effort and the coach’s note, today’s guided (runs by time and repeats by time too); finished after its last week; no run in Safe mode; the 10 % line beside a run longer than is safe for the member.
 38. [ ] **The global board** (its reminders moved to item 19e on 2026-11-05): last, as Kd ruled on 2026-11-01 (`rulings/2026-11-01-17c-ii-a.md`): Active days and Running, the server's checks, a stranger's profile, and follow requests for somebody who chose Hide me, seen from outside their gym; Follow with Followers and Following counts everywhere, gyms included (`rulings/2026-11-01-17c-ii-b.md`). It waits for items 18, 37, 53 and 64.
 40. [ ] **Workouts and runs from your watch** (Kd, 2026-11-12, `rulings/2026-11-12-37f-i.md`), after 37f: Android's Health Connect and a file upload (GPX, TCX, FIT) first, then Garmin's and Polar's own connections (Kd applies to Garmin's); Apple Health with the iPhone version. Workouts and runs with their heart rate, calories and distance, and weight from a smart scale; never sleep or heart rate variability. Steps too, the phone's own and a watch's, through Health Connect on Android 14 and later and Apple Health on the iPhone (Kd, 2026-11-27, `rulings/2026-11-27-37p.md`).
 39. [ ] **Share with your photo** (Kd, 2026-10-18; spec Part 2 §11.8): after a workout, a meal photo or a run, the person takes or picks a photo and the stats are drawn on it, made on the phone and sent through the phone's own share menu. A run's map drawn on it hides its start and end near the person's home, as Strava's does (37a's plan, 2026-11-05). Built once for all three, after items 33 and 37 and exercise folder 2's 64; it brings Part 7 §5's share cards forward from After launch.

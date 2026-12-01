@@ -34,4 +34,5 @@ export * from "./goneForGood.js";
 export * from "./referrals.js";
 export * from "./gymPayments.js";
 export * from "./gymMealPlans.js";
+export * from "./gymRunPlans.js";
 export * from "./reminders.js";

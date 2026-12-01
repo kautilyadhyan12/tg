@@ -37,7 +37,7 @@ import { leadMatchLine } from '@app/shared';
 import { canRecordPayments } from './memberBillsView';
 import { canManageMemberships } from './membershipTypesView';
 import { canRemoveMembers, viewerPrivileges } from './consoleView';
-import { PersonMealPlan } from './MealPlanGiving';
+import { PersonPlans } from './MealPlanGiving';
 import { canManagePlans } from './mealPlansView';
 import { canOpenPlace, placeFor } from './consolePlaces';
 import { DELETE_WHAT_HAPPENS, SQUARE_OWNER_ONLY, deleteAppLinesOne, deleteSquareLineOne, deletedOneAppLine, deletedOneSquareLine } from './memberListDeleteView';
@@ -1651,9 +1651,9 @@ export default function MemberListPerson({ gymId, gym, entryId, list, words, rea
         {canRecordPayments(viewerPrivileges(gym)) ? (
           <MemberCard key={`card-${p.entryId}-${cardReads}`} gymId={gymId} gym={gym} entryId={p.entryId} name={p.fullName} readOnly={readOnly} />
         ) : null}
-        {/* The meal plan they get, for staff who give the gym's plans (24a-ii). */}
+        {/* The meal plan and run plan they get, for staff who give the gym's plans (24a-ii, 24c). */}
         {canManagePlans(viewerPrivileges(gym)) && p.formerAt === null ? (
-          <PersonMealPlan key={`meal-plan-${p.entryId}`} gymId={gymId} gymSlug={gym?.slug ?? ''} entryId={p.entryId} words={words} readOnly={readOnly} />
+          <PersonPlans key={`plans-${p.entryId}`} gymId={gymId} gymSlug={gym?.slug ?? ''} entryId={p.entryId} words={words} readOnly={readOnly} />
         ) : null}
         </div>
         </div>

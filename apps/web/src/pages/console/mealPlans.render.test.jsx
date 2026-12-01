@@ -204,10 +204,10 @@ describe('the page', () => {
     expect(screen.getAllByTestId('plan-given').map((p) => p.textContent)).toEqual(['Given to everybody, Gold Monthly and 2 members · 140 get it', 'Not given to anyone yet']);
     fireEvent.click(screen.getByRole('button', { name: 'New meal plan' }));
     const made = within(screen.getByTestId('new-plan'));
-    fireEvent.click(made.getByRole('button', { name: 'Make plan' }));
+    fireEvent.click(made.getByRole('button', { name: 'Create plan' }));
     expect(made.getByRole('alert').textContent).toBe('Give the plan a name.');
     fireEvent.change(made.getByRole('textbox', { name: 'Name' }), { target: { value: ' Lean week ' } });
-    fireEvent.click(made.getByRole('button', { name: 'Make plan' }));
+    fireEvent.click(made.getByRole('button', { name: 'Create plan' }));
     await screen.findByText('Lean week is ready. Add its meals, a day at a time.');
     expect(svc.create).toHaveBeenCalledWith('g1', '00000000-0000-4000-8000-000000000001', 'Lean week');
     expect(screen.getByText('No meals on Monday yet.')).toBeTruthy();
@@ -269,7 +269,7 @@ describe('the page', () => {
   it('somebody without the tick reads who can open Plans', async () => {
     svc.list.mockRejectedValue(refusal(403, 'forbidden', "Your role doesn't allow that."));
     open('/console/iron-house/plans', { ...ORG, staffRole: 'manager', privileges: ['members.read'] });
-    expect(await screen.findByText('Only the owner, and staff the owner has given Write meal plans on the Staff page, can open Fitness plans.')).toBeTruthy();
+    expect(await screen.findByText('Only the owner, and staff the owner has given Write fitness plans on the Staff page, can open Fitness plans.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'New meal plan' })).toBeNull();
   });
 
@@ -462,7 +462,7 @@ describe('who gets a plan', () => {
     expect(box.getByText('The owner can add memberships on the Memberships page.')).toBeTruthy();
     expect(box.queryByRole('link', { name: 'Open Memberships' })).toBeNull();
     fireEvent.click(box.getByRole('radio', { name: 'Members you choose' }));
-    expect(box.getByText('Tick the members on Members, then press Meal plan.')).toBeTruthy();
+    expect(box.getByText('Tick the members on Members, then press Fitness plan.')).toBeTruthy();
     expect(box.getByRole('link', { name: 'Choose on Members' }).getAttribute('href')).toBe('/console/iron-house/members');
     expect(box.queryByRole('button', { name: /^Give/ })).toBeNull();
   });

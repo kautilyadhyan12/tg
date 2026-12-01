@@ -2,6 +2,8 @@
 // give a plan to everybody, a membership type, a tag, or members ticked on Members. Each group holds
 // one plan at a time; a member reached by several gets the newest given. The member reads it as
 // written, with the writer's name, at `GET /v1/orgs/:gymId/meal-plans/mine` (Stage 5's 31g).
+// The shapes of giving, the box before Give, Who gets it and a person's plan serve a gym's run plans
+// too (24c), at `/v1/orgs/:gymId/run-plans/...`: one rule for every kind of plan.
 import { z } from "zod";
 import { gymMealPlanDaySchema, gymMealPlanMealSchema } from "./gymMealPlans.js";
 import { memberListSelectionSchema } from "./memberList.js";
