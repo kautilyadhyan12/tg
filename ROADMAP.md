@@ -555,6 +555,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 25. [x] **Every member email in the new layout** · merged 2026-11-14 · PR #548
 27. **The money bugs** (Kd, 2026-11-20, after the payments bug hunt; the plan and briefs stay in the web folder's `reviews/`, outside git): M1 to M8 and M10 here, P1 on Kd's own laptop.
    - M1. [x] **Five small fixes on the server** · merged 2026-12-01 · PR #705
+   - M2. [ ] **An open box keeps the bill it was opened for**: a box on a person's page left open while another desk pays or voids never acts on another bill or payment; no page blanks the console.
 
 ## Stage 3 — Money
 
