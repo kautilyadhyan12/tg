@@ -742,3 +742,19 @@ describe("a pack's label (33b-iii-c)", () => {
     expect(reads).toEqual([undefined, "free-try"]);
   });
 });
+
+describe("33g: an amount over what the server takes for one food (the food hunt's C3)", () => {
+  it("is said, and Add waits, whatever the signal", async () => {
+    await openScan(route(NUTELLA_CODE, found()));
+    await read("ean13", NUTELLA_CODE);
+    expect(await screen.findByText(/81 kcal/)).toBeTruthy();
+    // 26 whole packs of 400 g is 10.4 kg.
+    await fireEvent.press(await screen.findByRole("radio", { name: /whole pack/ }));
+    await fireEvent.changeText(screen.getByLabelText("Amount"), "26");
+    expect(await screen.findByText("That comes to more than 10 kg. Pick a smaller amount.")).toBeTruthy();
+    // The box's own Add is the last: the Food page's sections have theirs behind it.
+    expect(screen.getAllByRole("button", { name: /^Add to / }).at(-1)).toBeDisabled();
+    await fireEvent.changeText(screen.getByLabelText("Amount"), "25");
+    await waitFor(() => { expect(screen.queryByText("That comes to more than 10 kg. Pick a smaller amount.")).toBeNull(); });
+  });
+});

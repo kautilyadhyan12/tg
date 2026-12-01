@@ -8,7 +8,8 @@ import {
   type WaitingChange,
   type WaitingMeal,
 } from "@app/shared";
-import { itemMark, sectionOf } from "./day";
+import { inDay, itemMark, sectionOf } from "./day";
+import type { OutboxView } from "./outbox";
 import { FILL_CHOICES, formatAmount, loggedAmount, type Amount } from "./measures";
 
 // A meal on the day's list, and how a change to it reads while it waits to be sent (ROADMAP 32b-ii-a).
@@ -199,4 +200,16 @@ export function clockWords(takenAt: string): string {
   const h = at.getHours();
   const m = at.getMinutes();
   return `${String(h % 12 === 0 ? 12 : h % 12)}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+
+/** With no read of the day: the meals of it this phone holds, the ones just sent as the server answered
+ *  them and the ones still waiting, each with its waiting changes. A meal logged with no signal is drawn
+ *  at once, never hidden behind "Your meals couldn’t load." (food hunt B2). */
+export function phoneRows(view: Pick<OutboxView, "landed" | "waiting" | "removing" | "changing">, day: Date): Row[] {
+  const landed = new Map(view.landed.map((m) => [m.id, m]));
+  return [...[...landed.values()].map(serverRow), ...view.waiting.filter((m) => !landed.has(m.id)).map(waitingRow)]
+    .filter((r) => !view.removing.has(r.id))
+    .map((r) => withChanges(r, view.changing.get(r.id)))
+    .filter((r) => inDay(r.takenAt, day))
+    .sort((a, b) => Date.parse(a.takenAt) - Date.parse(b.takenAt));
 }

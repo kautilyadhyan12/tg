@@ -1,5 +1,5 @@
 import { count } from "../dashboard/words";
-import { MAX_ITEM_GRAMS, isCountMeasure, isWeightMeasure, type ChosenItem, type FoodMeasure, type FoodSearchItem, type MealItem } from "@app/shared";
+import { MAX_ITEM_GRAMS, gramsPerMl, isCountMeasure, isWeightMeasure, type ChosenItem, type FoodMeasure, type FoodSearchItem, type MealItem } from "@app/shared";
 
 // Adding a food by one of its own measures, as the browser does (apps/web/src/components/nutrition/
 // measures.js, RULINGS 2026-09-16). The SERVER works out every gram and calorie from its own list of
@@ -12,6 +12,13 @@ export interface Amount {
   amount: string;
   /** The meal was eaten from one dish: this food's part of it (33b-i). */
   share?: number | undefined;
+}
+
+/** An amount as typed, read as a number: a comma is the decimal point on many phones' number pads, so
+ *  "1,5" is 1.5 wherever an amount is read (food hunt C4). NaN where it is no number. */
+export function parseAmount(typed: string): number {
+  const t = typed.trim().replace(",", ".");
+  return t === "" ? Number.NaN : Number(t);
 }
 
 /** The starting measure the server named, at its amount. */
@@ -31,7 +38,7 @@ const step = (measure: string): number => (measure === "g" ? 10 : 0.5);
  *  and never below one step — or below a smaller amount the person typed, which − leaves as it is. */
 export function stepped(amount: Amount, direction: 1 | -1): Amount {
   const size = step(amount.measure);
-  const typed = Number.parseFloat(amount.amount);
+  const typed = parseAmount(amount.amount);
   const from = Number.isFinite(typed) && typed > 0 ? typed : 0;
   const next = direction > 0 ? Math.floor(from / size + 1e-9) * size + size : Math.ceil(from / size - 1e-9) * size - size;
   const lowest = from > 0 && from < size ? from : size;
@@ -65,17 +72,32 @@ export function chosenItem(canonical: string, amount: Amount): ChosenItem | null
     if (fill === undefined) return null;
     return { canonical, dishwareId: dish, fillLevel: fill.value, ...(amount.share === undefined ? {} : { share: amount.share }) };
   }
-  const n = Number(amount.amount.trim().replace(",", "."));
-  if (amount.amount.trim() === "" || !Number.isFinite(n) || n <= 0 || n > MAX_ITEM_GRAMS) return null;
+  const n = parseAmount(amount.amount);
+  if (!Number.isFinite(n) || n <= 0 || n > MAX_ITEM_GRAMS) return null;
   return { canonical, measure: amount.measure, amount: n };
 }
 
 /** Whether the amount comes to less than a gram, which the server weighs to the whole gram and
  *  refuses as nothing (a quarter of a 1.2 g nut). */
 export function underAGram(measure: FoodMeasure | undefined, amount: Amount): boolean {
-  const n = Number(amount.amount.trim().replace(",", "."));
+  const n = parseAmount(amount.amount);
   return measure !== undefined && Number.isFinite(n) && n > 0 && Math.round(n * measure.grams) < 1;
 }
+
+/** Whether the amount weighs more than the server takes for one food: a count of a measure by what one
+ *  weighs, a dish by its millilitres, how full, and what a millilitre of the food weighs. Refused here,
+ *  so with no signal a meal the server would refuse never looks saved (food hunt C3). */
+export function overTheMost(measures: readonly FoodMeasure[], amount: Amount, dish: { volumeMl: number } | null): boolean {
+  const n = parseAmount(amount.amount);
+  if (!Number.isFinite(n) || n <= 0) return false;
+  // A part of one dish the whole meal was eaten from weighs its share of it, as the server weighs it.
+  if (dishOf(amount.measure) !== null) return dish !== null && Math.round(dish.volumeMl * n * (amount.share ?? 1) * gramsPerMl(measures)) > MAX_ITEM_GRAMS;
+  const measure = measures.find((m) => m.id === amount.measure);
+  return measure !== undefined && Math.round(n * measure.grams) > MAX_ITEM_GRAMS;
+}
+
+/** Said under an amount `overTheMost` refuses. */
+export const OVER_THE_MOST_WORDS = `That comes to more than ${String(MAX_ITEM_GRAMS / 1000)} kg. Pick a smaller amount.`;
 
 /** The server's refusal of an amount, in the person's words, by its code; null for any other. */
 const AMOUNT_REFUSALS: Readonly<Record<string, string>> = {

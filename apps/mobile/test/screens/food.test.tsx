@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { AppState } from "react-native";
 import { mealTypeAtHour, type Meal, type NutritionTargetsResponse, type RecentFood } from "@app/shared";
 import { mealTypeName } from "../../src/screens/food/day";
 import { App } from "../../src/App";
@@ -1169,5 +1170,196 @@ describe("33e: a food the phone cannot read never jams the diary", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal, waiting to send" }));
     expect(await screen.findByText("Couldn’t be saved yet. Trying again.")).toBeTruthy();
     expect(screen.queryByText("Saved on this phone. It’s sent when you’re online.")).toBeNull();
+  });
+});
+
+describe("33g: the Food page's small faults (the food hunt, 2026-11-30)", () => {
+  const LUNCH = "77777777-7777-4777-8777-777777777777";
+  const noonToday = () => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 30).toISOString();
+  };
+  const hourMeal = () => mealTypeName(mealTypeAtHour(new Date().getHours()));
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("B2: a meal logged while the day could not load is drawn at once, above the line that says the rest couldn't load", async () => {
+    await openFood({ meals: [], listFails: true, save: () => lost() });
+    expect(await screen.findByText("Your meals couldn’t load.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Search" }));
+    await fireEvent.changeText(await screen.findByLabelText("Search food"), "oats");
+    await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup, USDA" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Add Oats, rolled · 307 kcal" }));
+    await fireEvent.press(await screen.findByRole("button", { name: `Save meal to ${hourMeal()}` }));
+    expect(await screen.findByText("Oats, rolled added.")).toBeTruthy();
+    expect(screen.getByText("Waiting to send")).toBeTruthy();
+    expect(screen.getByText("Your other meals couldn’t load.")).toBeTruthy();
+    expect(screen.queryByText("Your meals couldn’t load.")).toBeNull();
+  });
+
+  it("B3: a page left open past midnight is on the new today when the app comes back", async () => {
+    const listeners: ((state: string) => void)[] = [];
+    jest.spyOn(AppState, "addEventListener").mockImplementation((_type, handler) => {
+      listeners.push(handler as (state: string) => void);
+      return { remove: () => undefined };
+    });
+    await openFood({ meals: [] });
+    expect(await screen.findByText("Today’s Macros")).toBeTruthy();
+    // The phone's clock a day on, as after a night with the app left open. Only "now" moves; no timer is faked.
+    const RealDate = Date;
+    const later = RealDate.now() + 24 * 60 * 60 * 1000;
+    class NextDay extends RealDate {
+      constructor(...args: unknown[]) {
+        if (args.length === 0) super(later);
+        else super(...(args as [string]));
+      }
+      static override now() {
+        return later;
+      }
+    }
+    global.Date = NextDay as DateConstructor;
+    try {
+      await act(async () => {
+        for (const one of listeners) one("active");
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      expect(await screen.findByText("Today’s Macros")).toBeTruthy();
+      expect(screen.queryByText("Macros · Yesterday")).toBeNull();
+      expect(screen.getByRole("button", { name: "Add to Breakfast" })).toBeTruthy();
+    } finally {
+      global.Date = RealDate;
+    }
+  });
+
+  it("B3: a page left open past midnight is on the new today when its tab is opened again", async () => {
+    await openFood({ meals: [] });
+    expect(await screen.findByText("Today’s Macros")).toBeTruthy();
+    const RealDate = Date;
+    const later = RealDate.now() + 24 * 60 * 60 * 1000;
+    class NextDay extends RealDate {
+      constructor(...args: unknown[]) {
+        if (args.length === 0) super(later);
+        else super(...(args as [string]));
+      }
+      static override now() {
+        return later;
+      }
+    }
+    global.Date = NextDay as DateConstructor;
+    try {
+      await fireEvent.press(screen.getByRole("tab", { name: "Dashboard" }));
+      await fireEvent.press(screen.getByRole("tab", { name: "Food" }));
+      expect(await screen.findByText("Today’s Macros")).toBeTruthy();
+      expect(screen.queryByText("Macros · Yesterday")).toBeNull();
+    } finally {
+      global.Date = RealDate;
+    }
+  });
+
+  it("C3: a logged food's amount over what the server takes is said, and Save waits", async () => {
+    await openFood({ meals: [savedMeal(LUNCH, { mealName: "Oats, rolled", takenAt: noonToday(), mealType: "lunch" })] });
+    await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Change Oats, rolled, 1 × cup · 81 g" }));
+    // 124 cups of 81 g is 10.04 kg.
+    await fireEvent.changeText(await screen.findByLabelText("Amount"), "124");
+    expect(await screen.findByText("That comes to more than 10 kg. Pick a smaller amount.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("B3: a day picked by hand stays picked when the app comes back", async () => {
+    await openFood({ meals: [] });
+    await fireEvent.press(await screen.findByRole("button", { name: "Previous day" }));
+    expect(await screen.findByText("Macros · Yesterday")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("tab", { name: "Dashboard" }));
+    await fireEvent.press(screen.getByRole("tab", { name: "Food" }));
+    expect(await screen.findByText("Macros · Yesterday")).toBeTruthy();
+  });
+
+  it("B4: two quick taps on Remove food remove it once, with no false warning", async () => {
+    let written: () => void = () => undefined;
+    let slowNow = false;
+    const phone = files();
+    const store = (userId: string): TextStore => ({
+      read: phone.store(userId).read,
+      write: async (text) => {
+        if (slowNow) await new Promise<void>((resolve) => { written = resolve; });
+        await phone.store(userId).write(text);
+      },
+    });
+    const two = { ...savedMeal(LUNCH, { mealName: "Lunch plate", takenAt: noonToday(), mealType: "lunch" }), items: [item(81, 307), { ...item(40, 152), name: "Banana", canonical: "banana" }] as Meal["items"] };
+    two.totals = sum(two.items);
+    const server = await openFood({ meals: [two] }, store);
+    await fireEvent.press(await screen.findByRole("button", { name: "Lunch plate, 459 kcal" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Change Oats, rolled, 1 × cup · 81 g" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Remove from meal" }));
+    const remove = screen.getByRole("button", { name: "Remove food" });
+    const press = remove.props.onClick as (event: object) => void;
+    slowNow = true;
+    await act(async () => {
+      press({});
+      press({});
+      await Promise.resolve();
+    });
+    slowNow = false;
+    written();
+    expect(await screen.findByText("Oats, rolled removed from Lunch plate.")).toBeTruthy();
+    await waitFor(() => { expect(patches(server)).toHaveLength(1); });
+    expect(screen.queryByText(/wasn’t saved/)).toBeNull();
+  });
+
+  it("B6: a change not kept because too much is waiting leaves Save to press again, and the line goes once the rest is sent", async () => {
+    const listeners: ((state: string) => void)[] = [];
+    jest.spyOn(AppState, "addEventListener").mockImplementation((_type, handler) => {
+      listeners.push(handler as (state: string) => void);
+      return { remove: () => undefined };
+    });
+    const phone = files();
+    // The phone holds the most it may: yesterday's meals, waiting with no signal.
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const entries = Array.from({ length: 500 }, (_, i) => {
+      const id = `88888888-8888-4888-8888-${String(i).padStart(12, "0")}`;
+      return { kind: "save", meal: { id, body: { id, mealName: "Snack", takenAt: yesterday, items: [{ canonical: "oats_rolled", grams: 40 }] }, items: null, totals: null, tried: false } };
+    });
+    phone.kept.set(RAVI.id, JSON.stringify({ version: 1, entries }));
+    const food: Food = { meals: [savedMeal(LUNCH, { mealName: "Oats, rolled", takenAt: noonToday(), mealType: "lunch" })], save: () => lost() };
+    await openFood(food, phone.store);
+    await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Change Oats, rolled, 1 × cup · 81 g" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "More" }));
+    expect(await screen.findByText("461 kcal · Meal total 461 kcal")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Too many changes are waiting to be sent. Go online to send them, then make this one.")).toBeTruthy();
+    await waitFor(() => { expect(screen.getByRole("button", { name: "Save" })).not.toBeDisabled(); });
+    // The signal is back for a moment: the app comes to the front, the first waiting meal goes, and the line
+    // goes with it, as the list is now shorter.
+    let took = false;
+    food.save = (sent) => {
+      if (took) return lost();
+      took = true;
+      return { status: 201, body: { meal: savedMeal(sent.id, sent as unknown as { mealName: string; takenAt: string }) } };
+    };
+    await act(async () => {
+      for (const one of listeners) one("active");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    await waitFor(() => {
+      expect(screen.queryByText("Too many changes are waiting to be sent. Go online to send them, then make this one.")).toBeNull();
+    });
+  });
+
+  it("B8: a past day's big plate is measured by the target that day had, as its small plate is", async () => {
+    const kept2000 = { kcal: 2000, proteinG: 150, carbsG: 200, fatG: 60 };
+    await openFood({ meals: [] }, undefined, {
+      "/v1/nutrition/food-week": () => ({ status: 200, body: foodWeekReply(7, (back) => (back === 1 ? { targets: kept2000, targetsOfTheDay: true } : {})) }),
+    });
+    expect(await screen.findByLabelText("Calories, 0 of 2,300 kcal")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Previous day" }));
+    expect(await screen.findByLabelText("Calories, 0 of 2,000 kcal")).toBeTruthy();
+    expect(screen.getByText("of 2,000 kcal")).toBeTruthy();
+    // Today is still today's own.
+    await fireEvent.press(screen.getByRole("button", { name: "Next day" }));
+    expect(await screen.findByLabelText("Calories, 0 of 2,300 kcal")).toBeTruthy();
   });
 });
