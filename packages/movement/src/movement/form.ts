@@ -11,7 +11,8 @@
 // be: a lean forward, read side on, shows only as much as the body's own forward line lies across the picture; a width,
 // read facing the phone, only as much as its line from left to right does (the hips' share, "hips apart"). So a rep is
 // "fine" only when even the largest the mistake could truly be, at that turn, stays inside its line; otherwise it is
-// unseen. Made needs no such care: the truth is further past the line than the picture.
+// unseen. And it is "made" only when the truth is past the line at any turn: for a lean or a closing gap the truth lies
+// further past than the picture, but feet that only look too narrow may be a wide stance seen turned (`madeAtAnyTurn`).
 import type { CheckedMistake, ExerciseCamera, MistakeRead, Movement } from "@app/shared";
 import { MEASURE_LIST, type MeasureName, type MeasuredBody } from "../body/measures.js";
 
@@ -216,9 +217,21 @@ export function formOf(mistake: CheckedMistake, k: number, frames: readonly Form
   const read = readingIn(mistake, k, frames, standing, band, longest);
   const past = (v: number): boolean => (mistake.atLeast !== undefined && v < mistake.atLeast) || (mistake.atMost !== undefined && v > mistake.atMost);
   if (read === null) return { mistake: mistake.id, reading: null, status: "unseen" };
-  if (past(read.reading)) return { mistake: mistake.id, reading: read.reading, status: "made" };
+  if (past(read.reading) && madeAtAnyTurn(mistake, read.reading, read.could)) return { mistake: mistake.id, reading: read.reading, status: "made" };
+  if (past(read.reading)) return { mistake: mistake.id, reading: read.reading, status: "unseen" };
   if (read.could === null || past(read.could)) return { mistake: mistake.id, reading: read.reading, status: "unseen" };
   return { mistake: mistake.id, reading: read.reading, status: "fine" };
+}
+
+/** Whether a reading past its line is past it whatever the body's turn: the truth lies from the reading out to the
+ *  furthest it could be at that turn (`trueMost`: further from nothing, the same way), so both must be past. Where the
+ *  turn is not known, only a reading whose truth, further from nothing, can only go further past: a lean past "at most"
+ *  (a turned body shows less of a lean), a gap that closed past a line below nothing (knees caving in). A width past an
+ *  "at least" line above nothing (feet too narrow) is never made by a turned body that only shows it narrower. */
+function madeAtAnyTurn(mistake: CheckedMistake, reading: number, could: number | null): boolean {
+  const past = (v: number): boolean => (mistake.atLeast !== undefined && v < mistake.atLeast) || (mistake.atMost !== undefined && v > mistake.atMost);
+  if (could !== null) return past(could);
+  return mistake.atMost !== undefined ? reading >= 0 : reading <= 0;
 }
 
 /** A mistake's reading in a rep, and the furthest it could truly be at the body's turn (null when the turn is not

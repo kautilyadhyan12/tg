@@ -1,0 +1,103 @@
+{
+  "format": 1,
+  "id": "sumo_squat",
+  "version": 1,
+  "movement": "squat",
+  "research": "Kd's research file, \"Sumo Squat Guide\" (his folder, squat/sumo squat), its ten common mistakes.",
+  "cue": {
+    "words": "Take a wide stance, toes turned out. Keep your chest up as you sit down.",
+    "source": "Research file, \"Sumo Squat Guide\", correct procedure: feet about 1.5 to 2 times shoulder width apart, toes turned out 30 to 45 degrees; push your hips down as if sitting between your heels; stand tall with your chest up."
+  },
+  "mistakes": [
+    {
+      "id": "knees_cave_in",
+      "name": "Knees caving inward",
+      "source": "Research file: \"Knees caving inward: This stresses the knee ligaments. Push the knees out over the toes.\" ACE: keep your knees in line with your second toes.",
+      "camera": "checked",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "knees apart"
+        ],
+        "less": [
+          "feet apart"
+        ]
+      },
+      "at": "rep",
+      "view": "front",
+      "against": "standing",
+      "atLeast": -0.11,
+      "standard": {
+        "at": 0,
+        "source": "ACE: keep your knees in line with your second toes; the research file: your knees should track in the same direction as your toes, directly over the 2nd to 3rd toe. So the knees never come closer together, against the feet, than they stood."
+      },
+      "coach": {
+        "words": "Keep your knees in line with your toes."
+      },
+      "from": "Set by form-check: the further out of the form standard, 0 (its source beside it), and the furthest proper rep that reads it, as filmed and as each replay that sets numbers (-0.02; 17 reps as filmed, 6 people), minus the camera's own room: the same rep's change from as filmed to each such replay, in 99 reps of 100 (148 reps): 0.08; rounded outward."
+    },
+    {
+      "id": "feet_narrow",
+      "name": "Feet too narrow",
+      "source": "Research file: \"Feet too narrow: This turns it into a regular squat and reduces inner-thigh work.\" Its setup: feet about 1.5 to 2 times shoulder width apart.",
+      "camera": "not checked",
+      "why": "From the picture alone the feet stand 1.9 to 2.9 times as wide as the shoulders in the sumo squat videos, 0.7 to 1.6 times in the other squats facing the phone; but both sumo squatters stand half turned, where the picture and the 3D points disagree on the shoulders' width by 0.24 to 0.35 of a trunk, past the engine's 0.15 (measured 2026-12-01). Job 54, with sumo squats filmed facing the phone."
+    },
+    {
+      "id": "toes_forward",
+      "name": "Toes pointing straight ahead",
+      "source": "Research file: \"Toes pointing straight ahead: With a wide stance, this twists the knees and limits hip opening.\" Its key angles: toes turned out 30 to 45 degrees.",
+      "camera": "cannot see",
+      "why": "The toes' turn-out is the line from the heel to the toes along the floor: facing the phone it points at the camera and shows a few centimetres on the picture, where the pose model's own foot points wander up to 5.1 cm from hip height (measured 2026-11-22)."
+    },
+    {
+      "id": "lean_forward",
+      "name": "Leaning too far forward",
+      "source": "Research file: \"Rounded or excessively forward-leaning back: This shifts load to the lower back. Keep your chest up.\" Its key angles: torso lean slight, 10 to 20 degrees.",
+      "camera": "not checked",
+      "why": "The sumo squat's own standard is a slight lean of 10 to 20 degrees, half the squat's 30 to 45, and a lean is read only side on, where none of the three sumo squat videos is filmed: no proper sumo rep sets or tests a line, and the squat's 46 would let an excessive sumo lean through. Job 54, with sumo squats filmed side on."
+    },
+    {
+      "id": "heels_lift",
+      "name": "Heels lifting",
+      "source": "Research file: \"Heels lifting: This puts stress on the knees and ankles. Keep your whole foot planted.\"",
+      "camera": "cannot see",
+      "why": "On proper squats the heel point alone reads up to 11.5 cm above where it stood, its toes down, from a phone on the floor (5.3 in the middle), and up to 5.1 cm from hip height (4.2 in 95 of 100): a heel lifted less than that cannot be told from the pose model's own wander (measured 2026-11-22, 72 feet of 43 reps)."
+    },
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file: \"Going too deep and tucking the pelvis (butt wink): Stop just before your lower back rounds.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "hips_rise_first",
+      "name": "Hips rising before the chest",
+      "source": "Research file: \"Hips shooting up first: This turns the lift into a stiff-legged hinge and strains the back.\"",
+      "camera": "not checked",
+      "why": "From a phone on the floor a man's own proper squats read the chest 3.1 to 4.2 degrees further forward half way out of the bottom than at it (once 12.6), as filmed and replayed; a line set from the eight others alone, all filmed from hip height, lies at 3 degrees and marks his proper squats. He is the only person filmed from the floor: tried again with more floor bodies (jobs 53 and 54)."
+    },
+    {
+      "id": "knees_lock",
+      "name": "Locking the knees hard at the top",
+      "source": "Research file: \"Locking the knees hard at the top: This jars the joint.\"",
+      "camera": "cannot see",
+      "why": "A knee's angle reads 180 degrees at its straightest and never past it, and how hard a joint locks is a force, not a place the camera sees."
+    },
+    {
+      "id": "bounce",
+      "name": "Bouncing out of the bottom",
+      "source": "Research file: \"Bouncing at the bottom: This uses momentum instead of muscle control.\"",
+      "camera": "cannot see",
+      "why": "Proper squats in the videos stay at the bottom for as little as 0.10 s (0.17 s in 5 of 100), three pictures at 30 a second: a bounce is as short, and the muscles let go are not in the body's points, so it cannot be told from a brisk proper squat (measured 2026-11-22, 43 reps)."
+    },
+    {
+      "id": "breath_held",
+      "name": "Holding your breath for the whole rep",
+      "source": "Research file: \"Holding your breath for the whole rep: Brace on the way down and exhale on the way up.\"",
+      "camera": "cannot see",
+      "why": "Breathing is not a movement of the body's points."
+    }
+  ]
+}

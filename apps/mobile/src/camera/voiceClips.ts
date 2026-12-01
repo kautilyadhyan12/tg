@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 2) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 3) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_go_lower_1 from "../../assets/voice/go_lower_1.m4a";
 import clip_go_lower_2 from "../../assets/voice/go_lower_2.m4a";
 import clip_go_lower_3 from "../../assets/voice/go_lower_3.m4a";
@@ -12,6 +12,10 @@ import clip_whole_body_2 from "../../assets/voice/whole_body_2.m4a";
 import clip_chest_up_1 from "../../assets/voice/chest_up_1.m4a";
 import clip_chest_up_2 from "../../assets/voice/chest_up_2.m4a";
 import clip_chest_up_3 from "../../assets/voice/chest_up_3.m4a";
+import clip_how_squat_1 from "../../assets/voice/how_squat_1.m4a";
+import clip_how_prisoner_squat_1 from "../../assets/voice/how_prisoner_squat_1.m4a";
+import clip_how_sumo_squat_1 from "../../assets/voice/how_sumo_squat_1.m4a";
+import clip_how_squat_jump_1 from "../../assets/voice/how_squat_jump_1.m4a";
 import clip_knees_out_1 from "../../assets/voice/knees_out_1.m4a";
 import clip_knees_out_2 from "../../assets/voice/knees_out_2.m4a";
 import clip_knees_out_3 from "../../assets/voice/knees_out_3.m4a";
@@ -27,10 +31,20 @@ import clip_lost_1 from "../../assets/voice/lost_1.m4a";
 import clip_lost_2 from "../../assets/voice/lost_2.m4a";
 import clip_phone_still_1 from "../../assets/voice/phone_still_1.m4a";
 import clip_phone_still_2 from "../../assets/voice/phone_still_2.m4a";
+import clip_hold_still_1 from "../../assets/voice/hold_still_1.m4a";
+import clip_hold_still_2 from "../../assets/voice/hold_still_2.m4a";
+import clip_stand_still_1 from "../../assets/voice/stand_still_1.m4a";
+import clip_stand_still_2 from "../../assets/voice/stand_still_2.m4a";
 import clip_counts_now_1 from "../../assets/voice/counts_now_1.m4a";
 import clip_counts_now_2 from "../../assets/voice/counts_now_2.m4a";
 import clip_better_1 from "../../assets/voice/better_1.m4a";
 import clip_better_2 from "../../assets/voice/better_2.m4a";
+import clip_good_form_1 from "../../assets/voice/good_form_1.m4a";
+import clip_good_form_2 from "../../assets/voice/good_form_2.m4a";
+import clip_keep_pushing_1 from "../../assets/voice/keep_pushing_1.m4a";
+import clip_keep_pushing_2 from "../../assets/voice/keep_pushing_2.m4a";
+import clip_great_set_1 from "../../assets/voice/great_set_1.m4a";
+import clip_great_set_2 from "../../assets/voice/great_set_2.m4a";
 import clip_get_ready_1 from "../../assets/voice/get_ready_1.m4a";
 import clip_rest_1 from "../../assets/voice/rest_1.m4a";
 import clip_rest_2 from "../../assets/voice/rest_2.m4a";
@@ -39,7 +53,7 @@ import clip_workout_complete_1 from "../../assets/voice/workout_complete_1.m4a";
 import clip_workout_complete_2 from "../../assets/voice/workout_complete_2.m4a";
 
 /** The lines file's version the clips were recorded for. */
-export const VOICE_CLIPS_VERSION = 2;
+export const VOICE_CLIPS_VERSION = 3;
 
 /** Each line's clips, one a wording, in the line's own order, by the line's id. */
 export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
@@ -48,6 +62,10 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   hips_higher: [clip_hips_higher_1, clip_hips_higher_2],
   whole_body: [clip_whole_body_1, clip_whole_body_2],
   chest_up: [clip_chest_up_1, clip_chest_up_2, clip_chest_up_3],
+  how_squat: [clip_how_squat_1],
+  how_prisoner_squat: [clip_how_prisoner_squat_1],
+  how_sumo_squat: [clip_how_sumo_squat_1],
+  how_squat_jump: [clip_how_squat_jump_1],
   knees_out: [clip_knees_out_1, clip_knees_out_2, clip_knees_out_3],
   halfway: [clip_halfway_1, clip_halfway_2],
   two_more: [clip_two_more_1, clip_two_more_2],
@@ -55,8 +73,13 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   set_complete: [clip_set_complete_1, clip_set_complete_2],
   lost: [clip_lost_1, clip_lost_2],
   phone_still: [clip_phone_still_1, clip_phone_still_2],
+  hold_still: [clip_hold_still_1, clip_hold_still_2],
+  stand_still: [clip_stand_still_1, clip_stand_still_2],
   counts_now: [clip_counts_now_1, clip_counts_now_2],
   better: [clip_better_1, clip_better_2],
+  good_form: [clip_good_form_1, clip_good_form_2],
+  keep_pushing: [clip_keep_pushing_1, clip_keep_pushing_2],
+  great_set: [clip_great_set_1, clip_great_set_2],
   get_ready: [clip_get_ready_1],
   rest: [clip_rest_1, clip_rest_2],
   next_exercise: [clip_next_exercise_1],

@@ -310,6 +310,10 @@ export const exerciseCameraSchema = z
     movement: z.string().min(1).max(60),
     /** Where its form comes from: the research file, named. */
     research: from,
+    /** How to do it, as the coach says it once while the exercise's first set is set up (54a, Kd: "the coach should advice
+     *  the user how to do the exercises any way that is what a human coach would do"): its research file's own procedure
+     *  in one or two short sentences, never a correction, with where it comes from. */
+    cue: z.object({ words, source: from }).strict().optional(),
     mistakes: z.array(exerciseMistakeSchema).min(1).max(24),
   })
   .strict()

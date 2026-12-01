@@ -9,10 +9,16 @@ import { readExercise, readMovement } from "../scripts/movementCheck.js";
 import { VOICE_FILE } from "../scripts/voiceLines.js";
 
 const SQUAT = readMovement("squat");
+/** The squat jump's camera file: its research file's every mistake, none checked yet (54a). */
+const JUMP_FILE = readExercise("squat_jump");
 const EXERCISE = readExercise("squat", SQUAT);
 const WORDS = coachWords(voiceSchema.parse(JSON.parse(readFileSync(VOICE_FILE, "utf8"))));
 const KNEES = "Keep your knees in line with your toes.";
 const CHEST = "Keep your chest up.";
+const GOOD = "Good form. Keep it up.";
+const PUSH = "Keep pushing. Stay strong.";
+/** No form the camera saw: a rep that neither earns praise nor breaks a set's great form by a mistake (the count alone). */
+const UNSEEN = { lean: "unseen", knees: "unseen" } as const;
 
 /** The squat's camera file with its lean spoken too, so that two spoken corrections can meet in one rep. */
 const BOTH: ExerciseCamera = parseExercise(
@@ -55,13 +61,16 @@ function talk(reps: readonly RepResult[], target: number | null = null, exercise
 const counted = (n: number, form: { lean?: FormStatus; knees?: FormStatus } = { lean: "fine", knees: "fine" }): RepResult[] => Array.from({ length: n }, () => rep("counted", form));
 
 describe("the worst thing: a proper set is never told to change, and another movement is never told anything", () => {
+  // 54a: a proper set may now hear praise for what the camera saw done right, never anything else; and where the camera
+  // saw no form at all (from where the phone stands, or an exercise it does not check), not even that.
   it.each([
-    ["every mistake seen and fine", { lean: "fine", knees: "fine" }],
-    ["every mistake unseen from where the phone stands", { lean: "unseen", knees: "unseen" }],
-    ["one fine, one unseen", { lean: "unseen", knees: "fine" }],
-    ["an exercise with no camera file: no form at all", {}],
-  ] as const)("%s: twelve reps with no target say nothing", (_, form) => {
-    expect(talk(counted(12, form), null).filter((s) => s !== "-")).toEqual([]);
+    ["every mistake seen and fine: praise after 3 reps, then 5", { lean: "fine", knees: "fine" }, [3, 8]],
+    ["every mistake unseen from where the phone stands: nothing", { lean: "unseen", knees: "unseen" }, []],
+    ["one fine, one unseen: praise after 3 reps, then 5", { lean: "unseen", knees: "fine" }, [3, 8]],
+    ["an exercise with no camera file: no form at all, nothing", {}, []],
+  ] as const)("%s, twelve reps with no target", (_, form, praised) => {
+    const said = talk(counted(12, form), null);
+    expect(said.flatMap((s, i) => (s === "-" ? [] : [[i + 1, s]]))).toEqual(praised.map((n) => [n, GOOD]));
   });
 
   it("another movement, dip after dip, with no reason: nothing, and nothing after", () => {
@@ -72,8 +81,8 @@ describe("the worst thing: a proper set is never told to change, and another mov
     expect(talk(counted(8, { lean: "made", knees: "fine" }))).toEqual(Array<string>(8).fill("-"));
   });
 
-  it("a proper set with a target hears only the count", () => {
-    expect(talk(counted(10), 10)).toEqual(["-", "-", "-", "-", "Halfway.", "-", "-", "Two more.", "Last one.", "-"]);
+  it("a proper set with a target hears the count, and praise where no count line is due, never at its last rep", () => {
+    expect(talk(counted(10), 10)).toEqual(["-", "-", GOOD, "-", "Halfway.", "-", "-", "Two more.", "Last one.", "-"]);
   });
 });
 
@@ -105,7 +114,7 @@ describe("a correction: made in two counted reps running, one at a time, never t
 
   it("a correction outranks the count, and praise outranks it too", () => {
     const reps = [...counted(7), rep("counted", { lean: "fine", knees: "made" }), rep("counted", { lean: "fine", knees: "made" }), rep("counted", { lean: "fine", knees: "fine" })];
-    expect(talk(reps, 11)).toEqual(["-", "-", "-", "-", "-", "Halfway.", "-", "-", KNEES, "Better."]);
+    expect(talk(reps, 11)).toEqual(["-", "-", GOOD, "-", "-", "Halfway.", "-", "-", KNEES, "Better."]);
   });
 });
 
@@ -139,7 +148,7 @@ describe("the count against the set's target", () => {
     [3, ["-", "Last one.", "-"]],
     [1, ["-"]],
   ] as const)("a target of %i", (target, said) => {
-    expect(talk(counted(target), target)).toEqual(said);
+    expect(talk(counted(target, UNSEEN), target)).toEqual(said);
   });
 
   it("the count is the one the screen shows: with a rep added by hand, \"Last one.\" comes a rep earlier", () => {
@@ -165,6 +174,97 @@ describe("the count against the set's target", () => {
   it("\"Set complete.\" once, when the set ends", () => {
     const coach = new Coach(EXERCISE, WORDS);
     expect([coach.end(1000)?.words, coach.end(2000)]).toEqual(["Set complete.", null]);
+  });
+});
+
+// 54a, Kd 2026-12-01: "a human coach would also give encouragements". Each only for what the camera saw.
+describe("encouragement: good form, keeping going, a great set", () => {
+  /** A counted rep of `ms`, the knees and the lean as given, ending 3 s after the one before. */
+  const timed = (ms: number, form: { lean?: FormStatus; knees?: FormStatus } = { lean: "fine", knees: "fine" }): RepResult => {
+    const r = rep("counted", form);
+    return { ...r, start: r.end - ms };
+  };
+  const ends = (reps: readonly RepResult[], exercise: ExerciseCamera | null = EXERCISE): string | undefined => {
+    const coach = new Coach(exercise, WORDS);
+    reps.forEach((r, i) => coach.rep(r, i + 1, null));
+    return coach.end(clock + 1000)?.words;
+  };
+
+  it.each([
+    ["three done right in a row: praise at the third", ["fine", "fine", "fine"], ["-", "-", GOOD]],
+    ["a mistake made breaks the run: three more needed", ["fine", "fine", "made", "fine", "fine", "fine"], ["-", "-", "-", "-", "-", GOOD]],
+    ["a rep the camera saw no form of breaks it too", ["fine", "fine", "unseen", "fine", "fine", "fine"], ["-", "-", "-", "-", "-", GOOD]],
+    ["after the first praise, five more in a row", ["fine", "fine", "fine", "fine", "fine", "fine", "fine", "fine"], ["-", "-", GOOD, "-", "-", "-", "-", GOOD]],
+  ] as const)("%s", (_, knees, said) => {
+    expect(talk(knees.map((k) => rep("counted", { knees: k })))).toEqual(said);
+  });
+
+  it("a quarter rep between (\"Go lower to count.\", the camera file's own mistake) breaks the run: three more needed (round one, H1)", () => {
+    const lower = "Go lower to count.";
+    const reps = [rep("counted", { knees: "fine" }), rep("counted", { knees: "fine" }), rep("short", {}, lower), rep("counted", { knees: "fine" }), rep("counted", { knees: "fine" }), rep("counted", { knees: "fine" })];
+    expect(talk(reps)).toEqual(["-", "-", lower, "That one counts.", "-", GOOD]);
+  });
+
+  it("an exercise whose form the camera does not check never hears \"Good form.\": with no camera file, and with the squat jump's own, whose every mistake is marked not checked (54a)", () => {
+    expect(talk(counted(12, {}), null, null).filter((s) => s !== "-")).toEqual([]);
+    expect(talk(counted(12, {}), null, JUMP_FILE).filter((s) => s !== "-")).toEqual([]);
+  });
+
+  it("praise left out within the quiet after another line is said at the next rep done right", () => {
+    const coach = new Coach(EXERCISE, WORDS);
+    const at = (r: RepResult, t: number): RepResult => ({ ...r, end: t });
+    const steps: [number, FormStatus][] = [
+      [1000, "made"],
+      [2000, "made"],
+      [3000, "fine"],
+      [3200, "fine"],
+      [3500, "fine"],
+      [5000, "fine"],
+    ];
+    const said = steps.map(([t, knees], i) => coach.rep(at(rep("counted", { knees }), t), i + 1, null)?.words ?? "-");
+    // The third rep done right in a row comes 0.5 s after "Better.": left out; the fourth says it.
+    expect(said).toEqual(["-", KNEES, "Better.", "-", "-", GOOD]);
+  });
+
+  it.each([
+    ["a rep half as long again as the first three's middle: once", [1000, 1000, 1000, 1500, 1600], ["-", "-", "-", PUSH, "-"]],
+    ["a rep 1.4 times as long: nothing", [1000, 1000, 1000, 1400], ["-", "-", "-", "-"]],
+    ["the pace is the middle of the first three, one slow among them is not it", [1000, 1700, 900, 1500], ["-", "-", "-", PUSH]],
+    ["slow from the start: the person's own pace, nothing", [3000, 3000, 3000, 3000], ["-", "-", "-", "-"]],
+    ["three reps only: no pace yet", [1000, 1000, 3000], ["-", "-", "-"]],
+  ] as const)("keep pushing: %s", (_, times, said) => {
+    expect(talk(times.map((ms) => timed(ms, UNSEEN)))).toEqual(said);
+  });
+
+  it("the count outranks keeping going, which outranks praise", () => {
+    const reps = [timed(1000), timed(1000), timed(1000), timed(1600), timed(1600)];
+    // A target of 6: "Two more." at the 4th, slow; "Last one." at the 5th.
+    expect(talk(reps, 6)).toEqual(["-", "-", GOOD, "Two more.", "Last one."]);
+    expect(talk([timed(1000), timed(1000), timed(1000), timed(1600)])).toEqual(["-", "-", GOOD, PUSH]);
+  });
+
+  it.each([
+    ["every counted rep done right: great form", [timed(1000), timed(1000)], EXERCISE, "Set complete. Great form."],
+    ["one rep's mistake made: the plain line", [timed(1000), timed(1000, { lean: "fine", knees: "made" })], EXERCISE, "Set complete."],
+    ["a rep the camera saw no form of: the plain line", [timed(1000), timed(1000, UNSEEN)], EXERCISE, "Set complete."],
+    ["a rep refused for its chest: the plain line", [timed(1000), rep("refused", {}, CHEST), timed(1000)], EXERCISE, "Set complete."],
+    ["a quarter rep told \"Go lower to count.\": the plain line (round one, H1)", [timed(1000), rep("short", {}, "Go lower to count."), timed(1000)], EXERCISE, "Set complete."],
+    ["another movement between, said nothing of: great form still", [timed(1000), rep("other"), timed(1000)], EXERCISE, "Set complete. Great form."],
+    ["one counted rep only: the plain line", [timed(1000)], EXERCISE, "Set complete."],
+    ["an exercise whose form the camera does not check: the plain line", [timed(1000, {}), timed(1000, {})], null, "Set complete."],
+    ["the squat jump's own file, nothing checked: the plain line", [timed(1000, {}), timed(1000, {})], JUMP_FILE, "Set complete."],
+  ] as const)("the set's end: %s", (_, reps, exercise, words) => {
+    expect(ends(reps, exercise)).toBe(words);
+  });
+});
+
+describe("the exercise's how-to (54a)", () => {
+  it("said once, in its camera file's words; an exercise with none says nothing", () => {
+    const coach = new Coach(EXERCISE, WORDS);
+    const first = coach.howTo(500);
+    expect([first?.words, first?.kind, coach.howTo(900)]).toEqual([EXERCISE.cue?.words, "how to", null]);
+    expect(EXERCISE.cue?.words).toBe("Feet shoulder-width apart. Push your hips back and keep your chest up.");
+    expect(new Coach(null, WORDS).howTo(500)).toBeNull();
   });
 });
 
@@ -205,6 +305,37 @@ describe("the phone moving (53c)", () => {
     const coach = new Coach(EXERCISE, WORDS);
     expect(coach.seen(1000, true)?.words).toBe("The camera can't see you.");
     expect(coach.moved(1100, true)?.words).toBe("Keep the phone still.");
+  });
+});
+
+// 54a, Kd 2026-12-01: a wait said aloud, so that nobody takes it for a fault. Each once while it lasts, never again within
+// 10 s, in its next wording when it comes back; and neither is a line that only encourages, so it is never left out for
+// coming right after another line.
+describe("the camera waiting for the person: to hold still, or in their place", () => {
+  const steps: [number, boolean][] = [
+    [1000, false],
+    [3000, true],
+    [3100, true],
+    [5000, false],
+    [8000, true],
+    [9000, false],
+    [14_000, true],
+    [14_100, true],
+  ];
+  it.each([
+    ["settling", "Hold still so the camera can find you.", "hold still"],
+    ["waiting", "Stand still where you started.", "waiting"],
+  ] as const)("%s: said once while it lasts, not again within 10 s, again after", (method, words, kind) => {
+    const coach = new Coach(EXERCISE, WORDS);
+    const out = steps.map(([t, on]) => coach[method](t, on));
+    expect(out.map((s) => (s === null ? "-" : `${s.words} ${s.kind} ${String(s.times)}`))).toEqual(["-", `${words} ${kind} 0`, "-", "-", "-", "-", `${words} ${kind} 1`, "-"]);
+  });
+
+  it("each keeps its own time: a wait in the place right after a wait to hold still is said, and the person lost after both", () => {
+    const coach = new Coach(EXERCISE, WORDS);
+    expect(coach.settling(1000, true)?.words).toBe("Hold still so the camera can find you.");
+    expect(coach.waiting(1100, true)?.words).toBe("Stand still where you started.");
+    expect(coach.seen(1200, true)?.words).toBe("The camera can't see you.");
   });
 });
 
@@ -249,7 +380,21 @@ describe("a camera file's corrections", () => {
 
 describe("the voice file holds every line the coach says", () => {
   it("its own lines are found by their first wording", () => {
-    expect(Object.values(WORDS).sort()).toEqual(["Better.", "Halfway.", "Keep the phone still.", "Last one.", "Set complete.", "That one counts.", "The camera can't see you.", "Two more."]);
+    expect(Object.values(WORDS).sort()).toEqual([
+      "Better.",
+      "Good form. Keep it up.",
+      "Halfway.",
+      "Hold still so the camera can find you.",
+      "Keep pushing. Stay strong.",
+      "Keep the phone still.",
+      "Last one.",
+      "Set complete.",
+      "Set complete. Great form.",
+      "Stand still where you started.",
+      "That one counts.",
+      "The camera can't see you.",
+      "Two more.",
+    ]);
   });
 
   it("a voice file without one of them is refused", () => {

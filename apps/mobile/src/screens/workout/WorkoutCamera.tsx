@@ -3,13 +3,13 @@ import { useCameraPermissions } from "expo-camera";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Linking, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { cameraFor, type CameraExercise } from "../../camera/cameraExercises";
+import { cameraFor, coaches, type CameraExercise } from "../../camera/cameraExercises";
 import { FOLLOW_TICK_MS, followPress, followSounds, startFollow, type Follow, type FollowPress } from "../../camera/followAlong";
 import { LiveSet } from "../../camera/liveSet";
 import { PoseCameraView } from "../../camera/poseCameraNative";
 import type { TryPress, TrySet } from "../../camera/trySet";
 import { clipFor, clipOf } from "../../camera/voice";
-import { cameraEndOf } from "../../camera/workoutCamera";
+import { cameraEndOf, firstCameraSet } from "../../camera/workoutCamera";
 import { holdWords, type Units } from "../../library/records";
 import { cameraReached, cameraSetOf, following, leftOf, nextOf, setOf, type Press } from "../../library/workoutRun";
 import { Button } from "../../look/Button";
@@ -95,7 +95,7 @@ export function CameraAsk({ run, press }: { run: WorkoutRun; press: (p: Press) =
   const insets = useSafeAreaInsets();
   const { exercise } = setOf(run);
   const camera = cameraFor(exercise.exercise, exercise.measuredIn);
-  const words = askWords(exercise.name, exercise.measuredIn, camera !== null && camera.camera !== null);
+  const words = askWords(exercise.name, exercise.measuredIn, camera !== null && coaches(camera));
   const start = useStartCamera(() => {
     press({ kind: "way", way: "camera" });
   });
@@ -211,7 +211,8 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
   const { exercise, target } = setOf(run);
   const timed = exercise.measuredIn === "time";
   // This camera set's own engine, kept by the set's name (`cameraSetOf`): Reset set, and the next set, each get a new one.
-  const live = keep.live(`${run.workoutId}/${of}`, () => new LiveSet(camera.counts, camera.camera, run.set + 1));
+  // The exercise's how-to is said on the first set of it the camera counts in this workout, whatever its number.
+  const live = keep.live(`${run.workoutId}/${of}`, () => new LiveSet(camera.counts, camera.camera, run.set + 1, firstCameraSet(run, exercise.exercise)));
   const [box, setBox] = useState(false);
   const soundNow = useRef(sound.on);
   soundNow.current = sound.on;

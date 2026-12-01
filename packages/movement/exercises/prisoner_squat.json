@@ -1,0 +1,124 @@
+{
+  "format": 1,
+  "id": "prisoner_squat",
+  "version": 1,
+  "movement": "squat",
+  "research": "Kd's research file, \"Prisoner Squat Guide\" (his folder, squat/Prisoner Squat), its ten common mistakes.",
+  "cue": {
+    "words": "Hands behind your head, elbows wide. Push your hips back, chest up.",
+    "source": "Research file, \"Prisoner Squat Guide\", correct procedure: interlace your fingers lightly behind your head with your elbows pointing out; start by pushing your hips back; keep your elbows wide and your chest up."
+  },
+  "mistakes": [
+    {
+      "id": "neck_pull",
+      "name": "Pulling on the neck",
+      "source": "Research file: \"Pulling on the neck: This strains the cervical spine. Rest your fingers lightly and use the position only to hold your elbows back.\"",
+      "camera": "cannot see",
+      "why": "A pull is a force through the hands on the head; the hands lie behind the head whether they pull or rest, and the pose model gives places, not forces."
+    },
+    {
+      "id": "elbows_drop",
+      "name": "Elbows dropping forward",
+      "source": "Research file: \"Elbows dropping forward: The chest collapses and the back rounds. Keep your elbows wide and your chest proud.\" Its key angles: elbows pointing out to the sides, kept open and back.",
+      "camera": "cannot see",
+      "why": "With the hands behind the head the pose model's 3D points put the elbows nearer together than the picture does, by 0.22 to 0.30 of a trunk in the middle on three of the four prisoner squat videos, both facing the phone among them, past the 0.15 within which the engine takes a width from the picture: the pose, not where the phone stands (measured 2026-12-01)."
+    },
+    {
+      "id": "knees_cave_in",
+      "name": "Knees caving inward",
+      "source": "Research file: \"Knees caving inward: This stresses the knee ligaments. Push your knees out over your toes.\" ACE: keep your knees in line with your second toes.",
+      "camera": "checked",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "knees apart"
+        ],
+        "less": [
+          "feet apart"
+        ]
+      },
+      "at": "rep",
+      "view": "front",
+      "against": "standing",
+      "atLeast": -0.11,
+      "standard": {
+        "at": 0,
+        "source": "ACE: keep your knees in line with your second toes; the research file: knee tracking in line with the 2nd to 3rd toe, push your knees out slightly as you rise. So the knees never come closer together, against the feet, than they stood."
+      },
+      "coach": {
+        "words": "Keep your knees in line with your toes."
+      },
+      "from": "Set by form-check: the further out of the form standard, 0 (its source beside it), and the furthest proper rep that reads it, as filmed and as each replay that sets numbers (-0.02; 17 reps as filmed, 6 people), minus the camera's own room: the same rep's change from as filmed to each such replay, in 99 reps of 100 (148 reps): 0.08; rounded outward."
+    },
+    {
+      "id": "heels_lift",
+      "name": "Heels lifting",
+      "source": "Research file: \"Heels lifting: This usually points to tight ankles and puts extra load on the knees. Keep your whole foot planted.\"",
+      "camera": "cannot see",
+      "why": "On proper squats the heel point alone reads up to 11.5 cm above where it stood, its toes down, from a phone on the floor (5.3 in the middle), and up to 5.1 cm from hip height (4.2 in 95 of 100): a heel lifted less than that cannot be told from the pose model's own wander (measured 2026-11-22, 72 feet of 43 reps)."
+    },
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file: \"Rounding the lower back (butt wink): Stop the descent just before your pelvis tucks under.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "lean_forward",
+      "name": "Leaning too far forward",
+      "source": "Research file: \"Leaning too far forward: This shifts the load to the lower back. Keep your chest up.\" Its key angles: torso lean moderate, about 30 to 45 degrees forward from vertical.",
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "at": "bottom",
+      "view": "side",
+      "against": "nothing",
+      "atMost": 46,
+      "standard": {
+        "at": 45,
+        "source": "Research file (\"Prisoner Squat Guide\"), key angles: torso lean moderate, about 30 to 45 degrees forward from vertical."
+      },
+      "refused": {
+        "rule": "chest up",
+        "words": "Keep your chest up."
+      },
+      "coach": {
+        "silent": "No published source gives a fixed lean as a mistake: the research file's 30 to 45 degrees is a usual range, and Myer et al. 2014 (Strength Cond J), the trunk about parallel to the shins, reads proper squats of three people up to 20.8 degrees past it, its line 12 to 25 with one person left out (measured 2026-11-27). Spoken once Kd rules it or more side-on bodies set it (54)."
+      },
+      "from": "Set by form-check: the further out of the form standard, 45 (its source beside it), and the furthest proper rep that reads it, as filmed and as each replay that sets numbers (40.07; 14 reps as filmed, 3 people), plus the camera's own room: the same rep's change from as filmed to each such replay, in 99 reps of 100 (126 reps): 0.46; rounded outward."
+    },
+    {
+      "id": "hips_rise_first",
+      "name": "Hips rising before the chest",
+      "source": "Research file: \"Hips shooting up first: This turns the lift into a stiff-legged hinge. Rise with your hips and chest together.\"",
+      "camera": "not checked",
+      "why": "From a phone on the floor a man's own proper squats read the chest 3.1 to 4.2 degrees further forward half way out of the bottom than at it (once 12.6), as filmed and replayed; a line set from the eight others alone, all filmed from hip height, lies at 3 degrees and marks his proper squats. He is the only person filmed from the floor: tried again with more floor bodies (jobs 53 and 54)."
+    },
+    {
+      "id": "quarter_reps",
+      "name": "Quarter reps",
+      "source": "Research file: \"Quarter reps: Very shallow squats limit glute and hamstring work. Go to parallel if your mobility allows.\"",
+      "camera": "counting",
+      "rule": "knees bent"
+    },
+    {
+      "id": "bounce",
+      "name": "Bouncing out of the bottom",
+      "source": "Research file: \"Bouncing out of the bottom: This uses momentum instead of muscle control.\"",
+      "camera": "cannot see",
+      "why": "Proper squats in the videos stay at the bottom for as little as 0.10 s (0.17 s in 5 of 100), three pictures at 30 a second: a bounce is as short, and the muscles let go are not in the body's points, so it cannot be told from a brisk proper squat (measured 2026-11-22, 43 reps)."
+    },
+    {
+      "id": "breath_held",
+      "name": "Holding your breath for the whole rep",
+      "source": "Research file: \"Holding your breath for the whole rep: Brace on the way down and exhale on the way up.\"",
+      "camera": "cannot see",
+      "why": "Breathing is not a movement of the body's points."
+    }
+  ]
+}

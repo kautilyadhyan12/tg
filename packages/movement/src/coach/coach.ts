@@ -14,11 +14,21 @@
 //     wording;
 //   - fixed: "Better." on the first counted rep where a corrected mistake is seen fine; "That one counts." on the first
 //     counted rep after a reason was said;
-//   - the count: "Halfway.", "Two more.", "Last one." against the set's target; "Set complete." when it ends;
+//   - the count: "Halfway.", "Two more.", "Last one." against the set's target; "Set complete." when it ends, "Set
+//     complete. Great form." when every counted rep's checked mistakes the camera saw were done right (54a);
+//   - encouragement, as a human coach gives it (54a, Kd 2026-12-01), only for what the camera saw: "Good form. Keep it up."
+//     after reps in a row in which every checked mistake it saw was done right (an exercise whose form it does not check
+//     never hears it), and "Keep pushing. Stay strong." once a set, when a rep takes clearly longer than the person's own
+//     first reps (they tire);
+//   - the exercise's how-to, once, as its first set is set up (54a).
 //   - the person lost: once, until they are back, and not again within 10 s;
 //   - the phone moving (53c): "Keep the phone still.", once, until it stands again, and not again within 10 s; it outranks
-//     every other line, since nothing the camera sees while it moves is read.
-// A correction outranks praise, praise the count. A line that only encourages (praise, the count) is left out when it
+//     every other line, since nothing the camera sees while it moves is read;
+//   - the camera waiting for the person to hold still before it can count (54a: as they set up, or after they turn to face
+//     another way), and somebody standing in their place not yet taken (back from the phone after a Pause): each once,
+//     until it is over, and not again within 10 s, so that a wait is never taken for a fault (Kd, 2026-12-01).
+// A correction outranks praise, praise the count, the count encouragement. A line that only encourages (praise, the count,
+// encouragement) is left out when it
 // would come within 0.8 s of the line before, about the length of the short count lines; the app's player makes any other line wait for
 // the one speaking, so lines never talk over each other.
 import type { ExerciseCamera, Voice, VoiceWhen } from "@app/shared";
@@ -26,7 +36,20 @@ import { checkedOf } from "../movement/form.js";
 import type { HoldFrame } from "../movement/hold.js";
 import type { RepResult } from "../movement/matcher.js";
 
-export type SayKind = "reason" | "correction" | "better" | "counts now" | "count" | "lost" | "moved" | "set complete";
+export type SayKind =
+  | "reason"
+  | "correction"
+  | "better"
+  | "counts now"
+  | "count"
+  | "good form"
+  | "keep pushing"
+  | "how to"
+  | "lost"
+  | "moved"
+  | "hold still"
+  | "waiting"
+  | "set complete";
 
 export interface Say {
   /** The line, by its first wording: the screen's own words where the screen says it. */
@@ -46,8 +69,13 @@ export interface CoachWords {
   readonly setComplete: string;
   readonly lost: string;
   readonly moved: string;
+  readonly holdStill: string;
+  readonly waiting: string;
   readonly countsNow: string;
   readonly better: string;
+  readonly goodForm: string;
+  readonly keepPushing: string;
+  readonly greatSet: string;
 }
 
 export interface CoachLimits {
@@ -55,7 +83,7 @@ export interface CoachLimits {
   readonly repsMade: number;
   /** A line that only encourages is left out within this long of the line before, ms. */
   readonly quiet: number;
-  /** The person lost, or the phone moving, is said again only this long after it was last said, ms. */
+  /** The person lost, the phone moving, or a wait, is said again only this long after it was last said, ms. */
   readonly lostAgain: number;
   /** A hold's reason is said once the camera has not read the position this long, ms. */
   readonly holdUnseen: number;
@@ -65,12 +93,37 @@ export interface CoachLimits {
   readonly holdHalfwayFrom: number;
   /** "Two more." for a target of at least this many reps. */
   readonly twoMoreFrom: number;
+  /** "Good form." after this many counted reps in a row done right, the first time in a set; `praiseAgain` after. */
+  readonly praiseFirst: number;
+  readonly praiseAgain: number;
+  /** "Keep pushing." once a counted rep takes this many times as long as the middle of the set's first `paceOf` counted
+   *  reps (the person's own pace), from the rep after them. */
+  readonly tiring: number;
+  readonly paceOf: number;
+  /** "Great form." at the end of a set of at least this many counted reps. */
+  readonly greatFrom: number;
 }
 
 /** The numbers are a coach's sense of when to speak, not measured thresholds: two reps running is the least "more than
  *  one rep" of §12.6; 0.8 s is about the length of the short count lines ("Two more.", 0.81 s; "Better." is 0.59; Kd's squat jumps come about a second apart, and a
- *  quiet of 2 s lost every "Last one." of theirs); 10 s lets a person back in view settle before being told again. "Halfway." from 8 reps or 20 s held, "Two more." from 4, so that a short set is not talked through. */
-export const COACH_LIMITS: CoachLimits = { repsMade: 2, quiet: 800, lostAgain: 10_000, holdUnseen: 2000, halfwayFrom: 8, holdHalfwayFrom: 20, twoMoreFrom: 4 };
+ *  quiet of 2 s lost every "Last one." of theirs); 10 s lets a person back in view settle before being told again. "Halfway." from 8 reps or 20 s held, "Two more." from 4, so that a short set is not talked through.
+ *  Praise after 3 good reps in a row, then 5, so that a set of 10 hears it twice at most beside its count (54a). The pace:
+ *  measured on Kd's proper sets of 4 reps or more (2026-12-01), each later rep took 0.81 to 1.17 times the middle of its
+ *  set's first three, so 1.5 times is a person slowing, never a fresh set's own spread. */
+export const COACH_LIMITS: CoachLimits = {
+  repsMade: 2,
+  quiet: 800,
+  lostAgain: 10_000,
+  holdUnseen: 2000,
+  halfwayFrom: 8,
+  holdHalfwayFrom: 20,
+  twoMoreFrom: 4,
+  praiseFirst: 3,
+  praiseAgain: 5,
+  tiring: 1.5,
+  paceOf: 3,
+  greatFrom: 2,
+};
 
 /** The set's own lines from the voice file, each by its first wording; refused when the file lacks one. */
 export function coachWords(voice: Voice): CoachWords {
@@ -86,8 +139,13 @@ export function coachWords(voice: Voice): CoachWords {
     setComplete: first("set complete"),
     lost: first("lost"),
     moved: first("moved"),
+    holdStill: first("hold still"),
+    waiting: first("waiting"),
     countsNow: first("counts now"),
     better: first("better"),
+    goodForm: first("good form"),
+    keepPushing: first("keep pushing"),
+    greatSet: first("great set"),
   };
 }
 
@@ -103,14 +161,23 @@ export class Coach {
   private reasonTold = false;
   /** The reason of the last reps not counted that gave one, and how many ran. */
   private reason: { words: string; run: number } | null = null;
-  private lost = false;
-  private lostAt = Number.NEGATIVE_INFINITY;
-  private moving = false;
-  private movedAt = Number.NEGATIVE_INFINITY;
+  /** Each state said once while it lasts (the person lost, the phone moving, a wait): whether it is on, and when it was
+   *  last said. */
+  private readonly states = new Map<SayKind, { on: boolean; at: number }>();
   private halfwayHeld = false;
   private unreadSince: number | null = null;
   private holdTold = false;
   private ended = false;
+  /** The exercise's how-to, until it is said; null with none or once said. */
+  private howToWords: string | null;
+  /** Counted reps in a row in which every checked mistake the camera saw was done right, and how often praise was said. */
+  private goodRun = 0;
+  private praised = 0;
+  /** Whether every counted rep so far was so (a rep refused for a mistake, or one that fell short, breaks it), and the
+   *  counted reps' times. */
+  private allGood = true;
+  private readonly times: number[] = [];
+  private pushed = false;
 
   constructor(
     exercise: ExerciseCamera | null,
@@ -120,6 +187,16 @@ export class Coach {
     const out = new Map<string, string>();
     if (exercise !== null) for (const m of checkedOf(exercise)) if ("words" in m.coach) out.set(m.id, m.coach.words);
     this.corrections = out;
+    this.howToWords = exercise?.cue?.words ?? null;
+  }
+
+  /** The exercise's how-to (its camera file's `cue`), once: the app asks for it while the exercise's first set is set up,
+   *  when nothing else is to be said. */
+  howTo(t: number): Say | null {
+    const words = this.howToWords;
+    if (words === null) return null;
+    this.howToWords = null;
+    return this.say(words, "how to", t);
   }
 
   /** A rep judged: `count`, the set's count as the screen shows it (the person's own changes with it); `target`, its reps
@@ -127,6 +204,13 @@ export class Coach {
   rep(rep: RepResult, count: number, target: number | null): Say | null {
     const t = rep.end;
     if (rep.verdict === "counted") return this.counted(rep, count, target, t);
+    // A rep refused for a mistake, or one that fell short (a quarter rep: the camera file's "counting" mistake, told "Go
+    // lower to count."), is a mistake the camera saw: no praise run goes through it, and the set is not "great form"
+    // (round one, H1). Another movement, or a rep it could not see, is neither.
+    if (rep.verdict === "refused" || rep.verdict === "short") {
+      this.allGood = false;
+      this.goodRun = 0;
+    }
     if (rep.reason === null) return null;
     const run = this.reason?.words === rep.reason ? this.reason.run + 1 : 1;
     this.reason = { words: rep.reason, run };
@@ -160,11 +244,43 @@ export class Coach {
     }
     const countsNow = this.reasonTold;
     this.reasonTold = false;
+    // Done right: at least one checked mistake seen, and every one seen fine. A rep the camera saw no form of is neither.
+    const seen = rep.form.filter((f) => f.status !== "unseen");
+    const good = seen.length > 0 && seen.every((f) => f.status === "fine");
+    this.goodRun = good ? this.goodRun + 1 : 0;
+    if (!good) this.allGood = false;
+    this.times.push(rep.end - rep.start);
     if (correction !== null) return this.say(this.corrections.get(correction) ?? "", "correction", t);
     if (better) return this.encourage(this.words.better, "better", t);
     if (countsNow) return this.encourage(this.words.countsNow, "counts now", t);
     const line = target === null ? null : this.countLine(count, target);
-    return line === null ? null : this.encourage(line, "count", t);
+    if (line !== null) return this.encourage(line, "count", t);
+    // The rep that reaches the target ends the set: "Set complete." follows, nothing before it.
+    if (target !== null && count >= target) return null;
+    if (this.tiring()) {
+      const said = this.encourage(this.words.keepPushing, "keep pushing", t);
+      if (said !== null) this.pushed = true;
+      return said;
+    }
+    if (this.goodRun >= (this.praised === 0 ? this.limits.praiseFirst : this.limits.praiseAgain)) {
+      const said = this.encourage(this.words.goodForm, "good form", t);
+      if (said !== null) {
+        this.praised += 1;
+        this.goodRun = 0;
+      }
+      return said;
+    }
+    return null;
+  }
+
+  /** Whether this counted rep took clearly longer than the person's own pace (the middle of the set's first counted reps),
+   *  once a set: they tire. */
+  private tiring(): boolean {
+    const L = this.limits;
+    if (this.pushed || this.times.length <= L.paceOf) return false;
+    const pace = [...this.times.slice(0, L.paceOf)].sort((a, b) => a - b)[Math.floor(L.paceOf / 2)] ?? 0;
+    const last = this.times[this.times.length - 1] ?? 0;
+    return pace > 0 && last >= L.tiring * pace;
   }
 
   private countLine(count: number, target: number): string | null {
@@ -176,28 +292,38 @@ export class Coach {
 
   /** Each answer: whether the screen has lost the person (unseen long enough that it says so). */
   seen(t: number, lost: boolean): Say | null {
-    if (!lost) {
-      this.lost = false;
-      return null;
-    }
-    if (this.lost) return null;
-    this.lost = true;
-    if (t - this.lostAt < this.limits.lostAgain) return null;
-    this.lostAt = t;
-    return this.say(this.words.lost, "lost", t);
+    return this.state("lost", this.words.lost, t, lost);
   }
 
   /** Each answer: whether the phone itself is moving (knocked, picked up or held by hand), so that nothing it sees counts. */
   moved(t: number, moving: boolean): Say | null {
-    if (!moving) {
-      this.moving = false;
+    return this.state("moved", this.words.moved, t, moving);
+  }
+
+  /** Each answer: whether the camera sees the person and waits for them to hold still before it can count (as they set up,
+   *  or after they turned to face another way). */
+  settling(t: number, settling: boolean): Say | null {
+    return this.state("hold still", this.words.holdStill, t, settling);
+  }
+
+  /** Each answer: whether somebody stands in the person's place and the camera has not yet taken them. */
+  waiting(t: number, waiting: boolean): Say | null {
+    return this.state("waiting", this.words.waiting, t, waiting);
+  }
+
+  /** A state said once when it begins, until it is over, and not again within `lostAgain` of when it was last said. */
+  private state(kind: SayKind, words: string, t: number, on: boolean): Say | null {
+    const was = this.states.get(kind) ?? { on: false, at: Number.NEGATIVE_INFINITY };
+    if (!on || was.on) {
+      this.states.set(kind, { ...was, on });
       return null;
     }
-    if (this.moving) return null;
-    this.moving = true;
-    if (t - this.movedAt < this.limits.lostAgain) return null;
-    this.movedAt = t;
-    return this.say(this.words.moved, "moved", t);
+    if (t - was.at < this.limits.lostAgain) {
+      this.states.set(kind, { ...was, on: true });
+      return null;
+    }
+    this.states.set(kind, { on: true, at: t });
+    return this.say(words, kind, t);
   }
 
   /** A hold's frame: `target`, the seconds to hold (null with none). */
@@ -222,11 +348,12 @@ export class Coach {
     return null;
   }
 
-  /** The set has ended. */
+  /** The set has ended: "Great form." with it when every counted rep's checked mistakes the camera saw were done right. */
   end(t: number): Say | null {
     if (this.ended) return null;
     this.ended = true;
-    return this.say(this.words.setComplete, "set complete", t);
+    const great = this.allGood && this.times.length >= this.limits.greatFrom;
+    return this.say(great ? this.words.greatSet : this.words.setComplete, "set complete", t);
   }
 
   private encourage(words: string, kind: SayKind, t: number): Say | null {
