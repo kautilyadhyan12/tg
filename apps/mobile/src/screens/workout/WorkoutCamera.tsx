@@ -244,16 +244,19 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
     [],
   );
   const last = nextOf(run) === null;
+  // The count is not the camera's alone once the person changed it: no "Great form." then (the camera hunt's B7).
+  const byHand = run.count !== (run.cam?.done ?? 0);
   const endSet = useCallback(() => {
     if (said.current) return;
     said.current = true;
     ended.current = true;
-    const end = live.end();
+    const end = live.end(byHand);
     press({ kind: "cameraDone", of, end: cameraEndOf(end) });
     if (!soundNow.current) return;
     const clip = last ? clipFor("workout complete") : end.say === null ? null : clipOf(end.say);
-    if (clip !== null) soundNative?.speak(clip);
-  }, [live, press, last, of]);
+    // True whenever it is heard: said even after a long line before it (the camera hunt's B4).
+    if (clip !== null) soundNative?.speak(clip, true);
+  }, [live, press, last, of, byHand]);
   // At its target the set ends by itself, with what the camera judged of it.
   const reached = cameraReached(run);
   useEffect(() => {
@@ -398,7 +401,7 @@ function FollowHost({ run, units, sound, press, keep, onEnd, camera }: HostProps
       const heard = followSounds(before, after, p, now);
       for (const beep of heard.beeps) soundNative?.play(beep);
       const clip = heard.say === null ? null : clipFor(heard.say);
-      if (clip !== null) soundNative?.speak(clip);
+      if (clip !== null) soundNative?.speak(clip, heard.say === "set complete");
     },
     [keep, key, press],
   );

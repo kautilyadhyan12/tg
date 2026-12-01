@@ -37,7 +37,7 @@ interface PoseCameraFake {
 }
 const poseCamera = jest.requireMock<{ poseCamera: PoseCameraFake }>("../../src/camera/poseCameraNative").poseCamera;
 const camera = jest.requireMock<{ camera: { permission: unknown; afterAsk: unknown; asked: number } }>("expo-camera").camera;
-const sounds = jest.requireMock<{ sounds: { played: string[]; spoken: { id: string; index: number }[]; hushed: number } }>("../../src/sound/soundNative").sounds;
+const sounds = jest.requireMock<{ sounds: { played: string[]; spoken: { id: string; index: number }[]; lasting: { id: string; index: number }[]; hushed: number } }>("../../src/sound/soundNative").sounds;
 interface FakeFile {
   delete: () => void;
   exists: boolean;
@@ -65,10 +65,13 @@ function eventOf(f: MovementFrame): PoseEvent {
 
 // A real person's set: the living-room woman's three prisoner squats, facing the phone (spec §12.5, counted by eye 3), her
 // first and last pictures held a second each, as the proof plays every video (movementCheck.ts `withLeadIn`): a live set
-// starts and ends with the person in view.
-const squats = (): PoseEvent[] => {
-  const file = join(__dirname, "..", "..", "..", "..", "packages", "movement", "test", "movement-points", "prisoner_squat_1.bodypoints");
-  const { frames } = decodeBodyPoints(new Uint8Array(readFileSync(file)));
+// starts and ends with the person in view. Another kept video by its name, from `cut` (its seconds, as the proof cuts it),
+// played `speed` times as fast.
+const squats = (name = "prisoner_squat_1", cut: readonly [number, number] | null = null, speed = 1): PoseEvent[] => {
+  const file = join(__dirname, "..", "..", "..", "..", "packages", "movement", "test", "movement-points", `${name}.bodypoints`);
+  const whole = decodeBodyPoints(new Uint8Array(readFileSync(file))).frames;
+  const t0 = whole[0]?.t ?? 0;
+  const frames = cut === null ? whole : whole.filter((f) => f.t - t0 >= cut[0] * 1000 && f.t - t0 <= cut[1] * 1000);
   const first = frames[0];
   const last = frames[frames.length - 1];
   const step = (frames[1]?.t ?? 0) - (first?.t ?? 0);
@@ -77,9 +80,12 @@ const squats = (): PoseEvent[] => {
   const lead = Array.from({ length: n }, (_, k) => ({ ...first, t: first.t + k * step }));
   const body = frames.map((f) => ({ ...f, t: f.t + n * step }));
   const tail = Array.from({ length: n }, (_, k) => ({ ...last, t: last.t + (n + k + 1) * step }));
-  return [...lead, ...body, ...tail].map(eventOf);
+  return [...lead, ...body, ...tail].map((f) => eventOf({ ...f, t: f.t / speed }));
 };
 const SQUATS = squats();
+/** The dark gym's woman's squat jumps (her proof cut) played three times as fast: three counted, 0.42 s and 0.46 s apart,
+ *  each while the green of the one before is still on (measured with the app's own counter, 2026-12-01). */
+const FAST_JUMPS = squats("squat_jump_1", [0.69, 6.7], 3);
 
 async function play(events: readonly PoseEvent[]) {
   for (const e of events) {
@@ -124,6 +130,7 @@ beforeEach(() => {
   camera.asked = 0;
   sounds.played.length = 0;
   sounds.spoken.length = 0;
+  sounds.lasting.length = 0;
   sounds.hushed = 0;
 });
 afterEach(() => {
@@ -294,8 +301,10 @@ describe("I stand my phone up, step back, do my squats, and the phone counts the
     await fireEvent.press(screen.getByTestId("camera-tap"));
     await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
     const done = await screen.findByTestId("camera-done");
-    // Her three squats' knees seen and right: "Set complete. Great form." (54a).
+    // Her three squats' knees seen and right: "Set complete. Great form." (54a), true whenever heard, so never dropped for
+    // waiting behind a long line (the camera hunt's B4); nothing else is.
     expect(sounds.spoken[sounds.spoken.length - 1]).toEqual({ id: "great_set", index: 0 });
+    expect(sounds.lasting).toEqual([{ id: "great_set", index: 0 }]);
     // Every rep the camera's own: the squat's form is judged on each (52b-ii), and its score is said.
     expect(within(done).getByText(/^Form score \d+$/)).toBeTruthy();
   });
@@ -311,6 +320,29 @@ describe("I stand my phone up, step back, do my squats, and the phone counts the
     const done = await screen.findByTestId("camera-done");
     expect(within(done).getByText("10 reps")).toBeTruthy();
     expect(within(done).queryByText(/^Form score/)).toBeNull();
+    // Nor "Great form.": the count is not the camera's alone (the camera hunt's B7). "Set complete." is true whenever heard.
+    expect(sounds.spoken[sounds.spoken.length - 1]).toEqual({ id: "set_complete", index: 0 });
+    expect(sounds.lasting).toEqual([{ id: "set_complete", index: 0 }]);
+  });
+
+  it("a tick for each rep counted, even squat jumps counted 0.4 s apart, while the green of the one before is still on (the camera hunt's B10)", async () => {
+    await openTry("Squat Jump");
+    await turnOn();
+    await play(FAST_JUMPS);
+    expect(countSays()).toBe("03 / 10");
+    expect(sounds.played.filter((s) => s === "rep")).toHaveLength(3);
+  });
+
+  it("Reset set: the how-to, said as the set was first set up, is not said again (the camera hunt's B9)", async () => {
+    await openTry();
+    await turnOn();
+    await play(SQUATS.slice(0, 40));
+    expect(sounds.spoken.filter((c) => c.id === "how_squat")).toHaveLength(1);
+    await fireEvent.press(screen.getByTestId("camera-tap"));
+    await fireEvent.press(within(screen.getByTestId("camera-box")).getByRole("button", { name: "Reset set" }));
+    await play(SQUATS);
+    expect(countSays()).toBe("03 / 10");
+    expect(sounds.spoken.filter((c) => c.id === "how_squat")).toHaveLength(1);
   });
 
   it("Reset set: the coach falls silent at once, nothing of the set thrown away said after it (the engine hunt's A4)", async () => {
@@ -764,9 +796,23 @@ describe("Follow along (53b-ii): the worst thing first, the camera is off and co
     expect(screen.queryByTestId("follow-screen")).toBeNull();
     expect(countSays()).toBe("00 / 10");
     expect(screen.getByText(SET_UP_WORDS)).toBeTruthy();
-    // And the camera counts again, a minute later.
+    // And the camera counts again, a minute later; the how-to, said before Follow along, is not said again (the camera
+    // hunt's B9).
     await play(SQUATS.map((e) => ({ ...e, t: e.t + 60_000 })));
     expect(countSays()).toBe("03 / 10");
+    expect(sounds.spoken.filter((c) => c.id === "how_squat")).toHaveLength(1);
+  });
+
+  it("Follow along before the coach had said the how-to: back to the camera, it is said then, once (the camera hunt's B9, round one)", async () => {
+    await openTry();
+    await turnOn();
+    await fireEvent.press(screen.getByRole("button", { name: FOLLOW_WORDS }));
+    await fireEvent.press(screen.getByRole("button", { name: CAMERA_BACK }));
+    expect(await screen.findByTestId("pose-camera")).toBeTruthy();
+    expect(sounds.spoken.filter((c) => c.id === "how_squat")).toEqual([]);
+    await play(SQUATS);
+    expect(countSays()).toBe("03 / 10");
+    expect(sounds.spoken.filter((c) => c.id === "how_squat")).toHaveLength(1);
   });
 });
 
@@ -834,6 +880,8 @@ describe("Follow along (53b-ii): the gym is busy, so I tap the clip, follow it o
     // Ended, the only thing left is my own answer: no way back to the camera that would throw it away.
     expect(screen.queryByRole("button", { name: CAMERA_BACK })).toBeNull();
     expect(sounds.spoken[sounds.spoken.length - 1]).toEqual({ id: "set_complete", index: 0 });
+    // True whenever heard: never dropped for waiting behind a long line (the camera hunt's B4); nothing else is.
+    expect(sounds.lasting).toEqual([{ id: "set_complete", index: 0 }]);
     await fireEvent.press(within(done).getByRole("button", { name: "One rep less" }));
     await fireEvent.press(within(done).getByRole("button", { name: "One rep less" }));
     await fireEvent.press(within(done).getByRole("button", { name: "Done · 10 reps" }));
@@ -896,6 +944,7 @@ describe("Follow along (53b-ii): the gym is busy, so I tap the clip, follow it o
     expect(await screen.findByTestId("follow-done")).toBeTruthy();
     expect(sounds.played).toEqual(["count", "count"]);
     expect(sounds.spoken).toEqual([{ id: "set_complete", index: 0 }]);
+    expect(sounds.lasting).toEqual([{ id: "set_complete", index: 0 }]);
   });
 
   it("Sound off pressed in Follow along's own box: the coach falls silent at once and the timer makes no sound after it (round one, tests)", async () => {

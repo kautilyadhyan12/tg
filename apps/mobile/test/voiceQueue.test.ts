@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { LONGEST_CLIP_MS, VoiceQueue, type VoiceDeck } from "../src/sound/voiceQueue";
+import { readHeard } from "../../../packages/movement/scripts/voiceLines";
+import { LONGEST_CLIP_MS, STALE_MS, VoiceQueue, type VoiceDeck } from "../src/sound/voiceQueue";
 
 // The coach's voice, one clip at a time (53b-i, round one): the queue the phone's player speaks through, with a deck
 // and a timer handed in.
@@ -21,6 +22,11 @@ function rig(fails: readonly number[] = []) {
     stop: () => log.push("stop"),
     rest: () => log.push("rest"),
   };
+  /** The queue's clock, ms; `later` moves it on. */
+  let now = 0;
+  const later = (ms: number) => {
+    now += ms;
+  };
   const queue = new VoiceQueue<number>(
     deck,
     (then, ms) => timers.push({ then, ms, live: true }) - 1,
@@ -28,6 +34,7 @@ function rig(fails: readonly number[] = []) {
       const timer = timers[t];
       if (timer !== undefined) timer.live = false;
     },
+    () => now,
   );
   /** The newest timer still waiting runs out. */
   const runOut = () => {
@@ -36,7 +43,7 @@ function rig(fails: readonly number[] = []) {
     timer.live = false;
     timer.then();
   };
-  return { queue, log, timers, runOut, plays };
+  return { queue, log, timers, runOut, plays, later };
 }
 
 describe("one clip at a time", () => {
@@ -59,14 +66,58 @@ describe("one clip at a time", () => {
     expect(log).toEqual(["play 1", "play 3", "rest"]);
   });
 
-  it("a clip that never says it ended frees the voice when its time runs out, and other sound mixes again", () => {
+  it("a clip that never says it ended is stopped when its time runs out, the voice freed, and other sound mixes again", () => {
     const { queue, log, timers, runOut } = rig();
     queue.speak(1);
     expect(timers.map((t) => t.ms)).toEqual([LONGEST_CLIP_MS]);
     runOut();
-    expect(log).toEqual(["play 1", "rest"]);
+    expect(log).toEqual(["play 1", "stop", "rest"]);
     queue.speak(2);
-    expect(log).toEqual(["play 1", "rest", "play 2"]);
+    expect(log).toEqual(["play 1", "stop", "rest", "play 2"]);
+  });
+
+  it("its time runs out with a line waiting: the silent clip is stopped before the waiting one speaks, never under it (the camera hunt's B5)", () => {
+    const { queue, log, runOut } = rig();
+    queue.speak(1);
+    queue.speak(2, true);
+    runOut();
+    expect(log).toEqual(["play 1", "stop", "play 2"]);
+  });
+
+  it("the time a clip is given is longer than every recorded clip and its start: a longer how-to recorded later goes red here (the camera hunt's B5)", () => {
+    const heard = readHeard();
+    expect(heard).not.toBeNull();
+    const clips = heard?.clips ?? [];
+    expect(clips.length).toBeGreaterThan(0);
+    expect(clips.filter((c) => c.seconds * 1000 + 2000 > LONGEST_CLIP_MS).map((c) => c.file)).toEqual([]);
+  });
+
+  it("a line left waiting more than STALE_MS behind a long one is dropped and the voice rests; one true whenever it is heard is said (the camera hunt's B4)", () => {
+    expect(STALE_MS).toBe(1500);
+    const { queue, log, later } = rig();
+    // The how-to speaks; 2 s before it ends, "Stand still where you started.": by then not true, never said.
+    queue.speak(1);
+    later(3000);
+    queue.speak(2);
+    later(2000);
+    queue.ended();
+    expect(log).toEqual(["play 1", "rest"]);
+    // The same wait for "Set complete.": said.
+    queue.speak(1);
+    later(3000);
+    queue.speak(3, true);
+    later(2000);
+    queue.ended();
+    expect(log).toEqual(["play 1", "rest", "play 1", "play 3"]);
+  });
+
+  it("a line that waited STALE_MS or less is still said", () => {
+    const { queue, log, later } = rig();
+    queue.speak(1);
+    queue.speak(2);
+    later(STALE_MS);
+    queue.ended();
+    expect(log).toEqual(["play 1", "play 2"]);
   });
 
   it("a clip that ended in time leaves no timer to cut the next one short", () => {
@@ -121,8 +172,8 @@ describe("one clip at a time", () => {
     plays[0]?.fail();
     await Promise.resolve();
     await Promise.resolve();
-    // Clip 2 still speaks and clip 3 still waits for it.
-    expect(log).toEqual(["play 1", "rest", "play 2"]);
+    // Clip 1 was stopped when its time ran out; clip 2 still speaks and clip 3 still waits for it.
+    expect(log).toEqual(["play 1", "stop", "rest", "play 2"]);
     expect(plays.map((p) => [p.file, p.current()])).toEqual([
       [1, false],
       [2, true],

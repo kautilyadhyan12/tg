@@ -6,14 +6,15 @@ import { readdirSync, readFileSync } from "node:fs";
 import { heartSums, type OnboardingAnswers } from "@app/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { AccessibilityInfo, AppState, StyleSheet, TextInput, type AppStateStatus, type StyleProp, type ViewStyle } from "react-native";
-import { File, Paths } from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import { App } from "../../src/App";
 import { Gesture, State } from "react-native-gesture-handler";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 import { FIGURES, type FigureName } from "../../src/library/figures";
 import { DOUBLE_TAP_ZOOM, toStage, WHOLE, zoomAbout, type View as Zoom } from "../../src/library/stage";
 import { forgetStores } from "../../src/library/myWorkout";
-import { forgetAskedMedia, keptMedia } from "../../src/library/media";
+import { cleanMedia, fetchMedia, forgetAskedMedia, keptMedia } from "../../src/library/media";
+import type { PhotoSignIn } from "../../src/screens/gym/photoFiles";
 import { heartNative } from "../../src/heart/heartNative";
 import { loadMonitor, resetHeart, saveMonitor } from "../../src/heart/monitor";
 import { startRun } from "../../src/library/workoutRun";
@@ -520,6 +521,197 @@ describe("62b: each exercise's clip plays", () => {
     await startWorkout();
     expect(await screen.findByTestId("workout-picture-kettlebell_goblet_squat")).toBeTruthy();
     expect(players()).toEqual([]);
+  });
+});
+
+// The camera hunt of 2026-12-01 (D1): the phone kept every picture and clip for ever, and a workout asked for them all at
+// once. Pictures and clips the newest Library no longer names are deleted, only once the server has answered; and two
+// download at a time.
+describe("53h: kept pictures and clips cleaned up, and fetched two at a time", () => {
+  const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+  const A = `${sha("A's picture")}.webp`;
+  const B = `${sha("B's clip")}.mp4`;
+  const C = `${sha("an old picture, no longer named")}.webp`;
+  const D = `${sha("a download cut short")}.mp4`;
+  const E = `${sha("a clip being downloaded now")}.mp4`;
+  const media = () => new Directory(Paths.document, "library-media");
+  const has = (name: string) => new File(media(), name).exists;
+  const put = (...names: string[]) => {
+    media().create();
+    for (const name of names) new File(media(), name).write("bytes");
+  };
+  const signIn: PhotoSignIn = { accessToken: () => "token", refresh: () => Promise.resolve(), refreshIfDue: () => Promise.resolve() };
+  const landed = jest.mocked(File.downloadFileAsync).getMockImplementation();
+  /** Downloads held open until a test lets them land: each with its file's name. */
+  const held: { name: string; land: () => void }[] = [];
+  let downloading = 0;
+  let most = 0;
+
+  beforeEach(() => {
+    forgetAskedMedia();
+    held.length = 0;
+    downloading = 0;
+    most = 0;
+    jest.mocked(File.downloadFileAsync).mockImplementation((url, to) => {
+      const name = url.slice(url.lastIndexOf("/") + 1);
+      downloading += 1;
+      most = Math.max(most, downloading);
+      return new Promise((resolve) => {
+        held.push({
+          name,
+          land: () => {
+            downloading -= 1;
+            // The bytes whose sha256 is the name, as the media tests above name each file.
+            (to as File).write(BYTES.get(name) ?? "");
+            resolve(to as File);
+          },
+        });
+      });
+    });
+  });
+  afterEach(() => {
+    if (landed !== undefined) jest.mocked(File.downloadFileAsync).mockImplementation(landed);
+    forgetAskedMedia();
+  });
+  const BYTES = new Map<string, string>();
+  const named = (text: string, ending: "webp" | "mp4") => {
+    const name = `${sha(text)}.${ending}`;
+    BYTES.set(name, text);
+    return name;
+  };
+
+  it("the worst thing first: every file the Library names stays; an old one and a download cut short go; a file being downloaded now is never touched", async () => {
+    put(A, B, C, `${D}.part`, `${E}.part`);
+    const coming = fetchMedia(extra.apiUrl, E, signIn);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(cleanMedia(new Set([A, B]))).toBe(2);
+    expect([A, B, C, `${D}.part`, `${E}.part`].map(has)).toEqual([true, true, false, false, true]);
+    void coming.catch(() => undefined);
+  });
+
+  it("a folder not made yet: nothing, and no failure", () => {
+    expect(media().exists).toBe(false);
+    expect(cleanMedia(new Set([A]))).toBe(0);
+  });
+
+  it("a file that cannot be deleted does not stop the rest", () => {
+    put(A, C, `${D}.part`);
+    // The first file it deletes (C, listed before the cut download) refuses.
+    const spy = jest.spyOn(File.prototype, "delete").mockImplementationOnce(() => {
+      throw new Error("in use");
+    });
+    expect(cleanMedia(new Set([A]))).toBe(1);
+    expect(spy).toHaveBeenCalledTimes(2);
+    spy.mockRestore();
+    expect([A, C, `${D}.part`].map(has)).toEqual([true, true, false]);
+  });
+
+  it("six files asked at once: never more than two downloading, in the order asked; all six kept; the same file asked twice downloaded once", async () => {
+    const six = [named("one", "webp"), named("two", "mp4"), named("three", "webp"), named("four", "mp4"), named("five", "webp"), named("six", "mp4")];
+    const from = jest.mocked(File.downloadFileAsync).mock.calls.length;
+    const got = [...six, six[0] ?? ""].map((name) => fetchMedia(extra.apiUrl, name, signIn));
+    await settle(10);
+    expect(held.map((h) => h.name)).toEqual(six.slice(0, 2));
+    while (held.some((h) => h.name !== "")) {
+      const next = held.find((h) => h.name !== "");
+      if (next === undefined) break;
+      await act(async () => {
+        next.land();
+        next.name = "";
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+      expect(downloading).toBeLessThanOrEqual(2);
+    }
+    const kept = await Promise.all(got);
+    expect(most).toBe(2);
+    expect(jest.mocked(File.downloadFileAsync).mock.calls.slice(from).map((call) => call[0].slice(call[0].lastIndexOf("/") + 1))).toEqual(six);
+    expect(kept.map((uri) => uri.slice(uri.lastIndexOf("/") + 1))).toEqual([...six, six[0]]);
+    expect(six.map((name) => keptMedia(name) !== null)).toEqual([true, true, true, true, true, true]);
+  });
+
+  it("cleaned only once the server has answered: opened with no internet, an old file stays; opened online, it goes and the named ones stay", async () => {
+    const picture = named("the goblet squat's own picture", "webp");
+    const clip = named("the goblet squat's own clip", "mp4");
+    const retired = named("a retired exercise's own picture", "webp");
+    const real = JSON.parse(readFileSync(`${FOLDER}kettlebell_goblet_squat.json`, "utf8")) as Record<string, unknown>;
+    const goblet = { ...real, status: "live", met: 5, picture: { file: picture, width: 720, height: 1280, bytes: 30, ground: "#D5D5D5" }, clip: { file: clip, width: 720, height: 1280, bytes: 30, seconds: 4 } };
+    // An exercise taken off the list stays in the download for history, and a workout may still hold it: its files stay.
+    const rdl = JSON.parse(readFileSync(`${FOLDER}dumbbell_romanian_deadlift.json`, "utf8")) as Record<string, unknown>;
+    const old = { ...rdl, status: "retired", met: 5, picture: { file: retired, width: 720, height: 1280, bytes: 30, ground: "#D1D1D1" }, clip: null };
+    const server = libraryServer({ library: () => ({ status: 200, body: download([goblet, old]) }) });
+    // Pictures land at once here: this test is about what is deleted, not the order.
+    jest.mocked(File.downloadFileAsync).mockImplementation((url, to) => {
+      const name = url.slice(url.lastIndexOf("/") + 1);
+      (to as File).write(BYTES.get(name) ?? "");
+      return Promise.resolve(to as File);
+    });
+    await openLibrary(server.ask);
+    expect(await screen.findByText("4 Exercises")).toBeTruthy();
+    await settle(100);
+    await screen.unmount();
+    // An old picture the Library no longer names, beside its own three (the clip is asked for only where it plays).
+    put(C, picture, clip, retired);
+    server.set(noInternet);
+    await openLibrary(server.ask);
+    expect(await screen.findByText("4 Exercises")).toBeTruthy();
+    await settle(500);
+    expect(has(C)).toBe(true);
+    await screen.unmount();
+    server.set(() => ({ status: 200, body: download([goblet, old]) }));
+    await openLibrary(server.ask);
+    expect(await screen.findByText("4 Exercises")).toBeTruthy();
+    await settle(500);
+    expect([C, picture, clip, retired].map(has)).toEqual([false, true, true, true]);
+  });
+
+  /** The goblet squat with this picture of its own, and no clip. */
+  const gobletWith = (picture: string) => {
+    const real = JSON.parse(readFileSync(`${FOLDER}kettlebell_goblet_squat.json`, "utf8")) as Record<string, unknown>;
+    return { ...real, status: "live", met: 5, picture: { file: picture, width: 720, height: 1280, bytes: 30, ground: "#D5D5D5" }, clip: null };
+  };
+  const landAtOnce = () => {
+    jest.mocked(File.downloadFileAsync).mockImplementation((url, to) => {
+      (to as File).write(BYTES.get(url.slice(url.lastIndexOf("/") + 1)) ?? "");
+      return Promise.resolve(to as File);
+    });
+  };
+
+  it("a newest Library the phone could not keep (its disk full) deletes nothing the copy it still keeps names (round one, L1)", async () => {
+    const before = named("the goblet squat's picture before", "webp");
+    const after = named("the goblet squat's picture after", "webp");
+    landAtOnce();
+    const server = libraryServer({ library: () => ({ status: 200, body: download([gobletWith(before)]) }) });
+    await openLibrary(server.ask);
+    expect(await screen.findByText("4 Exercises")).toBeTruthy();
+    await settle(100);
+    await screen.unmount();
+    put(before, C);
+    server.set(() => ({ status: 200, body: download([gobletWith(after)], "b".repeat(64)) }));
+    // Every file moved into place fails while it opens, as on a full disk: the newest copy is never kept (each page that
+    // reads the Library asks for it), and no picture lands either.
+    const spy = jest.spyOn(File.prototype, "move").mockImplementation(() => Promise.reject(new Error("no space left")));
+    await openLibrary(server.ask);
+    expect(await screen.findByText("4 Exercises")).toBeTruthy();
+    await settle(500);
+    spy.mockRestore();
+    expect(await new File(Paths.document, `library-${RAVI.id}.json`).text()).toContain(before);
+    expect([before, C].map(has)).toEqual([true, false]);
+  });
+
+  it("another person's Library kept on this phone (a beta tester's own copy) keeps its files (round one, L2)", async () => {
+    const theirs = named("a picture only the beta copy names", "webp");
+    const ours = named("the goblet squat's own picture, live", "webp");
+    landAtOnce();
+    const other = new File(Paths.document, "library-another-person.json");
+    other.create();
+    other.write(JSON.stringify(download([gobletWith(theirs)], "c".repeat(64))));
+    put(theirs, C);
+    await openLibrary(libraryServer({ library: () => ({ status: 200, body: download([gobletWith(ours)]) }) }).ask);
+    expect(await screen.findByText("4 Exercises")).toBeTruthy();
+    await settle(500);
+    expect([theirs, C].map(has)).toEqual([true, false]);
   });
 });
 
