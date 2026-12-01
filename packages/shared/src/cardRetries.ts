@@ -55,8 +55,11 @@ const NEW_CARD: ReadonlySet<string> = new Set([
   "CARD_NOT_SUPPORTED",
   "UNSUPPORTED_CARD_BRAND",
 ]);
-/** Not about the card: the business's Square account or location, or what the app sent. */
+/** Not about the card: the business's Square account or location, what the app sent, or Square's own
+ *  passing fault ("a temporary internal error occurred", which it sends as a 503, asked again before
+ *  any code is read). */
 const NOT_CARD: ReadonlySet<string> = new Set([
+  "TEMPORARY_ERROR",
   "CARD_PROCESSING_NOT_ENABLED",
   "INSUFFICIENT_PERMISSIONS",
   "INVALID_LOCATION",

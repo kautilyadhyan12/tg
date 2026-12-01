@@ -119,12 +119,11 @@ async function answered(deps: PaymentsDeps, charge: charges.ChargeRow, result: C
     deps.log.error({ event: "square.card_charge_unchecked", gymId: charge.gymId }, "a card charge could not be read from Square for a day");
     return await end("gone", null, null);
   }
+  // The FAILED payment Square keeps for a decline, kept so staff can find it in their Square Dashboard.
+  const failed = result.kind === "declined" && result.payment !== null && result.payment.status === "FAILED" && isOurs(charge, result.payment) ? result.payment.id : null;
   // Square files the business's own faults and the app's under a card problem too: such an answer is
   // a refusal, never a decline, so it stops no card and emails nobody (M3; Kd, 2026-11-20).
-  if (result.kind === "declined" && cardDeclineClassOf(codeOf(result.code)) !== "not_card") {
-    const failed = result.payment !== null && result.payment.status === "FAILED" && isOurs(charge, result.payment) ? result.payment.id : null;
-    return await end("declined", codeOf(result.code), failed);
-  }
+  if (result.kind === "declined" && cardDeclineClassOf(codeOf(result.code)) !== "not_card") return await end("declined", codeOf(result.code), failed);
   if (result.kind === "refused" || result.kind === "declined") {
     deps.log.warn({ event: "square.card_charge_refused", gymId: charge.gymId, status: result.status, code: result.code }, "Square refused a card charge");
     // Asked before with no answer: Square may have taken the money then, and a refusal now (a token
@@ -133,7 +132,7 @@ async function answered(deps: PaymentsDeps, charge: charges.ChargeRow, result: C
     if (charge.checkedAt.getTime() > charge.startedAt.getTime()) return await end("gone", null, null);
     // Square refusing the request itself on the first ask: the card gone from Square, the connection
     // refused, the business's Square account, or a fault of ours. Nothing was taken.
-    return await end("refused", codeOf(result.code), null);
+    return await end("refused", codeOf(result.code), failed);
   }
   const payment = result.value;
   const gym = await repo.readGym(deps.sql, charge.gymId);

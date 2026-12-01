@@ -636,6 +636,38 @@ d("Card on file charged on the bill's date (real Postgres)", { timeout: T }, () 
     expect(told?.n).toBe(1);
   });
 
+  it("M3: an answer not about the card, on asking again, is checked in Square, never called nothing taken; on the first ask it keeps Square's FAILED payment", async () => {
+    const gym = await makeGym(`Later Refused Gym ${uniq()}`, `MLR${uniq()}`);
+    const typeId = await typeOf(gym);
+    const lena = await holding(gym, typeId, await person(gym, "Lena Later"));
+    const today = await todayOf(gym, lena.entryId);
+    clock = new Date(`${today}T18:00:00Z`);
+    await weekOn(gym, lena);
+    // Square files the business's limit under a card problem; its answer to the first ask is lost, and asked again with
+    // the same key it answers the same.
+    const card = await cardFor(gym, lena.entryId, { declines: "PAYMENT_LIMIT_EXCEEDED" });
+    square.state.loseAnswers = true;
+    await work();
+    square.state.loseAnswers = false;
+    clock = new Date(clock.getTime() + CARD_CHARGE.idleMs + 1000);
+    await work();
+    expect(square.charged.filter((p) => p.cardId === card)).toHaveLength(1);
+    expect((await chargesOf(lena)).map((c) => c.outcome)).toEqual(["gone"]);
+    const [told] = await sql<{ action: string }[]>`SELECT action FROM audit_log WHERE gym_id = ${gym.id} AND action LIKE 'org.card_charge_%'`;
+    expect(told?.action).toBe("org.card_charge_unchecked");
+
+    // Answered on the first ask: refused, with the FAILED payment Square keeps, so staff find it in their Dashboard.
+    const mo = await holding(gym, typeId, await person(gym, "Mo First"));
+    await weekOn(gym, mo);
+    const moCard = await cardFor(gym, mo.entryId, { declines: "PAYMENT_LIMIT_EXCEEDED" });
+    await work();
+    const failed = square.charged.filter((p) => p.cardId === moCard);
+    expect(failed.map((p) => p.status)).toEqual(["FAILED"]);
+    expect(await sql`SELECT outcome, decline_code, square_payment_id FROM gym_card_charges WHERE held_membership_id = ${mo.membershipId}`).toEqual([
+      { outcome: "refused", decline_code: "PAYMENT_LIMIT_EXCEEDED", square_payment_id: failed[0]?.id },
+    ]);
+  });
+
   it("Square's answer lost, then a refusal on asking again: never called nothing taken, said on the bill, and not charged again by itself", async () => {
     const gym = await makeGym(`Refused Gym ${uniq()}`, `MRF${uniq()}`);
     const typeId = await typeOf(gym);

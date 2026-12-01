@@ -50,8 +50,9 @@ const SQUARE: readonly (readonly [string, string, CardDeclineClass])[] = [
   ["MANUALLY_ENTERED_PAYMENT_NOT_SUPPORTED", "The card must be swiped, tapped, or dipped. Payments attempted by manually entering the card number are declined.", "bank"],
   ["ALLOWABLE_PIN_TRIES_EXCEEDED", "The card has exhausted its available pin entry retries set by the card issuer. …", "bank"],
   ["CHIP_INSERTION_REQUIRED", "The card issuer requires that the card be read using a chip reader.", "bank"],
-  // Sent as a 503, which the app asks again before any code is read; were it ever a decline, staff's to try.
-  ["TEMPORARY_ERROR", "A temporary internal error occurred. You can safely retry your call using the same idempotency key.", "bank"],
+  // Square's own fault, sent as a 503, which the app asks again before any code is read; were it ever filed as a card
+  // problem, it is still not the card's.
+  ["TEMPORARY_ERROR", "A temporary internal error occurred. You can safely retry your call using the same idempotency key.", "not_card"],
 ];
 
 /** Declines on Square's ErrorCode page that its CreatePayment page does not list. */
