@@ -83,10 +83,10 @@ async function seedGym(people: number): Promise<Gym> {
     await sql`INSERT INTO gym_meal_plans (id, gym_id, name, days, written_by_user_id) VALUES (${p}, ${id}, ${`Plan ${String(at)}`}, '[[],[],[],[],[],[],[]]'::jsonb, ${owner})`;
   }
   const deps = { sql };
-  await giving.giveToGroup(deps, owner, id, plans[0] ?? "", { kind: "everyone" }, yes);
-  await giving.giveToGroup(deps, owner, id, plans[1] ?? "", { kind: "membership_type", membershipTypeId: gold }, yes);
-  await giving.giveToGroup(deps, owner, id, plans[2] ?? "", { kind: "tag", tagId: tag }, yes);
-  await giving.giveToRecords(deps, owner, id, plans[3] ?? "", ids.slice(0, 50));
+  await giving.giveToGroup(deps, "meal", owner, id, plans[0] ?? "", { kind: "everyone" }, yes);
+  await giving.giveToGroup(deps, "meal", owner, id, plans[1] ?? "", { kind: "membership_type", membershipTypeId: gold }, yes);
+  await giving.giveToGroup(deps, "meal", owner, id, plans[2] ?? "", { kind: "tag", tagId: tag }, yes);
+  await giving.giveToRecords(deps, "meal", owner, id, plans[3] ?? "", ids.slice(0, 50));
   return { id, owner, member, entryIds: ids, plans };
 }
 
@@ -115,11 +115,11 @@ try {
     const ticked = gym.entryIds.slice(100, 600);
     const steps: [string, () => Promise<unknown>][] = [
       ["the Plans list", () => giving.listGymMealPlans(deps, gym.owner, gym.id, yes)],
-      ["a plan's Who gets it", () => giving.givenOf(deps, gym.owner, gym.id, gym.plans[3] ?? "", yes)],
-      ["the box before Give to everybody", () => giving.previewGiveToGroup(deps, gym.owner, gym.id, gym.plans[4] ?? "", { kind: "everyone" }, yes)],
-      ["the box before Give to 500 ticked", () => giving.previewGiveToRecords(deps, gym.id, gym.plans[4] ?? "", ticked)],
-      ["Give to 500 ticked", () => giving.giveToRecords(deps, gym.owner, gym.id, gym.plans[4] ?? "", ticked)],
-      ["a person's page", () => giving.planForRecord(deps, gym.owner, gym.id, gym.entryIds[7] ?? "", yes)],
+      ["a plan's Who gets it", () => giving.givenOf(deps, "meal", gym.owner, gym.id, gym.plans[3] ?? "", yes)],
+      ["the box before Give to everybody", () => giving.previewGiveToGroup(deps, "meal", gym.owner, gym.id, gym.plans[4] ?? "", { kind: "everyone" }, yes)],
+      ["the box before Give to 500 ticked", () => giving.previewGiveToRecords(deps, "meal", gym.id, gym.plans[4] ?? "", ticked)],
+      ["Give to 500 ticked", () => giving.giveToRecords(deps, "meal", gym.owner, gym.id, gym.plans[4] ?? "", ticked)],
+      ["a person's page", () => giving.planForRecord(deps, "meal", gym.owner, gym.id, gym.entryIds[7] ?? "", yes)],
       ["a member's own read (the phone)", () => giving.myGymMealPlan(deps, gym.member, gym.id, yes)],
     ];
     console.log(`\na gym of ${size.toLocaleString("en")}`);

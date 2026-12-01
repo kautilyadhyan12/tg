@@ -121,7 +121,7 @@ export function registerGymMealPlanRoutes(app: FastifyInstance, deps: NutritionD
   app.get("/v1/orgs/:gymId/meal-plans/:planId/given", { preHandler: app.authenticate }, async (req, reply) => {
     const p = parseOr400(gymMealPlanParamsSchema, req.params, req, reply);
     if (p === null) return;
-    const given = await giving.givenOf(deps, requireUserId(req), p.gymId, p.planId, gate(readLimit)(req, reply));
+    const given = await giving.givenOf(deps, "meal", requireUserId(req), p.gymId, p.planId, gate(readLimit)(req, reply));
     if (given === null) return;
     return reply.status(200).send({ given });
   });
@@ -131,7 +131,7 @@ export function registerGymMealPlanRoutes(app: FastifyInstance, deps: NutritionD
     if (p === null) return;
     const body = parseOr400(giveGymMealPlanRequestSchema, req.body, req, reply);
     if (body === null) return;
-    const preview = await giving.previewGiveToGroup(deps, requireUserId(req), p.gymId, p.planId, body.to, gate(readLimit)(req, reply));
+    const preview = await giving.previewGiveToGroup(deps, "meal", requireUserId(req), p.gymId, p.planId, body.to, gate(readLimit)(req, reply));
     if (preview === null) return;
     return reply.status(200).send({ preview });
   });
@@ -141,7 +141,7 @@ export function registerGymMealPlanRoutes(app: FastifyInstance, deps: NutritionD
     if (p === null) return;
     const body = parseOr400(giveGymMealPlanRequestSchema, req.body, req, reply);
     if (body === null) return;
-    const given = await giving.giveToGroup(deps, requireUserId(req), p.gymId, p.planId, body.to, gate(writeLimit)(req, reply));
+    const given = await giving.giveToGroup(deps, "meal", requireUserId(req), p.gymId, p.planId, body.to, gate(writeLimit)(req, reply));
     if (given === null) return;
     return reply.status(200).send({ given });
   });
@@ -151,7 +151,7 @@ export function registerGymMealPlanRoutes(app: FastifyInstance, deps: NutritionD
     if (p === null) return;
     const body = parseOr400(stopGymMealPlanRequestSchema, req.body, req, reply);
     if (body === null) return;
-    const given = await giving.stopGiving(deps, requireUserId(req), p.gymId, p.planId, body.audienceIds, gate(writeLimit)(req, reply));
+    const given = await giving.stopGiving(deps, "meal", requireUserId(req), p.gymId, p.planId, body.audienceIds, gate(writeLimit)(req, reply));
     if (given === null) return;
     return reply.status(200).send({ given });
   });
@@ -159,7 +159,7 @@ export function registerGymMealPlanRoutes(app: FastifyInstance, deps: NutritionD
   app.get("/v1/orgs/:gymId/member-list/entries/:entryId/meal-plan", { preHandler: app.authenticate }, async (req, reply) => {
     const p = parseOr400(gymMealPlanEntryParamsSchema, req.params, req, reply);
     if (p === null) return;
-    const answer = await giving.planForRecord(deps, requireUserId(req), p.gymId, p.entryId, gate(readLimit)(req, reply));
+    const answer = await giving.planForRecord(deps, "meal", requireUserId(req), p.gymId, p.entryId, gate(readLimit)(req, reply));
     if (answer === null) return;
     return reply.status(200).send(answer);
   });
