@@ -44,5 +44,6 @@ export const notCheckedLine = (foods: readonly string[], gymName: string): strin
 /** A gym's day with no meals, on Food and the Dashboard alike (food hunt F2). */
 export const GYM_NOTHING_TODAY = "No meals in this plan today.";
 
-/** The email to the gym, already about the meal plan. */
-export const mealPlanEmail = (href: string): string => (href.startsWith("mailto:") ? `${href}?subject=${encodeURIComponent("Meal plan")}` : href);
+/** The email to the gym, already about the plan: "Meal plan", "Run plan" (37w). */
+export const planEmail = (href: string, subject: string): string => (href.startsWith("mailto:") ? `${href}?subject=${encodeURIComponent(subject)}` : href);
+export const mealPlanEmail = (href: string): string => planEmail(href, "Meal plan");

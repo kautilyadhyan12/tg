@@ -55,6 +55,9 @@ export const overGymCap = (run: GymRunDay, capM: number | null): boolean => {
   return capM !== null && m !== null && m > capM;
 };
 
+/** A day that is a run: not a rest day, not undecided. */
+export type GymRunToDo = Exclude<GymRun, { kind: "rest" }>;
+
 export interface MemberGymRunDay {
   day: string;
   weekday: number;
@@ -130,11 +133,11 @@ function tickMoved(days: MemberGymRunDay[], runs: readonly RunDay[]): MemberGymR
 }
 
 /** The run of a member's week to show next: today's while not yet done, else the next one this week. */
-export function nextGymRun(days: readonly MemberGymRunDay[], today: string): { day: MemberGymRunDay & { run: GymRun }; today: boolean } | null {
-  const isRun = (d: MemberGymRunDay): d is MemberGymRunDay & { run: GymRun } => d.run !== null && d.run.kind !== "rest" && !d.done;
+export function nextGymRun(days: readonly MemberGymRunDay[], today: string): { day: MemberGymRunDay & { run: GymRunToDo }; today: boolean } | null {
+  const isRun = (d: MemberGymRunDay): d is MemberGymRunDay & { run: GymRunToDo } => d.run !== null && d.run.kind !== "rest" && !d.done;
   const todays = days.find((d) => d.day === today);
   if (todays !== undefined && isRun(todays)) return { day: todays, today: true };
-  const later = days.find((d): d is MemberGymRunDay & { run: GymRun } => d.day > today && isRun(d));
+  const later = days.find((d): d is MemberGymRunDay & { run: GymRunToDo } => d.day > today && isRun(d));
   return later === undefined ? null : { day: later, today: false };
 }
 

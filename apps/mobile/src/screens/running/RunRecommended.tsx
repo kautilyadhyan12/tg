@@ -2,7 +2,8 @@
 // the training plan beside the runner, Go to Running and See plan; on a rest day the next run; with no
 // plan, Create plan; in Safe mode, why there is none. Go to Running opens the Running page, where today's
 // run is started (Kd, 2026-11-11: never started from the Dashboard at once). Suggested or My plan under
-// the tabs (37d-iii-b): My plan shows the person's own week, Build my own and Edit plan.
+// the tabs (37d-iii-b): My plan shows the person's own week, Build my own and Edit plan. Each gym the person
+// is a member of between them (37w): today's run of the plan it gave them, Go to Running and See plan.
 import { useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import type { PlanDay, Units } from "@app/shared";
@@ -20,7 +21,8 @@ import { useRunLayer } from "./RunLayer";
 import { useRunOutbox } from "./RunOutbox";
 import { RunPlanAsk } from "./RunPlanAsk";
 import { OwnRunWeek } from "./OwnRunWeek";
-import { RunChoiceRow, isSafeMode, useRunChoice, useRunPlan } from "./RunChoice";
+import { GymNextRun, GymNoPlan, GymPlanFinished, GymPlanStarts, GymRunFrom, GymRunWeekPage } from "./GymRunPlan";
+import { RunChoiceRow, isSafeMode, runShownOf, shownGym, useRunChoice, useRunPlan } from "./RunChoice";
 import { ClearedSheet, dayName, heldLine, nextRun, todayGuide, weekLine } from "./RunPlanBox";
 import { RunPlanPage } from "./RunPlanPage";
 import { ownCount, overCapLine, sessionDetail, sessionTitle } from "./runPlanWords";
@@ -42,8 +44,11 @@ export function RunRecommended({ units, onOpenRunning }: { units: Units; onOpenR
   const [planOpen, setPlanOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [building, setBuilding] = useState(false);
-  const picked = choice.shown ?? (read.kind === "ok" ? read.data.choice : "suggested");
+  const [gymWeekOpen, setGymWeekOpen] = useState(false);
+  const picked = choice.shown ?? (read.kind === "ok" ? runShownOf(read.data) : { choice: "suggested", gymId: null });
   const guide = todayGuide(read, units, picked);
+  // A gym's run plan (37w): Safe mode shows none of it.
+  const gym = read.kind === "ok" && !isSafeMode(read.data) ? shownGym(read.data, picked) : null;
   const going = layer.run !== null;
 
   const create = () => {
@@ -70,10 +75,40 @@ export function RunRecommended({ units, onOpenRunning }: { units: Units; onOpenR
     // Safe mode shows no run from any choice until a professional's clearance (spec Part 6 §16.6).
     body = <Txt kind="small">{SAFE_MODE_WORDS}</Txt>;
     rest = <Button kind="link" compact label="I’ve been cleared" say="Change your health answer" style={styles.start} onPress={() => { setClearing(true); }} />;
-  } else if (picked === "mine" && read.data.own === null) {
+  } else if (gym !== null) {
+    const given = gym.plan;
+    const during = given !== null && !given.finished && given.week !== null;
+    if (given === null) {
+      body = <GymNoPlan gym={gym} />;
+    } else {
+      body = (
+        <>
+          <GymRunFrom gym={gym} plan={given} />
+          {given.finished ? (
+            <GymPlanFinished gym={gym} plan={given} />
+          ) : !during ? (
+            <GymPlanStarts plan={given} units={units} />
+          ) : (
+            <GymNextRun plan={given} today={read.data.today} units={units} guide={null} onStartToday={null} compact />
+          )}
+        </>
+      );
+      const seePlan = given.finished ? null : <Button kind="link" compact label={during ? "See plan" : "See week 1"} say={`See ${gym.name}’s run plan`} onPress={() => { setGymWeekOpen(true); }} />;
+      rest = (
+        <View style={styles.actions}>
+          {going ? (
+            <Button label="Open run" compact say="Open your run" onPress={layer.open} />
+          ) : guide !== null ? (
+            <Button label="Go to Running" icon="footprints" compact say="Go to Running to start today’s run" onPress={onOpenRunning} />
+          ) : null}
+          {seePlan}
+        </View>
+      );
+    }
+  } else if (picked.choice === "mine" && read.data.own === null) {
     body = <EmptyBox icon="footprints" title="No plan of your own yet." line="Choose a run or a rest day for each day." />;
     rest = <Button label="Build my own" compact style={styles.start} onPress={() => { setBuilding(true); }} />;
-  } else if (picked === "mine" && read.data.own !== null) {
+  } else if (picked.choice === "mine" && read.data.own !== null) {
     const own = read.data.own;
     const caution = overCapLine(own.days, read.data.capM, units);
     body = (
@@ -141,7 +176,7 @@ export function RunRecommended({ units, onOpenRunning }: { units: Units; onOpenR
       </View>
       {tabs}
       {/* Safe mode shows no run from any plan, so there is nothing to pick between (spec Part 6 §16.6). */}
-      {read.kind === "ok" && !isSafeMode(read.data) ? <RunChoiceRow shown={picked} pick={choice.pick} trouble={choice.trouble} /> : null}
+      {read.kind === "ok" && !isSafeMode(read.data) ? <RunChoiceRow shown={picked} pick={choice.pick} trouble={choice.trouble} gyms={read.data.gyms} /> : null}
       {/* The run beside the picture, never under it; the buttons across the box. */}
       <View style={styles.beside}>
         <View style={styles.leftWords}>{body}</View>
@@ -168,6 +203,7 @@ export function RunRecommended({ units, onOpenRunning }: { units: Units; onOpenR
           setChanged((n) => n + 1);
         }}
       />
+      <GymRunWeekPage gym={gymWeekOpen ? gym : null} today={read.kind === "ok" ? read.data.today : ""} units={units} onClose={() => { setGymWeekOpen(false); }} />
       <RunPlanPage
         plan={planOpen ? shown : null}
         today={read.kind === "ok" ? read.data.today : ""}

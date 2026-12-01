@@ -1,10 +1,11 @@
 // Your run plan on the Running page (ROADMAP Stage 5 item 37d-i): Make my plan before any answers;
 // this week as seven footprints (Kd, 2026-11-10: footprints, not circles), lit where a run was
 // recorded, today's run under them, and See plan; in Safe mode, why there is none. Suggested or My plan
-// across its top (37d-iii-b): My plan is the person's own week, Build my own and Edit plan.
+// across its top (37d-iii-b): My plan is the person's own week, Build my own and Edit plan. Each gym the person is
+// a member of between them (37w): the run plan it gave them, as written.
 import { useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
-import { CHECK_FIRST_OPTIONS, healthScreeningResponseSchema, type CheckFirst, type KeptRunGuide, type PlanDay, type RunChoice, type RunPlan, type RunPlanResponse, type Units } from "@app/shared";
+import { CHECK_FIRST_OPTIONS, healthScreeningResponseSchema, type CheckFirst, type KeptRunGuide, type MemberGymRunDay, type PlanDay, type RunPlan, type RunPlanResponse, type Units } from "@app/shared";
 import { Button } from "../../look/Button";
 import { Options } from "../../look/Choice";
 import { colours, shadows, sizes } from "../../look/colours";
@@ -14,9 +15,11 @@ import { Sheet } from "../../look/Sheet";
 import { fonts, Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { HEALTH_PATH } from "../setup/useHealthStep";
-import { guideOf } from "./runGuide";
+import { GymNextRun, GymNoPlan, GymPlanFinished, GymPlanStarts, GymRunFrom, GymRunWeekPage } from "./GymRunPlan";
+import { gymRunTitle, isGymRun } from "./gymRunWords";
+import { guideOf, gymGuideOf } from "./runGuide";
 import { OwnRunWeek } from "./OwnRunWeek";
-import { RunChoiceRow, isSafeMode, shownDays, useRunChoice } from "./RunChoice";
+import { RunChoiceRow, isSafeMode, runShownOf, shownDays, shownGym, useRunChoice, type RunShown } from "./RunChoice";
 import { GOAL_WORDS, dayName, ownLine, overCapLine, planDistance, sessionDetail, sessionTitle, weekdayLetter } from "./runPlanWords";
 
 export const RUN_PLAN_PATH = "/v1/geo/run-plan";
@@ -36,14 +39,28 @@ export function heldLine(plan: Exclude<RunPlan, { kind: "none" }>): string | nul
   return plan.hard ? "Your runs last week felt very hard, so this week stays the same." : null;
 }
 
-/** Today's planned run, step by step (37d-ii), from the plan picked (37d-iii-b); null on a rest day or with no plan. */
-export function todayGuide(read: PlanRead, units: Units, picked: RunChoice | null = null): KeptRunGuide | null {
-  if (read.kind !== "ok") return null;
-  const days = shownDays(picked === null ? read.data : { ...read.data, choice: picked });
+/** Today's planned run, step by step (37d-ii), from the plan picked (37d-iii-b), a gym's too (37w); null on a
+ *  rest day, before a gym's plan starts, after it ends, or with no plan. */
+export function todayGuide(read: PlanRead, units: Units, picked: RunShown | null = null): KeptRunGuide | null {
+  // Safe mode starts no run from any plan (spec Part 6 §16.6), whatever the reply carries.
+  if (read.kind !== "ok" || isSafeMode(read.data)) return null;
+  const shown = picked ?? runShownOf(read.data);
+  if (shown.choice === "gym") {
+    const plan = shownGym(read.data, shown)?.plan ?? null;
+    const next = plan === null ? null : nextGymRunToday(plan.days, read.data.today);
+    return next === null ? null : gymGuideOf(next, gymRunTitle(next, units));
+  }
+  const days = shownDays(read.data, shown);
   if (days === null) return null;
   const next = nextRun(days, read.data.today);
   if (next === null || !next.today || next.day.session === null) return null;
   return guideOf(next.day.session, sessionTitle(next.day.session, units));
+}
+
+/** A gym's run planned today and not yet done, or null. */
+function nextGymRunToday(days: readonly MemberGymRunDay[], today: string) {
+  const d = days.find((x) => x.day === today);
+  return d !== undefined && isGymRun(d.run) && !d.done ? d.run : null;
 }
 
 /** Today's run, or the next one this week, or null. */
@@ -59,14 +76,19 @@ export function nextRun(days: readonly PlanDay[], today: string): { day: PlanDay
 export const phoneToday = (now: Date = new Date()): string =>
   `${String(now.getFullYear())}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
+/** A day's footprint: planned, done. */
+export interface Print { day: string; weekday: number; planned: boolean; done: boolean }
+export const printsOf = (days: readonly PlanDay[]): Print[] => days.map((d) => ({ day: d.day, weekday: d.weekday, planned: d.session !== null, done: d.done }));
+export const gymPrintsOf = (days: readonly MemberGymRunDay[]): Print[] => days.map((d) => ({ day: d.day, weekday: d.weekday, planned: isGymRun(d.run), done: d.done }));
+
 /** This week: a footprint a day, lit when its run is done, outlined where one is planned, the day's
  *  letter gold today. */
-export function FootprintWeek({ days, today }: { days: readonly PlanDay[]; today: string }) {
+export function FootprintWeek({ days, today }: { days: readonly Print[]; today: string }) {
   return (
     <View style={styles.week} accessibilityRole="summary">
       {days.map((d) => {
         const isToday = d.day === today;
-        const planned = d.session !== null;
+        const planned = d.planned;
         const said = `${weekdayLetter(d.weekday)}: ${d.done ? "run done" : planned ? "run planned" : "rest"}${isToday ? ", today" : ""}`;
         return (
           <View key={d.day} style={styles.day} accessible accessibilityLabel={said}>
@@ -140,6 +162,7 @@ export function RunPlanBox({
 }) {
   const [clearing, setClearing] = useState(false);
   const [building, setBuilding] = useState(false);
+  const [gymWeekOpen, setGymWeekOpen] = useState(false);
   const choice = useRunChoice(read, took);
   if (read.kind === "loading") return null;
   if (read.kind === "failed") {
@@ -155,11 +178,11 @@ export function RunPlanBox({
   const data = read.data;
   const plan = data.plan;
   const safe = isSafeMode(data);
-  const picked = choice.shown ?? data.choice;
+  const picked = choice.shown ?? runShownOf(data);
   // Safe mode shows no run from any plan, so there is nothing to pick between (spec Part 6 §16.6).
   const row = safe ? null : (
     <View style={styles.rowGap}>
-      <RunChoiceRow shown={picked} pick={choice.pick} trouble={choice.trouble} />
+      <RunChoiceRow shown={picked} pick={choice.pick} trouble={choice.trouble} gyms={data.gyms} />
     </View>
   );
   const week = (
@@ -180,7 +203,45 @@ export function RunPlanBox({
   const guide = todayGuide(read, units, picked);
   const paces = plan?.kind === "runner" ? plan.paces : null;
 
-  if (picked === "mine" && !safe) {
+  // A gym's run plan (37w): as the coach wrote it, read only; Safe mode shows none of it.
+  const gym = safe ? null : shownGym(data, picked);
+  if (gym !== null) {
+    const given = gym.plan;
+    const during = given !== null && !given.finished && given.week !== null;
+    return (
+      <View style={styles.box} testID="run-plan-box">
+        <View style={styles.head}>
+          <Txt kind="h3">Training plan</Txt>
+          {given !== null && !given.finished ? (
+            <Button kind="link" label={during ? "View plan" : "See week 1"} say={`See ${gym.name}’s run plan`} onPress={() => { setGymWeekOpen(true); }} />
+          ) : null}
+        </View>
+        {row}
+        {given === null ? (
+          <GymNoPlan gym={gym} />
+        ) : (
+          <>
+            <GymRunFrom gym={gym} plan={given} />
+            {given.finished ? (
+              <GymPlanFinished gym={gym} plan={given} />
+            ) : !during ? (
+              <GymPlanStarts plan={given} units={units} />
+            ) : (
+              <>
+                <FootprintWeek days={gymPrintsOf(given.days)} today={today} />
+                <View style={styles.next}>
+                  <GymNextRun plan={given} today={today} units={units} guide={guide} onStartToday={onStartToday} />
+                </View>
+              </>
+            )}
+          </>
+        )}
+        <GymRunWeekPage gym={gymWeekOpen ? gym : null} today={today} units={units} onClose={() => { setGymWeekOpen(false); }} />
+      </View>
+    );
+  }
+
+  if (picked.choice === "mine" && !safe) {
     const own = data.own;
     if (own === null) {
       return (
@@ -210,7 +271,7 @@ export function RunPlanBox({
             {caution}
           </Txt>
         )}
-        <FootprintWeek days={own.days} today={today} />
+        <FootprintWeek days={printsOf(own.days)} today={today} />
         <NextRunPart days={own.days} today={today} paces={paces} units={units} guide={guide} onStartToday={onStartToday} />
         {week}
       </View>
@@ -258,7 +319,7 @@ export function RunPlanBox({
           {heldLine(plan)}
         </Txt>
       )}
-      <FootprintWeek days={plan.days} today={today} />
+      <FootprintWeek days={printsOf(plan.days)} today={today} />
       <NextRunPart days={plan.days} today={today} paces={paces} units={units} guide={guide} onStartToday={onStartToday} />
     </View>
   );

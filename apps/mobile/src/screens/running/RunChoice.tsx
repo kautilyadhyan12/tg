@@ -1,8 +1,8 @@
-// Suggested or My plan for running (ROADMAP Stage 5 item 37d-iii-b; spec Part 6 §16.6): the app's plan, or
-// the person's own week, kept on the server, so the Dashboard, the Running page and a second phone show the
-// same one. A gym's run plan joins with Stage 2's item 24.
+// Whose run plan (ROADMAP Stage 5 items 37d-iii-b and 37w; spec Part 6 §16.6): the app's plan, each gym's the
+// person is a member of, or their own week, kept on the server, so the Dashboard, the Running page and a
+// second phone show the same one.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { runPlanResponseSchema, type PlanDay, type RunChoice, type RunPlanResponse } from "@app/shared";
+import { runPlanResponseSchema, type MyGymRunPlan, type PlanDay, type RunChoice, type RunPlanResponse } from "@app/shared";
 import { ChoiceSwitch } from "../../look/ChoiceSwitch";
 import { useSession } from "../../session/SessionProvider";
 import { useRead } from "../dashboard/useRead";
@@ -13,11 +13,24 @@ export const RUN_CHOICE_PATH = "/v1/geo/run-plan/choice";
 export const OWN_PLAN_PATH = "/v1/geo/run-plan/own";
 const NO_CONNECTION = "No connection. Try again.";
 
-/** The days of the plan the person picked: their own week where My plan is picked, else the app's. */
-export function shownDays(data: RunPlanResponse): PlanDay[] | null {
-  if (data.choice === "mine") return data.own?.days ?? null;
+/** A pick as shown: a gym's names the gym. */
+export type RunShown = { choice: RunChoice; gymId: null } | { choice: "gym"; gymId: string };
+/** The pick the server shows: a gym's where it names one, else Suggested or My plan. */
+export const runShownOf = (data: Pick<RunPlanResponse, "choice" | "gymChoice">): RunShown =>
+  data.gymChoice !== null ? { choice: "gym", gymId: data.gymChoice } : { choice: data.choice, gymId: null };
+const same = (a: RunShown, b: RunShown): boolean => a.choice === b.choice && a.gymId === b.gymId;
+
+/** The days of the app's plan or the person's own week, whichever is picked; null for a gym's, whose days are
+ *  its own (`shownGym`). */
+export function shownDays(data: RunPlanResponse, shown: RunShown = runShownOf(data)): PlanDay[] | null {
+  if (shown.choice === "gym") return null;
+  if (shown.choice === "mine") return data.own?.days ?? null;
   return data.plan !== null && data.plan.kind !== "none" ? data.plan.days : null;
 }
+
+/** The gym picked, with its plan for the person (or none); null where the pick is not a gym's. */
+export const shownGym = (data: RunPlanResponse, shown: RunShown): MyGymRunPlan | null =>
+  shown.choice === "gym" ? (data.gyms.find((g) => g.gymId === shown.gymId) ?? null) : null;
 
 export const isSafeMode = (data: RunPlanResponse): boolean => data.plan?.kind === "none" && data.plan.why === "safe_mode";
 
@@ -36,18 +49,19 @@ export function useRunPlan(fresh: number): { read: PlanRead; took: (data: RunPla
 /** The pick shown: the one being sent, then the server's. A pick that gets no answer goes back, and says so. */
 export function useRunChoice(read: PlanRead, took: (data: RunPlanResponse) => void) {
   const { session } = useSession();
-  const [sending, setSending] = useState<RunChoice | null>(null);
+  const [sending, setSending] = useState<RunShown | null>(null);
   const [trouble, setTrouble] = useState<string | null>(null);
   const away = useRef(false);
-  const fromRead = read.kind === "ok" ? read.data.choice : null;
+  const fromRead = read.kind === "ok" ? runShownOf(read.data) : null;
   const shown = sending ?? fromRead;
   const pick = useCallback(
-    async (next: RunChoice) => {
-      if (away.current || next === shown) return;
+    async (next: RunShown) => {
+      if (away.current || (shown !== null && same(next, shown))) return;
       away.current = true;
       setSending(next);
       setTrouble(null);
-      const answer = await session.signedIn({ method: "PUT", path: RUN_CHOICE_PATH, body: { choice: next } }, runPlanResponseSchema);
+      const body = next.choice === "gym" ? { choice: "gym", gymId: next.gymId } : { choice: next.choice };
+      const answer = await session.signedIn({ method: "PUT", path: RUN_CHOICE_PATH, body }, runPlanResponseSchema);
       away.current = false;
       setSending(null);
       if (answer.kind === "ok") {
@@ -61,10 +75,17 @@ export function useRunChoice(read: PlanRead, took: (data: RunPlanResponse) => vo
   return { shown, pick, trouble };
 }
 
-export function RunChoiceRow({ shown, pick, trouble }: { shown: RunChoice; pick: (c: RunChoice) => Promise<void>; trouble: string | null }) {
-  const choices: { key: RunChoice; label: string }[] = [
-    { key: "suggested", label: "Suggested" },
-    { key: "mine", label: "My plan" },
+/** Suggested, each gym the person is a member of, by its name, and My plan, as Food's switch has them. */
+export function RunChoiceRow({ shown, pick, trouble, gyms }: {
+  shown: RunShown;
+  pick: (c: RunShown) => Promise<void>;
+  trouble: string | null;
+  gyms: readonly Pick<MyGymRunPlan, "gymId" | "name">[];
+}) {
+  const choices: { key: string; label: string; to: RunShown }[] = [
+    { key: "suggested", label: "Suggested", to: { choice: "suggested", gymId: null } },
+    ...gyms.map((g) => ({ key: g.gymId, label: g.name, to: { choice: "gym" as const, gymId: g.gymId } })),
+    { key: "mine", label: "My plan", to: { choice: "mine", gymId: null } },
   ];
-  return <ChoiceSwitch said="Whose run plan" trouble={trouble} choices={choices.map((c) => ({ key: c.key, label: c.label, on: shown === c.key, onPress: () => { void pick(c.key); } }))} />;
+  return <ChoiceSwitch said="Whose run plan" trouble={trouble} choices={choices.map((c) => ({ key: c.key, label: c.label, on: same(shown, c.to), onPress: () => { void pick(c.to); } }))} />;
 }
