@@ -935,6 +935,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 63c. [x] **Your records and Add to workout on the page** — merged 2026-11-20 (PR #605).
     - 63d. [ ] **Goals' exercise picker on the Library's list** (split from 63c, not built there; when, Kd's call): names and "measured in reps" from the Library, the goal check on the server reading the same list.
     - 63e. [x] **A plus on each exercise's card, and Start on its page** — merged 2026-11-29 (PR #678).
+    - 63f. [ ] **The Library's bar stays, and an empty workout says what to do** (Kd, 2026-12-01, `rulings/2026-12-01-63f.md`).
+    - 63g. [ ] **Sets and reps on an exercise's page, remembered** (Kd, 2026-12-01; after 64c): the Library's numbers until the person sets their own, kept on their account; the page's Start and Add to workout use them. Drawn for Kd first.
 64. **Build a workout, do it, and after it** (Stage 1's 6c; §13.6, §11.8's steps).
     - 64a. **By hand and by timer** (after 61 and 63). Split 2026-11-20 by its terminal in six, each a terminal of its own.
       - 64a-i. [x] **Set up your workout** — merged 2026-11-21 (PR #610).
@@ -948,6 +950,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 64b-i. [x] **The server keeps a set counted by the camera** — merged 2026-11-28 (PR #671).
       - 64b-ii. [x] **Camera or Count myself in the workout** — merged 2026-11-28 (PR #673).
       - 64b-ii-b. [x] **The form score after the workout and in History** — merged 2026-11-29 (PR #681).
+    - 64c. [ ] **A workout saves by itself** (Kd, 2026-12-01, `rulings/2026-12-01-63f.md`; next after 63f): every change to a named workout is kept with no Save workout button and no "Save changes?" question, a small Saved line in their place. Drawn for Kd first.
 65. [ ] **Each exercise's Library page**, towards about 200 (§13.2; alongside, from 60): written and checked, never copied across from the old text; Kd's list of names. All camera rules are exercise folder 1's job 54.
 
 **The plan of 2026-09-22 and its items, kept as first written. Where they differ from the lists above, the lists win.**
