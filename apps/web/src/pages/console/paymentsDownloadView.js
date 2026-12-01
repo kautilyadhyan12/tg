@@ -7,8 +7,9 @@ import { moneyText } from './reportsMoneyView';
 /** "1 Oct – 31 Oct 2026", or one day. */
 export const daysText = (from, to) => (from === to ? dayWords(from) : coversWords(from, to));
 
-/** "4 transactions": the file's lines, voided ones too. */
-function linesText(n) {
+/** "4 transactions": the payments, refunds and sales in the file, voided ones too, a sale of
+ *  several products once. */
+function transactionsText(n) {
   return n === 1 ? '1 transaction' : `${n.toLocaleString('en-GB')} transactions`;
 }
 
@@ -24,7 +25,7 @@ export function paymentsSummaryLine(summary) {
     said.push(`Collected ${moneyText(t.netMinor, t.currency)}`);
     return said.join(' · ');
   });
-  return `${linesText(summary.lines)} · ${parts.join(' · ')}`;
+  return `${transactionsText(summary.transactions)} · ${parts.join(' · ')}`;
 }
 
 const pad = (n) => String(n).padStart(2, '0');
