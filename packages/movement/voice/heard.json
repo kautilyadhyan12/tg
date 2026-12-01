@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -98,6 +98,38 @@
       "by": "ggml-base.en",
       "sha256": "7fc85d8217e9ec6bf4f31e96f57976d028f1b94b79c3d094b88195341458fa13",
       "seconds": 0.85
+    },
+    {
+      "file": "how_squat_1.m4a",
+      "words": "Feet shoulder-width apart. Push your hips back and keep your chest up.",
+      "heard": "Feet shoulder width apart. Push your hips back and keep your chest up.",
+      "by": "ggml-base.en",
+      "sha256": "f5a60dde94ed3668a0c8202c0f4357e68789751f30957a0c949a64905b9310f6",
+      "seconds": 4.33
+    },
+    {
+      "file": "how_prisoner_squat_1.m4a",
+      "words": "Hands behind your head, elbows wide. Push your hips back, chest up.",
+      "heard": "Hands behind your head, elbows wide. Push your hips back, chest up.",
+      "by": "ggml-base.en",
+      "sha256": "ff9909d804653bdf5df3ca2dd309838c1648057deb035e5b43e6574ee0b5de18",
+      "seconds": 4.81
+    },
+    {
+      "file": "how_sumo_squat_1.m4a",
+      "words": "Take a wide stance, toes turned out. Keep your chest up as you sit down.",
+      "heard": "Take a wide stance, toes turned out. Keep your chest up as you sit down.",
+      "by": "ggml-base.en",
+      "sha256": "d26545b5fda893d2c46d933b75fe3c417eeed20d476d896c60931c01f49fbc4d",
+      "seconds": 4.93
+    },
+    {
+      "file": "how_squat_jump_1.m4a",
+      "words": "Sink into a half squat, then jump straight up. Land softly with bent knees.",
+      "heard": "Sink into a half squat, then jump straight up. Land softly with bent knees.",
+      "by": "ggml-base.en",
+      "sha256": "68750fb6bd427ff943a160b1b13b4a15697525f3c82062259e3743748cc9a824",
+      "seconds": 5.13
     },
     {
       "file": "knees_out_1.m4a",
@@ -220,6 +252,38 @@
       "seconds": 2.42
     },
     {
+      "file": "hold_still_1.m4a",
+      "words": "Hold still so the camera can find you.",
+      "heard": "Hold still so the camera can find you.",
+      "by": "ggml-base.en",
+      "sha256": "cb298e5275b39ef81de9c1cff40d4bcf950ae0d8461e89345d0191326d73e3de",
+      "seconds": 2.21
+    },
+    {
+      "file": "hold_still_2.m4a",
+      "words": "Hold still for a moment.",
+      "heard": "Hold still for a moment.",
+      "by": "ggml-base.en",
+      "sha256": "2798fe3c674f05af48eb0b6881d1ae47c92f7412f2d87d0278e95a5ed0bcf2c4",
+      "seconds": 1.46
+    },
+    {
+      "file": "stand_still_1.m4a",
+      "words": "Stand still where you started.",
+      "heard": "Stand still where you started.",
+      "by": "ggml-base.en",
+      "sha256": "264a73e267027828d28d94760bdcfca69d21ceb53252f324efd59e553d0a7d65",
+      "seconds": 1.8
+    },
+    {
+      "file": "stand_still_2.m4a",
+      "words": "Hold still where you started.",
+      "heard": "Hold still where you started.",
+      "by": "ggml-base.en",
+      "sha256": "efb872e23be1c61944ade615a46c39717042c1953c3af7da34e0d366444c617b",
+      "seconds": 1.6
+    },
+    {
       "file": "counts_now_1.m4a",
       "words": "That one counts.",
       "heard": "That one counts.",
@@ -250,6 +314,54 @@
       "by": "ggml-base.en",
       "sha256": "9ffac43de69dcaddb3a057a739f13cbeb0b7806e2e3dbdd3dac322127945fb84",
       "seconds": 0.95
+    },
+    {
+      "file": "good_form_1.m4a",
+      "words": "Good form. Keep it up.",
+      "heard": "Good form. Keep it up.",
+      "by": "ggml-base.en",
+      "sha256": "1af96121f3e8670a31cbfe542da91ba1d97a20ddea3be33ea954864babc42edb",
+      "seconds": 1.64
+    },
+    {
+      "file": "good_form_2.m4a",
+      "words": "That's good form.",
+      "heard": "That's good form.",
+      "by": "ggml-base.en",
+      "sha256": "ae909d0693211015e89686ba357392419c4735f5da3254dafe6c952f66db4cf0",
+      "seconds": 1.33
+    },
+    {
+      "file": "keep_pushing_1.m4a",
+      "words": "Keep pushing. Stay strong.",
+      "heard": "Keep pushing. Stay strong.",
+      "by": "ggml-base.en",
+      "sha256": "1dc81958918c9e5d8dfed6a7b74074f973325d2719944648fb41ce33cd27f988",
+      "seconds": 2.07
+    },
+    {
+      "file": "keep_pushing_2.m4a",
+      "words": "Stay strong. Keep going.",
+      "heard": "Stay strong. Keep going.",
+      "by": "ggml-base.en",
+      "sha256": "5d2f69793d28e9495cfc3d2405bd4d714d94e6eae1e51a63f5bcee21a7606e65",
+      "seconds": 2
+    },
+    {
+      "file": "great_set_1.m4a",
+      "words": "Set complete. Great form.",
+      "heard": "Set complete. Great form.",
+      "by": "ggml-base.en",
+      "sha256": "8b26ce667ddee95629aea0cd4af2fcae245ecca3a15fcb375778a2984372667b",
+      "seconds": 2.14
+    },
+    {
+      "file": "great_set_2.m4a",
+      "words": "That's the set. Great form.",
+      "heard": "That's the set. Great form.",
+      "by": "ggml-base.en",
+      "sha256": "4c5d8c322ee0fd917a0b1228e1247e3ee58e27701ef60598ac44781b96ae2040",
+      "seconds": 2.12
     },
     {
       "file": "get_ready_1.m4a",
