@@ -8,7 +8,8 @@ import { createGunzip } from "node:zlib";
 import { Readable, Transform, pipeline } from "node:stream";
 import type { Sql } from "postgres";
 import { OFF_DAILY_FILE, offDailyLineSchema } from "@app/shared";
-import { applyDailyFile, appliedDailyFiles, offListLoaded } from "./packagedRepo.js";
+import type { RedisLike } from "../../redis.js";
+import { applyDailyFile, appliedDailyFiles, offListLoaded, passOverDailyFile, type Demotion } from "./packagedRepo.js";
 import { offProductOfDaily, offRowOf, type OffRow, type RowResult, type WrittenRow } from "./packagedRows.js";
 
 export const OFF_DAILY_BASE = "https://static.openfoodfacts.org/data/delta/";
@@ -40,6 +41,11 @@ const MOST_REMOVALS = 20_000;
 const MOST_AHEAD_SECONDS = 3600;
 /** One file's whole read, however its bytes arrive. */
 const MOST_READ_MS = 10 * 60 * 1000;
+/** A file refused on this many nights is passed over, so the nights after it are applied (the food hunt's
+ *  E6): their list keeps a file two weeks, and one bad file would otherwise stop every later one. */
+const NIGHTS_BEFORE_PASSING_OVER = 3;
+const REFUSALS_KEPT_SECONDS = 30 * 24 * 3600;
+const NIGHT_KEPT_SECONDS = 2 * 24 * 3600;
 
 export class PackagedFileRefused extends Error {}
 
@@ -75,10 +81,22 @@ export function rowOfJsonLine(line: Buffer): RowResult | null {
   return parsed.success ? offRowOf(offProductOfDaily(parsed.data)) : null;
 }
 
-/** What one daily file says: the rows it changed, the codes that no longer have numbers. */
-export async function readDailyFile(lines: AsyncIterable<Buffer>, mostLines = DAILY_LIMITS.lines): Promise<{ products: number; bad: number; rows: WrittenRow[]; removeCodes: string[] }> {
+export interface DailyFile {
+  products: number;
+  bad: number;
+  rows: WrittenRow[];
+  /** Products with no name any more: no longer a product anybody can pick. */
+  removeCodes: string[];
+  /** Products whose numbers an edit made unusable: kept, marked "check the pack", with the edit's allergens. */
+  demote: Demotion[];
+}
+
+/** What one daily file says: the rows it changed, the codes that lost their name, the codes whose numbers
+ *  can no longer be kept. A later line for one code wins. */
+export async function readDailyFile(lines: AsyncIterable<Buffer>, mostLines = DAILY_LIMITS.lines): Promise<DailyFile> {
   const rows = new Map<string, WrittenRow>();
   const removeCodes = new Set<string>();
+  const demote = new Map<string, Demotion>();
   let products = 0;
   let bad = 0;
   let seen = 0;
@@ -98,17 +116,25 @@ export async function readDailyFile(lines: AsyncIterable<Buffer>, mostLines = DA
     if ("row" in result) {
       rows.set(result.row.code, result.row);
       removeCodes.delete(result.row.code);
+      demote.delete(result.row.code);
+    } else if (result.refused === "no_calories" || result.refused === "out_of_bounds") {
+      demote.set(result.code, { code: result.code, allergens: result.allergens, traces: result.traces, listedAsTyped: result.listedAsTyped });
+      rows.delete(result.code);
+      removeCodes.delete(result.code);
     } else if (result.code !== null) {
       removeCodes.add(result.code);
       rows.delete(result.code);
+      demote.delete(result.code);
     }
   }
-  return { products, bad, rows: [...rows.values()], removeCodes: [...removeCodes] };
+  return { products, bad, rows: [...rows.values()], removeCodes: [...removeCodes], demote: [...demote.values()] };
 }
 
-/** Raises when a file cannot be what they mean to send. */
-export function judgeDailyFile(file: { products: number; bad: number; rows: readonly OffRow[]; removeCodes: readonly string[] }): void {
-  if (file.removeCodes.length > MOST_REMOVALS) throw new PackagedFileRefused(`it would remove ${String(file.removeCodes.length)} products`);
+/** Raises when a file cannot be what they mean to send. A demotion changes a row as a removal does, so the
+ *  two are counted together. */
+export function judgeDailyFile(file: { products: number; bad: number; rows: readonly OffRow[]; removeCodes: readonly string[]; demote: readonly Demotion[] }): void {
+  const taken = file.removeCodes.length + file.demote.length;
+  if (taken > MOST_REMOVALS) throw new PackagedFileRefused(`it would remove or mark ${String(taken)} products`);
   if (file.products < FEWEST_TO_JUDGE) return;
   if (file.bad / file.products > MOST_BAD_SHARE) throw new PackagedFileRefused(`${String(file.bad)} of ${String(file.products)} lines are not their shape`);
   if (file.rows.length / file.products < LEAST_USABLE_SHARE) throw new PackagedFileRefused(`only ${String(file.rows.length)} of ${String(file.products)} products have numbers`);
@@ -120,7 +146,11 @@ export interface PackagedSyncDeps {
   /** Their page asks for `AppName/Version (ContactEmail)`. */
   userAgent: string;
   now: () => Date;
-  log: { info: (data: object, message: string) => void; warn: (data: object, message: string) => void };
+  log: { info: (data: object, message: string) => void; warn: (data: object, message: string) => void; error: (data: object, message: string) => void };
+  /** Counts the nights a file was refused. */
+  redis: Pick<RedisLike, "incrWithTtl" | "setNx" | "get">;
+  /** Sentry: a file passed over means a day's edits are missing until the full import is run. */
+  reportError: (err: Error) => void;
   limits?: Partial<DailyLimits>;
 }
 
@@ -130,6 +160,10 @@ export interface PackagedSyncReport {
   files: number;
   written: number;
   removed: number;
+  /** Rows whose numbers an edit made unusable, kept with "check the pack". */
+  demoted: number;
+  /** Files refused on three nights and passed over: their day's edits are missing until a full import. */
+  passedOver: number;
   /** Files were missed: their index keeps two weeks. The full import puts that right. */
   gap: boolean;
 }
@@ -157,7 +191,7 @@ async function textOf(answer: Response, mostBytes: number): Promise<string> {
 /** One day's file off the connection. `pipeline` carries a cut or a stall into the reader as an error;
  *  with `.pipe()` it would have nowhere to go and would end the worker, and every gym's jobs with it. On
  *  the way out, however it ends, the download is closed. */
-async function readDownload(answer: Response, limits: DailyLimits): Promise<Awaited<ReturnType<typeof readDailyFile>>> {
+async function readDownload(answer: Response, limits: DailyLimits): Promise<DailyFile> {
   if (answer.body === null) throw new PackagedFileRefused("the file has no body");
   const source = Readable.fromWeb(answer.body);
   const unpack = createGunzip();
@@ -172,6 +206,10 @@ async function readDownload(answer: Response, limits: DailyLimits): Promise<Awai
   pipeline(source, counted, unpack, () => undefined);
   try {
     return await readDailyFile(linesOf(capped(unpack, limits.unpackedBytes), limits.lineBytes), limits.lines);
+  } catch (err) {
+    // Broken packing is a bad file, which waiting does not mend, as a refused one: counted with them.
+    if (err instanceof Error && "code" in err && typeof err.code === "string" && err.code.startsWith("Z_")) throw new PackagedFileRefused(`the file's packing is broken (${err.code})`);
+    throw err;
   } finally {
     unpack.destroy();
     source.destroy();
@@ -190,7 +228,7 @@ async function* capped(stream: AsyncIterable<Buffer>, mostBytes: number): AsyncG
 
 export async function updatePackagedFoods(deps: PackagedSyncDeps): Promise<PackagedSyncReport> {
   const limits: DailyLimits = { ...DAILY_LIMITS, ...deps.limits };
-  const empty: PackagedSyncReport = { outcome: "up_to_date", files: 0, written: 0, removed: 0, gap: false };
+  const empty: PackagedSyncReport = { outcome: "up_to_date", files: 0, written: 0, removed: 0, demoted: 0, passedOver: 0, gap: false };
   if (!(await offListLoaded(deps.sql))) return { ...empty, outcome: "not_loaded" };
 
   const asked = (): RequestInit => ({ headers: { "user-agent": deps.userAgent }, signal: AbortSignal.timeout(limits.fetchMs) });
@@ -214,18 +252,42 @@ export async function updatePackagedFoods(deps: PackagedSyncDeps): Promise<Packa
 
   const report: PackagedSyncReport = { ...empty, gap };
   for (const file of waiting) {
-    const answer = await deps.fetch(`${OFF_DAILY_BASE}${file.name}`, asked());
-    if (!answer.ok) throw new PackagedFileRefused(`${file.name} answered ${String(answer.status)}`);
-    const read = await readDownload(answer, limits);
-    judgeDailyFile(read);
-    const done = await applyDailyFile(deps.sql, { name: file.name, toSecond: file.to, products: read.products }, read.rows, read.removeCodes);
+    let read: DailyFile;
+    try {
+      const answer = await deps.fetch(`${OFF_DAILY_BASE}${file.name}`, asked());
+      if (!answer.ok) throw new PackagedFileRefused(`${file.name} answered ${String(answer.status)}`);
+      read = await readDownload(answer, limits);
+      judgeDailyFile(read);
+    } catch (err) {
+      if (!(err instanceof PackagedFileRefused) || !(await refusedOnEnoughNights(deps, file.name))) throw err;
+      if (await passOverDailyFile(deps.sql, { name: file.name, toSecond: file.to })) {
+        report.passedOver++;
+        deps.log.error({ event: "packaged.file_passed_over", file: file.name, reason: err.message }, "a daily file refused on three nights was passed over: run the full import");
+        deps.reportError(new Error(`packaged update: ${file.name} passed over after ${String(NIGHTS_BEFORE_PASSING_OVER)} refusals; run the full import`));
+      }
+      continue;
+    }
+    const done = await applyDailyFile(deps.sql, { name: file.name, toSecond: file.to, products: read.products }, read.rows, read.removeCodes, read.demote);
     if (done !== null) {
       report.outcome = "updated";
       report.files++;
       report.written += done.written;
       report.removed += done.removed;
+      report.demoted += done.demoted;
       deps.log.info({ event: "packaged.file_applied", file: file.name, products: read.products, ...done }, "daily file applied");
     }
   }
   return report;
+}
+
+/** Counts tonight's refusal of a file, once a night however many runs refuse it, and says whether it has
+ *  now been refused on enough nights to pass it over. Redis not answering is never enough: the night
+ *  fails as before, and no file is passed over on a count that could not be read. */
+async function refusedOnEnoughNights(deps: PackagedSyncDeps, name: string): Promise<boolean> {
+  const night = deps.now().toISOString().slice(0, 10);
+  const nights = `packaged:refused:${name}`;
+  const first = await deps.redis.setNx(`${nights}:${night}`, NIGHT_KEPT_SECONDS, "1");
+  if (first === null) return false;
+  const count = first ? await deps.redis.incrWithTtl(nights, REFUSALS_KEPT_SECONDS) : Number(await deps.redis.get(nights));
+  return count !== null && Number.isFinite(count) && count >= NIGHTS_BEFORE_PASSING_OVER;
 }

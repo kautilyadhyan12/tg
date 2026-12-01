@@ -13,6 +13,7 @@ import { offProductOfDaily, offRowOf, type WrittenRow } from "../src/modules/nut
 import { offRowsOfFile, usdaRowsOfDir } from "../tools/packaged-files.js";
 import { downloadStillCovered, fillPackagedList, PackagedListRefused, recordFullLoad } from "../tools/packaged-table.js";
 import { OFF_LIST_LOCK, PackagedListBusy, applyDailyFile, packagedCodesFor } from "../src/modules/nutrition/packagedRepo.js";
+import { createMemoryRedis, type RedisLike } from "../src/redis.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -50,12 +51,17 @@ d("filling the lists and the nightly update (real Postgres)", () => {
   const owner = postgres(url ?? "", { prepare: false, max: 1 });
   const sql = postgres(url ?? "", { prepare: false, max: 3, connection: { search_path: SCHEMA } });
   const warned: object[] = [];
+  const errors: object[] = [];
+  const reported: Error[] = [];
+  let redis: RedisLike = createMemoryRedis();
   const deps = (over: Partial<PackagedSyncDeps>): PackagedSyncDeps => ({
     sql,
     fetch: fakeFetch({}).fetch,
     userAgent: "AIHomeGym/1.0 (test)",
     now: () => new Date(1793500000 * 1000),
-    log: { info: () => undefined, warn: (data) => { warned.push(data); } },
+    log: { info: () => undefined, warn: (data) => { warned.push(data); }, error: (data) => { errors.push(data); } },
+    redis,
+    reportError: (err) => { reported.push(err); },
     ...over,
   });
   const count = async (table: "off_products" | "usda_branded_products"): Promise<number> => {
@@ -72,6 +78,9 @@ d("filling the lists and the nightly update (real Postgres)", () => {
   }, 60_000);
   beforeEach(async () => {
     warned.length = 0;
+    errors.length = 0;
+    reported.length = 0;
+    redis = createMemoryRedis();
     await sql`TRUNCATE off_products, usda_branded_products, off_daily_files`;
   }, 60_000);
   afterAll(async () => {
@@ -182,7 +191,7 @@ d("filling the lists and the nightly update (real Postgres)", () => {
       expect(server.asked).toEqual([]);
     });
 
-    it("applies the real file, oldest first, says who it is, and takes off what lost its numbers", async () => {
+    it("applies the real file, oldest first, says who it is, and marks what lost its numbers to check the pack", async () => {
       await load();
       await sql`INSERT INTO off_products (code, name, kcal, numbers_fit, allergens, traces, listed_as_typed) SELECT code, name, kcal, numbers_fit, allergens, traces, listed_as_typed FROM jsonb_populate_recordset(NULL::off_products, ${JSON.stringify([{ code: "0194346516261", name: "Had numbers", kcal: 76, numbers_fit: true, allergens: [], traces: [], listed_as_typed: [] }])}::text::jsonb)`;
       const server = fakeFetch({ "index.txt": index, [A]: gzipSync(DAILY), [B]: gzipSync(Buffer.alloc(0)) });
@@ -191,7 +200,22 @@ d("filling the lists and the nightly update (real Postgres)", () => {
       expect(server.asked).toEqual(["index.txt", A, B]);
       expect(server.agents[0]).toBe("AIHomeGym/1.0 (test)");
       expect((await packagedRowsFor(sql, "8718452980437")).off).toMatchObject({ kcal: 113 });
-      expect((await packagedRowsFor(sql, "0194346516261")).off).toBeNull();
+      // Only their estimates now: the row stays, its numbers marked, its allergens the edit's.
+      expect((await packagedRowsFor(sql, "0194346516261")).off).toMatchObject({ name: "Had numbers", kcal: 76, numbersFit: false, allergens: [] });
+      expect(report.demoted).toBeGreaterThanOrEqual(1);
+    });
+
+    it("the worst thing: an edit that takes the numbers away keeps the row, and takes the edit's allergens", async () => {
+      await load();
+      const code = codeOf(70_001);
+      const kept = offRowOf(offProductOfDaily({ code, product_name: "Milk chocolate", allergens_tags: ["en:milk"], nutrition: { aggregated_set: { per: "100g", nutrients: { "energy-kcal": { value: 535, unit: "kcal", source: "packaging" }, proteins: { value: 7.6, unit: "g", source: "packaging" }, carbohydrates: { value: 59, unit: "g", source: "packaging" }, fat: { value: 30, unit: "g", source: "packaging" } } } } }));
+      if (!("row" in kept)) throw new Error("not kept");
+      await applyDailyFile(sql, { name: "day0.json.gz", toSecond: 1, products: 1 }, [kept.row], []);
+      // Tonight's edit: no energy at all, and somebody added soy to the allergens.
+      const edit = JSON.stringify({ code, product_name: "Milk chocolate", allergens_tags: ["en:milk", "en:soybeans"], traces_tags: ["en:nuts", "may contain wheat"], nutrition: { aggregated_set: { per: "100g", nutrients: { proteins: { value: 7.6, unit: "g", source: "packaging" } } } } });
+      const server = fakeFetch({ "index.txt": A, [A]: gzipSync(Buffer.from(edit)) });
+      expect(await updatePackagedFoods(deps({ fetch: server.fetch }))).toMatchObject({ outcome: "updated", files: 1, removed: 0, demoted: 1 });
+      expect((await packagedRowsFor(sql, code)).off).toMatchObject({ kcal: 535, numbersFit: false, allergens: ["milk", "soybeans"], traces: ["nuts"], listedAsTyped: ["may contain wheat"] });
     });
 
     it("run twice, or by two at once, a file is applied once", async () => {
@@ -401,6 +425,64 @@ d("filling the lists and the nightly update (real Postgres)", () => {
       const server = fakeFetch({ "index.txt": index });
       expect(await updatePackagedFoods(deps({ fetch: server.fetch }))).toMatchObject({ outcome: "up_to_date", gap: false });
       expect(server.asked).toEqual(["index.txt"]);
+    });
+
+    describe("a file refused night after night (the food hunt's E6)", () => {
+      const junk = gzipSync(Buffer.from(Array.from({ length: 300 }, () => "<html>maintenance</html>").join(NEWLINE)));
+      const night = (n: number) => () => new Date((1793500000 + n * 24 * 3600) * 1000);
+
+      it("refused on one night and two, the night fails; the third, it is passed over, Kd hears, and the next file is applied", async () => {
+        await load();
+        const server = fakeFetch({ "index.txt": index, [A]: junk, [B]: gzipSync(DAILY) });
+        await expect(updatePackagedFoods(deps({ fetch: server.fetch, now: night(0) }))).rejects.toBeInstanceOf(PackagedFileRefused);
+        // A second run on the same night counts the same night once.
+        await expect(updatePackagedFoods(deps({ fetch: server.fetch, now: night(0) }))).rejects.toBeInstanceOf(PackagedFileRefused);
+        await expect(updatePackagedFoods(deps({ fetch: server.fetch, now: night(1) }))).rejects.toBeInstanceOf(PackagedFileRefused);
+        expect(server.asked.filter((name) => name === B)).toEqual([]);
+        expect(await sql`SELECT 1 FROM off_daily_files WHERE name = ${A}`).toHaveLength(0);
+        const third = await updatePackagedFoods(deps({ fetch: server.fetch, now: night(2) }));
+        expect(third).toMatchObject({ outcome: "updated", files: 1, passedOver: 1 });
+        const [passed] = await sql<{ products: number; written: number; removed: number }[]>`SELECT products, written, removed FROM off_daily_files WHERE name = ${A}`;
+        expect(passed).toEqual({ products: 0, written: 0, removed: 0 });
+        expect(await sql`SELECT 1 FROM off_daily_files WHERE name = ${B}`).toHaveLength(1);
+        expect(reported.map((e) => e.message)).toEqual([`packaged update: ${A} passed over after 3 refusals; run the full import`]);
+        expect(errors).toHaveLength(1);
+        // The next night finds both recorded, and asks for neither.
+        const next = fakeFetch({ "index.txt": index });
+        expect(await updatePackagedFoods(deps({ fetch: next.fetch, now: night(3) }))).toMatchObject({ outcome: "up_to_date", files: 0, passedOver: 0 });
+      });
+
+      it("a file that answers 404 is counted the same way", async () => {
+        await load();
+        const server = fakeFetch({ "index.txt": index, [B]: gzipSync(DAILY) });
+        for (const n of [0, 1]) await expect(updatePackagedFoods(deps({ fetch: server.fetch, now: night(n) }))).rejects.toBeInstanceOf(PackagedFileRefused);
+        expect(await updatePackagedFoods(deps({ fetch: server.fetch, now: night(2) }))).toMatchObject({ files: 1, passedOver: 1 });
+      });
+
+      it("Redis not answering: the night fails, and no file is ever passed over on a count it could not read", async () => {
+        await load();
+        const down: RedisLike = { ...createMemoryRedis(), incrWithTtl: () => Promise.resolve(null), setNx: () => Promise.resolve(null), get: () => Promise.resolve(null) };
+        const server = fakeFetch({ "index.txt": index, [A]: junk, [B]: gzipSync(DAILY) });
+        for (const n of [0, 1, 2, 3, 4]) await expect(updatePackagedFoods(deps({ fetch: server.fetch, now: night(n), redis: down }))).rejects.toBeInstanceOf(PackagedFileRefused);
+        expect(await sql`SELECT 1 FROM off_daily_files`).toHaveLength(0);
+        expect(reported).toEqual([]);
+      });
+
+      it("a fault that is not the file's (a full import running) is never counted", async () => {
+        await load();
+        const server = fakeFetch({ "index.txt": A, [A]: gzipSync(DAILY) });
+        const holder = postgres(url ?? "", { prepare: false, max: 1 });
+        try {
+          await holder.begin(async (tx) => {
+            await tx`SELECT pg_advisory_xact_lock(${OFF_LIST_LOCK})`;
+            for (const n of [0, 1, 2]) await expect(updatePackagedFoods(deps({ fetch: server.fetch, now: night(n) }))).rejects.toBeInstanceOf(PackagedListBusy);
+          });
+        } finally {
+          await holder.end();
+        }
+        expect(await redis.get(`packaged:refused:${A}`)).toBeNull();
+        expect(await updatePackagedFoods(deps({ fetch: server.fetch, now: night(3) }))).toMatchObject({ files: 1, passedOver: 0 });
+      }, 120_000);
     });
 
     it("says when days were missed, and still applies what there is", async () => {

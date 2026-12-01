@@ -1,6 +1,7 @@
 // ROADMAP Stage 5 33b-iii-a — a pack's barcode through the route a person uses, on real Postgres. Real
 // rows' numbers under test-only codes no list holds, so this file finds its own rows whether or not the
 // machine has the whole list loaded, and removes those codes and no others.
+import { Readable } from "node:stream";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import postgres from "postgres";
 import { barcodeReplySchema, recentFoodSchema } from "@app/shared";
@@ -9,6 +10,8 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createMemoryRedis } from "../src/redis.js";
 import type { FoodReference, FoodSearchProvider } from "../src/modules/nutrition/openfoodfacts.adapter.js";
+import { applyDailyFile } from "../src/modules/nutrition/packagedRepo.js";
+import { linesOf, readDailyFile } from "../src/modules/nutrition/packagedSync.js";
 
 const sentry = vi.hoisted(() => ({ init: vi.fn(), captureException: vi.fn(), httpIntegration: vi.fn() }));
 vi.mock("@sentry/node", () => sentry);
@@ -45,6 +48,10 @@ const SINGLE_SERVE = codeOf(15);
 const SMALL_BAR = codeOf(16);
 const WRITTEN_TWO_WAYS = codeOf(17);
 const LITRE = codeOf(18);
+const EDITED_AWAY = codeOf(19);
+const NEVER_HAD_NUMBERS = codeOf(20);
+/** The daily file this file applies: its own name, removed with its rows. */
+const DAILY_NAME = `test-33f-barcode-${String(process.pid)}.json.gz`;
 /** A 12-digit code as a US pack prints it, under the same unused range: kept with a leading zero. */
 const twelveDigits = (): string => {
   const body = "14099999009";
@@ -53,7 +60,7 @@ const twelveDigits = (): string => {
 
 /** Every code this file writes, and so the only ones it removes. The store's and the book's stay on
  *  no real list: the list never keeps such a code. */
-const MINE = [NUTELLA, PRINCE, ZERO, NO_LIST, APART, USDA_ONLY, NOT_LISTED, LAST, GONE, MOVES, MULTIPACK, UNREADABLE_SIZE, SMALLER_THAN_SERVING, SINGLE_SERVE, SMALL_BAR, WRITTEN_TWO_WAYS, LITRE, `0${twelveDigits()}`, "00002523", "0200024010652", "12345678", "9780141026626"];
+const MINE = [NUTELLA, PRINCE, ZERO, NO_LIST, APART, USDA_ONLY, NOT_LISTED, LAST, GONE, MOVES, MULTIPACK, UNREADABLE_SIZE, SMALLER_THAN_SERVING, SINGLE_SERVE, SMALL_BAR, WRITTEN_TWO_WAYS, LITRE, EDITED_AWAY, NEVER_HAD_NUMBERS, `0${twelveDigits()}`, "00002523", "0200024010652", "12345678", "9780141026626"];
 
 d("a pack's barcode (real Postgres)", () => {
   const sql = postgres(url ?? "", { prepare: false, max: 4 });
@@ -101,6 +108,7 @@ d("a pack's barcode (real Postgres)", () => {
     await sql`DELETE FROM users WHERE email LIKE 'barcode33-%@example.com'`;
     await sql`DELETE FROM off_products WHERE code = ANY(${sql.array(MINE)})`;
     await sql`DELETE FROM usda_branded_products WHERE code = ANY(${sql.array(MINE)})`;
+    await sql`DELETE FROM off_daily_files WHERE name = ${DAILY_NAME}`;
   };
 
   beforeAll(async () => {
@@ -122,6 +130,7 @@ d("a pack's barcode (real Postgres)", () => {
     await addOff(SMALL_BAR, { name: "Peanut butter cups", kcal: 550, protein: 10.6, carbs: 53.8, fat: 32.5, quantity: "42 g" });
     await addOff(WRITTEN_TWO_WAYS, { name: "Peanut butter cups, a package", kcal: 524, protein: 11.9, carbs: 54.8, fat: 31, serving: "1 package (42 g)", quantity: "1.5 oz" });
     await addOff(LITRE, { name: "Orange juice", kcal: 46, protein: 0.7, carbs: 10, fat: 0.2, quantity: "1 L" });
+    await addOff(EDITED_AWAY, { name: "Milk chocolate bar", kcal: 535, protein: 7.6, carbs: 59, fat: 30, serving: "1 bar (40 g)", allergens: ["milk"], traces: ["nuts"] });
     app = await buildApp(loadConfig(env), { redis, nutrition: { foodSearchProvider: foods } });
     alice = await session("barcode33-alice@example.com");
     bob = await session("barcode33-bob@example.com");
@@ -134,6 +143,25 @@ d("a pack's barcode (real Postgres)", () => {
     await clean();
     await sql.end({ timeout: 5 });
   }, 60_000);
+
+  it("the worst thing: a nightly edit that takes a pack's calories away leaves it found, milk listed, told to check the pack", async () => {
+    expect((await found(EDITED_AWAY)).allergens).toEqual(["milk"]);
+    // Their daily file, as it comes: a volunteer's edit that left the label with no energy figure, the
+    // allergens as they now stand. Read by the nightly update's own reader, written by its own write.
+    const line = (code: string) => JSON.stringify({ code, product_name: "Milk chocolate bar", allergens_tags: ["en:milk"], traces_tags: ["en:nuts"], nutrition: { aggregated_set: { per: "100g", nutrients: { proteins: { value: 7.6, unit: "g", source: "packaging" } } } } });
+    const read = await readDailyFile(linesOf(Readable.from([Buffer.from(`${line(EDITED_AWAY)}\n${line(NEVER_HAD_NUMBERS)}\n`)])));
+    expect([read.rows, read.removeCodes]).toEqual([[], []]);
+    // Past any mark a full import left on this machine's list.
+    const done = await applyDailyFile(sql, { name: DAILY_NAME, toSecond: 2_147_000_000, products: read.products }, read.rows, read.removeCodes, read.demote);
+    expect(done).toEqual({ written: 0, removed: 0, demoted: 1 });
+    const after = await found(EDITED_AWAY);
+    expect(after.allergens).toEqual(["milk"]);
+    expect(after.mayContain).toEqual(["nuts"]);
+    expect(after.check).toBe("doesnt_add_up");
+    expect(after.food).toMatchObject({ canonical: `pack_${EDITED_AWAY}`, kcal: 535 });
+    // A product that never had numbers is still not on the list: nothing could price it, and the scan says so.
+    expect((await look(NEVER_HAD_NUMBERS)).status).toBe("not_found");
+  });
 
   it("the worst thing: a scan gets that product's numbers and allergens, and no other's", async () => {
     const a = await found(NUTELLA);

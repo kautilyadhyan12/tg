@@ -1,6 +1,7 @@
 // How a packaged product's label reads, and the shape of a food. Nothing here asks anybody: the lists are
 // our own copy (`packagedSearch.ts`).
 import { MAX_ITEM_GRAMS, type MoreNutrients, type NutritionSource, type PackagedFacts } from "@app/shared";
+import { GRAM_WORDS } from "./packSize.js";
 
 /** `fiberG` is null where a food's table or label has no figure. `more` is the
  *  ten further figures per 100 g (ROADMAP 34a): a packaged product carries what
@@ -59,12 +60,18 @@ export function withBrand(name: string, brands: string | string[] | undefined): 
   if (brand === "" || plain.toLowerCase().includes(brand.toLowerCase())) return plain.slice(0, 80);
   return `${plain.slice(0, 80 - brand.length - 3)} · ${brand}`;
 }
-const METRIC = /(\d+(?:[.,]\d+)?)\s*(grams?|gr|g|ml|cl)(?!\p{L})/u;
+/** The longest spelling first, so "gms" is never read as "g" with "ms" left over. */
+const METRIC_UNITS = [...[...GRAM_WORDS].sort((a, b) => b.length - a.length), "ml", "cl"].join("|");
+const METRIC = new RegExp(String.raw`(\d+(?:[.,]\d+)?)\s*(${METRIC_UNITS})(?!\p{L})`, "u");
+/** "2 x 15 g": a count of items, then the weight of one (the food hunt's E3). */
+const COUNTED = new RegExp(String.raw`(?<![\p{L}\d.,])(\d{1,3})\s*[x×*]\s*(\d+(?:[.,]\d+)?)\s*(${METRIC_UNITS})(?!\p{L})`, "u");
 const FLUID_OUNCES = /(\d+(?:[.,]\d+)?)\s*fl\.?\s*oz(?!\p{L})/u;
 const OUNCES = /(\d+(?:[.,]\d+)?)\s*oz(?!\p{L})/u;
 const NAMED = /^(\d+(?:\.\d+)?|\d+\/\d+|½|one|an?) (\p{L}+(?: \p{L}+)*)$/u;
 const GRAMS_PER = { g: 1, ml: 1, cl: 10, "fl oz": 29.5735, oz: 28.3495 } as const;
-export const NO_LABEL = { grams: 100, unit: "g" } as const;
+export const NO_LABEL = { grams: 100, unit: "g", volume: false } as const;
+const toGrams = (amount: string, measure: "g" | "ml" | "cl" | "fl oz" | "oz"): number => Math.round(Number(amount.replace(",", ".")) * GRAMS_PER[measure] * 10) / 10;
+const metricMeasure = (written: string | undefined): "g" | "ml" | "cl" => (written === "cl" ? "cl" : written === "ml" ? "ml" : "g");
 
 /** A packaged product's serving, from its label: the grams or millilitres it
  *  gives (a drink's millilitres weigh as grams; centilitres and ounces are
@@ -74,20 +81,31 @@ export const NO_LABEL = { grams: 100, unit: "g" } as const;
  *  product's measures (measures.ts), so a photo's count of three bottles can start
  *  its row at three of them. A label giving no weight, or more than one item of a
  *  meal may weigh, is read as no label: 100 g by the gram. */
-export function servingOf(label: string | undefined): { grams: number; unit: string } {
+export function servingOf(label: string | undefined): { grams: number; unit: string; volume: boolean } {
   const text = (label ?? "").toLowerCase().slice(0, 120);
+  // "2 x 15 g" is two items of 15 g: a serving of 30 g, by the gram. Read before the plain weight, which
+  // would take the 15 g and name the measure "2 x".
+  const counted = COUNTED.exec(text);
+  if (counted !== null) {
+    const measure = metricMeasure(counted[3]);
+    const grams = Math.round(Number(counted[1]) * toGrams(counted[2] ?? "", measure) * 10) / 10;
+    if (!(grams > 0 && grams <= MAX_ITEM_GRAMS)) return NO_LABEL;
+    return { grams, unit: measure === "g" ? "g" : "ml", volume: measure !== "g" };
+  }
   const metric = METRIC.exec(text);
   const found = metric ?? FLUID_OUNCES.exec(text) ?? OUNCES.exec(text);
   if (found === null) return NO_LABEL;
-  const measure = metric === null ? (found[0].includes("fl") ? "fl oz" : "oz") : metric[2] === "cl" ? "cl" : metric[2] === "ml" ? "ml" : "g";
-  const grams = Math.round(Number((found[1] ?? "").replace(",", ".")) * GRAMS_PER[measure] * 10) / 10;
+  const measure = metric === null ? (found[0].includes("fl") ? "fl oz" : "oz") : metricMeasure(metric[2]);
+  const grams = toGrams(found[1] ?? "", measure);
   if (!(grams > 0 && grams <= MAX_ITEM_GRAMS)) return NO_LABEL;
+  // A millilitre of a drink weighs about a gram; of an oil, less (`packagedFoodOf` reads this).
+  const volume = measure === "ml" || measure === "cl" || measure === "fl oz";
   const rest = `${text.slice(0, found.index)} ${text.slice(found.index + found[0].length)}`.replaceAll(/[^\p{L}\d./½ ]+/gu, " ").replaceAll(/\s+/g, " ").trim();
   const named = NAMED.exec(rest);
   const amount = named?.[1];
   const words = named?.[2];
-  if (amount === undefined || words === undefined) return { grams, unit: measure === "cl" ? "ml" : measure };
-  if (["1", "1.0", "one", "a", "an"].includes(amount)) return { grams, unit: words.slice(0, 40) };
-  if (["0.5", "1/2", "½"].includes(amount)) return { grams, unit: `half ${words}`.slice(0, 40) };
-  return { grams, unit: `${amount} ${words}`.slice(0, 40) };
+  if (amount === undefined || words === undefined) return { grams, unit: measure === "cl" ? "ml" : measure, volume };
+  if (["1", "1.0", "one", "a", "an"].includes(amount)) return { grams, unit: words.slice(0, 40), volume };
+  if (["0.5", "1/2", "½"].includes(amount)) return { grams, unit: `half ${words}`.slice(0, 40), volume };
+  return { grams, unit: `${amount} ${words}`.slice(0, 40), volume };
 }

@@ -31,7 +31,16 @@ export interface WrittenRow extends OffRow {
   scans: number;
   searchText: string;
 }
-export type RowResult = { row: WrittenRow } | { refused: RowRefusal; code: string | null };
+/** A product whose numbers cannot be kept, though it is still the product it was: its allergens go with
+ *  the refusal, so an edit that takes the calories away never takes the allergens (the food hunt's E1). */
+export interface NumbersRefused {
+  refused: "no_calories" | "out_of_bounds";
+  code: string;
+  allergens: string[];
+  traces: string[];
+  listedAsTyped: string[];
+}
+export type RowResult = { row: WrittenRow } | NumbersRefused | { refused: Exclude<RowRefusal, NumbersRefused["refused"]>; code: string | null };
 
 /** A product's name as the food search reads it, by the one rule the search reads what is typed
  *  (`usdaWords`), its brand kept apart so that "Milk · Amul" can rank as the food named "milk". */
@@ -85,6 +94,14 @@ export function numbersFit(kcal: number, protein: number | null, carbs: number |
   return apart <= FIT_KCAL || apart / Math.max(kcal, worked, 1) <= FIT_SHARE;
 }
 
+/** The kJ figure typed into the kcal box too (the food hunt's E5): over 1,000, which no food holds, or the
+ *  same number as the kJ one, which no food is either. Both 0 is a diet drink, and stays. */
+function joulesInKcalBox(kcal: number, joules: number | null): boolean {
+  if (joules === null) return false;
+  if (kcal > 1000) return true;
+  return !(kcal === 0 && joules === 0) && Math.abs(kcal - joules) <= 0.01 * Math.max(kcal, joules);
+}
+
 /** One product of either file, or why it is not kept. Blank is never a zero: a stated 0 kcal is
  *  Coca-Cola Zero, kept; no figure at all is not a food we can price. */
 export function offRowOf(product: OffProduct): RowResult {
@@ -94,23 +111,25 @@ export function offRowOf(product: OffProduct): RowResult {
   const code = kind.code;
   const rawName = clean(first(product.name)) || clean(first(product.genericName));
   if (rawName === "") return { refused: "no_name", code };
+  // Read before the numbers: a product whose numbers are refused keeps these.
+  const allergens = allergenLists(product.allergens);
+  const traces = allergenLists(product.traces);
+  const lists = { allergens: allergens.listed, traces: traces.listed, listedAsTyped: [...new Set([...allergens.typed, ...traces.typed])] };
   const f = product.figures;
   const stated = figure(f, "energy-kcal_100g");
   const joules = figure(f, "energy_100g");
-  const kcalRaw = stated !== null && stated !== 0 ? stated : joules !== null ? joules / 4.184 : stated;
-  if (kcalRaw === null) return { refused: "no_calories", code };
+  const kcalRaw = stated !== null && stated !== 0 && !joulesInKcalBox(stated, joules) ? stated : joules !== null ? joules / 4.184 : stated;
+  if (kcalRaw === null) return { refused: "no_calories", code, ...lists };
   const kcal = round(kcalRaw, 1);
   const protein = figure(f, "proteins_100g");
   const carbs = figure(f, "carbohydrates_100g");
   const fat = figure(f, "fat_100g");
   const fiber = figure(f, "fiber_100g");
   // Physical bounds: pure fat is 884 kcal per 100 g, and nothing holds more than 100 g of anything in 100 g.
-  if (kcal < 0 || kcal > 1000 || [protein, carbs, fat, fiber].some((v) => v !== null && (v < 0 || v > 100))) return { refused: "out_of_bounds", code };
+  if (kcal < 0 || kcal > 1000 || [protein, carbs, fat, fiber].some((v) => v !== null && (v < 0 || v > 100))) return { refused: "out_of_bounds", code, ...lists };
   // Cleaned again after each cut: a cut can leave half an emoji, which Postgres' JSON refuses.
   const quantity = clean(clean(product.quantity ?? "").slice(0, 40));
   const serving = clean(clean(product.servingSize ?? "").slice(0, 60));
-  const allergens = allergenLists(product.allergens);
-  const traces = allergenLists(product.traces);
   const name = clean(withBrand(rawName, clean(first(product.brands))));
   return {
     row: {
@@ -126,9 +145,7 @@ export function offRowOf(product: OffProduct): RowResult {
       servingSize: serving === "" ? null : serving,
       quantity: quantity === "" ? null : quantity,
       numbersFit: numbersFit(kcal, protein, carbs, fat, figure(f, "alcohol_100g")),
-      allergens: allergens.listed,
-      traces: traces.listed,
-      listedAsTyped: [...new Set([...allergens.typed, ...traces.typed])],
+      ...lists,
     },
   };
 }
@@ -284,6 +301,8 @@ function shareOfWhole(printed: string): number | null {
 const SAME_WITHIN = 0.02;
 /** Over this per 100, a food is an oil or a fat, whose millilitre weighs a tenth less than a gram. */
 const OIL_KCAL = 880;
+/** What a millilitre of a cooking oil weighs, in grams (sunflower, olive and soybean oil are 0.91 to 0.93). */
+const OIL_GRAMS_PER_ML = 0.92;
 
 /** The whole pack, or null where the list's size can't be taken for it. Open Food Facts' size is often
  *  USDA's serving copied in ("Pizza · Pep's": 160 g, and a serving is 0.167 pizza), so it is checked
@@ -319,7 +338,9 @@ export function packagedFoodOf(off: OffRow | null, usda: PackagedRow | null): Pa
   const source: NutritionSource = numbers === off ? "openfoodfacts" : "usda";
   // The list that gave the numbers may print no serving where the other does.
   const ownServing = servingOf(numbers.servingSize ?? undefined);
-  const serving = ownServing === NO_LABEL ? servingOf((numbers === off ? usda : off)?.servingSize ?? undefined) : ownServing;
+  const printed = ownServing === NO_LABEL ? servingOf((numbers === off ? usda : off)?.servingSize ?? undefined) : ownServing;
+  // A spoon of oil printed in millilitres weighs a tenth less than as many grams (the food hunt's E4).
+  const serving = printed.volume && numbers.kcal >= OIL_KCAL ? { ...printed, grams: Math.round(printed.grams * OIL_GRAMS_PER_ML * 10) / 10 } : printed;
   const pack = wholePack(off, usda, numbers, apart);
   // At 0 kcal too: a blank panel is how a chicken fillet reads as 0. Water is told to check the pack,
   // which does no harm.
