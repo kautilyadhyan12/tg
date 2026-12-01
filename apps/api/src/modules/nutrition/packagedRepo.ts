@@ -148,7 +148,8 @@ export interface Demotion {
 /** The one statement that claims a file's name, or false where another run already did. A full import
  *  that already covers the file means nothing is written either. A real read of the file (`apply`) takes
  *  the name from a pass-over a second run of the same night recorded, so a good read is never dropped for
- *  a refusal of the same file (a pass-over records 0 products; a file applied once never is again). */
+ *  a refusal of the same file (a pass-over records 0 products; a file applied once never is again), but only
+ *  while no later file has been applied: an older file is never written over a newer one. */
 async function claimDailyFile(tx: TransactionSql, file: { name: string; toSecond: number; products: number }, apply: boolean): Promise<boolean> {
   // A full import running: tonight's file waits for the next night, which applies it after the import.
   await tx`SET LOCAL lock_timeout = '30s'`;
@@ -163,6 +164,7 @@ async function claimDailyFile(tx: TransactionSql, file: { name: string; toSecond
       VALUES (${file.name}, ${file.toSecond}, ${file.products}, 0, 0)
       ON CONFLICT (name) DO UPDATE SET products = EXCLUDED.products
         WHERE f.products = 0 AND f.written = 0 AND f.removed = 0 AND EXCLUDED.products > 0
+          AND NOT EXISTS (SELECT 1 FROM off_daily_files g WHERE g.to_second > f.to_second AND g.name NOT LIKE 'full\_%')
       RETURNING name`
     : await tx`
       INSERT INTO off_daily_files (name, to_second, products, written, removed)

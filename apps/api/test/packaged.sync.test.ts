@@ -497,6 +497,18 @@ d("filling the lists and the nightly update (real Postgres)", () => {
         expect(await applyDailyFile(sql, { name: A, toSecond: 1793086400, products: read.products }, read.rows, read.removeCodes, read.demote)).toBeNull();
       });
 
+      it("but never once a newer file has been applied: an older file is not written over a newer one", async () => {
+        await load();
+        expect(await passOverDailyFile(sql, { name: A, toSecond: 1793086400 })).toBe(true);
+        const code = codeOf(70_004);
+        const line = (kcal: number, allergens: string[]) => JSON.stringify({ code, product_name: "Wafers", allergens_tags: allergens, nutrition: { aggregated_set: { per: "100g", nutrients: { "energy-kcal": { value: kcal, unit: "kcal", source: "packaging" } } } } });
+        const newer = await readDailyFile(linesOf(Readable.from([Buffer.from(line(450, ["en:milk", "en:eggs"]))])));
+        expect(await applyDailyFile(sql, { name: B, toSecond: 1793172800, products: newer.products }, newer.rows, newer.removeCodes, newer.demote)).not.toBeNull();
+        const older = await readDailyFile(linesOf(Readable.from([Buffer.from(line(400, ["en:milk"]))])));
+        expect(await applyDailyFile(sql, { name: A, toSecond: 1793086400, products: older.products }, older.rows, older.removeCodes, older.demote)).toBeNull();
+        expect((await packagedRowsFor(sql, code)).off).toMatchObject({ kcal: 450, allergens: ["milk", "eggs"] });
+      });
+
       it("a file that answers 404 is counted the same way", async () => {
         await load();
         const server = fakeFetch({ "index.txt": index, [B]: gzipSync(DAILY) });
