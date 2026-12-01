@@ -62,6 +62,7 @@ import ConsoleUpdates  from './pages/console/Updates';
 import ConsoleEvents   from './pages/console/Events';
 import ConsoleChallenges from './pages/console/Challenges';
 import ConsoleMealPlans from './pages/console/MealPlans';
+import ConsoleRunPlans from './pages/console/RunPlans';
 import ConsoleReports  from './pages/console/Reports';
 import ConsoleAtRisk   from './pages/console/AtRisk';
 import ConsoleFailedPayments from './pages/console/FailedPayments';
@@ -368,6 +369,17 @@ export default function App() {
             <Route path="/console/:orgSlug/plans/:planId" element={
               <ProtectedRoute requireOnboarding={false} requireSignUpNote={false} requireInvitations={false}>
                 <ConsoleLayout><ConsoleMealPlans /></ConsoleLayout>
+              </ProtectedRoute>
+            } />
+            {/* THE GYM'S RUN PLANS (24c), on the same page: a static address, so it wins over `plans/:planId`. */}
+            <Route path="/console/:orgSlug/plans/runs" element={
+              <ProtectedRoute requireOnboarding={false} requireSignUpNote={false} requireInvitations={false}>
+                <ConsoleLayout><ConsoleRunPlans /></ConsoleLayout>
+              </ProtectedRoute>
+            } />
+            <Route path="/console/:orgSlug/plans/runs/:planId" element={
+              <ProtectedRoute requireOnboarding={false} requireSignUpNote={false} requireInvitations={false}>
+                <ConsoleLayout><ConsoleRunPlans /></ConsoleLayout>
               </ProtectedRoute>
             } />
             {/* THE GYM'S CHALLENGES FOR STAFF (19d-i): `leaderboard.manage`'s. */}

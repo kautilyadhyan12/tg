@@ -173,8 +173,8 @@ function FoodSearch({ onPick, disabled }) {
               <li key={food.canonical} className="c-row flex items-center justify-between gap-3 py-2">
                 <div className="min-w-0">
                   <p className="c-s15 c-t1">{food.name}</p>
-                  <p className="c-s13 c-t2">{foodLine(food)}</p>
-                  {allergens !== null ? <p className="c-s13 c-t2">{allergens}</p> : null}
+                  <p className="c-s14 c-t2">{foodLine(food)}</p>
+                  {allergens !== null ? <p className="c-s14 c-t2">{allergens}</p> : null}
                 </div>
                 <button type="button" onClick={() => onPick(food)} disabled={disabled} className="c-btn c-btn-s c-btn-sm flex-shrink-0" aria-label={`Add ${food.name}`}>
                   Add

@@ -8,6 +8,7 @@ import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleS
 import { Field } from './ClassFields';
 import MealPlanMealBox from './MealPlanMealBox';
 import { GivenSection } from './MealPlanGiving';
+import PlanTabs from './PlanTabs';
 import { placeFor } from './consolePlaces';
 import {
   DAY_NAMES, DAY_SHORT, GIVE_WORDS, MEAL_TYPES, MOST_PLAN_MEALS, PLAN_WORDS, byLine, givenLine, dayMeals, itemAmount, mealNumbers, mealToJoin, mealTypeName, mealsLine, numbersLine, rowOfItem,
@@ -16,13 +17,13 @@ import { useConsoleOrg } from './useConsoleOrg';
 import { orgWords, viewerPrivileges } from './consoleView';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
 
-// PLANS: the meal plans a gym gives its members (ROADMAP Stage 2 24a-i; spec Part 6 §16.6). The
+// PLANS: the meal plans a gym gives its members (ROADMAP Stage 2 24a-i; spec Part 6 §16.6), the Meal
+// plans tab of Fitness plans (Run plans beside it, 24c: `RunPlans.jsx`). The
 // list of the gym's plans, and one plan written a day at a time as the phone's own meal plan
 // is, and who it is given to (24a-ii). `plans.manage`'s; the server refuses anyone else whatever
 // this screen shows.
 
 const newId = () => globalThis.crypto.randomUUID();
-const REFUSED = 'Only the owner, and staff the owner has given Write meal plans on the Staff page, can open Fitness plans.';
 
 function Notice({ notice, error }) {
   return (
@@ -135,6 +136,7 @@ function PlanList({ org, gymId, readOnly, words, notice: startNotice }) {
           </button>
         ) : null}
       </header>
+      <PlanTabs on="meal" />
       {readOnly && !state.refused ? (
         <section className="c-card p-5 md:p-6">
           <p className="c-s15 c-t2">{readOnlyNote(org?.orgType)}</p>
@@ -142,7 +144,7 @@ function PlanList({ org, gymId, readOnly, words, notice: startNotice }) {
       ) : null}
       {state.refused ? (
         <section className="c-card p-5 md:p-6">
-          <p className="c-s15 c-t2">{REFUSED}</p>
+          <p className="c-s15 c-t2">{PLAN_WORDS.refused}</p>
         </section>
       ) : (
         <>
@@ -171,8 +173,8 @@ function PlanList({ org, gymId, readOnly, words, notice: startNotice }) {
                       <Link to={`/console/${orgSlug}/plans/${p.id}`} className="c-s16 c-w6 c-lk">
                         {p.name}
                       </Link>
-                      <p className="c-s13 c-t2">{`${mealsLine(p.meals)} · ${byLine(p, org.timezone)}`}</p>
-                      <p className="c-s13 c-t2" data-testid="plan-given">{givenLine(p, words)}</p>
+                      <p className="c-s14 c-t2">{`${mealsLine(p.meals)} · ${byLine(p, org.timezone)}`}</p>
+                      <p className="c-s14 c-t2" data-testid="plan-given">{givenLine(p, words)}</p>
                     </div>
                     <Link to={`/console/${orgSlug}/plans/${p.id}`} className="c-btn c-btn-s c-btn-sm self-start md:self-auto">
                       Open
@@ -195,7 +197,7 @@ function MealCard({ meal, at, dayName, readOnly, busy, onChange, onRemove, askin
       <div className="flex flex-col gap-1 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0">
           <h3 className="c-s16 c-w6 c-t1">{name}</h3>
-          <p className="c-s13 c-t2">{numbersLine(mealNumbers(meal.totals))}</p>
+          <p className="c-s14 c-t2">{numbersLine(mealNumbers(meal.totals))}</p>
         </div>
         {!readOnly ? (
           <div className="flex gap-2">
@@ -212,7 +214,7 @@ function MealCard({ meal, at, dayName, readOnly, busy, onChange, onRemove, askin
         {meal.items.map((item, i) => (
           <li key={`${item.canonical}-${String(i)}`} className="c-row flex items-baseline justify-between gap-3 py-2">
             <span className="c-s15 c-t1 min-w-0">{item.name}</span>
-            <span className="c-s13 c-t2 flex-shrink-0">{`${itemAmount(item)} · ${String(item.kcalPoint)} kcal`}</span>
+            <span className="c-s14 c-t2 flex-shrink-0">{`${itemAmount(item)} · ${String(item.kcalPoint)} kcal`}</span>
           </li>
         ))}
       </ul>
@@ -310,7 +312,7 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
     return (
       <Page>
         <section className="c-card p-5 md:p-6">
-          <p className="c-s15 c-t2">{REFUSED}</p>
+          <p className="c-s15 c-t2">{PLAN_WORDS.refused}</p>
         </section>
       </Page>
     );
@@ -568,7 +570,7 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
         onCloseBox={() => setOpen(null)}
       />
 
-      <p className="c-s13 c-t2">{plan.caution}</p>
+      <p className="c-s14 c-t2">{plan.caution}</p>
 
       <div className="c-utabs" role="tablist" aria-label="Day of the week">
         {DAY_SHORT.map((short, i) => (
