@@ -1,6 +1,6 @@
 import { heartSums, type RunExercise, type SavedSet, type WorkoutRun, type WorkoutSave } from "@app/shared";
 import type { TextStore } from "../screens/food/outbox";
-import { press as pressRun, setsInAll, startRun, toSave, withHeart, type HeartIn, type Press, type Start } from "./workoutRun";
+import { press as pressRun, reopened, setsInAll, startRun, toSave, withHeart, type HeartIn, type Press, type Start } from "./workoutRun";
 import { soundsOf, type WorkoutSound } from "./workoutSounds";
 import { readRun, type WorkoutWaiting } from "./workoutSaving";
 
@@ -141,7 +141,9 @@ export function createRunStore(setup: RunStoreSetup): RunStore {
           void handOver();
           return;
         }
-        const back = pressRun(kept, { kind: "back" }, setup.clock());
+        // The app was closed: no camera counter is left of the set being done (`reopened`). Only here, where the file is read
+        // once for each store, and a store is made once for each person signed in.
+        const back = pressRun(reopened(kept), { kind: "back" }, setup.clock());
         if (back.kind === "on" && back.run.phase === "done") finish(back.run);
         else if (back.kind === "on") {
           run = back.run;

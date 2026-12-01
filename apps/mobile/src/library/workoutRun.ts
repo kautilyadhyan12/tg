@@ -2,6 +2,7 @@ import { MOVEMENT_ENGINE_VERSION } from "@app/movement";
 import {
   HEART_BPM_LEAST,
   HEART_BPM_MOST,
+  RUN_SETS_MOST,
   repScoresIn,
   setsAndRestsMs,
   WORKOUT_SAVE_LIMITS,
@@ -14,7 +15,7 @@ import {
   type WorkoutSave,
 } from "@app/shared";
 import type { Units } from "./records";
-import { stepTime, stepWeight } from "./workoutSetup";
+import { REST_MOST, REST_STEP, stepTime, stepWeight } from "./workoutSetup";
 
 // Doing a workout (ROADMAP Stage 5 64a-ii; spec Part 2 §13.6, §11.8's steps; Kd's drawing of 2026-11-21): the
 // workout's steps as one pure piece. The same presses in give the same workout out; the screen only draws it, and the
@@ -75,7 +76,15 @@ export type Press =
   /** Follow along ended: the person's own count, or a hold's time followed, in seconds. */
   | { kind: "followed"; done: number }
   /** Follow along's own Count this set myself: this set started again, by hand; the next ones followed again. */
-  | { kind: "handSet" };
+  | { kind: "handSet" }
+  /** This exercise's sets, from the set being done on: one more (a copy of its last), or its last taken away. */
+  | { kind: "sets"; by: 1 | -1 }
+  /** The rest after the set being done and after every later set of this exercise: 15 s more or less. */
+  | { kind: "restAfter"; by: 1 | -1 };
+
+/** A press that changes the plan of the exercise being done, in a set or its get-ready (Kd, 2026-12-01: Sets and Rest while
+ *  a set is being done). */
+export type PlanKind = "sets" | "restAfter";
 
 /** What the camera made of a set as it ended or was left (`LiveSet.end`): its count in all, a hold's time held, and its
  *  judgement in the save's own shape (`cameraSummaryOf`), null for an exercise with no form rules. */
@@ -205,6 +214,14 @@ export function endsAt(r: WorkoutRun): number | null {
 /** A camera set beginning now, on the workout's whole clock. */
 const freshCamera = (r: WorkoutRun): RunCamera => ({ done: 0, heldMs: 0, seenReps: 0, seenHeldMs: 0, left: null, summary: null, at: r.totalMs });
 
+/** The workout read back from its file, the app having been closed: no counter is left, so what the camera last said
+ *  belongs to none (`seenReps` and `seenHeldMs` start again from nothing, and the next counter's reps are all new), and the
+ *  set, judged only in part, keeps no judgement (`again`). Its count, its time held, its name and its place stay. */
+export function reopened(r: WorkoutRun): WorkoutRun {
+  if (r.cam === undefined) return r;
+  return { ...r, cam: { ...r.cam, seenReps: 0, seenHeldMs: 0, again: true } };
+}
+
 /** The set at the workout's place starts now; one measured in time gets ready first unless a rest came before it. With the
  *  camera chosen, the camera counts it, and a hold needs no get-ready: the camera waits for the person to take position. */
 function begin(r: WorkoutRun, afterRest: boolean): WorkoutRun {
@@ -243,7 +260,7 @@ function keptSummary(r: WorkoutRun, summary: CameraSummary | null, scorable: num
  *  left, the engine, and its judgement. */
 function cameraFacts(r: WorkoutRun, cam: RunCamera, measuredIn: "reps" | "time", durationMs: number): CameraSetFacts {
   const done = measuredIn === "reps" ? cam.done : Math.min(L.secondsMost, Math.floor(cam.heldMs / 1000), Math.floor(durationMs / 1000));
-  return { done, left: cam.left, engineVersion: MOVEMENT_ENGINE_VERSION, summary: keptSummary(r, cam.summary, measuredIn === "reps" ? done : 0) };
+  return { done, left: cam.left, engineVersion: MOVEMENT_ENGINE_VERSION, summary: cam.again === true ? null : keptSummary(r, cam.summary, measuredIn === "reps" ? done : 0) };
 }
 
 /** The set being done is done, with `done` reps or seconds; then its rest, the next set, or the end. THE WORST THING HERE: a
@@ -326,7 +343,7 @@ export function press(r: WorkoutRun, p: Press, now: number): Outcome {
   const run = advance(r, now, true);
   if (run.phase === "done") return { kind: "on", run };
   const on = (next: WorkoutRun): Outcome => ({ kind: "on", run: next });
-  const { exercise, target, weightGrams } = setOf(run);
+  const { exercise, target, weightGrams, restSeconds } = setOf(run);
   const timed = exercise.measuredIn === "time";
   if (p.kind === "tick" || p.kind === "back") return on(run);
   if (p.kind === "pause") return on({ ...run, paused: true });
@@ -340,13 +357,20 @@ export function press(r: WorkoutRun, p: Press, now: number): Outcome {
   // While the workout asks how the exercise is counted, its set waits: only Skip exercise moves it.
   if (asking(run) && p.kind !== "skipExercise") return on(run);
   // Paused, nothing moves but Resume; a set the camera counts is changed in its box while paused (the box stays open).
-  if (run.paused && !(tracking(run) && (p.kind === "count" || p.kind === "target" || p.kind === "weight" || p.kind === "reset"))) {
+  const inBox = p.kind === "count" || p.kind === "target" || p.kind === "weight" || p.kind === "reset" || p.kind === "sets" || p.kind === "restAfter";
+  if (run.paused && !(tracking(run) && inBox)) {
     return p.kind === "main" && !tracking(run) ? on({ ...run, paused: false }) : on(run);
   }
   const withSet = (change: { target?: number; weightGrams?: number | null }): WorkoutRun => ({
     ...run,
     exercises: run.exercises.map((e, i) => (i !== run.ex ? e : { ...e, sets: e.sets.map((s, j) => (j === run.set ? { ...s, ...change } : s)) })),
   });
+  // This exercise's whole list of sets changed (Sets and Rest in a set): the sets done are in `done` and never touched here.
+  const withSets = (change: (sets: RunExercise["sets"]) => RunExercise["sets"]): WorkoutRun => ({
+    ...run,
+    exercises: run.exercises.map((e, i) => (i !== run.ex ? e : { ...e, sets: change(e.sets) })),
+  });
+  const planning = run.phase === "set" || run.phase === "ready";
   switch (p.kind) {
     case "main":
       if (run.phase === "rest") return on(endRest(run));
@@ -392,6 +416,24 @@ export function press(r: WorkoutRun, p: Press, now: number): Outcome {
       // The set starts again: its count, its time, and the camera's own count, judged afresh; a set left to the person
       // stays theirs.
       return on({ ...run, count: 0, phaseAt: run.activeMs, ...(run.cam === undefined ? {} : { cam: { ...freshCamera(run), left: run.cam.left } }) });
+    case "sets": {
+      // THE WORST THING HERE: a set done, or being done, taken away. One fewer takes only the exercise's last set, and only
+      // where that set comes after the one being done; the sets done are in `done`, which this never touches.
+      if (!planning) return on(run);
+      const sets = exercise.sets;
+      if (p.by < 0) return on(sets.length - 1 > run.set ? withSets((s) => s.slice(0, -1)) : run);
+      const last = sets[sets.length - 1];
+      if (last === undefined || sets.length >= RUN_SETS_MOST || setsInAll(run) >= L.setsMost) return on(run);
+      return on(withSets((s) => [...s, { ...last }]));
+    }
+    case "restAfter": {
+      // Every coming rest of this exercise takes the number shown, as the set-up's own row does; the rests before are kept.
+      if (!planning) return on(run);
+      const now = restSeconds ?? 0;
+      const next = Math.max(0, Math.min(REST_MOST, now + p.by * REST_STEP));
+      if (next === now) return on(run);
+      return on(withSets((s) => s.map((one, j) => (j >= run.set ? { ...one, restSeconds: next } : one))));
+    }
     case "skipExercise": {
       if (run.phase === "rest") return on(run);
       if (run.ex + 1 >= run.exercises.length) {
@@ -408,6 +450,13 @@ export function press(r: WorkoutRun, p: Press, now: number): Outcome {
     case "handSet":
       return on(run);
   }
+}
+
+/** Whether Sets' or Rest's − or + can do anything now: what the press itself would do, at the workout's own last moment (a
+ *  button that can do nothing is drawn faint). */
+export function canPlan(r: WorkoutRun, kind: PlanKind, by: 1 | -1): boolean {
+  const out = press(r, { kind, by }, r.seenAt);
+  return out.kind === "on" && out.run.exercises !== r.exercises;
 }
 
 /** A press of the camera's (64b-ii), at the workout moved on to now; null for every other press. Each works while paused:
