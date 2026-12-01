@@ -16,8 +16,8 @@ export const noGymPlanLine = (gymName: string): string => `${gymName} hasn’t g
 export function underLine(under: LowestKcal | null): string | null {
   if (under === null) return null;
   return under.why === "floor"
-    ? `This day is under ${count(under.kcal)} kcal, the least we plan for anyone.`
-    : `This day is under ${count(under.kcal)} kcal, what keeps your weight. Eat at least that.`;
+    ? `This day is under ${count(under.kcal)} kcal. Eating less than ${count(under.kcal)} kcal a day isn’t recommended.`
+    : `This day is under ${count(under.kcal)} kcal, the amount that keeps your weight. Your plan has no calorie cut, so eat at least that.`;
 }
 
 /** A gym's meal as the plan's screens draw a meal: as the gym wrote it, with the foods the person's diet

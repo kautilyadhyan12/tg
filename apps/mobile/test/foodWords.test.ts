@@ -18,6 +18,9 @@ const REPLACED: Readonly<Record<string, string>> = {
   // A scanner that will not mend never says "later" (33d, the food hunt's A2): what is wrong, and the search or the barcode instead.
   // One sentence, one spelling: the server writes it with the curly apostrophe (33e round one, Low 3).
   "This meal couldn't be saved. Add it again.": "\"This meal couldn’t be saved. Add it again.\"",
+  // A plan's day under the least a person may eat keeps its warning in the words nutrition apps use (Kd, 33g's click-through).
+  "kcal, the least we plan for anyone.": "\"This day is under {kcal} kcal. Eating less than {kcal} kcal a day isn’t recommended.\"",
+  "kcal, what keeps your weight. Eat at least that.": "\"This day is under {kcal} kcal, the amount that keeps your weight. Your plan has no calorie cut, so eat at least that.\"",
   "Photo scanning isn’t available right now. Try again later.": "\"Photo scanning isn’t working right now. Search for the food or scan its barcode instead.\" and the pause's \"… Try again in a few minutes, or search for the food.\"",
 };
 

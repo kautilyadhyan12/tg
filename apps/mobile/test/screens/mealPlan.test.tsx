@@ -974,7 +974,7 @@ describe("the gym's meal plan (31g)", () => {
   });
 
   it("a day under what the person may eat says so beside it, in the box, in the week and on the Dashboard", async () => {
-    const LINE = "This day is under 1,200 kcal, the least we plan for anyone.";
+    const LINE = "This day is under 1,200 kcal. Eating less than 1,200 kcal a day isn’t recommended.";
     const world = member([gym(IRON, "Iron House", gymPlan([OATS], under))]);
     const box = await open(world);
     expect(await box.findByText(LINE)).toBeTruthy();
@@ -1101,7 +1101,7 @@ describe("the gym's meal plan (31g)", () => {
 
   it("the person's own plan's day under what they may eat says so too, never changed", async () => {
     // One line true for each reason a person holds no cut: under 18, pregnancy, a health yes.
-    const LINE = "This day is under 2,150 kcal, what keeps your weight. Eat at least that.";
+    const LINE = "This day is under 2,150 kcal, the amount that keeps your weight. Your plan has no calorie cut, so eat at least that.";
     const own = week([OATS], { choice: "mine" });
     const days = own.days.map((d) => (d.day === TODAY ? { ...d, under: { kcal: 2150, why: "keeps_weight" as const } } : d));
     const world = serverOf(() => ok({ ...own, days }), { "/v1/nutrition/suggestions": () => ok(WITH_IDEA) });
