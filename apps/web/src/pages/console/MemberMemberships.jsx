@@ -317,14 +317,25 @@ export default function MemberMemberships({
    *  already is, so a newer read that fails leaves the older answer on screen. */
   const readSeq = useRef(0);
   const drawnSeq = useRef(0);
+  /** The membership a press of a box got no sure answer for (M2), as { id }: a box opened on it before the page has read
+   *  the person again cannot confirm either. Only a read started after it was set clears it: that read shows what the press
+   *  did. `unsureNow` is the same, for a read to note as it starts. */
+  const [unsure, setUnsure] = useState(null);
+  const unsureNow = useRef(null);
+  useEffect(() => {
+    unsureNow.current = unsure;
+  });
 
   useEffect(() => {
     let live = true;
     const asked = ++readSeq.current;
+    const markAtStart = unsureNow.current;
     orgService.getHeldMemberships(gymId, entryId).then(
       (res) => {
         if (!live || asked <= drawnSeq.current) return;
         drawnSeq.current = asked;
+        // Started after an unsure press: it shows what that press did, so boxes opened from now start fresh.
+        if (markAtStart !== null) setUnsure((u) => (u === markAtStart ? null : u));
         lastAnswer.current = JSON.stringify({ entryId, ...res.data });
         setHeld({ entryId, ...res.data });
       },
@@ -382,10 +393,12 @@ export default function MemberMemberships({
   useEffect(() => {
     readQuietly.current = () => {
       const asked = ++readSeq.current;
+      const markAtStart = unsureNow.current;
       orgService.getHeldMemberships(gymId, entryId).then(
         (res) => {
           if (asked <= drawnSeq.current) return;
           drawnSeq.current = asked;
+          if (markAtStart !== null) setUnsure((u) => (u === markAtStart ? null : u));
           const next = { entryId, ...res.data };
           const now = JSON.stringify(next);
           const before = lastAnswer.current;
@@ -583,13 +596,19 @@ export default function MemberMemberships({
 
   /** A box's own press whose outcome is not known (`pressOutcomeUnknown`): the box keeps that, so a change the page reads
    *  next is never said to be somebody else's, with nothing done (M2). */
-  const markUnconfirmed = (what) => {
+  const BOX_PRESSES = ['pay', 'payFee', 'waiveFee', 'voidFeePayment', 'undo', 'cancelBill'];
+  const markUnconfirmed = (what, membershipId) => {
+    if (!BOX_PRESSES.includes(what)) return;
     const mark = (f) => (f === null ? f : { ...f, unconfirmed: true });
     if (what === 'pay') setPayForm(mark);
-    else if (what === 'payFee' || what === 'waiveFee' || what === 'voidFeePayment') setFeeForm(mark);
     else if (what === 'undo') setVoidForm(mark);
     else if (what === 'cancelBill') setBillForm(mark);
+    else setFeeForm(mark);
+    // And any box opened on this membership before the page reads it again (Back, then a fresh box).
+    if (membershipId !== null && membershipId !== undefined) setUnsure({ id: membershipId });
   };
+  /** What a box opening on this membership carries: unconfirmed while a press on it is still unsure. */
+  const unsureFor = (m) => (unsure !== null && unsure.id === m.id ? { unconfirmed: true } : {});
 
   /** A write: its answer is kept for the person it was asked about. `said` is the line
    *  shown when it is done, where the press has its own. */
@@ -602,6 +621,8 @@ export default function MemberMemberships({
     try {
       const res = await work();
       setHeld({ entryId: asked, ...res.data });
+      // A write answered: its data is newer than any unsure press, so boxes opened from now start fresh.
+      setUnsure(null);
       // A membership just given is signed there and then, where the business asks for the
       // agreement its line of the price list uses (18u-i, 18u-ii-a): its box opens under it, with Sign later.
       if (what === 'give') {
@@ -622,7 +643,7 @@ export default function MemberMemberships({
       // The list behind this page says what the person holds (23a-i): it reads again.
       onChanged?.();
     } catch (err) {
-      if (pressOutcomeUnknown(err)) markUnconfirmed(what);
+      if (pressOutcomeUnknown(err)) markUnconfirmed(what, m?.id);
       // Classes are booked with it: the box names them and waits for its own button.
       const booked = m === null ? null : membershipBookingsAsked(err);
       if (booked !== null) {
@@ -682,7 +703,7 @@ export default function MemberMemberships({
     setEnding(null);
     // Void payment and Undo mark paid keep what they were opened for (M2), and the bill it is on.
     const undo = what === 'undo' ? undoTarget(m) : null;
-    setVoidForm({ reason: '', tried: false, undo: undo === null ? null : { ...undo, billId: undo.kind === 'payment' ? (billOfPayment(m, undo.paymentId)?.id ?? null) : null } });
+    setVoidForm({ reason: '', tried: false, undo: undo === null ? null : { ...undo, billId: undo.kind === 'payment' ? (billOfPayment(m, undo.paymentId)?.id ?? null) : null }, ...unsureFor(m) });
     setFreezeCharge(true);
     setRelease({ reason: '', tried: false });
     setOpen({ what, id: m.id });
@@ -703,7 +724,7 @@ export default function MemberMemberships({
     setNotice(null);
     setRefusal(null);
     setEnding(null);
-    setPayForm({ ...paymentDraft(m, newRequestKey), tried: false });
+    setPayForm({ ...paymentDraft(m, newRequestKey), tried: false, ...unsureFor(m) });
     setOpen({ what: 'pay', id: m.id });
   };
 
@@ -790,7 +811,7 @@ export default function MemberMemberships({
     setRefusal(null);
     setEnding(null);
     // The bill it voids, kept as it opens (M2).
-    setBillForm({ reason: '', tried: false, billId: m.billing?.cancel?.billId ?? null });
+    setBillForm({ reason: '', tried: false, billId: m.billing?.cancel?.billId ?? null, ...unsureFor(m) });
     setOpen({ what: 'cancelBill', id: m.id });
   };
 
@@ -921,7 +942,7 @@ export default function MemberMemberships({
     setNotice(null);
     setRefusal(null);
     setEnding(null);
-    setFeeForm({ what, ...feePayDraft(fee, newRequestKey), tried: false });
+    setFeeForm({ what, ...feePayDraft(fee, newRequestKey), tried: false, ...unsureFor(m) });
     // Void payment asks why in the box every void uses.
     setVoidForm(what === 'voidFeePayment' ? { reason: '', tried: false } : null);
     setOpen({ what, id: m.id });
@@ -1532,7 +1553,7 @@ export default function MemberMemberships({
       setTerminalPay({ membershipId: m.id, feeBillId: null, payment: res.data.payment, terminalId, periodIndex: body.periodIndex });
       setOpen({ what: 'terminalPay', id: m.id });
     } catch (err) {
-      if (pressOutcomeUnknown(err)) markUnconfirmed('pay');
+      if (pressOutcomeUnknown(err)) markUnconfirmed('pay', m.id);
       // No answer at all: said under the button, where pressing again with the same key sends nothing twice (M2).
       if (err?.response === undefined) {
         setChargeSaid({ membershipId: m.id, feeBillId: null, line: TERMINAL_LOST_ANSWER });
@@ -1561,7 +1582,7 @@ export default function MemberMemberships({
       setTerminalPay({ membershipId: m.id, feeBillId: fee.id, payment: res.data.payment, terminalId, periodIndex: null });
       setOpen({ what: 'terminalPay', id: m.id });
     } catch (err) {
-      if (pressOutcomeUnknown(err)) markUnconfirmed('payFee');
+      if (pressOutcomeUnknown(err)) markUnconfirmed('payFee', m.id);
       if (err?.response === undefined) {
         setChargeSaid({ membershipId: m.id, feeBillId: fee.id, line: TERMINAL_LOST_ANSWER });
         return;
@@ -1606,7 +1627,7 @@ export default function MemberMemberships({
         setChargeSaid({ membershipId: m.id, feeBillId: fee === null ? null : fee.id, line: errorText(err, '') });
         return;
       }
-      if (pressOutcomeUnknown(err)) markUnconfirmed(fee === null ? 'pay' : 'payFee');
+      if (pressOutcomeUnknown(err)) markUnconfirmed(fee === null ? 'pay' : 'payFee', m.id);
       // No answer at all: said under the button, never "check your connection" (M2), since the card may have been charged.
       if (err?.response === undefined) {
         setChargeSaid({ membershipId: m.id, feeBillId: fee === null ? null : fee.id, line: CARD_CHARGE_LOST_ANSWER });

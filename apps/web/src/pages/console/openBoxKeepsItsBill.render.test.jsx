@@ -615,7 +615,7 @@ describe('a press whose answer was lost, then the page reads the change: never "
     expect(screen.queryByText(/Nothing was/)).toBeNull();
   });
 
-  it('a box opened again afterwards starts fresh: its own change is said as before', async () => {
+  it('Back, then a fresh box before the page has read the person again: the fresh box cannot confirm either', async () => {
     orgService.getTerminalPayments.mockReturnValue(offered({ cardOnFile: VISA }));
     orgService.chargeCardOnFile.mockRejectedValue(new Error('Network Error'));
     await pressAndLose('card_on_file', 'Charge $49.99', orgService.chargeCardOnFile);
@@ -623,7 +623,25 @@ describe('a press whose answer was lost, then the page reads the change: never "
     fireEvent.click(within(await rowSoon()).getByRole('button', { name: 'Record payment' }));
     await screen.findByTestId('held-pay');
     await readAgain([OCTOBER_PAID()]);
-    expect((await changedBox()).getByRole('alert').textContent).toBe('This bill changed since you opened it. Nothing was recorded.');
+    const box = await changedBox();
+    expect(box.getByRole('alert').textContent).toBe(BILL_UNCONFIRMED);
+    expect(buttonsOf(box)).toEqual(['Close']);
+  });
+
+  it('once the page has read the person after the lost press, a box opened then starts fresh', async () => {
+    orgService.getTerminalPayments.mockReturnValue(offered({ cardOnFile: VISA }));
+    orgService.chargeCardOnFile.mockRejectedValue(new Error('Network Error'));
+    await pressAndLose('card_on_file', 'Charge $49.99', orgService.chargeCardOnFile);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    // The read shows the lost press never landed: October is still owed.
+    await readAgain([OCTOBER_OWED()]);
+    fireEvent.click(within(await rowSoon()).getByRole('button', { name: 'Record payment' }));
+    await screen.findByTestId('held-pay');
+    // Then another desk records October: this box's own press was never made, so it says nothing was recorded.
+    await readAgain([OCTOBER_PAID()]);
+    const box = await changedBox();
+    expect(box.getByRole('alert').textContent).toBe('This bill changed since you opened it. Nothing was recorded.');
+    expect(buttonsOf(box)).toEqual(['Open again', 'Close']);
   });
 });
 
