@@ -144,9 +144,14 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
       {count === 0 ? (
         <Card style={styles.middle}>
           <Badge icon="dumbbell" />
-          <Txt kind="h3">No exercises yet</Txt>
-          <Txt kind="small">Add exercises from the Library.</Txt>
-          <Button label="Browse exercises" kind="plain" small style={styles.self} onPress={onBrowse} />
+          {/* What to do next, named after the workout it is for (63f, Kd 2026-12-01): its one button opens the Library. */}
+          <Txt kind="h3" style={styles.centre}>
+            {emptyTitle(mine?.workout.name ?? "")}
+          </Txt>
+          <Txt kind="small" style={styles.centre}>
+            It has no exercises yet.
+          </Txt>
+          <Button label="Add exercises" icon="plus" raised style={styles.self} onPress={onBrowse} />
         </Card>
       ) : (
         <>
@@ -387,6 +392,12 @@ function Arrow({ name, say, disabled, onPress }: { name: "up" | "down"; say: str
       <Icon name={name} size={18} colour="textSoft" />
     </Pressable>
   );
+}
+
+/** The empty workout's heading: "Add exercises to Monday Strength", or "to your workout" before it has a name. */
+export function emptyTitle(name: string): string {
+  const named = name.trim();
+  return named === "" ? "Add exercises to your workout" : `Add exercises to ${named}`;
 }
 
 /** As many sets as one workout holds; past it, Start workout does the first ones (round one, L3). */
