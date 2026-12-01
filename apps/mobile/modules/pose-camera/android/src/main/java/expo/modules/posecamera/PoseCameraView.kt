@@ -57,6 +57,7 @@ import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
 import expo.modules.kotlin.viewevent.EventDispatcher
 import expo.modules.kotlin.views.ExpoView
+import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ExecutorService
@@ -66,9 +67,10 @@ import java.util.concurrent.Executors
 private const val MODEL = "pose_landmarker_full.task"
 private const val POINTS = 33
 /** 51b-ii's pick, the one the phone proof counts with (phoneCounts.ts, CHOSEN_RUN): the full model on the main chip on 4
- *  cores (on a phone with fewer, all of them). The graphics chip answered 20 a second off the charger for 8½ minutes on
- *  Kd's phone (53a), but no proof row has been read on it, and 51b-ii saw it lose the body in 23 to 43 of 100 answers: it
- *  may be taken only once the proof passes on its points (53a's round one). */
+ *  cores (on a phone with fewer, all of them), and since 53i on the phone's fast cores only, at most 4 (`fastCores`): a
+ *  reading waits for its slowest core. The graphics chip answered 20 a second off the charger for 8½ minutes on Kd's phone
+ *  (53a), but no proof row has been read on it, and 51b-ii saw it lose the body in 23 to 43 of 100 answers: it may be
+ *  taken only once the proof passes on its points (53a's round one). */
 private const val CORES = 4
 /** The model's own sureness settings, as every kept body-points file was measured with (phoneRun.ts SETTINGS). */
 private const val SURE = 0.5f
@@ -94,6 +96,66 @@ private const val OUT_MOST = 2
 /** A picture out this long with no answer is taken as lost (53f): more than two answers' time on the warmest phone
  *  measured, 5 a second (53a). */
 private const val LOST_MS = 500L
+
+/** Where a model's answers go: the camera opening using it, and nowhere while it waits to be used. */
+private interface PoseListener {
+  fun answer(result: PoseLandmarkerResult, image: MPImage)
+  fun modelFailed(e: RuntimeException)
+}
+
+/** One model, and the opening its answers go to. */
+private class Made(val landmarker: PoseLandmarker) {
+  @Volatile var to: PoseListener? = null
+}
+
+/**
+ * The pose models for the whole app (53i): the next one made ahead while the person rests (`Ahead`), so a set or a Resume
+ * starts on a model already built, and each opening still on a model of its own. Made on one thread of their own, never
+ * the screen's or the camera's (the camera's pictures would wait behind a build, and five seconds with none is taken as a
+ * camera that stopped). The model file is read from the app at each build, as before.
+ */
+private object PoseModels {
+  val maker: ExecutorService = Executors.newSingleThreadExecutor()
+  @Volatile private var ahead: Ahead<Made>? = null
+
+  fun of(context: Context): Ahead<Made> = ahead ?: synchronized(this) {
+    ahead ?: Ahead({ build(context.applicationContext) }, { made -> made.landmarker.close() }).also { ahead = it }
+  }
+
+  /** How strong each core is, as the phone says, for each core it has; null for one it will not say. */
+  private fun strengths(): List<Int?> {
+    val cores = File("/sys/devices/system/cpu").listFiles { f -> f.name.matches(Regex("cpu[0-9]+")) } ?: return emptyList()
+    return cores.sortedBy { it.name.removePrefix("cpu").toInt() }.map { core ->
+      try {
+        File(core, "cpu_capacity").readText().trim().toIntOrNull()
+      } catch (e: Throwable) {
+        null
+      }
+    }
+  }
+
+  private val threads: Int by lazy { fastCores(strengths(), Runtime.getRuntime().availableProcessors(), CORES) }
+
+  private fun build(context: Context): Made {
+    val bytes = context.assets.open(MODEL).use { it.readBytes() }
+    val model = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes)
+    model.rewind()
+    val base = BaseOptions.builder().setModelAssetBuffer(model).setDelegate(Delegate.CPU).build()
+    var made: Made? = null
+    val options = PoseLandmarker.PoseLandmarkerOptions.builder()
+      .setBaseOptions(base)
+      .setRunningMode(RunningMode.LIVE_STREAM)
+      .setNumPoses(1)
+      .setMinPoseDetectionConfidence(SURE)
+      .setMinPosePresenceConfidence(SURE)
+      .setMinTrackingConfidence(SURE)
+      .setOutputSegmentationMasks(false)
+      .setResultListener { result: PoseLandmarkerResult, image: MPImage -> made?.to?.answer(result, image) }
+      .setErrorListener { e -> made?.to?.modelFailed(e) }
+      .build()
+    return Made(PoseLandmarker.createFromOptions(context, PoseCameraCores.onCores(options, threads))).also { made = it }
+  }
+}
 
 // The body's drawing, as Kd's drawing of 2026-11-26 has it, in the screen's points: a gold halo and glow round each white
 // line, a dark ring on each joint with a gold dot, gold corners round the person, the words 22 above them.
@@ -386,11 +448,15 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
   }
 
   /** One opening of the camera and the model, from Start (or the screen's coming back) to its end. */
-  private inner class Session(private val owner: LifecycleOwner) : SensorEventListener {
+  private inner class Session(private val owner: LifecycleOwner) : SensorEventListener, PoseListener {
     private val worker: ExecutorService = Executors.newSingleThreadExecutor()
     private val sensorThread = HandlerThread("pose-camera-gravity").also { it.start() }
     private val sensors = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
     @Volatile private var landmarker: PoseLandmarker? = null
+    /** The model this opening took, once it has it; given to it and let go under `taking`, so a model that comes as the
+     *  opening closes is never left open. */
+    @Volatile private var made: Made? = null
+    private val taking = Any()
     @Volatile private var closed = false
     @Volatile private var failed = false
     @Volatile private var gravity: FloatArray? = null
@@ -445,36 +511,31 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
         val gyroscope = s.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
         if (gyroscope != null) s.registerListener(this, gyroscope, SensorManager.SENSOR_DELAY_GAME, Handler(sensorThread.looper))
       }
-      worker.execute {
-        try {
-          landmarker = PoseLandmarker.createFromOptions(context, options())
+      // The camera starts at once, beside the model (53i): its pictures before the model is ready are let go unread.
+      main.post { bind() }
+      val models = PoseModels.of(context)
+      PoseModels.maker.execute {
+        val mine = try {
+          models.take()
         } catch (e: Throwable) {
           fail("model", e)
           return@execute
         }
-        main.post { bind() }
+        val kept = synchronized(taking) {
+          if (closed) return@synchronized false
+          mine.to = this
+          made = mine
+          landmarker = mine.landmarker
+          true
+        }
+        if (!kept) models.unused(mine)
       }
       main.postDelayed(watch, 1_000L)
     }
 
-    private fun options(): PoseLandmarker.PoseLandmarkerOptions {
-      val bytes = context.assets.open(MODEL).use { it.readBytes() }
-      val model = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes)
-      model.rewind()
-      val base = BaseOptions.builder().setModelAssetBuffer(model).setDelegate(Delegate.CPU).build()
-      val options = PoseLandmarker.PoseLandmarkerOptions.builder()
-        .setBaseOptions(base)
-        .setRunningMode(RunningMode.LIVE_STREAM)
-        .setNumPoses(1)
-        .setMinPoseDetectionConfidence(SURE)
-        .setMinPosePresenceConfidence(SURE)
-        .setMinTrackingConfidence(SURE)
-        .setOutputSegmentationMasks(false)
-        .setResultListener { result: PoseLandmarkerResult, image: MPImage -> answer(result, image) }
-        .setErrorListener { e -> fail("model", e) }
-        .build()
-      return PoseCameraCores.onCores(options, minOf(CORES, Runtime.getRuntime().availableProcessors()))
-    }
+    override fun answer(result: PoseLandmarkerResult, image: MPImage) = answered(result, image)
+
+    override fun modelFailed(e: RuntimeException) = fail("model", e)
 
     /** Of the speeds the selfie camera offers, the fastest no faster than `FRAMES_MOST`, a steady one first: a speed that
      *  may fall below `FRAMES_LEAST` in a dim room (Kd's phone offered 8 to 20) would leave the model too few pictures.
@@ -573,8 +634,8 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
     }
 
     /** One answer, on the model's own thread: to the screen with the picture it read, and gone. */
-    private fun answer(result: PoseLandmarkerResult, image: MPImage) {
-      handover.answered(result.timestampMs())
+    private fun answered(result: PoseLandmarkerResult, image: MPImage) {
+      handover.answered(result.timestampMs(), SystemClock.uptimeMillis())
       if (closed) return
       val picture = showingCopy(image)
       val points = result.landmarks().firstOrNull()?.takeIf { it.size == POINTS }
@@ -716,7 +777,10 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
 
     fun close() {
       if (closed) return
-      closed = true
+      val mine = synchronized(taking) {
+        closed = true
+        made
+      }
       main.removeCallbacks(watch)
       try {
         provider?.unbind(*useCases.toTypedArray())
@@ -729,14 +793,18 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
         // Already let go by Android.
       }
       sensorThread.quitSafely()
-      // The model is closed on the worker, after any picture it is reading.
+      // No answer of its model comes here any more. The model is closed on the worker, after any picture it is reading,
+      // and the next one made ahead (53i).
+      mine?.to = null
       worker.execute {
+        if (mine == null) return@execute
         try {
-          landmarker?.close()
+          mine.landmarker.close()
         } catch (e: Throwable) {
           // Closing twice, or after a failure, is nothing.
         }
         landmarker = null
+        PoseModels.maker.execute { PoseModels.of(context).closed() }
       }
       // Never waited for here, on the screen's own thread.
       worker.shutdown()
