@@ -529,7 +529,7 @@ d("Pay what they owe in the app: charged once, on this bill alone (real Postgres
     expect((await paymentsOf(gym.id)).map((p) => p.amount_minor)).toEqual([4999]);
   });
 
-  it("the worst thing of M1: Square disconnected, or another account connected, while Square makes the page: nothing is kept, the page is deleted", async () => {
+  it("the worst thing of M1: Square disconnected, or another account connected, while Square makes the page: nothing is kept, the member is told, the page's delete is tried", async () => {
     clock = new Date();
     const gym = await makeGym("App Pay Disconnect");
     const first = account(`APD${uniq().slice(-6)}`);
@@ -544,7 +544,8 @@ d("Pay what they owe in the app: charged once, on this bill alone (real Postgres
     const keptPages = async () => (await sql`SELECT id FROM gym_app_payments WHERE gym_id = ${gym.id}`).length;
 
     // Disconnect lands in the seconds Square takes to make the page: the member is never given it, nothing is kept that
-    // the app could no longer read or close, and the page is asked deleted once.
+    // the app could no longer read or close, and the page is asked deleted once. Square has taken the old access back by
+    // then, so the delete is refused and logged: the page stays at Square unpaid, its address given to nobody.
     square.linkState.afterLinkMade = disconnect;
     const gone = await payPress(gym, danaApp, dana);
     expect(gone.statusCode, gone.body).toBe(409);
@@ -553,6 +554,7 @@ d("Pay what they owe in the app: charged once, on this bill alone (real Postgres
     const [firstPage] = linksOf(first);
     if (firstPage === undefined) throw new Error("Square made no page");
     expect(square.linkState.deleteAsks.filter((id) => id === firstPage.id)).toHaveLength(1);
+    expect(firstPage.deleted).toBe(false);
 
     // Disconnected and another Square account connected in those seconds: the page belongs to the old account.
     await connect(gym, first);
@@ -567,6 +569,7 @@ d("Pay what they owe in the app: charged once, on this bill alone (real Postgres
     const secondPage = linksOf(first).find((l) => l.id !== firstPage.id);
     if (secondPage === undefined) throw new Error("Square made no second page");
     expect(square.linkState.deleteAsks.filter((id) => id === secondPage.id)).toHaveLength(1);
+    expect(secondPage.deleted).toBe(false);
 
     // Pressed again, the page is made at the account the gym is connected to now.
     const now = await pay(gym, danaApp, dana);
@@ -575,7 +578,7 @@ d("Pay what they owe in the app: charged once, on this bill alone (real Postgres
     expect(await keptPages()).toBe(1);
   });
 
-  it("Disconnect holding the gym while a page is written: the write waits, then sees Square gone", async () => {
+  it("Disconnect and a page's write wait for each other on the gym's lock: the write then sees Square gone, Disconnect then sees the page", async () => {
     clock = new Date();
     const gym = await makeGym("App Pay Disconnect Lock");
     const acct = account(`APL${uniq().slice(-6)}`);
@@ -628,6 +631,30 @@ d("Pay what they owe in the app: charged once, on this bill alone (real Postgres
     await disconnecting;
     expect((await writing).kind).toBe("disconnected");
     expect(await sql`SELECT id FROM gym_app_payments WHERE gym_id = ${gym.id}`).toHaveLength(0);
+
+    // The other half: the real Disconnect waits while a write holds the gym, as a page's write holds it.
+    await connect(gym, acct);
+    let writeHolding = (): void => undefined;
+    let writeDone = (): void => undefined;
+    const writeLocked = new Promise<void>((r) => (writeHolding = r));
+    const writeReleased = new Promise<void>((r) => (writeDone = r));
+    const holdingWrite = sql.begin(async (tx) => {
+      await tx`SELECT 1 FROM gyms WHERE id = ${gym.id} FOR UPDATE`;
+      writeHolding();
+      await writeReleased;
+    });
+    await writeLocked;
+    const pressing = send("DELETE", `/v1/orgs/${gym.id}/payments/square`, gym.owner.cookies);
+    let answered = false;
+    void pressing.then(() => {
+      answered = true;
+    });
+    await new Promise((r) => setTimeout(r, 400));
+    expect(answered).toBe(false);
+    writeDone();
+    await holdingWrite;
+    const off = await pressing;
+    expect(off.statusCode, off.body).toBe(200);
   });
 
   it("refused before Square is asked: another amount or bill, the desk paying it, a gym not able to, Square refusing", async () => {

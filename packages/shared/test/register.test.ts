@@ -165,11 +165,12 @@ describe("what one sale comes to", () => {
     // The largest that fits, with no discount and with nearly all of it off.
     expect(several(33_333_333, [], false, 3, 0)).toMatchObject({ ok: true, totalMinor: 99_999_999 });
     expect(several(33_333_333, [], false, 3, 99_999_998)).toMatchObject({ ok: true, totalMinor: 1 });
-    // Every sale taken has a discount the list's shape accepts.
-    for (const [unit, quantity] of [[33_333_333, 3], [99_999_999, 1], [1_000_000, 99], [2_000_000, 49]] as const) {
+    // Every sale, within the limit or past it before its discount, is refused or has a discount the list's shape accepts.
+    for (const [unit, quantity] of [[33_333_333, 3], [99_999_999, 1], [1_000_000, 99], [2_000_000, 99], [50_000_000, 2], [99_999_999, 99]] as const) {
       for (const off of [0.01, 0.5, 0.6, 0.99]) {
         const discountMinor = Math.floor(unit * quantity * off);
-        if (several(unit, [], false, quantity, discountMinor).ok) expect(gymSaleSchema.shape.discountMinor.safeParse(discountMinor).success).toBe(true);
+        const got = several(unit, [], false, quantity, discountMinor);
+        expect(!got.ok || gymSaleSchema.shape.discountMinor.safeParse(discountMinor).success, `${String(unit)} x ${String(quantity)}, ${String(off)} off`).toBe(true);
       }
     }
   });

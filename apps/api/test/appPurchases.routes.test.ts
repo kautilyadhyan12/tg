@@ -413,7 +413,7 @@ d("Buy in the app: given once, on their own record, only for what Square took (r
     expect(page.purchase).toMatchObject({ state: "open", typeId: pack, amountMinor: 9000 });
   });
 
-  it("M1: Square disconnected while Square makes a purchase's page: nothing is kept or given, and the page is deleted", async () => {
+  it("M1: Square disconnected while Square makes a purchase's page: nothing is kept or given, and the page's delete is tried", async () => {
     clock = new Date();
     const acct = account(`ABDC${uniq().slice(-6)}`);
     const gym = await makeGym("App Buy Disconnect", acct);
@@ -431,6 +431,8 @@ d("Buy in the app: given once, on their own record, only for what Square took (r
     const made = [...square.links.values()].filter((l) => l.accountId === acct.merchantId);
     expect(made).toHaveLength(1);
     expect(square.linkState.deleteAsks.filter((id) => id === made[0]?.id)).toHaveLength(1);
+    // Square has taken the old access back, so the delete is refused and logged; the page's address was given to nobody.
+    expect(made[0]?.deleted).toBe(false);
     expect((await held(gym, ivy.entryId)).memberships).toEqual([]);
   });
 
