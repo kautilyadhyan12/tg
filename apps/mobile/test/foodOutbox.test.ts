@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MEAL_OUTBOX_MOST, type Meal, type WaitingChange, type WaitingMeal } from "@app/shared";
-import { CHANGE_REFUSED, FAULT_DAY_MS, REFUSED_WORDS, createOutbox, readOutboxFile, type SendResult, type Sender, type TextStore } from "../src/screens/food/outbox";
+import { CHANGE_REFUSED, FAULT_DAY_MS, FAULT_REST_MS, REFUSED_WORDS, createOutbox, readOutboxFile, type SendResult, type Sender, type TextStore } from "../src/screens/food/outbox";
 
 // The worst thing this job could do to a person (32b-i's plan): a meal logged with no signal is lost
 // or counted twice, so the day's numbers lie; or a meal they removed comes back.
@@ -217,6 +217,7 @@ describe("33e: a fault steps over its own meal only", () => {
     expect(box.view().refused).toEqual([{ id: C1, name: "Your change to Banana", message: CHANGE_REFUSED }]);
     expect(box.view().removing.has(B)).toBe(true);
     api.faultOn.delete(B);
+    clock += FAULT_REST_MS;
     await box.send();
     expect(api.meals.has(B)).toBe(false);
   });
@@ -227,7 +228,8 @@ describe("33e: a fault steps over its own meal only", () => {
     api.meals.set(B, "Rice");
     api.meals.set(C2, "Toast");
     for (const id of [A, B, C2]) api.faultOn.add(id);
-    const box = createOutbox(phone, api.sender, () => T0);
+    let clock = T0;
+    const box = createOutbox(phone, api.sender, () => clock);
     await box.start();
     api.online = false;
     await box.add(meal(A));
@@ -236,6 +238,7 @@ describe("33e: a fault steps over its own meal only", () => {
     await box.send();
     api.online = true;
     await box.send();
+    clock = T0 + FAULT_REST_MS;
     await box.send();
     const read = readOutboxFile(phone.text ?? "");
     expect(read.whole).toBe(true);
@@ -244,6 +247,80 @@ describe("33e: a fault steps over its own meal only", () => {
       ["change", 2, T0],
       ["remove", 2, T0],
     ]);
+  });
+
+  it("a change goes after its own meal's faulted save, never before it, while another meal's save goes", async () => {
+    const api = server();
+    api.faultOn.add(A);
+    const box = createOutbox(file(), api.sender, () => T0);
+    await box.start();
+    api.online = false;
+    await box.add(meal(A));
+    await box.send();
+    await box.change(rename(A, C2, "Banana and honey"));
+    await box.add(meal(B, "Rice"));
+    api.online = true;
+    api.calls.length = 0;
+    await box.send();
+    expect(api.calls).toEqual([`save ${A}`, `save ${B}`]);
+    expect(box.view().changing.get(A)?.map((c) => c.body.changeId)).toEqual([C2]);
+  });
+});
+
+describe("33e round one: a removed meal is never said as unsaved, and a fault rests", () => {
+  const T0 = Date.parse("2026-11-30T08:00:00.000Z");
+
+  it("High 1: a meal removed while its save keeps failing is not said a day later as \"Add it again\"", async () => {
+    const api = server();
+    api.faultOn.add(A);
+    let clock = T0;
+    const box = createOutbox(file(), api.sender, () => clock);
+    await box.start();
+    await box.add(meal(A, "Oats"));
+    await box.send();
+    await box.remove(A);
+    expect(box.view().removing.has(A)).toBe(true);
+    clock = T0 + FAULT_DAY_MS;
+    await box.send();
+    expect(box.view().refused).toEqual([]);
+    expect(box.view().waiting).toEqual([]);
+    expect(box.view().removing.has(A)).toBe(true);
+  });
+
+  it("High 1: a save the server refuses after the person removed the meal is not said either; the removal is sent", async () => {
+    const api = server();
+    const box = createOutbox(file(), api.sender, () => T0);
+    await box.start();
+    api.online = false;
+    await box.add(meal(A, "Oats"));
+    await box.send();
+    await box.remove(A);
+    api.online = true;
+    api.refuse = "No.";
+    api.calls.length = 0;
+    await box.send();
+    expect(api.calls).toEqual([`save ${A}`, `remove ${A}`]);
+    expect(box.view().refused).toEqual([]);
+  });
+
+  it("Low 2: a meal the server just failed on rests five minutes before it is tried again; the rest still go", async () => {
+    const api = server();
+    api.faultOn.add(A);
+    let clock = T0;
+    const box = createOutbox(file(), api.sender, () => clock);
+    await box.start();
+    await box.add(meal(A));
+    await box.send();
+    const saves = (): number => api.calls.filter((c) => c === `save ${A}`).length;
+    expect(saves()).toBe(1);
+    clock = T0 + FAULT_REST_MS - 1;
+    await box.add(meal(B, "Rice"));
+    await box.send();
+    expect(saves()).toBe(1);
+    expect(api.meals.get(B)).toBe("Rice");
+    clock = T0 + FAULT_REST_MS;
+    await box.send();
+    expect(saves()).toBe(2);
   });
 });
 

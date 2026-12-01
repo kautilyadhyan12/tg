@@ -525,7 +525,7 @@ export function registerNutritionRoutes(
     if (q.cursor !== undefined && cursor === null) {
       return reply.status(400).send({ error: "validation_error", message: "cursor: invalid", requestId: req.id });
     }
-    const page = await service.listMeals(nutritionDeps, authedUserId(req), q.limit, cursor);
+    const page = await service.listMeals(nutritionDeps, authedUserId(req), q.limit, cursor, req.id);
     return reply.send({
       items: page.items,
       nextCursor: page.next === null ? null : cursorEncode({ at: page.next.takenAt, id: page.next.id }),

@@ -1597,6 +1597,8 @@ function storable(deps: Pick<NutritionDeps, "log" | "reportError">, items: reado
 
 const mealUnreadable = (): NutritionError => new NutritionError(400, "meal_unreadable", "This meal couldn’t be saved. Add it again.");
 const foodUnreadable = (): NutritionError => new NutritionError(400, "food_unreadable", "This food’s numbers can’t be used. Pick another food.");
+// A change the server cannot keep leaves the meal as it was saved: it is never "add it again" (round one, High 2).
+const changeUnreadable = (): NutritionError => new NutritionError(400, "change_unreadable", "This change couldn’t be saved. Open the meal and make the change again.");
 
 /** Writes the meal: under the phone's own id once (ROADMAP 32a), or as a new meal
  *  each time where no id was sent. `claim`, with an id, runs before the meal is
@@ -1809,14 +1811,18 @@ export async function listMeals(
   userId: string,
   limit: number,
   cursor: { at: Date; id: string } | null,
+  requestId: string,
 ): Promise<{ items: Meal[]; next: { takenAt: Date; id: string } | null }> {
   const listed = await repo.listMeals(deps.sql, userId, limit, cursor);
   const page = listed.slice(0, limit);
   const items: Meal[] = [];
   for (const meal of page) {
-    // Left out and logged, the meal's id only: one row must not cost the page (the food hunt's B1).
-    if (meal.row === null) deps.log.error({ event: "nutrition.meal_unreadable", mealId: meal.id }, "a stored meal's items cannot be read");
-    else items.push(asMeal(meal.row));
+    // Left out, logged and reported, the meal's id only: one row must not cost the page (the food hunt's B1),
+    // and a meal nobody sees is a fault of ours Kd hears of (round one, Low 1).
+    if (meal.row === null) {
+      deps.log.error({ event: "nutrition.meal_unreadable", mealId: meal.id, requestId }, "a stored meal's items cannot be read");
+      deps.reportError(new Error(`stored meal unreadable: ${meal.id}`), requestId);
+    } else items.push(asMeal(meal.row));
   }
   // The page goes on from its last row, read or not.
   return { items, next: listed.length > limit ? (page.at(-1) ?? null) : null };
@@ -2031,7 +2037,7 @@ export async function patchMeal(
     const items = input.items === undefined || input.itemsVersion === undefined
       ? undefined
       : { items: await editedItems(deps, userId, before.items, input.items, input.itemsVersion), readAt: input.itemsVersion };
-    if (items !== undefined) storable(deps, items.items, requestId, mealUnreadable);
+    if (items !== undefined) storable(deps, items.items, requestId, changeUnreadable);
     const row = await repo.updateMeal(deps.sql, userId, id, {
       ...(input.takenAt === undefined ? {} : { takenAt: new Date(input.takenAt) }),
       // undefined = keep; explicit null = clear the label.

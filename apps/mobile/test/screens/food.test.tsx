@@ -516,7 +516,7 @@ describe("round one's findings, on the screen", () => {
       save: () => ({ status: 400, body: { error: "validation_error", message: "takenAt: custom", requestId: "r" } }),
     });
     await addOats();
-    expect(await screen.findByText("Oats, rolled wasn’t saved. This meal couldn't be saved. Add it again.")).toBeTruthy();
+    expect(await screen.findByText("Oats, rolled wasn’t saved. This meal couldn’t be saved. Add it again.")).toBeTruthy();
     expect(screen.queryByText(/takenAt/)).toBeNull();
   });
 });

@@ -13,6 +13,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { offRowOf, usdaRowOf, type RowResult } from "../src/modules/nutrition/packagedRows.js";
+import { CURATED_FOODS } from "../src/modules/nutrition/foods.js";
 import type { FoodReference, FoodSearchProvider } from "../src/modules/nutrition/openfoodfacts.adapter.js";
 
 const sentry = vi.hoisted(() => ({ init: vi.fn(), captureException: vi.fn(), httpIntegration: vi.fn() }));
@@ -275,7 +276,7 @@ d("33e: a meal the server could not read back is refused in words, and reported 
   let app: Awaited<ReturnType<typeof buildApp>> | undefined;
   let carol = "";
   const api = () => { if (app === undefined) throw new Error("beforeAll did not run"); return app; };
-  const inject = (method: "GET" | "POST", path: string, access: string, body?: unknown) =>
+  const inject = (method: "GET" | "POST" | "PATCH", path: string, access: string, body?: unknown) =>
     api().inject({ method, url: path, cookies: access === "" ? {} : { accessToken: access }, ...(body === undefined ? {} : { headers: { "content-type": "application/json" }, payload: JSON.stringify(body) }) });
   const clean = async (): Promise<void> => {
     await sql`DELETE FROM meal_logs WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'unread33e-%@example.com')`;
@@ -315,5 +316,38 @@ d("33e: a meal the server could not read back is refused in words, and reported 
     const res = await inject("POST", "/v1/nutrition/meals/preview", carol, { items });
     expect(errorOf(res)).toEqual([400, "food_unreadable"]);
     expect(sentry.captureException).toHaveBeenCalledTimes(1);
+  });
+
+  /** A meal of the list's own food, saved as any is. */
+  const kept = async (): Promise<Meal> => {
+    const paneer = CURATED_FOODS.find((f) => f.name.startsWith("Paneer"));
+    if (paneer === undefined) throw new Error("paneer is on the list");
+    const res = await inject("POST", "/v1/nutrition/meals", carol, { id: randomUUID(), mealName: "Paneer", takenAt: new Date().toISOString(), items: [{ canonical: paneer.canonical, measure: "g", amount: 100 }] });
+    expect(res.statusCode, res.body).toBe(201);
+    return mealOf(res.body);
+  };
+
+  it("round one, High 2: a change the server cannot keep says so in its own words, and leaves the meal as saved", async () => {
+    const meal = await kept();
+    const edit = { items: [{ from: 0 }, { canonical: STAND_IN.canonical, grams: 100 }], itemsVersion: meal.itemsVersion };
+    sentry.captureException.mockClear();
+    const res = await inject("PATCH", `/v1/nutrition/meals/${meal.id}`, carol, edit);
+    expect(errorOf(res)).toEqual([400, "change_unreadable"]);
+    expect(z.object({ message: z.string() }).parse(res.json()).message).toBe("This change couldn’t be saved. Open the meal and make the change again.");
+    expect(sentry.captureException).toHaveBeenCalledTimes(1);
+    expect(mealOf((await inject("GET", `/v1/nutrition/meals/${meal.id}`, carol)).body)).toEqual(meal);
+    expect(errorOf(await inject("POST", `/v1/nutrition/meals/${meal.id}/preview`, carol, edit))).toEqual([400, "food_unreadable"]);
+  });
+
+  it("round one, Low 1: a stored meal the server cannot read is left out of the page and reaches Sentry with its id", async () => {
+    const meal = await kept();
+    const first = meal.items[0];
+    await sql`UPDATE meal_logs SET items = ${sql.json([{ ...first, per100g: { kcal: 950, proteinG: 0, carbsG: 0, fatG: 100 } }])} WHERE id = ${meal.id}`;
+    sentry.captureException.mockClear();
+    const page = await inject("GET", "/v1/nutrition/meals?limit=100", carol);
+    expect(page.statusCode, page.body).toBe(200);
+    expect(mealPageSchema.parse(page.json()).items.map((m) => m.id)).not.toContain(meal.id);
+    expect(sentry.captureException.mock.calls.map(([err]) => (err instanceof Error ? err.message : String(err)))).toEqual([`stored meal unreadable: ${meal.id}`]);
+    await sql`DELETE FROM meal_logs WHERE id = ${meal.id}`;
   });
 });

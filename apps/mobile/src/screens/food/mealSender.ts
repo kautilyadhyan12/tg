@@ -18,6 +18,9 @@ const ownFault = (answer: Answer<unknown>): boolean => answer.kind === "refused"
 /** The api said yes in a shape this app cannot read: the meal got there, and the day's read shows it. */
 const tookIt = (answer: Answer<unknown>): boolean => answer.kind === "no_answer" && answer.unreadable === true;
 
+/** A change refused in a code whose words are the app's own: the meal stays as it was saved. */
+const CHANGE_WORDS: readonly string[] = ["validation_error", "change_unreadable", "meal_unreadable"];
+
 const CHANGED_ELSEWHERE = "The meal was changed on another device. Open it and make the change again.";
 const SCAN_GONE = "Its photo scan ran out before the phone was back online. Take the photo again.";
 
@@ -50,7 +53,8 @@ export function mealSender(session: Pick<Session, "signedIn">) {
       // Removed, or never saved: there is no meal left to change.
       if (answer.status === 404) return { kind: "done" };
       if (answer.error === "meal_changed") return { kind: "refused", message: CHANGED_ELSEWHERE };
-      return { kind: "refused", message: answer.error === "validation_error" ? CHANGE_REFUSED : answer.message };
+      // A shape the server would not read, or a change it could not keep: the meal is saved, only the change is not.
+      return { kind: "refused", message: CHANGE_WORDS.includes(answer.error) ? CHANGE_REFUSED : answer.message };
     },
   };
 }

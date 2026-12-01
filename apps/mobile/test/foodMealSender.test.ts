@@ -100,6 +100,8 @@ describe("what each answer of the server becomes", () => {
     ["a store of the server's not answering", refused(503, "nutrition_unavailable"), "later"],
     ["removed, or never saved", refused(404, "not_found"), "done"],
     ["a shape it will never take", refused(400, "validation_error"), "refused"],
+    ["a change the server cannot keep", refused(400, "change_unreadable", "This change couldn’t be saved. Open the meal and make the change again."), "refused"],
+    ["a meal's words from an older server", refused(400, "meal_unreadable", "This meal couldn’t be saved. Add it again."), "refused"],
   ] as const)("a change answered %s is %s", async (_name, answer, kind) => {
     const { session, asked } = sessionAnswering(answer);
     const result = await mealSender(session).change(RENAME);
