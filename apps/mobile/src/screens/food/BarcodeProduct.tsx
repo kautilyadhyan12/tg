@@ -9,13 +9,13 @@ import { Sheet } from "../../look/Sheet";
 import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { newGoalId } from "../goals/words";
-import { AmountPicker, nothing, useDishes } from "./AmountPicker";
+import { AmountPicker, nothing, pickedDish, useDishes } from "./AmountPicker";
 import { codeFromTyped, type FoundProduct } from "./barcode";
 import { LabelCheck } from "./LabelCheck";
 import { typedFromProduct } from "./labelRead";
 import { MEAL_TYPES, kcalWords, mealTypeName, sectionOf } from "./day";
 import { useMealOutbox } from "./MealOutbox";
-import { amountRefusal, chosenItem, loggedAmount, startingAmount, underAGram, type Amount } from "./measures";
+import { OVER_THE_MOST_WORDS, amountRefusal, chosenItem, loggedAmount, overTheMost, startingAmount, underAGram, type Amount } from "./measures";
 import { OwnFood } from "./OwnFood";
 import { PackWords } from "./PackWords";
 import { Credits, SourceLine } from "./SourceLine";
@@ -53,7 +53,8 @@ export function BarcodeProduct({ product: first, onClose, onSaved }: { product: 
 
   const measure = food.measures.find((m) => m.id === amount.measure);
   const item = chosenItem(food.canonical, amount);
-  const tooSmall = underAGram(measure, amount);
+  const tooBig = overTheMost(food.measures, amount, pickedDish(dishes, amount.measure));
+  const tooSmall = underAGram(measure, amount) || tooBig;
   const key = item === null ? "" : JSON.stringify(item);
 
   useEffect(() => {
@@ -196,6 +197,11 @@ export function BarcodeProduct({ product: first, onClose, onSaved }: { product: 
               {refused}
             </Txt>
           )}
+          {tooBig ? (
+            <Txt kind="small" colour="badText">
+              {OVER_THE_MOST_WORDS}
+            </Txt>
+          ) : null}
           {lost ? (
             <>
               <Txt kind="small" colour="gold">

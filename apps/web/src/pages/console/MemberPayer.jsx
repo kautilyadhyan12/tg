@@ -9,7 +9,7 @@ import { viewerPrivileges } from './consoleView';
 import { placeFor } from './consolePlaces';
 import { consoleIsReadOnly } from './billingView';
 import { personOption } from './sellView';
-import { canRecordPayments, feePayBody, paymentBody, paymentDraft, paymentMethodsFor, paymentWords } from './memberBillsView';
+import { canRecordPayments, feePayBody, feePayDraft, paymentBody, paymentDraft, paymentMethodsFor, paymentWords } from './memberBillsView';
 import {
   PAYER_ASK_LINE,
   familyPaidWords,
@@ -125,11 +125,12 @@ function AskBox({ words, busy, refusal, onYes, onBack, danger = false }) {
 /** Record payment for one thing a person owes, from the payer's page. */
 function PayForm({ gymId, country, item, person, payerName, today, onDone, onBack }) {
   const m = item.membership;
-  const [draft, setDraft] = useState(() => (item.kind === 'bill' ? { ...paymentDraft(m, newKey), tried: false } : { billId: item.fee.id, requestKey: newKey(), method: '', tried: false }));
+  const [draft, setDraft] = useState(() => (item.kind === 'bill' ? { ...paymentDraft(m, newKey), tried: false } : { ...feePayDraft(item.fee, newKey), tried: false }));
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState(null);
   const { problem, body } = item.kind === 'bill' ? paymentBody(m, draft) : feePayBody(draft, item.fee);
-  const words = item.kind === 'bill' ? paymentWords(m, person.name, today) : null;
+  // The bill the form keeps (M2): what it says and what it sends are both that bill.
+  const words = item.kind === 'bill' && draft.target !== null ? paymentWords(m, person.name, today, draft.target) : null;
   const send = async () => {
     if (body === null) {
       setDraft((d) => ({ ...d, tried: true }));

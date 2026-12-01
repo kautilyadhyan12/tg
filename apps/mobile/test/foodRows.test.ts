@@ -16,6 +16,7 @@ import {
   withChanges,
   without,
 } from "../src/screens/food/rows";
+import { phoneRows } from "../src/screens/food/rows";
 
 // How a meal reads while a change to it waits to be sent (ROADMAP 32b-ii-a): every class of case.
 
@@ -139,5 +140,32 @@ describe("a meal's time", () => {
   it("reads as a twelve-hour clock", () => {
     const at = (h: number, m: number) => new Date(2026, 9, 28, h, m).toISOString();
     expect([clockWords(at(0, 5)), clockWords(at(8, 30)), clockWords(at(12, 0)), clockWords(at(23, 45))]).toEqual(["12:05 AM", "8:30 AM", "12:00 PM", "11:45 PM"]);
+  });
+});
+
+describe("with no read of the day, the meals of it this phone holds (food hunt B2)", () => {
+  const day = new Date(2026, 9, 28);
+  const noon = new Date(2026, 9, 28, 12, 30).toISOString();
+  const lateYesterday = new Date(2026, 9, 27, 23, 0).toISOString();
+  const W2 = "33333333-3333-4333-8333-333333333333";
+  const W3 = "44444444-4444-4444-8444-444444444444";
+  const waitingMeal = (id: string, takenAt: string, mealName: string) => ({ id, body: { id, mealName, takenAt, items: [{ canonical: "oats", grams: 81 }] }, items: null, totals: null, tried: false });
+  const empty = { landed: [], waiting: [], removing: new Set<string>(), changing: new Map<string, readonly WaitingChange[]>() };
+
+  it("a meal logged with no signal is drawn, as is one just sent; another day's and a removed one are not", () => {
+    const rows = phoneRows({
+      ...empty,
+      landed: [{ ...meal, takenAt: noon }],
+      waiting: [waitingMeal(W2, noon, "Oats"), waitingMeal(W3, lateYesterday, "Late snack"), waitingMeal(ID, noon, "Lunch plate")],
+    }, day);
+    // The meal just sent is drawn once, as the server answered it.
+    expect(rows.map((r) => [r.name, r.waiting])).toEqual([["Lunch plate", false], ["Oats", true]]);
+    expect(phoneRows({ ...empty, waiting: [waitingMeal(W2, noon, "Oats")], removing: new Set([W2]) }, day)).toEqual([]);
+    expect(phoneRows(empty, day)).toEqual([]);
+  });
+
+  it("a change still waiting is laid over the meal", () => {
+    const rows = phoneRows({ ...empty, landed: [{ ...meal, takenAt: noon }], changing: new Map([[ID, [change({ mealName: "Renamed" })]]]) }, day);
+    expect(rows.map((r) => r.name)).toEqual(["Renamed"]);
   });
 });

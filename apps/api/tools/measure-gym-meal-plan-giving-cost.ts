@@ -8,7 +8,9 @@
 //   $env:DATABASE_URL='postgres://aihg:aihg@localhost:5433/aihg'
 //   corepack pnpm --filter api exec tsx tools/measure-gym-meal-plan-giving-cost.ts
 //
-// With KIND=run, the same for a gym's run plans (24c), which ask the same rule of their own tables.
+// With KIND=run, the same for a gym's run plans (24c), which ask the same rule of their own tables, each plan
+// the most weeks a coach can write; and the member's whole run plan read on the phone (37w), which reads every
+// gym they are in and the plan each gives them.
 //
 // LOCAL DATABASES ONLY: it writes gyms, their lists and plans, and removes them.
 import { createHash, randomUUID } from "node:crypto";
@@ -16,6 +18,8 @@ import { cpus } from "node:os";
 import { performance } from "node:perf_hooks";
 import postgres from "postgres";
 import * as giving from "../src/modules/nutrition/gymMealPlanGivingService.js";
+import { GYM_RUN_PLAN_WEEKS_MOST, gymRunTemplate } from "@app/shared";
+import { runPlan } from "../src/modules/geo/service.js";
 import { listGymRunPlans } from "../src/modules/nutrition/gymRunPlanService.js";
 
 const url = process.env["DATABASE_URL"] ?? "";
@@ -84,8 +88,11 @@ async function seedGym(people: number): Promise<Gym> {
   await sql`INSERT INTO gym_member_entry_tags (gym_id, entry_id, tag_id) SELECT ${id}, e, ${tag} FROM unnest(${ids.filter((_, i) => i % 3 === 0)}::uuid[]) AS e`;
   await sql`INSERT INTO gym_members (gym_id, user_id, joined_at, entry_id) VALUES (${id}, ${member}, now() - interval '30 days', ${ids[0] ?? null})`;
   const plans = Array.from({ length: 5 }, () => randomUUID());
+  // The biggest plan a coach can write: 24 weeks, the half marathon builder's weeks over again.
+  const halfPlan = gymRunTemplate("half");
+  const most = [...halfPlan, ...halfPlan].slice(0, GYM_RUN_PLAN_WEEKS_MOST);
   for (const [at, p] of plans.entries()) {
-    if (KIND === "run") await sql`INSERT INTO gym_run_plans (id, gym_id, name, units, weeks, written_by_user_id) VALUES (${p}, ${id}, ${`Plan ${String(at)}`}, 'metric', '[[null,null,null,null,null,null,null]]'::jsonb, ${owner})`;
+    if (KIND === "run") await sql`INSERT INTO gym_run_plans (id, gym_id, name, units, weeks, written_by_user_id) VALUES (${p}, ${id}, ${`Plan ${String(at)}`}, 'metric', ${sql.json(most)}, ${owner})`;
     else await sql`INSERT INTO gym_meal_plans (id, gym_id, name, days, written_by_user_id) VALUES (${p}, ${id}, ${`Plan ${String(at)}`}, '[[],[],[],[],[],[],[]]'::jsonb, ${owner})`;
   }
   const deps = { sql };
@@ -127,7 +134,9 @@ try {
       ["the box before Give to 500 ticked", () => giving.previewGiveToRecords(deps, KIND, gym.id, gym.plans[4] ?? "", ticked)],
       ["Give to 500 ticked", () => giving.giveToRecords(deps, KIND, gym.owner, gym.id, gym.plans[4] ?? "", ticked)],
       ["a person's page", () => giving.planForRecord(deps, KIND, gym.owner, gym.id, gym.entryIds[7] ?? "", yes)],
-      ...(KIND === "run" ? [] : [["a member's own read (the phone)", () => giving.myGymMealPlan(deps, gym.member, gym.id, yes)] as [string, () => Promise<unknown>]]),
+      KIND === "run"
+        ? (["a member's own run plan read (the phone)", () => runPlan({ sql, now: () => new Date() }, gym.member)] as [string, () => Promise<unknown>])
+        : (["a member's own read (the phone)", () => giving.myGymMealPlan(deps, gym.member, gym.id, yes)] as [string, () => Promise<unknown>]),
     ];
     console.log(`\na gym of ${size.toLocaleString("en")}`);
     for (const [name, fn] of steps) {

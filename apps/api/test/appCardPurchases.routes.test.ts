@@ -25,6 +25,7 @@ import { loadConfig } from "../src/config.js";
 import { squareSettings } from "../src/modules/orgs/payments/settings.js";
 import { processSquareWork } from "../src/modules/orgs/payments/work.js";
 import { openDueBills } from "../src/modules/orgs/memberships/billsRepo.js";
+import { purchasable, writeOpenCharge } from "../src/modules/orgs/payments/appPurchasesRepo.js";
 import { account, fakeSquare, type Account, type CardBehaviour } from "./fakeSquareTerminal.js";
 import { recordingHub } from "./liveNewsRecorder.js";
 import { proveAddress } from "./proveAddress.js";
@@ -757,6 +758,49 @@ d("Buy a repeating membership in the app: on their own card, once, given only fo
     }
     expect(square.charged.filter((p) => p.accountId === gym.acct.merchantId)).toHaveLength(0);
   });
+  it("M1: Square disconnected between Buy's read and its write: the card is not charged and nothing is kept", async () => {
+    clock = new Date();
+    const gym = await makeGym("Card Buy Disconnect");
+    const gold = await addType(gym, { name: "Gold Monthly" });
+    const tara = await member(gym, "Tara Singh");
+    const { cardId } = await cardFor(gym, tara.entryId);
+    const shown = await lineOf(gym, tara.app, gold);
+    // What Buy read before the owner pressed Disconnect, as the route builds it: the account the gym was connected to then.
+    const buying = {
+      gymId: gym.id,
+      userId: tara.app.userId,
+      entryId: tara.entryId,
+      buyer: null,
+      typeId: gold,
+      amountMinor: shown.firstPayment.amountMinor,
+      factsKey: shown.factsKey,
+      agreement: null,
+      charge: { words: shown.charge ?? "", verificationToken: passFor(cardId) },
+      code: null,
+      square: { environment: "production" as const, accountId: gym.acct.merchantId },
+      accountCurrency: "USD",
+      gymName: gym.name,
+      today: (await held(gym, tara.entryId)).today,
+      now: clock,
+    };
+    // Connected, the same purchase passes every check: what refuses it below is the disconnect alone.
+    expect((await purchasable(sql, buying)).kind).toBe("ok");
+    const off = await send("DELETE", `/v1/orgs/${gym.id}/payments/square`, gym.owner.cookies);
+    expect(off.statusCode, off.body).toBe(200);
+    const written = await writeOpenCharge(sql, {
+      ...buying,
+      id: randomUUID(),
+      requestKey: randomUUID(),
+      locationId: `L${gym.acct.merchantId}`,
+      openedBy: tara.app.userId,
+      leaseUntil: new Date(clock.getTime() + 60_000),
+      closesAt: new Date(clock.getTime() + 600_000),
+    });
+    expect(written.kind).toBe("disconnected");
+    expect(await sql`SELECT id FROM gym_app_payments WHERE gym_id = ${gym.id}`).toHaveLength(0);
+    expect(takenAt(gym)).toHaveLength(0);
+  });
+
   it("re-check N1: a card the desk is removing is not charged by a Buy pressed meanwhile; Square not stopping it leaves it usable", async () => {
     clock = new Date();
     const gym = await makeGym("Card Buy Removing");

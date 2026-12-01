@@ -1102,3 +1102,25 @@ describe("the camera and the reading as drawn (32c-iii)", () => {
     }
   });
 });
+
+describe("33g round one, H1: a photo meal's food over what the server takes, with no signal", () => {
+  it("is said in its box and under the meal, and Save waits: the meal and its scan are never lost once sent", async () => {
+    const phone: Phone = { meals: [], scans: [] };
+    const server = await openFood(phone);
+    await takePhoto();
+    await screen.findByText("Toast and eggs");
+    phone.previewsLost = true;
+    await fireEvent.press(await screen.findByRole("button", { name: /^Change Toast, / }));
+    // Toast starts at its slice of 30 g.
+    expect(await screen.findByRole("radio", { name: "slice · 30 g", selected: true })).toBeTruthy();
+    // 400 slices at 30 g each is 12 kg.
+    await fireEvent.changeText(await screen.findByLabelText("Amount"), "400");
+    expect(await screen.findByText("That comes to more than 10 kg. Pick a smaller amount.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    expect(await screen.findByText("Toast: That comes to more than 10 kg. Pick a smaller amount. Tap it to change it, then save.")).toBeTruthy();
+    const save = screen.getByRole("button", { name: /^Save to / });
+    expect(save).toBeDisabled();
+    await fireEvent.press(save);
+    expect(saves(server)).toHaveLength(0);
+  });
+});

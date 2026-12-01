@@ -12,7 +12,13 @@ const PaymentsDownloadAll = (await import('../../components/console/PaymentsDown
 
 const PERIOD = { key: '4w', from: '2026-09-23', to: '2026-10-20' };
 const TODAY = '2026-10-20';
-const summaryOf = (lines, totals = [{ currency: 'GBP', paidMinor: 6000, soldMinor: 500, refundedMinor: 0, netMinor: 6500 }]) => ({ from: PERIOD.from, to: PERIOD.to, lines, totals });
+const summaryOf = (lines, totals = [{ currency: 'GBP', paidMinor: 6000, soldMinor: 500, refundedMinor: 0, netMinor: 6500 }], transactions = lines) => ({
+  from: PERIOD.from,
+  to: PERIOD.to,
+  lines,
+  transactions,
+  totals,
+});
 
 beforeEach(() => {
   globalThis.URL.createObjectURL = vi.fn(() => 'blob:x');
@@ -99,6 +105,11 @@ describe("the box's line", () => {
       'more given back than taken',
       summaryOf(2, [{ currency: 'GBP', paidMinor: 0, soldMinor: 0, refundedMinor: 1000, netMinor: -1000 }]),
       '2 transactions · Refunded -£10.00 · Collected -£10.00',
+    ],
+    [
+      'a sale of three products is one transaction',
+      summaryOf(4, [{ currency: 'GBP', paidMinor: 0, soldMinor: 2850, refundedMinor: 0, netMinor: 2850 }], 2),
+      '2 transactions · Product sales £28.50 · Collected £28.50',
     ],
     [
       'two currencies, each its own',

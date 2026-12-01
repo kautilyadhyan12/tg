@@ -6,6 +6,10 @@ import { CARD_CHARGE_WORDS, CARD_DECLINE_WORDS, cardName, formatMinor } from '@a
 /** Record payment's Payment method for the card on file. */
 export const CARD_ON_FILE_METHOD = 'card_on_file';
 
+/** Said under the button when a press got no answer at all (M2): the same press sent again, with
+ *  its same request key, never charges the card twice. */
+export const CARD_CHARGE_LOST_ANSWER = "We couldn't get an answer. Press Charge again to see whether the card was charged: it is never charged twice.";
+
 /** "Card on file · Visa ending 1111", and whose it is where somebody else pays; a card its bank
  *  declined for good says so, and is not offered (18d-iii-ii-a). */
 export function cardOnFileLabel(card) {

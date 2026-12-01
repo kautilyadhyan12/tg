@@ -17,7 +17,7 @@ export function useRead<T>(
   path: string,
   shape: Shape<T>,
   fresh = 0,
-): { read: Read<T>; again: () => void; begun: () => number; shownFrom: number } {
+): { read: Read<T>; again: () => void; begun: () => number; shownFrom: number; failedFrom: number } {
   const { session, state } = useSession();
   const navigation = useNavigation();
   const me = state.kind === "in" ? state.user.id : null;
@@ -29,6 +29,9 @@ export function useRead<T>(
   // tell a read begun after something it did from one already on its way.
   const sent = useRef(0);
   const [shownFrom, setShownFrom] = useState(0);
+  // The number of the newest read that failed: a page waiting on a read begun after something it did
+  // can tell that read came back with nothing, and say so, rather than wait for good.
+  const [failedFrom, setFailedFrom] = useState(0);
 
   const again = useCallback(() => {
     if (me === null) return;
@@ -48,7 +51,10 @@ export function useRead<T>(
         setRead({ kind: "ok", data: answer.data });
         setShownFrom(mine);
       }
-      else setRead((before) => (before.kind === "ok" ? before : { kind: "failed" }));
+      else {
+        setRead((before) => (before.kind === "ok" ? before : { kind: "failed" }));
+        setFailedFrom(mine);
+      }
       if (wanted.current) {
         wanted.current = false;
         again();
@@ -74,5 +80,5 @@ export function useRead<T>(
   useFocusEffect(again);
 
   const begun = useCallback(() => sent.current, []);
-  return { read, again, begun, shownFrom };
+  return { read, again, begun, shownFrom, failedFrom };
 }

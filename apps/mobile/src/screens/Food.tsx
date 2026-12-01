@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Image, Keyboard, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { AppState, Image, Keyboard, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRoute } from "@react-navigation/native";
+import { useFocusEffect, useRoute } from "@react-navigation/native";
 import {
   MEAL_MOST_FOODS,
   MORE_NUTRIENTS,
@@ -11,6 +11,7 @@ import {
   nutritionTargetsResponseSchema,
   recentFoodsEachSchema,
   type ChosenItem,
+  type FoodDayTargets,
   type FoodMeasure,
   type FoodSearchItem,
   type MealEditItem,
@@ -66,7 +67,7 @@ import {
   startOfDay,
   type Sums,
 } from "./food/day";
-import { AmountPicker, dishByName, pickedDish, useDishes } from "./food/AmountPicker";
+import { AmountPicker, DishesOnMeal, dishByName, pickedDish, useDishes } from "./food/AmountPicker";
 import { useMealOutbox } from "./food/MealOutbox";
 import { MealPhoto } from "./food/MealPhoto";
 import { useKeptSheet } from "./food/PhotoSheetStore";
@@ -82,7 +83,10 @@ import {
   chosenItem,
   dishMeasure,
   formatAmount,
+  OVER_THE_MOST_WORDS,
   loggedAmount,
+  overTheMost,
+  parseAmount,
   startWords,
   startingAmount,
   underAGram,
@@ -96,6 +100,7 @@ import {
   foodTitle,
   foodsHeld,
   measuresWithoutServer,
+  phoneRows,
   steppedTime,
   totalsWithout,
   typedAmount,
@@ -171,6 +176,25 @@ export function FoodScreen() {
   const [discarding, setDiscarding] = useState(false);
   const photoKept = kept.sheet !== null && kept.sheet !== undefined;
   const today = sameDay(day, new Date());
+  // The day the page last knew as today. Left open past midnight, a page still on that day moves to the
+  // new today when the app comes back or the tab is opened again (food hunt B3); another day stays.
+  const knownToday = useRef(startOfDay(new Date()).getTime());
+  const catchUpToday = useCallback(() => {
+    const now = startOfDay(new Date()).getTime();
+    const was = knownToday.current;
+    if (now === was) return;
+    knownToday.current = now;
+    setDay((shown) => (shown.getTime() === was ? new Date(now) : shown));
+  }, []);
+  useFocusEffect(catchUpToday);
+  useEffect(() => {
+    const heard = AppState.addEventListener("change", (next) => {
+      if (next === "active") catchUpToday();
+    });
+    return () => {
+      heard.remove();
+    };
+  }, [catchUpToday]);
   // Meals, What to eat or Week (32c-i): one at a time under the day's plate, so the page is short.
   const [tab, setTab] = useState<FoodTab>("meals");
   // A meal shows two of its foods, and See all opens the rest; opening another closes it (Kd, 2026-11-14).
@@ -230,8 +254,32 @@ export function FoodScreen() {
       : null;
   const week = useFoodWeek({ fresh: weekFresh, sent: view.sent, today: localDayKey(new Date()) });
   const dayBars = new Map(week.read.kind === "ok" ? weekBars(week.read.data, "kcal", here).map((b) => [b.day, b] as const) : []);
+  // A past day's plate is measured by the target kept that day, where the week's read holds it (B8).
+  const pastGoal = today || week.read.kind !== "ok" ? null : (week.read.data.days.find((d) => d.day === localDayKey(day) && d.targetsOfTheDay)?.targets ?? null);
   // The meal open in its box, as the day now reads it: a change saved there shows at once.
   const openRow = open === null ? null : (rows?.find((r) => r.id === open.id) ?? open);
+
+  // With no read of the day, the meals of it this phone holds (B2).
+  const onPhone = rows === null ? phoneRows(view, day) : [];
+  const section = (type: MealType, list: Row[]) => (
+    <Section
+      key={type}
+      type={type}
+      rows={list}
+      canAdd={today}
+      all={allOf === type}
+      onAll={(on) => { setAllOf(on ? type : null); }}
+      said={said?.section === type ? said.words : null}
+      onAdd={first(() => {
+        setSaid(null);
+        setAdding(type);
+      })}
+      onOpen={(row) => {
+        setSaid(null);
+        setOpen(row);
+      }}
+    />
+  );
 
   const goTo = (next: Date) => {
     setSaid(null);
@@ -312,6 +360,7 @@ export function FoodScreen() {
       <Macros
         title={today ? "Today’s Macros" : `Macros · ${dayWords(day, new Date())}`}
         today={today}
+        dayGoal={pastGoal}
         targets={shownTargets}
         retry={targets.again}
         said={numbersSaid !== null && shownTargets.kind === "ok" && shownTargets.data.source === numbersSaid.source ? numbersSaid.words : null}
@@ -353,37 +402,25 @@ export function FoodScreen() {
         {tab === "meals" ? (
           rows === null ? (
             read.kind === "failed" ? (
-              <Card style={styles.row}>
-                <Icon name="wifioff" size={18} colour="textSoft" />
-                <Txt kind="small" style={styles.grow}>
-                  Your meals couldn’t load.
-                </Txt>
-                <Button label="Try again" kind="link" onPress={again} />
-              </Card>
+              <>
+                {/* What this phone holds of the day, above the line: a meal just logged is never unseen. */}
+                {MEAL_TYPES.filter(({ type }) => onPhone.some((r) => r.section === type) || said?.section === type).map(({ type }) =>
+                  section(type, onPhone.filter((r) => r.section === type)),
+                )}
+                <Card style={styles.row}>
+                  <Icon name="wifioff" size={18} colour="textSoft" />
+                  <Txt kind="small" style={styles.grow}>
+                    {onPhone.length === 0 ? "Your meals couldn’t load." : "Your other meals couldn’t load."}
+                  </Txt>
+                  <Button label="Try again" kind="link" onPress={again} />
+                </Card>
+              </>
             ) : (
               <SoftBar width="70%" />
             )
           ) : (
             <>
-              {MEAL_TYPES.map(({ type }) => (
-                <Section
-                  key={type}
-                  type={type}
-                  rows={rows.filter((r) => r.section === type)}
-                  canAdd={today}
-                  all={allOf === type}
-                  onAll={(on) => { setAllOf(on ? type : null); }}
-                  said={said?.section === type ? said.words : null}
-                  onAdd={first(() => {
-                    setSaid(null);
-                    setAdding(type);
-                  })}
-                  onOpen={(row) => {
-                    setSaid(null);
-                    setOpen(row);
-                  }}
-                />
-              ))}
+              {MEAL_TYPES.map(({ type }) => section(type, rows.filter((r) => r.section === type)))}
               {read.kind === "ok" && read.cut ? <Txt kind="small">Meals this far back couldn’t all be read.</Txt> : null}
               {read.kind === "ok" && read.unreadable > 0 ? <Txt kind="small">{unshownWords(read.unreadable)}</Txt> : null}
             </>
@@ -418,6 +455,7 @@ export function FoodScreen() {
             week={week}
             here={here}
             sent={view.sent}
+            fresh={weekFresh}
             today={localDayKey(new Date())}
             // Where the chart sends somebody with no daily numbers: the target weight when it is on the wrong side.
             onSetup={() => { setSetupAt(shownTargets.kind === "ok" && shownTargets.data.targetWrongSide ? "target" : "where"); }}
@@ -521,6 +559,9 @@ export function FoodScreen() {
 interface MacrosProps {
   title: string;
   today: boolean;
+  /** A past day's own target, kept that day, where the week's read holds it: its plate is measured by
+   *  it, as its small plate above is (food hunt B8). Null for today's. */
+  dayGoal: FoodDayTargets | null;
   targets: ReturnType<typeof useRead<NutritionTargetsResponse>>["read"];
   retry: () => void;
   /** Null when a meal on the day has no numbers yet (`uncounted`). */
@@ -543,7 +584,7 @@ interface MacrosProps {
 /** The day's plate against the person's daily numbers (32c-i: a plate, not four rings), what is left of
  *  them today, and why the calories hold no cut where the plan holds none. With no daily numbers it says
  *  which answer is missing and opens setup on it. */
-function Macros({ title, today, targets, retry, eaten, uncounted, unshown, about, onSetup, said, onChange, foot }: MacrosProps) {
+function Macros({ title, today, dayGoal, targets, retry, eaten, uncounted, unshown, about, onSetup, said, onChange, foot }: MacrosProps) {
   const left = (target: number, had: number, unit: "kcal" | "g") => `${about ? "about " : ""}${leftWords(target, had, unit)}`;
   const heading = (
     <View style={styles.titleRow}>
@@ -598,7 +639,7 @@ function Macros({ title, today, targets, retry, eaten, uncounted, unshown, about
       </Card>
     );
   }
-  const goal = t.targets;
+  const goal = dayGoal ?? t.targets;
   const noCut = noCutWords(t);
   const hold = holdWords(t.ownHeld);
   return (
@@ -830,13 +871,21 @@ function MealSheet({
   onChanged: (section: MealType, words: string) => void;
 }) {
   const { session } = useSession();
-  const { outbox } = useMealOutbox();
+  const { outbox, view } = useMealOutbox();
   const [mode, setMode] = useState<Mode>({ kind: "foods" });
   const [measures, setMeasures] = useState<FoodMeasure[][] | null>(null);
   const [full, setFull] = useState(false);
+  // One change at a time: a second tap while the first is being kept would send a change read from the
+  // same meal, which the server refuses as made on another device (food hunt B4).
+  const keeping = useRef(false);
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const rowId = row?.id ?? null;
+  // The server took something: the list of what waits is shorter, so a change can be kept again (B6).
+  const sentNow = view.sent;
+  useEffect(() => {
+    setFull(false);
+  }, [sentNow]);
   const savedVersion = row?.saved?.itemsVersion ?? null;
   useEffect(() => {
     setMode({ kind: "foods" });
@@ -862,11 +911,16 @@ function MealSheet({
   }, [rowId, savedVersion, session]);
   if (row === null) return null;
 
-  const keep = async (change: Omit<WaitingChange, "id" | "name" | "tried">, section: MealType, words: string) => {
-    if (outbox === null) return;
-    const kept = await outbox.change({ id: row.id, name: row.name, tried: false, ...change });
+  /** Whether the change was kept on the phone, to go to the server. */
+  const keep = async (change: Omit<WaitingChange, "id" | "name" | "tried">, section: MealType, words: string): Promise<boolean> => {
+    if (outbox === null || keeping.current) return false;
+    keeping.current = true;
+    const kept = await outbox.change({ id: row.id, name: row.name, tried: false, ...change }).finally(() => {
+      keeping.current = false;
+    });
     if (kept) onChanged(section, words);
     else setFull(true);
+    return kept;
   };
   const fullWords = full ? (
     <Txt kind="small" colour="badText">
@@ -955,8 +1009,8 @@ function MealSheet({
           saved={saved}
           at={at}
           measures={measures?.[at] ?? measuresWithoutServer(item)}
-          onSave={(edit) => {
-            void keep(
+          onSave={(edit) =>
+            keep(
               {
                 body: { items: edit.items, itemsVersion: saved.itemsVersion, changeId: newGoalId() },
                 items: edit.preview?.items ?? null,
@@ -965,8 +1019,8 @@ function MealSheet({
               },
               row.section,
               `${foodTitle(item)} updated.`,
-            );
-          }}
+            )
+          }
           onRemove={saved.items.length > 1 ? () => { setMode({ kind: "removeFood", at }); } : null}
         />
         {fullWords}
@@ -1059,7 +1113,7 @@ function MealSheet({
         );
       })}
       {held === null ? null : <Txt kind="small">{HELD_WORDS[held]}</Txt>}
-      {shareable ? <WholeDish applied={sharedDishOfItems(saved.items)} held={null} onUse={useDish} onClear={clearDish} /> : null}
+      {shareable ? <WholeDish applied={sharedDishOfItems(saved.items)} held={null} onUse={useDish} onClear={clearDish} saved /> : null}
       </ScrollView>
       {fullWords}
       {row.totals === null ? null : (
@@ -1146,7 +1200,8 @@ function FoodAmount({
   saved: { items: MealItem[]; itemsVersion: string };
   at: number;
   measures: FoodMeasure[];
-  onSave: (edit: FoodEdit) => void;
+  /** Whether the change was kept: one that was not leaves Save to press again. */
+  onSave: (edit: FoodEdit) => Promise<boolean>;
   onRemove: (() => void) | null;
 }) {
   const { session } = useSession();
@@ -1186,8 +1241,9 @@ function FoodAmount({
     setAmount(opened);
   }, [dishes, item]);
   const measure = amount === null ? undefined : measures.find((m) => m.id === amount.measure);
+  const tooBig = amount !== null && overTheMost(measures, amount, pickedDish(dishes, amount.measure));
   const chosen = item === undefined || amount === null ? null : chosenItem(item.canonical, amount);
-  const tooSmall = amount !== null && underAGram(measure, amount);
+  const tooSmall = (amount !== null && underAGram(measure, amount)) || tooBig;
   const items =
     chosen === null || "grams" in chosen
       ? null
@@ -1242,14 +1298,16 @@ function FoodAmount({
   const save = () => {
     if (items === null || held) return;
     setSaving(true);
-    const typed = Number(amount.amount.trim().replace(",", "."));
-    onSave({
+    const typed = parseAmount(amount.amount);
+    void onSave({
       items,
       preview,
       foods: saved.items.map((it, i) => ({
         ...foodNames(it),
         amount: i !== at ? loggedAmount(it) + itemMark(it) : now === undefined ? typedAmount(measure, typed, pickedDish(dishes, amount.measure)) : loggedAmount(now) + itemMark(now),
       })),
+    }).then((kept) => {
+      if (!kept) setSaving(false);
     });
   };
 
@@ -1274,7 +1332,7 @@ function FoodAmount({
         <>
           {tooSmall ? (
             <Txt kind="small" colour="badText">
-              That comes to less than a gram. Pick a larger amount.
+              {tooBig ? OVER_THE_MOST_WORDS : "That comes to less than a gram. Pick a larger amount."}
             </Txt>
           ) : null}
           {refusedWords === null ? null : (
@@ -1446,7 +1504,8 @@ function AddFood({ type, plan, onClose, onAdded }: { type: MealType | null; plan
 
   const measure = food === null || amount === null ? undefined : food.measures.find((m) => m.id === amount.measure);
   const item: ChosenItem | null = food === null || amount === null ? null : chosenItem(food.canonical, amount);
-  const tooSmall = amount !== null && underAGram(measure, amount);
+  const tooBig = food !== null && amount !== null && overTheMost(food.measures, amount, pickedDish(dishes, amount.measure));
+  const tooSmall = (amount !== null && underAGram(measure, amount)) || tooBig;
   const key = item === null ? "" : JSON.stringify(item);
 
   // The server's numbers for the amount picked, a moment after it changes.
@@ -1504,6 +1563,8 @@ function AddFood({ type, plan, onClose, onAdded }: { type: MealType | null; plan
     if (kept) onAdded(chosen, named);
     else setFull(true);
   };
+  // The dishes the foods on the list are weighed with: none of them can be removed till the meal is logged (C1).
+  const basketDishes = basket.flatMap((f) => ("dishwareId" in f.chosen ? [f.chosen.dishwareId] : []));
   /** A food on the meal's list, and back to the search for the next. */
   const toList = (entry: Omit<BasketFood, "key">) => {
     setBasket((now) => withBasketFood(now, { ...entry, key: newGoalId() }, changing));
@@ -1523,7 +1584,7 @@ function AddFood({ type, plan, onClose, onAdded }: { type: MealType | null; plan
     const last = food.last;
     const same = last !== undefined && "measure" in item && item.measure === last.add.measure && item.amount === last.add.amount;
     const priced = preview?.items[0] ?? (same ? last.item : null);
-    const words = priced === null ? typedAmount(measure, Number(amount?.amount ?? 0), pickedDish(dishes, amount?.measure ?? "")) : loggedAmount(priced) + itemMark(priced);
+    const words = priced === null ? typedAmount(measure, parseAmount(amount?.amount ?? "0"), pickedDish(dishes, amount?.measure ?? "")) : loggedAmount(priced) + itemMark(priced);
     toList({ name: food.name, chosen: item, amount: words, item: priced, ...(amount === null ? {} : { again: { food, amount } }) });
   };
   const open = (f: RecentFood) => {
@@ -1769,6 +1830,7 @@ function AddFood({ type, plan, onClose, onAdded }: { type: MealType | null; plan
             </View>
             {food.packaged === undefined || food.kcal === undefined ? null : <PackWords kcal={food.kcal} {...food.packaged} />}
             {amount === null ? null : (
+              <DishesOnMeal.Provider value={basketDishes}>
               <AmountPicker
                 key={food.canonical}
                 measures={food.measures}
@@ -1780,10 +1842,11 @@ function AddFood({ type, plan, onClose, onAdded }: { type: MealType | null; plan
                 grams={preview?.items[0]?.gramsPoint ?? null}
                 usual={startingAmount(food)}
               />
+              </DishesOnMeal.Provider>
             )}
             {panel ? null : (
               <>
-                {tooSmall ? <Txt kind="small" colour="badText">That comes to less than a gram. Pick a larger amount.</Txt> : null}
+                {tooSmall ? <Txt kind="small" colour="badText">{tooBig ? OVER_THE_MOST_WORDS : "That comes to less than a gram. Pick a larger amount."}</Txt> : null}
                 {refusedWords === null ? null : (
                   <Txt kind="small" colour="badText">
                     {refusedWords}

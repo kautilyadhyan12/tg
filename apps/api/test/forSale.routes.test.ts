@@ -22,6 +22,7 @@ import {
 } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
+import { SQUARE_SCOPES } from "../src/modules/orgs/payments/square.js";
 import { createMemoryRedis } from "../src/redis.js";
 
 const url = process.env["DATABASE_URL"];
@@ -133,13 +134,14 @@ d("what a gym sells in the app (real Postgres)", () => {
     return id;
   };
   /** Square connected in this server's environment, its location chosen: ready to take a payment. */
-  const connectSquare = async (gymId: string, ownerId: string, over: { state?: string; locationId?: string | null; country?: string; currency?: string } = {}) => {
+  /** As Connect leaves it today, with every permission Square's page asks for, unless `scopes` says otherwise. */
+  const connectSquare = async (gymId: string, ownerId: string, over: { state?: string; locationId?: string | null; country?: string; currency?: string; scopes?: readonly string[] } = {}) => {
     await sql`
       INSERT INTO gym_payment_connections (gym_id, provider, environment, state, account_id, business_name, country, currency,
-        location_id, location_name, access_token, refresh_token, access_expires_at, refresh_due_at, connected_at, connected_by)
+        location_id, location_name, access_token, refresh_token, access_expires_at, refresh_due_at, connected_at, connected_by, scopes)
       VALUES (${gymId}, 'square', 'production', ${over.state ?? "connected"}, ${`MLSALE${String(++formCounter)}`}, 'Iron House LLC', ${over.country ?? "US"}, ${over.currency ?? "USD"},
         ${over.locationId === undefined ? "LSALE" : over.locationId}, ${over.locationId === null ? null : "Main"}, 'v1.sealed-access', 'v1.sealed-refresh',
-        now() + interval '30 days', now() + interval '6 days', now(), ${ownerId})`;
+        now() + interval '30 days', now() + interval '6 days', now(), ${ownerId}, ${sql.array([...(over.scopes ?? SQUARE_SCOPES)])})`;
   };
   const addPerson = async (gymId: string, cookies: Cookies, name: string): Promise<string> => {
     const res = await send("POST", `/v1/orgs/${gymId}/member-list/entries`, cookies, { fullName: name, email: `forsale-p-${String(++formCounter)}@example.com` });
@@ -190,6 +192,24 @@ d("what a gym sells in the app (real Postgres)", () => {
     await cleanup();
     await sql.end();
   }, T);
+
+  it(
+    "M1: nothing is listed while Buy could not take the payment: Square connected before the owner allowed payments in the app",
+    async () => {
+      const owner = await makeUser("m1-owner");
+      const gymId = await makeGym(owner.cookies, "Old Permissions Gym");
+      // A gym connected before 18k-ii-a asked Square for the orders: the Terminal and the card on file work, Buy does not.
+      await connectSquare(gymId, owner.id, { scopes: SQUARE_SCOPES.filter((s) => s !== "ORDERS_READ" && s !== "ORDERS_WRITE") });
+      await addType(gymId, owner.cookies, pack({ name: "10 classes" }));
+      const ana = await makeUser("m1-ana");
+      await inApp(gymId, ana.id, await addPerson(gymId, owner.cookies, "Ana Ruiz"));
+      expect((await forSale(gymId, ana.cookies)).items).toEqual([]);
+      // Once the owner connects again and allows it, the line is listed.
+      await sql`UPDATE gym_payment_connections SET scopes = ${sql.array([...SQUARE_SCOPES])} WHERE gym_id = ${gymId}`;
+      expect((await forSale(gymId, ana.cookies)).items.map((i) => i.name)).toEqual(["10 classes"]);
+    },
+    T,
+  );
 
   it(
     "THE WORST THING: for every kind of line, in a gym that adds tax and one whose prices hold it, the price, first payment and terms a member reads are what Add membership charges and the agreement says",

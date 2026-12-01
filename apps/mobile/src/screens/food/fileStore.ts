@@ -31,11 +31,18 @@ export function minutesFile(userId: string): TextStore {
  *  integrity H1). So the writes of one file take turns, each in the order it was asked, whoever asks. */
 const writing = new Map<string, Promise<void>>();
 
-function keptFile(userId: string, name: string, unread: string): TextStore {
+/** `emptyRemoves`: an empty write removes the file, in its turn (the photo meal, saved or thrown away). */
+function keptFile(userId: string, name: string, unread: string, emptyRemoves = false): TextStore {
   const writeNow = async (text: string): Promise<void> => {
     // Their account was deleted: nothing of theirs is written back.
     if (isForgotten(userId)) return;
     const next = new File(Paths.document, `${name}.next`);
+    if (emptyRemoves && text === "") {
+      if (next.exists) next.delete();
+      const file = new File(Paths.document, name);
+      if (file.exists) file.delete();
+      return;
+    }
     if (next.exists) next.delete();
     next.create();
     next.write(text);
@@ -85,22 +92,10 @@ export function removeCachedPhoto(uri: string): void {
 }
 
 /** A person's photo meal not yet saved (ROADMAP Stage 5 33b-i): one file a person, written whole,
- *  and removed once the meal is saved or thrown away (an empty write). */
+ *  and removed once the meal is saved or thrown away (an empty write). Written as the waiting meals
+ *  are, to a second file moved over the first, so an app closed mid-write still holds the meal (food
+ *  hunt C5): it was deleted first and written after. */
 export function photoSheetFile(userId: string): TextStore {
-  const name = `photo-meal-${userId}.json`;
-  return {
-    read: async () => {
-      const file = new File(Paths.document, name);
-      return file.exists ? await file.text() : null;
-    },
-    write: (text) => {
-      const file = new File(Paths.document, name);
-      if (file.exists) file.delete();
-      if (text !== "") {
-        file.create();
-        file.write(text);
-      }
-      return Promise.resolve();
-    },
-  };
+  const { read, write } = keptFile(userId, `photo-meal-${userId}.json`, `photo-meal-${userId}.unread.json`, true);
+  return { read, write };
 }

@@ -39,10 +39,10 @@ import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { NOT_KNOWN } from "../dashboard/words";
 import { newGoalId } from "../goals/words";
-import { AmountPicker, useDishes } from "./AmountPicker";
+import { AmountPicker, pickedDish, useDishes } from "./AmountPicker";
 import { MEAL_TYPES, kcalWords } from "./day";
 import { useMealOutbox } from "./MealOutbox";
-import { amountRefusal, loggedAmount, startWords, startingAmount } from "./measures";
+import { OVER_THE_MOST_WORDS, amountRefusal, loggedAmount, overTheMost, parseAmount, startWords, startingAmount } from "./measures";
 import { typedAmount } from "./rows";
 import {
   JPEG_QUALITY,
@@ -761,6 +761,10 @@ function Review({
   const savingNow = useRef(false);
 
   const rows = sheetRows(sheet);
+  const { dishes } = useDishes();
+  // A food over what the server takes for one: with no signal the price can't refuse it, so the phone does,
+  // or the whole meal and its scan would be lost once sent (round one, H1; the food hunt's C3).
+  const tooBig = rows.find((r) => r.own === null && overTheMost(r.measures, r.amount, pickedDish(dishes, r.amount.measure)));
   const items = sheetItems(sheet);
   const key = items === null ? "" : JSON.stringify(items);
   const scanToken = sheet.analysis.scanToken;
@@ -805,11 +809,11 @@ function Review({
   const preview = priced.kind === "ok" && priced.for === key ? priced.preview : null;
   const refusedWords = priced.kind === "refused" && priced.for === key ? priced.words : null;
   const numbers = sheetNumbers(sheet, preview);
-  const held = items === null || refusedWords !== null || outbox === null || saving;
+  const held = items === null || refusedWords !== null || tooBig !== undefined || outbox === null || saving;
   const name = sheet.analysis.mealName.trim() === "" ? "Meal" : sheet.analysis.mealName.trim().slice(0, 200);
 
   const save = async () => {
-    if (items === null || refusedWords !== null || savingNow.current || outbox === null) return;
+    if (items === null || refusedWords !== null || tooBig !== undefined || savingNow.current || outbox === null) return;
     savingNow.current = true;
     setSaving(true);
     const id = newGoalId();
@@ -974,6 +978,11 @@ function Review({
             {refusedWords}
           </Txt>
         )}
+        {tooBig === undefined ? null : (
+          <Txt kind="small" colour="badText">
+            {tooBig.title}: {OVER_THE_MOST_WORDS} Tap it to change it, then save.
+          </Txt>
+        )}
         {priceLost && rowGrams.some((g, i) => g === null && rows[i]?.own === null) ? (
           <>
             <Txt kind="small" colour="gold">
@@ -1097,7 +1106,7 @@ function FoodRow({ row, item, onPress }: { row: SheetRow; item: MealItem | null;
           ? loggedAmount(item)
           : measure === undefined
             ? NOT_KNOWN
-            : typedAmount(measure, Number(row.amount.amount));
+            : typedAmount(measure, parseAmount(row.amount.amount));
   // The scan's guess of how much, still untouched, a food whose numbers are the scan's own, and the
   // person's own food. On screen the line above says where the numbers come from, so the amount
   // marks only the guess of how much.
@@ -1190,6 +1199,11 @@ function RowAmount({
       <ScrollView style={styles.rowList} contentContainerStyle={styles.rowListInner} keyboardShouldPersistTaps="handled">
       {notThis}
       <AmountPicker measures={row.measures} amount={row.amount} onAmount={onAmount} dishes={dishes} onDishes={() => { again(); onDishChanged(); }} onPanel={setPanel} grams={grams} usual={row.usual} />
+      {!panel && overTheMost(row.measures, row.amount, pickedDish(dishes, row.amount.measure)) ? (
+        <Txt kind="small" colour="badText">
+          {OVER_THE_MOST_WORDS}
+        </Txt>
+      ) : null}
       </ScrollView>
       {panel ? null : (
         <View style={styles.sheetFoot}>

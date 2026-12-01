@@ -91,6 +91,11 @@ const WEEKDAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const
 export const weekdayShort = (weekday: number): string => WEEKDAY_SHORT[weekday - 1] ?? "";
 export const weekdayLetter = (weekday: number): string => (WEEKDAY_SHORT[weekday - 1] ?? "").slice(0, 1);
 
+/** The line when no run is left this week: all done only when every run of the week is done, never when one was
+ *  missed (37w round one, H2). `runsDone`: each run of the week, done or not. */
+export const weekLeftLine = (runsDone: readonly boolean[]): string =>
+  runsDone.length > 0 && runsDone.every(Boolean) ? "All runs done this week." : "No more runs this week.";
+
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
 export const dayName = (weekday: number): string => DAY_NAMES[weekday - 1] ?? "";
 

@@ -44,6 +44,8 @@ interface Ctx {
   here: TodayHere | null;
   /** Moves each time the server takes a meal or a change: the week is read again. */
   sent: number;
+  /** Moves when the daily numbers or the answers change: the 30 days are read again too (food hunt B5). */
+  fresh: number;
   /** The phone's own today: the week is read again when it moves on (midnight with the page open). */
   today: string;
   /** Opens setup where the daily numbers are missing. */
@@ -113,6 +115,7 @@ function MonthRead({ figure, ctx }: { figure: FoodWeekFigure; ctx: Ctx }) {
   const { read, again } = useRead(MONTH_READ, foodWeekResponseSchema, useZoneSaved());
   useAgainOn(ctx.sent, again);
   useAgainOn(ctx.today, again);
+  useAgainOn(ctx.fresh, again);
   return <ReadOr read={read} again={again}>{(month) => <Detail week={month} figure={figure} ctx={ctx} month />}</ReadOr>;
 }
 

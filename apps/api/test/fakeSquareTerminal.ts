@@ -367,14 +367,26 @@ export function fakeSquare() {
   const linkKeys = new Map<string, string>();
   /** How the payment pages answer: `linkDown` gives no answer to CreatePaymentLink, `linkTotal` makes the order for another
    *  amount, `deleteLinkDown` gives no answer to DeletePaymentLink, `orderDown` none to RetrieveOrder. `beforeDelete`: runs
-   *  once as a delete arrives, before Square answers (the member pays at that very moment). */
-  const linkState: { linkDown: boolean; linkLost: boolean; linkTotal: number | null; deleteLinkDown: boolean; orderDown: boolean; beforeLinkDelete: (() => void) | null } = {
+   *  once as a delete arrives, before Square answers (the member pays at that very moment). `afterLinkMade`: runs once
+   *  when a page is made, before Square answers (staff disconnect in those seconds). `deleteAsks`: each page a delete named. */
+  const linkState: {
+    linkDown: boolean;
+    linkLost: boolean;
+    linkTotal: number | null;
+    deleteLinkDown: boolean;
+    orderDown: boolean;
+    beforeLinkDelete: (() => void) | null;
+    afterLinkMade: (() => Promise<void>) | null;
+    deleteAsks: string[];
+  } = {
     linkDown: false,
     linkLost: false,
     linkTotal: null,
     deleteLinkDown: false,
     orderDown: false,
     beforeLinkDelete: null,
+    afterLinkMade: null,
+    deleteAsks: [],
   };
   const orderOf = (l: FakeLink): SquareOrder => ({
     id: l.orderId,
@@ -412,18 +424,18 @@ export function fakeSquare() {
     l.paymentIds.push(id);
   };
   const linkApi: Pick<SquareApi, "createPaymentLink" | "deletePaymentLink" | "getOrder"> = {
-    createPaymentLink(token, l) {
-      if (state.down || linkState.linkDown) return Promise.resolve(unavailable);
+    async createPaymentLink(token, l) {
+      if (state.down || linkState.linkDown) return unavailable;
       const a = tokenAccount(token);
-      if (a === undefined) return Promise.resolve(unauthorized);
+      if (a === undefined) return unauthorized;
       const body = JSON.stringify(l);
       const known = linkKeys.get(`${a.merchantId}:${l.idempotencyKey}`);
       if (known !== undefined) {
         const was = links.get(known);
-        if (was?.body !== body) return Promise.resolve({ kind: "refused", status: 400, code: "IDEMPOTENCY_KEY_REUSED" });
-        return Promise.resolve({ kind: "ok", value: { linkId: was.id, orderId: was.orderId, url: was.url, order: orderOf(was) } });
+        if (was?.body !== body) return { kind: "refused", status: 400, code: "IDEMPOTENCY_KEY_REUSED" };
+        return { kind: "ok", value: { linkId: was.id, orderId: was.orderId, url: was.url, order: orderOf(was) } };
       }
-      if (!a.locations.some((loc) => loc.id === l.locationId)) return Promise.resolve({ kind: "refused", status: 400, code: "NOT_FOUND" });
+      if (!a.locations.some((loc) => loc.id === l.locationId)) return { kind: "refused", status: 400, code: "NOT_FOUND" };
       n += 1;
       const id = `LINK${String(n)}${randomBytes(3).toString("hex").toUpperCase()}`;
       const made: FakeLink = {
@@ -445,10 +457,16 @@ export function fakeSquare() {
       };
       links.set(id, made);
       linkKeys.set(`${a.merchantId}:${l.idempotencyKey}`, id);
-      if (linkState.linkLost) return Promise.resolve(unavailable);
-      return Promise.resolve({ kind: "ok", value: { linkId: id, orderId: made.orderId, url: made.url, order: orderOf(made) } });
+      if (linkState.afterLinkMade !== null) {
+        const run = linkState.afterLinkMade;
+        linkState.afterLinkMade = null;
+        await run();
+      }
+      if (linkState.linkLost) return unavailable;
+      return { kind: "ok", value: { linkId: id, orderId: made.orderId, url: made.url, order: orderOf(made) } };
     },
     deletePaymentLink(token, linkId) {
+      linkState.deleteAsks.push(linkId);
       if (linkState.beforeLinkDelete !== null) {
         const run = linkState.beforeLinkDelete;
         linkState.beforeLinkDelete = null;

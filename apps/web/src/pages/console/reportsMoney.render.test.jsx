@@ -179,7 +179,7 @@ describe('the money figures', () => {
   });
 
   it('Export payments sits under the Money heading and opens its box there, on the days the page shows', async () => {
-    svc.paymentsSummary.mockResolvedValue({ from: '2025-10-21', to: TODAY, lines: 3, totals: [{ currency: 'GBP', paidMinor: 6000, soldMinor: 0, refundedMinor: 1500, netMinor: 4500 }] });
+    svc.paymentsSummary.mockResolvedValue({ from: '2025-10-21', to: TODAY, lines: 3, transactions: 3, totals: [{ currency: 'GBP', paidMinor: 6000, soldMinor: 0, refundedMinor: 1500, netMinor: 4500 }] });
     open();
     await screen.findByTestId('tile-recurring');
     fireEvent.click(moneyPart().getByRole('button', { name: 'Export payments' }));

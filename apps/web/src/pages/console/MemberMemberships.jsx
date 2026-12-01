@@ -13,8 +13,8 @@ import MembershipChoice from './MembershipChoice';
 import { Tick } from './MemberListUpload';
 import TerminalPayBox from './TerminalPayBox';
 import { cardTerminalSerial } from './memberCardView';
-import { TERMINAL_METHOD, keepCardTickLine, mayHavePaid, payTerminalName, terminalKeepLine, terminalPayDetail, terminalPayOutcomeLine } from './terminalPayView';
-import { CARD_ON_FILE_METHOD, cardChargeOutcome, cardOnFileDetail, cardOnFileLabel, cardOnFileStoppedLine } from './cardChargeView';
+import { TERMINAL_LOST_ANSWER, TERMINAL_METHOD, keepCardTickLine, mayHavePaid, payTerminalName, terminalKeepLine, terminalPayDetail, terminalPayOutcomeLine } from './terminalPayView';
+import { CARD_CHARGE_LOST_ANSWER, CARD_ON_FILE_METHOD, cardChargeOutcome, cardOnFileDetail, cardOnFileLabel, cardOnFileStoppedLine } from './cardChargeView';
 import { JoiningFeeTick, MembershipDiscountPicker, MembershipTotal } from './MembershipDiscount';
 import { NO_CODE, discountsForType, heldDiscountLine, heldTaxLine, membershipSummary, pickedDiscount } from './sellDiscountsView';
 import { FriendGiftNote, MemberGiftNote, MemberGiftWaiting } from './FriendGift';
@@ -106,6 +106,15 @@ import {
   voidFeePaymentWords,
   voidRefundWords,
   waiveFeeWords,
+  BOX_CHANGED,
+  BOX_OPEN_AGAIN,
+  BOX_UNCONFIRMED,
+  pressOutcomeUnknown,
+  billStillCancellable,
+  feeStill,
+  payStillOwed,
+  undoStill,
+  undoTarget,
   APP_CLOSE_BUTTON,
   APP_CLOSE_WORDS,
   APP_CLOSE_FEE_WORDS,
@@ -308,14 +317,25 @@ export default function MemberMemberships({
    *  already is, so a newer read that fails leaves the older answer on screen. */
   const readSeq = useRef(0);
   const drawnSeq = useRef(0);
+  /** The membership a press of a box got no sure answer for (M2), as { id }: a box opened on it before the page has read
+   *  the person again cannot confirm either. Only a read started after it was set clears it: that read shows what the press
+   *  did. `unsureNow` is the same, for a read to note as it starts. */
+  const [unsure, setUnsure] = useState(null);
+  const unsureNow = useRef(null);
+  useEffect(() => {
+    unsureNow.current = unsure;
+  });
 
   useEffect(() => {
     let live = true;
     const asked = ++readSeq.current;
+    const markAtStart = unsureNow.current;
     orgService.getHeldMemberships(gymId, entryId).then(
       (res) => {
         if (!live || asked <= drawnSeq.current) return;
         drawnSeq.current = asked;
+        // Started after an unsure press: it shows what that press did, so boxes opened from now start fresh.
+        if (markAtStart !== null) setUnsure((u) => (u === markAtStart ? null : u));
         lastAnswer.current = JSON.stringify({ entryId, ...res.data });
         setHeld({ entryId, ...res.data });
       },
@@ -373,10 +393,12 @@ export default function MemberMemberships({
   useEffect(() => {
     readQuietly.current = () => {
       const asked = ++readSeq.current;
+      const markAtStart = unsureNow.current;
       orgService.getHeldMemberships(gymId, entryId).then(
         (res) => {
           if (asked <= drawnSeq.current) return;
           drawnSeq.current = asked;
+          if (markAtStart !== null) setUnsure((u) => (u === markAtStart ? null : u));
           const next = { entryId, ...res.data };
           const now = JSON.stringify(next);
           const before = lastAnswer.current;
@@ -400,7 +422,9 @@ export default function MemberMemberships({
         // One waiting for this person, pressed here before or on another screen: its box is open.
         const waiting = res.data.waiting[0];
         if (waiting !== undefined) {
-          setTerminalPay((was) => was ?? { membershipId: waiting.membershipId, feeBillId: waiting.feeBillId, payment: waiting });
+          // The bill it is for, as this page reads it now: Try again sends no other (M2).
+          const periodIndex = waiting.feeBillId === null ? (shownNow.current?.memberships.find((x) => x.id === waiting.membershipId)?.billing?.pay?.periodIndex ?? null) : null;
+          setTerminalPay((was) => was ?? { membershipId: waiting.membershipId, feeBillId: waiting.feeBillId, payment: waiting, periodIndex });
           setOpen((was) => was ?? { what: 'terminalPay', id: waiting.membershipId });
         }
       },
@@ -564,9 +588,27 @@ export default function MemberMemberships({
    *  is not folded away. */
   // One cancelled in its cooling-off period with money left to refund is not folded away either (18v-iii).
   const owes = (m) => m.billing !== null && (m.billing.pay !== null || feesOwed(m).length > 0 || m.billing.coolingOffRefund !== null);
-  const live = shown.memberships.filter((m) => isLive(m) || owes(m));
-  const over = shown.memberships.filter((m) => !isLive(m) && !owes(m));
+  // One with a box open stays where it is, so a box whose bill was paid elsewhere says so instead of vanishing (M2).
+  const boxOn = (m) => open !== null && open.id === m.id;
+  const live = shown.memberships.filter((m) => isLive(m) || owes(m) || boxOn(m));
+  const over = shown.memberships.filter((m) => !isLive(m) && !owes(m) && !boxOn(m));
   const canAct = !readOnly && !shown.past;
+
+  /** A box's own press whose outcome is not known (`pressOutcomeUnknown`): the box keeps that, so a change the page reads
+   *  next is never said to be somebody else's, with nothing done (M2). */
+  const BOX_PRESSES = ['pay', 'payFee', 'waiveFee', 'voidFeePayment', 'undo', 'cancelBill'];
+  const markUnconfirmed = (what, membershipId) => {
+    if (!BOX_PRESSES.includes(what)) return;
+    const mark = (f) => (f === null ? f : { ...f, unconfirmed: true });
+    if (what === 'pay') setPayForm(mark);
+    else if (what === 'undo') setVoidForm(mark);
+    else if (what === 'cancelBill') setBillForm(mark);
+    else setFeeForm(mark);
+    // And any box opened on this membership before the page reads it again (Back, then a fresh box).
+    if (membershipId !== null && membershipId !== undefined) setUnsure({ id: membershipId });
+  };
+  /** What a box opening on this membership carries: unconfirmed while a press on it is still unsure. */
+  const unsureFor = (m) => (unsure !== null && unsure.id === m.id ? { unconfirmed: true } : {});
 
   /** A write: its answer is kept for the person it was asked about. `said` is the line
    *  shown when it is done, where the press has its own. */
@@ -579,6 +621,8 @@ export default function MemberMemberships({
     try {
       const res = await work();
       setHeld({ entryId: asked, ...res.data });
+      // A write answered: its data is newer than any unsure press, so boxes opened from now start fresh.
+      setUnsure(null);
       // A membership just given is signed there and then, where the business asks for the
       // agreement its line of the price list uses (18u-i, 18u-ii-a): its box opens under it, with Sign later.
       if (what === 'give') {
@@ -599,6 +643,7 @@ export default function MemberMemberships({
       // The list behind this page says what the person holds (23a-i): it reads again.
       onChanged?.();
     } catch (err) {
+      if (pressOutcomeUnknown(err)) markUnconfirmed(what, m?.id);
       // Classes are booked with it: the box names them and waits for its own button.
       const booked = m === null ? null : membershipBookingsAsked(err);
       if (booked !== null) {
@@ -656,7 +701,9 @@ export default function MemberMemberships({
     setNotice(null);
     setRefusal(null);
     setEnding(null);
-    setVoidForm({ reason: '', tried: false });
+    // Void payment and Undo mark paid keep what they were opened for (M2), and the bill it is on.
+    const undo = what === 'undo' ? undoTarget(m) : null;
+    setVoidForm({ reason: '', tried: false, undo: undo === null ? null : { ...undo, billId: undo.kind === 'payment' ? (billOfPayment(m, undo.paymentId)?.id ?? null) : null }, ...unsureFor(m) });
     setFreezeCharge(true);
     setRelease({ reason: '', tried: false });
     setOpen({ what, id: m.id });
@@ -677,7 +724,7 @@ export default function MemberMemberships({
     setNotice(null);
     setRefusal(null);
     setEnding(null);
-    setPayForm({ ...paymentDraft(m, newRequestKey), tried: false });
+    setPayForm({ ...paymentDraft(m, newRequestKey), tried: false, ...unsureFor(m) });
     setOpen({ what: 'pay', id: m.id });
   };
 
@@ -763,7 +810,8 @@ export default function MemberMemberships({
     setNotice(null);
     setRefusal(null);
     setEnding(null);
-    setBillForm({ reason: '', tried: false });
+    // The bill it voids, kept as it opens (M2).
+    setBillForm({ reason: '', tried: false, billId: m.billing?.cancel?.billId ?? null, ...unsureFor(m) });
     setOpen({ what: 'cancelBill', id: m.id });
   };
 
@@ -832,13 +880,69 @@ export default function MemberMemberships({
       </MiddleBox>
     );
 
+  /** Drawn in place of a box whose bill, fee or payment changed while it was open (M2): nothing is
+   *  sent, and Open again opens a fresh box on what stands now, where there is one. */
+  const renderChanged = (line, again) => (
+    <div className="c-inbox flex flex-col gap-3" data-testid="held-box-changed">
+      <p className="c-inbox-t c-s15 c-w6 c-t1 m-0" role="alert">
+        {line}
+      </p>
+      <div className="c-inbox-a">
+        {again !== null ? (
+          <button type="button" className={MAIN} disabled={busy} onClick={again}>
+            {BOX_OPEN_AGAIN}
+          </button>
+        ) : null}
+        <button type="button" className={PLAIN} disabled={busy} onClick={close} data-autofocus>
+          Close
+        </button>
+      </div>
+    </div>
+  );
+  /** Whether Record payment can open on this membership now. */
+  const payOpens = (m) => !readOnly && m.billing !== null && m.billing.pay !== null && !appPageOpenOn(m);
+  /** A fee's box whose fee is no longer listed (taken off meanwhile): the line it says, by what it was for. */
+  const feeChangedLine = () =>
+    feeForm.unconfirmed === true
+      ? feeForm.what === 'waiveFee'
+        ? BOX_UNCONFIRMED.feeWaive
+        : feeForm.what === 'voidFeePayment'
+          ? BOX_UNCONFIRMED.voidPayment
+          : BOX_UNCONFIRMED.feePayment
+      : feeForm.what === 'waiveFee'
+      ? BOX_CHANGED.feeWaive
+      : feeForm.what === 'voidFeePayment'
+        ? BOX_CHANGED.voidPayment
+        : feeForm.method === TERMINAL_METHOD
+          ? BOX_CHANGED.feeTerminal
+          : feeForm.method === CARD_ON_FILE_METHOD
+            ? BOX_CHANGED.feeCharge
+            : BOX_CHANGED.feeRecord;
+  /** The bill a Void bill or Void payment box is open on, by its id, or null. */
+  const boxBillOf = (here) =>
+    here === null ? null : here.what === 'cancelBill' ? (billForm?.billId ?? null) : here.what === 'undo' && voidForm?.undo?.kind === 'payment' ? voidForm.undo.billId : null;
+  /** A Void bill or Void payment box whose bill, or payment, is no longer on the membership's bills: it is drawn under
+   *  the membership. A voided payment stays on its bill, crossed out, so the box stays under it. */
+  const boxBillGone = (m) => {
+    const here = open !== null && open.id === m.id ? open : null;
+    if (here === null || !(here.what === 'cancelBill' || (here.what === 'undo' && voidForm?.undo?.kind === 'payment'))) return false;
+    const id = boxBillOf(here);
+    const bill = id === null ? undefined : (m.billing?.bills ?? []).find((b) => b.id === id);
+    if (bill === undefined) return true;
+    if (here.what === 'cancelBill') return false;
+    return ![...bill.payments, ...(bill.voidedPayments ?? [])].some((p) => p.id === voidForm.undo.paymentId);
+  };
+  const FEE_BOXES = ['payFee', 'waiveFee', 'voidFeePayment'];
+  /** The fee box open on this membership, where its fee is no longer listed. */
+  const feeGone = (m) => open !== null && open.id === m.id && FEE_BOXES.includes(open.what) && feeForm !== null && !(m.billing?.fees ?? []).some((f) => f.id === feeForm.billId);
+
   /** A fee's own box, opened by its button: pay it, waive it, or void its payment. */
   const startFee = (m, what, fee) => {
     if (what === 'payFee') setPayOpened((n) => n + 1);
     setNotice(null);
     setRefusal(null);
     setEnding(null);
-    setFeeForm({ what, ...feePayDraft(fee, newRequestKey), tried: false });
+    setFeeForm({ what, ...feePayDraft(fee, newRequestKey), tried: false, ...unsureFor(m) });
     // Void payment asks why in the box every void uses.
     setVoidForm(what === 'voidFeePayment' ? { reason: '', tried: false } : null);
     setOpen({ what, id: m.id });
@@ -863,10 +967,20 @@ export default function MemberMemberships({
   /** The box a fee's button opened, drawn inside that fee. */
   const renderFeeBox = (m, fee) => {
     const path = `fees/${encodeURIComponent(fee.id)}`;
+    // Paid, waived or changed elsewhere while it was open (M2): said in its place, and nothing is sent.
+    if (!busy && !feeStill(fee, feeForm)) {
+      const again =
+        feeForm.unconfirmed === true ? null
+        : feeForm.what === 'payFee' ? (fee.can.pay && !readOnly ? () => startFee(m, 'payFee', fee) : null)
+        : feeForm.what === 'waiveFee' ? (fee.can.waive && !readOnly ? () => startFee(m, 'waiveFee', fee) : null)
+        : fee.can.voidPaymentId !== null && !readOnly ? () => startFee(m, 'voidFeePayment', fee) : null;
+      const box = renderChanged(feeChangedLine(), again);
+      return feeForm.what === 'payFee' ? box : middle(box);
+    }
     if (feeForm.what === 'payFee') {
       const onTerminal = feeForm.method === TERMINAL_METHOD;
       const onCard = feeForm.method === CARD_ON_FILE_METHOD && cardOnFile !== null;
-      const { problem, body } = onTerminal || onCard ? { problem: null, body: { requestKey: feeForm.requestKey, amountMinor: fee.amountMinor } } : feePayBody(feeForm, fee);
+      const { problem, body } = onTerminal || onCard ? { problem: null, body: { requestKey: feeForm.requestKey, amountMinor: feeForm.amountMinor } } : feePayBody(feeForm, fee);
       const pickedTerminal = terminalList.length === 1 ? terminalList[0] : terminalList.find((t) => t.id === feeForm.terminalId);
       const terminalProblem = onTerminal && pickedTerminal === undefined ? 'Choose a Terminal.' : null;
       const methods = payMethodsWithSquare;
@@ -885,11 +999,11 @@ export default function MemberMemberships({
               return;
             }
             if (onTerminal) {
-              void startTerminalFee(m, fee, pickedTerminal.id, body.requestKey);
+              void startTerminalFee(m, fee, pickedTerminal.id, body.requestKey, body.amountMinor);
               return;
             }
             if (onCard) {
-              void chargeCard(m, fee, { requestKey: body.requestKey, amountMinor: fee.amountMinor, cardRef: cardOnFile.ref });
+              void chargeCard(m, fee, { requestKey: body.requestKey, amountMinor: body.amountMinor, cardRef: cardOnFile.ref });
               return;
             }
             void run('payFee', m, () => orgService.changeHeldMembership(gymId, entryId, m.id, `${path}/payments`, body), feePaidWords(fee, m.currency));
@@ -972,7 +1086,8 @@ export default function MemberMemberships({
         </div>
       );
     }
-    const voidPath = `${path}/payments/${encodeURIComponent(fee.can.voidPaymentId)}/void`;
+    // The payment the box named as it opened, never the one the page reads now (M2).
+    const voidPath = `${path}/payments/${encodeURIComponent(feeForm.voidPaymentId)}/void`;
     const words = voidFeePaymentWords(fee, m.currency, name);
     return renderVoid(m, words, PAYMENT_VOID_CHOICES, 'held-fee-void', (body) =>
       run('voidFeePayment', m, () => orgService.changeHeldMembership(gymId, entryId, m.id, voidPath, body), words.done),
@@ -1284,9 +1399,13 @@ export default function MemberMemberships({
 
   /** Void bill: whose it is, what stops being owed, and why. */
   const renderCancelBill = (m) => {
-    const bill = billToCancel(m);
-    if (bill === null) return null;
-    const words = cancelBillWords(m, name, isLive(m));
+    // The bill the box was opened for (M2); another voided, paid or changed meanwhile is said so, and nothing is sent.
+    const bill = (m.billing?.bills ?? []).find((b) => b.id === billForm.billId) ?? null;
+    if (bill === null || (!busy && !billStillCancellable(m, billForm.billId))) {
+      if (billForm.unconfirmed === true) return middle(renderChanged(BOX_UNCONFIRMED.voidBill, null));
+      return middle(renderChanged(BOX_CHANGED.voidBill, !readOnly && !appPageOpenOn(m) && billToCancel(m) !== null ? () => startCancelBill(m) : null));
+    }
+    const words = cancelBillWords(m, name, isLive(m), bill);
     const { problem, body } = cancelBillBody(billForm);
     return middle(
       <form
@@ -1300,7 +1419,7 @@ export default function MemberMemberships({
             setBillForm((f) => ({ ...f, tried: true }));
             return;
           }
-          void run('cancelBill', m, () => orgService.changeHeldMembership(gymId, entryId, m.id, `bills/${encodeURIComponent(bill.id)}/cancel`, body), words.done);
+          void run('cancelBill', m, () => orgService.changeHeldMembership(gymId, entryId, m.id, `bills/${encodeURIComponent(billForm.billId)}/cancel`, body), words.done);
         }}
       >
         <p className="c-inbox-t c-s15 c-w6 c-t1 m-0">{words.question}</p>
@@ -1428,11 +1547,18 @@ export default function MemberMemberships({
     setBusy(true);
     setNotice(null);
     setRefusal(null);
+    setChargeSaid(null);
     try {
       const res = await orgService.startTerminalPayment(gymId, entryId, m.id, { terminalId, requestKey: body.requestKey, periodIndex: body.periodIndex, amountMinor: body.amountMinor, keepCard });
-      setTerminalPay({ membershipId: m.id, feeBillId: null, payment: res.data.payment, terminalId });
+      setTerminalPay({ membershipId: m.id, feeBillId: null, payment: res.data.payment, terminalId, periodIndex: body.periodIndex });
       setOpen({ what: 'terminalPay', id: m.id });
     } catch (err) {
+      if (pressOutcomeUnknown(err)) markUnconfirmed('pay', m.id);
+      // No answer at all: said under the button, where pressing again with the same key sends nothing twice (M2).
+      if (err?.response === undefined) {
+        setChargeSaid({ membershipId: m.id, feeBillId: null, line: TERMINAL_LOST_ANSWER });
+        return;
+      }
       setRefusal(errorText(err, "We couldn't reach the Terminal. Try again."));
       if (STALE_CODES.includes(errorCode(err))) {
         close();
@@ -1445,16 +1571,22 @@ export default function MemberMemberships({
 
   /** Take payment on Terminal for a late cancel or no-show fee (18d-vi-b-i): all of it, and the box
    *  under the fee waits for the person. */
-  const startTerminalFee = async (m, fee, terminalId, requestKey) => {
+  const startTerminalFee = async (m, fee, terminalId, requestKey, amountMinor) => {
     setBusy(true);
     setNotice(null);
     setRefusal(null);
+    setChargeSaid(null);
     try {
-      const res = await orgService.startTerminalFeePayment(gymId, entryId, m.id, fee.id, { terminalId, requestKey, amountMinor: fee.amountMinor });
+      const res = await orgService.startTerminalFeePayment(gymId, entryId, m.id, fee.id, { terminalId, requestKey, amountMinor });
       setFeeForm(null);
-      setTerminalPay({ membershipId: m.id, feeBillId: fee.id, payment: res.data.payment, terminalId });
+      setTerminalPay({ membershipId: m.id, feeBillId: fee.id, payment: res.data.payment, terminalId, periodIndex: null });
       setOpen({ what: 'terminalPay', id: m.id });
     } catch (err) {
+      if (pressOutcomeUnknown(err)) markUnconfirmed('payFee', m.id);
+      if (err?.response === undefined) {
+        setChargeSaid({ membershipId: m.id, feeBillId: fee.id, line: TERMINAL_LOST_ANSWER });
+        return;
+      }
       setRefusal(errorText(err, "We couldn't reach the Terminal. Try again."));
       if (STALE_CODES.includes(errorCode(err))) {
         close();
@@ -1495,7 +1627,13 @@ export default function MemberMemberships({
         setChargeSaid({ membershipId: m.id, feeBillId: fee === null ? null : fee.id, line: errorText(err, '') });
         return;
       }
-      setRefusal(errorText(err, "We couldn't get an answer. Press Charge again to see whether the card was charged: it is never charged twice."));
+      if (pressOutcomeUnknown(err)) markUnconfirmed(fee === null ? 'pay' : 'payFee', m.id);
+      // No answer at all: said under the button, never "check your connection" (M2), since the card may have been charged.
+      if (err?.response === undefined) {
+        setChargeSaid({ membershipId: m.id, feeBillId: fee === null ? null : fee.id, line: CARD_CHARGE_LOST_ANSWER });
+        return;
+      }
+      setRefusal(errorText(err, CARD_CHARGE_LOST_ANSWER));
       if (STALE_CODES.includes(errorCode(err)) || errorCode(err) === 'card_charge_card_changed') {
         close();
         setAttempt((n) => n + 1);
@@ -1555,12 +1693,21 @@ export default function MemberMemberships({
     // A fee still owed, at the amount sent: the same again, or another way in its own box.
     const feeOwed = fee !== null && fee.can.pay && fee.amountMinor === payment.amountMinor;
     const owed = terminalPay.feeBillId === null ? (m.billing?.pay ?? null) : null;
-    const canAgain = !paidMaybe && again !== undefined && ((owed !== null && owed.leftMinor >= payment.amountMinor) || feeOwed);
+    // Try again goes to the bill the payment was sent for, and only while that bill is still the one owed (M2).
+    const sentFor = terminalPay.periodIndex ?? null;
+    const sameBill = owed !== null && (sentFor === null || owed.periodIndex === sentFor);
+    const billChanged = terminalPay.feeBillId === null && !paidMaybe && !sameBill;
+    const canAgain = !paidMaybe && again !== undefined && ((sameBill && owed.leftMinor >= payment.amountMinor) || feeOwed);
     return (
       <div className="c-inbox flex flex-col gap-3" data-testid="terminal-pay-ended">
         <p className="c-s14 m-0" style={{ color: paidMaybe ? 'var(--t1)' : 'var(--bad)' }} role="alert">
           {terminalPayOutcomeLine(payment, name, owed?.leftMinor ?? payment.amountMinor)}
         </p>
+        {billChanged ? (
+          <p className="c-s14 c-t1 m-0" data-testid="held-box-changed">
+            {BOX_CHANGED.terminalEnded}
+          </p>
+        ) : null}
         <div className="c-inbox-a">
           {canAgain ? (
             <button
@@ -1569,8 +1716,8 @@ export default function MemberMemberships({
               disabled={busy}
               onClick={() =>
                 void (feeOwed
-                  ? startTerminalFee(m, fee, again.id, newRequestKey())
-                  : startTerminal(m, again.id, { requestKey: newRequestKey(), periodIndex: owed.periodIndex, amountMinor: payment.amountMinor }, payment.card != null))
+                  ? startTerminalFee(m, fee, again.id, newRequestKey(), payment.amountMinor)
+                  : startTerminal(m, again.id, { requestKey: newRequestKey(), periodIndex: sentFor ?? owed.periodIndex, amountMinor: payment.amountMinor }, payment.card != null))
               }
             >
               {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
@@ -1610,7 +1757,16 @@ export default function MemberMemberships({
   /** Record payment: the amount, starting at what is left, and how it was paid. Where the gym has
    *  a Square Terminal, Card on Terminal comes first, and takes the money there. */
   const renderPay = (m) => {
-    const words = paymentWords(m, name, today);
+    // The bill the box was opened for (M2). Paid, part paid or gone since: said in its place, and nothing
+    // is recorded, charged or sent to the Terminal. Not while its own press is waiting for its answer.
+    const target = payForm.target ?? null;
+    if (target === null || (!busy && !payStillOwed(m, target))) {
+      // Its own press may have made the change: never "Nothing was …", and nothing to open again.
+      if (payForm.unconfirmed === true) return renderChanged(BOX_UNCONFIRMED.payment, null);
+      const line = payForm.method === TERMINAL_METHOD ? BOX_CHANGED.terminal : payForm.method === CARD_ON_FILE_METHOD ? BOX_CHANGED.charge : BOX_CHANGED.record;
+      return renderChanged(line, payOpens(m) ? () => startPay(m) : null);
+    }
+    const words = paymentWords(m, name, today, target);
     const onTerminal = payForm.method === TERMINAL_METHOD;
     const onCard = payForm.method === CARD_ON_FILE_METHOD && cardOnFile !== null;
     const { problem, body } = paymentBody(m, payForm);
@@ -1641,7 +1797,7 @@ export default function MemberMemberships({
             void chargeCard(m, null, { requestKey: body.requestKey, periodIndex: body.periodIndex, amountMinor: body.amountMinor, cardRef: cardOnFile.ref });
             return;
           }
-          void run('pay', m, () => orgService.changeHeldMembership(gymId, entryId, m.id, 'payments', body), paidWords(m, body.amountMinor));
+          void run('pay', m, () => orgService.changeHeldMembership(gymId, entryId, m.id, 'payments', body), paidWords(m, target, body.amountMinor));
         }}
       >
         <p className="c-inbox-t c-s15 c-w6 c-t1 m-0">{onTerminal || onCard ? words.takeTitle : words.title}</p>
@@ -1806,7 +1962,10 @@ export default function MemberMemberships({
     const billing = m.billing;
     if (billing === null || billing.bills.length === 0) return null;
     const all = allBills === m.id;
-    const drawn = billsToDraw(billing, all);
+    // A box a ⋯ opened is drawn inside the line it is about, never under the whole membership: that
+    // bill stays drawn while the box is open, whatever the page reads meanwhile (M2).
+    const here = open !== null && open.id === m.id ? open : null;
+    const drawn = billsToDraw(billing, all, boxBillOf(here));
     const rows = drawn.bills.map((bill) => ({ ...billRow(bill, m.currency, today), credit: changeCreditLine(bill, m) }));
     const hidden = drawn.hidden;
     // Staff who can change things here act on a bill, and not while another box is open
@@ -1815,9 +1974,9 @@ export default function MemberMemberships({
     const cancelId = billToCancel(m)?.id ?? null;
     // The one payment that can be voided now: its ⋯ offers Void payment.
     const voidId = canAct && billing.undo?.kind === 'payment' ? billing.undo.paymentId : null;
-    // A box a ⋯ opened is drawn inside the line it is about, never under the whole membership.
-    const here = open !== null && open.id === m.id ? open : null;
-    const boxUnderPayment = (paymentId) => (here !== null && here.what === 'undo' && voidForm !== null && voidId === paymentId ? renderAsk(m) : refundBoxUnder(m, paymentId));
+    // Void payment's box stays under the payment it was opened for (M2).
+    const voidingId = here !== null && here.what === 'undo' && voidForm?.undo?.kind === 'payment' ? voidForm.undo.paymentId : null;
+    const boxUnderPayment = (paymentId) => (voidingId !== null && voidingId === paymentId ? renderAsk(m) : refundBoxUnder(m, paymentId));
     const SPLIT = { borderTop: '1px solid var(--line)' };
     return (
       <div className="flex flex-col gap-2 pt-2" data-testid="held-bills">
@@ -1923,7 +2082,7 @@ export default function MemberMemberships({
                     ) : null}
                   </div>
                 ) : null}
-                {here !== null && here.what === 'cancelBill' && billForm !== null && cancelId === row.id ? (
+                {here !== null && here.what === 'cancelBill' && billForm !== null && billForm.billId === row.id ? (
                   <div className="px-3 py-2.5" style={SPLIT}>
                     {renderCancelBill(m)}
                   </div>
@@ -2232,16 +2391,21 @@ export default function MemberMemberships({
   const askBox = (m) => {
     if (ending !== null && ending.id === m.id) return renderEnding(m);
     if (open.what === 'undoCancel') return renderUndoCancel(m);
-    const undo = open.what === 'undo' ? (m.billing?.undo ?? null) : null;
+    // What the box was opened for (M2), never what can be taken back as the page reads now.
+    const undo = open.what === 'undo' ? (voidForm?.undo ?? null) : null;
     if (open.what === 'undo' && undo === null) return null;
-    const words = undo !== null ? undoWords(m, name) : askWords(open.what, m, name, today);
+    if (undo !== null && !busy && !undoStill(m, undo)) {
+      if (voidForm.unconfirmed === true) return renderChanged(undo.kind === 'payment' ? BOX_UNCONFIRMED.voidPayment : BOX_UNCONFIRMED.undoMark, null);
+      return renderChanged(undo.kind === 'payment' ? BOX_CHANGED.voidPayment : BOX_CHANGED.undoMark, canAct && undoTarget(m) !== null ? () => ask('undo', m) : null);
+    }
+    const words = undo !== null ? undoWords(m, name, undo) : askWords(open.what, m, name, today);
     if (words === null) return null;
     // A recorded payment is voided by its id, with a reason picked; an older mark is taken
     // back by the count it goes back to.
     if (undo !== null && undo.kind === 'payment') {
       if (voidForm === null) return null;
       const path = `payments/${encodeURIComponent(undo.paymentId)}/void`;
-      const billId = billOfPayment(m, undo.paymentId)?.id ?? null;
+      const billId = undo.billId;
       const said = (data) => paymentVoidedWords(data?.memberships?.find((x) => x.id === m.id) ?? null, name, billId);
       return renderVoid(m, words, PAYMENT_VOID_CHOICES, 'held-void-payment', (body) =>
         run('undo', m, () => orgService.changeHeldMembership(gymId, entryId, m.id, path, body), said),
@@ -2421,7 +2585,7 @@ export default function MemberMemberships({
     const canUndo = canAct && m.billing !== null && m.billing.undo?.kind === 'mark';
     const undoLink = canUndo ? (
       <button type="button" className={LINK} disabled={busy} onClick={() => ask('undo', m)}>
-        {undoWords(m, name).link}
+        {undoWords(m, name, m.billing.undo).link}
       </button>
     ) : null;
     // Record payment sits inside the bill it is for; where that period has no bill yet
@@ -2591,9 +2755,14 @@ export default function MemberMemberships({
           </p>
         ) : null}
         {/* A question in the middle (V2b-ii) is drawn over the page: the membership's own buttons stay behind it. */}
-        {asking && IN_MIDDLE.has(open.what) && !IN_MIDDLE_FROM_A_BILL.has(open.what) && !(open.what === 'undo' && m.billing?.undo?.kind === 'payment') ? renderAsk(m) : null}
+        {asking && IN_MIDDLE.has(open.what) && !IN_MIDDLE_FROM_A_BILL.has(open.what) && !(open.what === 'undo' && voidForm?.undo?.kind === 'payment' && !boxBillGone(m)) ? renderAsk(m) : null}
+        {/* A box whose bill or fee is no longer listed at all says so here, under the membership (M2). */}
+        {asking && open.what === 'cancelBill' && billForm !== null && boxBillGone(m) ? renderCancelBill(m) : null}
+        {asking && open.what !== 'payFee' && feeGone(m) ? middle(renderChanged(feeChangedLine(), null)) : null}
         {asking && !IN_MIDDLE.has(open.what) ? (
-          open.what === 'terminalPay' && terminalPay !== null ? (
+          open.what === 'payFee' ? (
+            feeGone(m) ? renderChanged(feeChangedLine(), null) : null
+          ) : open.what === 'terminalPay' && terminalPay !== null ? (
             // A fee's box is under that fee; one taken off meanwhile (marked Came) is no longer
             // listed, so its box is drawn here, with Cancel and how it ended.
             terminalPay.feeBillId === null || !(m.billing?.fees ?? []).some((f) => f.id === terminalPay.feeBillId) ? renderTerminalWait(m) : null

@@ -150,6 +150,7 @@ export async function linesPage(
 const totalsSchema = z.object({
   currency: z.string(),
   lines: z.coerce.number().int(),
+  transactions: z.coerce.number().int(),
   paid: z.coerce.number().int(),
   sold: z.coerce.number().int(),
   refunded: z.coerce.number().int(),
@@ -157,11 +158,12 @@ const totalsSchema = z.object({
 });
 
 /** Every line on the days, and each currency's totals as Reports' Collected counts them:
- *  what stands, less the refunds that stand on a payment or sale that stands. `lastReceipt`
- *  is the highest receipt counted (0 for none): the file's pages stop there. */
-export async function totals(sql: Sql, gymId: string, from: string, to: string): Promise<{ lines: number; lastReceipt: number; totals: PaymentsTotals[] }> {
+ *  what stands, less the refunds that stand on a payment or sale that stands. `transactions`:
+ *  the receipts, the lines of one sale sharing theirs. `lastReceipt` is the highest receipt
+ *  counted (0 for none): the file's pages stop there. */
+export async function totals(sql: Sql, gymId: string, from: string, to: string): Promise<{ lines: number; transactions: number; lastReceipt: number; totals: PaymentsTotals[] }> {
   const rows = await sql`
-    SELECT x.currency, count(*) AS lines, max(x.receipt) AS last,
+    SELECT x.currency, count(*) AS lines, count(DISTINCT x.receipt) AS transactions, max(x.receipt) AS last,
            COALESCE(sum(x.amount_minor) FILTER (WHERE x.kind = 'payment' AND NOT x.voided), 0) AS paid,
            COALESCE(sum(x.amount_minor) FILTER (WHERE x.kind = 'sale' AND NOT x.voided), 0) AS sold,
            COALESCE(sum(x.amount_minor) FILTER (WHERE x.kind IN ('refund', 'sale_refund') AND NOT x.voided), 0) AS refunded
@@ -171,6 +173,7 @@ export async function totals(sql: Sql, gymId: string, from: string, to: string):
   const parsed = rows.map((raw) => totalsSchema.parse(raw));
   return {
     lines: parsed.reduce((n, r) => n + r.lines, 0),
+    transactions: parsed.reduce((n, r) => n + r.transactions, 0),
     lastReceipt: parsed.reduce((n, r) => Math.max(n, r.last), 0),
     totals: parsed.map((r) => ({ currency: r.currency, paidMinor: r.paid, soldMinor: r.sold, refundedMinor: r.refunded, netMinor: r.paid + r.sold - r.refunded })),
   };

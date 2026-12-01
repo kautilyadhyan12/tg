@@ -238,7 +238,7 @@ async function paymentReceipt(sql: Sql, gymId: string, number: number): Promise<
            b.amount_minor AS bill_minor, b.joining_fee_minor AS joining_fee, b.change_credit_minor AS change_credit,
            (SELECT ot.name FROM gym_held_memberships o JOIN gym_membership_types ot ON ot.gym_id = o.gym_id AND ot.id = o.membership_type_id
             WHERE o.gym_id = h.gym_id AND o.id = h.replaces_id) AS change_from,
-           b.covers_from::text AS covers_from, b.covers_to::text AS covers_to, (b.period_index = 0 AND h.full_from IS NOT NULL) AS part,
+           b.covers_from::text AS covers_from, b.covers_to::text AS covers_to, COALESCE(b.period_index = 0 AND h.full_from IS NOT NULL, false) AS part,
            h.kind, h.term_count, h.term_unit, h.starts_on::text AS starts_on, h.full_from::text AS full_from,
            b.taxes, b.tax_included,
            COALESCE((SELECT sum(q.amount_minor) FROM gym_member_payments q

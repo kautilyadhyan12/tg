@@ -48,8 +48,8 @@ import { discountByCode, heldUses, usedByMember } from "../register/discountsRep
 import { promoFor } from "./appPurchasesRepo.js";
 import { waitingGiftFor } from "../referrals/memberGiftRepo.js";
 import { taxIncludedOf } from "../register/taxRepo.js";
-import { gymHasLivePlan } from "../repo.js";
-import { formOf, orgNotFound, stateOf } from "./cards.js";
+import { readyForApp } from "./appPayments.js";
+import { formOf, orgNotFound } from "./cards.js";
 import * as cards from "./cardsRepo.js";
 import { ownCardIn } from "./appCardPurchasesRepo.js";
 import { soldInApp } from "./forSaleRepo.js";
@@ -116,8 +116,9 @@ export async function readForSale(
   const gym = await repo.readGym(deps.sql, gymId);
   if (gym === null) throw orgNotFound();
   const empty = forSaleResponseSchema.parse({ gym: { name: gym.name }, record, items: [] });
-  const connection = deps.square === null ? null : await repo.readConnection(deps.sql, gymId, deps.square.environment);
-  if (stateOf(deps.square, gym, connection) !== "ready" || !(await gymHasLivePlan(deps.sql, gymId))) return empty;
+  // Listed only while Buy can take the payment: the one rule Buy asks (18k-ii-a), never a looser one.
+  const ready = await readyForApp(deps, gymId);
+  if (ready === null) return empty;
   const today = dayInTz(deps.now(), gym.timezone);
   // A member not on the list yet: the record already holding their very details, which nobody holds in the app, is read as
   // theirs, as Buy checks it (round one H1); with none, they are named as the record made for them will name them.
@@ -141,13 +142,13 @@ export async function readForSale(
   if (taxIncluded === null) throw orgNotFound();
   const minor = person === null ? null : isUnder18(person.dateOfBirth, today);
   // Their own saved card, in the account the gym is connected to now: only their own record's (nobody pays for a buyer).
-  const saved = repeating && record === "own" && reader.entryId !== null && deps.square !== null && connection !== null
-      ? await ownCardIn(deps.sql, gymId, reader.entryId, deps.square.environment, connection.accountId)
+  const saved = repeating && record === "own" && reader.entryId !== null
+      ? await ownCardIn(deps.sql, gymId, reader.entryId, ready.square.environment, ready.row.accountId)
       : null;
   // The bank's check on the phone before Pay (20i-ii) needs Square's id for this card and the gym's form, named as Add card
   // names the person.
   const cardPerson = saved === null || reader.entryId === null ? null : await cards.readPerson(deps.sql, gymId, reader.entryId);
-  const form = cardPerson === null || deps.square === null || connection === null ? null : formOf(deps.square, connection, gym, cardPerson);
+  const form = cardPerson === null ? null : formOf(ready.square, ready.row, gym, cardPerson);
   const card = saved === null ? null : { brand: saved.brand, last4: saved.last4, expired: cardExpired(saved, today), id: saved.cardId, form };
   // The code typed: usable by this reader today, before it is tried on each line. Their own open page, if any, is not
   // counted against them: Buy answers it (round one, L1).

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   SALES_TAX_PCM_MAX,
   SALE_QUANTITY_MAX,
+  gymSaleSchema,
   pcmToTaxRateText,
   outOfStockWords,
   saleAmounts,
@@ -153,6 +154,25 @@ describe("what one sale comes to", () => {
     expect(sale(99_999_999, 2, 0, false)).toEqual({ ok: false, reason: "too_much" });
     expect(sale(99_999_999, 1, 10, false)).toEqual({ ok: false, reason: "too_much" });
     expect(sale(99_999_999, 1, 10, true)).toMatchObject({ ok: true, totalMinor: 99_999_999 });
+  });
+
+  it("M1: a discount never brings a sale past the limit back under it, so a sale taken is always one the list can keep", () => {
+    // 20,000.00 x 99 at 60% off: 1,980,000.00 before the discount, 792,000.00 after (the hunt's script 2).
+    expect(several(2_000_000, [], false, 99, 118_800_000)).toEqual({ ok: false, reason: "too_much" });
+    // One cent past the limit before the discount, whatever comes off.
+    expect(several(50_000_000, [], false, 2, 1)).toEqual({ ok: false, reason: "too_much" });
+    expect(several(50_000_000, [], false, 2, 99_999_999)).toEqual({ ok: false, reason: "too_much" });
+    // The largest that fits, with no discount and with nearly all of it off.
+    expect(several(33_333_333, [], false, 3, 0)).toMatchObject({ ok: true, totalMinor: 99_999_999 });
+    expect(several(33_333_333, [], false, 3, 99_999_998)).toMatchObject({ ok: true, totalMinor: 1 });
+    // Every sale, within the limit or past it before its discount, is refused or has a discount the list's shape accepts.
+    for (const [unit, quantity] of [[33_333_333, 3], [99_999_999, 1], [1_000_000, 99], [2_000_000, 99], [50_000_000, 2], [99_999_999, 99]] as const) {
+      for (const off of [0.01, 0.5, 0.6, 0.99]) {
+        const discountMinor = Math.floor(unit * quantity * off);
+        const got = several(unit, [], false, quantity, discountMinor);
+        expect(!got.ok || gymSaleSchema.shape.discountMinor.safeParse(discountMinor).success, `${String(unit)} x ${String(quantity)}, ${String(off)} off`).toBe(true);
+      }
+    }
   });
 });
 
