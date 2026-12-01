@@ -69,7 +69,7 @@ function gymServer(start: { where?: Where; pick?: "gym" | "suggested" | "mine" |
     "/v1/geo/runs/records": () => ({ status: 503, body: { error: "unavailable" } }),
     "/v1/geo/runs": () => ({ status: 200, body: { items: [], nextCursor: null, months: [], total: { runs: 0, distanceM: 0 } } }),
   });
-  return { ask: server.ask, state, choicePuts };
+  return { ask: server.ask, asked: server.asked, state, choicePuts };
 }
 
 beforeEach(async () => {
@@ -184,6 +184,11 @@ describe("the gym's plan picked", () => {
     await fireEvent.press(within(box()).getByRole("radio", { name: GYM_NAME }));
     expect(await within(box()).findByText("10K builder")).toBeTruthy();
     expect(s.choicePuts).toEqual([{ choice: "suggested" }, { choice: "gym", gymId: GYM }]);
+    // Every read and pick says this app shows a gym's plan, so the server keeps the day it reached the member
+    // (round one's N1): without it, week 1 would start a week later at every read and never begin.
+    const calls = s.asked.filter((a) => a.path.startsWith("/v1/geo/run-plan"));
+    expect(calls.map((a) => `${a.method} ${a.path}`)).toEqual(expect.arrayContaining(["GET /v1/geo/run-plan", "PUT /v1/geo/run-plan/choice"]));
+    expect(calls.filter((a) => a.search !== "?gyms=1")).toEqual([]);
   });
 
   it("a run past the member's own 10 % line says so beside it, and is never changed", async () => {
