@@ -1,6 +1,6 @@
 import { EXERCISE_KINDS, type PhoneLibraryEntry } from "@app/shared";
-import { useMemo, useRef, useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { Button } from "../../look/Button";
 import { Card } from "../../look/Card";
 import { Chip } from "../../look/Chip";
@@ -52,6 +52,9 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
   const cardFoot = useRef<number | null>(null);
   const covered = useRef(0);
   const [cardUnder, setCardUnder] = useState(false);
+  // Where the picked filters' line and the kinds' line are slid to, the same for the bar in the page and the fixed one.
+  const tagsAt = useRef(0);
+  const kindsAt = useRef(0);
   const judge = () => {
     const under = cardFoot.current !== null && covered.current >= cardFoot.current;
     setCardUnder((was) => (was === under ? was : under));
@@ -99,7 +102,8 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
   );
 
   const ready = state.kind === "ready";
-  const bar = (
+  // Drawn twice by the page, in the page and fixed over it (63f): each sideways line keeps one place for both copies.
+  const bar = (shown: boolean) => (
     <>
       {parts}
       {ready ? (
@@ -126,16 +130,18 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
             </Pressable>
           </View>
           {tags.length === 0 ? null : (
-            // One line that slides sideways, so the bar never grows with the choices.
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tags} style={styles.sideways}>
-              {tags.map((t) => (
-                <Tag key={`${t.group}-${t.value}`} label={choiceWord(t.group, t.value)} onRemove={() => { setFilters((f) => toggle(f, t.group, t.value)); }} />
-              ))}
+            // One line that slides sideways, so the bar never grows with the choices; Clear all always in sight beside it.
+            <View style={styles.tagRow}>
+              <SideLine testID="tags-line" shown={shown} at={tagsAt} style={styles.tagLine} contentStyle={styles.tags}>
+                {tags.map((t) => (
+                  <Tag key={`${t.group}-${t.value}`} label={choiceWord(t.group, t.value)} onRemove={() => { setFilters((f) => toggle(f, t.group, t.value)); }} />
+                ))}
+              </SideLine>
               <Button label="Clear all" kind="link" small onPress={() => { setFilters(NO_FILTERS); }} />
-            </ScrollView>
+            </View>
           )}
           {kinds.length === 0 ? null : (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.kinds} style={styles.sideways}>
+            <SideLine testID="kinds-line" shown={shown} at={kindsAt} style={styles.sideways} contentStyle={styles.kinds}>
               <Chip label="All" on={filters.kind.length === 0} onPress={() => { setFilters((f) => ({ ...f, kind: [] })); }} />
               {kinds.map((k) => (
                 <Chip
@@ -148,7 +154,7 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
                   }}
                 />
               ))}
-            </ScrollView>
+            </SideLine>
           )}
         </>
       ) : null}
@@ -282,9 +288,8 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
 
 /** The card that opens Find by muscle (as drawn): the person's own figure, front and back, lit where
  *  the Library's exercises work most. */
-function MuscleCard({ sex, library, onOpen, onFoot }: { sex: Sex | null; library: readonly PhoneLibraryEntry[]; onOpen: () => void; onFoot: (y: number) => void }) {
+function MuscleCard({ sex, library, onOpen, onFoot }: { sex: Sex; library: readonly PhoneLibraryEntry[]; onOpen: () => void; onFoot: (y: number) => void }) {
   const lit = useLit(library);
-  if (sex === null) return null;
   return (
     <Pressable
       testID="muscle-card"
@@ -304,6 +309,45 @@ function MuscleCard({ sex, library, onOpen, onFoot }: { sex: Sex | null; library
       <MuscleFigure sex={sex} side="front" lit={lit} width={34} />
       <MuscleFigure sex={sex} side="back" lit={lit} width={34} />
     </Pressable>
+  );
+}
+
+/** A line that slides sideways, in one copy of the bar: where it is slid to is kept in `at` while it is the copy shown,
+ *  and it goes there when it comes into view, so the bar does not jump as the two copies change over (63f review L2). */
+function SideLine({
+  testID,
+  shown,
+  at,
+  style,
+  contentStyle,
+  children,
+}: {
+  testID: string;
+  shown: boolean;
+  at: RefObject<number>;
+  style: StyleProp<ViewStyle>;
+  contentStyle: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  const line = useRef<ScrollView>(null);
+  useEffect(() => {
+    if (shown) line.current?.scrollTo({ x: at.current, animated: false });
+  }, [shown, at]);
+  return (
+    <ScrollView
+      ref={line}
+      testID={testID}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      scrollEventThrottle={32}
+      onScroll={(e) => {
+        if (shown) at.current = e.nativeEvent.contentOffset.x;
+      }}
+      style={style}
+      contentContainerStyle={contentStyle}
+    >
+      {children}
+    </ScrollView>
   );
 }
 
@@ -387,7 +431,9 @@ const styles = StyleSheet.create({
   muscleCard: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 14, paddingHorizontal: 16, borderRadius: sizes.boxRadius, borderWidth: 1, borderColor: colours.orangeLine, backgroundColor: colours.box, experimental_backgroundImage: stageGlow },
   muscleWords: { gap: 4 },
   body: { flexDirection: "row", gap: 2 },
-  tags: { alignItems: "center", gap: 8, paddingHorizontal: sizes.edge },
+  tagRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  tagLine: { flex: 1, marginLeft: -sizes.edge },
+  tags: { alignItems: "center", gap: 8, paddingLeft: sizes.edge, paddingRight: 4 },
   sideways: { marginHorizontal: -sizes.edge },
   kinds: { gap: 10, paddingHorizontal: sizes.edge },
   grid: { gap: 10 },

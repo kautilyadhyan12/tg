@@ -5,8 +5,9 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { heartSums, type OnboardingAnswers } from "@app/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { AccessibilityInfo, AppState, Keyboard, StyleSheet, TextInput, type AppStateStatus, type StyleProp, type ViewStyle } from "react-native";
+import { AccessibilityInfo, AppState, ScrollView, StyleSheet, TextInput, type AppStateStatus, type StyleProp, type ViewStyle } from "react-native";
 import { Directory, File, Paths } from "expo-file-system";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { App } from "../../src/App";
 import { Gesture, State } from "react-native-gesture-handler";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
@@ -2596,13 +2597,15 @@ describe("the Library's bar stays, and an empty workout says what to do (63f)", 
   /** The page with a bar: its scroller, the bar in it, and the same bar fixed over it. */
   const scroller = () => screen.getByTestId("page-with-bar");
   const kept = () => screen.getByTestId("page-bar-kept", { includeHiddenElements: true });
+  const flow = () => screen.getByTestId("page-bar", { includeHiddenElements: true });
   const scrollTo = async (y: number) => {
     await fireEvent.scroll(scroller(), { nativeEvent: { contentOffset: { x: 0, y } } });
   };
   /** The phone's layout, as a phone reports it: the bar 220 tall at 300, under the picture; Find by muscle's card in the
-   *  boxes under it from 4 to 120. The phone's top bar is 0 tall in tests, so the fixed bar takes over at 300. */
+   *  boxes under it from 4 to 120. The phone's top bar is 0 tall in these tests (24 in the one that says so), so the fixed
+   *  bar takes over at 300. */
   const laidOut = async () => {
-    await fireEvent(screen.getByTestId("page-bar", { includeHiddenElements: true }), "layout", { nativeEvent: { layout: { x: 0, y: 300, width: 432, height: 220 } } });
+    await fireEvent(flow(), "layout", { nativeEvent: { layout: { x: 0, y: 300, width: 432, height: 220 } } });
     await fireEvent(screen.getByTestId("muscle-card"), "layout", { nativeEvent: { layout: { x: 16, y: 4, width: 400, height: 116 } } });
   };
   type Node = ReturnType<typeof screen.getByTestId>;
@@ -2610,7 +2613,9 @@ describe("the Library's bar stays, and an empty workout says what to do (63f)", 
     for (let n: Node | null = node; n !== null; n = n.parent) if (n === outer) return true;
     return false;
   };
-  const shown = (node: Node) => (node.props as { "aria-hidden"?: boolean })["aria-hidden"] !== true && StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>).opacity !== 0;
+  const style = (node: Node) => StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>);
+  const shown = (node: Node) => (node.props as { "aria-hidden"?: boolean })["aria-hidden"] !== true && style(node).opacity !== 0;
+  const touchable = (node: Node) => (node.props as { pointerEvents?: string }).pointerEvents;
 
   it("the worst thing: the bar that stays is never moved by the scroller, so a finger pressing it is never judged against an old place", async () => {
     await openLibrary(libraryServer({ gender: "male" }).ask);
@@ -2634,13 +2639,15 @@ describe("the Library's bar stays, and an empty workout says what to do (63f)", 
     const boxes = within(screen.getAllByTestId("page-boxes").find((b) => within(b).queryByRole("button", { name: /^Barbell Curl,/ }) !== null) ?? bar);
     expect(boxes.getByRole("button", { name: "Find by muscle. Tap a muscle on the body." })).toBeTruthy();
     expect(boxes.getByText("3 exercises · A to Z")).toBeTruthy();
-    // A filter picked shows in the bar, its tag and Clear all.
+    // A filter picked shows in the bar, its tag in the sliding line and Clear all beside it, never inside it (review L3).
     await fireEvent.press(within(bar).getByRole("button", { name: "Filters" }));
     await fireEvent.press(await screen.findByRole("checkbox", { name: /^No equipment, / }));
     await fireEvent.press(await screen.findByRole("button", { name: /^Show [0-9]+ exercises?$/ }));
     const barNow = within(await screen.findByTestId("page-bar"));
     expect(await barNow.findByRole("button", { name: "Remove No equipment" })).toBeTruthy();
     expect(barNow.getByRole("button", { name: "Clear all" })).toBeTruthy();
+    expect(within(barNow.getByTestId("tags-line")).getByRole("button", { name: "Remove No equipment" })).toBeTruthy();
+    expect(within(barNow.getByTestId("tags-line")).queryByRole("button", { name: "Clear all" })).toBeNull();
     expect(barNow.getByRole("button", { name: "Filters, 1 on" })).toBeTruthy();
   });
 
@@ -2648,18 +2655,20 @@ describe("the Library's bar stays, and an empty workout says what to do (63f)", 
     await openLibrary(libraryServer({ gender: "male" }).ask);
     await screen.findByTestId("muscle-card");
     await laidOut();
-    const flow = () => screen.getByTestId("page-bar", { includeHiddenElements: true });
     expect(shown(flow())).toBe(true);
     expect(shown(kept())).toBe(false);
-    expect((kept().props as { pointerEvents?: string }).pointerEvents).toBe("none");
-    await scrollTo(300);
+    expect(touchable(kept())).toBe("none");
+    expect(touchable(flow())).toBe("auto");
+    await scrollTo(298);
     expect(shown(kept())).toBe(false);
-    await scrollTo(301);
+    await scrollTo(300);
     expect(shown(kept())).toBe(true);
-    expect((kept().props as { pointerEvents?: string }).pointerEvents).toBe("auto");
+    expect(touchable(kept())).toBe("auto");
+    // The bar in the page, under the fixed one, takes no touch and says nothing to a screen reader.
     expect((flow().props as { "aria-hidden"?: boolean })["aria-hidden"]).toBe(true);
+    expect(touchable(flow())).toBe("none");
     // Its own colour, so nothing scrolls into view behind it.
-    expect(StyleSheet.flatten(kept().props.style as StyleProp<ViewStyle>).backgroundColor).toBe("#0A0908");
+    expect(style(kept()).backgroundColor).toBe("#0A0908");
     // Only one of each button for a screen reader: the fixed bar's.
     expect(screen.getAllByRole("button", { name: "Running" })).toHaveLength(1);
     await fireEvent.press(within(kept()).getByRole("radio", { name: "Strength" }));
@@ -2670,6 +2679,70 @@ describe("the Library's bar stays, and an empty workout says what to do (63f)", 
     await scrollTo(0);
     expect(shown(kept())).toBe(false);
     expect(shown(flow())).toBe(true);
+  });
+
+  it("under the phone's own top bar the fixed bar takes over that much sooner, clear of the clock", async () => {
+    const insets = jest.mocked(useSafeAreaInsets);
+    const before = insets.getMockImplementation();
+    insets.mockImplementation(() => ({ top: 24, bottom: 0, left: 0, right: 0 }));
+    try {
+      await openLibrary(libraryServer({ gender: "male" }).ask);
+      await screen.findByTestId("muscle-card");
+      await laidOut();
+      // The bar in the page starts 14 under the picture; the fixed one 24 + 14 from the top: they meet at 300 - 24.
+      expect(style(kept()).paddingTop).toBe(38);
+      expect(style(flow()).paddingTop).toBe(14);
+      await scrollTo(274);
+      expect(shown(kept())).toBe(false);
+      await scrollTo(276);
+      expect(shown(kept())).toBe(true);
+      // Find by muscle's card's foot (120) is under the fixed bar from 276 + 120.
+      await scrollTo(395);
+      expect(screen.queryByRole("button", { name: "Find by muscle" })).toBeNull();
+      await scrollTo(396);
+      expect(screen.getByRole("button", { name: "Find by muscle" })).toBeTruthy();
+    } finally {
+      insets.mockImplementation(before);
+    }
+  });
+
+  it("a search typed in the fixed bar stays there while the list shrinks: room is kept to scroll the bar past the line", async () => {
+    await openLibrary(libraryServer({ gender: "male" }).ask);
+    await screen.findByTestId("muscle-card");
+    await laidOut();
+    await fireEvent(scroller(), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 432, height: 800 } } });
+    // The boxes hold room for the window under the bar, one point more: the furthest the page can scroll is 301.
+    const boxes = screen.getAllByTestId("page-boxes").find((b) => inside(b, scroller()));
+    if (boxes === undefined) throw new Error("no boxes in the page");
+    expect(style(boxes).minHeight).toBe(800 - 220 + 1);
+    await scrollTo(301);
+    await fireEvent.changeText(within(kept()).getByPlaceholderText("Search exercises"), "squat");
+    // A short list: Android pulls the page back to its furthest point, or a fraction short of it as it rounds.
+    for (const y of [301, 300, 299.4]) {
+      await scrollTo(y);
+      expect(shown(kept())).toBe(true);
+      expect(within(kept()).getByPlaceholderText("Search exercises").props.value).toBe("squat");
+    }
+    // A drag closes the keyboard, so a search is never left typing in the copy going out of sight.
+    expect((scroller().props as { keyboardDismissMode?: string }).keyboardDismissMode).toBe("on-drag");
+  });
+
+  it("the chips' line is where it was slid to when the other bar takes over, so the bar does not jump (review L2)", async () => {
+    const scrollToX = jest.mocked((ScrollView.prototype as unknown as { scrollTo: (to: { x: number; animated: boolean }) => void }).scrollTo);
+    await openLibrary(libraryServer({ gender: "male" }).ask);
+    await screen.findByTestId("muscle-card");
+    await laidOut();
+    await fireEvent.scroll(within(flow()).getByTestId("kinds-line"), { nativeEvent: { contentOffset: { x: 120, y: 0 } } });
+    scrollToX.mockClear();
+    await scrollTo(300);
+    expect(scrollToX).toHaveBeenCalledWith({ x: 120, animated: false });
+    // Slid on in the fixed bar, then back at the top: the bar in the page goes there too.
+    await fireEvent.scroll(within(kept()).getByTestId("kinds-line"), { nativeEvent: { contentOffset: { x: 40, y: 0 } } });
+    // The copy out of sight never moves the place, even when it is slid itself.
+    await fireEvent.scroll(within(flow()).getByTestId("kinds-line", { includeHiddenElements: true }), { nativeEvent: { contentOffset: { x: 999, y: 0 } } });
+    scrollToX.mockClear();
+    await scrollTo(0);
+    expect(scrollToX).toHaveBeenCalledWith({ x: 40, animated: false });
   });
 
   it("Find by muscle stays: a body button beside Filters once its card is out of sight, opening the same page", async () => {
@@ -2691,15 +2764,6 @@ describe("the Library's bar stays, and an empty workout says what to do (63f)", 
     await fireEvent.press(screen.getByRole("button", { name: "Close" }));
     await scrollTo(0);
     expect(small()).toBeNull();
-  });
-
-  it("a search typed in the bar is never left in the other one: a drag closes the keyboard", async () => {
-    await openLibrary(libraryServer({ gender: "male" }).ask);
-    await screen.findByTestId("muscle-card");
-    const dismiss = jest.spyOn(Keyboard, "dismiss");
-    await fireEvent(scroller(), "scrollBeginDrag", { nativeEvent: { contentOffset: { x: 0, y: 0 } } });
-    expect(dismiss).toHaveBeenCalledTimes(1);
-    dismiss.mockRestore();
   });
 
   it("an empty workout says to add exercises to it, by its name; its one button opens the Library", async () => {

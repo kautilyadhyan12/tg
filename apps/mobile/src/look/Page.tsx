@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode, type RefObject } from "react";
-import { Keyboard, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomRoom } from "./BottomRoom";
 import { colours, shadows, sizes } from "./colours";
@@ -13,7 +13,8 @@ import { colours, shadows, sizes } from "./colours";
  *  sits under the picture and goes up with it; once it reaches the phone's top bar the same bar, fixed over the page on
  *  the page's own colour, takes its place. Never React Native's sticky header: it only moves its header on the screen, so
  *  a finger that moves a little while pressing was judged against the header's old place and every press was lost (Kd's
- *  click-through). `onCovered` says, as the page scrolls, how far down the boxes the fixed bar's foot reaches. */
+ *  click-through). The bar is drawn twice, `bar(shown)` for each copy, so a copy can put itself where the other was when
+ *  it comes into view. `onCovered` says, as the page scrolls, how far down the boxes the fixed bar's foot reaches. */
 export function Page({
   top,
   bar,
@@ -25,7 +26,7 @@ export function Page({
   room = 0,
 }: {
   top?: ReactNode;
-  bar?: ReactNode;
+  bar?: (shown: boolean) => ReactNode;
   children: ReactNode;
   scroller?: RefObject<ScrollView | null>;
   onDrag?: () => void;
@@ -46,12 +47,12 @@ export function Page({
   const [viewHeight, setViewHeight] = useState(0);
   const [stuck, setStuck] = useState(false);
   const stuckNow = useRef(false);
-  const watching = onScrolled !== undefined || bar !== undefined;
   const scrolled = (y: number) => {
     onScrolled?.(y);
     if (bar === undefined || barAt.current === null) return;
     const from = barAt.current - (keptTop - flowTop);
-    const now = y > from;
+    // Within a point of the line counts as there: the two bars lie on each other, and Android rounds where it stops.
+    const now = y > from - LINE_SLACK;
     if (now !== stuckNow.current) {
       stuckNow.current = now;
       setStuck(now);
@@ -64,14 +65,12 @@ export function Page({
       testID={bar === undefined ? undefined : "page-with-bar"}
       style={styles.page}
       keyboardShouldPersistTaps="handled"
+      // A search being typed in one bar is never left behind in the other as they change over.
+      keyboardDismissMode={bar === undefined ? undefined : "on-drag"}
       onLayout={bar === undefined ? undefined : (e) => { setViewHeight(e.nativeEvent.layout.height); }}
-      onScrollBeginDrag={() => {
-        // A search being typed in one bar is never left behind in the other as it changes over.
-        if (bar !== undefined) Keyboard.dismiss();
-        onDrag?.();
-      }}
-      scrollEventThrottle={watching ? 16 : undefined}
-      onScroll={watching ? (e) => { scrolled(e.nativeEvent.contentOffset.y); } : undefined}
+      onScrollBeginDrag={onDrag}
+      scrollEventThrottle={bar !== undefined ? 16 : onScrolled !== undefined ? 32 : undefined}
+      onScroll={bar !== undefined || onScrolled !== undefined ? (e) => { scrolled(e.nativeEvent.contentOffset.y); } : undefined}
     >
       {top}
       {bar === undefined ? null : (
@@ -85,16 +84,16 @@ export function Page({
           pointerEvents={stuck ? "none" : "auto"}
           style={[styles.bar, { paddingTop: flowTop }]}
         >
-          <View style={styles.barLines}>{bar}</View>
+          <View style={styles.barLines}>{bar(!stuck)}</View>
         </View>
       )}
       <View
         testID="page-boxes"
         style={[
           styles.boxes,
-          { paddingTop: bar !== undefined ? sizes.gap - BAR_FOOT : top === undefined ? insets.top + sizes.edge : sizes.gap, paddingBottom: 24 + below },
-          // Room enough to scroll the bar to the top whatever the list holds, so a search typed there never drops it back.
-          bar !== undefined && viewHeight > 0 ? { minHeight: viewHeight - (keptTop - flowTop) - barHeight } : null,
+          { paddingTop: bar !== undefined ? sizes.gap - BAR_FOOT : hasTop ? sizes.gap : insets.top + sizes.edge, paddingBottom: 24 + below },
+          // Room to scroll the bar past the line whatever the list holds, so a search typed there never drops it back.
+          bar !== undefined && viewHeight > 0 ? { minHeight: viewHeight - (keptTop - flowTop) - barHeight + LINE_SLACK } : null,
         ]}
       >
         {children}
@@ -111,7 +110,7 @@ export function Page({
         pointerEvents={stuck ? "auto" : "none"}
         style={[styles.bar, styles.kept, { paddingTop: keptTop, opacity: stuck ? 1 : 0 }]}
       >
-        <View style={styles.barLines}>{bar}</View>
+        <View style={styles.barLines}>{bar(stuck)}</View>
       </View>
     </View>
   );
@@ -119,6 +118,8 @@ export function Page({
 
 /** The bar's own room under its last line: with the boxes' own, a box's gap from the bar is the page's gap. */
 const BAR_FOOT = 10;
+/** How near the line the page may stop and the fixed bar still be the one shown. */
+const LINE_SLACK = 1;
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
