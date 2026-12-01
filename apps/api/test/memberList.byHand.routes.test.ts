@@ -1233,6 +1233,9 @@ d("member list: keeping it by hand (real Postgres)", () => {
       // (`memberships.renewalReminders.routes.test.ts`).
       "gym_renewal_reminders.entry_id",
       "gym_renewal_reminders.gym_id",
+      // A run plan given to a person (0251; 24c): moved by the join as a meal plan is (`gymRunPlans.routes.test.ts`).
+      "gym_run_plan_audiences.entry_id",
+      "gym_run_plan_audiences.gym_id",
       // What the person bought at the desk (0102): moved by the join, and kept as a
       // walk-in's when the record is deleted for good (`register.routes.test.ts`).
       "gym_sales.entry_id",
