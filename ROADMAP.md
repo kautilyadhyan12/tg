@@ -935,7 +935,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 63c. [x] **Your records and Add to workout on the page** — merged 2026-11-20 (PR #605).
     - 63d. [ ] **Goals' exercise picker on the Library's list** (split from 63c, not built there; when, Kd's call): names and "measured in reps" from the Library, the goal check on the server reading the same list.
     - 63e. [x] **A plus on each exercise's card, and Start on its page** — merged 2026-11-29 (PR #678).
-    - 63f. [ ] **The Library's bar stays, and an empty workout says what to do** (Kd, 2026-12-01, `rulings/2026-12-01-63f.md`).
+    - 63f. [x] **The Library's bar stays, and an empty workout says what to do** — merged 2026-12-02 (PR #708).
     - 63g. [ ] **Sets and reps on an exercise's page, remembered** (Kd, 2026-12-01; next after 63f): the Library's numbers until the person sets their own, kept on their account; the page's Start and Add to workout use them. Drawn for Kd first.
 64. **Build a workout, do it, and after it** (Stage 1's 6c; §13.6, §11.8's steps).
     - 64a. **By hand and by timer** (after 61 and 63). Split 2026-11-20 by its terminal in six, each a terminal of its own.
