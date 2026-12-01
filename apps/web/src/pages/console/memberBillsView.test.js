@@ -34,8 +34,10 @@ import {
   payStillOwed,
   payTarget,
   billStillCancellable,
+  feePayBody,
   feePayDraft,
   feeStill,
+  pressOutcomeUnknown,
   undoStill,
   undoTarget,
   BOX_CHANGED,
@@ -567,6 +569,9 @@ describe('M2: a box acts only on what it showed when it opened', () => {
   it.each([
     ['the same bill, the same amount left', withPay(owed()), true],
     ['the same bill, the due day read again', withPay(owed({ state: 'overdue' })), true],
+    ['the same bill, its days moved (the box would show the old ones)', withPay(owed({ covers: { from: '2026-10-11', to: '2026-11-10' } })), false],
+    ['the same bill, another due day', withPay(owed({ dueOn: '2026-10-11' })), false],
+    ['the same bill, its days now none', withPay(owed({ covers: null })), false],
     ['the next bill', withPay(owed({ periodIndex: 1 })), false],
     ['the same bill, part paid elsewhere', withPay(owed({ leftMinor: 2000 })), false],
     ['the same bill, more left (a payment voided elsewhere)', withPay(owed({ leftMinor: 9998 })), false],
@@ -625,6 +630,25 @@ describe('M2: a box acts only on what it showed when it opened', () => {
     ['any box, the fee taken off', 'payFee', fee({ pay: true, waive: true, voidPaymentId: null }), null, false],
   ])("a fee's box, %s", (_, what, opened, now, same) => {
     expect(feeStill(now, { what, ...feePayDraft(opened, () => 'k') })).toBe(same);
+  });
+
+  it.each([
+    ['no answer at all', new Error('Network Error'), true],
+    ['an answer this screen cannot read', { isContractError: true, response: { status: 200, data: {} } }, true],
+    ['a server error', { response: { status: 500, data: {} } }, true],
+    ['the server too busy', { response: { status: 503, data: {} } }, true],
+    ['a refusal: somebody changed it first', { response: { status: 409, data: { error: 'held_membership_changed' } } }, false],
+    ['a refusal: not allowed', { response: { status: 403, data: {} } }, false],
+    ['a refusal: the amount', { response: { status: 422, data: {} } }, false],
+    ['an answer with no status read', { response: { data: {} } }, false],
+  ])('a press answered with %s: its outcome unknown is %s', (_, err, unknown) => {
+    expect(pressOutcomeUnknown(err)).toBe(unknown);
+  });
+
+  it("a fee's Record payment sends the amount its box kept", () => {
+    const opened = { id: 'fee-1', amountMinor: 500, can: { pay: true, waive: true, voidPaymentId: null } };
+    const draft = { ...feePayDraft(opened, () => 'k'), method: 'cash' };
+    expect(feePayBody(draft, { ...opened, amountMinor: 700 }).body).toEqual({ requestKey: 'k', amountMinor: 500, method: 'cash' });
   });
 
   it('the bill a box is open on is always drawn, however old', () => {

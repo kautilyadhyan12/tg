@@ -374,7 +374,8 @@ export function feePayDraft(fee, newKey) {
 export function feePayBody(draft, fee) {
   if (draft === null || fee === undefined || fee === null) return { problem: 'Open the form again.', body: null };
   if (!MEMBER_PAYMENT_BY_HAND.includes(draft.method)) return { problem: 'Choose a payment method.', body: null };
-  return { problem: null, body: { requestKey: draft.requestKey, amountMinor: fee.amountMinor, method: draft.method } };
+  // The amount the box showed as it opened (M2; `feePayDraft`).
+  return { problem: null, body: { requestKey: draft.requestKey, amountMinor: draft.amountMinor, method: draft.method } };
 }
 
 const feeName = (fee) => (MEMBER_FEE_WORDS[fee.fee] ?? 'fee').toLowerCase();
@@ -584,16 +585,38 @@ export const BOX_CHANGED = {
 };
 export const BOX_OPEN_AGAIN = 'Open again';
 
+/** Said instead, once the box's own press got no answer, or one that does not say what happened: the change the page
+ *  reads may be that press's own, so the box never says nothing was done, and offers nothing again. */
+export const BOX_UNCONFIRMED = {
+  payment: "This bill changed and we couldn't confirm whether your payment went through. Check the bill's payments before taking another payment.",
+  feePayment: "This fee changed and we couldn't confirm whether your payment went through. Check the fee's payments before taking another payment.",
+  voidPayment: "This payment changed and we couldn't confirm whether it was voided. Check the bill before voiding anything else.",
+  voidBill: "This bill changed and we couldn't confirm whether it was voided. Check the bill before voiding anything else.",
+  undoMark: "Their payments changed and we couldn't confirm whether the payment was taken back. Check their bills before changing anything else.",
+  feeWaive: "This fee changed and we couldn't confirm whether it was waived. Check the fee before changing anything else.",
+};
+
+/** Whether a press may have done what it asked though the screen cannot tell: no answer, an answer this screen cannot
+ *  read, or a server error. A refusal (4xx) did nothing. */
+export function pressOutcomeUnknown(err) {
+  if (err?.isContractError === true || err?.response === undefined) return true;
+  return (err.response.status ?? 0) >= 500;
+}
+
 /** What Record payment is for, kept when its box opens: the bill owed then, or null where none is. */
 export function payTarget(m) {
   const pay = m.billing?.pay ?? null;
   return pay === null ? null : { periodIndex: pay.periodIndex, leftMinor: pay.leftMinor, covers: pay.covers, dueOn: pay.dueOn };
 }
 
-/** Whether the bill a Record payment box was opened for is still the one owed, with the same amount left. */
+const sameDays = (a, b) => (a === null || b === null ? a === b : a.from === b.from && a.to === b.to);
+
+/** Whether the bill a Record payment box was opened for is still the one owed, as the box shows it: the same amount
+ *  left, the same days and the same due day. */
 export function payStillOwed(m, target) {
   const pay = m.billing?.pay ?? null;
-  return target !== null && target !== undefined && pay !== null && pay.periodIndex === target.periodIndex && pay.leftMinor === target.leftMinor;
+  if (target === null || target === undefined || pay === null) return false;
+  return pay.periodIndex === target.periodIndex && pay.leftMinor === target.leftMinor && pay.dueOn === target.dueOn && sameDays(pay.covers ?? null, target.covers ?? null);
 }
 
 /** What Void payment or Undo mark paid is for, kept when its box opens, or null where nothing can be taken back. */

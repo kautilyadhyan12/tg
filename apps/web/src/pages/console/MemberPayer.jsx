@@ -9,7 +9,7 @@ import { viewerPrivileges } from './consoleView';
 import { placeFor } from './consolePlaces';
 import { consoleIsReadOnly } from './billingView';
 import { personOption } from './sellView';
-import { canRecordPayments, feePayBody, paymentBody, paymentDraft, paymentMethodsFor, paymentWords } from './memberBillsView';
+import { canRecordPayments, feePayBody, feePayDraft, paymentBody, paymentDraft, paymentMethodsFor, paymentWords } from './memberBillsView';
 import {
   PAYER_ASK_LINE,
   familyPaidWords,
@@ -125,7 +125,7 @@ function AskBox({ words, busy, refusal, onYes, onBack, danger = false }) {
 /** Record payment for one thing a person owes, from the payer's page. */
 function PayForm({ gymId, country, item, person, payerName, today, onDone, onBack }) {
   const m = item.membership;
-  const [draft, setDraft] = useState(() => (item.kind === 'bill' ? { ...paymentDraft(m, newKey), tried: false } : { billId: item.fee.id, requestKey: newKey(), method: '', tried: false }));
+  const [draft, setDraft] = useState(() => (item.kind === 'bill' ? { ...paymentDraft(m, newKey), tried: false } : { ...feePayDraft(item.fee, newKey), tried: false }));
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState(null);
   const { problem, body } = item.kind === 'bill' ? paymentBody(m, draft) : feePayBody(draft, item.fee);

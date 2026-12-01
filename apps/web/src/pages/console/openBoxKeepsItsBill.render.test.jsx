@@ -170,6 +170,11 @@ async function readAgain(memberships) {
   });
 }
 const changedBox = async () => within(await screen.findByTestId('held-box-changed'));
+// Said where the box's own press got no answer, or an answer that does not say what happened, and the page then reads a change:
+// the change may be that press's own, so the box never says nothing was done, and offers no Open again.
+const BILL_UNCONFIRMED = "This bill changed and we couldn't confirm whether your payment went through. Check the bill's payments before taking another payment.";
+const FEE_UNCONFIRMED = "This fee changed and we couldn't confirm whether your payment went through. Check the fee's payments before taking another payment.";
+const VOID_UNCONFIRMED = "This payment changed and we couldn't confirm whether it was voided. Check the bill before voiding anything else.";
 const buttonsOf = (box) => box.getAllByRole('button').map((b) => b.textContent);
 
 // October is owed; another desk records it, and November can be paid early.
@@ -217,7 +222,7 @@ describe('the worst thing: a card charged for a month the box did not show', () 
 
 describe('Record payment keeps the bill it was opened for', () => {
   it('by hand: nothing is recorded for the next bill, and Open again sends that bill with a new key', async () => {
-    orgService.changeHeldMembership.mockRejectedValueOnce({ response: { status: 500, data: { error: 'internal', message: 'Something went wrong. Try again.' } } });
+    orgService.changeHeldMembership.mockRejectedValueOnce({ response: { status: 422, data: { error: 'payment_refused', message: 'That payment was not recorded. Try again.' } } });
     draw();
     const form = await openPay();
     fireEvent.change(howPaid(form), { target: { value: 'cash' } });
@@ -225,7 +230,7 @@ describe('Record payment keeps the bill it was opened for', () => {
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
     const first = orgService.changeHeldMembership.mock.calls[0][4];
     expect(first).toMatchObject({ periodIndex: 0, amountMinor: 4999, method: 'cash' });
-    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy();
+    expect(await screen.findByText('That payment was not recorded. Try again.')).toBeTruthy();
 
     await readAgain([OCTOBER_PAID()]);
     const box = await changedBox();
@@ -472,6 +477,45 @@ describe("a fee's boxes keep the fee and the payment they were opened for", () =
     expect(orgService.changeHeldMembership).not.toHaveBeenCalled();
   });
 
+  it("a fee's Charge with no answer, the fee then paid: the line says it could not confirm, with only Close", async () => {
+    const gold = OCTOBER_PAID();
+    orgService.getHeldMemberships.mockResolvedValue(page([withFees(gold, [fee()])]));
+    orgService.getTerminalPayments.mockReturnValue(offered({ cardOnFile: VISA }));
+    orgService.chargeFeeToCardOnFile.mockRejectedValue(new Error('Network Error'));
+    draw();
+    const item = within(await rowSoon()).getByTestId('held-fee');
+    fireEvent.click(within(item).getByRole('button', { name: 'Record payment · $5.00' }));
+    const form = within(screen.getByTestId('held-fee-pay'));
+    await waitFor(() => expect([...form.getByLabelText('Payment method').querySelectorAll('option')].map((o) => o.value)).toContain('card_on_file'));
+    fireEvent.change(form.getByLabelText('Payment method'), { target: { value: 'card_on_file' } });
+    fireEvent.click(form.getByRole('button', { name: 'Charge $5.00' }));
+    await waitFor(() => expect(orgService.chargeFeeToCardOnFile).toHaveBeenCalledTimes(1));
+    await readAgain([withFees(gold, [fee({ state: 'paid', payments: [feePayment(PAY_A)], can: { pay: false, waive: false, voidPaymentId: PAY_A } })])]);
+    const box = await changedBox();
+    expect(box.getByRole('alert').textContent).toBe(FEE_UNCONFIRMED);
+    expect(buttonsOf(box)).toEqual(['Close']);
+  });
+
+  it("a fee's Record payment box, with the fee's amount changed meanwhile, records nothing; Open again is for the new amount", async () => {
+    const gold = OCTOBER_PAID();
+    orgService.getHeldMemberships.mockResolvedValue(page([withFees(gold, [fee()])]));
+    draw();
+    const item = within(await rowSoon()).getByTestId('held-fee');
+    fireEvent.click(within(item).getByRole('button', { name: 'Record payment · $5.00' }));
+    expect(screen.getByTestId('held-fee-pay')).toBeTruthy();
+    await readAgain([withFees(gold, [fee({ amountMinor: 700 })])]);
+    const box = await changedBox();
+    expect(box.getByRole('alert').textContent).toBe('This fee changed since you opened it. Nothing was recorded.');
+    orgService.changeHeldMembership.mockResolvedValue(page([withFees(gold, [fee({ amountMinor: 700 })])]));
+    fireEvent.click(box.getByRole('button', { name: 'Open again' }));
+    const fresh = within(await screen.findByTestId('held-fee-pay'));
+    expect(fresh.getByText('Record $7.00 for the late cancel fee')).toBeTruthy();
+    fireEvent.change(fresh.getByLabelText('Payment method'), { target: { value: 'cash' } });
+    fireEvent.click(fresh.getByRole('button', { name: 'Record payment' }));
+    await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
+    expect(orgService.changeHeldMembership.mock.calls[0][4]).toMatchObject({ amountMinor: 700, method: 'cash' });
+  });
+
   it("a fee's Record payment box, with the fee taken off meanwhile, says so under the membership", async () => {
     const gold = OCTOBER_PAID();
     orgService.getHeldMemberships.mockResolvedValue(page([withFees(gold, [fee()])]));
@@ -504,6 +548,82 @@ describe("the Terminal's Try again after a payment that was not made", () => {
     expect(ended.getByTestId('held-box-changed').textContent).toBe('This bill changed since this payment was sent. Check what is owed now before taking another payment.');
     expect(buttonsOf(ended)).toEqual(['Record another way', 'Back']);
     expect(orgService.startTerminalPayment).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a press whose answer was lost, then the page reads the change: never "Nothing was …"', () => {
+  /** Opens Record payment, picks how, presses, and waits for the press to fail. */
+  async function pressAndLose(method, button, call) {
+    draw();
+    const form = await openPay();
+    await waitFor(() => expect([...howPaid(form).querySelectorAll('option')].map((o) => o.value)).toContain(method));
+    fireEvent.change(howPaid(form), { target: { value: method } });
+    fireEvent.click(form.getByRole('button', { name: button }));
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await Promise.resolve();
+    });
+  }
+
+  it('Charge with no answer, the card in fact charged: the line says it could not confirm, with only Close', async () => {
+    orgService.getTerminalPayments.mockReturnValue(offered({ cardOnFile: VISA }));
+    orgService.chargeCardOnFile.mockRejectedValue(new Error('Network Error'));
+    await pressAndLose('card_on_file', 'Charge $49.99', orgService.chargeCardOnFile);
+    await readAgain([OCTOBER_PAID()]);
+    const box = await changedBox();
+    expect(box.getByRole('alert').textContent).toBe(BILL_UNCONFIRMED);
+    expect(buttonsOf(box)).toEqual(['Close']);
+    expect(screen.queryByText(/Nothing was/)).toBeNull();
+    expect(orgService.chargeCardOnFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('Take payment on Terminal with no answer, then the bill paid: the same', async () => {
+    orgService.getTerminalPayments.mockReturnValue(offered({ terminals: [DESK] }));
+    orgService.startTerminalPayment.mockRejectedValue(new Error('Network Error'));
+    await pressAndLose('terminal', 'Take payment on Terminal', orgService.startTerminalPayment);
+    await readAgain([OCTOBER_PAID()]);
+    const box = await changedBox();
+    expect(box.getByRole('alert').textContent).toBe(BILL_UNCONFIRMED);
+    expect(buttonsOf(box)).toEqual(['Close']);
+    expect(screen.queryByText(/Nothing was/)).toBeNull();
+  });
+
+  it('Record payment by hand answered with a server error, then the bill paid: the same', async () => {
+    orgService.changeHeldMembership.mockRejectedValue({ response: { status: 503, data: { error: 'unavailable', message: 'The server is busy. Try again.' } } });
+    await pressAndLose('cash', 'Record payment', orgService.changeHeldMembership);
+    await readAgain([OCTOBER_PAID()]);
+    const box = await changedBox();
+    expect(box.getByRole('alert').textContent).toBe(BILL_UNCONFIRMED);
+    expect(buttonsOf(box)).toEqual(['Close']);
+    expect(screen.queryByText(/Nothing was/)).toBeNull();
+  });
+
+  it('Void payment with no answer, then the payment voided: the void line says it could not confirm', async () => {
+    const paidOnce = OCTOBER_PAID();
+    orgService.getHeldMemberships.mockResolvedValue(page([paidOnce]));
+    orgService.changeHeldMembership.mockRejectedValue(new Error('Network Error'));
+    draw();
+    fromMenu(await rowSoon(), 'More for the payment of $49.99', 'Void payment');
+    const ask = within(screen.getByTestId('held-void-payment'));
+    fireEvent.change(ask.getByRole('combobox'), { target: { value: 'mistake' } });
+    fireEvent.click(ask.getByRole('button', { name: 'Void payment' }));
+    await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
+    await readAgain([{ ...paidOnce, billing: { ...paidOnce.billing, undo: null } }]);
+    const box = await changedBox();
+    expect(box.getByRole('alert').textContent).toBe(VOID_UNCONFIRMED);
+    expect(buttonsOf(box)).toEqual(['Close']);
+    expect(screen.queryByText(/Nothing was/)).toBeNull();
+  });
+
+  it('a box opened again afterwards starts fresh: its own change is said as before', async () => {
+    orgService.getTerminalPayments.mockReturnValue(offered({ cardOnFile: VISA }));
+    orgService.chargeCardOnFile.mockRejectedValue(new Error('Network Error'));
+    await pressAndLose('card_on_file', 'Charge $49.99', orgService.chargeCardOnFile);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(within(await rowSoon()).getByRole('button', { name: 'Record payment' }));
+    await screen.findByTestId('held-pay');
+    await readAgain([OCTOBER_PAID()]);
+    expect((await changedBox()).getByRole('alert').textContent).toBe('This bill changed since you opened it. Nothing was recorded.');
   });
 });
 
