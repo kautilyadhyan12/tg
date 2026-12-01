@@ -12,6 +12,7 @@ import { dayInTz } from "../gamification/streak.js";
 import type { DayTotals } from "./foodWeek.js";
 import { itemsVersion } from "./mealEdit.js";
 import type { UsdaPortion } from "./measures.js";
+import { stem } from "./foods.js";
 import { USDA_TIE_KCAL } from "./scanMatch.js";
 import { usdaWords } from "./usdaWords.js";
 import { ownNutritionTargetsSchema, ringTargetsSourceSchema } from "./schemas.js";
@@ -1027,21 +1028,28 @@ type UsdaColumns = Parameters<typeof usdaRow>[0];
  *  side changes no step. The words hold nothing but letters, digits and a decimal
  *  point, so they carry no `%` or `_` into `LIKE`. Measured through this function against the
  *  loaded table 2026-09-16: a word a person really types answers in 6–9 ms, and
- *  the widest word in either release ("cooked", 2,448 rows) in 20 ms. */
+ *  the widest word in either release ("cooked", 2,448 rows) in 20 ms.
+ *
+ *  Each step is tried with the words as typed and with their singular, by the food
+ *  list's own rule (`stem`), so "eggs" finds "Egg, whole, raw" as "egg" does, and
+ *  Eggnog never comes first by having fewer words (the food hunt's D1). The `WHERE`
+ *  is Postgres's own, which already reads a plural as its word. */
 export async function searchUsdaFoods(sql: SqlOrTx, query: string, limit: number): Promise<UsdaFoodRow[]> {
   const words = usdaSearchWords(query);
   const tsQuery = usdaTsQuery(query);
   if (tsQuery === null || limit < 1) return [];
   const typed = words.join(" ");
   const firstWord = words[0] ?? "";
+  const single = words.map(stem).join(" ");
+  const firstSingle = stem(firstWord);
   const rows = await sql<UsdaColumns[]>`
     SELECT fdc_id, release, description, kcal, protein_g, carbs_g, fat_g, fiber_g, serving_grams, serving_unit
     FROM usda_foods
     WHERE search @@ to_tsquery('english', ${tsQuery})
       AND kcal IS NOT NULL AND protein_g IS NOT NULL AND carbs_g IS NOT NULL AND fat_g IS NOT NULL
-    ORDER BY (search_text = ${typed} OR search_text LIKE ${`${typed},%`}) DESC,
-             (search_text LIKE ${`${typed}%`}) DESC,
-             (first_word = ${firstWord}) DESC,
+    ORDER BY (search_text = ${typed} OR search_text LIKE ${`${typed},%`} OR search_text = ${single} OR search_text LIKE ${`${single},%`}) DESC,
+             (search_text LIKE ${`${typed}%`} OR search_text LIKE ${`${single}%`}) DESC,
+             (first_word = ${firstWord} OR first_word = ${firstSingle}) DESC,
              (release = 'fndds') DESC, word_count ASC, fdc_id ASC
     LIMIT ${limit}`;
   return rows.map(usdaRow);

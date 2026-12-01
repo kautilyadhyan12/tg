@@ -942,6 +942,13 @@ async function keepTargetsOn(
   }
 }
 
+/** Keep today's targets again after a save that can change them: a weigh-in, a setup or plan answer,
+ *  the health questions (the food hunt's D4). Without it a day keeps the morning's targets, kept with its
+ *  first meal, and Week judges it by them after midnight. Never fails the save it follows. */
+export async function keepTodaysTargetsAfterChange(deps: Pick<NutritionDeps, "sql" | "log">, userId: string): Promise<void> {
+  await keepTargetsOn(deps, userId, () => getTargets(deps, userId), null);
+}
+
 /** Keep today's targets once a meal of today is saved or changed. */
 async function keepTodaysTargets(deps: Pick<NutritionDeps, "sql" | "log">, userId: string, takenAt: Date): Promise<void> {
   await keepTargetsOn(deps, userId, () => getTargets(deps, userId), takenAt);

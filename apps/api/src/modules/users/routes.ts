@@ -34,6 +34,7 @@ import type { RedisLike } from "../../redis.js";
 import type { RobotCheck } from "../orgs/gymPage/robotCheck.js";
 import { DPDP_RETENTION_DAYS } from "../../retention.js";
 import { onHealthAnswered } from "../gamification/service.js";
+import { keepTodaysTargetsAfterChange } from "../nutrition/service.js";
 import { safeTimeZone } from "../gamification/streak.js";
 import { createLogOnlyUsersEmailSender, type UsersEmailSender } from "./email.js";
 import { changeEmail, requestChangeEmailCode, type ChangeEmailDeps } from "./changeEmail.js";
@@ -175,6 +176,8 @@ export function registerUserRoutes(
       const user = await service.updateProfile(usersDeps, authedUserId(req), patch, (before) => {
         seen.was = before;
       });
+      // A weight or a time zone can move today's food targets: Week reads today against what they became.
+      if (patch.weightKg !== undefined || patch.timezone !== undefined) await keepTodaysTargetsAfterChange({ sql: deps.sql, log: app.log }, authedUserId(req));
       const was = seen.was;
       const nameChanged = was !== null && user.displayName !== was.displayName;
       const optOutChanged = was !== null && user.leaderboardOptOut !== was.leaderboardOptOut;
@@ -211,6 +214,7 @@ export function registerUserRoutes(
       const fitnessProfile = await service.putFitnessProfile(usersDeps, authedUserId(req), body, (age) => {
         seen.ageBefore = age;
       });
+      await keepTodaysTargetsAfterChange({ sql: deps.sql, log: app.log }, authedUserId(req));
       // An age changed: whether the leaderboards may show them can change with it. Nothing else here
       // is shown to a gym.
       counted.changed = fitnessProfile.age !== seen.ageBefore;
@@ -241,6 +245,8 @@ export function registerUserRoutes(
     const body = parseBody(patchOnboardingRequestSchema, req, reply);
     if (body === null) return;
     const result = await service.patchOnboarding(usersDeps, authedUserId(req), body, timeZone);
+    // An answer can move today's food targets (the food hunt's D4).
+    await keepTodaysTargetsAfterChange({ sql: deps.sql, log: app.log }, authedUserId(req));
     return reply.status(200).send(result);
   });
 
@@ -252,6 +258,7 @@ export function registerUserRoutes(
     const timeZone = parseTimeZone(req, reply);
     if (timeZone === undefined) return;
     const result = await service.resetOnboarding(usersDeps, authedUserId(req), timeZone);
+    await keepTodaysTargetsAfterChange({ sql: deps.sql, log: app.log }, authedUserId(req));
     return reply.status(200).send(result);
   });
 
@@ -275,6 +282,8 @@ export function registerUserRoutes(
     if (body === null) return;
     const userId = authedUserId(req);
     const healthScreening = await service.putHealthScreening(usersDeps, userId, body);
+    // A health answer can hold a calorie cut, and so today's targets.
+    await keepTodaysTargetsAfterChange({ sql: deps.sql, log: app.log }, userId);
     // Safe mode pauses this week's challenges and the XP they would pay (35b). A failure here
     // never fails the save: the next workout, meal or read of the challenges does it again.
     await onHealthAnswered({ sql: deps.sql }, userId).catch((err: unknown) => {
