@@ -372,7 +372,8 @@ d("M4: a bill or a fee is never changed while it is being paid (real Postgres)",
     refundsToReviewResponseSchema.parse(ok(await send("GET", `/v1/orgs/${gym.id}/refunds-to-review`, gym.owner.cookies))).rows.map((r) => [r.kind, r.id, r.amountMinor]);
   const removedLines = async (gym: Gym) =>
     (await sql<{ meta: Record<string, string> }[]>`SELECT meta FROM audit_log WHERE gym_id = ${gym.id} AND action = 'org.member_fees_removed' ORDER BY at, id`).map((r) => r.meta);
-  /** Holds a fee's row in a transaction of the test's own until `release`: whatever writes to the row waits for it. */
+  /** Holds a fee's row in a transaction of the test's own until `release`: whatever changes the row waits for it. A row that
+   *  only points at the fee (a decline notice) does not. */
   const holdFee = async (feeId: string) => {
     let release: () => void = () => undefined;
     const released = new Promise<void>((resolve) => {
@@ -383,7 +384,7 @@ d("M4: a bill or a fee is never changed while it is being paid (real Postgres)",
       locked = resolve;
     });
     const done = sql.begin(async (tx) => {
-      await tx`SELECT 1 FROM gym_member_bills WHERE id = ${feeId} FOR UPDATE`;
+      await tx`SELECT 1 FROM gym_member_bills WHERE id = ${feeId} FOR NO KEY UPDATE`;
       locked();
       await released;
     });
@@ -896,6 +897,39 @@ d("M4: a bill or a fee is never changed while it is being paid (real Postgres)",
         if (behaviour === "pays") paidFees.push(one.fee.feeId);
         else expect(await feePaymentsOf(one.fee.feeId)).toEqual([]);
       }
+
+      // Refused by Square on the press itself (M3), as the mark is about to mark the fee: the answer waits for the mark here
+      // too, through the gym's lock alone, since a refusal writes nothing else first.
+      const { holder: rae, app: raeApp } = await member(gym, typeId, "Rae Together");
+      await cardFor(gym, rae.entryId, { declines: "PAYMENT_LIMIT_EXCEEDED" });
+      const refused = await noShowFee(gym, rae, raeApp);
+      const box = terminalPaymentsResponseSchema.parse(ok(await send("GET", `${entryUrl(gym, rae.entryId)}/terminal-payments`, gym.owner.cookies)));
+      const asking = square.api.createCardPayment.bind(square.api);
+      const during: { marking?: ReturnType<typeof refused.markPress>; released?: Promise<void> } = {};
+      square.api.createCardPayment = async (token, p) => {
+        const held = await holdFee(refused.feeId);
+        during.marking = refused.markPress("attended");
+        expect(await markWaitsOnFee()).toBe(true);
+        during.released = new Promise((resolve) => setTimeout(resolve, 1500)).then(() => held.release());
+        return await asking(token, p);
+      };
+      try {
+        const press = await send("POST", `${entryUrl(gym, rae.entryId)}/memberships/${rae.membershipId}/fees/${refused.feeId}/card-charge`, gym.owner.cookies, {
+          requestKey: randomUUID(),
+          amountMinor: 1000,
+          cardRef: box.cardOnFile?.ref ?? "",
+        });
+        expect(press.statusCode, press.body).toBe(200);
+      } finally {
+        square.api.createCardPayment = asking;
+      }
+      await during.released;
+      const marked = await during.marking;
+      expect(marked?.statusCode, marked?.body).toBe(200);
+      expect((await chargesOf(rae)).map((c) => c.outcome)).toEqual(["refused"]);
+      expect(await billStatus(refused.feeId)).toBe("void");
+      expect(await feePaymentsOf(refused.feeId)).toEqual([]);
+
       expect((await toReview(gym)).sort()).toEqual(paidFees.map((id) => ["fee", id, 1000]).sort());
       for (const id of paidFees) expect(await feePaymentsOf(id)).toEqual([{ amount_minor: 1000, method: "company" }]);
     });
