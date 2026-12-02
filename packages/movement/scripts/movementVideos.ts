@@ -812,6 +812,133 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     },
     seen: "2026-12-02 (54b), 16 frames drawn with the model's points (measured/squat_jack_2) and the first 1.6 s and last 1.2 s of the video: the one man, half turned to the phone, followed by the model's points in each. The video starts with his feet already out, sinking into his first squat, a jack begun before it; played from 1.3 s, as he stands tall with his feet together after it (the pictures at 1.0 to 1.4 s show him so). Then four whole jacks, each from his feet together (dips from 1.6, 3.1, 4.6 and 6.2 s of the video), and he ends standing as his feet come in from the last.",
   },
+  // ── The arms do the rep while the legs stay still (54d, Kd's Weight plates/Weight-Plate Front Raise and Overhead Press):
+  //    the front raise and the overhead press, each with its reference video (Front Raise2, Overhead Press3), the clip
+  //    members are shown, side on (Kd, 2026-12-02). Measured 2026-12-02, 16 pictures drawn with the model's points, one
+  //    person and a still camera in each; reps counted by eye from the pictures, a raise or press from the start position
+  //    and back down to it. ──────────────────────────────────────────────────────────────────────────────────────────
+  {
+    file: "movement-points/front_raise_plate_2",
+    movement: "front-raise",
+    person: "woman, black top, green turf",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "d6d5e1da8802460feb0a028a4d12e05aa6b7df949748a0804b3c958d88dab99f",
+    seen: "2026-12-02 (54d), 16 frames drawn with the model's points: the reference video. The one woman, side on, facing the picture's left, a play button over her in the first 0.8 s and a caption under her. The plate hangs at her thighs at the start; two raises to level and back to her thighs (the tops at 1.1 and 3.3 s), and a third reaches level as it ends at 5.6 s.",
+  },
+  {
+    file: "movement-points/front_raise_plate",
+    movement: "front-raise",
+    person: "man, maroon top, wooden floor",
+    view: "between",
+    reps: 3,
+    sets: true,
+    sha256: "09320d59c1f02496cd35bd1ce66f4c26df183db2a91281f6c87a3160b86ecc14",
+    under: {
+      "front-raise": {
+        leftOutOpen: {
+          count: 2,
+          replays: ["uneven"],
+          why:
+            "54, once more front raise people are filmed: with his own videos left out, \"hips stay\" is set from the other two at 0.06 of a leg, " +
+            "and under uneven pictures his first raise reads 0.064 and is another movement, with no word. With every person's numbers it is " +
+            "0.07 and he counts 3 of 3 under every replay; his proper raises read at most 0.064, and a squat filmed from the floor, hidden at " +
+            "its bottom, 0.057, so no number from a source parts them yet (measured 2026-12-02).",
+        },
+        replayOpen: {
+          replays: ["on the floor"],
+          why:
+            "54, with a front raise filmed from a phone on the floor: redrawn from the floor (a replay shown, not held: replays.ts), his " +
+            "second raise reads 111.6 degrees, as filmed 94, just past the research file's eye level (111, \"not overhead\"), and is not " +
+            "counted, with no word; half turned, his raised arm points partly towards the phone, and from below it reads higher. The " +
+            "reference video, side on, counts both its raises on the floor (measured 2026-12-02).",
+        },
+      },
+    },
+    seen: "2026-12-02 (54d), 16 frames drawn with the model's points: the one man, half turned to the phone (facing the picture's left), the plate held at its top and bottom edges. It hangs at his hips at the start; three raises to about shoulder height and back (the tops at 2.0, 3.6 and 5.3 s), and a fourth reaches the top as it ends at 6.7 s. Play and sound buttons over the first 1.3 s.",
+  },
+  {
+    file: "movement-points/front_raise_plate_3",
+    cut: [1.65, 7],
+    movement: "front-raise",
+    person: "man, white cap, yellow plate",
+    view: "between",
+    reps: 3,
+    sets: true,
+    sha256: "0302ff2919a1cc8b37eca0520d02b2f078f2aefa755a9efe0d1ee41e9cc76d56",
+    seen: "2026-12-02 (54d), 16 frames drawn with the model's points: the one man, half turned to the phone (facing the picture's left), a caption over his hips. The video starts with the plate raised (the model's arms not yet on it in its first picture) and lowers it to his thighs by 1.6 s, a rep begun before the video; played from 1.65 s, as his arms hang lowest after it (a live set begins with the person at the start position). Then three raises to shoulder height (the tops at 2.5, 4.7 and 6.4 s), the third lowered to his thighs as it ends at 7.0 s.",
+  },
+  {
+    file: "movement-points/overhead_press_plate_3",
+    movement: "overhead-press",
+    person: "man, black cap, staircase",
+    view: "side",
+    reps: 3,
+    sets: true,
+    sha256: "f93139931faed330538e80243cbe6102e1eecbaa7f18918414c16815b223e5cd",
+    seen: "2026-12-02 (54d), 16 frames drawn with the model's points: the reference video. The one man, side on, facing the picture's left, a play button in the first 0.9 s. The plate at his chest at the start; three presses to straight arms and back to the chest (the tops at 1.5, 3.6 and 5.6 s), at the chest again as it ends at 6.4 s.",
+  },
+  {
+    file: "movement-points/overhead_press_plate_1",
+    movement: "overhead-press",
+    person: "woman, half turned, plate press",
+    view: "between",
+    reps: 2,
+    sets: true,
+    sha256: "5c3397dd50335b903dd9bd961476aa7f9852cd596523a2f8dfc978d4b83277ff",
+    under: {
+      "overhead-press": {
+        leftOutOpen: {
+          count: 1,
+          replays: ["chip's gap"],
+          why:
+            "54, once more press people are filmed: with her own videos left out, \"hands level\" is set from the other two at 0.17 of a leg, " +
+            "and under the phone's chip gap her first press reads 0.206 and is another movement, with no word. With every person's numbers it " +
+            "is 0.24 and she counts 2 of 2 under every replay; a kettlebell halo, the movement it keeps out, reads 0.34 or more. Her research " +
+            "file names the grip (9 and 3 or 10 and 2 o'clock) but no tip, so the line is not yet set from a source (measured 2026-12-02).",
+        },
+      },
+    },
+    seen: "2026-12-02 (54d), 16 frames drawn with the model's points: the one woman, half turned to the phone. The plate at her chest at the start; two presses overhead and back to the chest (the tops at 1.3 and 3.4 s), and a third reaches the top as it ends at 5.8 s.",
+  },
+  {
+    file: "movement-points/overhead_press_plate_2",
+    movement: "overhead-press",
+    person: "man, facing the phone, plate press",
+    view: "front",
+    reps: 1,
+    sets: true,
+    sha256: "42abe4b6fd1e92903655526f916ef9a425296ea6e6c0ad3858cd25ff4f1df928",
+    seen: "2026-12-02 (54d), 16 frames drawn with the model's points: the one man, facing the phone. The video starts with the plate overhead and lowers it to his chest by 1.5 s, no rep from standing; then one press overhead (the top at 2.8 to 3.3 s), lowered to his chin as it ends at 4.2 s.",
+  },
+  {
+    file: "movement-points/fresh_overhead_press_plate",
+    movement: "overhead-press",
+    person: "fresh: weight-plate overhead press, one",
+    view: "front",
+    reps: 0,
+    sets: false,
+    seen: "2026-12-02 (54d), Kd's unnumbered Overhead Press, the picture cut off at his thighs: three presses by eye, but with no knee in view he is never read standing, so the camera counts nothing and says nothing. Kept for the arms only: at his chest they read 51 to 60 degrees, why the press's start position allows 70.",
+  },
+  {
+    file: "movement-points/overhead_press_kettlebell",
+    movement: "overhead-press",
+    person: "kettlebell overhead press",
+    view: "front",
+    reps: 3,
+    sets: false,
+    seen: "2026-12-02 (54d), a twin of the plate press, never setting a number: a kettlebell in each hand, facing the phone. The bells at his shoulders at the start; three presses to straight arms and back to the shoulders (the tops at 0.8, 3.0 and 5.3 s), at his shoulders as it ends at 6.4 s.",
+  },
+  {
+    file: "movement-points/fresh_overhead_press_barbell",
+    movement: "overhead-press",
+    person: "fresh: barbell overhead press, one",
+    view: "front",
+    reps: 3,
+    sets: false,
+    seen: "2026-12-02 (54d), a twin of the plate press, never setting a number: a barbell, facing the phone and a little turned. The bar at his chest at the start; three presses to straight arms and back to the chest (the tops at 1.6, 4.1 and 6.6 s), at his chest as it ends at 8.6 s; the screen recorder's buttons appear over it.",
+  },
   // ── Every other movement: 0 and silence ──────────────────────────────────────────────────────────────
   other("movement-points/deadlift_kettlebell", "kettlebell deadlift", "side", "A kettlebell deadlift."),
   other("movement-points/deadlift_barbell", "barbell deadlift", "side", "A conventional barbell deadlift."),
@@ -825,9 +952,8 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   other("movement-points/step_up_dumbbell", "dumbbell step-up", "side", "Dumbbell step-ups onto a box."),
   other("movement-points/calf_raise", "calf raise", "side", "Calf raises."),
   other("movement-points/calf_raise_dumbbell", "dumbbell calf raise", "side", "Standing dumbbell calf raises."),
-  other("movement-points/overhead_press_kettlebell", "kettlebell overhead press", "front", "A kettlebell overhead press."),
   other("movement-points/halo_kettlebell", "kettlebell halo", "front", "A kettlebell halo."),
-  other("movement-points/front_raise_plate", "plate front raise", "front", "A weight-plate front raise."),
+  other("movement-points/halo_plate", "weight-plate halo", "front", "2026-12-02 (54d), 16 frames drawn: Kd's Weight-Plate Halo, the one woman facing the phone, the plate circled round her head with her elbows bent, its sides at her chest between circles."),
   other("movement-points/curl_ez_bar", "EZ-bar curl", "side", "A standing EZ-bar curl."),
   other("body-points/bicep_curl_reference", "Kd's bicep curl", "side", "Kd's bicep curl reference."),
   other("body-points/bicycle_crunch_reference", "Kd's bicycle crunch", "side", "Kd's bicycle crunch reference, on the floor."),
@@ -866,8 +992,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     seen: "2026-11-23 (52c-i), counted by eye from pictures at 2 and 4 a second, a twin of the lunge never setting a number. Facing the phone: three split squats (the bottoms at 2.1, 4.3 and 6.6 s), never standing tall between them." },
   { file: "movement-points/fresh_split_squat_smith_3", movement: "lunge", person: "fresh: Smith machine split squats, 3", view: "side", reps: 2, sets: false, under: { lunge: { open: SPLIT_SQUAT_STAYS_SPLIT } },
     seen: "2026-11-23 (52c-i), counted by eye from pictures at 2 and 4 a second, a twin of the lunge never setting a number. Side on, his back half to the phone: he sets up until 3.5 s, steps back, then two split squats (the bottoms at 4.3 and 6.8 s)." },
-  other("movement-points/fresh_overhead_press_plate", "fresh: weight-plate overhead press, one", "front", "Fresh: a weight-plate overhead press."),
-  other("movement-points/fresh_overhead_press_barbell", "fresh: barbell overhead press, one", "front", "Fresh: a barbell overhead press."),
   other("movement-points/fresh_curl_barbell", "fresh: barbell biceps curl, one", "front", "Fresh: a barbell biceps curl."),
   other("movement-points/fresh_rack_pull_barbell", "fresh: barbell rack pull, one", "between", "Fresh: a barbell rack pull."),
   other("movement-points/fresh_curl_ez_bar_1", "fresh: standing EZ-bar curl, 1", "front", "Fresh: a standing EZ-bar curl."),
