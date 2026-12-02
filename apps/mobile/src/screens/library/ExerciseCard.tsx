@@ -4,6 +4,7 @@ import { colours, sizes } from "../../look/colours";
 import { Icon } from "../../look/Icon";
 import { fonts, Txt } from "../../look/Txt";
 import { litMuscles, sideFor, type Sex } from "../../library/figure";
+import type { Plan } from "../../library/myWorkout";
 import { EFFORT_FLAMES, EFFORT_WORDS, effortOf, kindWord, levelPlates, levelWord, muscleNames, targetLine } from "../../library/words";
 import { Flames, Plates } from "./Marks";
 import { ExerciseThumb, useOwnPicture } from "./ExerciseImage";
@@ -12,23 +13,25 @@ import { MuscleFigure } from "./MuscleFigure";
 /** One exercise in the Library's list, as drawn (63a): its picture with a small body lit where it works, its
  *  name, level as plates, main muscles, the starting target and the effort as flames. Since 63e, a plus in the picture's
  *  top corner adds it to My Workout in one press and shows a tick then; the tick takes it out. `added` is undefined with
- *  no My Workout to add to (nobody signed in). */
+ *  no My Workout to add to (nobody signed in). The target is the person's own numbers where they set them (`yours`, 63g). */
 export function ExerciseCard({
   entry,
   sex,
+  yours = null,
   onOpen,
   added,
   onAdd,
 }: {
   entry: PhoneLibraryEntry;
   sex: Sex | null;
+  yours?: Plan | null;
   onOpen: () => void;
   added?: boolean;
   onAdd?: () => void;
 }) {
   const en = entry.text.en;
   const effort = effortOf(entry.met);
-  const target = targetLine(entry);
+  const target = targetLine(entry, true, yours);
   const level = levelWord(entry.level);
   const muscles = muscleNames(entry.muscles.main);
   // Its own picture (62a) is fitted whole beside the small muscle box, never under it, on the picture's own colour.

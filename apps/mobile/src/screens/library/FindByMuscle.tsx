@@ -13,6 +13,8 @@ import { figureName, muscleAt, type Sex, type Side } from "../../library/figure"
 import { pickedShapes, NO_FILTERS, roleOf, musclesOf } from "../../library/filters";
 import { DOUBLE_TAP_ZOOM, fitFigure, settle, toDrawing, WHOLE, zoomAbout, type View as Zoom } from "../../library/stage";
 import { levelWord, muscleFamily, muscleTitle, targetLine } from "../../library/words";
+import { ownPlanOf } from "../../library/ownSets";
+import { useWorkoutLayer } from "../workout/WorkoutLayer";
 import { MuscleFigure } from "./MuscleFigure";
 
 /** How far a finger may move, in points, and still be a tap. */
@@ -50,6 +52,8 @@ export function FindByMuscle({
 }) {
   const insets = useSafeAreaInsets();
   const { height: screen } = useWindowDimensions();
+  // Each row says the numbers its exercise starts on, the person's own where they set them (63g).
+  const own = useWorkoutLayer()?.ownSets?.view.byExercise ?? null;
   const [side, setSide] = useState<Side>("front");
   const [picked, setPicked] = useState<string | null>(first);
   const [seen, setSeen] = useState(first !== null);
@@ -110,7 +114,7 @@ export function FindByMuscle({
               <Txt kind="h2">{muscleTitle(picked)}</Txt>
               <Txt>{found.length === 0 ? "No exercises for this muscle yet." : `${String(found.length)} ${found.length === 1 ? "exercise" : "exercises"}`}</Txt>
               {found.map((e) => {
-                const meta = [roleOf(e, picked), levelWord(e.level), targetLine(e)].filter((x) => x !== null).join(" · ");
+                const meta = [roleOf(e, picked), levelWord(e.level), targetLine(e, true, ownPlanOf(e, own?.get(e.id)))].filter((x) => x !== null).join(" · ");
                 if (onOpen === undefined) {
                   return (
                     <View key={e.id} style={styles.row} accessible accessibilityLabel={`${e.text.en.name}, ${meta}`}>

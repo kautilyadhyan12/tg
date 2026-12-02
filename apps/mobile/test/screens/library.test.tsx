@@ -135,7 +135,7 @@ const openExercise = async (name: RegExp) => {
 
 beforeEach(() => {
   // The phone's files outlive a test in the stand-in: each test starts on a phone that never opened the Library.
-  for (const one of Paths.document.list()) if (one.name.startsWith("library-") || one.name.startsWith("figure-") || one.name.startsWith("my-workout-") || one.name.startsWith("workout") || one.name.startsWith("saved-")) one.delete();
+  for (const one of Paths.document.list()) if (one.name.startsWith("library-") || one.name.startsWith("figure-") || one.name.startsWith("my-workout-") || one.name.startsWith("workout") || one.name.startsWith("saved-") || one.name.startsWith("own-sets-")) one.delete();
   forgetStores();
   // A phone without the camera's module, as 64a's workouts were built: every set by hand. The camera in a workout is
   // workoutCamera.test.tsx's (64b-ii).
@@ -2784,5 +2784,209 @@ describe("the Library's bar stays, and an empty workout says what to do (63f)", 
     await fireEvent.changeText(screen.getByLabelText("Workout name"), "Monday Strength");
     await fireEvent.press(screen.getByRole("button", { name: "Add exercises" }));
     expect(await screen.findByText("3 Exercises")).toBeTruthy();
+  });
+});
+
+describe("your own sets and reps on an exercise's page (63g)", () => {
+  type OwnPlan = { measuredIn: "reps" | "time"; sets: { target: number; weightGrams: number | null; restSeconds: number | null }[] } | null;
+  type Own = { exercise: string; editedAt: string; plan: OwnPlan };
+  const OWN = "/v1/training/own-sets";
+  const SITA = { ...RAVI, id: "3d1f9b2a-8c4e-4f6a-9b7d-2e5c8a1f0d3b", email: "sita@example.com", displayName: "Sita" };
+  const sets = (n: number, target: number, restSeconds: number | null = 60, weightGrams: number | null = null) => Array.from({ length: n }, () => ({ target, weightGrams, restSeconds }));
+  const EARLIER = "2026-12-01T09:00:00.000Z";
+  /** The server with the person's own numbers, as 63g's routes keep them: the newest change of each exercise wins. */
+  function withOwn(start: Own[] = [], offline: () => boolean = () => false) {
+    const held = new Map(start.map((e) => [e.exercise, e]));
+    const puts: { exercise: string; body: { editedAt: string; plan: OwnPlan } }[] = [];
+    const library = libraryServer();
+    const ask: Ask = async (url, init) => {
+      const path = new URL(url).pathname;
+      if (!path.startsWith(OWN)) return library.ask(url, init);
+      if (offline()) throw new Error("Network request failed");
+      if (path === OWN) return { ok: true, status: 200, json: () => Promise.resolve({ ownSets: [...held.values()] }) };
+      const exercise = decodeURIComponent(path.slice(OWN.length + 1));
+      const body = JSON.parse(init.body ?? "{}") as { editedAt: string; plan: OwnPlan };
+      puts.push({ exercise, body });
+      const old = held.get(exercise);
+      if (old !== undefined && Date.parse(old.editedAt) >= Date.parse(body.editedAt)) {
+        return { ok: true, status: 200, json: () => Promise.resolve({ exercise, status: "unchanged", editedAt: old.editedAt }) };
+      }
+      held.set(exercise, { exercise, ...body });
+      return { ok: true, status: old === undefined ? 201 : 200, json: () => Promise.resolve({ exercise, status: old === undefined ? "created" : "updated", editedAt: body.editedAt }) };
+    };
+    return { ask, puts, held };
+  }
+  /** The workout going on, as the phone keeps it: each exercise's targets. */
+  const runOf = async (user = RAVI) =>
+    (JSON.parse(await new File(Paths.document, `workout-now-${user.id}.json`).text()) as { exercises: { exercise: string; sets: { target: number }[] }[] }).exercises.map((e) => [e.exercise, e.sets.map((s) => s.target)]);
+  const line = (words: string) => screen.findByRole("button", { name: `${words}. Change` });
+  /** Squat set to 4 × 8 on its page: one more set, four fewer reps, Done. */
+  const fourByEight = async () => {
+    await fireEvent.press(await line("Suggested: 3 × 12 reps · rest 1:00"));
+    await fireEvent.press(screen.getByRole("button", { name: "More sets" }));
+    for (let i = 0; i < 4; i += 1) await fireEvent.press(screen.getByRole("button", { name: "Fewer reps" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    expect(await line("Your sets: 4 × 8 reps · rest 1:00")).toBeTruthy();
+  };
+
+  it("the worst thing: a set starts only on this person's numbers for this exercise, never somebody else's or another exercise's", async () => {
+    const ravi = withOwn();
+    await openLibrary(ravi.ask);
+    await openExercise(/^Squat,/);
+    await fourByEight();
+    // The top of the page says the same, and the account is told this exercise's numbers, under its own name.
+    expect(screen.getByLabelText("To start, 4 sets of 8 reps")).toBeTruthy();
+    await waitFor(() => {
+      expect(ravi.puts.map((p) => [p.exercise, p.body.plan])).toEqual([["squat", { measuredIn: "reps", sets: sets(4, 8) }]]);
+    });
+    // Another exercise keeps the Library's numbers.
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    await openExercise(/^Barbell Curl,/);
+    expect(await line("Suggested: 3 × 10 reps · rest 1:00")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    // Start does the Squat on his numbers.
+    await openExercise(/^Squat,/);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start Squat now" }));
+    expect(await screen.findByText("Exercise 1 of 1 · Set 1 of 4")).toBeTruthy();
+    expect(await runOf()).toEqual([["squat", [8, 8, 8, 8]]]);
+    await settle(50);
+    await screen.unmount();
+    // Sita on the same phone, whose account holds 2 × 5 for the Squat: hers, never Ravi's.
+    forgetStores();
+    const sita = withOwn([{ exercise: "squat", editedAt: EARLIER, plan: { measuredIn: "reps", sets: sets(2, 5) } }]);
+    await render(<App extra={extra} store={memoryStore(kept(1, SITA))} ask={sita.ask} />);
+    await fireEvent.press(await screen.findByRole("tab", { name: "Workout" }));
+    await openExercise(/^Squat,/);
+    expect(await line("Your sets: 2 × 5 reps · rest 1:00")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Start Squat now" }));
+    expect(await screen.findByText("Exercise 1 of 1 · Set 1 of 2")).toBeTruthy();
+    expect(await runOf(SITA)).toEqual([["squat", [5, 5]]]);
+    expect(sita.puts).toEqual([]);
+    await settle(50);
+    await screen.unmount();
+    // Sita with nothing on her account: the Library's numbers, never what Ravi set on this phone.
+    forgetStores();
+    await render(<App extra={extra} store={memoryStore(kept(1, SITA))} ask={withOwn().ask} />);
+    await fireEvent.press(await screen.findByRole("tab", { name: "Workout" }));
+    await openExercise(/^Squat,/);
+    await settle(50);
+    expect(await line("Suggested: 3 × 12 reps · rest 1:00")).toBeTruthy();
+  });
+
+  it("remembered on the account: a phone with nothing kept starts on the account's numbers, and the card says them", async () => {
+    const server = withOwn([{ exercise: "squat", editedAt: EARLIER, plan: { measuredIn: "reps", sets: sets(4, 8, 90, 16_000) } }]);
+    await openLibrary(server.ask);
+    expect(await screen.findByRole("button", { name: /^Squat, .*4 × 8 reps/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Barbell Curl, .*3 × 10 reps/ })).toBeTruthy();
+    await openExercise(/^Squat,/);
+    expect(await line("Your sets: 4 × 8 reps · 16 kg · rest 1:30")).toBeTruthy();
+    expect(screen.getByLabelText("To start, 4 sets of 8 reps")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Start Squat now" }));
+    expect(await screen.findByText("Exercise 1 of 1 · Set 1 of 4")).toBeTruthy();
+    expect(await runOf()).toEqual([["squat", [8, 8, 8, 8]]]);
+  });
+
+  it("with no signal a change is kept on the phone, shown at once, and reaches the account once the app opens with signal", async () => {
+    let offline = true;
+    const server = withOwn([], () => offline);
+    await openLibrary(server.ask);
+    await openExercise(/^Squat,/);
+    await fourByEight();
+    await settle(50);
+    expect(server.puts).toEqual([]);
+    await screen.unmount();
+    // Opened again, still with no signal: the phone's own copy.
+    forgetStores();
+    await openLibrary(server.ask);
+    await openExercise(/^Squat,/);
+    expect(await line("Your sets: 4 × 8 reps · rest 1:00")).toBeTruthy();
+    await settle(50);
+    await screen.unmount();
+    // With signal: sent once, and the page says the same.
+    offline = false;
+    forgetStores();
+    await openLibrary(server.ask);
+    await waitFor(() => {
+      expect(server.puts.map((p) => p.exercise)).toEqual(["squat"]);
+    });
+    expect(server.held.get("squat")?.plan).toEqual({ measuredIn: "reps", sets: sets(4, 8) });
+    await openExercise(/^Squat,/);
+    expect(await line("Your sets: 4 × 8 reps · rest 1:00")).toBeTruthy();
+  });
+
+  it("the box from the page has no About; Back to suggested shows once a number differs, and puts the Library's back", async () => {
+    const server = withOwn();
+    await openLibrary(server.ask);
+    await openExercise(/^Squat,/);
+    await fireEvent.press(await line("Suggested: 3 × 12 reps · rest 1:00"));
+    expect(screen.queryByRole("button", { name: "About Squat" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Back to the suggested sets for Squat" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "More rest" }));
+    expect(screen.getByLabelText("Rest, 01:15")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Back to the suggested sets for Squat" })).toBeTruthy();
+    // Pressed back to the same numbers by hand, it goes again.
+    await fireEvent.press(screen.getByRole("button", { name: "Less rest" }));
+    expect(screen.queryByRole("button", { name: "Back to the suggested sets for Squat" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "More rest" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    expect(await line("Your sets: 3 × 12 reps · rest 1:15")).toBeTruthy();
+    // Back to suggested: the box shows the Library's at once, the page says Suggested, and the account is told.
+    await fireEvent.press(await line("Your sets: 3 × 12 reps · rest 1:15"));
+    await fireEvent.press(screen.getByRole("button", { name: "Back to the suggested sets for Squat" }));
+    expect(screen.getByLabelText("Rest, 01:00")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Back to the suggested sets for Squat" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    expect(await line("Suggested: 3 × 12 reps · rest 1:00")).toBeTruthy();
+    await waitFor(() => {
+      expect(server.puts.map((p) => p.body.plan)).toEqual([{ measuredIn: "reps", sets: sets(3, 12, 75) }, null]);
+    });
+    // Opened and closed with no change: nothing more is sent.
+    await fireEvent.press(await line("Suggested: 3 × 12 reps · rest 1:00"));
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    await settle(50);
+    expect(server.puts).toHaveLength(2);
+  });
+
+  it("Add to workout and the card's plus copy the numbers; a later change on the page, or in the workout, changes only its own", async () => {
+    await openLibrary(withOwn([{ exercise: "barbell_curl", editedAt: EARLIER, plan: { measuredIn: "reps", sets: sets(2, 6, 120) } }]).ask);
+    // The card's plus copies the Curl's own numbers.
+    expect(await screen.findByRole("button", { name: /^Barbell Curl, .*2 × 6 reps/ })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Add Barbell Curl to My Workout" }));
+    await openExercise(/^Squat,/);
+    await fourByEight();
+    await fireEvent.press(screen.getByRole("button", { name: "Add to workout" }));
+    // Changed on the page after it was added: 5 × 8.
+    await fireEvent.press(await line("Your sets: 4 × 8 reps · rest 1:00"));
+    await fireEvent.press(screen.getByRole("button", { name: "More sets" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    expect(await line("Your sets: 5 × 8 reps · rest 1:00")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Open My Workout" }));
+    expect(await screen.findByText("4 × 8 reps · rest 1:00")).toBeTruthy();
+    expect(screen.getByText("2 × 6 reps · rest 2:00")).toBeTruthy();
+    // Changed in the workout: the page keeps its own.
+    await fireEvent.press(await screen.findByRole("button", { name: /^Squat, .*Set up its sets$/ }));
+    await fireEvent.press(screen.getByRole("button", { name: "More reps" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    expect(await screen.findByText("4 × 9 reps · rest 1:00")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Exercises" }));
+    await openExercise(/^Squat,/);
+    expect(await line("Your sets: 5 × 8 reps · rest 1:00")).toBeTruthy();
+  });
+
+  it("a timed exercise is set in time; numbers the account holds in reps for it are set aside, and the Library's time shows", async () => {
+    const server = withOwn([{ exercise: "plank", editedAt: EARLIER, plan: { measuredIn: "reps", sets: sets(3, 12) } }]);
+    await openLibrary(server.ask);
+    await openExercise(/^Plank,/);
+    expect(await line("Suggested: 3 × 30 s · rest 1:00")).toBeTruthy();
+    expect(screen.getByLabelText("To start, 3 sets of 30 s")).toBeTruthy();
+    await fireEvent.press(await line("Suggested: 3 × 30 s · rest 1:00"));
+    expect(screen.getByLabelText("Time, 00:30")).toBeTruthy();
+    expect(screen.queryByLabelText(/^Reps/)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "More time" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    expect(await line("Your sets: 3 × 35 s · rest 1:00")).toBeTruthy();
+    await waitFor(() => {
+      expect(server.held.get("plank")?.plan).toEqual({ measuredIn: "time", sets: sets(3, 35) });
+    });
   });
 });

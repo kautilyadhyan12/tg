@@ -15,6 +15,7 @@ import { PoseCameraView } from "../../camera/poseCameraNative";
 import { applyFilters, drawnMuscle, FILTER_GROUPS, NO_FILTERS, pickedCount, pickedShapes, toggle, type Filters } from "../../library/filters";
 import { searchExercises } from "../../library/search";
 import { addPress } from "../../library/myWorkout";
+import { ownPlanOf, type OwnShown } from "../../library/ownSets";
 import { offered, type LibraryFile } from "../../library/store";
 import { kindWord } from "../../library/words";
 import { ExerciseCard } from "./ExerciseCard";
@@ -24,6 +25,7 @@ import { FindByMuscle } from "./FindByMuscle";
 import { MuscleFigure } from "./MuscleFigure";
 import { MyWorkoutFull } from "./MyWorkoutFull";
 import type { Units } from "../../library/records";
+import { useWorkoutLayer } from "../workout/WorkoutLayer";
 import { useLibrary, useMyWorkout, useSetupFacts, type MyWorkoutHook } from "./useLibrary";
 
 const NOTHING_LIT: ReadonlyMap<string, Lit> = new Map<string, Lit>();
@@ -33,7 +35,8 @@ const NOTHING_LIT: ReadonlyMap<string, Lit> = new Map<string, Lit>();
  *  (or over the body). The kind chips and Filters' Kind are one choice. `parts`: Exercises · My Workout · Running,
  *  under the picture. Each card's plus adds its exercise to My Workout (63e). The tabs, the search, Filters, the picked
  *  filters and the kind chips stay at the top while the cards scroll (63f, Kd 2026-12-01); once Find by muscle's card is
- *  out of sight, a small body button beside Filters opens it. */
+ *  out of sight, a small body button beside Filters opens it. Each card says the numbers its exercise starts on, the
+ *  person's own where they set them (63g), read again from the account each time the Library opens. */
 export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { parts: ReactNode; units: Units; onOpenMine: () => void; file?: LibraryFile; asked?: number }) {
   const { state, again } = useLibrary(file);
   const facts = useSetupFacts();
@@ -44,6 +47,12 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
   const [finding, setFinding] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const mine = useMyWorkout();
+  const ownSets = useWorkoutLayer()?.ownSets ?? null;
+  const ownStore = ownSets?.store ?? null;
+  // The person's own numbers as their account holds them now, so a change made on another phone shows here (63g).
+  useEffect(() => {
+    if (ownStore !== null) void ownStore.refresh();
+  }, [ownStore]);
   const [full, setFull] = useState(false);
   // The Library asked for from outside (the workout's New workout): its list, never the page a workout was started from.
   const [askedSeen, setAskedSeen] = useState(asked);
@@ -224,7 +233,7 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
               <Txt kind="small" colour="textFaint">
                 {`${String(shown.length)} ${shown.length === 1 ? "exercise" : "exercises"}${searching ? "" : " · A to Z"}`}
               </Txt>
-              <Grid entries={shown} sex={sex} mine={mine} onOpen={setOpen} onFull={() => { setFull(true); }} />
+              <Grid entries={shown} sex={sex} mine={mine} own={ownSets?.view.byExercise ?? null} onOpen={setOpen} onFull={() => { setFull(true); }} />
             </>
           )}
         </>
@@ -367,26 +376,29 @@ function BodyButton({ sex, library, onOpen }: { sex: Sex; library: readonly Phon
   );
 }
 
-/** Two cards a row; an odd last one keeps its half. Each card's plus adds it to My Workout, or takes it out; a full My
- *  Workout takes no more and says so (`onFull`). */
+/** Two cards a row; an odd last one keeps its half. Each card's plus adds it to My Workout, or takes it out, with the
+ *  person's own numbers for it copied as they are now (63g); a full My Workout takes no more and says so (`onFull`). */
 function Grid({
   entries,
   sex,
   mine,
+  own,
   onOpen,
   onFull,
 }: {
   entries: readonly PhoneLibraryEntry[];
   sex: Sex | null;
   mine: MyWorkoutHook | null;
+  /** The person's own numbers, by exercise; null with nobody signed in. */
+  own: ReadonlyMap<string, OwnShown> | null;
   onOpen: (id: string) => void;
   onFull: () => void;
 }) {
-  const plus = (id: string) => {
+  const plus = (e: PhoneLibraryEntry) => {
     if (mine === null) return;
-    const does = addPress(mine.list, id);
-    if (does === "remove") mine.remove(id);
-    else if (does === "add") mine.add(id);
+    const does = addPress(mine.list, e.id);
+    if (does === "remove") mine.remove(e.id);
+    else if (does === "add") mine.add(e.id, ownPlanOf(e, own?.get(e.id)));
     else onFull();
   };
   const rows: PhoneLibraryEntry[][] = [];
@@ -400,6 +412,7 @@ function Grid({
               key={e.id}
               entry={e}
               sex={sex}
+              yours={ownPlanOf(e, own?.get(e.id))}
               onOpen={() => {
                 onOpen(e.id);
               }}
@@ -408,7 +421,7 @@ function Grid({
                 : {
                     added: mine.list.includes(e.id),
                     onAdd: () => {
-                      plus(e.id);
+                      plus(e);
                     },
                   })}
             />

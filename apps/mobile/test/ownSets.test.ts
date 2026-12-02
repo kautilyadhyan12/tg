@@ -102,6 +102,10 @@ describe("the Library's numbers until the person sets their own", () => {
     expect(keptFrom(squat, start, FOUR_BY_EIGHT)).toEqual({ keep: true, plan: FOUR_BY_EIGHT });
     // Changed, then changed back to the Library's: the Library's again, so their later numbers follow.
     expect(keptFrom(squat, FOUR_BY_EIGHT, start)).toEqual({ keep: true, plan: null });
+    // Own numbers held that are the Library's (the Library's suggestion changed to match them): opened and closed with no
+    // change, they go, so the exercise follows the Library from then on. Without own numbers held, nothing is sent.
+    expect(keptFrom(squat, start, start, true)).toEqual({ keep: true, plan: null });
+    expect(keptFrom(squat, FOUR_BY_EIGHT, FOUR_BY_EIGHT, true)).toEqual({ keep: false });
     expect(samePlan(start, { ...start, sets: start.sets.map((s, i) => (i === 2 ? { ...s, restSeconds: 75 } : s)) })).toBe(false);
   });
 });

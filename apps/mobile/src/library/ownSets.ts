@@ -54,12 +54,15 @@ export function samePlan(a: Plan, b: Plan): boolean {
   );
 }
 
-/** What a box closing on an exercise's page keeps: nothing where the numbers are those it opened on; null (the Library's)
- *  where they are the Library's starting numbers; else the numbers. */
-export function keptFrom(entry: PhoneLibraryEntry, opened: Plan, closed: Plan): { keep: false } | { keep: true; plan: Plan | null } {
-  if (samePlan(opened, closed)) return { keep: false };
+/** What a box closing on an exercise's page keeps: null (the Library's) where the numbers are the Library's starting
+ *  numbers; else the numbers; nothing where they are those it opened on, unless the person's own numbers are held
+ *  (`holdsOwn`) and these are the Library's, so own numbers that happen to match the Library's still go and the
+ *  exercise follows the Library from then on. */
+export function keptFrom(entry: PhoneLibraryEntry, opened: Plan, closed: Plan, holdsOwn = false): { keep: false } | { keep: true; plan: Plan | null } {
   const start = startPlan(entry);
-  return { keep: true, plan: start !== null && samePlan(start, closed) ? null : closed };
+  const isStart = start !== null && samePlan(start, closed);
+  if (samePlan(opened, closed) && !(holdsOwn && isStart)) return { keep: false };
+  return { keep: true, plan: isStart ? null : closed };
 }
 
 /** One exercise's numbers as the person sees them; `onPhone`: the change is still waiting for the server. */
