@@ -392,7 +392,9 @@ d("M5: every ending of a Square payment is said on its bill (real Postgres)", { 
       const today = await todayOf(gym, ana);
       const after = await billingOf(gym, ana);
       expect(after.pay).toMatchObject({ periodIndex: 1, notRecorded: { via: "card", card: { brand: "VISA", last4: "1111" }, on: today } });
-      expect(rowOf((await reviewList(gym)).rows, `square:${ana.membershipId}:1`)).toMatchObject({ kind: "bill", why: "taken", via: "card" });
+      // It names the payment by the day it is due, as the page does: the bill under it is another month's.
+      expect(rowOf((await reviewList(gym)).rows, `square:${ana.membershipId}:1`)).toMatchObject({ kind: "bill", why: "taken", via: "card", dueOn: after.pay?.dueOn });
+      expect(after.pay?.dueOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     });
   });
 

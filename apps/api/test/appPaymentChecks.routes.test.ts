@@ -225,14 +225,14 @@ d("App payments to review on Overview: every one the person's page says, and onl
    *  Terminal payment said on a bill, a fee, or the period being paid that has no bill yet. */
   const pageSays = async (gym: Gym, entryIds: readonly string[]): Promise<Omit<AppPaymentCheckRow, "name" | "past">[]> => {
     const out: Omit<AppPaymentCheckRow, "name" | "past">[] = [];
-    const square = { amountMinor: null, payerName: null };
+    const square = { amountMinor: null, payerName: null, dueOn: null };
     for (const entryId of entryIds) {
       const page = await held(gym, entryId);
       for (const m of page.memberships) {
         const c = m.billing?.appCheck ?? null;
-        if (c !== null) out.push({ id: `bill:${m.id}`, entryId, kind: "bill", typeName: m.typeName, fee: null, via: "app", card: null, ...c, currency: m.currency });
+        if (c !== null) out.push({ id: `bill:${m.id}`, entryId, kind: "bill", typeName: m.typeName, fee: null, via: "app", card: null, ...c, currency: m.currency, dueOn: null });
         for (const f of m.billing?.fees ?? []) {
-          if (f.appCheck !== null) out.push({ id: `fee:${f.id}`, entryId, kind: "fee", typeName: m.typeName, fee: f.fee, via: "app", card: null, ...f.appCheck, currency: m.currency });
+          if (f.appCheck !== null) out.push({ id: `fee:${f.id}`, entryId, kind: "fee", typeName: m.typeName, fee: f.fee, via: "app", card: null, ...f.appCheck, currency: m.currency, dueOn: null });
           const s = squareCheckOf(f.notRecorded, f.cardUnchecked, f.terminalUnchecked);
           if (s !== null) out.push({ id: `square:${f.id}`, entryId, kind: "fee", typeName: m.typeName, fee: f.fee, ...s, ...square, currency: m.currency });
         }
@@ -242,9 +242,10 @@ d("App payments to review on Overview: every one the person's page says, and onl
         }
         const pay = m.billing?.pay ?? null;
         const s = pay === null ? null : squareCheckOf(pay.notRecorded, pay.cardUnchecked, pay.terminalUnchecked);
-        if (pay !== null && s !== null) out.push({ id: `square:${m.id}:${String(pay.periodIndex)}`, entryId, kind: "bill", typeName: m.typeName, fee: null, ...s, ...square, currency: m.currency });
+        // The row names the payment by the day it is due, as the page does: its bills are other periods'.
+        if (pay !== null && s !== null) out.push({ id: `square:${m.id}:${String(pay.periodIndex)}`, entryId, kind: "bill", typeName: m.typeName, fee: null, ...s, ...square, currency: m.currency, dueOn: pay.dueOn });
       }
-      for (const c of page.appBuyChecks) out.push({ ...c, id: `purchase:${c.id}`, entryId, kind: "purchase", fee: null, via: "app", card: null });
+      for (const c of page.appBuyChecks) out.push({ ...c, id: `purchase:${c.id}`, entryId, kind: "purchase", fee: null, via: "app", card: null, dueOn: null });
     }
     return out;
   };
@@ -260,6 +261,7 @@ d("App payments to review on Overview: every one the person's page says, and onl
       card: r.card,
       amountMinor: r.amountMinor,
       currency: r.currency,
+      dueOn: r.dueOn,
       on: r.on,
       payerName: r.payerName,
     }));

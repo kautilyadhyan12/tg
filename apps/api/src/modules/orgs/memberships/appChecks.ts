@@ -25,7 +25,7 @@ import { OrgsError, requirePrivilege } from "../service.js";
 import { holdersOf, peopleOf } from "./appChecksRepo.js";
 import { billsFor } from "./billsSql.js";
 import { heldRowsOf } from "./heldRepo.js";
-import { owedPeriodOf, type HeldDeps } from "./heldService.js";
+import { owedPeriodOf, owedTargetOf, type HeldDeps } from "./heldService.js";
 
 const BILLING = "billing.members";
 const MEMBERS = "members.confirm";
@@ -82,13 +82,13 @@ export async function readAppPaymentChecks(deps: HeldDeps, userId: string, gymId
     const person = entryId === undefined ? undefined : people.get(entryId);
     if (row === undefined || entryId === undefined || person === undefined) continue;
     if (owedPeriodOf(row, billsOf.get(row.id) ?? [], today, person.past) !== c.periodIndex) continue;
-    rows.push({ id: `bill:${row.id}`, entryId, kind: "bill", typeName: row.typeName, fee: null, why: c.why, via: "app", card: null, amountMinor: c.amountMinor, currency: row.currency, on: c.on, payerName: c.payerName, finishedAt: c.finishedAt });
+    rows.push({ id: `bill:${row.id}`, entryId, kind: "bill", typeName: row.typeName, fee: null, why: c.why, via: "app", card: null, amountMinor: c.amountMinor, currency: row.currency, on: c.on, payerName: c.payerName, dueOn: null, finishedAt: c.finishedAt });
   }
   for (const c of checks.fees) {
     const row = held.get(c.membershipId);
     const entryId = holders.get(c.membershipId);
     if (row === undefined || entryId === undefined || !people.has(entryId)) continue;
-    rows.push({ id: `fee:${c.feeId}`, entryId, kind: "fee", typeName: row.typeName, fee: c.fee, why: c.why, via: "app", card: null, amountMinor: c.amountMinor, currency: row.currency, on: c.on, payerName: c.payerName, finishedAt: c.finishedAt });
+    rows.push({ id: `fee:${c.feeId}`, entryId, kind: "fee", typeName: row.typeName, fee: c.fee, why: c.why, via: "app", card: null, amountMinor: c.amountMinor, currency: row.currency, on: c.on, payerName: c.payerName, dueOn: null, finishedAt: c.finishedAt });
   }
   for (const c of ended.bills) {
     const row = held.get(c.membershipId);
@@ -103,7 +103,7 @@ export async function readAppPaymentChecks(deps: HeldDeps, userId: string, gymId
     const fee = c.fee === null ? null : memberFeeKindSchema.safeParse(c.fee);
     if (fee !== null && !fee.success) continue;
     const kind = fee === null ? "bill" : "fee";
-    rows.push({ id: `square:${c.billId}`, entryId, kind, typeName: row.typeName, fee: fee?.data ?? null, ...said, amountMinor: null, currency: row.currency, payerName: null, finishedAt: c.at.toISOString() });
+    rows.push({ id: `square:${c.billId}`, entryId, kind, typeName: row.typeName, fee: fee?.data ?? null, ...said, amountMinor: null, currency: row.currency, payerName: null, dueOn: null, finishedAt: c.at.toISOString() });
   }
   // A period with no bill yet, while it is the one a payment is taken for now, as the person's page says it with `pay`.
   for (const c of ended.periods) {
@@ -112,15 +112,28 @@ export async function readAppPaymentChecks(deps: HeldDeps, userId: string, gymId
     const person = entryId === undefined ? undefined : people.get(entryId);
     if (row === undefined || entryId === undefined || person === undefined) continue;
     const mine = billsOf.get(row.id) ?? [];
-    if (mine.some((b) => b.periodIndex === c.periodIndex) || owedPeriodOf(row, mine, today, person.past) !== c.periodIndex) continue;
+    const owed = owedTargetOf(row, mine, today, person.past);
+    if (mine.some((b) => b.periodIndex === c.periodIndex) || owed?.periodIndex !== c.periodIndex) continue;
     const ends = periodEnds.get(periodKey(c.membershipId, c.periodIndex));
     const said = ends === undefined ? null : squareCheckOf(ends.notRecorded, ends.cardUnchecked, ends.terminalUnchecked);
     if (said === null) continue;
-    rows.push({ id: `square:${periodKey(c.membershipId, c.periodIndex)}`, entryId, kind: "bill", typeName: row.typeName, fee: null, ...said, amountMinor: null, currency: row.currency, payerName: null, finishedAt: c.at.toISOString() });
+    rows.push({
+      id: `square:${periodKey(c.membershipId, c.periodIndex)}`,
+      entryId,
+      kind: "bill",
+      typeName: row.typeName,
+      fee: null,
+      ...said,
+      amountMinor: null,
+      currency: row.currency,
+      payerName: null,
+      dueOn: owed.dueOn,
+      finishedAt: c.at.toISOString(),
+    });
   }
   for (const c of purchases) {
     if (!people.has(c.entryId)) continue;
-    rows.push({ id: `purchase:${c.id}`, entryId: c.entryId, kind: "purchase", typeName: c.typeName, fee: null, why: c.why, via: "app", card: null, amountMinor: c.amountMinor, currency: c.currency, on: c.on, payerName: c.payerName, finishedAt: c.finishedAt });
+    rows.push({ id: `purchase:${c.id}`, entryId: c.entryId, kind: "purchase", typeName: c.typeName, fee: null, why: c.why, via: "app", card: null, amountMinor: c.amountMinor, currency: c.currency, on: c.on, payerName: c.payerName, dueOn: null, finishedAt: c.finishedAt });
   }
 
   const kept = keepNewest(rows, APP_PAYMENT_CHECKS_PEOPLE, APP_PAYMENT_CHECKS_ROWS);
@@ -128,8 +141,8 @@ export async function readAppPaymentChecks(deps: HeldDeps, userId: string, gymId
     rows: kept.rows.flatMap((r) => {
       const person = people.get(r.entryId);
       if (person === undefined) return [];
-      const { id, entryId, kind, typeName, fee, why, via, card, amountMinor, currency, on, payerName } = r;
-      return [{ id, entryId, name: person.name, past: person.past, kind, typeName, fee, why, via, card, amountMinor, currency, on, payerName }];
+      const { id, entryId, kind, typeName, fee, why, via, card, amountMinor, currency, on, payerName, dueOn } = r;
+      return [{ id, entryId, name: person.name, past: person.past, kind, typeName, fee, why, via, card, amountMinor, currency, on, payerName, dueOn }];
     }),
     more: kept.more,
   });

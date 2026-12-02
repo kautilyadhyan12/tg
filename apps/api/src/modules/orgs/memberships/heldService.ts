@@ -274,9 +274,16 @@ function readAsOfToday<R extends { id: string; membership: HeldMembership }>(row
  *  that ended needing a check is said under its bill while its period is this one (`appCheckOn`). Overview's Payments to
  *  check in Square (18k-vi) asks it of each membership with one. `bills`: the membership's own. */
 export function owedPeriodOf(row: repo.HeldRow, bills: readonly BillRow[], today: string, past: boolean): number | null {
+  return owedTargetOf(row, bills, today, past)?.periodIndex ?? null;
+}
+
+/** That period and the day its payment is due, as the page's `pay` says it (M5: Payments to review names the day where the
+ *  period has no bill yet). */
+export function owedTargetOf(row: repo.HeldRow, bills: readonly BillRow[], today: string, past: boolean): { periodIndex: number; dueOn: string } | null {
   const inUse = row.membership.status === "active" || row.membership.status === "frozen";
   const read = past || !inUse ? row : readAsOfToday(row, bills, today);
-  return memberPayTarget(read.membership, read.nextBillMinor, today, bills, past)?.periodIndex ?? null;
+  const target = memberPayTarget(read.membership, read.nextBillMinor, today, bills, past);
+  return target === null ? null : { periodIndex: target.periodIndex, dueOn: target.dueOn };
 }
 
 const checkView = (check: AppCheckRow): NonNullable<MemberBilling["appCheck"]> => ({ why: check.why, amountMinor: check.amountMinor, on: check.on, payerName: check.payerName });

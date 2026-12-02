@@ -76,6 +76,10 @@ describe('Payments to review', () => {
       status: 'Charged to Visa ending 1111 on 12 November 2026, but not applied to the bill.',
     });
     expect(appPaymentCheckLines(row({ via: 'terminal', kind: 'fee', fee: 'no_show', amountMinor: null, payerName: null })).status).toBe('Taken on the Terminal on 12 November 2026, but not applied to the fee.');
+    // A month paid ahead with no bill yet: the payment due, never "the bill", which would be another month's.
+    expect(appPaymentCheckLines(row({ via: 'terminal', amountMinor: null, payerName: null, dueOn: '2027-01-02' })).status).toBe(
+      'Taken on the Terminal on 12 November 2026, but not applied to the payment due 2 January 2027.',
+    );
     expect(appPaymentCheckLines(row({ via: 'card', card: { brand: 'VISA', last4: '1111' }, why: 'unknown', amountMinor: null, payerName: null })).status).toBe(
       'Not confirmed by Square on 12 November 2026. The member may have been charged.',
     );

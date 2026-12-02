@@ -9,6 +9,6 @@ export const canSeeAppPaymentChecks = (privileges) => Array.isArray(privileges) 
 export function appPaymentCheckLines(row) {
   return {
     what: appPaymentCheckWhat(row),
-    status: appPaymentCheckStatus(row, row.amountMinor === null ? null : formatMinor(row.amountMinor, row.currency), dayWords(row.on)),
+    status: appPaymentCheckStatus(row, row.amountMinor === null ? null : formatMinor(row.amountMinor, row.currency), dayWords(row.on), (row.dueOn ?? null) === null ? null : dayWords(row.dueOn)),
   };
 }

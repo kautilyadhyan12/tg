@@ -63,6 +63,7 @@ vi.mock('../../api/orgsApi', async (importOriginal) => {
 });
 
 const { asPast, billingFor } = await import('./billingFixture');
+const { shortDay } = await import('./memberBillsView');
 const { orgService } = await import('../../api/orgsApi');
 const MemberMemberships = (await import('./MemberMemberships')).default;
 const MemberListPerson = (await import('./MemberListPerson')).default;
@@ -1965,7 +1966,7 @@ describe('Review payment on Payments to review (18k-vi)', () => {
     expect(gold.billing.bills.some((b) => b.periodIndex === pay.periodIndex)).toBe(false);
     await scrolledTo(answer([{ ...gold, billing: { ...gold.billing, pay } }]), `square:${gold.id}:${String(pay.periodIndex)}`, 'held-pay-check');
     expect(screen.getByTestId('held-pay-check').textContent).toBe(
-      "Square took a payment on the Terminal on 12 Nov, but it wasn't applied to this bill. Refund it in your Square Dashboard before taking payment again.",
+      `Square took a payment on the Terminal on 12 Nov for the payment due ${shortDay(pay.dueOn)}, but it wasn't applied. Refund it in your Square Dashboard before taking payment again.`,
     );
   });
 });

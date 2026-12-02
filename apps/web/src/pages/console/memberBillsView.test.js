@@ -726,15 +726,23 @@ describe('M5: a refused charge, and money Square took that is not on the bill', 
     expect(billRow(bill(), 'USD', TODAY).declined).toBeNull();
   });
 
-  it('a period paid ahead with no bill yet says the same where it is paid; nothing where it says none', () => {
-    expect(payCheckLine({ periodIndex: 1, notRecorded: { via: 'card', card: { brand: 'VISA', last4: '1111' }, on: '2026-10-20' }, cardUnchecked: null, terminalUnchecked: null })).toBe(
-      "Square charged Visa ending 1111 on 20 Oct, but the payment wasn't applied to this bill. Refund it in your Square Dashboard before taking payment again.",
+  // Its bills drawn under it are other periods', so it never says "this bill": it names the payment by the day it is due.
+  it('a period paid ahead with no bill yet names the payment due; nothing where it says none', () => {
+    const pay = { periodIndex: 1, dueOn: '2026-11-20', notRecorded: null, cardUnchecked: null, terminalUnchecked: null };
+    expect(payCheckLine({ ...pay, notRecorded: { via: 'card', card: { brand: 'VISA', last4: '1111' }, on: '2026-10-20' } })).toBe(
+      "Square charged Visa ending 1111 on 20 Oct for the payment due 20 Nov 2026, but it wasn't applied. Refund it in your Square Dashboard before taking payment again.",
     );
-    expect(payCheckLine({ periodIndex: 1, notRecorded: null, cardUnchecked: { brand: 'VISA', last4: '1111', on: '2026-10-20' }, terminalUnchecked: null })).toBe(
-      "Square didn't say whether it charged Visa ending 1111 on 20 Oct. Check your Square Dashboard before taking payment another way.",
+    expect(payCheckLine({ ...pay, notRecorded: { via: 'terminal', card: null, on: '2026-10-20' } })).toBe(
+      "Square took a payment on the Terminal on 20 Oct for the payment due 20 Nov 2026, but it wasn't applied. Refund it in your Square Dashboard before taking payment again.",
     );
-    expect(payCheckLine({ periodIndex: 1, notRecorded: null, cardUnchecked: null, terminalUnchecked: null })).toBeNull();
-    expect(payCheckLine({ periodIndex: 0 })).toBeNull();
+    expect(payCheckLine({ ...pay, cardUnchecked: { brand: 'VISA', last4: '1111', on: '2026-10-20' } })).toBe(
+      "Square didn't say whether it charged Visa ending 1111 on 20 Oct for the payment due 20 Nov 2026. Check your Square Dashboard before taking payment another way.",
+    );
+    expect(payCheckLine({ ...pay, terminalUnchecked: { on: '2026-10-20' } })).toBe(
+      "Square didn't say whether the Terminal took a payment on 20 Oct for the payment due 20 Nov 2026. Check your Square Dashboard before taking payment another way.",
+    );
+    expect(payCheckLine(pay)).toBeNull();
+    expect(payCheckLine({ periodIndex: 0, dueOn: '2026-10-20' })).toBeNull();
     expect(payCheckLine(null)).toBeNull();
   });
 

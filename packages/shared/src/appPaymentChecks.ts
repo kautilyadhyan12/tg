@@ -40,6 +40,8 @@ export const appPaymentCheckRowSchema = z
     on: daySchema,
     /** Who paid in the app, by their record's name; null where it is not known. */
     payerName: z.string().nullable(),
+    /** A period with no bill yet (M5): the day its payment is due, which the row names in place of a bill; null otherwise. */
+    dueOn: daySchema.nullable().default(null),
   })
   .strict();
 export type AppPaymentCheckRow = z.infer<typeof appPaymentCheckRowSchema>;
@@ -82,6 +84,8 @@ export function appPaymentCheckStatus(
   row: Pick<AppPaymentCheckRow, "kind" | "typeName" | "why" | "name" | "payerName"> & Partial<Pick<AppPaymentCheckRow, "via" | "card">>,
   money: string | null,
   day: string,
+  /** `dueOn` in words, for a period with no bill yet: "the payment due 2 January 2027" in place of "the bill". */
+  due: string | null = null,
 ): string {
   const charged =
     row.via === "terminal"
@@ -94,6 +98,6 @@ export function appPaymentCheckStatus(
       ? `Not confirmed by Square on ${day}. The member may have been charged.`
       : row.kind === "purchase"
         ? `${charged}, but ${row.typeName} wasn't added.`
-        : `${charged}, but not applied to the ${row.kind === "fee" ? "fee" : "bill"}.`;
+        : `${charged}, but not applied to the ${row.kind === "fee" ? "fee" : due === null ? "bill" : `payment due ${due}`}.`;
   return row.payerName !== null && row.payerName !== row.name ? `${status} Paid by ${row.payerName}.` : status;
 }
