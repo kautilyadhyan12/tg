@@ -248,7 +248,7 @@ export function paymentLines({ orgSlug, privileges, org, membersName, register, 
     if (address === null) return;
     lines.push({ group, key, title, state, where, to: address });
   };
-  // Overview's Refunds to review, App payments to review and Chargebacks boxes are drawn only while
+  // Overview's Refunds to review, Payments to review and Chargebacks boxes are drawn only while
   // something waits: with nothing waiting the line says so and opens nothing.
   const box = (group, key, place, title, state, waiting) => {
     if (placeFor(orgSlug, privileges, place) === null) return;
@@ -299,7 +299,7 @@ export function paymentLines({ orgSlug, privileges, org, membersName, register, 
     chargebacks === null ? null : chargebacks.needsReconnect || chargebacks.count > 0,
   );
   const app = attention?.appPayments ?? null;
-  box('daily', 'app-payments', 'appPaymentChecks', 'App payments to review', app === null ? null : app.count > 0 ? { text: `${n(app.count)} to review`, tone: 'warn' } : quiet('None'), app === null ? null : app.count > 0);
+  box('daily', 'app-payments', 'appPaymentChecks', 'Payments to review', app === null ? null : app.count > 0 ? { text: `${n(app.count)} to review`, tone: 'warn' } : quiet('None'), app === null ? null : app.count > 0);
 
   // Products and pricing: what Sell's own read says about the price list.
   const reads = sellReads && register.canManage === true;

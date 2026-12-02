@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Overview's App payments to review (ROADMAP 18k-vi): each payment in the app Square may have charged that wasn't applied
+// Overview's Payments to review (ROADMAP 18k-vi; M5): each payment in the app Square may have charged that wasn't applied
 // here, what it was for and where it stands, each opening the member's page at its line; ten, then Show more.
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -51,11 +51,11 @@ const draw = (privileges = STAFF) =>
 beforeEach(() => svc.list.mockReset());
 afterEach(cleanup);
 
-describe('App payments to review', () => {
+describe('Payments to review', () => {
   it('its words, for each kind: what it was for and where it stands', () => {
     expect(appPaymentChecksHeadline(0)).toBeNull();
-    expect(appPaymentChecksHeadline(1)).toBe('1 app payment to review');
-    expect(appPaymentChecksHeadline(3)).toBe('3 app payments to review');
+    expect(appPaymentChecksHeadline(1)).toBe('1 payment to review');
+    expect(appPaymentChecksHeadline(3)).toBe('3 payments to review');
     expect(appPaymentCheckLines(row())).toEqual({ what: 'Gold Monthly · Membership payment', status: 'Charged $54.99 on 12 November 2026, but not applied to the bill.' });
     expect(appPaymentCheckLines(row({ kind: 'fee', fee: 'late_cancel', why: 'unknown', amountMinor: null, payerName: null }))).toEqual({
       what: 'Gold Monthly · Late cancel fee',
@@ -70,6 +70,19 @@ describe('App payments to review', () => {
       status: "Charged $90.00 on 12 November 2026, but 10-class pack wasn't added. Paid by Priya Sharma.",
     });
     expect(appPaymentCheckLines(row({ amountMinor: null })).status).toBe('Charged on 12 November 2026, but not applied to the bill.');
+    // From the card on file, and on the Terminal (M5): how it was taken, never an amount Square may not have taken.
+    expect(appPaymentCheckLines(row({ via: 'card', card: { brand: 'VISA', last4: '1111' }, amountMinor: null, payerName: null }))).toEqual({
+      what: 'Gold Monthly · Membership payment',
+      status: 'Charged to Visa ending 1111 on 12 November 2026, but not applied to the bill.',
+    });
+    expect(appPaymentCheckLines(row({ via: 'terminal', kind: 'fee', fee: 'no_show', amountMinor: null, payerName: null })).status).toBe('Taken on the Terminal on 12 November 2026, but not applied to the fee.');
+    // A month paid ahead with no bill yet: the payment due, never "the bill", which would be another month's.
+    expect(appPaymentCheckLines(row({ via: 'terminal', amountMinor: null, payerName: null, dueOn: '2027-01-02' })).status).toBe(
+      'Taken on the Terminal on 12 November 2026, but not applied to the payment due 2 January 2027.',
+    );
+    expect(appPaymentCheckLines(row({ via: 'card', card: { brand: 'VISA', last4: '1111' }, why: 'unknown', amountMinor: null, payerName: null })).status).toBe(
+      'Not confirmed by Square on 12 November 2026. The member may have been charged.',
+    );
   });
 
   it('who may read it: who takes payments and keeps the member list', () => {
@@ -82,8 +95,9 @@ describe('App payments to review', () => {
   it('lists each one and opens that member’s page at its line', async () => {
     svc.list.mockResolvedValue({ rows: [row({ id: 'bill:aaa' }), row({ id: 'purchase:bbb', name: 'Ana Ruiz', past: true, kind: 'purchase', typeName: '5-class pack' })], more: false });
     draw();
-    expect((await screen.findByTestId('app-payment-checks-headline')).textContent).toBe('2 app payments to review');
-    expect(screen.getByText("Square may have charged these members in the app, but the payments weren't applied here. Review each one in your Square Dashboard, then resolve it on the member's page.")).toBeTruthy();
+    expect((await screen.findByTestId('app-payment-checks-headline')).textContent).toBe('2 payments to review');
+    expect(screen.getByText('Payments to review')).toBeTruthy();
+    expect(screen.getByText("Square may have charged these members, but the payments weren't applied here. Review each one in your Square Dashboard, then resolve it on the member's page.")).toBeTruthy();
     expect(screen.getByText('Gold Monthly · Membership payment')).toBeTruthy();
     expect(screen.getByText('5-class pack · App purchase')).toBeTruthy();
     expect(screen.getByText('Past member')).toBeTruthy();
@@ -97,7 +111,7 @@ describe('App payments to review', () => {
   it('ten at first, then Show more; and where more people have one than were read, says so', async () => {
     svc.list.mockResolvedValue({ rows: Array.from({ length: 12 }, (_, i) => row({ id: `bill:${String(i)}`, name: `Person ${String(i)}` })), more: true });
     draw();
-    expect((await screen.findByTestId('app-payment-checks-headline')).textContent).toBe('12 app payments to review');
+    expect((await screen.findByTestId('app-payment-checks-headline')).textContent).toBe('12 payments to review');
     expect(screen.getAllByTestId('app-payment-check-row')).toHaveLength(10);
     expect(screen.queryByText('Showing the 100 most recent members. More appear here as you resolve these.')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }));

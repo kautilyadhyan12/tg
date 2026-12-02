@@ -63,6 +63,7 @@ vi.mock('../../api/orgsApi', async (importOriginal) => {
 });
 
 const { asPast, billingFor } = await import('./billingFixture');
+const { shortDay } = await import('./memberBillsView');
 const { orgService } = await import('../../api/orgsApi');
 const MemberMemberships = (await import('./MemberMemberships')).default;
 const MemberListPerson = (await import('./MemberListPerson')).default;
@@ -1874,7 +1875,7 @@ describe('Refund on Refunds to review (18d-iv-b-iii)', () => {
   });
 });
 
-describe('Review payment on App payments to review (18k-vi)', () => {
+describe('Review payment on Payments to review (18k-vi)', () => {
   it('brings that payment’s line into view, once their memberships have loaded', async () => {
     const gold = held(1, GOLD, '2026-10-04', false);
     gold.billing = { ...gold.billing, appCheck: { why: 'unknown', amountMinor: null, on: '2026-11-12', payerName: 'Ada Lovelace' } };
@@ -1935,6 +1936,34 @@ describe('Review payment on App payments to review (18k-vi)', () => {
     await scrolledTo(answer([{ ...base, billing: { ...base.billing, fees: [fee] } }]), `fee:${fee.id}`, 'held-fee-app-check');
   });
 
+  // M5, round one: money a fee's Terminal payment took that is not on it, said on the fee and opened from the list.
+  it('a fee’s line for money Square took on the Terminal that is not on it', async () => {
+    const fee = {
+      id: '77777777-7777-4777-8777-777777777777',
+      fee: 'no_show',
+      of: 'class',
+      forName: 'Spin',
+      on: TODAY,
+      to: null,
+      amountMinor: 1000,
+      taxes: [],
+      dueOn: TODAY,
+      state: 'due',
+      waived: null,
+      stillOwed: true,
+      payments: [],
+      voidedPayments: [],
+      can: { pay: false, waive: true, voidPaymentId: null },
+      appCheck: null,
+      notRecorded: { via: 'terminal', card: null, on: '2026-11-12' },
+    };
+    const base = held(1, GOLD, '2026-10-04', true);
+    await scrolledTo(answer([{ ...base, billing: { ...base.billing, fees: [fee] } }]), `square:${fee.id}`, 'held-fee-declined');
+    expect(screen.getByTestId('held-fee-declined').textContent).toBe(
+      "Square took a payment on the Terminal on 12 Nov, but it wasn't applied to this fee. Refund it in your Square Dashboard before taking payment again.",
+    );
+  });
+
   it('a purchase’s line', async () => {
     const id = '55555555-5555-4555-8555-555555555555';
     await scrolledTo(answer([], false, { appBuyChecks: [{ id, typeName: '10 classes', ...check, currency: 'GBP' }] }), `purchase:${id}`, 'app-buy-check');
@@ -1946,6 +1975,27 @@ describe('Review payment on App payments to review (18k-vi)', () => {
     // One in use as well: the earlier ones stay shut, and the ended one that owes is drawn above them.
     const gold = held(1, GOLD, '2026-10-04', true);
     await scrolledTo(answer([gold, { ...base, billing: { ...base.billing, appCheck: { ...check, why: 'unknown', amountMinor: null } } }]), `bill:${base.id}`, 'held-app-check');
+  });
+
+  // M5: money the card on file or the Terminal took that is not on the bill, said on that bill and opened from the list.
+  it('a bill’s line for money Square took from the card on file that is not on it', async () => {
+    const gold = held(1, GOLD, '2026-10-04', false);
+    const [owed, ...rest] = gold.billing.bills;
+    const bill = { ...owed, notRecorded: { via: 'card', card: { brand: 'VISA', last4: '1111' }, on: '2026-11-12' } };
+    await scrolledTo(answer([{ ...gold, billing: { ...gold.billing, bills: [bill, ...rest] } }]), `square:${bill.id}`, 'held-bill-declined');
+    expect(screen.getByTestId('held-bill-declined').textContent).toBe(
+      "Square charged Visa ending 1111 on 12 Nov, but the payment wasn't applied to this bill. Refund it in your Square Dashboard before taking payment again.",
+    );
+  });
+
+  it('the line of a month paid ahead that has no bill yet, said where it is paid', async () => {
+    const gold = held(1, GOLD, '2026-10-04', true);
+    const pay = { ...gold.billing.pay, notRecorded: { via: 'terminal', card: null, on: '2026-11-12' }, cardUnchecked: null, terminalUnchecked: null };
+    expect(gold.billing.bills.some((b) => b.periodIndex === pay.periodIndex)).toBe(false);
+    await scrolledTo(answer([{ ...gold, billing: { ...gold.billing, pay } }]), `square:${gold.id}:${String(pay.periodIndex)}`, 'held-pay-check');
+    expect(screen.getByTestId('held-pay-check').textContent).toBe(
+      `Square took a payment on the Terminal on 12 Nov for the payment due ${shortDay(pay.dueOn)}, but it wasn't applied. Refund it in your Square Dashboard before taking payment again.`,
+    );
   });
 });
 

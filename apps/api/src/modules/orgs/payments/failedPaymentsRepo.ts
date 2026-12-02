@@ -1,5 +1,5 @@
 // Failed payments (ROADMAP 18d-iii-ii-b): the gym's bills and fees still owed whose newest charge to
-// a card on file was declined. "Newest" is read as the person's page reads it (`chargesOfBills`): a
+// a card on file was declined, or refused by Square on the first ask (M5). "Newest" is read as the person's page reads it (`chargesOfBills`): a
 // bill's charges by the bill, and for a period a press made before its bill was open, which keeps
 // no bill. Every statement names the gym.
 import type { Sql, TransactionSql } from "postgres";
@@ -22,17 +22,20 @@ export interface FailedBill {
   currency: string;
 }
 
-/** The gym's failed bills, as `f`: each with its newest decline's time and what is left to pay. A
- *  gym's declines are found by their own index (`gym_card_charges_card_idx`); a bill since paid,
- *  cancelled or charged again is left out. */
+/** The gym's failed bills, as `f`: each with its newest decline's or refusal's time and what is left
+ *  to pay. A gym's declines are found by their own index (`gym_card_charges_card_idx`); a bill since
+ *  paid, cancelled or charged again is left out. */
 const failed = (sql: SqlOrTx, gymId: string) => sql`
   WITH declined AS (
     SELECT DISTINCT COALESCE(c.bill_id, pb.id) AS bill_id
-    FROM gym_card_charges c
+    FROM (
+      SELECT c.bill_id, c.gym_id, c.held_membership_id, c.period_index FROM gym_card_charges c WHERE c.gym_id = ${gymId} AND c.outcome = 'declined'
+      UNION ALL
+      SELECT c.bill_id, c.gym_id, c.held_membership_id, c.period_index FROM gym_card_charges c WHERE c.gym_id = ${gymId} AND c.outcome = 'refused'
+    ) c
     LEFT JOIN gym_member_bills pb
       ON c.bill_id IS NULL AND pb.gym_id = c.gym_id AND pb.held_membership_id = c.held_membership_id
      AND pb.period_index = c.period_index AND pb.fee IS NULL
-    WHERE c.gym_id = ${gymId} AND c.outcome = 'declined'
   ),
   f AS (
     SELECT b.id AS bill_id, h.entry_id, e.full_name, e.former_at IS NOT NULL AS past, h.id AS membership_id, t.name AS type_name,
@@ -58,7 +61,7 @@ const failed = (sql: SqlOrTx, gymId: string) => sql`
       ORDER BY x.started_at DESC, x.id DESC
       LIMIT 1
     ) n
-    WHERE n.outcome = 'declined'
+    WHERE n.outcome IN ('declined', 'refused')
   )`;
 
 /** How many, and what is left to pay on them in each currency. */

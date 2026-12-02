@@ -18,8 +18,8 @@ describe('Failed payments, in words', () => {
     expect(failedHeadline({ count: 1, totals: [{ currency: 'USD', minor: 2500 }] })).toBe('1 failed payment · $25.00 owed');
     expect(failedHeadline({ count: 3, totals: [{ currency: 'CAD', minor: 1000 }, { currency: 'USD', minor: 2500 }] })).toBe('3 failed payments · CA$10.00 + $25.00 owed');
     expect(overviewLine({ count: 0, totals: [] })).toBeNull();
-    expect(overviewLine({ count: 1, totals: [{ currency: 'USD', minor: 2500 }] })).toEqual({ value: '1 card payment was declined and is still owed.', owed: '$25.00 owed' });
-    expect(overviewLine({ count: 2, totals: [{ currency: 'USD', minor: 5000 }] })?.value).toBe('2 card payments were declined and are still owed.');
+    expect(overviewLine({ count: 1, totals: [{ currency: 'USD', minor: 2500 }] })).toEqual({ value: '1 card payment failed and is still owed.', owed: '$25.00 owed' });
+    expect(overviewLine({ count: 2, totals: [{ currency: 'USD', minor: 5000 }] })?.value).toBe('2 card payments failed and are still owed.');
   });
 
   it('what a row is for: a period by its days, a membership of one period by its name, a fee by its own words', () => {
@@ -82,5 +82,23 @@ describe('Failed payments, in words', () => {
     expect(canSeeFailedPayments(['members.read'])).toBe(false);
     expect(canSeeFailedPayments(['billing.members'])).toBe(false);
     expect(canSeeFailedPayments(undefined)).toBe(false);
+  });
+});
+
+// M5: a charge Square refused is a failed payment too: nothing was taken, and the card on file or the Square account is
+// checked before trying again.
+describe('Failed payments: a charge Square refused (M5)', () => {
+  const refused = (over = {}) => row({ declined: null, refused: { brand: 'VISA', last4: '1111', on: '2026-10-20' }, ...over });
+  it('says the card, the day, that no money was taken, and what to check', () => {
+    expect(rowFacts(refused(), 'America/Chicago', 'US')).toEqual([
+      { label: 'Card', value: 'Visa ending 1111' },
+      { label: 'Failed on', value: '20 Oct' },
+      { label: 'Reason', value: "Square couldn't process the payment. No money was taken." },
+      { label: 'Next step', value: 'Check the card on file and your Square account, then try again.' },
+    ]);
+  });
+  it('where it cannot be charged from here, says why as any failed payment does', () => {
+    expect(nextStep(refused({ retry: { kind: 'no', why: 'no_card' } }), 'America/Chicago', 'US')).toBe('No card on file. Add a new card, or take payment another way.');
+    expect(nextStep(refused({ retry: { kind: 'no', why: 'square' } }), 'America/Chicago', 'US')).toBe('Square is not connected. Take payment another way.');
   });
 });

@@ -345,7 +345,7 @@ d("Failed payments, and Try again (real Postgres)", { timeout: T }, () => {
     for (const { h } of people) {
       const row = page.payments.find((p) => p.membershipId === h.membershipId);
       // Try again would charge the very card that was declined: this person's own.
-      if (row?.retry.kind === "charge") expect(row.retry.card.last4).toBe(row.declined.last4);
+      if (row?.retry.kind === "charge") expect(row.retry.card.last4).toBe(row.declined?.last4);
       const bill = (await held(gym, h.entryId)).memberships[0]?.billing?.bills.find((b) => b.periodIndex === 1);
       expect(row?.declined).toEqual(bill?.cardDeclined);
       expect(row?.leftMinor).toBe(2500);
@@ -354,7 +354,7 @@ d("Failed payments, and Try again (real Postgres)", { timeout: T }, () => {
     const eli = page.payments.find((p) => p.name === "Eli Expired");
     expect(eli?.retry).toEqual({ kind: "no", why: "new_card" });
     const ivy = page.payments.find((p) => p.name === "Ivy Short");
-    expect(ivy?.declined.next).not.toBeNull();
+    expect(ivy?.declined?.next).not.toBeNull();
     expect(page.payments.filter((p) => p.retry.kind === "charge").map((p) => p.name).sort()).toEqual(["Gus Generic", "Ivy Short"]);
   });
 
