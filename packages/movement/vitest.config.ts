@@ -15,6 +15,7 @@ export const PROOF_FILES = [
   "test/movementKindsReplaysSquatJump.test.ts",
   "test/movementKindsReplaysSquatJack.test.ts",
   "test/movementKindsReplaysLunge.test.ts",
+  "test/weightPlatesProof.test.ts",
   "test/movementKindsReplaysWholes.test.ts",
   "test/movementFloorWorkReplaysSitUp.test.ts",
   "test/movementFloorWorkReplaysHipThrust.test.ts",
@@ -32,7 +33,7 @@ export const PROOF_FILES = [
 export const PROOF_PARTS: Record<string, string[]> = {
   "squat-jump": ["test/movementKindsReplaysSquatJump.test.ts"],
   "squat-jack": ["test/movementKindsReplaysSquatJack.test.ts"],
-  lunge: ["test/movementKindsReplaysLunge.test.ts"],
+  lunge: ["test/movementKindsReplaysLunge.test.ts", "test/weightPlatesProof.test.ts"],
   "floor-work": ["test/movementFloorWorkReplaysSitUp.test.ts", "test/movementFloorWorkReplaysHipThrust.test.ts"],
   person: ["test/onePersonProof.test.ts", "test/movementCamera.test.ts", "test/phoneMovedProof.test.ts"],
 };

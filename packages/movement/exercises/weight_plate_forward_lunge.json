@@ -1,0 +1,90 @@
+{
+  "format": 1,
+  "id": "weight_plate_forward_lunge",
+  "version": 1,
+  "movement": "lunge",
+  "research": "Kd's research file, \"Weight-Plate Forward Lunge\" (his folder, Weight plates/Weight-Plate Forward Lunge), its eight common mistakes; its reference video, the one members are shown, is filmed side on (Kd, 2026-12-02).",
+  "cue": {
+    "words": "Take a long step forward. Lower your hips straight down, chest up.",
+    "source": "Research file, \"Weight-Plate Forward Lunge\", execution: take a long step forward with one leg; bend both knees and lower your hips straight down, not forward; your torso stays upright."
+  },
+  "mistakes": [
+    {
+      "id": "step_length",
+      "name": "Step too short or too long",
+      "source": "Research file: \"Step too short or too long: Too short pushes your front knee far over your toes and loads the knee, and too long overstretches the hips and back leg. Adjust until your front shin is roughly vertical at the bottom.\"",
+      "camera": "not checked",
+      "why": "The research file's own measure is the front shin, roughly vertical at the bottom. The form judge reads a measure of both legs together, and a lunge's two shins are meant to differ (the back one lies near flat), so the front shin alone is not read yet (54, with a reading of the rep's own front leg)."
+    },
+    {
+      "id": "knees_cave_in",
+      "name": "Front knee caving inward",
+      "source": "Research file: \"Front knee caving inward: This strains the knee and takes work away from the glutes. Push your knee out in line with your toes.\"",
+      "camera": "not checked",
+      "why": "In a lunge the knees and feet stand apart front to back as well as side to side, and the picture's width mixes the two: the squat's own reading puts a proper kettlebell lunge 0.39 of a trunk past standing, the wrong way. Facing the phone it would read the knee, but no lunge video is filmed so (measured 2026-12-02)."
+    },
+    {
+      "id": "lean_forward",
+      "name": "Leaning too far forward",
+      "source": "Research file: \"Leaning forward: The plate pulls you forward if you let it. Keep your chest up and the plate close to your body.\" Its execution: your torso stays upright.",
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "at": "bottom",
+      "view": "side",
+      "against": "nothing",
+      "atMost": 47,
+      "standard": {
+        "at": 45,
+        "source": "The squat's research file, key angles: torso lean about 30 to 45 degrees from vertical. A lunge stands as upright as a squat or more (this file: your torso stays upright), so that is the furthest it may lean. From the lunge's people alone the line rests on one woman, whose proper reverse lunges lean 25 to 28: without her it is 18 and marks them (measured 2026-12-02)."
+      },
+      "refused": {
+        "rule": "chest up",
+        "words": "Keep your chest up."
+      },
+      "coach": {
+        "silent": "The research file asks for an upright torso and gives no lean as a number, and no published source names a lunge's lean as a mistake; the line is the squat's range, which a lunge should not pass. Spoken once Kd rules it or a proper source gives one (54)."
+      },
+      "from": "Set by form-check: the further out of the form standard, 45 (its source beside it), and the furthest proper rep that reads it, as filmed and as each replay that sets numbers (27.99; 11 reps as filmed, 4 people), plus the camera's own room: the same rep's change from as filmed to each such replay, in 99 reps of 100 (99 reps): 1.44; rounded outward."
+    },
+    {
+      "id": "front_heel_lifts",
+      "name": "Front heel lifting",
+      "source": "Research file: \"Front heel lifting: This shifts the load onto your toes and knee. Keep your front foot flat on the floor.\"",
+      "camera": "cannot see",
+      "why": "On proper squats the heel point alone reads up to 5.1 cm above where it stood from hip height and 11.5 cm from a phone on the floor (measured 2026-11-22, 72 feet of 43 reps): a heel lifted less than that cannot be told from the pose model's own wander, and in a lunge the back heel lifts by design."
+    },
+    {
+      "id": "feet_in_line",
+      "name": "Feet on a tightrope",
+      "source": "Research file: \"Feet on a tightrope: Stepping with your feet in a single line makes you wobble. Keep them hip width apart.\"",
+      "camera": "cannot see",
+      "why": "Side on, as the reference video is filmed, the feet's distance across the picture is the step's length (1.5 to 1.7 of a trunk at the bottom of the lunge videos), and the width between their two lines points at the phone (measured 2026-12-02)."
+    },
+    {
+      "id": "knee_slams",
+      "name": "Slamming the back knee into the floor",
+      "source": "Research file: \"Slamming the back knee into the floor: Lower under control and stop just above the floor.\"",
+      "camera": "cannot see",
+      "why": "A knee stopped a few centimetres above the floor and one touching it differ by less than the pose model's own wander at the floor (up to 5.1 cm from hip height, 11.5 from a phone on the floor, measured 2026-11-22), and the impact itself is not in the body's points."
+    },
+    {
+      "id": "back_foot_push",
+      "name": "Pushing off the back foot",
+      "source": "Research file: \"Pushing off the back foot: The front leg should do the work of standing back up.\"",
+      "camera": "cannot see",
+      "why": "Which leg does the work is a force through the feet; the pose model gives where the body is, not what pushes it, and the back foot moves the same way either way."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Going too heavy: Poor balance and form quickly strain the knees and lower back.\"",
+      "camera": "cannot see",
+      "why": "The camera sees the body, not the plate's weight. What a plate too heavy does to the body, the chest falling forward, is checked under its own name."
+    }
+  ]
+}

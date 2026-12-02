@@ -1,7 +1,7 @@
 import { useCameraPermissions } from "expo-camera";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
-import { AppState, Pressable, StyleSheet, View } from "react-native";
+import { AppState, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { CAMERA_EXERCISES, type CameraExercise } from "../../camera/cameraExercises";
 import { FOLLOW_TICK_MS, followPress, followSounds, startFollow, targetAfterFollow, type Follow, type FollowPress } from "../../camera/followAlong";
 import { LiveSet } from "../../camera/liveSet";
@@ -70,14 +70,17 @@ export function TryCameraLink() {
     <>
       <Button label="Try the camera" kind="link" onPress={() => { setPicking(true); }} style={styles.link} />
       <Sheet open={picking} title="Try the camera" onClose={() => { setPicking(false); }}>
-        {CAMERA_EXERCISES.map((e) => (
-          <Pressable key={e.key} accessibilityRole="button" accessibilityLabel={`${e.name}, ${e.measuredIn === "time" ? holdWords(e.target) : repsWords(e.target)}`} onPress={() => void open(e)} style={styles.choice}>
-            <Txt kind="strong" style={styles.grow}>
-              {e.name}
-            </Txt>
-            <Txt kind="small">{e.measuredIn === "time" ? holdWords(e.target) : repsWords(e.target)}</Txt>
-          </Pressable>
-        ))}
+        {/* The rows scroll inside the box: thirteen exercises run past an opened folding phone's edge (54c). */}
+        <ScrollView testID="try-camera-list" style={styles.list} contentContainerStyle={styles.listInner}>
+          {CAMERA_EXERCISES.map((e) => (
+            <Pressable key={e.key} accessibilityRole="button" accessibilityLabel={`${e.name}, ${e.measuredIn === "time" ? holdWords(e.target) : repsWords(e.target)}`} onPress={() => void open(e)} style={styles.choice}>
+              <Txt kind="strong" style={styles.grow}>
+                {e.name}
+              </Txt>
+              <Txt kind="small">{e.measuredIn === "time" ? holdWords(e.target) : repsWords(e.target)}</Txt>
+            </Pressable>
+          ))}
+        </ScrollView>
       </Sheet>
       <Modal visible={step !== null} animationType="fade" statusBarTranslucent onRequestClose={() => { setStep(null); }}>
         {step?.kind === "first" ? (
@@ -314,6 +317,9 @@ function Done({ result, timed, onDone }: { result: { reps: number; heldMs: numbe
 
 const styles = StyleSheet.create({
   link: { alignSelf: "center" },
+  list: { flexGrow: 0, flexShrink: 1 },
+  // The box's own gap between rows (look/Sheet.tsx), which a list inside it does not carry.
+  listInner: { gap: 14 },
   choice: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: sizes.button, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colours.line },
   grow: { flex: 1 },
   above: { flex: 1 },

@@ -4,13 +4,13 @@
 // "Sumo Squat Guide", "Squat Jump Guide", "Squat Jack Guide"). The worst thing: a person doing one of them properly
 // miscounted, or told to change their form.
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { mistakeMark, type CheckedMistake, type ExerciseCamera } from "@app/shared";
 import { Coach, checkedOf, coachWords } from "../src/index.js";
 import { exercisesOf } from "../scripts/formCheck.js";
-import { proofVideos, readExercise, readMovement, runMovement } from "../scripts/movementCheck.js";
+import { EXERCISES, proofVideos, readExercise, readMovement, runMovement } from "../scripts/movementCheck.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
 import { readVoice } from "../scripts/voiceLines.js";
 
@@ -69,9 +69,9 @@ describe("the worst thing: a proper rep of each is never told to change its form
 describe("one mistake, one line: a mistake two exercises of a movement check is read and judged the same way in each", () => {
   const same = (m: CheckedMistake) => ({ read: m.read, at: m.at, view: m.view, against: m.against, atLeast: m.atLeast, atMost: m.atMost, standard: m.standard?.at, refused: m.refused, coach: m.coach });
 
-  it("the squat's movement: the squat, the prisoner squat and the sumo squat", () => {
+  it("the squat's movement: the squat, the prisoner squat, the sumo squat and the plate goblet squat (54c)", () => {
     const files = exercisesOf(SQUAT);
-    expect(files.map((f) => f.id)).toEqual(["prisoner_squat", "squat", "sumo_squat"]);
+    expect(files.map((f) => f.id)).toEqual(["prisoner_squat", "squat", "sumo_squat", "weight_plate_goblet_squat"]);
     const squat = files.find((f) => f.id === "squat");
     if (squat === undefined) throw new Error("no squat file");
     for (const f of files) {
@@ -182,13 +182,19 @@ describe("every mistake of each research file is in its camera file, each marked
     expect(marks.filter((m) => m === "Checked by the camera").length).toBe(Object.values(research).filter(([, c]) => c === "checked" || c === "counting").length);
   });
 
-  it("one name for one mistake: an id two camera files share has the same name in both", () => {
-    const all = [readExercise("squat", SQUAT), ...Object.values(FILES)];
+  it("one name for one mistake: an id two camera files share has the same name in both, in every camera file there is", () => {
+    const all = readdirSync(EXERCISES)
+      .filter((f) => f.endsWith(".json"))
+      .map((f) => readExercise(f.replace(/\.json$/, "")));
+    expect(all.length).toBeGreaterThanOrEqual(8);
+    // Knees caving inward is "on landing" for a jump, a jump's knees judged as it lands, a squat's over the rep; and the
+    // lunge's "Front knee caving inward" (54c), its front leg's. Those two names alone differ from their id's one name.
+    const own = new Set(["Knees caving inward on landing", "Front knee caving inward"]);
     const names = new Map<string, Set<string>>();
-    for (const f of all) for (const m of f.mistakes) names.set(m.id, (names.get(m.id) ?? new Set()).add(m.name));
-    // Knees caving inward is "on landing" for a jump: a jump's knees are judged as it lands, a squat's over the rep.
-    const twice = [...names].filter(([id, n]) => n.size > 1 && id !== "knees_cave_in").map(([id, n]) => `${id}: ${[...n].join(" / ")}`);
+    for (const f of all) for (const m of f.mistakes) if (!own.has(m.name)) names.set(m.id, (names.get(m.id) ?? new Set()).add(m.name));
+    const twice = [...names].filter(([, n]) => n.size > 1).map(([id, n]) => `${id}: ${[...n].join(" / ")}`);
     expect(twice).toEqual([]);
+    expect([...new Set(all.flatMap((f) => f.mistakes.filter((m) => own.has(m.name)).map((m) => m.id)))]).toEqual(["knees_cave_in"]);
   });
 });
 
