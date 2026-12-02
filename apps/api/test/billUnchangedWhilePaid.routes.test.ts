@@ -369,7 +369,7 @@ d("M4: a bill or a fee is never changed while it is being paid (real Postgres)",
   const toReview = async (gym: Gym) =>
     refundsToReviewResponseSchema.parse(ok(await send("GET", `/v1/orgs/${gym.id}/refunds-to-review`, gym.owner.cookies))).rows.map((r) => [r.kind, r.id, r.amountMinor]);
   const removedLines = async (gym: Gym) =>
-    (await sql<{ meta: Record<string, string> }[]>`SELECT meta FROM audit_log WHERE gym_id = ${gym.id} AND action = 'org.member_fees_removed' ORDER BY created_at`).map((r) => r.meta);
+    (await sql<{ meta: Record<string, string> }[]>`SELECT meta FROM audit_log WHERE gym_id = ${gym.id} AND action = 'org.member_fees_removed' ORDER BY at, id`).map((r) => r.meta);
   const feePaymentsOf = (feeId: string) =>
     sql<{ amount_minor: number; method: string }[]>`SELECT amount_minor, method FROM gym_member_payments WHERE bill_id = ${feeId} AND undone_at IS NULL`;
 
@@ -675,22 +675,48 @@ d("M4: a bill or a fee is never changed while it is being paid (real Postgres)",
       clock = new Date();
       const gym = await makeGym("M4 Fee Card Declined");
       const typeId = await typeOf(gym);
-      for (const [name, behaviour, outcome] of [
-        ["Ravi Declined", "declines", "declined"],
-        ["Ravi Refused", { declines: "PAYMENT_LIMIT_EXCEEDED" }, "refused"],
-      ] as const) {
-        const { holder: ravi, app: raviApp } = await member(gym, typeId, name);
-        await cardFor(gym, ravi.entryId, behaviour);
-        const fee = await noShowFee(gym, ravi, raviApp);
-        await feeChargeUnanswered(gym, ravi, fee.feeId);
-        await fee.mark("attended");
-        expect(await billStatus(fee.feeId), name).toBe("open");
 
-        await askAgain(gym);
-        expect((await chargesOf(ravi)).map((c) => c.outcome), name).toEqual([outcome]);
-        expect(await billStatus(fee.feeId), name).toBe("void");
-        expect(await feeOf(gym, ravi, fee.feeId), name).toBeUndefined();
-        expect(await feePaymentsOf(fee.feeId), name).toEqual([]);
+      // Declined by the card's bank, answered when the worker asks again after the answer was lost.
+      const { holder: dee, app: deeApp } = await member(gym, typeId, "Dee Declined");
+      await cardFor(gym, dee.entryId, "declines");
+      const declined = await noShowFee(gym, dee, deeApp);
+      await feeChargeUnanswered(gym, dee, declined.feeId);
+      await declined.mark("attended");
+      expect(await billStatus(declined.feeId)).toBe("open");
+      await askAgain(gym);
+      expect((await chargesOf(dee)).map((c) => c.outcome)).toEqual(["declined"]);
+
+      // Refused by Square on the press itself (an answer about the business's account, M3), with the mark landing on
+      // another screen while Square is being asked.
+      const { holder: rae, app: raeApp } = await member(gym, typeId, "Rae Refused");
+      await cardFor(gym, rae.entryId, { declines: "PAYMENT_LIMIT_EXCEEDED" });
+      const refused = await noShowFee(gym, rae, raeApp);
+      const box = terminalPaymentsResponseSchema.parse(ok(await send("GET", `${entryUrl(gym, rae.entryId)}/terminal-payments`, gym.owner.cookies)));
+      const asking = square.api.createCardPayment;
+      square.api.createCardPayment = async (token, p) => {
+        await refused.mark("attended");
+        expect(await billStatus(refused.feeId)).toBe("open");
+        return await asking(token, p);
+      };
+      try {
+        const press = await send("POST", `${entryUrl(gym, rae.entryId)}/memberships/${rae.membershipId}/fees/${refused.feeId}/card-charge`, gym.owner.cookies, {
+          requestKey: randomUUID(),
+          amountMinor: 1000,
+          cardRef: box.cardOnFile?.ref ?? "",
+        });
+        expect(press.statusCode, press.body).toBe(200);
+      } finally {
+        square.api.createCardPayment = asking;
+      }
+      expect((await chargesOf(rae)).map((c) => c.outcome)).toEqual(["refused"]);
+
+      for (const [h, fee] of [
+        [dee, declined],
+        [rae, refused],
+      ] as const) {
+        expect(await billStatus(fee.feeId)).toBe("void");
+        expect(await feeOf(gym, h, fee.feeId)).toBeUndefined();
+        expect(await feePaymentsOf(fee.feeId)).toEqual([]);
       }
       expect(await removedLines(gym)).toEqual([
         { bills: "1", after: "card_charge" },
