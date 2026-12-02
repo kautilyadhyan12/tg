@@ -1,8 +1,10 @@
-// APP PAYMENTS TO REVIEW, ON OVERVIEW (ROADMAP 18k-vi; Kd, rulings/2026-11-12-20g.md): every payment or purchase in the
-// app that Square may have taken and that is on no bill or gave nothing, as the person's page says it, with a button to them.
-// The rows are the person's page's own: a bill's while that bill is owed, a fee's while it is owed, a purchase's until it is
-// marked as resolved.
+// PAYMENTS TO REVIEW, ON OVERVIEW (ROADMAP 18k-vi; Kd, rulings/2026-11-12-20g.md; M5): every payment Square may have taken
+// that is on no bill or gave nothing, as the person's page says it, with a button to them: in the app, from the card on file or
+// on the Terminal (M5). The rows are the person's page's own: a bill's while that bill is owed, a fee's while it is owed, a
+// purchase's until it is marked as resolved.
 import { z } from "zod";
+import { cardSeenSchema } from "./cardCharges.js";
+import { cardName } from "./memberCards.js";
 import { MEMBER_FEE_WORDS, memberFeeKindSchema } from "./memberBills.js";
 
 const daySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -27,6 +29,10 @@ export const appPaymentCheckRowSchema = z
     typeName: z.string(),
     fee: memberFeeKindSchema.nullable(),
     why: z.enum(["taken", "unknown"]),
+    /** How it was paid (M5): in the app, from the card on file, or on the Terminal. */
+    via: z.enum(["app", "card", "terminal"]).default("app"),
+    /** The card on file charged, for `card`; null otherwise. */
+    card: cardSeenSchema.nullable().default(null),
     /** What Square took, where it said; null where it is not known. */
     amountMinor: z.number().int().min(0).max(99_999_999).nullable(),
     currency: z.string().regex(/^[A-Z]{3}$/),
@@ -48,17 +54,17 @@ export const appPaymentChecksResponseSchema = z
 export type AppPaymentChecksResponse = z.infer<typeof appPaymentChecksResponseSchema>;
 
 export const APP_PAYMENT_CHECKS_WORDS = {
-  title: "App payments to review",
-  intro: "Square may have charged these members in the app, but the payments weren't applied here. Review each one in your Square Dashboard, then resolve it on the member's page.",
+  title: "Payments to review",
+  intro: "Square may have charged these members, but the payments weren't applied here. Review each one in your Square Dashboard, then resolve it on the member's page.",
   open: "Review payment",
   more: `Showing the ${String(APP_PAYMENT_CHECKS_PEOPLE)} most recent members. More appear here as you resolve these.`,
   showMore: "Show more",
 } as const;
 
-/** "1 app payment to review", "3 app payments to review"; null for none. */
+/** "1 payment to review", "3 payments to review"; null for none. */
 export function appPaymentChecksHeadline(count: number): string | null {
   if (count <= 0) return null;
-  return count === 1 ? "1 app payment to review" : `${String(count)} app payments to review`;
+  return count === 1 ? "1 payment to review" : `${String(count)} payments to review`;
 }
 
 /** What it was for: "Gold Monthly · Membership payment", "Gold Monthly · Late cancel fee", "10-class pack · App purchase". */
@@ -68,11 +74,21 @@ export function appPaymentCheckWhat(row: Pick<AppPaymentCheckRow, "kind" | "type
   return `${row.typeName} · Membership payment`;
 }
 
-/** Where it stands, in one sentence: "Charged $54.99 on 13 November 2026, but not applied to the bill.", or "Not confirmed by
- *  Square on 13 November 2026. The member may have been charged."; who paid where it was somebody else. `money`: the amount
- *  in the gym's words, or null where Square did not say; `day`: the day it ended, as the member's page writes it. */
-export function appPaymentCheckStatus(row: Pick<AppPaymentCheckRow, "kind" | "typeName" | "why" | "name" | "payerName">, money: string | null, day: string): string {
-  const charged = `Charged${money === null ? "" : ` ${money}`} on ${day}`;
+/** Where it stands, in one sentence: "Charged $54.99 on 13 November 2026, but not applied to the bill.", "Charged to Visa
+ *  ending 1111 on …", "Taken on the Terminal on …", or "Not confirmed by Square on 13 November 2026. The member may have been
+ *  charged."; who paid where it was somebody else. `money`: the amount in the gym's words, or null where Square did not say;
+ *  `day`: the day it ended, as the member's page writes it. */
+export function appPaymentCheckStatus(
+  row: Pick<AppPaymentCheckRow, "kind" | "typeName" | "why" | "name" | "payerName"> & Partial<Pick<AppPaymentCheckRow, "via" | "card">>,
+  money: string | null,
+  day: string,
+): string {
+  const charged =
+    row.via === "terminal"
+      ? `Taken on the Terminal on ${day}`
+      : row.via === "card" && row.card != null
+        ? `Charged to ${cardName(row.card)} on ${day}`
+        : `Charged${money === null ? "" : ` ${money}`} on ${day}`;
   const status =
     row.why === "unknown"
       ? `Not confirmed by Square on ${day}. The member may have been charged.`

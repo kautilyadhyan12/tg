@@ -85,6 +85,7 @@ import * as agreementRepo from "../agreement/repo.js";
 import { recordStopped, unsignedStopsRecord } from "../classes/bookingStops.js";
 import { freezeFeeOf } from "./freezeFees.js";
 import { chargesOfBills } from "../payments/cardChargesRepo.js";
+import { newerOf, periodEndsOf, periodKey, terminalEndsOfBills, type PeriodEnds } from "../payments/squareEndsRepo.js";
 import { appCancelsOf } from "../myMembership/cancelRepo.js";
 import { openDeskCancelsOf } from "./deskCancelsRepo.js";
 import { billCheckKey, checksOnMemberships, openOnMemberships, type AppCheckRow, type OpenPage } from "../payments/appPaymentsRepo.js";
@@ -107,7 +108,10 @@ export interface HeldDeps {
 const notFound = (): OrgsError => new OrgsError(404, "entry_not_found", MEMBER_LIST_BY_HAND_WORDS.entry_not_found);
 
 type Charges = Awaited<ReturnType<typeof chargesOfBills>>;
-const NO_CHARGES: Charges = { declined: new Map(), unchecked: new Map(), charging: new Set(), cardOfPayment: new Map() };
+const NO_CHARGES: Charges = { declined: new Map(), refused: new Map(), unchecked: new Map(), notRecorded: new Map(), charging: new Set(), cardOfPayment: new Map() };
+type TerminalEnds = Awaited<ReturnType<typeof terminalEndsOfBills>>;
+const NO_TERMINAL_ENDS: TerminalEnds = { notRecorded: new Map(), unchecked: new Map() };
+const NO_PERIOD_ENDS: PeriodEnds = { notRecorded: null, cardUnchecked: null, terminalUnchecked: null };
 
 /** In use first, then the ones that are over; newest start first within each. */
 const ORDER: Record<HeldMembershipShown, number> = { active: 0, frozen: 0, upcoming: 1, ended: 2, cancelled: 2 };
@@ -128,6 +132,10 @@ function billingOf(
     overdueAfterDays: number;
     gifts: ReadonlyMap<string, { offMinor: number; currency: string; friendName: string | null }>;
     charges: Charges;
+    /** Each bill's and fee's payments on the Terminal that Square took and could not record, or never answered (M5). */
+    terminal: TerminalEnds;
+    /** What a period with no bill yet says, by `periodKey` (M5): said with `pay` where it is that period. */
+    periodEnds: Map<string, PeriodEnds>;
     presses: Awaited<ReturnType<typeof openPressesOf>>;
     chargebacks: Map<string, ChargebackSeen[]>;
     chargeStops: Map<string, ChargeStop>;
@@ -224,6 +232,10 @@ function billingOf(
       // A decline is said while the bill is still owed (18d-iii-i).
       cardDeclined: b.status === "open" ? (ctx.charges.declined.get(b.id) ?? null) : null,
       cardUnchecked: b.status === "open" ? (ctx.charges.unchecked.get(b.id) ?? null) : null,
+      // A refusal, and money Square took that is not on it, are said while it is owed too (M5).
+      cardRefused: b.status === "open" ? (ctx.charges.refused.get(b.id) ?? null) : null,
+      notRecorded: b.status === "open" ? newerOf(ctx.charges.notRecorded.get(b.id) ?? null, ctx.terminal.notRecorded.get(b.id) ?? null) : null,
+      terminalUnchecked: b.status === "open" ? (ctx.terminal.unchecked.get(b.id) ?? null) : null,
       charging: ctx.charges.charging.has(b.id),
     })),
     billsNotShown: bills.length - sent.length,
@@ -236,6 +248,8 @@ function billingOf(
             leftMinor: pay.leftMinor,
             dueOn: pay.dueOn,
             state: memberBillState({ status: "open", dueOn: pay.dueOn }, ctx.today, ctx.overdueAfterDays) === "overdue" ? "overdue" : "due",
+            // A period with no bill yet says here what its bill would (M5).
+            ...((owedBill === undefined ? ctx.periodEnds.get(periodKey(row.id, pay.periodIndex)) : undefined) ?? NO_PERIOD_ENDS),
           },
     cancel: cancelBill === undefined ? null : { billId: cancelBill.id },
     undo: back !== null ? { kind: "payment", paymentId: back.paymentId } : mark !== null ? { kind: "mark", paidPeriods: mark.paidPeriods } : null,
@@ -322,6 +336,7 @@ function feeOf(
     today: string;
     overdueAfterDays: number;
     charges: Charges;
+    terminal: TerminalEnds;
     presses: Awaited<ReturnType<typeof openPressesOf>>;
     chargebacks: Map<string, ChargebackSeen[]>;
     chargeStops: Map<string, ChargeStop>;
@@ -376,6 +391,8 @@ function feeOf(
     chargeStop: ctx.chargeStops.get(f.id) ?? null,
     cardDeclined: owed ? (ctx.charges.declined.get(f.id) ?? null) : null,
     cardUnchecked: owed ? (ctx.charges.unchecked.get(f.id) ?? null) : null,
+    cardRefused: owed ? (ctx.charges.refused.get(f.id) ?? null) : null,
+    notRecorded: owed ? newerOf(ctx.charges.notRecorded.get(f.id) ?? null, ctx.terminal.notRecorded.get(f.id) ?? null) : null,
     charging: ctx.charges.charging.has(f.id),
     terminalWaiting: f.terminalWaiting,
     terminalUnchecked: owed ? f.terminalUnchecked : null,
@@ -450,6 +467,16 @@ export async function readOr404(deps: HeldDeps, gymId: string, entryId: string, 
   const charges: Charges = canBill
     ? await chargesOfBills(deps.sql, gymId, [...list.bills.map((b) => b.id), ...list.fees.map((f) => f.id)], [...list.payments.map((p) => p.id), ...list.feePayments.map((p) => p.id)], deps.now())
     : NO_CHARGES;
+  const terminal = canBill ? await terminalEndsOfBills(deps.sql, gymId, [...list.bills.map((b) => b.id), ...list.fees.map((f) => f.id)]) : NO_TERMINAL_ENDS;
+  // Each membership's period a payment is taken for now, where it has no bill yet (M5): what its bill would say is read for it.
+  const billLess = canBill
+    ? [...list.inUse.map((row) => (list.past ? row : readAsOfToday(row, list.bills, today))), ...list.over].flatMap((row) => {
+        const mine = list.bills.filter((b) => b.membershipId === row.id);
+        const pay = memberPayTarget(row.membership, row.nextBillMinor, today, mine, list.past);
+        return pay === null || mine.some((b) => b.periodIndex === pay.periodIndex) ? [] : [{ membershipId: row.id, periodIndex: pay.periodIndex }];
+      })
+    : [];
+  const periodEnds = await periodEndsOf(deps.sql, gymId, billLess);
   const presses = canBill ? await openPressesOf(deps.sql, gymId, [...list.payments, ...list.feePayments.filter((p) => p.voided === null)].map((p) => p.id)) : new Map<string, CardRefundOpen>();
   const chargebacks = canBill ? await chargebacksOfPayments(deps.sql, gymId, [...list.payments, ...list.feePayments.filter((p) => p.voided === null)].map((p) => p.id), deps.now()) : new Map<string, ChargebackSeen[]>();
   const chargeStops = canBill ? await chargeStopsOfBills(deps.sql, gymId, [...list.bills.map((b) => b.id), ...list.fees.map((f) => f.id)], deps.now()) : new Map<string, ChargeStop>();
@@ -458,7 +485,7 @@ export async function readOr404(deps: HeldDeps, gymId: string, entryId: string, 
   const appChecks = canBill ? await checksOnMemberships(deps.sql, gymId, heldIds) : { bills: new Map<string, AppCheckRow>(), fees: new Map<string, AppCheckRow>() };
   // A member buying a line in the app for this record (18k-iii-a), and purchases that gave nothing, for who takes payments.
   const [appBuying, appBuyChecks] = canBill ? await Promise.all([openPurchaseOf(deps.sql, gymId, entryId), purchaseChecksOf(deps.sql, gymId, entryId)]) : [null, []];
-  const ctx = { today, past: list.past, overdueAfterDays: list.overdueAfterDays, gifts, charges, presses, chargebacks, chargeStops, appOpen, appChecks };
+  const ctx = { today, past: list.past, overdueAfterDays: list.overdueAfterDays, gifts, charges, terminal, periodEnds, presses, chargebacks, chargeStops, appOpen, appChecks };
   // The page reads a membership as the next write will find it: with its count moved
   // over the periods nobody was asked for (`countAfterGap`), which `settle` then writes.
   const asOfToday = (row: repo.HeldRow): repo.HeldRow => (list.past ? row : readAsOfToday(row, list.bills, today));

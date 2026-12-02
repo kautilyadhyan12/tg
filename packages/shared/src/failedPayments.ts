@@ -1,10 +1,11 @@
 // FAILED PAYMENTS (ROADMAP 18d-iii-ii-b; spec Part 3 §14.8): every bill and fee still owed whose
-// newest charge to a card on file was declined, gathered in one list for staff who take payments,
-// with Try again where the card can be charged now. Each row's decline says what the person's page
-// says of that bill (`cardDeclinedSchema`, read by the same function), and Try again sends the same
-// charge as Record payment's Card on file.
+// newest charge to a card on file was declined, or refused by Square on the first ask (M5), gathered
+// in one list for staff who take payments, with Try again where the card can be charged now. Each
+// row's decline or refusal says what the person's page says of that bill (`cardDeclinedSchema`,
+// `cardRefusedSchema`, read by the same function), and Try again sends the same charge as Record
+// payment's Card on file.
 import { z } from "zod";
-import { cardDeclinedSchema, cardSeenSchema } from "./cardCharges.js";
+import { cardDeclinedSchema, cardRefusedSchema, cardSeenSchema } from "./cardCharges.js";
 import { memberFeeKindSchema } from "./memberBills.js";
 
 const daySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -63,10 +64,14 @@ export const failedPaymentSchema = z
     /** What is left to pay on it. */
     leftMinor: minorSchema,
     currency: currencySchema,
-    declined: cardDeclinedSchema,
+    /** Its newest charge was declined by the bank; null where Square refused it. */
+    declined: cardDeclinedSchema.nullable(),
+    /** Its newest charge was refused by Square on the first ask (M5): nothing was taken; null where it was declined. */
+    refused: cardRefusedSchema.nullable().default(null),
     retry: failedPaymentRetrySchema,
   })
-  .strict();
+  .strict()
+  .refine((row) => (row.declined === null) !== (row.refused === null), { message: "a failed payment is declined or refused" });
 export type FailedPayment = z.infer<typeof failedPaymentSchema>;
 
 /** How many, and what they come to in each currency: Overview's line, and the list's heading. */

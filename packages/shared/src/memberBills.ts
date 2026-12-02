@@ -13,7 +13,7 @@
 // before bills were kept.
 import { z } from "zod";
 import { SALES_TAX_PCM_MAX, TAX_RATES_MAX } from "./memberships.js";
-import { cardDeclinedSchema, cardSeenSchema, cardUncheckedSchema } from "./cardCharges.js";
+import { cardDeclinedSchema, cardRefusedSchema, cardSeenSchema, cardUncheckedSchema, paymentNotRecordedSchema, terminalUncheckedSchema } from "./cardCharges.js";
 import { chargeStopSchema, chargebackSeenSchema } from "./chargebacks.js";
 import { appPaymentCheckSchema, appPaymentOpenSchema } from "./appPayments.js";
 
@@ -308,6 +308,13 @@ export const memberBillSchema = z
     cardDeclined: cardDeclinedSchema.nullable().default(null),
     /** Its newest charge to a card on file Square never answered, and it is still owed. */
     cardUnchecked: cardUncheckedSchema.nullable().default(null),
+    /** Its newest charge to a card on file Square refused on the first ask, and it is still owed (M5): nothing was taken. */
+    cardRefused: cardRefusedSchema.nullable().default(null),
+    /** Money Square took for it from the card on file or on the Terminal that could not be recorded on it, while it is
+     *  still owed (M5): the newest. */
+    notRecorded: paymentNotRecordedSchema.nullable().default(null),
+    /** Its newest payment on the Terminal that Square never answered, while it is still owed (M5). */
+    terminalUnchecked: terminalUncheckedSchema.nullable().default(null),
     /** A card on file is being charged for it: Square has not answered yet. */
     charging: z.boolean().default(false),
   })
@@ -355,16 +362,14 @@ export const memberFeeSchema = z
     /** As a bill's (18d-iii-i). */
     cardDeclined: cardDeclinedSchema.nullable().default(null),
     cardUnchecked: cardUncheckedSchema.nullable().default(null),
+    cardRefused: cardRefusedSchema.nullable().default(null),
+    notRecorded: paymentNotRecordedSchema.nullable().default(null),
     charging: z.boolean().default(false),
     /** A payment for this fee waits on the Terminal (M4): a fee no longer owed is not taken off until it ends. */
     terminalWaiting: z.boolean().default(false),
     /** The last payment for this fee on the Terminal that Square never answered, while the fee is open (M4): the money may
      *  have been taken, so staff check Square first. `on`: the gym's own day it was sent. */
-    terminalUnchecked: z
-      .object({ on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) })
-      .strict()
-      .nullable()
-      .default(null),
+    terminalUnchecked: terminalUncheckedSchema.nullable().default(null),
     /** A member's payment page open on Square for this fee (18k-ii-b): nothing else is paid, voided or changed on the
      *  membership until it closes, and the fee is not taken off meanwhile. */
     appPayment: appPaymentOpenSchema.nullable().default(null),
@@ -398,6 +403,12 @@ export const memberBillingSchema = z
         leftMinor: minorSchema,
         dueOn: daySchema,
         state: z.enum(["due", "overdue"]),
+        /** A period with no bill yet (M5): money Square took for it that could not be recorded, its newest charge to a card
+         *  on file Square never answered, and its newest payment on the Terminal Square never answered, each said here as
+         *  a bill would say it. On a period with a bill, the bill says them. */
+        notRecorded: paymentNotRecordedSchema.nullable().default(null),
+        cardUnchecked: cardUncheckedSchema.nullable().default(null),
+        terminalUnchecked: terminalUncheckedSchema.nullable().default(null),
       })
       .strict()
       .nullable(),

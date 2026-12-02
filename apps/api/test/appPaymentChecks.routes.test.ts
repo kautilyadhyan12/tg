@@ -29,6 +29,7 @@ import { loadConfig } from "../src/config.js";
 import { APP_PAYMENT } from "../src/modules/orgs/payments/appPayments.js";
 import { squareSettings } from "../src/modules/orgs/payments/settings.js";
 import { processSquareWork } from "../src/modules/orgs/payments/work.js";
+import { squareCheckOf } from "../src/modules/orgs/memberships/appChecks.js";
 import { account, fakeSquare, type Account } from "./fakeSquareTerminal.js";
 import { recordingHub } from "./liveNewsRecorder.js";
 import { proveAddress } from "./proveAddress.js";
@@ -220,24 +221,48 @@ d("App payments to review on Overview: every one the person's page says, and onl
     expect(res.headers["cache-control"]).toBe("no-store");
     return appPaymentChecksResponseSchema.parse(JSON.parse(res.body));
   };
-  /** What each person's own page says is to check, as the card's rows say it. */
+  /** What each person's own page says is to check, as the card's rows say it: in the app, and (M5) a card charge or a
+   *  Terminal payment said on a bill, a fee, or the period being paid that has no bill yet. */
   const pageSays = async (gym: Gym, entryIds: readonly string[]): Promise<Omit<AppPaymentCheckRow, "name" | "past">[]> => {
     const out: Omit<AppPaymentCheckRow, "name" | "past">[] = [];
+    const square = { amountMinor: null, payerName: null };
     for (const entryId of entryIds) {
       const page = await held(gym, entryId);
       for (const m of page.memberships) {
         const c = m.billing?.appCheck ?? null;
-        if (c !== null) out.push({ id: `bill:${m.id}`, entryId, kind: "bill", typeName: m.typeName, fee: null, ...c, currency: m.currency });
+        if (c !== null) out.push({ id: `bill:${m.id}`, entryId, kind: "bill", typeName: m.typeName, fee: null, via: "app", card: null, ...c, currency: m.currency });
         for (const f of m.billing?.fees ?? []) {
-          if (f.appCheck !== null) out.push({ id: `fee:${f.id}`, entryId, kind: "fee", typeName: m.typeName, fee: f.fee, ...f.appCheck, currency: m.currency });
+          if (f.appCheck !== null) out.push({ id: `fee:${f.id}`, entryId, kind: "fee", typeName: m.typeName, fee: f.fee, via: "app", card: null, ...f.appCheck, currency: m.currency });
+          const s = squareCheckOf(f.notRecorded, f.cardUnchecked, f.terminalUnchecked);
+          if (s !== null) out.push({ id: `square:${f.id}`, entryId, kind: "fee", typeName: m.typeName, fee: f.fee, ...s, ...square, currency: m.currency });
         }
+        for (const b of m.billing?.bills ?? []) {
+          const s = squareCheckOf(b.notRecorded, b.cardUnchecked, b.terminalUnchecked);
+          if (s !== null) out.push({ id: `square:${b.id}`, entryId, kind: "bill", typeName: m.typeName, fee: null, ...s, ...square, currency: m.currency });
+        }
+        const pay = m.billing?.pay ?? null;
+        const s = pay === null ? null : squareCheckOf(pay.notRecorded, pay.cardUnchecked, pay.terminalUnchecked);
+        if (pay !== null && s !== null) out.push({ id: `square:${m.id}:${String(pay.periodIndex)}`, entryId, kind: "bill", typeName: m.typeName, fee: null, ...s, ...square, currency: m.currency });
       }
-      for (const c of page.appBuyChecks) out.push({ ...c, id: `purchase:${c.id}`, entryId, kind: "purchase", fee: null });
+      for (const c of page.appBuyChecks) out.push({ ...c, id: `purchase:${c.id}`, entryId, kind: "purchase", fee: null, via: "app", card: null });
     }
     return out;
   };
   const bare = (rows: readonly AppPaymentCheckRow[]): Omit<AppPaymentCheckRow, "name" | "past">[] =>
-    rows.map((r) => ({ id: r.id, entryId: r.entryId, kind: r.kind, typeName: r.typeName, fee: r.fee, why: r.why, amountMinor: r.amountMinor, currency: r.currency, on: r.on, payerName: r.payerName }));
+    rows.map((r) => ({
+      id: r.id,
+      entryId: r.entryId,
+      kind: r.kind,
+      typeName: r.typeName,
+      fee: r.fee,
+      why: r.why,
+      via: r.via,
+      card: r.card,
+      amountMinor: r.amountMinor,
+      currency: r.currency,
+      on: r.on,
+      payerName: r.payerName,
+    }));
   const byId = <R extends { id: string }>(rows: readonly R[]) => [...rows].sort((a, b) => (a.id < b.id ? -1 : 1));
   /** A table's columns but these, for copying one of its rows as it stands. */
   const columnsBut = async (table: string, but: readonly string[]): Promise<string[]> =>

@@ -148,6 +148,9 @@ const sampleBill = {
   chargeStop: null,
   cardDeclined: null,
   cardUnchecked: null,
+  cardRefused: null,
+  notRecorded: null,
+  terminalUnchecked: null,
   charging: false,
 };
 const emptyBilling = { bills: [], billsNotShown: 0, pay: null, cancel: null, undo: null, fees: [], change: null, coolingOffRefund: null, appPayment: null, appCheck: null };
