@@ -15,6 +15,7 @@ import { useWorkoutLayer } from "../workout/WorkoutLayer";
 export interface KeeperHook {
   line: KeepLine;
   flush: () => Promise<KeepLine>;
+  retry: () => Promise<KeepLine>;
 }
 
 const NONE: KeepLine = { kind: "none" };
@@ -62,5 +63,6 @@ export function useKeeper(library: PhoneLibrary | null): KeeperHook {
     };
   }, [keeper]);
   const flush = useCallback(() => keeper?.flush() ?? Promise.resolve(NONE), [keeper]);
-  return { line: keeper === null || parts === null ? NONE : keeper.lineFor(parts), flush };
+  const retry = useCallback(() => keeper?.retry() ?? Promise.resolve(NONE), [keeper]);
+  return { line: keeper === null || parts === null ? NONE : keeper.lineFor(parts), flush, retry };
 }

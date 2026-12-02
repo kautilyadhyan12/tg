@@ -1444,9 +1444,9 @@ describe("setting up My Workout's sets (64a-i)", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Move Plank up" }));
     await fireEvent.press(screen.getByRole("button", { name: "Done reordering" }));
     expect(names()).toEqual(["Plank", "Barbell Curl"]);
-    // Clear asks first: Keep it keeps everything.
+    // Clear asks first: Keep it keeps everything. Named, it was kept on the phone by itself (64c), so it says it stays.
     await fireEvent.press(screen.getByRole("button", { name: "Clear this workout" }));
-    expect(await screen.findByText("All 2 exercises will be removed.")).toBeTruthy();
+    expect(await screen.findByText("All 2 exercises will be removed from My Workout. Arms and core stays in your saved workouts.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Keep it" }));
     expect(names()).toEqual(["Plank", "Barbell Curl"]);
     await fireEvent.press(screen.getByRole("button", { name: "Clear this workout" }));
@@ -1815,7 +1815,8 @@ describe("doing a workout (64a-ii)", () => {
     expect(screen.getByText("New records · 1")).toBeTruthy();
     expect(screen.getByLabelText("New record, Most reps, Squat · set 1, 2 reps")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Sets" }));
-    expect(await screen.findByText("1 exercise · 1 set")).toBeTruthy();
+    // The summary's own line, and Legs's saved row on My Workout under it, which saved itself (64c).
+    expect(await screen.findAllByText("1 exercise · 1 set")).toHaveLength(2);
     expect(screen.getByLabelText(/^Set 1, 2 reps .*a new record$/)).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Recover" }));
     expect(await screen.findByText("Hip flexor stretch")).toBeTruthy();
@@ -1850,7 +1851,8 @@ describe("doing a workout (64a-ii)", () => {
     expect((JSON.parse(await stars.text()) as { waiting: { effort: number }[] }).waiting.map((e) => e.effort)).toEqual([3]);
     expect(server.efforts).toHaveLength(0);
     await fireEvent.press(screen.getByRole("button", { name: "Sets" }));
-    expect(await screen.findByText("1 exercise · 1 set")).toBeTruthy();
+    // The summary's own line, and Legs's saved row on My Workout under it, which saved itself (64c).
+    expect(await screen.findAllByText("1 exercise · 1 set")).toHaveLength(2);
     await fireEvent.press(screen.getByRole("button", { name: "Recover" }));
     expect(await screen.findByText("Meal ideas show here once this workout reaches your account.")).toBeTruthy();
     expect(screen.getByText("Hip flexor stretch")).toBeTruthy();
@@ -1955,6 +1957,7 @@ describe("saved workouts (64a-iv)", () => {
         const body = JSON.parse(init.body ?? "{}") as Held;
         changes.push({ method: "PUT", id, body });
         const had = account.has(id);
+        if (!had && account.size >= 50) return answer(409, { error: "saved_workouts_full", message: "You can keep up to 50 saved workouts." });
         account.set(id, body);
         return answer(had ? 200 : 201, { id, status: had ? "updated" : "created", editedAt: body.editedAt });
       }
@@ -2202,6 +2205,73 @@ describe("saved workouts (64a-iv)", () => {
 
   const pushBase = { editedAt: push.editedAt, name: push.name, exercises: push.exercises };
   const pushItems = [{ id: "barbell_curl", plan: { measuredIn: "reps", sets: push.exercises[0]?.sets } }];
+  /** The phone's own copy of the list, as kept after it was last heard. */
+  const keptCopy = (entries: unknown[]) => {
+    const copy = new File(Paths.document, `saved-workouts-${RAVI.id}.json`);
+    if (copy.exists) copy.delete();
+    copy.create();
+    copy.write(JSON.stringify({ v: 1, most: 50, entries }));
+  };
+  const pushKept = { id: PUSH, name: push.name, editedAt: push.editedAt, exercises: ["barbell_curl"], setsCount: 1, whole: push.exercises };
+
+  it("64c round one H1: a phone that never kept a copy of the list, with no signal: the named workout is kept on the phone, and Create workout never throws it away", async () => {
+    keptWorkout("Legs", [{ id: "squat", plan: { measuredIn: "reps", sets: SQUAT_SETS } }]);
+    const server = withSaved();
+    server.state.online = false;
+    await openLibrary(server.ask);
+    await openMine();
+    expect(await screen.findByText("Saved on this phone.")).toBeTruthy();
+    expect(screen.queryByText("Saving…")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Create workout" }));
+    await fireEvent.changeText(await screen.findByLabelText("Name"), "Arms");
+    await fireEvent.press(screen.getByRole("button", { name: "Create" }));
+    expect(await screen.findByText("Add exercises to Arms")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Load Legs/ })).toBeTruthy();
+    await settle(50);
+    await screen.unmount();
+    forgetStores();
+
+    server.state.online = true;
+    await openLibrary(server.ask);
+    await openMine();
+    await waitFor(() => {
+      expect([...server.account.values()].map((w) => [w.name, w.exercises.map((e) => e.exercise)])).toEqual([["Legs", ["squat"]]]);
+    });
+  });
+
+  it("64c round one H1: the workout My Workout holds is missing from the phone's copy, with no signal: it says it is not saved yet, and Create workout asks first", async () => {
+    keptWorkout("Push day", [...pushItems, { id: "squat", plan: { measuredIn: "reps", sets: SQUAT_SETS } }], PUSH, pushBase);
+    keptCopy([]);
+    const server = withSaved({ [PUSH]: push });
+    server.state.online = false;
+    await openLibrary(server.ask);
+    await openMine();
+    expect(await screen.findByText("Not saved yet. It saves once you're online.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Create workout" }));
+    expect(await screen.findByText("Save Push day?")).toBeTruthy();
+    expect(screen.getByText("Push day isn't saved. A new workout then takes its place in My Workout.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save and create workout" }).props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(screen.getByRole("button", { name: "Cancel" }));
+    expect((screen.getByLabelText("Workout name").props as { value: string }).value).toBe("Push day");
+    expect(screen.getByRole("button", { name: /^Squat/ })).toBeTruthy();
+    await settle(50);
+    expect(server.changes).toEqual([]);
+  });
+
+  it("64c round one: the bin with no signal, before the server's list is heard: My Workout lets go of the deleted one at once", async () => {
+    keptWorkout("Push day", pushItems, PUSH, pushBase);
+    keptCopy([pushKept]);
+    const server = withSaved({ [PUSH]: push });
+    server.state.online = false;
+    await openLibrary(server.ask);
+    await openMine();
+    await fireEvent.press(await screen.findByRole("button", { name: "Delete Push day" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("Push day was deleted.")).toBeTruthy();
+    expect((screen.getByLabelText("Workout name").props as { value: string }).value).toBe("");
+    expect(screen.getByRole("button", { name: "Name this workout to save it" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Barbell Curl/ })).toBeTruthy();
+  });
 
   it("64c, the worst thing: Pull day pressed while Push day's change still waits for its pause: Push day keeps it, Pull day is untouched", async () => {
     keepTiming.pauseMs = 60_000;
@@ -2351,17 +2421,23 @@ describe("saved workouts (64a-iv)", () => {
     }
   });
 
-  it("64c: at 50 saved workouts a new one says it cannot be saved, with See saved workouts; nothing is sent", async () => {
+  it("64c: at 50 saved workouts a new one says once that it cannot be saved, with See saved workouts; the account still holds 50", async () => {
     const fifty = Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`${String(i).padStart(8, "0")}-0000-4000-8000-000000000000`, { ...push, name: `Day ${String(i)}` }]));
     keptWorkout("Legs", [{ id: "squat", plan: { measuredIn: "reps", sets: SQUAT_SETS } }]);
     const server = withSaved(fifty);
+    // The Library opens first, before the list is read: leaving it for My Workout keeps Legs at once, which the server
+    // refuses as it would; the phone then reads the list and says it is full.
     await openLibrary(server.ask);
     await openMine();
     expect(await screen.findByText("You have 50 saved workouts, the most you can keep. Delete one to save this one.")).toBeTruthy();
+    // Said once: no second row saying Legs couldn't be saved.
+    await settle(100);
+    expect(screen.queryByText(/^Legs couldn't be saved/)).toBeNull();
+    expect((screen.getByLabelText("Workout name").props as { value: string }).value).toBe("Legs");
     await fireEvent.press(screen.getByRole("button", { name: "See saved workouts" }));
     expect(await screen.findByText("50 saved workouts of 50")).toBeTruthy();
-    await settle(100);
-    expect(server.changes).toEqual([]);
+    expect(server.account.size).toBe(50);
+    expect(server.changes.filter((c) => c.method === "PUT").length).toBeLessThanOrEqual(1);
   });
 
   it("the newest three are on the page; See all opens every one", async () => {
@@ -2658,7 +2734,12 @@ describe("the plus on a card and Start on an exercise's page (63e)", () => {
 
   it("the worst thing: Start never changes My Workout, and never starts a second workout over the one going on", async () => {
     keptWorkout([SQUAT, PLANK]);
-    const before = await mineFile().text();
+    /** What My Workout holds; it also saves itself as one of the person's saved workouts (64c), which is not a change. */
+    const held = async () => {
+      const kept = JSON.parse(await mineFile().text()) as { name: string; items: unknown[] };
+      return { name: kept.name, items: kept.items };
+    };
+    const before = await held();
     await openLibrary(libraryServer().ask);
     await openExercise(/^Barbell Curl,/);
     await fireEvent.press(await screen.findByRole("button", { name: "Start Barbell Curl now" }));
@@ -2667,7 +2748,7 @@ describe("the plus on a card and Start on an exercise's page (63e)", () => {
     expect(started.name).toBe("Barbell Curl");
     expect(started.exercises.map((e) => [e.exercise, e.sets.map((s) => s.target)])).toEqual([["barbell_curl", [10, 10, 10]]]);
     // My Workout as it was: its name, its exercises and their own sets, on the phone and on the tab.
-    expect(await mineFile().text()).toBe(before);
+    expect(await held()).toEqual(before);
     expect(screen.getByRole("button", { name: "My Workout, 2" })).toBeTruthy();
     // Put away: the page opens the workout going on, and has no Start.
     await fireEvent.press(screen.getByRole("button", { name: "Put workout away" }));
@@ -2683,7 +2764,7 @@ describe("the plus on a card and Start on an exercise's page (63e)", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Open the workout in progress" }));
     expect(await screen.findByText("Exercise 1 of 1 · Set 1 of 3")).toBeTruthy();
     expect((await runNow()).workoutId).toBe(started.workoutId);
-    expect(await mineFile().text()).toBe(before);
+    expect(await held()).toEqual(before);
   });
 
   it("Start does the exercise alone, saved as any workout under its name; Done goes back to its page", async () => {

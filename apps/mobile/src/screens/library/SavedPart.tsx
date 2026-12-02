@@ -10,7 +10,7 @@ import { fonts, Txt } from "../../look/Txt";
 import type { KeepLine } from "../../library/keeper";
 import { fromSaved, NAME_MOST, nameOf as cleanName } from "../../library/myWorkout";
 import { ExerciseThumb } from "./ExerciseImage";
-import { rebased, savedState, type Planned, type ShownSaved } from "../../library/savedWorkouts";
+import { fullWords, rebased, savedState, type Planned, type ShownSaved } from "../../library/savedWorkouts";
 import { planOf } from "../../library/workoutSetup";
 import type { KeeperHook } from "./useKeeper";
 import type { MyWorkoutHook } from "./useLibrary";
@@ -26,8 +26,9 @@ export const SAVED_SHOWN = 3;
 const SETS_MOST = PLANNED_WORKOUT_LIMITS.setsMost;
 
 const plural = (n: number, one: string): string => `${String(n)} ${n === 1 ? one : `${one}s`}`;
-const fullWords = (most: number): string => `You have ${String(most)} saved workouts, the most you can keep. Delete one to save this one.`;
+const fullToSave = (most: number): string => `${fullWords(most)} Delete one to save this one.`;
 const LOST_WORDS = "This workout couldn't be saved.";
+const WAITING_WORDS = "Not saved yet. It saves once you're online.";
 
 /** `leave`: My Workout holds what nothing keeps, and the person pressed a saved workout (`to`, its id) or Create workout
  *  (`to` null): save it first, or not. `new`: the name of a new workout. `copy`: the name of a copy. */
@@ -77,9 +78,6 @@ export function SavedPart({ mine, planned, entryOf, keeper, onName }: Props) {
   const startOf = (id: string) => planOf({ id, plan: null }, entryOf(id));
   const { linked, same, newer } = savedState(mine.workout, list, startOf);
   const line = keeper.line;
-  // What nothing keeps and will not save by itself is asked about before it gives way, as any app asks (64a-iv); a named
-  // workout is already saved (64c).
-  const askFirst = count > 0 && (line.kind === "unnamed" || line.kind === "full" || line.kind === "tooMany" || line.kind === "lost");
   const full = view.most > 0 && list.length >= view.most;
   const nameOf = (id: string) => list.find((e) => e.id === id)?.name ?? "This workout";
 
@@ -98,9 +96,9 @@ export function SavedPart({ mine, planned, entryOf, keeper, onName }: Props) {
   const load = async (id: string) => {
     const name = nameOf(id);
     setBusy(true);
-    // What waits for its pause is kept first, under the workout it belongs to.
-    await keeper.flush();
     const got = await store.whole(id);
+    // A change made while it was read is kept first, under the workout it belongs to.
+    await keeper.flush();
     setBusy(false);
     close();
     if (got.kind === "ok") {
@@ -110,29 +108,38 @@ export function SavedPart({ mine, planned, entryOf, keeper, onName }: Props) {
     else setSaid({ text: `Couldn't load ${name}. Check your internet connection and try again.`, bad: true });
   };
 
-  const pressRow = (id: string) => {
-    if (linked?.id === id && same) setSaid({ text: `${nameOf(id)} is in My Workout.`, bad: false, holds: id });
-    else if (askFirst) setBox({ kind: "leave", to: id });
-    else void load(id);
-  };
-
   const goTo = (to: string | null) => {
     if (to === null) askName();
     else void load(to);
   };
 
-  const pressNew = () => {
-    setSaid(null);
-    if (askFirst) setBox({ kind: "leave", to: null });
-    else askName();
+  /** Before another workout takes My Workout's place, what waits for its pause is kept; only what is still not saved after
+   *  that is asked about, as any app asks (64a-iv; round one H1): a named workout is saved by then (64c). */
+  const leaveFor = async (to: string | null) => {
+    if (count === 0) {
+      goTo(to);
+      return;
+    }
+    setBusy(true);
+    const after = await keeper.flush();
+    setBusy(false);
+    if (after.kind === "saved") goTo(to);
+    else setBox({ kind: "leave", to });
   };
 
-  const create = async () => {
+  const pressRow = (id: string) => {
+    if (linked?.id === id && same) setSaid({ text: `${nameOf(id)} is in My Workout.`, bad: false, holds: id });
+    else void leaveFor(id);
+  };
+
+  const pressNew = () => {
+    setSaid(null);
+    void leaveFor(null);
+  };
+
+  const create = () => {
     const name = cleanName(newName).trim();
     if (name === "") return;
-    setBusy(true);
-    await keeper.flush();
-    setBusy(false);
     mine.load({ name, items: [], from: null, base: null });
     // The empty workout's own box now says what to do next, under its name (63f); no second line far below it.
     close();
@@ -221,7 +228,7 @@ export function SavedPart({ mine, planned, entryOf, keeper, onName }: Props) {
             setBox({ kind: "all", asking: null });
           }}
           onRetry={() => {
-            void keeper.flush();
+            void keeper.retry();
           }}
         />
       )}
@@ -261,7 +268,7 @@ export function SavedPart({ mine, planned, entryOf, keeper, onName }: Props) {
               const to = box.to;
               if (name !== null) mine.rename(name);
               setBusy(true);
-              void keeper.flush().then((after) => {
+              void keeper.retry().then((after) => {
                 setBusy(false);
                 if (after.kind !== "saved") {
                   setBoxSaid(LOST_WORDS);
@@ -284,8 +291,8 @@ export function SavedPart({ mine, planned, entryOf, keeper, onName }: Props) {
       <Sheet open={box?.kind === "new"} title="Create workout" onClose={close}>
         {box?.kind === "new" ? (
           <View style={styles.boxBody}>
-            <Field label="Name" value={newName} onChange={setNewName} placeholder="Push day, Legs, Full body" maxLength={NAME_MOST} ready onDone={() => { void create(); }} />
-            <Button label="Create" wide raised disabled={newName.trim() === "" || busy} onPress={() => { void create(); }} />
+            <Field label="Name" value={newName} onChange={setNewName} placeholder="Push day, Legs, Full body" maxLength={NAME_MOST} ready onDone={create} />
+            <Button label="Create" wide raised disabled={newName.trim() === "" || busy} onPress={create} />
           </View>
         ) : null}
       </Sheet>
@@ -295,7 +302,7 @@ export function SavedPart({ mine, planned, entryOf, keeper, onName }: Props) {
           <View style={styles.boxBody}>
             <Field label="Name" value={newName} onChange={setNewName} maxLength={NAME_MOST} ready onDone={() => { void makeCopy(); }} />
             <Txt kind="body">{`${plural(planned.exercises.length, "exercise")} · ${plural(planned.sets, "set")}`}</Txt>
-            {full ? <Txt kind="small">{fullWords(view.most)}</Txt> : null}
+            {full ? <Txt kind="small">{`${fullWords(view.most)} Delete one to make a copy.`}</Txt> : null}
             {boxSaid === null ? null : <Txt kind="small" colour="badText">{boxSaid}</Txt>}
             <Button label="Make a copy" wide raised disabled={newName.trim() === "" || full || busy} onPress={() => { void makeCopy(); }} />
             {full ? <Button label="See saved workouts" kind="link" style={styles.self} onPress={() => { setBox({ kind: "all", asking: null }); }} /> : null}
@@ -404,6 +411,12 @@ function Status({ line, onPhone, onName, onSeeAll, onRetry }: { line: KeepLine; 
           </Txt>
         </View>
       );
+    case "waiting":
+      return (
+        <View style={styles.status}>
+          <Txt kind="small" style={styles.centre}>{WAITING_WORDS}</Txt>
+        </View>
+      );
     case "unnamed":
       return (
         <View style={styles.status}>
@@ -413,7 +426,7 @@ function Status({ line, onPhone, onName, onSeeAll, onRetry }: { line: KeepLine; 
     case "full":
       return (
         <View style={styles.status}>
-          <Txt kind="small" style={styles.centre}>{fullWords(line.most)}</Txt>
+          <Txt kind="small" style={styles.centre}>{fullToSave(line.most)}</Txt>
           <Button label="See saved workouts" kind="link" onPress={onSeeAll} />
         </View>
       );
@@ -469,7 +482,8 @@ function LeaveAsk({ mine, planned, linked, line, to, busy, said, onSave, onDontS
     <View style={styles.boxBody}>
       <Txt kind="body">{`${what} ${then}`}</Txt>
       {unnamed ? <Field label="Name" value={typed} onChange={(t) => { setTyped(cleanName(t)); }} placeholder="Name this workout" maxLength={NAME_MOST} /> : null}
-      {line.kind === "full" ? <Txt kind="small">{fullWords(line.most)}</Txt> : null}
+      {line.kind === "full" ? <Txt kind="small">{fullToSave(line.most)}</Txt> : null}
+      {line.kind === "waiting" ? <Txt kind="small">{WAITING_WORDS}</Txt> : null}
       {line.kind === "tooMany" ? <Txt kind="small" colour="badText">{`A saved workout holds up to ${String(SETS_MOST)} sets. This one has ${String(line.sets)}.`}</Txt> : null}
       {planned.left.length === 0 ? null : (
         <Txt kind="small">{`${plural(planned.left.length, "exercise")} no longer in the Library ${planned.left.length === 1 ? "isn't" : "aren't"} saved.`}</Txt>

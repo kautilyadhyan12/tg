@@ -25,9 +25,9 @@ export interface WaitingSetup<T, R> {
    *  workout's stars wait for their workout, never holding up another's (64a-iii, round one L6). Without it every
    *  thing may go. */
   ready?: (thing: T) => boolean;
-  /** Whether `newer` makes `older` needless, so `older` is taken out unsent as `newer` goes in: a saved workout's newest
-   *  whole copy stands for every copy before it (64c). The one being sent at that moment is never taken out. Without it
-   *  nothing is taken out. */
+  /** Whether `newer` makes `older` needless, so `older` is taken out as `newer` goes in: a saved workout's newest whole
+   *  copy stands for every copy before it (64c). One being sent at that moment goes too: whatever it is answered, `newer`
+   *  is sent after it, and a phone closed meanwhile sends only `newer` (round one). Without it nothing is taken out. */
   supersedes?: (newer: T, older: T) => boolean;
   /** The phone's clock, for waiting longer between tries while the server does not answer; a test's own. */
   clock?: () => number;
@@ -73,8 +73,6 @@ export function createWaitingList<T, R>(setup: WaitingSetup<T, R>): WaitingList<
   let nextTry = 0;
   let wait = FIRST_WAIT_MS;
   let running: Promise<void> | null = null;
-  // The thing sent at this moment, whose answer is awaited: never taken out by a newer one.
-  let sending: T | null = null;
   let saving: Promise<void> = Promise.resolve();
   const listeners = new Set<() => void>();
   // Read through functions: a send that awaits sees what changed meanwhile.
@@ -151,7 +149,7 @@ export function createWaitingList<T, R>(setup: WaitingSetup<T, R>): WaitingList<
       return !flags.unsaved;
     }
     const supersedes = setup.supersedes;
-    const kept = supersedes === undefined ? waiting : waiting.filter((t) => t === sending || !supersedes(thing, t));
+    const kept = supersedes === undefined ? waiting : waiting.filter((t) => !supersedes(thing, t));
     if (kept.length >= setup.most) return false;
     waiting = [...kept, thing];
     changed();
@@ -164,13 +162,7 @@ export function createWaitingList<T, R>(setup: WaitingSetup<T, R>): WaitingList<
     for (;;) {
       const head = setup.ready === undefined ? waiting[0] : waiting.find(setup.ready);
       if (head === undefined || stopped()) return;
-      sending = head;
-      let answer: SendAnswer;
-      try {
-        answer = await setup.send(head);
-      } finally {
-        sending = null;
-      }
+      const answer = await setup.send(head);
       if (stopped()) return;
       if (answer.kind === "later") {
         flags.held = true;

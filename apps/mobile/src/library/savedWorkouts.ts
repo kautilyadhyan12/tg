@@ -35,7 +35,8 @@ export const SAVED_MOST = PLANNED_WORKOUT_LIMITS.savedMost;
 /** Saves and deletes that may wait on one phone for the server. */
 export const CHANGES_WAITING_MOST = 200;
 export const SAVE_REFUSED_WORDS = "This workout couldn't be saved.";
-export const fullWords = (most: number): string => `You can keep ${String(most)} saved workouts. Delete one, then save this one again.`;
+/** The one sentence for a full list, wherever it is said (round one L1); each place adds what to do next. */
+export const fullWords = (most: number): string => `You have ${String(most)} saved workouts, the most you can keep.`;
 
 type SignedIn = <T>(request: Omit<Request, "token">, shape: Shape<T>) => Promise<Answer<T>>;
 
@@ -163,9 +164,7 @@ export function readSaveRefusal(answer: Exclude<Answer<unknown>, { kind: "ok" }>
 export interface SavedView {
   list: readonly ShownSaved[];
   most: number;
-  /** The person's list is known: the server's list heard, or a copy of one kept on this phone. A phone that never kept
-   *  one knows nothing yet, so a workout new to the list waits for the server's (64c) rather than being saved past the
-   *  most a person may keep. */
+  /** The phone's copy has been read, or the server's list heard: until then the list is not known. */
   known: boolean;
   /** The server's list has been heard since the app opened: one missing from it was deleted (64c). */
   heard: boolean;
@@ -214,7 +213,7 @@ export function createSavedStore(setup: SavedSetup): SavedStore {
   const clock = setup.clock ?? Date.now;
   let entries: KeptSavedEntry[] = [];
   let most: number = SAVED_MOST;
-  const flags = { copyRead: false, copyHeld: false, heard: false, stopped: false };
+  const flags = { copyRead: false, heard: false, stopped: false };
   // Moves on with every answer the copy takes, so a list asked for before it is never laid over what came after.
   let gen = 0;
   const listeners = new Set<() => void>();
@@ -298,7 +297,7 @@ export function createSavedStore(setup: SavedSetup): SavedStore {
   let view: SavedView = { list: [], most, known: false, heard: false, refused: [], held: false };
   const changed = () => {
     const w = waiting.view();
-    view = { list: shownList(entries, w.waiting), most, known: flags.copyHeld || flags.heard, heard: flags.heard, refused: w.refused, held: w.held };
+    view = { list: shownList(entries, w.waiting), most, known: flags.copyRead || flags.heard, heard: flags.heard, refused: w.refused, held: w.held };
     for (const l of [...listeners]) l();
   };
   waiting.subscribe(changed);
@@ -314,7 +313,6 @@ export function createSavedStore(setup: SavedSetup): SavedStore {
     if (text !== null) {
       try {
         const frame = keptSavedFrameSchema.parse(JSON.parse(text));
-        flags.copyHeld = true;
         most = frame.most;
         entries = frame.entries.flatMap((raw) => {
           const ok = keptSavedEntrySchema.safeParse(raw);

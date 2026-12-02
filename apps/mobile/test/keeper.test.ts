@@ -38,7 +38,8 @@ type Held = { name: string; editedAt: string; exercises: PlannedExercise[] };
 function account(start: Record<string, Held> = {}, most = 50) {
   const held = new Map<string, Held>(Object.entries(start));
   const puts: { id: string; body: Held }[] = [];
-  const state = { online: true };
+  /** `refuse`: a status every PUT is refused with, as a shape the server does not take would be; 0 for none. */
+  const state = { online: true, refuse: 0 };
   const signedIn = <T,>(request: Omit<Request, "token">, shape: Shape<T>): Promise<Answer<T>> => {
     if (!state.online) return Promise.resolve({ kind: "no_answer" });
     const id = request.path.split("/")[4];
@@ -54,6 +55,7 @@ function account(start: Record<string, Held> = {}, most = 50) {
     if (request.method === "PUT") {
       const body = request.body as Held;
       puts.push({ id, body });
+      if (state.refuse > 0) return Promise.resolve({ kind: "refused", status: state.refuse, error: "invalid_body", message: "", retryAfterSeconds: null, robotCheckKey: null, body: null });
       const had = held.has(id);
       if (!had && held.size >= most) return Promise.resolve({ kind: "refused", status: 409, error: "saved_workouts_full", message: "", retryAfterSeconds: null, robotCheckKey: null, body: null });
       held.set(id, body);
@@ -265,12 +267,37 @@ describe("the worst thing: one saved workout's exercises never land in another, 
     const t = handTimers();
     const keeper = createKeeper("ravi", t.timers);
     mine.add("plank");
-    keeper.see(partsOf(mine, saved));
-    await keeper.flush();
+    const parts = partsOf(mine, saved);
+    keeper.see(parts);
+    expect(await keeper.flush()).toEqual({ kind: "waiting" });
     await settle();
     expect(mine.workout().from).toBe(PUSH);
     expect(mine.workout().name).toBe("Push day");
     expect(server.puts).toEqual([]);
+  });
+});
+
+describe("round one H1: a phone that never kept a copy of the list, with no signal", () => {
+  it("a new named workout is kept on the phone by itself, not left saying Saving, and reaches the account once there is signal", async () => {
+    const server = account({});
+    server.state.online = false;
+    const saved = savedStore("ravi", server);
+    await saved.ready;
+    await saved.refresh();
+    expect(saved.view().heard).toBe(false);
+    const mine = await myWorkout("ravi", { ...EMPTY, name: "Legs", items: [{ id: "squat", plan: null }] });
+    const t = handTimers();
+    const keeper = createKeeper("ravi", t.timers);
+    const parts = partsOf(mine, saved);
+    keeper.see(parts);
+    expect(t.waiting()).toBe(1);
+    expect(await keeper.flush()).toEqual({ kind: "saved" });
+    expect(saved.view().list.map((e) => [e.name, e.onPhone])).toEqual([["Legs", true]]);
+    server.state.online = true;
+    await saved.send(true);
+    await settle();
+    expect([...server.held.values()].map((w) => w.name)).toEqual(["Legs"]);
+    expect(mine.workout().from).toBe(server.puts[0]?.id);
   });
 });
 
@@ -304,7 +331,7 @@ describe("one new workout is never saved twice", () => {
     expect(keeper.lineFor(parts)).toEqual({ kind: "saved" });
   });
 
-  it("before the saved list or the Library is read, nothing is saved", async () => {
+  it("before the Library is read, nothing is saved: every exercise would read as gone", async () => {
     const server = account({});
     const saved = savedStore("ravi", server);
     const mine = await myWorkout("ravi", { ...EMPTY, name: "Legs", items: [{ id: "squat", plan: null }] });
@@ -321,7 +348,7 @@ describe("one new workout is never saved twice", () => {
 });
 
 describe("past the most a person may keep", () => {
-  it("another device filled the list since this phone read it: the new one is refused once, keeps its name, and says the list is full", async () => {
+  it("another device filled the list since this phone read it: the new one is refused once, keeps its name, says the list is full once, and saves itself once there is room", async () => {
     const server = account({ [PUSH]: push }, 2);
     const saved = savedStore("ravi", server);
     await saved.ready;
@@ -347,7 +374,56 @@ describe("past the most a person may keep", () => {
     expect(mine.workout().name).toBe("Legs");
     expect(mine.workout().from).toBeNull();
     expect(keeper.lineFor(parts)).toEqual({ kind: "full", most: 2 });
-    expect(saved.view().refused.map((r) => r.message)).toEqual(["You can keep 2 saved workouts. Delete one, then save this one again."]);
+    // Said once, under Start workout: the refused row of the same save is gone.
+    expect(saved.view().refused).toEqual([]);
+
+    await saved.remove(PULL);
+    await saved.send(true);
+    await settle();
+    keeper.see(parts);
+    expect(keeper.lineFor(parts)).toEqual({ kind: "saving" });
+    t.fire();
+    await settle();
+    await saved.send(true);
+    await settle();
+    expect(server.puts).toHaveLength(2);
+    expect([...server.held.values()].map((w) => w.name).sort()).toEqual(["Legs", "Push day"]);
+    expect(mine.workout().from).toBe(server.puts[1]?.id);
+    keeper.see(parts);
+    expect(keeper.lineFor(parts)).toEqual({ kind: "saved" });
+  });
+});
+
+describe("round one L2: a change the server refuses to one it still holds", () => {
+  it("is sent once, not again after every pause; the line says so with Try again, which sends it once more", async () => {
+    const { server, saved, mine, t, keeper, parts } = await raviWithPushDay();
+    server.state.refuse = 400;
+    mine.rename("Push day B");
+    keeper.see(parts);
+    await keeper.flush();
+    await saved.send(true);
+    await settle();
+    expect(server.puts).toHaveLength(1);
+    for (let round = 0; round < 3; round += 1) {
+      keeper.see(parts);
+      t.fire();
+      await settle();
+      await saved.send(true);
+      await settle();
+    }
+    expect(server.puts).toHaveLength(1);
+    expect(t.waiting()).toBe(0);
+    expect(keeper.lineFor(parts)).toEqual({ kind: "lost" });
+    expect(saved.view().refused).toEqual([]);
+    expect(mine.workout().from).toBe(PUSH);
+
+    server.state.refuse = 0;
+    expect(await keeper.retry()).toEqual({ kind: "saved" });
+    await saved.send(true);
+    await settle();
+    expect(server.puts).toHaveLength(2);
+    expect(server.held.get(PUSH)?.name).toBe("Push day B");
+    expect(server.held.size).toBe(2);
   });
 });
 
@@ -391,8 +467,9 @@ describe("the waiting list keeps only the newest copy of a saved workout", () =>
     expect(lastPut(server, PUSH)?.exercises[0]?.sets[0]?.target).toBe(10);
   });
 
-  it("the save being sent at that moment is never taken out: the newer one goes after it", async () => {
+  it("a newer change made while the one before is being sent: only the newer one waits in the file, and it is sent after", async () => {
     const server = account({ [PUSH]: push });
+    const waitingFile = file();
     let answer: (() => void) | null = null;
     const slowServer = {
       ...server,
@@ -405,11 +482,15 @@ describe("the waiting list keeps only the newest copy of a saved workout", () =>
             })
           : server.signedIn(request, shape),
     };
-    const saved = savedStore("ravi", slowServer);
+    const saved = savedStore("ravi", slowServer, waitingFile.store);
     await saved.ready;
     await saved.save({ savedId: PUSH, name: "Push day", exercises: [CURL, SQUAT] });
     await settle();
+    expect(answer).not.toBeNull();
     await saved.save({ savedId: PUSH, name: "Push day", exercises: [CURL, SQUAT, PLANK] });
+    // A phone closed now sends only the newest.
+    const inFile = JSON.parse((await waitingFile.store.read()) ?? "{}") as { waiting: { exercises: unknown[] }[] };
+    expect(inFile.waiting.map((c) => c.exercises.length)).toEqual([3]);
     const go = answer as (() => void) | null;
     go?.();
     await saved.send(true);
@@ -437,7 +518,7 @@ describe("the rule, over every kind of My Workout", () => {
     ["named, no exercises yet", named([]), known(), true, "none", false, false],
     ["exercises, no name", named([{ id: "squat", plan: null }], ""), known(), true, "unnamed", false, false],
     ["a name of spaces", named([{ id: "squat", plan: null }], "   "), known(), true, "unnamed", false, false],
-    ["the list not known yet: it saves once it is", named([{ id: "squat", plan: null }]), known({ known: false, heard: false }), true, "saving", false, false],
+    ["a new one, no copy of the list kept and the server not heard (round one H1)", named([{ id: "squat", plan: null }]), known({ known: false, heard: false }), true, "saving", true, false],
     ["the Library not read yet", named([{ id: "squat", plan: null }]), known(), false, "none", false, false],
     ["every exercise gone from the Library", named([{ id: "gone_exercise", plan: null }]), known(), true, "none", false, false],
     ["a new one", named([{ id: "squat", plan: null }]), known(), true, "saving", true, false],
@@ -448,15 +529,21 @@ describe("the rule, over every kind of My Workout", () => {
     ["changed since it was saved", { ...pushed, name: "Push day B" }, known({ list: [pushShown] }), true, "saving", true, false],
     ["changed, at 50 saved workouts (it is one of them)", { ...pushed, name: "Push day B" }, known({ list: [pushShown, ...many.slice(1)] }), true, "saving", true, false],
     ["deleted, the server's list heard", { ...pushed, name: "Push day B" }, known(), true, "none", false, true],
-    ["missing from the phone's copy, the server not heard yet", { ...pushed, name: "Push day B" }, known({ heard: false }), true, "none", false, false],
+    ["missing from the phone's copy, the server not heard yet", { ...pushed, name: "Push day B" }, known({ heard: false }), true, "waiting", false, false],
   ])("%s", (_, w, view, libraryReady, line, save, gone, sets) => {
     const got = need(w, view, libraryReady, sets);
-    expect([got.line.kind, got.save, got.gone, got.refused]).toEqual([line, save, gone, false]);
+    expect([got.line.kind, got.save, got.gone, got.refused]).toEqual([line, save, gone, null]);
   });
 
-  it("its newest save refused by the server: it lets go of the saved workout it never became, and is neither saved nor forgotten", () => {
-    const refused = known({ refused: [{ id: "11111111-0000-4000-8000-000000000000", savedId: PUSH, name: "Push day B", message: "You can keep 50 saved workouts." }] });
-    const got = need({ ...pushed, name: "Push day B" }, refused);
-    expect([got.line.kind, got.save, got.gone, got.refused]).toEqual(["none", false, false, true]);
+  const refusal = { id: "11111111-0000-4000-8000-000000000000", savedId: PUSH, name: "Push day B", message: "You have 50 saved workouts, the most you can keep." };
+
+  it("a new one's save refused by the server: it lets go of the saved workout it never became, and is neither saved nor forgotten", () => {
+    const got = need({ ...pushed, name: "Push day B" }, known({ refused: [refusal] }));
+    expect([got.line.kind, got.save, got.gone, got.refused]).toEqual(["lost", false, false, "new"]);
+  });
+
+  it("a change refused to one still saved (round one L2): not sent again, and still the same saved workout", () => {
+    const got = need({ ...pushed, name: "Push day B" }, known({ list: [pushShown], refused: [refusal] }));
+    expect([got.line.kind, got.save, got.gone, got.refused]).toEqual(["lost", false, false, "change"]);
   });
 });

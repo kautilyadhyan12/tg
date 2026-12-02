@@ -13,14 +13,16 @@ export const keepTiming = { pauseMs: 1500 };
 const SETS_MOST = PLANNED_WORKOUT_LIMITS.setsMost;
 
 /** What the line under Start workout says. `none`: nothing to say (empty, or the Library not read yet). `unnamed`: it
- *  saves once it has a name. `saving`: a change waits for its pause, is being kept, or waits for the person's list to be
- *  known. `saved`: My Workout is exactly the saved workout it holds. `full`: a new one, and the person has as many saved
- *  workouts as they may keep. `tooMany`: more sets than a saved workout holds. `lost`: this change could not be kept (the
- *  phone's waiting list full, or the server refused it); the next change, or Try again, tries again. */
+ *  saves once it has a name. `saving`: a change waits for its pause, or is being kept. `waiting`: the saved workout it
+ *  holds is missing from the list on this phone, and the server's list not heard yet, so nothing is saved until it is.
+ *  `saved`: My Workout is exactly the saved workout it holds. `full`: a new one, and the person has as many saved workouts
+ *  as they may keep. `tooMany`: more sets than a saved workout holds. `lost`: this change could not be kept (the phone's
+ *  waiting list full, or the server refused it); the next change, or Try again, tries again. */
 export type KeepLine =
   | { kind: "none" }
   | { kind: "unnamed" }
   | { kind: "saving" }
+  | { kind: "waiting" }
   | { kind: "saved" }
   | { kind: "full"; most: number }
   | { kind: "tooMany"; sets: number }
@@ -38,33 +40,37 @@ export interface KeepFacts {
 }
 
 /** What My Workout needs, as a rule. `save`: a change to keep now. `gone`: the saved workout it holds was deleted, here or
- *  on another device, so it lets go of it. `refused`: the server would not take its newest save (past the most a person
- *  may keep, or a shape it refuses), so it lets go of the saved workout it never became, keeping its name. */
+ *  on another device, so it lets go of it. `refused`: the server would not take a save of it (past the most a person may
+ *  keep, or a shape it refuses): `new`, one it never became, which it lets go of, keeping its name; `change`, a change to
+ *  one still saved, which is not sent again until it changes. */
 export interface KeepNeed {
   line: KeepLine;
   save: boolean;
   gone: boolean;
-  refused: boolean;
+  refused: "new" | "change" | null;
 }
 
 export function keepNeed(f: KeepFacts): KeepNeed {
-  const say = (line: KeepLine, save = false): KeepNeed => ({ line, save, gone: false, refused: false });
+  const say = (line: KeepLine, save = false): KeepNeed => ({ line, save, gone: false, refused: null });
   const nothing = say({ kind: "none" });
   const w = f.workout;
   if (!f.libraryReady || w.items.length === 0) return nothing;
   if (w.name.trim() === "") return say({ kind: "unnamed" });
   if (f.planned.exercises.length === 0) return nothing;
   if (f.planned.sets > SETS_MOST) return say({ kind: "tooMany", sets: f.planned.sets });
-  // The list not known yet (a phone that never kept one, before the server answers): it saves once it is.
-  if (!f.view.known) return say({ kind: "saving" });
   const { linked, same } = savedState(w, f.view.list, f.startOf);
+  const refused = w.from !== null && f.view.refused.some((r) => r.savedId === w.from);
   if (w.from !== null && linked === null) {
-    if (f.view.refused.some((r) => r.savedId === w.from)) return { ...nothing, refused: true };
+    if (refused) return { ...say({ kind: "lost" }), refused: "new" };
     // Not in the list the phone holds: deleted. Only once the server's list is heard, so a copy that is only behind never
-    // takes a person's workout away; until then nothing is saved under it.
-    return f.view.heard ? { ...nothing, gone: true } : nothing;
+    // takes a person's workout away; until then nothing is saved under it, and the line says so.
+    return f.view.heard ? { ...nothing, gone: true } : say({ kind: "waiting" });
   }
+  // Before `same`: My Workout took the refused change as its base when it was saved, so it would read as saved.
+  if (refused) return { ...say({ kind: "lost" }), refused: "change" };
   if (linked !== null && same) return say({ kind: "saved" });
+  // A new one is kept on the phone even before the person's list is heard (round one H1); past the most a person may
+  // keep, the server refuses it and My Workout keeps it, saying why.
   if (w.from === null && f.view.most > 0 && f.view.list.length >= f.view.most) return say({ kind: "full", most: f.view.most });
   return say({ kind: "saving" }, true);
 }
@@ -95,9 +101,11 @@ export interface Keeper {
   /** What the line says, from these parts. */
   lineFor: (parts: KeeperParts) => KeepLine;
   /** Keeps at once whatever waits for its pause, and waits for a save already going: before another workout takes My
-   *  Workout's place, when the app goes to the background, and when the person asks to save. A change the phone could not
-   *  keep is tried again. Answers what the line says after it. */
+   *  Workout's place, and when the app goes to the background. A change that could not be kept is not tried again here.
+   *  Answers what the line says after it: anything but `saved` means My Workout holds what nothing keeps. */
   flush: () => Promise<KeepLine>;
+  /** As `flush`, trying again a change that could not be kept: Try again, and Save in the question asked first. */
+  retry: () => Promise<KeepLine>;
   watch: (told: () => void) => () => void;
   /** Moves on when what `lineFor` says may have changed without new parts. */
   version: () => number;
@@ -116,7 +124,8 @@ export function createKeeper(owner: string, timers: Timers = realTimers): Keeper
   let timerKey: string | null = null;
   let running: Promise<void> | null = null;
   let again = false;
-  // A change the phone could not keep (its waiting list full, or a broken shape): said, and not tried again until it changes.
+  // A change that could not be kept (the phone's waiting list full, a broken shape, or refused by the server): said, and
+  // not tried again until it changes, the list has room again, or the person presses Try again.
   let lostKey: string | null = null;
   let ver = 0;
   const watchers = new Set<() => void>();
@@ -191,14 +200,26 @@ export function createKeeper(owner: string, timers: Timers = realTimers): Keeper
       p.mine.forget();
       return;
     }
-    if (need.refused) {
-      // Not tried again as a new one until it changes: the person reads why, and Try again asks once more.
+    if (need.refused !== null) {
+      // Not sent again until it changes: the line under Start workout says so, with Try again, in place of the refused
+      // row, so the person reads it once (round one L1, L2). A new one lets go of the id it never became first, so a
+      // view that changes as the row goes never reads it as deleted.
       stopTimer();
-      lostKey = changeKey({ ...workout, from: null }, planned);
-      p.mine.link(null, null);
+      const own = workout.from;
+      if (need.refused === "new") {
+        lostKey = changeKey({ ...workout, from: null }, planned);
+        p.mine.link(null, null);
+      } else {
+        // Judged again against what the account holds, never the change it would not take.
+        lostKey = changeKey(workout, planned);
+        p.mine.link(own, null);
+      }
+      for (const r of p.saved.view().refused) if (r.savedId === own) p.saved.dismiss(r.id);
       tell();
       return;
     }
+    // Refused because the list was full: once the phone knows it is, it says so, and saves by itself when there is room.
+    if (need.line.kind === "full") lostKey = null;
     const key = need.save ? changeKey(workout, planned) : null;
     if (key === null || key === lostKey) {
       stopTimer();
@@ -221,21 +242,26 @@ export function createKeeper(owner: string, timers: Timers = realTimers): Keeper
     return need.save && changeKey(workout, planned) === lostKey ? { kind: "lost" } : need.line;
   }
 
+  async function flush(): Promise<KeepLine> {
+    const pending = timer !== null;
+    stopTimer();
+    if (running !== null) await running;
+    const p = mineOnly(parts);
+    if (p === null) return { kind: "none" };
+    if (pending || factsOf(p).need.save) await run();
+    return lineFor(p);
+  }
+
   return {
     see,
     lineFor,
-    flush: async () => {
-      const pending = timer !== null;
-      stopTimer();
+    flush,
+    retry: () => {
       if (lostKey !== null) {
         lostKey = null;
         tell();
       }
-      if (running !== null) await running;
-      const p = mineOnly(parts);
-      if (p === null) return { kind: "none" };
-      if (pending || factsOf(p).need.save) await run();
-      return lineFor(p);
+      return flush();
     },
     watch: (told) => {
       watchers.add(told);
