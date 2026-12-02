@@ -2,8 +2,9 @@
 // them in the server's media folder named by their sha256, and writes a picture sheet to look at. With --write it also
 // names them in the exercise's file. Videos never go to git: the media folder is ignored. Every clip carries KWAZO in its
 // bottom-left corner (62b); --mark-right puts it bottom-right, for a clip whose person reaches the bottom-left corner.
-// The sides and foot of both melt into what the phone runs round them (65a): the colour of the picture's top above it, its
-// wall's colours down to its floor line and its floor's below, so the fill round them is never a box.
+// The sides, foot and top of both melt into what the phone runs round them (65a): the colour of the picture's top above it,
+// each side's wall colours down that side to its floor line and its floor's below, so the fill round them is never a box;
+// the top only short of the person's highest row.
 //
 //   corepack pnpm --filter api exec tsx tools/library-media.ts "<Kd's exercise folder, or its final folder>" <exercise id> [--mark-right] [--write]
 //
@@ -21,6 +22,8 @@ import { MEDIA_FOLDER } from "../src/modules/library/media.js";
 import {
   EDGE_OFF_MOST,
   edgeOff,
+  type Fill,
+  fillAt,
   finalFiles,
   floorOf,
   greyShift,
@@ -33,8 +36,10 @@ import {
   markPlace,
   meanColour,
   ownShareMask,
+  personTop,
   shifted,
   topColour,
+  topMelt,
   WALL_STOPS,
   wallOf,
   withMedia,
@@ -104,22 +109,24 @@ if (clipShape.width > clipShape.height !== pictureShape.width > pictureShape.hei
 const pictureSize = madeSize(pictureShape.width, pictureShape.height);
 const clipSize = madeSize(clipShape.width, clipShape.height);
 
-// What the phone runs round the picture (65a): the colour of its top (its ground) above it, its wall's colours down its sides
-// to its floor line, and its floor's colour below; all at the size it is made. The sides of both files melt into these rows
-// and their foot into the floor, so the phone's fill round them never reads as a box, whatever stands behind the person.
+// What the phone runs round the picture (65a): the colour of its top (its ground) above it, each side's wall colours down
+// that side to its floor line, and its floor's colour below; all at the size it is made. The sides, foot and top of both
+// files melt into these rows, so the phone's fill round them never reads as a box, whatever stands behind the person.
 const pictureRgb = new Uint8Array(pixels(pictureIn));
 const ground = topColour(pictureRgb, pictureSize.width, pictureSize.height);
 const pictureFloor = floorOf(pictureRgb, pictureSize.width, pictureSize.height);
 const pictureWall = wallOf(pictureRgb, pictureSize.width, pictureSize.height, ground, pictureFloor?.at ?? null);
-const pictureRows = groundRows(ground, pictureWall, pictureFloor, pictureSize.height);
+const pictureFill = groundRows(ground, pictureWall, pictureFloor, pictureSize.height);
+// Its top melts only short of the person: the prisoner squat's hair reaches row 11.
+const pictureTop = topMelt(personTop(pictureRgb, pictureSize.width, pictureSize.height, pictureFill), pictureSize.height);
 
-/** The fill's rows as a picture of their own, for ffmpeg to lay the file over: a file of its own, gone when the command ends. */
+/** The fill as a picture of its own, for ffmpeg to lay the file over: a file of its own, gone when the command ends. */
 const fills: string[] = [];
-function fillFile(rows: readonly (readonly [number, number, number])[], size: { width: number; height: number }, name: string): string {
+function fillFile(fill: Fill, size: { width: number; height: number }, name: string): string {
   const bytes = Buffer.alloc(size.width * size.height * 3);
-  rows.forEach((rgb, y) => {
-    for (let x = 0; x < size.width; x++) bytes.set(rgb, (y * size.width + x) * 3);
-  });
+  for (let y = 0; y < size.height; y++) {
+    for (let x = 0; x < size.width; x++) bytes.set(fillAt(fill, x, y, size.width), (y * size.width + x) * 3);
+  }
   mkdirSync(MEDIA_FOLDER, { recursive: true });
   const file = join(MEDIA_FOLDER, `making-${id}-${name}.rgb`);
   writeFileSync(file, bytes);
@@ -134,26 +141,28 @@ const fillInput = (file: string, size: { width: number; height: number }, rate: 
   ...(rate === null ? [] : ["-stream_loop", "-1", "-framerate", rate]),
   "-f", "rawvideo", "-pix_fmt", "rgb24", "-video_size", `${String(size.width)}x${String(size.height)}`, "-i", file,
 ];
-/** The filter that melts a picture's or clip's sides and foot into its fill (`ownShare`), from `[input]` to `[output]`. */
-const melt = (size: { width: number; height: number }, clip: { rate: string; seconds: number } | null, input: string, fill: string, output: string) => {
+/** The filter that melts a picture's or clip's sides, foot and `top` rows of its top into its fill (`ownShare`), from
+ *  `[input]` to `[output]`. */
+const melt = (size: { width: number; height: number }, top: number, clip: { rate: string; seconds: number } | null, input: string, fill: string, output: string) => {
   // A clip's mask runs at its rate and ends with it; without an end, ffmpeg writes the clip for ever.
   const at = `s=${String(size.width)}x${String(size.height)}${clip === null ? ":d=1" : `:r=${clip.rate}:d=${clip.seconds.toFixed(3)}`}`;
-  return `color=c=black:${at},format=gray,${ownShareMask(size.width, size.height)}[m];[${input}][m]alphamerge[own];[${fill}]format=rgb24[g];[g][own]overlay=shortest=1:format=rgb,format=rgb24[${output}]`;
+  return `color=c=black:${at},format=gray,${ownShareMask(size.width, size.height, top)}[m];[${input}][m]alphamerge[own];[${fill}]format=rgb24[g];[g][own]overlay=shortest=1:format=rgb,format=rgb24[${output}]`;
 };
 
-// The picture: WebP at quality 90, nothing of the original's own details, its sides and foot melted into its fill.
+// The picture: WebP at quality 90, nothing of the original's own details, its edges melted into its fill.
 const pictureMade = made("webp", [
-  "-i", pictureIn, ...fillInput(fillFile(pictureRows, pictureSize, "picture-fill"), pictureSize, null), "-map_metadata", "-1",
-  "-filter_complex", `[0:v]${scaleFilter},format=rgb24[p];${melt(pictureSize, null, "p", "1:v", "out")}`,
+  "-i", pictureIn, ...fillInput(fillFile(pictureFill, pictureSize, "picture-fill"), pictureSize, null), "-map_metadata", "-1",
+  "-filter_complex", `[0:v]${scaleFilter},format=rgb24[p];${melt(pictureSize, pictureTop, null, "p", "1:v", "out")}`,
   "-map", "[out]", "-frames:v", "1", "-c:v", "libwebp", "-quality", "90", "-compression_level", "6",
 ]);
 const pictureOut = probe(join(MEDIA_FOLDER, pictureMade.file));
 if (Math.abs(pictureOut.width - pictureSize.width) > 2 || Math.abs(pictureOut.height - pictureSize.height) > 2) throw new Error("the picture was not made at its expected size");
 
-// The clip's own grey at its top, the mean of a frame each second, at the size it is made, moved to meet the ground; its
+// The clip's own grey at its top, the mean of five frames a second, at the size it is made, moved to meet the ground; its
 // own floor line and colour (a clip's floor is not where its picture's is), seen in every one of those frames; and its own
-// wall, moved with its grey, its first colour the ground.
-const clipFrames = framesOf(pixels(clipIn, 1), clipSize);
+// wall down each side, moved with its grey, its first colour the ground.
+const CLIP_FRAMES_A_SECOND = 5;
+const clipFrames = framesOf(pixels(clipIn, CLIP_FRAMES_A_SECOND), clipSize);
 const clipGrey = meanColour(clipFrames.map((f) => topColour(f, clipSize.width, clipSize.height)));
 const shift = greyShift(clipGrey, ground);
 const clipFloors = clipFrames.map((f) => floorOf(f, clipSize.width, clipSize.height));
@@ -163,28 +172,33 @@ if ((pictureFloor === null) !== (seenFloors.length === 0)) throw new Error(`the 
 const ats = seenFloors.map((f) => f.at).sort((a, b) => a - b);
 const clipFloor: ExerciseFloor | null = seenFloors.length === 0 ? null : { at: ats[Math.floor(ats.length / 2)] ?? 0, colour: shifted(meanColour(seenFloors.map((f) => f.colour)), shift) };
 const frameWalls = clipFrames.map((f) => wallOf(f, clipSize.width, clipSize.height, topColour(f, clipSize.width, clipSize.height), clipFloor?.at ?? null));
-const clipWall = Array.from({ length: WALL_STOPS }, (_, k) => (k === 0 ? ground : shifted(meanColour(frameWalls.map((w) => w[k] ?? ground)), shift)));
-const clipRows = groundRows(ground, clipWall, clipFloor, clipSize.height);
+const sideOf = (side: "left" | "right", grey: string, move: (c: string) => string) =>
+  Array.from({ length: WALL_STOPS }, (_, k) => (k === 0 ? grey : move(meanColour(frameWalls.map((w) => w[side][k] ?? grey)))));
+const clipWall = { left: sideOf("left", ground, (c) => shifted(c, shift)), right: sideOf("right", ground, (c) => shifted(c, shift)) };
+const clipFill = groundRows(ground, clipWall, clipFloor, clipSize.height);
+// Its top melts short of the person's highest row in any of those frames, read against its own fill before the grey move.
+const clipOwnFill = groundRows(clipGrey, { left: sideOf("left", clipGrey, (c) => c), right: sideOf("right", clipGrey, (c) => c) }, clipFloor === null ? null : { at: clipFloor.at, colour: meanColour(seenFloors.map((f) => f.colour)) }, clipSize.height);
+const clipTop = topMelt(Math.min(...clipFrames.map((f) => personTop(f, clipSize.width, clipSize.height, clipOwnFill))), clipSize.height);
 
 // The clip: H.264 main, no sound, nothing of the original's own details (who made it, where, when), playable as it arrives,
-// its grey moved to meet its picture's, its sides and foot melted into its own fill, with KWAZO in its corner (last, so the
+// its grey moved to meet its picture's, its edges melted into its own fill, with KWAZO in its corner (last, so the
 // mark keeps its own colours).
 const markShape = probe(MARK);
 const place = markPlace(clipSize, markShape, corner);
 const clipMade = made("mp4", [
-  "-i", clipIn, "-i", MARK, ...fillInput(fillFile(clipRows, clipSize, "clip-fill"), clipSize, clipShape.rate),
-  "-filter_complex", `[0:v:0]${scaleFilter},${greyShiftFilter(shift)},format=rgb24[v];${melt(clipSize, clipShape, "v", "2:v", "melted")};[1:v]scale=${String(place.width)}:${String(place.height)}[mk];[melted][mk]overlay=${String(place.x)}:${String(place.y)},format=yuv420p[out]`,
+  "-i", clipIn, "-i", MARK, ...fillInput(fillFile(clipFill, clipSize, "clip-fill"), clipSize, clipShape.rate),
+  "-filter_complex", `[0:v:0]${scaleFilter},${greyShiftFilter(shift)},format=rgb24[v];${melt(clipSize, clipTop, clipShape, "v", "2:v", "melted")};[1:v]scale=${String(place.width)}:${String(place.height)}[mk];[melted][mk]overlay=${String(place.x)}:${String(place.y)},format=yuv420p[out]`,
   "-map", "[out]", "-an", "-sn", "-dn", "-map_metadata", "-1",
   "-c:v", "libx264", "-profile:v", "main", "-pix_fmt", "yuv420p", "-crf", "28", "-preset", "slow", "-movflags", "+faststart",
 ]);
 const clipOut = probe(join(MEDIA_FOLDER, clipMade.file));
 if (Math.abs(clipOut.seconds - clipShape.seconds) > 0.25) throw new Error(`the clip came out ${String(clipOut.seconds)} s long, not ${String(clipShape.seconds)} s`);
 
-// Each made file's edge is what the phone runs round it, or the phone would show a box again: the picture, and the clip a
-// frame each second.
+// Each made file's edges are what the phone runs round it, or the phone would show a box again: the picture, and the clip
+// five frames a second.
 const offs = [
-  edgeOff(new Uint8Array(pixels(join(MEDIA_FOLDER, pictureMade.file))), pictureSize.width, pictureSize.height, pictureRows),
-  ...framesOf(pixels(join(MEDIA_FOLDER, clipMade.file), 1), clipSize).map((f) => edgeOff(f, clipSize.width, clipSize.height, clipRows)),
+  edgeOff(new Uint8Array(pixels(join(MEDIA_FOLDER, pictureMade.file))), pictureSize.width, pictureSize.height, pictureFill),
+  ...framesOf(pixels(join(MEDIA_FOLDER, clipMade.file), CLIP_FRAMES_A_SECOND), clipSize).map((f) => edgeOff(f, clipSize.width, clipSize.height, clipFill)),
 ];
 const off = Math.max(...offs);
 if (off > EDGE_OFF_MOST) throw new Error(`a made file's edge is ${off.toFixed(1)} shades off what the phone runs round it: the phone would show it as a box`);
@@ -204,9 +218,9 @@ const kb = (file: string) => `${String(Math.round(statSync(file).size / 1024))} 
 console.log(id);
 console.log(`  clip     ${kb(clipIn)} → ${String(Math.round(clip.bytes / 1024))} KB  ${String(clip.width)}×${String(clip.height)}  ${String(clip.seconds)} s  KWAZO bottom-${corner}  grey ${clipGrey} moved to ${ground}  ${clip.file}`);
 const floorWords = (f: ExerciseFloor | null) => (f === null ? "no floor" : `floor ${f.colour} from row ${String(f.at)}`);
-const wallWords = (w: readonly string[]) => `wall ${w.join(" ")}`;
-console.log(`  edges    the picture's ${wallWords(pictureWall)}, ${floorWords(pictureFloor)}`);
-console.log(`           the clip's    ${wallWords(clipWall)}, ${floorWords(clipFloor)}; at most ${off.toFixed(1)} shades off`);
+const wallWords = (w: { left: readonly string[]; right: readonly string[] }) => `wall left ${w.left.join(" ")}, right ${w.right.join(" ")}`;
+console.log(`  edges    the picture's ${wallWords(pictureWall)}, ${floorWords(pictureFloor)}, its top ${String(pictureTop)} rows melted`);
+console.log(`           the clip's    ${wallWords(clipWall)}, ${floorWords(clipFloor)}, its top ${String(clipTop)} rows melted; at most ${off.toFixed(1)} shades off`);
 console.log(`  picture  ${kb(pictureIn)} → ${String(Math.round(picture.bytes / 1024))} KB  ${String(picture.width)}×${String(picture.height)}  edge ${picture.ground}  ${picture.file}`);
 console.log(`  sheet    ${sheet}`);
 if (!write) {

@@ -36,6 +36,15 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     }
   });
 
+  it("a joined exercise with camera data shows its camera file's mistakes, the same ids in the same order, never a list of its own (spec §13.3)", () => {
+    const joined = CAMERA_EXERCISES.filter((e) => e.libraryId !== null && e.camera !== null);
+    expect(joined.map((e) => e.libraryId)).toEqual(expect.arrayContaining(["squat", "prisoner_squat", "sumo_squat", "squat_jump", "squat_jack"]));
+    for (const e of joined) {
+      const page = LIBRARY.find((l) => l.id === e.libraryId)?.text.en.mistakes.map((m) => m.id);
+      expect(page, String(e.libraryId)).toEqual(e.camera?.mistakes.map((m) => m.id));
+    }
+  });
+
   it("no two camera exercises name one Library exercise, so the first found is never a stand-in for the right one", () => {
     const ids = CAMERA_EXERCISES.flatMap((e) => (e.libraryId === null ? [] : [e.libraryId]));
     expect(new Set(ids).size).toBe(ids.length);

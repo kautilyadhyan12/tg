@@ -3560,12 +3560,18 @@ the seed after the old rows. The download is `GET /v1/library` (`libraryDownload
 - **Each picture and clip stands in one room with the screen round it.** Kd's pictures stand the person on a floor before a wall,
   lighter part way down than at its top (the Squat Jack's clip 30 shades), so one colour round them read as a box. The command
   (`apps/api/tools/library-media.ts`) reads from each file its top colour, its floor line and colour where the floor meets the
-  wall at its sides, and its wall as nine colours from its top to that line; writes them in its file (`wall`, `floor`, for the
-  picture and for the clip, each its own); melts the file's sides (7 %) and foot (4 %) into them; and refuses a file whose
-  left edge, right edge or foot is more than 6 shades off them (`edgeOff`; a clip drifts up to 4 on a plain stretch). The phone
-  draws the same behind the picture on the card, the page, the workout and the camera's reference, and behind the clip
-  (`PictureGround`), the floor running on under the band's foot. A file with neither keeps its one colour, as before 65a.
-- **Measured** (the clip line's own command): five clips 10.5 MB → 1.1 MB (172 to 281 KB), five pictures 9.5 MB → 0.2 MB (25 to
+  wall at its sides, and its wall down each side as nine colours from its top to that line (Kd's walls are lit from one side:
+  the Squat Jack's clip 23 shades apart); writes them in its file (`wall` with `left` and `right`, and `floor`, for the picture
+  and for the clip, each its own); melts the file's sides (7 %), foot (4 %) and top (4 %, or fewer to stop 1 % short of the
+  person's highest row: the Prisoner Squat's hair reaches row 11 of 1280, so her picture's top is not melted) into them; and
+  refuses a file whose left edge, right edge, foot or top is more than 6 shades off them (`edgeOff`; a clip drifts up to 4
+  on a plain stretch). The phone draws the same behind the picture on the card, the page, the workout and the camera's
+  reference, and behind the clip (`PictureGround`): each side's wall down its own half (the halves meet behind the picture),
+  the floor running on under the band's foot. A file with neither keeps its one colour, as before 65a. Nothing measures that
+  a person stays out of the side and foot melts (a floor's own mottling is 43 off it, a person 60): the sheet is looked at.
+- **The Squat's page shows its camera file's twelve mistakes**, in its order (it showed four); `cameraLibraryJoin.test.ts`
+  refuses a joined page whose mistakes are not its camera file's. A page may hold 24, as many as a camera file.
+- **Measured** (the clip line's own command): five clips 10.5 MB → 1.1 MB (171 to 278 KB, re-made after the review), five pictures 9.5 MB → 0.2 MB (25 to
   48 KB); the same encoding without the mark and the grey move, against Kd's own clips at the same size, SSIM 0.991 to 0.994. The Sumo Squat's KWAZO is bottom-right: her left toes reach
   the bottom-left corner.
 

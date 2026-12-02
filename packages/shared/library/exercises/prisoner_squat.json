@@ -69,24 +69,24 @@
           "says": "Knees fall inward. Push your knees out so they stay in line with your toes."
         },
         {
-          "id": "lean_forward",
-          "says": "Leaning too far forward. Keep your chest up so the work stays in your legs, not your lower back."
-        },
-        {
           "id": "heels_lift",
           "says": "Heels lift off the floor. Keep your whole foot down and lower only as far as your heels stay flat."
         },
         {
-          "id": "quarter_reps",
-          "says": "Squat stops well above parallel. Lower until your thighs are about parallel, as far as your back stays flat."
+          "id": "back_rounds",
+          "says": "Lower back rounds at the bottom. Stop lowering just before your pelvis starts to tuck under."
+        },
+        {
+          "id": "lean_forward",
+          "says": "Leaning too far forward. Keep your chest up so the work stays in your legs, not your lower back."
         },
         {
           "id": "hips_rise_first",
           "says": "Hips rise before your chest. Rise with your hips and chest together."
         },
         {
-          "id": "back_rounds",
-          "says": "Lower back rounds at the bottom. Stop lowering just before your pelvis starts to tuck under."
+          "id": "quarter_reps",
+          "says": "Squat stops well above parallel. Lower until your thighs are about parallel, as far as your back stays flat."
         },
         {
           "id": "bounce",
@@ -113,45 +113,71 @@
     }
   ],
   "clip": {
-    "file": "ae6ce0854a300f635db67d7ebabf7c55fa2a5508772d3c64530ebd850d8e3031.mp4",
+    "file": "43aceac4798ac678d5354952fbccdb9f8ffc9b8c95f0bd3352bf873f21eb8f1a.mp4",
     "width": 720,
     "height": 1280,
-    "bytes": 229857,
+    "bytes": 228439,
     "seconds": 4,
     "mark": "left",
-    "wall": [
-      "#C4C2C4",
-      "#C6C4C7",
-      "#CAC6CA",
-      "#CCCACC",
-      "#CCCACA",
-      "#CBC7CB",
-      "#C7C5C9",
-      "#C4C2C4",
-      "#C1C0BF"
-    ],
+    "wall": {
+      "left": [
+        "#C4C2C4",
+        "#C6C4C6",
+        "#CBC6CA",
+        "#CCCACC",
+        "#CCCBCC",
+        "#CCC7CB",
+        "#C8C6CB",
+        "#C6C4C7",
+        "#C4C2C3"
+      ],
+      "right": [
+        "#C4C2C4",
+        "#C6C4C7",
+        "#C8C6C7",
+        "#C9C7CA",
+        "#C9C7C9",
+        "#C6C4C3",
+        "#C3C1C0",
+        "#C0BEBE",
+        "#BEBBB9"
+      ]
+    },
     "floor": {
       "at": 924,
-      "colour": "#807B74"
+      "colour": "#807C74"
     }
   },
   "picture": {
-    "file": "2867b6cb0bf8e931304f118c11da82f778ffcfb879262c641de732698b017ddd.webp",
+    "file": "6faeca705a291a2964b06ed0b2ffa0cbb0487d2dd39bfaddace6aefa79dd9040.webp",
     "width": 720,
     "height": 1280,
-    "bytes": 48990,
+    "bytes": 49128,
     "ground": "#C4C2C4",
-    "wall": [
-      "#C4C2C4",
-      "#C7C5C7",
-      "#C8C6C8",
-      "#C8C6C8",
-      "#C8C6C8",
-      "#C8C6C8",
-      "#C7C5C7",
-      "#C6C4C7",
-      "#C5C2C5"
-    ],
+    "wall": {
+      "left": [
+        "#C4C2C4",
+        "#C7C5C6",
+        "#C8C6C8",
+        "#C9C7C9",
+        "#C9C6C9",
+        "#C8C6C8",
+        "#C8C6C8",
+        "#C6C4C7",
+        "#C5C2C5"
+      ],
+      "right": [
+        "#C4C2C4",
+        "#C7C5C8",
+        "#C8C6C8",
+        "#C7C6C8",
+        "#C8C6C8",
+        "#C8C6C8",
+        "#C6C4C7",
+        "#C6C4C7",
+        "#C4C2C5"
+      ]
+    },
     "floor": {
       "at": 910,
       "colour": "#8B8784"

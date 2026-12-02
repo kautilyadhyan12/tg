@@ -273,10 +273,11 @@ describe("62a: each exercise's own picture", () => {
 
   // 65a: Kd's later pictures stand the person on a floor before a wall. One colour round them, the wall's, stopped the floor
   // at the picture's sides, a grey block under her feet on every card; the floor's colour now runs round them from its line.
-  it("a picture's wall and floor run on to the edges of its card and its page, each from its own line; one with neither keeps one colour", async () => {
+  it("a picture's wall and floor run on to the edges of its card and its page, each side's wall down its own half, the floor from its line; one with neither keeps one colour", async () => {
     served.set(gobletFile, GOBLET);
     served.set(rdlFile, RDL);
-    const floored = { ...withOwn("kettlebell_goblet_squat.json", gobletFile, "#C4C2C4"), picture: { file: gobletFile, width: 720, height: 1280, bytes: 30, ground: "#C4C2C4", wall: ["#C4C2C4", "#C8C6C8", "#CCCACC"], floor: { at: 906, colour: "#8B8784" } } };
+    const wall = { left: ["#C4C2C4", "#C8C6C8", "#CCCACC"], right: ["#C4C2C4", "#BEBCBE", "#B8B6B8"] };
+    const floored = { ...withOwn("kettlebell_goblet_squat.json", gobletFile, "#C4C2C4"), picture: { file: gobletFile, width: 720, height: 1280, bytes: 30, ground: "#C4C2C4", wall, floor: { at: 906, colour: "#8B8784" } } };
     await openLibrary(libraryServer({ library: () => ({ status: 200, body: download([floored, withOwn("dumbbell_romanian_deadlift.json", rdlFile, "#D1D1D1")]) }) }).ask);
     await screen.findByTestId("own-picture-kettlebell_goblet_squat");
     await screen.findByTestId("own-picture-dumbbell_romanian_deadlift");
@@ -290,19 +291,22 @@ describe("62a: each exercise's own picture", () => {
     for (const id of ["card-ground-kettlebell_goblet_squat", "own-ground-kettlebell_goblet_squat"]) {
       expect(styleOf(id).backgroundColor).toBe("#C4C2C4");
       await laidOut(id, 182, 124);
-      expect(styleOf(`${id}-wall`)).toMatchObject({ top: 0, height: line, experimental_backgroundImage: "linear-gradient(to bottom, #C4C2C4, #C8C6C8, #CCCACC)" });
+      expect(styleOf(`${id}-wall-left`)).toMatchObject({ left: 0, width: "50%", top: 0, height: line, experimental_backgroundImage: "linear-gradient(to bottom, #C4C2C4, #C8C6C8, #CCCACC)" });
+      expect(styleOf(`${id}-wall-right`)).toMatchObject({ right: 0, width: "50%", top: 0, height: line, experimental_backgroundImage: "linear-gradient(to bottom, #C4C2C4, #BEBCBE, #B8B6B8)" });
       expect(styleOf(`${id}-floor`)).toMatchObject({ backgroundColor: "#8B8784", top: line, bottom: -0 });
     }
     // The deadlift's picture has neither: its one colour all round, as before.
     await laidOut("card-ground-dumbbell_romanian_deadlift", 182, 124);
     expect(styleOf("card-ground-dumbbell_romanian_deadlift").backgroundColor).toBe("#D1D1D1");
-    expect(screen.queryByTestId("card-ground-dumbbell_romanian_deadlift-wall")).toBeNull();
+    expect(screen.queryByTestId("card-ground-dumbbell_romanian_deadlift-wall-left")).toBeNull();
+    expect(screen.queryByTestId("card-ground-dumbbell_romanian_deadlift-wall-right")).toBeNull();
     expect(screen.queryByTestId("card-ground-dumbbell_romanian_deadlift-floor")).toBeNull();
     // The page: the picture whole in a box narrower than its shape, centred; the floor runs on under it, over the band's foot.
     await openExercise(/^Kettlebell Goblet Squat,/);
     await screen.findByTestId("page-picture-kettlebell_goblet_squat");
     await laidOut("page-picture-kettlebell_goblet_squat-ground", 360, 800);
-    expect(styleOf("page-picture-kettlebell_goblet_squat-ground-wall")).toMatchObject({ top: 80, height: (640 * 906) / 1280 });
+    expect(styleOf("page-picture-kettlebell_goblet_squat-ground-wall-left")).toMatchObject({ top: 80, height: (640 * 906) / 1280 });
+    expect(styleOf("page-picture-kettlebell_goblet_squat-ground-wall-right")).toMatchObject({ top: 80, height: (640 * 906) / 1280 });
     expect(styleOf("page-picture-kettlebell_goblet_squat-ground-floor")).toMatchObject({ backgroundColor: "#8B8784", top: 80 + (640 * 906) / 1280, bottom: -16 });
   });
 
@@ -510,6 +514,69 @@ describe("62b: each exercise's clip plays", () => {
     expect(players()).toEqual([{ file: name("gobletClip"), playing: false }]);
     await fireEvent.press(screen.getByRole("button", { name: "Play the clip" }));
     expect(players()).toEqual([{ file: name("gobletClip"), playing: true }]);
+  });
+
+  // The review of 65a: a clip's own wall and floor (its floor is not where its picture's is) run round it on the page and in
+  // a workout, the floor on under the band's foot, and a clip made since 65a is not melted again; one made before keeps it.
+  describe("a clip's own room", () => {
+    const styleOf = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style as StyleProp<ViewStyle>);
+    const laidOut = async (id: string, width: number, height: number) => {
+      await fireEvent(screen.getByTestId(id), "layout", { nativeEvent: { layout: { x: 0, y: 0, width, height } } });
+    };
+    const goblet = withMedia("kettlebell_goblet_squat.json", name("gobletPicture"), name("gobletClip"), "#D5D5D5");
+    const roomed = {
+      ...goblet,
+      picture: { ...goblet.picture, wall: { left: ["#D5D5D5", "#DADADA"], right: ["#D5D5D5", "#CACACA"] }, floor: { at: 880, colour: "#7E7979" } },
+      clip: { ...goblet.clip, wall: { left: ["#D5D5D5", "#E0E0E0"], right: ["#D5D5D5", "#C0C0C0"] }, floor: { at: 900, colour: "#706B6B" } },
+    };
+    const openRoomed = () =>
+      openLibrary(libraryServer({ library: () => ({ status: 200, body: download([roomed, withMedia("dumbbell_romanian_deadlift.json", name("rdlPicture"), name("rdlClip"), "#D1D1D1")]) }) }).ask);
+
+    it("on the page, the clip's own sides and floor, not its picture's, and no melt over it", async () => {
+      serveAll();
+      await openRoomed();
+      await openExercise(/^Kettlebell Goblet Squat,/);
+      await waitFor(() => {
+        expect(players()).toEqual([{ file: name("gobletClip"), playing: true }]);
+      });
+      await laidOut("clip-kettlebell_goblet_squat", 360, 800);
+      await laidOut("clip-ground-kettlebell_goblet_squat", 360, 800);
+      // The clip whole in a box narrower than its shape: 640 tall, 80 down; its floor from row 900 of 1280.
+      expect(styleOf("clip-ground-kettlebell_goblet_squat-wall-left")).toMatchObject({ left: 0, width: "50%", top: 80, experimental_backgroundImage: "linear-gradient(to bottom, #D5D5D5, #E0E0E0)" });
+      expect(styleOf("clip-ground-kettlebell_goblet_squat-wall-right")).toMatchObject({ right: 0, width: "50%", top: 80, experimental_backgroundImage: "linear-gradient(to bottom, #D5D5D5, #C0C0C0)" });
+      expect(styleOf("clip-ground-kettlebell_goblet_squat-floor")).toMatchObject({ backgroundColor: "#706B6B", top: 80 + (640 * 900) / 1280, bottom: -16 });
+      expect(screen.queryByTestId("clip-melt-kettlebell_goblet_squat")).toBeNull();
+    });
+
+    it("in a workout, the clip's own floor on under its box, the picture's own under the picture, and no melt over the clip", async () => {
+      serveAll();
+      keptWorkout();
+      await openRoomed();
+      await startWorkout();
+      await waitFor(() => {
+        expect(players()).toEqual([{ file: name("gobletClip"), playing: true }]);
+      });
+      await laidOut("clip-kettlebell_goblet_squat", 360, 400);
+      await laidOut("clip-ground-kettlebell_goblet_squat", 360, 400);
+      expect(styleOf("clip-ground-kettlebell_goblet_squat-floor")).toMatchObject({ backgroundColor: "#706B6B", bottom: -8 });
+      await laidOut("workout-ground-kettlebell_goblet_squat", 360, 400);
+      expect(styleOf("workout-ground-kettlebell_goblet_squat-floor")).toMatchObject({ backgroundColor: "#7E7979", bottom: -8 });
+      expect(styleOf("workout-ground-kettlebell_goblet_squat-wall-right")).toMatchObject({ experimental_backgroundImage: "linear-gradient(to bottom, #D5D5D5, #CACACA)" });
+      expect(screen.queryByTestId("clip-melt-kettlebell_goblet_squat")).toBeNull();
+    });
+
+    it("a clip made before 65a, with no wall or floor of its own, keeps the phone's melt of its edges into its picture's grey", async () => {
+      serveAll();
+      await open();
+      await openExercise(/^Kettlebell Goblet Squat,/);
+      await waitFor(() => {
+        expect(players()).toEqual([{ file: name("gobletClip"), playing: true }]);
+      });
+      await laidOut("clip-kettlebell_goblet_squat", 360, 800);
+      expect(screen.getByTestId("clip-melt-kettlebell_goblet_squat")).toBeTruthy();
+      expect(screen.queryByTestId("clip-ground-kettlebell_goblet_squat-wall-left")).toBeNull();
+      expect(screen.queryByTestId("clip-ground-kettlebell_goblet_squat-floor")).toBeNull();
+    });
   });
 
   it("with the phone's Remove animations on, the page waits for Play, and a workout shows the picture alone", async () => {

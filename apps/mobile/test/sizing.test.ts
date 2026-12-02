@@ -82,7 +82,7 @@ describe("where a picture's floor line falls in the box it is shown whole in", (
   const tall = { width: 720, height: 1280 };
 
   it("in a box wider than the picture (a Library card, the page's top), the picture fills its height", () => {
-    // The prisoner squat's floor from row 906, in a card's top 124 tall: 906 of 1280 rows down it.
+    // A floor from row 906, as the prisoner squat picture's was first measured, in a card's top 124 tall: 906 of 1280 rows down it.
     expect(floorLineIn({ width: 182, height: 124 }, tall, 906)).toBeCloseTo((124 * 906) / 1280, 6);
     expect(floorLineIn({ width: 1080, height: 900 }, tall, 640)).toBeCloseTo(450, 6);
   });

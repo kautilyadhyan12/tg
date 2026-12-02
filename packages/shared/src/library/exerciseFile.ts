@@ -43,7 +43,8 @@ const exerciseTextSchema = z
     otherNames: z.array(nameSchema).max(8),
     about: sentence(400).pipe(z.string().min(20)),
     steps: z.array(sentence(220)).min(3).max(10),
-    mistakes: z.array(mistakeSchema).min(2).max(10),
+    /** As many as its camera file may name (24): once its camera data lists them, that list is the one shown (spec §13.3). */
+    mistakes: z.array(mistakeSchema).min(2).max(24),
     /** Safety lines, as strong as the source says them; never softened (CLAUDE.md §4). */
     cautions: z.array(sentence(200)).max(4),
   })
@@ -95,9 +96,12 @@ const colourSchema = z.string().regex(/^#[0-9A-F]{6}$/, { message: "a colour as 
 export const exerciseFloorSchema = z.object({ at: z.number().int().min(1).max(4095), colour: colourSchema }).strict();
 export type ExerciseFloor = z.infer<typeof exerciseFloorSchema>;
 
-/** A picture's or clip's wall from its top to its floor line (or its foot), as colours evenly spaced, the first its ground
- *  (65a): the phone draws this shading down its sides, so a wall lighter part way down meets the screen's edges too. */
-export const exerciseWallSchema = z.array(colourSchema).min(2).max(17);
+/** A picture's or clip's wall down each of its sides, from its top to its floor line (or its foot), as colours evenly
+ *  spaced, the first of each its ground (65a): the phone draws each side's shading down that side, so a wall lighter part
+ *  way down, or lit from one side, meets the screen's edges too. */
+const wallSideSchema = z.array(colourSchema).min(2).max(17);
+export const exerciseWallSchema = z.object({ left: wallSideSchema, right: wallSideSchema }).strict();
+export type ExerciseWall = z.infer<typeof exerciseWallSchema>;
 
 /** The exercise's still picture, made small from Kd's `final.png` by `tools/library-media.ts` (job 62a). `ground` is
  *  the colour round its edge, measured from the picture (since 65a its top's), so the phone runs it to the screen's edges. */

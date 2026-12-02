@@ -117,45 +117,71 @@
     }
   ],
   "clip": {
-    "file": "0e9ba48d62cbeec2bb627804045afb41c8d0bc9508ee2c22bc4a6f9988396569.mp4",
+    "file": "4a3e16cb795223ab32bbb91ddaf6a07db454fec7fd280259ad7daa0069c4bd54.mp4",
     "width": 720,
     "height": 1280,
-    "bytes": 224609,
+    "bytes": 221766,
     "seconds": 4,
     "mark": "left",
-    "wall": [
-      "#C0C0C0",
-      "#C1C1C0",
-      "#C2C2C1",
-      "#C2C2C2",
-      "#C4C4C3",
-      "#C4C4C4",
-      "#C3C4C4",
-      "#C2C4C3",
-      "#C0C0C0"
-    ],
+    "wall": {
+      "left": [
+        "#C0C0C0",
+        "#C0C0C0",
+        "#C1C1C1",
+        "#C2C1C1",
+        "#C3C3C2",
+        "#C4C4C3",
+        "#C2C4C3",
+        "#BDC2C2",
+        "#B9BEBE"
+      ],
+      "right": [
+        "#C0C0C0",
+        "#C1C1C0",
+        "#C2C3C2",
+        "#C2C3C2",
+        "#C4C4C3",
+        "#C5C4C4",
+        "#C5C4C4",
+        "#C4C5C4",
+        "#C1C3C1"
+      ]
+    },
     "floor": {
       "at": 876,
       "colour": "#7C7D79"
     }
   },
   "picture": {
-    "file": "4000d38f36b029cb4bd64828591581ed7bd435102ea6366f66e63212200c61c3.webp",
+    "file": "8357ceceb351c485e8f1650d367bc72f1a04b80e3c220f2e118a0d6ea97e6b5d.webp",
     "width": 720,
     "height": 1280,
-    "bytes": 25148,
+    "bytes": 25166,
     "ground": "#C0C0C0",
-    "wall": [
-      "#C0C0C0",
-      "#C0C0C0",
-      "#C1C1C1",
-      "#C1C0C1",
-      "#C1C1C2",
-      "#C3C2C3",
-      "#C2C2C3",
-      "#C2C2C3",
-      "#C2C2C3"
-    ],
+    "wall": {
+      "left": [
+        "#C0C0C0",
+        "#C1C1C1",
+        "#C1C1C1",
+        "#C1C1C1",
+        "#C2C2C2",
+        "#C3C3C4",
+        "#C2C2C3",
+        "#C3C2C4",
+        "#C4C3C4"
+      ],
+      "right": [
+        "#C0C0C0",
+        "#C0C0C0",
+        "#C1C0C1",
+        "#C0C0C1",
+        "#C1C1C1",
+        "#C2C2C3",
+        "#C1C1C2",
+        "#C1C1C2",
+        "#C1C1C2"
+      ]
+    },
     "floor": {
       "at": 844,
       "colour": "#848280"

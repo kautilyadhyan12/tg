@@ -8,8 +8,10 @@ import { exerciseFileSchema } from "@app/shared";
 import {
   EDGE_MELT_FOOT,
   EDGE_MELT_SIDE,
+  EDGE_MELT_TOP,
   EDGE_OFF_MOST,
   edgeOff,
+  fillAt,
   finalFiles,
   groundRows,
   floorOf,
@@ -26,8 +28,12 @@ import {
   meanColour,
   ownShare,
   ownShareMask,
+  PERSON_OFF_LEAST,
+  personTop,
   shifted,
   topColour,
+  topMelt,
+  TOP_SHORT_OF,
   WALL_STOPS,
   wallOf,
   withMedia,
@@ -125,33 +131,41 @@ describe("the colour of a picture's top", () => {
   });
 });
 
-describe("a picture's and a clip's sides and foot melt into the ground", () => {
+describe("a picture's and a clip's edges melt into what the phone runs round them", () => {
   const W = 720;
   const H = 1280;
 
-  it("is all ground on the left and right edges and the foot, all the picture's own in from them, and its top its own", () => {
-    expect(ownShare(0, 600, W, H)).toBe(0);
-    expect(ownShare(W - 1, 600, W, H)).toBe(0);
-    expect(ownShare(360, H - 1, W, H)).toBe(0);
-    expect(ownShare(360, 600, W, H)).toBe(1);
-    expect(ownShare(360, 0, W, H)).toBe(1);
-    expect(ownShare(EDGE_MELT_SIDE * W, 600, W, H)).toBe(1);
+  it("is all fill on the left and right edges and the foot, all the picture's own in from them, and its top its own with no rows of it to melt", () => {
+    expect(ownShare(0, 600, W, H, 0)).toBe(0);
+    expect(ownShare(W - 1, 600, W, H, 0)).toBe(0);
+    expect(ownShare(360, H - 1, W, H, 0)).toBe(0);
+    expect(ownShare(360, 600, W, H, 0)).toBe(1);
+    expect(ownShare(360, 0, W, H, 0)).toBe(1);
+    expect(ownShare(EDGE_MELT_SIDE * W, 600, W, H, 0)).toBe(1);
+  });
+
+  it("with rows of its top to melt, its top row is all fill, half each half way down them, and all its own below them", () => {
+    expect(ownShare(360, 0, W, H, 51)).toBe(0);
+    expect(ownShare(360, 25.5, W, H, 51)).toBeCloseTo(0.5, 5);
+    expect(ownShare(360, 51, W, H, 51)).toBe(1);
+    expect(ownShare(360, 600, W, H, 51)).toBe(1);
   });
 
   it("melts smoothly: half way in, half each, and never a step", () => {
-    expect(ownShare((EDGE_MELT_SIDE * W) / 2, 600, W, H)).toBeCloseTo(0.5, 5);
-    const across = Array.from({ length: 60 }, (_, x) => ownShare(x, 600, W, H));
+    expect(ownShare((EDGE_MELT_SIDE * W) / 2, 600, W, H, 0)).toBeCloseTo(0.5, 5);
+    const across = Array.from({ length: 60 }, (_, x) => ownShare(x, 600, W, H, 0));
     for (let i = 1; i < across.length; i++) expect((across[i] ?? 0) - (across[i - 1] ?? 0)).toBeLessThan(0.04);
   });
 
-  it("keeps the person of Kd's five squat pictures her own: her hand at 89 % of the width, her toes at 94.5 % of the height", () => {
-    expect(ownShare(W * 0.89, 600, W, H)).toBe(1);
-    expect(ownShare(360, H * 0.945, W, H)).toBe(1);
+  it("pins the side and foot melts short of where Kd's five squat pictures were looked at (her hand at 89 % of the width, her toes at 94.5 % of the height): nothing here measures a person, the sheet is looked at", () => {
+    expect(ownShare(W * 0.89, 600, W, H, 0)).toBe(1);
+    expect(ownShare(360, H * 0.945, W, H, 0)).toBe(1);
   });
 
-  it("writes the same melt as ffmpeg's mask, from the same shares", () => {
-    expect(ownShareMask(W, H)).toBe(`geq=lum='st(0,clip(min(min(X/50.400,(W-1-X)/50.400),(H-1-Y)/51.200),0,1));255*ld(0)*ld(0)*(3-2*ld(0))'`);
-    expect([EDGE_MELT_SIDE, EDGE_MELT_FOOT]).toEqual([0.07, 0.04]);
+  it("writes the same melt as ffmpeg's mask, from the same shares, its top's only when it has rows of it to melt", () => {
+    expect(ownShareMask(W, H, 0)).toBe(`geq=lum='st(0,clip(min(min(min(X/50.400,(W-1-X)/50.400),(H-1-Y)/51.200),1),0,1));255*ld(0)*ld(0)*(3-2*ld(0))'`);
+    expect(ownShareMask(W, H, 51)).toBe(`geq=lum='st(0,clip(min(min(min(X/50.400,(W-1-X)/50.400),(H-1-Y)/51.200),Y/51.000),0,1));255*ld(0)*ld(0)*(3-2*ld(0))'`);
+    expect([EDGE_MELT_SIDE, EDGE_MELT_FOOT, EDGE_MELT_TOP]).toEqual([0.07, 0.04, 0.04]);
   });
 
   /** A picture of one colour, its middle another, a line of it changed where asked. */
@@ -160,19 +174,21 @@ describe("a picture's and a clip's sides and foot melt into the ground", () => {
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const onLine = line !== undefined && (line.x === x || line.y === y) ? line.rgb : null;
-        const inside = x > 0 && x < w - 1 && y < h - 1;
+        const inside = x > 0 && x < w - 1 && y > 0 && y < h - 1;
         rgb.set(onLine ?? (inside ? [10, 10, 10] : edge), (y * w + x) * 3);
       }
     }
     return rgb;
   };
 
-  it("a made file whose edge is its ground passes its check; one whose side or foot is off it by more than its compression is refused", () => {
+  it("a made file whose edge is its ground passes its check; one whose side, foot or top is off it by more than its compression is refused", () => {
     expect(EDGE_OFF_MOST).toBe(6);
     expect(edgeOff(plain(40, 60, [168, 165, 165]), 40, 60, groundRows("#A8A5A5", null, null, 60))).toBe(0);
     expect(edgeOff(plain(40, 60, [171, 165, 165]), 40, 60, groundRows("#A8A5A5", null, null, 60))).toBe(3);
     expect(edgeOff(plain(40, 60, [168, 165, 165], { x: 39, rgb: [120, 118, 118] }), 40, 60, groundRows("#A8A5A5", null, null, 60))).toBeGreaterThan(EDGE_OFF_MOST);
     expect(edgeOff(plain(40, 60, [168, 165, 165], { y: 59, rgb: [120, 118, 118] }), 40, 60, groundRows("#A8A5A5", null, null, 60))).toBeGreaterThan(EDGE_OFF_MOST);
+    // The top: the squat's picture, lit 15 shades darker on its left than the ground the phone runs above it (review of 65a).
+    expect(edgeOff(plain(40, 60, [168, 165, 165], { y: 0, rgb: [153, 150, 150] }), 40, 60, groundRows("#A8A5A5", null, null, 60))).toBeGreaterThan(EDGE_OFF_MOST);
     expect(() => edgeOff(new Uint8Array(10), 4, 4, groundRows("#A8A5A5", null, null, 4))).toThrow("is not 4×4 pixels");
     expect(() => edgeOff(plain(40, 60, [168, 165, 165]), 40, 60, groundRows("#A8A5A5", null, null, 59))).toThrow("59 rows of fill for a file 60 rows tall");
   });
@@ -184,6 +200,61 @@ describe("a picture's and a clip's sides and foot melt into the ground", () => {
     expect(edgeOff(plain(72, 128, [200, 198, 199]), 72, 128, groundRows("#C8C6C7", null, { at: 90, colour: "#787676" }, 128))).toBeGreaterThan(EDGE_OFF_MOST);
     // A floor line some rows off is refused too: the phone's floor would start above or below the picture's.
     expect(edgeOff(melted, 72, 128, groundRows("#C8C6C7", null, { at: 80, colour: "#787676" }, 128))).toBeGreaterThan(EDGE_OFF_MOST);
+  });
+
+  it("each side's edge is read against its own side's fill: a wall lit from one side passes against its two sides, and is refused against one shading for both", () => {
+    // Its left side down to 190, its right down to 166 from 178 at its top (the squat jack's clip is 23 apart half way down).
+    const sides = { left: ["#B2B2B2", "#BEBEBE", "#BEBEBE"], right: ["#B2B2B2", "#A6A6A6", "#A6A6A6"] };
+    const own = groundRows("#B2B2B2", sides, null, 60);
+    const lit = new Uint8Array(40 * 60 * 3);
+    for (let y = 0; y < 60; y++) for (let x = 0; x < 40; x++) lit.set(fillAt(own, x, y, 40), (y * 40 + x) * 3);
+    expect(edgeOff(lit, 40, 60, own)).toBe(0);
+    // Read against its left side alone, its right edge is 24 shades off.
+    expect(edgeOff(lit, 40, 60, { left: own.left, right: own.left })).toBeGreaterThan(EDGE_OFF_MOST);
+    expect(edgeOff(lit, 40, 60, groundRows("#B2B2B2", { left: ["#B2B2B2", "#B2B2B2"], right: ["#B2B2B2", "#B2B2B2"] }, null, 60))).toBeGreaterThan(EDGE_OFF_MOST);
+  });
+});
+
+// The top (the review of 65a): Kd's walls are lit unevenly across their top, which met the phone's one ground colour above them
+// as a line; the top melts into it, but only short of the person, whose hair reaches row 11 of the prisoner squat's picture.
+describe("a picture's top melts short of the person", () => {
+  /** A wall of one colour, its top row `topLine` where given, a head (dark hair) in its middle from row `head` down. */
+  const withHead = (w: number, h: number, wall: number, head: number | null, topLine?: number) => {
+    const rgb = new Uint8Array(w * h * 3);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const hair = head !== null && y >= head && x > w * 0.4 && x < w * 0.6;
+        const v = hair ? 60 : y === 0 && topLine !== undefined ? topLine : wall;
+        rgb.set([v, v, v], (y * w + x) * 3);
+      }
+    }
+    return rgb;
+  };
+  const fill = (h: number) => groundRows("#BEBEBE", null, null, h);
+
+  it("finds the person's highest row; a wall with nobody before it has none", () => {
+    expect(personTop(withHead(720, 1280, 190, 100), 720, 1280, fill(1280))).toBe(100);
+    expect(personTop(withHead(720, 1280, 190, null), 720, 1280, fill(1280))).toBe(1280);
+  });
+
+  it("a wall's own top, lit up to 19 shades off its ground as Kd's are, is never taken for a person", () => {
+    expect(PERSON_OFF_LEAST).toBe(40);
+    expect(personTop(withHead(720, 1280, 190, null, 190 - 19), 720, 1280, fill(1280))).toBe(1280);
+    expect(personTop(withHead(720, 1280, 190, null, 190 - PERSON_OFF_LEAST), 720, 1280, fill(1280))).toBe(0);
+  });
+
+  it("melts 4 % of the height, or stops 1 % short of the person, or none when the person is nearer the top than that", () => {
+    expect([EDGE_MELT_TOP, TOP_SHORT_OF]).toEqual([0.04, 0.01]);
+    expect(topMelt(1280, 1280)).toBe(51);
+    expect(topMelt(100, 1280)).toBe(51);
+    // The prisoner squat's clip: her hair from row 36.
+    expect(topMelt(36, 1280)).toBe(23);
+    // The prisoner squat's picture: her hair from row 11, nearer the top than the 13 rows it would stop short.
+    expect(topMelt(11, 1280)).toBe(0);
+  });
+
+  it("refuses bytes that are not that many pixels", () => {
+    expect(() => personTop(new Uint8Array(10), 4, 4, fill(4))).toThrow("is not 4×4 pixels");
   });
 });
 
@@ -204,7 +275,7 @@ describe("where a picture's floor meets its wall", () => {
     return rgb;
   };
 
-  it("finds the row and the colour of Kd's prisoner squat picture as measured (wall #C7C5C8, floor #898583 from row 905), the person standing on it", () => {
+  it("finds the row and the colour of a floor like the prisoner squat picture's as first measured (wall #C7C5C8, floor #898583 from row 905), the person standing on it", () => {
     // Row 906: the even row next to it, so the made file's colour, kept in pairs of rows, never mixes the wall and the floor.
     expect(floorOf(room(720, 1280, [199, 197, 200], [137, 133, 131], 905), 720, 1280)).toEqual({ at: 906, colour: "#898583" });
     expect(floorOf(room(720, 1280, [199, 197, 200], [137, 133, 131], 904), 720, 1280)?.at).toBe(904);
@@ -233,41 +304,54 @@ describe("where a picture's floor meets its wall", () => {
 
 // A wall lighter part way down than at its top (65a): Kd's squat jack clip, 30 shades lighter at its middle (measured
 // 2026-12-02), showed as a lighter panel behind her on the page while one colour ran round it.
-describe("a picture's wall from its top to its floor line", () => {
-  /** A wall that runs from `top` at its top to `middle` half way to its floor line and back to `top` there, a floor below,
-   *  the person (dark) in its middle fifth. */
-  const shaded = (w: number, h: number, top: number, middle: number, floorAt: number) => {
+describe("a picture's wall down each side, from its top to its floor line", () => {
+  /** A wall that runs from `top` at its top to `middle` half way to its floor line and back to `top` there, its right half
+   *  `right` shades off its left, a floor below, the person (dark) in its middle fifth. */
+  const shaded = (w: number, h: number, top: number, middle: number, floorAt: number, right = 0) => {
     const rgb = new Uint8Array(w * h * 3);
     for (let y = 0; y < h; y++) {
       const t = 1 - Math.abs(y / floorAt - 0.5) * 2;
       const wall = Math.round(top + (middle - top) * Math.max(0, t));
       for (let x = 0; x < w; x++) {
         const person = x > w * 0.4 && x < w * 0.6 && y > h * 0.2 && y < h * 0.95;
-        const v = person ? 25 : y >= floorAt ? 120 : wall;
+        const v = person ? 25 : y >= floorAt ? 120 : wall + (x >= w / 2 ? right : 0);
         rgb.set([v, v, v], (y * w + x) * 3);
       }
     }
     return rgb;
   };
+  const red = (c: string | undefined) => parseInt((c ?? "").slice(1, 3), 16);
 
-  it("is written in nine colours from the top to the floor line, the first the ground, lighter where the wall is lighter", () => {
+  it("is written in nine colours a side from the top to the floor line, the first the ground, lighter where the wall is lighter", () => {
     expect(WALL_STOPS).toBe(9);
     const wall = wallOf(shaded(720, 1280, 178, 208, 880), 720, 1280, "#B2B2B2", 880);
-    expect(wall).toHaveLength(9);
-    expect(wall[0]).toBe("#B2B2B2");
-    // Half way down, the wall's lightest: 208 within the 4 % of the height read round it.
-    expect(parseInt((wall[4] ?? "").slice(1, 3), 16)).toBeGreaterThanOrEqual(205);
-    // The last, just short of the floor line, is the wall's, never the floor's.
-    expect(parseInt((wall[8] ?? "").slice(1, 3), 16)).toBeGreaterThan(170);
+    for (const side of [wall.left, wall.right]) {
+      expect(side).toHaveLength(9);
+      expect(side[0]).toBe("#B2B2B2");
+      // Half way down, the wall's lightest: 208 within the 4 % of the height read round it.
+      expect(red(side[4])).toBeGreaterThanOrEqual(205);
+      // The last, just short of the floor line, is the wall's, never the floor's.
+      expect(red(side[8])).toBeGreaterThan(170);
+    }
+  });
+
+  it("a wall lit from one side is read on each side as it is: the squat jack's clip's left 23 shades lighter than its right", () => {
+    const wall = wallOf(shaded(720, 1280, 190, 190, 880, -23), 720, 1280, "#BEBEBE", 880);
+    expect(red(wall.left[4])).toBe(190);
+    expect(red(wall.right[4])).toBe(167);
+    expect(wall.right[0]).toBe("#BEBEBE");
   });
 
   it("the person in the middle never colours it", () => {
     const wall = wallOf(shaded(720, 1280, 190, 190, 880), 720, 1280, "#BEBEBE", 880);
-    expect(new Set(wall)).toEqual(new Set(["#BEBEBE"]));
+    expect(new Set([...wall.left, ...wall.right])).toEqual(new Set(["#BEBEBE"]));
   });
 
-  it("a picture with no floor is read to its foot", () => {
-    expect(wallOf(shaded(720, 1280, 190, 190, 1280), 720, 1280, "#BEBEBE", null)).toEqual(Array.from({ length: 9 }, () => "#BEBEBE"));
+  it("a picture with no floor is read to its foot, both sides ending on one colour, which the phone runs on below it", () => {
+    expect(wallOf(shaded(720, 1280, 190, 190, 1280), 720, 1280, "#BEBEBE", null)).toEqual({ left: Array.from({ length: 9 }, () => "#BEBEBE"), right: Array.from({ length: 9 }, () => "#BEBEBE") });
+    const lit = wallOf(shaded(720, 1280, 190, 190, 1280, -20), 720, 1280, "#BEBEBE", null);
+    expect(lit.left[8]).toBe(lit.right[8]);
+    expect(lit.left[8]).toBe("#B4B4B4");
   });
 
   it("refuses bytes that are not that many pixels", () => {
@@ -276,9 +360,13 @@ describe("a picture's wall from its top to its floor line", () => {
 });
 
 describe("what the phone runs round a picture, row by row", () => {
-  it("is the wall's shading from its top to its floor line, each row between the two colours round it, then the floor's colour", () => {
-    const rows = groundRows("#000000", ["#000000", "#646464", "#C8C8C8"], { at: 100, colour: "#0A0B0C" }, 120);
+  it("is each side's wall shading from its top to its floor line, each row between the two colours round it, then the floor's colour", () => {
+    const fill = groundRows("#000000", { left: ["#000000", "#646464", "#C8C8C8"], right: ["#000000", "#C8C8C8"] }, { at: 100, colour: "#0A0B0C" }, 120);
+    const rows = fill.left;
     expect(rows).toHaveLength(120);
+    expect(fill.right).toHaveLength(120);
+    expect(fill.right[49]).toEqual([99, 99, 99]);
+    expect(fill.right[100]).toEqual([10, 11, 12]);
     expect(rows[0]).toEqual([1, 1, 1]);
     // Row 49 is half way down the wall, its middle at 49.5 of 100: the middle stop's colour.
     expect(rows[49]).toEqual([99, 99, 99]);
@@ -287,10 +375,20 @@ describe("what the phone runs round a picture, row by row", () => {
     expect(rows[119]).toEqual([10, 11, 12]);
   });
 
-  it("with no wall, its one ground colour above the floor; with no floor, its wall's last colour on to its foot", () => {
-    expect(new Set(groundRows("#B2AFB0", null, { at: 4, colour: "#7E7979" }, 6).map((r) => r.join(" ")))).toEqual(new Set(["178 175 176", "126 121 121"]));
-    expect(groundRows("#B2AFB0", null, null, 3)).toEqual([[178, 175, 176], [178, 175, 176], [178, 175, 176]]);
-    expect(groundRows("#000000", ["#000000", "#FFFFFF"], null, 2)).toEqual([[64, 64, 64], [191, 191, 191]]);
+  it("with no wall, its one ground colour above the floor down both sides; with no floor, each side's wall's last colour on to its foot", () => {
+    const noWall = groundRows("#B2AFB0", null, { at: 4, colour: "#7E7979" }, 6);
+    expect(new Set(noWall.left.map((r) => r.join(" ")))).toEqual(new Set(["178 175 176", "126 121 121"]));
+    expect(noWall.right).toEqual(noWall.left);
+    expect(groundRows("#B2AFB0", null, null, 3).left).toEqual([[178, 175, 176], [178, 175, 176], [178, 175, 176]]);
+    expect(groundRows("#000000", { left: ["#000000", "#FFFFFF"], right: ["#000000", "#FFFFFF"] }, null, 2).left).toEqual([[64, 64, 64], [191, 191, 191]]);
+  });
+
+  it("is the left side's down the file's left half and the right side's down its right half", () => {
+    const fill = groundRows("#000000", { left: ["#101010", "#101010"], right: ["#F0F0F0", "#F0F0F0"] }, null, 4);
+    expect(fillAt(fill, 0, 2, 40)).toEqual([16, 16, 16]);
+    expect(fillAt(fill, 19, 2, 40)).toEqual([16, 16, 16]);
+    expect(fillAt(fill, 20, 2, 40)).toEqual([240, 240, 240]);
+    expect(() => fillAt(fill, 0, 4, 40)).toThrow("no row 4");
   });
 
   it("a clip's floor colour moves with its grey, each colour clipped to 0 to 255", () => {

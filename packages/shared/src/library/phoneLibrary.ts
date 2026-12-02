@@ -13,9 +13,10 @@ const phoneFloorSchema = z
   .nullable()
   .catch(null)
   .default(null);
-/** A picture's or clip's wall, top to floor line, as colours evenly spaced (65a): none when it has none, or when the phone
- *  cannot read it. */
-const phoneWallSchema = z.array(z.string().regex(/^#[0-9A-Fa-f]{6}$/)).min(2).max(17).nullable().catch(null).default(null);
+/** A picture's or clip's wall down each side, top to floor line, as colours evenly spaced (65a): none when it has none, or
+ *  when the phone cannot read it. */
+const phoneWallSide = z.array(z.string().regex(/^#[0-9A-Fa-f]{6}$/)).min(2).max(17);
+const phoneWallSchema = z.object({ left: phoneWallSide, right: phoneWallSide }).nullable().catch(null).default(null);
 
 /** One exercise as the phone reads it. Facts it does not know are ignored (not refused). */
 export const phoneLibraryEntrySchema = z.object({
@@ -50,7 +51,8 @@ export const phoneLibraryEntrySchema = z.object({
       otherNames: z.array(z.string().min(1).max(80)).max(20).default([]),
       about: line,
       steps: z.array(line).min(1).max(20),
-      mistakes: z.array(z.object({ id: word, says: line })).max(20),
+      /** As many as a published page may hold: its camera file's list (spec §13.3). */
+      mistakes: z.array(z.object({ id: word, says: line })).max(24),
       /** Required, an empty list included: an exercise is never shown with its cautions lost. */
       cautions: z.array(line).max(10),
     }),

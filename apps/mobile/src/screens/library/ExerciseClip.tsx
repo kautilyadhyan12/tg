@@ -1,7 +1,7 @@
 import { Suspense, useState } from "react";
 import { StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { ClipNative } from "../../library/clipNative";
-import { PictureGround, type Floor } from "../../look/PictureGround";
+import { PictureGround, type Floor, type Wall } from "../../look/PictureGround";
 import { useOwnClip, type OwnClip } from "./ExerciseImage";
 
 /** Whether this exercise's clip can play on this phone now: it has one, it has come, and the app has a player. */
@@ -43,7 +43,7 @@ function Shown({
   playing: boolean;
   shape: { width: number; height: number };
   ground: string;
-  wall: readonly string[] | null;
+  wall: Wall | null;
   floor: Floor | null;
   below: number;
 }) {

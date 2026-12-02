@@ -116,6 +116,13 @@ describe("62a's worst thing: another exercise's picture or clip shown, so somebo
     expect(faultsOf([file(mixed)]).map((f) => f.at)).toEqual(["clip"]);
   });
 
+  it("a picture's and a clip's wall is written for each side (65a, the review); one list for both sides, or one side missing, is refused", () => {
+    const walled = changed("picture", { ...PICTURE_A, wall: { left: ["#C4C2C4", "#C8C6C8"], right: ["#C4C2C4", "#BEBCBE"] } });
+    expect(faultsOf([file(walled)])).toEqual([]);
+    expect(faultsOf([file(changed("picture", { ...PICTURE_A, wall: ["#C4C2C4", "#C8C6C8"] }))]).map((f) => f.at)).toContain("picture.wall");
+    expect(faultsOf([file(changed("picture", { ...PICTURE_A, wall: { left: ["#C4C2C4", "#C8C6C8"] } }))]).map((f) => f.at)).toContain("picture.wall.right");
+  });
+
   it("a picture's and a clip's floor line is a row of its own (65a); one past its foot is refused", () => {
     const floored = changed("clip", { ...CLIP_A, floor: { at: 920, colour: "#807D74" } }, changed("picture", { ...PICTURE_A, floor: { at: 905, colour: "#898583" } }));
     expect(faultsOf([file(floored)])).toEqual([]);

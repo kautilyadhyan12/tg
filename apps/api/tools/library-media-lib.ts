@@ -2,7 +2,7 @@
 // the size a clip and a picture are made, the colour of a picture's top and how its edges melt into it, and an
 // exercise's file with its picture and clip written in. Tested in `test/library.media.unit.test.ts`.
 import { basename, join } from "node:path";
-import { exerciseFileSchema, type ExerciseClip, type ExerciseFloor, type ExercisePicture } from "@app/shared";
+import { exerciseFileSchema, type ExerciseClip, type ExerciseFloor, type ExercisePicture, type ExerciseWall } from "@app/shared";
 
 /** The long side a clip and a picture are made at (measured 2026-11-24: a clip 188 to 298 KB, a picture 30 to 58 KB,
  *  each as like its original as the eye can tell). A smaller original is never made larger. */
@@ -124,85 +124,138 @@ function hex(rgb: readonly number[]): string {
 /** How many colours a wall's shading is written in, from the picture's top to its floor line, evenly spaced. */
 export const WALL_STOPS = 9;
 
-/** A picture's or clip's wall from its top to its floor line (or its foot, with no floor), as `WALL_STOPS` colours evenly
- *  spaced (65a): the first its ground, each other the median of the wall where the file's own pixels meet its melt (from
- *  `EDGE_MELT_SIDE` in, 3 % wide, on both sides), over 4 % of its height round that row, short of the floor line. Kd's
- *  walls are lighter part way down than at their top (the squat jack's clip 30 shades, measured 2026-12-02), which one
- *  colour round them showed as a lighter panel behind the person. */
-export function wallOf(rgb: Uint8Array, width: number, height: number, ground: string, floorAt: number | null): string[] {
+/** A picture's or clip's wall down each of its sides, from its top to its floor line (or its foot, with no floor), as
+ *  `WALL_STOPS` colours evenly spaced (65a): the first its ground, each other the median of that side's wall where the
+ *  file's own pixels meet its melt (from `EDGE_MELT_SIDE` in, 3 % wide), over 4 % of its height round that row, short of
+ *  the floor line. Kd's walls are lighter part way down than at their top (the squat jack's clip 30 shades), and lit from
+ *  one side (that clip's left 23 shades lighter than its right half way down, measured 2026-12-02): one colour round them,
+ *  or one shading for both sides, showed as a panel behind the person. With no floor, both sides end on one colour, the
+ *  mean of theirs, which the phone runs on below the picture. */
+export function wallOf(rgb: Uint8Array, width: number, height: number, ground: string, floorAt: number | null): ExerciseWall {
   if (rgb.length !== width * height * 3) throw new Error(`wallOf: ${String(rgb.length)} bytes is not ${String(width)}×${String(height)} pixels`);
   const end = floorAt ?? height;
   const last = end - 1 - Math.max(2, Math.round(height * 0.01));
   const reach = Math.max(1, Math.round(height * 0.02));
   const from = Math.round(EDGE_MELT_SIDE * width);
   const wide = Math.max(1, Math.round(width * 0.03));
-  const columns = [...Array.from({ length: wide }, (_, i) => from + i), ...Array.from({ length: wide }, (_, i) => width - 1 - from - i)];
-  const stops = [ground];
-  for (let k = 1; k < WALL_STOPS; k++) {
-    const row = Math.min(last, Math.round((k * (end - 1)) / (WALL_STOPS - 1)));
-    const values: [number[], number[], number[]] = [[], [], []];
-    for (let y = Math.max(0, row - reach); y <= Math.min(last, row + reach); y++) {
-      for (const x of columns) for (let c = 0; c < 3; c++) values[c]?.push(rgb[(y * width + x) * 3 + c] ?? 0);
+  const side = (column: (i: number) => number): string[] => {
+    const stops = [ground];
+    for (let k = 1; k < WALL_STOPS; k++) {
+      const row = Math.min(last, Math.round((k * (end - 1)) / (WALL_STOPS - 1)));
+      const values: [number[], number[], number[]] = [[], [], []];
+      for (let y = Math.max(0, row - reach); y <= Math.min(last, row + reach); y++) {
+        for (let i = 0; i < wide; i++) for (let c = 0; c < 3; c++) values[c]?.push(rgb[(y * width + column(i)) * 3 + c] ?? 0);
+      }
+      stops.push(hex(values.map((v) => v.sort((a, b) => a - b)[Math.floor(v.length / 2)] ?? 0)));
     }
-    stops.push(hex(values.map((v) => v.sort((a, b) => a - b)[Math.floor(v.length / 2)] ?? 0)));
-  }
-  return stops;
+    return stops;
+  };
+  const wall = { left: side((i) => from + i), right: side((i) => width - 1 - from - i) };
+  if (floorAt !== null) return wall;
+  const foot = meanColour([wall.left[WALL_STOPS - 1] ?? ground, wall.right[WALL_STOPS - 1] ?? ground]);
+  return { left: [...wall.left.slice(0, -1), foot], right: [...wall.right.slice(0, -1), foot] };
 }
 
-/** What the phone runs round a picture or clip, row by row of the file (65a): its wall's shading from its top to its floor
- *  line, each row's colour between the two stops round it (as the phone's gradient draws it, at the row's middle), and
- *  its floor's colour from the line down; its one ground colour all down, for a file without them. The command melts the
- *  file's sides and foot into these rows and checks it did. */
-export function groundRows(ground: string, wall: readonly string[] | null, floor: ExerciseFloor | null, height: number): [number, number, number][] {
+export type Rgb = [number, number, number];
+/** What the phone runs round a picture or clip, row by row of the file: down its left side, and down its right. */
+export type Fill = { left: Rgb[]; right: Rgb[] };
+
+/** What the phone runs round a picture or clip, row by row of the file (65a): each side's wall shading from its top to its
+ *  floor line, each row's colour between the two stops round it (as the phone's gradient draws it, at the row's middle),
+ *  and its floor's colour from the line down; its one ground colour all down, for a file without them. The command melts
+ *  the file's edges into these rows, its left half's into the left's and its right half's into the right's, and checks
+ *  it did. */
+export function groundRows(ground: string, wall: ExerciseWall | null, floor: ExerciseFloor | null, height: number): Fill {
   const end = floor?.at ?? height;
-  const stops = (wall ?? [ground]).map(parts);
-  const below = floor === null ? (stops[stops.length - 1] ?? parts(ground)) : parts(floor.colour);
-  return Array.from({ length: height }, (_, y): [number, number, number] => {
-    if (y >= end) return [below[0], below[1], below[2]];
-    if (stops.length === 1) return [...(stops[0] ?? parts(ground))];
-    const along = ((y + 0.5) / end) * (stops.length - 1);
-    const k = Math.min(stops.length - 2, Math.floor(along));
-    const t = along - k;
-    const a = stops[k] ?? parts(ground);
-    const b = stops[k + 1] ?? a;
-    return [0, 1, 2].map((c) => Math.round((a[c] ?? 0) + ((b[c] ?? 0) - (a[c] ?? 0)) * t)) as [number, number, number];
-  });
+  const rowsOf = (side: readonly string[]): Rgb[] => {
+    const stops = side.map(parts);
+    const below = floor === null ? (stops[stops.length - 1] ?? parts(ground)) : parts(floor.colour);
+    return Array.from({ length: height }, (_, y): Rgb => {
+      if (y >= end) return [below[0], below[1], below[2]];
+      if (stops.length === 1) return [...(stops[0] ?? parts(ground))];
+      const along = ((y + 0.5) / end) * (stops.length - 1);
+      const k = Math.min(stops.length - 2, Math.floor(along));
+      const t = along - k;
+      const a = stops[k] ?? parts(ground);
+      const b = stops[k + 1] ?? a;
+      return [0, 1, 2].map((c) => Math.round((a[c] ?? 0) + ((b[c] ?? 0) - (a[c] ?? 0)) * t)) as Rgb;
+    });
+  };
+  return { left: rowsOf(wall?.left ?? [ground]), right: rowsOf(wall?.right ?? [ground]) };
+}
+
+/** The fill's colour at a pixel of the file: its left side's down its left half, its right side's down its right. */
+export function fillAt(fill: Fill, x: number, y: number, width: number): Rgb {
+  const row = (x * 2 < width ? fill.left : fill.right)[y];
+  if (row === undefined) throw new Error(`fillAt: no row ${String(y)} in a fill ${String(fill.left.length)} rows tall`);
+  return row;
 }
 
 /** How far in from each side, as a share of the width, and up from the foot, as a share of the height, a made picture or
- *  clip melts into its ground and floor (65a). Kd's five squat pictures keep the person inside it: her hand at about 89 % of the
- *  width at most (the sumo squat's), her toes at about 94.5 % of the height at most (the prisoner squat's), looked at in
- *  each sheet. The terminal still looks at every sheet. */
+ *  clip melts into what the phone runs round it (65a). Kd's five squat pictures keep the person inside it: her hand at about
+ *  89 % of the width at most (the sumo squat's), her toes at about 94.5 % of the height at most (the prisoner squat's),
+ *  looked at in each sheet. Nothing measures that a person stays inside them: the terminal looks at every sheet. */
 export const EDGE_MELT_SIDE = 0.07;
 export const EDGE_MELT_FOOT = 0.04;
+/** The most a file's top melts into its ground, as a share of its height, and how far short of the person's highest row
+ *  it stops (`topMelt`). Kd's people reach as high as row 11 of 1280 (the prisoner squat's hair, measured 2026-12-02). */
+export const EDGE_MELT_TOP = 0.04;
+export const TOP_SHORT_OF = 0.01;
+/** How far a pixel of the person is off the wall round it, at the least, in one of red, green and blue: Kd's walls are at
+ *  most 19 off in their top 4 % where nobody stands, a person's hair or skin 40 or more (measured 2026-12-02). */
+export const PERSON_OFF_LEAST = 40;
+
+/** The person's highest row in a picture or a clip's frame: the first row, from the top, where a pixel between its side
+ *  melts is `PERSON_OFF_LEAST` or more off the fill in one of red, green and blue; its height when nobody is there. */
+export function personTop(rgb: Uint8Array, width: number, height: number, fill: Fill): number {
+  if (rgb.length !== width * height * 3) throw new Error(`personTop: ${String(rgb.length)} bytes is not ${String(width)}×${String(height)} pixels`);
+  const side = Math.ceil(EDGE_MELT_SIDE * width);
+  for (let y = 0; y < height; y++) {
+    for (let x = side; x < width - side; x++) {
+      const want = fillAt(fill, x, y, width);
+      for (let c = 0; c < 3; c++) if (Math.abs((rgb[(y * width + x) * 3 + c] ?? 0) - (want[c] ?? 0)) >= PERSON_OFF_LEAST) return y;
+    }
+  }
+  return height;
+}
+
+/** How many rows of a file's top melt into its ground: `EDGE_MELT_TOP` of its height, or fewer, to stop `TOP_SHORT_OF`
+ *  short of the person's highest row; none when the person reaches that near the top. Kd's walls are lit unevenly across
+ *  their top (the squat's picture 175 on its left to 190 on its right), which met the one ground colour the phone runs
+ *  above them as a line along their top. */
+export function topMelt(personRow: number, height: number): number {
+  return Math.max(0, Math.min(Math.round(EDGE_MELT_TOP * height), personRow - Math.round(TOP_SHORT_OF * height)));
+}
 
 /** How much of a made picture or clip is its own at a pixel, 0 to 1, the rest what the phone runs round it (`groundRows`):
- *  0 on its left and right edges
- *  and its foot, all its own from `EDGE_MELT_SIDE` in and `EDGE_MELT_FOOT` up, smoothly between; its top is its own. */
-export function ownShare(x: number, y: number, width: number, height: number): number {
+ *  0 on its left and right edges, its foot and (with `top` rows to melt) its top, all its own from `EDGE_MELT_SIDE` in,
+ *  `EDGE_MELT_FOOT` up and `top` rows down, smoothly between. */
+export function ownShare(x: number, y: number, width: number, height: number, top: number): number {
   const side = EDGE_MELT_SIDE * width;
   const foot = EDGE_MELT_FOOT * height;
-  const t = Math.min(1, Math.max(0, Math.min(x / side, (width - 1 - x) / side, (height - 1 - y) / foot)));
+  const t = Math.min(1, Math.max(0, Math.min(x / side, (width - 1 - x) / side, (height - 1 - y) / foot, top > 0 ? y / top : 1)));
   return t * t * (3 - 2 * t);
 }
 
 /** `ownShare` as ffmpeg's geq writes it, a grey mask from 0 to 255 for a picture or clip of this size. */
-export function ownShareMask(width: number, height: number): string {
+export function ownShareMask(width: number, height: number, top: number): string {
   const side = (EDGE_MELT_SIDE * width).toFixed(3);
   const foot = (EDGE_MELT_FOOT * height).toFixed(3);
-  return `geq=lum='st(0,clip(min(min(X/${side},(W-1-X)/${side}),(H-1-Y)/${foot}),0,1));255*ld(0)*ld(0)*(3-2*ld(0))'`;
+  const fromTop = top > 0 ? `Y/${top.toFixed(3)}` : "1";
+  return `geq=lum='st(0,clip(min(min(min(X/${side},(W-1-X)/${side}),(H-1-Y)/${foot}),${fromTop}),0,1));255*ld(0)*ld(0)*(3-2*ld(0))'`;
 }
 
-/** The most a made picture's or clip's left edge, right edge or foot is off what the phone runs round it (`groundRows`), in
- *  shades. Each edge is read in stretches of 16 pixels, each stretch's mean against the same stretch of the fill. The
- *  command refuses a file whose edge is not its fill, which the phone would show as a box again. */
-export function edgeOff(rgb: Uint8Array, width: number, height: number, rows: readonly (readonly [number, number, number])[]): number {
+/** The most a made picture's or clip's left edge, right edge, foot or top is off what the phone runs round it
+ *  (`groundRows`), in shades. Each edge is read in stretches of 16 pixels, each stretch's mean against the same stretch of
+ *  the fill. The command refuses a file whose edge is not its fill, which the phone would show as a box again. */
+export function edgeOff(rgb: Uint8Array, width: number, height: number, fill: Fill): number {
   if (rgb.length !== width * height * 3) throw new Error(`edgeOff: ${String(rgb.length)} bytes is not ${String(width)}×${String(height)} pixels`);
-  if (rows.length !== height) throw new Error(`edgeOff: ${String(rows.length)} rows of fill for a file ${String(height)} rows tall`);
+  if (fill.left.length !== height || fill.right.length !== height) throw new Error(`edgeOff: ${String(fill.left.length)} rows of fill for a file ${String(height)} rows tall`);
   const lines: [number, number][][] = [
     Array.from({ length: height }, (_, y): [number, number] => [0, y]),
     Array.from({ length: height }, (_, y): [number, number] => [width - 1, y]),
     Array.from({ length: width }, (_, x): [number, number] => [x, height - 1]),
+    Array.from({ length: width }, (_, x): [number, number] => [x, 0]),
   ];
   let most = 0;
   for (const line of lines) {
@@ -211,9 +264,10 @@ export function edgeOff(rgb: Uint8Array, width: number, height: number, rows: re
       const got = [0, 0, 0];
       const want = [0, 0, 0];
       for (const [x, y] of stretch) {
+        const fillRgb = fillAt(fill, x, y, width);
         for (let c = 0; c < 3; c++) {
           got[c] = (got[c] ?? 0) + (rgb[(y * width + x) * 3 + c] ?? 0);
-          want[c] = (want[c] ?? 0) + (rows[y]?.[c] ?? 0);
+          want[c] = (want[c] ?? 0) + (fillRgb[c] ?? 0);
         }
       }
       for (let c = 0; c < 3; c++) most = Math.max(most, Math.abs((got[c] ?? 0) - (want[c] ?? 0)) / stretch.length);

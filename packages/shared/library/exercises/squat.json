@@ -55,20 +55,52 @@
       ],
       "mistakes": [
         {
-          "id": "heels_lift",
-          "says": "Heels lift off the floor. Keep your whole foot down and lower only as far as your heels stay flat."
+          "id": "lean_forward",
+          "says": "Leaning too far forward. Keep your chest up, so the work stays in your legs and off your lower back."
+        },
+        {
+          "id": "hips_rise_first",
+          "says": "Hips rise before your chest. Rise with your hips and chest together."
+        },
+        {
+          "id": "knees_forward",
+          "says": "Knees shoot far forward while your hips stay high. Start each rep by sending your hips back."
         },
         {
           "id": "knees_cave_in",
           "says": "Knees fall inward. Keep each knee in line with your second toe."
         },
         {
-          "id": "back_rounds",
-          "says": "Back rounds at the bottom. Keep your chest up and stop before your lower back starts to round."
+          "id": "quarter_reps",
+          "says": "Very shallow squats. Lower until your thighs are level with the floor, if your mobility allows."
         },
         {
           "id": "feet_move",
           "says": "Feet shift or turn during the set. Keep both feet planted in one place."
+        },
+        {
+          "id": "heels_lift",
+          "says": "Heels lift off the floor. Keep your whole foot down and lower only as far as your heels stay flat."
+        },
+        {
+          "id": "bounce",
+          "says": "Bouncing out of the bottom. Lower and stand up at a steady, controlled pace."
+        },
+        {
+          "id": "back_rounds",
+          "says": "Back rounds at the bottom. Keep your chest up and stop before your lower back starts to round."
+        },
+        {
+          "id": "knees_lock",
+          "says": "Knees snap straight at the top. Stand tall without locking your knees hard."
+        },
+        {
+          "id": "breath_held",
+          "says": "Holding your breath for the whole rep. Breathe in on the way down and out on the way up."
+        },
+        {
+          "id": "stance_width",
+          "says": "Feet too narrow or too wide. Stand with your feet about shoulder-width apart."
         }
       ],
       "cautions": []
@@ -85,45 +117,71 @@
     }
   ],
   "clip": {
-    "file": "7291543db3a277d559640e591eb67b3748b83593bb83ce43c19a2250cbb3453b.mp4",
+    "file": "8df79b18f9a7b5b2973604df53b8c0fbccecb1025f13f73b8d61d956a7b2d49a.mp4",
     "width": 720,
     "height": 1280,
-    "bytes": 202124,
+    "bytes": 201471,
     "seconds": 4,
     "mark": "left",
-    "wall": [
-      "#BBB9BA",
-      "#C3C3C5",
-      "#C4C2C5",
-      "#C6C6C8",
-      "#C4C4C7",
-      "#C0C2C2",
-      "#BDBFBF",
-      "#BCBCBC",
-      "#BAB9BA"
-    ],
+    "wall": {
+      "left": [
+        "#BBB9BA",
+        "#B3B0B2",
+        "#B8B8B9",
+        "#BABBBC",
+        "#BABCBC",
+        "#BCBEBD",
+        "#B8BABA",
+        "#BAB9BA",
+        "#B8B6B8"
+      ],
+      "right": [
+        "#BBB9BA",
+        "#C7C6C9",
+        "#C7C6C9",
+        "#C8C9CA",
+        "#C7C8CA",
+        "#C4C5C6",
+        "#C0C2C2",
+        "#BDBEBF",
+        "#BABBBD"
+      ]
+    },
     "floor": {
       "at": 846,
       "colour": "#908B8D"
     }
   },
   "picture": {
-    "file": "a6240210ed424d0fd62e36ff398dc5e451e628bb93114ff89eee1d468c71f381.webp",
+    "file": "74ecd941194b42ada434f3c60717f19f85d890d90a6cd0ac33355cff1cd99b68.webp",
     "width": 720,
     "height": 1280,
-    "bytes": 35128,
+    "bytes": 35080,
     "ground": "#BBB9BA",
-    "wall": [
-      "#BBB9BA",
-      "#BDBCBC",
-      "#BDBDBE",
-      "#BDBEBD",
-      "#BEBCBC",
-      "#BCBABB",
-      "#BAB9BA",
-      "#B8B8B8",
-      "#B6B6B6"
-    ],
+    "wall": {
+      "left": [
+        "#BBB9BA",
+        "#B1AFAF",
+        "#B5B4B3",
+        "#B7B5B5",
+        "#B8B7B7",
+        "#B7B5B6",
+        "#B5B4B5",
+        "#B5B3B4",
+        "#B3B2B2"
+      ],
+      "right": [
+        "#BBB9BA",
+        "#BFBFBF",
+        "#C1C0C0",
+        "#C1BFC0",
+        "#C0BFBF",
+        "#BFBEBE",
+        "#BDBCBC",
+        "#BBBABA",
+        "#B9B9B9"
+      ]
+    },
     "floor": {
       "at": 902,
       "colour": "#8F8D8D"

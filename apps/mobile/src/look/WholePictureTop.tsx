@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Image, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { sizes, wholePictureFade } from "./colours";
-import { PictureGround, type Floor } from "./PictureGround";
+import { PictureGround, type Floor, type Wall } from "./PictureGround";
 import { wholePictureHeight } from "./sizing";
 
 /** The band's own foot under the picture, which the picture's floor runs on over (and a clip's, `ClipOver`'s `below`). */
@@ -31,7 +31,7 @@ export function WholePictureTop({
   width: number;
   height: number;
   ground: string;
-  wall: readonly string[] | null;
+  wall: Wall | null;
   floor: Floor | null;
   above?: ReactNode;
   over?: ReactNode;
