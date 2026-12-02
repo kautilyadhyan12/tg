@@ -578,6 +578,12 @@ d("M4: a bill or a fee is never changed while it is being paid (real Postgres)",
       expect(await giftOf(gym, rajApp)).toEqual({ used_bill_id: null, used_off_minor: null });
       expect(await billsOf(raj)).toMatchObject([{ period_index: 0, amount_minor: 4999, status: "open" }]);
 
+      // Square took her charge but could not record it on the bill: the gift still waits when it is tried again.
+      await sql`UPDATE gym_card_charges SET outcome = 'not_recorded' WHERE gym_id = ${gym.id} AND held_membership_id = ${maya.membershipId}`;
+      await openDueBills({ sql, log: quiet }, { now: clock, gymIds: [gym.id] });
+      expect(await giftOf(gym, mayaApp)).toEqual({ used_bill_id: null, used_off_minor: null });
+      expect((await billsOf(maya)).find((b) => b.period_index === 1)).toMatchObject({ amount_minor: 4999, status: "open" });
+
       // Maya's next month opens: her gift comes off that one. Raj's still waits.
       await monthOn(gym, maya);
       const third = (await billsOf(maya)).find((b) => b.period_index === 2);

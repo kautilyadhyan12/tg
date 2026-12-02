@@ -182,7 +182,7 @@ export async function giftsOntoOpenBills(tx: TransactionSql, gymId: string, now:
       AND NOT EXISTS (SELECT 1 FROM gym_terminal_payments t WHERE t.gym_id = h.gym_id AND t.held_membership_id = h.id AND t.state = 'waiting')
       AND NOT EXISTS (SELECT 1 FROM gym_app_payments a WHERE a.gym_id = h.gym_id AND a.held_membership_id = h.id AND a.state = 'open')
       AND NOT EXISTS (SELECT 1 FROM gym_card_charges c WHERE c.gym_id = b.gym_id AND c.held_membership_id = b.held_membership_id
-                      AND (c.bill_id = b.id OR (c.bill_id IS NULL AND c.period_index = b.period_index)) AND c.outcome = 'gone')
+                      AND (c.bill_id = b.id OR (c.bill_id IS NULL AND c.period_index = b.period_index)) AND c.outcome IN ('gone','not_recorded'))
       AND NOT EXISTS (SELECT 1 FROM gym_terminal_payments t WHERE t.gym_id = b.gym_id AND t.held_membership_id = b.held_membership_id
                       AND t.fee_bill_id IS NULL AND t.period_index = b.period_index AND t.outcome IN ('gone','not_recorded'))
       AND NOT EXISTS (SELECT 1 FROM gym_app_payments a WHERE a.gym_id = b.gym_id AND a.held_membership_id = b.held_membership_id
