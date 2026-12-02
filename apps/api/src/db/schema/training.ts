@@ -275,3 +275,32 @@ export const savedWorkoutRemovedIds = pgTable(
   },
   (t) => [index("saved_workout_removed_ids_user_idx").on(t.userId)],
 );
+
+/** A person's own numbers for an exercise (63g): one row a person and exercise, the newest change by `edited_at`. `sets`
+ *  null with `measured_in` null is "the Library's numbers again", kept with its time so an older change on its way keeps
+ *  nothing. The sets are read through `ownSetsPlanSchema` in packages/shared; the checks bound what any writer can keep. */
+export const ownExerciseSets = pgTable(
+  "own_exercise_sets",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    exerciseId: uuid("exercise_id")
+      .notNull()
+      .references(() => exercises.id),
+    measuredIn: text("measured_in"),
+    sets: jsonb("sets"),
+    editedAt: timestamp("edited_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.exerciseId] }),
+    check("own_exercise_sets_measured_in_check", sql`${t.measuredIn} IN ('reps','time')`),
+    check("own_exercise_sets_both_or_neither_check", sql`(${t.measuredIn} IS NULL) = (${t.sets} IS NULL)`),
+    check(
+      "own_exercise_sets_sets_check",
+      sql`${t.sets} IS NULL OR CASE WHEN jsonb_typeof(${t.sets}) = 'array' THEN jsonb_array_length(${t.sets}) BETWEEN 1 AND 10 ELSE false END`,
+    ),
+  ],
+);

@@ -56,11 +56,12 @@ export function runExerciseOf(entry: PhoneLibraryEntry, plan: Plan, cameraCounts
   };
 }
 
-/** Start on an exercise's page (63e): that exercise alone, on the Library's starting numbers, the workout named after
- *  it. My Workout is never read or changed. Null for one the Library no longer offers, or whose numbers cannot be read. */
-export function oneExercise(entry: PhoneLibraryEntry, cameraCounts: CameraCounts): { name: string; exercises: RunExercise[] } | null {
+/** Start on an exercise's page (63e): that exercise alone, on the numbers its page shows (`numbers`: the person's own, 63g,
+ *  `numbersOf`; null for the Library's starting numbers), the workout named after it. My Workout is never read or changed.
+ *  Null for one the Library no longer offers, or whose numbers cannot be read. */
+export function oneExercise(entry: PhoneLibraryEntry, cameraCounts: CameraCounts, numbers: Plan | null = null): { name: string; exercises: RunExercise[] } | null {
   if (entry.status !== "live") return null;
-  const plan = startPlan(entry);
+  const plan = numbers ?? startPlan(entry);
   return plan === null ? null : { name: nameOf(entry.text.en.name), exercises: [runExerciseOf(entry, plan, cameraCounts)] };
 }
 

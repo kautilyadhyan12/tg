@@ -915,6 +915,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 53f. [x] **The warm phone** — merged 2026-11-30 (PR #696).
     - 53g. [x] **The camera set in a workout** — merged 2026-12-01 (PR #703).
     - 53h. [x] **The camera's sounds and voice say only what is true; kept clips cleaned up** — merged 2026-12-01 (PR #704).
+    - 53i. [x] **The camera's lag** — merged 2026-12-02 (PR #712).
 54. [ ] **Exercises, movement by movement** (§12.4), towards about 200, with no fixed first list: Kd names one and gives its videos and research file; an exercise that does not pass the proof is published as "count by hand". Since 52b-ii-a: the squat's stance width with its twins, and its hips rising first and knees far forward once more bodies are filmed from the floor (`exercises/squat.json`). Since 52c-i: the squat jack (Kd's two videos jump up out of each wide squat, which the squat jump counts) and the Smith machine split squat, a twin of the lunge that stays split between reps (4 of 10 counted). Since 52c-ii: more hip-thrust and L-sit videos (two people each pass with both, neither with the other left out), the tuck L-sit (a seated body's shape), a long sit on the floor (it reads as an L-sit) and the decline crunch. Since 52d-i (Kd's choice): his sit-and-stand on a chair (`usual_v08`) counts its chair squat under the squat and says "Go lower to count." at 8 pictures a second and on the phone's reading of his first sit.
     - 54a. [x] **The squat's family, and every wait told** — merged 2026-12-01 (PR #700).
     - 54b. [ ] **The squat jack** (after 54a): a new kind of counting, the feet jumping out and in while the body stays low; Kd's two videos stand up between jacks, the research file's main mistake.
@@ -940,7 +941,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 63d. [ ] **Goals' exercise picker on the Library's list** (split from 63c, not built there; when, Kd's call): names and "measured in reps" from the Library, the goal check on the server reading the same list.
     - 63e. [x] **A plus on each exercise's card, and Start on its page** — merged 2026-11-29 (PR #678).
     - 63f. [x] **The Library's bar stays, and an empty workout says what to do** — merged 2026-12-02 (PR #708).
-    - 63g. [ ] **Sets and reps on an exercise's page, remembered** (Kd, 2026-12-01; next after 63f): the Library's numbers until the person sets their own, kept on their account; the page's Start and Add to workout use them. Drawn for Kd first.
+    - 63g. [x] **Sets and reps on an exercise's page, remembered** — merged 2026-12-02 (PR #713).
 64. **Build a workout, do it, and after it** (Stage 1's 6c; §13.6, §11.8's steps).
     - 64a. **By hand and by timer** (after 61 and 63). Split 2026-11-20 by its terminal in six, each a terminal of its own.
       - 64a-i. [x] **Set up your workout** — merged 2026-11-21 (PR #610).

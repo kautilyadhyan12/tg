@@ -30,6 +30,8 @@ describe("the worst thing first: the camera keeps and sends nothing of a person 
   it("its code is these files, and only these", () => {
     expect(sources.map((p) => relative(MODULE, p).replace(/\\/g, "/")).sort()).toEqual([
       "src/main/java/com/google/mediapipe/tasks/vision/poselandmarker/PoseCameraCores.java",
+      "src/main/java/expo/modules/posecamera/Ahead.kt",
+      "src/main/java/expo/modules/posecamera/FastCores.kt",
       "src/main/java/expo/modules/posecamera/Handover.kt",
       "src/main/java/expo/modules/posecamera/PoseCameraModule.kt",
       "src/main/java/expo/modules/posecamera/PoseCameraView.kt",
@@ -37,9 +39,24 @@ describe("the worst thing first: the camera keeps and sends nothing of a person 
   });
 
   it("no file is written, no picture is made into one, nothing is recorded or kept", () => {
-    expect(code).not.toMatch(
+    // Its one file read besides the model: how strong each core is, from Android's own list of the phone's cores (53i),
+    // these three lines exactly. Everything else is checked with them taken out.
+    const coreReads = [
+      "import java.io.File",
+      'val cores = File("/sys/devices/system/cpu").listFiles { f -> f.name.matches(Regex("cpu[0-9]+")) } ?: return emptyList()',
+      'File(core, "cpu_capacity").readText().trim().toIntOrNull()',
+    ];
+    const lines = view.split("\n").map((l) => l.trim());
+    for (const read of coreReads) expect(lines.filter((l) => l === read)).toHaveLength(1);
+    const rest = code
+      .split("\n")
+      .filter((l) => !coreReads.includes(l.trim()))
+      .join("\n");
+    expect(rest).not.toMatch(
       /\bFile\(|toFile\(|java\.io|java\.nio\.file|kotlin\.io|FileOutputStream|FileWriter|RandomAccessFile|openFileOutput|\.compress\(|MediaStore|MediaRecorder|VideoCapture|ImageCapture|Recorder\b|writeBytes|writeText|appendText|appendBytes|printWriter|outputStream\(|bufferedWriter|SharedPreferences|DataStore|SQLite|filesDir|cacheDir|externalCache|getExternal|contentResolver|ContentResolver|ParcelFileDescriptor/i,
     );
+    // And the whole code, the core reads with it, writes nothing anywhere.
+    expect(code).not.toMatch(/writeBytes|writeText|appendText|appendBytes|printWriter|outputStream\(|bufferedWriter|FileOutputStream|FileWriter|createNewFile|mkdirs?\(|\.delete\(|renameTo/i);
     // Its one read is the model the build put in the app.
     expect(code.match(/assets\.open\(/g)).toHaveLength(1);
     expect(view).toContain("context.assets.open(MODEL)");
@@ -70,6 +87,31 @@ describe("the worst thing first: the camera keeps and sends nothing of a person 
     );
   });
 
+  it("each set and each Resume reads on a model of its own, made ahead while the person rests, and its answers go to it alone (53i)", () => {
+    // The worst thing: at the second set or after Resume the camera shows the person and never counts again, or counts
+    // from another set's model. GitHub runs no Kotlin, so Ahead.kt's rules are pinned here as AheadCheck.kt proves them.
+    const ahead = text(join(MODULE, "src", "main", "java", "expo", "modules", "posecamera", "Ahead.kt"));
+    expect(ahead).toContain("val ready = spare\n    spare = null\n    val model = ready ?: make()\n    inUse.add(model)");
+    // Given back by the model itself (a model given back twice counts once), and the next made only once none is in use.
+    expect(ahead).toContain("private val inUse: MutableSet<M> = Collections.newSetFromMap(IdentityHashMap())");
+    expect(ahead).toContain("fun closed(model: M, shown: Boolean) {\n    if (!inUse.remove(model)) return\n    if (!shown || inUse.isNotEmpty() || spare != null) return");
+    expect(ahead).toContain("fun unused(model: M) {\n    if (!inUse.remove(model)) return\n    if (spare == null) spare = model else close(model)");
+    // The one kept ready is let go when the app is hidden or the phone is short of memory (round one's H2).
+    expect(ahead).toContain("fun drop() {\n    val kept = spare ?: return\n    spare = null\n    close(kept)");
+    expect(view).toContain("if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) maker.execute { made.drop() }");
+    expect(view).toMatch(/override fun onLowMemory\(\) \{\n\s+maker\.execute \{ made\.drop\(\) \}/);
+    expect(view).toContain(".setResultListener { result: PoseLandmarkerResult, image: MPImage -> made?.to?.answer(result, image) }");
+    expect(view).toMatch(/if \(closed\) return@synchronized false\n\s+mine\.to = this\n\s+made = mine\n\s+landmarker = mine\.landmarker/);
+    expect(view).toContain("if (!kept) models.unused(mine)");
+    expect(view).toMatch(/val mine = synchronized\(taking\) \{\n\s+closed = true\n\s+made\n\s+\}/);
+    expect(view).toContain("mine?.to = null");
+    expect(view).toContain("val shown = owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)");
+    expect(view).toContain("PoseModels.maker.execute { PoseModels.of(context).closed(mine, shown) }");
+    // The camera starts at once, beside the model, and its pictures before the model is ready are let go unread.
+    expect(view).toMatch(/main\.post \{ bind\(\) \}\n\s+val models = PoseModels\.of\(context\)\n\s+PoseModels\.maker\.execute \{/);
+    expect(view).toMatch(/val model = landmarker \?: return/);
+  });
+
   it("the module asks for no permission of its own: the camera's is the meal photo's", () => {
     expect(text(join(MODULE, "src", "main", "AndroidManifest.xml"))).not.toMatch(/uses-permission|activity|service|receiver|provider/);
   });
@@ -88,7 +130,7 @@ describe("the camera let go when the screen says so, and no still of it kept (th
     // Stopped: the session is closed and forgotten.
     expect(view).toContain("private fun stop() {\n    session?.close()\n    session = null\n");
     // Closed: the camera's uses are unbound from the phone's camera, once.
-    expect(view).toMatch(/fun close\(\) \{\n\s+if \(closed\) return\n\s+closed = true\n[^]*?provider\?\.unbind\(\*useCases\.toTypedArray\(\)\)/);
+    expect(view).toMatch(/fun close\(\) \{\n\s+if \(closed\) return\n\s+val mine = synchronized\(taking\) \{\n\s+closed = true\n[^]*?provider\?\.unbind\(\*useCases\.toTypedArray\(\)\)/);
   });
 
   it("while the camera is on the screen, Android keeps no still of it for the app switcher (Android 13 and later)", () => {
@@ -169,23 +211,27 @@ describe("the camera as the phone test picked it (51b-ii)", () => {
     // One picture read and one waiting, as the library's live mode keeps them (53f): a picture is held back before it is
     // copied while two are out, and one out half a second with no answer is lost, so the camera never stops for good
     // (modules/pose-camera/check/HandoverCheck.kt, run by tools/check-kotlin.ps1). Never one out: the graphics chip then
-    // answered 11 a second where it can 20 (53a). Six turned pictures, so none is drawn over while still read.
+    // answered 11 a second where it can 20 (53a). And none handed over to wait while a newer one is sure to come before
+    // the model is free (53i): Kd's hot phone showed the body 265 ms late with one waiting, 180 ms with none. Six turned
+    // pictures, so none is drawn over while still read.
     expect(view).toContain("private const val OUT_MOST = 2");
     expect(view).toContain("private const val LOST_MS = 500L");
     expect(view).toContain("private val handover = Handover(OUT_MOST, LOST_MS)");
     expect(view).toMatch(/if \(closed \|\| failed\) return\n\s+if \(!handover\.mayHand\(SystemClock\.uptimeMillis\(\)\)\) return\n\s+val raw = rawOf\(proxy\)/);
     expect(view).toMatch(/handover\.handed\(timestamp\)\n\s+model\.detectAsync\(BitmapImageBuilder\(upright\)\.build\(\), timestamp\)/);
-    expect(view).toMatch(/private fun answer\(result: PoseLandmarkerResult, image: MPImage\) \{\n\s+handover\.answered\(result\.timestampMs\(\)\)\n/);
+    expect(view).toMatch(/private fun answered\(result: PoseLandmarkerResult, image: MPImage\) \{\n\s+handover\.answered\(result\.timestampMs\(\), SystemClock\.uptimeMillis\(\)\)\n/);
     // The picture's time is on the clock mayHand is asked with: on one that runs on in sleep, a lost answer would never expire.
     expect(view).toContain("val ts = maxOf(SystemClock.uptimeMillis(), lastTimestamp + 1)");
     // GitHub runs no Kotlin, so Handover.kt's two rules are pinned here as HandoverCheck.kt proves them on the laptop.
     const handover = text(join(MODULE, "src", "main", "java", "expo", "modules", "posecamera", "Handover.kt"));
-    expect(handover).toContain("while (out.isNotEmpty() && now - out.first() > lostMs) out.removeFirst()\n    return out.size < most");
+    expect(handover).toContain("while (out.isNotEmpty() && now - out.first() > lostMs) {");
+    expect(handover).toContain("if (out.isEmpty()) return true\n    if (out.size >= most) return false");
+    expect(handover).toContain("val read = reads.least() ?: return true\n    val gap = gaps.most() ?: return true\n    return readingSince + read - now < gap");
     expect(handover).toContain("while (out.isNotEmpty() && out.first() <= time) out.removeFirst()");
     expect(view).toContain("private const val TURNED = 6");
   });
 
-  it("the full model, asked for one person, at the sureness every kept file was measured with, on the main chip's 4 cores", () => {
+  it("the full model, asked for one person, at the sureness every kept file was measured with, on the main chip's fast cores, at most 4", () => {
     // The pick the phone proof counts with (phoneCounts.ts CHOSEN_RUN, "cpu.t4"): the graphics chip has no proof row (round one).
     expect(view).not.toMatch(/Delegate\.GPU|Delegate\.NNAPI/);
     expect(view.match(/setDelegate\(/g)).toHaveLength(1);
@@ -194,7 +240,13 @@ describe("the camera as the phone test picked it (51b-ii)", () => {
     expect(view).toContain(".setNumPoses(1)");
     expect(view).toContain("private const val SURE = 0.5f");
     expect(view).toContain("private const val CORES = 4");
-    expect(view).toContain("PoseCameraCores.onCores(options, minOf(CORES, Runtime.getRuntime().availableProcessors()))");
+    // On the fast cores only, at most 4 (53i, modules/pose-camera/check/FastCoresCheck.kt): a phone that does not say how
+    // strong its cores are keeps 51b-ii's 4. Every point is the same on 1, 2 or 4 cores (51b-ii).
+    expect(view).toContain("private val threads: Int by lazy { fastCores(strengths(), Runtime.getRuntime().availableProcessors(), CORES) }");
+    expect(view).toContain("PoseCameraCores.onCores(options, threads)");
+    const fast = text(join(MODULE, "src", "main", "java", "expo", "modules", "posecamera", "FastCores.kt"));
+    expect(fast).toContain("if (strengths.isEmpty() || known.size != strengths.size) return before");
+    expect(fast).toContain("val fast = known.count { it * 2 >= strongest }\n  return fast.coerceIn(1, most)");
     expect(view).toContain("RunningMode.LIVE_STREAM");
     const cores = text(join(MODULE, "src", "main", "java", "com", "google", "mediapipe", "tasks", "vision", "poselandmarker", "PoseCameraCores.java"));
     expect(cores).toContain("if (!base.getAcceleration().hasTflite()) throw");
