@@ -154,8 +154,13 @@ export function planned(w: MyWorkout, id: string, plan: Plan): MyWorkout {
 
 export const renamed = (w: MyWorkout, name: string): MyWorkout => (nameOf(name) === w.name ? w : { ...w, name: nameOf(name) });
 
-/** Every exercise out; the name kept. It no longer holds a saved workout. */
-export const cleared = (w: MyWorkout): MyWorkout => (w.items.length === 0 && w.from === null ? w : { ...w, items: [], from: null, base: null });
+/** Every exercise out, and the name: a fresh My Workout. The saved workout it held stays as it was last kept (64c: a named
+ *  workout saves itself, so a name left behind would save its next exercise as a second copy). */
+export const cleared = (w: MyWorkout): MyWorkout => (w.items.length === 0 && w.from === null && w.name === "" ? w : EMPTY);
+
+/** No longer one of the person's saved workouts, which was deleted (64c): its exercises stay, without the name, so it never
+ *  saves itself back. */
+export const forgotten = (w: MyWorkout): MyWorkout => (w.from === null && w.base === null && w.name === "" ? w : { ...w, name: "", from: null, base: null });
 
 /** Which saved workout it holds, and as what: the one just saved, or none after that one was deleted. */
 export function linked(w: MyWorkout, from: string | null, base: SavedBase | null): MyWorkout {
@@ -179,7 +184,13 @@ export interface MyWorkoutStore {
   clear: () => void;
   /** Takes the place of the whole workout: a saved workout loaded (64a-iv). */
   load: (w: MyWorkout) => void;
-  link: (from: string | null, base: SavedBase | null) => void;
+  /** Which saved workout it holds. With `epoch`, only while it is still the workout of that epoch: a save that lands after
+   *  another workout was loaded never names the new one as the old (64c). */
+  link: (from: string | null, base: SavedBase | null, epoch?: number) => void;
+  /** Its saved workout was deleted: the exercises stay, without the name (64c). */
+  forget: () => void;
+  /** Moves on each time another workout takes its place (loaded, cleared or forgotten); never kept in the file. */
+  epoch: () => number;
   /** Told after each change; returns the way to stop. */
   watch: (told: () => void) => () => void;
 }
@@ -192,6 +203,7 @@ type Step =
   | { rename: string }
   | { clear: true }
   | { load: MyWorkout }
+  | { forget: true }
   | { link: string | null; base: SavedBase | null };
 
 function take(w: MyWorkout, step: Step): MyWorkout {
@@ -202,6 +214,7 @@ function take(w: MyWorkout, step: Step): MyWorkout {
   if ("rename" in step) return renamed(w, step.rename);
   if ("load" in step) return step.load;
   if ("link" in step) return linked(w, step.link, step.base);
+  if ("forget" in step) return forgotten(w);
   return cleared(w);
 }
 
@@ -212,6 +225,7 @@ function makeStore(file: ListFile): MyWorkoutStore {
   // writes over the saved one. A read that failed writes nothing for the rest of this run: the file may still hold it.
   let read: "waiting" | "done" | "failed" = "waiting";
   const early: Step[] = [];
+  let epoch = 0;
   const watchers = new Set<() => void>();
   // Writes go one after another, so the file always ends as the newest workout.
   let writing: Promise<void> = Promise.resolve();
@@ -233,6 +247,7 @@ function makeStore(file: ListFile): MyWorkoutStore {
     if (read === "waiting") early.push(s);
     const next = take(workout, s);
     if (next === workout) return;
+    if ("load" in s || "clear" in s || "forget" in s) epoch += 1;
     set(next);
     write();
     tell();
@@ -273,9 +288,14 @@ function makeStore(file: ListFile): MyWorkoutStore {
     load: (w) => {
       step({ load: w });
     },
-    link: (from, base) => {
+    link: (from, base, at) => {
+      if (at !== undefined && at !== epoch) return;
       step({ link: from, base });
     },
+    forget: () => {
+      step({ forget: true });
+    },
+    epoch: () => epoch,
     watch: (told) => {
       watchers.add(told);
       return () => {
