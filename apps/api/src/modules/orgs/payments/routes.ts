@@ -402,8 +402,10 @@ export function registerPaymentRoutes(app: FastifyInstance, deps: Omit<service.P
     const params = parseOr400(terminalPaymentParamsSchema, req.params, req, reply);
     if (params === null) return;
     const answer = await terminalPayments.checkTerminalPayment(paymentsDeps, callerId(req), params.gymId, params.entryId, params.paymentId);
-    // The Terminal took the money: other screens showing this person read their memberships again.
-    if (answer.payment.outcome === "paid") deps.news.tell(params.gymId, { what: "memberships", entryId: params.entryId });
+    // The Terminal took the money, or a fee's payment ended, which lets go of a fee staff took off meanwhile (M4): other
+    // screens showing this person, and the one that asked, read their memberships again.
+    const feeEnded = answer.payment.feeBillId !== null && answer.payment.step === "done";
+    if (answer.payment.outcome === "paid" || feeEnded) deps.news.tell(params.gymId, { what: "memberships", entryId: params.entryId });
     return reply.status(200).header("cache-control", "no-store").send(answer);
   });
 

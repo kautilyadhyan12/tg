@@ -549,10 +549,13 @@ d("M4: a bill or a fee is never changed while it is being paid (real Postgres)",
         await fee.mark("attended");
         expect(await billStatus(fee.feeId), end).toBe("open");
         if (end === "person") square.at(desk.deviceId).cancels();
+        const toldBefore = await hub.toldAbout(gym.id, ravi.entryId);
         const after = end === "staff" ? await cancelTerminal(gym, ravi, pay.id) : await checkTerminal(gym, ravi, pay.id);
         const done = after.step === "done" ? after : await checkTerminal(gym, ravi, pay.id);
         expect(done.outcome, end).toBe(end === "person" ? "cancelled_on_terminal" : "cancelled");
         expect(await billStatus(fee.feeId), end).toBe("void");
+        // Their page, open on another screen or on the one that asked, reads their fees again and the fee leaves it.
+        expect(await hub.toldAbout(gym.id, ravi.entryId, toldBefore + 1), end).toBeGreaterThan(toldBefore);
         expect(await feeOf(gym, ravi, fee.feeId), end).toBeUndefined();
         expect(await fee.onList(), end).toBeNull();
       }

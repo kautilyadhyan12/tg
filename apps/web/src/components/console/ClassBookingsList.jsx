@@ -53,7 +53,11 @@ function People({ heading, help = null, rows, numbered = false, onOpen, list = n
                     ) : (
                       <span className="c-s15 c-t1 block c-ell">{row.name}</span>
                     )}
-                    {row.detail === '' ? null : <span className="c-s14 c-t2 block c-ell">{row.detail}</span>}
+                    {row.detail === '' ? null : (
+                      <span className="c-s14 c-t2 block" style={{ overflowWrap: 'anywhere' }}>
+                        {row.detail}
+                      </span>
+                    )}
                   </span>
                 </div>
                 {mark === null ? (
