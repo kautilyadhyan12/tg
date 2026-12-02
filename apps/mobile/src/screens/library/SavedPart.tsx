@@ -28,7 +28,7 @@ const SETS_MOST = PLANNED_WORKOUT_LIMITS.setsMost;
 const plural = (n: number, one: string): string => `${String(n)} ${n === 1 ? one : `${one}s`}`;
 const fullToSave = (most: number): string => `${fullWords(most)} Delete one to save this one.`;
 const LOST_WORDS = "This workout couldn't be saved.";
-const WAITING_WORDS = "Not saved yet. It saves once you're online.";
+const WAITING_WORDS = "Not saved yet. Connect to the internet.";
 
 /** `leave`: My Workout holds what nothing keeps, and the person pressed a saved workout (`to`, its id) or Create workout
  *  (`to` null): save it first, or not. `new`: the name of a new workout. `copy`: the name of a copy. */

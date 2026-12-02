@@ -2246,7 +2246,7 @@ describe("saved workouts (64a-iv)", () => {
     server.state.online = false;
     await openLibrary(server.ask);
     await openMine();
-    expect(await screen.findByText("Not saved yet. It saves once you're online.")).toBeTruthy();
+    expect(await screen.findByText("Not saved yet. Connect to the internet.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Create workout" }));
     expect(await screen.findByText("Save Push day?")).toBeTruthy();
     expect(screen.getByText("Push day isn't saved. A new workout then takes its place in My Workout.")).toBeTruthy();
