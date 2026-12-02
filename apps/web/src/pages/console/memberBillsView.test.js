@@ -18,6 +18,7 @@ import {
   cancelBillBody,
   cancelBillWords,
   feeForWords,
+  feeHeldWords,
   feeRow,
   feeTakeWords,
   freezeFeeFromText,
@@ -546,6 +547,27 @@ describe('a freeze fee on the bills (18z)', () => {
   it('a freeze fee paid for a month the membership was unfrozen by: no longer owed, and why', () => {
     const row = feeRow({ ...fee, state: 'paid', stillOwed: false, payments: [{ id: '77777777-7777-4777-8777-777777777777', amountMinor: 1000, method: 'cash', paidOn: '2026-10-22', by: 'Sam', receiptNumber: 3 }] }, 'USD', '2026-10-22');
     expect(row.waived).toBe('No longer outstanding: the membership was unfrozen or cancelled by the day this month began. If you gave the money back, void the payment.');
+  });
+
+  it('M4: a no-show fee no longer owed while it is being paid says what it waits for, by the way it is being paid', () => {
+    const noShow = { ...fee, fee: 'no_show', of: 'class', forName: 'Spin', to: null, stillOwed: false, can: { pay: false, waive: true, voidPaymentId: null } };
+    const said = (over) => feeRow({ ...noShow, ...over }, 'USD', '2026-10-22').waived;
+    const why = 'They were marked Came, or the class was cancelled.';
+    const page = { id: '88888888-8888-4888-8888-888888888888', payerName: 'Ravi Das' };
+    for (const [over, words] of [
+      [{}, why],
+      [{ appPayment: page }, `${why} It comes off once their payment page in the app closes, if nothing was paid.`],
+      [{ terminalWaiting: true }, `${why} It comes off by itself if the payment on the Terminal does not go through.`],
+      [{ charging: true }, `${why} It comes off by itself if the card payment does not go through.`],
+      [{ appCheck: { why: 'gone' } }, `${why} Waive this fee once you have checked Square.`],
+      [{ state: 'overdue', terminalWaiting: true }, `${why} It comes off by itself if the payment on the Terminal does not go through.`],
+      // Still owed: nothing is waited for, whatever is being paid.
+      [{ stillOwed: true, terminalWaiting: true }, null],
+      [{ stillOwed: true, charging: true }, null],
+    ]) {
+      expect(said(over), JSON.stringify(over)).toBe(words);
+    }
+    expect(feeHeldWords({ terminalWaiting: false, charging: false, appPayment: null, appCheck: null })).toBe('');
   });
 
   it('a late cancel fee still says its one day', () => {

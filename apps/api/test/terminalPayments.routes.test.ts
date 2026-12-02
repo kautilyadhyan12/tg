@@ -713,7 +713,7 @@ d("Take payment on Terminal: charged once, on this bill alone (real Postgres)", 
     expect(await billStatus(taraFee)).toBe("paid");
   });
 
-  it("a fee taken off while the Terminal waits (marked came): the money Square took is kept as not recorded, and told", async () => {
+  it("a fee taken off while the Terminal waits (marked came): it stays until Square answers, so the money Square took pays it (M4)", async () => {
     clock = new Date();
     const gym = await makeGym("Fee Came");
     const acct = account(`TFC${uniq().slice(-6)}`);
@@ -746,21 +746,20 @@ d("Take payment on Terminal: charged once, on this bill alone (real Postgres)", 
     const started = parsed(await feePress(gym, gym.owner, person, billId, desk.id));
     // Square's Dashboard lists it as the fee it is, with no name of the person.
     expect(checkoutsOn(desk.deviceId)[0]?.note).toBe("No-show fee");
-    // Staff mark him Came while the Terminal waits: the fee is taken off and leaves the page's list
-    // of fees, while the payment still waits for it (the page draws its box in the membership).
+    // Staff mark him Came while the Terminal waits: the fee is not taken off under the payment, it stays on the page's
+    // list of fees, no longer owed, and the Terminal is asked to stop.
     const came = await mark("attended");
     expect(came.statusCode, came.body).toBe(200);
-    expect(await billStatus(billId)).toBe("void");
-    expect((await held(gym, gym.owner, person.entryId)).memberships[0]?.billing?.fees).toEqual([]);
+    expect(await billStatus(billId)).toBe("open");
+    expect((await held(gym, gym.owner, person.entryId)).memberships[0]?.billing?.fees.map((f) => [f.id, f.stillOwed, f.terminalWaiting])).toEqual([[billId, false, true]]);
     const listed = terminalPaymentsResponseSchema.parse(JSON.parse((await send("GET", `${entryUrl(gym, person.entryId)}/terminal-payments`, gym.owner.cookies)).body));
     expect(listed.waiting.map((w) => [w.id, w.feeBillId, w.step])).toEqual([[started.payment.id, billId, "waiting"]]);
+    // He taps before it stops: the money Square took pays the fee, once, and nothing is left to check in Square.
     square.at(desk.deviceId).taps();
-    expect((await check(gym, gym.owner, person.entryId, started.payment.id)).payment).toMatchObject({ step: "done", outcome: "not_recorded" });
-    expect(await paymentsOf(gym.id)).toEqual([]);
-    expect(await billStatus(billId)).toBe("void");
-    const [told] = await sql<{ meta: Record<string, string> }[]>`
-      SELECT meta FROM audit_log WHERE gym_id = ${gym.id} AND action = 'org.terminal_payment_not_recorded'`;
-    expect(told?.meta).toMatchObject({ entryId: person.entryId, feeBillId: billId, amountMinor: "1000", why: "fee_changed" });
+    expect((await check(gym, gym.owner, person.entryId, started.payment.id)).payment).toMatchObject({ step: "done", outcome: "paid" });
+    expect((await paymentsOf(gym.id)).map((p) => [p.bill_id, p.amount_minor, p.method])).toEqual([[billId, 1000, "terminal"]]);
+    expect(await billStatus(billId)).toBe("paid");
+    expect(await sql`SELECT 1 FROM audit_log WHERE gym_id = ${gym.id} AND action = 'org.terminal_payment_not_recorded'`).toEqual([]);
     clock = new Date(clock.getTime() + TERMINAL_PAYMENT.keepMs + 60_000);
     await work([gym.id]);
     expect(await sql`SELECT id FROM gym_terminal_payments WHERE id = ${started.payment.id}`).toHaveLength(1);
