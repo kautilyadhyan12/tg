@@ -35,7 +35,8 @@ export const SAVED_MOST = PLANNED_WORKOUT_LIMITS.savedMost;
 /** Saves and deletes that may wait on one phone for the server. */
 export const CHANGES_WAITING_MOST = 200;
 export const SAVE_REFUSED_WORDS = "This workout couldn't be saved.";
-export const fullWords = (most: number): string => `You can keep ${String(most)} saved workouts. Delete one, then save this one again.`;
+/** The one sentence for a full list, wherever it is said (round one L1); each place adds what to do next. */
+export const fullWords = (most: number): string => `You have ${String(most)} saved workouts, the most you can keep.`;
 
 type SignedIn = <T>(request: Omit<Request, "token">, shape: Shape<T>) => Promise<Answer<T>>;
 
@@ -165,6 +166,8 @@ export interface SavedView {
   most: number;
   /** The phone's copy has been read, or the server's list heard: until then the list is not known. */
   known: boolean;
+  /** The server's list has been heard since the app opened: one missing from it was deleted (64c). */
+  heard: boolean;
   /** Saves the server would not take, with words for the person, until OK. */
   refused: readonly RefusedSavedChange[];
   /** The last try had no answer: what waits is on this phone only. */
@@ -175,6 +178,8 @@ export type Kept = "kept" | "held" | "lost";
 export type WholeAnswer = { kind: "ok"; name: string; editedAt: string; exercises: readonly PlannedExercise[] } | { kind: "gone" } | { kind: "no_answer" };
 
 export interface SavedStore {
+  /** Whose saved workouts these are: nothing of anybody else's is ever saved through it (64c). */
+  owner: string;
   ready: Promise<void>;
   view: () => SavedView;
   watch: (told: () => void) => () => void;
@@ -192,6 +197,8 @@ export interface SavedStore {
 }
 
 export interface SavedSetup {
+  /** The signed-in person's id. */
+  owner: string;
   /** The phone's copy of the list. */
   copy: TextStore;
   /** The changes waiting for the server. */
@@ -252,6 +259,8 @@ export function createSavedStore(setup: SavedSetup): SavedStore {
         const held = entries.find((e) => e.id === c.savedId)?.editedAt ?? null;
         return sendSave({ ...c, editedAt: editedAtFor(Date.parse(ahead.data.serverTime), held) }, false);
       }
+      // Past the most a person may keep (409): the list is read again, so the phone knows it is full (64c).
+      if (answer.kind === "refused" && answer.status === 409) void refresh();
       return readSaveRefusal(answer, most);
     }
     const said = answer.data;
@@ -279,14 +288,16 @@ export function createSavedStore(setup: SavedSetup): SavedStore {
     },
     refusedOf: (c, message) => ({ id: c.id, savedId: c.savedId, name: c.kind === "save" ? c.name : "", message }),
     refusedIdOf: (r) => r.id,
+    // A saved workout saves itself after each change (64c): its newest whole copy stands for every copy not yet sent.
+    supersedes: (newer, older) => newer.kind === "save" && older.kind === "save" && newer.savedId === older.savedId,
     most: CHANGES_WAITING_MOST,
     clock,
   });
 
-  let view: SavedView = { list: [], most, known: false, refused: [], held: false };
+  let view: SavedView = { list: [], most, known: false, heard: false, refused: [], held: false };
   const changed = () => {
     const w = waiting.view();
-    view = { list: shownList(entries, w.waiting), most, known: flags.copyRead || flags.heard, refused: w.refused, held: w.held };
+    view = { list: shownList(entries, w.waiting), most, known: flags.copyRead || flags.heard, heard: flags.heard, refused: w.refused, held: w.held };
     for (const l of [...listeners]) l();
   };
   waiting.subscribe(changed);
@@ -375,6 +386,7 @@ export function createSavedStore(setup: SavedSetup): SavedStore {
   }
 
   return {
+    owner: setup.owner,
     ready,
     view: () => view,
     watch: (told) => {

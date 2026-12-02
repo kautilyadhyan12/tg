@@ -702,7 +702,8 @@ describe("the form score after the workout (64b-ii-b)", () => {
     expect(screen.queryByTestId("form-box")).toBeNull();
     expect(screen.queryByText(/Form score|Grade|Feedback/)).toBeNull();
     await openSets();
-    expect(await screen.findByText("1 exercise · 1 set")).toBeTruthy();
+    // The Sets tab's own line, and the workout's saved row on My Workout under it, which saved itself (64c).
+    expect(await screen.findAllByText("1 exercise · 1 set")).toHaveLength(2);
     expect(screen.queryByText(/Form/)).toBeNull();
   });
 

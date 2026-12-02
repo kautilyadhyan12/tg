@@ -128,6 +128,14 @@ export const OFF_REMINDERS = [
   { kind: "dinner", on: false, time: "19:30", days: [1, 2, 3, 4, 5, 6, 7], paused: false },
 ];
 
+/** A named My Workout saves itself (64c): unless a test says otherwise, each save of it is taken, as the server takes a
+ *  new one, under the phone's own id. */
+function savedWorkoutRoute(path: string, method: string): Route | undefined {
+  if (method !== "PUT" || !path.startsWith("/v1/training/saved/")) return undefined;
+  const id = path.split("/")[4] ?? "";
+  return (body) => ({ status: 201, body: { id, status: "created", editedAt: (body as { editedAt?: string } | undefined)?.editedAt ?? null } });
+}
+
 export function fakeServer(routes: Record<string, Route>): { ask: Ask; asked: Asked[]; paths: () => string[] } {
   const asked: Asked[] = [];
   const all: Record<string, Route> = {
@@ -169,7 +177,7 @@ export function fakeServer(routes: Record<string, Route>): { ask: Ask; asked: As
       body: init.body === undefined ? undefined : (JSON.parse(init.body) as unknown),
       headers: init.headers ?? {},
     });
-    const route = all[path];
+    const route = all[path] ?? savedWorkoutRoute(path, init.method ?? "GET");
     const reply = route === undefined ? refusal(404, "not_found", "Not found") : await route(asked.at(-1)?.body, new URL(url).search);
     return { ok: reply.status >= 200 && reply.status < 300, status: reply.status, json: () => Promise.resolve(reply.body) };
   };

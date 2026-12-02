@@ -113,7 +113,7 @@ export interface SoundSwitch {
   on: boolean;
   flip: () => void;
 }
-const NONE_SAVED: SavedView = { list: [], most: 0, known: false, refused: [], held: false };
+const NONE_SAVED: SavedView = { list: [], most: 0, known: false, heard: false, refused: [], held: false };
 const NONE_OWN: OwnSetsView = { byExercise: new Map(), known: false };
 const NONE_EFFORT: WaitingView<WaitingEffort, WaitingEffort> = { waiting: [], refused: [], sent: [], held: false, unsaved: false };
 
@@ -177,7 +177,7 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
     );
     // Saved workouts' saves and deletes go from here too, whichever page is on screen; the list is read only when My
     // Workout is open (SavedPart), so a member who never opens it costs the server nothing.
-    const saved = createSavedStore({ copy: files.savedCopy(me), waiting: files.savedWaiting(me), signedIn: (request, shape) => session.signedIn(request, shape), newId: newWorkoutId });
+    const saved = createSavedStore({ owner: me, copy: files.savedCopy(me), waiting: files.savedWaiting(me), signedIn: (request, shape) => session.signedIn(request, shape), newId: newWorkoutId });
     // The person's own numbers for each exercise go from here too; their list is read when the Library opens (LibraryPart).
     const ownFile = files.ownSets?.(me) ?? null;
     const own = ownFile === null ? null : createOwnSetsStore({ file: ownFile, signedIn: (request, shape) => session.signedIn(request, shape) });

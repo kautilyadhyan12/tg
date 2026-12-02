@@ -955,7 +955,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 64b-i. [x] **The server keeps a set counted by the camera** — merged 2026-11-28 (PR #671).
       - 64b-ii. [x] **Camera or Count myself in the workout** — merged 2026-11-28 (PR #673).
       - 64b-ii-b. [x] **The form score after the workout and in History** — merged 2026-11-29 (PR #681).
-    - 64c. [ ] **A workout saves by itself** (Kd, 2026-12-01, `rulings/2026-12-01-63f.md`; after 63g): every change to a named workout is kept with no Save workout button and no "Save changes?" question, a small Saved line in their place. Drawn for Kd first.
+    - 64c. [x] **A workout saves by itself** — merged 2026-12-02 (PR #716).
 65. [ ] **Each exercise's Library page**, towards about 200 (§13.2; alongside, from 60): written and checked, never copied across from the old text; Kd's list of names. All camera rules are exercise folder 1's job 54.
 
 **The plan of 2026-09-22 and its items, kept as first written. Where they differ from the lists above, the lists win.**
