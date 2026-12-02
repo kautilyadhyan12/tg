@@ -25,6 +25,10 @@ export function payTerminalName(terminal) {
 /** "Card on Terminal" in Payment method: the value the form sends to the Terminal, not the server. */
 export const TERMINAL_METHOD = 'terminal';
 
+/** Said under the button when a press got no answer at all (M2): the same press sent again, with
+ *  its same request key, never sends the amount twice. */
+export const TERMINAL_LOST_ANSWER = "We couldn't get an answer. Press Take payment on Terminal again: if the Terminal already shows the amount, it is not sent twice.";
+
 /** What the Record payment box says under its title when the Terminal takes the money: it is
  *  taken, not only written down. */
 export function terminalPayDetail(name, leftWords) {

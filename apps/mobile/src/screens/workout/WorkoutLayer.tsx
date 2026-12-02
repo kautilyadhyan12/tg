@@ -9,7 +9,8 @@ import { colours, shadows, sizes } from "../../look/colours";
 import { Modal } from "../../look/Modal";
 import { fonts, Txt } from "../../look/Txt";
 import { heartQueue, holdHeart, loadMonitor } from "../../heart/monitor";
-import { effortWaitingFile, savedCopyFile, savedWaitingFile, workoutRunFile, workoutSoundsFile, workoutsWaitingFile } from "../../library/files";
+import { effortWaitingFile, ownSetsFile, savedCopyFile, savedWaitingFile, workoutRunFile, workoutSoundsFile, workoutsWaitingFile } from "../../library/files";
+import { createOwnSetsStore, type OwnSetsStore, type OwnSetsView } from "../../library/ownSets";
 import { createSavedStore, type SavedStore, type SavedView } from "../../library/savedWorkouts";
 import { effortSender, effortWaiting, type EffortWaiting } from "../../library/effortSaving";
 import type { Units } from "../../library/records";
@@ -56,6 +57,9 @@ export interface WorkoutLayerValue {
   dismissRefused: (id: string) => void;
   /** The person's saved workouts (64a-iv): what the list shows, and the store that saves, loads and deletes. */
   saved: { view: SavedView; store: SavedStore } | null;
+  /** The person's own numbers for each exercise (63g): what the pages show, and the store that keeps a change. Null in a
+   *  test that gives no file for them. */
+  ownSets: { view: OwnSetsView; store: OwnSetsStore } | null;
   /** Sound on or off: the one answer every screen with sound shows and changes, the workout and the camera alike (the
    *  camera's integrity pass, H1: the camera kept a copy of its own, and the workout went on with the old choice). */
   sound: SoundSwitch;
@@ -90,6 +94,8 @@ export interface WorkoutFiles {
   savedWaiting: (userId: string) => TextStore;
   /** Sound on or off (64a-vi); absent in a test that never asks. */
   sounds?: (userId: string) => TextStore;
+  /** The person's own numbers for each exercise (63g); absent in a test that never asks. */
+  ownSets?: (userId: string) => TextStore;
 }
 
 const PHONE_FILES: WorkoutFiles = {
@@ -99,6 +105,7 @@ const PHONE_FILES: WorkoutFiles = {
   savedCopy: savedCopyFile,
   savedWaiting: savedWaitingFile,
   sounds: workoutSoundsFile,
+  ownSets: ownSetsFile,
 };
 
 /** The workout's sounds on or off, and the press that changes it (64a-vi). */
@@ -107,6 +114,7 @@ export interface SoundSwitch {
   flip: () => void;
 }
 const NONE_SAVED: SavedView = { list: [], most: 0, known: false, refused: [], held: false };
+const NONE_OWN: OwnSetsView = { byExercise: new Map(), known: false };
 const NONE_EFFORT: WaitingView<WaitingEffort, WaitingEffort> = { waiting: [], refused: [], sent: [], held: false, unsaved: false };
 
 /** The stars of a finished workout, on its last screen: what waits for the server, and a press. */
@@ -123,7 +131,7 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
   const units: Units = (state.kind === "in" ? accountUnits(state.user.units) : null) ?? "metric";
   // The camera's set, kept while the workout's screen is put away (64b-ii), is made with the store and lives exactly as long:
   // a store read again from the file while an old counter was still kept would take that counter's whole count twice.
-  const [made, setMade] = useState<{ store: RunStore; waiting: WorkoutWaiting; effort: EffortWaiting; saved: SavedStore; keep: CameraKeep } | null>(null);
+  const [made, setMade] = useState<{ store: RunStore; waiting: WorkoutWaiting; effort: EffortWaiting; saved: SavedStore; own: OwnSetsStore | null; keep: CameraKeep } | null>(null);
   const [shown, setShown] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   // Sound on until the person's own file says off; read once they sign in.
@@ -170,8 +178,12 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
     // Saved workouts' saves and deletes go from here too, whichever page is on screen; the list is read only when My
     // Workout is open (SavedPart), so a member who never opens it costs the server nothing.
     const saved = createSavedStore({ copy: files.savedCopy(me), waiting: files.savedWaiting(me), signedIn: (request, shape) => session.signedIn(request, shape), newId: newWorkoutId });
-    setMade({ store, waiting, effort, saved, keep: createCameraKeep() });
+    // The person's own numbers for each exercise go from here too; their list is read when the Library opens (LibraryPart).
+    const ownFile = files.ownSets?.(me) ?? null;
+    const own = ownFile === null ? null : createOwnSetsStore({ file: ownFile, signedIn: (request, shape) => session.signedIn(request, shape) });
+    setMade({ store, waiting, effort, saved, own, keep: createCameraKeep() });
     void saved.ready.then(() => saved.send(true));
+    void own?.send(true);
     void waiting.start().then(() => waiting.send(true));
     void effort.start().then(() => effort.send(true));
     const sendStars = () => {
@@ -183,6 +195,7 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
       if (waiting.view().waiting.length > 0 || waiting.view().unsaved) void waiting.send();
       if (effort.view().waiting.length > 0 || effort.view().unsaved) void effort.send();
       void saved.send();
+      void own?.send();
     }, SEND_AGAIN_MS);
     const heard = AppState.addEventListener("change", (next) => {
       if (next !== "active") return;
@@ -191,6 +204,7 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
       void waiting.send(true);
       void effort.send(true);
       void saved.send(true);
+      void own?.send(true);
     });
     return () => {
       left = true;
@@ -199,6 +213,7 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
       waiting.stop();
       effort.stop();
       saved.stop();
+      own?.stop();
       unheard();
       clearInterval(timer);
       heard.remove();
@@ -218,6 +233,8 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
   const stars = useSyncExternalStore(listenStars, () => made?.effort.view() ?? NONE_EFFORT);
   const listenSaved = useCallback((told: () => void) => made?.saved.watch(told) ?? (() => undefined), [made]);
   const savedView = useSyncExternalStore(listenSaved, () => made?.saved.view() ?? NONE_SAVED);
+  const listenOwn = useCallback((told: () => void) => made?.own?.watch(told) ?? (() => undefined), [made]);
+  const ownView = useSyncExternalStore(listenOwn, () => made?.own?.view() ?? NONE_OWN);
   const pressed = useRef(0);
   const effortHand = useMemo<EffortHand>(
     () => ({
@@ -314,9 +331,10 @@ export function WorkoutLayerProvider({ children, files = PHONE_FILES, onNewWorko
         made?.waiting.dismiss(id);
       },
       saved: made === null ? null : { view: savedView, store: made.saved },
+      ownSets: made === null || made.own === null ? null : { view: ownView, store: made.own },
       sound,
     }),
-    [placed, finished, keeping, waiting, store, made, savedView, sound],
+    [placed, finished, keeping, waiting, store, made, savedView, ownView, sound],
   );
 
   const press = useCallback(

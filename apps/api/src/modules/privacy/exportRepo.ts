@@ -107,6 +107,10 @@ export const EXPORT_READERS: Record<ExportedTable, (sql: Sql, userId: string) =>
 
   saved_workout_removed_ids: (sql, u) =>
     sql<Row[]>`SELECT * FROM saved_workout_removed_ids WHERE user_id = ${u} ORDER BY removed_at, id`,
+  own_exercise_sets: (sql, u) => sql<Row[]>`
+    SELECT e.slug AS exercise, o.measured_in, o.sets, o.edited_at, o.updated_at, o.created_at
+    FROM own_exercise_sets o JOIN exercises e ON e.id = o.exercise_id
+    WHERE o.user_id = ${u} ORDER BY e.slug`,
 
   workouts: (sql, u) =>
     sql<Row[]>`SELECT * FROM workouts WHERE user_id = ${u} ORDER BY started_at, id`,

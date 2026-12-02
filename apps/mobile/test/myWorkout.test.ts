@@ -44,7 +44,7 @@ const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
 const settle = () => new Promise((r) => setTimeout(r, 0));
 const CURL: Plan = { measuredIn: "reps", sets: [{ target: 10, weightGrams: 20_000, restSeconds: 60 }, { target: 6, weightGrams: 25_000, restSeconds: 90 }] };
-const of = (...ids: string[]): MyWorkout => ids.reduce(added, EMPTY);
+const of = (...ids: string[]): MyWorkout => ids.reduce((w, id) => added(w, id), EMPTY);
 
 describe("the worst thing: the update loses a workout, or one person's is seen or changed by another", () => {
   it("the list the earlier version kept comes through whole, in its order, each on the Library's starting numbers", async () => {
