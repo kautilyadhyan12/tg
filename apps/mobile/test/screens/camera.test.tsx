@@ -11,7 +11,7 @@ import { FIRST_LINE, FIRST_TITLE } from "../../src/screens/camera/CameraFirst";
 import type { BodyDrawing } from "../../src/camera/poseCameraNative";
 import { BODY_LINES } from "../../src/camera/skeleton";
 import { colours } from "../../src/look/colours";
-import { FOLLOW_LINE, FOLLOW_WORDS, PAUSED_WORDS, REPS_BOX_WORDS, SET_UP_LINE, SET_UP_WORDS, STOPPED_WORDS, TIME_BOX_WORDS } from "../../src/screens/camera/CameraSet";
+import { FOLLOW_LINE, FOLLOW_WORDS, PAUSED_WORDS, REPS_BOX_WORDS, SET_UP_LINE, SET_UP_WORDS, SET_UP_WORDS_ALONE, STOPPED_WORDS, TIME_BOX_WORDS } from "../../src/screens/camera/CameraSet";
 import { ASK_REPS_WORDS, CAMERA_OFF_WORDS, CAMERA_ON_WORDS, FOLLOW_BOX_WORDS } from "../../src/screens/camera/FollowAlong";
 import { FOLLOW_TICK_MS } from "../../src/screens/camera/TryCamera";
 import { RAVI, fakeServer, kept, memoryStore, tokens } from "../kit";
@@ -657,7 +657,9 @@ describe("who is offered it", () => {
     await fireEvent.press(await screen.findByText("Lunge"));
     expect(await screen.findByTestId("pose-camera")).toBeTruthy();
     expect(screen.queryByText(FIRST_TITLE)).toBeNull();
-    expect(screen.getByText(SET_UP_WORDS)).toBeTruthy();
+    // The lunge has no picture of its own yet: there is no picture to stand like.
+    expect(screen.getByText(SET_UP_WORDS_ALONE)).toBeTruthy();
+    expect(screen.queryByText(SET_UP_WORDS)).toBeNull();
   });
 
   it("every exercise the camera counts today is offered, with its target", async () => {
@@ -668,6 +670,7 @@ describe("who is offered it", () => {
       ["Squat", "10 reps"],
       ["Kettlebell Goblet Squat", "10 reps"],
       ["Squat Jump", "10 reps"],
+      ["Squat Jack", "10 reps"],
       ["Lunge", "10 reps"],
       ["Sit-up", "10 reps"],
       ["Hip Thrust", "10 reps"],

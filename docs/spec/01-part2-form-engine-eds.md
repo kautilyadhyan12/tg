@@ -3124,6 +3124,45 @@ video holds such a wait (on every one a person in the start position is read rea
 own standing picture bounced 4 cm up and down for 3 s: "Hold still so the camera can find you." from a second in, once,
 and "go" when it stops.
 
+**As built, the squat jack (54b, 2026-12-02; `rulings/2026-12-02-54b.md`).** Kd's two squat-jack videos: each man jumps his
+feet out into a wide squat and back in, standing up between jacks. Kd ruled that is how it is done and that his videos are
+followed where the research file differs (it calls standing up a mistake, "Stay low"), so the camera file leaves that one
+out and the coach never says "Stay low". Its own movement (`movements/squat-jack.json`), counted in a fast rhythm from the
+hips' drop as the squat jump is, with a new reading, `spread`: how much wider the two feet's middles stand across the
+picture at the bottom than at their narrowest before (since the rep before began, or since its lowest where it counted;
+since the person last stood still; 2 s at most), against the body's size, read only where both feet show both ends and the
+rep faced the phone past side on at its bottom (its middle turn there past 0.57 of the hips' line), since side on the
+width points at the phone. "Feet go wide": at least 0.13 (Kd's 90 jack reps, as filmed and under the replays that set
+numbers, read 0.17 at the least). "Hips stay off the floor": the hips drop no further than 0.59 of a leg (his deepest jack,
+0.56; a man sitting down cross-legged, 0.82, was told "Keep your whole body in view." until it). The squat and the squat
+jump read the same width as a backstop, "feet stay in line", at most 0.13, the squat jack's own line used as it is, so a
+dip is one or the other and never both (the squat's people's furthest rep reads 0.04, the squat jump's 0.08). **Measured:**
+his videos count 5 and 4 (the second played from 1.3 s: it opens on a jack begun before the video, and played whole his
+standing came from one picture, which 8 pictures a second never take), with each man left out too, as filmed, under every
+replay that must hold, and on the phone's own reading; every other movement counts 0 under the squat jack, filmed and
+replayed, and is told nothing. Under the squat jump his jacks, counted 3 and 2 since 52c-i, count 0, and 0 on the phone (4
+and 1 before); under the squat, his second jack slowed, counted 2 and 1, counts 0. One case is written: under the squat
+jump, a passer-by hiding his feet from 4.1 to 4.5 s, as they come together before his third jack, the width reads 0.10 and
+the jack counts as one squat jump (54). **What the camera checks:** nothing yet, so it counts the squat jack and does not
+coach it: knees caving in reads on none of his 9 jacks; soft landings are a joint's angle; feet too narrow needs the
+shoulders' width, unread; sinking too deep, his own jacks bend the knees to 61 to 98 degrees; the rest the picture cannot
+show. The person lock stays as it was: every jack set stays inside its room (read at most 1.28 times as large or small,
+his first jack with a passer-by hiding part of him), but the jacks never widen it (`LOCK_SETTERS`): set from them too, its
+size room would be 1.40, at which the lock follows a man's reflection on the six-person barbell file, so the jacks' own
+margin inside it is 0.07 (1.28 against 1.35), from one replay of one video: job 54's next squat-jack videos run
+`lock-check` first. **Round one (the review of 54b):** the two feet's width alone counted one foot stepped out to the side
+(a side-step squat), so a second reading, `outward`, asks each foot to move out to its own side from its own innermost
+place in the same frames, the lesser of the two: "both feet jump out", at least 0.06 (his jacks' least, 0.08); one foot out
+and the other still reads nothing. And side on, every proper jack was another movement with no word: a movement counted
+only facing the phone (a rule asking the feet to go wide) now reads a person ready only facing it (the hips' line past 0.5
+of itself, as its narrowest is read), and their start position held side on (`MatchFrame.sideOn`) is a wait the camera
+screen shows and the coach says once from a second in, "Turn to face the phone." (`FACE_WORDS`; Kd's ruling of 2026-12-01,
+every wait said aloud), as they set up and between reps. With no picture of its own, the set-up says "Step back until the
+camera sees all of you, head to feet." in place of "like the picture". **Its re-check:** a person read standing a little
+turned (past 0.5) whose jacks never turned past side on (0.57) at the bottom still got no word; now, once a jack is another
+movement only because its width went unread at a side-on bottom, they are told the same as they stand, until they face the
+phone past 0.57 or a jack counts. Kd's second man, standing at 0.56 and opening to 0.65 to 0.73 at the bottom, never is.
+
 **As built, the how-to and encouragement (54a, 2026-12-01).** Kd: *"the coach should advice the user how to do the exercises
 any way that is what a human coach would do"* · *"a human coach would also give encouragements"*, then *"yes add both"* to
 the boundary that a correction is still said only for what the camera saw. **The how-to:** each camera file may hold `cue`,

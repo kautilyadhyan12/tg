@@ -4,7 +4,7 @@
 // their place and how much larger or smaller the camera read them. A few minutes: it runs with the proof.
 import { describe, expect, it } from "vitest";
 import { MATCH_LIMITS, PERSON_LIMITS } from "../src/index.js";
-import { lockNumbers, lockRows } from "../scripts/lockCheck.js";
+import { LOCK_SETTERS, lockNumbers, lockRows, settingRows } from "../scripts/lockCheck.js";
 import { turnNumber, turnRows } from "../scripts/turnCheck.js";
 
 describe("the lock's room is set by its rule from every person's own proper sets", () => {
@@ -16,8 +16,17 @@ describe("the lock's room is set by its rule from every person's own proper sets
   });
 
   it("the two numbers are the rule's: beyond the furthest set by half its distance from the middle set", () => {
-    const n = lockNumbers(rows);
+    const n = lockNumbers(settingRows(rows));
     expect([n.room, n.sizeRoom]).toEqual([PERSON_LIMITS.room, PERSON_LIMITS.sizeRoom]);
+  });
+
+  it("the squat jack's sets are held inside the room but never widen it (54b, scripts/lockCheck.ts says why)", () => {
+    expect(LOCK_SETTERS).toEqual(["squat", "squat-jump", "lunge", "sit-up", "hip-thrust", "l-sit"]);
+    const jacks = rows.filter((r) => r.movement === "squat-jack");
+    expect(jacks.length).toBeGreaterThanOrEqual(28);
+    expect(jacks.filter((r) => r.metres > PERSON_LIMITS.room || r.size > PERSON_LIMITS.sizeRoom)).toEqual([]);
+    // Set from them too, the size room would be wider than the engine's.
+    expect(lockNumbers(rows).sizeRoom).toBeGreaterThan(PERSON_LIMITS.sizeRoom);
   });
 });
 

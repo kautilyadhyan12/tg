@@ -167,6 +167,23 @@
       "from": "Set by movement-check from 9 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 215 reps: beyond the furthest rep by half its distance from the middle rep (0.18; standing 0)."
     },
     {
+      "name": "feet stay in line",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "spread",
+        "points": "feet"
+      },
+      "atMost": 0.13,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.13,
+        "room": "none",
+        "source": "Where a squat jack begins: its own line, \"feet go wide\" in movements/squat-jack.json (0.13), used as it is, so every dip is one or the other and never both. A squat's feet stay where they stand; a squat jack's jump out from together into a wide squat, which played slowly reads to every other rule here as a squat."
+      },
+      "from": "Set by movement-check from its standard, 0.13 (its source beside it), used as it is. The people's furthest rep reads 0.04."
+    },
+    {
       "name": "hips alike",
       "role": "match",
       "at": "bottom",

@@ -1,5 +1,6 @@
 import { checkedOf, parseExercise, parseMovementFile, type CameraCounts } from "@app/movement";
 import prisonerSquatCamera from "@app/movement/exercises/prisoner_squat.json";
+import squatJackCamera from "@app/movement/exercises/squat_jack.json";
 import squatJumpCamera from "@app/movement/exercises/squat_jump.json";
 import squatCamera from "@app/movement/exercises/squat.json";
 import sumoSquatCamera from "@app/movement/exercises/sumo_squat.json";
@@ -7,6 +8,7 @@ import hipThrust from "@app/movement/movements/hip-thrust.json";
 import lSit from "@app/movement/movements/l-sit.json";
 import lunge from "@app/movement/movements/lunge.json";
 import sitUp from "@app/movement/movements/sit-up.json";
+import squatJack from "@app/movement/movements/squat-jack.json";
 import squatJump from "@app/movement/movements/squat-jump.json";
 import squat from "@app/movement/movements/squat.json";
 import type { ExerciseCamera } from "@app/shared";
@@ -51,6 +53,8 @@ const squatWithCamera = withCamera(squat, squatCamera);
 const prisonerWithCamera = withCamera(squat, prisonerSquatCamera);
 const sumoWithCamera = withCamera(squat, sumoSquatCamera);
 const squatJumpWithCamera = withCamera(squatJump, squatJumpCamera);
+// The squat jack (54b): its own movement, counted facing the phone or half turned, its feet seen jumping out and in.
+const squatJackWithCamera = withCamera(squatJack, squatJackCamera);
 
 export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "squat", name: "Squat", ...squatWithCamera, libraryId: "squat", picture: "squat", measuredIn: "reps", target: 10 },
@@ -59,6 +63,7 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "prisoner-squat", name: "Prisoner Squat", ...prisonerWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "sumo-squat", name: "Sumo Squat", ...sumoWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "squat-jump", name: "Squat Jump", ...squatJumpWithCamera, libraryId: null, picture: "jumpsquat", measuredIn: "reps", target: 10 },
+  { key: "squat-jack", name: "Squat Jack", ...squatJackWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "lunge", name: "Lunge", counts: counted(lunge), camera: null, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "sit-up", name: "Sit-up", counts: counted(sitUp), camera: null, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "hip-thrust", name: "Hip Thrust", counts: counted(hipThrust), camera: null, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
@@ -67,7 +72,7 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
 
 /** Whether the camera coaches this exercise as well as counting it (spec §12.3's first level, "the camera counts and
  *  coaches"): its camera file checks at least one mistake. A file whose every mistake is marked not checked or cannot see
- *  (the squat jump, 54a) counts only, as an exercise with no file does. */
+ *  (the squat jump, 54a; the squat jack, 54b) counts only, as an exercise with no file does. */
 export function coaches(e: CameraExercise): boolean {
   return e.camera !== null && checkedOf(e.camera).length > 0;
 }
