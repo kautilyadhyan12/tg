@@ -3073,7 +3073,7 @@ of 25 reopenings (1.0 s once, 1.3 s once as its cores were held); hot, 1.25 to 1
   (three `dumpsys meminfo` readings, `mem-*.txt` beside the logs, were taken while Kd's phone swapped 0.3 to 0.8 GB and cannot
   part it out; the model file is 9,398,198 bytes), and the store's build (the measuring copies are the developers' builds,
   whose script is slower). The model kept ready is let go when the app is hidden or Android says the phone is short of
-  memory (round one's H2), so it is never kept in the background. Not checkable on Kd's phone that day: a sentence going on
+  memory (round one's H2), and none is made for a camera closed while the app is hidden (the re-check's N1). Not checkable on Kd's phone that day: a sentence going on
   after Home (B6) and the phone's own camera app taken in a set (C2), since Android closed the app within seconds of Home
   (92 MB free); "Hold still…" never stuck with the feet at the picture's edge (B12): the set-up took her and the set said
   "Keep your whole body in view.".

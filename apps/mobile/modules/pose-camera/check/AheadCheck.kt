@@ -41,14 +41,14 @@ fun main() {
   // The worst thing first: no model is ever given to two openings.
   val m = Maker()
   val first = m.ahead.take()
-  m.ahead.closed(first)
+  m.ahead.closed(first, true)
   val second = m.ahead.take()
   check("the second set gets a model of its own, made while the first set's was let go", second !== first && m.made == 2, "first $first, second $second")
   val third = m.ahead.take()
   check("two openings at once each get their own", third !== second, "second $second, third $third")
-  m.ahead.closed(second)
+  m.ahead.closed(second, true)
   check("one closed while another is in use: nothing made ahead yet", !m.ahead.ready && m.made == 3, "${m.made} made")
-  m.ahead.closed(third)
+  m.ahead.closed(third, true)
   check("none in use: the next one is made ahead", m.ahead.ready && m.made == 4, "${m.made} made")
   val fourth = m.ahead.take()
   check("and the next opening takes it, made for it alone", fourth.n == 4 && !m.ahead.ready, "took $fourth")
@@ -66,7 +66,7 @@ fun main() {
         race.ahead.unused(model)
       } else {
         used.add(model)
-        race.ahead.closed(model)
+        race.ahead.closed(model, true)
       }
       done.countDown()
     }
@@ -81,19 +81,26 @@ fun main() {
   val twice = Maker()
   val a = twice.ahead.take()
   val b = twice.ahead.take()
-  twice.ahead.closed(a)
-  twice.ahead.closed(a)
+  twice.ahead.closed(a, true)
+  twice.ahead.closed(a, true)
   check("one model closed twice while another is in use: nothing made ahead", !twice.ahead.ready && twice.ahead.using == 1 && twice.made == 2, "${twice.ahead.using} in use, ${twice.made} made")
   twice.ahead.unused(a)
   check("and handed back unused after it was closed: not kept", !twice.ahead.ready && twice.closed.isEmpty(), "ready ${twice.ahead.ready}")
-  twice.ahead.closed(Stand(99))
+  twice.ahead.closed(Stand(99), true)
   check("a model never taken, given back: nothing", twice.ahead.using == 1 && !twice.ahead.ready, "${twice.ahead.using} in use")
-  twice.ahead.closed(b)
+  twice.ahead.closed(b, true)
   check("the last one in use closed: one made ahead", twice.ahead.ready && twice.made == 3, "${twice.made} made")
+
+  // A camera closed while the app is hidden makes no model ahead (the re-check's N1).
+  val hidden = Maker()
+  hidden.ahead.closed(hidden.ahead.take(), false)
+  check("the last one in use closed while the app is hidden: none made ahead", !hidden.ahead.ready && hidden.made == 1 && hidden.ahead.using == 0, "${hidden.made} made")
+  hidden.ahead.closed(hidden.ahead.take(), true)
+  check("and on the screen again, the next one is made ahead", hidden.ahead.ready && hidden.made == 3, "${hidden.made} made")
 
   // Let go when asked: the app hidden, the phone short of memory.
   val drop = Maker()
-  drop.ahead.closed(drop.ahead.take())
+  drop.ahead.closed(drop.ahead.take(), true)
   val kept = drop.made
   drop.ahead.drop()
   check("the one kept ready is closed on drop, and none is kept", !drop.ahead.ready && drop.closed.size == 1 && drop.closed[0].n == kept, "closed ${drop.closed}")
@@ -125,7 +132,7 @@ fun main() {
   val g = Maker()
   val gm = g.ahead.take()
   g.failing = true
-  g.ahead.closed(gm)
+  g.ahead.closed(gm, true)
   check("the next one cannot be made as the last closes: nothing kept, nothing thrown", !g.ahead.ready && g.ahead.using == 0, "ready ${g.ahead.ready}")
 
   println(if (failed == 0) "All passed." else "$failed failed.")

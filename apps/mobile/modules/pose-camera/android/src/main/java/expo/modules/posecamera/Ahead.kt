@@ -12,8 +12,9 @@ import java.util.IdentityHashMap
 // takes it ready. Each opening still has a model of its own that no other opening has used, as every proof video was read
 // by a model of its own: the model follows a person from one picture to the next, so one kept from another set could start
 // from where that set's person was. One model at most is kept ready, beside those in use: made when the last one in use is
-// closed, or kept when an opening hands its model back unread. It is kept until an opening takes it, or until `drop` (the
-// app hidden, or the phone short of memory).
+// closed while the app is on the screen, or kept when an opening hands its model back unread. It is kept until an opening
+// takes it, or until `drop` (the app hidden, or the phone short of memory); none is made for a camera closed while the app
+// is hidden (the re-check's N1).
 
 internal class Ahead<M : Any>(private val make: () -> M, private val close: (M) -> Unit) {
   private var spare: M? = null
@@ -39,13 +40,13 @@ internal class Ahead<M : Any>(private val make: () -> M, private val close: (M) 
     if (spare == null) spare = model else close(model)
   }
 
-  /** An opening has closed the model it took: once none is in use, the next one is made now, unless one is kept already.
-   *  One not taken, or given back already, is nothing here. A failure to make it is nothing either: the next opening makes
-   *  its own and says so. */
+  /** An opening has closed the model it took: once none is in use, the next one is made now, unless one is kept already
+   *  or the app is not on the screen (`shown` false). One not taken, or given back already, is nothing here. A failure to
+   *  make it is nothing either: the next opening makes its own and says so. */
   @Synchronized
-  fun closed(model: M) {
+  fun closed(model: M, shown: Boolean) {
     if (!inUse.remove(model)) return
-    if (inUse.isNotEmpty() || spare != null) return
+    if (!shown || inUse.isNotEmpty() || spare != null) return
     spare = try {
       make()
     } catch (e: Throwable) {

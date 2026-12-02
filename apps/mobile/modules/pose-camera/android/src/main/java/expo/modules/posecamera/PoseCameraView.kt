@@ -814,6 +814,8 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
       // No answer of its model comes here any more. The model is closed on the worker, after any picture it is reading,
       // and the next one made ahead (53i).
       mine?.to = null
+      // Read here, on the screen's thread: a camera closed while the app is hidden makes no model ahead (the re-check's N1).
+      val shown = owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
       worker.execute {
         if (mine == null) return@execute
         try {
@@ -822,7 +824,7 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
           // Closing twice, or after a failure, is nothing.
         }
         landmarker = null
-        PoseModels.maker.execute { PoseModels.of(context).closed(mine) }
+        PoseModels.maker.execute { PoseModels.of(context).closed(mine, shown) }
       }
       // Never waited for here, on the screen's own thread.
       worker.shutdown()
