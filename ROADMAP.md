@@ -960,7 +960,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 64b-ii-b. [x] **The form score after the workout and in History** — merged 2026-11-29 (PR #681).
     - 64c. [x] **A workout saves by itself** — merged 2026-12-02 (PR #716).
 65. [ ] **Each exercise's Library page**, towards about 200 (§13.2; alongside, from 60): written and checked, never copied across from the old text; Kd's list of names. All camera rules are exercise folder 1's job 54.
-    - 65a. [ ] **The squat's family in the Library**: Prisoner Squat, Sumo Squat, Squat Jump and Squat Jack written and checked, their clips and the Squat's made small from Kd's `final` folders, each opening its own camera rules.
+    - 65a. [x] **The squat's family in the Library** — merged 2026-12-03 (PR #718).
 
 **The plan of 2026-09-22 and its items, kept as first written. Where they differ from the lists above, the lists win.**
 
