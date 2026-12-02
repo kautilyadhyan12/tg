@@ -35,7 +35,7 @@ fun main() {
   pick("Kd's moto g35 (377 x4, 1022 x3, 1024): its four fast cores", listOf(377, 377, 377, 377, 1022, 1022, 1022, 1024), 8, 4)
 
   // Shapes of other chips (not measured here).
-  pick("two fast, six slow (most cheaper phones): the two fast", listOf(380, 380, 380, 380, 380, 380, 1024, 1024), 8, 2)
+  pick("two fast, six slow (many cheaper phones; not measured on one): the two fast", listOf(380, 380, 380, 380, 380, 380, 1024, 1024), 8, 2)
   pick("one fastest, three fast, four slow: four", listOf(400, 400, 400, 400, 900, 900, 900, 1024), 8, 4)
   pick("one fastest, five middle at 60%, two slow: at most four", listOf(300, 300, 620, 620, 620, 620, 620, 1024), 8, 4)
   pick("eight of one kind: at most four", List(8) { 1024 }, 8, 4)

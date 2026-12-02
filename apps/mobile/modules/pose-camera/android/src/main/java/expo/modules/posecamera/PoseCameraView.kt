@@ -1,7 +1,9 @@
 package expo.modules.posecamera
 
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -112,14 +114,30 @@ private class Made(val landmarker: PoseLandmarker) {
  * The pose models for the whole app (53i): the next one made ahead while the person rests (`Ahead`), so a set or a Resume
  * starts on a model already built, and each opening still on a model of its own. Made on one thread of their own, never
  * the screen's or the camera's (the camera's pictures would wait behind a build, and five seconds with none is taken as a
- * camera that stopped). The model file is read from the app at each build, as before.
+ * camera that stopped). The model file is read from the app at each build, as before. The one kept ready is let go when the
+ * app is hidden or Android says the phone is short of memory (round one's H2): kept in the background it made the app
+ * likelier to be closed there, and the next opening then makes its own, as before 53i.
  */
 private object PoseModels {
   val maker: ExecutorService = Executors.newSingleThreadExecutor()
   @Volatile private var ahead: Ahead<Made>? = null
 
   fun of(context: Context): Ahead<Made> = ahead ?: synchronized(this) {
-    ahead ?: Ahead({ build(context.applicationContext) }, { made -> made.landmarker.close() }).also { ahead = it }
+    ahead ?: run {
+      val app = context.applicationContext
+      val made = Ahead({ build(app) }, { m -> m.landmarker.close() })
+      app.registerComponentCallbacks(object : ComponentCallbacks2 {
+        override fun onTrimMemory(level: Int) {
+          if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) maker.execute { made.drop() }
+        }
+        override fun onConfigurationChanged(newConfig: Configuration) = Unit
+        @Deprecated("Android's own; kept for older phones")
+        override fun onLowMemory() {
+          maker.execute { made.drop() }
+        }
+      })
+      made.also { ahead = it }
+    }
   }
 
   /** How strong each core is, as the phone says, for each core it has; null for one it will not say. */
@@ -804,7 +822,7 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
           // Closing twice, or after a failure, is nothing.
         }
         landmarker = null
-        PoseModels.maker.execute { PoseModels.of(context).closed() }
+        PoseModels.maker.execute { PoseModels.of(context).closed(mine) }
       }
       // Never waited for here, on the screen's own thread.
       worker.shutdown()

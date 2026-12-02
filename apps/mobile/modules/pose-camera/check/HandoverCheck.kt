@@ -57,10 +57,12 @@ private data class Minute(val copied: Int, val answers: Int, val thrown: Int, va
 
 /**
  * One minute of camera pictures (`perSecond` a second) handed to the library, which reads each in `readMs` (or, with
- * `uneven`, in turn 20% quicker and 20% slower). With no gate, every picture is copied and handed over, as before 53f.
- * `told` false: the library answers, but the gate never hears of it, as if every answer were lost.
+ * `uneven`, in turn 20% quicker and 20% slower). With `jumpy`, the camera's gaps between pictures are in turn 60% and 140%
+ * of its own (a dim room, a picture the copying thread was too late for: round one's (3)), the same number a second. With
+ * no gate, every picture is copied and handed over, as before 53f. `told` false: the library answers, but the gate never
+ * hears of it, as if every answer were lost.
  */
-private fun minute(perSecond: Int, readMs: Long, gate: Gate?, told: Boolean = true, uneven: Boolean = false): Minute {
+private fun minute(perSecond: Int, readMs: Long, gate: Gate?, told: Boolean = true, uneven: Boolean = false, jumpy: Boolean = false): Minute {
   var reading = -1L
   var readingEnds = 0L
   var waiting = -1L
@@ -77,7 +79,7 @@ private fun minute(perSecond: Int, readMs: Long, gate: Gate?, told: Boolean = tr
   }
   var k = 0L
   while (true) {
-    val picture = k * 1000L / perSecond
+    val picture = if (!jumpy) k * 1000L / perSecond else (k / 2) * 2000L / perSecond + (if (k % 2 == 1L) 600L / perSecond else 0L)
     if (picture >= 60_000L) break
     k += 1
     // Every answer the library gives before this picture comes, the waiting picture read at once after each.
@@ -185,26 +187,26 @@ fun main() {
 
   // In front of the library, at the speeds the phone has read at: 48 ms cool, 71 to 80 ms with the camera at 30 or two
   // cores, 98 to 170 ms with its chip held down (53i), 200 ms at the warmest measured (53a).
-  println("a second | read ms | before 53f: answers  age | 53f: copied answers thrown  age | 53i: copied answers thrown  age")
+  println("a second | read ms | before 53f: answers  age | 53f: copied answers thrown  age | 53i: copied answers thrown  age   (j: uneven camera gaps, ~: uneven readings)")
   for (perSecond in listOf(20, 24, 30)) {
     val gap = 1000L / perSecond
-    for (uneven in listOf(false, true)) {
+    for ((uneven, jumpy) in listOf(false to false, true to false, false to true, true to true)) {
       for (readMs in listOf(30L, 40L, 48L, 58L, 74L, 98L, 125L, 170L, 200L)) {
-        val before = minute(perSecond, readMs, null, uneven = uneven)
-        val old = minute(perSecond, readMs, TwoOut(), uneven = uneven)
-        val now = minute(perSecond, readMs, Real(Handover(2, LOST_MS)), uneven = uneven)
+        val before = minute(perSecond, readMs, null, uneven = uneven, jumpy = jumpy)
+        val old = minute(perSecond, readMs, TwoOut(), uneven = uneven, jumpy = jumpy)
+        val now = minute(perSecond, readMs, Real(Handover(2, LOST_MS)), uneven = uneven, jumpy = jumpy)
         println(
-          "%8d | %4d%s | %8d %5d | %6d %7d %6d %5d | %6d %7d %6d %5d".format(
-            perSecond, readMs, if (uneven) "~" else " ", before.answers, before.age,
+          "%8d%s | %4d%s | %8d %5d | %6d %7d %6d %5d | %6d %7d %6d %5d".format(
+            perSecond, if (jumpy) "j" else " ", readMs, if (uneven) "~" else " ", before.answers, before.age,
             old.copied, old.answers, old.thrown, old.age, now.copied, now.answers, now.thrown, now.age,
           ),
         )
-        val at = "$perSecond a second, reading at $readMs ms${if (uneven) " give or take 20%" else ""}"
+        val at = "$perSecond a second${if (jumpy) " in uneven gaps" else ""}, reading at $readMs ms${if (uneven) " give or take 20%" else ""}"
         check("$at: no picture copied for nothing", now.thrown == 0 && now.copied - now.answers <= 2, "${now.copied} copied, ${now.answers} answers, ${now.thrown} thrown")
         check("$at: at least 97% of 53f's answers", now.answers * 100 >= old.answers * 97, "${now.answers} against ${old.answers}")
         check("$at: the picture shown never older than 53f's", now.age <= old.age, "${now.age} ms against ${old.age} ms")
         // Where the model reads slower than the camera films, a picture used to wait: now it waits under a camera gap.
-        if (!uneven && readMs > gap * 3 / 2) {
+        if (!uneven && !jumpy && readMs > gap * 3 / 2) {
           check("$at: the picture shown younger than 53f's, by more than half a camera gap", now.age <= old.age - gap / 2, "${now.age} ms against ${old.age} ms")
           check("$at: never older than a reading and a camera gap", now.age <= readMs + gap, "${now.age} ms")
         }

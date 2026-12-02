@@ -91,14 +91,21 @@ describe("the worst thing first: the camera keeps and sends nothing of a person 
     // The worst thing: at the second set or after Resume the camera shows the person and never counts again, or counts
     // from another set's model. GitHub runs no Kotlin, so Ahead.kt's rules are pinned here as AheadCheck.kt proves them.
     const ahead = text(join(MODULE, "src", "main", "java", "expo", "modules", "posecamera", "Ahead.kt"));
-    expect(ahead).toContain("val ready = spare\n    spare = null\n    val model = ready ?: make()");
-    expect(ahead).toContain("if (inUse > 0 || spare != null) return");
+    expect(ahead).toContain("val ready = spare\n    spare = null\n    val model = ready ?: make()\n    inUse.add(model)");
+    // Given back by the model itself (a model given back twice counts once), and the next made only once none is in use.
+    expect(ahead).toContain("private val inUse: MutableSet<M> = Collections.newSetFromMap(IdentityHashMap())");
+    expect(ahead).toContain("fun closed(model: M) {\n    if (!inUse.remove(model)) return\n    if (inUse.isNotEmpty() || spare != null) return");
+    expect(ahead).toContain("fun unused(model: M) {\n    if (!inUse.remove(model)) return\n    if (spare == null) spare = model else close(model)");
+    // The one kept ready is let go when the app is hidden or the phone is short of memory (round one's H2).
+    expect(ahead).toContain("fun drop() {\n    val kept = spare ?: return\n    spare = null\n    close(kept)");
+    expect(view).toContain("if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) maker.execute { made.drop() }");
+    expect(view).toMatch(/override fun onLowMemory\(\) \{\n\s+maker\.execute \{ made\.drop\(\) \}/);
     expect(view).toContain(".setResultListener { result: PoseLandmarkerResult, image: MPImage -> made?.to?.answer(result, image) }");
     expect(view).toMatch(/if \(closed\) return@synchronized false\n\s+mine\.to = this\n\s+made = mine\n\s+landmarker = mine\.landmarker/);
     expect(view).toContain("if (!kept) models.unused(mine)");
     expect(view).toMatch(/val mine = synchronized\(taking\) \{\n\s+closed = true\n\s+made\n\s+\}/);
     expect(view).toContain("mine?.to = null");
-    expect(view).toContain("PoseModels.maker.execute { PoseModels.of(context).closed() }");
+    expect(view).toContain("PoseModels.maker.execute { PoseModels.of(context).closed(mine) }");
     // The camera starts at once, beside the model, and its pictures before the model is ready are let go unread.
     expect(view).toMatch(/main\.post \{ bind\(\) \}\n\s+val models = PoseModels\.of\(context\)\n\s+PoseModels\.maker\.execute \{/);
     expect(view).toMatch(/val model = landmarker \?: return/);
