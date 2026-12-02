@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 7,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -58,6 +58,54 @@
       "by": "ggml-base.en",
       "sha256": "ecbc701c0c38bb31f658607005cf67c91b17299e472fe11e492bab7ab9ee98b5",
       "seconds": 2.42
+    },
+    {
+      "file": "raise_to_shoulders_1.m4a",
+      "words": "Raise the plate to shoulder height.",
+      "heard": "Raise the plate to shoulder height.",
+      "by": "ggml-base.en",
+      "sha256": "6edd64512b0949d86e8334de5a540f9e2ac2f1c8bc1e69962a38fe722d410775",
+      "seconds": 2.04
+    },
+    {
+      "file": "raise_to_shoulders_2.m4a",
+      "words": "Lift the plate a little higher.",
+      "heard": "Lift the plate a little higher.",
+      "by": "ggml-base.en",
+      "sha256": "91ee58aa375772cbdea0307438de9957a0aa8307ec233b92ba9c9348043d26bd",
+      "seconds": 1.92
+    },
+    {
+      "file": "press_higher_1.m4a",
+      "words": "Press all the way up.",
+      "heard": "Press all the way up.",
+      "by": "ggml-base.en",
+      "sha256": "72a244a2d22f818abe75a1f4e19f44e7471165ec062ccde0f8e85fb0d528d645",
+      "seconds": 1.53
+    },
+    {
+      "file": "press_higher_2.m4a",
+      "words": "Press a little higher.",
+      "heard": "Press a little higher.",
+      "by": "ggml-base.en",
+      "sha256": "ae7236316af849bf9d53996004ef1ec80a8b816394d3095dd97494f1a3c4e393",
+      "seconds": 1.37
+    },
+    {
+      "file": "arms_straight_1.m4a",
+      "words": "Straighten your arms overhead.",
+      "heard": "Straighten your arms overhead.",
+      "by": "ggml-base.en",
+      "sha256": "c12f786df846012ca97e090e82e4a1c7a56acd13123f3ad8337b746c9548d1cf",
+      "seconds": 1.89
+    },
+    {
+      "file": "arms_straight_2.m4a",
+      "words": "Fully extend your arms overhead.",
+      "heard": "Fully extend your arms overhead.",
+      "by": "ggml-base.en",
+      "sha256": "706d6a9216190f4ba15a0ec26c30787297b49683b396d7dad7da8e454c434da1",
+      "seconds": 2.3
     },
     {
       "file": "whole_body_1.m4a",
@@ -162,6 +210,22 @@
       "by": "ggml-base.en",
       "sha256": "8724c95eb30976d54751a8f02f458f4619301f9e0647054fefcbed571106a649",
       "seconds": 4.5
+    },
+    {
+      "file": "how_plate_front_raise_1.m4a",
+      "words": "Raise the plate to shoulder height, elbows soft. Lower it slowly.",
+      "heard": "Raise the plate to shoulder height, elbows soft. Lower it slowly.",
+      "by": "ggml-small.en",
+      "sha256": "a42d11affee433684886df7f0ae7b0bdf067b1dbf4d1fd9755287e9ef8d260cd",
+      "seconds": 4.72
+    },
+    {
+      "file": "how_plate_overhead_press_1.m4a",
+      "words": "Press the plate straight up from your chest until your arms are straight.",
+      "heard": "Press the plate straight up from your chest until your arms are straight.",
+      "by": "ggml-base.en",
+      "sha256": "635318b0ea008a649b0147e973dbd2677e6c1eb8836739d6d1df106d7aec2e2f",
+      "seconds": 3.76
     },
     {
       "file": "knees_out_1.m4a",

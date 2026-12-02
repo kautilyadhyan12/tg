@@ -5,11 +5,15 @@ import squatJumpCamera from "@app/movement/exercises/squat_jump.json";
 import squatCamera from "@app/movement/exercises/squat.json";
 import sumoSquatCamera from "@app/movement/exercises/sumo_squat.json";
 import plateLungeCamera from "@app/movement/exercises/weight_plate_forward_lunge.json";
+import plateFrontRaiseCamera from "@app/movement/exercises/weight_plate_front_raise.json";
 import plateGobletCamera from "@app/movement/exercises/weight_plate_goblet_squat.json";
+import plateOverheadPressCamera from "@app/movement/exercises/weight_plate_overhead_press.json";
 import plateSitUpCamera from "@app/movement/exercises/weight_plate_sit_up.json";
+import frontRaise from "@app/movement/movements/front-raise.json";
 import hipThrust from "@app/movement/movements/hip-thrust.json";
 import lSit from "@app/movement/movements/l-sit.json";
 import lunge from "@app/movement/movements/lunge.json";
+import overheadPress from "@app/movement/movements/overhead-press.json";
 import sitUp from "@app/movement/movements/sit-up.json";
 import squatJack from "@app/movement/movements/squat-jack.json";
 import squatJump from "@app/movement/movements/squat-jump.json";
@@ -63,6 +67,10 @@ const squatJackWithCamera = withCamera(squatJack, squatJackCamera);
 const plateGobletWithCamera = withCamera(squat, plateGobletCamera);
 const plateLungeWithCamera = withCamera(lunge, plateLungeCamera);
 const plateSitUpWithCamera = withCamera(sitUp, plateSitUpCamera);
+// The arms do the rep while the legs stay still (54d): each its own movement, counted from both upper arms, side on as their
+// reference videos are filmed; neither checks a mistake yet, so the camera counts them only.
+const plateFrontRaiseWithCamera = withCamera(frontRaise, plateFrontRaiseCamera);
+const plateOverheadPressWithCamera = withCamera(overheadPress, plateOverheadPressCamera);
 
 export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "squat", name: "Squat", ...squatWithCamera, libraryId: "squat", picture: "squat", measuredIn: "reps", target: 10 },
@@ -77,6 +85,8 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "plate-lunge", name: "Plate Forward Lunge", ...plateLungeWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "sit-up", name: "Sit-up", counts: counted(sitUp), camera: null, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "weighted-sit-up", name: "Weighted Sit-up", ...plateSitUpWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "plate-front-raise", name: "Plate Front Raise", ...plateFrontRaiseWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "plate-overhead-press", name: "Plate Overhead Press", ...plateOverheadPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "hip-thrust", name: "Hip Thrust", counts: counted(hipThrust), camera: null, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "l-sit", name: "L-sit", counts: counted(lSit), camera: null, libraryId: null, picture: null, measuredIn: "time", target: 20 },
 ];
