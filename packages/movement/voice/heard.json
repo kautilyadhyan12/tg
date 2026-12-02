@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -130,6 +130,14 @@
       "by": "ggml-base.en",
       "sha256": "68750fb6bd427ff943a160b1b13b4a15697525f3c82062259e3743748cc9a824",
       "seconds": 5.13
+    },
+    {
+      "file": "how_squat_jack_1.m4a",
+      "words": "Jump your feet out wide into a squat, then jump them back together.",
+      "heard": "Jump your feet out wide into a squat, then jump them back together.",
+      "by": "ggml-base.en",
+      "sha256": "ea26ebd8ee7f9a8b75dfe7fc7b31f986d87d5930d27ac1d34ee99af7f8b6b75c",
+      "seconds": 4.21
     },
     {
       "file": "knees_out_1.m4a",

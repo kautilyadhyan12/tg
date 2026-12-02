@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 3) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 4) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_go_lower_1 from "../../assets/voice/go_lower_1.m4a";
 import clip_go_lower_2 from "../../assets/voice/go_lower_2.m4a";
 import clip_go_lower_3 from "../../assets/voice/go_lower_3.m4a";
@@ -16,6 +16,7 @@ import clip_how_squat_1 from "../../assets/voice/how_squat_1.m4a";
 import clip_how_prisoner_squat_1 from "../../assets/voice/how_prisoner_squat_1.m4a";
 import clip_how_sumo_squat_1 from "../../assets/voice/how_sumo_squat_1.m4a";
 import clip_how_squat_jump_1 from "../../assets/voice/how_squat_jump_1.m4a";
+import clip_how_squat_jack_1 from "../../assets/voice/how_squat_jack_1.m4a";
 import clip_knees_out_1 from "../../assets/voice/knees_out_1.m4a";
 import clip_knees_out_2 from "../../assets/voice/knees_out_2.m4a";
 import clip_knees_out_3 from "../../assets/voice/knees_out_3.m4a";
@@ -53,7 +54,7 @@ import clip_workout_complete_1 from "../../assets/voice/workout_complete_1.m4a";
 import clip_workout_complete_2 from "../../assets/voice/workout_complete_2.m4a";
 
 /** The lines file's version the clips were recorded for. */
-export const VOICE_CLIPS_VERSION = 3;
+export const VOICE_CLIPS_VERSION = 4;
 
 /** Each line's clips, one a wording, in the line's own order, by the line's id. */
 export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
@@ -66,6 +67,7 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   how_prisoner_squat: [clip_how_prisoner_squat_1],
   how_sumo_squat: [clip_how_sumo_squat_1],
   how_squat_jump: [clip_how_squat_jump_1],
+  how_squat_jack: [clip_how_squat_jack_1],
   knees_out: [clip_knees_out_1, clip_knees_out_2, clip_knees_out_3],
   halfway: [clip_halfway_1, clip_halfway_2],
   two_more: [clip_two_more_1, clip_two_more_2],
