@@ -27,7 +27,7 @@ import { insertAudit } from "../repo.js";
 import { autopayHolder, autopayPauseEnded, autopayPauseStoodThrough, autopayPaused, autopayPausedOf } from "./autopayRepo.js";
 import { chargebackEnded, chargebackHolder, chargebackStoodThrough, chargebackStops, chargesStoppedOf } from "./chargebacksRepo.js";
 import { recordPaymentIn } from "../memberships/billsRepo.js";
-import { recordFeePaymentIn } from "../memberships/feesRepo.js";
+import { letGoOfFee, recordFeePaymentIn } from "../memberships/feesRepo.js";
 import { billsFor, squareMoneyOut } from "../memberships/billsSql.js";
 import { cardsOfPayments } from "./appPaymentsRepo.js";
 import { lockedEntry, lockedHeld, settle } from "../memberships/heldRepo.js";
@@ -369,7 +369,10 @@ export async function claimUnanswered(sql: Sql, environment: SquareEnvironment, 
 }
 
 /** Done with no money recorded: declined by the card's bank, refused by Square, or never answered
- *  (`gone`). Each is told to the gym's Staff activity. False when it was not charging any more. */
+ *  (`gone`). Each is told to the gym's Staff activity. False when it was not charging any more. A
+ *  fee's charge declined or refused lets go of the fee where staff took it off meanwhile
+ *  (`letGoOfFee`, M4), under the gym's lock, taken first as a charge recorded takes it; never for
+ *  `gone`, as the money may have been taken. */
 export async function finish(
   sql: Sql,
   id: string,
@@ -377,6 +380,9 @@ export async function finish(
   at: Date,
 ): Promise<boolean> {
   return await sql.begin(async (tx) => {
+    const [of] = await tx<{ gym_id: string; bill_id: string | null; period_index: number | null }[]>`SELECT gym_id, bill_id, period_index FROM gym_card_charges WHERE id = ${id}`;
+    const fee = end.outcome === "gone" || of === undefined || of.period_index !== null ? null : of.bill_id;
+    if (of !== undefined && fee !== null) await lockGym(tx, of.gym_id);
     const [row] = await tx<{ gym_id: string; entry_id: string | null; held_membership_id: string; bill_id: string | null; period_index: number | null; payer_entry_id: string | null; card_id: string; amount_minor: number; currency: string; brand: string; last4: string; started_by: string | null; by_schedule: boolean }[]>`
       UPDATE gym_card_charges SET state = 'done', outcome = ${end.outcome}, decline_code = ${end.code}, square_payment_id = ${end.squarePaymentId},
              finished_at = ${at}, checking_until = NULL
@@ -384,6 +390,7 @@ export async function finish(
       RETURNING gym_id, entry_id, held_membership_id, bill_id, period_index, payer_entry_id, card_id, amount_minor, currency, brand, last4, started_by, by_schedule`;
     if (row === undefined) return false;
     if (end.outcome === "declined") await afterDecline(tx, { ...row, id }, at);
+    if (fee !== null) await letGoOfFee(tx, row.gym_id, fee, "card_charge", at);
     await insertAudit(tx, {
       actorUserId: row.started_by,
       gymId: row.gym_id,

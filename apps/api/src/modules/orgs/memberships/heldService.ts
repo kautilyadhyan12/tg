@@ -377,6 +377,8 @@ function feeOf(
     cardDeclined: owed ? (ctx.charges.declined.get(f.id) ?? null) : null,
     cardUnchecked: owed ? (ctx.charges.unchecked.get(f.id) ?? null) : null,
     charging: ctx.charges.charging.has(f.id),
+    terminalWaiting: f.terminalWaiting,
+    terminalUnchecked: owed ? f.terminalUnchecked : null,
     appPayment: appPaymentOn(ctx.app.open, f.id),
     // Said while the fee is owed: once it is paid or waived, staff have dealt with it.
     appCheck: owed ? feeCheckOn(ctx.app.checks.get(f.id)) : null,

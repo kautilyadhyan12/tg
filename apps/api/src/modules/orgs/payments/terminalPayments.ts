@@ -844,23 +844,32 @@ async function start(
 }
 
 /** Where the payment stands: Square is asked, unless another request is asking right now. */
-export async function checkTerminalPayment(deps: PaymentsDeps, userId: string, gymId: string, entryId: string, payId: string): Promise<TerminalPaymentResponse> {
+export async function checkTerminalPayment(
+  deps: PaymentsDeps,
+  userId: string,
+  gymId: string,
+  entryId: string,
+  payId: string,
+): Promise<{ answer: TerminalPaymentResponse; endedNow: boolean }> {
   return await check(deps, userId, gymId, { entryId }, payId);
 }
 
 /** Where a sale on the Terminal stands (18d-vi-b-ii). */
 export async function checkTerminalSale(deps: PaymentsDeps, userId: string, gymId: string, payId: string): Promise<TerminalPaymentResponse> {
-  return await check(deps, userId, gymId, { sale: true }, payId);
+  return (await check(deps, userId, gymId, { sale: true }, payId)).answer;
 }
 
-async function check(deps: PaymentsDeps, userId: string, gymId: string, of: pays.Scope, payId: string): Promise<TerminalPaymentResponse> {
+/** Asks Square where a waiting payment stands, unless another request is asking. `endedNow`: this request is the one
+ *  that ended it. */
+async function check(deps: PaymentsDeps, userId: string, gymId: string, of: pays.Scope, payId: string): Promise<{ answer: TerminalPaymentResponse; endedNow: boolean }> {
   await requirePrivilege(deps, gymId, userId, BILLING);
   const square = deps.square;
   if (square === null) throw paymentGone();
   const now = deps.now();
   const held = await pays.claimCheck(deps.sql, gymId, of, payId, now, leaseFrom(now));
   if (held !== null) await advance(deps, square, held, leaseFrom(now));
-  return await answer(deps, userId, gymId, of, payId);
+  const said = await answer(deps, userId, gymId, of, payId);
+  return { answer: said, endedNow: held !== null && said.payment.step === "done" };
 }
 
 /** Cancel: kept on the payment, then Square is asked to stop the checkout, by this request or, while

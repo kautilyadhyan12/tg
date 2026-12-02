@@ -157,8 +157,13 @@ interface RawOpenBill extends RawTerms {
 /** TAKES WAITING GIFTS OFF OPEN BILLS: each gift (oldest first) off the earliest open bill,
  *  with nothing paid on it, of a membership in use on the record its member's account holds
  *  today, where it fits (`memberGiftOff`). One gift a bill. The bill is opened again at its
- *  own price less the gift, with its own tax rates. Under the gym's lock, which every bill
- *  write takes first. `onlyGiftId`: the one gift just given. Answers how many were used. */
+ *  own price less the gift, with its own tax rates. Never a bill Square may take or have taken
+ *  the whole amount of (M4): of a membership with a payment out through Square now (the Terminal
+ *  waiting, the card on file being charged, a member's payment page in the app open), nor one with
+ *  a payment Square never answered or took and could not record, which staff check in Square
+ *  first. The gift waits for a later bill. Under the gym's lock, which every bill write takes
+ *  first, as the start and end of each payment through Square do. `onlyGiftId`: the one gift just
+ *  given. Answers how many were used. */
 export async function giftsOntoOpenBills(tx: TransactionSql, gymId: string, now: Date, onlyGiftId: string | null = null): Promise<number> {
   const rows = await tx<RawOpenBill[]>`
     SELECT g.id AS gift_id, g.kind, g.percent_bp, g.amount_minor, g.currency,
@@ -173,6 +178,15 @@ export async function giftsOntoOpenBills(tx: TransactionSql, gymId: string, now:
       AND (${onlyGiftId}::uuid IS NULL OR g.id = ${onlyGiftId}::uuid)
       AND NOT EXISTS (SELECT 1 FROM gym_member_payments p WHERE p.gym_id = b.gym_id AND p.bill_id = b.id AND p.undone_at IS NULL)
       AND NOT EXISTS (SELECT 1 FROM gym_referral_member_gifts x WHERE x.used_bill_id = b.id)
+      AND NOT EXISTS (SELECT 1 FROM gym_card_charges c WHERE c.gym_id = h.gym_id AND c.held_membership_id = h.id AND c.state = 'charging')
+      AND NOT EXISTS (SELECT 1 FROM gym_terminal_payments t WHERE t.gym_id = h.gym_id AND t.held_membership_id = h.id AND t.state = 'waiting')
+      AND NOT EXISTS (SELECT 1 FROM gym_app_payments a WHERE a.gym_id = h.gym_id AND a.held_membership_id = h.id AND a.state = 'open')
+      AND NOT EXISTS (SELECT 1 FROM gym_card_charges c WHERE c.gym_id = b.gym_id AND c.held_membership_id = b.held_membership_id
+                      AND (c.bill_id = b.id OR (c.bill_id IS NULL AND c.period_index = b.period_index)) AND c.outcome IN ('gone','not_recorded'))
+      AND NOT EXISTS (SELECT 1 FROM gym_terminal_payments t WHERE t.gym_id = b.gym_id AND t.held_membership_id = b.held_membership_id
+                      AND t.fee_bill_id IS NULL AND t.period_index = b.period_index AND t.outcome IN ('gone','not_recorded'))
+      AND NOT EXISTS (SELECT 1 FROM gym_app_payments a WHERE a.gym_id = b.gym_id AND a.held_membership_id = b.held_membership_id
+                      AND a.fee_bill_id IS NULL AND a.period_index = b.period_index AND a.outcome IN ('not_recorded','gone','no_answer'))
     ORDER BY g.given_at, g.id, b.due_on, b.period_index, b.id`;
   const done = new Set<string>();
   const billsTaken = new Set<string>();

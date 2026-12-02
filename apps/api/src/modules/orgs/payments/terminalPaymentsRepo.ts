@@ -10,7 +10,7 @@ import { z } from "zod";
 import { insertAudit, lockOrgRow } from "../repo.js";
 import { priceBasket, pricedSaleSchema, recordTakenSale, type SaleRefusal, type SellLineInput } from "../register/repo.js";
 import { recordPaymentIn } from "../memberships/billsRepo.js";
-import { recordFeePaymentIn } from "../memberships/feesRepo.js";
+import { letGoOfFee, recordFeePaymentIn } from "../memberships/feesRepo.js";
 import { appPaying, billsFor, cardCharging } from "../memberships/billsSql.js";
 import { lockedEntry, lockedHeld, settle } from "../memberships/heldRepo.js";
 import { lockGym } from "../memberList/repo.js";
@@ -552,9 +552,15 @@ export async function setPickedUp(sql: SqlOrTx, id: string): Promise<void> {
 }
 
 /** Done with no money recorded. False when it was not waiting any more. `gone` (Square's answer
- *  could not be read, so the money may have been taken) is told to the gym's Staff activity. */
+ *  could not be read, so the money may have been taken) is told to the gym's Staff activity. A fee's
+ *  payment that ended with nothing taken lets go of the fee where staff took it off meanwhile
+ *  (`letGoOfFee`, M4), under the gym's lock, taken first as a payment recorded takes it; never for
+ *  `gone`. */
 export async function finish(sql: Sql, id: string, outcome: Exclude<TerminalPaymentOutcome, "paid" | "not_recorded">, at: Date): Promise<boolean> {
   return await sql.begin(async (tx) => {
+    const [of] = await tx<{ gym_id: string; fee_bill_id: string | null }[]>`SELECT gym_id, fee_bill_id FROM gym_terminal_payments WHERE id = ${id}`;
+    const fee = outcome === "gone" ? null : (of?.fee_bill_id ?? null);
+    if (of !== undefined && fee !== null) await lockGym(tx, of.gym_id);
     const [row] = await tx<
       { gym_id: string; entry_id: string | null; held_membership_id: string | null; fee_bill_id: string | null; for_sale: boolean; amount_minor: number; currency: string; started_by: string | null }[]
     >`
@@ -562,6 +568,7 @@ export async function finish(sql: Sql, id: string, outcome: Exclude<TerminalPaym
       WHERE id = ${id} AND state = 'waiting'
       RETURNING gym_id, entry_id, held_membership_id, fee_bill_id, sale IS NOT NULL AS for_sale, amount_minor, currency, started_by`;
     if (row === undefined) return false;
+    if (fee !== null) await letGoOfFee(tx, row.gym_id, fee, "terminal_payment", at);
     if (outcome === "gone") {
       await insertAudit(tx, {
         actorUserId: row.started_by,
