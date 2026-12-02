@@ -84,6 +84,7 @@ const emptyList: Reply = { status: 200, body: { savedWorkouts: [], most: 50 } };
 let ids = 0;
 function store(d: ReturnType<typeof disk>, s: ReturnType<typeof server>, clock = () => NOW): SavedStore {
   return createSavedStore({
+    owner: "me",
     copy: d.file("saved-workouts-me.json"),
     waiting: d.file("saved-changes-me.json"),
     signedIn: s.signedIn,
@@ -225,7 +226,7 @@ describe("what each answer to a save means", () => {
 });
 
 describe("changes go in the order made, and a list asked for before an answer never undoes it", () => {
-  it("a save, a change and a delete of one workout go in that order; a delete answered 404 is let go", async () => {
+  it("a save, a change and a delete of one workout: the change stands for the save it follows (64c), then the delete; a delete answered 404 is let go", async () => {
     let online = false;
     const s = server((r) => (!online ? "none" : r.method === "PUT" ? kept(r, "updated") : r.method === "DELETE" ? { status: 404, body: { error: "not_found" } } : emptyList));
     let t = NOW;
@@ -238,11 +239,13 @@ describe("changes go in the order made, and a list asked for before an answer ne
     await settle();
     expect(st.view().list).toEqual([]);
     online = true;
+    const before = s.asked.length;
     await st.send(true);
     await settle();
-    const sent = s.asked.filter((a) => a.method !== "GET").slice(-3);
-    expect(sent.map((a) => a.method)).toEqual(["PUT", "PUT", "DELETE"]);
-    expect((sent[1]?.body as { editedAt: string }).editedAt > (sent[0]?.body as { editedAt: string }).editedAt).toBe(true);
+    const sent = s.asked.slice(before).filter((a) => a.method !== "GET");
+    expect(sent.map((a) => a.method)).toEqual(["PUT", "DELETE"]);
+    expect((sent[0]?.body as { exercises: unknown[] }).exercises).toEqual([SQUAT, PLANK]);
+    expect((sent[0]?.body as { editedAt: string }).editedAt).toBe(new Date(NOW + 1000).toISOString());
     expect(st.view().list).toEqual([]);
     expect(st.view().refused).toEqual([]);
   });
@@ -260,6 +263,7 @@ describe("changes go in the order made, and a list asked for before an answer ne
       return { status: 200, body: { savedWorkouts: stored === null ? [] : [{ id: LEG, name: stored.name, editedAt: stored.editedAt, exercises: ["squat"], setsCount: 2 }], most: 50 } };
     });
     const st = createSavedStore({
+      owner: "me",
       copy: disk().file("c"),
       waiting: disk().file("w"),
       newId: () => PUSH,

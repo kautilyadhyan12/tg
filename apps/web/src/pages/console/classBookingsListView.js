@@ -33,9 +33,9 @@ const FEE_STATE_WORDS = {
   refund_pending: 'refund pending',
   refunded: 'refunded',
   waived: 'waived',
-  // Marked Came while they were paying it in the app (18k-ii-b), as their own page says it.
-  held: 'comes off once their payment page in the app closes, if nothing was paid',
-  check: 'may have been paid in the app: check Square, then waive it on their page',
+  // Marked Came while it was being paid in the app, on the Terminal or from the card on file (18k-ii-b, M4).
+  held: 'comes off by itself if the payment being taken now does not go through',
+  check: 'may have been paid: check Square, then waive it on their page',
 };
 
 /** A booking's late cancel or no-show fee (18h-i): "No-show fee £8.00 · on their bills";
@@ -44,8 +44,8 @@ export function feeLine(booking, currency) {
   const fee = booking?.fee ?? null;
   if (fee === null || typeof currency !== 'string') return null;
   const what = booking.status === 'late_cancelled' ? 'Late cancel fee' : 'No-show fee';
-  // Paid before staff changed the no-show to came: still paid, and said so.
-  const state = booking.status === 'attended' && fee.state === 'paid' ? 'paid before they were marked Came' : (FEE_STATE_WORDS[fee.state] ?? 'on their bills');
+  // Paid, and staff changed the no-show to came, before or while it was paid: still paid, and said so.
+  const state = booking.status === 'attended' && fee.state === 'paid' ? 'paid, though they were marked Came' : (FEE_STATE_WORDS[fee.state] ?? 'on their bills');
   return `${what} ${formatMinor(fee.amountMinor, currency)} · ${state}`;
 }
 

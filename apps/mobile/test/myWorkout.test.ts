@@ -9,6 +9,7 @@ import {
   SETS_MOST,
   added,
   cleared,
+  forgotten,
   forgetStores,
   fromSaved,
   idsOf,
@@ -45,6 +46,7 @@ const B = "22222222-2222-4222-8222-222222222222";
 const settle = () => new Promise((r) => setTimeout(r, 0));
 const CURL: Plan = { measuredIn: "reps", sets: [{ target: 10, weightGrams: 20_000, restSeconds: 60 }, { target: 6, weightGrams: 25_000, restSeconds: 90 }] };
 const of = (...ids: string[]): MyWorkout => ids.reduce((w, id) => added(w, id), EMPTY);
+const SAVED = "33333333-3333-4333-8333-333333333333";
 
 describe("the worst thing: the update loses a workout, or one person's is seen or changed by another", () => {
   it("the list the earlier version kept comes through whole, in its order, each on the Library's starting numbers", async () => {
@@ -155,11 +157,19 @@ describe("adding, removing, moving, naming and clearing", () => {
     expect(planned(w, "squat", { measuredIn: "reps", sets: [{ target: 0, weightGrams: null, restSeconds: 0 }] })).toBe(w);
   });
 
-  it("naming keeps 60 characters at most; clearing takes every exercise and keeps the name", () => {
+  it("naming keeps 60 characters at most; clearing takes every exercise and the name (64c: a name left would save itself again)", () => {
     expect(renamed(EMPTY, "x".repeat(70)).name).toHaveLength(NAME_MOST);
     const w = renamed(of("squat"), "Legs");
-    expect(cleared(w)).toEqual({ name: "Legs", items: [], from: null, base: null });
+    expect(cleared(w)).toEqual(EMPTY);
+    expect(cleared({ ...EMPTY, name: "Legs" })).toEqual(EMPTY);
     expect(cleared(EMPTY)).toBe(EMPTY);
+  });
+
+  it("64c: forgetting a deleted saved workout keeps its exercises, without its name or its saved workout", () => {
+    const w = fromSaved(SAVED, "Leg day", [{ exercise: "squat", measuredIn: "reps", sets: [{ target: 10, weightGrams: 60_000, restSeconds: 90 }] }], "2026-11-22T10:00:00.000Z");
+    const f = forgotten(w);
+    expect(f).toEqual({ name: "", items: w.items, from: null, base: null });
+    expect(forgotten(f)).toBe(f);
   });
 
   it("everybody watching is told of a change: the tab's count and the page's button", async () => {
@@ -235,7 +245,6 @@ describe("the saved workout is never written over (review L1)", () => {
 });
 
 describe("the saved workout My Workout holds (64a-iv)", () => {
-  const SAVED = "33333333-3333-4333-8333-333333333333";
   it.each<[string, unknown, string | null]>([
     ["a saved workout's id is read back", SAVED, SAVED],
     ["none", null, null],
@@ -281,11 +290,18 @@ describe("the saved workout My Workout holds (64a-iv)", () => {
     expect(s.list()).toEqual(["squat"]);
     expect(readWorkout(files.get(myWorkoutFileName(A)) ?? null)).toEqual(s.workout());
     expect(s.workout().from).toBe(SAVED);
+    const loadedAt = s.epoch();
     s.clear();
-    expect(s.workout()).toEqual({ name: "Leg day", items: [], from: null, base: null });
+    expect(s.workout()).toEqual(EMPTY);
+    // 64c: a link made for the workout before Clear is not taken by the one after it.
+    expect(s.epoch()).toBe(loadedAt + 1);
     s.add("plank");
+    s.rename("Leg day");
     const base = { editedAt: "2026-11-22T11:00:00.000Z", name: "Leg day", exercises: [{ exercise: "plank", measuredIn: "time" as const, sets: [{ target: 30, weightGrams: null, restSeconds: 60 }] }] };
-    s.link(SAVED, base);
+    s.link(SAVED, base, loadedAt);
+    expect(s.workout().from).toBeNull();
+    expect(s.epoch()).toBe(loadedAt + 1);
+    s.link(SAVED, base, s.epoch());
     await settle();
     expect(readWorkout(files.get(myWorkoutFileName(A)) ?? null)).toMatchObject({ from: SAVED, base });
     s.link(null, base);

@@ -100,13 +100,14 @@ describe('a late cancel or no-show fee on the list (18h-i)', () => {
     expect(feeLine({ status: 'attended', fee: { amountMinor: 800, state: 'part_refunded' } }, 'GBP')).toBe('No-show fee £8.00 · part refunded');
     expect(feeLine({ status: 'no_show', fee: null }, 'GBP')).toBeNull();
     // Paid, then changed to came: still paid, and said so.
-    expect(feeLine({ status: 'attended', fee: { amountMinor: 800, state: 'paid' } }, 'GBP')).toBe('No-show fee £8.00 · paid before they were marked Came');
-    // Marked Came while they were paying it in the app (18k-ii-b): as their own page says it.
+    expect(feeLine({ status: 'attended', fee: { amountMinor: 800, state: 'paid' } }, 'GBP')).toBe('No-show fee £8.00 · paid, though they were marked Came');
+    // Marked Came while it was being paid in the app, on the Terminal or from the card on file (18k-ii-b, M4): never a word
+    // that names only one of the three.
     expect(feeLine({ status: 'attended', fee: { amountMinor: 800, state: 'held' } }, 'GBP')).toBe(
-      'No-show fee £8.00 · comes off once their payment page in the app closes, if nothing was paid',
+      'No-show fee £8.00 · comes off by itself if the payment being taken now does not go through',
     );
     expect(feeLine({ status: 'attended', fee: { amountMinor: 800, state: 'check' } }, 'GBP')).toBe(
-      'No-show fee £8.00 · may have been paid in the app: check Square, then waive it on their page',
+      'No-show fee £8.00 · may have been paid: check Square, then waive it on their page',
     );
     // A coach's own list carries no fee and no money.
     expect(bookingRow({ name: 'Maya Shah', status: 'no_show', membership: null, packCharged: null, fee: null }, null).detail).toBe('');

@@ -25,6 +25,10 @@ export interface WaitingSetup<T, R> {
    *  workout's stars wait for their workout, never holding up another's (64a-iii, round one L6). Without it every
    *  thing may go. */
   ready?: (thing: T) => boolean;
+  /** Whether `newer` makes `older` needless, so `older` is taken out as `newer` goes in: a saved workout's newest whole
+   *  copy stands for every copy before it (64c). One being sent at that moment goes too: whatever it is answered, `newer`
+   *  is sent after it, and a phone closed meanwhile sends only `newer` (round one). Without it nothing is taken out. */
+  supersedes?: (newer: T, older: T) => boolean;
   /** The phone's clock, for waiting longer between tries while the server does not answer; a test's own. */
   clock?: () => number;
 }
@@ -144,8 +148,10 @@ export function createWaitingList<T, R>(setup: WaitingSetup<T, R>): WaitingList<
       await keep();
       return !flags.unsaved;
     }
-    if (waiting.length >= setup.most) return false;
-    waiting = [...waiting, thing];
+    const supersedes = setup.supersedes;
+    const kept = supersedes === undefined ? waiting : waiting.filter((t) => !supersedes(thing, t));
+    if (kept.length >= setup.most) return false;
+    waiting = [...kept, thing];
     changed();
     await keep();
     return !flags.unsaved;
