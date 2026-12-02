@@ -220,6 +220,12 @@ export interface MatchFrame {
    *  tall) with the drive read: what a standing needs but stillness and the feet on the floor line. The camera screen asks
    *  a person in it, not yet read standing, to hold still (54a); one out of it is not in the start position at all. */
   readonly poised: boolean;
+  /** Whether this frame holds every condition of the start position with the drive read, but the person stands side on
+   *  to a movement the camera counts only facing it (one whose feet must go wide, "spread" or "outward" at least): the
+   *  picture shows `STANDING_TURN` of the hips' line or less. They are not read standing until they face the phone, and
+   *  the camera screen tells them to turn (the review of 54b, H2): side on, every proper squat jack would be another
+   *  movement, with no word. */
+  readonly sideOn: boolean;
 }
 
 /** Whether the camera must see a rule for the rep to be judged: "always" (unseen, the rep decides nothing) or "or another
@@ -312,6 +318,41 @@ function spreadOf(feet: readonly Spot[], down: readonly [number, number] | null,
   const [l, r] = middles;
   if (l === null || l === undefined || r === null || r === undefined) return null;
   return Math.abs((l.x - r.x) * -down[1] + (l.y - r.y) * down[0]);
+}
+
+/** Where each foot's middle (its heel and toes) lies across "down" on the picture, picture heights: `l` the left foot's,
+ *  `r` the right's. Null where `spreadOf` is null, for the same reasons. */
+function acrossOf(feet: readonly Spot[], down: readonly [number, number] | null, turn: number | null, least: number = SIDE_ON): Across | null {
+  if (down === null || turn === null || turn <= least) return null;
+  const middles = FOOT_ENDS.map(([heel, toes]) => {
+    const a = feet[heel] ?? null;
+    const b = feet[toes] ?? null;
+    return a === null || b === null ? null : ((a.x + b.x) / 2) * -down[1] + ((a.y + b.y) / 2) * down[0];
+  });
+  const [l, r] = middles;
+  if (l === null || l === undefined || r === null || r === undefined) return null;
+  return { l, r };
+}
+
+/** Each foot's middle across the picture (`acrossOf`). */
+interface Across {
+  readonly l: number;
+  readonly r: number;
+}
+
+/** The least and the most each foot's middle lay across the picture over some frames (`acrossOf`): `l` the left foot's,
+ *  `r` the right's, each [least, most]. */
+interface AcrossSpan {
+  readonly l: readonly [number, number];
+  readonly r: readonly [number, number];
+}
+
+/** How far each foot moved out to its own side across the picture, now against `span`, the lesser of the two, picture
+ *  heights ("outward"): the foot lying on the greater side now is measured from the least it lay before, the other from
+ *  the most. One foot stepped out moves the other not at all, and a foot that came in reads less than nothing. */
+function outwardOf(now: Across, span: AcrossSpan): number {
+  const [outL, outR] = now.l >= now.r ? [now.l - span.l[0], span.r[1] - now.r] : [span.l[1] - now.l, now.r - span.r[0]];
+  return Math.min(outL, outR);
 }
 
 /** Whether some foot has both its heel and toes read this frame. */
@@ -505,6 +546,9 @@ interface Rep {
   /** How far apart the feet stood at their narrowest since the rep before began, or since it was at its lowest where it
    *  counted (`spreads`, `spreadOf`, picture heights; `Movement` "spread"); null when they were not read then. */
   narrowest: number | null;
+  /** Where each foot lay across the picture, least and most, in the same frames (`AcrossSpan`; `Movement` "outward"); null
+   *  when the feet were not read then. */
+  span: AcrossSpan | null;
 }
 
 /** One frame as the matcher keeps it for the still check. */
@@ -545,6 +589,10 @@ export class MovementMatcher {
   private turnedNow: number | null = null;
   /** This frame's `MatchFrame.poised`. */
   private poisedNow = false;
+  /** This frame's `MatchFrame.sideOn`. */
+  private sideOnNow = false;
+  /** Whether the movement is counted only facing the phone: one of its rules asks the feet to go wide (`MatchFrame.sideOn`). */
+  private readonly facingOnly: boolean;
   /** "Down" as the picture shows it this frame, a unit vector; null when not known. */
   private flatDown: readonly [number, number] | null = null;
   /** The feet at the top between reps (not in a rep, or in a rep's moment after), frame by frame, over the last
@@ -564,7 +612,7 @@ export class MovementMatcher {
    *  lowest a pause on the way down with the feet half out (Kd's first squat jack played twice as slowly).
    *  Since the person last stood still, and over the last `moving` only: a person who stepped out wide and stood there has
    *  not jumped out. */
-  private spreads: { readonly t: number; readonly v: number }[] = [];
+  private spreads: { readonly t: number; readonly v: number; readonly across: Across }[] = [];
   /** When the rep under way, or the last one, was at its lowest so far (its greatest drop), ms; null before the first. */
   private lowestAt: number | null = null;
   private lowest = Number.NEGATIVE_INFINITY;
@@ -611,6 +659,7 @@ export class MovementMatcher {
     this.sign = movement.drive.toward === "lower" ? 1 : -1;
     this.driveIsHeight = isHeight(movement.drive.measure);
     this.stillBy = this.driveIsHeight ? limits.still : limits.stillAngle;
+    this.facingOnly = movement.rules.some((r) => (r.read.kind === "spread" || r.read.kind === "outward") && r.atLeast !== undefined);
   }
 
   /** The drive's reading this frame, turned the way the rep goes (`sign`): on the picture, or with `either`, on the
@@ -657,8 +706,13 @@ export class MovementMatcher {
     const dy = body.down?.[1] ?? 0;
     const dn = Math.hypot(dx, dy);
     this.flatDown = body.down === null || !(dn > 0) ? null : [dx / dn, dy / dn];
-    const ready = this.movement.ready.every((c) => this.holds(c, measured));
+    // A movement counted only facing the phone is ready only facing it: side on, the start position held, the camera
+    // screen says to turn (`MatchFrame.sideOn`).
+    const inPosition = this.movement.ready.every((c) => this.holds(c, measured));
+    const faces = !this.facingOnly || (turnOf(measured) ?? 0) > STANDING_TURN;
+    const ready = inPosition && faces;
     this.poisedNow = ready && drive !== null;
+    this.sideOnNow = inPosition && !faces && drive !== null;
     this.recent.push({ t, drive, ready, heights, feet, size: body.size, measured, facing });
     // The last `stillFor` of frames, and the newest one older than that, so the window always spans `stillFor` of seen
     // time however few frames a second the phone gives.
@@ -711,7 +765,7 @@ export class MovementMatcher {
         judged = this.judgedAs(this.judge(rep));
         // Read on the move, the next rep stands where the person stood upright between the two (`movingStanding`).
         const origin = this.originOf(this.onTheMove ? (this.movingStanding() ?? rep.standing) : rep.standing);
-        const next: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest() };
+        const next: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest(), span: this.span() };
         this.tops = [];
         this.spreads = [];
         const fromOrigin = drive === null ? null : origin.drive - drive;
@@ -760,7 +814,7 @@ export class MovementMatcher {
     // that reads lower than the one first taken, never a rep begun (52b-i).
     if (standing !== null && drive !== null && standing.drive - drive >= L.startShare * this.depth && !this.standsTall()) {
       const origin = this.originOf(standing);
-      const fresh: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest() };
+      const fresh: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest(), span: this.span() };
       // The next rep's moment before is its own: never a picture from before this one began (round one).
       this.tops = [];
       this.spreads = [];
@@ -791,15 +845,30 @@ export class MovementMatcher {
   /** Keeps this frame's width of the feet (`spreads`). */
   private keepSpread(t: number, feet: readonly Spot[], turn: number | null): void {
     const spread = spreadOf(feet, this.flatDown, turn, STANDING_TURN);
-    this.spreads = [...this.spreads.filter((x) => t - x.t <= this.limits.moving), ...(spread === null ? [] : [{ t, v: spread }])];
+    const across = acrossOf(feet, this.flatDown, turn, STANDING_TURN);
+    this.spreads = [...this.spreads.filter((x) => t - x.t <= this.limits.moving), ...(spread === null || across === null ? [] : [{ t, v: spread, across }])];
   }
 
   /** How far apart the feet stood at their narrowest since the last rep began, or since it was at its lowest where it
    *  counted (`spreads`, `sinceLowest`); null when they were not read then. */
   private narrowest(): number | null {
-    const since = this.sinceLowest;
-    const kept = since === null ? this.spreads : this.spreads.filter((x) => x.t >= since);
+    const kept = this.keptSpreads();
     return kept.length === 0 ? null : Math.min(...kept.map((x) => x.v));
+  }
+
+  /** Where each foot lay across the picture, least and most, in the frames `narrowest` reads; null when none. */
+  private span(): AcrossSpan | null {
+    const kept = this.keptSpreads();
+    if (kept.length === 0) return null;
+    const ls = kept.map((x) => x.across.l);
+    const rs = kept.map((x) => x.across.r);
+    return { l: [Math.min(...ls), Math.max(...ls)], r: [Math.min(...rs), Math.max(...rs)] };
+  }
+
+  /** The widths kept since the last rep began, or since it was at its lowest where it counted (`sinceLowest`). */
+  private keptSpreads(): readonly { readonly t: number; readonly v: number; readonly across: Across }[] {
+    const since = this.sinceLowest;
+    return since === null ? this.spreads : this.spreads.filter((x) => x.t >= since);
   }
 
   /** Each foot point along "down" on the picture, as the model gave it; null when not seen or "down" is not known. */
@@ -871,7 +940,7 @@ export class MovementMatcher {
   /** A frame that decides nothing. */
   private still(t: number): MatchFrame {
     const state: MatchState = this.rep !== null ? "rep" : this.standing !== null ? "ready" : "waiting";
-    return { t, state, count: this.count, progress: null, rep: null, seen: false, turned: null, poised: this.poisedNow };
+    return { t, state, count: this.count, progress: null, rep: null, seen: false, turned: null, poised: this.poisedNow, sideOn: this.sideOnNow };
   }
 
   private deepest(rep: Rep): number {
@@ -921,6 +990,7 @@ export class MovementMatcher {
     this.lastDrive = null;
     this.turnedNow = null;
     this.poisedNow = false;
+    this.sideOnNow = false;
   }
 
   private end(t: number, result: RepResult): MatchFrame {
@@ -937,7 +1007,7 @@ export class MovementMatcher {
   private frame(t: number, drop: number | null, rep: RepResult | null): MatchFrame {
     if (rep?.verdict === "counted") this.count++;
     const state: MatchState = this.rep !== null ? "rep" : this.standing !== null ? "ready" : "waiting";
-    return { t, state, count: this.count, progress: this.rep !== null && drop !== null ? drop / this.depth : null, rep, seen: this.seenNow, turned: this.turnedNow, poised: this.poisedNow };
+    return { t, state, count: this.count, progress: this.rep !== null && drop !== null ? drop / this.depth : null, rep, seen: this.seenNow, turned: this.turnedNow, poised: this.poisedNow, sideOn: this.sideOnNow };
   }
 
   /** Whether the person has stood ready, the drive seen and still, for the whole of the last `lower`. */
@@ -1040,8 +1110,8 @@ export class MovementMatcher {
     const partial: Standing = { t: last?.t ?? 0, drive, size, heights, feet, reads: {}, form, facing };
     const reads: Record<string, number | null> = {};
     for (const rule of this.movement.rules) {
-      reads[rule.name] = ["drop", "rise", "change", "lift", "travel", "spread", "time"].includes(rule.read.kind) ? 0 : median(frames.flatMap((f) => {
-        const v = this.read(rule.read, f.measured, partial, f.feet, f.heights, null);
+      reads[rule.name] = ["drop", "rise", "change", "lift", "travel", "spread", "outward", "time"].includes(rule.read.kind) ? 0 : median(frames.flatMap((f) => {
+        const v = this.read(rule.read, f.measured, partial, f.feet, f.heights, null, null);
         return v === null ? [] : [v];
       }));
     }
@@ -1071,7 +1141,7 @@ export class MovementMatcher {
     const jointly: Record<string, number | null> = {};
     for (const rule of this.movement.rules) {
       // Leaving the floor is worked out when the rep is judged (`liftOf`); a frame says only whether the feet were read.
-      reads[rule.name] = rule.read.kind === "lift" ? (bothEnds(along) ? 0 : null) : this.read(rule.read, measured, rep.standing, placed, heights, rep.narrowest);
+      reads[rule.name] = rule.read.kind === "lift" ? (bothEnds(along) ? 0 : null) : this.read(rule.read, measured, rep.standing, placed, heights, rep.narrowest, rep.span);
       if (rule.read.kind === "travel") jointly[rule.name] = feetMoved(placed, rep.standing).together;
     }
     const side = this.movement.side === undefined ? null : (readingOf(measured, this.movement.side.measure) ?? null);
@@ -1210,6 +1280,7 @@ export class MovementMatcher {
     feet: readonly ({ readonly x: number; readonly y: number } | null)[],
     heights: ReadonlyMap<string, number>,
     narrowest: number | null,
+    span: AcrossSpan | null,
   ): number | null {
     switch (read.kind) {
       case "drop": {
@@ -1248,6 +1319,11 @@ export class MovementMatcher {
         const now = spreadOf(feet, this.flatDown, turnOf(measured));
         return standing === null || narrowest === null || now === null || !(standing.size > 0) ? null : (now - narrowest) / standing.size;
       }
+      case "outward": {
+        // The same feet and the same frames before as "spread": each foot from its own innermost place.
+        const now = acrossOf(feet, this.flatDown, turnOf(measured));
+        return standing === null || span === null || now === null || !(standing.size > 0) ? null : outwardOf(now, span) / standing.size;
+      }
       case "time":
         return null;
     }
@@ -1267,7 +1343,7 @@ export class MovementMatcher {
     // The feet's width only where the rep, at its bottom, faced the phone past side on (its middle turn there): never from a
     // picture or two half turned at the bottom of a lunge filmed side on, whose forward step then reads as the feet going
     // wide (a man's barbell lunges played 1.5 times as slowly: 0.53 of the hips' line at the bottom, the step read 0.53 wide).
-    if (rule.read.kind === "spread" && !((this.turnAtBottom(rep) ?? 0) > SIDE_ON)) return null;
+    if ((rule.read.kind === "spread" || rule.read.kind === "outward") && !((this.turnAtBottom(rep) ?? 0) > SIDE_ON)) return null;
     const samples = this.samplesFor(rule, rep);
     if (rule.read.kind === "time") return ((rep.back ?? samples[samples.length - 1]?.t ?? rep.start) - rep.start) / 1000;
     if (rule.at === "bottom" || rule.at === "lower half") {

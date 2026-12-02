@@ -49,6 +49,11 @@ export const movementReadSchema = z.discriminatedUnion("kind", [
    *  bottom, since side on the feet's width points at the phone: a movement that needs it is counted facing the phone or
    *  half turned (a squat jack's feet jump out and back in). */
   z.object({ kind: z.literal("spread"), points: z.literal("feet") }).strict(),
+  /** How far each foot moved out to its own side across the picture at the bottom, from the innermost place it stood in
+   *  the same frames "spread" reads its narrowest from, the lesser of the two feet, against the body's size while
+   *  standing: in a squat jack both feet jump out, where one foot stepping out to the side (a side-step squat) leaves the
+   *  other where it stood. Read where "spread" is read, and only there. */
+  z.object({ kind: z.literal("outward"), points: z.literal("feet") }).strict(),
   /** How long the rep took, from passing half its depth on the way down to back up, seconds. Read over the rep. */
   z.object({ kind: z.literal("time") }).strict(),
 ]);

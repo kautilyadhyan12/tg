@@ -21,6 +21,8 @@ export const VOICE_FORMAT = 1;
  *   - "moved": the phone itself is moving (knocked, picked up or held by hand), so nothing it sees counts (53c);
  *   - "hold still": the camera sees the person and waits for them to stand still in their start position before it can
  *     count, as they set up or after they turn to face another way (54a, Kd: else "they would think it is a fault");
+ *   - "face the phone": the camera sees the person in their start position, side on to a movement it counts only facing
+ *     the phone (the squat jack's feet jumping out), and waits for them to turn (the review of 54b, H2);
  *   - "waiting": somebody stands in the person's place and the camera has not yet taken them, most often the member back
  *     from the phone after a Pause (52d-i's 3 s there; 54a);
  *   - "counts now": a rep counts after the coach said why the one before did not;
@@ -39,6 +41,7 @@ export const VOICE_WHENS = [
   "lost",
   "moved",
   "hold still",
+  "face the phone",
   "waiting",
   "counts now",
   "better",

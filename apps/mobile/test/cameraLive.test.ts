@@ -5,7 +5,7 @@ import { cameraRun, countedTimes, proofVideos, readMovement, seedOf, withLeadIn,
 import { REPLAYS } from "../../../packages/movement/scripts/replays";
 import { MOVEMENT_VIDEOS } from "../../../packages/movement/scripts/movementVideos";
 import { CAMERA_EXERCISES, type CameraExercise } from "../src/camera/cameraExercises";
-import { FLASH_MS, HAD_MS, LINE_MS, LiveSet, LOST_MS, LOST_WORDS, SETTLE_MS, SETTLE_WORDS, STILL_WORDS, TURN_BACK_WORDS, WAIT_WORDS, WALK_BACK_MS, waitsForStill, type LiveView, type SetNow } from "../src/camera/liveSet";
+import { FACE_MS, FACE_WORDS, FLASH_MS, HAD_MS, LINE_MS, LiveSet, LOST_MS, LOST_WORDS, SETTLE_MS, SETTLE_WORDS, STILL_WORDS, TURN_BACK_WORDS, WAIT_WORDS, WALK_BACK_MS, waitsForStill, waitsToFace, type LiveView, type SetNow } from "../src/camera/liveSet";
 import { furtherBack, middleOf, placed } from "../../../packages/movement/test/helpers/people";
 import { MATCH_LIMITS, PERSON_LIMITS, type MatchFrame } from "@app/movement";
 import type { PoseEvent } from "../src/camera/poseFrame";
@@ -678,7 +678,7 @@ describe("the set's end", () => {
 // think it is a fault". A wait the camera makes before it can count is said on the screen and aloud, and the short "go" sound
 // says when it can count.
 describe("the camera waiting for the person to hold still (54a)", () => {
-  const frame = (over: Partial<MatchFrame>): MatchFrame => ({ t: 0, state: "ready", count: 0, progress: null, seen: true, rep: null, turned: null, poised: true, ...over });
+  const frame = (over: Partial<MatchFrame>): MatchFrame => ({ t: 0, state: "ready", count: 0, progress: null, seen: true, rep: null, turned: null, poised: true, sideOn: false, ...over });
   it.each([
     ["setting up, in the start position, not yet ready: waits", "setUp", frame({ state: "waiting" }), true, false, true],
     ["setting up, out of the start position (bent over, crouched): no, the set-up's words stay (round one, H2)", "setUp", frame({ state: "waiting", poised: false }), true, false, false],
@@ -769,6 +769,80 @@ describe("the camera waiting for the person to hold still (54a)", () => {
 
 // 54a, Kd 2026-12-01: "the coach should advice the user how to do the exercises any way" · "a human coach would also give
 // encouragements".
+// The review of 54b, H2: the squat jack is counted only facing the phone. Side on, every proper jack would be another
+// movement with no word, so a person in their start position side on is told to turn before the set, on the screen and
+// aloud (Kd, 2026-12-01: every wait the camera makes before it can count is said aloud).
+describe("a squat jack set up side on: told to turn to face the phone (the review of 54b, H2)", () => {
+  /** No proof video holds a set begun side on, so the person's own first picture, standing, is squeezed across the picture
+   *  to 0.3 of itself about the hips' middle for 3 s (the hips' line then shows 0.3 of itself: side on), then the set as
+   *  filmed. */
+  const sideOnFirst = (v: ProofVideo): { side: MovementFrame[]; step: number; frames: MovementFrame[] } => {
+    const real = withLeadIn(v.video).frames;
+    const stand = real[0];
+    const person = stand?.people[0];
+    if (stand === undefined || person === undefined) throw new Error("no picture");
+    const step = (real[1]?.t ?? 0) - stand.t;
+    const hips = [23, 24].map((i) => person.points[i]?.[0] ?? 0.5);
+    const mid = ((hips[0] ?? 0.5) + (hips[1] ?? 0.5)) / 2;
+    const side: MovementFrame[] = Array.from({ length: Math.round(3000 / step) }, (_, k) => ({
+      ...stand,
+      t: stand.t + k * step,
+      people: stand.people.map((pp) => ({ ...pp, points: pp.points.map(([x, y, z, vis, pres]) => [mid + (x - mid) * 0.3, y, z, vis, pres] as const) })),
+    }));
+    return { side, step, frames: [...side, ...real.map((f) => ({ ...f, t: f.t + side.length * step }))] };
+  };
+  const frame = (over: Partial<MatchFrame>): MatchFrame => ({ t: 0, state: "waiting", count: 0, progress: null, seen: true, rep: null, turned: null, poised: false, sideOn: true, ...over });
+  it.each([
+    ["in the start position, side on, the phone standing: waits for them to turn", frame({}), true, false, true],
+    ["facing the phone: no", frame({ sideOn: false, poised: true }), true, false, false],
+    ["side on, nobody taken: no", frame({}), false, false, false],
+    ["side on, the phone moving (its own line says so): no", frame({}), true, true, false],
+    ["side on between reps, counting: waits", frame({ state: "ready", count: 2 }), true, false, true],
+    ["in a rep: no", frame({ state: "rep", sideOn: false }), true, false, false],
+    ["a hold (no rep's frame): no", null, true, false, false],
+  ] as const)("%s", (_name, match, seen, moving, waits) => {
+    expect(waitsToFace(match, seen, moving)).toBe(waits);
+  });
+
+  it("standing side on for 3 s as he sets up, then his set facing the phone: from a second in, the set-up's words are \"Turn to face the phone.\", said once; never ready while side on; \"go\" as he faces it, and all five jacks counted", () => {
+    const v = video("squat_jack_1");
+    const { side, step, frames } = sideOnFirst(v);
+    const e = exercise("squat-jack");
+    const live = new LiveSet(e.counts, e.camera, LATER);
+    const views = frames.map((f) => ({ t: f.t, w: live.next(eventOf(f), { byHand: 0, target: null }) }));
+    const facing = views.flatMap((x, k) => (x.w.facing ? [k] : []));
+    expect(facing.length).toBeGreaterThan(0);
+    const from = facing[0] ?? 0;
+    expect(views[from]?.t ?? 0).toBeGreaterThanOrEqual(FACE_MS);
+    expect(views[from]?.w.stage).toBe("setUp");
+    // Never ready while side on; said once, as the wait begins, and nothing else in the set-up (a later set: no how-to).
+    const ready = views.findIndex((x) => x.w.stage === "counting");
+    expect(views[ready]?.t ?? 0).toBeGreaterThanOrEqual(side.length * step);
+    expect(views.slice(0, ready + 1).flatMap((x) => (x.w.say === null ? [] : [[x.t, x.w.say.words, x.w.say.kind]]))).toEqual([[views[from]?.t, FACE_WORDS, "face the phone"]]);
+    expect(views[ready]?.w.back).toBe(true);
+    expect(views[ready]?.w.facing).toBe(false);
+    expect(views.filter((x) => x.w.back).length).toBe(1);
+    expect(views.filter((x) => x.w.stage === "counting").some((x) => x.w.facing || x.w.line?.words === FACE_WORDS)).toBe(false);
+    expect(views[views.length - 1]?.w.reps).toBe(v.entry.reps);
+  });
+
+  it("his squat jacks as filmed, her squat jumps filmed side on, and her squat set up side on under the squat, never hear it", () => {
+    const heardFace = (key: string, frames: readonly MovementFrame[]): number => {
+      const e = exercise(key);
+      const live = new LiveSet(e.counts, e.camera, LATER);
+      return frames.filter((f) => {
+        const w = live.next(eventOf(f), { byHand: 0, target: null });
+        return w.facing || w.say?.kind === "face the phone";
+      }).length;
+    };
+    expect([
+      heardFace("squat-jack", withLeadIn(video("squat_jack_1").video).frames),
+      heardFace("squat-jump", withLeadIn(video("squat_jump_1").video).frames),
+      heardFace("squat", sideOnFirst(video("prisoner_squat_1")).frames),
+    ]).toEqual([0, 0, 0]);
+  });
+});
+
 describe("the coach's how-to and encouragement (54a)", () => {
   /** Every line said over a set, with its kind; `set`, its number within its exercise. */
   const heard = (key: string, file: string, set: number, target: number | null): { t: number; words: string; kind: string; line: string | null }[] => {

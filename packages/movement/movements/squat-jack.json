@@ -88,6 +88,18 @@
       "from": "Set by movement-check from 2 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 90 reps: beyond the furthest rep by half its distance from the middle rep (0.17; standing 0)."
     },
     {
+      "name": "both feet jump out",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "outward",
+        "points": "feet"
+      },
+      "atLeast": 0.06,
+      "seen": "or another movement",
+      "from": "Set by movement-check from 2 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 90 reps: beyond the furthest rep by half its distance from the middle rep (0.08; standing 0)."
+    },
+    {
       "name": "hips and knees together",
       "role": "match",
       "at": "bottom",

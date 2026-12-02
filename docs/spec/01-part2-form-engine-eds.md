@@ -3148,7 +3148,17 @@ coach it: knees caving in reads on none of his 9 jacks; soft landings are a join
 shoulders' width, unread; sinking too deep, his own jacks bend the knees to 61 to 98 degrees; the rest the picture cannot
 show. The person lock stays as it was: every jack set stays inside its room (read at most 1.28 times as large or small,
 his first jack with a passer-by hiding part of him), but the jacks never widen it (`LOCK_SETTERS`): set from them too, its
-size room would be 1.40, at which the lock follows a man's reflection on the six-person barbell file.
+size room would be 1.40, at which the lock follows a man's reflection on the six-person barbell file, so the jacks' own
+margin inside it is 0.07 (1.28 against 1.35), from one replay of one video: job 54's next squat-jack videos run
+`lock-check` first. **Round one (the review of 54b):** the two feet's width alone counted one foot stepped out to the side
+(a side-step squat), so a second reading, `outward`, asks each foot to move out to its own side from its own innermost
+place in the same frames, the lesser of the two: "both feet jump out", at least 0.06 (his jacks' least, 0.08); one foot out
+and the other still reads nothing. And side on, every proper jack was another movement with no word: a movement counted
+only facing the phone (a rule asking the feet to go wide) now reads a person ready only facing it (the hips' line past 0.5
+of itself, as its narrowest is read), and their start position held side on (`MatchFrame.sideOn`) is a wait the camera
+screen shows and the coach says once from a second in, "Turn to face the phone." (`FACE_WORDS`; Kd's ruling of 2026-12-01,
+every wait said aloud), as they set up and between reps. With no picture of its own, the set-up says "Step back until the
+camera sees all of you, head to feet." in place of "like the picture".
 
 **As built, the how-to and encouragement (54a, 2026-12-01).** Kd: *"the coach should advice the user how to do the exercises
 any way that is what a human coach would do"* · *"a human coach would also give encouragements"*, then *"yes add both"* to
