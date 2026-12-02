@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CARD_DECLINE_REASONS } from '@app/shared';
 import { canAddCard, canSeeFailedPayments, failedHeadline, needsCard, nextStep, overviewLine, rowFacts, rowWhat } from './failedPaymentsView';
 
 const declined = (over = {}) => ({ brand: 'VISA', last4: '0002', on: '2026-10-23', reason: 'declined', next: null, stop: 'bank', notice: { state: 'emailed', on: '2026-10-23' }, ...over });
@@ -45,6 +46,12 @@ describe('Failed payments, in words', () => {
       'No email address on file. Contact them directly.',
     ]);
     expect(rowFacts(row({ declined: declined({ notice: { state: 'sending', on: null } }) }), 'America/Chicago', 'US').at(-1)).toEqual({ label: 'Cardholder email', value: 'Sending' });
+  });
+
+  it('every reason has words of its own: a card not valid or not accepted never reads as no reason given (M3)', () => {
+    const reasonOf = (over) => rowFacts(row({ declined: declined(over) }), 'America/Chicago', 'US').find((f) => f.label === 'Reason')?.value;
+    expect(new Set(CARD_DECLINE_REASONS.map((reason) => reasonOf({ reason }))).size).toBe(CARD_DECLINE_REASONS.length);
+    expect(reasonOf({ reason: 'not_accepted', stop: 'new_card' })).toBe('Card not valid or not accepted');
   });
 
   it("the next step says when it can be retried, in the gym's own time, or what to do instead", () => {
