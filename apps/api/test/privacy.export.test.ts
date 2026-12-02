@@ -189,6 +189,9 @@ d("DPDP data export (real Postgres)", () => {
     await sql`INSERT INTO saved_workout_sets (saved_workout_id, exercise_place, set_place, exercise_id, measured_in, target)
               VALUES (${savedId}, 0, 0, ${exerciseId}, 'reps', 12)`;
     await sql`INSERT INTO saved_workout_removed_ids (id, user_id) VALUES (gen_random_uuid(), ${userId})`;
+    // An exercise's own numbers (63g).
+    await sql`INSERT INTO own_exercise_sets (user_id, exercise_id, measured_in, sets, edited_at)
+              VALUES (${userId}, ${exerciseId}, 'reps', ${sql.json([{ target: 8, weightGrams: 20000, restSeconds: 90 }])}, now())`;
     // legacy_mongo_id is set on a NON-users table on purpose: the strip must
     // apply everywhere, which is the contradiction T3 F5 found.
     await sql`INSERT INTO body_measurements (user_id, measured_at, weight_kg, legacy_mongo_id)

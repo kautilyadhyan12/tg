@@ -114,9 +114,11 @@ export function fromSaved(savedId: string, name: string, exercises: readonly Pla
 /** The exercises' ids, in order. */
 export const idsOf = (w: MyWorkout): string[] => w.items.map((i) => i.id);
 
-/** Added at the end, once, on the Library's starting numbers; a full list is left as it is. */
-export function added(w: MyWorkout, id: string): MyWorkout {
-  return w.items.some((i) => i.id === id) || w.items.length >= MY_WORKOUT_MOST ? w : { ...w, items: [...w.items, { id, plan: null }] };
+/** Added at the end, once: on the person's own numbers for it where given (63g; a copy, so changing them later on the
+ *  exercise's page never changes this workout), else on the Library's starting numbers. A full list is left as it is. */
+export function added(w: MyWorkout, id: string, plan: Plan | null = null): MyWorkout {
+  if (w.items.some((i) => i.id === id) || w.items.length >= MY_WORKOUT_MOST) return w;
+  return { ...w, items: [...w.items, { id, plan: plan === null ? null : planFrom(id, plan) }] };
 }
 
 /** What a press on an exercise's plus, or on Add to workout, does (63e): one already in My Workout comes out; one more
@@ -168,7 +170,8 @@ export interface MyWorkoutStore {
   workout: () => MyWorkout;
   /** The exercises' ids, in order: the same array until they change. */
   list: () => readonly string[];
-  add: (id: string) => void;
+  /** Added on these numbers (the person's own for it, 63g), or on the Library's with none. */
+  add: (id: string, plan?: Plan | null) => void;
   remove: (id: string) => void;
   move: (id: string, by: -1 | 1) => void;
   plan: (id: string, plan: Plan) => void;
@@ -182,7 +185,7 @@ export interface MyWorkoutStore {
 }
 
 type Step =
-  | { add: string }
+  | { add: string; plan: Plan | null }
   | { remove: string }
   | { move: string; by: -1 | 1 }
   | { plan: string; to: Plan }
@@ -192,7 +195,7 @@ type Step =
   | { link: string | null; base: SavedBase | null };
 
 function take(w: MyWorkout, step: Step): MyWorkout {
-  if ("add" in step) return added(w, step.add);
+  if ("add" in step) return added(w, step.add, step.plan);
   if ("remove" in step) return removed(w, step.remove);
   if ("move" in step) return moved(w, step.move, step.by);
   if ("plan" in step) return planned(w, step.plan, step.to);
@@ -249,8 +252,8 @@ function makeStore(file: ListFile): MyWorkoutStore {
     ready,
     workout: () => workout,
     list: () => ids,
-    add: (id) => {
-      step({ add: id });
+    add: (id, plan = null) => {
+      step({ add: id, plan });
     },
     remove: (id) => {
       step({ remove: id });

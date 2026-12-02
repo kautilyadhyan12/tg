@@ -18,18 +18,22 @@ import { PlateFace } from "./WeightPlate";
 // with any exercises ... not a barbell"); sets, reps or time and the rest are lit on the gym's LED wall timer, each in
 // its own colour. Under them the sets, always shown: "Every set" at the top, then each set; the line picked is what
 // the controls change, and they always show its real numbers (Kd's click-through, 2026-11-20). Each press is kept at
-// once; Done closes it.
+// once; Done closes it. The same box opens from an exercise's page (63g), for the numbers it starts on: there it has no
+// About (the page is already open), and once a number differs from the Library's, Back to suggested.
 
 interface Props {
   entry: PhoneLibraryEntry;
   plan: Plan;
   units: Units;
   onChange: (plan: Plan) => void;
-  onAbout: () => void;
+  /** Opens the exercise's page; no About where none is given. */
+  onAbout?: () => void;
+  /** Puts the Library's starting numbers back; shown only where given. */
+  onSuggested?: () => void;
   onClose: () => void;
 }
 
-export function SetUpSheet({ entry, plan, units, onChange, onAbout, onClose }: Props) {
+export function SetUpSheet({ entry, plan, units, onChange, onAbout, onSuggested, onClose }: Props) {
   const [which, setWhich] = useState<number | null>(null);
   // A weight being typed is kept here, not in the plate, so every way of leaving it keeps it (review H1, L2): Done,
   // ✕, the background, Back, About, another set, + or −. Only Done and Set weight keep the box open where it cannot
@@ -168,15 +172,32 @@ export function SetUpSheet({ entry, plan, units, onChange, onAbout, onClose }: P
       </ScrollView>
       {/* The foot stays whole under the sets, never half under the box's edge while they scroll. */}
       <View style={styles.foot}>
-        <Button
-          label="About"
-          kind="link"
-          icon="info"
-          say={`About ${name}`}
-          onPress={() => {
-            leave(onAbout);
-          }}
-        />
+        {onSuggested === undefined ? null : (
+          <Button
+            label="Back to suggested"
+            kind="link"
+            icon="undo"
+            say={`Back to the suggested sets for ${name}`}
+            onPress={() => {
+              // What was being typed goes too: the Library's numbers are put back whole.
+              setTyping(null);
+              setWrong(null);
+              setWhich(null);
+              onSuggested();
+            }}
+          />
+        )}
+        {onAbout === undefined ? null : (
+          <Button
+            label="About"
+            kind="link"
+            icon="info"
+            say={`About ${name}`}
+            onPress={() => {
+              leave(onAbout);
+            }}
+          />
+        )}
         <Button
           label="Done"
           kind="plain"
