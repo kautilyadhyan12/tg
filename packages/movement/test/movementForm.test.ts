@@ -22,7 +22,8 @@ describe("the worst thing: nobody squatting properly is told to change their for
   const rows = formRows(SQUAT, EXERCISE, [], VIDEOS);
 
   it("every good-form squat set is tried, as filmed, and each whose person sets numbers with that person left out too", () => {
-    expect(rows.filter((r) => !r.leftOut).length).toBe(23);
+    // 25 since 54c: its two plate goblet squats filmed facing the phone, which set no numbers.
+    expect(rows.filter((r) => !r.leftOut).length).toBe(25);
     // 17 sets set numbers; the 18th is the floor man's first set, floor_phone_test 0-12, which sets none (52e).
     expect(rows.filter((r) => r.leftOut).length).toBe(18);
   });
@@ -33,9 +34,9 @@ describe("the worst thing: nobody squatting properly is told to change their for
   });
 
   it("52b-ii-b's worst thing: on no video Kd's folders hold, as filmed, is any rep told \"Keep your chest up.\"", () => {
-    // 122 since 52c-ii, its 21 videos of floor work and holds (101 since 52c-i: a man's rooftop lunges are two takes joined by a
+    // 124 since 54c, its two plate goblet squats; 122 since 52c-ii, its 21 videos of floor work and holds (101 since 52c-i: a man's rooftop lunges are two takes joined by a
     // fade, each a set of its own).
-    expect(VIDEOS.length).toBe(122);
+    expect(VIDEOS.length).toBe(124);
     const told = VIDEOS.flatMap((v) => runMovement(SQUAT, v.video, EXERCISE).reps.filter((r) => r.verdict === "refused").map((r) => `${v.video.label} ${((r.start - 1000) / 1000).toFixed(1)} s`));
     expect(told).toEqual([]);
   });
@@ -43,7 +44,7 @@ describe("the worst thing: nobody squatting properly is told to change their for
   it("the phone's own runs of the same pictures mark no mistake either, and mark what the laptop marks", () => {
     const entries = MOVEMENT_VIDEOS.filter((e) => e.movement === "squat" && e.reps !== null && e.open === undefined);
     const phone = phoneTable(SQUAT, entries, CHOSEN_RUN, EXERCISE);
-    expect(phone.length).toBe(23);
+    expect(phone.length).toBe(25);
     const made = phone.flatMap((r) => (r.phone?.reps ?? []).flatMap((x) => x.form.filter((f) => f.status === "made").map((f) => `${r.label}: ${f.mistake}`)));
     expect(made).toEqual([]);
     expect(phone.flatMap((r) => r.why.filter((w) => w.includes("marks")))).toEqual([]);

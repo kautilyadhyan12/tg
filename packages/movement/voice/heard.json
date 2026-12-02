@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -138,6 +138,30 @@
       "by": "ggml-base.en",
       "sha256": "ea26ebd8ee7f9a8b75dfe7fc7b31f986d87d5930d27ac1d34ee99af7f8b6b75c",
       "seconds": 4.21
+    },
+    {
+      "file": "how_plate_goblet_squat_1.m4a",
+      "words": "Plate against your chest. Push your hips back and keep your chest up.",
+      "heard": "Plate against your chest. Push your hips back and keep your chest up.",
+      "by": "ggml-small.en",
+      "sha256": "3d1892c22c09d0f61990a2e7e9fe85b67a083ddeb3fad95a069b0ec38542f4ab",
+      "seconds": 4.32
+    },
+    {
+      "file": "how_plate_lunge_1.m4a",
+      "words": "Take a long step forward. Lower your hips straight down, chest up.",
+      "heard": "Take a long step forward. Lower your hips straight down, chest up.",
+      "by": "ggml-base.en",
+      "sha256": "1d7d5f0161a573ad2ea0532db340178f0d359b1fcc6c2347983af71cc670180f",
+      "seconds": 4.8
+    },
+    {
+      "file": "how_weighted_sit_up_1.m4a",
+      "words": "Curl up until your torso is upright, then lower back down slowly.",
+      "heard": "Curl up until your torso is upright, then lower back down slowly.",
+      "by": "ggml-base.en",
+      "sha256": "8724c95eb30976d54751a8f02f458f4619301f9e0647054fefcbed571106a649",
+      "seconds": 4.5
     },
     {
       "file": "knees_out_1.m4a",
