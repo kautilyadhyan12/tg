@@ -56,6 +56,12 @@ export const WAIT_WORDS = COACH_WORDS.waiting;
  *  videos, 2026-12-01): read again 0.1 to 0.3 s after he stood still, so a wait shorter than a second says nothing. */
 export const SETTLE_MS = 1_000;
 export const SETTLE_WORDS = COACH_WORDS.holdStill;
+/** The camera sees the person in their start position, side on to a movement it counts only facing the phone (the squat
+ *  jack: side on its feet jumping out point at the phone), and waits for them to turn (`MatchFrame.sideOn`), this long:
+ *  the screen and the coach say so, as they set up and between reps alike (the review of 54b, H2). As long as the hold
+ *  still's wait, so that a person turning to face the phone is not told to. */
+export const FACE_MS = SETTLE_MS;
+export const FACE_WORDS = COACH_WORDS.faceThePhone;
 /** The camera has the person again, and can count, once it has had them this long in a row: one picture in which the model
  *  finds somebody at the picture's edge is not the person back (the camera hunt's B2). A line that said it did not have
  *  them, or waited for them, stays until then, and "go" sounds then, once. */
@@ -69,6 +75,13 @@ export const HAD_MS = 500;
 export function waitsForStill(stage: LiveView["stage"], match: MatchFrame | null, seen: boolean, moving: boolean): boolean {
   if (match === null || !match.seen || !match.poised || !seen || moving) return false;
   return stage === "setUp" || (match.turned !== null && match.turned > MATCH_LIMITS.turned);
+}
+
+/** Whether, in this answer, the camera sees the person in their start position, side on to a movement it counts only
+ *  facing the phone, with the phone standing (`MatchFrame.sideOn`): it waits for them to turn, as they set up or between
+ *  reps. Never in a rep, and never for a hold. */
+export function waitsToFace(match: MatchFrame | null, seen: boolean, moving: boolean): boolean {
+  return match !== null && match.sideOn && match.state !== "rep" && seen && !moving;
 }
 
 /** What the line at the foot is about: a rep that fell short or was refused (amber), what the camera could not see, the
@@ -102,9 +115,12 @@ export interface LiveView {
   /** The camera sees the person and waits for them to hold still before it can count (`SETTLE_WORDS`): the set-up's words
    *  while they set up, the line at the foot after. */
   readonly settling: boolean;
+  /** The camera sees the person side on to a movement it counts only facing the phone and waits for them to turn
+   *  (`FACE_WORDS`): the set-up's words while they set up, the line at the foot after. */
+  readonly facing: boolean;
   /** The camera can count now: the person first read ready (a rep's start position, a hold's position), or had again for
    *  `HAD_MS` in a row after the screen said it did not have them or waited for them (`WAIT_WORDS`, `LOST_WORDS`,
-   *  `TURN_BACK_WORDS`, `SETTLE_WORDS`), or after the phone moved: true in that one answer only, once for each wait, for the
+   *  `TURN_BACK_WORDS`, `SETTLE_WORDS`, `FACE_WORDS`), or after the phone moved: true in that one answer only, once for each wait, for the
    *  "go" sound. */
   readonly back: boolean;
 }
@@ -118,11 +134,11 @@ export interface SetNow {
 
 const NO_SET: SetNow = { byHand: 0, target: null };
 
-export const NO_VIEW: LiveView = { stage: "setUp", reps: 0, heldMs: 0, flash: false, line: null, say: null, body: null, aspect: 3 / 4, still: false, settling: false, back: false };
+export const NO_VIEW: LiveView = { stage: "setUp", reps: 0, heldMs: 0, flash: false, line: null, say: null, body: null, aspect: 3 / 4, still: false, settling: false, facing: false, back: false };
 
 /** The lines that say the camera does not have the person, or waits for them: none goes by the clock, each stays until
  *  the camera can count again. */
-const NOT_SEEN: ReadonlySet<string> = new Set([LOST_WORDS, TURN_BACK_WORDS, WAIT_WORDS, SETTLE_WORDS]);
+const NOT_SEEN: ReadonlySet<string> = new Set([LOST_WORDS, TURN_BACK_WORDS, WAIT_WORDS, SETTLE_WORDS, FACE_WORDS]);
 
 /** The coach's lines the foot shows as they are said: what to change, that it is better, and good form. The count is the digits'. */
 const SHOWN: ReadonlySet<Say["kind"]> = new Set(["correction", "better", "counts now", "good form"]);
@@ -152,6 +168,8 @@ export class LiveSet {
   private waitingAt: number | null = null;
   /** Since when the camera has seen the person and waited for them to hold still (`SETTLE_MS`), in a row; null otherwise. */
   private settlingSince: number | null = null;
+  /** Since when the camera has seen the person side on and waited for them to turn (`FACE_MS`), in a row; null otherwise. */
+  private facingSince: number | null = null;
   /** A "go" is owed: a line said the camera did not have the person, or waited for them, or the phone was moving. */
   private owed = false;
   /** Since when the camera has had the person, counting, with nothing to wait for (`HAD_MS`), in a row; null otherwise. */
@@ -188,6 +206,7 @@ export class LiveSet {
       if (this.seenAt !== null) this.seenAt = t;
       this.refusedSince = null;
       this.settlingSince = null;
+      this.facingSince = null;
       this.hadSince = null;
     }
     this.lastT = t;
@@ -248,6 +267,8 @@ export class LiveSet {
     // up, not yet ready; once counting, between reps, turned from the way the camera last read them standing.
     this.settlingSince = waitsForStill(stage, match, body !== null, moving) ? (this.settlingSince ?? t) : null;
     const settling = this.settlingSince !== null && t - this.settlingSince >= SETTLE_MS;
+    this.facingSince = waitsToFace(match, body !== null, moving) ? (this.facingSince ?? t) : null;
+    const facing = this.facingSince !== null && t - this.facingSince >= FACE_MS;
     const refused = this.refusedAt !== null && t - this.refusedAt < REFUSED_MS;
     const waiting = stage === "counting" && body === null && this.waitingAt !== null && t - this.waitingAt < REFUSED_MS;
     const gone = stage === "counting" && this.seenAt !== null && t - this.seenAt >= LOST_MS;
@@ -257,9 +278,10 @@ export class LiveSet {
     if (waiting) line = { words: WAIT_WORDS, tone: "coach" };
     else if (turnBack) line = { words: TURN_BACK_WORDS, tone: "unseen" };
     else if (lost) line = { words: LOST_WORDS, tone: "unseen" };
+    else if (facing && stage === "counting") line = { words: FACE_WORDS, tone: "coach" };
     else if (settling && stage === "counting") line = { words: SETTLE_WORDS, tone: "coach" };
     else if (line !== null && NOT_SEEN.has(line.words)) line = null;
-    const had = body !== null && !moving && stage === "counting" && this.settlingSince === null && !waiting && !turnBack && !lost;
+    const had = body !== null && !moving && stage === "counting" && this.settlingSince === null && this.facingSince === null && !waiting && !turnBack && !lost;
     this.hadSince = had ? (this.hadSince ?? t) : null;
     const hadLong = this.hadSince !== null && t - this.hadSince >= HAD_MS;
     // A line that says the camera does not have the person stays until it has had them HAD_MS in a row.
@@ -268,6 +290,7 @@ export class LiveSet {
     const lostShown = line?.words === LOST_WORDS;
     const waitShown = line?.words === WAIT_WORDS;
     const settleShown = line?.words === SETTLE_WORDS || (stage === "setUp" && settling);
+    const faceShown = line?.words === FACE_WORDS || (stage === "setUp" && facing);
     // The phone moving: said until it stands again, at the foot once the set has seen the person ready. While the person
     // sets up, only once it has moved `SET_UP_STILL_MS` in a row: a phone being put in its place is no fault, and one held in
     // a hand from the start would otherwise never count and never say why (Kd's walk, 2026-11-28).
@@ -279,17 +302,18 @@ export class LiveSet {
     const lostSay = this.coach.seen(t, lostShown);
     const waitSay = this.coach.waiting(t, waitShown);
     const settleSay = this.coach.settling(t, settleShown && !still);
+    const faceSay = this.coach.facing(t, faceShown && !still);
     // The exercise's how-to (54a), once, as the first set of it the camera counts is set up, when nothing else is to be said.
-    say = movedSay ?? lostSay ?? waitSay ?? settleSay ?? say ?? (this.sayHowTo && stage === "setUp" ? this.coach.howTo(t) : null);
+    say = movedSay ?? lostSay ?? waitSay ?? faceSay ?? settleSay ?? say ?? (this.sayHowTo && stage === "setUp" ? this.coach.howTo(t) : null);
     if (say?.kind === "how to") this.saidHowTo = true;
     // The camera can count now: the person first read ready (a rep's start position, a hold's position), or had again, for
     // `HAD_MS` in a row, after a line that said it did not have them or waited for them, the set-up's own words, or the phone
     // moving: once for each such wait.
     const first = this.view.stage === "setUp" && stage === "counting";
-    if ((line !== null && NOT_SEEN.has(line.words)) || still || (stage === "setUp" && settling)) this.owed = true;
+    if ((line !== null && NOT_SEEN.has(line.words)) || still || (stage === "setUp" && (settling || facing))) this.owed = true;
     const back = body !== null && (first || (this.owed && hadLong));
     if (back) this.owed = false;
-    this.view = { stage, reps, heldMs, flash: t < this.flashUntil, line, say, body, aspect: frame.aspect, still, settling, back };
+    this.view = { stage, reps, heldMs, flash: t < this.flashUntil, line, say, body, aspect: frame.aspect, still, settling, facing, back };
     return this.view;
   }
 

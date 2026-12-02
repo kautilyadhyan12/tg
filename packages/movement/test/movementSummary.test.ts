@@ -47,7 +47,7 @@ describe("a rep's score: of the mistakes the camera could see, the share that we
 });
 
 /** A frame as the matcher returns it, at `t`, with a rep judged in it or none. */
-const frame = (t: number, seen = true, judged: RepResult | null = null): MatchFrame => ({ t, state: "ready", count: 0, progress: null, rep: judged, seen, turned: null, poised: true });
+const frame = (t: number, seen = true, judged: RepResult | null = null): MatchFrame => ({ t, state: "ready", count: 0, progress: null, rep: judged, seen, turned: null, poised: true, sideOn: false });
 
 describe("the set's record", () => {
   const record = (): SetRecord => new SetRecord(EXERCISE, SQUAT, 2);
@@ -103,13 +103,14 @@ describe("the set's record", () => {
 });
 
 describe("the camera file's version, which a saved set names, is raised whenever its numbers change", () => {
-  it("both squat files, the camera file and its movement, are what version 4 was made from: change either and raise it here", () => {
+  it("both squat files, the camera file and its movement, are what version 5 was made from: change either and raise it here", () => {
     // Round one: the movement's numbers moved in this very job and nothing would have asked for the version to change.
     // Version 2 (53b-i): each checked mistake says what the coach says of it. Version 3 (52e): the numbers set again with
-    // one middle for every tool and "15 a second" evenly spaced. Version 4 (54a): the coach's how-to.
+    // one middle for every tool and "15 a second" evenly spaced. Version 4 (54a): the coach's how-to. Version 5 (54b): the
+    // movement's "feet stay in line", a squat jack's feet never counted as a squat.
     const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
     const made = createHash("sha256").update(text("exercises/squat.json")).update(text("movements/squat.json")).digest("hex");
-    expect([EXERCISE.version, made]).toEqual([4, "878d270b275640c645ac95cefdf84b08475321b3b47e1b7fc5572071f306c27d"]);
+    expect([EXERCISE.version, made]).toEqual([5, "ee931fce1501394a3c0adbfe8ceab36b1906fe1a07b5e3c85c51054f23749903"]);
   });
 });
 

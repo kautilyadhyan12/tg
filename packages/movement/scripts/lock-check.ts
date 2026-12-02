@@ -4,7 +4,7 @@
 // numbers by their rule (scripts/lockCheck.ts) beside the engine's own (src/body/person.ts `PERSON_LIMITS`).
 import { PERSON_LIMITS } from "../src/index.js";
 import { FLOOR_PERSON } from "./movementVideos.js";
-import { PROPORTIONS, lockNumbers, lockRows, proportionRows } from "./lockCheck.js";
+import { LOCK_SETTERS, PROPORTIONS, lockNumbers, lockRows, proportionRows, settingRows } from "./lockCheck.js";
 
 const say = (line: string): void => {
   process.stdout.write(`${line}\n`);
@@ -28,7 +28,8 @@ for (const r of rows) {
     `${r.movement.padEnd(12)} ${r.label.slice(0, 42).padEnd(42)} ${r.replay.padEnd(26)} ${r.counted.toFixed(1).padStart(8)} s ${r.metres.toFixed(2).padStart(7)} m ${r.size.toFixed(2).padStart(6)} ${String(r.pictures).padStart(9)} ${String(r.unread).padStart(7)}`,
   );
 }
-const n = lockNumbers(rows);
+const n = lockNumbers(settingRows(rows));
 say("");
+say(`The numbers are set from ${LOCK_SETTERS.join(", ")} (the squat jack's sets held inside them, never widening them: lockCheck.ts).`);
 say(`${String(n.sets)} sets. Furthest from the place ${n.metres.furthest.toFixed(3)} m, the middle set's ${n.metres.middle.toFixed(3)} m: room ${n.room.toFixed(2)} m (the engine's ${PERSON_LIMITS.room.toFixed(2)}).`);
 say(`Most times larger or smaller ${n.size.furthest.toFixed(3)}, the middle set's ${n.size.middle.toFixed(3)}: size room ${n.sizeRoom.toFixed(2)} (the engine's ${PERSON_LIMITS.sizeRoom.toFixed(2)}).`);

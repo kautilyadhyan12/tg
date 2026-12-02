@@ -133,6 +133,7 @@ describe("the rule, case by case", () => {
       "prisoner-squat": "coaches",
       "sumo-squat": "coaches",
       "squat-jump": "counts",
+      "squat-jack": "counts",
       lunge: "counts",
       "sit-up": "counts",
       "hip-thrust": "counts",
@@ -140,6 +141,8 @@ describe("the rule, case by case", () => {
     });
     // The squat jump has a camera file now, its research file's every mistake marked, none checked yet.
     expect(CAMERA_EXERCISES.find((e) => e.key === "squat-jump")?.camera?.mistakes.length).toBe(10);
+    // The squat jack's too (54b): nine, its research file's ten but standing up between jacks, which Kd ruled is how it is done.
+    expect(CAMERA_EXERCISES.find((e) => e.key === "squat-jack")?.camera?.mistakes.length).toBe(9);
   });
 
   it("a choice that is on is always offered, even when the list no longer holds it, so it can be seen and let go", () => {

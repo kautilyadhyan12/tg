@@ -1,0 +1,181 @@
+{
+  "format": 1,
+  "name": "squat-jack",
+  "counting": "fast rhythm",
+  "alsoFrom": {
+    "movement": "squat",
+    "why": "A squat jack's dip is a squat in a wide stance (Kd's research file: a squat with a jumping jack), so what a squat holds there, the hips and knees bending together, the chest and the hips alike, is set from the squat's people too: two squat-jack people alone set it from one person with the other left out."
+  },
+  "phone": "On the floor or a low stand, 2 to 3 metres away, facing you, the whole body in the picture with room either side for your feet: from the side the camera cannot see them jump out.",
+  "drive": {
+    "measure": "hips height",
+    "toward": "lower"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atLeast": 160,
+      "from": "Standing tall: the knees within 20 degrees of straight (the usual definition; not fitted)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 20,
+      "from": "Standing tall: the trunk within 20 degrees of upright (the usual definition; not fitted)."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 0.15,
+      "seen": "always",
+      "standard": {
+        "at": 0.157,
+        "room": "none",
+        "source": "The hips sink at least this far, in legs, when both knees bend to 115 degrees, the research file's half squat (110) and five more, as the squat's knee line is: a hip stands no higher above its ankle than a leg so bent allows, thigh and shin of equal length (Drillis and Contini, as Winter gives them): 1 - sin(57.5 degrees) = 0.157."
+      },
+      "short": "Go lower to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 0.157 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 0.34."
+    },
+    {
+      "name": "knees bent",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atMost": 118,
+      "seen": "always",
+      "standard": {
+        "at": 110,
+        "room": "camera",
+        "source": "Kd's research file, \"Squat Jack Guide\": sink into a half squat, the knees at about 90 to 110 degrees. The line is its shallow end, 110, plus the camera's own room (the forgiving way); deeper is never refused (Kd's two videos bend the knees further, his ruling of 2026-12-02: follow the video)."
+      },
+      "short": "Go lower to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 110 (its source beside it), plus the camera's own room on this reading: the same rep's change from as filmed to each replay that sets numbers, in 99 reps of 100 (81 reps, 2 people): 7.86; rounded the forgiving way. Their shallowest rep reads 102.09."
+    },
+    {
+      "name": "feet go wide",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "spread",
+        "points": "feet"
+      },
+      "atLeast": 0.13,
+      "seen": "or another movement",
+      "from": "Set by movement-check from 2 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 90 reps: beyond the furthest rep by half its distance from the middle rep (0.17; standing 0)."
+    },
+    {
+      "name": "both feet jump out",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "outward",
+        "points": "feet"
+      },
+      "atLeast": 0.06,
+      "seen": "or another movement",
+      "from": "Set by movement-check from 2 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 90 reps: beyond the furthest rep by half its distance from the middle rep (0.08; standing 0)."
+    },
+    {
+      "name": "hips and knees together",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "left knee",
+          "right knee"
+        ],
+        "less": [
+          "left hip",
+          "right hip"
+        ]
+      },
+      "atMost": 53,
+      "seen": "always",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from 2 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 369 reps: beyond the furthest rep by half its distance from the middle rep (33.59; standing 3.18)."
+    },
+    {
+      "name": "knees and hips together",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "left knee",
+          "right knee"
+        ],
+        "less": [
+          "left hip",
+          "right hip"
+        ]
+      },
+      "atLeast": -52,
+      "seen": "always",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from 2 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 369 reps: beyond the furthest rep by half its distance from the middle rep (-36.49; standing 3.18)."
+    },
+    {
+      "name": "chest up",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 55,
+      "seen": "always",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from 2 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 369 reps: beyond the furthest rep by half its distance from the middle rep (43.40; standing 2.44)."
+    },
+    {
+      "name": "hips stay off the floor",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atMost": 0.59,
+      "seen": "when-seen",
+      "from": "Set by movement-check from 2 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 90 reps: beyond the furthest rep by half its distance from the middle rep (0.56; standing 0)."
+    },
+    {
+      "name": "hips alike",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "apart",
+        "measure": "hips, left against right"
+      },
+      "atMost": 41,
+      "seen": "when-seen",
+      "from": "Set by movement-check from 2 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 369 reps: beyond the furthest rep by half its distance from the middle rep (31; standing 3.53)."
+    }
+  ]
+}

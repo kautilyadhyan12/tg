@@ -1,5 +1,5 @@
-// The other kinds of counting (ROADMAP 52c-i; spec Part 2 §12.3): a jump, counted in a fast rhythm (the squat jump), and
-// one side at a time (the lunge). The worst thing they could do to a person: count a rep nobody did, or give a lunge to
+// The other kinds of counting (ROADMAP 52c-i; spec Part 2 §12.3): a jump, counted in a fast rhythm (the squat jump, and
+// the squat jack of 54b, whose feet jump out and back in), and one side at a time (the lunge). The worst thing they could do to a person: count a rep nobody did, or give a lunge to
 // the wrong leg. So the first tests are every other movement Kd's folders hold, which must count 0 and be told nothing
 // under each, with its own numbers and with every set of numbers made with one person left out; and every lunge counted,
 // given the leg the pictures show in front.
@@ -13,9 +13,10 @@ import { phoneRowsFor, type PhoneRow } from "../scripts/phoneCounts.js";
 import { editPeople } from "./helpers/body.js";
 
 const SQUAT_JUMP = readMovement("squat-jump");
+const SQUAT_JACK = readMovement("squat-jack");
 const LUNGE = readMovement("lunge");
 const VIDEOS = proofVideos();
-const TABLES = new Map([SQUAT_JUMP, LUNGE].map((m) => [m.name, proofTable(m, VIDEOS)]));
+const TABLES = new Map([SQUAT_JUMP, SQUAT_JACK, LUNGE].map((m) => [m.name, proofTable(m, VIDEOS)]));
 const tableOf = (m: Movement) => {
   const t = TABLES.get(m.name);
   if (t === undefined) throw new Error(`no table for ${m.name}`);
@@ -28,7 +29,7 @@ const videoOf = (label: string): Video => {
   return v.video;
 };
 
-describe.each([SQUAT_JUMP, LUNGE])("the worst thing: no other movement is counted as a $name, or told anything", (movement) => {
+describe.each([SQUAT_JUMP, SQUAT_JACK, LUNGE])("the worst thing: no other movement is counted as a $name, or told anything", (movement) => {
   const rows = tableOf(movement).rows;
   const others = rows.filter((r) => isOther(r.entry, movement.name));
 
@@ -54,11 +55,12 @@ describe.each([SQUAT_JUMP, LUNGE])("the worst thing: no other movement is counte
 });
 
 describe("the open cases, each in plain sight", () => {
-  it("the squat jump counts Kd's squat jacks, which jump up out of each wide squat: 3 and 2, until the squat jack is made (54)", () => {
-    const open = tableOf(SQUAT_JUMP).rows.filter((r) => r.entry.open !== undefined).map((r) => [r.label, r.count]);
-    expect(open).toEqual([
-      ["squat_jack_1", 3],
-      ["squat_jack_2", 2],
+  it("the squat jump and the squat jack have none: Kd's squat jacks, counted 3 and 2 as squat jumps until 54b, count 0 under it, their feet seen going wide", () => {
+    for (const m of [SQUAT_JUMP, SQUAT_JACK]) expect([m.name, tableOf(m).rows.filter((r) => r.entry.open !== undefined).map((r) => r.label)]).toEqual([m.name, []]);
+    const jacks = tableOf(SQUAT_JUMP).rows.filter((r) => r.entry.movement === SQUAT_JACK.name);
+    expect(jacks.map((r) => [r.label, r.count])).toEqual([
+      ["squat_jack_1", 0],
+      ["squat_jack_2 1.3-7.4 s", 0],
     ]);
   });
 
@@ -94,8 +96,8 @@ describe("every lunge counted is given the leg in front, as the pictures show it
   });
 });
 
-describe("the squat jump and the lunge count every rep a person counts by eye", () => {
-  it.each([SQUAT_JUMP, LUNGE].flatMap((m) => tableOf(m).rows.filter((r) => r.entry.movement === m.name && r.entry.reps !== null && r.entry.open === undefined).map((r) => [m.name, r.label, r] as const)))(
+describe("the squat jump, the squat jack and the lunge count every rep a person counts by eye", () => {
+  it.each([SQUAT_JUMP, SQUAT_JACK, LUNGE].flatMap((m) => tableOf(m).rows.filter((r) => r.entry.movement === m.name && r.entry.reps !== null && r.entry.open === undefined).map((r) => [m.name, r.label, r] as const)))(
     "%s: %s",
     (_name, _label, r) => {
       expect(r.count).toBe(r.entry.reps);
@@ -119,21 +121,21 @@ describe("the squat jump and the lunge count every rep a person counts by eye", 
 describe("the phone's own runs of every proof video (test/phone-points), judged under each by what a person would be told", () => {
   const rowsOf = new Map<string, PhoneRow[]>();
   beforeAll(() => {
-    for (const m of [SQUAT_JUMP, LUNGE]) rowsOf.set(m.name, phoneRowsFor(m));
+    for (const m of [SQUAT_JUMP, SQUAT_JACK, LUNGE]) rowsOf.set(m.name, phoneRowsFor(m));
   }, 600_000);
 
-  it("under the lunge the phone counts and says what the laptop does on every video", () => {
-    const rows = rowsOf.get(LUNGE.name) ?? [];
+  // Under the squat jump the phone counted Kd's two squat jacks 4 and 1 where the laptop counted 3 and 2, until 54b: now 0 on both.
+  it.each([SQUAT_JUMP, SQUAT_JACK, LUNGE].map((m) => [m.name]))("under the %s the phone counts and says what the laptop does on every video", (name) => {
+    const rows = rowsOf.get(name) ?? [];
     expect(rows).toHaveLength(MOVEMENT_VIDEOS.length);
-    expect(rows.filter((r) => r.verdict !== "same").map((r) => r.label)).toEqual([]);
+    expect(rows.filter((r) => r.verdict !== "same").map((r) => [r.label, r.laptop.count, r.phone?.count])).toEqual([]);
   });
 
-  it("under the squat jump, on every video but Kd's two squat jacks, the open case, which the phone counts 4 and 1 where the laptop counts 3 and 2", () => {
-    const rows = rowsOf.get(SQUAT_JUMP.name) ?? [];
-    expect(rows).toHaveLength(MOVEMENT_VIDEOS.length);
-    expect(rows.filter((r) => r.verdict !== "same").map((r) => [r.label, r.laptop.count, r.phone?.count])).toEqual([
-      ["squat_jack_1", 3, 4],
-      ["squat_jack_2", 2, 1],
+  it("the squat jack's own two videos count 5 and 4 on the phone, as by eye", () => {
+    const rows = (rowsOf.get(SQUAT_JACK.name) ?? []).filter((r) => r.entry.movement === SQUAT_JACK.name);
+    expect(rows.map((r) => [r.label, r.phone?.count])).toEqual([
+      ["squat_jack_1", 5],
+      ["squat_jack_2 1.3-7.4 s", 4],
     ]);
   });
 });

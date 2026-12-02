@@ -77,7 +77,8 @@ export interface PersonLimits {
  * at the slowest rate the engine takes, 8 a second (the matcher's `SLOWEST_RATE`; the phone's slowest second, 51b-ii); `walkGap`, two
  * such steps: one picture lost while a person walks (a phone loses a walking body for a picture). `takeOver`: the
  * possible-body check's memory of bones (`LIMITS.boneMemory`): a person gone longer is a new body to it. `place`, `room`
- * and `sizeRoom` are set by `lock-check` from every proof set the camera counts or times, as filmed and under each replay that must hold: from
+ * and `sizeRoom` are set by `lock-check` from every proof set the camera counts or times but the squat jack's, which are held inside them
+ * and never widen them (`scripts/lockCheck.ts` `LOCK_SETTERS` says why), as filmed and under each replay that must hold: from
  * the moment the set first counted to the last rep or second it reported, how far the trunk's middle went from the
  * place of the second before, and how much larger or smaller the body read, each bound beyond the furthest set by half
  * its distance from the middle set (`scripts/lockCheck.ts` says the rule).

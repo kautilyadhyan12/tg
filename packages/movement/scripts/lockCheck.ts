@@ -21,7 +21,17 @@ import { forMovement } from "./movementVideos.js";
 import { REPLAYS, type Replay } from "./replays.js";
 
 /** The movements the camera counts or times (the support hold is timed only: the camera judges nothing). */
-export const LOCKED_MOVEMENTS = ["squat", "squat-jump", "lunge", "sit-up", "hip-thrust", "l-sit"] as const;
+export const LOCKED_MOVEMENTS = ["squat", "squat-jump", "squat-jack", "lunge", "sit-up", "hip-thrust", "l-sit"] as const;
+
+/** The movements whose sets set the lock's numbers: all of `LOCKED_MOVEMENTS` but the squat jack (54b). Its sets are held
+ *  inside the lock's room like every other (onePersonProof.test.ts), but they never widen it: set from them too, the size
+ *  room would be 1.40, by one set alone (Kd's first squat jack with a passer-by hiding part of him, read 1.28 times as large
+ *  or small; his other jack sets at most 1.24), and at 1.40 the lock follows a man's reflection on the six-person barbell
+ *  file and keeps a man found again smaller after walking back unseen (onePerson.test.ts). */
+export const LOCK_SETTERS: readonly string[] = LOCKED_MOVEMENTS.filter((m) => m !== "squat-jack");
+
+/** The rows the lock's numbers are set from (`LOCK_SETTERS`). */
+export const settingRows = (rows: readonly LockRow[]): LockRow[] => rows.filter((r) => LOCK_SETTERS.includes(r.movement));
 
 export interface LockRow {
   readonly movement: string;

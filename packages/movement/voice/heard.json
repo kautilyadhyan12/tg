@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 5,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -130,6 +130,14 @@
       "by": "ggml-base.en",
       "sha256": "68750fb6bd427ff943a160b1b13b4a15697525f3c82062259e3743748cc9a824",
       "seconds": 5.13
+    },
+    {
+      "file": "how_squat_jack_1.m4a",
+      "words": "Jump your feet out wide into a squat, then jump them back together.",
+      "heard": "Jump your feet out wide into a squat, then jump them back together.",
+      "by": "ggml-base.en",
+      "sha256": "ea26ebd8ee7f9a8b75dfe7fc7b31f986d87d5930d27ac1d34ee99af7f8b6b75c",
+      "seconds": 4.21
     },
     {
       "file": "knees_out_1.m4a",
@@ -266,6 +274,14 @@
       "by": "ggml-base.en",
       "sha256": "2798fe3c674f05af48eb0b6881d1ae47c92f7412f2d87d0278e95a5ed0bcf2c4",
       "seconds": 1.46
+    },
+    {
+      "file": "face_phone_1.m4a",
+      "words": "Turn to face the phone.",
+      "heard": "Turn to face the phone.",
+      "by": "ggml-base.en",
+      "sha256": "dc307988f7dbe1539090950ba3de043dd40faaf7fa71acf992d46a3f0a3dac96",
+      "seconds": 1.53
     },
     {
       "file": "stand_still_1.m4a",

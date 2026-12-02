@@ -356,6 +356,7 @@ describe("the camera waiting for the person: to hold still, or in their place", 
   it.each([
     ["settling", "Hold still so the camera can find you.", "hold still"],
     ["waiting", "Stand still where you started.", "waiting"],
+    ["facing", "Turn to face the phone.", "face the phone"],
   ] as const)("%s: said once while it lasts, not again within 10 s, again after", (method, words, kind) => {
     const coach = new Coach(EXERCISE, WORDS);
     const out = steps.map(([t, on]) => coach[method](t, on));
@@ -366,6 +367,7 @@ describe("the camera waiting for the person: to hold still, or in their place", 
     const coach = new Coach(EXERCISE, WORDS);
     expect(coach.settling(1000, true)?.words).toBe("Hold still so the camera can find you.");
     expect(coach.waiting(1100, true)?.words).toBe("Stand still where you started.");
+    expect(coach.facing(1150, true)?.words).toBe("Turn to face the phone.");
     expect(coach.seen(1200, true)?.words).toBe("The camera can't see you.");
   });
 });
@@ -424,6 +426,7 @@ describe("the voice file holds every line the coach says", () => {
       "Stand still where you started.",
       "That one counts.",
       "The camera can't see you.",
+      "Turn to face the phone.",
       "Two more.",
     ]);
   });

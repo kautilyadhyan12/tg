@@ -1,0 +1,76 @@
+{
+  "format": 1,
+  "id": "squat_jack",
+  "version": 1,
+  "movement": "squat-jack",
+  "research": "Kd's research file, \"Squat Jack Guide\" (his folder, squat/squat jack), its ten common mistakes but \"Standing up between jumps\": both of his videos stand up between jacks, and he ruled that is how it is done, the videos followed where the file differs (Kd, 2026-12-02).",
+  "cue": {
+    "words": "Jump your feet out wide into a squat, then jump them back together.",
+    "source": "Research file, \"Squat Jack Guide\", correct procedure: hop both feet out to a wide stance, about 1.5 to 2 times shoulder width, staying in the squat; hop your feet back together right away. Kd's two videos jump up as the feet come in (Kd, 2026-12-02)."
+  },
+  "mistakes": [
+    {
+      "id": "knees_cave_in",
+      "name": "Knees caving inward on landing",
+      "source": "Research file: \"Knees caving inward on landing: This stresses the knee ligaments. Push your knees out over your toes.\" Its key angles: knees in line with the 2nd to 3rd toe on both landings.",
+      "camera": "not checked",
+      "why": "Read as the squat reads it (the knees' width less the feet's, against standing, facing the phone), not one of Kd's two men's 9 jacks gives a reading, as filmed or under any replay that sets numbers (90 reps, measured 2026-12-02): the picture gives the feet's width too seldom at the bottom of a jack. Job 54, with more squat jacks."
+    },
+    {
+      "id": "landing_locked",
+      "name": "Landing with straight or locked knees",
+      "source": "Research file: \"Landing with straight or locked knees: This sends the impact into the knees and spine. Keep them soft.\"",
+      "camera": "not checked",
+      "why": "Soft knees at a landing are a joint's angle as the feet come down; the form check reads leans side on and widths facing the phone, never a joint's angle, since on the picture a joint's angle lies up to 30 degrees from the 3D points' where the limb turns from the phone (50c-iii)."
+    },
+    {
+      "id": "landing_loud",
+      "name": "Landing noisily or flat-footed",
+      "source": "Research file: \"Landing flat or loudly: A heavy thud means you aren't absorbing the force. Land softly.\"",
+      "camera": "cannot see",
+      "why": "A landing's sound is not in the picture, and a foot rolling from its toes to its heel is over in a few pictures, where the pose model's own foot points wander up to 5.1 cm from hip height (measured 2026-11-22)."
+    },
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file: \"Rounded back or collapsing chest: This shifts load to the lower back. Keep your chest up and core tight.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine, only the shoulders and the hips; and a chest falling forward is a lean, which the picture shows side on only, while the squat jack is counted facing the phone, where the feet can be seen to jump out."
+    },
+    {
+      "id": "heels_lift",
+      "name": "Heels lifting",
+      "source": "Research file: \"Heels lifting or staying only on the toes: Roll through to the mid-foot on every landing.\"",
+      "camera": "cannot see",
+      "why": "On proper squats the heel point alone reads up to 11.5 cm above where it stood, its toes down, from a phone on the floor (5.3 in the middle), and up to 5.1 cm from hip height (4.2 in 95 of 100): a heel lifted less than that cannot be told from the pose model's own wander (measured 2026-11-22, 72 feet of 43 reps)."
+    },
+    {
+      "id": "feet_narrow",
+      "name": "Feet too narrow",
+      "source": "Research file: \"Feet too narrow on the wide landing: You lose the glute and inner-thigh work. Aim for a wide base.\" Its key angles: the wide stance 1.5 to 2 times shoulder width.",
+      "camera": "not checked",
+      "why": "A jack counts only once the feet go at least 13 cm wider than together (\"feet go wide\", set from Kd's two videos): a dip less wide is another movement, with no word. Wide enough, 1.5 to 2 times the shoulders, needs the shoulders' width, which the engine does not read yet; the sumo squat's own \"Feet too narrow\" waits on it too."
+    },
+    {
+      "id": "toes_forward",
+      "name": "Toes pointing straight ahead",
+      "source": "Research file: \"Toes pointing straight ahead on the wide landing: This twists the knees. Turn the toes out slightly.\" Its key angles: toes out 15 to 30 degrees.",
+      "camera": "cannot see",
+      "why": "The toes' turn-out is the line from the heel to the toes along the floor: facing the phone it points at the camera and shows a few centimetres on the picture, where the pose model's own foot points wander up to 5.1 cm from hip height (measured 2026-11-22)."
+    },
+    {
+      "id": "sinks_too_deep",
+      "name": "Letting the hips sink too deep as you tire",
+      "source": "Research file: \"Letting the hips sink too deep as you tire: Your form breaks down. Stop the set when your landings get sloppy.\" Its key angles: knees about 90 to 110 degrees.",
+      "camera": "not checked",
+      "why": "Kd's two men bend their knees past 90 degrees in 8 of their 9 good jacks, 61 to 98 (measured 2026-12-02), and he ruled the videos are followed where the research file differs: a line at 90 would tell his own jacks they are too deep. A dip sinking further than any of his, as far as sitting, is another movement, with no word (\"hips stay off the floor\"). Tiredness is not in the picture."
+    },
+    {
+      "id": "breath_held",
+      "name": "Holding your breath for the whole rep",
+      "source": "Research file: \"Holding your breath: Breathe rhythmically, exhaling on each jump.\"",
+      "camera": "cannot see",
+      "why": "Breathing is not a movement of the body's points."
+    }
+  ]
+}

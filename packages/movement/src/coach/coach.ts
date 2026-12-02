@@ -48,6 +48,7 @@ export type SayKind =
   | "lost"
   | "moved"
   | "hold still"
+  | "face the phone"
   | "waiting"
   | "set complete";
 
@@ -70,6 +71,7 @@ export interface CoachWords {
   readonly lost: string;
   readonly moved: string;
   readonly holdStill: string;
+  readonly faceThePhone: string;
   readonly waiting: string;
   readonly countsNow: string;
   readonly better: string;
@@ -141,6 +143,7 @@ export function coachWords(voice: Voice): CoachWords {
     lost: first("lost"),
     moved: first("moved"),
     holdStill: first("hold still"),
+    faceThePhone: first("face the phone"),
     waiting: first("waiting"),
     countsNow: first("counts now"),
     better: first("better"),
@@ -309,6 +312,12 @@ export class Coach {
    *  or after they turned to face another way). */
   settling(t: number, settling: boolean): Say | null {
     return this.state("hold still", this.words.holdStill, t, settling);
+  }
+
+  /** Each answer: whether the camera sees the person in their start position, side on to a movement it counts only facing
+   *  the phone, and waits for them to turn to face it. */
+  facing(t: number, sideOn: boolean): Say | null {
+    return this.state("face the phone", this.words.faceThePhone, t, sideOn);
   }
 
   /** Each answer: whether somebody stands in the person's place and the camera has not yet taken them. */
