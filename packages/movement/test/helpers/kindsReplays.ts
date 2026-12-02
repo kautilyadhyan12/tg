@@ -1,11 +1,14 @@
-// One movement under every replay that must hold (scripts/replays.ts): the checks the squat jump and the lunge share.
+// One movement under every replay that must hold (scripts/replays.ts): the checks the squat jump, the lunge and the squat
+// jack share.
 // Each has a proof file of its own (vitest.config.ts): one table takes about 8 minutes, and GitHub gives each a machine.
 import { beforeAll, describe, expect, it } from "vitest";
 import { holds, openRow, proofVideos, readMovement, replayTable, runMovement, type ReplayRow } from "../../scripts/movementCheck.js";
 import { isOther } from "../../scripts/movementVideos.js";
 import { REPLAYS } from "../../scripts/replays.js";
 
-export function underEveryHeldReplay(name: string): void {
+/** `videos`: how many of its own videos it has at least, each tried under every held replay. `open`: the rows of
+ *  another movement's video written as known cases under this movement (`replayOpen`), "<replay>: <label>", in plain sight. */
+export function underEveryHeldReplay(name: string, videos = 4, open: readonly string[] = []): void {
   const HELD = REPLAYS.filter((r) => r.hold);
   const VIDEOS = proofVideos();
   const movement = readMovement(name);
@@ -18,7 +21,7 @@ export function underEveryHeldReplay(name: string): void {
 
     it("every held replay is tried on its own videos and on the other movements'", () => {
       expect(new Set(rows.map((r) => r.replay.name))).toEqual(new Set(HELD.map((r) => r.name)));
-      expect(rows.filter((r) => r.entry.movement === movement.name).length).toBeGreaterThanOrEqual(HELD.length * 4);
+      expect(rows.filter((r) => r.entry.movement === movement.name).length).toBeGreaterThanOrEqual(HELD.length * videos);
     });
 
     it("its own videos hold, but the cases written on them", () => {
@@ -26,9 +29,10 @@ export function underEveryHeldReplay(name: string): void {
       expect(wrong).toEqual([]);
     });
 
-    it("every other movement counts 0 and is told nothing", () => {
+    it("every other movement counts 0 and is told nothing, but the rows written on its videos, which say nothing", () => {
       const others = rows.filter((r) => isOther(r.entry, movement.name));
-      expect(others.filter((r) => r.count !== 0).map((r) => [r.replay.name, r.label, r.count])).toEqual([]);
+      expect(others.filter((r) => r.count !== 0 && !openRow(r)).map((r) => [r.replay.name, r.label, r.count])).toEqual([]);
+      expect(others.filter(openRow).map((r) => `${r.replay.name}: ${r.label}`)).toEqual(open);
       expect(others.flatMap((r) => r.reps.filter((x) => x.reason !== null).map((x) => [r.replay.name, r.label, x.reason]))).toEqual([]);
     });
 

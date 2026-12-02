@@ -42,6 +42,13 @@ export const movementReadSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("lift"), points: z.literal("feet") }).strict(),
   /** The furthest the feet moved on the picture during the rep, from where they were at the top before, metres. */
   z.object({ kind: z.literal("travel"), points: z.literal("feet") }).strict(),
+  /** How much further apart the feet stand across the picture at the bottom than at their narrowest before (since the
+   *  rep before began, or since it was at its lowest where it counted; since the person last stood still; over the last
+   *  2 s at most): the two feet's middles (each its heel and toes), across "down" on the picture, against the body's size
+   *  while standing. Read only where both feet show both ends, and only where the rep faced the phone past side on at its
+   *  bottom, since side on the feet's width points at the phone: a movement that needs it is counted facing the phone or
+   *  half turned (a squat jack's feet jump out and back in). */
+  z.object({ kind: z.literal("spread"), points: z.literal("feet") }).strict(),
   /** How long the rep took, from passing half its depth on the way down to back up, seconds. Read over the rep. */
   z.object({ kind: z.literal("time") }).strict(),
 ]);
@@ -118,7 +125,8 @@ export const movementReadySchema = z
  *   - "rep": from the start position held still, along the drive, and back (the squat from standing; the sit-up from
  *     lying, the hip thrust from its hips low: floor work, 52c-ii);
  *   - "fast rhythm": reps that follow each other with no still moment between them, so where the person stands is also
- *     read on the move, at the top between two reps (every condition of standing ready held, the feet on the floor);
+ *     read on the move, at the top between two reps (every condition of standing ready held, the feet on the floor): a
+ *     squat jack (54b), whose feet jump out and back in;
  *   - "jump": a fast rhythm whose rep ends with the feet leaving the floor: the movement has a rule on the feet's lift
  *     with "at least" (a squat jump), and only a jump movement has one;
  *   - "one side at a time": each rep is one side's, told by `side` (a lunge's front leg).

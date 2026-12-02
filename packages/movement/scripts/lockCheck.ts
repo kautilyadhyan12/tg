@@ -21,7 +21,7 @@ import { forMovement } from "./movementVideos.js";
 import { REPLAYS, type Replay } from "./replays.js";
 
 /** The movements the camera counts or times (the support hold is timed only: the camera judges nothing). */
-export const LOCKED_MOVEMENTS = ["squat", "squat-jump", "lunge", "sit-up", "hip-thrust", "l-sit"] as const;
+export const LOCKED_MOVEMENTS = ["squat", "squat-jump", "squat-jack", "lunge", "sit-up", "hip-thrust", "l-sit"] as const;
 
 export interface LockRow {
   readonly movement: string;

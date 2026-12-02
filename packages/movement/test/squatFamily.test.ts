@@ -1,7 +1,8 @@
-// The squat's family, the first exercises of job 54 (ROADMAP 54a; spec Part 2 §12.3 to §12.5): the prisoner squat and the
-// sumo squat on the squat's movement, the squat jump on its own, each a camera file of its research file's every mistake,
-// checked by the camera or marked with why (Kd's folder, squat/: "Prisoner Squat Guide", "Sumo Squat Guide", "Squat Jump
-// Guide"). The worst thing: a person doing one of them properly told to change their form.
+// The squat's family, the first exercises of job 54 (ROADMAP 54a and 54b; spec Part 2 §12.3 to §12.5): the prisoner squat
+// and the sumo squat on the squat's movement, the squat jump and the squat jack each on its own, each a camera file of its
+// research file's every mistake, checked by the camera or marked with why (Kd's folder, squat/: "Prisoner Squat Guide",
+// "Sumo Squat Guide", "Squat Jump Guide", "Squat Jack Guide"). The worst thing: a person doing one of them properly
+// miscounted, or told to change their form.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,11 +16,14 @@ import { readVoice } from "../scripts/voiceLines.js";
 
 const SQUAT = readMovement("squat");
 const JUMP = readMovement("squat-jump");
+const JACK = readMovement("squat-jack");
+const MOVEMENTS = { squat: SQUAT, "squat-jump": JUMP, "squat-jack": JACK } as const;
 const VIDEOS = proofVideos();
 const FILES: Readonly<Record<string, ExerciseCamera>> = {
   prisoner_squat: readExercise("prisoner_squat", SQUAT),
   sumo_squat: readExercise("sumo_squat", SQUAT),
   squat_jump: readExercise("squat_jump", JUMP),
+  squat_jack: readExercise("squat_jack", JACK),
 };
 const fileOf = (id: string): ExerciseCamera => {
   const f = FILES[id];
@@ -35,8 +39,10 @@ describe("the worst thing: a proper rep of each is never told to change its form
     ["prisoner_squat", "squat", ["prisoner_squat_1", "prisoner_squat_2", "prisoner_squat_3", "prisoner_squat_4"]],
     ["sumo_squat", "squat", ["sumo_squat_2a", "sumo_squat_2b"]],
     ["squat_jump", "squat-jump", ["squat_jump_1 0.69-6.7 s", "squat_jump_2 1.86-7.2 s", "squat_jump_3 0.69-8.6 s", "squat_jump_4 0.42-5.4 s"]],
+    // Kd's two squat jacks, each man standing up between jacks, as Kd ruled a squat jack is done (2026-12-02): 5 and 4.
+    ["squat_jack", "squat-jack", ["squat_jack_1", "squat_jack_2 1.3-7.4 s"]],
   ] as const)("%s: its videos count every rep counted by eye, no mistake is marked, and the coach says nothing", (id, movementName, labels) => {
-    const movement = movementName === "squat" ? SQUAT : JUMP;
+    const movement = MOVEMENTS[movementName];
     const file = fileOf(id);
     for (const label of labels) {
       const v = VIDEOS.find((x) => x.video.label === label);
@@ -84,6 +90,15 @@ describe("one mistake, one line: a mistake two exercises of a movement check is 
   it("the squat jump checks nothing yet: the camera counts it only (§12.3's second level)", () => {
     expect(exercisesOf(JUMP).map((f) => f.id)).toEqual(["squat_jump"]);
     expect(checkedOf(fileOf("squat_jump"))).toEqual([]);
+  });
+
+  it("nor does the squat jack (54b): the camera counts it only, and never tells a man standing up between jacks to stay low", () => {
+    expect(exercisesOf(JACK).map((f) => f.id)).toEqual(["squat_jack"]);
+    expect(checkedOf(fileOf("squat_jack"))).toEqual([]);
+    // The research file's "Standing up between jumps" is how Kd's videos do it, and he ruled they are followed (2026-12-02).
+    expect(fileOf("squat_jack").mistakes.map((m) => m.name).filter((n) => /stand/i.test(n))).toEqual([]);
+    expect(fileOf("squat_jack").research).toContain("Standing up between jumps");
+    expect(readVoice().lines.flatMap((l) => l.wordings).filter((w) => /stay low/i.test(w))).toEqual([]);
   });
 });
 
@@ -137,6 +152,21 @@ describe("every mistake of each research file is in its camera file, each marked
         "Holding your breath for the whole rep": ["breath_held", "cannot see"],
       },
     ],
+    [
+      // Its tenth, "Standing up between jumps", is how Kd's two videos do it (his ruling, 2026-12-02): above.
+      "squat_jack",
+      {
+        "Knees caving inward on landing": ["knees_cave_in", "not checked"],
+        "Landing with straight or locked knees": ["landing_locked", "not checked"],
+        "Landing flat or loudly": ["landing_loud", "cannot see"],
+        "Rounded back or collapsing chest": ["back_rounds", "cannot see"],
+        "Heels lifting or staying only on the toes": ["heels_lift", "cannot see"],
+        "Feet too narrow on the wide landing": ["feet_narrow", "not checked"],
+        "Toes pointing straight ahead on the wide landing": ["toes_forward", "cannot see"],
+        "Letting the hips sink too deep as you tire": ["sinks_too_deep", "not checked"],
+        "Holding your breath": ["breath_held", "cannot see"],
+      },
+    ],
   ] as const)("%s", (id, table) => {
     const file = fileOf(id);
     const research: Readonly<Record<string, readonly [string, string]>> = table;
@@ -163,13 +193,15 @@ describe("every mistake of each research file is in its camera file, each marked
 });
 
 // A file not yet on master keeps its first version through the job that makes it (no saved set has named it): from its
-// merge on, any change to it or its movement raises its version here (round one, L3).
+// merge on, any change to it or its movement raises its version here (round one, L3). Version 2 (54b): each movement's
+// "feet stay in line", a squat jack's feet never counted as a squat or a squat jump.
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
-    ["prisoner_squat", "squat", 1, "eb55b2a4ff10c379d38515a64b0fec6d88331a91a713a23d5540301a861041e9"],
-    ["sumo_squat", "squat", 1, "4584179af816874ee56be2bd5aefbfbdfa527147719e82668f631fda35abb768"],
-    ["squat_jump", "squat-jump", 1, "e741c63c66e211f89450b6b664a5a5fd884ab35fcc2c7d9a6a13e4dbb7daa7fd"],
+    ["prisoner_squat", "squat", 2, "1e8d3519daaf8d610eabe98d4c1c578d0457c9a389a2b7ef189f9757fb077792"],
+    ["sumo_squat", "squat", 2, "d6e9b47615ad3f8c73331dae09fda98687a7c1a0296e80b52a3d5dadec6c8b8c"],
+    ["squat_jump", "squat-jump", 2, "f5f7bd586331418dae4d28b38302e35184ccbf5f273d20e92c6572e999b5f43d"],
+    ["squat_jack", "squat-jack", 1, "8d4e023cb58df0ebdb1a5cfa671de66d1a8be4fa9591b929c46ab1de1871fa91"],
   ] as const)("%s: its file and its movement's are what version %s was made from: change either and raise it here", (id, movement, version, sha) => {
     const made = createHash("sha256").update(text(`exercises/${id}.json`)).update(text(`movements/${movement}.json`)).digest("hex");
     expect([fileOf(id).version, made]).toEqual([version, sha]);

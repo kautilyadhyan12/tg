@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 3,
+  "version": 4,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -16,6 +16,7 @@
     { "id": "how_prisoner_squat", "when": "rule", "wordings": ["Hands behind your head, elbows wide. Push your hips back, chest up."] },
     { "id": "how_sumo_squat", "when": "rule", "wordings": ["Take a wide stance, toes turned out. Keep your chest up as you sit down."] },
     { "id": "how_squat_jump", "when": "rule", "wordings": ["Sink into a half squat, then jump straight up. Land softly with bent knees."] },
+    { "id": "how_squat_jack", "when": "rule", "wordings": ["Jump your feet out wide into a squat, then jump them back together."] },
     {
       "id": "knees_out",
       "when": "rule",

@@ -92,7 +92,7 @@ export const PERSON_LIMITS: PersonLimits = {
   pictureStep: 125,
   walkGap: 250,
   room: 0.95,
-  sizeRoom: 1.35,
+  sizeRoom: 1.4,
 };
 
 /** Who the body given this picture is. "person": the set's person (`person` holds them); "other": every body the model

@@ -104,13 +104,6 @@ const SPLIT_SQUAT_STAYS_SPLIT =
   "standing tall (both knees within 20 degrees of straight), and a rep is begun only from a standing; side on, the far leg is hidden " +
   "at the bottom in most pictures, so its legs' split goes unread. The four videos count 4 of 10 by eye (fresh_split_squat_smith_0, standing tall between his, 3 of 3).";
 
-/** Kd's two squat-jack videos under the squat jump (52c-i), counted there: known, until the squat jack is made. */
-const SQUAT_JACK_AS_A_JUMP =
-  "54, where the squat jack is made: each of his wide squats ends with a jump up as his feet come in, so to the squat jump's rules it is a " +
-  "squat jump in a wide stance. The stance rule refuses it only where the picture reads the feet's width; from the 3D points the width " +
-  "moves as much on real squat jumps filmed side on (0.42 to 0.74 of a trunk) as on his jacks (0.27 to 0.92), so it cannot tell them apart. " +
-  "Kd's research file calls standing up between jacks a mistake: the squat jack done as it describes, staying low, never jumps up out of a dip.";
-
 /** Whether the video shows another movement than this one: it must count 0 and say nothing under it. */
 export const isOther = (entry: MovementVideo, movement: string): boolean => entry.movement !== movement;
 
@@ -760,25 +753,45 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sets: false,
     seen: "2026-11-24 (52c-ii), 16 frames drawn with the model's points: the one man facing the phone in a support hold on the bars in each, his arms straight and his legs hanging, until 6.7 s; then he bends his elbows and steps down. A text panel beside him. Timed only, so it sets no number.",
   },
-  // ── Every other movement: 0 and silence ──────────────────────────────────────────────────────────────
+  // ── The squat jack (54b): Kd's two videos, each man standing up between jacks, as the squat jack is done (Kd, 2026-12-02:
+  //    "why would they not stand up that is how squat jack is done after all"). ──────────────────────────────────────
   {
-    ...other("movement-points/squat_jack_1", "man, squat jack, turf", "front", "Squat jacks: the feet jumping out into a wide squat, then in as he jumps up."),
-    under: { "squat-jump": { open: SQUAT_JACK_AS_A_JUMP } },
+    file: "movement-points/squat_jack_1",
+    movement: "squat-jack",
+    person: "man, squat jack, turf",
+    view: "front",
+    reps: 5,
+    sets: true,
+    sha256: "6a63c04163999607bde7dd21030d011cdccf09621ac0055c9eb147188fab0e1b",
+    seen: "2026-12-02 (54b), 16 frames drawn with the model's points (measured/squat_jack_1) and the first 1.6 s and last 1.2 s of the video: the one man, facing the phone a little turned, followed by the model's points in each; a poster of a man on the wall behind him. He stands with his feet together, jumps them out into a wide squat and jumps up as they come in, five times (dips from 0.3, 1.6, 2.9, 4.3 and 5.6 s of the video), and ends standing with his feet together.",
   },
   {
-    ...other("movement-points/squat_jack_2", "man, squat jack, bedroom", "front", "Squat jacks: the feet jumping out into a wide squat, then in as he jumps up."),
-    under: { "squat-jump": { open: SQUAT_JACK_AS_A_JUMP } },
-    replayOpen: {
-      replays: ["slower", "twice as slow"],
-      why:
-        "54, where the squat jack is made (52c-i made the squat jump, which counts his jacks too: SQUAT_JACK_AS_A_JUMP): as filmed he never " +
-        "stands still between jacks long enough to be read standing, " +
-        "so no dip begins a rep; done 1.5 or 2 times as slowly he does, and two of his jacks read their feet 2 to 6 cm moved and 1 cm up, " +
-        "under the rules, while \"stance holds\" reads nothing on this video. Two are counted done 1.5 times as slowly, one twice as slowly. " +
-        "Measured in 52b-i: the standing before each is taken as his feet jump out, both moving 3.9 to 4.1 cm in that 0.2 s, where a real " +
-        "squat's feet move up to 3.8 cm in the standing taken before it, so the feet's stillness cannot tell them apart.",
+    file: "movement-points/squat_jack_2",
+    // From his standing between the jack begun before the video and his first whole one, as the squat jumps are played
+    // from their first upright picture (a live set begins with the person standing): he lands from each jack with his knees
+    // already bending, and played whole his standing came from one picture, at 1.5 s, which 8 pictures a second never take.
+    cut: [1.3, 7.4],
+    movement: "squat-jack",
+    person: "man, squat jack, bedroom",
+    view: "between",
+    reps: 4,
+    sets: true,
+    sha256: "923371867622434ffbbda65d056d5d1e864b3d9d52ecb0f5183d1f623957ad20",
+    under: {
+      "squat-jump": {
+        replayOpen: {
+          replays: ["passer-by"],
+          why:
+            "54, with more squat jacks: the passer-by hides his feet from 4.1 to 4.5 s of the video, as they come together before his third " +
+            "jack, so the narrowest the camera sees is where they stood on their way in and out, and the width they jump out to reads 0.10 at " +
+            "the bottom, under the squat jump's line of 0.13 (\"feet stay in line\"); jumping up as his feet come in, the jack is counted as one " +
+            "squat jump. As filmed, and under every other replay that must hold, his jacks count 0 under the squat jump (measured 2026-12-02).",
+        },
+      },
     },
+    seen: "2026-12-02 (54b), 16 frames drawn with the model's points (measured/squat_jack_2) and the first 1.6 s and last 1.2 s of the video: the one man, half turned to the phone, followed by the model's points in each. The video starts with his feet already out, sinking into his first squat, a jack begun before it; played from 1.3 s, as he stands tall with his feet together after it (the pictures at 1.0 to 1.4 s show him so). Then four whole jacks, each from his feet together (dips from 1.6, 3.1, 4.6 and 6.2 s of the video), and he ends standing as his feet come in from the last.",
   },
+  // ── Every other movement: 0 and silence ──────────────────────────────────────────────────────────────
   other("movement-points/deadlift_kettlebell", "kettlebell deadlift", "side", "A kettlebell deadlift."),
   other("movement-points/deadlift_barbell", "barbell deadlift", "side", "A conventional barbell deadlift."),
   other("movement-points/romanian_deadlift_barbell", "barbell Romanian deadlift", "side", "A barbell Romanian deadlift."),

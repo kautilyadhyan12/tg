@@ -1,7 +1,7 @@
 {
   "format": 1,
   "id": "squat_jump",
-  "version": 1,
+  "version": 2,
   "movement": "squat-jump",
   "research": "Kd's research file, \"Squat Jump Guide\" (his folder, squat/Squat Jump), its ten common mistakes.",
   "cue": {
