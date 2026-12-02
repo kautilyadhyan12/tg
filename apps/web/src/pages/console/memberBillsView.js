@@ -128,19 +128,28 @@ export function notRecordedLine(taken, fee = false) {
   return `${said} Refund it in your Square Dashboard before taking payment again.`;
 }
 
-/** What the period being paid says where it has no bill yet (M5): money taken and not applied, and a card charge or a
- *  Terminal payment Square never answered. It names the payment by the day it is due, since the bills drawn under it are
- *  other periods'. Null for none. */
+/** What the period being paid says where it has no bill yet (M5): money taken and not applied; how its newest card charge
+ *  ended where it took nothing (declined, refused, never answered); a Terminal payment Square never answered. It names the
+ *  payment by the day it is due, since the bills drawn under it are other periods'. A decline here says no retry: whether
+ *  the app charges the card again for a period with no bill is not known. Null for none. */
 export function payCheckLine(pay) {
   if (pay === null || pay === undefined) return null;
   const due = `for the payment due ${shortDay(pay.dueOn)}`;
   const taken = pay.notRecorded ?? null;
   const card = pay.cardUnchecked ?? null;
+  const declined = pay.cardDeclined ?? null;
+  const refused = pay.cardRefused ?? null;
   const terminal = pay.terminalUnchecked ?? null;
   const lines = [
     taken === null
       ? null
       : `${taken.via === 'terminal' || (taken.card ?? null) === null ? `Square took a payment on the Terminal on ${shortDay(taken.on, false)}` : `Square charged ${cardName(taken.card)} on ${shortDay(taken.on, false)}`} ${due}, but it wasn't applied. Refund it in your Square Dashboard before taking payment again.`,
+    declined === null
+      ? null
+      : `${cardName(declined)} was declined on ${shortDay(declined.on, false)} ${due}. ${CARD_DECLINE_WORDS[declined.reason] ?? CARD_DECLINE_WORDS.declined}`,
+    refused === null
+      ? null
+      : `Square couldn't process the payment to ${cardName(refused)} on ${shortDay(refused.on, false)} ${due}. No money was taken. Check the card on file and your Square account, then try again or take payment another way.`,
     card === null ? null : `Square didn't say whether it charged ${cardName(card)} on ${shortDay(card.on, false)} ${due}. Check your Square Dashboard before taking payment another way.`,
     terminal === null ? null : `Square didn't say whether the Terminal took a payment on ${shortDay(terminal.on, false)} ${due}. Check your Square Dashboard before taking payment another way.`,
   ].filter((line) => line !== null);

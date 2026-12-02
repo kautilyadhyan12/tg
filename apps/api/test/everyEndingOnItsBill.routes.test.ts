@@ -521,6 +521,179 @@ d("M5: every ending of a Square payment is said on its bill (real Postgres)", { 
       );
       await expectAttentionMatchesPages((path) => send("GET", path, gym.owner.cookies), gym.id, ["appPayments", "failedPayments"]);
     });
+
+    // Round one's test gaps 1 and 4: what was taken is said whatever is charged after it, and of two endings the newer is said.
+    it("round one: money taken stays said after a later decline, and of the card's and the Terminal's the newer is said and listed", async () => {
+      clock = new Date();
+      clock.setUTCHours(18, 0, 0, 0);
+      const gym = await makeGym("M5 Newest");
+      const typeId = await typeOf(gym);
+      const desk = await terminalOf(gym);
+      const takeOther = async (h: Holder) => {
+        square.state.chargeOther = true;
+        try {
+          expect((await chargeCard(gym, h)).outcome).toBe("not_recorded");
+        } finally {
+          square.state.chargeOther = false;
+        }
+      };
+
+      // Not applied, then charged again an hour later and declined: the bill says both, it stays on Payments to review, and
+      // the decline is on Failed payments.
+      const ivy = await member(gym, typeId, "Ivy Again");
+      await cardFor(gym, ivy.entryId);
+      await takeOther(ivy);
+      const [ivyCard] = await sql<{ card_id: string; customer_id: string }[]>`SELECT card_id, customer_id FROM gym_member_cards WHERE gym_id = ${gym.id} AND entry_id = ${ivy.entryId}`;
+      square.card(ivyCard?.card_id ?? "", gym.acct.merchantId, ivyCard?.customer_id ?? "", "declines");
+      clock = new Date(clock.getTime() + 60 * 60_000);
+      expect((await chargeCard(gym, ivy)).outcome).toBe("declined");
+      const ivyBill = await firstBill(gym, ivy);
+      expect(linesOf(ivyBill)).toEqual({ ...NONE, notRecorded: "card", declined: true });
+
+      // Not applied from the card today, then not applied on the Terminal the next day: the Terminal's is said and listed.
+      const leo = await member(gym, typeId, "Leo Both");
+      await cardFor(gym, leo.entryId);
+      await takeOther(leo);
+      clock = new Date(clock.getTime() + 24 * 60 * 60_000);
+      const leoPay = await onTerminal(gym, leo, desk.id);
+      square.at(desk.deviceId).taps(TIP);
+      expect((await checkTerminal(gym, leo, leoPay.id)).outcome).toBe("not_recorded");
+      const leoBill = await firstBill(gym, leo);
+      expect(leoBill.notRecorded).toEqual({ via: "terminal", card: null, on: await todayOf(gym, leo) });
+
+      // Square never answers a card charge, and a day later never answers a Terminal payment: both are said, the newer listed.
+      const mia = await member(gym, typeId, "Mia Silent");
+      await cardFor(gym, mia.entryId);
+      square.state.loseAnswers = true;
+      try {
+        await chargeCard(gym, mia);
+      } finally {
+        square.state.loseAnswers = false;
+      }
+      square.state.down = true;
+      try {
+        clock = new Date(clock.getTime() + CARD_CHARGE.giveUpMs + 60_000);
+        await work(gym);
+      } finally {
+        square.state.down = false;
+      }
+      clock = new Date(clock.getTime() + 24 * 60 * 60_000);
+      const miaPay = await onTerminal(gym, mia, desk.id);
+      square.state.down = true;
+      try {
+        clock = new Date(clock.getTime() + TERMINAL_PAYMENT.giveUpMs + 60_000);
+        await work(gym);
+        expect((await checkTerminal(gym, mia, miaPay.id)).outcome).toBe("gone");
+      } finally {
+        square.state.down = false;
+      }
+      const miaBill = await firstBill(gym, mia);
+      expect(linesOf(miaBill)).toEqual({ ...NONE, cardUnchecked: true, terminalUnchecked: true });
+
+      const rows = (await reviewList(gym)).rows;
+      expect(rowOf(rows, `square:${ivyBill.id}`)).toMatchObject({ why: "taken", via: "card" });
+      expect(rowOf(rows, `square:${leoBill.id}`)).toMatchObject({ why: "taken", via: "terminal" });
+      expect(rowOf(rows, `square:${miaBill.id}`)).toMatchObject({ why: "unknown", via: "terminal" });
+      expect((await failedList(gym)).payments.find((p) => p.billId === ivyBill.id)?.declined).toMatchObject({ brand: "VISA", last4: "1111" });
+      await expectAttentionMatchesPages((path) => send("GET", path, gym.owner.cookies), gym.id, ["appPayments", "failedPayments"]);
+    });
+
+    // Round one: L1, and test gaps 2 and 3. A month paid ahead says every ending of its card charge and its Terminal payment
+    // as its bill would; a fee paid on the Terminal is read through the same functions as a bill.
+    it("round one: a month paid ahead says each ending as its bill would, and a fee on the Terminal is said and listed", async () => {
+      clock = new Date();
+      clock.setUTCHours(18, 0, 0, 0);
+      const gym = await makeGym("M5 Ahead Every Ending");
+      const typeId = await typeOf(gym);
+      const desk = await terminalOf(gym);
+      const ahead = async (name: string, behaviour: CardBehaviour | null): Promise<Holder> => {
+        const h = await member(gym, typeId, name);
+        await byHand(gym, h, 0);
+        if (behaviour !== null) await cardFor(gym, h.entryId, behaviour);
+        const billing = await billingOf(gym, h);
+        expect(billing.pay?.periodIndex, name).toBe(1);
+        expect(billing.bills.some((b) => b.periodIndex === 1), name).toBe(false);
+        return h;
+      };
+      const refused = await ahead("Ahead Refused", { declines: "CARD_PROCESSING_NOT_ENABLED" });
+      expect((await chargeCard(gym, refused, { periodIndex: 1 })).outcome).toBe("refused");
+      const declined = await ahead("Ahead Declined", "declines");
+      expect((await chargeCard(gym, declined, { periodIndex: 1 })).outcome).toBe("declined");
+      const taken = await ahead("Ahead Terminal Taken", null);
+      const takenPay = await onTerminal(gym, taken, desk.id, 1);
+      square.at(desk.deviceId).taps(TIP);
+      expect((await checkTerminal(gym, taken, takenPay.id)).outcome).toBe("not_recorded");
+
+      // A no-show fee paid on the Terminal, with a tip Square takes: kept off the fee.
+      const feeH = await member(gym, typeId, "Fee On Terminal");
+      await byHand(gym, feeH, 0);
+      const feeId = await noShowFee(gym, feeH);
+      const feePay = terminalPaymentResponseSchema.parse(
+        ok(
+          await send("POST", `${entryUrl(gym, feeH.entryId)}/memberships/${feeH.membershipId}/fees/${feeId}/terminal-payment`, gym.owner.cookies, {
+            terminalId: desk.id,
+            requestKey: randomUUID(),
+            amountMinor: 1000,
+          }),
+        ),
+      ).payment;
+      square.at(desk.deviceId).taps(TIP);
+      expect((await checkTerminal(gym, feeH, feePay.id)).outcome).toBe("not_recorded");
+
+      // A card charge and a Terminal payment for the month ahead that Square never answers.
+      const cardSilent = await ahead("Ahead Card Unanswered", "pays");
+      square.state.loseAnswers = true;
+      try {
+        await chargeCard(gym, cardSilent, { periodIndex: 1 });
+      } finally {
+        square.state.loseAnswers = false;
+      }
+      const terminalSilent = await ahead("Ahead Terminal Unanswered", null);
+      const silentPay = await onTerminal(gym, terminalSilent, desk.id, 1);
+      square.state.down = true;
+      try {
+        clock = new Date(clock.getTime() + Math.max(CARD_CHARGE.giveUpMs, TERMINAL_PAYMENT.giveUpMs) + 60_000);
+        await work(gym);
+        expect((await checkTerminal(gym, terminalSilent, silentPay.id)).outcome).toBe("gone");
+      } finally {
+        square.state.down = false;
+      }
+
+      const rows = (await reviewList(gym)).rows;
+      const payLines = (pay: NonNullable<HeldMembershipsResponse["memberships"][number]["billing"]>["pay"]) => ({
+        declined: pay?.cardDeclined != null,
+        refused: pay?.cardRefused != null,
+        notRecorded: pay?.notRecorded?.via ?? null,
+        cardUnchecked: pay?.cardUnchecked != null,
+        terminalUnchecked: pay?.terminalUnchecked != null,
+        charging: false,
+      });
+      const cases: [string, Holder, Partial<ReturnType<typeof linesOf>>, Pick<AppPaymentCheckRow, "why" | "via"> | null][] = [
+        ["Ahead Refused", refused, { refused: true }, null],
+        ["Ahead Declined", declined, { declined: true }, null],
+        ["Ahead Terminal Taken", taken, { notRecorded: "terminal" }, { why: "taken", via: "terminal" }],
+        ["Ahead Card Unanswered", cardSilent, { cardUnchecked: true }, { why: "unknown", via: "card" }],
+        ["Ahead Terminal Unanswered", terminalSilent, { terminalUnchecked: true }, { why: "unknown", via: "terminal" }],
+      ];
+      const seen: Record<string, unknown> = {};
+      const want: Record<string, unknown> = {};
+      for (const [name, h, lines, review] of cases) {
+        const pay = (await billingOf(gym, h)).pay;
+        if (pay === null) throw new Error(`${name}: nothing to pay`);
+        const listed = rowOf(rows, `square:${h.membershipId}:1`);
+        seen[name] = { period: pay.periodIndex, lines: payLines(pay), review: listed === undefined ? null : { why: listed.why, via: listed.via, dueOn: listed.dueOn } };
+        want[name] = { period: 1, lines: { ...NONE, ...lines }, review: review === null ? null : { ...review, dueOn: pay.dueOn } };
+      }
+      expect(seen).toEqual(want);
+      // The decline says the bank's reason and promises no retry: neither a retry day nor an email is known here.
+      expect((await billingOf(gym, declined)).pay?.cardDeclined).toMatchObject({ brand: "VISA", last4: "1111", next: null, stop: null, notice: null });
+
+      const fee = (await billingOf(gym, feeH)).fees.find((f) => f.id === feeId);
+      if (fee === undefined) throw new Error("no fee");
+      expect(linesOf(fee)).toEqual({ ...NONE, notRecorded: "terminal" });
+      expect(rowOf(rows, `square:${feeId}`)).toMatchObject({ kind: "fee", fee: "no_show", why: "taken", via: "terminal", dueOn: null });
+      await expectAttentionMatchesPages((path) => send("GET", path, gym.owner.cookies), gym.id, ["appPayments", "failedPayments"]);
+    });
   });
 
   describe("only this business's, and only for staff who take payments", () => {

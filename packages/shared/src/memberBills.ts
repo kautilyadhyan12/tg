@@ -403,10 +403,13 @@ export const memberBillingSchema = z
         leftMinor: minorSchema,
         dueOn: daySchema,
         state: z.enum(["due", "overdue"]),
-        /** A period with no bill yet (M5): money Square took for it that could not be recorded, its newest charge to a card
-         *  on file Square never answered, and its newest payment on the Terminal Square never answered, each said here as
-         *  a bill would say it. On a period with a bill, the bill says them. */
+        /** A period with no bill yet (M5): money Square took for it that could not be recorded, how its newest charge to a
+         *  card on file ended where it took nothing (declined, refused, or never answered), and its newest payment on the
+         *  Terminal Square never answered, each said here as a bill would say it. On a period with a bill, the bill says
+         *  them. A decline here has no retry day and no email: neither is known for a period with no bill. */
         notRecorded: paymentNotRecordedSchema.nullable().default(null),
+        cardDeclined: cardDeclinedSchema.nullable().default(null),
+        cardRefused: cardRefusedSchema.nullable().default(null),
         cardUnchecked: cardUncheckedSchema.nullable().default(null),
         terminalUnchecked: terminalUncheckedSchema.nullable().default(null),
       })

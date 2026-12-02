@@ -3,14 +3,18 @@
 // and the bill could not take, or Square never answered; the same, and a card charge, for a period that has no bill yet; and,
 // for Overview's Payments to review, which of the gym's bills and periods have any of these, so that the list asks the same
 // functions the person's page asks. Every statement names the gym.
-import type { CardUnchecked, PaymentNotRecorded, TerminalUnchecked } from "@app/shared";
+import { cardDeclineReasonOf, type CardDeclined, type CardRefused, type CardUnchecked, type PaymentNotRecorded, type TerminalUnchecked } from "@app/shared";
 import type { Sql, TransactionSql } from "postgres";
 
 type SqlOrTx = Sql | TransactionSql;
 
-/** What a period with no bill yet says, as a bill would say it. */
+/** What a period with no bill yet says, as a bill would say it: money taken and not recorded; how its newest card charge
+ *  ended where it took nothing (at most one of declined, refused and never answered); its newest Terminal payment never
+ *  answered. */
 export interface PeriodEnds {
   notRecorded: PaymentNotRecorded | null;
+  cardDeclined: CardDeclined | null;
+  cardRefused: CardRefused | null;
   cardUnchecked: CardUnchecked | null;
   terminalUnchecked: TerminalUnchecked | null;
 }
@@ -52,28 +56,28 @@ export async function terminalEndsOfBills(
 }
 
 /** For periods with no bill yet (a charge or a Terminal payment made before its bill was open, which keeps no bill): money
- *  Square took that could not be recorded, the newest charge to a card on file where Square never answered it, and the newest
- *  Terminal payment Square never answered. Keyed by `periodKey`; a period with none of them is left out. */
+ *  Square took that could not be recorded, the newest charge to a card on file where it was declined, refused or never
+ *  answered, and the newest Terminal payment Square never answered. Keyed by `periodKey`; a period with none is left out. */
 export async function periodEndsOf(sql: SqlOrTx, gymId: string, periods: readonly { membershipId: string; periodIndex: number }[]): Promise<Map<string, PeriodEnds>> {
   const out = new Map<string, PeriodEnds>();
   if (periods.length === 0) return out;
   const ms = periods.map((p) => p.membershipId);
   const ps = periods.map((p) => p.periodIndex);
-  const rows = await sql<{ m: string; p: number; via: "card" | "terminal"; outcome: string | null; brand: string | null; last4: string | null; on: string }[]>`
+  const rows = await sql<{ m: string; p: number; via: "card" | "terminal"; outcome: string | null; code: string | null; brand: string | null; last4: string | null; on: string }[]>`
     WITH k AS (SELECT * FROM unnest(${ms}::uuid[], ${ps}::int[]) AS k(m, p))
-    SELECT k.m, k.p, 'card' AS via, c.outcome, c.brand, c.last4, (c.started_at AT TIME ZONE g.timezone)::date::text AS on, c.started_at AS at, c.id
+    SELECT k.m, k.p, 'card' AS via, c.outcome, c.decline_code AS code, c.brand, c.last4, (c.started_at AT TIME ZONE g.timezone)::date::text AS on, c.started_at AS at, c.id
     FROM k
     JOIN gym_card_charges c ON c.gym_id = ${gymId} AND c.bill_id IS NULL AND c.held_membership_id = k.m AND c.period_index = k.p
     JOIN gyms g ON g.id = c.gym_id
     UNION ALL
-    SELECT k.m, k.p, 'terminal' AS via, t.outcome, NULL, NULL, (t.started_at AT TIME ZONE g.timezone)::date::text, t.started_at, t.id
+    SELECT k.m, k.p, 'terminal' AS via, t.outcome, NULL, NULL, NULL, (t.started_at AT TIME ZONE g.timezone)::date::text, t.started_at, t.id
     FROM k
     JOIN gym_terminal_payments t
       ON t.gym_id = ${gymId} AND t.held_membership_id = k.m AND t.fee_bill_id IS NULL AND t.period_index = k.p AND t.outcome IN ('not_recorded', 'gone')
     JOIN gyms g ON g.id = t.gym_id
     ORDER BY at, id`;
   const of = (key: string): PeriodEnds => {
-    const found = out.get(key) ?? { notRecorded: null, cardUnchecked: null, terminalUnchecked: null };
+    const found = out.get(key) ?? { notRecorded: null, cardDeclined: null, cardRefused: null, cardUnchecked: null, terminalUnchecked: null };
     out.set(key, found);
     return found;
   };
@@ -86,9 +90,13 @@ export async function periodEndsOf(sql: SqlOrTx, gymId: string, periods: readonl
     } else {
       // A card's is its newest charge, as a bill's is.
       ends.cardUnchecked = r.outcome === "gone" && card !== null ? { ...card, on: r.on } : null;
+      ends.cardRefused = r.outcome === "refused" && card !== null ? { ...card, on: r.on } : null;
+      ends.cardDeclined = r.outcome === "declined" && card !== null ? { ...card, on: r.on, reason: cardDeclineReasonOf(r.code ?? ""), next: null, stop: null, notice: null } : null;
     }
   }
-  for (const [key, ends] of out) if (ends.notRecorded === null && ends.cardUnchecked === null && ends.terminalUnchecked === null) out.delete(key);
+  for (const [key, ends] of out) {
+    if (ends.notRecorded === null && ends.cardDeclined === null && ends.cardRefused === null && ends.cardUnchecked === null && ends.terminalUnchecked === null) out.delete(key);
+  }
   return out;
 }
 

@@ -728,7 +728,7 @@ describe('M5: a refused charge, and money Square took that is not on the bill', 
 
   // Its bills drawn under it are other periods', so it never says "this bill": it names the payment by the day it is due.
   it('a period paid ahead with no bill yet names the payment due; nothing where it says none', () => {
-    const pay = { periodIndex: 1, dueOn: '2026-11-20', notRecorded: null, cardUnchecked: null, terminalUnchecked: null };
+    const pay = { periodIndex: 1, dueOn: '2026-11-20', notRecorded: null, cardDeclined: null, cardRefused: null, cardUnchecked: null, terminalUnchecked: null };
     expect(payCheckLine({ ...pay, notRecorded: { via: 'card', card: { brand: 'VISA', last4: '1111' }, on: '2026-10-20' } })).toBe(
       "Square charged Visa ending 1111 on 20 Oct for the payment due 20 Nov 2026, but it wasn't applied. Refund it in your Square Dashboard before taking payment again.",
     );
@@ -740,6 +740,13 @@ describe('M5: a refused charge, and money Square took that is not on the bill', 
     );
     expect(payCheckLine({ ...pay, terminalUnchecked: { on: '2026-10-20' } })).toBe(
       "Square didn't say whether the Terminal took a payment on 20 Oct for the payment due 20 Nov 2026. Check your Square Dashboard before taking payment another way.",
+    );
+    // Round one, L1: a charge to the card on file declined or refused for it, said as its bill would, with no retry promised.
+    expect(payCheckLine({ ...pay, cardRefused: { brand: 'VISA', last4: '1111', on: '2026-10-20' } })).toBe(
+      "Square couldn't process the payment to Visa ending 1111 on 20 Oct for the payment due 20 Nov 2026. No money was taken. Check the card on file and your Square account, then try again or take payment another way.",
+    );
+    expect(payCheckLine({ ...pay, cardDeclined: { brand: 'VISA', last4: '1111', on: '2026-10-20', reason: 'insufficient_funds', next: null, stop: null, notice: null } })).toBe(
+      'Visa ending 1111 was declined on 20 Oct for the payment due 20 Nov 2026. The card did not have enough funds.',
     );
     expect(payCheckLine(pay)).toBeNull();
     expect(payCheckLine({ periodIndex: 0, dueOn: '2026-10-20' })).toBeNull();

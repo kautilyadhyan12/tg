@@ -111,7 +111,7 @@ type Charges = Awaited<ReturnType<typeof chargesOfBills>>;
 const NO_CHARGES: Charges = { declined: new Map(), refused: new Map(), unchecked: new Map(), notRecorded: new Map(), charging: new Set(), cardOfPayment: new Map() };
 type TerminalEnds = Awaited<ReturnType<typeof terminalEndsOfBills>>;
 const NO_TERMINAL_ENDS: TerminalEnds = { notRecorded: new Map(), unchecked: new Map() };
-const NO_PERIOD_ENDS: PeriodEnds = { notRecorded: null, cardUnchecked: null, terminalUnchecked: null };
+const NO_PERIOD_ENDS: PeriodEnds = { notRecorded: null, cardDeclined: null, cardRefused: null, cardUnchecked: null, terminalUnchecked: null };
 
 /** In use first, then the ones that are over; newest start first within each. */
 const ORDER: Record<HeldMembershipShown, number> = { active: 0, frozen: 0, upcoming: 1, ended: 2, cancelled: 2 };

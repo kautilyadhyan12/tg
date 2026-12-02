@@ -262,7 +262,7 @@ d("a gym's notebook: bills and payments on a person's memberships (real Postgres
       expect(m.billing).toEqual({
         bills: [{ id: expect.any(String) as string, periodIndex: 0, covers: { from: today, to: expect.any(String) as string }, part: false, amountMinor: 4999, taxes: [], joiningFeeMinor: 0, changeCreditMinor: 0, movedMinor: 0, paidMinor: 0, dueOn: today, state: "due", refundedMinor: 0, cancelled: null, gift: null, payments: [], voidedPayments: [], chargeStop: null, cardDeclined: null, cardUnchecked: null, cardRefused: null, notRecorded: null, terminalUnchecked: null, charging: false }],
         billsNotShown: 0,
-        pay: { periodIndex: 0, covers: { from: today, to: expect.any(String) as string }, leftMinor: 4999, dueOn: today, state: "due", notRecorded: null, cardUnchecked: null, terminalUnchecked: null },
+        pay: { periodIndex: 0, covers: { from: today, to: expect.any(String) as string }, leftMinor: 4999, dueOn: today, state: "due", notRecorded: null, cardDeclined: null, cardRefused: null, cardUnchecked: null, terminalUnchecked: null },
         cancel: { billId: expect.any(String) as string },
         undo: null,
         fees: [],

@@ -1936,6 +1936,34 @@ describe('Review payment on Payments to review (18k-vi)', () => {
     await scrolledTo(answer([{ ...base, billing: { ...base.billing, fees: [fee] } }]), `fee:${fee.id}`, 'held-fee-app-check');
   });
 
+  // M5, round one: money a fee's Terminal payment took that is not on it, said on the fee and opened from the list.
+  it('a fee’s line for money Square took on the Terminal that is not on it', async () => {
+    const fee = {
+      id: '77777777-7777-4777-8777-777777777777',
+      fee: 'no_show',
+      of: 'class',
+      forName: 'Spin',
+      on: TODAY,
+      to: null,
+      amountMinor: 1000,
+      taxes: [],
+      dueOn: TODAY,
+      state: 'due',
+      waived: null,
+      stillOwed: true,
+      payments: [],
+      voidedPayments: [],
+      can: { pay: false, waive: true, voidPaymentId: null },
+      appCheck: null,
+      notRecorded: { via: 'terminal', card: null, on: '2026-11-12' },
+    };
+    const base = held(1, GOLD, '2026-10-04', true);
+    await scrolledTo(answer([{ ...base, billing: { ...base.billing, fees: [fee] } }]), `square:${fee.id}`, 'held-fee-declined');
+    expect(screen.getByTestId('held-fee-declined').textContent).toBe(
+      "Square took a payment on the Terminal on 12 Nov, but it wasn't applied to this fee. Refund it in your Square Dashboard before taking payment again.",
+    );
+  });
+
   it('a purchase’s line', async () => {
     const id = '55555555-5555-4555-8555-555555555555';
     await scrolledTo(answer([], false, { appBuyChecks: [{ id, typeName: '10 classes', ...check, currency: 'GBP' }] }), `purchase:${id}`, 'app-buy-check');
