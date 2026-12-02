@@ -2,6 +2,7 @@ import type { PhoneLibraryEntry } from "@app/shared";
 import { useContext, useEffect, useMemo, useState } from "react";
 import { Image, StyleSheet, View, type ImageStyle, type StyleProp } from "react-native";
 import { pictures } from "../../look/pictures";
+import { PictureGround } from "../../look/PictureGround";
 import { fetchMedia, keptMedia } from "../../library/media";
 import { exercisePicture } from "../../library/pictures";
 import { useSession } from "../../session/SessionProvider";
@@ -62,14 +63,14 @@ export function useKeepMedia(files: readonly string[]): void {
   }, [key, apiUrl, session]);
 }
 
-/** An exercise's small picture, in a box the caller sizes: its own picture whole on its own colour once it has come,
- *  the app's picture of its kind until then (and for an exercise with none). */
+/** An exercise's small picture, in a box the caller sizes: its own picture whole on its own wall and floor once it has
+ *  come (65a), the app's picture of its kind until then (and for an exercise with none). */
 export function ExerciseThumb({ id, kind, picture, fit = "contain", style }: { id: string; kind: string; picture: OwnPicture | null; fit?: "contain" | "cover"; style: StyleProp<ImageStyle> }) {
   const uri = useOwnPicture(picture);
   if (picture !== null && uri !== null) {
     return (
-      // The picture's own colour, read from the picture: the one colour a screen takes from data.
-      <View style={[style, styles.clip, { backgroundColor: picture.ground }]}>
+      <View style={[style, styles.clip]}>
+        <PictureGround shape={picture} ground={picture.ground} wall={picture.wall} floor={picture.floor} testID={`own-ground-${id}`} />
         <Image testID={`own-picture-${id}`} source={{ uri }} resizeMode="contain" style={styles.fill} accessible={false} />
       </View>
     );

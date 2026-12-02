@@ -2,11 +2,16 @@ import type { ReactNode } from "react";
 import { Image, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { sizes, wholePictureFade } from "./colours";
+import { PictureGround, type Floor } from "./PictureGround";
 import { wholePictureHeight } from "./sizing";
 
+/** The band's own foot under the picture, which the picture's floor runs on over (and a clip's, `ClipOver`'s `below`). */
+export const WHOLE_PICTURE_FOOT = 16;
+
 /** A page's own picture shown WHOLE (an exercise's, 62a, as drawn): never cut, nothing over the person. Its own colour
- *  round its edge (`ground`, measured from the picture) runs from the top of the phone and to both sides, so it is never
- *  a box; the page's top buttons sit above it and the page's words come under it. `over` is laid on the picture in the
+ *  round its edge (`ground`, measured from the picture) runs from the top of the phone and to both sides, its wall's
+ *  shading down its sides and its floor's from its floor line down (65a), so it is never a box; the page's top buttons sit above it and the page's words come
+ *  under it. `over` is laid on the picture in the
  *  same box (the exercise's clip, 62b); `corner` sits at the band's foot on `cornerSide` (the clip's pause button, kept off
  *  KWAZO's corner). */
 export function WholePictureTop({
@@ -14,6 +19,8 @@ export function WholePictureTop({
   width,
   height,
   ground,
+  wall,
+  floor,
   above,
   over,
   corner,
@@ -24,6 +31,8 @@ export function WholePictureTop({
   width: number;
   height: number;
   ground: string;
+  wall: readonly string[] | null;
+  floor: Floor | null;
   above?: ReactNode;
   over?: ReactNode;
   corner?: ReactNode;
@@ -39,6 +48,7 @@ export function WholePictureTop({
     // The picture's own colour, read from the picture: the one colour a screen takes from data.
     <View style={[styles.band, { backgroundColor: ground, paddingTop: top }]}>
       <View style={{ height: shown }}>
+        <PictureGround shape={{ width, height }} ground={ground} wall={wall} floor={floor} below={WHOLE_PICTURE_FOOT} {...(testID === undefined ? {} : { testID: `${testID}-ground` })} />
         <Image testID={testID} source={{ uri }} resizeMode="contain" style={styles.picture} accessible={false} />
         {over}
       </View>
@@ -50,7 +60,7 @@ export function WholePictureTop({
 }
 
 const styles = StyleSheet.create({
-  band: { paddingBottom: 16 },
+  band: { paddingBottom: WHOLE_PICTURE_FOOT },
   picture: { width: "100%", height: "100%" },
   fade: { experimental_backgroundImage: wholePictureFade },
   // Beside the close button, on the right of the same row.

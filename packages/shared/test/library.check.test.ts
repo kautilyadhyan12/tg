@@ -116,6 +116,15 @@ describe("62a's worst thing: another exercise's picture or clip shown, so somebo
     expect(faultsOf([file(mixed)]).map((f) => f.at)).toEqual(["clip"]);
   });
 
+  it("a picture's and a clip's floor line is a row of its own (65a); one past its foot is refused", () => {
+    const floored = changed("clip", { ...CLIP_A, floor: { at: 920, colour: "#807D74" } }, changed("picture", { ...PICTURE_A, floor: { at: 905, colour: "#898583" } }));
+    expect(faultsOf([file(floored)])).toEqual([]);
+    const past = changed("clip", { ...CLIP_A, floor: { at: 1280, colour: "#807D74" } }, changed("picture", { ...PICTURE_A, floor: { at: 1300, colour: "#898583" } }));
+    expect(faultsOf([file(past)]).map(faultLine)).toEqual(["squat.json · picture.floor.at: 1300 is past the foot of a file 1280 rows tall", "squat.json · clip.floor.at: 1280 is past the foot of a file 1280 rows tall"]);
+    const small = changed("picture", { ...PICTURE_A, floor: { at: 905, colour: "#898583" } });
+    expect(faultsOf([file(changed("picture.floor.colour", "#89858", small))]).map((f) => f.at)).toContain("picture.floor.colour");
+  });
+
   it("an exercise with no picture or clip yet is still a whole file", () => {
     expect(faultsOf([file(squat()), file(plank())])).toEqual([]);
   });

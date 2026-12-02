@@ -87,15 +87,29 @@ export type LibraryMediaFile = z.infer<typeof libraryMediaFileSchema>;
 
 const sideSchema = z.number().int().min(16).max(4096);
 
+const colourSchema = z.string().regex(/^#[0-9A-F]{6}$/, { message: "a colour as #RRGGBB, capitals" });
+
+/** Where a picture's or clip's floor meets its wall, at its sides (65a): the row it starts at, in the file as made, and the
+ *  floor's colour. The phone runs the wall's colour (`ground`) round it above that line and the floor's below, so the room
+ *  carries on to the screen's edges. A picture on one plain colour has none. */
+export const exerciseFloorSchema = z.object({ at: z.number().int().min(1).max(4095), colour: colourSchema }).strict();
+export type ExerciseFloor = z.infer<typeof exerciseFloorSchema>;
+
+/** A picture's or clip's wall from its top to its floor line (or its foot), as colours evenly spaced, the first its ground
+ *  (65a): the phone draws this shading down its sides, so a wall lighter part way down meets the screen's edges too. */
+export const exerciseWallSchema = z.array(colourSchema).min(2).max(17);
+
 /** The exercise's still picture, made small from Kd's `final.png` by `tools/library-media.ts` (job 62a). `ground` is
- *  the colour round its edge, measured from the picture, so the phone runs it to the screen's edges. */
+ *  the colour round its edge, measured from the picture (since 65a its top's), so the phone runs it to the screen's edges. */
 export const exercisePictureSchema = z
   .object({
     file: z.string().regex(/^[0-9a-f]{64}\.webp$/, { message: "a picture is named by its sha256, then .webp" }),
     width: sideSchema,
     height: sideSchema,
     bytes: z.number().int().min(1).max(2_000_000),
-    ground: z.string().regex(/^#[0-9A-F]{6}$/, { message: "a colour as #RRGGBB, capitals" }),
+    ground: colourSchema,
+    wall: exerciseWallSchema.optional(),
+    floor: exerciseFloorSchema.optional(),
   })
   .strict();
 export type ExercisePicture = z.infer<typeof exercisePictureSchema>;
@@ -110,6 +124,9 @@ export const exerciseClipSchema = z
     seconds: z.number().min(0.5).max(60),
     /** The bottom corner KWAZO is in (62b): left unless the person reaches it, then right. A clip made before says none. */
     mark: z.enum(["left", "right"]).default("left"),
+    /** The clip's own wall and floor (65a): a clip's floor is not where its picture's is, nor its wall the same shade. */
+    wall: exerciseWallSchema.optional(),
+    floor: exerciseFloorSchema.optional(),
   })
   .strict();
 export type ExerciseClip = z.infer<typeof exerciseClipSchema>;

@@ -271,6 +271,41 @@ describe("62a: each exercise's own picture", () => {
     expect((await screen.findAllByTestId("own-picture-kettlebell_goblet_squat")).length).toBeGreaterThan(0);
   });
 
+  // 65a: Kd's later pictures stand the person on a floor before a wall. One colour round them, the wall's, stopped the floor
+  // at the picture's sides, a grey block under her feet on every card; the floor's colour now runs round them from its line.
+  it("a picture's wall and floor run on to the edges of its card and its page, each from its own line; one with neither keeps one colour", async () => {
+    served.set(gobletFile, GOBLET);
+    served.set(rdlFile, RDL);
+    const floored = { ...withOwn("kettlebell_goblet_squat.json", gobletFile, "#C4C2C4"), picture: { file: gobletFile, width: 720, height: 1280, bytes: 30, ground: "#C4C2C4", wall: ["#C4C2C4", "#C8C6C8", "#CCCACC"], floor: { at: 906, colour: "#8B8784" } } };
+    await openLibrary(libraryServer({ library: () => ({ status: 200, body: download([floored, withOwn("dumbbell_romanian_deadlift.json", rdlFile, "#D1D1D1")]) }) }).ask);
+    await screen.findByTestId("own-picture-kettlebell_goblet_squat");
+    await screen.findByTestId("own-picture-dumbbell_romanian_deadlift");
+    const styleOf = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style as StyleProp<ViewStyle>);
+    const laidOut = async (id: string, width: number, height: number) => {
+      await fireEvent(screen.getByTestId(id), "layout", { nativeEvent: { layout: { x: 0, y: 0, width, height } } });
+    };
+    // The card's top, 124 tall, and the small picture in it: the wall's shading from its top to its floor line, 906 of 1280
+    // rows down, then the floor to the foot.
+    const line = (124 * 906) / 1280;
+    for (const id of ["card-ground-kettlebell_goblet_squat", "own-ground-kettlebell_goblet_squat"]) {
+      expect(styleOf(id).backgroundColor).toBe("#C4C2C4");
+      await laidOut(id, 182, 124);
+      expect(styleOf(`${id}-wall`)).toMatchObject({ top: 0, height: line, experimental_backgroundImage: "linear-gradient(to bottom, #C4C2C4, #C8C6C8, #CCCACC)" });
+      expect(styleOf(`${id}-floor`)).toMatchObject({ backgroundColor: "#8B8784", top: line, bottom: -0 });
+    }
+    // The deadlift's picture has neither: its one colour all round, as before.
+    await laidOut("card-ground-dumbbell_romanian_deadlift", 182, 124);
+    expect(styleOf("card-ground-dumbbell_romanian_deadlift").backgroundColor).toBe("#D1D1D1");
+    expect(screen.queryByTestId("card-ground-dumbbell_romanian_deadlift-wall")).toBeNull();
+    expect(screen.queryByTestId("card-ground-dumbbell_romanian_deadlift-floor")).toBeNull();
+    // The page: the picture whole in a box narrower than its shape, centred; the floor runs on under it, over the band's foot.
+    await openExercise(/^Kettlebell Goblet Squat,/);
+    await screen.findByTestId("page-picture-kettlebell_goblet_squat");
+    await laidOut("page-picture-kettlebell_goblet_squat-ground", 360, 800);
+    expect(styleOf("page-picture-kettlebell_goblet_squat-ground-wall")).toMatchObject({ top: 80, height: (640 * 906) / 1280 });
+    expect(styleOf("page-picture-kettlebell_goblet_squat-ground-floor")).toMatchObject({ backgroundColor: "#8B8784", top: 80 + (640 * 906) / 1280, bottom: -16 });
+  });
+
   it("every exercise in the real folder is offered, each with the app's picture until its own has come", async () => {
     const all = readdirSync(FOLDER);
     await openLibrary(libraryServer({ library: () => ({ status: 200, body: download([], "b".repeat(64), all) }) }).ask);

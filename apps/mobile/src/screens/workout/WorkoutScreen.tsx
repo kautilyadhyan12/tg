@@ -8,6 +8,7 @@ import { colours, raisedOrangeGradient, shadows, sizes, workoutPictureFade, type
 import { Icon } from "../../look/Icon";
 import { useReducedMotion } from "../../look/Motion";
 import { PictureTop } from "../../look/PictureTop";
+import { PictureGround } from "../../look/PictureGround";
 import { workoutPictureHeight } from "../../look/sizing";
 import { Sheet } from "../../look/Sheet";
 import { fonts, Txt } from "../../look/Txt";
@@ -442,8 +443,9 @@ function OwnTop({ id, uri, picture, clip, playing, above }: { id: string; uri: s
     // The picture's own colour, read from the picture: the one colour a screen takes from data.
     <View style={[styles.ownBand, { backgroundColor: picture.ground, paddingTop: insets.top + 12 + TOP + 10 }]}>
       <View style={{ height }}>
+        <PictureGround shape={picture} ground={picture.ground} wall={picture.wall} floor={picture.floor} below={OWN_FOOT} testID={`workout-ground-${id}`} />
         {uri === null ? null : <Image testID={`workout-picture-${id}`} source={{ uri }} resizeMode="contain" style={styles.ownFill} accessible={false} />}
-        <ClipOver id={id} clip={clip} playing={playing} ground={picture.ground} />
+        <ClipOver id={id} clip={clip} playing={playing} ground={picture.ground} below={OWN_FOOT} />
       </View>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ownFade]} />
       <View style={[styles.ownAbove, { top: insets.top + 12 }]}>{above}</View>
@@ -493,6 +495,8 @@ function Row({ label, less, more, onPress, disabled, canLess = true, canMore = t
 const PLATE = 72;
 /** The top's buttons: taller than a press needs. */
 const TOP = 54;
+/** The band's own foot under the exercise's picture, which the picture's floor and its clip's run on over (65a). */
+const OWN_FOOT = 8;
 /** The heart rate and the sound switch under them. */
 const PILL = 48;
 
@@ -567,7 +571,7 @@ const styles = StyleSheet.create({
   topMiddle: { flex: 1 },
   topEnd: { minHeight: TOP, paddingHorizontal: 18, borderRadius: TOP / 2, alignItems: "center", justifyContent: "center", backgroundColor: colours.overWords, borderWidth: 1, borderColor: colours.lineStrong },
   body: { paddingHorizontal: 16, paddingTop: 6, gap: 12 },
-  ownBand: { paddingBottom: 8 },
+  ownBand: { paddingBottom: OWN_FOOT },
   ownFill: { width: "100%", height: "100%" },
   ownFade: { experimental_backgroundImage: workoutPictureFade },
   ownAbove: { position: "absolute", left: sizes.edge, right: sizes.edge },

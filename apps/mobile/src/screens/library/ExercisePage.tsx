@@ -7,7 +7,7 @@ import { colours, shadows, sizes, stageGlow } from "../../look/colours";
 import { CoverPage } from "../../look/CoverPage";
 import { Icon } from "../../look/Icon";
 import { PictureTop } from "../../look/PictureTop";
-import { WholePictureTop } from "../../look/WholePictureTop";
+import { WHOLE_PICTURE_FOOT, WholePictureTop } from "../../look/WholePictureTop";
 import { Sheet } from "../../look/Sheet";
 import { fonts, Txt } from "../../look/Txt";
 import { DEEP_UNDER, litMuscles, sideFor, type Sex, type Side } from "../../library/figure";
@@ -155,8 +155,10 @@ export function ExercisePage({
         width={own.width}
         height={own.height}
         ground={own.ground}
+        wall={own.wall}
+        floor={own.floor}
         above={tag}
-        over={<ClipOver id={entry.id} clip={entry.clip} playing={clipPlaying} ground={own.ground} />}
+        over={<ClipOver id={entry.id} clip={entry.clip} playing={clipPlaying} ground={own.ground} below={WHOLE_PICTURE_FOOT} />}
         // The button keeps to the side away from KWAZO.
         cornerSide={entry.clip?.mark === "right" ? "left" : "right"}
         {...(clipReady

@@ -7,6 +7,13 @@ import { sizes } from "./colours";
  *  otherwise fill the screen. */
 export const PICTURE_TOP_MOST = 0.55;
 
+/** Where a picture's or clip's floor line falls in a box it is shown whole in, centred (as `resizeMode="contain"` draws
+ *  it), from the box's top (65a): the phone's floor colour runs round the picture from there down. */
+export function floorLineIn(box: { width: number; height: number }, shape: { width: number; height: number }, at: number): number {
+  const scale = Math.min(box.width / shape.width, box.height / shape.height);
+  return (box.height - shape.height * scale) / 2 + at * scale;
+}
+
 /** How tall a page's own picture is drawn: its shape for the phone's width, but never more than its
  *  share of the screen. */
 export function pictureTopHeight(width: number, screenHeight: number, tall: number): number {

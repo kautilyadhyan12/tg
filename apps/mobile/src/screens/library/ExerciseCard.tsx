@@ -8,6 +8,7 @@ import type { Plan } from "../../library/myWorkout";
 import { EFFORT_FLAMES, EFFORT_WORDS, effortOf, kindWord, levelPlates, levelWord, muscleNames, targetLine } from "../../library/words";
 import { Flames, Plates } from "./Marks";
 import { ExerciseThumb, useOwnPicture } from "./ExerciseImage";
+import { PictureGround } from "../../look/PictureGround";
 import { MuscleFigure } from "./MuscleFigure";
 
 /** One exercise in the Library's list, as drawn (63a): its picture with a small body lit where it works, its
@@ -42,7 +43,7 @@ export function ExerciseCard({
       {/* The card and its plus are two buttons side by side, never one inside the other, so a screen reader reaches both. */}
       <Pressable accessibilityRole="button" accessibilityLabel={say} onPress={onOpen} style={({ pressed }) => [styles.open, pressed ? styles.pressed : null]}>
         <View style={styles.top}>
-          {own && entry.picture !== null ? <View style={[StyleSheet.absoluteFill, { backgroundColor: entry.picture.ground }]} /> : null}
+          {own && entry.picture !== null ? <PictureGround shape={entry.picture} ground={entry.picture.ground} wall={entry.picture.wall} floor={entry.picture.floor} testID={`card-ground-${entry.id}`} /> : null}
           <ExerciseThumb id={entry.id} kind={entry.kind} picture={entry.picture} style={own && sex !== null ? styles.photoBeside : styles.photo} />
           {/* The person's own figure only: none until their setup answer is known, never the other one. */}
           {sex === null ? null : (
