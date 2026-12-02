@@ -26,6 +26,7 @@ import { savedState, toPlanned } from "../../library/savedWorkouts";
 import { ExercisePage } from "./ExercisePage";
 import { SavedPart } from "./SavedPart";
 import { SetUpSheet } from "./SetUpSheet";
+import { useKeeper } from "./useKeeper";
 import { useLibrary, useMyWorkout, useSetupFacts } from "./useLibrary";
 
 /** Workout → My Workout (ROADMAP Stage 5 63c, 64a-i, as drawn): the workout's name, about how long and how many
@@ -47,6 +48,8 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
   const [busyFor, setBusyFor] = useState<string | null>(null);
   const nameBox = useRef<TextInput>(null);
   const library = state.kind === "ready" ? state.library : null;
+  // Every change to a named workout saves itself (64c).
+  const keeper = useKeeper(library);
   const entryOf = (id: string): PhoneLibraryEntry | null => library?.exercises.find((e) => e.id === id) ?? null;
   const liveOf = (id: string): PhoneLibraryEntry | null => {
     const e = entryOf(id);
@@ -72,7 +75,8 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
   const setCount = toDo.reduce((n, e) => n + e.sets.length, 0);
   // As a saved workout holds it (64a-iv), and whether My Workout is one of the person's saved workouts.
   const planned = toPlanned(mine?.workout ?? EMPTY, liveOf);
-  const fromSaved = savedState(mine?.workout ?? EMPTY, layer?.saved?.view.list ?? [], (id) => planOf({ id, plan: null }, entryOf(id))).linked !== null;
+  const holding = savedState(mine?.workout ?? EMPTY, layer?.saved?.view.list ?? [], (id) => planOf({ id, plan: null }, entryOf(id))).linked;
+  const fromSaved = holding !== null;
 
   const top = (
     <PictureTop
@@ -234,7 +238,17 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
         </>
       )}
       {/* One place on the page whatever My Workout holds, so what it last said stays when a workout is loaded. */}
-      {mine === null ? null : <SavedPart mine={mine} planned={planned} entryOf={entryOf} />}
+      {mine === null ? null : (
+        <SavedPart
+          mine={mine}
+          planned={planned}
+          entryOf={entryOf}
+          keeper={keeper}
+          onName={() => {
+            nameBox.current?.focus();
+          }}
+        />
+      )}
       {/* The workouts done, day by day: Progress's calendar, so nobody has to know it lives under Me (64a-v). */}
       <Pressable
         accessibilityRole="button"
@@ -278,7 +292,8 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
           setAsking(false);
         }}
       >
-        <Txt kind="body">{`All ${String(count)} ${count === 1 ? "exercise" : "exercises"} will be removed.`}</Txt>
+        {/* The saved workout it holds stays as it was last kept (64c). */}
+        <Txt kind="body">{`${count === 1 ? "The exercise" : `All ${String(count)} exercises`} will be removed${holding === null ? "." : ` from My Workout. ${holding.name} stays in your saved workouts.`}`}</Txt>
         <View style={styles.two}>
           <Button
             label="Keep it"
@@ -294,9 +309,12 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
             icon="trash"
             style={styles.half}
             onPress={() => {
-              mine?.clear();
               setReorder(false);
               setAsking(false);
+              // A change still waiting for its pause is kept first, under the workout it belongs to.
+              void keeper.flush().then(() => {
+                mine?.clear();
+              });
             }}
           />
         </View>

@@ -163,8 +163,12 @@ export function readSaveRefusal(answer: Exclude<Answer<unknown>, { kind: "ok" }>
 export interface SavedView {
   list: readonly ShownSaved[];
   most: number;
-  /** The phone's copy has been read, or the server's list heard: until then the list is not known. */
+  /** The person's list is known: the server's list heard, or a copy of one kept on this phone. A phone that never kept
+   *  one knows nothing yet, so a workout new to the list waits for the server's (64c) rather than being saved past the
+   *  most a person may keep. */
   known: boolean;
+  /** The server's list has been heard since the app opened: one missing from it was deleted (64c). */
+  heard: boolean;
   /** Saves the server would not take, with words for the person, until OK. */
   refused: readonly RefusedSavedChange[];
   /** The last try had no answer: what waits is on this phone only. */
@@ -175,6 +179,8 @@ export type Kept = "kept" | "held" | "lost";
 export type WholeAnswer = { kind: "ok"; name: string; editedAt: string; exercises: readonly PlannedExercise[] } | { kind: "gone" } | { kind: "no_answer" };
 
 export interface SavedStore {
+  /** Whose saved workouts these are: nothing of anybody else's is ever saved through it (64c). */
+  owner: string;
   ready: Promise<void>;
   view: () => SavedView;
   watch: (told: () => void) => () => void;
@@ -192,6 +198,8 @@ export interface SavedStore {
 }
 
 export interface SavedSetup {
+  /** The signed-in person's id. */
+  owner: string;
   /** The phone's copy of the list. */
   copy: TextStore;
   /** The changes waiting for the server. */
@@ -206,7 +214,7 @@ export function createSavedStore(setup: SavedSetup): SavedStore {
   const clock = setup.clock ?? Date.now;
   let entries: KeptSavedEntry[] = [];
   let most: number = SAVED_MOST;
-  const flags = { copyRead: false, heard: false, stopped: false };
+  const flags = { copyRead: false, copyHeld: false, heard: false, stopped: false };
   // Moves on with every answer the copy takes, so a list asked for before it is never laid over what came after.
   let gen = 0;
   const listeners = new Set<() => void>();
@@ -252,6 +260,8 @@ export function createSavedStore(setup: SavedSetup): SavedStore {
         const held = entries.find((e) => e.id === c.savedId)?.editedAt ?? null;
         return sendSave({ ...c, editedAt: editedAtFor(Date.parse(ahead.data.serverTime), held) }, false);
       }
+      // Past the most a person may keep (409): the list is read again, so the phone knows it is full (64c).
+      if (answer.kind === "refused" && answer.status === 409) void refresh();
       return readSaveRefusal(answer, most);
     }
     const said = answer.data;
@@ -279,14 +289,16 @@ export function createSavedStore(setup: SavedSetup): SavedStore {
     },
     refusedOf: (c, message) => ({ id: c.id, savedId: c.savedId, name: c.kind === "save" ? c.name : "", message }),
     refusedIdOf: (r) => r.id,
+    // A saved workout saves itself after each change (64c): its newest whole copy stands for every copy not yet sent.
+    supersedes: (newer, older) => newer.kind === "save" && older.kind === "save" && newer.savedId === older.savedId,
     most: CHANGES_WAITING_MOST,
     clock,
   });
 
-  let view: SavedView = { list: [], most, known: false, refused: [], held: false };
+  let view: SavedView = { list: [], most, known: false, heard: false, refused: [], held: false };
   const changed = () => {
     const w = waiting.view();
-    view = { list: shownList(entries, w.waiting), most, known: flags.copyRead || flags.heard, refused: w.refused, held: w.held };
+    view = { list: shownList(entries, w.waiting), most, known: flags.copyHeld || flags.heard, heard: flags.heard, refused: w.refused, held: w.held };
     for (const l of [...listeners]) l();
   };
   waiting.subscribe(changed);
@@ -302,6 +314,7 @@ export function createSavedStore(setup: SavedSetup): SavedStore {
     if (text !== null) {
       try {
         const frame = keptSavedFrameSchema.parse(JSON.parse(text));
+        flags.copyHeld = true;
         most = frame.most;
         entries = frame.entries.flatMap((raw) => {
           const ok = keptSavedEntrySchema.safeParse(raw);
@@ -375,6 +388,7 @@ export function createSavedStore(setup: SavedSetup): SavedStore {
   }
 
   return {
+    owner: setup.owner,
     ready,
     view: () => view,
     watch: (told) => {

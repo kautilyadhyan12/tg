@@ -26,6 +26,7 @@ import { MuscleFigure } from "./MuscleFigure";
 import { MyWorkoutFull } from "./MyWorkoutFull";
 import type { Units } from "../../library/records";
 import { useWorkoutLayer } from "../workout/WorkoutLayer";
+import { useKeeper } from "./useKeeper";
 import { useLibrary, useMyWorkout, useSetupFacts, type MyWorkoutHook } from "./useLibrary";
 
 const NOTHING_LIT: ReadonlyMap<string, Lit> = new Map<string, Lit>();
@@ -47,6 +48,8 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
   const [finding, setFinding] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const mine = useMyWorkout();
+  // A change made here, with a card's plus or an exercise's page, saves a named workout by itself too (64c).
+  useKeeper(state.kind === "ready" ? state.library : null);
   const ownSets = useWorkoutLayer()?.ownSets ?? null;
   const ownStore = ownSets?.store ?? null;
   // The person's own numbers as their account holds them now, so a change made on another phone shows here (63g): read when

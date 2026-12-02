@@ -7,36 +7,45 @@ import { Field } from "../../look/Field";
 import { Icon } from "../../look/Icon";
 import { Sheet } from "../../look/Sheet";
 import { fonts, Txt } from "../../look/Txt";
-import { fromSaved, NAME_MOST, nameOf as cleanName, plannedOf } from "../../library/myWorkout";
+import type { KeepLine } from "../../library/keeper";
+import { fromSaved, NAME_MOST, nameOf as cleanName } from "../../library/myWorkout";
 import { ExerciseThumb } from "./ExerciseImage";
 import { rebased, savedState, type Planned, type ShownSaved } from "../../library/savedWorkouts";
 import { planOf } from "../../library/workoutSetup";
+import type { KeeperHook } from "./useKeeper";
 import type { MyWorkoutHook } from "./useLibrary";
 import { useWorkoutLayer } from "../workout/WorkoutLayer";
 
-// Saved workouts on My Workout (ROADMAP Stage 5 64a-iv, as drawn): Save workout under Start workout, the person's saved
-// workouts under it, the newest three and See all; a press loads one, asking first where My Workout holds what is not
-// saved; the bin deletes one, asking first.
+// Saved workouts on My Workout (ROADMAP Stage 5 64a-iv, 64c as drawn): under Start workout, a line that says whether My
+// Workout is saved, which it is by itself once it has a name (64c), with Create workout and Make a copy; the person's saved
+// workouts under it, the newest three and See all; a press loads one, asking first only where My Workout holds what
+// nothing keeps; the bin deletes one, asking first.
 
 /** Shown on the page; the rest are under See all. */
 export const SAVED_SHOWN = 3;
 const SETS_MOST = PLANNED_WORKOUT_LIMITS.setsMost;
 
 const plural = (n: number, one: string): string => `${String(n)} ${n === 1 ? one : `${one}s`}`;
+const fullWords = (most: number): string => `You have ${String(most)} saved workouts, the most you can keep. Delete one to save this one.`;
+const LOST_WORDS = "This workout couldn't be saved.";
 
-/** `leave`: My Workout holds what is not saved, and the person pressed a saved workout (`to`, its id) or Create workout
- *  (`to` null): save it first, or not. `new`: the name of a new workout. */
-type Box = { kind: "save" } | { kind: "leave"; to: string | null } | { kind: "new" } | { kind: "delete"; id: string } | { kind: "all"; asking: string | null };
-type Said = { text: string; bad: boolean } | null;
+/** `leave`: My Workout holds what nothing keeps, and the person pressed a saved workout (`to`, its id) or Create workout
+ *  (`to` null): save it first, or not. `new`: the name of a new workout. `copy`: the name of a copy. */
+type Box = { kind: "leave"; to: string | null } | { kind: "new" } | { kind: "copy" } | { kind: "delete"; id: string } | { kind: "all"; asking: string | null };
+/** `holds`: the saved workout an "is in My Workout" line is about; the line goes once My Workout holds another, or none. */
+type Said = { text: string; bad: boolean; holds?: string } | null;
 
 interface Props {
   mine: MyWorkoutHook;
   planned: Planned;
   entryOf: (id: string) => PhoneLibraryEntry | null;
+  keeper: KeeperHook;
+  /** Opens the workout's name, at the top of My Workout, for typing. */
+  onName: () => void;
 }
 
 /** The line under Start workout, the saved workouts under it, and their boxes. */
-export function SavedPart({ mine, planned, entryOf }: Props) {
+export function SavedPart({ mine, planned, entryOf, keeper, onName }: Props) {
   const saved = useWorkoutLayer()?.saved ?? null;
   const { height } = useWindowDimensions();
   const [box, setBox] = useState<Box | null>(null);
@@ -67,26 +76,16 @@ export function SavedPart({ mine, planned, entryOf }: Props) {
   const count = mine.workout.items.length;
   const startOf = (id: string) => planOf({ id, plan: null }, entryOf(id));
   const { linked, same, newer } = savedState(mine.workout, list, startOf);
-  const unsaved = count > 0 && !same;
+  const line = keeper.line;
+  // What nothing keeps and will not save by itself is asked about before it gives way, as any app asks (64a-iv); a named
+  // workout is already saved (64c).
+  const askFirst = count > 0 && (line.kind === "unnamed" || line.kind === "full" || line.kind === "tooMany" || line.kind === "lost");
+  const full = view.most > 0 && list.length >= view.most;
   const nameOf = (id: string) => list.find((e) => e.id === id)?.name ?? "This workout";
 
   const close = () => {
     setBox(null);
     setBoxSaid(null);
-  };
-
-  /** Saves My Workout (over `savedId`, or as a new one); false where it could not be kept, said in the box. */
-  const keep = async (savedId: string | null): Promise<boolean> => {
-    setBusy(true);
-    const result = await store.save({ savedId, name: mine.workout.name, exercises: planned.exercises });
-    setBusy(false);
-    if (result.kept === "lost") {
-      setBoxSaid("This workout couldn't be kept on this phone. Try again in a moment.");
-      return false;
-    }
-    mine.link(result.savedId, { editedAt: result.editedAt, name: mine.workout.name.trim(), exercises: plannedOf(mine.workout, startOf) });
-    setSaid(null);
-    return true;
   };
 
   /** A new, empty workout: its name asked first. */
@@ -99,19 +98,21 @@ export function SavedPart({ mine, planned, entryOf }: Props) {
   const load = async (id: string) => {
     const name = nameOf(id);
     setBusy(true);
+    // What waits for its pause is kept first, under the workout it belongs to.
+    await keeper.flush();
     const got = await store.whole(id);
     setBusy(false);
     close();
     if (got.kind === "ok") {
       mine.load(fromSaved(id, got.name, got.exercises, got.editedAt));
-      setSaid({ text: `${got.name} is in My Workout.`, bad: false });
+      setSaid({ text: `${got.name} is in My Workout.`, bad: false, holds: id });
     } else if (got.kind === "gone") setSaid({ text: `${name} is no longer in your saved workouts.`, bad: true });
     else setSaid({ text: `Couldn't load ${name}. Check your internet connection and try again.`, bad: true });
   };
 
   const pressRow = (id: string) => {
-    if (linked?.id === id && same) setSaid({ text: `${nameOf(id)} is in My Workout.`, bad: false });
-    else if (unsaved) setBox({ kind: "leave", to: id });
+    if (linked?.id === id && same) setSaid({ text: `${nameOf(id)} is in My Workout.`, bad: false, holds: id });
+    else if (askFirst) setBox({ kind: "leave", to: id });
     else void load(id);
   };
 
@@ -122,16 +123,43 @@ export function SavedPart({ mine, planned, entryOf }: Props) {
 
   const pressNew = () => {
     setSaid(null);
-    if (unsaved) setBox({ kind: "leave", to: null });
+    if (askFirst) setBox({ kind: "leave", to: null });
     else askName();
   };
 
-  const create = () => {
+  const create = async () => {
     const name = cleanName(newName).trim();
     if (name === "") return;
+    setBusy(true);
+    await keeper.flush();
+    setBusy(false);
     mine.load({ name, items: [], from: null, base: null });
     // The empty workout's own box now says what to do next, under its name (63f); no second line far below it.
     close();
+  };
+
+  const askCopy = () => {
+    setSaid(null);
+    setNewName(cleanName(`Copy of ${mine.workout.name.trim()}`));
+    setBoxSaid(null);
+    setBox({ kind: "copy" });
+  };
+
+  /** A copy of the saved workout My Workout holds, as a saved workout of its own; My Workout then holds the copy. */
+  const makeCopy = async () => {
+    const name = cleanName(newName).trim();
+    if (name === "" || full) return;
+    setBusy(true);
+    await keeper.flush();
+    const result = await store.save({ savedId: null, name, exercises: planned.exercises });
+    setBusy(false);
+    if (result.kept === "lost") {
+      setBoxSaid("The copy couldn't be saved on this phone. Try again in a moment.");
+      return;
+    }
+    mine.load(fromSaved(result.savedId, name, planned.exercises, result.editedAt));
+    close();
+    setSaid({ text: `${name} is in My Workout.`, bad: false, holds: result.savedId });
   };
 
   const remove = async (id: string) => {
@@ -143,7 +171,8 @@ export function SavedPart({ mine, planned, entryOf }: Props) {
     if (kept === "lost") {
       setSaid({ text: `${name} couldn't be deleted on this phone. Try again in a moment.`, bad: true });
     } else {
-      if (mine.workout.from === id) mine.link(null, null);
+      // Its exercises stay, without its name, so it never saves itself back (64c).
+      if (mine.workout.from === id) mine.forget();
       setSaid({ text: `${name} was deleted.`, bad: false });
     }
     if (inAll) setBox({ kind: "all", asking: null });
@@ -158,6 +187,8 @@ export function SavedPart({ mine, planned, entryOf }: Props) {
     </View>
   );
 
+  // Cleared, or another workout taken in: a line saying what My Workout holds is no longer true.
+  const shownSaid: Said = said?.holds !== undefined && said.holds !== mine.workout.from ? null : said;
   const saidLine = (s: Said) =>
     s === null ? null : (
       <View style={[styles.said, s.bad ? styles.saidBad : null]}>
@@ -172,18 +203,25 @@ export function SavedPart({ mine, planned, entryOf }: Props) {
       {count === 0 ? (
         <Button label="Create workout" kind="link" icon="plus" style={styles.self} onPress={pressNew} />
       ) : (
-        <SaveLine
+        <KeepArea
+          line={line}
           linked={linked}
           same={same}
           newer={newer}
           held={view.held}
-          onSave={() => {
-            setSaid(null);
-            setBox({ kind: "save" });
-          }}
+          left={planned.left.length}
+          onName={onName}
           onNew={pressNew}
+          onCopy={askCopy}
           onNewer={() => {
             if (linked !== null) void load(linked.id);
+          }}
+          onSeeAll={() => {
+            setSaid(null);
+            setBox({ kind: "all", asking: null });
+          }}
+          onRetry={() => {
+            void keeper.flush();
           }}
         />
       )}
@@ -196,7 +234,7 @@ export function SavedPart({ mine, planned, entryOf }: Props) {
           <Button label="OK" kind="link" onPress={() => { store.dismiss(r.id); }} />
         </View>
       ))}
-      {list.length === 0 && said === null ? null : (
+      {list.length === 0 && shownSaid === null ? null : (
         <View style={styles.section}>
           {list.length === 0 ? null : (
             <View style={styles.head}>
@@ -204,34 +242,10 @@ export function SavedPart({ mine, planned, entryOf }: Props) {
               {list.length > SAVED_SHOWN ? <Button label={`See all ${String(list.length)}`} kind="link" onPress={() => { setSaid(null); setBox({ kind: "all", asking: null }); }} /> : null}
             </View>
           )}
-          {saidLine(said)}
+          {saidLine(shownSaid)}
           {rows(list.slice(0, SAVED_SHOWN))}
         </View>
       )}
-
-      <Sheet open={box?.kind === "save"} title={linked === null ? "Save workout" : "Save changes?"} onClose={close}>
-        {box?.kind === "save" ? (
-          <SaveBox
-            mine={mine}
-            planned={planned}
-            linked={linked}
-            newer={newer}
-            full={list.length >= view.most && view.most > 0}
-            most={view.most}
-            busy={busy}
-            said={boxSaid}
-            onSave={(savedId) => {
-              void keep(savedId).then((ok) => {
-                if (ok) close();
-              });
-            }}
-            onSeeAll={() => {
-              setBoxSaid(null);
-              setBox({ kind: "all", asking: null });
-            }}
-          />
-        ) : null}
-      </Sheet>
 
       <Sheet open={box?.kind === "leave"} title={box?.kind === "leave" ? leaveTitle(linked, mine.workout.name) : ""} onClose={close}>
         {box?.kind === "leave" ? (
@@ -239,16 +253,20 @@ export function SavedPart({ mine, planned, entryOf }: Props) {
             mine={mine}
             planned={planned}
             linked={linked}
-            newer={newer}
+            line={line}
             to={box.to === null ? null : nameOf(box.to)}
-            full={linked === null && list.length >= view.most && view.most > 0}
-            most={view.most}
             busy={busy}
             said={boxSaid}
-            onSave={() => {
+            onSave={(name) => {
               const to = box.to;
-              void keep(linked?.id ?? null).then((ok) => {
-                if (!ok) return;
+              if (name !== null) mine.rename(name);
+              setBusy(true);
+              void keeper.flush().then((after) => {
+                setBusy(false);
+                if (after.kind !== "saved") {
+                  setBoxSaid(LOST_WORDS);
+                  return;
+                }
                 close();
                 goTo(to);
               });
@@ -266,8 +284,21 @@ export function SavedPart({ mine, planned, entryOf }: Props) {
       <Sheet open={box?.kind === "new"} title="Create workout" onClose={close}>
         {box?.kind === "new" ? (
           <View style={styles.boxBody}>
-            <Field label="Name" value={newName} onChange={setNewName} placeholder="Push day, Legs, Full body" maxLength={NAME_MOST} ready onDone={create} />
-            <Button label="Create" wide raised disabled={newName.trim() === ""} onPress={create} />
+            <Field label="Name" value={newName} onChange={setNewName} placeholder="Push day, Legs, Full body" maxLength={NAME_MOST} ready onDone={() => { void create(); }} />
+            <Button label="Create" wide raised disabled={newName.trim() === "" || busy} onPress={() => { void create(); }} />
+          </View>
+        ) : null}
+      </Sheet>
+
+      <Sheet open={box?.kind === "copy"} title="Make a copy" onClose={close}>
+        {box?.kind === "copy" ? (
+          <View style={styles.boxBody}>
+            <Field label="Name" value={newName} onChange={setNewName} maxLength={NAME_MOST} ready onDone={() => { void makeCopy(); }} />
+            <Txt kind="body">{`${plural(planned.exercises.length, "exercise")} · ${plural(planned.sets, "set")}`}</Txt>
+            {full ? <Txt kind="small">{fullWords(view.most)}</Txt> : null}
+            {boxSaid === null ? null : <Txt kind="small" colour="badText">{boxSaid}</Txt>}
+            <Button label="Make a copy" wide raised disabled={newName.trim() === "" || full || busy} onPress={() => { void makeCopy(); }} />
+            {full ? <Button label="See saved workouts" kind="link" style={styles.self} onPress={() => { setBox({ kind: "all", asking: null }); }} /> : null}
           </View>
         ) : null}
       </Sheet>
@@ -296,7 +327,7 @@ export function SavedPart({ mine, planned, entryOf }: Props) {
           />
         ) : (
           <ScrollView style={{ maxHeight: height * 0.7 }} contentContainerStyle={styles.boxBody}>
-            {saidLine(said)}
+            {saidLine(shownSaid)}
             {rows(list)}
             <Txt kind="small" style={styles.centre}>{`${plural(list.length, "saved workout")} of ${String(view.most)}`}</Txt>
           </ScrollView>
@@ -306,10 +337,26 @@ export function SavedPart({ mine, planned, entryOf }: Props) {
   );
 }
 
-/** Under Start workout: Save workout, Save changes, or that it is saved; and Create workout beside it. */
-function SaveLine(props: { linked: ShownSaved | null; same: boolean; newer: boolean; held: boolean; onSave: () => void; onNew: () => void; onNewer: () => void }) {
-  const { linked, same, newer, held, onSave, onNew, onNewer } = props;
-  // Untouched here, and changed on another device since: nothing to save; the newer one can be loaded (round one H1).
+interface KeepAreaProps {
+  line: KeepLine;
+  linked: ShownSaved | null;
+  same: boolean;
+  newer: boolean;
+  held: boolean;
+  /** Exercises no longer in the Library, which a save leaves out. */
+  left: number;
+  onName: () => void;
+  onNew: () => void;
+  onCopy: () => void;
+  onNewer: () => void;
+  onSeeAll: () => void;
+  onRetry: () => void;
+}
+
+/** Under Start workout (64c): whether My Workout is saved, which it is by itself once it has a name; Create workout, and
+ *  Make a copy of the saved workout it holds. */
+function KeepArea({ line, linked, same, newer, held, left, onName, onNew, onCopy, onNewer, onSeeAll, onRetry }: KeepAreaProps) {
+  // Untouched here, and changed on another device since: the newer one can be loaded (64a-iv round one H1).
   if (linked !== null && same && newer) {
     return (
       <View style={styles.saveArea}>
@@ -321,29 +368,74 @@ function SaveLine(props: { linked: ShownSaved | null; same: boolean; newer: bool
       </View>
     );
   }
-  const isSaved = linked !== null && same;
-  const onPhone = isSaved && linked.onPhone && held;
+  const onPhone = line.kind === "saved" && linked !== null && linked.onPhone && held;
+  const holdsSaved = linked !== null && (line.kind === "saved" || line.kind === "saving");
   return (
     <View style={styles.saveArea}>
+      <Status line={line} onPhone={onPhone} onName={onName} onSeeAll={onSeeAll} onRetry={onRetry} />
+      {left > 0 && holdsSaved ? <Txt kind="small" style={styles.centre}>{`${plural(left, "exercise")} no longer in the Library ${left === 1 ? "isn't" : "aren't"} saved.`}</Txt> : null}
       <View style={styles.saveRow}>
-        {isSaved ? (
+        <Button label="Create workout" kind="link" icon="plus" onPress={onNew} />
+        {holdsSaved ? <Button label="Make a copy" kind="link" icon="copy" onPress={onCopy} /> : null}
+      </View>
+    </View>
+  );
+}
+
+function Status({ line, onPhone, onName, onSeeAll, onRetry }: { line: KeepLine; onPhone: boolean; onName: () => void; onSeeAll: () => void; onRetry: () => void }) {
+  switch (line.kind) {
+    case "saved":
+      return (
+        <View style={styles.status}>
           <View style={styles.savedRow} accessible accessibilityLabel={onPhone ? "Saved on this phone. It goes to your account as soon as it can." : "Saved"}>
             <Icon name="check" size={15} colour="good" />
             <Txt kind="small" colour="good" style={styles.bold}>
               {onPhone ? "Saved on this phone." : "Saved"}
             </Txt>
           </View>
-        ) : (
-          <Button label={linked === null ? "Save workout" : "Save changes"} kind="link" icon="save" onPress={onSave} />
-        )}
-        <Button label="Create workout" kind="link" icon="plus" onPress={onNew} />
-      </View>
-      {onPhone ? <Txt kind="small" style={styles.centre}>It goes to your account as soon as it can.</Txt> : null}
-    </View>
-  );
+          {onPhone ? <Txt kind="small" style={styles.centre}>It goes to your account as soon as it can.</Txt> : null}
+        </View>
+      );
+    case "saving":
+      return (
+        <View style={styles.status} accessible accessibilityLabel="Saving">
+          <Txt kind="small" style={styles.bold}>
+            Saving…
+          </Txt>
+        </View>
+      );
+    case "unnamed":
+      return (
+        <View style={styles.status}>
+          <Button label="Name this workout to save it" kind="link" icon="pen" onPress={onName} />
+        </View>
+      );
+    case "full":
+      return (
+        <View style={styles.status}>
+          <Txt kind="small" style={styles.centre}>{fullWords(line.most)}</Txt>
+          <Button label="See saved workouts" kind="link" onPress={onSeeAll} />
+        </View>
+      );
+    case "tooMany":
+      return (
+        <View style={styles.status}>
+          <Txt kind="small" colour="badText" style={styles.centre}>{`A saved workout holds up to ${String(SETS_MOST)} sets. This one has ${String(line.sets)}.`}</Txt>
+        </View>
+      );
+    case "lost":
+      return (
+        <View style={styles.status}>
+          <Txt kind="small" colour="badText" style={styles.centre}>{LOST_WORDS}</Txt>
+          <Button label="Try again" kind="link" onPress={onRetry} />
+        </View>
+      );
+    case "none":
+      return null;
+  }
 }
 
-/** The title of the question asked before My Workout's unsaved changes give way. */
+/** The title of the question asked before what nothing keeps gives way. */
 function leaveTitle(linked: ShownSaved | null, name: string): string {
   if (linked !== null) return `Save changes to ${linked.name}?`;
   return name.trim() === "" ? "Save this workout?" : `Save ${name.trim()}?`;
@@ -353,95 +445,40 @@ interface LeaveProps {
   mine: MyWorkoutHook;
   planned: Planned;
   linked: ShownSaved | null;
-  newer: boolean;
+  line: KeepLine;
   /** The name of the saved workout pressed; null for Create workout. */
   to: string | null;
-  full: boolean;
-  most: number;
   busy: boolean;
   said: string | null;
-  onSave: () => void;
+  /** Saves it; with the name typed in this box where it had none. */
+  onSave: (name: string | null) => void;
   onDontSave: () => void;
   onCancel: () => void;
 }
 
-/** My Workout holds what is not saved and is about to give way: save it first, don't, or cancel, as any app asks. */
-function LeaveAsk({ mine, planned, linked, newer, to, full, most, busy, said, onSave, onDontSave, onCancel }: LeaveProps) {
+/** My Workout holds what nothing keeps and is about to give way: save it first, don't, or cancel, as any app asks. A name
+ *  typed here is the workout's only once Save is pressed, so Don't save never leaves a saved workout behind. */
+function LeaveAsk({ mine, planned, linked, line, to, busy, said, onSave, onDontSave, onCancel }: LeaveProps) {
+  const [typed, setTyped] = useState("");
   const name = mine.workout.name.trim();
+  const unnamed = line.kind === "unnamed";
   const what = linked !== null ? `Your changes to ${linked.name} aren't saved.` : name === "" ? "This workout isn't saved." : `${name} isn't saved.`;
   const then = to === null ? "A new workout then takes its place in My Workout." : `${to} then takes its place in My Workout.`;
-  const tooMany = planned.sets > SETS_MOST;
-  const can = name !== "" && !tooMany && planned.exercises.length > 0 && !full && !busy;
+  const can = !busy && planned.exercises.length > 0 && (unnamed ? typed.trim() !== "" : line.kind === "lost");
   return (
     <View style={styles.boxBody}>
       <Txt kind="body">{`${what} ${then}`}</Txt>
-      {linked === null && name === "" ? <Field label="Name" value={mine.workout.name} onChange={mine.rename} placeholder="Name this workout" maxLength={NAME_MOST} /> : null}
-      <Notes planned={planned} linked={linked} newer={newer} />
-      {full ? <Txt kind="small">{`You have ${String(most)} saved workouts, the most you can keep. Delete one to save this one.`}</Txt> : null}
-      {tooMany ? <Txt kind="small" colour="badText">{`A saved workout holds up to ${String(SETS_MOST)} sets. This one has ${String(planned.sets)}.`}</Txt> : null}
-      {said === null ? null : <Txt kind="small" colour="badText">{said}</Txt>}
-      <Button label={to === null ? "Save and create workout" : `Save and load ${to}`} wide raised disabled={!can} onPress={onSave} />
-      <Button label="Don't save" kind="plain" wide disabled={busy} onPress={onDontSave} />
-      <Button label="Cancel" kind="link" style={styles.self} onPress={onCancel} />
-    </View>
-  );
-}
-
-interface SaveBoxProps {
-  mine: MyWorkoutHook;
-  planned: Planned;
-  linked: ShownSaved | null;
-  newer: boolean;
-  full: boolean;
-  most: number;
-  busy: boolean;
-  said: string | null;
-  onSave: (savedId: string | null) => void;
-  onSeeAll: () => void;
-}
-
-/** The box Save workout opens: the name, once, and what is saved. */
-function SaveBox({ mine, planned, linked, newer, full, most, busy, said, onSave, onSeeAll }: SaveBoxProps) {
-  const named = mine.workout.name.trim() !== "";
-  const tooMany = planned.sets > SETS_MOST;
-  const can = named && !tooMany && planned.exercises.length > 0 && !busy;
-  const fullLine = `You have ${String(most)} saved workouts, the most you can keep. Delete one to save this one.`;
-  return (
-    <View style={styles.boxBody}>
-      <Field label="Name" value={mine.workout.name} onChange={mine.rename} placeholder="Name this workout" maxLength={NAME_MOST} />
-      <Txt kind="body">{`${plural(planned.exercises.length, "exercise")} · ${plural(planned.sets, "set")}`}</Txt>
-      {named ? null : <Txt kind="small">Name this workout to save it.</Txt>}
-      <Notes planned={planned} linked={linked} newer={newer} />
-      {tooMany ? <Txt kind="small" colour="badText">{`A saved workout holds up to ${String(SETS_MOST)} sets. This one has ${String(planned.sets)}.`}</Txt> : null}
-      {said === null ? null : <Txt kind="small" colour="badText">{said}</Txt>}
-      {linked !== null ? (
-        <>
-          <Button label={`Save changes to ${linked.name}`} wide raised disabled={!can} onPress={() => { onSave(linked.id); }} />
-          {full ? <Txt kind="small">{fullLine}</Txt> : null}
-          <Button label="Save as a new workout" kind="link" style={styles.self} disabled={!can || full} onPress={() => { onSave(null); }} />
-        </>
-      ) : full ? (
-        <>
-          <Txt kind="body">{fullLine}</Txt>
-          <Button label="Save" wide disabled onPress={() => undefined} />
-          <Button label="See saved workouts" kind="link" style={styles.self} onPress={onSeeAll} />
-        </>
-      ) : (
-        <Button label="Save" wide raised disabled={!can} onPress={() => { onSave(null); }} />
-      )}
-    </View>
-  );
-}
-
-/** What a save leaves out, and what it replaces: an exercise no longer in the Library; a change made on another device. */
-function Notes({ planned, linked, newer }: { planned: Planned; linked: ShownSaved | null; newer: boolean }) {
-  return (
-    <>
+      {unnamed ? <Field label="Name" value={typed} onChange={(t) => { setTyped(cleanName(t)); }} placeholder="Name this workout" maxLength={NAME_MOST} /> : null}
+      {line.kind === "full" ? <Txt kind="small">{fullWords(line.most)}</Txt> : null}
+      {line.kind === "tooMany" ? <Txt kind="small" colour="badText">{`A saved workout holds up to ${String(SETS_MOST)} sets. This one has ${String(line.sets)}.`}</Txt> : null}
       {planned.left.length === 0 ? null : (
         <Txt kind="small">{`${plural(planned.left.length, "exercise")} no longer in the Library ${planned.left.length === 1 ? "isn't" : "aren't"} saved.`}</Txt>
       )}
-      {linked !== null && newer ? <Txt kind="small" colour="badText">{`${linked.name} was changed on another device. Saving replaces that change.`}</Txt> : null}
-    </>
+      {said === null ? null : <Txt kind="small" colour="badText">{said}</Txt>}
+      <Button label={to === null ? "Save and create workout" : `Save and load ${to}`} wide raised disabled={!can} onPress={() => { onSave(unnamed ? typed : null); }} />
+      <Button label="Don't save" kind="plain" wide disabled={busy} onPress={onDontSave} />
+      <Button label="Cancel" kind="link" style={styles.self} onPress={onCancel} />
+    </View>
   );
 }
 
@@ -531,6 +568,7 @@ const styles = StyleSheet.create({
   saveArea: { alignItems: "center", gap: 2, marginTop: -8 },
   saveRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: 28, minHeight: sizes.press },
   savedRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  status: { alignItems: "center", gap: 2 },
   section: { gap: 10, marginTop: 10 },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: sizes.press },
   said: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: colours.line, backgroundColor: colours.fill },
