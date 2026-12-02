@@ -352,7 +352,7 @@ function Foot({
             <Txt kind="eyebrow" colour={sets.mine ? "orangeLight" : "textSoft"}>
               {sets.mine ? "Your sets" : "Suggested"}
             </Txt>
-            <Txt kind="strong">{sets.line}</Txt>
+            <Txt kind="strong">{partsTogether(sets.line)}</Txt>
           </View>
           <View style={styles.change}>
             <Icon name="pen" size={16} colour="orangeLight" />
@@ -586,6 +586,15 @@ function Mistakes({ entry }: { entry: PhoneLibraryEntry }) {
       })}
     </View>
   );
+}
+
+/** A numbers line that breaks only between its parts ("4 × 10 reps · 20 kg ·" over "rest 1:00"), never inside one
+ *  ("rest" over "1:00"): each number is held to the word beside it. */
+function partsTogether(line: string): string {
+  return line
+    .replace(/ × /g, "\u00A0×\u00A0")
+    .replace(/(\d) (?=[a-z])/g, "$1\u00A0")
+    .replace(/\b(rest|sets?) (?=\d)/g, "$1\u00A0");
 }
 
 const styles = StyleSheet.create({

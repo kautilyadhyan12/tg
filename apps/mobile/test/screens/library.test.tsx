@@ -2880,6 +2880,8 @@ describe("your own sets and reps on an exercise's page (63g)", () => {
     expect(screen.getByRole("button", { name: /^Barbell Curl, .*3 × 10 reps/ })).toBeTruthy();
     await openExercise(/^Squat,/);
     expect(await line("Your sets: 4 × 8 reps · 16 kg · rest 1:30")).toBeTruthy();
+    // Wrapped at the largest text, it breaks only between its parts: each number stays with its word.
+    expect(screen.getByText("4 × 8 reps · 16 kg · rest 1:30")).toBeTruthy();
     expect(screen.getByLabelText("To start, 4 sets of 8 reps")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Start Squat now" }));
     expect(await screen.findByText("Exercise 1 of 1 · Set 1 of 4")).toBeTruthy();
