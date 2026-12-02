@@ -3033,6 +3033,51 @@ squat reference video (the camera itself still filming at its 20 a second), the 
 - Not measured: a phone whose camera films at 24 a second (Kd's films at 20), and the long run off the charger with its answers
   a second.
 
+**As measured, the lag (53i, 2026-12-01 and 02; the camera hunt's A4; `rulings/2026-12-02-53i.md`).** Testers said the
+camera lagged; Kd: *"poco phone lagged camera the lines lagged"* (the model not known). Since 53a the lines are drawn on the
+very picture the model read, so they cannot trail that picture: what a person sees is the whole picture, lines and all,
+trailing them. Measured on Kd's moto g35 5G (4 slow cores, `cpu_capacity` 377, and 4 fast, 1022 to 1024), on the cable, lying
+flat, a squat from the proof's videos fed in place of the camera's pixels at 20 a second (the camera itself still filming),
+the age of the picture on the screen read from the camera's own clock (its time source the phone's), the copy's measuring
+switch kept outside git (exercise folder 1's `measured/53i-lag`, with its README):
+- **Cool**: the camera's 20 pictures a second shown, each 104 ms after the camera took it. **After about 25 minutes** of camera
+  the phone held every core at 768 MHz (Android's thermal status 2): 8.7 to 8.9 a second, each 265 ms old. That is the lag.
+- **Handing over only once the model is free** (one out): hot 180 ms old but 7.3 a second; cool no younger and 13 a second
+  (19.8 with two out). **Two cores** (a slower chip) 17.7 a second, 133 ms; **six** (Kd's four fast and two slow, as a phone of
+  two fast cores and six slow is given four) 16.0, its slowest second 6; **the camera at 30 a second** (forced) 16.9, 130 ms;
+  hot, the camera's speed made no difference. The sound made no difference to the script's stalls (100 to 500 ms about once a
+  rep, up to 2 s with the set's box open, the same with the sound off) and the script's delay did not grow in 9 minutes.
+- **Opening the camera** read the whole model file and built the model before the camera started: 1.5 s black the first time,
+  0.65 to 0.9 s at each reopening cool, 1.6 to 1.7 s hot.
+
+**Built (53i):** a picture is not handed over to wait while the camera will give a newer one before the model is free (the
+quickest of the last 5 readings against the longest of the last 5 camera gaps, `Handover.kt`); the next model is made ahead
+once none is in use, while the person rests, each opening still on a model of its own that read no other set's pictures,
+and let go when the app is hidden or the phone is short of memory (`Ahead.kt`); the camera starts at once beside it; the model reads on the fast cores only (`cpu_capacity` at half the
+strongest or more, 1 to 4; a phone that does not say keeps 4; `FastCores.kt`). Each is checked on the laptop
+(`tools/check-kotlin.ps1 handover`, `fast-cores`, `ahead`). The brief's other two fixes were not built: a camera at 30 a
+second refused a picture under 1000/24 ms after the last would have kept every second picture, 15 a second, and the script's
+delay did not grow, the condition for dropping answers to it.
+
+**As measured, after** (the same feed, old and new switched every 30 seconds; the first 4 seconds after each switch left
+out): cool, the same within the spread (16.8 a second against 17.5, 112 ms against 110; at 30 a second, 19.8 to 21.1 against
+21.8 to 21.9, 122 to 124 ms both). Hot, every core held at 768 MHz, younger and more in two pairs of three: 8.8 a second and
+255 ms against 8.1 and 275, 9.7 and 229 against 7.4 and 283; the third, the new way's window as the cores were being held,
+7.9 a second and 284 ms, older than both of the old way's. (The warm run's last minutes left no readings: its workout
+ended.) The camera back after a 3-second Pause on the warm phone: its model ready 10 to 17 ms after the opening, the picture
+shown after 0.72, 0.88, 1.30 and 1.66 s, all of it now the camera's own start (1.6 to 1.7 s before, hot, the model built in
+it). Reopened at once (no rest in which to make one ahead), the camera and the model starting together: 0.47 to 0.68 s in 23
+of 25 reopenings (1.0 s once, 1.3 s once as its cores were held); hot, 1.25 to 1.72 s (1.6 to 1.7 s before). The day's first opening
+1.05 s.
+- Not measured: a phone of two fast cores (none here; Kd's has four, so its count is unchanged), the model's own memory
+  (three `dumpsys meminfo` readings, `mem-*.txt` beside the logs, were taken while Kd's phone swapped 0.3 to 0.8 GB and cannot
+  part it out; the model file is 9,398,198 bytes), and the store's build (the measuring copies are the developers' builds,
+  whose script is slower). The model kept ready is let go when the app is hidden or Android says the phone is short of
+  memory (round one's H2), and none is made for a camera closed while the app is hidden (the re-check's N1). Not checkable on Kd's phone that day: a sentence going on
+  after Home (B6) and the phone's own camera app taken in a set (C2), since Android closed the app within seconds of Home
+  (92 MB free); "Hold still…" never stuck with the feet at the picture's edge (B12): the set-up took her and the set said
+  "Keep your whole body in view.".
+
 **As built, the squat's family (54a, 2026-12-01; `rulings/2026-12-01-54a.md`).** Kd's squat folder first: the prisoner
 squat and the sumo squat on the squat's movement, the squat jump on its own, each a camera file of its research file's ten
 common mistakes, every one checked by the camera or marked with why (`exercises/prisoner_squat.json`, `sumo_squat.json`,
