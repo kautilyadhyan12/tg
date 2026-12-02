@@ -436,9 +436,15 @@ d("M5: every ending of a Square payment is said on its bill (real Postgres)", { 
         await checkTerminal(gym, h, pay.id);
         return h;
       };
-      add("Terminal Paid", await terminalCase("Terminal Paid", (id) => square.at(id).taps()), null, {}, null, null);
-      add("Terminal Cancelled", await terminalCase("Terminal Cancelled", (id) => square.at(id).cancels()), null, {}, null, null);
-      add("Terminal Taken", await terminalCase("Terminal Taken", (id) => square.at(id).taps(TIP)), null, { notRecorded: "terminal" }, { why: "taken", via: "terminal" }, null);
+      add("Terminal Paid", await terminalCase("Terminal Paid", (id) => {
+        square.at(id).taps();
+      }), null, {}, null, null);
+      add("Terminal Cancelled", await terminalCase("Terminal Cancelled", (id) => {
+        square.at(id).cancels();
+      }), null, {}, null, null);
+      add("Terminal Taken", await terminalCase("Terminal Taken", (id) => {
+        square.at(id).taps(TIP);
+      }), null, { notRecorded: "terminal" }, { why: "taken", via: "terminal" }, null);
       const silent = await member(gym, typeId, "Terminal Unanswered");
       const silentPay = await onTerminal(gym, silent, desk.id);
       add("Terminal Unanswered", silent, null, { terminalUnchecked: true }, { why: "unknown", via: "terminal" }, null);

@@ -105,23 +105,56 @@ export function cardUncheckedLine(unchecked) {
   return `Square didn't say whether it charged ${cardName(unchecked)} on ${shortDay(unchecked.on, false)}. Check your Square Dashboard before taking payment another way.`;
 }
 
-/** A fee whose payment on the Terminal Square never answered (M4): the money may be taken. */
+/** A bill or fee whose payment on the Terminal Square never answered (M4, M5): the money may be taken. */
 export function terminalUncheckedLine(unchecked) {
   return `Square didn't say whether the Terminal took this payment on ${shortDay(unchecked.on, false)}. Check your Square Dashboard before taking payment another way.`;
+}
+
+/** A bill or fee whose newest charge to the card on file Square refused (M5): nothing was taken, and the fault may be the
+ *  card on file or the business's Square account. */
+export function cardRefusedLine(refused) {
+  return `Square couldn't process the payment to ${cardName(refused)} on ${shortDay(refused.on, false)}. No money was taken. Check the card on file and your Square account, then try again or take payment another way.`;
+}
+
+/** Money Square took for a bill or fee, from the card on file or on the Terminal, that wasn't applied to it (M5): staff
+ *  refund it in Square before taking payment again. `fee`: said of a fee. */
+export function notRecordedLine(taken, fee = false) {
+  const what = fee ? 'this fee' : 'this bill';
+  const day = shortDay(taken.on, false);
+  const said =
+    taken.via === 'terminal' || taken.card === null || taken.card === undefined
+      ? `Square took a payment on the Terminal on ${day}, but it wasn't applied to ${what}.`
+      : `Square charged ${cardName(taken.card)} on ${day}, but the payment wasn't applied to ${what}.`;
+  return `${said} Refund it in your Square Dashboard before taking payment again.`;
+}
+
+/** What the period being paid says where it has no bill yet (M5), as its bill would: money taken and not applied, and a
+ *  card charge or a Terminal payment Square never answered. Null for none. */
+export function payCheckLine(pay) {
+  if (pay === null || pay === undefined) return null;
+  const lines = [
+    (pay.notRecorded ?? null) === null ? null : notRecordedLine(pay.notRecorded),
+    (pay.cardUnchecked ?? null) === null ? null : cardUncheckedLine(pay.cardUnchecked),
+    (pay.terminalUnchecked ?? null) === null ? null : terminalUncheckedLine(pay.terminalUnchecked),
+  ].filter((line) => line !== null);
+  return lines.length === 0 ? null : lines.join(' ');
 }
 
 /** A bill or fee whose charge to the card on file Square has not answered yet. */
 export const CARD_CHARGING_LINE = "Charging the card on file: waiting for Square's answer.";
 
-/** Its decline, and its charge on its way, for a bill's or a fee's box. */
-const cardLines = (b) => ({
+/** Its decline, and its charge on its way, for a bill's or a fee's box: money taken and not applied first (M5). */
+const cardLines = (b, fee = false) => ({
   declined:
     [
+      (b.notRecorded ?? null) === null ? null : notRecordedLine(b.notRecorded, fee),
       b.cardDeclined !== null && b.cardDeclined !== undefined
         ? cardDeclinedLine(b.cardDeclined)
-        : b.cardUnchecked !== null && b.cardUnchecked !== undefined
-          ? cardUncheckedLine(b.cardUnchecked)
-          : null,
+        : (b.cardRefused ?? null) !== null
+          ? cardRefusedLine(b.cardRefused)
+          : b.cardUnchecked !== null && b.cardUnchecked !== undefined
+            ? cardUncheckedLine(b.cardUnchecked)
+            : null,
       (b.terminalUnchecked ?? null) === null ? null : terminalUncheckedLine(b.terminalUnchecked),
       chargeStopLine(b.chargeStop),
     ]
@@ -331,7 +364,7 @@ export function feeHeldWords(fee) {
   if ((fee.appPayment ?? null) !== null) return ' It comes off once their payment page in the app closes, if nothing was paid.';
   if (fee.terminalWaiting === true) return ' It comes off by itself if the payment on the Terminal does not go through.';
   if (fee.charging === true) return ' It comes off by itself if the card payment does not go through.';
-  if ((fee.appCheck ?? null) !== null || (fee.cardUnchecked ?? null) !== null || (fee.terminalUnchecked ?? null) !== null) {
+  if ((fee.appCheck ?? null) !== null || (fee.cardUnchecked ?? null) !== null || (fee.terminalUnchecked ?? null) !== null || (fee.notRecorded ?? null) !== null) {
     return ' Waive this fee once you have checked Square.';
   }
   return '';
@@ -374,7 +407,7 @@ export function feeRow(fee, currency, today) {
               : `${noLongerOwed(fee)}${keptWords(fee)} If you gave the money back, void the payment.`
             : null,
     payments: paymentLines(fee.payments, fee.voidedPayments, currency),
-    ...cardLines(fee),
+    ...cardLines(fee, true),
     canPay: fee.can.pay,
     canWaive: fee.can.waive,
     voidPaymentId: fee.can.voidPaymentId,

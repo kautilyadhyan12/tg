@@ -1,4 +1,4 @@
-// Overview's App payments to review (ROADMAP 18k-vi): who may read it, and each row's words.
+// Overview's Payments to review (ROADMAP 18k-vi; M5): who may read it, and each row's words.
 import { appPaymentCheckStatus, appPaymentCheckWhat, formatMinor } from '@app/shared';
 import { dayWords } from './memberListView';
 

@@ -7525,7 +7525,7 @@ one stands; anything it does not mention stays as §17 says.
 - **Overview** (`Overview`, V5): a small label with the day, a greeting as the title, and
   **Check in** as the primary button for whoever may. **Needs attention** is one line for each
   kind of thing with its count, its money and its button: chargebacks, failed payments,
-  payment due, refunds to review, app payments to review, cancelled in the app. A line opens in
+  payment due, refunds to review, payments to review, cancelled in the app. A line opens in
   place to the box Overview has for it today, so every sentence and button of that box is kept;
   with nothing waiting it reads "Nothing needs attention" in green. Four boxes answer four
   different questions: Check-ins today · Revenue today (the Sell page's own figure, for whoever
