@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "weight_plate_goblet_squat",
+  "version": 1,
+  "movement": "squat",
+  "research": "Kd's research file, \"Weight-Plate Goblet Squat\" (his folder, Weight plates/Weight-Plate Goblet Squat), its eight common mistakes; its reference video, the one members are shown, is filmed side on (Kd, 2026-12-02).",
+  "cue": {
+    "words": "Plate against your chest. Push your hips back and keep your chest up.",
+    "source": "Research file, \"Weight-Plate Goblet Squat\", setup and execution: hold the plate against your upper chest; push your hips back slightly and bend your knees at the same time, keeping your chest up and the plate against your chest."
+  },
+  "mistakes": [
+    {
+      "id": "knees_cave_in",
+      "name": "Knees caving inward",
+      "source": "Research file: \"Knees caving inward: This strains the knees and takes work away from the glutes. Push your knees out in line with your toes.\" ACE: keep your knees in line with your second toes.",
+      "camera": "checked",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "knees apart"
+        ],
+        "less": [
+          "feet apart"
+        ]
+      },
+      "at": "rep",
+      "view": "front",
+      "against": "standing",
+      "atLeast": -0.11,
+      "standard": {
+        "at": 0,
+        "source": "ACE: keep your knees in line with your second toes; the research file: keep your knees pushing outward in line with your toes. So the knees never come closer together, against the feet, than they stood."
+      },
+      "coach": {
+        "words": "Keep your knees in line with your toes."
+      },
+      "from": "The squat's own line (exercises/squat.json), read and judged the same way: set by form-check from the squat's people, whose reps the goblet squat shares (spec §12.3, twins by declaration). Read facing the phone or half turned, never side on as the reference video is filmed."
+    },
+    {
+      "id": "heels_lift",
+      "name": "Heels lifting",
+      "source": "Research file: \"Heels lifting off the floor: This usually means limited ankle mobility or leaning forward. Widen your stance slightly, or place small plates under your heels.\"",
+      "camera": "cannot see",
+      "why": "On proper squats the heel point alone reads up to 11.5 cm above where it stood, its toes down, from a phone on the floor (5.3 in the middle), and up to 5.1 cm from hip height (4.2 in 95 of 100): a heel lifted less than that cannot be told from the pose model's own wander (measured 2026-11-22, 72 feet of 43 reps)."
+    },
+    {
+      "id": "lean_forward",
+      "name": "Leaning too far forward",
+      "source": "Research file: \"Rounding the upper back or leaning forward: The plate pulls you forward if you let it. Keep your chest up and the plate close to you.\"",
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "at": "bottom",
+      "view": "side",
+      "against": "nothing",
+      "atMost": 46,
+      "standard": {
+        "at": 45,
+        "source": "The squat's research file (\"Normal Squat\"), key angles: torso lean moderate, about 30 to 45 degrees forward from vertical. The goblet squat's own file gives no number (keep your chest up; the plate in front helps you stay upright), so the squat's range is the furthest it may lean."
+      },
+      "refused": {
+        "rule": "chest up",
+        "words": "Keep your chest up."
+      },
+      "coach": {
+        "silent": "No published source gives a fixed lean as a mistake: the research file's 30 to 45 degrees is a usual range, and Myer et al. 2014 (Strength Cond J), the trunk about parallel to the shins, reads proper squats of three people up to 20.8 degrees past it, its line 12 to 25 with one person left out (measured 2026-11-27). Spoken once Kd rules it or more side-on bodies set it (54)."
+      },
+      "from": "The squat's own line (exercises/squat.json), read and judged the same way: set by form-check from the squat's people. Read side on, as the reference video is filmed: its four squats lean 35 to 38 degrees at the bottom (measured 2026-12-02)."
+    },
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file: \"Lower back rounding at the bottom (\"butt wink\"): Reduce your depth to where you can keep your back neutral.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "plate_drifts",
+      "name": "Letting the plate drift away from the chest",
+      "source": "Research file: \"Letting the plate drift away from the chest: This increases the load on your shoulders and back. Keep it tucked in.\"",
+      "camera": "not checked",
+      "why": "The camera sees the arms, not the plate: side on, a plate drifting out swings the upper arms forward. A line is set from the movement's people, and the squat's hold their arms 11 to 102 degrees forward at the bottom, no weight in their hands; the one side-on goblet squatter, the reference video, reads 13 to 17 (measured 2026-12-02). Checked once more side-on goblet squats are filmed (54)."
+    },
+    {
+      "id": "drops_into_bottom",
+      "name": "Dropping into the bottom",
+      "source": "Research file: \"Dropping into the bottom: Control the descent instead of bouncing out of the hole.\"",
+      "camera": "not checked",
+      "why": "How fast the hips fall is a speed: the form judge reads where the body is at the bottom, on the way up or over the rep, never how fast it moved, and no source names a speed of descent that is a mistake."
+    },
+    {
+      "id": "rushing",
+      "name": "Rushing the reps",
+      "source": "Research file: \"Rushing the reps: Slow, controlled reps build more strength and better technique.\"",
+      "camera": "not checked",
+      "why": "Each counted rep's own time is measured and kept in the set's summary, but no source names a rep time that is too fast, so the camera says nothing about it."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Going too heavy: The plate should never make you lose posture. If it does, switch to a lighter plate.\"",
+      "camera": "cannot see",
+      "why": "The camera sees the body, not the plate's weight. What a plate too heavy does to the body, the knees caving in or the chest falling forward, is checked under its own name."
+    }
+  ]
+}

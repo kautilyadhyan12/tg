@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 5,
+  "version": 6,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -17,6 +17,9 @@
     { "id": "how_sumo_squat", "when": "rule", "wordings": ["Take a wide stance, toes turned out. Keep your chest up as you sit down."] },
     { "id": "how_squat_jump", "when": "rule", "wordings": ["Sink into a half squat, then jump straight up. Land softly with bent knees."] },
     { "id": "how_squat_jack", "when": "rule", "wordings": ["Jump your feet out wide into a squat, then jump them back together."] },
+    { "id": "how_plate_goblet_squat", "when": "rule", "wordings": ["Plate against your chest. Push your hips back and keep your chest up."] },
+    { "id": "how_plate_lunge", "when": "rule", "wordings": ["Take a long step forward. Lower your hips straight down, chest up."] },
+    { "id": "how_weighted_sit_up", "when": "rule", "wordings": ["Curl up until your torso is upright, then lower back down slowly."] },
     {
       "id": "knees_out",
       "when": "rule",

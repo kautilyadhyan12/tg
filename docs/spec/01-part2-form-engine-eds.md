@@ -3163,6 +3163,35 @@ turned (past 0.5) whose jacks never turned past side on (0.57) at the bottom sti
 movement only because its width went unread at a side-on bottom, they are told the same as they stand, until they face the
 phone past 0.57 or a jack counts. Kd's second man, standing at 0.56 and opening to 0.65 to 0.73 at the bottom, never is.
 
+**As built, the weight-plate exercises (54c, 2026-12-02; `rulings/2026-12-02-54c.md`).** The three of Kd's Weight plates
+folder that movements already proven count: the plate goblet squat on the squat's movement, the plate forward lunge on the
+lunge's, the weighted sit-up on the sit-up's, each a camera file of its research file's eight mistakes, with its how-to
+(voice lines version 6). Kd ruled that each exercise's reference video, the clip members are shown, sets where the phone
+stands and must be exact, and that the other videos keep the count and the form check steady when the angle differs. All
+three references are filmed side on: the goblet squat's woman (4 squats), the lunge's man (3 lunges, his second turning
+too far to read its lean), the sit-up's woman, the plate held overhead at arm's length (2). **Measured:** each counts every
+rep with nothing marked and nothing said, as filmed, under every replay that must hold, from a phone on the floor and on
+the phone's own reading; the one rep any of them loses is the goblet squat's first, hidden by a passer-by at the bottom,
+as that replay allows. Two goblet squats filmed facing the phone (`goblet_squat_plate_1` and `_2`, 2 each) were measured
+for 54c: counted under the squat, 0 and silent under every other movement. **What the camera checks:** the goblet squat,
+what the squat checks, to the squat's own lines (knees caving in facing the phone; leaning too far forward side on, which
+the reference reads 35 to 38 degrees against the squat's 46). The plate drifting from the chest is not checked: the arms
+are all the camera sees of it, and the squat's people hold theirs 11 to 102 degrees forward at the bottom. The lunge,
+leaning too far forward, side on at its bottom, at most 47 degrees: the squat's research range, 45, moved by the camera's
+own room (1.44). From the lunge's people alone the line rests on one woman, whose proper reverse lunges lean 25 to 28, and
+without her is 18, which marks them; so the lean is set from the squat's people too (`alsoFrom`), 46 to 47 whoever is left
+out, and form-check's left-out runs now set it the same way. It is marked and not spoken (no source gives a lunge's lean
+as a number); past the lunge's own "chest up" (57), once the set has counted, the rep is told "Keep your chest up." In 315
+runs of the good-form lunges (as filmed and under the 14 replays that must hold, each person left out too) nothing is
+marked, told or said. Drawn onto the real lunges 2 degrees past the line, 12 of the 14 that read it are marked and still
+counted; the barbell man, facing right and a little away, leaves the side-on view before he reads past 41, and stays
+unmarked; 2 degrees short, none is marked; past "chest up", 6 are told it and 2 that the picture no longer reads side on
+are silent. The front knee caving in is not checked (in a lunge the picture's width mixes with the step: a proper
+kettlebell lunge reads 0.39 past standing), nor the step's length (the front shin is not read alone). The weighted sit-up
+checks nothing yet, so the camera counts it and does not coach it: momentum and dropping back are speeds (proper sit-ups
+rise in 0.5 to 1.4 s and lower in 0.6 to 1.3, against the research file's 2 to 3), and a plate held out is how three of
+its four videos hold it, the reference among them, which Kd's ruling follows.
+
 **As built, the how-to and encouragement (54a, 2026-12-01).** Kd: *"the coach should advice the user how to do the exercises
 any way that is what a human coach would do"* · *"a human coach would also give encouragements"*, then *"yes add both"* to
 the boundary that a correction is still said only for what the camera saw. **The how-to:** each camera file may hold `cue`,

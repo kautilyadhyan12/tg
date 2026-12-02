@@ -669,10 +669,13 @@ describe("who is offered it", () => {
     for (const [name, target] of [
       ["Squat", "10 reps"],
       ["Kettlebell Goblet Squat", "10 reps"],
+      ["Plate Goblet Squat", "10 reps"],
       ["Squat Jump", "10 reps"],
       ["Squat Jack", "10 reps"],
       ["Lunge", "10 reps"],
+      ["Plate Forward Lunge", "10 reps"],
       ["Sit-up", "10 reps"],
+      ["Weighted Sit-up", "10 reps"],
       ["Hip Thrust", "10 reps"],
       ["L-sit", "20 s"],
     ]) {

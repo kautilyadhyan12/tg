@@ -130,12 +130,16 @@ describe("the rule, case by case", () => {
     expect(level).toEqual({
       squat: "coaches",
       goblet: "counts",
+      "plate-goblet-squat": "coaches",
       "prisoner-squat": "coaches",
       "sumo-squat": "coaches",
       "squat-jump": "counts",
       "squat-jack": "counts",
       lunge: "counts",
+      // 54c: the plate lunge checks its lean side on, as its reference video is filmed; the weighted sit-up nothing yet.
+      "plate-lunge": "coaches",
       "sit-up": "counts",
+      "weighted-sit-up": "counts",
       "hip-thrust": "counts",
       "l-sit": "counts",
     });

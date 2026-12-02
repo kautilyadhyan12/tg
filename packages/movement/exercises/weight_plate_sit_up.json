@@ -1,0 +1,69 @@
+{
+  "format": 1,
+  "id": "weight_plate_sit_up",
+  "version": 1,
+  "movement": "sit-up",
+  "research": "Kd's research file, \"Weight-Plate Weighted Sit-Up\" (his folder, Weight plates/Weight-Plate Weighted Sit-Up), its eight common mistakes; its reference video, the one members are shown, is filmed side on, the plate held overhead (Kd, 2026-12-02).",
+  "cue": {
+    "words": "Curl up until your torso is upright, then lower back down slowly.",
+    "source": "Research file, \"Weight-Plate Weighted Sit-Up\", execution: curl your upper body off the floor; continue until your torso is near vertical; lower yourself back down slowly."
+  },
+  "mistakes": [
+    {
+      "id": "neck_pull",
+      "name": "Pulling on the neck",
+      "source": "Research file: \"Pulling on your neck: Heaving with your head and neck strains the cervical spine. Keep your chin slightly tucked and let your abs lift you.\"",
+      "camera": "cannot see",
+      "why": "None of the engine's body measures reads the head: a head the pose model places wrongly at the right distance from the shoulders cannot be told from a right one (spec §12.2), so the neck's bend is not in what it judges."
+    },
+    {
+      "id": "momentum",
+      "name": "Using momentum",
+      "source": "Research file: \"Using momentum: Swinging your arms or jerking your torso up takes the load off your abs. Slow down and use a lighter plate.\"",
+      "camera": "not checked",
+      "why": "A jerk or a swing is a speed: the form judge reads where the body is, never how fast it moved, and no source names a speed of sitting up that is a mistake. The proper sit-ups of the videos come up in 0.5 to 1.4 s (measured 2026-12-02)."
+    },
+    {
+      "id": "drops_back_down",
+      "name": "Dropping back down",
+      "source": "Research file: \"Dropping back down: Falling back wastes the lowering phase and risks your lower back. Control the descent.\" Its execution: lower yourself back down slowly over 2 to 3 seconds.",
+      "camera": "not checked",
+      "why": "The research file's 2 to 3 seconds would mark every proper sit-up of the videos: they lower in 0.6 to 1.3 s, the reference video in 0.7 (measured 2026-12-02). And the form judge reads where the body is, never how fast it moved."
+    },
+    {
+      "id": "hip_flexors",
+      "name": "Hips and lower back doing the work",
+      "source": "Research file: \"Hips and lower back doing the work: Letting your hip flexors take over reduces the ab work and can tug on your lower back. Keep your abs braced and focus on curling.\"",
+      "camera": "cannot see",
+      "why": "Which muscles lift the trunk is not in the body's points, and the pose model gives no point along the spine, so a curl and a stiff lift from the hips look alike at the shoulders and hips."
+    },
+    {
+      "id": "plate_far",
+      "name": "Holding the plate too far from your chest",
+      "source": "Research file: \"Holding the plate too far from your chest: This puts the weight far from your body and strains your shoulders and lower back. Keep it close at first.\"",
+      "camera": "not checked",
+      "why": "Three of the four weighted sit-up videos hold the plate up at arm's length, the reference video among them, and where the research file and the videos differ the videos are followed (Kd, 2026-12-02), so holding it out is not marked."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Going too heavy: The plate pulls your form apart and loads your spine. Move up only when your technique stays clean.\"",
+      "camera": "cannot see",
+      "why": "The camera sees the body, not the plate's weight."
+    },
+    {
+      "id": "breath_held",
+      "name": "Holding your breath for the whole rep",
+      "source": "Research file: \"Holding your breath: This raises pressure and makes the movement jerky. Breathe steadily.\"",
+      "camera": "cannot see",
+      "why": "Breathing is not a movement of the body's points."
+    },
+    {
+      "id": "shoulders_round",
+      "name": "Rounding your shoulders or letting the plate drift",
+      "source": "Research file: \"Rounding your shoulders or letting the plate drift: Keep your chest tall and the plate tucked in.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine, only the shoulders and the hips, so the upper back's curve is not in what it sees."
+    }
+  ]
+}
