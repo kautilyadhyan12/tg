@@ -3158,7 +3158,10 @@ only facing the phone (a rule asking the feet to go wide) now reads a person rea
 of itself, as its narrowest is read), and their start position held side on (`MatchFrame.sideOn`) is a wait the camera
 screen shows and the coach says once from a second in, "Turn to face the phone." (`FACE_WORDS`; Kd's ruling of 2026-12-01,
 every wait said aloud), as they set up and between reps. With no picture of its own, the set-up says "Step back until the
-camera sees all of you, head to feet." in place of "like the picture".
+camera sees all of you, head to feet." in place of "like the picture". **Its re-check:** a person read standing a little
+turned (past 0.5) whose jacks never turned past side on (0.57) at the bottom still got no word; now, once a jack is another
+movement only because its width went unread at a side-on bottom, they are told the same as they stand, until they face the
+phone past 0.57 or a jack counts. Kd's second man, standing at 0.56 and opening to 0.65 to 0.73 at the bottom, never is.
 
 **As built, the how-to and encouragement (54a, 2026-12-01).** Kd: *"the coach should advice the user how to do the exercises
 any way that is what a human coach would do"* · *"a human coach would also give encouragements"*, then *"yes add both"* to

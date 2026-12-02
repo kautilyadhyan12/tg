@@ -224,7 +224,10 @@ export interface MatchFrame {
    *  to a movement the camera counts only facing it (one whose feet must go wide, "spread" or "outward" at least): the
    *  picture shows `STANDING_TURN` of the hips' line or less. They are not read standing until they face the phone, and
    *  the camera screen tells them to turn (the review of 54b, H2): side on, every proper squat jack would be another
-   *  movement, with no word. */
+   *  movement, with no word. True too between reps for a person read standing a little turned (past `STANDING_TURN`, not
+   *  past `SIDE_ON`) whose last rep was another movement only because its bottom faced the phone too little to read the
+   *  feet's width (`statOf`'s side-on gate), until they face it past `SIDE_ON` or a rep counts (its re-check, Low 1): a
+   *  man who stands half turned and opens to the phone at the bottom, as Kd's second does, is never told. */
   readonly sideOn: boolean;
 }
 
@@ -591,6 +594,9 @@ export class MovementMatcher {
   private poisedNow = false;
   /** This frame's `MatchFrame.sideOn`. */
   private sideOnNow = false;
+  /** The last rep judged was another movement only because its bottom faced the phone too little to read the feet's width,
+   *  and the person has not faced it past `SIDE_ON` since (`MatchFrame.sideOn`). */
+  private bottomSideOn = false;
   /** Whether the movement is counted only facing the phone: one of its rules asks the feet to go wide (`MatchFrame.sideOn`). */
   private readonly facingOnly: boolean;
   /** "Down" as the picture shows it this frame, a unit vector; null when not known. */
@@ -709,10 +715,13 @@ export class MovementMatcher {
     // A movement counted only facing the phone is ready only facing it: side on, the start position held, the camera
     // screen says to turn (`MatchFrame.sideOn`).
     const inPosition = this.movement.ready.every((c) => this.holds(c, measured));
-    const faces = !this.facingOnly || (turnOf(measured) ?? 0) > STANDING_TURN;
+    const turn = turnOf(measured) ?? 0;
+    const faces = !this.facingOnly || turn > STANDING_TURN;
     const ready = inPosition && faces;
-    this.poisedNow = ready && drive !== null;
-    this.sideOnNow = inPosition && !faces && drive !== null;
+    if (turn > SIDE_ON) this.bottomSideOn = false;
+    this.sideOnNow = inPosition && drive !== null && (!faces || this.bottomSideOn);
+    // Told to face the phone, never to hold still as well.
+    this.poisedNow = ready && drive !== null && !this.sideOnNow;
     this.recent.push({ t, drive, ready, heights, feet, size: body.size, measured, facing });
     // The last `stillFor` of frames, and the newest one older than that, so the window always spans `stillFor` of seen
     // time however few frames a second the phone gives.
@@ -940,7 +949,7 @@ export class MovementMatcher {
   /** A frame that decides nothing. */
   private still(t: number): MatchFrame {
     const state: MatchState = this.rep !== null ? "rep" : this.standing !== null ? "ready" : "waiting";
-    return { t, state, count: this.count, progress: null, rep: null, seen: false, turned: null, poised: this.poisedNow, sideOn: this.sideOnNow };
+    return { t, state, count: this.count, progress: null, rep: null, seen: false, turned: null, poised: this.poisedNow, sideOn: this.sideOnNow && this.rep === null };
   }
 
   private deepest(rep: Rep): number {
@@ -991,6 +1000,7 @@ export class MovementMatcher {
     this.turnedNow = null;
     this.poisedNow = false;
     this.sideOnNow = false;
+    this.bottomSideOn = false;
   }
 
   private end(t: number, result: RepResult): MatchFrame {
@@ -1001,13 +1011,17 @@ export class MovementMatcher {
   /** Keeps where the next rep's feet are read from (`sinceLowest`), as the rep just judged counted or not. */
   private judgedAs(result: RepResult): RepResult {
     this.sinceLowest = result.verdict === "counted" ? this.lowestAt : null;
+    // Another movement only because the feet's width went unread at a bottom turned side on (`statOf`'s gate).
+    const rule = this.movement.rules.find((r) => r.name === result.rule);
+    const wide = rule !== undefined && (rule.read.kind === "spread" || rule.read.kind === "outward");
+    this.bottomSideOn = this.facingOnly && result.verdict === "other" && wide && (result.readings[result.rule ?? ""] ?? null) === null && result.turn !== null && result.turn <= SIDE_ON;
     return result;
   }
 
   private frame(t: number, drop: number | null, rep: RepResult | null): MatchFrame {
     if (rep?.verdict === "counted") this.count++;
     const state: MatchState = this.rep !== null ? "rep" : this.standing !== null ? "ready" : "waiting";
-    return { t, state, count: this.count, progress: this.rep !== null && drop !== null ? drop / this.depth : null, rep, seen: this.seenNow, turned: this.turnedNow, poised: this.poisedNow, sideOn: this.sideOnNow };
+    return { t, state, count: this.count, progress: this.rep !== null && drop !== null ? drop / this.depth : null, rep, seen: this.seenNow, turned: this.turnedNow, poised: this.poisedNow, sideOn: this.sideOnNow && this.rep === null };
   }
 
   /** Whether the person has stood ready, the drive seen and still, for the whole of the last `lower`. */

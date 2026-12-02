@@ -187,7 +187,7 @@ describe("a movement counted only facing the phone waits for the person to face 
   it.each([
     ["the squat jack, standing side on: never read standing, side on in every frame of its start position", JACK, 0.4, true],
     ["the squat jack, standing turned to 60 degrees from the phone (0.5): never read standing, side on", JACK, 0.5, true],
-    ["the squat jack, standing half turned (0.55): read standing, never side on", JACK, 0.55, false],
+    ["the squat jack, standing half turned (0.55): read standing, not side on (until a jack is refused for it, below)", JACK, 0.55, false],
     ["the squat jack, facing the phone: read standing, never side on", JACK, 1, false],
     ["the squat, standing side on: read standing, never side on (it is counted side on)", SQUAT, 0.4, false],
   ] as const)("%s", (_name, movement, turn, sideOn) => {
@@ -198,8 +198,39 @@ describe("a movement counted only facing the phone waits for the person to face 
     expect(frames.some((f) => f.state === "rep")).toBe(!sideOn);
     // Side on: every standing frame says so, and never asks them to hold still (`poised`) as well.
     expect(standing.every((f) => f.sideOn)).toBe(sideOn);
-    expect(frames.some((f) => f.sideOn)).toBe(sideOn);
+    const judged = frames.findIndex((f) => f.rep !== null);
+    expect((judged === -1 ? frames : frames.slice(0, judged + 1)).some((f) => f.sideOn)).toBe(sideOn);
     expect(frames.some((f) => f.sideOn && f.poised)).toBe(false);
+  });
+
+  // Its re-check, Low 1: read standing a little turned (past 0.5 of the hips' line) but never past side on (0.57) at the
+  // bottom, every jack is another movement; once one is, the person is told to face the phone between reps, until they
+  // face it past side on or a rep counts. A man half turned who opens to the phone at the bottom, as Kd's second, never is.
+  it.each([
+    ["standing at 0.52 and 0.52 at the bottom: each jack another movement, told to face the phone after the first", 0.52, 0.52, [NOT_A_JACK, NOT_A_JACK, NOT_A_JACK], true],
+    ["standing at 0.55 and 0.55 at the bottom: the same", 0.55, 0.55, [NOT_A_JACK, NOT_A_JACK, NOT_A_JACK], true],
+    ["standing at 0.56 and opening to 0.70 at the bottom (Kd's second man): counted, never told", 0.56, 0.7, [COUNTED, COUNTED, COUNTED], false],
+  ] as const)("%s", (_name, standing, bottom, verdicts, told) => {
+    const frames: MatchFrame[] = [];
+    expect(run(JACK, (_t, p, b) => (b.turn = standing + (bottom - standing) * p), { reps: 3, frames })).toEqual(verdicts);
+    const first = frames.findIndex((f) => f.rep !== null);
+    // Never before a rep was judged, never inside a rep; between reps after the first, while they stand turned so.
+    expect(frames.slice(0, first + 1).some((f) => f.sideOn)).toBe(false);
+    expect(frames.some((f) => f.sideOn && f.state === "rep")).toBe(false);
+    expect(frames.slice(first + 1).some((f) => f.sideOn)).toBe(told);
+  });
+
+  it("told as they stand after a jack refused at a side-on bottom; not once they face the phone; the next jack counted, and not told after it", () => {
+    const frames: MatchFrame[] = [];
+    // A jack every 2.5 s: the first half turned all through, standing so until 3.5 s, then facing the phone.
+    const verdicts = run(JACK, (t, _p, b) => (b.turn = t < 3500 ? 0.52 : 1), { reps: 3, gap: 2500, frames });
+    expect(verdicts).toEqual([NOT_A_JACK, COUNTED, COUNTED]);
+    const firstJudged = frames.find((f) => f.rep !== null)?.t ?? Infinity;
+    const told = frames.filter((f) => f.sideOn).map((f) => f.t);
+    // Every frame they stand half turned after it, and none other.
+    expect(told.length).toBeGreaterThan(0);
+    expect(told.every((t) => t > firstJudged && t < 3500)).toBe(true);
+    expect(frames.filter((f) => f.t > firstJudged && f.t < 3500).every((f) => f.sideOn)).toBe(true);
   });
 });
 

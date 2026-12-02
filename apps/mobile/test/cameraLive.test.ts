@@ -48,6 +48,7 @@ const FILES = [
   "movement-points/squat_jump_1",
   "movement-points/squat_jump_3",
   "movement-points/squat_jack_1",
+  "movement-points/squat_jack_2",
   "movement-points/lunge_forward_kettlebell",
   "movement-points/sit_up_plate_1",
   "movement-points/hip_thrust_dumbbell",
@@ -826,7 +827,7 @@ describe("a squat jack set up side on: told to turn to face the phone (the revie
     expect(views[views.length - 1]?.w.reps).toBe(v.entry.reps);
   });
 
-  it("his squat jacks as filmed, her squat jumps filmed side on, and her squat set up side on under the squat, never hear it", () => {
+  it("his squat jacks as filmed (the second man stands half turned, 0.56, and opens to the phone at the bottom), her squat jumps filmed side on, and her squat set up side on under the squat, never hear it", () => {
     const heardFace = (key: string, frames: readonly MovementFrame[]): number => {
       const e = exercise(key);
       const live = new LiveSet(e.counts, e.camera, LATER);
@@ -837,9 +838,10 @@ describe("a squat jack set up side on: told to turn to face the phone (the revie
     };
     expect([
       heardFace("squat-jack", withLeadIn(video("squat_jack_1").video).frames),
+      heardFace("squat-jack", withLeadIn(video("squat_jack_2").video).frames),
       heardFace("squat-jump", withLeadIn(video("squat_jump_1").video).frames),
       heardFace("squat", sideOnFirst(video("prisoner_squat_1")).frames),
-    ]).toEqual([0, 0, 0]);
+    ]).toEqual([0, 0, 0, 0]);
   });
 });
 
