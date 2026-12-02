@@ -120,6 +120,7 @@ import {
   APP_CLOSE_FEE_WORDS,
   appPageOpenOn,
   appCheckNotice,
+  payCheckLine,
   appPayingNotice,
   feeAppCheckNotice,
   feeAppPayingNotice,
@@ -219,8 +220,8 @@ export default function MemberMemberships({
    *  bill whose Record payment is open already, once, when their memberships have loaded. */
   payNow = null,
   refundNow = null,
-  /** Opened by Overview's App payments to review (18k-vi): the line to bring into view, `bill:`, `fee:` or `purchase:`
-   *  and its id, once, when their memberships have loaded. */
+  /** Opened by Overview's Payments to review (18k-vi, M5): the line to bring into view, `bill:`, `fee:`, `purchase:` or
+   *  `square:` and its id, once, when their memberships have loaded. */
   checkNow = null,
   /** How often the Terminal's box asks the server; the box's own unless a test says. */
   checkEveryMs,
@@ -519,7 +520,7 @@ export default function MemberMemberships({
       setNotice(refundNow.voidFeeId === null ? `${REFUND_NOT_SHOWN} Check it in your Square Dashboard.` : REFUND_NOT_SHOWN);
     }
   }
-  // Opened by Overview's App payments to review: that line, brought into view. A payment to review is only ever said on a
+  // Opened by Overview's Payments to review: that line, brought into view. A payment to review is only ever said on a
   // membership that owes (its bill or fee), which is drawn with the ones in use even once it is over.
   const [checkedNow, setCheckedNow] = useState(false);
   if (checkNow !== null && shown !== null && !checkedNow) setCheckedNow(true);
@@ -1266,7 +1267,7 @@ export default function MemberMemberships({
                     </span>
                   ))}
                   {row.declined !== null ? (
-                    <span className="c-s14 c-w5" style={{ color: 'var(--bad)' }} data-testid="held-fee-declined">
+                    <span className="c-s14 c-w5" style={{ color: 'var(--bad)' }} data-testid="held-fee-declined" data-check={`square:${row.id}`}>
                       {row.declined}
                     </span>
                   ) : null}
@@ -1935,12 +1936,20 @@ export default function MemberMemberships({
     // Once Square has said how it ended, the line goes at once, before the page reads again.
     const open = said !== null && appClose.ended === true ? null : appPayingNotice(m, gym?.timezone ?? null);
     const check = appCheckNotice(m);
-    if (open === null && said === null && check === null) return null;
+    // The period being paid has no bill yet: what its bill would say of Square is said here (M5).
+    const pay = m.billing?.pay ?? null;
+    const square = payCheckLine(pay);
+    if (open === null && said === null && check === null && square === null) return null;
     return (
       <div className="flex flex-col items-start gap-1.5 pt-1" data-testid="held-app-payment">
         {check !== null ? (
           <span className="c-s14 c-w5" style={{ color: 'var(--bad)' }} data-testid="held-app-check" data-check={`bill:${m.id}`}>
             {check}
+          </span>
+        ) : null}
+        {square !== null ? (
+          <span className="c-s14 c-w5" style={{ color: 'var(--bad)' }} data-testid="held-pay-check" data-check={`square:${m.id}:${String(pay.periodIndex)}`}>
+            {square}
           </span>
         ) : null}
         {open !== null ? (
@@ -2018,7 +2027,7 @@ export default function MemberMemberships({
                       </span>
                     ))}
                     {row.declined !== null ? (
-                      <span className="c-s14 c-w5" style={{ color: 'var(--bad)' }} data-testid="held-bill-declined">
+                      <span className="c-s14 c-w5" style={{ color: 'var(--bad)' }} data-testid="held-bill-declined" data-check={`square:${row.id}`}>
                         {row.declined}
                       </span>
                     ) : null}

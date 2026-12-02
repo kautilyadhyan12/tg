@@ -1,5 +1,5 @@
 // FAILED PAYMENTS (ROADMAP 18d-iii-ii-b; spec Part 3 §14.8): the bills and fees still owed whose
-// newest charge to a card on file was declined, for staff who take payments, a page at a time, with
+// newest charge to a card on file was declined, or refused by Square (M5), for staff who take payments, a page at a time, with
 // what Try again would do now.
 //
 // THE WORST THING here is Try again charging somebody else's card, or a bill twice. So the list sends
@@ -59,7 +59,7 @@ export async function readFailedPayments(deps: PaymentsDeps, userId: string, gym
   const now = deps.now();
   const today = dayInTz(now, gym.timezone);
   const [totals, page] = await Promise.all([failedTotals(deps.sql, gymId), failedBills(deps.sql, gymId, from, FAILED_PAYMENTS_PAGE)]);
-  const { declined } = await charges.chargesOfBills(deps.sql, gymId, page.map((b) => b.billId), [], now);
+  const { declined, refused } = await charges.chargesOfBills(deps.sql, gymId, page.map((b) => b.billId), [], now);
   const ids = [...new Set(page.filter((b) => b.periodIndex !== null).map((b) => b.membershipId))];
   const [held, bills] = await Promise.all([heldRowsOf(deps.sql, gymId, ids), billsFor(deps.sql, gymId, ids)]);
   // The page's cards, their charges and the cards declined for good, each read once for the page.
@@ -103,9 +103,10 @@ export async function readFailedPayments(deps: PaymentsDeps, userId: string, gym
 
   const payments: FailedPayment[] = [];
   for (const b of page) {
-    const decline = declined.get(b.billId);
+    const decline = declined.get(b.billId) ?? null;
+    const refusal = refused.get(b.billId) ?? null;
     // Charged again, or paid, between the two reads: the next read leaves it out.
-    if (decline === undefined) continue;
+    if (decline === null && refusal === null) continue;
     payments.push({
       billId: b.billId,
       entryId: b.entryId,
@@ -119,6 +120,7 @@ export async function readFailedPayments(deps: PaymentsDeps, userId: string, gym
       leftMinor: leftOf(b),
       currency: b.currency,
       declined: decline,
+      refused: decline === null ? refusal : null,
       retry: retryOf(b),
     });
   }

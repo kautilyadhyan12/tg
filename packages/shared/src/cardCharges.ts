@@ -98,6 +98,33 @@ export const cardUncheckedSchema = cardSeenSchema
   .strict();
 export type CardUnchecked = z.infer<typeof cardUncheckedSchema>;
 
+/** A bill's newest charge to a card on file that Square refused on the first ask, where it is still owed (M5): nothing was
+ *  taken, and the fault may be the card on file or the business's Square account. */
+export const cardRefusedSchema = cardSeenSchema
+  .extend({
+    /** The gym's own day it was charged on. */
+    on: daySchema,
+  })
+  .strict();
+export type CardRefused = z.infer<typeof cardRefusedSchema>;
+
+/** Money Square took for a bill or fee that could not be recorded on it, while it is still owed (M5): from the card on file
+ *  (`card` names it) or on the Terminal (`card` null). Staff refund it in Square before taking payment again. `on`: the gym's
+ *  own day Square took it. */
+export const paymentNotRecordedSchema = z
+  .object({
+    via: z.enum(["card", "terminal"]),
+    card: cardSeenSchema.nullable(),
+    on: daySchema,
+  })
+  .strict();
+export type PaymentNotRecorded = z.infer<typeof paymentNotRecordedSchema>;
+
+/** A Terminal payment Square never answered, while what it paid is still owed (M4 for a fee; M5 for a bill): the money may
+ *  have been taken. `on`: the gym's own day it was sent. */
+export const terminalUncheckedSchema = z.object({ on: daySchema }).strict();
+export type TerminalUnchecked = z.infer<typeof terminalUncheckedSchema>;
+
 /** The card on file Record payment can charge for this person: theirs, or the payer's (18i). */
 export const cardOnFileSchema = cardSeenSchema
   .extend({

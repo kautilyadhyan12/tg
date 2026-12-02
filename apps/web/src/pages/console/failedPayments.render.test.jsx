@@ -342,7 +342,7 @@ describe('Failed payments', () => {
   it('none: says so; Square not connected: the owner gets Connect Square, other staff are told who can', async () => {
     svc.list.mockResolvedValue(answer({ count: 0, totals: [], payments: [] }));
     open();
-    await screen.findByText('No failed payments. When a card on file is declined, it is listed here.');
+    await screen.findByText('No failed payments. When a payment to a card on file fails, it is listed here.');
     cleanup();
     resetConsoleOrgs();
     svc.list.mockResolvedValue(answer({ count: 0, totals: [], payments: [], square: false }));
@@ -391,7 +391,7 @@ describe("Overview's Failed payments line", () => {
 
   it('how many and how much, with a button that opens the list', async () => {
     draw(ORG.privileges);
-    await screen.findByText('3 card payments were declined and are still owed.');
+    await screen.findByText('3 card payments failed and are still owed.');
     expect(screen.getByText('$65.00 owed')).toBeTruthy();
     fireEvent.click(screen.getByRole('link', { name: 'Open Failed payments' }));
     await screen.findByText('The Failed payments page');

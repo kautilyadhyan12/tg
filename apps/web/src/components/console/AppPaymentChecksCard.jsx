@@ -9,7 +9,7 @@ import { canRemoveMembers, orgWords } from '../../pages/console/consoleView';
 import { appPaymentCheckLines, canSeeAppPaymentChecks } from '../../pages/console/appPaymentChecksView';
 import { MoneyBox, MoneyWho } from './OverviewMoneyBox';
 
-// Overview's App payments to review (ROADMAP 18k-vi; Kd, `rulings/2026-11-12-20g.md`): each payment or purchase in the
+// Overview's Payments to review (ROADMAP 18k-vi; Kd, `rulings/2026-11-12-20g.md`; M5): each payment or purchase in the
 // app that Square may have charged and that wasn't applied here, as the member's page says it, the newest first, each
 // opening that page at its line. In the third look (V5-b). It reads for itself, on live news and when staff come back, and
 // draws nothing where the list is empty.

@@ -51,6 +51,9 @@ import {
   paymentVoidedWords,
   voidRefundWords,
   voidedLine,
+  cardRefusedLine,
+  notRecordedLine,
+  payCheckLine,
 } from './memberBillsView';
 import { paymentLine } from './heldMembershipsView';
 import { formatMinor } from '@app/shared';
@@ -690,5 +693,67 @@ describe('M2: a box acts only on what it showed when it opened', () => {
     expect(billsToDraw({ bills, pay: null }, false, 'bill-0')).toEqual({ bills: [bills[0], bills[1], bills[3]], hidden: 1 });
     expect(billsToDraw({ bills, pay: null }, false, 'bill-3')).toEqual({ bills: [bills[0], bills[1]], hidden: 2 });
     expect(billsToDraw({ bills, pay: null }, false, 'not-here')).toEqual({ bills: [bills[0], bills[1]], hidden: 2 });
+  });
+});
+
+// M5: every ending of a Square payment is said on its bill, read aloud as somebody who opened the app last week.
+describe('M5: a refused charge, and money Square took that is not on the bill', () => {
+  it('a refusal says nothing was taken and what to check; money taken says to refund it before taking payment again', () => {
+    expect(cardRefusedLine({ brand: 'VISA', last4: '1111', on: '2026-10-20' })).toBe(
+      "Square couldn't process the payment to Visa ending 1111 on 20 Oct. No money was taken. Check the card on file and your Square account, then try again or take payment another way.",
+    );
+    expect(notRecordedLine({ via: 'card', card: { brand: 'VISA', last4: '1111' }, on: '2026-10-20' })).toBe(
+      "Square charged Visa ending 1111 on 20 Oct, but the payment wasn't applied to this bill. Refund it in your Square Dashboard before taking payment again.",
+    );
+    expect(notRecordedLine({ via: 'terminal', card: null, on: '2026-10-20' }, true)).toBe(
+      "Square took a payment on the Terminal on 20 Oct, but it wasn't applied to this fee. Refund it in your Square Dashboard before taking payment again.",
+    );
+  });
+
+  it("on a bill's box: money taken first, then the newest charge's ending, then the Terminal's", () => {
+    const taken = { via: 'card', card: { brand: 'VISA', last4: '1111' }, on: '2026-10-19' };
+    const row = billRow(bill({ notRecorded: taken, cardRefused: { brand: 'VISA', last4: '1111', on: '2026-10-20' }, terminalUnchecked: { on: '2026-10-18' } }), 'USD', TODAY);
+    expect(row.declined).toBe(
+      [
+        "Square charged Visa ending 1111 on 19 Oct, but the payment wasn't applied to this bill. Refund it in your Square Dashboard before taking payment again.",
+        "Square couldn't process the payment to Visa ending 1111 on 20 Oct. No money was taken. Check the card on file and your Square account, then try again or take payment another way.",
+        "Square didn't say whether the Terminal took this payment on 18 Oct. Check your Square Dashboard before taking payment another way.",
+      ].join(' '),
+    );
+    // A decline is the newest charge's ending: a refusal kept from before it is not said beside it.
+    const declinedRow = billRow(bill({ cardDeclined: { brand: 'VISA', last4: '1111', on: '2026-10-20', reason: 'declined', next: null, stop: 'manual', notice: null }, cardRefused: null }), 'USD', TODAY);
+    expect(declinedRow.declined).toMatch(/^Visa ending 1111 was declined on 20 Oct\./);
+    expect(billRow(bill(), 'USD', TODAY).declined).toBeNull();
+  });
+
+  // Its bills drawn under it are other periods', so it never says "this bill": it names the payment by the day it is due.
+  it('a period paid ahead with no bill yet names the payment due; nothing where it says none', () => {
+    const pay = { periodIndex: 1, dueOn: '2026-11-20', notRecorded: null, cardDeclined: null, cardRefused: null, cardUnchecked: null, terminalUnchecked: null };
+    expect(payCheckLine({ ...pay, notRecorded: { via: 'card', card: { brand: 'VISA', last4: '1111' }, on: '2026-10-20' } })).toBe(
+      "Square charged Visa ending 1111 on 20 Oct for the payment due 20 Nov 2026, but it wasn't applied. Refund it in your Square Dashboard before taking payment again.",
+    );
+    expect(payCheckLine({ ...pay, notRecorded: { via: 'terminal', card: null, on: '2026-10-20' } })).toBe(
+      "Square took a payment on the Terminal on 20 Oct for the payment due 20 Nov 2026, but it wasn't applied. Refund it in your Square Dashboard before taking payment again.",
+    );
+    expect(payCheckLine({ ...pay, cardUnchecked: { brand: 'VISA', last4: '1111', on: '2026-10-20' } })).toBe(
+      "Square didn't say whether it charged Visa ending 1111 on 20 Oct for the payment due 20 Nov 2026. Check your Square Dashboard before taking payment another way.",
+    );
+    expect(payCheckLine({ ...pay, terminalUnchecked: { on: '2026-10-20' } })).toBe(
+      "Square didn't say whether the Terminal took a payment on 20 Oct for the payment due 20 Nov 2026. Check your Square Dashboard before taking payment another way.",
+    );
+    // Round one, L1: a charge to the card on file declined or refused for it, said as its bill would, with no retry promised.
+    expect(payCheckLine({ ...pay, cardRefused: { brand: 'VISA', last4: '1111', on: '2026-10-20' } })).toBe(
+      "Square couldn't process the payment to Visa ending 1111 on 20 Oct for the payment due 20 Nov 2026. No money was taken. Check the card on file and your Square account, then try again or take payment another way.",
+    );
+    expect(payCheckLine({ ...pay, cardDeclined: { brand: 'VISA', last4: '1111', on: '2026-10-20', reason: 'insufficient_funds', next: null, stop: null, notice: null } })).toBe(
+      'Visa ending 1111 was declined on 20 Oct for the payment due 20 Nov 2026. The card did not have enough funds.',
+    );
+    expect(payCheckLine(pay)).toBeNull();
+    expect(payCheckLine({ periodIndex: 0, dueOn: '2026-10-20' })).toBeNull();
+    expect(payCheckLine(null)).toBeNull();
+  });
+
+  it("a fee no longer owed with money taken on it is waived once Square is checked", () => {
+    expect(feeHeldWords({ notRecorded: { via: 'terminal', card: null, on: '2026-10-20' } })).toBe(' Waive this fee once you have checked Square.');
   });
 });
