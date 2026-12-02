@@ -95,7 +95,8 @@ function readEntries(raw: readonly unknown[]): OwnSetsEntry[] {
 
 export interface OwnSetsView {
   byExercise: ReadonlyMap<string, OwnShown>;
-  /** The phone's file has been read, or the server's list heard. */
+  /** The account's list has been heard on this phone, now or on an earlier day: until then the numbers shown are the
+   *  Library's, which may not be what the account holds, so the page never calls them suggested. */
   known: boolean;
 }
 
@@ -125,7 +126,9 @@ export function createOwnSetsStore(setup: OwnSetsSetup): OwnSetsStore {
   let waiting: OwnSetsEntry[] = [];
   // "failed": the file could not be read, so it is never written over in this run; it may still hold what waits.
   let read: "waiting" | "done" | "failed" = "waiting";
-  const flags = { heard: false, stopped: false };
+  // The account's list heard on this phone, kept in the file so a later day knows it without signal.
+  let listed = false;
+  const flags = { stopped: false };
   // Moves on with every change the phone or the server makes, so a list asked for before it is never laid over it.
   let gen = 0;
   let wait = { ms: 0, until: 0 };
@@ -136,12 +139,12 @@ export function createOwnSetsStore(setup: OwnSetsSetup): OwnSetsStore {
   const genNow = (): number => gen;
 
   const changed = () => {
-    view = { byExercise: shownOwn(heard, waiting), known: read === "done" || flags.heard };
+    view = { byExercise: shownOwn(heard, waiting), known: listed };
     for (const l of [...listeners]) l();
   };
   const keepFile = () => {
     if (read !== "done") return;
-    const text = JSON.stringify({ v: 1, heard, waiting });
+    const text = JSON.stringify({ v: 1, listed, heard, waiting });
     writing = writing.then(() => setup.file.write(text)).catch(() => undefined);
   };
   const took = (e: OwnSetsEntry) => {
@@ -160,9 +163,11 @@ export function createOwnSetsStore(setup: OwnSetsSetup): OwnSetsStore {
           const frame = ownSetsKeptSchema.parse(JSON.parse(text));
           heard = readEntries(frame.heard);
           waiting = readEntries(frame.waiting);
+          listed = frame.listed === true;
         } catch {
           heard = [];
           waiting = [];
+          listed = false;
         }
       }
       read = "done";
@@ -197,8 +202,9 @@ export function createOwnSetsStore(setup: OwnSetsSetup): OwnSetsStore {
       waiting = waiting.map((w) => (w.exercise === e.exercise && w.editedAt === e.editedAt ? stamped : w));
       return sendOne(stamped, false);
     }
-    if (answer.status === 401 || answer.status === 429 || answer.status >= 500 || answer.error === SAVED_EDITED_AHEAD) return "later";
-    // A broken phone's change, or an exercise the server never had: it would be refused again. What the account holds stands.
+    // Not now, as for a saved workout (`readSaveRefusal`): an exercise the server does not know yet (422) is sent again later.
+    if (answer.status === 401 || answer.status === 422 || answer.status === 429 || answer.status >= 500 || answer.error === SAVED_EDITED_AHEAD) return "later";
+    // A broken phone's change: it would be refused again. What the account holds stands.
     sent(e);
     return "dropped";
   }
@@ -252,7 +258,7 @@ export function createOwnSetsStore(setup: OwnSetsSetup): OwnSetsStore {
           if (isStopped() || answer.kind !== "ok") return;
           if (asked !== genNow()) continue;
           heard = readEntries(answer.data.ownSets);
-          flags.heard = true;
+          listed = true;
           keepFile();
           changed();
           return;

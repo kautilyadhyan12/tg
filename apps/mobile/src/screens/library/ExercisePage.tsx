@@ -25,6 +25,7 @@ import {
   EFFORT_WORDS,
   effortOf,
   equipmentLine,
+  factWords,
   kindWord,
   levelPlates,
   levelWord,
@@ -193,7 +194,11 @@ export function ExercisePage({
             sets={
               ownSets === null || numbers === null
                 ? null
-                : { line: planLine(numbers, units, entry.set.eachSide), mine: yours !== null && (start === null || !samePlan(yours, start)), onChange: openSets }
+                : {
+                    line: planLine(numbers, units, entry.set.eachSide),
+                    said: yours !== null && (start === null || !samePlan(yours, start)) ? "Your sets" : ownSets.view.known ? "Suggested" : "To start",
+                    onChange: openSets,
+                  }
             }
             onOpenMine={onOpenMine}
             onFull={() => {
@@ -326,8 +331,9 @@ function Foot({
   numbers: Plan | null;
   /** The person's own numbers, which Add to workout copies; null: the workout follows the Library's. */
   yours: Plan | null;
-  /** The line above the buttons; `mine`: the person's own numbers, not the Library's. */
-  sets: { line: string; mine: boolean; onChange: () => void } | null;
+  /** The line above the buttons and its word: "Your sets" (the person's own), "Suggested" (the Library's, the account known to
+   *  hold none), or "To start" (the Library's, before the account's list was ever heard on this phone). */
+  sets: { line: string; said: "Your sets" | "Suggested" | "To start"; onChange: () => void } | null;
   onOpenMine: () => void;
   onFull: () => void;
 }) {
@@ -344,13 +350,13 @@ function Foot({
       {sets === null ? null : (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${sets.mine ? "Your sets" : "Suggested"}: ${sets.line}. Change`}
+          accessibilityLabel={`${sets.said}: ${sets.line}. Change`}
           onPress={sets.onChange}
           style={({ pressed }) => [styles.sets, pressed ? styles.setsPressed : null]}
         >
           <View style={styles.grow}>
-            <Txt kind="eyebrow" colour={sets.mine ? "orangeLight" : "textSoft"}>
-              {sets.mine ? "Your sets" : "Suggested"}
+            <Txt kind="eyebrow" colour={sets.said === "Your sets" ? "orangeLight" : "textSoft"}>
+              {sets.said}
             </Txt>
             <Txt kind="strong">{partsTogether(sets.line)}</Txt>
           </View>
@@ -427,7 +433,7 @@ function Strip({ entry, over, yours }: { entry: PhoneLibraryEntry; over: boolean
       {target === null ? null : (
         <View style={styles.fact} accessible accessibilityLabel={`To start, ${targetLine(entry, false, yours) ?? target}`}>
           <Txt style={styles.factBig} numberOfLines={1} fit>
-            {target.replace(" × ", "×").replace(" reps", "").replace(" s", "s").replace(" min", "m")}
+            {factWords(target)}
           </Txt>
           <Txt kind="tiny" numberOfLines={1} fit>
             {entry.set.measuredIn === "reps" ? "Sets × reps" : "Sets × time"}

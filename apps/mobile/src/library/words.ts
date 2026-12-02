@@ -102,6 +102,12 @@ export function targetLine(entry: PhoneLibraryEntry, short = true, own: { measur
   return null;
 }
 
+/** The target, short enough for the facts strip: "3 × 12 reps" as "3×12", "2 × 45 s–50 s" as "2×45s–50s", "2 × 1 min–2 min"
+ *  as "2×1m–2m", "1 × 1 rep" as "1×1". Every unit of a range is shortened, not only the first. */
+export function factWords(target: string): string {
+  return target.replace(" × ", "×").replace(/ reps?\b/g, "").replace(/ s\b/g, "s").replace(/ min\b/g, "m");
+}
+
 /** What it needs, for the strip: "No equipment", "Barbell", "Barbell +1". */
 export function equipmentLine(entry: PhoneLibraryEntry): string {
   const [first, ...rest] = entry.equipment;

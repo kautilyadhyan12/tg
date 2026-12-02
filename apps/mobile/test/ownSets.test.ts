@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { added, EMPTY, planned, type Plan } from "../src/library/myWorkout";
 import { createOwnSetsStore, keptFrom, numbersOf, ownPlanOf, OWN_SETS_PATH, ownSetsPath, samePlan, shownOwn, type OwnSetsStore } from "../src/library/ownSets";
 import { oneExercise, startPlan } from "../src/library/workoutSetup";
-import { targetLine } from "../src/library/words";
+import { factWords, targetLine } from "../src/library/words";
 import type { Answer, Request, Shape } from "../src/session/calls";
 import type { TextStore } from "../src/screens/food/outbox";
 import { realLibrary } from "./realLibrary";
@@ -85,12 +85,24 @@ describe("the Library's numbers until the person sets their own", () => {
     }
   });
 
-  it("an old phone with no file starts every exercise on the Library's numbers", async () => {
-    const s = server(() => "none");
-    const store = createOwnSetsStore({ file: disk().file("own-sets-me.json"), signedIn: s.signedIn, clock: () => NOW });
+  it("an old phone with no file starts every exercise on the Library's numbers, not yet known to be the account's", async () => {
+    const d = disk();
+    const off = server(() => "none");
+    const store = createOwnSetsStore({ file: d.file("own-sets-me.json"), signedIn: off.signedIn, clock: () => NOW });
     await store.ready;
-    expect(store.view().known).toBe(true);
+    await store.refresh();
+    expect(store.view().known).toBe(false);
     for (const entry of LIBRARY) expect(numbersOf(entry, store.view().byExercise.get(entry.id))).toEqual(startPlan(entry));
+    store.stop();
+    // The account's list heard once: known, and still known on a later day with no signal.
+    const on = server(() => ({ status: 200, body: { ownSets: [] } }));
+    const heard = createOwnSetsStore({ file: d.file("own-sets-me.json"), signedIn: on.signedIn, clock: () => NOW });
+    await heard.refresh();
+    expect(heard.view().known).toBe(true);
+    heard.stop();
+    const later = createOwnSetsStore({ file: d.file("own-sets-me.json"), signedIn: off.signedIn, clock: () => NOW });
+    await later.ready;
+    expect(later.view().known).toBe(true);
   });
 
   it("a box closing keeps nothing where nothing changed, the Library's where it is back on them, else the numbers", () => {
@@ -111,21 +123,40 @@ describe("the Library's numbers until the person sets their own", () => {
 });
 
 describe("Add to workout and the card's plus copy the numbers; a workout changes only itself", () => {
-  it("added on the person's numbers, and changing them on the page later leaves the workout as it was", () => {
-    const w = added(EMPTY, "squat", FOUR_BY_EIGHT);
+  it("added on the person's numbers, and changing them on the page later leaves the workout as it was", async () => {
+    const squat = entryOf("squat");
+    const store = makeStore(disk(), server((r) => keptReply(r)));
+    await store.set("squat", FOUR_BY_EIGHT);
+    const w = added(EMPTY, "squat", numbersOf(squat, store.view().byExercise.get("squat")));
     expect(w.items).toEqual([{ id: "squat", plan: FOUR_BY_EIGHT }]);
-    // The page's numbers change; the workout's item is its own copy.
-    const sameItem = w.items[0];
-    expect(numbersOf(entryOf("squat"), own("squat", null))).toEqual(startPlan(entryOf("squat")));
-    expect(w.items[0]).toBe(sameItem);
+    // Changed on the page after: the page says 2 × 5, the workout still 4 × 8.
+    const twoByFive: Plan = { measuredIn: "reps", sets: [5, 5].map((target) => ({ target, weightGrams: null, restSeconds: 60 })) };
+    await store.set("squat", twoByFive);
+    expect(numbersOf(squat, store.view().byExercise.get("squat"))).toEqual(twoByFive);
+    expect(w.items[0]?.plan).toEqual(FOUR_BY_EIGHT);
+    // Back on the Library's on the page: the workout still 4 × 8.
+    await store.set("squat", null);
+    expect(numbersOf(squat, store.view().byExercise.get("squat"))).toEqual(startPlan(squat));
+    expect(w.items[0]?.plan).toEqual(FOUR_BY_EIGHT);
     // With no numbers of their own, on the Library's.
     expect(added(EMPTY, "plank").items).toEqual([{ id: "plank", plan: null }]);
   });
 
-  it("a change inside the workout never reaches the page's numbers", () => {
-    const w = planned(added(EMPTY, "squat", FOUR_BY_EIGHT), "squat", { measuredIn: "reps", sets: [{ target: 3, weightGrams: null, restSeconds: null }] });
+  it("a change inside the workout never reaches the page's numbers, nor the account", async () => {
+    const squat = entryOf("squat");
+    const d = disk();
+    const s = server((r) => keptReply(r));
+    const store = makeStore(d, s);
+    await store.set("squat", FOUR_BY_EIGHT);
+    await settle();
+    const w = planned(added(EMPTY, "squat", numbersOf(squat, store.view().byExercise.get("squat"))), "squat", {
+      measuredIn: "reps",
+      sets: [{ target: 3, weightGrams: null, restSeconds: null }],
+    });
     expect(w.items[0]?.plan?.sets).toHaveLength(1);
-    expect(FOUR_BY_EIGHT.sets).toHaveLength(4);
+    expect(store.view().byExercise.get("squat")?.plan).toEqual(FOUR_BY_EIGHT);
+    expect(kept(d)?.heard.map((h) => h.plan)).toEqual([FOUR_BY_EIGHT]);
+    expect(s.asked.filter((a) => a.method === "PUT")).toHaveLength(1);
   });
 });
 
@@ -140,6 +171,23 @@ describe("the words say the numbers the exercise starts on", () => {
     expect(targetLine(squat, false, { measuredIn: "reps", sets: [{ target: 10 }] })).toBe("1 set of 10 reps");
     expect(targetLine(plank, true, TWO_BY_45)).toBe("2 × 45 s");
     expect(targetLine(plank, true, { measuredIn: "time", sets: [{ target: 60 }, { target: 90 }] })).toBe("2 × 1 min–90 s");
+  });
+
+  it("the facts strip's short words shorten every unit of a range, and drop rep as well as reps", () => {
+    const squat = entryOf("squat");
+    const plank = entryOf("plank");
+    const short = (entry: PhoneLibraryEntry, plan: Parameters<typeof targetLine>[2]) => factWords(targetLine(entry, true, plan) ?? "");
+    expect(short(plank, { measuredIn: "time", sets: [{ target: 45 }, { target: 50 }] })).toBe("2×45s–50s");
+    expect(short(plank, { measuredIn: "time", sets: [{ target: 60 }, { target: 120 }] })).toBe("2×1m–2m");
+    expect(short(plank, { measuredIn: "time", sets: [{ target: 60 }, { target: 90 }] })).toBe("2×1m–90s");
+    expect(short(squat, { measuredIn: "reps", sets: [{ target: 1 }] })).toBe("1×1");
+    expect(short(squat, FOUR_BY_EIGHT)).toBe("4×6–8");
+    // The Library's own numbers read as they did before.
+    for (const entry of LIBRARY) {
+      const target = targetLine(entry);
+      if (target === null) continue;
+      expect(factWords(target), entry.id).toBe(target.replace(" × ", "×").replace(" reps", "").replace(" s", "s").replace(" min", "m"));
+    }
   });
 });
 
@@ -213,7 +261,7 @@ describe("the store: kept on the phone first, then on the account", () => {
     await settle();
     expect(JSON.parse(fileWhenAsked ?? "null")).toMatchObject({ waiting: [{ exercise: "squat", plan: FOUR_BY_EIGHT }] });
     expect(s.asked).toEqual([{ method: "PUT", path: ownSetsPath("squat"), body: { editedAt: new Date(NOW).toISOString(), plan: FOUR_BY_EIGHT } }]);
-    expect(kept(d)).toEqual({ v: 1, heard: [own("squat", FOUR_BY_EIGHT, new Date(NOW).toISOString())], waiting: [] });
+    expect(kept(d)).toEqual({ v: 1, listed: false, heard: [own("squat", FOUR_BY_EIGHT, new Date(NOW).toISOString())], waiting: [] });
     expect(store.view().byExercise.get("squat")).toMatchObject({ plan: FOUR_BY_EIGHT, onPhone: false });
   });
 
@@ -300,30 +348,37 @@ describe("the store: kept on the phone first, then on the account", () => {
     expect(store.view().byExercise.get("squat")).toMatchObject({ editedAt: serverTime, onPhone: false });
   });
 
-  it("a change the server will never take (an exercise it never had, a broken phone's) is dropped: the account's numbers stand", async () => {
-    for (const reply of [
-      { status: 422, body: { error: "unknown_exercise", exercises: ["squat"] } },
-      { status: 400, body: { error: "validation_error" } },
-    ]) {
-      const d = disk();
-      const s = server(() => reply);
-      const store = makeStore(d, s);
-      await store.set("squat", FOUR_BY_EIGHT);
-      await settle();
-      expect(kept(d)?.waiting).toEqual([]);
-      expect(store.view().byExercise.get("squat")).toBeUndefined();
-    }
+  it("a change the server will never take (a broken phone's) is dropped: the account's numbers stand", async () => {
+    const d = disk();
+    const s = server(() => ({ status: 400, body: { error: "validation_error" } }));
+    const store = makeStore(d, s);
+    await store.set("squat", FOUR_BY_EIGHT);
+    await settle();
+    expect(kept(d)?.waiting).toEqual([]);
+    expect(store.view().byExercise.get("squat")).toBeUndefined();
   });
 
-  it("not now (a sign-in being renewed, too many, the server's fault): kept and tried again", async () => {
-    for (const status of [401, 429, 500, 503]) {
+  it("not now (a sign-in being renewed, an exercise the server does not know yet, too many, the server's fault): kept and tried again", async () => {
+    for (const status of [401, 422, 429, 500, 503]) {
       const d = disk();
-      const s = server(() => ({ status, body: { error: "x" } }));
+      const s = server(() => ({ status, body: { error: status === 422 ? "unknown_exercise" : "x", exercises: ["squat"] } }));
       const store = makeStore(d, s);
       await store.set("squat", FOUR_BY_EIGHT);
       await settle();
       expect(kept(d)?.waiting, String(status)).toHaveLength(1);
+      expect(store.view().byExercise.get("squat"), String(status)).toMatchObject({ plan: FOUR_BY_EIGHT, onPhone: true });
     }
+    // The 422's change goes once the server knows the exercise.
+    let knows = false;
+    const d = disk();
+    const s = server((r) => (knows ? keptReply(r) : { status: 422, body: { error: "unknown_exercise", exercises: ["squat"] } }));
+    const store = makeStore(d, s);
+    await store.set("squat", FOUR_BY_EIGHT);
+    await settle();
+    knows = true;
+    await store.send(true);
+    expect(kept(d)?.waiting).toEqual([]);
+    expect(store.view().byExercise.get("squat")).toMatchObject({ plan: FOUR_BY_EIGHT, onPhone: false });
   });
 
   it("the list from the server replaces the phone's copy; an entry it cannot read is left out, the rest kept", async () => {

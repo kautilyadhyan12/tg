@@ -1,6 +1,6 @@
 import { EXERCISE_KINDS, type PhoneLibraryEntry } from "@app/shared";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { AppState, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { Button } from "../../look/Button";
 import { Card } from "../../look/Card";
 import { Chip } from "../../look/Chip";
@@ -49,9 +49,17 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
   const mine = useMyWorkout();
   const ownSets = useWorkoutLayer()?.ownSets ?? null;
   const ownStore = ownSets?.store ?? null;
-  // The person's own numbers as their account holds them now, so a change made on another phone shows here (63g).
+  // The person's own numbers as their account holds them now, so a change made on another phone shows here (63g): read when
+  // the Library opens and again when the app comes back to it, as My Workout reads its list.
   useEffect(() => {
-    if (ownStore !== null) void ownStore.refresh();
+    if (ownStore === null) return undefined;
+    void ownStore.refresh();
+    const heard = AppState.addEventListener("change", (next) => {
+      if (next === "active") void ownStore.refresh();
+    });
+    return () => {
+      heard.remove();
+    };
   }, [ownStore]);
   const [full, setFull] = useState(false);
   // The Library asked for from outside (the workout's New workout): its list, never the page a workout was started from.

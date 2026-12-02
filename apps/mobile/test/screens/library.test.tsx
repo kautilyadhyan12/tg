@@ -2820,9 +2820,9 @@ describe("your own sets and reps on an exercise's page (63g)", () => {
   const runOf = async (user = RAVI) =>
     (JSON.parse(await new File(Paths.document, `workout-now-${user.id}.json`).text()) as { exercises: { exercise: string; sets: { target: number }[] }[] }).exercises.map((e) => [e.exercise, e.sets.map((s) => s.target)]);
   const line = (words: string) => screen.findByRole("button", { name: `${words}. Change` });
-  /** Squat set to 4 × 8 on its page: one more set, four fewer reps, Done. */
-  const fourByEight = async () => {
-    await fireEvent.press(await line("Suggested: 3 × 12 reps · rest 1:00"));
+  /** Squat set to 4 × 8 on its page: one more set, four fewer reps, Done. `from`: the line it starts on. */
+  const fourByEight = async (from = "Suggested: 3 × 12 reps · rest 1:00") => {
+    await fireEvent.press(await line(from));
     await fireEvent.press(screen.getByRole("button", { name: "More sets" }));
     for (let i = 0; i < 4; i += 1) await fireEvent.press(screen.getByRole("button", { name: "Fewer reps" }));
     await fireEvent.press(screen.getByRole("button", { name: "Done" }));
@@ -2881,7 +2881,7 @@ describe("your own sets and reps on an exercise's page (63g)", () => {
     await openExercise(/^Squat,/);
     expect(await line("Your sets: 4 × 8 reps · 16 kg · rest 1:30")).toBeTruthy();
     // Wrapped at the largest text, it breaks only between its parts: each number stays with its word.
-    expect(screen.getByText("4 × 8 reps · 16 kg · rest 1:30")).toBeTruthy();
+    expect(screen.getByText("4\u00A0×\u00A08\u00A0reps · 16\u00A0kg · rest\u00A01:30")).toBeTruthy();
     expect(screen.getByLabelText("To start, 4 sets of 8 reps")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Start Squat now" }));
     expect(await screen.findByText("Exercise 1 of 1 · Set 1 of 4")).toBeTruthy();
@@ -2893,7 +2893,11 @@ describe("your own sets and reps on an exercise's page (63g)", () => {
     const server = withOwn([], () => offline);
     await openLibrary(server.ask);
     await openExercise(/^Squat,/);
-    await fourByEight();
+    // A new phone that has never heard the account's numbers says the ones it starts on, never that they are suggested.
+    expect(await line("To start: 3 × 12 reps · rest 1:00")).toBeTruthy();
+    await settle(50);
+    expect(screen.queryByRole("button", { name: /^Suggested:/ })).toBeNull();
+    await fourByEight("To start: 3 × 12 reps · rest 1:00");
     await settle(50);
     expect(server.puts).toEqual([]);
     await screen.unmount();
@@ -2914,6 +2918,75 @@ describe("your own sets and reps on an exercise's page (63g)", () => {
     expect(server.held.get("squat")?.plan).toEqual({ measuredIn: "reps", sets: sets(4, 8) });
     await openExercise(/^Squat,/);
     expect(await line("Your sets: 4 × 8 reps · rest 1:00")).toBeTruthy();
+    // The account's list heard: an exercise it holds nothing for is the Library's, suggested.
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    await openExercise(/^Barbell Curl,/);
+    expect(await line("Suggested: 3 × 10 reps · rest 1:00")).toBeTruthy();
+  });
+
+  it("Ravi's change still waiting on the phone is never sent to Sita's account, and reaches his once he is back", async () => {
+    let offline = true;
+    const ravi = withOwn([], () => offline);
+    await openLibrary(ravi.ask);
+    await openExercise(/^Squat,/);
+    await fourByEight("To start: 3 × 12 reps · rest 1:00");
+    await settle(50);
+    expect(ravi.puts).toEqual([]);
+    await screen.unmount();
+    // It waits in his own file, under his own id; Sita has none.
+    const fileOf = (user: { id: string }) => new File(Paths.document, `own-sets-${user.id}.json`);
+    const waiting = (JSON.parse(await fileOf(RAVI).text()) as { waiting: { exercise: string }[] }).waiting;
+    expect(waiting.map((w) => w.exercise)).toEqual(["squat"]);
+    expect(fileOf(SITA).exists).toBe(false);
+    // Sita signs in on the same phone, with signal: nothing of his is sent to her account, nor shown to her.
+    forgetStores();
+    const sita = withOwn();
+    await render(<App extra={extra} store={memoryStore(kept(1, SITA))} ask={sita.ask} />);
+    await fireEvent.press(await screen.findByRole("tab", { name: "Workout" }));
+    await openExercise(/^Squat,/);
+    expect(await line("Suggested: 3 × 12 reps · rest 1:00")).toBeTruthy();
+    await settle(50);
+    expect(sita.puts).toEqual([]);
+    expect(sita.held.size).toBe(0);
+    await screen.unmount();
+    // Ravi back, with signal: his change reaches his own account.
+    offline = false;
+    forgetStores();
+    await openLibrary(ravi.ask);
+    await waitFor(() => {
+      expect(ravi.puts.map((p) => [p.exercise, p.body.plan])).toEqual([["squat", { measuredIn: "reps", sets: sets(4, 8) }]]);
+    });
+  });
+
+  it("numbers changed on another phone show when the app comes back to the front", async () => {
+    const heard: ((state: AppStateStatus) => void)[] = [];
+    // The test setup's own stand-in, put back after, as the day box's test does.
+    const spy = jest.spyOn(AppState, "addEventListener");
+    const setup = spy.getMockImplementation();
+    spy.mockImplementation((_type, handler) => {
+      heard.push(handler);
+      return { remove: () => undefined };
+    });
+    try {
+      const server = withOwn();
+      await openLibrary(server.ask);
+      await openExercise(/^Squat,/);
+      expect(await line("Suggested: 3 × 12 reps · rest 1:00")).toBeTruthy();
+      // Set to 2 × 5 on another phone while this one was put away.
+      server.held.set("squat", { exercise: "squat", editedAt: new Date().toISOString(), plan: { measuredIn: "reps", sets: sets(2, 5) } });
+      await act(async () => {
+        for (const h of heard) h("active");
+        await Promise.resolve();
+      });
+      expect(await line("Your sets: 2 × 5 reps · rest 1:00")).toBeTruthy();
+      expect(screen.getByLabelText("To start, 2 sets of 5 reps")).toBeTruthy();
+      await settle(50);
+      await screen.unmount();
+      forgetStores();
+    } finally {
+      if (setup === undefined) spy.mockRestore();
+      else spy.mockImplementation(setup);
+    }
   });
 
   it("the box from the page has no About; Back to suggested shows once a number differs, and puts the Library's back", async () => {

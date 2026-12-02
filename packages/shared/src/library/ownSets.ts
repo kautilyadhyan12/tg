@@ -56,4 +56,6 @@ export type OwnSetsList = z.infer<typeof ownSetsListSchema>;
 
 /** What the phone keeps of them: the list as the server last gave it, and the changes not yet on the server (the newest
  *  of each exercise). Entries are read one by one with `ownSetsEntrySchema`. */
-export const ownSetsKeptSchema = z.object({ v: z.literal(1), heard: z.array(z.unknown()), waiting: z.array(z.unknown()) }).strict();
+export const ownSetsKeptSchema = z
+  .object({ v: z.literal(1), listed: z.boolean().optional(), heard: z.array(z.unknown()), waiting: z.array(z.unknown()) })
+  .strict();
