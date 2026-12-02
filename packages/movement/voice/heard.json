@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -274,6 +274,14 @@
       "by": "ggml-base.en",
       "sha256": "2798fe3c674f05af48eb0b6881d1ae47c92f7412f2d87d0278e95a5ed0bcf2c4",
       "seconds": 1.46
+    },
+    {
+      "file": "face_phone_1.m4a",
+      "words": "Turn to face the phone.",
+      "heard": "Turn to face the phone.",
+      "by": "ggml-base.en",
+      "sha256": "dc307988f7dbe1539090950ba3de043dd40faaf7fa71acf992d46a3f0a3dac96",
+      "seconds": 1.53
     },
     {
       "file": "stand_still_1.m4a",
