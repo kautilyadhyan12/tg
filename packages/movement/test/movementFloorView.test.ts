@@ -255,10 +255,11 @@ describe("every proof video seen through the floor view, shown: the numbers the 
     expect(rows.filter((r) => r.tried && (r.count > 0 || (r.entry.told === undefined && r.reps.some((x) => x.verdict === "short")))).map((r) => r.label)).toEqual([]);
   });
 
-  it("of the 18 squat sets tried, 17 count by eye; the one that does not, as written in the spec", () => {
-    // His pair at 22 s with his own videos left out lost a squat until 52b-i (2 and 1).
+  it("of the 20 squat sets tried, 19 count by eye; the one that does not, as written in the spec", () => {
+    // His pair at 22 s with his own videos left out lost a squat until 52b-i (2 and 1). 20 since 54c: two plate goblet
+    // squats facing the phone, 2 and 2.
     const rows = replayTable(SQUAT, VIDEOS.filter((v) => v.entry.movement === "squat"), [replay]).filter((r) => r.tried);
-    expect(rows).toHaveLength(18);
+    expect(rows).toHaveLength(20);
     expect(rows.filter((r) => !holds(r)).map((r) => [r.label, r.count, r.leftOut])).toEqual([["fresh_front_squat_barbell", 2, null]]);
   });
 });
