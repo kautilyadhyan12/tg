@@ -372,6 +372,40 @@ d("M4: a bill or a fee is never changed while it is being paid (real Postgres)",
     refundsToReviewResponseSchema.parse(ok(await send("GET", `/v1/orgs/${gym.id}/refunds-to-review`, gym.owner.cookies))).rows.map((r) => [r.kind, r.id, r.amountMinor]);
   const removedLines = async (gym: Gym) =>
     (await sql<{ meta: Record<string, string> }[]>`SELECT meta FROM audit_log WHERE gym_id = ${gym.id} AND action = 'org.member_fees_removed' ORDER BY at, id`).map((r) => r.meta);
+  /** Holds a fee's row in a transaction of the test's own until `release`: whatever writes to the row waits for it. */
+  const holdFee = async (feeId: string) => {
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let locked: () => void = () => undefined;
+    const isLocked = new Promise<void>((resolve) => {
+      locked = resolve;
+    });
+    const done = sql.begin(async (tx) => {
+      await tx`SELECT 1 FROM gym_member_bills WHERE id = ${feeId} FOR UPDATE`;
+      locked();
+      await released;
+    });
+    await isLocked;
+    return {
+      release: async () => {
+        release();
+        await done;
+      },
+    };
+  };
+  /** Waits until a mark has found a payment out for a fee and waits to mark the fee taken off, or three seconds pass. */
+  const markWaitsOnFee = async () => {
+    for (let i = 0; i < 60; i += 1) {
+      const [row] = await sql<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%SET remove_wanted_at = COALESCE%'`;
+      if ((row?.n ?? 0) > 0) return true;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    return false;
+  };
   const feePaymentsOf = (feeId: string) =>
     sql<{ amount_minor: number; method: string }[]>`SELECT amount_minor, method FROM gym_member_payments WHERE bill_id = ${feeId} AND undone_at IS NULL`;
 
@@ -498,6 +532,59 @@ d("M4: a bill or a fee is never changed while it is being paid (real Postgres)",
       expect(first).toMatchObject({ amount_minor: 3999, status: "open" });
       expect(await giftOf(gym, mayaApp)).toEqual({ used_bill_id: first?.id, used_off_minor: 1000 });
     });
+
+    it("a payment for the bill that Square never answered: the gift waits for a later bill, since Square may have taken it all", async () => {
+      clock = new Date();
+      clock.setUTCHours(18, 0, 0, 0);
+      const gym = await makeGym("M4 Gift Unanswered");
+      const typeId = await typeOf(gym);
+
+      // Maya's second month is charged to her card on file by itself, and Square says nothing for a day.
+      const { holder: maya, app: mayaApp } = await member(gym, typeId, "Maya Unanswered");
+      await byHand(gym, maya, 0);
+      await monthOn(gym, maya);
+      await cardFor(gym, maya.entryId);
+      square.state.loseAnswers = true;
+      try {
+        await work(gym);
+      } finally {
+        square.state.loseAnswers = false;
+      }
+      square.state.down = true;
+      try {
+        clock = new Date(clock.getTime() + CARD_CHARGE.giveUpMs + 60_000);
+        await work(gym);
+      } finally {
+        square.state.down = false;
+      }
+      expect((await chargesOf(maya)).map((c) => [c.state, c.outcome])).toEqual([["done", "gone"]]);
+      await friendPays(gym, typeId, mayaApp, "Tara Unanswered");
+      expect(await giftOf(gym, mayaApp)).toEqual({ used_bill_id: null, used_off_minor: null });
+      expect((await billsOf(maya)).find((b) => b.period_index === 1)).toMatchObject({ amount_minor: 4999, status: "open" });
+
+      // Raj pays his first month on the Terminal, and Square says nothing for a day.
+      const { holder: raj, app: rajApp } = await member(gym, typeId, "Raj Unanswered");
+      const desk = await terminalOf(gym);
+      const pay = await onTerminal(gym, raj, desk.id, { periodIndex: 0, amountMinor: 4999 });
+      square.state.down = true;
+      try {
+        clock = new Date(clock.getTime() + TERMINAL_PAYMENT.giveUpMs + 60_000);
+        expect((await checkTerminal(gym, raj, pay.id)).outcome).toBe("gone");
+      } finally {
+        square.state.down = false;
+      }
+      await friendPays(gym, typeId, rajApp, "Tia Unanswered");
+      expect(await giftOf(gym, rajApp)).toEqual({ used_bill_id: null, used_off_minor: null });
+      expect(await billsOf(raj)).toMatchObject([{ period_index: 0, amount_minor: 4999, status: "open" }]);
+
+      // Maya's next month opens: her gift comes off that one. Raj's still waits.
+      await monthOn(gym, maya);
+      const third = (await billsOf(maya)).find((b) => b.period_index === 2);
+      expect(third).toMatchObject({ amount_minor: 3999, status: "open" });
+      expect(await giftOf(gym, mayaApp)).toEqual({ used_bill_id: third?.id, used_off_minor: 1000 });
+      expect((await billsOf(maya)).find((b) => b.period_index === 1)).toMatchObject({ amount_minor: 4999, status: "open" });
+      expect(await giftOf(gym, rajApp)).toEqual({ used_bill_id: null, used_off_minor: null });
+    });
   });
 
   describe("a fee taken off while it is being paid on the Terminal", () => {
@@ -556,6 +643,10 @@ d("M4: a bill or a fee is never changed while it is being paid (real Postgres)",
         expect(await billStatus(fee.feeId), end).toBe("void");
         // Their page, open on another screen or on the one that asked, reads their fees again and the fee leaves it.
         expect(await hub.toldAbout(gym.id, ravi.entryId, toldBefore + 1), end).toBeGreaterThan(toldBefore);
+        // Asked again once it has ended, nothing new is said to their pages.
+        const toldAfter = await hub.toldAbout(gym.id, ravi.entryId, Number.MAX_SAFE_INTEGER);
+        expect((await checkTerminal(gym, ravi, pay.id)).step, end).toBe("done");
+        expect(await hub.toldAbout(gym.id, ravi.entryId, toldAfter + 1), end).toBe(toldAfter);
         expect(await feeOf(gym, ravi, fee.feeId), end).toBeUndefined();
         expect(await fee.onList(), end).toBeNull();
       }
@@ -581,7 +672,7 @@ d("M4: a bill or a fee is never changed while it is being paid (real Postgres)",
       square.at(desk.deviceId).cancels();
       expect((await checkTerminal(gym, ravi, first.id)).outcome).toBe("cancelled_on_terminal");
       expect(await billStatus(owed.feeId)).toBe("open");
-      expect(await feeOf(gym, ravi, owed.feeId)).toMatchObject({ state: "due", stillOwed: true, terminalWaiting: false, can: { pay: true } });
+      expect(await feeOf(gym, ravi, owed.feeId)).toMatchObject({ state: "due", stillOwed: true, terminalWaiting: false, terminalUnchecked: null, can: { pay: true } });
 
       // Marked Came, and Square cannot be read for a day: the money may have been taken, so the fee stays for staff to
       // check in Square, never taken off by itself.
@@ -597,6 +688,15 @@ d("M4: a bill or a fee is never changed while it is being paid (real Postgres)",
       }
       expect(await billStatus(unread.feeId)).toBe("open");
       expect(await unread.onList()).toEqual({ amountMinor: 1000, state: "check" });
+      // Their page, where staff waive it, says the same as the list: Square never said, so check Square first.
+      const [sent] = await sql<{ day: string }[]>`
+        SELECT (t.started_at AT TIME ZONE g.timezone)::date::text AS day FROM gym_terminal_payments t JOIN gyms g ON g.id = t.gym_id WHERE t.id = ${second.id}`;
+      expect(await feeOf(gym, ravi, unread.feeId)).toMatchObject({
+        stillOwed: false,
+        terminalWaiting: false,
+        terminalUnchecked: { on: sent?.day },
+        can: { pay: false, waive: true },
+      });
 
       // Marked Came, then a no-show again before the Terminal stops: owed again, it stays, and is no longer marked taken off.
       const again = await noShowFee(gym, ravi, raviApp);
@@ -749,6 +849,55 @@ d("M4: a bill or a fee is never changed while it is being paid (real Postgres)",
         { bills: "1", after: "card_charge" },
       ]);
       expect(await toReview(gym)).toEqual([]);
+    });
+
+    it("the mark and the card's answer in both orders and together: paid once, or taken off once, never both and never lost", async () => {
+      clock = new Date();
+      const gym = await makeGym("M4 Fee Card Race");
+      const typeId = await typeOf(gym);
+      /** A no-show fee charged to a card on file that pays or declines, with Square's answer lost on the way. */
+      const charged = async (name: string, behaviour: CardBehaviour) => {
+        const { holder, app: person } = await member(gym, typeId, name);
+        await cardFor(gym, holder.entryId, behaviour);
+        const fee = await noShowFee(gym, holder, person);
+        await feeChargeUnanswered(gym, holder, fee.feeId);
+        return { holder, fee };
+      };
+      const paidFees: string[] = [];
+
+      // Square's answer first, then the mark: declined, the mark takes the fee off itself; paid, it stays paid.
+      const dee = await charged("Dee First", "declines");
+      await askAgain(gym);
+      expect((await chargesOf(dee.holder)).map((c) => c.outcome)).toEqual(["declined"]);
+      await dee.fee.mark("attended");
+      expect(await billStatus(dee.fee.feeId)).toBe("void");
+      const pat = await charged("Pat First", "pays");
+      await askAgain(gym);
+      expect((await chargesOf(pat.holder)).map((c) => c.outcome)).toEqual(["paid"]);
+      await pat.fee.mark("attended");
+      expect(await billStatus(pat.fee.feeId)).toBe("paid");
+      paidFees.push(pat.fee.feeId);
+
+      // Together: the mark has found the charge out and is about to mark the fee when Square's answer comes. The answer
+      // waits for the mark, then takes the fee off, or records it paid; never leaves it open with nothing out.
+      for (const behaviour of ["declines", "pays"] as const) {
+        const one = await charged(behaviour === "declines" ? "Dee Together" : "Pat Together", behaviour);
+        const held = await holdFee(one.fee.feeId);
+        const marking = one.fee.markPress("attended");
+        expect(await markWaitsOnFee(), behaviour).toBe(true);
+        clock = new Date(clock.getTime() + CARD_CHARGE.idleMs + 1000);
+        const answering = work(gym);
+        await Promise.race([answering, new Promise((resolve) => setTimeout(resolve, 1500))]);
+        await held.release();
+        const [marked] = await Promise.all([marking, answering]);
+        expect(marked.statusCode, marked.body).toBe(200);
+        expect((await chargesOf(one.holder)).map((c) => c.outcome), behaviour).toEqual([behaviour === "declines" ? "declined" : "paid"]);
+        expect(await billStatus(one.fee.feeId), behaviour).toBe(behaviour === "declines" ? "void" : "paid");
+        if (behaviour === "pays") paidFees.push(one.fee.feeId);
+        else expect(await feePaymentsOf(one.fee.feeId)).toEqual([]);
+      }
+      expect((await toReview(gym)).sort()).toEqual(paidFees.map((id) => ["fee", id, 1000]).sort());
+      for (const id of paidFees) expect(await feePaymentsOf(id)).toEqual([{ amount_minor: 1000, method: "company" }]);
     });
 
     it("a fee still owed stays owed when its charge is declined", async () => {

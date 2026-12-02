@@ -105,6 +105,11 @@ export function cardUncheckedLine(unchecked) {
   return `Square didn't say whether it charged ${cardName(unchecked)} on ${shortDay(unchecked.on, false)}. Check your Square Dashboard before taking payment another way.`;
 }
 
+/** A fee whose payment on the Terminal Square never answered (M4): the money may be taken. */
+export function terminalUncheckedLine(unchecked) {
+  return `Square didn't say whether the Terminal took this payment on ${shortDay(unchecked.on, false)}. Check your Square Dashboard before taking payment another way.`;
+}
+
 /** A bill or fee whose charge to the card on file Square has not answered yet. */
 export const CARD_CHARGING_LINE = "Charging the card on file: waiting for Square's answer.";
 
@@ -112,7 +117,12 @@ export const CARD_CHARGING_LINE = "Charging the card on file: waiting for Square
 const cardLines = (b) => ({
   declined:
     [
-      b.cardDeclined !== null && b.cardDeclined !== undefined ? cardDeclinedLine(b.cardDeclined) : b.cardUnchecked !== null && b.cardUnchecked !== undefined ? cardUncheckedLine(b.cardUnchecked) : null,
+      b.cardDeclined !== null && b.cardDeclined !== undefined
+        ? cardDeclinedLine(b.cardDeclined)
+        : b.cardUnchecked !== null && b.cardUnchecked !== undefined
+          ? cardUncheckedLine(b.cardUnchecked)
+          : null,
+      (b.terminalUnchecked ?? null) === null ? null : terminalUncheckedLine(b.terminalUnchecked),
       chargeStopLine(b.chargeStop),
     ]
       .filter((line) => line !== null)
@@ -321,7 +331,9 @@ export function feeHeldWords(fee) {
   if ((fee.appPayment ?? null) !== null) return ' It comes off once their payment page in the app closes, if nothing was paid.';
   if (fee.terminalWaiting === true) return ' It comes off by itself if the payment on the Terminal does not go through.';
   if (fee.charging === true) return ' It comes off by itself if the card payment does not go through.';
-  if ((fee.appCheck ?? null) !== null) return ' Waive this fee once you have checked Square.';
+  if ((fee.appCheck ?? null) !== null || (fee.cardUnchecked ?? null) !== null || (fee.terminalUnchecked ?? null) !== null) {
+    return ' Waive this fee once you have checked Square.';
+  }
   return '';
 }
 

@@ -369,6 +369,19 @@ describe('Take payment on Terminal for a fee', () => {
     expect(orgService.cancelTerminalPayment).toHaveBeenCalledWith(GYM, TARA, PAY_ID);
   });
 
+  it('M4: a fee taken off while its payment waits stays until the Terminal stops, then its fees are read again and it leaves', async () => {
+    const waits = fee({ stillOwed: false, terminalWaiting: true, can: { pay: false, waive: true, voidPaymentId: null } });
+    orgService.getHeldMemberships.mockResolvedValueOnce(page([owingFee(waits)])).mockResolvedValue(feeTakenOff());
+    orgService.getTerminalPayments.mockReturnValue(terminals([DESK], [feePayment({ pickedUp: true })]));
+    orgService.checkTerminalPayment
+      .mockResolvedValueOnce({ data: { payment: feePayment({ pickedUp: true }) } })
+      .mockResolvedValue({ data: { payment: feePayment({ pickedUp: true, step: 'done', outcome: 'cancelled_on_terminal' }) } });
+    draw();
+    expect(await screen.findByTestId('held-fee')).toBeTruthy();
+    await waitFor(() => expect(orgService.getHeldMemberships).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByTestId('held-fee')).toBeNull());
+  });
+
   it('money Square took for a fee taken off meanwhile: says so on the membership, refund it in Square, with no Try again', async () => {
     orgService.getHeldMemberships.mockResolvedValue(feeTakenOff());
     orgService.getTerminalPayments.mockReturnValue(terminals([DESK], [feePayment({ pickedUp: true })]));

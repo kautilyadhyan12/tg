@@ -358,6 +358,13 @@ export const memberFeeSchema = z
     charging: z.boolean().default(false),
     /** A payment for this fee waits on the Terminal (M4): a fee no longer owed is not taken off until it ends. */
     terminalWaiting: z.boolean().default(false),
+    /** The last payment for this fee on the Terminal that Square never answered, while the fee is open (M4): the money may
+     *  have been taken, so staff check Square first. `on`: the gym's own day it was sent. */
+    terminalUnchecked: z
+      .object({ on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) })
+      .strict()
+      .nullable()
+      .default(null),
     /** A member's payment page open on Square for this fee (18k-ii-b): nothing else is paid, voided or changed on the
      *  membership until it closes, and the fee is not taken off meanwhile. */
     appPayment: appPaymentOpenSchema.nullable().default(null),

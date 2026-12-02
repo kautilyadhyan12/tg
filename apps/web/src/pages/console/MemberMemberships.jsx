@@ -1646,7 +1646,13 @@ export default function MemberMemberships({
   /** Where the payment the box follows stands now; when it is paid, the bill is read again. A
    *  payment only moves forward: an ask's answer sent before Cancel's never takes it back. */
   const onTerminalAnswer = (payment) => {
+    const endsNow = terminalPay !== null && terminalPay.payment.id === payment.id && terminalPay.payment.step !== 'done' && payment.step === 'done';
     setTerminalPay((was) => (was === null || was.payment.id !== payment.id || was.payment.step === 'done' ? was : { ...was, payment }));
+    // A fee's payment that ended with nothing paid lets go of a fee staff took off meanwhile (M4): its fees are read again.
+    if (endsNow && payment.outcome !== 'paid' && (payment.feeBillId ?? null) !== null) {
+      setAttempt((n) => n + 1);
+      onChanged?.();
+    }
     if (payment.step !== 'done' || payment.outcome !== 'paid') return;
     setTerminalPay(null);
     setOpen(null);

@@ -560,6 +560,9 @@ describe('a freeze fee on the bills (18z)', () => {
       [{ terminalWaiting: true }, `${why} It comes off by itself if the payment on the Terminal does not go through.`],
       [{ charging: true }, `${why} It comes off by itself if the card payment does not go through.`],
       [{ appCheck: { why: 'gone' } }, `${why} Waive this fee once you have checked Square.`],
+      // Square never answered a payment for it: staff check Square before they waive it.
+      [{ cardUnchecked: { brand: 'VISA', last4: '1111', on: '2026-10-21' } }, `${why} Waive this fee once you have checked Square.`],
+      [{ terminalUnchecked: { on: '2026-10-21' } }, `${why} Waive this fee once you have checked Square.`],
       [{ state: 'overdue', terminalWaiting: true }, `${why} It comes off by itself if the payment on the Terminal does not go through.`],
       // Still owed: nothing is waited for, whatever is being paid.
       [{ stillOwed: true, terminalWaiting: true }, null],
@@ -568,6 +571,14 @@ describe('a freeze fee on the bills (18z)', () => {
       expect(said(over), JSON.stringify(over)).toBe(words);
     }
     expect(feeHeldWords({ terminalWaiting: false, charging: false, appPayment: null, appCheck: null })).toBe('');
+  });
+
+  it('M4: a fee whose payment on the Terminal Square never answered says to check Square, owed or not, as for the card on file', () => {
+    const noShow = { ...fee, fee: 'no_show', of: 'class', forName: 'Spin', to: null, can: { pay: false, waive: true, voidPaymentId: null } };
+    const line = "Square didn't say whether the Terminal took this payment on 21 Oct. Check your Square Dashboard before taking payment another way.";
+    expect(feeRow({ ...noShow, stillOwed: false, terminalUnchecked: { on: '2026-10-21' } }, 'USD', '2026-10-22').declined).toBe(line);
+    expect(feeRow({ ...noShow, stillOwed: true, can: { ...noShow.can, pay: true }, terminalUnchecked: { on: '2026-10-21' } }, 'USD', '2026-10-22').declined).toBe(line);
+    expect(feeRow({ ...noShow, stillOwed: false, terminalUnchecked: null }, 'USD', '2026-10-22').declined).toBeNull();
   });
 
   it('a late cancel fee still says its one day', () => {

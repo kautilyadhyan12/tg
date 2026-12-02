@@ -471,6 +471,8 @@ export interface FeeRow {
   kept: { on: string; by: string | null } | null;
   /** A payment for it waits on the Terminal (M4). */
   terminalWaiting: boolean;
+  /** The last payment for it on the Terminal that Square never answered, on the gym's day it was sent (M4); null for none. */
+  terminalUnchecked: { on: string } | null;
 }
 
 export interface FeePaymentRow {
@@ -519,13 +521,17 @@ export async function feesFor(sql: Sql | TransactionSql, gymId: string, membersh
       kept_on: string | null;
       kept_by: string | null;
       terminal_waiting: boolean;
+      terminal_unchecked_on: string | null;
     }[]
   >`
     SELECT x.id, x.held_membership_id, x.fee, x.fee_for, x.of_pt, x.covers_from, x.covers_to, x.amount_minor, x.tax_minor, x.tax_pcm,
            x.taxes, x.tax_included, x.currency, x.due_on, x.status, x.void_reason, x.voided_on, v.display_name AS voided_by_name, x.still_owed,
            (x.fee_kept_at AT TIME ZONE g.timezone)::date::text AS kept_on, k.display_name AS kept_by,
            EXISTS (SELECT 1 FROM gym_terminal_payments t
-                   WHERE t.gym_id = x.gym_id AND t.held_membership_id = x.held_membership_id AND t.state = 'waiting' AND t.fee_bill_id = x.id) AS terminal_waiting
+                   WHERE t.gym_id = x.gym_id AND t.held_membership_id = x.held_membership_id AND t.state = 'waiting' AND t.fee_bill_id = x.id) AS terminal_waiting,
+           (SELECT (t.started_at AT TIME ZONE g.timezone)::date::text FROM gym_terminal_payments t
+            WHERE t.gym_id = x.gym_id AND t.held_membership_id = x.held_membership_id AND t.fee_bill_id = x.id AND t.outcome = 'gone'
+            ORDER BY t.started_at DESC LIMIT 1) AS terminal_unchecked_on
     FROM (
       SELECT b.id, b.held_membership_id, b.fee, b.fee_for, b.covers_from::text AS covers_from,
              CASE WHEN b.fee = 'freeze' THEN b.covers_to::text END AS covers_to, b.amount_minor, b.tax_minor, b.tax_pcm,
@@ -588,6 +594,7 @@ export async function feesFor(sql: Sql | TransactionSql, gymId: string, membersh
       stillOwed: r.still_owed,
       kept: r.kept_on === null ? null : { on: r.kept_on, by: r.kept_by },
       terminalWaiting: r.terminal_waiting,
+      terminalUnchecked: r.terminal_unchecked_on === null ? null : { on: r.terminal_unchecked_on },
     })),
     payments: payments.map((r) => ({
       id: r.id,
