@@ -715,7 +715,7 @@ d("M4: a bill or a fee is never changed while it is being paid (real Postgres)",
       await cardFor(gym, rae.entryId, { declines: "PAYMENT_LIMIT_EXCEEDED" });
       const refused = await noShowFee(gym, rae, raeApp);
       const box = terminalPaymentsResponseSchema.parse(ok(await send("GET", `${entryUrl(gym, rae.entryId)}/terminal-payments`, gym.owner.cookies)));
-      const asking = square.api.createCardPayment;
+      const asking = square.api.createCardPayment.bind(square.api);
       square.api.createCardPayment = async (token, p) => {
         await refused.mark("attended");
         expect(await billStatus(refused.feeId)).toBe("open");
