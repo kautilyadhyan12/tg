@@ -559,6 +559,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - M3. [x] **A card is stopped only when the card itself is finished** · merged 2026-12-02 · PR #711
    - M4. [x] **A bill or fee is never changed while it is being paid** · merged 2026-12-02 · PR #714
    - M5. [x] **Every ending of a Square payment is said on its bill** · merged 2026-12-02 · PR #717
+   - M6. [ ] **The Square Terminal: the first seconds, Cancel on a lost card step, a payment that waits for good, a join**
 
 ## Stage 3 — Money
 
