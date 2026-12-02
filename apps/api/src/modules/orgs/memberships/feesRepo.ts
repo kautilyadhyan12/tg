@@ -243,8 +243,9 @@ export async function openLeaveFee(tx: TransactionSql, gymId: string, membership
 
 /** The unpaid fees of these bookings or sessions being paid right now through Square, which are not taken off meanwhile: a
  *  member's payment page in the app (18k-ii-b), asked closed; a payment waiting on the Terminal, asked stopped as Cancel asks
- *  it; the card on file being charged, which Square answers within seconds (M4). Once Square says nothing was paid the fee
- *  comes off (`finish` in `appPaymentsRepo.ts`, `letGoOfFee`); paid meanwhile, it is paid, and as it is no longer owed it goes
+ *  it; the card on file being charged, which Square answers within seconds (M4); a fee of either is marked taken off
+ *  (`remove_wanted_at`). Once Square says nothing was paid the fee comes off (`finish` in `appPaymentsRepo.ts`,
+ *  `letGoOfFee`); paid meanwhile, it is paid, and as it is no longer owed it goes
  *  on Refunds to review. In the caller's transaction, under the gym's lock, which each payment's start and end take too.
  *  Answers the fees held. */
 async function feesBeingPaid(tx: TransactionSql, gymId: string, of: { bookings: readonly string[] } | { sessions: readonly string[] }, now: Date): Promise<string[]> {
@@ -263,22 +264,37 @@ async function feesBeingPaid(tx: TransactionSql, gymId: string, of: { bookings: 
     SELECT c.bill_id FROM gym_card_charges c
     JOIN gym_member_bills b ON b.gym_id = c.gym_id AND b.id = c.bill_id
     WHERE c.gym_id = ${gymId} AND c.state = 'charging' AND c.period_index IS NULL AND b.fee IS NOT NULL AND b.status = 'open' AND ${theirs}`;
-  return [...app.map((r) => r.fee_bill_id), ...terminal.map((r) => r.fee_bill_id), ...card.map((r) => r.bill_id)];
+  const square = [...terminal.map((r) => r.fee_bill_id), ...card.map((r) => r.bill_id)];
+  if (square.length > 0) {
+    await tx`UPDATE gym_member_bills SET remove_wanted_at = COALESCE(remove_wanted_at, ${now}) WHERE gym_id = ${gymId} AND id = ANY(${square}::uuid[])`;
+  }
+  return [...app.map((r) => r.fee_bill_id), ...square];
 }
 
+/** In a statement that names a fee's bill `b`: a payment for it is still out through Square (on the Terminal, from the card on
+ *  file, or on a member's payment page in the app). */
+const feeOutSql = (sql: TransactionSql) => sql`
+  (EXISTS (SELECT 1 FROM gym_terminal_payments t WHERE t.gym_id = b.gym_id AND t.fee_bill_id = b.id AND t.state = 'waiting')
+   OR EXISTS (SELECT 1 FROM gym_card_charges c WHERE c.gym_id = b.gym_id AND c.bill_id = b.id AND c.state = 'charging')
+   OR EXISTS (SELECT 1 FROM gym_app_payments a WHERE a.gym_id = b.gym_id AND a.fee_bill_id = b.id AND a.state = 'open'))`;
+
 /** A FEE'S PAYMENT ON THE TERMINAL OR FROM THE CARD ON FILE ENDED WITH NOTHING TAKEN (M4): the fee, where staff took it off
- *  while it was being paid (`feesBeingPaid`), comes off now, unpaid, as `removeClassFees` would have taken it; one still owed
- *  stays. Never while money is on its way through Square for the membership. In the transaction that ends the payment, under
- *  the gym's lock, which a mark takes too, so a mark made meanwhile is read. True when it came off. */
+ *  while it was being paid (`remove_wanted_at`, set by `feesBeingPaid`), comes off now, unpaid, as `removeClassFees` would
+ *  have taken it; one owed again by then (marked a no-show again) stays, and is no longer marked. A fee nobody took off is never
+ *  touched. Never while another payment for the fee is out. In the transaction that ends the payment, under the gym's lock,
+ *  which a mark takes too, so a mark made meanwhile is read. True when it came off. */
 export async function letGoOfFee(tx: TransactionSql, gymId: string, billId: string, after: "terminal_payment" | "card_charge", now: Date): Promise<boolean> {
   const off = await tx<{ id: string }[]>`
     UPDATE gym_member_bills b SET status = 'void', updated_at = ${now}
-    WHERE b.gym_id = ${gymId} AND b.id = ${billId} AND b.fee IS NOT NULL AND b.status = 'open' AND NOT ${stillOwedSql(tx)}
-      AND NOT EXISTS (SELECT 1 FROM gym_terminal_payments t WHERE t.gym_id = b.gym_id AND t.held_membership_id = b.held_membership_id AND t.state = 'waiting')
-      AND NOT EXISTS (SELECT 1 FROM gym_card_charges c WHERE c.gym_id = b.gym_id AND c.held_membership_id = b.held_membership_id AND c.state = 'charging')
-      AND NOT EXISTS (SELECT 1 FROM gym_app_payments a WHERE a.gym_id = b.gym_id AND a.held_membership_id = b.held_membership_id AND a.state = 'open')
+    WHERE b.gym_id = ${gymId} AND b.id = ${billId} AND b.fee IS NOT NULL AND b.status = 'open' AND b.remove_wanted_at IS NOT NULL
+      AND NOT ${stillOwedSql(tx)} AND NOT ${feeOutSql(tx)}
     RETURNING b.id`;
-  if (off.length === 0) return false;
+  if (off.length === 0) {
+    await tx`
+      UPDATE gym_member_bills b SET remove_wanted_at = NULL
+      WHERE b.gym_id = ${gymId} AND b.id = ${billId} AND b.status = 'open' AND b.remove_wanted_at IS NOT NULL AND NOT ${feeOutSql(tx)}`;
+    return false;
+  }
   await insertAudit(tx, { actorUserId: null, gymId, action: "org.member_fees_removed", targetType: "gym", targetId: gymId, meta: { bills: "1", after } });
   return true;
 }

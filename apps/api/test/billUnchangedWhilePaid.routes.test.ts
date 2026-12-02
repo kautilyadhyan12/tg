@@ -366,6 +366,8 @@ d("M4: a bill or a fee is never changed while it is being paid (real Postgres)",
   const feesOf = async (gym: Gym, h: Holder) => (await held(gym, h.entryId)).memberships.find((m) => m.id === h.membershipId)?.billing?.fees ?? [];
   const feeOf = async (gym: Gym, h: Holder, feeId: string) => (await feesOf(gym, h)).find((f) => f.id === feeId);
   const billStatus = async (billId: string) => (await sql<{ status: string }[]>`SELECT status FROM gym_member_bills WHERE id = ${billId}`)[0]?.status;
+  const wantedOf = async (billId: string) =>
+    (await sql<{ remove_wanted_at: Date | null }[]>`SELECT remove_wanted_at FROM gym_member_bills WHERE id = ${billId}`)[0]?.remove_wanted_at ?? null;
   const toReview = async (gym: Gym) =>
     refundsToReviewResponseSchema.parse(ok(await send("GET", `/v1/orgs/${gym.id}/refunds-to-review`, gym.owner.cookies))).rows.map((r) => [r.kind, r.id, r.amountMinor]);
   const removedLines = async (gym: Gym) =>
@@ -592,6 +594,27 @@ d("M4: a bill or a fee is never changed while it is being paid (real Postgres)",
       }
       expect(await billStatus(unread.feeId)).toBe("open");
       expect(await unread.onList()).toEqual({ amountMinor: 1000, state: "check" });
+
+      // Marked Came, then a no-show again before the Terminal stops: owed again, it stays, and is no longer marked taken off.
+      const again = await noShowFee(gym, ravi, raviApp);
+      const third = await onTerminal(gym, ravi, desk.id, { feeId: again.feeId, amountMinor: 1000 });
+      await again.mark("attended");
+      expect(await wantedOf(again.feeId)).not.toBeNull();
+      await again.mark("no_show");
+      square.at(desk.deviceId).cancels();
+      expect((await checkTerminal(gym, ravi, third.id)).outcome).toBe("cancelled_on_terminal");
+      expect(await billStatus(again.feeId)).toBe("open");
+      expect(await wantedOf(again.feeId)).toBeNull();
+      expect(await feeOf(gym, ravi, again.feeId)).toMatchObject({ state: "due", stillOwed: true });
+
+      // No longer owed for a reason staff did not give here (its booking gone from under it): nobody took it off, so a
+      // Terminal payment that ends with nothing taken leaves it as it is.
+      const untouched = await noShowFee(gym, ravi, raviApp);
+      const fourth = await onTerminal(gym, ravi, desk.id, { feeId: untouched.feeId, amountMinor: 1000 });
+      await sql`UPDATE gym_member_bills SET class_booking_id = NULL WHERE id = ${untouched.feeId}`;
+      square.at(desk.deviceId).cancels();
+      expect((await checkTerminal(gym, ravi, fourth.id)).outcome).toBe("cancelled_on_terminal");
+      expect(await billStatus(untouched.feeId)).toBe("open");
       expect(await removedLines(gym)).toEqual([]);
     });
 

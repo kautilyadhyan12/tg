@@ -437,6 +437,9 @@ export const gymMemberBills = pgTable(
     /** A fee no longer owed that staff kept rather than refund (0181; 18d-iv-b-iii): when and who. */
     feeKeptAt: timestamp("fee_kept_at", { withTimezone: true }),
     feeKeptBy: uuid("fee_kept_by").references(() => users.id, { onDelete: "set null" }),
+    /** A fee staff took off (marked came, or the class or session not running) while it was being paid on the Terminal or
+     *  from the card on file (0253; M4): it comes off once Square says nothing was taken, if it is still not owed then. */
+    removeWantedAt: timestamp("remove_wanted_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -447,6 +450,7 @@ export const gymMemberBills = pgTable(
     ),
     check("gym_member_bills_freeze_stopped_check", sql`NOT ${t.freezeStopped} OR ${t.fee} = 'freeze'`),
     check("gym_member_bills_fee_kept_check", sql`${t.feeKeptAt} IS NULL OR ${t.fee} IS NOT NULL`),
+    check("gym_member_bills_remove_wanted_check", sql`${t.removeWantedAt} IS NULL OR ${t.fee} IS NOT NULL`),
     index("gym_member_bills_fee_review_idx").on(t.gymId).where(sql`${t.fee} IS NOT NULL AND ${t.status} = 'paid' AND ${t.feeKeptAt} IS NULL`),
     check("gym_member_bills_moved_check", sql`${t.movedMinor} BETWEEN 0 AND ${t.amountMinor}`),
     check(

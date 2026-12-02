@@ -760,9 +760,11 @@ d("Take payment on Terminal: charged once, on this bill alone (real Postgres)", 
     expect((await paymentsOf(gym.id)).map((p) => [p.bill_id, p.amount_minor, p.method])).toEqual([[billId, 1000, "terminal"]]);
     expect(await billStatus(billId)).toBe("paid");
     expect(await sql`SELECT 1 FROM audit_log WHERE gym_id = ${gym.id} AND action = 'org.terminal_payment_not_recorded'`).toEqual([]);
+    // Paid, it is let go after a day as every paid press is; the payment stays on the fee.
     clock = new Date(clock.getTime() + TERMINAL_PAYMENT.keepMs + 60_000);
     await work([gym.id]);
-    expect(await sql`SELECT id FROM gym_terminal_payments WHERE id = ${started.payment.id}`).toHaveLength(1);
+    expect(await sql`SELECT id FROM gym_terminal_payments WHERE id = ${started.payment.id}`).toHaveLength(0);
+    expect(await billStatus(billId)).toBe("paid");
   });
 
   it("a fee: another amount, a fee already paid or waived, and a bad body are refused before Square", async () => {
