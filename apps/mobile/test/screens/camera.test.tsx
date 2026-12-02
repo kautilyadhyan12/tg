@@ -683,6 +683,17 @@ describe("who is offered it", () => {
     }
   });
 
+  it("the list scrolls inside its box, so its last exercise is reached on a small phone or an opened folding one (54c)", async () => {
+    await render(<App extra={extra} store={memoryStore(kept(1))} ask={server().ask} />);
+    await fireEvent.press(await screen.findByRole("tab", { name: "Me" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Try the camera" }));
+    // Thirteen exercises since 54c: on an opened folding phone the box ended at Weighted Sit-up, with Hip Thrust and the
+    // L-sit under the phone's edge and nothing to scroll.
+    const list = await screen.findByTestId("try-camera-list");
+    expect(list.type).toBe("RCTScrollView");
+    for (const name of ["Squat, 10 reps", "Weighted Sit-up, 10 reps", "Hip Thrust, 10 reps", "L-sit, 20 s"]) expect(within(list).getByRole("button", { name })).toBeTruthy();
+  });
+
   it("never the store's app, nor a copy built before the camera", async () => {
     await openTry("Squat", server().ask, { apiUrl: "https://api.kwazo.app" });
     expect(screen.queryByRole("button", { name: "Try the camera" })).toBeNull();

@@ -148,7 +148,7 @@ describe("the lines file and the movement files agree", () => {
     expect(parts.map((p) => p.length)).toEqual([12, 12, 12, 12, 8]);
     expect(parts.flat().map((w) => w.words)).toEqual(wordingsOf(VOICE).map((w) => w.words));
     const text = scriptText(parts[0] ?? []);
-    expect(text.split(PAUSE).length).toBe(11);
+    expect(text.split(PAUSE).length).toBe(12);
     expect(text).not.toMatch(/<break/);
   });
 });
