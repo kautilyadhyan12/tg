@@ -3146,7 +3146,9 @@ jump, a passer-by hiding his feet from 4.1 to 4.5 s, as they come together befor
 the jack counts as one squat jump (54). **What the camera checks:** nothing yet, so it counts the squat jack and does not
 coach it: knees caving in reads on none of his 9 jacks; soft landings are a joint's angle; feet too narrow needs the
 shoulders' width, unread; sinking too deep, his own jacks bend the knees to 61 to 98 degrees; the rest the picture cannot
-show. The person lock's size room is 1.40 (was 1.35), its rule run with the jacks' 30 sets among 733.
+show. The person lock stays as it was: every jack set stays inside its room (read at most 1.28 times as large or small,
+his first jack with a passer-by hiding part of him), but the jacks never widen it (`LOCK_SETTERS`): set from them too, its
+size room would be 1.40, at which the lock follows a man's reflection on the six-person barbell file.
 
 **As built, the how-to and encouragement (54a, 2026-12-01).** Kd: *"the coach should advice the user how to do the exercises
 any way that is what a human coach would do"* · *"a human coach would also give encouragements"*, then *"yes add both"* to
