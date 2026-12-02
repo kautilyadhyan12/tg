@@ -88,6 +88,12 @@ d("Take payment on Terminal: charged once, on this bill alone (real Postgres)", 
   /** What the console's open lines were told (Stage 4 item 18). */
   const hub = recordingHub();
   let clock = new Date();
+  /** On, the clock moves one millisecond each time the app reads it, as a real clock does between two reads (M6). */
+  let ticking = false;
+  const now = (): Date => {
+    if (ticking) clock = new Date(clock.getTime() + 1);
+    return clock;
+  };
   let app: App | undefined;
   const api = (): App => {
     if (app === undefined) throw new Error("beforeAll did not build the app");
@@ -95,7 +101,7 @@ d("Take payment on Terminal: charged once, on this bill alone (real Postgres)", 
   };
   const config = () => loadConfig(baseEnv);
   const quiet = { info: () => undefined, warn: () => undefined, error: () => undefined };
-  const workDeps = () => ({ sql, square: squareSettings(config(), square.api), log: quiet, now: () => clock });
+  const workDeps = () => ({ sql, square: squareSettings(config(), square.api), log: quiet, now });
 
   const mineSql = sql`SELECT id FROM gyms WHERE owner_user_id IN (SELECT id FROM users WHERE email LIKE 'tpay-t-%@example.com')`;
   const mine = async (): Promise<string[]> => (await sql<{ id: string }[]>`SELECT id FROM gyms WHERE owner_user_id IN (SELECT id FROM users WHERE email LIKE 'tpay-t-%@example.com')`).map((r) => r.id);
@@ -237,7 +243,7 @@ d("Take payment on Terminal: charged once, on this bill alone (real Postgres)", 
     app = await buildApp(config(), {
       squareApi: square.api,
       live: { hub },
-      orgs: { now: () => clock, gymLimits: { perAccount: 1000, perAddress: 1000, unpaid: 1000 } },
+      orgs: { now, gymLimits: { perAccount: 1000, perAddress: 1000, unpaid: 1000 } },
       emailSender: {
         sendVerificationEmail: () => Promise.resolve(),
         sendPasswordResetEmail: () => Promise.resolve(),
@@ -814,5 +820,139 @@ d("Take payment on Terminal: charged once, on this bill alone (real Postgres)", 
     // The month's own press, with a fee open on the membership, is still the month's.
     const month = await pay(gym, gym.owner, person, desk.id);
     expect(month.payment).toMatchObject({ feeBillId: null, amountMinor: 4999 });
+  });
+
+  // ── M6, the Square Terminal (the money bugs' sixth job) ─────────────────────────────────────────
+
+  it("the worst thing (M6): money the Terminal takes in its first seconds is on the bill at the page's next ask, and Cancel reaches the Terminal at once, for a month and a fee", async () => {
+    clock = new Date();
+    const gym = await makeGym("Pay First Seconds");
+    const acct = account(`TPF${uniq().slice(-6)}`);
+    await connect(gym, acct);
+    const typeId = await typeOf(gym);
+    const tara = await owing(gym, typeId, "Tara First");
+    const sam = await owing(gym, typeId, "Sam First");
+    const samFee = await feeOn(gym, sam);
+    const desk = await terminal(gym, acct);
+    const heldUntil = async (id: string) => (await sql<{ checking_until: Date | null }[]>`SELECT checking_until FROM gym_terminal_payments WHERE id = ${id}`)[0]?.checking_until;
+    ticking = true;
+    try {
+      // Tara's month: the press lets go of the payment as it answers, so her tap a moment later is on her bill at the
+      // page's next ask, not twenty seconds later.
+      const month = await pay(gym, gym.owner, tara, desk.id);
+      expect(await heldUntil(month.payment.id)).toBeNull();
+      square.at(desk.deviceId).taps();
+      expect((await check(gym, gym.owner, tara.entryId, month.payment.id)).payment).toMatchObject({ step: "done", outcome: "paid" });
+      // Sam's fee: Cancel pressed straight after the press stops the Terminal, and says so on Square's word.
+      const first = parsed(await feePress(gym, gym.owner, sam, samFee, desk.id));
+      expect(await heldUntil(first.payment.id)).toBeNull();
+      expect((await cancel(gym, gym.owner, sam.entryId, first.payment.id)).payment).toMatchObject({ step: "done", outcome: "cancelled" });
+      expect(checkoutsOn(desk.deviceId).at(-1)?.status).toBe("CANCELED");
+      // Pressed again and tapped: paid at the next ask.
+      const again = parsed(await feePress(gym, gym.owner, sam, samFee, desk.id));
+      square.at(desk.deviceId).taps();
+      expect((await check(gym, gym.owner, sam.entryId, again.payment.id)).payment).toMatchObject({ step: "done", outcome: "paid" });
+    } finally {
+      ticking = false;
+    }
+    expect((await paymentsOf(gym.id)).map((p) => [p.held_membership_id, p.bill_id === samFee, p.amount_minor, p.method])).toEqual([
+      [tara.membershipId, false, 4999, "terminal"],
+      [sam.membershipId, true, 1000, "terminal"],
+    ]);
+  });
+
+  it("a payment the Terminal took that Square will not show: waited for a day, then said on the bill as one to check in Square and told, never as nothing taken (M6)", async () => {
+    clock = new Date();
+    const gym = await makeGym("Pay Never Shown");
+    const acct = account(`TPN${uniq().slice(-6)}`);
+    await connect(gym, acct);
+    const typeId = await typeOf(gym);
+    const desk = await terminal(gym, acct);
+    const cases: [string, "ok" | "unavailable" | "refused" | "other", Record<string, unknown>][] = [
+      ["Square refuses to show it", "refused", {}],
+      ["Square gives no answer about it", "unavailable", {}],
+      ["Square answers about another payment", "other", {}],
+      ["it stays approved", "ok", { status: "APPROVED" }],
+      ["it stays pending", "ok", { status: "PENDING" }],
+    ];
+    for (const [what, read, over] of cases) {
+      const person = await owing(gym, typeId, `Nia ${what}`);
+      const started = await pay(gym, gym.owner, person, desk.id);
+      const from = clock.getTime();
+      square.at(desk.deviceId).taps(over);
+      square.state.paymentRead = read;
+      try {
+        expect((await check(gym, gym.owner, person.entryId, started.payment.id)).payment.step, what).toBe("waiting");
+        clock = new Date(from + 23 * 60 * 60_000);
+        expect((await check(gym, gym.owner, person.entryId, started.payment.id)).payment.step, what).toBe("waiting");
+        clock = new Date(from + 25 * 60 * 60_000);
+        expect((await check(gym, gym.owner, person.entryId, started.payment.id)).payment, what).toMatchObject({ step: "done", outcome: "gone" });
+      } finally {
+        square.state.paymentRead = "ok";
+      }
+      // The bill says Square never confirmed it (M5), and the month can be taken another way again.
+      const bill = (await held(gym, gym.owner, person.entryId)).memberships[0]?.billing?.bills.find((b) => b.periodIndex === 0);
+      expect(bill?.terminalUnchecked, what).not.toBeNull();
+      const byHand = await send("POST", `${entryUrl(gym, person.entryId)}/memberships/${person.membershipId}/payments`, gym.owner.cookies, { requestKey: randomUUID(), periodIndex: 0, amountMinor: 4999, method: "cash" });
+      expect(byHand.statusCode, `${what} ${byHand.body}`).toBe(200);
+    }
+    // Each told to Staff activity, and nothing recorded from the Terminal.
+    expect(await sql`SELECT 1 FROM audit_log WHERE gym_id = ${gym.id} AND action = 'org.terminal_payment_unchecked'`).toHaveLength(cases.length);
+    expect((await paymentsOf(gym.id)).map((p) => p.method)).toEqual(cases.map(() => "cash"));
+    // Disconnect Square waits for nothing any more.
+    const off = await send("DELETE", `/v1/orgs/${gym.id}/payments/square`, gym.owner.cookies);
+    expect(off.statusCode, off.body).toBe(200);
+  });
+
+  it("two records joined while a Terminal payment waits on a bill: the kept person's page shows it and can cancel it, and paid, it is on the kept record once (M6)", async () => {
+    clock = new Date();
+    const gym = await makeGym("Pay Joined");
+    const acct = account(`TPJ${uniq().slice(-6)}`);
+    await connect(gym, acct);
+    const typeId = await typeOf(gym);
+    const desk = await terminal(gym, acct);
+    const added = async (fullName: string): Promise<string> => {
+      const add = await send("POST", `/v1/orgs/${gym.id}/member-list/entries`, gym.owner.cookies, { fullName, email: `tpay-r-${uniq()}@example.com` });
+      expect(add.statusCode, add.body).toBe(201);
+      return (JSON.parse(add.body) as { entry: { entryId: string } }).entry.entryId;
+    };
+    const waitingOn = async (entryId: string) => {
+      const res = await send("GET", `${entryUrl(gym, entryId)}/terminal-payments`, gym.owner.cookies);
+      expect(res.statusCode, res.body).toBe(200);
+      return terminalPaymentsResponseSchema.parse(JSON.parse(res.body)).waiting.map((w) => w.id);
+    };
+    const join = async (goneId: string, keepEntryId: string) => {
+      const merged = await send("POST", `${entryUrl(gym, goneId)}/merge`, gym.owner.cookies, { keepEntryId });
+      expect(merged.statusCode, merged.body).toBe(200);
+    };
+
+    // Tara's month waits on the Terminal on her old record, which is joined into her new one. Her new page shows the
+    // wait, the month is not paid by hand under it, and Cancel there stops the Terminal.
+    const tara = await owing(gym, typeId, "Tara Joined");
+    const taraNew = await added("Tara Kumar");
+    const month = await pay(gym, gym.owner, tara, desk.id);
+    await join(tara.entryId, taraNew);
+    expect(await waitingOn(taraNew)).toEqual([month.payment.id]);
+    const byHand = await send("POST", `${entryUrl(gym, taraNew)}/memberships/${tara.membershipId}/payments`, gym.owner.cookies, { requestKey: randomUUID(), periodIndex: 0, amountMinor: 4999, method: "cash" });
+    expect(byHand.statusCode, byHand.body).toBe(409);
+    expect(errorOf(byHand)).toBe("terminal_payment_waiting");
+    expect((await cancel(gym, gym.owner, taraNew, month.payment.id)).payment).toMatchObject({ step: "done", outcome: "cancelled" });
+    expect(checkoutsOn(desk.deviceId).at(-1)?.status).toBe("CANCELED");
+
+    // Sam's fee waits on the Terminal on his old record; joined, he taps: it is paid once, on the kept record.
+    const sam = await owing(gym, typeId, "Sam Joined");
+    const samNew = await added("Sam Ortiz");
+    const samFee = await feeOn(gym, sam);
+    const fee = parsed(await feePress(gym, gym.owner, sam, samFee, desk.id));
+    await join(sam.entryId, samNew);
+    expect(await waitingOn(samNew)).toEqual([fee.payment.id]);
+    square.at(desk.deviceId).taps();
+    expect((await check(gym, gym.owner, samNew, fee.payment.id)).payment).toMatchObject({ step: "done", outcome: "paid" });
+    clock = new Date(clock.getTime() + TERMINAL_PAYMENT.idleMs + 1000);
+    await work([gym.id]);
+    expect((await paymentsOf(gym.id)).map((p) => [p.bill_id, p.amount_minor, p.method])).toEqual([[samFee, 1000, "terminal"]]);
+    expect(await billStatus(samFee)).toBe("paid");
+    const entryOf = async (id: string) => (await sql<{ entry_id: string | null }[]>`SELECT entry_id FROM gym_terminal_payments WHERE id = ${id}`)[0]?.entry_id;
+    expect([await entryOf(month.payment.id), await entryOf(fee.payment.id)]).toEqual([taraNew, samNew]);
   });
 });

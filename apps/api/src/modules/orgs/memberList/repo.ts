@@ -2373,8 +2373,9 @@ export async function moveMembershipLinks(tx: TransactionSql, gymId: string, fro
  *  one's, each sale as it is. */
 export async function moveSaleLinks(tx: TransactionSql, gymId: string, fromEntryId: string, toEntryId: string): Promise<void> {
   await tx`UPDATE gym_sales SET entry_id = ${toEntryId} WHERE gym_id = ${gymId} AND entry_id = ${fromEntryId}`;
-  // A sale still on the Terminal (18d-vi-b-ii) is recorded on the kept one when Square takes it.
-  await tx`UPDATE gym_terminal_payments SET entry_id = ${toEntryId} WHERE gym_id = ${gymId} AND entry_id = ${fromEntryId} AND sale IS NOT NULL`;
+  // A payment still on the Terminal, a sale's (18d-vi-b-ii) or a bill's or fee's, is the kept one's: its page lists it
+  // and can cancel it, and Square's money is recorded there.
+  await tx`UPDATE gym_terminal_payments SET entry_id = ${toEntryId} WHERE gym_id = ${gymId} AND entry_id = ${fromEntryId}`;
   // A member's payment page in the app (18k-ii-a) follows its membership to the kept record.
   await tx`UPDATE gym_app_payments SET entry_id = ${toEntryId} WHERE gym_id = ${gymId} AND entry_id = ${fromEntryId}`;
 }

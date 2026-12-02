@@ -317,8 +317,9 @@ async function stopping(a: Asking, action: SquareTerminalAction): Promise<Step> 
 async function step(a: Asking): Promise<Step> {
   const { deps, save } = a;
   save.cancelWantedAt ??= await saves.readCancelWanted(deps.sql, save.id);
-  // Cancel pressed before the card was asked for: it never is.
-  if (save.cancelWantedAt !== null && save.state === "saving" && save.saveActionId === null) return await ended(a, "cancelled");
+  // Even with Cancel pressed and no number kept for the card step, Square may have made it and its answer been lost:
+  // asking with the step's own key gives it back (or makes it), and `stopping` cancels it. "Cancelled" is said only on
+  // Square's own word, as for Take payment.
   const got = await actionOf(a);
   if (got.kind === "unavailable") {
     if (a.now.getTime() > save.startedAt.getTime() + TERMINAL_SAVE.giveUpMs) {
@@ -336,6 +337,9 @@ async function step(a: Asking): Promise<Step> {
   const action = got.value;
   if (!isOurs(a, action)) {
     deps.log.error({ event: "square.terminal_action_unexpected", gymId: save.gymId }, "Square answered about another Terminal action");
+    // While the card is asked for, a card step of ours may still be on the Terminal: never ended on it until Square's own
+    // time and a minute more are past, by when Square has cancelled it or saved the card.
+    if (save.state === "saving" && a.now.getTime() <= (save.agreedAt ?? save.startedAt).getTime() + TERMINAL_SAVE.deadlineMs + TERMINAL_SAVE.graceMs) return null;
     return await ended(a, "refused");
   }
   // On the Terminal's screen: Square reads it in progress, or it was answered there.
