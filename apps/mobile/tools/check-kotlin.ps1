@@ -3,8 +3,10 @@
 # the phone's build is touched. Exit 0 when every line passes.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File apps/mobile/tools/check-kotlin.ps1 step-queue   (37v)
-#   powershell -NoProfile -ExecutionPolicy Bypass -File apps/mobile/tools/check-kotlin.ps1 handover     (53f)
-param([Parameter(Mandatory = $true)][ValidateSet("step-queue", "handover")][string]$Name)
+#   powershell -NoProfile -ExecutionPolicy Bypass -File apps/mobile/tools/check-kotlin.ps1 handover     (53f, 53i)
+#   powershell -NoProfile -ExecutionPolicy Bypass -File apps/mobile/tools/check-kotlin.ps1 fast-cores   (53i)
+#   powershell -NoProfile -ExecutionPolicy Bypass -File apps/mobile/tools/check-kotlin.ps1 ahead        (53i)
+param([Parameter(Mandatory = $true)][ValidateSet("step-queue", "handover", "fast-cores", "ahead")][string]$Name)
 $ErrorActionPreference = "Stop"
 
 # Each check: the module's file, its check (outside android/src, so never in the app) and the check's main class.
@@ -18,6 +20,16 @@ $checks = @{
     "modules/pose-camera/android/src/main/java/expo/modules/posecamera/Handover.kt",
     "modules/pose-camera/check/HandoverCheck.kt",
     "expo.modules.posecamera.HandoverCheckKt"
+  )
+  "fast-cores" = @(
+    "modules/pose-camera/android/src/main/java/expo/modules/posecamera/FastCores.kt",
+    "modules/pose-camera/check/FastCoresCheck.kt",
+    "expo.modules.posecamera.FastCoresCheckKt"
+  )
+  "ahead"      = @(
+    "modules/pose-camera/android/src/main/java/expo/modules/posecamera/Ahead.kt",
+    "modules/pose-camera/check/AheadCheck.kt",
+    "expo.modules.posecamera.AheadCheckKt"
   )
 }
 
