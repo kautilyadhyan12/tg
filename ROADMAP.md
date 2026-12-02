@@ -557,6 +557,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - M1. [x] **Five small fixes on the server** · merged 2026-12-01 · PR #705
    - M2. [x] **An open box keeps the bill it was opened for** · merged 2026-12-02 · PR #707
    - M3. [x] **A card is stopped only when the card itself is finished** · merged 2026-12-02 · PR #711
+   - M4. [ ] **A bill or fee is never changed while it is being paid**: a Refer a friend gift waits for the next bill; a fee taken
+     off while it is paid on the Terminal or by card stays until Square answers, and comes off by itself when nothing was taken.
 
 ## Stage 3 — Money
 
