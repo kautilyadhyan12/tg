@@ -74,19 +74,44 @@ describe("a run's lists read quickly read as zod alone read them", () => {
 });
 
 describe("a day's run is read in a few milliseconds", () => {
-  it("the biggest run a phone may send is read in under 40 ms, where zod alone took about 80", () => {
+  // Measured against zod alone on the same machine, never against a fixed number of milliseconds: GitHub's machines
+  // are slower than the laptop, and a fixed 40 ms went red there twice (47 ms on 2026-11-30, 46 ms on 2026-12-02)
+  // while the quick read stayed far quicker than zod alone (on the laptop, 2026-12-02, best of five: about 10 ms
+  // against 115 ms). Half of zod's time keeps a wide margin and still fails were the lists read by zod alone again.
+  const best = (read: () => void): number => {
+    let fastest = Infinity;
+    for (let i = 0; i < 5; i++) {
+      const started = performance.now();
+      read();
+      fastest = Math.min(fastest, performance.now() - started);
+    }
+    return fastest;
+  };
+
+  it("the biggest run a phone may send is read in under half the time zod alone takes for its lists", () => {
     const points = Array.from({ length: RUN_MAX_POINTS }, (_, i) => [i * 1000, 40.7 + i * 1e-6, -74 + i * 1e-6, 5]);
     const pauses = Array.from({ length: RUN_MAX_PAUSES }, (_, i) => [i * 20_000 + 1000, i * 20_000 + 3000]);
     const still = Array.from({ length: RUN_MAX_PAUSES }, (_, i) => [i * 20_000 + 5000, i * 20_000 + 7000]);
     const heart = Array.from({ length: RUN_MAX_POINTS }, (_, i) => [i * 1000, 120]);
     const body = run({ elapsedMs: RUN_MAX_POINTS * 1000, points, pauses, still, heart });
-    saveRunRequestSchema.parse(body);
-    const started = performance.now();
+    const climb = { elapsedMs: RUN_MAX_POINTS * 1000, points, pauses, still };
     const read = saveRunRequestSchema.parse(body);
-    runClimbRequestSchema.parse({ elapsedMs: RUN_MAX_POINTS * 1000, points, pauses, still });
-    const took = performance.now() - started;
     expect(read.points).toHaveLength(RUN_MAX_POINTS);
     expect(read.heart).toHaveLength(RUN_MAX_POINTS);
-    expect(took).toBeLessThan(40);
+    const quick = best(() => {
+      saveRunRequestSchema.parse(body);
+      runClimbRequestSchema.parse(climb);
+    });
+    // The same lists, each read by zod alone, as they were before: the run's, then the climb's.
+    const zodAlone = best(() => {
+      exact.points.parse(points);
+      exact.pauses.parse(pauses);
+      exact.pauses.parse(still);
+      exact.heart.parse(heart);
+      exact.points.parse(points);
+      exact.pauses.parse(pauses);
+      exact.pauses.parse(still);
+    });
+    expect(quick).toBeLessThan(zodAlone / 2);
   });
 });

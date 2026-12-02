@@ -347,8 +347,8 @@ const FEE_STATE_WORDS = {
   refund_pending: 'Refund pending',
   refunded: 'Refunded',
   waived: 'Waived',
-  held: 'Comes off once their payment page in the app closes, if nothing was paid',
-  check: 'May have been paid in the app: check Square, then waive it on their page',
+  held: 'Comes off by itself if the payment being taken now does not go through',
+  check: 'May have been paid: check Square, then waive it on their page',
 };
 
 /** A no-show's fee, said under its mark: owed, paid or waived, for staff who may open the
@@ -361,14 +361,15 @@ function noShowFeeNote(appointment, currency) {
   return appointment.fee.state === 'owed' ? `One-time no-show fee ${amount} · ${state}. Changing to came takes it off.` : `One-time no-show fee ${amount} · ${state}.`;
 }
 
-/** A no-show fee still open on a session marked Came, because they were paying it in the app (18k-ii-b); null otherwise. */
+/** A no-show fee still open on a session marked Came, because it was being paid in the app, on the Terminal or from the card
+ *  on file (18k-ii-b, M4); null otherwise. */
 function heldFeeNote(appointment, currency) {
   const state = appointment?.fee?.state;
   if (typeof currency !== 'string' || (state !== 'held' && state !== 'check')) return null;
   const amount = formatMinor(appointment.fee.amountMinor, currency);
   return state === 'held'
-    ? `Their ${amount} no-show fee comes off once their payment page in the app closes, if nothing was paid.`
-    : `Their ${amount} no-show fee may have been paid in the app. Check Square, then waive it on their page.`;
+    ? `Their ${amount} no-show fee comes off by itself if the payment being taken now does not go through.`
+    : `Their ${amount} no-show fee may have been paid. Check Square, then waive it on their page.`;
 }
 
 const joinedNote = (...parts) => parts.filter((p) => p !== '').join(' ');
