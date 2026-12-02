@@ -3,7 +3,7 @@
 // changed in one way only (the phone tilted, the picture's shape, nearer, smaller, a foot lifted).
 import { describe, expect, it } from "vitest";
 import { KP, type Down } from "@app/shared";
-import { BodyMeasures, MEASURE_LIMITS, MEASURE_LIST, type MeasureName, type MeasuredBody, type Reading, type SteadyBody } from "../src/index.js";
+import { BODY_MEASURES, BodyMeasures, MEASURE_LIMITS, MEASURE_LIST, type MeasureName, type MeasuredBody, type Reading, type SteadyBody } from "../src/index.js";
 
 type P = [number, number, number];
 
@@ -348,6 +348,64 @@ describe("a body whose answers are known", () => {
     const r = read(once(body), "knees, left against right");
     expect(r.flat).toBeCloseTo(-30, 6);
     expect(r.world).toBeCloseTo(-30, 6);
+  });
+});
+
+describe("both upper arms as one lean (54d): the arms the picture shows, flat and in 3D from the same arms", () => {
+  // Side on, the left arm raised straight forward to level and the right hanging: both lie across the picture.
+  const raisedSide = (): P[] => {
+    const body = standingSide();
+    body[KP.left_elbow] = [-0.28, -0.5, -0.1];
+    body[KP.left_wrist] = [-0.53, -0.5, -0.1];
+    return body;
+  };
+  // Facing the phone, the left arm raised straight towards it (pointing at the camera) and the right hanging.
+  const towardsPhone = (): P[] => {
+    const body = facing(0, 0, 0, true);
+    body[KP.right_elbow] = [-0.2, -0.22, 0];
+    body[KP.right_wrist] = [-0.21, 0.04, 0];
+    return body;
+  };
+
+  it("both arms on the picture: the middle of the two", () => {
+    const m = once(raisedSide());
+    expect(read(m, "left upper arm lean").flat).toBeCloseTo(90, 6);
+    expect(read(m, "right upper arm lean").flat).toBeCloseTo(0, 6);
+    expect(read(m, "upper arms lean").flat).toBeCloseTo(45, 6);
+    expect(read(m, "upper arms lean").world).toBeCloseTo(45, 6);
+  });
+
+  it("one arm pointing at the camera: the other alone, and its 3D reading alone, so the two never differ by more than its limit", () => {
+    const m = once(towardsPhone());
+    expect(read(m, "left upper arm lean").flat).toBeNull();
+    expect(read(m, "left upper arm lean").world).toBeCloseTo(90, 6);
+    // The hanging arm stands 2 cm out at the elbow: 4.1 degrees.
+    const right = read(m, "right upper arm lean");
+    expect(right.flat).toBeCloseTo(4.09, 2);
+    expect(read(m, "upper arms lean").flat).toBeCloseTo(right.flat ?? Number.NaN, 9);
+    expect(read(m, "upper arms lean").world).toBeCloseTo(right.world ?? Number.NaN, 9);
+  });
+
+  it("one arm hidden: the other alone", () => {
+    const m = once(raisedSide(), { hidden: [KP.right_elbow] });
+    expect(read(m, "upper arms lean").flat).toBeCloseTo(90, 6);
+    expect(read(m, "upper arms lean").world).toBeCloseTo(90, 6);
+  });
+
+  it("neither arm on the picture: no flat reading, and in 3D the middle of both", () => {
+    const m = once(facing(0, 0, 0, true));
+    expect(read(m, "upper arms lean").flat).toBeNull();
+    expect(read(m, "upper arms lean").world).toBeCloseTo(90, 6);
+  });
+
+  it("neither arm seen at all: nothing", () => {
+    const m = once(raisedSide(), { hidden: [KP.left_elbow, KP.right_elbow] });
+    expect(read(m, "upper arms lean")).toEqual({ flat: null, world: null, shown: null, off: null });
+  });
+
+  it("is read from its sides, so the engine's own limits are set from the measures read from the body alone, the list before it", () => {
+    expect(MEASURE_LIST.map((m) => m.name).filter((n) => !BODY_MEASURES.some((b) => b.name === n))).toEqual(["upper arms lean"]);
+    expect(BODY_MEASURES.length).toBe(MEASURE_LIST.length - 1);
   });
 });
 
