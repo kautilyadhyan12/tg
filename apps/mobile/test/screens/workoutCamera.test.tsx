@@ -9,9 +9,11 @@
 // the body.
 import { formGrade, setFormScore, type MovementFrame } from "@app/shared";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { File, Paths } from "expo-file-system";
+import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import { decodeBodyPoints } from "../../../../packages/movement/scripts/bodyPoints";
 import { App } from "../../src/App";
 import type { PoseEvent } from "../../src/camera/poseFrame";
@@ -81,8 +83,8 @@ async function play(events: readonly PoseEvent[]) {
 
 /** The Library as the server publishes it: the squat (its camera file judges its form) and the kettlebell goblet squat (the
  *  camera counts it by the squat's movement, with no form rules of its own yet). */
-function download() {
-  const exercises = ["squat.json", "kettlebell_goblet_squat.json"].map((name) => ({ ...(JSON.parse(readFileSync(`${FOLDER}${name}`, "utf8")) as Record<string, unknown>), status: "live", met: 3 }));
+function download(change: (exercise: Record<string, unknown>) => Record<string, unknown> = (e) => e) {
+  const exercises = ["squat.json", "kettlebell_goblet_squat.json"].map((name) => change({ ...(JSON.parse(readFileSync(`${FOLDER}${name}`, "utf8")) as Record<string, unknown>), status: "live", met: 3 }));
   return { fingerprint: "c".repeat(64), version: 1, list: { exercises, camera: [] } };
 }
 
@@ -91,7 +93,7 @@ interface Saved {
 }
 
 /** The server: the Library, an empty set of records, and the save route, each workout kept once by its id. */
-function server() {
+function server(library = download()) {
   const saves: Saved[] = [];
   const bodies: string[] = [];
   const noRecords = (exercise: string): Reply => ({ status: 200, body: { exercise, reps: { heaviest: null, mostReps: null, bestEstimated1rm: null, mostLifted: null }, time: { longestHold: null, heaviest: null }, recent: [], days: {}, limitedToDays: null } });
@@ -102,7 +104,7 @@ function server() {
   });
   const ask: Ask = async (url, init) => {
     const path = new URL(url).pathname;
-    if (path === LIBRARY_PATH) return { ok: true, status: 200, json: () => Promise.resolve(download()) };
+    if (path === LIBRARY_PATH) return { ok: true, status: 200, json: () => Promise.resolve(library) };
     if (path === "/v1/workouts" && init.method === "POST") {
       const body = init.body ?? "{}";
       bodies.push(body);
@@ -799,5 +801,39 @@ describe("End in sight on the camera screens of a workout (64b-ii-b, Kd's click-
     await openBox();
     expect(screen.getAllByRole("button", { name: "End" })).toHaveLength(1);
     expect(screen.queryByTestId("box-end")).toBeNull();
+  });
+});
+
+// The review of 65a: the camera's corner picture, the exercise's own from the Library, stands in its own room, each side's
+// wall down its half and its floor from its line, as on the Library's card and page.
+describe("the camera's corner picture (65a)", () => {
+  const BYTES = "the squat's own picture";
+  const file = `${createHash("sha256").update(BYTES).digest("hex")}.webp`;
+  const wall = { left: ["#BBB9BA", "#B1AFAF", "#B3B2B2"], right: ["#BBB9BA", "#C1C0C0", "#B9B9B9"] };
+  const picture = { file, width: 720, height: 1280, bytes: 30, ground: "#BBB9BA", wall, floor: { at: 902, colour: "#8F8D8D" } };
+  const ownPicture = (e: Record<string, unknown>) => (e["id"] === "squat" ? { ...e, picture, clip: null } : e);
+
+  it("its own picture's wall and floor, from its own file, behind it in the tile", async () => {
+    const landed = jest.mocked(File.downloadFileAsync).getMockImplementation();
+    jest.mocked(File.downloadFileAsync).mockImplementation((url, to) => {
+      if (!url.endsWith(`/${file}`)) return Promise.reject(new Error("UnableToDownload: 404"));
+      (to as File).write(BYTES);
+      return Promise.resolve(to as File);
+    });
+    try {
+      keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }]);
+      await start(server(download(ownPicture)).ask);
+      await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+      expect(await screen.findByTestId("pose-camera")).toBeTruthy();
+      const ground = await screen.findByTestId("camera-ground-squat");
+      expect(StyleSheet.flatten(ground.props.style as StyleProp<ViewStyle>).backgroundColor).toBe("#BBB9BA");
+      await fireEvent(ground, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 90, height: 160 } } });
+      const styleOf = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style as StyleProp<ViewStyle>);
+      expect(styleOf("camera-ground-squat-wall-left")).toMatchObject({ left: 0, width: "50%", experimental_backgroundImage: "linear-gradient(to bottom, #BBB9BA, #B1AFAF, #B3B2B2)" });
+      expect(styleOf("camera-ground-squat-wall-right")).toMatchObject({ right: 0, width: "50%", experimental_backgroundImage: "linear-gradient(to bottom, #BBB9BA, #C1C0C0, #B9B9B9)" });
+      expect(styleOf("camera-ground-squat-floor")).toMatchObject({ backgroundColor: "#8F8D8D", top: (160 * 902) / 1280 });
+    } finally {
+      if (landed !== undefined) jest.mocked(File.downloadFileAsync).mockImplementation(landed);
+    }
   });
 });

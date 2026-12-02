@@ -3570,7 +3570,8 @@ the seed after the old rows. The download is `GET /v1/library` (`libraryDownload
   the floor running on under the band's foot. A file with neither keeps its one colour, as before 65a. Nothing measures that
   a person stays out of the side and foot melts (a floor's own mottling is 43 off it, a person 60): the sheet is looked at.
 - **The Squat's page shows its camera file's twelve mistakes**, in its order (it showed four); `cameraLibraryJoin.test.ts`
-  refuses a joined page whose mistakes are not its camera file's. A page may hold 24, as many as a camera file.
+  refuses a joined page whose mistakes are not its camera file's. A page holds at most 20, the most a copy of the app already installed reads (a page with more would vanish from it); a
+  camera file may name 24, and its page is then refused at publishing until older copies are gone.
 - **Measured** (the clip line's own command): five clips 10.5 MB → 1.1 MB (171 to 278 KB, re-made after the review), five pictures 9.5 MB → 0.2 MB (25 to
   48 KB); the same encoding without the mark and the grey move, against Kd's own clips at the same size, SSIM 0.991 to 0.994. The Sumo Squat's KWAZO is bottom-right: her left toes reach
   the bottom-left corner.

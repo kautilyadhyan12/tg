@@ -43,8 +43,9 @@ const exerciseTextSchema = z
     otherNames: z.array(nameSchema).max(8),
     about: sentence(400).pipe(z.string().min(20)),
     steps: z.array(sentence(220)).min(3).max(10),
-    /** As many as its camera file may name (24): once its camera data lists them, that list is the one shown (spec §13.3). */
-    mistakes: z.array(mistakeSchema).min(2).max(24),
+    /** Once its camera data lists them, that list is the one shown (spec §13.3). At most 20, the most a copy of the app
+     *  already installed reads (a page with more would vanish from it), though a camera file may name 24. */
+    mistakes: z.array(mistakeSchema).min(2).max(20),
     /** Safety lines, as strong as the source says them; never softened (CLAUDE.md §4). */
     cautions: z.array(sentence(200)).max(4),
   })

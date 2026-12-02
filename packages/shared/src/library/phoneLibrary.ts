@@ -52,7 +52,7 @@ export const phoneLibraryEntrySchema = z.object({
       about: line,
       steps: z.array(line).min(1).max(20),
       /** As many as a published page may hold: its camera file's list (spec §13.3). */
-      mistakes: z.array(z.object({ id: word, says: line })).max(24),
+      mistakes: z.array(z.object({ id: word, says: line })).max(20),
       /** Required, an empty list included: an exercise is never shown with its cautions lost. */
       cautions: z.array(line).max(10),
     }),

@@ -25,7 +25,7 @@ export function useReference(exercise: CameraExercise | null): (where: "tile" | 
       const ground = own.picture.ground;
       return (
         <View style={styles.fill}>
-          <PictureGround shape={own.picture} ground={ground} wall={own.picture.wall} floor={own.picture.floor} />
+          <PictureGround shape={own.picture} ground={ground} wall={own.picture.wall} floor={own.picture.floor} testID={`${prefix}-ground-${exercise.key}`} />
           <Image source={{ uri }} resizeMode={fit} style={styles.whole} accessible={false} />
           <ClipOver id={`${prefix}-${exercise.key}`} clip={own.clip} playing={playing} ground={ground} />
         </View>
