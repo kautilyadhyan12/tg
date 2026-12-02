@@ -187,12 +187,14 @@ describe("every mistake of each research file is in its camera file, each marked
       .filter((f) => f.endsWith(".json"))
       .map((f) => readExercise(f.replace(/\.json$/, "")));
     expect(all.length).toBeGreaterThanOrEqual(8);
-    const names = new Map<string, Set<string>>();
-    for (const f of all) for (const m of f.mistakes) names.set(m.id, (names.get(m.id) ?? new Set()).add(m.name));
     // Knees caving inward is "on landing" for a jump, a jump's knees judged as it lands, a squat's over the rep; and the
-    // lunge's "Front knee caving inward" (54c), its front leg's.
-    const twice = [...names].filter(([id, n]) => n.size > 1 && id !== "knees_cave_in").map(([id, n]) => `${id}: ${[...n].join(" / ")}`);
+    // lunge's "Front knee caving inward" (54c), its front leg's. Those two names alone differ from their id's one name.
+    const own = new Set(["Knees caving inward on landing", "Front knee caving inward"]);
+    const names = new Map<string, Set<string>>();
+    for (const f of all) for (const m of f.mistakes) if (!own.has(m.name)) names.set(m.id, (names.get(m.id) ?? new Set()).add(m.name));
+    const twice = [...names].filter(([, n]) => n.size > 1).map(([id, n]) => `${id}: ${[...n].join(" / ")}`);
     expect(twice).toEqual([]);
+    expect([...new Set(all.flatMap((f) => f.mistakes.filter((m) => own.has(m.name)).map((m) => m.id)))]).toEqual(["knees_cave_in"]);
   });
 });
 

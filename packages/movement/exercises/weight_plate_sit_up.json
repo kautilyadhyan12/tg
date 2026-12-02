@@ -63,7 +63,7 @@
       "name": "Rounding your shoulders or letting the plate drift",
       "source": "Research file: \"Rounding your shoulders or letting the plate drift: Keep your chest tall and the plate tucked in.\"",
       "camera": "cannot see",
-      "why": "The pose model gives no point along the spine, only the shoulders and the hips, so the upper back's curve is not in what it sees."
+      "why": "The pose model gives no point along the spine, only the shoulders and the hips, so the upper back's curve is not in what it sees. A plate drifting from the chest is the arms, as in holding the plate too far from your chest, which is not checked: the videos hold it out."
     }
   ]
 }

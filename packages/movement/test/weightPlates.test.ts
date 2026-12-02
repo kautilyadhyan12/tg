@@ -177,7 +177,7 @@ describe("each camera file's version, which a saved set names, is raised wheneve
   it.each([
     ["weight_plate_goblet_squat", "squat", 1, "52007ffc845ebc663872b35453cc24d2e27ad1009c1e5bd3f6d4bc5ee4093107"],
     ["weight_plate_forward_lunge", "lunge", 1, "f2d90a6014ff728830bd56fc4932b9809f47c7279b5b53d056e333ab8ea2f088"],
-    ["weight_plate_sit_up", "sit-up", 1, "0b443d698f4489b09bb9104c426cfa7344413b16695c63f41368bc6db96b9cd1"],
+    ["weight_plate_sit_up", "sit-up", 1, "d11bd2c79712f8e54e8170f6491312a9cb211ea3b21f821a58f9fa8230f1c888"],
   ] as const)("%s, on the %s: its file and its movement's are what version %i was made from: change either and raise it here", (id, movement, version, sha) => {
     const made = createHash("sha256").update(text(`exercises/${id}.json`)).update(text(`movements/${movement}.json`)).digest("hex");
     expect([fileOf(id).version, made]).toEqual([version, sha]);

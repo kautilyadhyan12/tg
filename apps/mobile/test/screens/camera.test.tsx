@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import type { MovementFrame } from "@app/shared";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { AppState, Linking, processColor, type AppStateStatus } from "react-native";
+import { AppState, Linking, StyleSheet, processColor, type AppStateStatus } from "react-native";
 import { decodeBodyPoints } from "../../../../packages/movement/scripts/bodyPoints";
 import { App } from "../../src/App";
 import { STILL_WORDS } from "../../src/camera/liveSet";
@@ -691,6 +691,8 @@ describe("who is offered it", () => {
     // L-sit under the phone's edge and nothing to scroll.
     const list = await screen.findByTestId("try-camera-list");
     expect(list.type).toBe("RCTScrollView");
+    // It shrinks to the box rather than growing to all its rows, which would put the last under the phone's edge again.
+    expect(StyleSheet.flatten(list.props.style)).toMatchObject({ flexGrow: 0, flexShrink: 1 });
     for (const name of ["Squat, 10 reps", "Weighted Sit-up, 10 reps", "Hip Thrust, 10 reps", "L-sit, 20 s"]) expect(within(list).getByRole("button", { name })).toBeTruthy();
   });
 

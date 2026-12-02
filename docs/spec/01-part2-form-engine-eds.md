@@ -3179,8 +3179,10 @@ the reference reads 35 to 38 degrees against the squat's 46). The plate drifting
 are all the camera sees of it, and the squat's people hold theirs 11 to 102 degrees forward at the bottom. The lunge,
 leaning too far forward, side on at its bottom, at most 47 degrees: the squat's research range, 45, moved by the camera's
 own room (1.44). From the lunge's people alone the line rests on one woman, whose proper reverse lunges lean 25 to 28, and
-without her is 18, which marks them; so the lean is set from the squat's people too (`alsoFrom`), 46 to 47 whoever is left
-out, and form-check's left-out runs now set it the same way. It is marked and not spoken (no source gives a lunge's lean
+without her is 18, which marks them; so the lean's line is the squat research file's 45 plus the camera's room, 46 to 47
+whoever is left out. The lunge's own "chest up", which refuses the rep, is set from the squat's people too (`alsoFrom`): from
+the lunge's people alone, with one of them left out, it fell inside the lean's line, and form-check's left-out runs now set
+it as the proof does. The lean is marked and not spoken (no source gives a lunge's lean
 as a number); past the lunge's own "chest up" (57), once the set has counted, the rep is told "Keep your chest up." In 315
 runs of the good-form lunges (as filmed and under the 14 replays that must hold, each person left out too) nothing is
 marked, told or said. Drawn onto the real lunges 2 degrees past the line, 12 of the 14 that read it are marked and still
