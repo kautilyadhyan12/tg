@@ -34,6 +34,7 @@ import {
   CARD_CHARGE_WORDS,
   APP_PAYMENT_STAFF_WORDS,
   cardChargeResponseSchema,
+  cardDeclineClassOf,
   cardDeclineReasonOf,
   cardExpired,
   cardName,
@@ -118,19 +119,20 @@ async function answered(deps: PaymentsDeps, charge: charges.ChargeRow, result: C
     deps.log.error({ event: "square.card_charge_unchecked", gymId: charge.gymId }, "a card charge could not be read from Square for a day");
     return await end("gone", null, null);
   }
-  if (result.kind === "declined") {
-    const failed = result.payment !== null && result.payment.status === "FAILED" && isOurs(charge, result.payment) ? result.payment.id : null;
-    return await end("declined", codeOf(result.code), failed);
-  }
-  if (result.kind === "refused") {
+  // The FAILED payment Square keeps for a decline, kept so staff can find it in their Square Dashboard.
+  const failed = result.kind === "declined" && result.payment !== null && result.payment.status === "FAILED" && isOurs(charge, result.payment) ? result.payment.id : null;
+  // Square files the business's own faults and the app's under a card problem too: such an answer is
+  // a refusal, never a decline, so it stops no card and emails nobody (M3; Kd, 2026-11-20).
+  if (result.kind === "declined" && cardDeclineClassOf(codeOf(result.code)) !== "not_card") return await end("declined", codeOf(result.code), failed);
+  if (result.kind === "refused" || result.kind === "declined") {
     deps.log.warn({ event: "square.card_charge_refused", gymId: charge.gymId, status: result.status, code: result.code }, "Square refused a card charge");
     // Asked before with no answer: Square may have taken the money then, and a refusal now (a token
     // taken away, an account closed) says nothing of it. Checked in Square, never "nothing taken"
     // (review round one).
     if (charge.checkedAt.getTime() > charge.startedAt.getTime()) return await end("gone", null, null);
     // Square refusing the request itself on the first ask: the card gone from Square, the connection
-    // refused, or a fault of ours. Nothing was taken.
-    return await end("refused", codeOf(result.code), null);
+    // refused, the business's Square account, or a fault of ours. Nothing was taken.
+    return await end("refused", codeOf(result.code), failed);
   }
   const payment = result.value;
   const gym = await repo.readGym(deps.sql, charge.gymId);
@@ -148,7 +150,7 @@ async function answered(deps: PaymentsDeps, charge: charges.ChargeRow, result: C
     if (kept?.outcome === "not_recorded") deps.log.error({ event: "square.card_charge_not_recorded", gymId: charge.gymId }, "money taken from a card on file could not be recorded on its bill");
     return kept === null ? null : { done: kept.outcome };
   }
-  // FAILED with no code given: a code nobody has placed, so the card is stopped (review round one).
+  // FAILED with no code given: a decline nobody named, so staff's to charge again, never a stop (M3).
   if (payment.status === "FAILED") return await end("declined", "UNKNOWN", payment.id);
   if (payment.status === "CANCELED") return await end("refused", "CANCELED", null);
   // APPROVED or PENDING: asked again.
