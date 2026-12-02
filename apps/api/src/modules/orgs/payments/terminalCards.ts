@@ -123,6 +123,15 @@ const ended = async (a: Asking, outcome: TerminalSaveOutcome, refusal?: SquareRe
   return refusal === undefined ? { done: outcome } : { done: outcome, refusal };
 };
 
+/** When the card step began, as near as the app knows: the first moment Square named it, else the agreement (a save from
+ *  before 0255), else the press. Square keeps the step on the Terminal for its own time from about then. */
+const cardStepSince = (save: saves.SaveRow): Date => save.saveAskedAt ?? save.agreedAt ?? save.startedAt;
+
+/** The card is asked for and Square's own time and a minute have not passed since the card step began: a card may still
+ *  go in, so nothing but Square's own word about the step ends the save yet. */
+const cardMayGoIn = (a: Asking): boolean =>
+  a.save.state === "saving" && a.now.getTime() <= cardStepSince(a.save).getTime() + TERMINAL_SAVE.deadlineMs + TERMINAL_SAVE.graceMs;
+
 /** The action this step is on: read from Square, or made with the step's own key (asked again,
  *  Square gives back the same action). Null while Square gives no clear answer. */
 async function actionOf(a: Asking): Promise<SquareResult<SquareTerminalAction>> {
@@ -152,14 +161,17 @@ async function actionOf(a: Asking): Promise<SquareResult<SquareTerminalAction>> 
           referenceId: save.id,
         });
   if (made.kind !== "ok") return made;
-  const kept = save.state === "agreeing" ? await saves.setConfirmAction(a.deps.sql, save.id, made.value.id) : await saves.setSaveAction(a.deps.sql, save.id, made.value.id);
+  const kept = save.state === "agreeing" ? await saves.setConfirmAction(a.deps.sql, save.id, made.value.id) : await saves.setSaveAction(a.deps.sql, save.id, made.value.id, a.now);
   if (!kept) {
     // The save moved on meanwhile (staff's Cancel): what was just made is stopped.
     await square.api.cancelTerminalAction(token, made.value.id);
     return { kind: "refused", status: 409, code: "SAVE_MOVED_ON" };
   }
   if (save.state === "agreeing") save.confirmActionId = made.value.id;
-  else save.saveActionId = made.value.id;
+  else {
+    save.saveActionId = made.value.id;
+    save.saveAskedAt ??= a.now;
+  }
   return made;
 }
 
@@ -232,7 +244,7 @@ async function saving(a: Asking, action: SquareTerminalAction): Promise<Step> {
       const cancel = await square.api.cancelTerminalAction(token, action.id);
       if (cancel.kind === "ok" && cancel.value.status === "CANCELED") return await ended(a, "gone");
     }
-    return await overdue(a, action, save.agreedAt ?? save.startedAt);
+    return await overdue(a, action, cardStepSince(save));
   }
   const cardId = action.save_card_options?.card_id;
   if (cardId == null) {
@@ -243,7 +255,19 @@ async function saving(a: Asking, action: SquareTerminalAction): Promise<Step> {
   if (read.kind === "unavailable") return null;
   if (read.kind === "refused") {
     deps.log.error({ event: "square.terminal_card_unreadable", gymId: save.gymId, status: read.status, code: read.code }, "Square refused the card a Terminal saved");
-    return await ended(a, "refused", read);
+    // Square saved it, but it cannot be checked as this person's: it is stopped at Square, so "Not saved" is true.
+    const at = deps.now();
+    const owed = await deps.sql.begin(async (tx) => {
+      await lockGym(tx, save.gymId);
+      // Already ended by another request: whatever it decided stands.
+      if ((await saves.lockSaving(tx, save.id)) === null) return null;
+      const id = await cards.oweDisable(tx, { gymId: save.gymId, environment: save.environment, accountId: save.accountId, cardId, notBefore: at });
+      await saves.finish(tx, save.id, "saving", "refused", at);
+      return id;
+    });
+    if (owed === null) return null;
+    await sendOwedCardDisables(deps, square, [owed]);
+    return { done: "refused", refusal: read };
   }
   // Saved on another customer: Square merged the one asked into it since the app last heard (18d-iii-b-ii-b-ii-a).
   const merged = await onMergedCustomer(deps, square, token, save.accountId, read.value, save.customerId);
@@ -332,6 +356,9 @@ async function step(a: Asking): Promise<Step> {
     if (got.code === "SAVE_MOVED_ON") return null;
     if (save.cancelWantedAt !== null && got.status === 404) return await ended(a, "cancelled");
     deps.log.warn({ event: "square.terminal_action_refused", gymId: save.gymId, status: got.status, code: got.code }, "Square refused a Terminal action");
+    // Square refuses to show a card step it made: a card may still go in, so it is not ended on that until Square's own
+    // time and a minute are past, as Take payment waits on a checkout it cannot read.
+    if (save.saveActionId !== null && cardMayGoIn(a)) return null;
     return await ended(a, "refused", got);
   }
   const action = got.value;
@@ -339,7 +366,7 @@ async function step(a: Asking): Promise<Step> {
     deps.log.error({ event: "square.terminal_action_unexpected", gymId: save.gymId }, "Square answered about another Terminal action");
     // While the card is asked for, a card step of ours may still be on the Terminal: never ended on it until Square's own
     // time and a minute more are past, by when Square has cancelled it or saved the card.
-    if (save.state === "saving" && a.now.getTime() <= (save.agreedAt ?? save.startedAt).getTime() + TERMINAL_SAVE.deadlineMs + TERMINAL_SAVE.graceMs) return null;
+    if (cardMayGoIn(a)) return null;
     return await ended(a, "refused");
   }
   // On the Terminal's screen: Square reads it in progress, or it was answered there.

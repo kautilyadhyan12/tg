@@ -861,6 +861,32 @@ d("Take payment on Terminal: charged once, on this bill alone (real Postgres)", 
     ]);
   });
 
+  it("a Terminal still busy with a payment nobody asked about: the next press frees it and hands back its own hold, so Cancel reaches the Terminal at once (M6)", async () => {
+    clock = new Date();
+    const gym = await makeGym("Pay Busy Freed");
+    const acct = account(`TPB${uniq().slice(-6)}`);
+    await connect(gym, acct);
+    const typeId = await typeOf(gym);
+    const ben = await owing(gym, typeId, "Ben Busy");
+    const cy = await owing(gym, typeId, "Cy Busy");
+    const offline = await terminal(gym, acct, "offline");
+    const heldUntil = async (id: string) => (await sql<{ checking_until: Date | null }[]>`SELECT checking_until FROM gym_terminal_payments WHERE id = ${id}`)[0]?.checking_until;
+    ticking = true;
+    try {
+      // Ben's page was closed while his payment waited on a Terminal that never showed it, and nobody has asked since.
+      const left = await pay(gym, gym.owner, ben, offline.id);
+      clock = new Date(clock.getTime() + TERMINAL_PAYMENT.notShownMs + 1000);
+      // Cy pressed on the same Terminal: Ben's is asked about and ended, and Cy's is written and let go at once.
+      const next = await pay(gym, gym.owner, cy, offline.id);
+      expect(await heldUntil(next.payment.id)).toBeNull();
+      expect((await check(gym, gym.owner, ben.entryId, left.payment.id)).payment).toMatchObject({ step: "done", outcome: "no_answer" });
+      expect((await cancel(gym, gym.owner, cy.entryId, next.payment.id)).payment).toMatchObject({ step: "done", outcome: "cancelled" });
+    } finally {
+      ticking = false;
+    }
+    expect(checkoutsOn(offline.deviceId).map((c) => c.status)).toEqual(["CANCELED", "CANCELED"]);
+  });
+
   it("a payment the Terminal took that Square will not show: waited for a day, then said on the bill as one to check in Square and told, never as nothing taken (M6)", async () => {
     clock = new Date();
     const gym = await makeGym("Pay Never Shown");
@@ -954,5 +980,17 @@ d("Take payment on Terminal: charged once, on this bill alone (real Postgres)", 
     expect(await billStatus(samFee)).toBe("paid");
     const entryOf = async (id: string) => (await sql<{ entry_id: string | null }[]>`SELECT entry_id FROM gym_terminal_payments WHERE id = ${id}`)[0]?.entry_id;
     expect([await entryOf(month.payment.id), await entryOf(fee.payment.id)]).toEqual([taraNew, samNew]);
+
+    // Uma's month from the uploaded list waits on the Terminal, and her new record holds the same membership, so hers would
+    // stay behind on the record not kept while its payment moved: the join is refused until one of the two is cancelled.
+    const uma = await owing(gym, typeId, "Uma Joined");
+    const umaNew = await owing(gym, typeId, "Uma Patel");
+    await sql`UPDATE gym_held_memberships SET from_list = true WHERE id = ${uma.membershipId}`;
+    const umaPay = await pay(gym, gym.owner, uma, desk.id);
+    const refused = await send("POST", `${entryUrl(gym, uma.entryId)}/merge`, gym.owner.cookies, { keepEntryId: umaNew.entryId });
+    expect(refused.statusCode, refused.body).toBe(409);
+    expect(errorOf(refused)).toBe("merge_membership_twice");
+    expect([await entryOf(umaPay.payment.id), await waitingOn(uma.entryId)]).toEqual([uma.entryId, [umaPay.payment.id]]);
+    expect((await cancel(gym, gym.owner, uma.entryId, umaPay.payment.id)).payment).toMatchObject({ step: "done", outcome: "cancelled" });
   });
 });

@@ -2493,12 +2493,15 @@ export async function moveHeldMemberships(
           AND k.status IN ('active','frozen')))
     RETURNING h.id`;
   // One left with a payment on it would be kept as a deleted member's while its person
-  // is still on the list: the caller refuses the join instead.
+  // is still on the list: the caller refuses the join instead. So would one waiting on the
+  // Terminal, whose payment the join moves to the kept record, away from its membership (M6).
   const [rest] = await tx<{ n: number; paid: string | null }[]>`
     SELECT count(*)::int AS n,
            min(t.name) FILTER (WHERE EXISTS (SELECT 1 FROM gym_member_bills b
                                              JOIN gym_member_payments p ON p.gym_id = b.gym_id AND p.bill_id = b.id
-                                             WHERE b.gym_id = h.gym_id AND b.held_membership_id = h.id)) AS paid
+                                             WHERE b.gym_id = h.gym_id AND b.held_membership_id = h.id)
+                                     OR EXISTS (SELECT 1 FROM gym_terminal_payments w
+                                                WHERE w.gym_id = h.gym_id AND w.held_membership_id = h.id AND w.state = 'waiting')) AS paid
     FROM gym_held_memberships h
     JOIN gym_membership_types t ON t.gym_id = h.gym_id AND t.id = h.membership_type_id
     WHERE h.gym_id = ${gymId} AND h.entry_id = ${fromEntryId}`;
