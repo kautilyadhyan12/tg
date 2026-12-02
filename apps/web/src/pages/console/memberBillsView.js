@@ -105,6 +105,11 @@ export function cardUncheckedLine(unchecked) {
   return `Square didn't say whether it charged ${cardName(unchecked)} on ${shortDay(unchecked.on, false)}. Check your Square Dashboard before taking payment another way.`;
 }
 
+/** A fee whose payment on the Terminal Square never answered (M4): the money may be taken. */
+export function terminalUncheckedLine(unchecked) {
+  return `Square didn't say whether the Terminal took this payment on ${shortDay(unchecked.on, false)}. Check your Square Dashboard before taking payment another way.`;
+}
+
 /** A bill or fee whose charge to the card on file Square has not answered yet. */
 export const CARD_CHARGING_LINE = "Charging the card on file: waiting for Square's answer.";
 
@@ -112,7 +117,12 @@ export const CARD_CHARGING_LINE = "Charging the card on file: waiting for Square
 const cardLines = (b) => ({
   declined:
     [
-      b.cardDeclined !== null && b.cardDeclined !== undefined ? cardDeclinedLine(b.cardDeclined) : b.cardUnchecked !== null && b.cardUnchecked !== undefined ? cardUncheckedLine(b.cardUnchecked) : null,
+      b.cardDeclined !== null && b.cardDeclined !== undefined
+        ? cardDeclinedLine(b.cardDeclined)
+        : b.cardUnchecked !== null && b.cardUnchecked !== undefined
+          ? cardUncheckedLine(b.cardUnchecked)
+          : null,
+      (b.terminalUnchecked ?? null) === null ? null : terminalUncheckedLine(b.terminalUnchecked),
       chargeStopLine(b.chargeStop),
     ]
       .filter((line) => line !== null)
@@ -315,6 +325,18 @@ export const noLongerOwed = (fee) => `No longer outstanding: ${whyNotOwed(fee)}.
 /** Kept on Overview's Refunds to review (18d-iv-b-iii): who decided and when. */
 const keptWords = (fee) => (fee.kept === null || fee.kept === undefined ? '' : ` Kept${fee.kept.by === null ? '' : ` by ${fee.kept.by}`} on ${dayWords(fee.kept.on)}.`);
 
+/** A fee no longer owed that is still open: what it waits for. Being paid in the app (18k-ii-b), on the Terminal or from the
+ *  card on file (M4), it comes off once Square says nothing was taken; a payment that may have taken money is checked first. */
+export function feeHeldWords(fee) {
+  if ((fee.appPayment ?? null) !== null) return ' It comes off once their payment page in the app closes, if nothing was paid.';
+  if (fee.terminalWaiting === true) return ' It comes off by itself if the payment on the Terminal does not go through.';
+  if (fee.charging === true) return ' It comes off by itself if the card payment does not go through.';
+  if ((fee.appCheck ?? null) !== null || (fee.cardUnchecked ?? null) !== null || (fee.terminalUnchecked ?? null) !== null) {
+    return ' Waive this fee once you have checked Square.';
+  }
+  return '';
+}
+
 /** One fee as a box: what it is and what it was for, its amount and tag, when it is due,
  *  who waived it, and its payment, a voided one struck through. */
 export function feeRow(fee, currency, today) {
@@ -342,8 +364,8 @@ export function feeRow(fee, currency, today) {
         : fee.state === 'removed'
           ? noLongerOwed(fee)
           : (fee.state === 'due' || fee.state === 'overdue') && fee.stillOwed === false
-            ? // Taken off while a member was paying it in the app (18k-ii-b): it stands until their page has closed.
-              `${capital(whyNotOwed(fee))}.${(fee.appPayment ?? null) !== null ? ' It comes off once their payment page in the app closes, if nothing was paid.' : (fee.appCheck ?? null) !== null ? ' Waive this fee once you have checked Square.' : ''}`
+            ? // Taken off while it was being paid (18k-ii-b, M4): it stands until Square has answered.
+              `${capital(whyNotOwed(fee))}.${feeHeldWords(fee)}`
           : fee.state === 'paid' && fee.stillOwed === false
             ? // Paid on the Terminal or from the card on file: it goes back through Square, and Void payment
               // is not offered (18d-vi-b-i, 18d-iii-i, 18d-iv-b-i).
