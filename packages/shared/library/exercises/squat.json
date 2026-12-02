@@ -84,6 +84,19 @@
       "url": "https://www.nasm.org/resource-center/exercise-library/prisoner-squat"
     }
   ],
-  "clip": null,
-  "picture": null
+  "clip": {
+    "file": "8aca58c7b111fd4b8ad4843cfcbb969105ec5b208a21a10f0205a74b8b9d1f6c.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 207373,
+    "seconds": 4,
+    "mark": "left"
+  },
+  "picture": {
+    "file": "9cea6c7f6e47905f262a0309e7f0b8d3eeb314e9e59c61a70fb6a4243cc078bd.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 41498,
+    "ground": "#A9A8A7"
+  }
 }

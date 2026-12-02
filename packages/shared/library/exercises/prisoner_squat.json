@@ -1,0 +1,130 @@
+{
+  "id": "prisoner_squat",
+  "status": "live",
+  "kind": "strength",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "glute_max"
+    ],
+    "also": [
+      "biceps_femoris",
+      "inner_hamstrings",
+      "adductors"
+    ],
+    "steady": [
+      "glute_med",
+      "abs",
+      "transverse_abdominis",
+      "obliques",
+      "lower_back",
+      "rhomboids",
+      "middle_traps",
+      "lower_traps",
+      "rear_delts"
+    ]
+  },
+  "equipment": [],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "never",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 12
+    }
+  },
+  "energy": {
+    "compendium": "02056"
+  },
+  "text": {
+    "en": {
+      "name": "Prisoner Squat",
+      "otherNames": [
+        "Hands-behind-head squat"
+      ],
+      "about": "A bodyweight squat done with your hands behind your head. Holding your elbows back keeps your chest up and takes away the arm swing, so it builds squat form and posture as well as strength in the thighs and glutes.",
+      "steps": [
+        "Stand with your feet hip- to shoulder-width apart, toes turned slightly out.",
+        "Lace your fingers lightly behind your head with your elbows pointing out to the sides, without pulling on your neck.",
+        "Draw your shoulder blades back, brace your core and keep your chest up.",
+        "Push your hips back and bend your knees to lower, keeping your elbows wide and your chest up.",
+        "Lower until your thighs are about parallel to the floor, or as far as your heels stay down and your back stays flat.",
+        "Breathe out and push through your whole foot to stand tall, keeping your elbows back."
+      ],
+      "mistakes": [
+        {
+          "id": "neck_pull",
+          "says": "Pulling on your neck with your hands. Rest your fingers lightly behind your head and use them only to hold your elbows back."
+        },
+        {
+          "id": "elbows_drop",
+          "says": "Elbows drop forward and your chest sinks. Keep your elbows wide and your chest up."
+        },
+        {
+          "id": "knees_cave_in",
+          "says": "Knees fall inward. Push your knees out so they stay in line with your toes."
+        },
+        {
+          "id": "lean_forward",
+          "says": "Leaning too far forward. Keep your chest up so the work stays in your legs, not your lower back."
+        },
+        {
+          "id": "heels_lift",
+          "says": "Heels lift off the floor. Keep your whole foot down and lower only as far as your heels stay flat."
+        },
+        {
+          "id": "quarter_reps",
+          "says": "Squat stops well above parallel. Lower until your thighs are about parallel, as far as your back stays flat."
+        },
+        {
+          "id": "hips_rise_first",
+          "says": "Hips rise before your chest. Rise with your hips and chest together."
+        },
+        {
+          "id": "back_rounds",
+          "says": "Lower back rounds at the bottom. Stop lowering just before your pelvis starts to tuck under."
+        },
+        {
+          "id": "bounce",
+          "says": "Bouncing out of the bottom. Lower and stand up at a steady, controlled pace."
+        },
+        {
+          "id": "breath_held",
+          "says": "Holding your breath for the whole rep. Breathe in on the way down and out on the way up."
+        }
+      ],
+      "cautions": [
+        "If you feel sharp pain in your knee or hip, not muscle tiredness, squat less deep. If the pain continues, see a physiotherapist."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "National Academy of Sports Medicine (NASM), Exercise Library: Prisoner Squat",
+      "url": "https://www.nasm.org/resource-center/exercise-library/prisoner-squat"
+    },
+    {
+      "name": "American Council on Exercise (ACE), Exercise Library: Bodyweight Squat",
+      "url": "https://www.acefitness.org/resources/everyone/exercise-library/135/bodyweight-squat/"
+    }
+  ],
+  "clip": {
+    "file": "3285b85b3e3150ab8c8e54667cc018444153b1f629f3aff684a0cd200e21e4df.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 238281,
+    "seconds": 4,
+    "mark": "left"
+  },
+  "picture": {
+    "file": "b853914d418a2889c9828bf9995f0ccaa9e73e5b529c05ae99c512c86c463f06.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 60798,
+    "ground": "#B0ADAE"
+  }
+}

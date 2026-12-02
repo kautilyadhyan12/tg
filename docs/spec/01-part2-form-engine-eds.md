@@ -3519,6 +3519,17 @@ the seed after the old rows. The download is `GET /v1/library` (`libraryDownload
   decoder 4.5 % of one core, beside the app's own 38 %; the phone's sound-focus list empty while a clip played (no request from the
   app), so the person's music plays on.
 
+**As built in 65a (2026-12-02; `rulings/2026-12-02-65a.md`).** The squat's family, the first exercises folder 1 made (54a, 54b).
+- **Four pages** (Prisoner Squat, Sumo Squat, Squat Jump, Squat Jack), from Kd's research files, checked against NASM's and ACE's
+  pages and named in each file; each mistake keeps the id its camera file gives it, so the one list of §13.3 can join them.
+- **The camera's list joins each to its Library file by its id** (`libraryId` in `apps/mobile/src/camera/cameraExercises.ts`): its
+  page's Start, its filter level and the workout's camera read its own camera file. `cameraLibraryJoin.test.ts` refuses a camera
+  file whose exercise the Library holds left unjoined, two camera exercises naming one Library exercise, and a camera file naming
+  another exercise than the one it is joined to.
+- **Measured** (the clip line's own command): five clips 10.5 MB → 1.1 MB (181 to 287 KB), five pictures 9.5 MB → 0.2 MB (29 to
+  59 KB); the same encoding without the mark and the grey move, against Kd's own clips at the same size, SSIM 0.991 to 0.994. The Sumo Squat's KWAZO is bottom-right: her left toes reach
+  the bottom-left corner.
+
 ### 13.5 What a workout keeps (job 61)
 
 - **The save** is one whole workout under the id the phone made. Sent twice it is one

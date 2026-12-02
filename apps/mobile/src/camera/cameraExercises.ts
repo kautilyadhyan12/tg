@@ -49,7 +49,8 @@ function withCamera(json: unknown, cameraJson: unknown): { counts: CameraCounts;
 
 const squatWithCamera = withCamera(squat, squatCamera);
 // The squat's family (54a): each on its movement, with its own camera file (its research file's mistakes, each checked by the
-// camera or marked not checked, with why). None has its own picture in the app yet, nor a Library file: no tile is drawn.
+// camera or marked not checked, with why). Each is the Library's own exercise of the same id (65a), whose picture and clip
+// are its reference.
 const prisonerWithCamera = withCamera(squat, prisonerSquatCamera);
 const sumoWithCamera = withCamera(squat, sumoSquatCamera);
 const squatJumpWithCamera = withCamera(squatJump, squatJumpCamera);
@@ -60,10 +61,10 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "squat", name: "Squat", ...squatWithCamera, libraryId: "squat", picture: "squat", measuredIn: "reps", target: 10 },
   // The squat's twin by declaration (§12.3): counted by the squat's movement, its own mistakes not yet written (54).
   { key: "goblet", name: "Kettlebell Goblet Squat", counts: counted(squat), camera: null, libraryId: "kettlebell_goblet_squat", picture: null, measuredIn: "reps", target: 10 },
-  { key: "prisoner-squat", name: "Prisoner Squat", ...prisonerWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
-  { key: "sumo-squat", name: "Sumo Squat", ...sumoWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
-  { key: "squat-jump", name: "Squat Jump", ...squatJumpWithCamera, libraryId: null, picture: "jumpsquat", measuredIn: "reps", target: 10 },
-  { key: "squat-jack", name: "Squat Jack", ...squatJackWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "prisoner-squat", name: "Prisoner Squat", ...prisonerWithCamera, libraryId: "prisoner_squat", picture: null, measuredIn: "reps", target: 10 },
+  { key: "sumo-squat", name: "Sumo Squat", ...sumoWithCamera, libraryId: "sumo_squat", picture: null, measuredIn: "reps", target: 10 },
+  { key: "squat-jump", name: "Squat Jump", ...squatJumpWithCamera, libraryId: "squat_jump", picture: "jumpsquat", measuredIn: "reps", target: 10 },
+  { key: "squat-jack", name: "Squat Jack", ...squatJackWithCamera, libraryId: "squat_jack", picture: null, measuredIn: "reps", target: 10 },
   { key: "lunge", name: "Lunge", counts: counted(lunge), camera: null, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "sit-up", name: "Sit-up", counts: counted(sitUp), camera: null, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "hip-thrust", name: "Hip Thrust", counts: counted(hipThrust), camera: null, libraryId: null, picture: null, measuredIn: "reps", target: 10 },

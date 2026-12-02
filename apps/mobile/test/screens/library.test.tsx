@@ -192,9 +192,12 @@ describe("62a: each exercise's own picture", () => {
     const rdl = await screen.findByTestId("own-picture-dumbbell_romanian_deadlift");
     expect(uriOf(goblet).endsWith(`/library-media/${gobletFile}`)).toBe(true);
     expect(uriOf(rdl).endsWith(`/library-media/${rdlFile}`)).toBe(true);
-    // An exercise with no picture of its own keeps the app's picture of its kind.
+    // An exercise with no picture of its own keeps the app's picture of its kind; one whose picture has not come keeps it too.
+    expect(screen.getByTestId("kind-picture-plank")).toBeTruthy();
     expect(screen.getByTestId("kind-picture-squat")).toBeTruthy();
-    expect(asked.map((a) => a.url).sort()).toEqual([`${extra.apiUrl}/v1/library/media/${rdlFile}`, `${extra.apiUrl}/v1/library/media/${gobletFile}`].sort());
+    // Only what the list's own files name is asked for: the squat's real picture (65a) among them, never a guess.
+    const squatPicture = (JSON.parse(readFileSync(`${FOLDER}squat.json`, "utf8")) as { picture: { file: string } }).picture.file;
+    expect(asked.map((a) => a.url).sort()).toEqual([rdlFile, gobletFile, squatPicture].map((f) => `${extra.apiUrl}/v1/library/media/${f}`).sort());
     expect(asked.every((a) => a.auth?.startsWith("Bearer ") === true)).toBe(true);
   });
 

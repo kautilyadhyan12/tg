@@ -1,0 +1,125 @@
+{
+  "id": "squat_jack",
+  "status": "live",
+  "kind": "plyometrics",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "glute_max",
+      "glute_med",
+      "adductors"
+    ],
+    "also": [
+      "calves",
+      "soleus",
+      "biceps_femoris",
+      "inner_hamstrings"
+    ],
+    "steady": [
+      "abs",
+      "transverse_abdominis",
+      "obliques",
+      "lower_back"
+    ]
+  },
+  "equipment": [],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "never",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 10
+    }
+  },
+  "energy": {
+    "compendium": "02020"
+  },
+  "text": {
+    "en": {
+      "name": "Squat Jack",
+      "otherNames": [
+        "Jumping jack squat"
+      ],
+      "about": "A jumping jack that lands in a squat: you jump your feet out wide into a squat, then jump them back together. It works your thighs and glutes and raises your heart rate.",
+      "steps": [
+        "Stand with your feet together and your hands together at your chest.",
+        "Jump your feet out wider than your shoulders and land in a squat, toes turned slightly out.",
+        "Land softly on the balls of your feet, with your knees bent and in line with your toes.",
+        "Jump straight back to the start, bringing your feet together.",
+        "Land softly with your knees bent, then go straight into the next squat jack."
+      ],
+      "mistakes": [
+        {
+          "id": "knees_cave_in",
+          "says": "Knees fall inward as you land wide. Push your knees out so they stay in line with your toes."
+        },
+        {
+          "id": "landing_locked",
+          "says": "Landing with straight knees. Keep your knees soft and bent on every landing."
+        },
+        {
+          "id": "landing_loud",
+          "says": "Landing heavily or flat-footed. Land softly on the balls of your feet and roll to the middle of your feet."
+        },
+        {
+          "id": "back_rounds",
+          "says": "Back rounds or your chest drops. Keep your chest up and your core tight."
+        },
+        {
+          "id": "heels_lift",
+          "says": "Staying up on your toes. Roll through to the middle of your feet on every landing."
+        },
+        {
+          "id": "feet_narrow",
+          "says": "Feet land too close together on the wide jump. Jump your feet out wider than your shoulders."
+        },
+        {
+          "id": "toes_forward",
+          "says": "Toes point straight ahead on the wide landing. Turn your toes out slightly as you land wide."
+        },
+        {
+          "id": "sinks_too_deep",
+          "says": "Sinking lower and lower as you tire. Stop the set when your landings get sloppy."
+        },
+        {
+          "id": "breath_held",
+          "says": "Holding your breath. Breathe steadily, breathing out on each jump."
+        }
+      ],
+      "cautions": [
+        "Learn to squat and to land softly before you add the jump.",
+        "If you have knee, hip, ankle or back problems, or are pregnant, check with a doctor or physiotherapist before doing jump exercises.",
+        "If you feel sharp joint pain, not muscle tiredness, stop and rest."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "American Council on Exercise (ACE), 6 Exercise Swaps That Will Kick up the Intensity of Your Workout: Rotational Jacks",
+      "url": "https://www.acefitness.org/resources/pros/expert-articles/5326/6-exercise-swaps-that-will-kick-up-the-intensity-of-your-workout/"
+    },
+    {
+      "name": "American Council on Exercise (ACE), Exercise Library: Squat Jump (landing)",
+      "url": "https://www.acefitness.org/resources/everyone/exercise-library/222/squat-jump/"
+    }
+  ],
+  "clip": {
+    "file": "f1518540fb0b49ba4a1cdfa2b8a9f7e2c3c2649f979e25a421ca6d8b8caeff2a.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 294363,
+    "seconds": 4,
+    "mark": "left"
+  },
+  "picture": {
+    "file": "0e07dfd5fed400230a887ac050f51ea4295ca3f5b10dc0b8c9fa40cf9f67d6fb.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 35986,
+    "ground": "#A8A5A5"
+  }
+}
