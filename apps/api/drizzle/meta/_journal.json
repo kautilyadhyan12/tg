@@ -1765,6 +1765,13 @@
       "when": 1790985600252,
       "tag": "0252_gym_run_plan_phone",
       "breakpoints": true
+    },
+    {
+      "idx": 252,
+      "version": "7",
+      "when": 1790985600253,
+      "tag": "0253_own_exercise_sets",
+      "breakpoints": true
     }
   ]
 }

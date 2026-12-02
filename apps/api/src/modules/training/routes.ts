@@ -8,6 +8,9 @@
 //
 // Saved workouts (job 61c), at the end: list, read one, save or save a change (PUT, under the phone's
 // own id), delete. Somebody else's saved workout is 404 to every one of them.
+//
+// A person's own numbers for each exercise (job 63g), last: the list, and a change to one (PUT, under the exercise's
+// id word). Each person reaches only their own: the key is theirs.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
 import {
@@ -16,6 +19,7 @@ import {
   WORKOUT_SAVE_LIMITS,
   exerciseIdSchema,
   historyDaySchema,
+  ownSetsWriteSchema,
   historyMonthQuerySchema,
   historyRangeQuerySchema,
   PLANNED_WORKOUT_LIMITS,
@@ -34,6 +38,7 @@ import { LIST_ITEMS_MOST } from "../../listLimit.js";
 import { ForeignWorkoutError, RefusedSaveError, UnknownExercisesError, saveWorkout } from "./service.js";
 import { giveEffort, workoutSummary } from "./summary.js";
 import { ForeignSavedError, FutureEditError, SavedFullError, deleteSaved, listSaved, readSaved, writeSaved } from "./saved.js";
+import { listOwnSets, writeOwnSets } from "./ownSets.js";
 
 /** Twelve hours of heart rate at one a second, as text, is about 0.6 MB; the biggest save the schema takes, with 200
  *  camera sets at their longest (job 64b-i), 1.2 MB, measured under it in `training.camera.unit.test.ts`. */
@@ -251,5 +256,41 @@ export function registerTrainingRoutes(
     const id = z.uuid().safeParse(req.params.id);
     if (!id.success) return notFound(req, reply, "saved workout");
     return (await deleteSaved(savedDeps, owner(req), id.data)) ? reply.status(204).send() : notFound(req, reply, "saved workout");
+  });
+
+  // ── a person's own numbers for each exercise (job 63g). Route order: authenticate → the person's own limit → parse →
+  // handler. A change is safe to send twice: the newest by its time is kept. Sixty a minute for the person, never by
+  // address: the phone sends one when the box closes, and the newest of each exercise only.
+  const ownSetsWriteLimit = createDualRateLimit({
+    name: "own_sets_write",
+    max: 60,
+    ipMax: null,
+    windowMs: 60 * 1000,
+    identifier: (req) => req.authUser?.id ?? null,
+    redis: deps.redis,
+  });
+
+  app.get("/v1/training/own-sets", { onRequest: [app.authenticate, readLimit] }, async (req, reply) => {
+    return reply.status(200).send(await listOwnSets(savedDeps, owner(req)));
+  });
+
+  app.put<{ Params: { exercise: string } }>("/v1/training/own-sets/:exercise", { onRequest: [app.authenticate, ownSetsWriteLimit] }, async (req, reply) => {
+    const exercise = exerciseIdSchema.safeParse(req.params.exercise);
+    if (!exercise.success) return validationError(req, reply, "exercise: an exercise's id word");
+    const parsed = ownSetsWriteSchema.safeParse(req.body);
+    if (!parsed.success) return validationError(req, reply, issues(parsed.error));
+    try {
+      const written = await writeOwnSets(savedDeps, owner(req), exercise.data, parsed.data);
+      return await reply.status(written.status === "created" ? 201 : 200).send({ exercise: exercise.data, ...written });
+    } catch (err) {
+      if (err instanceof UnknownExercisesError) {
+        const refusal: WorkoutSaveRefusal = { error: "unknown_exercise", exercises: [...err.exercises], requestId: req.id };
+        return reply.status(422).send(refusal);
+      }
+      if (err instanceof FutureEditError) {
+        return reply.status(400).send({ error: SAVED_EDITED_AHEAD, message: "editedAt: later than the server's clock", serverTime: now().toISOString(), requestId: req.id });
+      }
+      throw err;
+    }
   });
 }

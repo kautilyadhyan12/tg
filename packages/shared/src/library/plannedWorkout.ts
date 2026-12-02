@@ -73,9 +73,13 @@ export type PlannedWorkout = z.infer<typeof plannedWorkoutSchema>;
  *  back, so the phone's own copy would never match the server's. */
 const toTheMillisecond = (s: string): boolean => !/\.\d{4,}/.test(s);
 
+/** When the person made a change on the phone, to the millisecond at most: a saved workout's, and a person's own numbers
+ *  for an exercise (63g). */
+export const editedAtSchema = instantSchema.refine(toTheMillisecond, { message: "to the millisecond at most" });
+
 /** The body of PUT /v1/training/saved/:id. */
 export const savedWorkoutWriteSchema = z
-  .object({ ...plannedFields, editedAt: instantSchema.refine(toTheMillisecond, { message: "to the millisecond at most" }) })
+  .object({ ...plannedFields, editedAt: editedAtSchema })
   .strict()
   .superRefine(setsWithinLimit);
 export type SavedWorkoutWrite = z.infer<typeof savedWorkoutWriteSchema>;
@@ -147,7 +151,7 @@ export const savedChangeSchema = z.discriminatedUnion("kind", [
       kind: z.literal("save"),
       savedId: z.uuid(),
       ...plannedFields,
-      editedAt: instantSchema.refine(toTheMillisecond, { message: "to the millisecond at most" }),
+      editedAt: editedAtSchema,
     })
     .strict()
     .superRefine(setsWithinLimit),

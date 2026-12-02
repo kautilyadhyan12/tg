@@ -1,5 +1,5 @@
 import { kcalPerMinute, type PhoneLibraryEntry } from "@app/shared";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { Button } from "../../look/Button";
 import { Segments } from "../../look/Choice";
@@ -14,8 +14,9 @@ import { DEEP_UNDER, litMuscles, sideFor, type Sex, type Side } from "../../libr
 import { cameraHere } from "../../camera/cameraExercises";
 import { PoseCameraView } from "../../camera/poseCameraNative";
 import { countedBy } from "../../library/filters";
-import { addPress } from "../../library/myWorkout";
-import { oneExercise } from "../../library/workoutSetup";
+import { addPress, type Plan } from "../../library/myWorkout";
+import { keptFrom, numbersOf, ownPlanOf, samePlan } from "../../library/ownSets";
+import { oneExercise, planLine, startPlan } from "../../library/workoutSetup";
 import { exercisePicture } from "../../library/pictures";
 import { weightWords, type Units } from "../../library/records";
 import {
@@ -24,6 +25,7 @@ import {
   EFFORT_WORDS,
   effortOf,
   equipmentLine,
+  factWords,
   kindWord,
   levelPlates,
   levelWord,
@@ -42,6 +44,7 @@ import { ProgressPage } from "../progress/ProgressPage";
 import { KEEPING_LAST } from "../workout/words";
 import { useWorkoutLayer } from "../workout/WorkoutLayer";
 import { MyWorkoutFull } from "./MyWorkoutFull";
+import { SetUpSheet } from "./SetUpSheet";
 import { useMyWorkout, type MyWorkoutHook } from "./useLibrary";
 
 type Tab = "muscles" | "howto" | "mistakes";
@@ -53,8 +56,9 @@ const TABS = [
 
 /** An exercise's page, opened over the Library (63a, as drawn): its picture, one strip of facts, its cautions
  *  always in sight under it, calories a minute for the person and their records (63c), then Muscles, How to and
- *  Mistakes; Add to workout held at the foot, and Start beside it (63e). `weightKg` is undefined until the server has said
- *  it. */
+ *  Mistakes; Add to workout held at the foot, and Start beside it (63e). Above them the numbers it starts on, the person's
+ *  own or the Library's, with Change (63g, as drawn): the same box My Workout uses. `weightKg` is undefined until the
+ *  server has said it. */
 export function ExercisePage({
   entry,
   sex,
@@ -80,6 +84,36 @@ export function ExercisePage({
   const mine = useMyWorkout();
   const layer = useWorkoutLayer();
   const [full, setFull] = useState(false);
+  // The person's own numbers for this exercise (63g): only theirs, only this exercise's, in its unit; else the Library's.
+  const ownSets = layer?.ownSets ?? null;
+  const held = ownSets?.view.byExercise.get(entry.id);
+  const yours = ownPlanOf(entry, held);
+  const numbers = numbersOf(entry, held);
+  const start = startPlan(entry);
+  // Change's box: what it opened on, and what it holds now (read as it closes, after the box's last change is kept).
+  const [draft, setDraft] = useState<Plan | null>(null);
+  const opened = useRef<Plan | null>(null);
+  const latest = useRef<Plan | null>(null);
+  const openSets = () => {
+    if (numbers === null) return;
+    opened.current = numbers;
+    latest.current = numbers;
+    setDraft(numbers);
+  };
+  const changeSets = (plan: Plan) => {
+    latest.current = plan;
+    setDraft(plan);
+  };
+  const closeSets = () => {
+    const from = opened.current;
+    const to = latest.current;
+    opened.current = null;
+    latest.current = null;
+    setDraft(null);
+    if (from === null || to === null || ownSets === null) return;
+    const kept = keptFrom(entry, from, to, yours !== null);
+    if (kept.keep) void ownSets.store.set(entry.id, kept.plan);
+  };
   const en = entry.text.en;
   const countedWay = countedBy(entry, PoseCameraView !== null);
   const counted = COUNTED_WORDS[countedWay];
@@ -155,6 +189,17 @@ export function ExercisePage({
           <Foot
             entry={entry}
             mine={mine}
+            numbers={numbers}
+            yours={yours}
+            sets={
+              ownSets === null || numbers === null
+                ? null
+                : {
+                    line: planLine(numbers, units, entry.set.eachSide),
+                    said: yours !== null && (start === null || !samePlan(yours, start)) ? "Your sets" : ownSets.view.known ? "Suggested" : "To start",
+                    onChange: openSets,
+                  }
+            }
             onOpenMine={onOpenMine}
             onFull={() => {
               setFull(true);
@@ -169,7 +214,7 @@ export function ExercisePage({
           {titles}
         </View>
       )}
-      <Strip entry={entry} over={own === null} />
+      <Strip entry={entry} over={own === null} yours={yours} />
       {en.cautions.map((c, i) => (
         <View key={`${String(i)}-${c}`} style={styles.caution} accessible accessibilityRole="alert" accessibilityLabel={`Caution: ${c}`}>
           <Icon name="warn" size={16} colour="badText" />
@@ -213,6 +258,22 @@ export function ExercisePage({
           ))}
         </View>
       </Sheet>
+      {draft === null ? null : (
+        <SetUpSheet
+          entry={entry}
+          plan={draft}
+          units={units}
+          onChange={changeSets}
+          {...(start !== null && !samePlan(draft, start)
+            ? {
+                onSuggested: () => {
+                  changeSets(start);
+                },
+              }
+            : {})}
+          onClose={closeSets}
+        />
+      )}
       <MyWorkoutFull
         open={full}
         onClose={() => {
@@ -250,11 +311,32 @@ function KcalLine({ met, weightKg, units, onWeight }: { met: number; weightKg: n
   );
 }
 
-/** The page's foot. Add to workout: added once, pressed again it comes out, a full My Workout says so (`onFull`); how
- *  many My Workout holds, and the way there. Beside it Start (63e): this exercise alone, at once, on its starting numbers,
- *  on the workout's own screen, My Workout untouched; while a workout goes on, Open workout opens that one instead, so a
- *  second never starts over it. */
-function Foot({ entry, mine, onOpenMine, onFull }: { entry: PhoneLibraryEntry; mine: MyWorkoutHook | null; onOpenMine: () => void; onFull: () => void }) {
+/** The page's foot. Above its buttons the numbers it starts on and Change (63g): Suggested, or Your sets once the person
+ *  set their own. Add to workout: added once, pressed again it comes out, a full My Workout says so (`onFull`), and the
+ *  person's own numbers copied into it as they are now; how many My Workout holds, and the way there. Beside it Start
+ *  (63e): this exercise alone, at once, on those numbers, on the workout's own screen, My Workout untouched; while a
+ *  workout goes on, Open workout opens that one instead, so a second never starts over it. */
+function Foot({
+  entry,
+  mine,
+  numbers,
+  yours,
+  sets,
+  onOpenMine,
+  onFull,
+}: {
+  entry: PhoneLibraryEntry;
+  mine: MyWorkoutHook | null;
+  /** The numbers it starts on: the person's own, else the Library's. */
+  numbers: Plan | null;
+  /** The person's own numbers, which Add to workout copies; null: the workout follows the Library's. */
+  yours: Plan | null;
+  /** The line above the buttons and its word: "Your sets" (the person's own), "Suggested" (the Library's, the account known to
+   *  hold none), or "To start" (the Library's, before the account's list was ever heard on this phone). */
+  sets: { line: string; said: "Your sets" | "Suggested" | "To start"; onChange: () => void } | null;
+  onOpenMine: () => void;
+  onFull: () => void;
+}) {
   const layer = useWorkoutLayer();
   // Start pressed while the last workout is still being kept on the phone, as My Workout's Start workout says it: that
   // workout's id, said only while it is still being kept (review L3).
@@ -262,9 +344,30 @@ function Foot({ entry, mine, onOpenMine, onFull }: { entry: PhoneLibraryEntry; m
   const id = entry.id;
   const added = mine?.list.includes(id) ?? false;
   const going = layer?.run ?? null;
-  const one = layer === null ? null : oneExercise(entry, (x, measuredIn) => cameraHere(PoseCameraView !== null, x, measuredIn) !== null);
+  const one = layer === null ? null : oneExercise(entry, (x, measuredIn) => cameraHere(PoseCameraView !== null, x, measuredIn) !== null, numbers);
   return (
     <View style={styles.foot}>
+      {sets === null ? null : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${sets.said}: ${sets.line}. Change`}
+          onPress={sets.onChange}
+          style={({ pressed }) => [styles.sets, pressed ? styles.setsPressed : null]}
+        >
+          <View style={styles.grow}>
+            <Txt kind="eyebrow" colour={sets.said === "Your sets" ? "orangeLight" : "textSoft"}>
+              {sets.said}
+            </Txt>
+            <Txt kind="strong">{partsTogether(sets.line)}</Txt>
+          </View>
+          <View style={styles.change}>
+            <Icon name="pen" size={16} colour="orangeLight" />
+            <Txt kind="strong" colour="orangeLight">
+              Change
+            </Txt>
+          </View>
+        </Pressable>
+      )}
       {going === null && busyFor !== null && busyFor === (layer?.keeping ?? null) ? (
         <Txt kind="small" colour="text" style={styles.centre}>
           {KEEPING_LAST}
@@ -281,7 +384,7 @@ function Foot({ entry, mine, onOpenMine, onFull }: { entry: PhoneLibraryEntry; m
             onPress={() => {
               const does = addPress(mine.list, id);
               if (does === "remove") mine.remove(id);
-              else if (does === "add") mine.add(id);
+              else if (does === "add") mine.add(id, yours);
               else onFull();
             }}
           />
@@ -318,18 +421,19 @@ function Foot({ entry, mine, onOpenMine, onFull }: { entry: PhoneLibraryEntry; m
   );
 }
 
-/** The facts strip: target, level, effort, equipment. Over the foot of the app's picture; under an own picture's name. */
-function Strip({ entry, over }: { entry: PhoneLibraryEntry; over: boolean }) {
-  const target = targetLine(entry);
+/** The facts strip: target, level, effort, equipment. Over the foot of the app's picture; under an own picture's name.
+ *  The target is the numbers the exercise starts on: the person's own (`yours`) where they set them (63g). */
+function Strip({ entry, over, yours }: { entry: PhoneLibraryEntry; over: boolean; yours: Plan | null }) {
+  const target = targetLine(entry, true, yours);
   const effort = effortOf(entry.met);
   const level = levelWord(entry.level);
   const kit = equipmentLine(entry);
   return (
     <View style={[styles.strip, over ? styles.stripOver : null]}>
       {target === null ? null : (
-        <View style={styles.fact} accessible accessibilityLabel={`To start, ${targetLine(entry, false) ?? target}`}>
+        <View style={styles.fact} accessible accessibilityLabel={`To start, ${targetLine(entry, false, yours) ?? target}`}>
           <Txt style={styles.factBig} numberOfLines={1} fit>
-            {target.replace(" × ", "×").replace(" reps", "").replace(" s", "s").replace(" min", "m")}
+            {factWords(target)}
           </Txt>
           <Txt kind="tiny" numberOfLines={1} fit>
             {entry.set.measuredIn === "reps" ? "Sets × reps" : "Sets × time"}
@@ -490,6 +594,15 @@ function Mistakes({ entry }: { entry: PhoneLibraryEntry }) {
   );
 }
 
+/** A numbers line that breaks only between its parts ("4 × 10 reps · 20 kg ·" over "rest 1:00"), never inside one
+ *  ("rest" over "1:00"): each number is held to the word beside it. */
+function partsTogether(line: string): string {
+  return line
+    .replace(/ × /g, "\u00A0×\u00A0")
+    .replace(/(\d) (?=[a-z])/g, "$1\u00A0")
+    .replace(/\b(rest|sets?) (?=\d)/g, "$1\u00A0");
+}
+
 const styles = StyleSheet.create({
   // The clip's pause button, on its own see-through backing at the band's corner, as the page's top buttons are.
   clipButton: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colours.overWords, borderWidth: 1, borderColor: colours.lineStrong },
@@ -498,7 +611,11 @@ const styles = StyleSheet.create({
   centre: { textAlign: "center" },
   kcal: { flexDirection: "row", alignItems: "center", gap: 10 },
   kcalMark: { width: 34, height: 34, borderRadius: 12, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colours.orangeLine, backgroundColor: colours.orangeFill },
-  foot: { gap: 6 },
+  foot: { gap: 10 },
+  // The numbers it starts on, above the foot's buttons; the whole box opens Change, its words wrapping at the largest text.
+  sets: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, paddingVertical: 8, paddingLeft: 16, paddingRight: 8, borderRadius: 18, borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.raised },
+  setsPressed: { backgroundColor: colours.box },
+  change: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: sizes.press, paddingHorizontal: 14, borderRadius: sizes.round, borderWidth: 1, borderColor: colours.orangeLine, backgroundColor: colours.orangeFill },
   // One line where both fit; at the largest text on a small phone Start goes under Add to workout, in the middle.
   footRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 10 },
   footAdd: { flexGrow: 1 },

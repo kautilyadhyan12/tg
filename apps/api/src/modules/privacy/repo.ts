@@ -97,6 +97,7 @@ export async function deleteUserOwnedRows(tx: TransactionSql, userId: string): P
   // 61c: their sets go by the cascade from saved_workouts (tables.ts).
   await tx`DELETE FROM saved_workouts WHERE user_id = ${userId}`;
   await tx`DELETE FROM saved_workout_removed_ids WHERE user_id = ${userId}`;
+  await tx`DELETE FROM own_exercise_sets WHERE user_id = ${userId}`;
   // workout_sets is deliberately NOT deleted by its user_id here. That column
   // is a DENORMALISED copy; the set's true owner is whoever owns its workout
   // (workout_id -> workouts, ON DELETE cascade). Round 1 added a standalone
