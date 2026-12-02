@@ -232,6 +232,14 @@
    "kept": "6dcef701fde680336db083b404bea6b43ce69515e4d1f5574d711a631491dc74",
    "pictures": "1c1c33e44766b93ac3c85e14bb0339d6da7798e79104b69723803f085902c394"
   },
+  "goblet_squat_plate_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "3757dfe3fff65389ee00c2808753b03477dae139c2f0fc043f80dd4a4cf60ed8",
+   "pictures": "52446af8b43de23b394f503a25849984c7e4cc2a9128c2aed29dd31925ef21eb"
+  },
+  "goblet_squat_plate_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "16c7f17ba13cd662e0c8313dd7543d8216725f872f76ff673cd8d65aa29eac00",
+   "pictures": "ffe0f336b529be97d25565036e9da12ae49eef3a37171fad18236d2ed672b250"
+  },
   "good_morning_barbell.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "e4533196c8f3379c57c9a21ab9b230a543e1e336bcdea9f3a2006b653ed2c320",
    "pictures": "f3a4220ed969d53169b23aa410c6f0e208b7b2a195bb65fa7fba9237d1566d21"

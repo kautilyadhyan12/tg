@@ -316,6 +316,27 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   { file: "movement-points/fresh_back_squat_barbell", movement: "squat", person: "woman, barbell on the back", view: "side", reps: null, sets: false, seen: "Fresh: a barbell back squat, side on, three reps by eye; the camera pans and zooms with her (the rack moves on the picture by her feet's 14 cm), so it is reported, never judged." },
   { file: "movement-points/fresh_squat_smith", movement: "squat", person: "man, Smith machine", view: "front", reps: 0, sets: false, seen: "Fresh: 3.5 s of a Smith machine squat that starts at the bottom and rises: no rep from standing." },
   { file: "movement-points/fresh_goblet_squat_plate", movement: "squat", person: "woman, plate at the chest", view: "side", reps: 4, sets: false, seen: "Fresh: a weight-plate goblet squat; it starts low and rises (not a rep), then four reps." },
+  // ── The plate goblet squat's two more people (54c, Kd's Weight plates/Weight-Plate Goblet Squat 1 and 2), a twin of the
+  //    squat, never setting a number: measured 2026-12-02, 16 pictures drawn with the model's points, one person and a
+  //    still camera in each. ─────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    file: "movement-points/goblet_squat_plate_1",
+    movement: "squat",
+    person: "man, green plate, yellow wall",
+    view: "front",
+    reps: 2,
+    sets: false,
+    seen: "2026-12-02 (54c), 16 frames drawn with the model's points: the one man, facing the phone and a little to its right, the plate at his chest, a caption over his feet. He stands, then two squats (the bottoms at 1.2 to 1.5 s and 3.6 to 3.9 s), standing tall again as it ends at 4.5 s; a play button over him in the first 0.6 s.",
+  },
+  {
+    file: "movement-points/goblet_squat_plate_2",
+    movement: "squat",
+    person: "woman, pink top, grey gym",
+    view: "front",
+    reps: 2,
+    sets: false,
+    seen: "2026-12-02 (54c), 16 frames drawn with the model's points: the one woman, facing the phone, a wide stance, the plate at her chest. The picture fades in over its first 0.9 s; she stands, then two squats (the bottoms at 1.8 to 2.3 s and 5.4 to 5.9 s), standing tall again as it ends at 6.8 s. A pink stand comes into the picture's left edge from 3.6 s; the gym behind her never moves.",
+  },
   { file: "movement-points/fresh_front_squat_kettlebell", movement: "squat", person: "man, kettlebells in front", view: "front", reps: null, sets: false, seen: "Fresh: a kettlebell front squat facing the phone, three reps by eye; the camera tilts down in its first 0.6 s and moves later (the wall's foot and the bikes shift): reported, never judged." },
   // ── The squat jump (52c-i): Kd's four videos (squat/Squat Jump), each a different person, counted by eye from pictures
   //    at 4 a second; a rep is a dip and the jump out of it, so a dip begun before the video, or one it ends in, does not

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import type { MovementFrame } from "@app/shared";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { AppState, Linking, processColor, type AppStateStatus } from "react-native";
+import { AppState, Linking, StyleSheet, processColor, type AppStateStatus } from "react-native";
 import { decodeBodyPoints } from "../../../../packages/movement/scripts/bodyPoints";
 import { App } from "../../src/App";
 import { STILL_WORDS } from "../../src/camera/liveSet";
@@ -669,15 +669,31 @@ describe("who is offered it", () => {
     for (const [name, target] of [
       ["Squat", "10 reps"],
       ["Kettlebell Goblet Squat", "10 reps"],
+      ["Plate Goblet Squat", "10 reps"],
       ["Squat Jump", "10 reps"],
       ["Squat Jack", "10 reps"],
       ["Lunge", "10 reps"],
+      ["Plate Forward Lunge", "10 reps"],
       ["Sit-up", "10 reps"],
+      ["Weighted Sit-up", "10 reps"],
       ["Hip Thrust", "10 reps"],
       ["L-sit", "20 s"],
     ]) {
       expect(await screen.findByRole("button", { name: `${name ?? ""}, ${target ?? ""}` })).toBeTruthy();
     }
+  });
+
+  it("the list scrolls inside its box, so its last exercise is reached on a small phone or an opened folding one (54c)", async () => {
+    await render(<App extra={extra} store={memoryStore(kept(1))} ask={server().ask} />);
+    await fireEvent.press(await screen.findByRole("tab", { name: "Me" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Try the camera" }));
+    // Thirteen exercises since 54c: on an opened folding phone the box ended at Weighted Sit-up, with Hip Thrust and the
+    // L-sit under the phone's edge and nothing to scroll.
+    const list = await screen.findByTestId("try-camera-list");
+    expect(list.type).toBe("RCTScrollView");
+    // It shrinks to the box rather than growing to all its rows, which would put the last under the phone's edge again.
+    expect(StyleSheet.flatten(list.props.style)).toMatchObject({ flexGrow: 0, flexShrink: 1 });
+    for (const name of ["Squat, 10 reps", "Weighted Sit-up, 10 reps", "Hip Thrust, 10 reps", "L-sit, 20 s"]) expect(within(list).getByRole("button", { name })).toBeTruthy();
   });
 
   it("never the store's app, nor a copy built before the camera", async () => {

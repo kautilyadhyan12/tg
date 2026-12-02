@@ -4,6 +4,9 @@ import squatJackCamera from "@app/movement/exercises/squat_jack.json";
 import squatJumpCamera from "@app/movement/exercises/squat_jump.json";
 import squatCamera from "@app/movement/exercises/squat.json";
 import sumoSquatCamera from "@app/movement/exercises/sumo_squat.json";
+import plateLungeCamera from "@app/movement/exercises/weight_plate_forward_lunge.json";
+import plateGobletCamera from "@app/movement/exercises/weight_plate_goblet_squat.json";
+import plateSitUpCamera from "@app/movement/exercises/weight_plate_sit_up.json";
 import hipThrust from "@app/movement/movements/hip-thrust.json";
 import lSit from "@app/movement/movements/l-sit.json";
 import lunge from "@app/movement/movements/lunge.json";
@@ -56,17 +59,25 @@ const sumoWithCamera = withCamera(squat, sumoSquatCamera);
 const squatJumpWithCamera = withCamera(squatJump, squatJumpCamera);
 // The squat jack (54b): its own movement, counted facing the phone or half turned, its feet seen jumping out and in.
 const squatJackWithCamera = withCamera(squatJack, squatJackCamera);
+// Kd's weight-plate exercises on movements already proven (54c): each with its own camera file. The goblet squat checks what
+// the squat checks; the lunge, its lean side on; the sit-up, nothing yet, so the camera counts it only.
+const plateGobletWithCamera = withCamera(squat, plateGobletCamera);
+const plateLungeWithCamera = withCamera(lunge, plateLungeCamera);
+const plateSitUpWithCamera = withCamera(sitUp, plateSitUpCamera);
 
 export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "squat", name: "Squat", ...squatWithCamera, libraryId: "squat", picture: "squat", measuredIn: "reps", target: 10 },
   // The squat's twin by declaration (§12.3): counted by the squat's movement, its own mistakes not yet written (54).
   { key: "goblet", name: "Kettlebell Goblet Squat", counts: counted(squat), camera: null, libraryId: "kettlebell_goblet_squat", picture: null, measuredIn: "reps", target: 10 },
+  { key: "plate-goblet-squat", name: "Plate Goblet Squat", ...plateGobletWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "prisoner-squat", name: "Prisoner Squat", ...prisonerWithCamera, libraryId: "prisoner_squat", picture: null, measuredIn: "reps", target: 10 },
   { key: "sumo-squat", name: "Sumo Squat", ...sumoWithCamera, libraryId: "sumo_squat", picture: null, measuredIn: "reps", target: 10 },
   { key: "squat-jump", name: "Squat Jump", ...squatJumpWithCamera, libraryId: "squat_jump", picture: "jumpsquat", measuredIn: "reps", target: 10 },
   { key: "squat-jack", name: "Squat Jack", ...squatJackWithCamera, libraryId: "squat_jack", picture: null, measuredIn: "reps", target: 10 },
   { key: "lunge", name: "Lunge", counts: counted(lunge), camera: null, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "plate-lunge", name: "Plate Forward Lunge", ...plateLungeWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "sit-up", name: "Sit-up", counts: counted(sitUp), camera: null, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "weighted-sit-up", name: "Weighted Sit-up", ...plateSitUpWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "hip-thrust", name: "Hip Thrust", counts: counted(hipThrust), camera: null, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "l-sit", name: "L-sit", counts: counted(lSit), camera: null, libraryId: null, picture: null, measuredIn: "time", target: 20 },
 ];

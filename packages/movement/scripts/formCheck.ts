@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { exerciseCameraSchema, type CheckedMistake, type ExerciseCamera, type Movement } from "@app/shared";
 import { MEASURE_LIST, checkedOf, parseExercise, type RepResult } from "../src/index.js";
 import { median } from "./middle.js";
-import { EXERCISES, asReplayed, countedTimes, fit, proofVideos, repsOf, roomOfReading, runMovement, seedOf, withNumbers, type ProofVideo } from "./movementCheck.js";
+import { EXERCISES, alsoOf, asReplayed, countedTimes, fit, proofVideos, repsOf, roomOfReading, runMovement, seedOf, withNumbers, type ProofVideo } from "./movementCheck.js";
 import { REPLAYS, type Replay } from "./replays.js";
 import { saidOf, speaking, type Said } from "./coachCheck.js";
 
@@ -136,11 +136,14 @@ export function formRows(movement: Movement, exercise: ExerciseCamera, replays: 
   const judged = videos.filter((v) => v.entry.movement === movement.name && v.entry.reps !== null && v.entry.open === undefined);
   const setting = videos.filter((v) => v.entry.movement === movement.name && v.video.sets);
   const folds = new Map<string, { movement: Movement; exercise: ExerciseCamera }>();
+  // The movement with this person left out is set as its own proof sets it, its shared rules from the other movement's
+  // people too (`Movement.alsoFrom`: the lunge's "chest up" from the squat's), never from its own people alone (54c).
+  const also = alsoOf(movement, videos);
   const foldOf = (person: string): { movement: Movement; exercise: ExerciseCamera } => {
     const known = folds.get(person);
     if (known !== undefined) return known;
     const others = setting.filter((v) => v.entry.person !== person);
-    const m = withNumbers(movement, fit(movement, others));
+    const m = withNumbers(movement, fit(movement, others, also));
     const made = { movement: m, exercise: withFormNumbers(exercise, fitForm(movement, exercise, others)) };
     folds.set(person, made);
     return made;

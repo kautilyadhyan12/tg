@@ -50,6 +50,8 @@ const FILES = [
   "movement-points/squat_jack_1",
   "movement-points/squat_jack_2",
   "movement-points/lunge_forward_kettlebell",
+  "movement-points/fresh_lunge_forward_plate",
+  "movement-points/fresh_goblet_squat_plate",
   "movement-points/sit_up_plate_1",
   "movement-points/hip_thrust_dumbbell",
   "movement-points/l_sit_bars_1",
@@ -90,6 +92,10 @@ describe("it counts what the engine's proof counts, and what a person counts by 
     ["lunge", "lunge_forward_kettlebell"],
     ["sit-up", "sit_up_plate_1"],
     ["hip-thrust", "hip_thrust_dumbbell"],
+    // 54c, each on its reference video, the clip members are shown (Kd, 2026-12-02).
+    ["plate-goblet-squat", "fresh_goblet_squat_plate"],
+    ["plate-lunge", "fresh_lunge_forward_plate"],
+    ["weighted-sit-up", "sit_up_plate_1"],
   ])("%s on %s", (key, file) => {
     const e = exercise(key);
     const v = video(file);
@@ -205,6 +211,10 @@ describe("what the coach says (53b-i)", () => {
     ["lunge", "lunge_forward_kettlebell"],
     ["sit-up", "sit_up_plate_1"],
     ["hip-thrust", "hip_thrust_dumbbell"],
+    // 54c, each on its reference video, the clip members are shown (Kd, 2026-12-02).
+    ["plate-goblet-squat", "fresh_goblet_squat_plate"],
+    ["plate-lunge", "fresh_lunge_forward_plate"],
+    ["weighted-sit-up", "sit_up_plate_1"],
   ])("%s on %s, a proper set with its count as the target: only the count, never a correction or a reason", (key, file) => {
     const v = video(file);
     const target = v.entry.reps ?? 0;

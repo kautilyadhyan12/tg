@@ -195,7 +195,7 @@ describe('the page', () => {
       '3 failed card payments',
       '6 members with a payment due',
       '2 refunds to review',
-      '1 app payment to review',
+      '1 payment to review',
       '2 members at risk',
       '2 members cancelled in the app',
       '5 new leads',

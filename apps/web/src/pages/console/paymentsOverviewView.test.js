@@ -14,7 +14,7 @@ const has = (ticks, t) => ticks.includes(t);
 
 /** What each line's page asks for, from the page itself: Sell (`canOpenSell`), Failed payments
  *  (`canSeeFailedPayments`), Members' Payment due and No card on file (the list's own filters, for
- *  staff who keep its bills), Overview's Refunds to review, Chargebacks and App payments to review
+ *  staff who keep its bills), Overview's Refunds to review, Chargebacks and Payments to review
  *  boxes (`billing.members`, with `members.confirm` for app payments, as the server's attention
  *  read), Memberships and its boxes (`memberships.manage`), Settings' Payments (`org.manage`),
  *  Reports' money (`reports.read` and `canReadMoney`), and the plan on Overview (`billing.manage`). */
@@ -188,7 +188,7 @@ describe('each figure is its own page’s figure', () => {
           ['Payment due', '6 members', 'in Members'],
           ['Refunds to review', '2 pending', 'on Overview'],
           ['Chargebacks', '2 need a response', 'on Overview'],
-          ['App payments to review', '1 to review', 'on Overview'],
+          ['Payments to review', '1 to review', 'on Overview'],
         ],
       ],
       [

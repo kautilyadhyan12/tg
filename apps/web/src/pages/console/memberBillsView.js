@@ -105,23 +105,72 @@ export function cardUncheckedLine(unchecked) {
   return `Square didn't say whether it charged ${cardName(unchecked)} on ${shortDay(unchecked.on, false)}. Check your Square Dashboard before taking payment another way.`;
 }
 
-/** A fee whose payment on the Terminal Square never answered (M4): the money may be taken. */
+/** A bill or fee whose payment on the Terminal Square never answered (M4, M5): the money may be taken. */
 export function terminalUncheckedLine(unchecked) {
   return `Square didn't say whether the Terminal took this payment on ${shortDay(unchecked.on, false)}. Check your Square Dashboard before taking payment another way.`;
+}
+
+/** A bill or fee whose newest charge to the card on file Square refused (M5): nothing was taken, and the fault may be the
+ *  card on file or the business's Square account. */
+export function cardRefusedLine(refused) {
+  return `Square couldn't process the payment to ${cardName(refused)} on ${shortDay(refused.on, false)}. No money was taken. Check the card on file and your Square account, then try again or take payment another way.`;
+}
+
+/** Money Square took for a bill or fee, from the card on file or on the Terminal, that wasn't applied to it (M5): staff
+ *  refund it in Square before taking payment again. `fee`: said of a fee. */
+export function notRecordedLine(taken, fee = false) {
+  const what = fee ? 'this fee' : 'this bill';
+  const day = shortDay(taken.on, false);
+  const said =
+    taken.via === 'terminal' || taken.card === null || taken.card === undefined
+      ? `Square took a payment on the Terminal on ${day}, but it wasn't applied to ${what}.`
+      : `Square charged ${cardName(taken.card)} on ${day}, but the payment wasn't applied to ${what}.`;
+  return `${said} Refund it in your Square Dashboard before taking payment again.`;
+}
+
+/** What the period being paid says where it has no bill yet (M5): money taken and not applied; how its newest card charge
+ *  ended where it took nothing (declined, refused, never answered); a Terminal payment Square never answered. It names the
+ *  payment by the day it is due, since the bills drawn under it are other periods'. A decline here says no retry: whether
+ *  the app charges the card again for a period with no bill is not known. Null for none. */
+export function payCheckLine(pay) {
+  if (pay === null || pay === undefined) return null;
+  const due = `for the payment due ${shortDay(pay.dueOn)}`;
+  const taken = pay.notRecorded ?? null;
+  const card = pay.cardUnchecked ?? null;
+  const declined = pay.cardDeclined ?? null;
+  const refused = pay.cardRefused ?? null;
+  const terminal = pay.terminalUnchecked ?? null;
+  const lines = [
+    taken === null
+      ? null
+      : `${taken.via === 'terminal' || (taken.card ?? null) === null ? `Square took a payment on the Terminal on ${shortDay(taken.on, false)}` : `Square charged ${cardName(taken.card)} on ${shortDay(taken.on, false)}`} ${due}, but it wasn't applied. Refund it in your Square Dashboard before taking payment again.`,
+    declined === null
+      ? null
+      : `${cardName(declined)} was declined on ${shortDay(declined.on, false)} ${due}. ${CARD_DECLINE_WORDS[declined.reason] ?? CARD_DECLINE_WORDS.declined}`,
+    refused === null
+      ? null
+      : `Square couldn't process the payment to ${cardName(refused)} on ${shortDay(refused.on, false)} ${due}. No money was taken. Check the card on file and your Square account, then try again or take payment another way.`,
+    card === null ? null : `Square didn't say whether it charged ${cardName(card)} on ${shortDay(card.on, false)} ${due}. Check your Square Dashboard before taking payment another way.`,
+    terminal === null ? null : `Square didn't say whether the Terminal took a payment on ${shortDay(terminal.on, false)} ${due}. Check your Square Dashboard before taking payment another way.`,
+  ].filter((line) => line !== null);
+  return lines.length === 0 ? null : lines.join(' ');
 }
 
 /** A bill or fee whose charge to the card on file Square has not answered yet. */
 export const CARD_CHARGING_LINE = "Charging the card on file: waiting for Square's answer.";
 
-/** Its decline, and its charge on its way, for a bill's or a fee's box. */
-const cardLines = (b) => ({
+/** Its decline, and its charge on its way, for a bill's or a fee's box: money taken and not applied first (M5). */
+const cardLines = (b, fee = false) => ({
   declined:
     [
+      (b.notRecorded ?? null) === null ? null : notRecordedLine(b.notRecorded, fee),
       b.cardDeclined !== null && b.cardDeclined !== undefined
         ? cardDeclinedLine(b.cardDeclined)
-        : b.cardUnchecked !== null && b.cardUnchecked !== undefined
-          ? cardUncheckedLine(b.cardUnchecked)
-          : null,
+        : (b.cardRefused ?? null) !== null
+          ? cardRefusedLine(b.cardRefused)
+          : b.cardUnchecked !== null && b.cardUnchecked !== undefined
+            ? cardUncheckedLine(b.cardUnchecked)
+            : null,
       (b.terminalUnchecked ?? null) === null ? null : terminalUncheckedLine(b.terminalUnchecked),
       chargeStopLine(b.chargeStop),
     ]
@@ -331,7 +380,7 @@ export function feeHeldWords(fee) {
   if ((fee.appPayment ?? null) !== null) return ' It comes off once their payment page in the app closes, if nothing was paid.';
   if (fee.terminalWaiting === true) return ' It comes off by itself if the payment on the Terminal does not go through.';
   if (fee.charging === true) return ' It comes off by itself if the card payment does not go through.';
-  if ((fee.appCheck ?? null) !== null || (fee.cardUnchecked ?? null) !== null || (fee.terminalUnchecked ?? null) !== null) {
+  if ((fee.appCheck ?? null) !== null || (fee.cardUnchecked ?? null) !== null || (fee.terminalUnchecked ?? null) !== null || (fee.notRecorded ?? null) !== null) {
     return ' Waive this fee once you have checked Square.';
   }
   return '';
@@ -374,7 +423,7 @@ export function feeRow(fee, currency, today) {
               : `${noLongerOwed(fee)}${keptWords(fee)} If you gave the money back, void the payment.`
             : null,
     payments: paymentLines(fee.payments, fee.voidedPayments, currency),
-    ...cardLines(fee),
+    ...cardLines(fee, true),
     canPay: fee.can.pay,
     canWaive: fee.can.waive,
     voidPaymentId: fee.can.voidPaymentId,

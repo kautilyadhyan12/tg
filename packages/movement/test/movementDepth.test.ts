@@ -30,8 +30,9 @@ describe("the worst thing: a quarter squat is not counted, and a proper squat is
 
   const squats = VIDEOS.filter((v) => v.entry.movement === "squat" && v.entry.reps !== null);
 
-  it("every squat video with a count by eye is tried: the eight people, the twins, a man's own floor and raised sets", () => {
-    expect(squats.length).toBe(23);
+  it("every squat video with a count by eye is tried: the eight people, the twins, a man's own floor and raised sets, the plate goblet squats", () => {
+    // 25 since 54c: its two plate goblet squats filmed facing the phone.
+    expect(squats.length).toBe(25);
   });
 
   it.each(squats.map((v) => [v.video.label, v] as const))("%s counts what was counted by eye, and no rep of it is told to go lower", (_label, v) => {

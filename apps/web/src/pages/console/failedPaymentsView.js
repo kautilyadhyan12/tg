@@ -9,8 +9,8 @@ import { cardOnFileDetail } from './cardChargeView';
 
 export { canSeeFailedPayments } from './failedPaymentsAccess';
 
-export const FAILED_INTRO = 'Card payments that were declined and are still owed, the newest first.';
-export const FAILED_NONE = 'No failed payments. When a card on file is declined, it is listed here.';
+export const FAILED_INTRO = "Card payments that were declined or couldn't be processed, and are still owed, the newest first.";
+export const FAILED_NONE = 'No failed payments. When a payment to a card on file fails, it is listed here.';
 export const FAILED_NO_SQUARE = "Cards on file are charged through Square. Connect Square to charge members' saved cards.";
 export const FAILED_NO_SQUARE_STAFF = 'Cards on file are charged through Square. The owner can connect Square in Settings.';
 
@@ -71,6 +71,8 @@ export function whenWords(iso, timezone, country) {
 export function nextStep(row, timezone, country) {
   const retry = row.retry;
   const d = row.declined;
+  // Square refused it (M5): nothing was taken, and the card on file or the business's Square account is checked first.
+  if (d === null && retry.kind === 'charge') return 'Check the card on file and your Square account, then try again.';
   if (retry.kind === 'wait') return `This card can be tried again from ${whenWords(retry.from, timezone, country)} (Square recommends waiting 24 hours). Or add a new card, or take payment another way.`;
   if (retry.kind === 'no') {
     switch (retry.why) {
@@ -88,6 +90,7 @@ export function nextStep(row, timezone, country) {
         return 'An earlier payment for this membership is due first. Take payment opens it.';
     }
   }
+  if (d === null) return 'Not retried automatically. Try again, or take payment another way.';
   if (d.next !== null && d.next !== undefined) return `Retried automatically on ${shortDay(d.next, false)}, or try again now`;
   if (d.stop === 'bank') return 'Not retried automatically. Ask the cardholder to contact their bank, then try again.';
   return 'Not retried automatically. Try again, or take payment another way.';
@@ -96,6 +99,16 @@ export function nextStep(row, timezone, country) {
 /** The row's facts, label and value, in the order a payments list shows them. */
 export function rowFacts(row, timezone, country) {
   const d = row.declined;
+  // Square refused it (M5): no bank's reason and no email to the cardholder.
+  if (d === null) {
+    const r = row.refused;
+    return [
+      { label: 'Card', value: cardName(r) },
+      { label: 'Failed on', value: shortDay(r.on, false) },
+      { label: 'Reason', value: "Square couldn't process the payment. No money was taken." },
+      { label: 'Next step', value: nextStep(row, timezone, country) },
+    ];
+  }
   const email = emailWords(d.notice);
   return [
     { label: 'Declined card', value: cardName(d) },
@@ -125,6 +138,6 @@ export const chargeButton = (row) => `Charge ${formatMinor(row.retry.amountMinor
 /** Overview's line: null where there are none. */
 export function overviewLine(summary) {
   if (summary.count === 0) return null;
-  const many = summary.count === 1 ? '1 card payment was declined and is still owed' : `${String(summary.count)} card payments were declined and are still owed`;
+  const many = summary.count === 1 ? '1 card payment failed and is still owed' : `${String(summary.count)} card payments failed and are still owed`;
   return { value: `${many}.`, owed: `${totalWords(summary.totals)} owed` };
 }

@@ -32,7 +32,8 @@ describe("the worst thing, under every replay of the world: no proper squat is t
 
   it("every good-form set under each of the 14 replays that must hold, and with its person left out", () => {
     expect(held.length).toBe(14);
-    expect(rows.length).toBe(15 * 41);
+    // 43 runs as filmed since 54c, its two plate goblet squats facing the phone.
+    expect(rows.length).toBe(15 * 43);
   });
 
   it.each(held.map((r) => [r.name] as const))("%s: no mistake is marked, and nobody is told to keep the chest up", (name) => {
@@ -176,7 +177,8 @@ describe("each mistake drawn onto real squats is marked, and no other", () => {
       step: 0.03,
       most: 0.25,
       near: 0.01,
-      reps: 16,
+      // 17 since 54c: one plate goblet squat facing the phone (goblet_squat_plate_2 at 5.1 s) reads the knees.
+      reps: 17,
       // Until 52e's line (-0.11, -0.12 before) "just past" was -0.15, and sumo_squat_2b's rep at 7.7 s could not be drawn
       // there; at -0.14 every rep is.
       edge: { past: none, short: none },

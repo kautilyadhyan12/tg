@@ -20,7 +20,9 @@ import {
   type CardChargeTry,
   type CardDeclined,
   type CardNotice,
+  type CardRefused,
   type CardUnchecked,
+  type PaymentNotRecorded,
 } from "@app/shared";
 import type { Sql, TransactionSql } from "postgres";
 import { insertAudit } from "../repo.js";
@@ -723,8 +725,9 @@ export async function pendingRetries(sql: SqlOrTx, gymId: string, billIds: reado
 }
 
 /** For a person's page: each bill's newest charge (declined, with what the app does next and the
- *  email to the cardholder; never answered by Square; or charging now), and the card each payment
- *  was charged to. */
+ *  email to the cardholder; refused by Square on the first ask; never answered by Square; or
+ *  charging now), its newest charge Square took that could not be recorded on it (M5), and the
+ *  card each payment was charged to. */
 export async function chargesOfBills(
   sql: SqlOrTx,
   gymId: string,
@@ -733,15 +736,19 @@ export async function chargesOfBills(
   now: Date,
 ): Promise<{
   declined: Map<string, CardDeclined>;
+  refused: Map<string, CardRefused>;
   unchecked: Map<string, CardUnchecked>;
+  notRecorded: Map<string, PaymentNotRecorded>;
   charging: Set<string>;
   cardOfPayment: Map<string, { brand: string; last4: string }>;
 }> {
   const declined = new Map<string, CardDeclined>();
+  const refused = new Map<string, CardRefused>();
   const unchecked = new Map<string, CardUnchecked>();
+  const notRecorded = new Map<string, PaymentNotRecorded>();
   const charging = new Set<string>();
   const cardOfPayment = new Map<string, { brand: string; last4: string }>();
-  if (billIds.length === 0 && paymentIds.length === 0) return { declined, unchecked, charging, cardOfPayment };
+  if (billIds.length === 0 && paymentIds.length === 0) return { declined, refused, unchecked, notRecorded, charging, cardOfPayment };
   const rows = await sql<
     {
       bill_id: string | null;
@@ -815,10 +822,15 @@ export async function chargesOfBills(
     byBill.set(r.bill_id, [...(byBill.get(r.bill_id) ?? []), r]);
   }
   for (const [billId, charges] of byBill) {
+    // Money Square took that the bill could not take is said while the bill is owed, whatever was charged after it: it is
+    // still in Square (M5).
+    const taken = charges.filter((c) => c.outcome === "not_recorded").at(-1);
+    if (taken !== undefined) notRecorded.set(billId, { via: "card", card: { brand: taken.brand, last4: taken.last4 }, on: taken.on });
     const r = charges[charges.length - 1];
     if (r === undefined) continue;
     if (r.state === "charging") charging.add(billId);
     if (r.outcome === "gone") unchecked.set(billId, { brand: r.brand, last4: r.last4, on: r.on });
+    if (r.outcome === "refused") refused.set(billId, { brand: r.brand, last4: r.last4, on: r.on });
     if (r.outcome !== "declined" || r.decline_code === null) continue;
     const fact = facts.find((f) => f.bill_id === billId);
     const tries: CardChargeTry[] = charges.map((c) => {
@@ -846,7 +858,7 @@ export async function chargesOfBills(
               : ("manual" as const);
     declined.set(billId, { brand: r.brand, last4: r.last4, on: r.on, reason: cardDeclineReasonOf(r.decline_code), next, stop, notice: noticeOf(fact) });
   }
-  return { declined, unchecked, charging, cardOfPayment };
+  return { declined, refused, unchecked, notRecorded, charging, cardOfPayment };
 }
 
 function noticeOf(fact: { notice_state: string | null; notice_reason: string | null; notice_on: string | null } | undefined): CardNotice | null {
