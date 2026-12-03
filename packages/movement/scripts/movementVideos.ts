@@ -202,7 +202,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       kinds: ["camera"],
       why:
         "54j, 2026-12-03: filmed by a hand that drifts 14 cm over the 8.3 s, under 2 cm a second, never turning 2 degrees. Told Kd that day: " +
-        "it sets numbers as before until he decides.",
+        "he kept it setting numbers.",
     },
   },
   {
@@ -550,7 +550,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       kinds: ["camera"],
       why:
         "54j, 2026-12-03: the camera follows him as he walks, up to 39 cm a second, the whole video, so where his feet land and how far he " +
-        "goes are not his own. Told Kd that day: it sets numbers as before until he decides, and 54k-iii measures it beside the new lunge people.",
+        "goes are not his own. Told Kd that day: he kept it setting numbers, and 54k-iii measures it beside the new lunge people.",
     },
   },
   {
@@ -568,7 +568,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       kinds: ["camera"],
       why:
         "54j, 2026-12-03: in the part played the camera follows him for its first 1.5 s, up to 15 cm a second, then stands. Told Kd that day: " +
-        "it sets numbers as before until he decides, and 54k-iii measures it beside the new lunge people.",
+        "he kept it setting numbers, and 54k-iii measures it beside the new lunge people.",
     },
   },
   {
@@ -653,7 +653,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       kinds: ["camera"],
       why:
         "54j round one, 2026-12-03: filmed by a hand that drifts 4 cm over the 4.8 s, never turning 2 degrees: the posters and the rack " +
-        "slide to the right (4.2 cm from the first picture to the last). Told Kd that day: it sets numbers as before until he decides.",
+        "slide to the right (4.2 cm from the first picture to the last). Told Kd that day: he kept it setting numbers.",
     },
   },
   {
@@ -738,7 +738,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       kinds: ["camera"],
       why:
         "54j, 2026-12-03: filmed by a hand that drifts 13 cm over the 10.7 s, about 1 cm a second, never turning 2 degrees; his hips' height " +
-        "on the picture is read beside it. Told Kd that day: it sets numbers as before until he decides.",
+        "on the picture is read beside it. Told Kd that day: he kept it setting numbers.",
     },
   },
   {
@@ -810,7 +810,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       kinds: ["camera"],
       why:
         "54j round one, 2026-12-03: filmed by a hand that drifts 4 cm over the 7.9 s, never turning 2 degrees: the sign and the rack sit " +
-        "lower at the end (3.8 cm from the first picture to the last). Told Kd that day: it sets numbers as before until he decides.",
+        "lower at the end (3.8 cm from the first picture to the last). Told Kd that day: he kept it setting numbers.",
     },
   },
   {
@@ -891,7 +891,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       kinds: ["camera"],
       why:
         "54j round one, 2026-12-03: in the part played, filmed by a hand that drifts 4 cm and turns 1.5 degrees over the 6.1 s: the " +
-        "painting and the furniture on the right slide left. Told Kd that day: it sets numbers as before until he decides.",
+        "painting and the furniture on the right slide left. Told Kd that day: he kept it setting numbers.",
     },
   },
   // ── The arms do the rep while the legs stay still (54d, Kd's Weight plates/Weight-Plate Front Raise and Overhead Press):
@@ -979,7 +979,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       kinds: ["camera"],
       why:
         "54j, 2026-12-03: filmed by a hand that moves and turns the whole video, up to 24 cm and 4.5 degrees a second, so which way is down " +
-        "leans with it. Told Kd that day: it sets numbers as before until he decides, and 54k-ii measures it beside the new press people.",
+        "leans with it. Told Kd that day: he kept it setting numbers, and 54k-ii measures it beside the new press people.",
     },
   },
   {
