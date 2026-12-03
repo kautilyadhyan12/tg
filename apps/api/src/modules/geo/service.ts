@@ -697,15 +697,26 @@ export class AppRunRouteRefusedError extends Error {
   }
 }
 
+/** How long saving a run with no route may take from its first moment to its row (no route maths, no height map's
+ *  wait): only a run saved within this of its end can have had its start moved back. */
+const SAVE_TAKES_MOST_MS = 10_000;
+/** How far ahead of the server's clock a phone's or watch's may run and its run still take its route. */
+const CLOCK_AHEAD_MOST_MS = 24 * 3_600_000;
+
 /** The run the route was read for: started at the same moment (to the second, as it was saved), as long, and from the
- *  same app. A route read for another run, of this person's or anybody's, never lands on this one. */
-export function sameAppRun(run: Pick<repo.RunForRoute, "startedAt" | "elapsedS" | "fromPackage">, input: Pick<AppRunRouteRequest, "startedAt" | "elapsedMs" | "app">): boolean {
-  return (
-    run.fromPackage !== null &&
-    run.fromPackage === input.app.id &&
-    Math.abs(run.startedAt.getTime() - Date.parse(input.startedAt)) < 1000 &&
-    run.elapsedS === Math.round(input.elapsedMs / 1000)
-  );
+ *  same app. A route read for another run, of this person's or anybody's, never lands on this one. A run that came in
+ *  ending after the server's own time had its start moved back as it was saved (`startedAtKept`): it was kept ending at
+ *  the save's first moment, a little before its row was written, and its app's own start, later than the kept one, is
+ *  the same run's. */
+export function sameAppRun(run: Pick<repo.RunForRoute, "startedAt" | "elapsedS" | "fromPackage" | "createdAt">, input: Pick<AppRunRouteRequest, "startedAt" | "elapsedMs" | "app">): boolean {
+  if (run.fromPackage === null || run.fromPackage !== input.app.id || run.elapsedS !== Math.round(input.elapsedMs / 1000)) return false;
+  const kept = run.startedAt.getTime();
+  const sent = Date.parse(input.startedAt);
+  if (Math.abs(kept - sent) < 1000) return true;
+  const savedFrom = kept + input.elapsedMs;
+  const rowAt = run.createdAt.getTime();
+  // The database's clock and the server's may differ by a moment.
+  return sent > kept && sent - kept <= CLOCK_AHEAD_MOST_MS && savedFrom <= rowAt + 2000 && rowAt - savedFrom <= SAVE_TAKES_MOST_MS;
 }
 
 /** Adds its route to a run brought in from another app with none (40a-ii): the person pressed Show map on the run's page

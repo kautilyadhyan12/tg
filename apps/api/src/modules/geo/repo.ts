@@ -706,6 +706,8 @@ export async function getSavedRun(sql: Sql, userId: string, id: string): Promise
 export interface RunForRoute {
   startedAt: Date;
   elapsedS: number | null;
+  /** When its row was written: a run whose start was moved back as it was saved (`startedAtKept`) ends just before. */
+  createdAt: Date;
   fromPackage: string | null;
   hasRoute: boolean;
   indoor: boolean;
@@ -717,6 +719,7 @@ export interface RunForRoute {
 interface RunForRouteDbRow {
   started_at: Date;
   elapsed_s: number | null;
+  created_at: Date;
   from_package: string | null;
   has_route: boolean;
   kind: string;
@@ -727,6 +730,7 @@ interface RunForRouteDbRow {
 const toRunForRoute = (r: RunForRouteDbRow): RunForRoute => ({
   startedAt: r.started_at,
   elapsedS: r.elapsed_s,
+  createdAt: r.created_at,
   fromPackage: r.from_package,
   hasRoute: r.has_route,
   indoor: r.kind === "indoor",
@@ -735,7 +739,7 @@ const toRunForRoute = (r: RunForRouteDbRow): RunForRoute => ({
 });
 
 const runForRouteColumns = (sql: Sql | TransactionSql) => sql`
-  started_at, elapsed_s, from_package, polyline IS NOT NULL AS has_route, kind, heart_avg IS NOT NULL AS heart, splits`;
+  started_at, elapsed_s, created_at, from_package, polyline IS NOT NULL AS has_route, kind, heart_avg IS NOT NULL AS heart, splits`;
 
 /** The person's own run by its id, as its route is about to be added; null where they have none by it. */
 export async function getRunForRoute(sql: Sql, userId: string, id: string): Promise<RunForRoute | null> {

@@ -203,6 +203,30 @@ d("a watch run's map, asked for on its page (real Postgres)", () => {
       expect(await polylineOf(run.runId)).toBeNull();
     });
 
+    it("a watch whose clock ran ahead: the run was kept starting earlier than its app says, and its own route still lands on it, never one that began before it", async () => {
+      const runner = await makeUser();
+      // Thirty minutes that end a minute after the server's now: kept as ending the moment it was saved.
+      const run = watchRun(29 * 60_000);
+      await saved(runner.cookies, run);
+      const kept = Date.parse((await detail(runner.cookies, run.runId)).startedAt);
+      expect(Date.parse(run.startedAt) - kept).toBeGreaterThan(55_000);
+      await refused(runner.cookies, run.runId, { ...withRoute(run), startedAt: new Date(kept - 60_000).toISOString() }, "not_this_run");
+      await refused(runner.cookies, run.runId, { ...withRoute(run), elapsedMs: run.elapsedMs + 5000 }, "not_this_run");
+      expect(await polylineOf(run.runId)).toBeNull();
+      const map = await added(runner.cookies, withRoute(run));
+      expect(map.polyline).not.toBeNull();
+      expect(Date.parse(map.startedAt)).toBe(kept);
+    });
+
+    it("a run kept as it began, brought in a minute after it ended: a route that began later is not its", async () => {
+      const runner = await makeUser();
+      const run = watchRun(31 * 60_000);
+      await saved(runner.cookies, run);
+      expect(Date.parse((await detail(runner.cookies, run.runId)).startedAt)).toBe(Date.parse(run.startedAt));
+      await refused(runner.cookies, run.runId, { ...withRoute(run), startedAt: new Date(Date.parse(run.startedAt) + 2 * HOUR).toISOString() }, "not_this_run");
+      expect(await polylineOf(run.runId)).toBeNull();
+    });
+
     it("a run recorded in KWAZO never takes a route from here", async () => {
       const runner = await makeUser();
       const runId = randomUUID();
@@ -317,6 +341,18 @@ d("a watch run's map, asked for on its page (real Postgres)", () => {
     it("without signing in", async () => {
       const run = watchRun(HOUR);
       expect((await putRoute({}, run.runId, withRoute(run))).statusCode).toBe(401);
+    });
+
+    it("more than ten a minute from one person: the eleventh waits; somebody else at the same address is not held by it", async () => {
+      const ravi = await makeUser();
+      const asha = await makeUser();
+      const run = watchRun(14 * HOUR);
+      const at = nextIp();
+      const send = (cookies: Cookies) =>
+        api().inject({ method: "PUT", url: `/v1/geo/runs/${randomUUID()}/route`, remoteAddress: at, headers: { "content-type": "application/json" }, cookies, payload: JSON.stringify(withRoute(run)) });
+      for (let i = 0; i < 10; i++) expect((await send(ravi.cookies)).statusCode).toBe(400);
+      expect((await send(ravi.cookies)).statusCode).toBe(429);
+      expect((await send(asha.cookies)).statusCode).toBe(400);
     });
 
     it("a run deleted from Your runs: no such run, and nothing comes back", async () => {
