@@ -551,15 +551,35 @@ describe('What the box and the page say', () => {
     expect(box.getByRole('button', { name: 'Note a refund' })).toBeTruthy();
   });
 
-  it('refunded in full inside Square: says why nothing is left, with Note a refund beside it', async () => {
+  it('refunded in full inside Square: says why nothing is left and that it will come by itself, with no Note a refund to count it twice (M7)', async () => {
     orgService.getCardRefund.mockResolvedValue({ data: { card: VISA, leftMinor: 0, refundedInSquareMinor: 4999, block: 'nothing_left' } });
     draw();
     const box = await openBox();
     await box.findByText('There is nothing left of this payment to refund.');
-    expect(box.getByText('Square shows $49.99 of this payment was already refunded there. Note that refund here so your records match.')).toBeTruthy();
-    fireEvent.click(box.getByRole('button', { name: 'Note a refund' }));
-    expect(await screen.findByTestId('held-refund-form')).toBeTruthy();
-    expect(screen.getByText(/It only writes the refund in your records./)).toBeTruthy();
+    expect(box.getByText('Square shows $49.99 of this payment was already refunded there. It will appear here by itself within the hour.')).toBeTruthy();
+    expect(box.queryByText(/Note that refund here/)).toBeNull();
+    expect(box.queryByRole('button', { name: 'Note a refund' })).toBeNull();
+    expect(box.getByRole('button', { name: 'Back' })).toBeTruthy();
+  });
+
+  it('a refund waiting on Square with more refunded inside Square: the same sentence, no Note a refund (M7)', async () => {
+    orgService.getCardRefund.mockResolvedValue({ data: { card: VISA, leftMinor: 2999, refundedInSquareMinor: 1000, block: 'waiting', waitingPress: null } });
+    draw();
+    const box = await openBox();
+    await box.findByText('Square shows $10.00 of this payment was already refunded there. It will appear here by itself within the hour.');
+    expect(box.queryByRole('button', { name: 'Note a refund' })).toBeNull();
+  });
+
+  it('too old to refund to the card, or taken in another Square account: Note a refund is offered, as the money goes back another way', async () => {
+    for (const block of ['too_old', 'other_account']) {
+      orgService.getCardRefund.mockResolvedValue({ data: { card: VISA, leftMinor: 0, refundedInSquareMinor: 0, block } });
+      draw();
+      const box = await openBox();
+      fireEvent.click(await box.findByRole('button', { name: 'Note a refund' }));
+      expect(await screen.findByTestId('held-refund-form')).toBeTruthy();
+      expect(screen.getByText(/It only writes the refund in your records./)).toBeTruthy();
+      cleanup();
+    }
   });
 
   it('reads again by itself while a refund is pending, and tells the list behind it what changed', async () => {

@@ -765,6 +765,68 @@ jest.mock("../../src/heart/heartNative", () => {
     },
   };
 });
+// Health Connect's Android code (40a, runs from a watch): `missing` (the default) stands for a phone or a copy without
+// it; a test that uses it sets `missing` false and says what is on the phone: `status`, what the person has allowed
+// (`granted`), what Android's box allows when asked (`allows`), the sessions held (`held`, each read whole by `whole`),
+// and reads each press (`asked`, `opened`, `disconnects`).
+jest.mock("../../src/watch/healthNative", () => {
+  const fresh = () => ({
+    missing: true,
+    status: "available",
+    granted: [],
+    allows: ["android.permission.health.READ_EXERCISE", "android.permission.health.READ_DISTANCE"],
+    held: [],
+    asked: 0,
+    opened: [],
+    disconnects: 0,
+    privacyUrl: null,
+  });
+  const health = fresh();
+  health.whole = (s) => ({ ...s, points: [], segments: [], heart: [], distance: [[s.startMs, s.endMs, 5000]], kcal: [[s.startMs, s.endMs, 320]] });
+  health.reset = () => {
+    const whole = health.whole;
+    Object.assign(health, fresh());
+    health.whole = whole;
+  };
+  const native = {
+    status: () => health.status,
+    ownApp: () => "com.kwazo.app",
+    granted: () => Promise.resolve(health.granted),
+    ask: () => {
+      health.asked += 1;
+      health.granted = [...health.allows];
+      return Promise.resolve(health.granted);
+    },
+    sessions: (fromMs, toMs) => Promise.resolve(health.held.filter((s) => s.startMs >= fromMs && s.startMs <= toMs)),
+    session: (id) => {
+      const s = health.held.find((h) => h.id === id);
+      return Promise.resolve(s === undefined ? null : health.whole(s));
+    },
+    disconnect: () => {
+      health.disconnects += 1;
+      health.granted = [];
+      return Promise.resolve(true);
+    },
+    openSettings: () => {
+      health.opened.push("settings");
+      return true;
+    },
+    openStore: () => {
+      health.opened.push("store");
+      return true;
+    },
+    setPrivacyUrl: (url) => {
+      health.privacyUrl = url;
+      return true;
+    },
+  };
+  return {
+    health,
+    get healthNative() {
+      return health.missing ? null : native;
+    },
+  };
+});
 // Add card's screenshot block (20d), expo-screen-capture's Android code: a test reads each mark in order (`marks`,
 // "on" and "off"), holds the next "on" unanswered (`hold`, then `release()`), and `missing` stands for a copy of the
 // app built before it.

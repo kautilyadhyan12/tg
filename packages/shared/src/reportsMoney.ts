@@ -62,13 +62,20 @@ export interface MoneyProduct {
   minor: number;
 }
 
+/** Who took a payment or a sale (M7). `staff`: a staff member whose account is in use; `app`: the member paid in the
+ *  app; `automatic`: the card on file charged on its schedule; `deleted`: a staff account since deleted, a Charge card
+ *  press among them. */
+export const moneyStaffKindSchema = z.enum(["staff", "app", "automatic", "deleted"]);
+export type MoneyStaffKind = z.infer<typeof moneyStaffKindSchema>;
+
 /** What one staff member recorded over the period's days: payments and sales that stand.
- *  `userId` and `name` are null for accounts since deleted, all of them one row. `login`
+ *  `userId` and `name` are null for every kind but `staff`, each kind one row. `login`
  *  is the part of their email before the @, said only where two names are the same. */
 export interface MoneyStaff {
   userId: string | null;
   name: string | null;
   login: string | null;
+  kind: MoneyStaffKind;
   paidMinor: number;
   soldMinor: number;
 }
@@ -192,9 +199,9 @@ const moneyFiguresSchema = z
     ),
     /** Each product sold in the period, the most money first. */
     products: z.array(z.object({ name: z.string(), sold: countSchema, minor: minorSchema }).strict()),
-    /** Each staff member who recorded a payment or a sale in the period, the most money
-     *  first; `name` is null for an account since deleted. */
-    staff: z.array(z.object({ name: z.string().nullable(), paidMinor: minorSchema, soldMinor: minorSchema, totalMinor: minorSchema }).strict()),
+    /** Each staff member who recorded a payment or a sale in the period, the most money first, then what members paid
+     *  in the app, autopay (a card on file charged on its date by the app), and accounts since deleted; `name` is null for all but `staff`. */
+    staff: z.array(z.object({ name: z.string().nullable(), kind: moneyStaffKindSchema, paidMinor: minorSchema, soldMinor: minorSchema, totalMinor: minorSchema }).strict()),
   })
   .strict();
 
@@ -362,16 +369,25 @@ export function moneyReportFrom(facts: MoneyReportFacts): MoneyReport {
       .map((p) => ({ name: p.name, sold: p.sold, minor: p.minor }))
       .sort((a, b) => b.minor - a.minor || b.sold - a.sold || a.name.localeCompare(b.name)),
     staff: facts.staff
-      .map((m) => ({ name: told(m, facts.staff), paidMinor: m.paidMinor, soldMinor: m.soldMinor, totalMinor: m.paidMinor + m.soldMinor }))
+      .map((m) => ({ name: told(m, facts.staff), kind: m.kind, paidMinor: m.paidMinor, soldMinor: m.soldMinor, totalMinor: m.paidMinor + m.soldMinor }))
       .filter((m) => m.totalMinor > 0)
-      // A deleted account last: it is nobody the gym can ask.
-      .sort((a, b) => Number(a.name === null) - Number(b.name === null) || b.totalMinor - a.totalMinor || (a.name ?? "").localeCompare(b.name ?? "")),
+      // The most money first, the app's payments and autopay among the staff, so the table's first ten rows show
+      // where most of it came from; a deleted account last: it is nobody the gym can ask.
+      .sort(
+        (a, b) =>
+          Number(a.kind === "deleted") - Number(b.kind === "deleted") ||
+          b.totalMinor - a.totalMinor ||
+          STAFF_ORDER[a.kind] - STAFF_ORDER[b.kind] ||
+          (a.name ?? "").localeCompare(b.name ?? ""),
+      ),
   };
 }
 
+const STAFF_ORDER: Record<MoneyStaffKind, number> = { staff: 0, app: 1, automatic: 2, deleted: 3 };
+
 /** A staff member's name, with their login where another row has the same name. */
 function told(m: MoneyStaff, all: readonly MoneyStaff[]): string | null {
-  if (m.name === null) return null;
+  if (m.kind !== "staff" || m.name === null) return null;
   const same = all.filter((o) => o.name === m.name && o.paidMinor + o.soldMinor > 0).length > 1;
   return same && m.login !== null ? `${m.name} (${m.login})` : m.name;
 }

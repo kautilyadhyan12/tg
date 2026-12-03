@@ -394,19 +394,46 @@ describe("products sold at the desk (21b-ii)", () => {
   it("staff: payments and sales each recorded, the most first, an account since deleted last, nobody with nothing", () => {
     const r = figures({
       staff: [
-        { userId: null, name: null, login: null, paidMinor: 99999, soldMinor: 0 },
-        { userId: "u1", name: "Ravi", login: "ravi", paidMinor: 5000, soldMinor: 500 },
-        { userId: "u2", name: "Asha", login: "asha", paidMinor: 0, soldMinor: 9000 },
-        { userId: "u3", name: "Ben", login: "ben", paidMinor: 5500, soldMinor: 0 },
-        { userId: "u4", name: "Cat", login: "cat", paidMinor: 0, soldMinor: 0 },
+        { userId: null, name: null, login: null, kind: "deleted", paidMinor: 99999, soldMinor: 0 },
+        { userId: "u1", name: "Ravi", login: "ravi", kind: "staff", paidMinor: 5000, soldMinor: 500 },
+        { userId: "u2", name: "Asha", login: "asha", kind: "staff", paidMinor: 0, soldMinor: 9000 },
+        { userId: "u3", name: "Ben", login: "ben", kind: "staff", paidMinor: 5500, soldMinor: 0 },
+        { userId: "u4", name: "Cat", login: "cat", kind: "staff", paidMinor: 0, soldMinor: 0 },
       ],
     });
     expect(r.staff).toEqual([
-      { name: "Asha", paidMinor: 0, soldMinor: 9000, totalMinor: 9000 },
-      { name: "Ben", paidMinor: 5500, soldMinor: 0, totalMinor: 5500 },
-      { name: "Ravi", paidMinor: 5000, soldMinor: 500, totalMinor: 5500 },
-      { name: null, paidMinor: 99999, soldMinor: 0, totalMinor: 99999 },
+      { name: "Asha", kind: "staff", paidMinor: 0, soldMinor: 9000, totalMinor: 9000 },
+      { name: "Ben", kind: "staff", paidMinor: 5500, soldMinor: 0, totalMinor: 5500 },
+      { name: "Ravi", kind: "staff", paidMinor: 5000, soldMinor: 500, totalMinor: 5500 },
+      { name: null, kind: "deleted", paidMinor: 99999, soldMinor: 0, totalMinor: 99999 },
     ]);
+  });
+
+  it("money nobody at the desk took (M7): paid in the app and autopay sit among the staff by what each comes to, a deleted account last", () => {
+    const r = figures({
+      staff: [
+        { userId: null, name: null, login: null, kind: "deleted", paidMinor: 100, soldMinor: 0 },
+        { userId: null, name: null, login: null, kind: "automatic", paidMinor: 90000, soldMinor: 0 },
+        { userId: "u1", name: "Ravi", login: "ravi", kind: "staff", paidMinor: 5, soldMinor: 0 },
+        { userId: null, name: null, login: null, kind: "app", paidMinor: 50000, soldMinor: 0 },
+        { userId: null, name: null, login: null, kind: "app", paidMinor: 0, soldMinor: 0 },
+        { userId: "u2", name: "Asha", login: "asha", kind: "staff", paidMinor: 40000, soldMinor: 10000 },
+      ],
+    });
+    expect(r.staff.map((m) => [m.kind, m.name, m.totalMinor])).toEqual([
+      ["automatic", null, 90000],
+      ["staff", "Asha", 50000],
+      ["app", null, 50000],
+      ["staff", "Ravi", 5],
+      ["deleted", null, 100],
+    ]);
+  });
+
+  it("with ten staff ahead of them by name, a large automatic total is still in the table's first ten rows (M7)", () => {
+    const team = Array.from({ length: 12 }, (_, i) => ({ userId: `u${String(i)}`, name: `Staff ${String(i)}`, login: `s${String(i)}`, kind: "staff" as const, paidMinor: 1000 + i, soldMinor: 0 }));
+    const r = figures({ staff: [...team, { userId: null, name: null, login: null, kind: "automatic", paidMinor: 500000, soldMinor: 0 }] });
+    expect(r.staff.slice(0, 10).map((m) => m.kind)).toContain("automatic");
+    expect(r.staff[0]?.kind).toBe("automatic");
   });
 });
 
@@ -414,10 +441,10 @@ describe("two staff with the same name (21b-ii, round one)", () => {
   it("each has the part of their email before the @ beside it; a name nobody shares is left alone", () => {
     const r = figures({
       staff: [
-        { userId: "a", name: "Sam", login: "sam.k", paidMinor: 5000, soldMinor: 0 },
-        { userId: "b", name: "Sam", login: "sam.b", paidMinor: 0, soldMinor: 300 },
-        { userId: "c", name: "Ravi", login: "ravi", paidMinor: 100, soldMinor: 0 },
-        { userId: "d", name: "Ravi", login: "ravi.p", paidMinor: 0, soldMinor: 0 },
+        { userId: "a", name: "Sam", login: "sam.k", kind: "staff", paidMinor: 5000, soldMinor: 0 },
+        { userId: "b", name: "Sam", login: "sam.b", kind: "staff", paidMinor: 0, soldMinor: 300 },
+        { userId: "c", name: "Ravi", login: "ravi", kind: "staff", paidMinor: 100, soldMinor: 0 },
+        { userId: "d", name: "Ravi", login: "ravi.p", kind: "staff", paidMinor: 0, soldMinor: 0 },
       ],
     });
     expect(r.staff.map((m) => m.name)).toEqual(["Sam (sam.k)", "Sam (sam.b)", "Ravi"]);

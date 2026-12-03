@@ -13,6 +13,7 @@ import {
   ROLE_PRIVILEGES,
   cardChargeResponseSchema,
   heldMembershipsResponseSchema,
+  moneyReportResponseSchema,
   squareConnectResponseSchema,
   squareFinishResponseSchema,
   terminalPaymentsResponseSchema,
@@ -105,6 +106,15 @@ d("Card on file charged on the bill's date (real Postgres)", { timeout: T }, () 
   const quiet = { info: () => undefined, warn: () => undefined, error: () => undefined };
   const workDeps = () => ({ sql, square: squareSettings(config(), square.api), log: quiet, now: () => clock });
   const gyms: Gym[] = [];
+  /** Reports' Sales by staff for a gym, as its owner reads it (M7): each row's kind, name and membership payments. */
+  const staffRows = async (gym: { id: string; owner: { cookies: Cookies } }) => {
+    const res = await send("GET", `/v1/orgs/${gym.id}/reports/money?period=12m`, gym.owner.cookies);
+    expect(res.statusCode, res.body).toBe(200);
+    const report = moneyReportResponseSchema.parse(JSON.parse(res.body)).report;
+    if (report.state !== "ok") throw new Error(`no figures: ${report.state}`);
+    return report.staff.map((m) => [m.kind, m.name, m.paidMinor]);
+  };
+
   const work = () =>
     processSquareWork(
       workDeps(),
@@ -347,6 +357,12 @@ d("Card on file charged on the bill's date (real Postgres)", { timeout: T }, () 
     const secondShown = page?.billing?.bills.find((b) => b.periodIndex === 1);
     expect(secondShown?.payments.map((p) => [p.method, p.card])).toEqual([["company", { brand: "VISA", last4: "1111" }]]);
     expect(secondShown?.cardDeclined).toBeNull();
+
+    // Reports (M7): the three renewals the app charged by itself are Autopay, never a staff member or a deleted account.
+    const renewed = (await Promise.all([tara, ravi, aarav].map(async (h) => (await billsOf(h)).find((b) => b.period_index === 1)?.amount_minor ?? 0))).reduce((a, b) => a + b, 0);
+    const rows = await staffRows(gym);
+    expect(rows.filter(([kind]) => kind === "automatic")).toEqual([["automatic", null, renewed]]);
+    expect(rows.filter(([kind]) => kind === "deleted")).toEqual([]);
   });
 
   it("a membership given today with an earlier start: its first bill, for a later period, is taken at the desk, never by itself", async () => {
@@ -614,6 +630,12 @@ d("Card on file charged on the bill's date (real Postgres)", { timeout: T }, () 
     const voided = await send("POST", `${entryUrl(gym, tess.entryId)}/memberships/${tess.membershipId}/payments/${paid?.id ?? ""}/void`, gym.owner.cookies, { reason: "mistake" });
     expect(voided.statusCode, voided.body).toBe(409);
     expect((await paymentsOf(tess)).map((p) => p.method)).toEqual(["company", "company"]);
+
+    // Reports (M7): a press of Charge card is the staff member's who pressed it, never Autopay.
+    const [all] = await sql<{ n: number }[]>`SELECT COALESCE(sum(amount_minor), 0)::int AS n FROM gym_member_payments WHERE gym_id = ${gym.id} AND undone_at IS NULL`;
+    const rows = await staffRows(gym);
+    expect(rows.map(([kind]) => kind)).toEqual(["staff"]);
+    expect(rows[0]?.[2]).toBe(all?.n);
   });
 
   it("a declined press says why, and charges nothing", async () => {

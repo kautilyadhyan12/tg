@@ -16,8 +16,8 @@ import { mapSourceFor } from "./mapSource.js";
 import { createOrsRouteProvider, type RouteProvider } from "./ors.adapter.js";
 import { ForeignRunError } from "./repo.js";
 import { createRunWork, type RunWork } from "./runWork.js";
-import { RUN_MAX_PAUSES, RUN_MAX_POINTS, RUN_WORDS, RUNS_A_DAY_MOST, SAVED_ROUTES_MOST, runPlanAnswersSchema, runPlanQuerySchema, putHeartMaxRequestSchema, putOwnRunPlanRequestSchema, putRunChoiceRequestSchema, changeRunRequestSchema, runDaysQuerySchema, runListQuerySchema } from "@app/shared";
-import { generateRoutesRequestSchema, geoListQuerySchema, runClimbRequestSchema, saveRunRequestSchema, savedRouteCreateSchema } from "./schemas.js";
+import { APP_RUN_REFUSED, APP_RUNS_A_DAY_MOST, RUN_MAX_PAUSES, RUN_MAX_POINTS, RUN_WORDS, RUNS_A_DAY_MOST, SAVED_ROUTES_MOST, runPlanAnswersSchema, runPlanQuerySchema, putHeartMaxRequestSchema, putOwnRunPlanRequestSchema, putRunChoiceRequestSchema, changeRunRequestSchema, runDaysQuerySchema, runListQuerySchema } from "@app/shared";
+import { generateRoutesRequestSchema, geoListQuerySchema, runClimbRequestSchema, saveAppRunRequestSchema, saveRunRequestSchema, savedRouteCreateSchema } from "./schemas.js";
 import * as service from "./service.js";
 import type { GeoDeps } from "./service.js";
 
@@ -278,6 +278,73 @@ export function registerGeoRoutes(
         // Another person's run id is answered as every other run route answers it (security L5).
         if (err instanceof ForeignRunError) return runNotFound(req, reply);
         if (err instanceof service.RemovedRunError) return runDeleted(req, reply);
+        throw err;
+      }
+    },
+  );
+
+  // ── a run from another app, through Health Connect (ROADMAP 40a) ───────────────
+  // A run a watch's app put into Health Connect, brought in by the phone. A first connect brings in up to 30 days of runs
+  // one after another, so these have limits of their own, apart from the runs recorded in KWAZO: thirty a minute and
+  // APP_RUNS_A_DAY_MOST new ones a day for a person, never by address. Sent again, it is answered from its row first, as
+  // a run recorded in KWAZO is, and not counted.
+  const appRunLimit = createDualRateLimit({
+    name: "geo_app_run_save",
+    max: 30,
+    ipMax: null,
+    windowMs: 60 * 1000,
+    identifier: (req) => req.authUser?.id ?? null,
+    redis: deps.redis,
+  });
+  const appRunDayLimit = createDualRateLimit({
+    name: "geo_app_run_day",
+    max: APP_RUNS_A_DAY_MOST,
+    ipMax: null,
+    windowMs: 24 * 60 * 60 * 1000,
+    identifier: (req) => req.authUser?.id ?? null,
+    redis: deps.redis,
+    message: `You have brought in ${String(APP_RUNS_A_DAY_MOST)} runs from other apps today. The rest come in tomorrow.`,
+  });
+  app.post(
+    "/v1/geo/runs/from-app",
+    {
+      onRequest: [app.authenticate, appRunLimit],
+      onResponse: turnBackHook,
+      onRequestAbort: turnBackHook,
+      bodyLimit: 4 * 1024 * 1024,
+      config: { listItemsMost: SAVE_RUN_LIST_ITEMS_MOST, beforeRead: takeRunTurn },
+    },
+    async (req, reply) => {
+      const key = req.headers["idempotency-key"];
+      if (typeof key === "string" && UUID.test(key)) {
+        const already = await service.savedRunIfAny({ ...readDeps, log: req.log, repeat: () => {
+          giveRunTurnBack(req);
+        } }, authedUserId(req), key);
+        if (already === "removed") return runDeleted(req, reply);
+        if (already !== null) return await reply.status(200).send({ status: "duplicate", run: already });
+      }
+      const input = parse(saveAppRunRequestSchema, req.body, req, reply);
+      if (input === null) return;
+      if (req.headers["idempotency-key"] !== input.runId) {
+        return reply.status(400).send({
+          error: "idempotency_key_mismatch",
+          message: "Idempotency-Key header must equal body runId",
+          requestId: req.id,
+        });
+      }
+      await appRunDayLimit(req, reply);
+      if (reply.sent) return reply;
+      try {
+        const saved = await service.saveAppRun({ sql: deps.sql, now: () => new Date(), heights, work, mathsDone: () => {
+          giveRunTurnBack(req);
+        }, log: app.log }, authedUserId(req), input);
+        return await reply.status(saved.status === "created" ? 201 : 200).send(saved);
+      } catch (err) {
+        if (err instanceof ForeignRunError) return runNotFound(req, reply);
+        if (err instanceof service.RemovedRunError) return runDeleted(req, reply);
+        if (err instanceof service.AppRunRefusedError) {
+          return reply.status(422).send({ error: "not_a_run", reason: err.reason, message: APP_RUN_REFUSED[err.reason], requestId: req.id });
+        }
         throw err;
       }
     },

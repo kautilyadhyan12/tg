@@ -68,7 +68,7 @@ const NO_CLASSES = visits({ ever: false, types: [] });
 const pad = (i) => String(i).padStart(3, '0');
 // The biggest the app allows: 200 products (PRODUCTS_MAX); memberships and staff have no limit, so as many.
 const PRODUCTS = Array.from({ length: 200 }, (_, i) => ({ productId: `p${pad(i)}`, name: `Product ${pad(i)}`, sold: 1, minor: 100000 - i }));
-const STAFF = Array.from({ length: 200 }, (_, i) => ({ userId: `u${pad(i)}`, name: `Staff ${pad(i)}`, paidMinor: 0, soldMinor: 100000 - i }));
+const STAFF = Array.from({ length: 200 }, (_, i) => ({ userId: `u${pad(i)}`, name: `Staff ${pad(i)}`, kind: 'staff', paidMinor: 0, soldMinor: 100000 - i }));
 const TYPE_MONTHS = Array.from({ length: 200 }, (_, i) => ({ typeId: `t${pad(i)}`, typeName: `Membership ${pad(i)}`, month: '2026-10', paidMinor: 100000 - i, refundedMinor: 0 }));
 
 const money = (over = {}) => {

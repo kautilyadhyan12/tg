@@ -166,7 +166,7 @@ export function RefundToCardBox({ gymId, readKey, read, press, currency, words: 
   }
 
   if (check.block !== null) {
-    const inSquare = inSquareLine(money, check);
+    const inSquare = inSquareLine(money, check, thing);
     return (
       <div className="c-inbox flex flex-col gap-3" data-testid="card-refund-box">
         <span className="c-s14 c-t1">{cardRefundBlockLine(check.block)}</span>
@@ -176,7 +176,7 @@ export function RefundToCardBox({ gymId, readKey, read, press, currency, words: 
           </span>
         ) : null}
         <div className="c-inbox-a">
-          {blockNotes(check.block) || inSquare !== null ? note : null}
+          {blockNotes(check.block) ? note : null}
           {back}
         </div>
       </div>

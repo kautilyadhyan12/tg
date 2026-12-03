@@ -22,7 +22,7 @@ import { EFFORT_ENDS, clock, distance, leftOutLine, pace, paceWord, unitWord } f
 /** The big distance, the four tiles, the heart rate where there was a monitor (37f-i), the climb, the time
  *  not moving and what was left out. An indoor run (37q-ii-a): where its distance is from, and its steps in the climb's
  *  place. */
-export function RunFigures({ distanceM, movingS, elapsedS, leftOutM, leftOutS, kcal, climb, units, heart = null, indoor = null }: {
+export function RunFigures({ distanceM, movingS, elapsedS, leftOutM, leftOutS, kcal, climb, units, heart = null, indoor = null, fromApp = null }: {
   distanceM: number;
   movingS: number;
   elapsedS: number;
@@ -35,6 +35,8 @@ export function RunFigures({ distanceM, movingS, elapsedS, leftOutM, leftOutS, k
   heart?: { avg: number; max: number } | null;
   /** An indoor run's steps and where its distance is from; null outdoors. */
   indoor?: { steps: number; from: RunDistanceFrom } | null;
+  /** The app a run from a watch came from, through Health Connect (40a): "Garmin Connect". */
+  fromApp?: string | null;
 }) {
   const [credits, setCredits] = useState(false);
   const insets = useSafeAreaInsets();
@@ -48,6 +50,12 @@ export function RunFigures({ distanceM, movingS, elapsedS, leftOutM, leftOutS, k
         <Txt style={styles.kmUnit}> {unitWord(units)}</Txt>
       </Txt>
       {indoor === null ? null : <IndoorFrom from={indoor.from} steps={indoor.steps} />}
+      {fromApp === null ? null : (
+        <View style={styles.fromApp}>
+          <Icon name="download" size={16} colour="orange" />
+          <Txt kind="small" colour="textSoft">{`From ${fromApp}`}</Txt>
+        </View>
+      )}
       <View style={styles.three}>
         <Tile value={clock(movingS)} label="Moving time" />
         <Tile value={clock(elapsedS)} label="Total time" />
@@ -308,6 +316,7 @@ function Tile({ value, label }: { value: string; label: string }) {
 }
 
 const styles = StyleSheet.create({
+  fromApp: { flexDirection: "row", alignItems: "center", gap: 8 },
   grow: { flex: 1 },
   shrink: { flexShrink: 1 },
   creditButton: {
