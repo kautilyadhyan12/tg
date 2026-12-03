@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 8,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -226,6 +226,22 @@
       "by": "ggml-base.en",
       "sha256": "635318b0ea008a649b0147e973dbd2677e6c1eb8836739d6d1df106d7aec2e2f",
       "seconds": 3.76
+    },
+    {
+      "file": "how_smith_squat_1.m4a",
+      "words": "Feet a little in front of the bar. Sit down and back, chest up.",
+      "heard": "Feet a little in front of the bar. Sit down and back, chest up.",
+      "by": "ggml-base.en",
+      "sha256": "e455384cf8e7d4e178db5e49ffe0e6c3bfd39a9ab0339536c9c621833df1fc46",
+      "seconds": 4.46
+    },
+    {
+      "file": "how_smith_hip_thrust_1.m4a",
+      "words": "Upper back on the bench. Drive your hips up until your body is level.",
+      "heard": "Upper back on the bench. Drive your hips up until your body is level.",
+      "by": "ggml-small.en",
+      "sha256": "e2ffcf20c92952fe891ec853ed4a2ea4e574bca5de7cbba997139ac93039e018",
+      "seconds": 4.44
     },
     {
       "file": "knees_out_1.m4a",

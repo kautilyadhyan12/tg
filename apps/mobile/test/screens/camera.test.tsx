@@ -670,6 +670,7 @@ describe("who is offered it", () => {
       ["Squat", "10 reps"],
       ["Kettlebell Goblet Squat", "10 reps"],
       ["Plate Goblet Squat", "10 reps"],
+      ["Smith Machine Squat", "10 reps"],
       ["Squat Jump", "10 reps"],
       ["Squat Jack", "10 reps"],
       ["Lunge", "10 reps"],
@@ -679,6 +680,7 @@ describe("who is offered it", () => {
       ["Plate Front Raise", "10 reps"],
       ["Plate Overhead Press", "10 reps"],
       ["Hip Thrust", "10 reps"],
+      ["Smith Machine Hip Thrust", "10 reps"],
       ["L-sit", "20 s"],
     ]) {
       expect(await screen.findByRole("button", { name: `${name ?? ""}, ${target ?? ""}` })).toBeTruthy();

@@ -162,7 +162,8 @@ describe("the worst thing: once a member's set has counted, a stranger away from
       ["lunge_forward_kettlebell", 3],
       ["squat_jump_3 0.69-8.6 s", 3],
       ["sit_up_plate_0", 2],
-      ["hip_thrust_dumbbell", 1],
+      // 2 since 54f, the barbell man the stranger: the Smith machine woman, 1.6 times the member's size, ran off the foot.
+      ["hip_thrust_dumbbell", 2],
     ]);
   });
 });

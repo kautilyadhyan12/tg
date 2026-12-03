@@ -514,14 +514,19 @@ const DEFS = [
 ] as const satisfies readonly Measure[];
 
 /**
- * Measures of both sides as one, read from the two sides' own readings (54d): the arms whose rep is the movement, side on,
- * where the far arm is hidden behind the body, and facing the phone, where the arm raised straight towards it is refused on
- * the picture and the other is read. On the picture, the middle of the sides the picture gives; in 3D, the middle of those
- * same sides, so the two never differ by more than either side's own limit; where the picture gives neither, no flat
- * reading, and in 3D the middle of every side read. `shown` is the least the picture shows of the sides it gives, `off` how
- * far the two readings lie apart.
+ * Measures of both sides as one, read from the two sides' own readings (54d): the arms whose rep is the movement, side
+ * on, where the far arm is hidden behind the body, and facing the phone, where the arm raised straight towards it is
+ * refused on the picture and the other is read; and the hips (54f), whose angle opens as a hip thrust rises: facing the
+ * phone the thigh pointing at it is refused on the picture and the other is read, where the hips' height is not given
+ * at all. On the picture, the middle of the sides the picture gives; in 3D, the middle of those same sides, so the two
+ * never differ by more than either side's own limit; where the picture gives neither, no flat reading, and in 3D the
+ * middle of every side read. `shown` is the least the picture shows of the sides it gives, `off` how far the two
+ * readings lie apart.
  */
-const BOTH_SIDES = [{ name: "upper arms lean", unit: "degrees", sides: ["left upper arm lean", "right upper arm lean"] }] as const satisfies readonly {
+const BOTH_SIDES = [
+  { name: "upper arms lean", unit: "degrees", sides: ["left upper arm lean", "right upper arm lean"] },
+  { name: "both hips", unit: "degrees", sides: ["left hip", "right hip"] },
+] as const satisfies readonly {
   readonly name: string;
   readonly unit: Unit;
   readonly sides: readonly (typeof DEFS)[number]["name"][];

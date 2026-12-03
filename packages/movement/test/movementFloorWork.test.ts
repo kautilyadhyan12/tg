@@ -52,6 +52,47 @@ describe.each([SIT_UP, HIP_THRUST])("the worst thing: no other movement is count
   });
 });
 
+describe("what reaches the hip thrust's depth and its hips' opening, but is no hip thrust, is held apart by two lines, each with room (54f)", () => {
+  const lineOf = (name: string) => HIP_THRUST.rules.find((r) => r.name === name);
+  const reached = (rows: ReturnType<typeof tableOf>["rows"]) => rows.flatMap((r) => r.reps.flatMap((x) => {
+    const depth = x.readings["depth"] ?? null;
+    const open = x.readings["hips open"] ?? null;
+    const passes = depth !== null && open !== null && depth >= (lineOf("depth")?.atLeast ?? Infinity) && open >= (lineOf("hips open")?.atLeast ?? Infinity);
+    return passes ? [{ label: r.label, verdict: x.verdict, bench: x.readings["back on the bench"] ?? null, shoulders: x.readings["shoulders stay"] ?? null }] : [];
+  }));
+  const rows = tableOf(HIP_THRUST).rows;
+  const others = reached(rows.filter((r) => isOther(r.entry, HIP_THRUST.name)));
+  const thrusts = reached(rows.filter((r) => r.entry.movement === HIP_THRUST.name)).filter((x) => x.verdict === "counted");
+  const most = (xs: readonly (number | null)[]) => Math.max(...xs.filter((x): x is number => x !== null));
+  const least = (xs: readonly (number | null)[]) => Math.min(...xs.filter((x): x is number => x !== null));
+  // Measured 2026-12-03, as filmed. Moving either line, or a change to how a trunk or the shoulders are read, fails here:
+  // the room on each side is then looked at again, never assumed.
+  const CHAIR_STAND_BENCH = 34.5; // Kd's own sit-and-stand on a chair, the phone on the floor, side on (usual_v10)
+  const REFERENCE_BENCH = 57.6; // Kd's Smith machine reference, from the front (hip_thrust_smith_1)
+  const KNEE_RAISE_SHOULDERS = 0.288; // a knee raise on bars (knee_raise_bars)
+  const BARBELL_SHOULDERS = 0.164; // the barbell man, from in front and above (hip_thrust_barbell)
+
+  it("such reps are found on other movements' videos, standing up from a chair among them, and every one is refused", () => {
+    expect(others.length).toBeGreaterThanOrEqual(10);
+    expect(others.some((x) => x.label === "usual_v10")).toBe(true);
+    expect(others.filter((x) => x.verdict === "counted")).toEqual([]);
+  });
+
+  it("\"back on the bench\" (40): the furthest such rep reads 34.5, a counted hip thrust 57.6 at the least", () => {
+    const line = lineOf("back on the bench")?.atLeast ?? Number.NaN;
+    expect(most(others.map((x) => x.bench))).toBeCloseTo(CHAIR_STAND_BENCH, 1);
+    expect(least(thrusts.map((x) => x.bench))).toBeCloseTo(REFERENCE_BENCH, 1);
+    expect([CHAIR_STAND_BENCH < line, line < REFERENCE_BENCH]).toEqual([true, true]);
+  });
+
+  it("\"shoulders stay\" (0.21): such a rep moves its shoulders 0.288 at the least, a counted hip thrust 0.164 at the most", () => {
+    const line = lineOf("shoulders stay")?.atMost ?? Number.NaN;
+    expect(least(others.map((x) => x.shoulders))).toBeCloseTo(KNEE_RAISE_SHOULDERS, 3);
+    expect(most(thrusts.map((x) => x.shoulders))).toBeCloseTo(BARBELL_SHOULDERS, 3);
+    expect([BARBELL_SHOULDERS < line, line < KNEE_RAISE_SHOULDERS]).toEqual([true, true]);
+  });
+});
+
 describe("the sit-up and the hip thrust count every rep a person counts by eye", () => {
   it.each([SIT_UP, HIP_THRUST].flatMap((m) => tableOf(m).rows.filter((r) => r.entry.movement === m.name && r.entry.reps !== null && r.entry.open === undefined).map((r) => [m.name, r.label, r] as const)))(
     "%s: %s",
@@ -73,24 +114,26 @@ describe("the sit-up and the hip thrust count every rep a person counts by eye",
     expect(tableOf(m).fitted.map((f) => [f.rule, f.bound])).toEqual(m.rules.map((r) => [r.name, r.atLeast ?? r.atMost]));
   });
 
-  it("the sit-up from six people, filmed from the side, from the feet and from a phone on the floor; the hip thrust from only two the camera can judge", () => {
+  it("the sit-up from six people, filmed from the side, from the feet and from a phone on the floor; the hip thrust from three, side on, half turned and facing the phone", () => {
     const judged = (m: Movement) => tableOf(m).rows.filter((r) => r.entry.movement === m.name && r.entry.reps !== null);
     expect(new Set(judged(SIT_UP).map((r) => r.entry.person)).size).toBe(6);
     expect(counted({ reps: judged(SIT_UP).flatMap((r) => r.reps) })).toHaveLength(16);
     expect(judged(SIT_UP).some((r) => r.entry.floor === true)).toBe(true);
-    // Two: the barbell and the second Smith machine videos are reported, never judged (written on each). Each woman alone
-    // sets lines the other misses, so both are written cases with themselves left out: the hip thrust waits for more
-    // people (54), and it shows floor work rising, never only falling.
-    expect(new Set(judged(HIP_THRUST).map((r) => r.entry.person)).size).toBe(2);
-    expect(counted({ reps: judged(HIP_THRUST).flatMap((r) => r.reps) })).toHaveLength(5);
+    // Three since 54f, when the hip thrust came to be counted by its hips opening: the barbell man, whose hips' height the
+    // picture loses at the top of each thrust, is judged; the second Smith machine video stays reported (written on it).
+    // With each person left out of the numbers every one still counts every thrust ("back on the bench" set from its
+    // standard), and it shows floor work rising, never only falling.
+    expect(new Set(judged(HIP_THRUST).map((r) => r.entry.person)).size).toBe(3);
+    expect(new Set(judged(HIP_THRUST).map((r) => r.entry.view))).toEqual(new Set(["side", "between", "front"]));
+    expect(counted({ reps: judged(HIP_THRUST).flatMap((r) => r.reps) })).toHaveLength(8);
   });
 });
 
 describe("a body lying or seated low: the drive rises or falls, on an angle or a height", () => {
-  it("the sit-up's drive is the trunk's lean, falling from lying as the trunk comes up; the hip thrust's is the hips' height, rising", () => {
+  it("the sit-up's drive is the trunk's lean, falling from lying as the trunk comes up; the hip thrust's the angle at both hips, opening (54f)", () => {
     expect([SIT_UP.drive, HIP_THRUST.drive]).toEqual([
       { measure: "trunk lean", toward: "lower" },
-      { measure: "hips height", toward: "higher" },
+      { measure: "both hips", toward: "higher" },
     ]);
   });
 
@@ -159,9 +202,10 @@ describe("the phone's own runs of every proof video (test/phone-points), judged 
     expect(rows.filter((r) => r.verdict !== "same" && !asWritten(r)).map((r) => [r.label, r.verdict, r.why])).toEqual([]);
   });
 
-  it("the sit-up the same on every video; the hip thrust differs on its barbell video, exactly as written on it", () => {
+  it("the sit-up the same on every video; the hip thrust differs on its second Smith machine video, reported, exactly as written on it", () => {
     expect((rowsOf.get(SIT_UP.name) ?? []).filter((r) => r.verdict !== "same").map((r) => r.label)).toEqual([]);
-    // Two until 52e: with its numbers the phone reads the Smith machine woman filmed from the front as the laptop does.
-    expect((rowsOf.get(HIP_THRUST.name) ?? []).filter((r) => r.verdict !== "same").map((r) => r.label)).toEqual(["hip_thrust_barbell"]);
+    // The barbell man until 54f: counted by its hips opening, the phone reads him as the laptop does, and the second Smith
+    // machine man's first thrust, which the laptop's reading loses for longer than a break, is the one difference.
+    expect((rowsOf.get(HIP_THRUST.name) ?? []).filter((r) => r.verdict !== "same").map((r) => r.label)).toEqual(["hip_thrust_smith_2"]);
   });
 });

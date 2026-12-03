@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 7,
+  "version": 8,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -25,6 +25,8 @@
     { "id": "how_weighted_sit_up", "when": "rule", "wordings": ["Curl up until your torso is upright, then lower back down slowly."] },
     { "id": "how_plate_front_raise", "when": "rule", "wordings": ["Raise the plate to shoulder height, elbows soft. Lower it slowly."] },
     { "id": "how_plate_overhead_press", "when": "rule", "wordings": ["Press the plate straight up from your chest until your arms are straight."] },
+    { "id": "how_smith_squat", "when": "rule", "wordings": ["Feet a little in front of the bar. Sit down and back, chest up."] },
+    { "id": "how_smith_hip_thrust", "when": "rule", "wordings": ["Upper back on the bench. Drive your hips up until your body is level."] },
     {
       "id": "knees_out",
       "when": "rule",

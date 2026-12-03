@@ -2,9 +2,9 @@
   "format": 1,
   "name": "hip-thrust",
   "counting": "rep",
-  "phone": "On the floor or a low stand, 2 to 3 metres away, side-on, the whole body and the bench in the picture.",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, facing your feet or side-on, the whole body and the bench in the picture.",
   "drive": {
-    "measure": "hips height",
+    "measure": "both hips",
     "toward": "higher"
   },
   "ready": [
@@ -73,11 +73,11 @@
       "read": {
         "kind": "drop"
       },
-      "atLeast": 0.15,
+      "atLeast": 35,
       "seen": "always",
       "short": "Push your hips higher to count.",
       "unseen": "Keep your whole body in view.",
-      "from": "Set by movement-check from 2 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 49 reps: a quarter of the way back towards standing from the shallowest rep (0.21; standing 0)."
+      "from": "Set by movement-check from 3 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 70 reps: a quarter of the way back towards standing from the shallowest rep (46.77; standing 0)."
     },
     {
       "name": "hips open",
@@ -90,11 +90,11 @@
           "right hip"
         ]
       },
-      "atLeast": 146,
+      "atLeast": 147,
       "seen": "always",
       "short": "Push your hips higher to count.",
       "unseen": "Keep your whole body in view.",
-      "from": "Set by movement-check from 2 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 49 reps: a quarter of the way back towards standing from the shallowest rep (160.40; standing 106.19)."
+      "from": "Set by movement-check from 3 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 70 reps: a quarter of the way back towards standing from the shallowest rep (165.08; standing 93.34)."
     },
     {
       "name": "back on the bench",
@@ -106,10 +106,15 @@
           "trunk lean"
         ]
       },
-      "atLeast": 47,
+      "atLeast": 40,
       "seen": "always",
+      "standard": {
+        "at": 40,
+        "room": "none",
+        "source": "Not fitted: at the top the trunk lies level, 90 from upright (the research file: torso parallel to the floor); from the front it reads less, Kd's reference 57.6 at the least, side on 92. Of other movements' reps that reach this depth and hips open, the furthest reads 34.5 (Kd standing up from a chair, the phone on the floor), so 40 lies between. Fitted with her left out it is 62, and refuses her."
+      },
       "unseen": "Keep your whole body in view.",
-      "from": "Set by movement-check from 2 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 49 reps: beyond the furthest rep by half its distance from the middle rep (56.28; standing 44.67)."
+      "from": "Set by movement-check from its standard, 40 (its source beside it), used as it is. The people's furthest rep reads 57.34."
     },
     {
       "name": "shoulders stay",
@@ -121,9 +126,9 @@
           "shoulders height"
         ]
       },
-      "atMost": 0.17,
+      "atMost": 0.21,
       "seen": "when-seen",
-      "from": "Set by movement-check from 2 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 49 reps: beyond the furthest rep by half its distance from the middle rep (0.15; standing 0)."
+      "from": "Set by movement-check from 3 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 70 reps: beyond the furthest rep by half its distance from the middle rep (0.16; standing 0)."
     }
   ]
 }

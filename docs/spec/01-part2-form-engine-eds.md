@@ -3163,6 +3163,37 @@ turned (past 0.5) whose jacks never turned past side on (0.57) at the bottom sti
 movement only because its width went unread at a side-on bottom, they are told the same as they stand, until they face the
 phone past 0.57 or a jack counts. Kd's second man, standing at 0.56 and opening to 0.65 to 0.73 at the bottom, never is.
 
+**As built, the Smith machine squat and hip thrust (54f, 2026-12-03; `rulings/2026-12-03-54f.md`).** Two of Kd's Smith
+machines folder: the Smith Machine Squat on the squat's movement and the Smith Machine Hip Thrust on the hip thrust's, each a
+camera file of its research file's mistakes (17 and 12), with its how-to (voice lines version 8). As in 54c each reference
+video sets where the phone stands and must be exact (Kd, 2026-12-03): the squat's is filmed half turned (a man, 3 squats), the
+hip thrust's facing her feet (a woman, 2 thrusts). **The squat** keeps the squat's rules and lines; of Kd's other Smith squats one, facing
+the phone, counts its 2 by eye, one whose camera moves is reported, and one that starts at the bottom counts 0. From the reference's place the camera
+counts only: half turned, the picture gives the knees' width in 6 of 458 frames and no side-on lean, so "knees caving in"
+(front, the squat's -0.11) and "leaning too far forward" (side, 46, silent) say "unseen" there and nothing is marked.
+**The hip thrust** is counted by the angle at both hips opening (a measure of its own, "both hips", the middle of the two
+hips the picture gives), no longer the hips' height: facing the feet the picture does not give the hips' height for up to
+half a second at the top of a thrust (the reference, played slower, lost a thrust), and from in front and above for more
+than a second (the barbell man, reported until now), where the hips' angle breaks off for 0.1 s at most. A thrust counts
+when the hips open 35 degrees from the seated start and past 147; "back on the bench" is set from the research file's level
+trunk, 40 from upright (not fitted: from the front a level trunk reads 57.6 at the least on the picture, and fitted with the
+reference left out it is 62 and refuses her). Of other movements' reps that reach the thrust's depth and hips open, the
+furthest reads 34.5 (Kd standing up from a chair, the phone on the floor), and the least any moves its shoulders is 0.288,
+past "shoulders stay" (0.21; a counted thrust 0.164 at the most): both rooms are held by a test. The reference ends two pictures early: at 8.27 s her video jumps to another take for two
+pictures (her hips higher), which a phone's live picture never does and which, played slower, read as a half thrust told
+"Push your hips higher to count."; cut there, it is a set to 8.2 s, after her second thrust. **Measured:** each reference
+counts every rep with nothing marked and nothing said, as filmed, under every replay that must hold and from a phone on
+the floor; the squat's loses one squat under a passer-by at the bottom, silent, as 54c's goblet squat does. Every judged hip
+thrust (three people, 8 thrusts) counts each, with its person left out too, as filmed and under every held replay, a
+passer-by at the bottom hiding at most the thrust it covers; the three Smith squats and the barbell hip thrust count 0 and say nothing under every other movement and
+replay. The lock's and the turn's numbers do not move with the four new proper sets. The phone's own reading counts, marks and
+says what the laptop's does on both references and on every judged Smith squat and hip thrust (129 of 133 proof videos the
+same under the squat); the two reported videos whose pictures fail differ, each as written on it (the moving camera's Smith
+squat, 3 on the phone and 2 on the laptop; the second Smith machine hip thrust, 2 and 1). **What the camera does not check**
+(each on its page, with why in its file): the squat's safety stops, hooks, heels, rounded back, depth control, bounce, bar
+on the neck, weight, locked knees, breath and leaning on the track; the hip thrust's arched back, feet and neck, pad, heels,
+knees, bench height, momentum, weight and racking. Short of lockout is the count's own word.
+
 **As built, the front raise and the overhead press (54d, 2026-12-03; `rulings/2026-12-02-54d.md`).** Kd's Weight-Plate
 Front Raise and Weight-Plate Overhead Press, each a movement of its own (`front-raise`, `overhead-press`), counted from the
 arms while the legs stay still, each a camera file of its research file's mistakes (seven and eight), with its how-to (voice
@@ -3329,6 +3360,52 @@ they are kept once there are that many is job 52a's or 54's question.
 The phone test is second on purpose: if the phone cannot give 3D points and several people
 at speed, the design changes before the matcher is built. Each job is built in a fresh
 terminal (Kd, 2026-11-16).
+
+**The families (54i, 2026-12-03; `rulings/2026-12-03-54i.md`).** Kd's video folders are sorted by equipment; job 54 is
+built by movement. His 113 exercise folders (358 videos and 112 research files, counted that day by a command, every folder
+placed once) are sorted below by how the body moves, in the order the jobs are built: first the folders that movements
+already proven count, then the new movements, the ones most members do first and the fast lifts last. **One job is one
+movement with all its exercises, never a fixed number** (Kd's yes that day): a job that measures two of its folders as
+different movements says so and splits, and one that measures a later family as its own movement takes those folders as
+twins. A movement's numbers are set from every person in its family's folders, so a folder of one or two videos is enough
+where its family holds more people (§12.4 step 2). The sorting is by each folder's name, and by pictures of its videos
+where the name does not settle it: the Multi-Gym Leg Curl is done standing, bent over a pad; "seated row variation" is the
+seated cable row with other grips; "calf raise" holds no weight. Which level an exercise reaches (§12.3) is its own job's
+measurement, never read from this table.
+
+| Job | The movement | Kd's folders (videos in each) | Exercises | Videos |
+|---|---|---|---|---|
+| made | Made in 54a to 54f | squat normal (3) · Prisoner Squat (4) · sumo squat (2) · Weight-Plate Goblet Squat (3) · Smith-Machine Squat (4) · Squat Jump (4) · squat jack (2) · Weight-Plate Forward Lunge (1) · Weight-Plate Overhead Press (4) · Weight-Plate Front Raise (3) · Smith-Machine Hip Thrust (2) · Weight-Plate Weighted Sit-Up (4) | 12 | 36 |
+| 54g | The lunge's, staying split between reps | Smith-Machine Split Squat (4) | 1 | 4 |
+| 54h | The calf raise, new | Smith-Machine Standing Calf Raise (4) | 1 | 4 |
+| 54k-i | The squat's | Barbell Back Squat (4) · Barbell Front Squat (2) · Kettlebell Front Squat (4) · Kettlebell Goblet Squat (3) · Barbell Zercher Squat (3) · PVC Front Squat (4) · Barbell Overhead Squat (4) · pvc overhead squat (6) | 8 | 30 |
+| 54k-ii | The overhead press's | Barbell Overhead Press (2) · Barbell Strict Shoulder Press (5) · Kettlebell Overhead Press (3) · Dumbbell Shoulder Press standing (4) · Dumbbell Strict Shoulder Press (3) | 5 | 17 |
+| 54k-iii | The lunge's; the step-up new | Kettlebell Forward Lunge (3) · Barbell Forward Lunge (2) · Dumbbell Reverse Lunge (2) · Dumbbell Step-Up (2) | 4 | 9 |
+| 54k-iv | The hip thrust's, the sit-up's and 54h's calf raise | Barbell Hip Thrust (1) · dumbbell Hip Thrust (1) · decline sit up (2) · calf raise (2) · Standing Dumbbell Calf Raise (3) | 5 | 9 |
+| 54l-i | The deadlift, new | Conventional Barbell Deadlift (2) · Sumo Barbell Deadlift (5) · Kettlebell Deadlift (3) · Barbell Rack Pull (2) · PVC Snatch-Grip Deadlift (2) | 5 | 14 |
+| 54l-ii | The hip hinge with the legs nearly straight, new | Barbell Romanian Deadlift (3) · Dumbbell Romanian Deadlift (4) · Barbell Good Morning (3) · 45-Degree Hip Extension (4) | 4 | 14 |
+| 54m-i | The curl, new: the elbow bends, the upper arm stays; tried as one movement standing, seated and at a preacher bench | Barbell Biceps Curl (2) · Standing EZ-Bar Biceps Curl (3) · Seated Dumbbell Biceps Curl (2) · Incline Dumbbell Biceps Curl (6) · EZ-Bar Preacher Curl (4) · Dumbbell Preacher Curl (2) · Dumbbell Hammer Preacher Curl (2) · Cable Preacher Curl (2) | 8 | 23 |
+| 54m-ii | The triceps extension, new | Dumbbell overhead Triceps Extension (3) · Incline Dumbbell Triceps Extension (4) · Lying EZ-Bar Triceps Extension (4) | 3 | 11 |
+| 54n-i | The bench press, new: lying, the arms press up | Flat Barbell Bench Press (1) · Incline Barbell Bench Press (1) · Incline Barbell Bench Press (with a suitable rack) (2) · Decline Barbell Bench Press (with a suitable rack) (3) · Decline Dumbbell Bench Press (3) · Close-Grip Kettlebell Floor Press (3) | 6 | 13 |
+| 54n-ii | The chest fly, and the press seated at a machine, new | Incline Dumbbell Chest Fly (1) · Decline Dumbbell Chest Fly (3) · Multi-Gym Chest Fly (5) · Multi-Gym Chest Press (4) | 4 | 13 |
+| 54o-i | The row, new: bent over or seated, the elbows pull back | Bent-Over Barbell Row (3) · One-Arm Kettlebell Row (4) · low row cable (2) · seated plate loaded low row (4) · seated row variation look at vid (2) | 5 | 15 |
+| 54o-ii | The pull from above, new | Multi-Gym Lat Pulldown (3) · reverse grip Lat Pulldown (4) · atraught arm Lat Pulldown (4) · cable face pull (5) | 4 | 16 |
+| 54p | Straight arms, new: the halo, the pass-through, the reverse fly | Weight-Plate Halo (3) · Kettlebell Halo (3) · PVC Shoulder Pass-Through (4) · Chest-Supported Dumbbell Reverse Fly (3) | 4 | 13 |
+| 54q-i | The leg raise, new: the body held up or lying, the legs rise | Captain's Chair Knee Raise (2) · Captain's Chair Oblique Knee Raise (1) · Captain's Chair Straight-Leg Raise (3) · Parallel-Bar Knee Raise (4) · Parallel-Bar Leg Raise (3) · Decline-Bench Reverse Crunch (5) | 6 | 18 |
+| 54q-ii | The dip, new; the support hold (timed only, 52c-ii) and the tuck L-sit | Parallel-Bar Dip (2) · Band-Assisted Parallel-Bar Dip (2) · Weighted Parallel-Bar Dip (1) · Parallel-Bar Support Hold (1) · Parallel-Bar Tuck L-Sit (2) | 5 | 8 |
+| 54r | The knee alone at a machine, and the leg press, new | leg extension (3) · lying Leg Curl (4) · Multi-Gym Leg Curl (2) · horizontal leg press (3) | 4 | 12 |
+| 54s-i | The push press and the jerk, new: the legs drive, the arms press | Barbell Push Press (5) · Kettlebell Push Press (3) · Barbell Push Jerk (3) · Barbell Split Jerk (7) | 4 | 18 |
+| 54s-ii | The squat into a press, new | Barbell Thruster (6) · Kettlebell Thruster (3) · Barbell Sots Press Behind The Neck (2) | 3 | 11 |
+| 54t-i | The kettlebell swing and snatch, new | Two-Handed Kettlebell Swing (3) · One-Handed Kettlebell Swing (3) · Kettlebell Snatch (3) | 3 | 9 |
+| 54t-ii | The clean, new | Barbell Clean and Jerk (5) · Barbell Hang Power Clean (5) · Dumbbell Power Clean (3) · Barbell Sumo Deadlift High Pull (7) | 4 | 20 |
+| 54t-iii | The snatch, new | Barbell Power Snatch (2) · Barbell Squat Snatch (4) · Dumbbell Squat Snatch (5) · Barbell Snatch Balance (4) | 4 | 15 |
+| 54u | The burpee, new | Bar-Facing Burpee (6) | 1 | 6 |
+
+Written here for their jobs: three pairs of folders read as one exercise under two names (the two Incline Barbell Bench
+Press folders; Barbell Overhead Press and Barbell Strict Shoulder Press; Dumbbell Shoulder Press standing and Dumbbell
+Strict Shoulder Press), Kd's to settle in each pair's job; one video, `Flat Dumbbell Bench Press.mp4`, lies outside any
+exercise folder with no research file, and "seated row variation look at vid" has no research file either; the weight-plate
+halo, 54e until this job, is one of 54p's four.
 
 ### 12.9 Not measured yet
 

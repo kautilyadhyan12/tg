@@ -131,6 +131,8 @@ describe("the rule, case by case", () => {
       squat: "coaches",
       goblet: "counts",
       "plate-goblet-squat": "coaches",
+      // 54f: the Smith machine squat checks what the squat checks; its hip thrust nothing yet.
+      "smith-squat": "coaches",
       "prisoner-squat": "coaches",
       "sumo-squat": "coaches",
       "squat-jump": "counts",
@@ -144,6 +146,7 @@ describe("the rule, case by case", () => {
       "plate-front-raise": "counts",
       "plate-overhead-press": "counts",
       "hip-thrust": "counts",
+      "smith-hip-thrust": "counts",
       "l-sit": "counts",
     });
     // The squat jump has a camera file now, its research file's every mistake marked, none checked yet.

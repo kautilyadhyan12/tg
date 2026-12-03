@@ -169,18 +169,20 @@ describe("every proof video, as the phone's chosen set-up read it (51b-ii; kept 
     expect(allSame(rows)).toBe(false);
   });
 
-  it("the open cases are three, two of a man's own floor squats and his sit-and-stand on a chair, and on the phone no other movement is counted", () => {
+  it("the open cases are four, two of a man's own floor squats, his sit-and-stand on a chair and a Smith machine squat filmed by a moving camera, and on the phone no other movement is counted", () => {
     // Since 52d-i his walk-back set counts 3 of 3 on the phone as on the laptop: the lock forgets the body learned while he
     // was at the lens, whose knee the body check refused until 4.9 s. His sit-and-stand on a chair (usual_v08) counts its
-    // chair squat on both, open for 54 (scripts/movementVideos.ts).
+    // chair squat on both, open for 54 (scripts/movementVideos.ts). Since 54f a Smith machine squat whose camera moves, reported,
+    // counts its first squat on the phone alone.
     const open = rows.filter((r) => r.entry.phoneOpen !== undefined);
-    expect(open.map((r) => r.label).sort()).toEqual(["floor_phone_test 13.9-21.1 s", "usual_v04 9.8-17.5 s", "usual_v08"]);
+    expect(open.map((r) => r.label).sort()).toEqual(["floor_phone_test 13.9-21.1 s", "smith_squat_2", "usual_v04 9.8-17.5 s", "usual_v08"]);
     for (const r of rows.filter((x) => x.entry.movement !== "squat" && x.entry.open === undefined)) expect([r.label, r.phone?.count]).toEqual([r.label, 0]);
+    // 129 of 133 since 54f: its two Smith machine squats counted by eye read the same on both, the third differs as written;
     // 127 of 130 since 54d: its six plate front raises, overhead presses and the halo read the same on both (121 of 124 since
     // 54c: its two plate goblet squats filmed facing the phone read the same on both; 119 of 122 since
     // 52c-ii: its 21 videos of floor work and holds; 98 of 101 since 52c-i: a man's rooftop lunges are two takes joined by a
     // fade, each a set of its own; 97 of 100 before).
-    expect(rows.filter((r) => r.verdict === "same").length).toBe(127);
+    expect(rows.filter((r) => r.verdict === "same").length).toBe(129);
   });
 
   it("the sumo squat nobody could count by eye now counts the same on both", () => {
