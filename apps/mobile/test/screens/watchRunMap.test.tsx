@@ -78,6 +78,9 @@ function mapServer(run: RunDetail) {
   const server = fakeServer({
     "/v1/auth/refresh": () => ({ status: 200, body: { tokens: tokens(2) } }),
     "/v1/geo/runs/records": () => ({ status: 503, body: { error: "unavailable" } }),
+    // No workouts and no meals: the Dashboard's Recent Activity shows the run alone.
+    "/v1/workouts": () => ({ status: 200, body: { items: [], nextCursor: null, limitedToDays: 90, hasAnyWorkouts: false } }),
+    "/v1/nutrition/meals": () => ({ status: 200, body: { items: [], nextCursor: null } }),
     "/v1/geo/runs": () => ({ status: 200, body: { items: [summary()], nextCursor: null, months: [], total: { runs: 1, distanceM: held.run.distanceM } } }),
     [`/v1/geo/runs/${run.id}`]: () => ({ status: 200, body: { run: held.run } }),
     [`/v1/geo/runs/${run.id}/route`]: (body): Reply => {
@@ -286,6 +289,61 @@ describe("my watch run came in with no map; I press Show map, allow it, and the 
     await fireEvent.press(screen.getAllByRole("button", { name: "Close" }).at(-1) ?? screen.getByRole("button", { name: "Close" }));
     expect(await screen.findByRole("button", { name: /^Evening Run, .*4\.95 kilometres/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Evening Run, .*5\.00 kilometres/ })).toBeNull();
+  });
+
+  it("a map changes the run's distance: opened from Your runs and closed, its row says the route's distance, not the watch's", async () => {
+    const session = watchSession("hc-1");
+    health.held = [session];
+    health.routes[session.id] = routeOf(session);
+    await connected(session);
+    const s = mapServer(savedRun(await appRunId(RAVI.id, "hc-1"), session));
+    await render(<App extra={extra} store={memoryStore(kept(1, RAVI))} ask={s.ask} />);
+    await fireEvent.press(await screen.findByRole("tab", { name: "Workout" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Running" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "See all your runs" }));
+    expect(await screen.findByRole("button", { name: "Pick a day" }, { timeout: 4000 })).toBeTruthy();
+    // Your runs' own row, on the page on top (the Running page's row is under it).
+    const yourRuns = () => within(screen.getAllByTestId("cover-body").at(-1) ?? screen.getByTestId("cover-body"));
+    const row = () => yourRuns().getByRole("button", { name: /^Evening Run, / });
+    await waitFor(() => {
+      expect(String(row().props.accessibilityLabel)).toMatch(/5\.00 kilometres/);
+    });
+    const closes = screen.getAllByRole("button", { name: "Close" });
+    await fireEvent.press(row());
+    expect(await screen.findByText("From Samsung Health")).toBeTruthy();
+    await fireEvent.press(await screen.findByRole("button", { name: "Show this run's map" }));
+    expect(await screen.findByTestId("run-map")).toBeTruthy();
+    // The run page's own ✕, never Your runs' under it.
+    const runClose = screen.getAllByRole("button", { name: "Close" }).find((one) => !closes.includes(one));
+    expect(runClose).toBeDefined();
+    if (runClose !== undefined) await fireEvent.press(runClose);
+    expect(screen.queryByTestId("run-map")).toBeNull();
+    await waitFor(() => {
+      expect(String(row().props.accessibilityLabel)).toMatch(/4\.95 kilometres/);
+    });
+  });
+
+  it("a map changes the run's distance: opened from the Dashboard's Recent Activity and closed, the row says the route's distance, not the watch's", async () => {
+    const session = watchSession("hc-1");
+    health.held = [session];
+    health.routes[session.id] = routeOf(session);
+    await connected(session);
+    const s = mapServer(savedRun(await appRunId(RAVI.id, "hc-1"), session));
+    await render(<App extra={extra} store={memoryStore(kept(1, RAVI))} ask={s.ask} />);
+    // The Dashboard stays under the run's page the whole time: only the map's own news can make it read again.
+    const recent = () => within(screen.getByTestId("recent-activity"));
+    await waitFor(() => {
+      expect(recent().getByText("5.0 km")).toBeTruthy();
+    });
+    await fireEvent.press(recent().getByText("Evening Run"));
+    expect(await screen.findByText("From Samsung Health")).toBeTruthy();
+    await fireEvent.press(await screen.findByRole("button", { name: "Show this run's map" }));
+    expect(await screen.findByTestId("run-map")).toBeTruthy();
+    await fireEvent.press(screen.getAllByRole("button", { name: "Close" }).at(-1) ?? screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      expect(recent().getByText("4.9 km")).toBeTruthy();
+    });
+    expect(recent().queryByText("5.0 km")).toBeNull();
   });
 
   it("no connection: said; left and opened again, the page says the map is still to come, and Try again adds it; what was typed stays", async () => {
