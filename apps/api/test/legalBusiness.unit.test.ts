@@ -12,9 +12,11 @@ import {
   BUSINESS_DOCUMENTS,
   GYM_TRIAL_DAYS,
   KWAZO_IS,
+  KWAZO_PARTY,
   LEGAL_FACTS,
   LEGAL_OWNER,
   OUTSIDE_SERVICES,
+  SUBPROCESSOR_HEADQUARTERS,
   businessTerms,
   dataProcessingAgreement,
   privacyPolicy,
@@ -45,7 +47,8 @@ describe("the Business Terms and the Data Processing Agreement say only what KWA
     const business = OUTSIDE_SERVICES.filter((s) => s.businessData);
     expect(listed).toEqual([host, ...business.map((s) => s.name)]);
     // What each one does and receives is the Privacy Policy's own sentence, so the two can never say different things.
-    for (const s of business) expect(table.rows).toContainEqual([s.name, s.forWhat, s.gets]);
+    for (const s of business) expect(table.rows).toContainEqual([s.name, s.forWhat, s.gets, SUBPROCESSOR_HEADQUARTERS[s.id]]);
+    expect(business.filter((s) => (SUBPROCESSOR_HEADQUARTERS[s.id] ?? "") === "").map((s) => s.id)).toEqual([]);
     // Those not listed serve people's own accounts or KWAZO's own billing, never a business's records.
     expect(OUTSIDE_SERVICES.filter((s) => !s.businessData).map((s) => s.id)).toEqual(["openai", "google_sign_in", "openfreemap", "openstreetmap", "paddle_razorpay"]);
   });
@@ -80,14 +83,14 @@ describe("the Business Terms and the Data Processing Agreement say only what KWA
       { claim: "HTTPS", file: "RUNBOOK/test-server.md", shows: /Caddy makes its own certificates/ },
       { claim: "encrypted disk", file: "RUNBOOK/test-server.md", shows: /encrypted disk/ },
       { claim: "separate storage location", file: "RUNBOOK/test-server.md", shows: /S3 bucket `kwazo-backups/ },
-      { claim: "only on the ports needed", file: "RUNBOOK/test-server.md", shows: /22, 80, 443 only/ },
-      { claim: "checked against that business", file: "apps/api/src/modules/orgs/service.ts", shows: /export (async )?function holdsPrivilege/ },
+      { claim: "firewalls restrict access", file: "RUNBOOK/test-server.md", shows: /AWS security group and `ufw`: 22, 80, 443 only/ },
+      { claim: "verified against that business", file: "apps/api/src/modules/orgs/service.ts", shows: /export (async )?function holdsPrivilege/ },
       { claim: "cryptographic key", file: "RUNBOOK/test-server.md", shows: /SSH by key alone/ },
       { claim: "stored only in hashed form", file: "apps/api/src/modules/auth/codes.ts", shows: /codeHash: signInCodeHash\(/ },
       { claim: "httpOnly cookies", file: "apps/api/src/modules/auth/tokens.ts", shows: /httpOnly: true/ },
       { claim: "secure storage", file: "apps/mobile/src/session/keyStore.ts", shows: /SecureStore/ },
-      { claim: "removed before they are sent", file: "apps/api/src/app.ts", shows: /captureException\(scrubbedForSentry\(/ },
-      { claim: "discards columns", file: "packages/shared/src/memberList.ts", shows: /payment_card: "Not kept[\s\S]*bank_details[\s\S]*government_id[\s\S]*password_or_pin[\s\S]*medical: "Not kept/ },
+      { claim: "removed from error reports before they are sent", file: "apps/api/src/app.ts", shows: /captureException\(scrubbedForSentry\(/ },
+      { claim: "are discarded and never stored", file: "packages/shared/src/memberList.ts", shows: /payment_card: "Not kept[\s\S]*bank_details[\s\S]*government_id[\s\S]*password_or_pin[\s\S]*medical: "Not kept/ },
       { claim: "audit log", file: "apps/api/src/db/schema/ops.ts", shows: /"audit_log"/ },
     ];
     expect(EVIDENCE.filter((e) => !said.includes(e.claim))).toEqual([]);
@@ -117,12 +120,14 @@ describe("the Business Terms and the Data Processing Agreement say only what KWA
   });
 });
 
-describe("all five documents open with KWAZO, in the standard form (Kd, 2026-12-03)", () => {
+describe("all five documents name KWAZO in the standard form (Kd, 2026-12-03)", () => {
   const docs = [privacyPolicy(), termsOfUse(), washingtonHealthDataPolicy(), businessTerms(), dataProcessingAgreement()];
 
-  it("KWAZO first, then who provides it, trading as KWAZO; never a sole proprietor", () => {
-    for (const d of docs) expect(d.lead.join(" ")).toContain(KWAZO_IS);
+  it("the three everybody accepts open with KWAZO, the two contracts with the person trading as KWAZO; never a sole proprietor", () => {
+    for (const d of docs.slice(0, 3)) expect(d.lead.join(" ")).toContain(KWAZO_IS);
+    for (const d of docs.slice(3)) expect(d.lead[0]).toContain(`between ${KWAZO_PARTY}, and the`);
     expect(KWAZO_IS).toContain(`${LEGAL_OWNER}, trading as KWAZO`);
+    expect(KWAZO_PARTY).toContain(`${LEGAL_OWNER}, trading as KWAZO`);
     expect(docs.filter((d) => /sole proprietor/i.test(text(d))).map((d) => d.title)).toEqual([]);
   });
 

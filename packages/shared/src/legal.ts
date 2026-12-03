@@ -120,7 +120,7 @@ export const OUTSIDE_SERVICES = [
     healthData: false,
     businessData: true,
     name: "Resend",
-    forWhat: "Delivers emails, including authentication codes, invitations, receipts, reminders, and a gym's request to add a payment card.",
+    forWhat: "Delivers emails, including authentication codes, invitations, receipts, reminders, and a business's request to add a payment card.",
     gets: "The recipient's email address and the contents of the relevant email.",
   },
   {
