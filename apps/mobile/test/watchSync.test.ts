@@ -684,6 +684,34 @@ describe("Show map", () => {
     expect(watchRunsFileSchema.parse(JSON.parse(m.file.text ?? "{}")).maps).toEqual([]);
   });
 
+  it("three maps waiting with no connection: a fourth opens no box and lets none go, and says so; back online, Show map sends the three, then asks for it", async () => {
+    const first = asked("hc-1", 1);
+    const second = asked("hc-2", 2);
+    const third = asked("hc-3", 3);
+    const fourth = asked("hc-4", 4);
+    let online = false;
+    const maps = mapServer(() => (online ? { kind: "added" } : { kind: "later" }));
+    const { p, w, m } = await connectedWith(RAVI, [first, second, third, fourth], maps);
+    const waiting: string[] = [];
+    for (const s of [first, second, third]) {
+      const page = await pageOf(RAVI, s);
+      expect(await w.showMap(page.id, s.id)).toEqual({ kind: "later" });
+      waiting.push(page.id);
+    }
+    const page = await pageOf(RAVI, fourth);
+    expect(await w.showMap(page.id, "hc-4")).toEqual({ kind: "full" });
+    expect(p.state.routeAsks).toEqual(["hc-1", "hc-2", "hc-3"]);
+    expect(w.view().maps).toEqual(waiting);
+    expect(watchRunsFileSchema.parse(JSON.parse(m.file.text ?? "{}")).maps.map((x) => x.runId)).toEqual(waiting);
+    expect(await w.mapState(page)).toEqual({ kind: "ask", healthId: "hc-4", noRoute: false });
+    online = true;
+    expect(await w.showMap(page.id, "hc-4")).toEqual({ kind: "added" });
+    expect(p.state.routeAsks).toEqual(["hc-1", "hc-2", "hc-3", "hc-4"]);
+    expect(maps.sent.filter((one) => one.runId === page.id)).toHaveLength(1);
+    expect(w.view().maps).toEqual([]);
+    expect(w.view().mapped).toBe(4);
+  });
+
   it("Try again sends the waiting map now", async () => {
     const run = asked("hc-1", 2);
     let online = false;

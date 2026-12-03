@@ -8,7 +8,7 @@
 // back from it, Show map reads the route with no question.
 import { useEffect, useState } from "react";
 import { AppState, StyleSheet, View } from "react-native";
-import { RUN_WORDS, type RunDetail } from "@app/shared";
+import { RUN_WORDS, WATCH_MAPS_MOST, type RunDetail } from "@app/shared";
 import { Button } from "../look/Button";
 import { colours, sizes } from "../look/colours";
 import { Txt } from "../look/Txt";
@@ -23,10 +23,12 @@ export const MAP_WORDS = {
   waiting: "Map not added yet.",
   refused: "No route came back from Google Health Connect.",
   /** Under the button that opens Health Connect: what to choose there. Android opens its main page, never KWAZO's own
-   *  (an ordinary app is refused that: 40a's walk on Kd's phone), so KWAZO is the first thing chosen. */
-  allowHow: "There, choose KWAZO, then Additional access, then Access exercise routes, then Always allow.",
+   *  (an ordinary app is refused that: 40a's walk on Kd's phone), so KWAZO is found first: under Your health apps on
+   *  Kd's phone, under See more health apps or App permissions where more apps or an older Health Connect put it. */
+  allowHow: "There, find KWAZO in your apps, then choose Additional access, then Access exercise routes, then Always allow.",
   none: "No route came with this run.",
   later: "No connection. The map is added when you're back online.",
+  full: `No connection. ${String(WATCH_MAPS_MOST)} maps are already waiting to be added. Try this one again when you're back online.`,
   added: "Map added. Its distance and pace now come from the route.",
 } as const;
 
@@ -43,6 +45,8 @@ function saidOf(shown: MapShown): { said: Said; ask: boolean; refused: boolean }
       return { said: { words: MAP_WORDS.none, tone: "soft" }, ask: false, refused: false };
     case "later":
       return { said: { words: MAP_WORDS.later, tone: "soft" }, ask: false, refused: false };
+    case "full":
+      return { said: { words: MAP_WORDS.full, tone: "soft" }, ask: true, refused: false };
     case "notAdded":
       return { said: { words: shown.message, tone: "bad" }, ask: false, refused: false };
     case "gone":

@@ -96,7 +96,7 @@ export type MapState = { kind: "none" } | { kind: "ask"; healthId: string; noRou
 /** What Show map, or sending a waiting map again, came to: the server has it ("added"); the person did not allow it in
  *  Android's box ("refused"); no route came with the run ("none"); kept on the phone, sent when the app is next online
  *  ("later"); not added, and why ("notAdded"); the run was deleted ("gone"). */
-export type MapShown = { kind: "added" } | { kind: "refused" } | { kind: "none" } | { kind: "later" } | { kind: "notAdded"; message: string } | { kind: "gone" };
+export type MapShown = { kind: "added" } | { kind: "refused" } | { kind: "none" } | { kind: "later" } | { kind: "full" } | { kind: "notAdded"; message: string } | { kind: "gone" };
 /** What sending one map came to (`mapSender`). */
 export type MapSent = { kind: "added" } | { kind: "gone" } | { kind: "refused"; message: string } | { kind: "later" };
 export type MapSender = (runId: string, body: AppRunRouteRequest) => Promise<MapSent>;
@@ -266,6 +266,11 @@ export function createWatchRuns(opts: {
 
   const showMap = async (runId: string, healthId: string): Promise<MapShown> => {
     if (stopped || native === null) return { kind: "none" };
+    // As many maps wait as the file keeps: they go first, and where they cannot, Android's box is not opened, since a
+    // route it hands over could not be kept (it hands each over once).
+    const othersWaiting = () => file.maps.filter((m) => m.runId !== runId).length;
+    if (othersWaiting() >= WATCH_MAPS_MOST) await sendMaps(null).catch(() => null);
+    if (othersWaiting() >= WATCH_MAPS_MOST) return { kind: "full" };
     let raw: unknown;
     try {
       raw = await native.session(healthId);
