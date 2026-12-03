@@ -23,7 +23,7 @@ import { loadConfig } from "../src/config.js";
 import { squareSettings } from "../src/modules/orgs/payments/settings.js";
 import type { SquareApi, SquareResult } from "../src/modules/orgs/payments/square.js";
 import { createTokenBox } from "../src/modules/orgs/payments/tokenBox.js";
-import { processSquareWork } from "../src/modules/orgs/payments/work.js";
+import { SQUARE_WORK, SquareWorkFailed, processSquareWork } from "../src/modules/orgs/payments/work.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -720,6 +720,84 @@ d("A gym's own Square account: who connects it, to which gym, and letting it go 
       square.state.refreshesRefused = false;
       expect((await rowOf(gymId))?.state).toBe("removed");
       expect(await sql`SELECT actor_user_id FROM audit_log WHERE gym_id = ${gymId} AND action = 'org.payments_square_removed_in_square'`).toEqual([{ actor_user_id: null }]);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "M10: a kept message whose handling breaks is tried twelve times, then given up; the others are still handled, and a renewal that breaks stops no other",
+    async () => {
+      clock = new Date();
+      const owner = await person("boom-owner");
+      const boomGym = await gym(owner, "Boom Gym");
+      const calmGym = await gym(owner, "Calm Gym");
+      const fineGym = await gym(owner, "Fine Gym");
+      await connect(boomGym, owner, account("MLBOOM"));
+      await connect(calmGym, owner, account("MLCALM"));
+      await connect(fineGym, owner, account("MLFINE"));
+      // Square, as ever, except that anything asked about MLBOOM's tokens breaks.
+      const broken = () => Promise.reject(new Error("the test's broken handler"));
+      const boom = (t: { account: Account } | undefined) => t?.account.merchantId === "MLBOOM";
+      const breaking: SquareApi = {
+        ...square.api,
+        tokenStatus: (token) => (boom(square.tokens.get(token)) ? broken() : square.api.tokenStatus(token)),
+        refresh: (refreshToken) => ([...square.tokens.values()].some((t) => t.refresh === refreshToken && boom(t)) ? broken() : square.api.refresh(refreshToken)),
+      };
+      const errors: object[] = [];
+      const deps = () => ({
+        ...workDeps(),
+        square: squareSettings(config(), breaking),
+        log: {
+          info: () => undefined,
+          warn: () => undefined,
+          error: (o: object) => {
+            errors.push(o);
+          },
+        },
+      });
+      const run = async () => (await processSquareWork(deps(), ["pay-t-boom", "pay-t-calm"], await mine()).then(() => null, (err: unknown) => err));
+      const deliver = async (eventId: string, merchantId: string) => {
+        const payload = JSON.stringify({ merchant_id: merchantId, type: "oauth.authorization.revoked", event_id: eventId, created_at: clock.toISOString() });
+        const signature = createHmac("sha256", WEBHOOK_KEY).update(WEBHOOK_URL + payload).digest("base64");
+        const res = await api().inject({ method: "POST", url: "/v1/webhooks/square", remoteAddress: nextIp(), headers: { "content-type": "application/json", "x-square-hmacsha256-signature": signature }, payload });
+        expect(res.statusCode).toBe(200);
+      };
+      // MLBOOM's message is kept first, so it is taken first.
+      await deliver("pay-t-boom", "MLBOOM");
+      await deliver("pay-t-calm", "MLCALM");
+      // MLCALM's gym took the app off inside Square: its message is believed.
+      for (const [token, t] of square.tokens) if (t.account.merchantId === "MLCALM") square.tokens.set(token, { ...t, stopped: true });
+      // MLBOOM's and MLFINE's renewals fall due.
+      await sql`UPDATE gym_payment_connections SET refresh_due_at = now() - interval '1 minute' WHERE gym_id IN (${boomGym}, ${fineGym})`;
+      const fineBefore = (await rowOf(fineGym))?.access_token;
+      const boomRow = async () => (await sql<{ status: string; tries: number }[]>`SELECT status, tries FROM webhook_events WHERE provider = 'square' AND event_id = 'pay-t-boom'`)[0];
+      const [boomEvent] = await sql<{ id: string }[]>`SELECT id FROM webhook_events WHERE provider = 'square' AND event_id = 'pay-t-boom'`;
+
+      // A minute on: both messages are due whatever the database's own clock says.
+      clock = new Date(Date.now() + 60_000);
+      const first = await run();
+      // The message after the broken one is handled in the same minute.
+      expect((await read(calmGym, owner)).square?.state).toBe("removed");
+      // The broken one counts a try and waits, as one Square could not answer; its gym is untouched.
+      expect(await boomRow()).toEqual({ status: "pending", tries: 1 });
+      expect((await read(boomGym, owner)).square?.state).toBe("connected");
+      // The renewal after the broken one is still made.
+      expect((await rowOf(fineGym))?.access_token).not.toBe(fineBefore);
+      expect((await rowOf(fineGym))?.state).toBe("connected");
+      // The minute ends failed, naming both steps, and each failure is logged without the row's contents.
+      if (!(first instanceof SquareWorkFailed)) throw new Error(`the minute did not end failed: ${String(first)}`);
+      expect(first.run.failedSteps).toEqual(["events", "renewals"]);
+      expect(first.run).toMatchObject({ removed: 1, unchanged: 1, deferred: 1, givenUp: 0, renewed: 1, renewalsWaiting: 0 });
+      expect(errors).toContainEqual({ event: "square.work_row_failed", step: "events", webhookEventId: boomEvent?.id, errName: "Error", errMessage: "the test's broken handler" });
+      expect(errors).toContainEqual({ event: "square.work_row_failed", step: "renewals", gymId: boomGym, errName: "Error", errMessage: "the test's broken handler" });
+
+      // Tried again, further apart each time, then given up at the twelfth try: never every ten minutes for ever.
+      for (let tries = 2; tries <= SQUARE_WORK.maxTries; tries += 1) {
+        clock = new Date(clock.getTime() + 4 * 60 * 60_000);
+        expect(await run()).toBeInstanceOf(SquareWorkFailed);
+        expect(await boomRow(), String(tries)).toEqual(tries < SQUARE_WORK.maxTries ? { status: "pending", tries } : { status: "failed", tries: tries - 1 });
+      }
+      expect((await read(boomGym, owner)).square?.state).toBe("connected");
     },
     TEST_TIMEOUT_MS,
   );
