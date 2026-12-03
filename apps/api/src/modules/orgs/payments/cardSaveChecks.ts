@@ -14,7 +14,7 @@ import * as repo from "./repo.js";
 import { REVOKE_MAX_TRIES, REVOKE_RETRY_MS, accessContext, type PaymentsDeps } from "./service.js";
 import type { SquareSettings } from "./settings.js";
 import type { SquareCard } from "@app/shared";
-import { rowGuard } from "./workGuard.js";
+import { AT_ONCE, type RowGuard } from "./workGuard.js";
 
 export const CARD_SAVE_CHECKS = {
   perRun: 50,
@@ -50,10 +50,9 @@ async function listMarked(square: SquareSettings, token: string, mark: string): 
 }
 
 /** Look into the presses that are due; `gymIds`: only these gyms', for a test sharing its database. */
-export async function processCardSaveChecks(deps: PaymentsDeps, square: SquareSettings, gymIds: readonly string[] | null = null): Promise<CardSaveCheckRun> {
+export async function processCardSaveChecks(deps: PaymentsDeps, square: SquareSettings, gymIds: readonly string[] | null = null, guard: RowGuard = AT_ONCE): Promise<CardSaveCheckRun> {
   const run: CardSaveCheckRun = { looked: 0, stopped: 0, deferred: 0, givenUp: 0 };
   const now = deps.now();
-  const guard = rowGuard(deps.log, "cardSaveChecks");
   for (const due of await checks.claimDueSaveChecks(deps.sql, square.environment, now, CARD_SAVE_CHECKS.leaseMs, CARD_SAVE_CHECKS.perRun, gymIds)) {
     try {
       const row = await repo.readConnection(deps.sql, due.gymId, square.environment);
@@ -105,6 +104,5 @@ export async function processCardSaveChecks(deps: PaymentsDeps, square: SquareSe
     }
   }
   await checks.forgetLookedSaveChecks(deps.sql, square.environment, new Date(now.getTime() - CARD_SAVE_CHECKS.keepLookedMs), gymIds);
-  guard.done();
   return run;
 }

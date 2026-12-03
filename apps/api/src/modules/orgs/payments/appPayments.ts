@@ -52,7 +52,7 @@ import { recordBought } from "./appPurchasesRepo.js";
 import * as repo from "./repo.js";
 import { accessContext, appPaymentsAllowed, type PaymentsDeps } from "./service.js";
 import type { SquareSettings } from "./settings.js";
-import { rowGuard } from "./workGuard.js";
+import { AT_ONCE, type RowGuard } from "./workGuard.js";
 
 export const APP_PAYMENT = {
   openMs: APP_PAYMENT_LIMITS.openMinutes * 60_000,
@@ -509,9 +509,8 @@ export async function closeAppPaymentByStaff(deps: PaymentsDeps, userId: string,
 
 /** The worker's minute: pages nobody has asked about since the phone last did, and closed ones to forget. `gymIds`:
  *  only these gyms, for a test sharing its database; production passes null. */
-export async function processAppPayments(deps: PaymentsDeps, square: SquareSettings, gymIds: readonly string[] | null = null): Promise<{ asked: number; forgotten: number }> {
+export async function processAppPayments(deps: PaymentsDeps, square: SquareSettings, gymIds: readonly string[] | null = null, guard: RowGuard = AT_ONCE): Promise<{ asked: number; forgotten: number }> {
   let asked = 0;
-  const guard = rowGuard(deps.log, "appPayments");
   while (asked < APP_PAYMENT.perRun) {
     const at = deps.now();
     const [row] = await pays.claimIdle(deps.sql, square.environment, at, APP_PAYMENT.idleMs, leaseFrom(at), 1, gymIds);
@@ -524,6 +523,5 @@ export async function processAppPayments(deps: PaymentsDeps, square: SquareSetti
     }
   }
   const forgotten = await pays.forgetDone(deps.sql, new Date(deps.now().getTime() - APP_PAYMENT.keepMs), gymIds);
-  guard.done();
   return { asked, forgotten };
 }

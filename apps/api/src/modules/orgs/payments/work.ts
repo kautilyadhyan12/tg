@@ -27,7 +27,7 @@ import { processCardSaveChecks, type CardSaveCheckRun } from "./cardSaveChecks.j
 import { sendOwedCustomerDeletes, type SquareDeletesRun } from "./squareDeletes.js";
 import { SQUARE_DISPUTE_EVENTS, checkSquareDispute, processChargebacks } from "./chargebacks.js";
 import { SQUARE_REFUND_EVENTS, checkSquareRefund, processMadeInSquare, type MadeInSquareRun } from "./squareMadeRefunds.js";
-import { failureFields, rowGuard } from "./workGuard.js";
+import { failureFields, rowGuard, type RowGuard } from "./workGuard.js";
 
 export const SQUARE_REVOKED_EVENT = "oauth.authorization.revoked";
 
@@ -81,12 +81,12 @@ export interface SquareWorkRun {
   failedSteps: string[];
 }
 
-/** Thrown once every step of a minute has run, when any failed: the job is still marked failed and reported, and
- *  `run` still says what the minute did. */
+/** Thrown once every step of a minute has run, when any failed: the job is still marked failed and reported, with
+ *  the first failure as its `cause`, and `run` still says what the minute did. */
 export class SquareWorkFailed extends Error {
   readonly run: SquareWorkRun;
-  constructor(run: SquareWorkRun) {
-    super(`Square work steps failed: ${run.failedSteps.join(", ")}`);
+  constructor(run: SquareWorkRun, cause: unknown) {
+    super(`Square work steps failed: ${run.failedSteps.join(", ")}`, { cause });
     this.name = "SquareWorkFailed";
     this.run = run;
   }
@@ -210,8 +210,7 @@ async function handleEvent(deps: PaymentsDeps, square: SquareSettings, run: Squa
 
 /** Square's kept messages, one at a time. One whose handling fails is put off and counts a try, as one Square could
  *  not answer, and is given up after `maxTries` (M10): never taken again every ten minutes for ever. */
-async function takeEvents(deps: PaymentsDeps, square: SquareSettings, run: SquareWorkRun, eventIds: readonly string[] | null): Promise<void> {
-  const guard = rowGuard(deps.log, "events");
+async function takeEvents(deps: PaymentsDeps, square: SquareSettings, run: SquareWorkRun, eventIds: readonly string[] | null, guard: RowGuard): Promise<void> {
   for (let taken = 0; taken < SQUARE_WORK.eventsPerRun; taken++) {
     const event = await webhooks.claimDueSquareEvent(deps.sql, deps.now(), SQUARE_WORK.leaseMs, eventIds);
     if (event === null) break;
@@ -233,12 +232,10 @@ async function takeEvents(deps: PaymentsDeps, square: SquareSettings, run: Squar
       run.deferred += 1;
     }
   }
-  guard.done();
 }
 
 /** The renewals that are due, each on its own: one that fails stops no other. */
-async function renewDue(deps: PaymentsDeps, square: SquareSettings, run: SquareWorkRun, gymIds: readonly string[] | null): Promise<void> {
-  const guard = rowGuard(deps.log, "renewals");
+async function renewDue(deps: PaymentsDeps, square: SquareSettings, run: SquareWorkRun, gymIds: readonly string[] | null, guard: RowGuard): Promise<void> {
   for (const row of await repo.claimDueRefreshes(deps.sql, square.environment, deps.now(), SQUARE_WORK.leaseMs, SQUARE_WORK.refreshesPerRun, gymIds)) {
     try {
       const outcome = await renew(deps, square, row);
@@ -249,7 +246,6 @@ async function renewDue(deps: PaymentsDeps, square: SquareSettings, run: SquareW
       guard.failed(err, { gymId: row.gymId });
     }
   }
-  guard.done();
 }
 
 /** `eventIds`: only these events, and `gymIds`: only these gyms' renewals, revokes, card stops and
@@ -283,34 +279,70 @@ export async function processSquareWork(deps: PaymentsDeps, eventIds: readonly s
   const square = deps.square;
   if (square === null) return run;
 
-  /** A step that fails leaves its part of the run at nothing. */
-  const step = async <T>(name: string, nothing: T, work: () => Promise<T>): Promise<T> => {
+  // Each failed step's first failure; the first of them is the error report's cause.
+  const causes: unknown[] = [];
+  /** A step that throws leaves its part of the run at nothing; one whose rows failed keeps what it did. */
+  const step = async <T>(name: string, nothing: T, work: (guard: RowGuard) => Promise<T>): Promise<T> => {
+    const rows = rowGuard(deps.log, name);
+    let result = nothing;
+    let thrown: { err: unknown } | null = null;
     try {
-      return await work();
+      result = await work(rows);
     } catch (err) {
-      run.failedSteps.push(name);
+      thrown = { err };
       deps.log.error({ event: "square.work_step_failed", step: name, ...failureFields(err) }, "a step of the every-minute Square work failed");
-      return nothing;
     }
+    if (rows.count() > 0 || thrown !== null) {
+      run.failedSteps.push(name);
+      causes.push(rows.count() > 0 || thrown === null ? rows.first() : thrown.err);
+    }
+    return result;
   };
 
-  await step("events", undefined, () => takeEvents(deps, square, run, eventIds));
+  await step("events", undefined, (guard) => takeEvents(deps, square, run, eventIds, guard));
   // Before the money steps (M10): a permission that is not renewed in time ends the connection, for every business.
-  await step("renewals", undefined, () => renewDue(deps, square, run, gymIds));
-  run.revokes = await step("revokes", run.revokes, () => sendOwedRevokes(deps, square, null, 50, gymIds));
-  run.cardStops = await step("cardStops", run.cardStops, () => sendOwedCardDisables(deps, square, null, 50, gymIds));
-  run.cardSaveChecks = await step("cardSaveChecks", run.cardSaveChecks, () => processCardSaveChecks(deps, square, gymIds));
-  run.customerDeletes = await step("customerDeletes", run.customerDeletes, () => sendOwedCustomerDeletes(deps, square, gymIds));
-  run.terminalSaves = await step("terminalSaves", run.terminalSaves, () => processTerminalSaves(deps, square, gymIds));
-  run.terminalPayments = await step("terminalPayments", run.terminalPayments, () => processTerminalPayments(deps, square, gymIds));
+  await step("renewals", undefined, (guard) => renewDue(deps, square, run, gymIds, guard));
+  run.revokes = await step("revokes", run.revokes, (guard) => sendOwedRevokes(deps, square, null, 50, gymIds, guard));
+  run.cardStops = await step("cardStops", run.cardStops, (guard) => sendOwedCardDisables(deps, square, null, 50, gymIds, guard));
+  run.cardSaveChecks = await step("cardSaveChecks", run.cardSaveChecks, (guard) => processCardSaveChecks(deps, square, gymIds, guard));
+  run.customerDeletes = await step("customerDeletes", run.customerDeletes, (guard) => sendOwedCustomerDeletes(deps, square, gymIds, guard));
+  run.terminalSaves = await step("terminalSaves", run.terminalSaves, (guard) => processTerminalSaves(deps, square, gymIds, guard));
+  run.terminalPayments = await step("terminalPayments", run.terminalPayments, (guard) => processTerminalPayments(deps, square, gymIds, guard));
   // Before the card on file is charged: a page paid meanwhile is on its bill first.
-  run.appPayments = await step("appPayments", run.appPayments, () => processAppPayments(deps, square, gymIds));
-  run.cardCharges = await step("cardCharges", run.cardCharges, () => processCardCharges(deps, square, gymIds));
-  run.cardRefunds = await step("cardRefunds", run.cardRefunds, () => processCardRefunds(deps, square, gymIds));
-  run.madeInSquare = await step("madeInSquare", run.madeInSquare, () => processMadeInSquare(deps, square, gymIds));
-  run.chargebacks = await step("chargebacks", run.chargebacks, () => processChargebacks(deps, square, gymIds));
+  run.appPayments = await step("appPayments", run.appPayments, (guard) => processAppPayments(deps, square, gymIds, guard));
+  run.cardCharges = await step("cardCharges", run.cardCharges, (guard) => processCardCharges(deps, square, gymIds, guard));
+  run.cardRefunds = await step("cardRefunds", run.cardRefunds, (guard) => processCardRefunds(deps, square, gymIds, guard));
+  run.madeInSquare = await step("madeInSquare", run.madeInSquare, (guard) => processMadeInSquare(deps, square, gymIds, guard));
+  run.chargebacks = await step("chargebacks", run.chargebacks, (guard) => processChargebacks(deps, square, gymIds, guard));
   run.startsForgotten = await step("startsForgotten", 0, () => repo.forgetExpiredStarts(deps.sql, square.environment, deps.now(), gymIds));
   run.forgotten = await step("forgotten", 0, () => webhooks.forgetOldSquareEvents(deps.sql, new Date(deps.now().getTime() - SQUARE_WORK.keepDays * 24 * 60 * 60 * 1000), 1000));
-  if (run.failedSteps.length > 0) throw new SquareWorkFailed(run);
+  if (run.failedSteps.length > 0) throw new SquareWorkFailed(run, causes[0]);
   return run;
+}
+
+/** The worker's job each minute: the minute's line whenever it did anything or failed, then a failed minute fails the
+ *  job, so it is still reported. `job`: the job's name, for the line; `eventIds` and `gymIds` as `processSquareWork`'s. */
+export async function squareMinute(deps: PaymentsDeps, job: string, eventIds: readonly string[] | null = null, gymIds: readonly string[] | null = null): Promise<void> {
+  const startedAt = Date.now();
+  let run: SquareWorkRun;
+  let failed: SquareWorkFailed | null = null;
+  try {
+    run = await processSquareWork(deps, eventIds, gymIds);
+  } catch (err) {
+    if (!(err instanceof SquareWorkFailed)) throw err;
+    failed = err;
+    run = err.run;
+  }
+  const revokes = run.revokes.sent + run.revokes.deferred + run.revokes.givenUp;
+  const cardStops = run.cardStops.sent + run.cardStops.deferred + run.cardStops.givenUp;
+  const cardSaveChecks = run.cardSaveChecks.looked + run.cardSaveChecks.deferred + run.cardSaveChecks.givenUp;
+  const customerDeletes = run.customerDeletes.deleted + run.customerDeletes.kept + run.customerDeletes.deferred + run.customerDeletes.givenUp;
+  const terminalSaves = run.terminalSaves.asked + run.terminalSaves.forgotten;
+  const terminalPayments = run.terminalPayments.asked + run.terminalPayments.forgotten;
+  const cardCharges = run.cardCharges.asked + run.cardCharges.charged;
+  const cardRefunds = run.cardRefunds.asked + run.cardRefunds.looked;
+  if (failed !== null || run.removed + run.unchanged + run.deferred + run.givenUp + run.forgotten + revokes + cardStops + cardSaveChecks + customerDeletes + terminalSaves + terminalPayments + cardRefunds + cardCharges + run.renewed + run.renewalsWaiting > 0) {
+    deps.log.info({ ...run, durationMs: Date.now() - startedAt, event: "job.finished", job }, "job finished");
+  }
+  if (failed !== null) throw failed;
 }

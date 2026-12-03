@@ -82,7 +82,7 @@ import { SQUARE_PRACTICE_DEVICES } from "./terminals.js";
 import { cardOnFileFor } from "./cardCharges.js";
 import * as pays from "./terminalPaymentsRepo.js";
 import * as terminalsRepo from "./terminalsRepo.js";
-import { rowGuard } from "./workGuard.js";
+import { AT_ONCE, type RowGuard } from "./workGuard.js";
 
 export const TERMINAL_PAYMENT = {
   /** Square cancels a checkout after this: its own default, five minutes. */
@@ -921,9 +921,8 @@ async function cancel(deps: PaymentsDeps, userId: string, gymId: string, of: pay
 
 /** The worker's minute: payments nobody has asked about since a page closed, and done ones to
  *  forget. `gymIds`: only these gyms, for a test sharing its database; production passes null. */
-export async function processTerminalPayments(deps: PaymentsDeps, square: SquareSettings, gymIds: readonly string[] | null = null): Promise<{ asked: number; forgotten: number }> {
+export async function processTerminalPayments(deps: PaymentsDeps, square: SquareSettings, gymIds: readonly string[] | null = null, guard: RowGuard = AT_ONCE): Promise<{ asked: number; forgotten: number }> {
   let asked = 0;
-  const guard = rowGuard(deps.log, "terminalPayments");
   while (asked < TERMINAL_PAYMENT.perRun) {
     const at = deps.now();
     const [pay] = await pays.claimIdle(deps.sql, square.environment, at, TERMINAL_PAYMENT.idleMs, leaseFrom(at), 1, gymIds);
@@ -950,7 +949,6 @@ export async function processTerminalPayments(deps: PaymentsDeps, square: Square
     }
   }
   const forgotten = await pays.forgetDone(deps.sql, new Date(deps.now().getTime() - TERMINAL_PAYMENT.keepMs), gymIds);
-  guard.done();
   return { asked, forgotten };
 }
 

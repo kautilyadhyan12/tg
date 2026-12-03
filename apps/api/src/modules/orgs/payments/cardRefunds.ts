@@ -60,7 +60,7 @@ import type { SquareResult } from "./square.js";
 import { pairedTerminals } from "./terminalPayments.js";
 import { SQUARE_PRACTICE_DEVICES } from "./terminals.js";
 import * as terminalsRepo from "./terminalsRepo.js";
-import { rowGuard } from "./workGuard.js";
+import { AT_ONCE, type RowGuard } from "./workGuard.js";
 
 export const CARD_REFUND = {
   /** One request asks Square about a press at a time, for at most this long. */
@@ -726,9 +726,8 @@ export interface CardRefundRun {
 
 /** The worker's minute: presses Square has not answered, then refunds still pending. `gymIds`: only these gyms, for a test
  *  sharing its database; production passes null. */
-export async function processCardRefunds(deps: PaymentsDeps, square: SquareSettings, gymIds: readonly string[] | null = null): Promise<CardRefundRun> {
+export async function processCardRefunds(deps: PaymentsDeps, square: SquareSettings, gymIds: readonly string[] | null = null, guard: RowGuard = AT_ONCE): Promise<CardRefundRun> {
   const run: CardRefundRun = { asked: 0, looked: 0 };
-  const guard = rowGuard(deps.log, "cardRefunds");
   while (run.asked < CARD_REFUND.perRun) {
     const at = deps.now();
     const [press] = await refunds.claimAsking(deps.sql, square.environment, at, CARD_REFUND.idleMs, leaseFrom(at), 1, gymIds);
@@ -770,7 +769,6 @@ export async function processCardRefunds(deps: PaymentsDeps, square: SquareSetti
       guard.failed(err, { gymId: press.gymId, pressId: press.id });
     }
   }
-  guard.done();
   return run;
 }
 

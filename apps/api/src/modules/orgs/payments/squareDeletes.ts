@@ -18,7 +18,7 @@ import { REVOKE_MAX_TRIES, REVOKE_RETRY_MS, accessContext, type PaymentsDeps } f
 import type { SquareSettings } from "./settings.js";
 import { decideDelete } from "./squareDeleteRule.js";
 import * as deletes from "./squareDeletesRepo.js";
-import { rowGuard } from "./workGuard.js";
+import { AT_ONCE, type RowGuard } from "./workGuard.js";
 
 /** The customers of Square's own subscriptions that still charge: ACTIVE, PENDING (starts later), PAUSED. */
 export const SQUARE_SUBSCRIPTION_CHARGES: readonly string[] = ["ACTIVE", "PENDING", "PAUSED"];
@@ -131,11 +131,10 @@ async function work(deps: PaymentsDeps, square: SquareSettings, owed: deletes.Ow
 }
 
 /** The worker's minute: the deletions that are due, a few at a time. `gymIds`: only these gyms, for a test; production passes null. */
-export async function sendOwedCustomerDeletes(deps: PaymentsDeps, square: SquareSettings, gymIds: readonly string[] | null = null): Promise<SquareDeletesRun> {
+export async function sendOwedCustomerDeletes(deps: PaymentsDeps, square: SquareSettings, gymIds: readonly string[] | null = null, guard: RowGuard = AT_ONCE): Promise<SquareDeletesRun> {
   const run: SquareDeletesRun = { deleted: 0, kept: 0, deferred: 0, givenUp: 0 };
   const now = deps.now();
   const due = await deletes.claimDue(deps.sql, square.environment, now, SQUARE_DELETES.leaseMs, SQUARE_DELETES.perMinute, gymIds);
-  const guard = rowGuard(deps.log, "customerDeletes");
   for (let i = 0; i < due.length; i += SQUARE_DELETES.atOnce) {
     const batch = due.slice(i, i + SQUARE_DELETES.atOnce);
     const outcomes = await Promise.all(
@@ -173,6 +172,5 @@ export async function sendOwedCustomerDeletes(deps: PaymentsDeps, square: Square
       }
     }
   }
-  guard.done();
   return run;
 }

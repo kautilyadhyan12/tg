@@ -58,7 +58,7 @@ import * as repo from "./repo.js";
 import { accessContext, type PaymentsDeps } from "./service.js";
 import type { SquareSettings } from "./settings.js";
 import type { CardPaymentResult } from "./square.js";
-import { rowGuard } from "./workGuard.js";
+import { AT_ONCE, type RowGuard } from "./workGuard.js";
 
 export const CARD_CHARGE = {
   /** One request asks Square about a charge at a time, for at most this long. */
@@ -420,9 +420,9 @@ export async function processCardCharges(
   deps: PaymentsDeps,
   square: SquareSettings,
   gymIds: readonly string[] | null = null,
+  guard: RowGuard = AT_ONCE,
 ): Promise<CardChargeRun> {
   const run: CardChargeRun = { asked: 0, charged: 0, paid: 0, declined: 0 };
-  const guard = rowGuard(deps.log, "cardCharges");
   while (run.asked < CARD_CHARGE.perRun) {
     const at = deps.now();
     const [charge] = await charges.claimUnanswered(deps.sql, square.environment, at, CARD_CHARGE.idleMs, leaseFrom(at), 1, gymIds);
@@ -462,7 +462,6 @@ export async function processCardCharges(
       }
     }
   }
-  guard.done();
   return run;
 }
 

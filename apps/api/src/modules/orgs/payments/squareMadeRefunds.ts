@@ -18,7 +18,7 @@ import * as repo from "./repo.js";
 import * as sales from "./saleCardRefundsRepo.js";
 import { accessContext, type PaymentsDeps } from "./service.js";
 import type { SquareSettings } from "./settings.js";
-import { rowGuard } from "./workGuard.js";
+import { AT_ONCE, type RowGuard } from "./workGuard.js";
 
 export const SQUARE_REFUND_EVENTS: readonly string[] = ["refund.created", "refund.updated"];
 
@@ -156,11 +156,10 @@ async function lookAtLost(deps: PaymentsDeps, square: SquareSettings, press: ref
 }
 
 /** The worker's minute. `gymIds`: only these gyms, for a test sharing its database; production passes null. */
-export async function processMadeInSquare(deps: PaymentsDeps, square: SquareSettings, gymIds: readonly string[] | null = null): Promise<MadeInSquareRun> {
+export async function processMadeInSquare(deps: PaymentsDeps, square: SquareSettings, gymIds: readonly string[] | null = null, guard: RowGuard = AT_ONCE): Promise<MadeInSquareRun> {
   const run: MadeInSquareRun = { reads: 0, lostLooks: 0 };
   const now = deps.now();
   const dueBefore = new Date(now.getTime() - MADE_IN_SQUARE.readEveryMs);
-  const guard = rowGuard(deps.log, "madeInSquare");
   for (const { row, readBefore } of await repo.claimRefundReads(deps.sql, square.environment, now, dueBefore, MADE_IN_SQUARE.readsPerRun, gymIds)) {
     run.reads += 1;
     try {
@@ -181,6 +180,5 @@ export async function processMadeInSquare(deps: PaymentsDeps, square: SquareSett
       guard.failed(err, { gymId: press.gymId, pressId: press.id });
     }
   }
-  guard.done();
   return run;
 }

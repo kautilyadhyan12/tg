@@ -143,8 +143,12 @@ const ROW_BEARING = ["detail", "hint", "where", "internal_query", "query", "para
  *  wants these fields, and anything that did would want the one thing we may not
  *  keep. */
 export function scrubbedForSentry(err: unknown): unknown {
-  if (!(err instanceof Error)) return err;
-  const carrier = err as unknown as Record<string, unknown>;
-  for (const field of ROW_BEARING) Reflect.deleteProperty(carrier, field);
+  // Down its `cause` chain too: Sentry sends each cause as an error of its own, and the every-minute Square work's
+  // failure carries the first raw driver error as its cause (M10).
+  const seen = new Set<Error>();
+  for (let at: unknown = err; at instanceof Error && !seen.has(at); at = at.cause) {
+    seen.add(at);
+    for (const field of ROW_BEARING) Reflect.deleteProperty(at, field);
+  }
   return err;
 }

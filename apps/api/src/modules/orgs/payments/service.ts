@@ -50,7 +50,7 @@ import { anyOpenIn } from "./appPaymentsRepo.js";
 import { anyChargingIn } from "./cardChargesRepo.js";
 import * as terminalsRepo from "./terminalsRepo.js";
 import type { TokenContext } from "./tokenBox.js";
-import { rowGuard } from "./workGuard.js";
+import { AT_ONCE, type RowGuard } from "./workGuard.js";
 
 export interface PaymentsLog {
   info: (obj: object, msg: string) => void;
@@ -231,11 +231,11 @@ export async function sendOwedRevokes(
   ids: readonly string[] | null,
   limit = 50,
   gymIds: readonly string[] | null = null,
+  guard: RowGuard = AT_ONCE,
 ): Promise<{ sent: number; deferred: number; givenUp: number }> {
   const run = { sent: 0, deferred: 0, givenUp: 0 };
   const now = deps.now();
   const owed = await repo.claimDueRevokes(deps.sql, square.environment, now, 5 * 60_000, limit, ids, gymIds);
-  const guard = rowGuard(deps.log, "revokes");
   for (const revoke of owed) {
     try {
       const token = square.tokens.open(revoke.accessToken, accessContext(revoke.gymId));
@@ -274,12 +274,9 @@ export async function sendOwedRevokes(
       await repo.deferRevoke(deps.sql, revoke.id, new Date(now.getTime() + REVOKE_RETRY_MS * 2 ** Math.min(revoke.tries, 6)));
       run.deferred += 1;
     } catch (err) {
-      // A press's own rows fail as they always did; the worker's minute goes on past one (M10).
-      if (ids !== null) throw err;
       guard.failed(err, { gymId: revoke.gymId, revokeId: revoke.id });
     }
   }
-  guard.done();
   return run;
 }
 
