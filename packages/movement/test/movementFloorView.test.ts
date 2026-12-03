@@ -245,13 +245,14 @@ describe("every proof video seen through the floor view, shown: the numbers the 
   const replay = REPLAYS.find((r) => r.name === "on the floor");
   if (replay === undefined) throw new Error("no floor replay");
 
-  it("every other movement tried counts 0 and calls nothing short: 84 of its 91 videos, the 7 filmed from the floor not tried", () => {
+  it("every other movement tried counts 0 and calls nothing short: 90 of its 97 videos, the 7 filmed from the floor not tried", () => {
     // The push press is judged since 52b-i, when it came to count 0: its dips, a quarter squat to the camera, are told to go
     // lower as a quarter squat is (its video says so).
     const rows = replayTable(SQUAT, VIDEOS.filter((v) => v.entry.movement !== "squat"), [replay]);
-    // 91 since 52d-i, his sit-and-stand on a chair written open (92 since 52c-ii, its 18 videos of floor work, holds and others
-    // not filmed from the floor; 74 since 52c-i).
-    expect([rows.length, rows.filter((r) => r.tried).length]).toEqual([91, 84]);
+    // 97 since 54d, its two plate front raises, three plate presses and the halo, all tried (91 since 52d-i, his sit-and-stand
+    // on a chair written open; 92 since 52c-ii, its 18 videos of floor work, holds and others not filmed from the floor; 74
+    // since 52c-i).
+    expect([rows.length, rows.filter((r) => r.tried).length]).toEqual([97, 90]);
     expect(rows.filter((r) => r.tried && (r.count > 0 || (r.entry.told === undefined && r.reps.some((x) => x.verdict === "short")))).map((r) => r.label)).toEqual([]);
   });
 

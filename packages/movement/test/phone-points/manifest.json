@@ -224,6 +224,14 @@
    "kept": "82e7e9be5f722088e1e0f3a473fecc2e5c98c77ede329d42ae331e04297daeb9",
    "pictures": "4cc9985f1536d46db2bed8d62ead733b10954a07e702d61a8d4e772d90e7a915"
   },
+  "front_raise_plate_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "d6d5e1da8802460feb0a028a4d12e05aa6b7df949748a0804b3c958d88dab99f",
+   "pictures": "513c150fa27c394ead18b2ad8470afdb87842e9cd1be19a8fc51c55eb18c71c6"
+  },
+  "front_raise_plate_3.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "0302ff2919a1cc8b37eca0520d02b2f078f2aefa755a9efe0d1ee41e9cc76d56",
+   "pictures": "423cfc5492695f994f453f192de5d1f0f56f62cee408b86c103ab5933ab4902f"
+  },
   "front_raise_plate.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "09320d59c1f02496cd35bd1ce66f4c26df183db2a91281f6c87a3160b86ecc14",
    "pictures": "fe5364c55e0d10b52141bb04bd20058bbf7a812e2d85a2ab8c730a302dbfb0c7"
@@ -247,6 +255,10 @@
   "halo_kettlebell.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "f5fe818b6aad541d2e8ab52b770f657fe0ec73f06032d9740a19f84f09289006",
    "pictures": "7f2e14cea0e7a36cb08661f144180034faeaa6c789254b6747cb5803ea0350f5"
+  },
+  "halo_plate.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "7a5e3dcff4ce39f1e2cbd45342be6af1e59a1d118afeebe29c781cc2e2c7adc7",
+   "pictures": "a123b7bbcce2d7cbe4a406139e072535ffd7d221ccf7112e645f2f0d784325d8"
   },
   "hip_thrust_barbell.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "9b077f4e7ca15af72fd12a2adda4bcd39edc71148485f81c482a8f2c3fdca672",
@@ -295,6 +307,18 @@
   "overhead_press_kettlebell.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "f79eaa0bd5af7c76f1529e52cac55dc98ea5e3176c0ea6ee03d3e4113016c2f8",
    "pictures": "882b459a9f9a49c75837ae3b99af998e98b59c8e290c300674f19554e251c40d"
+  },
+  "overhead_press_plate_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "5c3397dd50335b903dd9bd961476aa7f9852cd596523a2f8dfc978d4b83277ff",
+   "pictures": "af4935b96e6fc0d8254e04bd771539f204e1d385f2dcfd473ab6b76d8e0e0105"
+  },
+  "overhead_press_plate_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "42abe4b6fd1e92903655526f916ef9a425296ea6e6c0ad3858cd25ff4f1df928",
+   "pictures": "9d572b7c7436c6eb066e37e78be08a35c62b63c977d365a382f5c5abe4f08ae5"
+  },
+  "overhead_press_plate_3.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "f93139931faed330538e80243cbe6102e1eecbaa7f18918414c16815b223e5cd",
+   "pictures": "502de527d1eebb34ec651b174070765eca84798a841b357a5041fdc3e57ca754"
   },
   "prisoner_squat_1.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "c28b8a45ebb99f1acc4caedadaed84614237be010856efb7378caf257b67d9de",

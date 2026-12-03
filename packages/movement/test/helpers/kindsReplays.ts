@@ -7,21 +7,30 @@ import { isOther } from "../../scripts/movementVideos.js";
 import { REPLAYS } from "../../scripts/replays.js";
 
 /** `videos`: how many of its own videos it has at least, each tried under every held replay. `open`: the rows of
- *  another movement's video written as known cases under this movement (`replayOpen`), "<replay>: <label>", in plain sight. */
-export function underEveryHeldReplay(name: string, videos = 4, open: readonly string[] = []): void {
+ *  another movement's video written as known cases under this movement (`replayOpen`), "<replay>: <label>", in plain sight.
+ *  `untried`, where given: its own videos are exactly `videos`, and these, "<replay>: <label>", are exactly the rows of them a
+ *  replay leaves unchanged (`Replay.tried`), so no other row can stop being tried unseen. */
+export function underEveryHeldReplay(name: string, videos = 4, open: readonly string[] = [], untried?: readonly string[]): void {
   const HELD = REPLAYS.filter((r) => r.hold);
   const VIDEOS = proofVideos();
   const movement = readMovement(name);
   describe(`${movement.name}, under every held replay`, () => {
     // Worked out when this movement's tests run, so each can be run alone (`-t`): each table takes about 8 minutes.
+    let all: ReplayRow[] = [];
     let rows: ReplayRow[] = [];
     beforeAll(() => {
-      rows = replayTable(movement, VIDEOS, HELD).filter((r) => r.tried);
+      all = replayTable(movement, VIDEOS, HELD);
+      rows = all.filter((r) => r.tried);
     }, 1_200_000);
 
     it("every held replay is tried on its own videos and on the other movements'", () => {
       expect(new Set(rows.map((r) => r.replay.name))).toEqual(new Set(HELD.map((r) => r.name)));
-      expect(rows.filter((r) => r.entry.movement === movement.name).length).toBeGreaterThanOrEqual(HELD.length * videos);
+      expect(rows.filter((r) => r.entry.movement === movement.name).length).toBeGreaterThanOrEqual(HELD.length * videos - (untried?.length ?? 0));
+      if (untried !== undefined) {
+        const own = all.filter((r) => r.entry.movement === movement.name);
+        expect(own.length).toBe(HELD.length * videos);
+        expect(own.filter((r) => !r.tried).map((r) => `${r.replay.name}: ${r.label}`)).toEqual(untried);
+      }
     });
 
     it("its own videos hold, but the cases written on them", () => {

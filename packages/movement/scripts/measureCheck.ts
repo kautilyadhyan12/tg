@@ -18,6 +18,7 @@ import type { MovementFrame } from "@app/shared";
 import {
   BodyMeasures,
   MEASURE_LIMITS,
+  BODY_MEASURES,
   MEASURE_LIST,
   type CheckedBody,
   type MeasureLimits,
@@ -88,7 +89,7 @@ export function acrossDifferences(videos: readonly Video[], kind: Kind): number[
     .filter((v) => v.sets)
     .flatMap((v) =>
       measuredUnlimited(v).flatMap((body) =>
-        MEASURE_LIST.flatMap(({ name, unit }) => {
+        BODY_MEASURES.flatMap(({ name, unit }) => {
           const r = body.readings.get(name);
           if (kindOf(unit) !== kind || r === undefined || r.flat === null || r.world === null || r.shown === null) return [];
           const gap = kind === "length" ? r.off : Math.abs(r.flat - r.world);
@@ -139,7 +140,7 @@ export function leaveOneOut(videos: readonly Video[]): AngleFold[] {
       let shown = 0;
       let kept = 0;
       for (const body of measuredUnlimited(heldOut)) {
-        for (const { name, unit } of MEASURE_LIST) {
+        for (const { name, unit } of BODY_MEASURES) {
           const r = body.readings.get(name);
           if (unit !== "degrees" || r === undefined || r.flat === null || r.off === null) continue;
           shown++;
@@ -239,7 +240,7 @@ export function agreementOf(full: readonly MeasuredBody[], half: readonly Measur
   half.forEach((h, n) => {
     const f = full[n * step];
     if (f === undefined) return;
-    for (const { name, unit } of MEASURE_LIST) {
+    for (const { name, unit } of BODY_MEASURES) {
       const a = f.readings.get(name);
       const b = h.readings.get(name);
       if (a === undefined || b === undefined) continue;

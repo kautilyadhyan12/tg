@@ -513,10 +513,40 @@ const DEFS = [
   { name: "ankle heights, left against right", unit: "legs", of: leftAgainstRight(L.ankleUp, R.ankleUp), check: leftAgainstRight(L.ankleNow, R.ankleNow) },
 ] as const satisfies readonly Measure[];
 
-export type MeasureName = (typeof DEFS)[number]["name"];
+/**
+ * Measures of both sides as one, read from the two sides' own readings (54d): the arms whose rep is the movement, side on,
+ * where the far arm is hidden behind the body, and facing the phone, where the arm raised straight towards it is refused on
+ * the picture and the other is read. On the picture, the middle of the sides the picture gives; in 3D, the middle of those
+ * same sides, so the two never differ by more than either side's own limit; where the picture gives neither, no flat
+ * reading, and in 3D the middle of every side read. `shown` is the least the picture shows of the sides it gives, `off` how
+ * far the two readings lie apart.
+ */
+const BOTH_SIDES = [{ name: "upper arms lean", unit: "degrees", sides: ["left upper arm lean", "right upper arm lean"] }] as const satisfies readonly {
+  readonly name: string;
+  readonly unit: Unit;
+  readonly sides: readonly (typeof DEFS)[number]["name"][];
+}[];
+
+export type MeasureName = (typeof DEFS)[number]["name"] | (typeof BOTH_SIDES)[number]["name"];
 
 /** The fixed list, in order, with each measure's unit. */
-export const MEASURE_LIST: readonly { readonly name: MeasureName; readonly unit: Unit }[] = DEFS.map((m) => ({ name: m.name, unit: m.unit }));
+export const MEASURE_LIST: readonly { readonly name: MeasureName; readonly unit: Unit }[] = [...DEFS, ...BOTH_SIDES].map((m) => ({ name: m.name, unit: m.unit }));
+
+/** The measures read from the body's own points, in the list's order: the list less those of both sides (`BOTH_SIDES`),
+ *  which repeat their sides. The engine's own limits are set from these alone (scripts/measureCheck.ts), as before 54d. */
+export const BODY_MEASURES: readonly { readonly name: MeasureName; readonly unit: Unit }[] = DEFS.map((m) => ({ name: m.name, unit: m.unit }));
+
+const middle = (xs: readonly number[]): number | null => (xs.length === 0 ? null : xs.reduce((a, b) => a + b, 0) / xs.length);
+
+/** One measure of both sides from the sides' own readings (`BOTH_SIDES`). */
+function bothSides(sides: readonly Reading[]): Reading {
+  const pictured = sides.filter((r) => r.flat !== null && r.world !== null);
+  if (pictured.length === 0) return { flat: null, world: middle(sides.flatMap((r) => (r.world === null ? [] : [r.world]))), shown: null, off: null };
+  const flat = middle(pictured.map((r) => r.flat ?? 0));
+  const world = middle(pictured.map((r) => r.world ?? 0));
+  const shown = Math.min(...pictured.map((r) => r.shown ?? 0));
+  return { flat, world, shown, off: flat === null || world === null ? null : Math.abs(flat - world) };
+}
 
 export interface MeasuredBody {
   readonly t: number;
@@ -806,6 +836,7 @@ export class BodyMeasures {
       }
       readings.set(m.name, { flat: onPicture, world: inWorld, shown, off });
     }
+    for (const b of BOTH_SIDES) readings.set(b.name, bothSides(b.sides.flatMap((s) => readings.get(s) ?? [])));
     return { t, leg, trunk, onFloor: flatSpace !== null && this.flatFloor.settled, readings, fresh };
   }
 
