@@ -239,6 +239,17 @@ describe("my watch run came in with no map; I allow routes in Google Health Conn
     const kept = JSON.parse((await phoneRunFiles.read(`watch-runs-${RAVI.id}.json`)) ?? "{}") as Record<string, unknown>;
     expect(kept["allowing"] ?? null).toBeNull();
     expect(screen.getByText(ASKS)).toBeTruthy();
+    // Not now, for somebody who wants only the watch's numbers: the same, nothing opened or kept.
+    await fireEvent.press(screen.getByRole("button", { name: ALLOW }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Not now" }));
+    await waitFor(() => {
+      expect(screen.queryByTestId("watch-run-map-steps")).toBeNull();
+    });
+    expect(health.opened).toEqual([]);
+    const keptAgain = JSON.parse((await phoneRunFiles.read(`watch-runs-${RAVI.id}.json`)) ?? "{}") as Record<string, unknown>;
+    expect(keptAgain["allowing"] ?? null).toBeNull();
+    expect(screen.getByRole("button", { name: ALLOW })).toBeTruthy();
+    expect(s.sent).toEqual([]);
     await fireEvent.press(screen.getByRole("button", { name: ALLOW }));
     await fireEvent.press(await screen.findByRole("button", { name: OPEN }));
     await waitFor(() => {

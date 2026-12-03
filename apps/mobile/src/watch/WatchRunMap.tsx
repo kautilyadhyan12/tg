@@ -211,6 +211,15 @@ export function WatchRunMap({ run }: { run: Pick<RunDetail, "id" | "startedAt" |
             });
           }}
         />
+        {/* Kd, 2026-12-03: "Not now", never "Don't allow": refusing lives in Health Connect; this keeps and opens nothing. */}
+        <Button
+          kind="link"
+          label="Not now"
+          style={styles.centred}
+          onPress={() => {
+            setHowOpen(false);
+          }}
+        />
       </Sheet>
     </View>
   );
@@ -222,4 +231,5 @@ const styles = StyleSheet.create({
   /** Its words are long and wrap on a small phone or with large text: the button grows with them. */
   grows: { alignSelf: "flex-start", height: undefined, minHeight: sizes.press, paddingVertical: 10 },
   steps: { gap: 6, marginBottom: 18 },
+  centred: { alignSelf: "center", marginTop: 6 },
 });
