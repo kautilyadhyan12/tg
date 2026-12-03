@@ -11,7 +11,15 @@
 // the model, in each, and that look names the very file by its check number: asked for one person, the model gives one
 // body whoever it is (51c). bodyCheck.ts `videoOf` adds what the file itself must show.
 
+import type { FaultKind } from "./videoCheck.js";
+
 export type View = "side" | "front" | "between";
+
+/** A video check's finding looked at by eye (`checked`): its kinds of fault, and why the video stands. */
+export interface Checked {
+  readonly kinds: readonly FaultKind[];
+  readonly why: string;
+}
 
 export interface MovementVideo {
   /** The body-points file, under packages/movement/test, without its ending. */
@@ -46,6 +54,10 @@ export interface MovementVideo {
   readonly sha256?: string;
   /** What the pictures showed, in a line. */
   readonly seen: string;
+  /** What the video check (videoCheck.ts, ROADMAP 54j) finds in the part played of a video that sets numbers, looked at
+   *  by eye: the kinds of fault found there, and why it stands or the job that settles it. A fault of a kind not listed
+   *  fails the check's test, and so does a kind listed that the check no longer finds. */
+  readonly checked?: Checked;
   /** A known wrong count, kept in the table in plain sight until the job named here fixes it. */
   readonly open?: string;
   /** Another movement whose dips the squat's own words reach, counted 0: why, in plain sight. Every other movement says
@@ -107,12 +119,16 @@ const SPLIT_SQUAT_STAYS_SPLIT =
 /** Whether the video shows another movement than this one: it must count 0 and say nothing under it. */
 export const isOther = (entry: MovementVideo, movement: string): boolean => entry.movement !== movement;
 
+/** Whether a frame at `t` ms, in a video whose first frame is at `t0` ms, is in a set's `cut` (seconds from that first
+ *  frame): the one rule for a set's frames, for the proof (`framesOf`) and the video check (`judgePart`) alike. */
+export const inCut = (cut: readonly [number, number], t0: number, t: number): boolean => t - t0 >= cut[0] * 1000 && t - t0 <= cut[1] * 1000;
+
 /** The frames of one set of a video (`cut`), or the whole video. */
 export function framesOf<F extends { readonly t: number }>(entry: MovementVideo, frames: readonly F[]): readonly F[] {
   const cut = entry.cut;
   const t0 = frames[0]?.t;
   if (cut === undefined || t0 === undefined) return frames;
-  return frames.filter((f) => f.t - t0 >= cut[0] * 1000 && f.t - t0 <= cut[1] * 1000);
+  return frames.filter((f) => inCut(cut, t0, f.t));
 }
 
 /** The name a set goes by in the tables: the file's label, and for a set its time in the video. */
@@ -156,6 +172,12 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sets: true,
     sha256: "c28b8a45ebb99f1acc4caedadaed84614237be010856efb7378caf257b67d9de",
     seen: "2026-11-19, 16 frames: the one woman facing the phone in each; a play button over her in the first second.",
+    checked: {
+      kinds: ["take"],
+      why:
+        "54j, 2026-12-03: at 8.43 s the video starts again from its first picture. Her three squats are all before it; the 1.1 s after it is " +
+        "her standing and lifting her hands, no squat.",
+    },
   },
   {
     file: "movement-points/prisoner_squat_2",
@@ -176,6 +198,12 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sets: true,
     sha256: "8806f6f9ce1cad1aaed328bee64899efdc354d61fd0dc01f9f0d06333c46c77a",
     seen: "2026-11-19, 16 frames and the last 1.6 s: the one woman, turned half way, in each; the fifth rep ends standing as the video ends.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54j, 2026-12-03: filmed by a hand that drifts 14 cm over the 8.3 s, under 2 cm a second, never turning 2 degrees. Told Kd that day: " +
+        "he kept it setting numbers.",
+    },
   },
   {
     file: "movement-points/prisoner_squat_4",
@@ -196,6 +224,10 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sets: true,
     sha256: "94452c33a124f7ea9ff1593b6ddd1e868374312f2c2dfdc67db28d23e4ca1118",
     seen: "2026-11-19, 16 frames: the one woman in each, a title over her in the first frame and text above her. The first 12.1 s of sumo squat2.mp4, before it cuts to a man.",
+    checked: {
+      kinds: ["fade"],
+      why: "54j, 2026-12-03: the title over her fades off by 0.5 s, as she stands; her first squat begins at about 0.7 s.",
+    },
   },
   {
     file: "movement-points/sumo_squat_2b",
@@ -514,6 +546,12 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sets: true,
     sha256: "c9b9b67569294fa3bc24dc0da063da898bb85f8fe39e40f3b12284a7c5a3cfbf",
     seen: "2026-11-23 (52c-i): the one man, facing right and a little away, the bar's plate over his back. Two forward lunges, each with his right leg in front (the near leg, its foot lower on the picture).",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54j, 2026-12-03: the camera follows him as he walks, up to 39 cm a second, the whole video, so where his feet land and how far he " +
+        "goes are not his own. Told Kd that day: he kept it setting numbers, and 54k-iii measures it beside the new lunge people.",
+    },
   },
   {
     file: "movement-points/fresh_lunge_forward_barbell_2",
@@ -526,6 +564,12 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sets: true,
     sha256: "2613636862a1dcce25b42742297c0ee89cad216b4d304a83516a9fc0c1b0fd8d",
     seen: "2026-11-23 (52c-i): the one man on a rooftop, facing left, his left side to the phone. The video fades from one take to the next at 3.5 s (the same place; the person lost for half a second, which a phone's live picture never does), so each take is a set of its own. This one: one forward lunge, his left leg in front (the near leg).",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54j, 2026-12-03: in the part played the camera follows him for its first 1.5 s, up to 15 cm a second, then stands. Told Kd that day: " +
+        "he kept it setting numbers, and 54k-iii measures it beside the new lunge people.",
+    },
   },
   {
     file: "movement-points/fresh_lunge_forward_barbell_2",
@@ -605,6 +649,12 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sets: true,
     sha256: "f32b3183ef8ecad24d7cf413aa97ce815ac3a63e8fca4e562a1e8ef4c16a7807",
     seen: "2026-11-24 (52c-ii), 16 frames drawn with the model's points: the one woman, side on, her knees bent, in each. She lies until 1.2 s, then two sit-ups (the tops at 2.1 and 4.0 s), and is lying back as it ends at 4.8 s; a play button over her from 1.3 to 1.6 s.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54j round one, 2026-12-03: filmed by a hand that drifts 4 cm over the 4.8 s, never turning 2 degrees: the posters and the rack " +
+        "slide to the right (4.2 cm from the first picture to the last). Told Kd that day: he kept it setting numbers.",
+    },
   },
   {
     file: "movement-points/sit_up_plate_2",
@@ -684,6 +734,12 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     seen:
       "2026-11-24 (52c-ii), 16 frames drawn with the model's points, looked at again 2026-12-03 (54f): the one man in each, followed in every one, filmed from in front of his feet and above. He settles low, then three hip thrusts (the tops at 3.3, 6.0 and 8.9 s), and slides down off the bench to the floor as it ends. " +
       "Judged since 54f, when the hip thrust came to be counted by its hips opening (movements/hip-thrust.json): his hips' height on the picture is not given at the top of each thrust, from in front and above, but the angle at his hips is.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54j, 2026-12-03: filmed by a hand that drifts 13 cm over the 10.7 s, about 1 cm a second, never turning 2 degrees; his hips' height " +
+        "on the picture is read beside it. Told Kd that day: he kept it setting numbers.",
+    },
   },
   {
     file: "movement-points/hip_thrust_smith_1",
@@ -750,6 +806,12 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sets: true,
     sha256: "00649cf9cd23c245ad4fa7fa421d1c6ef81cd8544fd4ce9ba7ce0ee7a3dd5666",
     seen: "2026-11-24 (52c-ii), 16 frames drawn with the model's points: the one man, side on, in an L-sit on the bars in each, his legs straight out in front, from the first picture to the last (7.87 s); a play and pause button over him in places.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54j round one, 2026-12-03: filmed by a hand that drifts 4 cm over the 7.9 s, never turning 2 degrees: the sign and the rack sit " +
+        "lower at the end (3.8 cm from the first picture to the last). Told Kd that day: he kept it setting numbers.",
+    },
   },
   {
     file: "movement-points/l_sit_bars_2",
@@ -773,6 +835,10 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sets: true,
     sha256: "516d1a71c33de618423c339973044fd48cd315caf8faef905de930b11c0041fb",
     seen: "2026-11-24 (52c-ii), 16 frames drawn with the model's points and 6 more from 3.07 to 3.23 s: the one man in an L-sit on a dip station, turned half way, from the first picture to 3.10 s; at 3.13 s the video cuts to him in a support with his knees bent and hanging (\"Bent leg sit\"), to its end at 3.83 s.",
+    checked: {
+      kinds: ["take"],
+      why: "54j, 2026-12-03: the cut at 3.13 s is the one seen above; the hold it times ends at 3.1 s, before it.",
+    },
   },
   {
     file: "movement-points/support_hold_bars",
@@ -821,6 +887,12 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       },
     },
     seen: "2026-12-02 (54b), 16 frames drawn with the model's points (measured/squat_jack_2) and the first 1.6 s and last 1.2 s of the video: the one man, half turned to the phone, followed by the model's points in each. The video starts with his feet already out, sinking into his first squat, a jack begun before it; played from 1.3 s, as he stands tall with his feet together after it (the pictures at 1.0 to 1.4 s show him so). Then four whole jacks, each from his feet together (dips from 1.6, 3.1, 4.6 and 6.2 s of the video), and he ends standing as his feet come in from the last.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54j round one, 2026-12-03: in the part played, filmed by a hand that drifts 4 cm and turns 1.5 degrees over the 6.1 s: the " +
+        "painting and the furniture on the right slide left. Told Kd that day: he kept it setting numbers.",
+    },
   },
   // ── The arms do the rep while the legs stay still (54d, Kd's Weight plates/Weight-Plate Front Raise and Overhead Press):
   //    the front raise and the overhead press, each with its reference video (Front Raise2, Overhead Press3), the clip
@@ -903,6 +975,12 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       },
     },
     seen: "2026-12-02 (54d), 16 frames drawn with the model's points: the one woman, half turned to the phone. The plate at her chest at the start; two presses overhead and back to the chest (the tops at 1.3 and 3.4 s), and a third reaches the top as it ends at 5.8 s.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54j, 2026-12-03: filmed by a hand that moves and turns the whole video, up to 24 cm and 4.5 degrees a second, so which way is down " +
+        "leans with it. Told Kd that day: he kept it setting numbers, and 54k-ii measures it beside the new press people.",
+    },
   },
   {
     file: "movement-points/overhead_press_plate_2",

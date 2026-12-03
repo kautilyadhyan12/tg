@@ -6,6 +6,10 @@
 // --keep also puts the small file in test/body-points/, where the tests read it; a file
 // already kept there under the same name is replaced only with --replace. Only a run of the
 // phone's own model asked for one person at 30 frames a second is kept (ROADMAP 51c, keptVideos.ts).
+// Every run checks the video itself (video-check, ROADMAP 54j: another take, a fade, a moving
+// camera, the feet outside the picture) and says what it found; --keep also writes that check
+// beside the kept file (test/video-checks), where the tests judge it. A video in a folder named
+// final, one of Kd's generated clips, is never kept.
 // Runs on the laptop only: it needs Python with mediapipe and cv2.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -16,8 +20,10 @@ import { MAX_FPS, MAX_PEOPLE, MIN_FPS } from "@app/shared";
 import { beyondHalfStep, decodeBodyPoints, encodeBodyPoints, largestChanges } from "./bodyPoints.js";
 import { TOOL_VERSION, framesToLook, labelFor, readMeasurement, summaryLines } from "./measurePoints.js";
 import { KEPT_MODEL } from "./keptVideos.js";
-import { checkOutFolder, prepareOutFolder } from "./outFolder.js";
+import { checkOutFolder, inFinalFolder, prepareOutFolder, recordVideoSum } from "./outFolder.js";
 import { MODELS } from "./phoneRun.js";
+import { judgeVideo, roundSignals, verdictLine } from "./videoCheck.js";
+import { keepVideoCheck, modelPath, readSignals, sha256Of } from "./videoCheckRun.js";
 
 const REPO = resolve(import.meta.dirname, "../../..");
 const POINTS_PY = join(import.meta.dirname, "points.py");
@@ -25,7 +31,7 @@ const KEPT = join(import.meta.dirname, "../test/body-points");
 // The phone's own model (51b-ii), as the phone test fetched and checked it.
 const PHONE_MODEL = MODELS.find((m) => m.name === KEPT_MODEL.file);
 if (PHONE_MODEL === undefined) throw new Error(`${KEPT_MODEL.file} is not one of the pinned models.`);
-const DEFAULT_MODEL = join(REPO, "measured", "phone-test", "models", `${PHONE_MODEL.name}.task`);
+const DEFAULT_MODEL = modelPath(PHONE_MODEL.name);
 
 // pnpm runs this from the package's folder; a path means what it meant where it was typed.
 const typedFrom = process.env["INIT_CWD"] ?? process.cwd();
@@ -92,6 +98,10 @@ if (values.replace && !values.keep) fail("--replace only goes with --keep.");
 if (values.keep && (people !== KEPT_MODEL.people || fps !== KEPT_MODEL.fps)) {
   fail(`Only a run asked for ${String(KEPT_MODEL.people)} person at ${String(KEPT_MODEL.fps)} frames a second is kept for the tests, as the phone runs. Measure without --keep.`);
 }
+// Kd's generated clips show the member where to stand the phone; a rule is set only from real videos (Kd, 2026-12-03).
+if (values.keep && inFinalFolder(input)) {
+  fail(`${input} is in a folder named final: one of Kd's generated clips, which show the member where to stand the phone and never set a rule. Keep the real video it was made from.`);
+}
 const keptForTests = join(KEPT, `${label}.bodypoints`);
 if (values.keep && !values.replace && existsSync(keptForTests)) {
   fail(`A file named ${label} is already kept for the tests. Give this video its own --label, or add --replace to measure that video again.`);
@@ -120,6 +130,8 @@ try {
 
 const started = Date.now();
 const measuredPath = join(out, "measured.jsonl");
+// The video's sum as it is measured, recorded beside the measuring: a check is written only for that very video.
+const videoSum = sha256Of(input);
 runPython(values.python, [
   "measure",
   "--video", input,
@@ -130,6 +142,7 @@ runPython(values.python, [
   "--model", model,
   "--tool-version", String(TOOL_VERSION),
 ]);
+recordVideoSum(out, videoSum);
 
 const keptPath = join(out, `${label}.bodypoints`);
 // Written under another name first: a file that fails its check never takes the kept name.
@@ -162,6 +175,12 @@ if (values.keep) {
   mkdirSync(KEPT, { recursive: true });
   copyFileSync(keptPath, keptForTests);
   lines.push(`Kept for the tests: packages/movement/test/body-points/${label}.bodypoints`);
+  const checked = keepVideoCheck({ label, video: input, measured: measuredPath, kept: new Uint8Array(readFileSync(keptPath)), python: values.python, work: out });
+  if ("problem" in checked) fail(`${label} is kept, but its video check could not be written: ${checked.problem}`);
+  lines.push(`Video check: ${verdictLine(checked.verdict)}`, `Its check, for the tests: packages/movement/test/video-checks/${label}.json`);
+} else {
+  const read = readSignals(values.python, input, measuredPath, join(out, "check.json"));
+  lines.push(typeof read === "string" ? `Video check: not checked: ${read}` : `Video check: ${verdictLine(judgeVideo(roundSignals(read), readMeasurement(readFileSync(measuredPath, "utf8")).frames))}`);
 }
 for (const line of lines) console.log(line);
 console.log(`Took ${((Date.now() - started) / 1000).toFixed(0)} s. Pictures: ${out}`);

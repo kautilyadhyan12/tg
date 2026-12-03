@@ -10,6 +10,7 @@ import { LEAD_IN, proofTable, proofVideos, readMovement, runMovement, withLeadIn
 import { runOf } from "../scripts/measureCheck.js";
 import { MOVEMENT_VIDEOS, isOther } from "../scripts/movementVideos.js";
 import { asWritten, phoneRowsFor, type PhoneRow } from "../scripts/phoneCounts.js";
+import { countOf } from "../scripts/videoCounts.js";
 
 const SIT_UP = readMovement("sit-up");
 const HIP_THRUST = readMovement("hip-thrust");
@@ -116,14 +117,14 @@ describe("the sit-up and the hip thrust count every rep a person counts by eye",
 
   it("the sit-up from six people, filmed from the side, from the feet and from a phone on the floor; the hip thrust from three, side on, half turned and facing the phone", () => {
     const judged = (m: Movement) => tableOf(m).rows.filter((r) => r.entry.movement === m.name && r.entry.reps !== null);
-    expect(new Set(judged(SIT_UP).map((r) => r.entry.person)).size).toBe(6);
+    expect(new Set(judged(SIT_UP).map((r) => r.entry.person)).size).toBe(countOf("sit-up people counted by eye"));
     expect(counted({ reps: judged(SIT_UP).flatMap((r) => r.reps) })).toHaveLength(16);
     expect(judged(SIT_UP).some((r) => r.entry.floor === true)).toBe(true);
     // Three since 54f, when the hip thrust came to be counted by its hips opening: the barbell man, whose hips' height the
     // picture loses at the top of each thrust, is judged; the second Smith machine video stays reported (written on it).
     // With each person left out of the numbers every one still counts every thrust ("back on the bench" set from its
     // standard), and it shows floor work rising, never only falling.
-    expect(new Set(judged(HIP_THRUST).map((r) => r.entry.person)).size).toBe(3);
+    expect(new Set(judged(HIP_THRUST).map((r) => r.entry.person)).size).toBe(countOf("hip thrust people counted by eye"));
     expect(new Set(judged(HIP_THRUST).map((r) => r.entry.view))).toEqual(new Set(["side", "between", "front"]));
     expect(counted({ reps: judged(HIP_THRUST).flatMap((r) => r.reps) })).toHaveLength(8);
   });
