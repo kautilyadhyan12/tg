@@ -625,7 +625,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 14. [x] **A gym gone for good: its member list is deleted after 6 months** — merged 2026-10-15 (PR #278).
 
 15. **A gym accepts our terms when it is created** (RULINGS 2026-10-08; Folder A's last job, with item 3's words, written by us: no lawyer since 2026-10-23): on Create, a tick of its own for the terms and the data agreement, each opening its text; the version, the time and who agreed are kept, and a later version asks the owner again. Acceptance online is enough; no paper. Split 2026-12-03 in three (`rulings/2026-12-03-15a.md`):
-    - 15a. [ ] **Our Business Terms and Data Processing Agreement**, at `/business-terms` and `/data-processing-agreement`.
+    - 15a. [x] **Our Business Terms and Data Processing Agreement** — merged 2026-12-04 (PR #730).
     - 15b. [ ] **The Terms of Use, the Privacy Policy and Washington's page rewritten** in standard clause language, encouraging, every promise still true (Kd, 2026-12-03).
     - 15c. [ ] **The tick on Create**: the version, the time and who agreed kept; a later version asks the owner again.
 
