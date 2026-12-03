@@ -9,7 +9,9 @@ import { describe, expect, it } from "vitest";
 import {
   BACKUP_KEEP_DAYS,
   BACKUP_MOST_DAYS,
+  BILLING_STAFF_WORDS,
   BUSINESS_DOCUMENTS,
+  GYM_GONE_NOTICE_PRIVILEGES,
   GYM_TRIAL_DAYS,
   KWAZO_IS,
   KWAZO_PARTY,
@@ -33,6 +35,21 @@ const section = (d: LegalDocument, id: string): LegalSection => {
   if (found === undefined) throw new Error(`no section ${id}`);
   return found;
 };
+/** The text of numbered clause `n` ("8.7"), wherever it is in the document. */
+const clause = (d: LegalDocument, n: string): string => {
+  for (const s of d.sections) for (const b of s.blocks) if (b.kind === "p" && b.text.startsWith(`${n}. `)) return b.text;
+  throw new Error(`no clause ${n}`);
+};
+const listItem = (d: LegalDocument, id: string, start: string): string => {
+  for (const b of section(d, id).blocks) {
+    if (b.kind !== "list") continue;
+    const hit = b.items.find((i) => i.startsWith(start));
+    if (hit !== undefined) return hit;
+  }
+  throw new Error(`no item "${start}" in ${id}`);
+};
+/** "(30) days" as a pattern, the number in figures after its words. */
+const days = (n: number): string => `[a-z-]+ \\(${String(n)}\\) days`;
 const repoFile = (path: string): string => {
   const url = new URL(`../../../${path}`, import.meta.url);
   return existsSync(url) ? readFileSync(url, "utf8") : "";
@@ -61,18 +78,40 @@ describe("the Business Terms and the Data Processing Agreement say only what KWA
     });
   });
 
-  it("every period they give is the one the app keeps: the trial, the inactive business's deletion and its two notices, the backups", () => {
-    const terms = text(businessTerms());
-    const dpa = text(dataProcessingAgreement());
-    expect(terms).toContain(`(${String(GYM_TRIAL_DAYS)}) days`);
-    for (const doc of [terms, dpa]) {
-      expect(doc).toContain(`(${String(GONE_AFTER_MONTHS)}) consecutive months`);
-      expect(doc).toContain(`(${String(FIRST_NOTICE_DAYS)}) days`);
-      expect(doc).toContain(`(${String(LAST_NOTICE_DAYS)}) days`);
+  it("every period they give is the one the app keeps, in the clause that gives it: the trial, the inactive business's deletion and its two notices, the backups", () => {
+    const terms = businessTerms();
+    const dpa = dataProcessingAgreement();
+    expect(clause(terms, "3.1")).toMatch(new RegExp(`for ${days(GYM_TRIAL_DAYS)}`));
+    for (const inactive of [clause(terms, "8.7"), clause(dpa, "10.3")]) {
+      expect(inactive).toMatch(new RegExp(`for [a-z-]+ \\(${String(GONE_AFTER_MONTHS)}\\) consecutive months`));
+      expect(inactive).toMatch(new RegExp(`at least ${days(FIRST_NOTICE_DAYS)}, and again at least ${days(LAST_NOTICE_DAYS)}, before the deletion date`));
     }
-    expect(dpa).toContain(`(${String(BACKUP_KEEP_DAYS)}) days`);
-    expect(dpa).toContain(`(${String(BACKUP_MOST_DAYS)}) days`);
-    expect(dpa).toContain(LEGAL_FACTS.hosting?.place ?? "(no place chosen)");
+    const backups = listItem(dpa, "security", "Backups:");
+    expect(backups).toMatch(new RegExp(`retained for ${days(BACKUP_KEEP_DAYS)}`));
+    expect(backups).toMatch(new RegExp(`erased from all backup copies within ${days(BACKUP_MOST_DAYS)}`));
+    expect(clause(dpa, "10.1")).toMatch(new RegExp(`erased from all backup copies within ${days(BACKUP_MOST_DAYS)}`));
+    expect(text(dpa)).toContain(LEGAL_FACTS.hosting?.place ?? "(no place chosen)");
+  });
+
+  it("the Billing Staff promised the inactive-business emails are the people the sweep emails, from one list of permissions", () => {
+    const definition = clause(businessTerms(), "15.3");
+    expect(Object.keys(BILLING_STAFF_WORDS).sort()).toEqual([...GYM_GONE_NOTICE_PRIVILEGES].sort());
+    for (const p of GYM_GONE_NOTICE_PRIVILEGES) expect(definition).toContain(BILLING_STAFF_WORDS[p] ?? `(no words for ${p})`);
+    for (const doc of [businessTerms(), dataProcessingAgreement()]) expect(text(doc)).toContain("notify Customer's Billing Staff by email");
+    // The sweep reads that same list, never a copy of its own.
+    const sweep = repoFile("apps/api/src/modules/orgs/goneForGood/sweep.ts");
+    expect(sweep).toMatch(/for \(const p of GYM_GONE_NOTICE_PRIVILEGES\)/);
+    expect(sweep).not.toMatch(/"billing\.manage"|"members\.confirm"/);
+  });
+
+  it("deleting a former member's record keeps what the agreement says it keeps, and nothing it says goes stays", () => {
+    const body = /export async function deleteEntry\([\s\S]*?\r?\n}\r?\n/.exec(repoFile("apps/api/src/modules/orgs/memberList/repo.ts"))?.[0] ?? "";
+    for (const kept of ["letGoOfDeskSignatures", "letGoOfAgreementSignatures", "keepPaidMemberships"]) expect(body, kept).toContain(`await ${kept}(`);
+    expect(body).toMatch(/UPDATE gym_attendance SET entry_id = NULL[\s\S]*?user_id IS NOT NULL/);
+    expect(body).toContain("onlyPast");
+    const said = clause(dataProcessingAgreement(), "10.1");
+    for (const words of ["record of a former Member", "waivers and membership agreements that the Member signed", "bills, payments, refunds, and receipts", "the Member's own KWAZO account"]) expect(said).toContain(words);
+    expect(clause(dataProcessingAgreement(), "10.4")).toContain("or Customer deletes a Member's record");
   });
 
   it("every security measure the agreement names is in the code or the server's own runbook", () => {
@@ -84,7 +123,11 @@ describe("the Business Terms and the Data Processing Agreement say only what KWA
       { claim: "encrypted disk", file: "RUNBOOK/test-server.md", shows: /encrypted disk/ },
       { claim: "separate storage location", file: "RUNBOOK/test-server.md", shows: /S3 bucket `kwazo-backups/ },
       { claim: "firewalls restrict access", file: "RUNBOOK/test-server.md", shows: /AWS security group and `ufw`: 22, 80, 443 only/ },
-      { claim: "verified against that business", file: "apps/api/src/modules/orgs/service.ts", shows: /export (async )?function holdsPrivilege/ },
+      // The guard every business route calls answers 404 to anybody who is not that business's staff, and the route tests
+      // prove it per route (CLAUDE.md §4: each route ships a stranger's test); this is one of them.
+      { claim: "verified against that business", file: "apps/api/src/modules/orgs/service.ts", shows: /export async function requireStaff[\s\S]*?OrgsError\(404, "org_not_found"/ },
+      { claim: "verified against that business", file: "apps/api/test/memberList.overdue.routes.test.ts", shows: /another gym's owner reads none of it/ },
+      { claim: "Google Sign-In", file: "apps/api/src/modules/auth/routes.ts", shows: /app\.post\("\/v1\/auth\/google\/phone"/ },
       { claim: "cryptographic key", file: "RUNBOOK/test-server.md", shows: /SSH by key alone/ },
       { claim: "stored only in hashed form", file: "apps/api/src/modules/auth/codes.ts", shows: /codeHash: signInCodeHash\(/ },
       { claim: "httpOnly cookies", file: "apps/api/src/modules/auth/tokens.ts", shows: /httpOnly: true/ },
@@ -109,6 +152,9 @@ describe("the Business Terms and the Data Processing Agreement say only what KWA
     expect(members).toContain("Square");
     expect(members).not.toContain("Razorpay");
     expect(members).toContain("does not charge a commission");
+    // A chargeback is answered in Square: the console shows it and its date, and has no way to answer it.
+    expect(clause(terms, "4.4")).toContain("Customer responds to a chargeback in its Square account");
+    expect(repoFile("apps/api/src/modules/orgs/payments/chargebacks.ts")).toMatch(/answers in Square/);
     expect(JSON.stringify(section(terms, "fees"))).toMatch(/Paddle[\s\S]*Merchant of Record[\s\S]*Razorpay/);
   });
 
@@ -148,9 +194,10 @@ describe("every clause is numbered in order, and every reference names a clause 
     const missing: string[] = [];
     const pairs: [LegalDocument, Numbered, Numbered][] = [[terms, own.terms, own.dpa], [dpa, own.dpa, own.terms]];
     for (const [doc, mine, other] of pairs) {
-      for (const m of text(doc).matchAll(/(?<!its )Sections? (\d+(?:\.\d+)?)( of the (?:Business Terms|Data Processing Agreement))?/g)) {
+      // "Sections 3, 5, and 7": every number of the list, not only the first.
+      for (const m of text(doc).matchAll(/(?<!its )Sections? (\d+(?:\.\d+)?(?:(?:,| and|, and) \d+(?:\.\d+)?)*)( of the (?:Business Terms|Data Processing Agreement))?/g)) {
         const target = m[2] === undefined ? mine : other;
-        if (!target.defined.has(m[1] ?? "")) missing.push(`${doc.title}: ${m[0]}`);
+        for (const n of (m[1] ?? "").split(/,? and |, /)) if (!target.defined.has(n)) missing.push(`${doc.title}: ${m[0]} (${n})`);
       }
     }
     expect(missing).toEqual([]);

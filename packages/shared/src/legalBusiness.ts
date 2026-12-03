@@ -19,7 +19,7 @@ import {
   type LegalFacts,
 } from "./legal.js";
 import { GYM_TRIAL_DAYS } from "./orgs.js";
-import { GYM_GONE_AFTER_MONTHS, GYM_GONE_FIRST_NOTICE_DAYS, GYM_GONE_LAST_NOTICE_DAYS } from "./privacy.js";
+import { GYM_GONE_AFTER_MONTHS, GYM_GONE_FIRST_NOTICE_DAYS, GYM_GONE_LAST_NOTICE_DAYS, GYM_GONE_NOTICE_PRIVILEGES } from "./privacy.js";
 
 /** Each business document's version and the day it took effect. Moving a version asks every business's owner to
  *  agree again (15c); a wording fix that changes no right or duty keeps it. */
@@ -59,6 +59,17 @@ const supportLine = (facts: LegalFacts): string =>
 const hostPlace = (facts: LegalFacts): string =>
   facts.hosting === null ? "the hosting provider named in the Data Processing Agreement" : `${facts.hosting.company} in ${facts.hosting.place}`;
 
+/** The console's own words for each permission "Billing Staff" holds (staffView.js), the people the inactive-business
+ *  emails go to (GYM_GONE_NOTICE_PRIVILEGES). The test requires words for every permission on that list. */
+export const BILLING_STAFF_WORDS: Readonly<Record<string, string>> = {
+  "billing.manage": "to manage its KWAZO plan and billing",
+  "members.confirm": "to keep its member list",
+};
+const billingStaffMay = (): string => {
+  const words = GYM_GONE_NOTICE_PRIVILEGES.map((p) => BILLING_STAFF_WORDS[p] ?? p);
+  return `${words.length === 2 ? "both " : ""}${words.join(" and ")}`;
+};
+
 /** The inactive-business clause, the same in both documents. */
 const inactiveBusiness = (): string =>
   `If Customer has no paid KWAZO plan and none of its Staff has signed in for ${inWords(GYM_GONE_AFTER_MONTHS)} consecutive months, KWAZO may delete Customer's member list, enquiries from prospective Members, and pending Staff invitations. KWAZO will first notify Customer's Billing Staff by email at least ${inWords(GYM_GONE_FIRST_NOTICE_DAYS)} days, and again at least ${inWords(GYM_GONE_LAST_NOTICE_DAYS)} days, before the deletion date; if KWAZO holds no verified email address for any of them, no deletion takes place. Signing in or starting a plan at any time before that date cancels the deletion, and Members' own KWAZO accounts are not affected.`;
@@ -86,7 +97,7 @@ export function businessTerms(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("1.5. Security. KWAZO protects Customer Data with the technical and organisational measures described in the Data Processing Agreement, including encryption in transit and at rest, and will notify Customer of a security incident affecting Customer Data as that agreement provides."),
           p("1.6. Transparency for Members. KWAZO shares a Member's app information with Customer only as the KWAZO Privacy Policy and the Member's own choices permit."),
           p("1.7. Notice of changes. KWAZO will give Customer advance notice of any material change to these Terms, as set out in Section 12."),
-          p("1.8. Refunds. If Customer terminates these Terms for KWAZO's uncured material breach, or because it does not accept a material change to these Terms, KWAZO will refund any prepaid Fees covering the remainder of the billing period, as set out in Section 8.5."),
+          p("1.8. Refunds. KWAZO will refund any prepaid Fees covering the remainder of the billing period if Customer terminates these Terms for KWAZO's uncured material breach, because it does not accept a material change to these Terms, or because it objects to a new subprocessor, or if KWAZO discontinues a paid Service, as set out in Section 8.5."),
         ],
       },
       {
@@ -120,7 +131,7 @@ export function businessTerms(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("4.1. Customer may connect its own Square account to accept card payments from Members through KWAZO, including payments at the front desk, payments in the KWAZO app, and saved cards for recurring memberships. These payments are processed by Square under Customer's own agreement with Square."),
           p("4.2. Funds from Member payments are settled by Square directly to Customer's Square account, in accordance with Customer's Square settings. KWAZO does not hold, receive, or control these funds and does not charge a commission on them."),
           p("4.3. Card details are entered into and stored by Square. KWAZO retains only the card brand, the last four digits, and the expiry date, so that Customer and its Members can recognise the card."),
-          p("4.4. Customer sets its own prices, taxes, and refund and cancellation policies for Members. Refunds and chargebacks on Member payments are handled between Customer, its Member, and Square, and KWAZO provides tools in the console to issue refunds and respond to disputes."),
+          p("4.4. Customer sets its own prices, taxes, and refund and cancellation policies for Members. Refunds and chargebacks on Member payments are handled between Customer, its Member, and Square. KWAZO provides tools in the console to issue refunds, and shows each chargeback with the date by which Square requires a response; Customer responds to a chargeback in its Square account."),
           p("4.5. Customer may also record payments that it receives outside KWAZO, such as cash received at the front desk."),
         ],
       },
@@ -130,7 +141,7 @@ export function businessTerms(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         blocks: [
           p("5.1. Customer's business. Customer is responsible for the services it provides to its Members, including their instruction, supervision, and safety; for its prices, memberships, terms and conditions, waivers, and cancellation and refund policies; and for complying with the Applicable Laws that govern its business, including consumer protection laws. KWAZO provides software that helps Customer run its business and is not a party to the agreements between Customer and its Members."),
           p("5.2. Member information and messages. Customer confirms that it has the right to add its Members' information to the Services and to have KWAZO send invitations, receipts, reminders, and other messages to its Members on its behalf, and that it has given the notices and obtained the consents that Applicable Laws require, including the consent of a parent or guardian for a Member below the age of majority where required. Customer is responsible for the content of the messages it sends through the Services and for complying with the laws that govern electronic messages."),
-          p("5.3. Prohibited data. Customer will not enter into the Services payment card numbers, bank account details, government identification numbers, passwords or access codes, medical or health records, other special categories of personal data, or personal data relating to criminal convictions. KWAZO may delete such information without notice, and member-list imports automatically exclude columns that appear to contain it."),
+          p("5.3. Prohibited data. Customer will not enter into the Services payment card numbers, bank account details, government identification numbers, passwords or access codes, medical or health records, other special categories of personal data, or personal data relating to criminal convictions. KWAZO may delete such information without notice, and member-list imports automatically discard columns that appear to contain payment card numbers, bank account details, government identification numbers, passwords or access codes, or medical notes."),
           p("5.4. Acceptable use. Customer will not, and will not permit others to:"),
           list(
             "Copy, modify, reverse engineer, resell, or sublicense the Services, except as Applicable Laws permit.",
@@ -242,7 +253,7 @@ export function businessTerms(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         blocks: [
           p("15.1. \"Account Owner\" means each individual who holds the owner role for Customer's business account."),
           p("15.2. \"Applicable Laws\" means the laws, regulations, and binding requirements of any government authority that apply to a party."),
-          p("15.3. \"Billing Staff\" means the Account Owner and the Staff whom Customer permits to view its payment records and reports."),
+          p(`15.3. "Billing Staff" means the Account Owner and the Staff whom Customer permits ${billingStaffMay()}.`),
           p("15.4. \"Customer Data\" means the data, information, and materials submitted to the Services by or on behalf of Customer or its Staff, including Customer's member list, membership, attendance, booking, and payment records, notes, and documents."),
           p("15.5. \"Fees\" means the amounts payable for Customer's KWAZO plan."),
           p("15.6. \"Members\" means Customer's members, former members, and prospective members, whether or not they use the KWAZO app."),
@@ -325,7 +336,7 @@ export function dataProcessingAgreement(facts: LegalFacts = LEGAL_FACTS): LegalD
         blocks: [
           p("4.1. Customer instructs KWAZO to process Customer Personal Data to provide the Services, as configured through Customer's use of the Services, as documented in the Business Terms, and as set out in any other written instruction that KWAZO acknowledges. Customer also authorises KWAZO to use information about how the Services are used to maintain and improve them, and to disclose it only in aggregated form that does not identify Customer or any individual. KWAZO will inform Customer if it believes an instruction infringes Applicable Data Protection Laws or if it cannot follow an instruction."),
           p("4.2. Customer has, and will maintain, a lawful basis for the personal data it provides, and has given the notices and obtained the consents that Applicable Data Protection Laws require, including for KWAZO to send invitations, receipts, reminders, and other messages to its Members on Customer's behalf."),
-          p("4.3. Customer will not provide payment card numbers, bank account details, government identification numbers, passwords or access codes, medical or health records, other special categories of personal data, or personal data relating to criminal convictions. KWAZO may delete such information without notice, and member-list imports automatically exclude columns that appear to contain it."),
+          p("4.3. Customer will not provide payment card numbers, bank account details, government identification numbers, passwords or access codes, medical or health records, other special categories of personal data, or personal data relating to criminal convictions. KWAZO may delete such information without notice, and member-list imports automatically discard columns that appear to contain payment card numbers, bank account details, government identification numbers, passwords or access codes, or medical notes."),
         ],
       },
       {
@@ -375,7 +386,7 @@ export function dataProcessingAgreement(facts: LegalFacts = LEGAL_FACTS): LegalD
             "Network security: firewalls restrict access to KWAZO's hosting environment to the connections required to provide the Services, and administrative access requires authentication with a cryptographic key.",
             "Logical separation: each request for a business's records is verified against that business and the role of the signed-in user, so that no business can access another business's records.",
             "Role-based access: Customer assigns each member of its Staff a role, and each role can view and act only within its permissions.",
-            "Authentication: sign-in uses single-use codes delivered by email, which expire and are stored only in hashed form; browser sessions use httpOnly cookies; the KWAZO app stores its sign-in in the device's secure storage; and sign-in attempts are rate-limited.",
+            "Authentication: the KWAZO console and app sign people in either with single-use codes delivered by email, which expire and are stored only in hashed form, or with Google Sign-In; browser sessions use httpOnly cookies; the KWAZO app stores its sign-in in the device's secure storage; and sign-in attempts are rate-limited.",
             "Payment card data: card details are collected and held by Square, and KWAZO does not store full card numbers.",
             "Error monitoring: personal information is removed from error reports before they are sent to KWAZO's error-monitoring provider.",
             "Data minimisation: when a member list is imported, columns that appear to contain payment card numbers, bank account details, government identification numbers, passwords or access codes, or medical notes are discarded and not stored.",
@@ -401,17 +412,17 @@ export function dataProcessingAgreement(facts: LegalFacts = LEGAL_FACTS): LegalD
           p("9.1. Individuals' rights. Customer can view, correct, and delete its Members' records directly in the KWAZO console, and can export its member list and payment records there. If KWAZO receives a request from an individual about Customer Personal Data, KWAZO will direct the individual to Customer and will not respond to the request itself, except as Applicable Laws require. KWAZO will provide Customer with reasonable assistance in responding to such requests."),
           p("9.2. Requests from authorities. If KWAZO receives a request from a court or authority for Customer Personal Data, it will notify Customer unless the law prohibits it from doing so, and will disclose only what the law requires."),
           p("9.3. Assessments. Where Applicable Data Protection Laws require it, KWAZO will reasonably assist Customer with data protection impact assessments and consultations with supervisory authorities."),
-          p("9.4. Information and audits. Upon Customer's written request, made no more than once a year unless a Security Incident or a supervisory authority requires otherwise, KWAZO will answer reasonable security and data protection questionnaires and provide the information reasonably necessary to demonstrate its compliance with this DPA. Customer agrees to exercise its audit rights under this DPA and Applicable Data Protection Laws through these requests, except where a supervisory authority requires otherwise."),
+          p("9.4. Information and audits. Upon Customer's written request, made no more than once a year unless a Security Incident or a supervisory authority requires otherwise, KWAZO will answer reasonable security and data protection questionnaires and provide the information reasonably necessary to demonstrate its compliance with this DPA. Where Applicable Data Protection Laws or the EEA Standard Contractual Clauses require it, KWAZO will also allow for and contribute to audits, including inspections, by Customer or an auditor that Customer mandates, on at least thirty (30) days' written notice, during normal business hours, at Customer's expense, subject to appropriate confidentiality obligations, and no more than once a year. Customer will first seek to satisfy its audit needs through the information described in this Section."),
         ],
       },
       {
         id: "deletion",
         heading: "10. Deletion and Return",
         blocks: [
-          p(`10.1. During the term. Customer may delete its Members' records in the KWAZO console at any time. Deleted records are removed from the Services immediately and from all backup copies within ${inWords(BACKUP_MOST_DAYS)} days.`),
+          p(`10.1. During the term. Customer may delete the record of a former Member in the KWAZO console at any time; a current Member must first be removed from the member list. The record is removed from the Services immediately, except that (a) the waivers and membership agreements that the Member signed are kept as described in Section 10.4; (b) memberships on which a payment was made are kept, with their bills, payments, refunds, and receipts, as those of a deleted member; and (c) visits recorded on the Member's own KWAZO account remain part of that account. Deleted data is erased from all backup copies within ${inWords(BACKUP_MOST_DAYS)} days.`),
           p(`10.2. Return and deletion. At any time during the term, and within ${inWords(60)} days after the Business Terms end, Customer may ask KWAZO in writing for a copy of Customer Personal Data in a commonly used electronic format, which KWAZO will provide within ${inWords(30)} days of the request. After the Business Terms end, KWAZO will delete Customer Personal Data within ${inWords(60)} days of Customer's written request, unless Applicable Laws require KWAZO to retain it, and will certify the deletion on request. If Customer makes no request, Section 10.3 applies.`),
           p(`10.3. Inactive accounts. ${inactiveBusiness()}`),
-          p("10.4. Retained records. Where a Member deletes their own KWAZO account, KWAZO keeps the waivers and agreements that the Member signed with Customer for up to six years, on Customer's behalf and as evidence of the agreement, unless Customer instructs otherwise. KWAZO also keeps billing records for KWAZO plans for the period that tax laws require, and backup copies until they expire. KWAZO will continue to protect any retained data and will process it only for those purposes."),
+          p("10.4. Retained records. Where a Member deletes their own KWAZO account, or Customer deletes a Member's record, KWAZO keeps the waivers and agreements that the Member signed with Customer for six (6) years, on Customer's behalf and as evidence of the agreement, after which they are deleted automatically, unless Customer asks KWAZO in writing to delete them sooner. KWAZO also keeps billing records for KWAZO plans for the period that tax laws require, and backup copies until they expire. KWAZO will continue to protect any retained data and will process it only for those purposes."),
         ],
       },
       {
