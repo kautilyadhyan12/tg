@@ -231,6 +231,32 @@ d("a run from a watch through Health Connect (real Postgres)", () => {
       expect((await rowsOf(runner.id)).map((r) => r.id)).toEqual([own.id]);
     });
 
+    // Round one, H1: a short run inside a long one is two runs, whichever comes first, and neither takes the other's
+    // place. Before, the watch's hour was not kept, or was deleted for good, with 3 minutes left in its place.
+    it("a 3-minute run recorded in KWAZO, then the watch's hour-long 10 km run that holds it: both kept", async () => {
+      const runner = await makeUser();
+      const own = await savedKwazo(runner.cookies, kwazoRun(5 * HOUR - 20 * 60_000, { elapsedMs: 180_000, points: northRoute(180, 2.75) }));
+      const long = await savedApp(runner.cookies, garminRun(5 * HOUR, { elapsedMs: 3_600_000, distanceM: 10_000, kcal: 700 }));
+      expect((await rowsOf(runner.id)).map((r) => r.id).sort()).toEqual([own.id, long.id].sort());
+      expect((await yours(runner.cookies)).total.runs).toBe(2);
+    });
+
+    it("the watch's hour-long 10 km run, then a 3-minute run recorded in KWAZO inside it: both kept, the watch's never deleted", async () => {
+      const runner = await makeUser();
+      const watch = garminRun(6 * HOUR, { elapsedMs: 3_600_000, distanceM: 10_000, kcal: 700 });
+      const long = await savedApp(runner.cookies, watch);
+      const own = await savedKwazo(runner.cookies, kwazoRun(6 * HOUR - 20 * 60_000, { elapsedMs: 180_000, points: northRoute(180, 2.75) }));
+      expect((await rowsOf(runner.id)).map((r) => r.id).sort()).toEqual([own.id, long.id].sort());
+      const total = (await yours(runner.cookies)).total;
+      expect(total.runs).toBe(2);
+      // The watch's 10 km are counted, with the 3 minutes recorded in KWAZO beside them.
+      expect(total.distanceM).toBeGreaterThan(10_000);
+      // Read again from Health Connect on the next open: answered as kept, and still two.
+      const again = await send(runner.cookies, watch);
+      expect(again.statusCode, again.body).toBe(200);
+      expect((await rowsOf(runner.id)).length).toBe(2);
+    });
+
     it("two copies sent at the same instant, to two servers: exactly one is kept", async () => {
       const runner = await makeUser();
       const garmin = garminRun(5 * HOUR);
@@ -369,6 +395,8 @@ d("a run from a watch through Health Connect (real Postgres)", () => {
       ["no distance came with it", { distanceM: null }, "no_distance"],
       ["a distance of nothing", { distanceM: 0 }, "no_distance"],
       ["50 km in thirty minutes", { distanceM: 50_000 }, "too_fast"],
+      // Round one, L2: no moving time is no pace, never "faster than anyone has ever run".
+      ["paused from start to end", { pauses: [[0, 1_800_000]] }, "no_moving_time"],
     ])("%s: not saved, and the phone is told why", async (_name, over, reason) => {
       const runner = await makeUser();
       const res = await send(runner.cookies, garminRun(17 * HOUR, over));

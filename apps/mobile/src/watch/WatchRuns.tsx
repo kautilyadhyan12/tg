@@ -8,7 +8,7 @@ import { Button } from "../look/Button";
 import { Sheet } from "../look/Sheet";
 import { Txt } from "../look/Txt";
 import { legalUrl } from "../screens/legalLinks";
-import { watchFile } from "../screens/food/fileStore";
+import { othersWatchedHere, watchFile } from "../screens/food/fileStore";
 import type { TextStore } from "../screens/food/outbox";
 import { runTimeZone } from "../screens/running/recorder";
 import { runName, runWhen } from "../screens/running/runWords";
@@ -36,6 +36,7 @@ export function WatchRunsProvider({ store = watchFile, children }: { store?: (us
       send: appRunSender(session, me),
       nameByHour: runName,
       timeZone: () => runTimeZone(phoneTimeZone()),
+      othersHere: () => othersWatchedHere(me),
     });
     setWatch(made);
     void made.start().then(() => made.bring(false));
@@ -59,7 +60,7 @@ export function WatchRunsProvider({ store = watchFile, children }: { store?: (us
   return <WatchContext.Provider value={watch}>{children}</WatchContext.Provider>;
 }
 
-const LOADING: WatchView = { phase: "loading", bringing: false, added: 0, last: null, notBrought: [], stopped: false };
+const LOADING: WatchView = { phase: "loading", bringing: false, added: 0, last: null, notBrought: [], stopped: false, othersHere: false };
 const noListen = () => () => undefined;
 
 /** The person's runs from a watch and where they stand now; `view.added` grows each time runs came in. */
@@ -159,7 +160,11 @@ export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () =
     <Sheet open={open} title="Runs from a watch" onClose={onClose}>
       {step.kind === "disconnect" ? (
         <View style={styles.step}>
-          <Txt kind="body">{`KWAZO will stop bringing in your runs from ${HC}. Runs already in Your runs stay.`}</Txt>
+          <Txt kind="body">
+            {view.othersHere
+              ? `KWAZO will stop bringing in runs from ${HC} for every account on this phone. Runs already in Your runs stay.`
+              : `KWAZO will stop bringing in your runs from ${HC}. Runs already in Your runs stay.`}
+          </Txt>
           <Button
             kind="danger"
             label="Disconnect"
@@ -193,6 +198,11 @@ export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () =
       ) : view.phase === "off" ? (
         <View style={styles.step}>
           <Txt kind="body">{`Turn on sharing with ${HC} in your watch's app, and your runs come into Your runs. The last 30 days come in first.`}</Txt>
+          {view.othersHere ? (
+            <Txt kind="small" colour="orange">
+              {`Another account on this phone has connected ${HC}, so the runs in it may be theirs.`}
+            </Txt>
+          ) : null}
           {refused ? (
             <Txt kind="small" colour="badText">
               Allow Exercise to bring in your runs.

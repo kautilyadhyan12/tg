@@ -463,6 +463,7 @@ export type SaveAppRunResponse = z.infer<typeof saveAppRunResponseSchema>;
 export const APP_RUN_REFUSED = {
   no_distance: "No distance came with it.",
   too_fast: "Its distance is faster than anyone has ever run.",
+  no_moving_time: "It was paused the whole time.",
 } as const;
 export type AppRunRefused = keyof typeof APP_RUN_REFUSED;
 export type SaveRunResponse = z.infer<typeof saveRunResponseSchema>;

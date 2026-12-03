@@ -11,6 +11,7 @@ import * as Crypto from "expo-crypto";
 import {
   APP_RUN_REFUSED,
   APP_RUNS_BACK_DAYS,
+  APP_SESSIONS_MOST,
   HC_RUNNING_TREADMILL,
   HEALTH_CONNECT,
   WATCH_DONE_MOST,
@@ -59,6 +60,9 @@ export interface WatchView {
   notBrought: NotBrought[];
   /** The last look stopped before its end (no connection, the server busy): said once, tried again on the next open. */
   stopped: boolean;
+  /** Another account has connected in this app on this phone: the phone's Health Connect may hold their runs, and the
+   *  box says so before this person sets it up (round one, H3). */
+  othersHere: boolean;
 }
 
 /** What sending one run came to. `later`: nothing could go now (no connection, signed out, too many at once, the server
@@ -112,11 +116,13 @@ export function createWatchRuns(opts: {
   /** "Morning Run", for a run its app gave no name: the phone's own time. */
   nameByHour: (at: Date) => string;
   timeZone: () => string | null;
+  /** Whether another account has connected in this app on this phone (`othersWatchedHere`). */
+  othersHere?: () => boolean;
 }): WatchRuns {
   const { userId, native, store, send } = opts;
   const now = opts.now ?? Date.now;
   let file: WatchFile = EMPTY_FILE;
-  let view: WatchView = { phase: "loading", bringing: false, added: 0, last: null, notBrought: [], stopped: false };
+  let view: WatchView = { phase: "loading", bringing: false, added: 0, last: null, notBrought: [], stopped: false, othersHere: false };
   let stopped = false;
   /** Read afresh after each wait: the person may have left meanwhile. */
   const left = (): boolean => stopped;
@@ -163,7 +169,11 @@ export function createWatchRuns(opts: {
     let stoppedShort = false;
     try {
       const to = now();
-      const listed = phoneAppSessionsSchema.safeParse(await native.sessions(to - APP_RUNS_BACK_DAYS * 86_400_000, to));
+      const raw = await native.sessions(to - APP_RUNS_BACK_DAYS * 86_400_000, to);
+      // Health Connect's last page can reach past the most: the oldest are read, and the rest next time.
+      const listed = phoneAppSessionsSchema.safeParse(Array.isArray(raw) ? raw.slice(0, APP_SESSIONS_MOST) : raw);
+      // A list that cannot be read is said as a look cut short, never as "No new runs." (round one, L3).
+      if (!listed.success) stoppedShort = true;
       const done = new Set(file.done.map(([id]) => id));
       const own = native.ownApp();
       const runs = listed.success ? appRunsInOrder(listed.data.filter((s) => isAppRun(s, own) && !done.has(s.id))) : [];
@@ -217,8 +227,14 @@ export function createWatchRuns(opts: {
         // A file that cannot be read is a person not connected on this phone: they press Connect again, and no run is
         // kept twice.
       }
+      let othersHere = false;
+      try {
+        othersHere = opts.othersHere?.() ?? false;
+      } catch {
+        // Never a reason to stop: the box says nothing about other accounts.
+      }
       if (left()) return;
-      change({ phase: await phaseNow(), last: file.last, notBrought: file.notBrought });
+      change({ phase: await phaseNow(), last: file.last, notBrought: file.notBrought, othersHere });
     },
     view: () => view,
     subscribe: (listener) => {

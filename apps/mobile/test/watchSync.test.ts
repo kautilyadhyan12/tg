@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { APP_RUN_REFUSED, saveAppRunRequestSchema, watchRunsFileSchema, type SaveAppRunRequest } from "@app/shared";
+import { APP_RUN_REFUSED, APP_SESSIONS_MOST, saveAppRunRequestSchema, watchRunsFileSchema, type SaveAppRunRequest } from "@app/shared";
 
 // The phone's own hash, as the phone's: Node's here.
 vi.mock("expo-crypto", () => ({
@@ -357,6 +357,25 @@ describe("what each answer of the server becomes", () => {
     p.state.read = [];
     await w.bring(true);
     expect(p.state.read).toEqual(["gone"]);
+  });
+});
+
+// Round one, L3: Health Connect's last page can reach past the most the phone reads, and the list was then thrown
+// away whole and said as "No new runs.".
+describe("a list longer than the most", () => {
+  it("the oldest are read and sent, and a list that cannot be read is a look cut short, never \"No new runs.\"", async () => {
+    const p = phone([session("a", 2), session("b", 1)]);
+    const many = [...p.state.held.map((h) => ({ ...h })), ...Array.from({ length: APP_SESSIONS_MOST }, (_, i) => ({ ...session(`walk-${String(i)}`, 1), type: 79 }))];
+    p.native.sessions = () => Promise.resolve(many);
+    const out = server();
+    const w = watchFor(RAVI, p, memory(), out);
+    await w.start();
+    await w.connect();
+    expect(out.sent.map((r) => r.name)).toHaveLength(2);
+    expect(w.view().stopped).toBe(false);
+    p.native.sessions = () => Promise.resolve("not a list");
+    expect(await w.bring(true)).toBe(0);
+    expect(w.view().stopped).toBe(true);
   });
 });
 

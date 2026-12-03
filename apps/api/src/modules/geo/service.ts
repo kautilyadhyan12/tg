@@ -638,6 +638,8 @@ function sumsWithoutRoute(input: SaveAppRunRequest, kg: number): RunSums {
   const pausedMs = cleanPauses(input.pauses, input.elapsedMs).reduce((sum, [from, to]) => sum + (to - from), 0);
   const movingS = Math.round(Math.max(0, input.elapsedMs - pausedMs) / 1000);
   if (input.distanceM === null || input.distanceM === 0) throw new AppRunRefusedError("no_distance");
+  // Paused from start to end: no pace at all, never "faster than anyone" (round one, L2).
+  if (movingS === 0) throw new AppRunRefusedError("no_moving_time");
   if (!appDistanceTaken(input.distanceM, movingS)) throw new AppRunRefusedError("too_fast");
   const distanceM = input.distanceM;
   return {

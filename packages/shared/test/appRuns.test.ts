@@ -34,9 +34,14 @@ describe("the worst thing: two runs that are one run", () => {
     ["the same times exactly", 0, 30, 0, 30, true],
     ["two apps' copies a few seconds apart", 0, 30, 0.07, 29.9, true],
     ["a watch started a minute before the phone", 0, 31, 1, 31, true],
-    ["a short run inside a long one (KWAZO's 10 minutes inside the watch's hour)", 0, 60, 20, 30, true],
-    ["half of the shorter one shared", 0, 20, 10, 40, true],
-    ["just under half of the shorter one shared", 0, 20, 10.1, 40, false],
+    // Round one, H1: a short run inside a long one is two runs, so neither takes the other's place.
+    ["a short run inside a long one (KWAZO's 10 minutes inside the watch's hour): two runs", 0, 60, 20, 30, false],
+    ["a warm-up recorded in KWAZO inside the watch's hour (3 minutes): two runs", 0, 60, 2, 5, false],
+    ["KWAZO's 25 minutes inside the watch's hour: two runs", 0, 60, 10, 35, false],
+    ["the watch ran ten minutes longer at each end of KWAZO's half hour: one run", 0, 50, 10, 40, true],
+    ["half of the longer one shared", 0, 30, 15, 45, true],
+    ["just under half of the longer one shared", 0, 30, 15.1, 45.1, false],
+    ["half of the shorter one shared, a third of the longer: two runs", 0, 20, 10, 40, false],
     ["five minutes shared between two half-hour runs", 0, 30, 25, 55, false],
     ["one straight after the other", 0, 30, 30, 50, false],
     ["a gap between them", 0, 30, 40, 60, false],
@@ -96,7 +101,12 @@ describe("a run's total from what its app wrote (distance, active calories)", ()
     ["minute pieces only: added up", minutePieces(166), 4980],
     ["pieces over the same minutes twice: each minute once", [...minutePieces(100), ...minutePieces(100)], 3000],
     ["pieces over under half the run: not trusted", minutePieces(160).slice(0, 14), null],
-    ["pieces over half the run exactly", minutePieces(160).slice(0, 15), 2400],
+    // Round one, H2: pieces over half the run are half its distance, never taken as its whole.
+    ["pieces over half the run: half its distance, so none", minutePieces(160).slice(0, 15), null],
+    ["pieces over 27 of its 30 minutes: added up", minutePieces(160).slice(0, 27), 4320],
+    ["pieces over 26 of its 30 minutes: not trusted", minutePieces(160).slice(0, 26), null],
+    // A run from 07:07 to 07:37 written in 15-minute buckets on the clock: those at 07:00 and 07:30 reach outside it.
+    ["15-minute buckets on the clock around the run: one inside, half the run, so none", [[start - 7 * MIN, start + 8 * MIN, 1200], [start + 8 * MIN, start + 23 * MIN, 2500], [start + 23 * MIN, start + 38 * MIN, 1300]], null],
     ["an all-day bucket reaching outside the run: another day's count, never this run's", [[start - 60 * MIN, end + 60 * MIN, 9000]], null],
     ["a bucket that starts before the run and ends inside it, beside the run's own total", [[start - 15 * MIN, start + 15 * MIN, 700], [start, end, 5000]], 5000],
     ["a negative amount is nothing", [[start, end, -5]], null],
@@ -108,6 +118,12 @@ describe("a run's total from what its app wrote (distance, active calories)", ()
   });
   it("a run of no length has none", () => {
     expect(appTotalOf([[start, start, 10]], start, start)).toBeNull();
+  });
+  it("pieces written only while moving cover its moving time: a run paused five minutes is added up", () => {
+    const moving = minutePieces(160).filter(([from]) => from < start + 10 * MIN || from >= start + 15 * MIN);
+    expect(appTotalOf(moving, start, end, 25 * MIN)).toBe(4000);
+    // Over the whole half hour, the same pieces are not enough.
+    expect(appTotalOf(moving, start, end)).toBeNull();
   });
 });
 
@@ -227,6 +243,14 @@ describe("what the phone sends for a run", () => {
     expect(parts.distanceM).toBe(5004);
     expect(parts.kcal).toBe(380);
     expect(parts.treadmill).toBe(false);
+  });
+
+  it("a watch that writes its distance only while moving: the pauses are left out of what the pieces must cover", () => {
+    // A minute piece for each of 30 minutes but the five paused; 25 of 30 is under nine tenths of the run.
+    const pieces: AppSpan[] = Array.from({ length: 30 }, (_, i): AppSpan => [start + i * MIN, start + (i + 1) * MIN, 160]).filter(([from]) => from < start + 10 * MIN || from >= start + 15 * MIN);
+    const paused = run({ segments: [[start + 10 * MIN, start + 15 * MIN, HC_SEGMENT_PAUSE]], distance: pieces, kcal: [] });
+    expect(appRunParts(paused).distanceM).toBe(4000);
+    expect(appRunParts({ ...paused, segments: [] }).distanceM).toBeNull();
   });
 
   it("a treadmill run sends no route, whatever came with it", () => {

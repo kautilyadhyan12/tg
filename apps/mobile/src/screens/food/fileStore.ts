@@ -26,6 +26,19 @@ export function watchFile(userId: string): TextStore {
   return keptFile(userId, `watch-runs-${userId}.json`, `watch-runs-${userId}.unread.json`);
 }
 
+/** Whether another account has connected Health Connect in this app on this phone (40a, round one H3): a person's file
+ *  is first written when they connect. The phone's Health Connect holds whatever their watch's app put in it. */
+export function othersWatchedHere(userId: string): boolean {
+  try {
+    return Paths.document.list().some((one) => {
+      const found = /^watch-runs-([0-9a-f-]{36})(\.unread)?\.json$/i.exec(one.name);
+      return found !== null && found[1] !== userId;
+    });
+  } catch {
+    return false;
+  }
+}
+
 /** A person's minutes in the app not yet on the server (ROADMAP Stage 5 21f), kept as their meals are. */
 export function minutesFile(userId: string): TextStore {
   return keptFile(userId, `minutes-${userId}.json`, `minutes-${userId}.unread.json`);

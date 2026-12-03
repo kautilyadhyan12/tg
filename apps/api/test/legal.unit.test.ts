@@ -303,6 +303,25 @@ describe("the privacy policy against the code", () => {
     expect(["refresh_tokens", "one_time_tokens"].filter((t) => kept.has(t))).toEqual([]);
   });
 
+  // 40a, round one H4: the policy said KWAZO "does not read walks", while the phone looks at every workout's type to
+  // find the runs. What the phone asks Google Health Connect for, read from its own manifest, is named in the policy.
+  it("every kind of information the phone asks Google Health Connect for is named in the policy, as is what it passes over", () => {
+    const manifest = readFileSync(new URL("../../mobile/modules/health-connect/android/src/main/AndroidManifest.xml", import.meta.url), "utf8");
+    const asked = [...manifest.matchAll(/android\.permission\.health\.READ_([A-Z_]+)/g)].map((m) => m[1] ?? "");
+    const SAID_AS: Record<string, string> = {
+      EXERCISE: "the type of each workout",
+      EXERCISE_ROUTES: "route",
+      DISTANCE: "distance",
+      HEART_RATE: "heart rate",
+      ACTIVE_CALORIES_BURNED: "active calories",
+    };
+    const policy = JSON.stringify(privacyPolicy());
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.filter((kind) => !policy.includes(SAID_AS[kind] ?? `(no words for ${kind})`))).toEqual([]);
+    expect(policy).toContain("passes over every one that is not a run without keeping or sending it");
+    expect(policy).toContain("If its calories cannot be right, they are worked out from its pace instead.");
+  });
+
   it("the three documents never call KWAZO a health app, and say it is a fitness and nutrition app", () => {
     const text = (d: LegalDocument) => JSON.stringify(d);
     const docs = [privacyPolicy(), termsOfUse(), washingtonHealthDataPolicy()];

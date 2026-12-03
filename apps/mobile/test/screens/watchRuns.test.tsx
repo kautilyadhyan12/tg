@@ -69,7 +69,7 @@ beforeEach(async () => {
   });
   health.reset();
   health.missing = false;
-  for (const who of [RAVI.id, ASHA.id]) phoneRunFiles.remove(`watch-runs-${who}.json`);
+  for (const who of [RAVI.id, ASHA.id]) for (const name of [`watch-runs-${who}.json`, `watch-runs-${who}.unread.json`]) phoneRunFiles.remove(name);
   await Promise.resolve();
 });
 
@@ -130,6 +130,45 @@ describe("the worst thing: one person's runs handed to another", () => {
     expect(s.sent).toEqual([]);
     // Ravi's own file is left as it was, and nothing of his is written to hers.
     expect(await phoneRunFiles.read(`watch-runs-${ASHA.id}.json`)).toBeNull();
+  });
+});
+
+// Round one, H3: Android's permission is the app's, so Asha's one press of Set up was answered at once, with no box,
+// and brought in Ravi's runs. The box now says so before she presses, and nothing is read until she does.
+describe("the worst thing, on a phone two people share", () => {
+  it("Asha opens the box on the phone where Ravi connected: before Set up it says the runs may be his, and nothing is read", async () => {
+    await connectedFile(RAVI.id);
+    health.granted = [READ_EXERCISE];
+    health.held = [garminRun("hc-ravi-1", 1)];
+    const s = watchServer(ASHA);
+    await openRunning(s, ASHA);
+    await fireEvent.press(await screen.findByRole("button", { name: "Connect a watch" }));
+    expect(await screen.findByText("Another account on this phone has connected Google Health Connect, so the runs in it may be theirs.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Set up" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    expect(health.asked).toBe(0);
+    expect(s.sent).toEqual([]);
+  });
+
+  it("Ravi alone on his phone: no such line, even with Android's permission still there after his own Disconnect", async () => {
+    await connectedFile(RAVI.id, { connected: false });
+    health.granted = [READ_EXERCISE];
+    const s = watchServer();
+    await openRunning(s);
+    await fireEvent.press(await screen.findByRole("button", { name: "Connect a watch" }));
+    expect(await screen.findByRole("button", { name: "Set up" })).toBeTruthy();
+    expect(screen.queryByText("Another account on this phone has connected Google Health Connect, so the runs in it may be theirs.")).toBeNull();
+  });
+
+  it("Ravi disconnects where Asha connected too: the box says it stops for every account on this phone", async () => {
+    await connectedFile(RAVI.id);
+    await connectedFile(ASHA.id);
+    health.granted = [READ_EXERCISE];
+    const s = watchServer();
+    await openRunning(s);
+    await fireEvent.press(await screen.findByRole("button", { name: "Manage runs from a watch" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Disconnect" }));
+    expect(await screen.findByText("KWAZO will stop bringing in runs from Google Health Connect for every account on this phone. Runs already in Your runs stay.")).toBeTruthy();
   });
 });
 

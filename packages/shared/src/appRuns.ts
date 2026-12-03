@@ -28,14 +28,16 @@ export const APP_RUNS_A_DAY_MOST = 100;
  *  pace as KWAZO's own runs are. */
 export const APP_KCAL_A_MINUTE_MOST = 30;
 
-/** Two runs are the same run told twice when they share at least half of the shorter one's time: a watch's run that
- *  Garmin Connect and Strava both put into Health Connect, or a run recorded in KWAZO and on a watch at once. Runs
- *  that only touch, or overlap by a few minutes (a warm-up recorded apart), are two runs. */
+/** Two runs are the same run told twice when they share at least half of the LONGER one's time, so each covers most
+ *  of the other: a watch's run that Garmin Connect and Strava both put into Health Connect, or a run recorded in KWAZO
+ *  and on a watch at once. A short run inside a long one (a warm-up recorded in KWAZO while the watch ran the hour) is
+ *  two runs, and both are kept: the one never takes the other's place (round one, H1). Runs that only touch, or
+ *  overlap by a few minutes, are two runs. */
 export function mostlyOverlaps(aStartMs: number, aEndMs: number, bStartMs: number, bEndMs: number): boolean {
   const shared = Math.min(aEndMs, bEndMs) - Math.max(aStartMs, bStartMs);
   if (!(shared > 0)) return false;
-  const shorter = Math.min(aEndMs - aStartMs, bEndMs - bStartMs);
-  return shared * 2 >= shorter;
+  const longer = Math.max(aEndMs - aStartMs, bEndMs - bStartMs);
+  return shared * 2 >= longer;
 }
 
 /** A watch's distance, taken only where somebody could have run it in that moving time, as a treadmill's is. */
@@ -69,7 +71,9 @@ export const phoneAppSessionSchema = z.object({
   route: z.enum(["data", "consent", "none"]),
 });
 export type PhoneAppSession = z.infer<typeof phoneAppSessionSchema>;
-export const phoneAppSessionsSchema = z.array(phoneAppSessionSchema).max(5000);
+/** The most sessions read in one look: 30 days of them, more than anybody records. */
+export const APP_SESSIONS_MOST = 5000;
+export const phoneAppSessionsSchema = z.array(phoneAppSessionSchema).max(APP_SESSIONS_MOST);
 
 /** A stretch of a total another app wrote: [from, to, amount], epoch ms, metres or kcal. */
 const spanSchema = z.tuple([epochMs, epochMs, z.number()]);
@@ -107,14 +111,16 @@ export function appRunsInOrder<T extends Pick<PhoneAppSession, "route" | "startM
 
 /** A slack at each end for a total written a little apart from its session (a watch rounds to the second or minute). */
 const EDGE_MS = 60_000;
-/** A total covering this much of the session is the run's own total, written once for the whole run. */
+/** A total covering this much of the session is the run's own total, written once for the whole run; pieces are added
+ *  up only where they cover this much of its moving time. */
 const WHOLE_SHARE = 0.9;
 
 /** The run's total from the spans its app wrote (a distance or active calories): one span that covers the run whole is
  *  its total (the largest, where an app wrote it twice); otherwise the pieces that lie inside it are added up, where they
- *  cover at least half of it. Spans that reach outside the run are another day's (an all-day count) and never added.
- *  Null where there is none to trust. */
-export function appTotalOf(spans: readonly AppSpan[], startMs: number, endMs: number): number | null {
+ *  cover nearly all of its moving time (`movingMs`, the run less its pauses): pieces over half of it would be half its
+ *  distance, saved as the whole (round one, H2). Spans that reach outside the run are another day's (an all-day count)
+ *  and never added. Null where there is none to trust. */
+export function appTotalOf(spans: readonly AppSpan[], startMs: number, endMs: number, movingMs = endMs - startMs): number | null {
   const length = endMs - startMs;
   if (!(length > 0)) return null;
   const inside = spans.filter(([from, to, amount]) => from >= startMs - EDGE_MS && to <= endMs + EDGE_MS && to > from && amount >= 0 && Number.isFinite(amount));
@@ -132,7 +138,7 @@ export function appTotalOf(spans: readonly AppSpan[], startMs: number, endMs: nu
     total += amount;
     reached = to;
   }
-  return covered * 2 >= length ? total : null;
+  return covered >= WHOLE_SHARE * Math.min(length, Math.max(0, movingMs)) ? total : null;
 }
 
 /** Keeps at most `most` of a list, evenly, the first and the last always kept. */
@@ -178,6 +184,18 @@ function oncePerMoment<T extends readonly [number, ...unknown[]]>(list: readonly
   return sorted.filter((one, i) => i === 0 || one[0] !== sorted[i - 1]?.[0]);
 }
 
+/** The time a run's pauses cover, each moment once where two overlap. */
+function pausedMsOf(pauses: readonly (readonly [number, number])[]): number {
+  let paused = 0;
+  let reached = -Infinity;
+  for (const [from, to] of pauses) {
+    const start = Math.max(from, reached);
+    if (to > start) paused += to - start;
+    reached = Math.max(reached, to);
+  }
+  return paused;
+}
+
 export function appRunParts(run: PhoneAppRun): AppRunParts {
   const elapsedMs = Math.min(RUN_MAX_ELAPSED_MS, Math.max(0, Math.round(run.endMs - run.startMs)));
   const treadmill = run.type === HC_RUNNING_TREADMILL;
@@ -202,8 +220,9 @@ export function appRunParts(run: PhoneAppRun): AppRunParts {
     ),
     RUN_MAX_POINTS,
   );
-  const distance = appTotalOf(run.distance, run.startMs, run.endMs);
-  const kcal = appTotalOf(run.kcal, run.startMs, run.endMs);
+  const movingMs = elapsedMs - pausedMsOf(pauses);
+  const distance = appTotalOf(run.distance, run.startMs, run.endMs, movingMs);
+  const kcal = appTotalOf(run.kcal, run.startMs, run.endMs, movingMs);
   return {
     startedAt: new Date(run.startMs).toISOString(),
     elapsedMs,
