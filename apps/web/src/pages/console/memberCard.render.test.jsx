@@ -279,6 +279,37 @@ describe('Card on file: what it says', () => {
     expect(fresh.requestKey).not.toBe(first.requestKey);
   });
 
+  it('Back after a lost answer reads the card again: the card the server kept is shown, not "No card on file" (M8)', async () => {
+    orgService.getMemberCard.mockReturnValue(answer());
+    orgService.saveMemberCard.mockRejectedValue(new Error('Network Error'));
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add card' }));
+    await waitFor(() => expect(square.attachCardForm).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save card' }));
+    await screen.findByRole('alert');
+    // The server kept the card; only its answer was lost.
+    orgService.getMemberCard.mockReturnValue(answer({ card: VISA }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(await screen.findByText('Card on file: Visa ending 1111 · expires 12/2028')).toBeTruthy();
+    expect(orgService.getMemberCard).toHaveBeenCalledTimes(2);
+  });
+
+  it('Back after a refusal with words does not read the card again (M8)', async () => {
+    orgService.getMemberCard.mockReturnValue(answer());
+    orgService.saveMemberCard.mockRejectedValue({ response: { status: 409, data: { error: 'card_declined', message: "The bank didn't accept this card. Try another card." } } });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add card' }));
+    await waitFor(() => expect(square.attachCardForm).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save card' }));
+    await screen.findByRole('alert');
+    orgService.getMemberCard.mockReturnValue(answer({ card: VISA }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(await screen.findByText('No card on file')).toBeTruthy();
+    expect(orgService.getMemberCard).toHaveBeenCalledTimes(1);
+  });
+
   it("typing in Square's boxes again after a lost answer starts a new press (M8)", async () => {
     const heard = {};
     vi.mocked(square.attachCardForm).mockResolvedValue({

@@ -255,8 +255,9 @@ function CardForm({ gymId, entryId, view, name, onSaved, onBack }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(null);
   const tickId = useId();
-  // The press sent when its answer said nothing of the card (M8): the next Save sends it again, and Square answers with the
-  // card it saved, never a second one. Kept for this page only; typing in Square's boxes again starts a new press.
+  // The press sent when its answer said nothing of the card (M8): the next Save sends it again, and the server keeps the card
+  // Square made for it, found by the press's mark, never a second one. Kept for this page only; typing in Square's boxes
+  // again starts a new press.
   const kept = useRef(null);
 
   useEffect(() => {
@@ -368,7 +369,7 @@ function CardForm({ gymId, entryId, view, name, onSaved, onBack }) {
           {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : <Check aria-hidden="true" className="w-4 h-4" />}
           Save card
         </button>
-        <button type="button" className={PLAIN} disabled={busy} onClick={onBack}>
+        <button type="button" className={PLAIN} disabled={busy} onClick={() => onBack(kept.current !== null)}>
           Back
         </button>
       </div>
@@ -502,6 +503,14 @@ export default function MemberCard({ gymId, gym, entryId, name, readOnly, checkE
     setOpen(null);
     setRefusal(null);
   }, [setOpen]);
+
+  /** Back after a Save card whose answer said nothing (M8): the card may be saved, so the box reads again what is on file. */
+  const readAgain = useCallback(() => {
+    orgService.getMemberCard(gymId, entryId).then(
+      (res) => setState((now) => (now.entryId === entryId ? { entryId, view: res.data.cardOnFile, error: null } : now)),
+      () => {},
+    );
+  }, [gymId, entryId]);
 
   /** The server's answer about the save: drawn while it waits, said where it was pressed once it
    *  ends. */
@@ -797,7 +806,10 @@ export default function MemberCard({ gymId, gym, entryId, name, readOnly, checkE
           entryId={entryId}
           view={view}
           name={who.full === 'this person' ? '' : who.full}
-          onBack={close}
+          onBack={(unsure) => {
+            close();
+            if (unsure) readAgain();
+          }}
           onSaved={(after) => {
             setState({ entryId, view: after, error: null });
             setOpen(null);
