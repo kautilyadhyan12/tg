@@ -105,8 +105,23 @@ describe("an exercise's own picture and clip (62a)", () => {
 
   it("each is read as the server sends it", () => {
     const read = readPhoneLibrary(download([{ ...plank(), picture, clip }]));
-    expect(read?.exercises[0]?.picture).toEqual({ file: `${hash}.webp`, width: 720, height: 1280, ground: "#D5D5D5" });
-    expect(read?.exercises[0]?.clip).toEqual({ file: `${hash}.mp4`, width: 720, height: 1280, seconds: 4, mark: "left" });
+    expect(read?.exercises[0]?.picture).toEqual({ file: `${hash}.webp`, width: 720, height: 1280, ground: "#D5D5D5", wall: null, floor: null });
+    expect(read?.exercises[0]?.clip).toEqual({ file: `${hash}.mp4`, width: 720, height: 1280, seconds: 4, mark: "left", wall: null, floor: null });
+  });
+
+  it("each one's wall and floor (65a) are read as sent; one the phone cannot read is none, and the picture is still shown", () => {
+    const wall = { left: ["#B2AFB0", "#D0CED0", "#BAB9BA"], right: ["#B2AFB0", "#AEADAE", "#B2B1B0"] };
+    const floor = { at: 882, colour: "#7E7979" };
+    const sent = (extra: Record<string, unknown>) => readPhoneLibrary(download([{ ...plank(), picture: { ...picture, ...extra }, clip: { ...clip, ...extra } }]))?.exercises[0];
+    expect(sent({ wall, floor })?.picture).toMatchObject({ file: `${hash}.webp`, wall, floor });
+    expect(sent({ wall, floor })?.clip).toMatchObject({ file: `${hash}.mp4`, wall, floor });
+    // A wall sent before each side had its own (one list for both), one side missing or too short, a floor off the file.
+    const bad = [{ wall: ["#B2AFB0", "#D0CED0"] }, { wall: { left: ["#B2AFB0", "#D0CED0"] } }, { wall: { left: ["#B2AFB0"], right: ["#B2AFB0", "#D0CED0"] } }, { wall: "#B2AFB0" }, { floor: { at: 0, colour: "#7E7979" } }, { floor: { at: 882, colour: "grey" } }];
+    for (const one of bad) {
+      const read = sent(one);
+      expect(read?.picture).toMatchObject({ file: `${hash}.webp`, wall: null, floor: null });
+      expect(read?.clip).toMatchObject({ file: `${hash}.mp4`, wall: null, floor: null });
+    }
   });
 
   it("the clip's KWAZO corner (62b): right is read; one sent before it, or a word the phone does not know, is left", () => {

@@ -1,0 +1,186 @@
+{
+  "id": "sumo_squat",
+  "status": "live",
+  "kind": "strength",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "adductors",
+      "adductor_magnus",
+      "glute_max",
+      "vastus_medialis",
+      "rectus_femoris",
+      "vastus_lateralis"
+    ],
+    "also": [
+      "biceps_femoris",
+      "inner_hamstrings"
+    ],
+    "steady": [
+      "glute_med",
+      "calves",
+      "soleus",
+      "abs",
+      "transverse_abdominis",
+      "obliques",
+      "lower_back"
+    ]
+  },
+  "equipment": [],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "may",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 12
+    }
+  },
+  "energy": {
+    "compendium": "02056"
+  },
+  "text": {
+    "en": {
+      "name": "Sumo Squat",
+      "otherNames": [
+        "Plie squat",
+        "Wide-stance squat"
+      ],
+      "about": "A squat with your feet wide apart and your toes turned out. It works your inner thighs and glutes more than a regular squat, and you can hold a dumbbell or kettlebell between your legs to make it harder.",
+      "steps": [
+        "Stand with your feet wide, about one and a half to two times shoulder-width apart, toes turned out to the sides.",
+        "Hold your arms out in front of you, or clasp your hands at your chest.",
+        "Brace your core and stand tall with your chest up and your weight spread over your whole foot.",
+        "Push your hips down between your heels, opening your knees out so they follow your toes.",
+        "Keep your body mostly upright and lower until your thighs are about parallel to the floor.",
+        "Push through your whole foot and squeeze your glutes and inner thighs to stand back up."
+      ],
+      "mistakes": [
+        {
+          "id": "knees_cave_in",
+          "says": "Knees fall inward. Push your knees out so they point the same way as your toes."
+        },
+        {
+          "id": "feet_narrow",
+          "says": "Feet too close together. Stand wider than your shoulders, or it becomes a regular squat and your inner thighs do less."
+        },
+        {
+          "id": "toes_forward",
+          "says": "Toes point straight ahead. Turn your toes out to the sides, about 30 to 45 degrees, so your knees can follow them."
+        },
+        {
+          "id": "lean_forward",
+          "says": "Leaning too far forward. Keep your chest up and your body mostly upright."
+        },
+        {
+          "id": "heels_lift",
+          "says": "Heels lift off the floor. Keep your whole foot down, with your weight a little towards your heels."
+        },
+        {
+          "id": "back_rounds",
+          "says": "Lower back rounds at the bottom. Stop lowering just before your lower back starts to round."
+        },
+        {
+          "id": "hips_rise_first",
+          "says": "Hips rise before your chest. Rise with your hips and chest together, pushing the floor apart with your feet."
+        },
+        {
+          "id": "knees_lock",
+          "says": "Knees snap straight at the top. Stand tall and squeeze your glutes without locking your knees hard."
+        },
+        {
+          "id": "bounce",
+          "says": "Bouncing out of the bottom. Lower and stand up at a steady, controlled pace."
+        },
+        {
+          "id": "breath_held",
+          "says": "Holding your breath for the whole rep. Breathe in on the way down and out on the way up."
+        }
+      ],
+      "cautions": [
+        "If you feel pain in your knee or hip joint, not muscle tiredness, squat less deep or stand less wide. If the pain continues, see a physiotherapist."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "American Council on Exercise (ACE), 5 Variations of the Body-weight Squat: Dumbbell Sumo Squat",
+      "url": "https://www.acefitness.org/resources/pros/expert-articles/5875/5-variations-of-the-body-weight-squat/"
+    },
+    {
+      "name": "American Council on Exercise (ACE), Exercise Library: Bodyweight Squat",
+      "url": "https://www.acefitness.org/resources/everyone/exercise-library/135/bodyweight-squat/"
+    }
+  ],
+  "clip": {
+    "file": "2ee0c5956d767c598ecc82c9c84b845aa8629eaf84cfb86f23f022d0e10959ef.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 175161,
+    "seconds": 4,
+    "mark": "right",
+    "wall": {
+      "left": [
+        "#D3D0D1",
+        "#D3CECF",
+        "#D4CFD1",
+        "#D4CDD0",
+        "#D3CCCF",
+        "#D2CBCE",
+        "#CFC8CB",
+        "#CEC7CA",
+        "#CCC6C8"
+      ],
+      "right": [
+        "#D3D0D1",
+        "#D3D2D2",
+        "#D3D2D2",
+        "#D5D0D2",
+        "#D4CDD0",
+        "#D3CBCD",
+        "#D1CBCD",
+        "#CFC8CB",
+        "#CDC6C9"
+      ]
+    },
+    "floor": {
+      "at": 874,
+      "colour": "#AAA3A6"
+    }
+  },
+  "picture": {
+    "file": "d7a12e74c6934959e746c7cf4ada9d7b09704037c688550701b0cbde1e807363.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 37386,
+    "ground": "#D3D0D1",
+    "wall": {
+      "left": [
+        "#D3D0D1",
+        "#D2D0D0",
+        "#D2D0D0",
+        "#D2D0D0",
+        "#D1CFD0",
+        "#D1CECF",
+        "#D1CECF",
+        "#D1CECF",
+        "#D0CECE"
+      ],
+      "right": [
+        "#D3D0D1",
+        "#D3D1D2",
+        "#D3D1D2",
+        "#D3D0D1",
+        "#D2D0D1",
+        "#D2D0D1",
+        "#D2D0D0",
+        "#D1CECF",
+        "#D0CDCE"
+      ]
+    },
+    "floor": {
+      "at": 856,
+      "colour": "#9F9B9B"
+    }
+  }
+}

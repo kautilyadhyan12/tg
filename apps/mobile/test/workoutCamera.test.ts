@@ -479,6 +479,10 @@ describe("which exercises the camera counts in a workout", () => {
   it.each<[string, "reps" | "time", string | null]>([
     ["squat", "reps", "squat"],
     ["kettlebell_goblet_squat", "reps", "goblet"],
+    ["prisoner_squat", "reps", "prisoner-squat"],
+    ["sumo_squat", "reps", "sumo-squat"],
+    ["squat_jump", "reps", "squat-jump"],
+    ["squat_jack", "reps", "squat-jack"],
     ["squat", "time", null],
     ["barbell_curl", "reps", null],
     ["plank", "time", null],
