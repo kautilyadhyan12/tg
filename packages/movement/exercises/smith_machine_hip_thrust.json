@@ -1,0 +1,97 @@
+{
+  "format": 1,
+  "id": "smith_machine_hip_thrust",
+  "version": 1,
+  "movement": "hip-thrust",
+  "research": "Kd's research file, \"Smith-Machine Hip Thrust Guide\" (his folder, smith machines/Smith-Machine Hip Thrust), its twelve common mistakes; its reference video, the one members are shown, is filmed facing the phone (Kd, 2026-12-03, \"Smith-Machine Hip Thrust1\").",
+  "cue": {
+    "words": "Upper back on the bench. Drive your hips up until your body is level.",
+    "source": "Research file, \"Smith-Machine Hip Thrust Guide\", correct procedure: rest your lower shoulder blades on the bench edge; drive your hips straight up until your torso is parallel to the floor."
+  },
+  "mistakes": [
+    {
+      "id": "back_arch",
+      "name": "Arching the lower back at the top",
+      "source": "Research file: \"Arching the lower back at the top: Over-extending the spine and flaring the ribs shifts the work to the lower back.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine, on the ribs or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "feet_close",
+      "name": "Feet too close to the hips",
+      "source": "Research file: \"Feet too close to the hips: This makes it quad-dominant and loads the knees. Move your feet out until your shins are vertical.\"",
+      "camera": "not checked",
+      "why": "Side on, the knee's angle at the top tells it (the research file: about 90 degrees, the shins vertical), but no source gives how far from it is a mistake, and three people's hip thrusts set no line of their own (54)."
+    },
+    {
+      "id": "feet_far",
+      "name": "Feet too far away",
+      "source": "Research file: \"Feet too far away: This makes it hamstring-dominant, and the shins lean forward at the top. Move your feet closer.\"",
+      "camera": "not checked",
+      "why": "Read as the feet too close are, the knee's angle at the top side on: no source gives how far from 90 degrees is a mistake, and three people's hip thrusts set no line of their own (54)."
+    },
+    {
+      "id": "neck_crank",
+      "name": "Looking up and cranking the neck",
+      "source": "Research file: \"Looking up and cranking the neck: This strains the neck. Keep your chin tucked.\"",
+      "camera": "not checked",
+      "why": "The pose model gives the nose, the eyes and the ears, but the camera reads no measure of the head against the trunk yet, and no source gives an angle of it that is a mistake."
+    },
+    {
+      "id": "no_pad",
+      "name": "No pad on the bar",
+      "source": "Research file: \"No pad on the bar: This causes pain and bruising on the hip bones, and makes you cut the set short.\"",
+      "camera": "cannot see",
+      "why": "The pad and the bar are not among the body's points: the camera sees only the body."
+    },
+    {
+      "id": "heels_lift",
+      "name": "Heels lifting",
+      "source": "Research file: \"Heels lifting or pushing through the toes: This shifts the work to the quads. Keep your heels planted.\"",
+      "camera": "cannot see",
+      "why": "The pose model's heel point wanders further than a heel lifts: on proper squats it alone reads up to 11.5 cm above where it stood, its toes down, from a phone on the floor (measured 2026-11-22); and pushing through the toes, the foot still flat, moves no point at all."
+    },
+    {
+      "id": "knees_cave_in",
+      "name": "Knees caving inward",
+      "source": "Research file: \"Knees caving inward: This stresses the knee ligaments. Push your knees out over your toes.\"",
+      "camera": "not checked",
+      "why": "The squat's own line is set from people standing, their knees above their feet; a hip thrust's knees lie far nearer the phone than its feet, facing it as the reference video is filmed, and three people's hip thrusts set no line of their own (54)."
+    },
+    {
+      "id": "bench_height",
+      "name": "Bench too high or too low",
+      "source": "Research file: \"Bench too high or too low: Too high limits the range of motion and strains the lower back. Too low makes it hard to get full hip extension.\"",
+      "camera": "cannot see",
+      "why": "The bench is not one of the body's points, and the research file gives its height in centimetres (30 to 45), which the camera does not measure: it measures the body in its own lengths."
+    },
+    {
+      "id": "lockout_short",
+      "name": "Cutting the lockout short",
+      "source": "Research file: \"Cutting the lockout short: You miss the strongest glute contraction. Reach full hip extension.\"",
+      "camera": "counting",
+      "rule": "hips open"
+    },
+    {
+      "id": "momentum",
+      "name": "Using momentum",
+      "source": "Research file: \"Bouncing or using momentum: Lift under control, especially on the way down.\"",
+      "camera": "not checked",
+      "why": "How fast the hips move is a speed: the camera reads where the body is, never how fast it moved, and no source names a speed of a hip thrust that is a mistake."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Loading too heavy: Poor form at the top is a sign the weight is too heavy.\"",
+      "camera": "cannot see",
+      "why": "The camera sees the body, not the weight on the bar. A thrust that stops short of the top for it is not counted (\"Push your hips higher to count.\")."
+    },
+    {
+      "id": "rack_forgotten",
+      "name": "Forgetting to rack the bar",
+      "source": "Research file: \"Forgetting to rack the bar: Always rotate the hooks onto the safety catches before you stop.\"",
+      "camera": "cannot see",
+      "why": "The hooks and the safety catches are part of the machine: the camera sees only the body, and the set is over when the person stops."
+    }
+  ]
+}
