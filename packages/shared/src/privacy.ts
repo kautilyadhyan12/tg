@@ -10,10 +10,23 @@
 // point — adding signed-URL delivery later changes how it is sent, never
 // what is in it.
 import { z } from "zod";
+import type { OrgPrivilege } from "./orgs.js";
 
 /** Part 4 §5.2's window between asking to delete an account and its data being removed for good: the undo
  *  link, the purge and every screen that names the day read this one number (the api's retention.ts). */
 export const ACCOUNT_UNDO_DAYS = 14;
+
+/** A business gone for good (ROADMAP Stage 4 item 14; Kd, RULINGS 2026-10-02): with no paid plan and no sign-in from
+ *  any of its staff for this many months, its member list, leads and staff invitations are deleted. The sweep
+ *  (apps/api goneForGood) and the Business Terms and Data Processing Agreement read these same numbers. */
+export const GYM_GONE_AFTER_MONTHS = 6;
+/** The first email to the business goes at least this many days before the day it names. */
+export const GYM_GONE_FIRST_NOTICE_DAYS = 30;
+/** The second email goes at least this many days before the day, and the list goes no sooner after it. */
+export const GYM_GONE_LAST_NOTICE_DAYS = 7;
+/** Who those emails go to: the owner, and staff who hold every one of these, the two things the email offers (pay for
+ *  the plan, download the list). The Business Terms' "Billing Staff" is defined by these same two. */
+export const GYM_GONE_NOTICE_PRIVILEGES: readonly OrgPrivilege[] = ["billing.manage", "members.confirm"];
 
 /** Bump when the envelope's SHAPE changes (not when a table's columns do) —
  *  a downstream re-importer needs to know which layout it is reading.

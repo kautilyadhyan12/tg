@@ -16,12 +16,15 @@ export const LEGAL_PATHS = {
   terms: "/terms",
   washington: "/washington-health-data",
   deleteAccount: "/delete-account",
+  businessTerms: "/business-terms",
+  dataAgreement: "/data-processing-agreement",
 } as const;
 
 /** The day the words below last changed, `YYYY-MM-DD`. */
 export const LEGAL_UPDATED_ON = "2026-12-03";
 
-/** Who runs KWAZO (Kd, 2026-11-08: his full name; a sole proprietorship, RULINGS 2026-09-15). */
+/** Who provides KWAZO (Kd, 2026-11-08: his full name; RULINGS 2026-09-15). The documents name him in the standard
+ *  form, "trading as KWAZO" (Kd, 2026-12-03, rulings/2026-12-03-15a.md). */
 export const LEGAL_OWNER = "Kautilya Darshan Baruah";
 
 /** The facts chosen when the server goes online (ROADMAP Stage 5 item 21a): the support address (the api's
@@ -62,6 +65,10 @@ export interface LegalSection {
 
 export interface LegalDocument {
   title: string;
+  /** A document a business agrees to carries its own version, which a business's owner is asked to agree to again when
+   *  it moves (ROADMAP Stage 4 item 15), and its own date; the others share LEGAL_UPDATED_ON. */
+  version?: string;
+  updatedOn?: string;
   /** The opening paragraphs, before the first section. */
   lead: readonly string[];
   sections: readonly LegalSection[];
@@ -79,9 +86,9 @@ const h3 = (text: string): LegalBlock => ({ kind: "h3", text });
 const strong = (text: string): LegalBlock => ({ kind: "strong", text });
 const list = (...items: string[]): LegalBlock => ({ kind: "list", items });
 
-/** "KWAZO ("KWAZO," "we," "us," or "our"), a fitness and nutrition application owned and operated by …":
- *  KWAZO first, then who owns it (Kd, 2026-11-08). */
-export const KWAZO_IS = `KWAZO ("KWAZO," "we," "us," or "our"), a fitness and nutrition application owned and operated by ${LEGAL_OWNER}, a sole proprietor based in India`;
+/** "KWAZO ("KWAZO," "we," "us," or "our"), a fitness and nutrition application provided by …, trading as KWAZO": KWAZO
+ *  first, then who provides it (Kd, 2026-11-08), in the standard "trading as" form (Kd, 2026-12-03). */
+export const KWAZO_IS = `KWAZO ("KWAZO," "we," "us," or "our"), a fitness and nutrition application provided by ${LEGAL_OWNER}, trading as KWAZO, based in India`;
 
 const emailLater = "Our contact email address will be included in this Policy before the official publication of KWAZO.";
 const emailNow = (facts: LegalFacts): string =>
@@ -96,11 +103,14 @@ const contactLines = (facts: LegalFacts, nameLabel: string): LegalBlock[] => [
 
 /** The companies that handle people's data for us, each with what it receives. The api's test ties each
  *  one to the settings that switch it on. `healthData`: it may receive what Washington's law calls consumer
- *  health data (a meal photo, notification words, a run's map), so Washington's page names it too. */
+ *  health data (a meal photo, notification words, a run's map), so Washington's page names it too. `businessData`: it
+ *  may receive personal data a business keeps in KWAZO (its member list, its members' payments, its messages to them), so
+ *  the Data Processing Agreement lists it as a subprocessor; the others serve people's own accounts or KWAZO's billing. */
 export const OUTSIDE_SERVICES = [
   {
     id: "openai",
     healthData: true,
+    businessData: false,
     name: "OpenAI",
     forWhat: "Identifies food items from meal photographs and product packaging labels, and verifies food names.",
     gets: "Submitted photographs with location and capture-time metadata removed, together with food names and quantities. Names and email addresses are not provided.",
@@ -108,13 +118,15 @@ export const OUTSIDE_SERVICES = [
   {
     id: "resend",
     healthData: false,
+    businessData: true,
     name: "Resend",
-    forWhat: "Delivers emails, including authentication codes, invitations, receipts, reminders, and a gym's request to add a payment card.",
+    forWhat: "Delivers emails, including authentication codes, invitations, receipts, reminders, and a business's request to add a payment card.",
     gets: "The recipient's email address and the contents of the relevant email.",
   },
   {
     id: "firebase",
     healthData: true,
+    businessData: true,
     name: "Google Firebase",
     forWhat: "Delivers push notifications to users' devices.",
     gets: "Device notification tokens or addresses and the contents of notifications.",
@@ -122,6 +134,7 @@ export const OUTSIDE_SERVICES = [
   {
     id: "google_sign_in",
     healthData: false,
+    businessData: false,
     name: "Google Sign-In",
     forWhat: "Enables users to authenticate through their Google accounts, where selected.",
     gets: "Google receives information indicating that the user is signing in to KWAZO. Google provides KWAZO with the user's Google identifier, email address, and name.",
@@ -129,6 +142,7 @@ export const OUTSIDE_SERVICES = [
   {
     id: "cloudflare",
     healthData: false,
+    businessData: true,
     name: "Cloudflare",
     forWhat: "Provides automated bot-verification checks when an unusually high number of authentication codes is requested and on business enquiry forms.",
     gets: "The user's IP address and browser-related information while the verification check is displayed.",
@@ -136,6 +150,7 @@ export const OUTSIDE_SERVICES = [
   {
     id: "openfreemap",
     healthData: true,
+    businessData: false,
     name: "OpenFreeMap",
     forWhat: "Provides map rendering within the mobile Application.",
     gets: "The user's IP address and information identifying the map area displayed on the device.",
@@ -143,6 +158,7 @@ export const OUTSIDE_SERVICES = [
   {
     id: "openstreetmap",
     healthData: true,
+    businessData: false,
     name: "OpenStreetMap and LocationIQ",
     forWhat: "Provide map rendering and location search functionality on the running-related pages of the KWAZO website.",
     gets: "The user's IP address, the map area displayed, and location or place-search information entered by the user.",
@@ -150,6 +166,7 @@ export const OUTSIDE_SERVICES = [
   {
     id: "sentry",
     healthData: false,
+    businessData: true,
     name: "Sentry",
     forWhat: "Identifies and reports errors occurring in KWAZO's server infrastructure.",
     gets: "Technical information relating to application code failures. User-submitted content, names, and email addresses are not provided.",
@@ -157,6 +174,7 @@ export const OUTSIDE_SERVICES = [
   {
     id: "square",
     healthData: false,
+    businessData: true,
     name: "Square",
     forWhat: "Processes card payments for participating businesses that use Square and maintains payment cards on file for those businesses.",
     gets: "The user's name, email address, phone number, and payment card information. KWAZO retains only the card brand, last four digits, and expiration date.",
@@ -164,6 +182,7 @@ export const OUTSIDE_SERVICES = [
   {
     id: "paddle_razorpay",
     healthData: false,
+    businessData: false,
     name: "Paddle and Razorpay",
     forWhat: "Process subscription payments made by participating businesses for KWAZO plans.",
     gets: "The payer's email address and country. Razorpay additionally receives the business's payment-related phone number.",
@@ -230,7 +249,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         id: "who-we-are",
         heading: "1. Identity and Responsibility for Personal Information",
         blocks: [
-          p(`1.1. KWAZO is owned and operated by ${LEGAL_OWNER}, a sole proprietor based in India.`),
+          p(`1.1. KWAZO is provided by ${LEGAL_OWNER}, trading as KWAZO, based in India.`),
           p("1.2. For personal information collected and processed in connection with individual KWAZO accounts and the operation of the Application, KWAZO determines the purposes and means of processing such information."),
           p("1.3. Where a gym, fitness studio, or another participating business uses KWAZO to manage its own members, prospective customers, payments, or business records, that business determines how its records are used. KWAZO processes and stores such information on behalf of the respective business, as further explained in this Policy."),
           p(`1.4. ${emailNow(facts)}`),
@@ -767,6 +786,11 @@ export function termsOfUse(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("6.2. Businesses may send emails or other permitted communications only to individuals they are legally authorized to contact."),
           p("6.3. Each business is independently responsible for establishing and administering its pricing, terms and conditions, waivers, refund policies, and compliance with all applicable laws and regulations in the jurisdictions in which it operates."),
           p("6.4. Staff members granted access to a business account act on behalf of the respective business. The business is responsible for assigning and managing staff permissions and ensuring that each staff member receives only the level of access necessary to perform their assigned responsibilities."),
+          p("6.5. A business that uses KWAZO to manage its members also agrees to the KWAZO Business Terms and the Data Processing Agreement, which set out the services KWAZO provides to that business and how KWAZO protects the personal data it processes on the business's behalf."),
+          { kind: "links", items: [
+            { label: "Business Terms", to: LEGAL_PATHS.businessTerms },
+            { label: "Data Processing Agreement", to: LEGAL_PATHS.dataAgreement },
+          ] },
         ],
       },
       {

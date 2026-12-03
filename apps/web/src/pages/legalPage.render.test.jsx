@@ -1,4 +1,4 @@
-// KWAZO's three documents on the website (ROADMAP Stage 5 21b-i).
+// KWAZO's documents on the website (ROADMAP Stage 5 21b-i; the two for businesses, Stage 4 item 15a).
 //
 // THE WORST THING THESE PAGES COULD DO: say something to a person that is not what the app does. The
 // words are held to the code in apps/api/test/legal.unit.test.ts; here, that each page shows ALL of its
@@ -6,7 +6,17 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { LEGAL_OWNER, LEGAL_PATHS, privacyPolicy, termsOfUse, washingtonHealthDataPolicy } from '@app/shared';
+import {
+  BUSINESS_DOCUMENTS,
+  LEGAL_OWNER,
+  LEGAL_PATHS,
+  businessTerms,
+  dataProcessingAgreement,
+  legalDayText,
+  privacyPolicy,
+  termsOfUse,
+  washingtonHealthDataPolicy,
+} from '@app/shared';
 import LegalPage from './LegalPage';
 
 afterEach(cleanup);
@@ -18,6 +28,8 @@ function open(path) {
         <Route path={LEGAL_PATHS.privacy} element={<LegalPage which="privacy" />} />
         <Route path={LEGAL_PATHS.terms} element={<LegalPage which="terms" />} />
         <Route path={LEGAL_PATHS.washington} element={<LegalPage which="washington" />} />
+        <Route path={LEGAL_PATHS.businessTerms} element={<LegalPage which="businessTerms" />} />
+        <Route path={LEGAL_PATHS.dataAgreement} element={<LegalPage which="dataAgreement" />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -37,6 +49,8 @@ describe.each([
   ['the Privacy Policy', LEGAL_PATHS.privacy, privacyPolicy()],
   ['the Terms of Use', LEGAL_PATHS.terms, termsOfUse()],
   ['Washington\'s page', LEGAL_PATHS.washington, washingtonHealthDataPolicy()],
+  ['the Business Terms', LEGAL_PATHS.businessTerms, businessTerms()],
+  ['the Data Processing Agreement', LEGAL_PATHS.dataAgreement, dataProcessingAgreement()],
 ])('%s', (_name, path, doc) => {
   it('shows its title, its date and every one of its lines', () => {
     open(path);
@@ -59,7 +73,7 @@ describe('who runs KWAZO, and the parts for each kind of person', () => {
   it('the Privacy Policy names its owner and gives the support address (21a-ii)', () => {
     open(LEGAL_PATHS.privacy);
     const who = document.getElementById('who-we-are');
-    expect(who?.textContent).toContain(`KWAZO is owned and operated by ${LEGAL_OWNER}, a sole proprietor based in India`);
+    expect(who?.textContent).toContain(`KWAZO is provided by ${LEGAL_OWNER}, trading as KWAZO, based in India.`);
     expect(who?.textContent).toContain('Our contact email address is support@getkwazo.com.');
   });
 
@@ -85,5 +99,47 @@ describe('somebody whose old sign-in has run out', () => {
     expect(Object.values(LEGAL_PATHS).filter((p) => !isSignedOutPage(p))).toEqual([]);
     expect(['/privacy/', '/terms/'].filter((p) => !isSignedOutPage(p))).toEqual([]);
     expect(isSignedOutPage('/dashboard')).toBe(false);
+  });
+});
+
+describe('the two documents a business agrees to (15a)', () => {
+  it.each([
+    [LEGAL_PATHS.businessTerms, BUSINESS_DOCUMENTS.businessTerms],
+    [LEGAL_PATHS.dataAgreement, BUSINESS_DOCUMENTS.dataAgreement],
+  ])('%s shows its own version and the day it took effect', (path, meta) => {
+    open(path);
+    expect(screen.getByText(`Version ${meta.version}`)).toBeTruthy();
+    expect(screen.getByText(`Last updated ${legalDayText(meta.updatedOn)}`)).toBeTruthy();
+  });
+
+  it('the Terms of Use send a business to both, and the Business Terms open the Data Processing Agreement', () => {
+    open(LEGAL_PATHS.terms);
+    const part = document.getElementById('businesses');
+    expect(within(part).getByRole('link', { name: 'Business Terms' }).getAttribute('href')).toBe(LEGAL_PATHS.businessTerms);
+    expect(within(part).getByRole('link', { name: 'Data Processing Agreement' }).getAttribute('href')).toBe(LEGAL_PATHS.dataAgreement);
+    cleanup();
+    open(LEGAL_PATHS.businessTerms);
+    const general = document.getElementById('general');
+    expect(within(general).getByRole('link', { name: 'Data Processing Agreement' }).getAttribute('href')).toBe(LEGAL_PATHS.dataAgreement);
+  });
+
+  it('on a phone a wide table reads as blocks: each cell after the first carries its column name, a two-column table none', () => {
+    open(LEGAL_PATHS.dataAgreement);
+    const [details, subprocessors] = document.querySelectorAll('table');
+    const firstRow = subprocessors.querySelector('tbody tr').querySelectorAll('td');
+    expect([...firstRow].map((td) => td.getAttribute('data-label'))).toEqual([null, 'Purpose', 'Personal data received', 'Location']);
+    expect(details.querySelectorAll('td[data-label]')).toHaveLength(0);
+  });
+
+  it("a legal page wears the standard scrollbar while it is open, and leaves the app's own behind it", () => {
+    open(LEGAL_PATHS.businessTerms);
+    expect(document.documentElement.classList.contains('legal-page')).toBe(true);
+    cleanup();
+    expect(document.documentElement.classList.contains('legal-page')).toBe(false);
+  });
+
+  it('the documents everybody accepts carry no version line', () => {
+    open(LEGAL_PATHS.privacy);
+    expect(screen.queryByText(/^Version /)).toBeNull();
   });
 });
