@@ -28,7 +28,7 @@
 //
 // The worker runs it nightly (`worker.ts`); `nextStep` is the rule, pure, table-tested.
 import type { Sql } from "postgres";
-import { PAYMENTS_DOWNLOAD_PRIVILEGES } from "@app/shared";
+import { GYM_GONE_LAST_NOTICE_DAYS, GYM_GONE_NOTICE_PRIVILEGES, PAYMENTS_DOWNLOAD_PRIVILEGES } from "@app/shared";
 import type { EmailTransport } from "../../../email/resend.js";
 import { deleteLeadsForGym } from "../leads/repo.js";
 import { deleteListForGym } from "../memberList/repo.js";
@@ -42,7 +42,7 @@ import * as repo from "./repo.js";
 export { FIRST_NOTICE_DAYS, GONE_AFTER_MONTHS } from "./repo.js";
 
 /** The second email goes this many days before the day it names. */
-export const LAST_NOTICE_DAYS = 7;
+export const LAST_NOTICE_DAYS = GYM_GONE_LAST_NOTICE_DAYS;
 /** A claim this old with nothing marked sent is taken again. */
 export const CLAIM_STALE_MS = 60 * 60 * 1000;
 
@@ -117,16 +117,16 @@ type Decided =
 type Sent = { kind: "sent"; count: number } | { kind: "none" } | { kind: "held" };
 
 /** Everyone at the gym who may both pay for its plan and download its list, the two things
- *  the email offers: the owner, and staff given both ticks. Those who may also download
+ *  the email offers (`GYM_GONE_NOTICE_PRIVILEGES`, which the Business Terms' "Billing Staff"
+ *  names): the owner, and staff given both ticks. Those who may also download
  *  payments are told to, when the gym has any: the plan box shows no button for none (18n). */
 async function recipients(deps: GoneForGoodDeps, gymId: string): Promise<{ userId: string; email: string; payments: boolean }[]> {
   const out: { userId: string; email: string; payments: boolean }[] = [];
   const anyPayments = (await firstDay(deps.sql, gymId)) !== null;
   for (const staff of await repo.staffWithEmail(deps.sql, gymId)) {
-    if (
-      (await holdsPrivilege(deps, gymId, staff.userId, "billing.manage")) &&
-      (await holdsPrivilege(deps, gymId, staff.userId, "members.confirm"))
-    ) {
+    let told = true;
+    for (const p of GYM_GONE_NOTICE_PRIVILEGES) told = told && (await holdsPrivilege(deps, gymId, staff.userId, p));
+    if (told) {
       let payments = anyPayments;
       for (const p of PAYMENTS_DOWNLOAD_PRIVILEGES) payments = payments && (await holdsPrivilege(deps, gymId, staff.userId, p));
       out.push({ ...staff, payments });

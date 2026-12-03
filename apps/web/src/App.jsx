@@ -206,10 +206,12 @@ export default function App() {
             <Route path="/join/:slug" element={<InvitationLink />} />
             {/* A staff invitation email's link (Part 3 §10.3): sign in through the Manage door. */}
             <Route path="/staff-invitation" element={<StaffInvitationLink />} />
-            {/* KWAZO's Privacy Policy, Terms of Use and Washington's page (21b-i): public, no sign-in. */}
+            {/* KWAZO's Privacy Policy, Terms of Use and Washington's page (21b-i), and the Business Terms and Data Processing Agreement (15a): public, no sign-in. */}
             <Route path={LEGAL_PATHS.privacy} element={<LegalPage which="privacy" />} />
             <Route path={LEGAL_PATHS.terms} element={<LegalPage which="terms" />} />
             <Route path={LEGAL_PATHS.washington} element={<LegalPage which="washington" />} />
+            <Route path={LEGAL_PATHS.businessTerms} element={<LegalPage which="businessTerms" />} />
+            <Route path={LEGAL_PATHS.dataAgreement} element={<LegalPage which="dataAgreement" />} />
             {/* Google Play's web page to ask for an account's deletion (21b-ii): no sign-in. */}
             <Route path={LEGAL_PATHS.deleteAccount} element={<DeleteAccountPage />} />
             {/* A gym's own page and its enquiry form (20c-iv-a): public, no sign-in. */}

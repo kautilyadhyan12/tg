@@ -4,6 +4,8 @@ import {
   LEGAL_FACTS,
   LEGAL_PATHS,
   LEGAL_UPDATED_ON,
+  businessTerms,
+  dataProcessingAgreement,
   legalDayText,
   privacyPolicy,
   termsOfUse,
@@ -12,13 +14,15 @@ import {
 import { ACCENT, INK, LINE, MUTED } from './GymPublicPage';
 
 // KWAZO's own documents (ROADMAP Stage 5 21b-i): the Privacy Policy, the Terms of Use and Washington's
-// page, at the addresses in LEGAL_PATHS. Public, no sign-in, in the light look of a gym's public page.
+// page, and for businesses the Business Terms and the Data Processing Agreement (Stage 4 item 15a), at the addresses in LEGAL_PATHS. Public, no sign-in, in the light look of a gym's public page.
 // The words live once, in @app/shared's legal.ts; the phone opens these same pages.
 
 const DOCUMENTS = {
   privacy: privacyPolicy,
   terms: termsOfUse,
   washington: washingtonHealthDataPolicy,
+  businessTerms,
+  dataAgreement: dataProcessingAgreement,
 };
 
 const OTHERS = [
@@ -26,6 +30,8 @@ const OTHERS = [
   { key: 'terms', label: 'Terms of Use' },
   { key: 'washington', label: 'Washington Consumer Health Data Privacy Policy' },
   { key: 'deleteAccount', label: 'Account Deletion' },
+  { key: 'businessTerms', label: 'Business Terms' },
+  { key: 'dataAgreement', label: 'Data Processing Agreement' },
 ];
 
 /** A line of words, with the support address as a link where it appears. */
@@ -95,10 +101,13 @@ export function LegalBlock({ block }) {
       </ul>
     );
   }
+  // On a phone each row is a block of its own, every column under its name, so a wide table
+  // never runs off the side of the screen. A two-column table needs no names: its first column is the title.
+  const named = block.head.length > 2;
   return (
-    <div className="overflow-x-auto rounded-xl" style={{ border: `1px solid ${LINE}` }}>
-      <table className="w-full text-left text-[14px] leading-6">
-        <thead style={{ background: '#F1EFEA' }}>
+    <div className="sm:overflow-x-auto rounded-xl" style={{ border: `1px solid ${LINE}` }}>
+      <table className="w-full text-left text-[14px] leading-6 max-sm:block">
+        <thead className="max-sm:sr-only" style={{ background: '#F1EFEA' }}>
           <tr>
             {block.head.map((h) => (
               <th key={h} scope="col" className="px-3 py-2 font-semibold align-top">
@@ -107,11 +116,15 @@ export function LegalBlock({ block }) {
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody className="max-sm:block">
           {block.rows.map((row) => (
-            <tr key={row[0]} style={{ borderTop: `1px solid ${LINE}` }}>
+            <tr key={row[0]} className="border-t max-sm:first:border-t-0 max-sm:block max-sm:py-2" style={{ borderColor: LINE }}>
               {row.map((cell, i) => (
-                <td key={i} className={i === 0 ? 'px-3 py-2 align-top font-semibold' : 'px-3 py-2 align-top'}>
+                <td
+                  key={i}
+                  data-label={named && i > 0 ? block.head[i] : undefined}
+                  className={`px-3 py-2 align-top max-sm:block max-sm:py-1 ${i === 0 ? 'font-semibold' : 'max-sm:before:block max-sm:before:font-semibold max-sm:before:text-[#5E5A52] max-sm:before:content-[attr(data-label)]'}`}
+                >
                   {cell}
                 </td>
               ))}
@@ -131,6 +144,12 @@ export default function LegalPage({ which }) {
     document.title = `${doc.title} · KWAZO`;
   }, [doc.title]);
 
+  // The app's thin dark scrollbar all but vanishes on these light pages: a standard one while a legal page is open.
+  useEffect(() => {
+    document.documentElement.classList.add('legal-page');
+    return () => document.documentElement.classList.remove('legal-page');
+  }, []);
+
   // A link to one part ("#members") opens at that part, as a browser does for a page drawn on arrival.
   useEffect(() => {
     if (hash === '') {
@@ -148,8 +167,13 @@ export default function LegalPage({ which }) {
             KWAZO
           </p>
           <h1 className="text-[28px] sm:text-[34px] font-bold leading-tight" style={{ color: INK }}>{doc.title}</h1>
+          {doc.version !== undefined ? (
+            <p className="text-sm" style={{ color: MUTED }}>
+              Version {doc.version}
+            </p>
+          ) : null}
           <p className="text-sm" style={{ color: MUTED }}>
-            Last updated {legalDayText(LEGAL_UPDATED_ON)}
+            Last updated {legalDayText(doc.updatedOn ?? LEGAL_UPDATED_ON)}
           </p>
           {doc.lead.map((para) => (
             <p key={para} className="text-[16px] leading-7 mt-2">

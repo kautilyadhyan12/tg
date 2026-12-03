@@ -54,7 +54,7 @@ try {
   check("HEAD / answers", head.status === 200, String(head.status));
 
   // The console: every other address, sign-in first, with the console's own policy.
-  for (const p of ["/login", "/console", "/console/members", "/index.html", "/privacy", "/terms", "/washington-health-data", "/delete-account", "/gyms/some-gym", "/no/such/page", "/home", "/home/"]) {
+  for (const p of ["/login", "/console", "/console/members", "/index.html", "/privacy", "/terms", "/business-terms", "/data-processing-agreement", "/washington-health-data", "/delete-account", "/gyms/some-gym", "/no/such/page", "/home", "/home/"]) {
     const r = await get(p); const html = await r.text();
     check(`${p} is the console`, r.status === 200 && html.includes(CONSOLE) && policyIn(html).includes("https://api.getkwazo.com"), String(r.status));
     check(`${p} may not be framed`, (r.headers.get("content-security-policy") ?? "") === "frame-ancestors 'none'", r.headers.get("content-security-policy") ?? "none");
