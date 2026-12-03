@@ -39,6 +39,7 @@ interface Health {
   held: Held[];
   routes: Record<string, Place[]>;
   routeAllowed: boolean;
+  routeHold: boolean;
   routeAsks: string[];
   /** Each of Health Connect's own pages opened ("settings"). */
   opened: string[];
@@ -229,6 +230,32 @@ describe("my watch run came in with no map; I press Show map, allow it, and the 
     expect(screen.getByText(ADDED)).toBeTruthy();
     // Android's box was opened once, for the first press only.
     expect(health.routeAsks).toEqual(["hc-1"]);
+    expect(s.sent).toHaveLength(1);
+  });
+
+  it("Android closes KWAZO while Health Connect's screen is open: opened again, the run's card says no route came back and offers Health Connect's page", async () => {
+    const session = watchSession("hc-1");
+    health.held = [session];
+    health.routes[session.id] = routeOf(session);
+    health.routeHold = true;
+    await connected(session);
+    const s = mapServer(savedRun(await appRunId(RAVI.id, "hc-1"), session));
+    await openRun(s);
+    await fireEvent.press(await screen.findByRole("button", { name: "Show this run's map" }));
+    await waitFor(() => {
+      expect(health.routeAsks).toEqual(["hc-1"]);
+    });
+    await screen.unmount();
+    // KWAZO opened again, and the run's page with it.
+    health.routeHold = false;
+    await openRun(s);
+    expect(await screen.findByText(NO_ROUTE)).toBeTruthy();
+    expect(screen.queryByText(ASKS)).toBeNull();
+    expect(screen.getByText(HOW)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open Google Health Connect to allow routes" })).toBeTruthy();
+    // Show map again, allowed this time: the map comes.
+    await fireEvent.press(screen.getByRole("button", { name: "Show this run's map" }));
+    expect(await screen.findByTestId("run-map")).toBeTruthy();
     expect(s.sent).toHaveLength(1);
   });
 

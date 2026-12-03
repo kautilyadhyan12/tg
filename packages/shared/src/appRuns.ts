@@ -265,6 +265,9 @@ export const watchRunsFileSchema = z.object({
     .array(z.object({ runId: z.string().min(1).max(64), body: z.unknown() }))
     .max(WATCH_MAPS_MOST)
     .default([]),
+  /** The Health Connect id of the run whose route was last asked for in Android's box and has not come back (40a-ii):
+   *  written as the box opens, so it stands if Android closes KWAZO meanwhile; let go when a route comes. */
+  noRoute: z.string().min(1).max(200).nullable().default(null),
 });
 export type WatchRunsFile = z.infer<typeof watchRunsFileSchema>;
 

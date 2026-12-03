@@ -125,10 +125,12 @@ export function WatchRunMap({ run }: { run: Pick<RunDetail, "id" | "startedAt" |
   };
 
   if (state === null || (state.kind === "none" && said === null)) return null;
+  // The last box for this run brought no route back, though Android closed KWAZO before it could say so.
+  const noRouteBefore = state.kind === "ask" && state.noRoute && said === null;
   const line: Said | null =
     said ??
     (state.kind === "ask"
-      ? { words: MAP_WORDS.ask, tone: "soft" }
+      ? { words: state.noRoute ? MAP_WORDS.refused : MAP_WORDS.ask, tone: "soft" }
       : state.kind === "ready"
         ? { words: MAP_WORDS.ready, tone: "soft" }
         : state.kind === "waiting"
@@ -147,7 +149,7 @@ export function WatchRunMap({ run }: { run: Pick<RunDetail, "id" | "startedAt" |
       ) : state.kind === "waiting" && said === null ? (
         <Button label="Try again" kind="link" say="Add this run's map again" busy={busy} style={styles.button} onPress={() => void again()} />
       ) : null}
-      {refused && state.kind === "ask" ? (
+      {(refused || noRouteBefore) && state.kind === "ask" ? (
         <View style={styles.allow}>
           <Button
             label="Allow routes in Google Health Connect"

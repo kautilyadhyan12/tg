@@ -770,7 +770,7 @@ jest.mock("../../src/heart/heartNative", () => {
 // (`granted`), what Android's box allows when asked (`allows`), the sessions held (`held`, each read whole by `whole`),
 // and reads each press (`asked`, `opened`, `disconnects`). A session's route (40a-ii) is in `routes` by its id: read
 // with it where its `route` is "data"; asked for in Android's own box where it is "consent", which allows it while
-// `routeAllowed`; each ask is in `routeAsks`.
+// `routeAllowed`, and never answers while `routeHold` (Android closed the app meanwhile); each ask is in `routeAsks`.
 jest.mock("../../src/watch/healthNative", () => {
   const fresh = () => ({
     missing: true,
@@ -784,6 +784,7 @@ jest.mock("../../src/watch/healthNative", () => {
     privacyUrl: null,
     routes: {},
     routeAllowed: true,
+    routeHold: false,
     routeAsks: [],
   });
   const health = fresh();
@@ -809,6 +810,7 @@ jest.mock("../../src/watch/healthNative", () => {
     },
     askRoute: (id) => {
       health.routeAsks.push(id);
+      if (health.routeHold) return new Promise(() => undefined);
       return Promise.resolve(health.routeAllowed ? (health.routes[id] ?? null) : null);
     },
     disconnect: () => {

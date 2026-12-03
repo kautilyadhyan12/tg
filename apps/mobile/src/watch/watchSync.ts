@@ -88,10 +88,11 @@ export type AppRunSent = { kind: "added" } | { kind: "had" } | { kind: "refused"
 export type AppRunSender = (run: SaveAppRunRequest) => Promise<AppRunSent>;
 
 /** Where a run's map stands on this phone (40a-ii): nothing to ask ("none": not connected here, the run not in this
- *  phone's Health Connect, a treadmill, or its app shared no route); Show map, which opens Android's box ("ask"), or
- *  which reads the route straight away, the person having allowed every route in Health Connect ("ready"), each with
- *  the run's Health Connect id; or allowed and kept on the phone until the server has it ("waiting"). */
-export type MapState = { kind: "none" } | { kind: "ask"; healthId: string } | { kind: "ready"; healthId: string } | { kind: "waiting" };
+ *  phone's Health Connect, a treadmill, or its app shared no route); Show map, which opens Android's box ("ask", with
+ *  `noRoute` where the last time it was opened no route came back, Android having closed KWAZO meanwhile too), or which
+ *  reads the route straight away, the person having allowed every route in Health Connect ("ready"), each with the
+ *  run's Health Connect id; or allowed and kept on the phone until the server has it ("waiting"). */
+export type MapState = { kind: "none" } | { kind: "ask"; healthId: string; noRoute: boolean } | { kind: "ready"; healthId: string } | { kind: "waiting" };
 /** What Show map, or sending a waiting map again, came to: the server has it ("added"); the person did not allow it in
  *  Android's box ("refused"); no route came with the run ("none"); kept on the phone, sent when the app is next online
  *  ("later"); not added, and why ("notAdded"); the run was deleted ("gone"). */
@@ -112,7 +113,7 @@ export const LOOK_AGAIN_MS = 5 * 60_000;
 /** An answered run is remembered this long past its start: Health Connect lets the app read 30 days back, no further. */
 const REMEMBER_MS = (APP_RUNS_BACK_DAYS + 10) * 86_400_000;
 type WatchFile = WatchRunsFile;
-const EMPTY_FILE: WatchFile = { version: 1, connected: false, done: [], notBrought: [], last: null, maps: [] };
+const EMPTY_FILE: WatchFile = { version: 1, connected: false, done: [], notBrought: [], last: null, maps: [], noRoute: null };
 const DAY_MS = 86_400_000;
 
 /** The run's id: from the person and Health Connect's own id, as a UUID (RFC 9562's version 8, made by its own rule),
@@ -255,7 +256,7 @@ export function createWatchRuns(opts: {
       for (const s of listed.data) {
         if (!isAppRun(s, own) || s.type !== HC_RUNNING || s.route === "none") continue;
         // Only a run THIS person brought in has this id: another person's runs on a shared phone never match.
-        if ((await appRunId(userId, s.id)) === run.id) return s.route === "data" ? { kind: "ready", healthId: s.id } : { kind: "ask", healthId: s.id };
+        if ((await appRunId(userId, s.id)) === run.id) return s.route === "data" ? { kind: "ready", healthId: s.id } : { kind: "ask", healthId: s.id, noRoute: file.noRoute === s.id };
       }
     } catch {
       // Health Connect would not answer: nothing to ask now.
@@ -282,6 +283,10 @@ export function createWatchRuns(opts: {
     if (points.length < 2) {
       if (run.route !== "consent") return { kind: "none" };
       let asked: unknown = null;
+      // Written before the box opens: on a phone short of memory Android may close KWAZO while it is up, and the answer
+      // never comes back; opened again, the run's page says so.
+      file = { ...file, noRoute: healthId };
+      await write();
       try {
         asked = await native.askRoute(healthId);
       } catch {
@@ -291,6 +296,10 @@ export function createWatchRuns(opts: {
       if (!route.success) return { kind: "notAdded", message: COULD_NOT_READ };
       if (route.data === null) return { kind: "refused" };
       points = route.data;
+    }
+    if (file.noRoute === healthId) {
+      file = { ...file, noRoute: null };
+      await write();
     }
     // Signed out while the box was up: nothing is kept or sent for them now.
     if (left()) return { kind: "none" };

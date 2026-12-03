@@ -61,6 +61,8 @@ function phone(held: Held[] = []) {
     routes: new Map<string, Place[]>(),
     routeAllowed: true as boolean,
     routeAnswer: undefined as unknown,
+    /** Android's box never answers: Android closed KWAZO while it was open. */
+    routeHold: false as boolean,
     routeAsks: [] as string[],
   };
   const native: HealthNative = {
@@ -84,6 +86,7 @@ function phone(held: Held[] = []) {
     },
     askRoute: (id) => {
       state.routeAsks.push(id);
+      if (state.routeHold) return new Promise<unknown>(() => undefined);
       if (state.routeAnswer !== undefined) return Promise.resolve(state.routeAnswer);
       return Promise.resolve(state.routeAllowed ? (state.routes.get(id) ?? null) : null);
     },
@@ -531,8 +534,8 @@ describe("the worst thing: somebody's route on another person's run, or on anoth
     const { w: raviWatch } = await connectedWith(RAVI, [ravis, ashas]);
     const { w: ashaWatch } = await connectedWith(ASHA, [ravis, ashas]);
     // Asha's page for the run she brought in from hc-asha finds hc-asha, never hc-ravi at the same minute.
-    expect(await ashaWatch.mapState(await pageOf(ASHA, ashas))).toEqual({ kind: "ask", healthId: "hc-asha" });
-    expect(await raviWatch.mapState(await pageOf(RAVI, ravis))).toEqual({ kind: "ask", healthId: "hc-ravi" });
+    expect(await ashaWatch.mapState(await pageOf(ASHA, ashas))).toEqual({ kind: "ask", healthId: "hc-asha", noRoute: false });
+    expect(await raviWatch.mapState(await pageOf(RAVI, ravis))).toEqual({ kind: "ask", healthId: "hc-ravi", noRoute: false });
     // A run id that is Ravi's is nothing to Asha's phone: nothing to ask.
     expect(await ashaWatch.mapState(await pageOf(RAVI, ravis))).toEqual({ kind: "none" });
   });
@@ -602,7 +605,7 @@ describe("Show map", () => {
     const run = asked("hc-1", 2);
     const { p, w, maps, m } = await connectedWith(RAVI, [run]);
     const page = await pageOf(RAVI, run);
-    expect(await w.mapState(page)).toEqual({ kind: "ask", healthId: "hc-1" });
+    expect(await w.mapState(page)).toEqual({ kind: "ask", healthId: "hc-1", noRoute: false });
     expect(await w.showMap(page.id, "hc-1")).toEqual({ kind: "added" });
     expect(p.state.routeAsks).toEqual(["hc-1"]);
     expect(maps.sent).toHaveLength(1);
@@ -624,7 +627,35 @@ describe("Show map", () => {
     expect(await w.showMap(page.id, "hc-1")).toEqual({ kind: "refused" });
     expect(maps.sent).toEqual([]);
     expect(watchRunsFileSchema.parse(JSON.parse(m.file.text ?? "{}")).maps).toEqual([]);
-    expect(await w.mapState(page)).toEqual({ kind: "ask", healthId: "hc-1" });
+    // Opened again, its page says no route came back.
+    expect(await w.mapState(page)).toEqual({ kind: "ask", healthId: "hc-1", noRoute: true });
+  });
+
+  it("Android closes KWAZO while its box is open: opened again, the run's page knows no route came back; allowed the next time, it no longer says so", async () => {
+    const run = asked("hc-1", 2);
+    const m = memory();
+    const { p, w } = await connectedWith(RAVI, [run], mapServer(), m);
+    p.state.routeHold = true;
+    const page = await pageOf(RAVI, run);
+    void w.showMap(page.id, "hc-1");
+    for (let i = 0; i < 50 && p.state.routeAsks.length === 0; i += 1) await new Promise((resolve) => setTimeout(resolve, 1));
+    expect(p.state.routeAsks).toEqual(["hc-1"]);
+    w.stop();
+    // The app opened again, from the person's file.
+    const again = watchFor(RAVI, p, m, server());
+    await again.start();
+    expect(await again.mapState(page)).toEqual({ kind: "ask", healthId: "hc-1", noRoute: true });
+    // Another person's page for a run of theirs at the same minute knows nothing of it.
+    const theirs = asked("hc-asha", 2);
+    p.state.held.push(theirs);
+    const ashas = watchFor(ASHA, p, memory(), server());
+    await ashas.start();
+    await ashas.connect();
+    expect(await ashas.mapState(await pageOf(ASHA, theirs))).toEqual({ kind: "ask", healthId: "hc-asha", noRoute: false });
+    p.state.routeHold = false;
+    expect(await again.showMap(page.id, "hc-1")).toEqual({ kind: "added" });
+    expect(watchRunsFileSchema.parse(JSON.parse(m.file.text ?? "{}")).noRoute).toBeNull();
+    expect(await again.mapState(page)).toEqual({ kind: "ask", healthId: "hc-1", noRoute: false });
   });
 
   it("no connection: the map is kept in the person's file, never asked for again, and sent on the next look, after the app is closed too", async () => {
