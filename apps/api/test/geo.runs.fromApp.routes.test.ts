@@ -95,12 +95,16 @@ const kwazoRun = (agoMs: number, over: Partial<SaveRunRequest> = {}): SaveRunReq
 d("a run from a watch through Health Connect (real Postgres)", () => {
   const sql = postgres(url ?? "", { prepare: false, max: 5 });
   let app: App | undefined;
-  const api = (): App => {
-    if (app === undefined) throw new Error("beforeAll did not build the app");
-    return app;
+  /** A second copy of the server on the same database, as when two run at once: each works on one run at a time, so
+   *  two runs sent to one server never meet, and only two servers race. */
+  let other: App | undefined;
+  const api = (on: "one" | "other" = "one"): App => {
+    const picked = on === "one" ? app : other;
+    if (picked === undefined) throw new Error("beforeAll did not build the app");
+    return picked;
   };
-  const inject = (opts: { method: "GET" | "POST" | "DELETE"; url: string; body?: unknown; cookies?: Cookies; key?: string }) =>
-    api().inject({
+  const inject = (opts: { method: "GET" | "POST" | "DELETE"; url: string; body?: unknown; cookies?: Cookies; key?: string; on?: "one" | "other" }) =>
+    api(opts.on).inject({
       method: opts.method,
       url: opts.url,
       remoteAddress: nextIp(),
@@ -111,7 +115,25 @@ d("a run from a watch through Health Connect (real Postgres)", () => {
       cookies: opts.cookies ?? {},
       ...(opts.body !== undefined ? { payload: JSON.stringify(opts.body) } : {}),
     });
-  const send = (cookies: Cookies, run: SaveAppRunRequest) => inject({ method: "POST", url: "/v1/geo/runs/from-app", body: run, cookies, key: run.runId });
+  /** Sends each at the same instant: every save first reads the deleted runs, so each is held there until all have
+   *  arrived, and all are let go together. */
+  const atOnce = async <T>(sends: (() => Promise<T>)[]): Promise<T[]> => {
+    let answers: Promise<T[]> | undefined;
+    await sql.begin(async (tx) => {
+      await tx`LOCK TABLE run_removed_ids IN ACCESS EXCLUSIVE MODE`;
+      answers = Promise.all(sends.map((go) => go()));
+      for (let i = 0; i < 300; i++) {
+        const [held] = await sql<{ n: number }[]>`
+          SELECT count(*)::int AS n FROM pg_stat_activity
+          WHERE wait_event_type = 'Lock' AND datname = current_database() AND query ILIKE '%run_removed_ids%'`;
+        if ((held?.n ?? 0) >= sends.length) break;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    });
+    if (answers === undefined) throw new Error("nothing was sent");
+    return await answers;
+  };
+  const send = (cookies: Cookies, run: SaveAppRunRequest, on: "one" | "other" = "one") => inject({ method: "POST", url: "/v1/geo/runs/from-app", body: run, cookies, key: run.runId, on });
   const sent = async (cookies: Cookies, run: SaveAppRunRequest, status = 201) => {
     const res = await send(cookies, run);
     expect(res.statusCode, res.body).toBe(status);
@@ -166,10 +188,12 @@ d("a run from a watch through Health Connect (real Postgres)", () => {
     // A height map with no heights: the climb is not this file's, and no save waits on the internet.
     const heights: HeightMap = { heightsAt: (places) => Promise.resolve(places.map(() => null)) };
     app = await buildApp(loadConfig(baseEnv), { emailSender: silentAuthSender(), geo: { heights } });
+    other = await buildApp(loadConfig(baseEnv), { emailSender: silentAuthSender(), geo: { heights } });
   }, 60_000);
   afterAll(async () => {
     await clear();
     await app?.close();
+    await other?.close();
     await sql.end();
   }, 60_000);
 
@@ -207,22 +231,22 @@ d("a run from a watch through Health Connect (real Postgres)", () => {
       expect((await rowsOf(runner.id)).map((r) => r.id)).toEqual([own.id]);
     });
 
-    it("two copies sent at the same instant: exactly one is kept", async () => {
+    it("two copies sent at the same instant, to two servers: exactly one is kept", async () => {
       const runner = await makeUser();
       const garmin = garminRun(5 * HOUR);
       const strava = stravaCopy(garmin);
-      const answers = await Promise.all([send(runner.cookies, garmin), send(runner.cookies, strava)]);
+      const answers = await atOnce([() => send(runner.cookies, garmin), () => send(runner.cookies, strava, "other")]);
       expect(answers.map((a) => a.statusCode).sort()).toEqual([200, 201]);
       const said = answers.map((a) => saveAppRunResponseSchema.parse(JSON.parse(a.body)).status).sort();
       expect(said).toEqual(["created", "overlaps"]);
       expect((await rowsOf(runner.id)).length).toBe(1);
     });
 
-    it("a KWAZO run and a watch's copy sent at the same instant: KWAZO's alone is kept", async () => {
+    it("a KWAZO run and a watch's copy sent at the same instant, to two servers: KWAZO's alone is kept", async () => {
       const runner = await makeUser();
       const own = kwazoRun(6 * HOUR);
       const copy = garminRun(6 * HOUR + 10_000);
-      await Promise.all([inject({ method: "POST", url: "/v1/geo/runs", body: own, cookies: runner.cookies, key: own.runId }), send(runner.cookies, copy)]);
+      await atOnce([() => inject({ method: "POST", url: "/v1/geo/runs", body: own, cookies: runner.cookies, key: own.runId }), () => send(runner.cookies, copy, "other")]);
       expect((await rowsOf(runner.id)).map((r) => r.id)).toEqual([own.runId]);
     });
 
