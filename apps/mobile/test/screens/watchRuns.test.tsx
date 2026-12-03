@@ -168,7 +168,7 @@ describe("the worst thing, on a phone two people share", () => {
     await openRunning(s);
     await fireEvent.press(await screen.findByRole("button", { name: "Manage runs from a watch" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Disconnect" }));
-    expect(await screen.findByText("KWAZO will stop bringing in runs from Google Health Connect for every account on this phone. Runs already in Your runs stay.")).toBeTruthy();
+    expect(await screen.findByText("KWAZO will stop adding runs from Google Health Connect for every account on this phone. Runs already added stay in Your runs.")).toBeTruthy();
   });
 });
 
@@ -182,7 +182,7 @@ describe("I run with only my watch, and the run is in my KWAZO runs", () => {
     // Kd, 2026-12-03: no watch's brand is named, on the row or in the box.
     expect(screen.queryByText(/Garmin|Samsung|Fitbit/)).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Connect a watch" }));
-    expect(await screen.findByText("Turn on sharing with Google Health Connect in your watch's app, and your runs come into Your runs. The last 30 days come in first.")).toBeTruthy();
+    expect(await screen.findByText("Add the runs from your watch to KWAZO, starting with the last 30 days. First, turn on sharing with Google Health Connect in your watch's app.")).toBeTruthy();
     expect(screen.queryByText(/Garmin|Samsung|Fitbit/)).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Set up" }));
     expect(await screen.findByText("Connected. 1 run added.")).toBeTruthy();
@@ -227,7 +227,7 @@ describe("I run with only my watch, and the run is in my KWAZO runs", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Connect a watch" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Set up" }));
     expect(await screen.findByText("Connected. 1 run added.")).toBeTruthy();
-    expect(screen.getByText("1 run didn't come in")).toBeTruthy();
+    expect(screen.getByText("1 run wasn't added")).toBeTruthy();
     expect(screen.getByText("Track session")).toBeTruthy();
     expect(screen.getByText(APP_RUN_REFUSED.too_fast)).toBeTruthy();
   });
@@ -241,7 +241,7 @@ describe("what stands in the way, with the button that clears it", () => {
     await openRunning(s);
     await fireEvent.press(await screen.findByRole("button", { name: "Connect a watch" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Set up" }));
-    expect(await screen.findByText("Allow Exercise to bring in your runs.")).toBeTruthy();
+    expect(await screen.findByText("To add your runs, allow Exercise in Google Health Connect.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Open Google Health Connect" }));
     expect(health.opened).toEqual(["settings"]);
     // Allowed in Health Connect's page, then Try again: it comes in.
@@ -257,7 +257,7 @@ describe("what stands in the way, with the button that clears it", () => {
     await openRunning(s);
     await fireEvent.press(await screen.findByRole("button", { name: "Connect a watch" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Set up" }));
-    expect(await screen.findByText("Allow Exercise to bring in your runs.")).toBeTruthy();
+    expect(await screen.findByText("To add your runs, allow Exercise in Google Health Connect.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Close" }));
     expect(await screen.findByText("Not connected")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Connect a watch" })).toBeTruthy();
@@ -316,15 +316,15 @@ describe("Disconnect", () => {
     await openRunning(s);
     await fireEvent.press(await screen.findByRole("button", { name: "Manage runs from a watch" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Disconnect" }));
-    expect(await screen.findByText("KWAZO will stop bringing in your runs from Google Health Connect. Runs already in Your runs stay.")).toBeTruthy();
+    expect(await screen.findByText("KWAZO will stop adding runs from Google Health Connect. Runs already added stay in Your runs.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Keep connected" }));
     expect(await screen.findByRole("button", { name: "Check now" })).toBeTruthy();
     expect(health.disconnects).toBe(0);
     await fireEvent.press(screen.getByRole("button", { name: "Disconnect" }));
-    const box = await screen.findByText("KWAZO will stop bringing in your runs from Google Health Connect. Runs already in Your runs stay.");
+    const box = await screen.findByText("KWAZO will stop adding runs from Google Health Connect. Runs already added stay in Your runs.");
     expect(box).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Disconnect" }));
-    expect(await screen.findByText("Disconnected. Runs already in Your runs stay.")).toBeTruthy();
+    expect(await screen.findByText("Disconnected. Runs already added stay in Your runs.")).toBeTruthy();
     expect(health.disconnects).toBe(1);
     await fireEvent.press(screen.getByRole("button", { name: "Done" }));
     expect(await screen.findByText("Not connected")).toBeTruthy();

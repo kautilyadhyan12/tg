@@ -16,7 +16,7 @@ import { CopyContext } from "../screens/ThisCopy";
 import { phoneTimeZone } from "../session/phoneTimeZone";
 import { useSession } from "../session/SessionProvider";
 import { healthNative } from "./healthNative";
-import { appRunSender, createWatchRuns, type WatchRuns, type WatchView } from "./watchSync";
+import { appRunSender, createWatchRuns, mapSender, type WatchRuns, type WatchView } from "./watchSync";
 
 const WatchContext = createContext<WatchRuns | null>(null);
 
@@ -34,6 +34,7 @@ export function WatchRunsProvider({ store = watchFile, children }: { store?: (us
       native: healthNative,
       store: store(me),
       send: appRunSender(session, me),
+      sendMap: mapSender(session, me),
       nameByHour: runName,
       timeZone: () => runTimeZone(phoneTimeZone()),
       othersHere: () => othersWatchedHere(me),
@@ -60,7 +61,7 @@ export function WatchRunsProvider({ store = watchFile, children }: { store?: (us
   return <WatchContext.Provider value={watch}>{children}</WatchContext.Provider>;
 }
 
-const LOADING: WatchView = { phase: "loading", bringing: false, added: 0, last: null, notBrought: [], stopped: false, othersHere: false };
+const LOADING: WatchView = { phase: "loading", bringing: false, added: 0, last: null, notBrought: [], stopped: false, othersHere: false, mapped: 0, maps: [] };
 const noListen = () => () => undefined;
 
 /** The person's runs from a watch and where they stand now; `view.added` grows each time runs came in. */
@@ -69,6 +70,10 @@ export function useWatchRuns(): { watch: WatchRuns | null; view: WatchView } {
   const view = useSyncExternalStore(watch?.subscribe ?? noListen, () => watch?.view() ?? LOADING);
   return { watch, view };
 }
+
+/** Grows each time runs from a watch came in, or one of them got its map (40a-ii: the route's distance, pace and calories
+ *  take the place of its app's): everything read from the person's runs is read again. */
+export const watchRunsChanged = (view: WatchView): number => view.added + view.mapped;
 
 /** "3 runs added." */
 export const addedWords = (added: number): string => (added === 0 ? "No new runs." : added === 1 ? "1 run added." : `${String(added)} runs added.`);
@@ -141,7 +146,7 @@ export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () =
       }
       setRefused(false);
       const last = watch.view().last;
-      setSaid(watch.view().stopped ? "Connected. Some runs couldn't come in yet. They'll come in next time you open the app." : `Connected. ${addedWords(last?.added ?? 0)}`);
+      setSaid(watch.view().stopped ? "Connected. Some runs couldn't be added yet. KWAZO will try again next time you open the app." : `Connected. ${addedWords(last?.added ?? 0)}`);
     });
   };
   const checkNow = () => {
@@ -149,7 +154,7 @@ export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () =
     setSaid(null);
     void watch.bring(true).then((added) => {
       if (added === null) return;
-      setSaid(watch.view().stopped ? "Couldn't check every run. Trying again next time you open the app." : addedWords(added));
+      setSaid(watch.view().stopped ? "Couldn't check every run. KWAZO will try again next time you open the app." : addedWords(added));
     });
   };
   const openSettings = () => {
@@ -162,8 +167,8 @@ export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () =
         <View style={styles.step}>
           <Txt kind="body">
             {view.othersHere
-              ? `KWAZO will stop bringing in runs from ${HC} for every account on this phone. Runs already in Your runs stay.`
-              : `KWAZO will stop bringing in your runs from ${HC}. Runs already in Your runs stay.`}
+              ? `KWAZO will stop adding runs from ${HC} for every account on this phone. Runs already added stay in Your runs.`
+              : `KWAZO will stop adding runs from ${HC}. Runs already added stay in Your runs.`}
           </Txt>
           <Button
             kind="danger"
@@ -183,7 +188,7 @@ export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () =
         </View>
       ) : step.kind === "disconnected" ? (
         <View style={styles.step}>
-          <Txt kind="body">Disconnected. Runs already in Your runs stay.</Txt>
+          <Txt kind="body">Disconnected. Runs already added stay in Your runs.</Txt>
           <Button kind="link" label="Done" style={styles.centred} onPress={onClose} />
         </View>
       ) : view.phase === "loading" ? (
@@ -192,12 +197,12 @@ export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () =
         <Txt kind="body">{Platform.OS === "ios" ? "Coming soon." : `This phone can't use ${HC}. It needs Android 9 or later.`}</Txt>
       ) : view.phase === "update" ? (
         <View style={styles.step}>
-          <Txt kind="body">{`Your runs come in through ${HC}. Get it from Google Play, then come back here.`}</Txt>
+          <Txt kind="body">{`Runs from your watch reach KWAZO through ${HC}. Get it from Google Play, then come back here.`}</Txt>
           <Button label={`Get ${HC}`} wide onPress={() => { healthNative?.openStore(); }} />
         </View>
       ) : view.phase === "off" ? (
         <View style={styles.step}>
-          <Txt kind="body">{`Turn on sharing with ${HC} in your watch's app, and your runs come into Your runs. The last 30 days come in first.`}</Txt>
+          <Txt kind="body">{`Add the runs from your watch to KWAZO, starting with the last 30 days. First, turn on sharing with ${HC} in your watch's app.`}</Txt>
           {view.othersHere ? (
             <Txt kind="small" colour="orange">
               {`Another account on this phone has connected ${HC}, so the runs in it may be theirs.`}
@@ -205,7 +210,7 @@ export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () =
           ) : null}
           {refused ? (
             <Txt kind="small" colour="badText">
-              Allow Exercise to bring in your runs.
+              To add your runs, allow Exercise in Google Health Connect.
             </Txt>
           ) : null}
           {/* Google asks apps never to offer "Connect" to Health Connect itself, and to say "Set up". */}
@@ -223,7 +228,7 @@ export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () =
         </View>
       ) : (
         <View style={styles.step}>
-          <Txt kind="body">{`Runs your watch's app shares with ${HC} come into Your runs each time you open KWAZO.`}</Txt>
+          <Txt kind="body">{"New runs from your watch are added each time you open KWAZO. You'll find them in Your runs."}</Txt>
           {view.bringing ? (
             <Txt kind="small" colour="textSoft">
               Checking for runs…
@@ -234,7 +239,7 @@ export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () =
             </Txt>
           ) : view.stopped ? (
             <Txt kind="small" colour="textSoft">
-              Some runs couldn't come in yet. Trying again next time you open the app.
+              Some runs couldn't be added yet. KWAZO will try again next time you open the app.
             </Txt>
           ) : view.last !== null ? (
             <Txt kind="small" colour="textFaint">{`Last checked ${runWhen(new Date(view.last.at))}`}</Txt>
@@ -255,7 +260,7 @@ function NotBroughtList({ view }: { view: WatchView }) {
   const newest = [...view.notBrought].sort((a, b) => b.startMs - a.startMs);
   return (
     <View style={styles.notBrought}>
-      <Txt kind="strong">{newest.length === 1 ? "1 run didn't come in" : `${String(newest.length)} runs didn't come in`}</Txt>
+      <Txt kind="strong">{newest.length === 1 ? "1 run wasn't added" : `${String(newest.length)} runs weren't added`}</Txt>
       <ScrollView style={styles.list} contentContainerStyle={styles.listInside}>
         {newest.map((run) => (
           <View key={run.id} style={styles.notRow} accessible accessibilityLabel={`${run.name}, ${runWhen(new Date(run.startMs))}, from ${run.app}. ${run.message}`}>

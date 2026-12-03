@@ -867,7 +867,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 40. [ ] **Workouts and runs from your watch** (Kd, 2026-11-12, `rulings/2026-11-12-37f-i.md`), after 37f: Android's Health Connect and a file upload (GPX, TCX, FIT) first, then Garmin's and Polar's own connections (Kd applies to Garmin's); Apple Health with the iPhone version. Workouts and runs with their heart rate, calories and distance, and weight from a smart scale; never sleep or heart rate variability. Steps too, the phone's own and a watch's, through Health Connect on Android 14 and later and Apple Health on the iPhone (Kd, 2026-11-27, `rulings/2026-11-27-37p.md`).
     - Split in 40a's plan, which Kd approved on 2026-12-03 (`rulings/2026-12-03-40a.md`): Health Connect first (*"for health connect as of now"*), one kind of thing a job; Garmin's and Polar's own connections and the file upload after.
       - 40a. [x] **Runs from a watch through Health Connect** — merged 2026-12-03 (PR #722).
-      - 40a-ii. [ ] **A watch run's map**: a Show map button on a watch run's page opens Android's own box asking for that run's route (Kd, 2026-12-03, option A).
+      - 40a-ii. [x] **A watch run's map** — merged 2026-12-03 (PR #728).
       - 40b. [ ] **Steps through Health Connect** (Android 14 and later).
       - 40c. [ ] **Weight from a smart scale through Health Connect**.
       - 40d. [ ] **Other workouts, and walks, through Health Connect**: walks apart from runs, as Strava keeps them.
