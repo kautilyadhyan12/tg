@@ -23,10 +23,11 @@ import {
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { openDueBills } from "../src/modules/orgs/memberships/billsRepo.js";
-import { CARD_CHARGE } from "../src/modules/orgs/payments/cardCharges.js";
+import { CARD_CHARGE, processCardCharges } from "../src/modules/orgs/payments/cardCharges.js";
 import { squareSettings } from "../src/modules/orgs/payments/settings.js";
 import type { SquareApi } from "../src/modules/orgs/payments/square.js";
-import { SQUARE_WORK, SquareWorkFailed, processSquareWork } from "../src/modules/orgs/payments/work.js";
+import { SQUARE_WORK, SquareWorkFailed, processSquareWork, squareMinute } from "../src/modules/orgs/payments/work.js";
+import { BROKEN_ROW, breaksOnce, keptGuard, ready } from "./workRows.js";
 import { account, fakeSquare, type Account, type CardBehaviour } from "./fakeSquareTerminal.js";
 import { recordingHub } from "./liveNewsRecorder.js";
 import { proveAddress } from "./proveAddress.js";
@@ -847,14 +848,32 @@ d("Card on file charged on the bill's date (real Postgres)", { timeout: T }, () 
     // Square's permission falls due for its renewal this minute.
     await sql`UPDATE gym_payment_connections SET refresh_due_at = ${new Date(clock.getTime() - 60_000)} WHERE gym_id = ${gym.id}`;
     const errors: object[] = [];
+    const infos: object[] = [];
     const log = {
       ...quiet,
+      info: (o: object) => {
+        infos.push(o);
+      },
       error: (o: object) => {
         errors.push(o);
       },
     };
-    // The Terminal's payments, before the card charges, break on their first query.
-    const ended = await ending(processSquareWork({ ...workDeps(), sql: refusing(["FROM gym_terminal_payments", "checked_at <="]), log }, [], [gym.id]));
+    // Which of Square's two calls came first.
+    const calls: string[] = [];
+    const watching: SquareApi = {
+      ...square.api,
+      refresh: (...args: Parameters<SquareApi["refresh"]>) => {
+        calls.push("refresh");
+        return square.api.refresh(...args);
+      },
+      createCardPayment: (...args: Parameters<SquareApi["createCardPayment"]>) => {
+        calls.push("createCardPayment");
+        return square.api.createCardPayment(...args);
+      },
+    };
+    // The Terminal's payments, before the card charges, break on their first query. The worker's own job runs the minute.
+    const deps = { ...workDeps(), sql: refusing(["FROM gym_terminal_payments", "checked_at <="]), square: squareSettings(config(), watching), log };
+    const ended = await ending(squareMinute(deps, "square-minute", [], [gym.id]));
 
     // The card charges still ran: the week is paid on the card, once.
     expect((await billsOf(tess)).find((b) => b.period_index === 1)?.status).toBe("paid");
@@ -863,14 +882,19 @@ d("Card on file charged on the bill's date (real Postgres)", { timeout: T }, () 
     const [conn] = await sql<{ refresh_due_at: Date; state: string }[]>`SELECT refresh_due_at, state FROM gym_payment_connections WHERE gym_id = ${gym.id}`;
     expect(conn?.state).toBe("connected");
     expect(conn?.refresh_due_at.getTime()).toBe(clock.getTime() + SQUARE_WORK.renewRefusedAgainMs);
-    // The minute is still marked failed, naming the one step, and still says what the rest did.
+    // The renewal is asked before any card is charged.
+    expect(calls).toEqual(["refresh", "createCardPayment"]);
+    // The minute is still marked failed, naming the one step, with what broke as its cause, and still says what the rest did.
     const failed = failedRun(ended);
     expect(failed.message).toBe("Square work steps failed: terminalPayments");
+    expect(failed.cause).toMatchObject({ message: "the test's broken query" });
     expect(failed.run.failedSteps).toEqual(["terminalPayments"]);
     expect(failed.run.cardCharges).toMatchObject({ charged: 1, paid: 1 });
     expect(failed.run.terminalPayments).toEqual({ asked: 0, forgotten: 0 });
     expect(failed.run.renewalsWaiting).toBe(1);
     expect(errors).toContainEqual({ event: "square.work_step_failed", step: "terminalPayments", errName: "Error", errMessage: "the test's broken query" });
+    // The worker's line for the minute says so too.
+    expect(infos.filter((o) => "event" in o && o.event === "job.finished")).toMatchObject([{ job: "square-minute", failedSteps: ["terminalPayments"], cardCharges: { charged: 1, paid: 1 }, renewalsWaiting: 1 }]);
 
     // The next minute, with nothing broken, ends as ever.
     await expect(processSquareWork(workDeps(), [], [gym.id])).resolves.toMatchObject({ failedSteps: [] });
@@ -907,6 +931,44 @@ d("Card on file charged on the bill's date (real Postgres)", { timeout: T }, () 
     expect((await billsOf(first)).find((b) => b.period_index === 1)?.status).toBe("open");
     const failed = failedRun(ended);
     expect(failed.run.failedSteps).toEqual(["cardCharges"]);
+    // The step still says what it did, and the report carries the charge that broke.
+    expect(failed.run.cardCharges).toMatchObject({ charged: 1, paid: 1 });
+    expect(failed.cause).toMatchObject({ message: "the test's broken charge" });
     expect(errors).toContainEqual({ event: "square.work_row_failed", step: "cardCharges", gymId: gym.id, billId: await weekTwo(first), errName: "Error", errMessage: "the test's broken charge" });
+  });
+
+  it("M10: a charge Square never answered whose look breaks leaves the next one answered that minute, and is answered once itself later", async () => {
+    const gym = await makeGym(`Unanswered Gym ${uniq()}`, `MUA${uniq()}`);
+    const typeId = await typeOf(gym);
+    const ada = await holding(gym, typeId, await person(gym, "Ada Unanswered"));
+    const ben = await holding(gym, typeId, await person(gym, "Ben Unanswered"));
+    clock = new Date(`${await todayOf(gym, ada.entryId)}T18:00:00Z`);
+    for (const h of [ada, ben]) await weekOn(gym, h);
+    const cards = [await cardFor(gym, ada.entryId), await cardFor(gym, ben.entryId)];
+    // Square takes both, and both answers are lost on the way.
+    square.state.loseAnswers = true;
+    try {
+      await processSquareWork(workDeps(), [], [gym.id]);
+    } finally {
+      square.state.loseAnswers = false;
+    }
+    const charges = () => sql<{ id: string; state: string; outcome: string | null }[]>`SELECT id, state, outcome FROM gym_card_charges WHERE gym_id = ${gym.id} ORDER BY id`;
+    expect((await charges()).map((c) => c.state)).toEqual(["charging", "charging"]);
+
+    clock = new Date(clock.getTime() + CARD_CHARGE.idleMs + 1000);
+    const broken = breaksOnce(square.api);
+    const { guard, errors } = keptGuard("cardCharges");
+    expect(await processCardCharges(workDeps(), ready(squareSettings(config(), broken.api)), [gym.id], guard)).toMatchObject({ asked: 2, charged: 0 });
+    expect(guard.count()).toBe(1);
+    const after = await charges();
+    expect(after.map((c) => c.outcome ?? "waiting").sort()).toEqual(["paid", "waiting"]);
+    const left = after.find((c) => c.outcome === null);
+    expect(errors).toEqual([{ event: "square.work_row_failed", step: "cardCharges", gymId: gym.id, chargeId: left?.id, errName: "Error", errMessage: BROKEN_ROW }]);
+
+    // Once its hold runs out it is looked at again: each card was charged once.
+    clock = new Date(clock.getTime() + CARD_CHARGE.leaseMs + CARD_CHARGE.idleMs + 1000);
+    await processSquareWork(workDeps(), [], [gym.id]);
+    expect((await charges()).map((c) => c.outcome)).toEqual(["paid", "paid"]);
+    for (const card of cards) expect(takenFrom(card)).toHaveLength(1);
   });
 });

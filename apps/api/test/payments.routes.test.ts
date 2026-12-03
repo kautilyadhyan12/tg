@@ -23,7 +23,9 @@ import { loadConfig } from "../src/config.js";
 import { squareSettings } from "../src/modules/orgs/payments/settings.js";
 import type { SquareApi, SquareResult } from "../src/modules/orgs/payments/square.js";
 import { createTokenBox } from "../src/modules/orgs/payments/tokenBox.js";
+import { sendOwedRevokes } from "../src/modules/orgs/payments/service.js";
 import { SQUARE_WORK, SquareWorkFailed, processSquareWork } from "../src/modules/orgs/payments/work.js";
+import { BROKEN_ROW, breaksOnce, keptGuard, ready } from "./workRows.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -635,8 +637,11 @@ d("A gym's own Square account: who connects it, to which gym, and letting it go 
       expect((await deliver(first, sign(first))).statusCode).toBe(200);
       expect((await deliver(first, sign(first))).statusCode).toBe(200);
       expect(await sql`SELECT 1 FROM webhook_events WHERE provider = 'square' AND event_id = 'pay-t-hook-1'`).toHaveLength(1);
-      // The worker's clock from now: the message was kept a moment ago, by the database's own.
-      clock = new Date();
+      // The worker's clock from the database's own, which stamped the message a moment ago: this machine's clock can run
+      // a few ms behind it, and the message would not yet be due.
+      const [db] = await sql<{ now: Date }[]>`SELECT now() AS now`;
+      if (db === undefined) throw new Error("no time from the database");
+      clock = db.now;
       await processSquareWork(workDeps(), ["pay-t-hook-1"], await mine());
       expect((await read(gymId, owner)).square?.state).toBe("connected");
       // Asked about again a minute, five and fifteen on, then let go: the gym stays connected.
@@ -798,6 +803,43 @@ d("A gym's own Square account: who connects it, to which gym, and letting it go 
         expect(await boomRow(), String(tries)).toEqual(tries < SQUARE_WORK.maxTries ? { status: "pending", tries } : { status: "failed", tries: tries - 1 });
       }
       expect((await read(boomGym, owner)).square?.state).toBe("connected");
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "M10: a press's own revokes stop at the first that breaks, as they always did; the minute's go on past it",
+    async () => {
+      clock = new Date();
+      const gymIds: string[] = [];
+      for (const label of ["A", "B"]) {
+        const owner = await person(`m10-rows-${label.toLowerCase()}`);
+        const gymId = await gym(owner, `Rows ${label}`);
+        await connect(gymId, owner, account(`MLROW${label}`));
+        square.state.down = true;
+        try {
+          expect((await send("DELETE", `/v1/orgs/${gymId}/payments/square`, owner.cookies)).statusCode).toBe(200);
+        } finally {
+          square.state.down = false;
+        }
+        gymIds.push(gymId);
+      }
+      const owed = () => sql<{ id: string; gym_id: string }[]>`SELECT id, gym_id FROM gym_payment_revokes WHERE gym_id IN ${sql(gymIds)} ORDER BY id`;
+      const ids = (await owed()).map((r) => r.id);
+      expect(ids).toHaveLength(2);
+      clock = new Date(clock.getTime() + 61_000);
+      // A press's own, sent at once: the first that breaks throws, and nothing after it is sent.
+      const pressed = breaksOnce(square.api);
+      await expect(sendOwedRevokes(workDeps(), ready(squareSettings(config(), pressed.api)), ids, 50, gymIds)).rejects.toThrow(BROKEN_ROW);
+      expect(pressed.after()).toBe(0);
+      expect(await owed()).toHaveLength(2);
+      // The minute's, once their hold runs out: past the one that breaks, the other is sent.
+      clock = new Date(clock.getTime() + 5 * 60_000 + 1000);
+      const { guard, errors } = keptGuard("revokes");
+      expect(await sendOwedRevokes(workDeps(), ready(squareSettings(config(), breaksOnce(square.api).api)), null, 50, gymIds, guard)).toEqual({ sent: 1, deferred: 0, givenUp: 0 });
+      const [left, ...more] = await owed();
+      expect(more).toEqual([]);
+      expect(errors).toEqual([{ event: "square.work_row_failed", step: "revokes", gymId: left?.gym_id, revokeId: left?.id, errName: "Error", errMessage: BROKEN_ROW }]);
     },
     TEST_TIMEOUT_MS,
   );

@@ -16,6 +16,11 @@ describe("the worker's error reports", () => {
     expect(reports.filter((r) => !r.startsWith("Sentry.captureException(scrubbedForSentry("))).toEqual([]);
   });
 
+  it("the every-minute Square work runs through squareMinute, which writes the minute's line and then fails the job when a step failed (M10)", () => {
+    expect(worker).toContain("await squareMinute(");
+    expect(worker).not.toContain("processSquareWork(");
+  });
+
   it("nothing else in the server sends Sentry anything: only app.ts and worker.ts capture", () => {
     const dir = new URL("../src/", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
     const files = (d: string): string[] =>

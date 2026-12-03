@@ -29,8 +29,10 @@ import { deleteExpiredCardAgreements } from "../src/modules/privacy/repo.js";
 import { squareSettings } from "../src/modules/orgs/payments/settings.js";
 import type { SquareApi, SquareResult } from "../src/modules/orgs/payments/square.js";
 import { stopSquare } from "../src/modules/orgs/payments/stop.js";
+import { sendOwedCardDisables } from "../src/modules/orgs/payments/cards.js";
 import { processSquareWork } from "../src/modules/orgs/payments/work.js";
 import { proveAddress } from "./proveAddress.js";
+import { BROKEN_ROW, breaksOnce, keptGuard, ready } from "./workRows.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -751,6 +753,34 @@ d("A member's card on file: saved on Square's own form, on the right person, wit
     await webhook({ id: other, type: "card.forgotten", merchantId: acct.merchantId, cardId: "ccof:nobodyhere" });
     clock = new Date(Date.now() + 1000);
     expect((await processSquareWork(workDeps(), [other], await mine())).unchanged).toBe(1);
+  });
+
+  it("M10: a press's own card stops stop at the first that breaks, as they always did; the minute's go on past it", async () => {
+    clock = new Date();
+    const gym = await makeGym("Card Rows");
+    const acct = account(`MLCRW${uniq().slice(-6)}`);
+    await connect(gym, acct);
+    await saved(gym, gym.owner, await record(gym, "Ada Rows"), visa("1111"));
+    await saved(gym, gym.owner, await record(gym, "Ben Rows"), visa("2222"));
+    const [conn] = await sql<{ environment: string; account_id: string }[]>`SELECT environment, account_id FROM gym_payment_connections WHERE gym_id = ${gym.id}`;
+    for (const card of await cardRows(gym.id)) {
+      await sql`INSERT INTO gym_card_disables (gym_id, environment, account_id, card_id, not_before) VALUES (${gym.id}, ${conn?.environment ?? ""}, ${conn?.account_id ?? ""}, ${card.card_id}, ${clock})`;
+    }
+    const owed = () => sql<{ id: string }[]>`SELECT id FROM gym_card_disables WHERE gym_id = ${gym.id} ORDER BY id`;
+    const ids = (await owed()).map((r) => r.id);
+    expect(ids).toHaveLength(2);
+    // A press's own, sent at once: the first that breaks throws, and nothing after it is sent.
+    const pressed = breaksOnce(square.api);
+    await expect(sendOwedCardDisables(workDeps(), ready(squareSettings(config(), pressed.api)), ids, 50, [gym.id])).rejects.toThrow(BROKEN_ROW);
+    expect(pressed.after()).toBe(0);
+    expect(await owed()).toHaveLength(2);
+    // The minute's, once their hold runs out: past the one that breaks, the other is sent.
+    clock = new Date(clock.getTime() + 5 * 60_000 + 1000);
+    const { guard, errors } = keptGuard("cardStops");
+    expect(await sendOwedCardDisables(workDeps(), ready(squareSettings(config(), breaksOnce(square.api).api)), null, 50, [gym.id], guard)).toEqual({ sent: 1, deferred: 0, givenUp: 0 });
+    const [left, ...more] = await owed();
+    expect(more).toEqual([]);
+    expect(errors).toEqual([{ event: "square.work_row_failed", step: "cardStops", gymId: gym.id, disableId: left?.id, errName: "Error", errMessage: BROKEN_ROW }]);
   });
 
   it("two records joined keep the newer card; a record deleted for good owes its card's stop and keeps its agreement", async () => {
