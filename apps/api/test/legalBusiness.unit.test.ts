@@ -1,0 +1,139 @@
+// THE WORST THING THE BUSINESS TERMS AND THE DATA PROCESSING AGREEMENT COULD DO TO A REAL PERSON (ROADMAP Stage 4
+// item 15a): promise a business, and through it its members, something the app does not do: a deletion period that
+// is not the sweep's, a company that receives members' details and is not named, a security measure the code does
+// not have, or an audit or certificate KWAZO has never had. So the two documents are held here to the code's own
+// numbers, lists and files, from outside the documents, and a change to the list of companies fails until the
+// agreement's version moves (the version is what asks a business's owner to agree again, 15c).
+import { existsSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import {
+  BACKUP_KEEP_DAYS,
+  BACKUP_MOST_DAYS,
+  BUSINESS_DOCUMENTS,
+  GYM_TRIAL_DAYS,
+  KWAZO_IS,
+  LEGAL_FACTS,
+  LEGAL_OWNER,
+  OUTSIDE_SERVICES,
+  businessTerms,
+  dataProcessingAgreement,
+  privacyPolicy,
+  termsOfUse,
+  washingtonHealthDataPolicy,
+  type LegalDocument,
+  type LegalSection,
+} from "@app/shared";
+import { FIRST_NOTICE_DAYS, GONE_AFTER_MONTHS, LAST_NOTICE_DAYS } from "../src/modules/orgs/goneForGood/sweep.js";
+
+const text = (d: LegalDocument): string => JSON.stringify(d);
+const section = (d: LegalDocument, id: string): LegalSection => {
+  const found = d.sections.find((s) => s.id === id);
+  if (found === undefined) throw new Error(`no section ${id}`);
+  return found;
+};
+const repoFile = (path: string): string => {
+  const url = new URL(`../../../${path}`, import.meta.url);
+  return existsSync(url) ? readFileSync(url, "utf8") : "";
+};
+
+describe("the Business Terms and the Data Processing Agreement say only what KWAZO does", () => {
+  it("every company that can receive a person's details, and the server's host, is on the agreement's list of subprocessors", () => {
+    const table = section(dataProcessingAgreement(), "subprocessors").blocks.find((b) => b.kind === "table");
+    if (table?.kind !== "table") throw new Error("the subprocessors section has no table");
+    const listed = table.rows.map((r) => r[0]);
+    const host = LEGAL_FACTS.hosting?.company ?? "(no host chosen)";
+    const business = OUTSIDE_SERVICES.filter((s) => s.businessData);
+    expect(listed).toEqual([host, ...business.map((s) => s.name)]);
+    // What each one does and receives is the Privacy Policy's own sentence, so the two can never say different things.
+    for (const s of business) expect(table.rows).toContainEqual([s.name, s.forWhat, s.gets]);
+    // Those not listed serve people's own accounts or KWAZO's own billing, never a business's records.
+    expect(OUTSIDE_SERVICES.filter((s) => !s.businessData).map((s) => s.id)).toEqual(["openai", "google_sign_in", "openfreemap", "openstreetmap", "paddle_razorpay"]);
+  });
+
+  it("a change to that list fails here until the agreement's version moves, so every business's owner is asked again", () => {
+    expect({ version: BUSINESS_DOCUMENTS.dataAgreement.version, companies: OUTSIDE_SERVICES.filter((s) => s.businessData).map((s) => s.name), host: LEGAL_FACTS.hosting }).toEqual({
+      version: "1",
+      companies: ["Resend", "Google Firebase", "Cloudflare", "Sentry", "Square"],
+      host: { company: "Amazon Web Services (AWS)", place: "Sydney, Australia" },
+    });
+  });
+
+  it("every period they give is the one the app keeps: the trial, the inactive business's deletion and its two notices, the backups", () => {
+    const terms = text(businessTerms());
+    const dpa = text(dataProcessingAgreement());
+    expect(terms).toContain(`(${String(GYM_TRIAL_DAYS)}) days`);
+    for (const doc of [terms, dpa]) {
+      expect(doc).toContain(`(${String(GONE_AFTER_MONTHS)}) consecutive months`);
+      expect(doc).toContain(`(${String(FIRST_NOTICE_DAYS)}) days`);
+      expect(doc).toContain(`(${String(LAST_NOTICE_DAYS)}) days`);
+    }
+    expect(dpa).toContain(`(${String(BACKUP_KEEP_DAYS)}) days`);
+    expect(dpa).toContain(`(${String(BACKUP_MOST_DAYS)}) days`);
+    expect(dpa).toContain(LEGAL_FACTS.hosting?.place ?? "(no place chosen)");
+  });
+
+  it("every security measure the agreement names is in the code or the server's own runbook", () => {
+    const measures = section(dataProcessingAgreement(), "security");
+    const said = JSON.stringify(measures);
+    // Each claim, and where the repository shows it is true. A claim with no evidence here is not written.
+    const EVIDENCE: readonly { claim: string; file: string; shows: RegExp }[] = [
+      { claim: "HTTPS", file: "RUNBOOK/test-server.md", shows: /Caddy makes its own certificates/ },
+      { claim: "encrypted disk", file: "RUNBOOK/test-server.md", shows: /encrypted disk/ },
+      { claim: "separate storage location", file: "RUNBOOK/test-server.md", shows: /S3 bucket `kwazo-backups/ },
+      { claim: "only on the ports needed", file: "RUNBOOK/test-server.md", shows: /22, 80, 443 only/ },
+      { claim: "checked against that business", file: "apps/api/src/modules/orgs/service.ts", shows: /export (async )?function holdsPrivilege/ },
+      { claim: "cryptographic key", file: "RUNBOOK/test-server.md", shows: /SSH by key alone/ },
+      { claim: "stored only in hashed form", file: "apps/api/src/modules/auth/codes.ts", shows: /codeHash: signInCodeHash\(/ },
+      { claim: "httpOnly cookies", file: "apps/api/src/modules/auth/tokens.ts", shows: /httpOnly: true/ },
+      { claim: "secure storage", file: "apps/mobile/src/session/keyStore.ts", shows: /SecureStore/ },
+      { claim: "removed before they are sent", file: "apps/api/src/app.ts", shows: /captureException\(scrubbedForSentry\(/ },
+      { claim: "discards columns", file: "packages/shared/src/memberList.ts", shows: /payment_card: "Not kept[\s\S]*bank_details[\s\S]*government_id[\s\S]*password_or_pin[\s\S]*medical: "Not kept/ },
+      { claim: "audit log", file: "apps/api/src/db/schema/ops.ts", shows: /"audit_log"/ },
+    ];
+    expect(EVIDENCE.filter((e) => !said.includes(e.claim))).toEqual([]);
+    expect(EVIDENCE.filter((e) => !e.shows.test(repoFile(e.file))).map((e) => e.file)).toEqual([]);
+  });
+
+  it("neither promises an audit, a certificate or insurance KWAZO does not have", () => {
+    for (const doc of [businessTerms(), dataProcessingAgreement()]) {
+      expect(text(doc)).not.toMatch(/SOC ?2|ISO ?27001|ISO\/IEC|independent (third[- ]party )?audit|certified|insur|uptime of|99\.\d/i);
+    }
+  });
+
+  it("members' payments are Square's: Razorpay is named only for the business's own KWAZO plan, until its member payments are built (18f)", () => {
+    const terms = businessTerms();
+    const members = JSON.stringify(section(terms, "member-payments"));
+    expect(members).toContain("Square");
+    expect(members).not.toContain("Razorpay");
+    expect(members).toContain("does not charge a commission");
+    expect(JSON.stringify(section(terms, "fees"))).toMatch(/Paddle[\s\S]*Merchant of Record[\s\S]*Razorpay/);
+  });
+
+  it("the Common Paper agreements each is built from are credited, with their version", () => {
+    expect(text(businessTerms())).toContain("Common Paper Cloud Service Agreement Standard Terms Version 3.0");
+    expect(text(businessTerms())).toContain("https://commonpaper.com/standards/cloud-service-agreement/3.0/");
+    expect(text(dataProcessingAgreement())).toContain("Common Paper Data Processing Agreement Standard Terms Version 1.1");
+    expect(text(dataProcessingAgreement())).toContain("https://commonpaper.com/standards/data-processing-agreement/1.1/");
+  });
+});
+
+describe("all five documents open with KWAZO, in the standard form (Kd, 2026-12-03)", () => {
+  const docs = [privacyPolicy(), termsOfUse(), washingtonHealthDataPolicy(), businessTerms(), dataProcessingAgreement()];
+
+  it("KWAZO first, then who provides it, trading as KWAZO; never a sole proprietor", () => {
+    for (const d of docs) expect(d.lead.join(" ")).toContain(KWAZO_IS);
+    expect(KWAZO_IS).toContain(`${LEGAL_OWNER}, trading as KWAZO`);
+    expect(docs.filter((d) => /sole proprietor/i.test(text(d))).map((d) => d.title)).toEqual([]);
+  });
+
+  it("none calls KWAZO a health app", () => {
+    expect(docs.filter((d) => /health app|medical app|health application/i.test(text(d))).map((d) => d.title)).toEqual([]);
+  });
+
+  it("each business document carries its own version and date", () => {
+    expect(businessTerms().version).toBe(BUSINESS_DOCUMENTS.businessTerms.version);
+    expect(businessTerms().updatedOn).toBe(BUSINESS_DOCUMENTS.businessTerms.updatedOn);
+    expect(dataProcessingAgreement().version).toBe(BUSINESS_DOCUMENTS.dataAgreement.version);
+    expect(dataProcessingAgreement().updatedOn).toBe(BUSINESS_DOCUMENTS.dataAgreement.updatedOn);
+  });
+});

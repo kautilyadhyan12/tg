@@ -1,13 +1,14 @@
 // A gym gone for good (ROADMAP Stage 4 item 14): the only file of it that touches the
 // database. `sweep.ts` decides; this reads and writes.
 import type { Sql, TransactionSql } from "postgres";
+import { GYM_GONE_AFTER_MONTHS, GYM_GONE_FIRST_NOTICE_DAYS } from "@app/shared";
 
 type SqlOrTx = Sql | TransactionSql;
 
-/** How long a gym with no plan and no sign-in keeps its list (Kd, RULINGS 2026-10-02). */
-export const GONE_AFTER_MONTHS = 6;
+/** How long a gym with no plan and no sign-in keeps its list (Kd, RULINGS 2026-10-02); the Business Terms say the same number. */
+export const GONE_AFTER_MONTHS = GYM_GONE_AFTER_MONTHS;
 /** The first email goes this many days before the day it names. */
-export const FIRST_NOTICE_DAYS = 30;
+export const FIRST_NOTICE_DAYS = GYM_GONE_FIRST_NOTICE_DAYS;
 
 export interface DueGym {
   gymId: string;

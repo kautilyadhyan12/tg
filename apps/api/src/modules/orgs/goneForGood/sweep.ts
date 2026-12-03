@@ -28,7 +28,7 @@
 //
 // The worker runs it nightly (`worker.ts`); `nextStep` is the rule, pure, table-tested.
 import type { Sql } from "postgres";
-import { PAYMENTS_DOWNLOAD_PRIVILEGES } from "@app/shared";
+import { GYM_GONE_LAST_NOTICE_DAYS, PAYMENTS_DOWNLOAD_PRIVILEGES } from "@app/shared";
 import type { EmailTransport } from "../../../email/resend.js";
 import { deleteLeadsForGym } from "../leads/repo.js";
 import { deleteListForGym } from "../memberList/repo.js";
@@ -42,7 +42,7 @@ import * as repo from "./repo.js";
 export { FIRST_NOTICE_DAYS, GONE_AFTER_MONTHS } from "./repo.js";
 
 /** The second email goes this many days before the day it names. */
-export const LAST_NOTICE_DAYS = 7;
+export const LAST_NOTICE_DAYS = GYM_GONE_LAST_NOTICE_DAYS;
 /** A claim this old with nothing marked sent is taken again. */
 export const CLAIM_STALE_MS = 60 * 60 * 1000;
 

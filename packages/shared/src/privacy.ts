@@ -15,6 +15,15 @@ import { z } from "zod";
  *  link, the purge and every screen that names the day read this one number (the api's retention.ts). */
 export const ACCOUNT_UNDO_DAYS = 14;
 
+/** A business gone for good (ROADMAP Stage 4 item 14; Kd, RULINGS 2026-10-02): with no paid plan and no sign-in from
+ *  any of its staff for this many months, its member list, leads and staff invitations are deleted. The sweep
+ *  (apps/api goneForGood) and the Business Terms and Data Processing Agreement read these same numbers. */
+export const GYM_GONE_AFTER_MONTHS = 6;
+/** The first email to the business goes at least this many days before the day it names. */
+export const GYM_GONE_FIRST_NOTICE_DAYS = 30;
+/** The second email goes at least this many days before the day, and the list goes no sooner after it. */
+export const GYM_GONE_LAST_NOTICE_DAYS = 7;
+
 /** Bump when the envelope's SHAPE changes (not when a table's columns do) —
  *  a downstream re-importer needs to know which layout it is reading.
  *  2 (2026-09-09): `truncated` joined the envelope, always present. Version 1
