@@ -35,6 +35,7 @@ import { RunsPage } from "./RunsPage";
 import { runVoiceNative, speakState, type SpeakState } from "./runVoiceNative";
 import { HeartMonitorRow, HeartMonitorSheet } from "../../heart/HeartMonitor";
 import { useMonitor } from "../../heart/monitor";
+import { WatchRunsRow, WatchRunsSheet, useWatchRuns } from "../../watch/WatchRuns";
 
 /** The map's colours (37b-i): by the sun where the person is, as Google Maps and Waze switch, or fixed. */
 export const MAP_COLOUR_CHOICES: readonly { value: MapColours; label: string; desc?: string }[] = [
@@ -100,7 +101,10 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
   const layer = useRunLayer();
   // While the person looks at the app before setup (14d), a run waits for setup.
   const look = useLookOpen();
-  const { view } = useRunOutbox();
+  const { view: outboxView } = useRunOutbox();
+  // Runs from a watch (40a) land as a sent run does: the lists read again.
+  const { view: watchView } = useWatchRuns();
+  const view = { ...outboxView, sent: outboxView.sent + watchView.added };
   const autoPause = useSyncExternalStore(subscribeRun, autoPauseChoice);
   const voiceOn = useSyncExternalStore(subscribeRun, voiceChoice);
   const mapColours = useSyncExternalStore(subscribeRun, mapColoursChoice);
@@ -108,6 +112,7 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
   const indoor = useSyncExternalStore(subscribeRun, indoorChoice);
   const [pickingColours, setPickingColours] = useState(false);
   const [heartOpen, setHeartOpen] = useState(false);
+  const [watchOpen, setWatchOpen] = useState(false);
   const monitor = useMonitor();
   useEffect(() => {
     void readRunChoices();
@@ -409,6 +414,13 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
               />
             </View>
             <View style={[styles.row, styles.rowLine]}>
+              <WatchRunsRow
+                onOpen={() => {
+                  setWatchOpen(true);
+                }}
+              />
+            </View>
+            <View style={[styles.row, styles.rowLine]}>
               <View style={styles.grow}>
                 <Txt kind="body">Units</Txt>
                 <Txt kind="small" colour="textFaint">
@@ -457,6 +469,12 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
             monitor={monitor}
             onClose={() => {
               setHeartOpen(false);
+            }}
+          />
+          <WatchRunsSheet
+            open={watchOpen}
+            onClose={() => {
+              setWatchOpen(false);
             }}
           />
           <Sheet

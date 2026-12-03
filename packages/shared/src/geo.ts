@@ -6,6 +6,7 @@ import { PACE_LINE_MOST, RUN_MAX_ELAPSED_MS, RUN_MAX_PAUSES, RUN_MAX_POINTS, dec
 import { RUN_SHAPE_MOST_CHARS } from "./runShape.js";
 import { isNumberIn, isWholeIn, isWholePair, quickList } from "./quickList.js";
 import { INDOOR_MOST_STEPS, LEARN_RUNS, STEP_FACTOR_LEAST, STEP_FACTOR_MOST } from "./indoorRun.js";
+import { APP_RUN_LEAST_MS } from "./appRuns.js";
 import { HEART_BPM_LEAST, HEART_BPM_MOST, heartLineSchema, heartMaxSchema, heartSamplesSchema, heartZonesSchema } from "./heartRate.js";
 
 // ── route generation (POST /v1/geo/routes/generate) ─────────────────────────
@@ -131,6 +132,9 @@ export const runSummarySchema = z.object({
   shape: z.string().max(RUN_SHAPE_MOST_CHARS).nullable(),
   /** Run indoors (37q): a treadmill, or inside the house, with no route. A server from before sends none: outdoors. */
   indoor: z.boolean().default(false),
+  /** The app a run came from through Health Connect (40a), by the name the phone showed for it ("Garmin Connect"); null
+   *  for a run recorded in KWAZO. A server from before sends none. */
+  fromApp: z.string().min(1).max(60).nullable().default(null),
 });
 export type RunSummary = z.infer<typeof runSummarySchema>;
 
@@ -193,8 +197,9 @@ export const runRecordsSchema = z.object({
 export type RunRecords = z.infer<typeof runRecordsSchema>;
 
 /** Where a run's distance is from (37q): the GPS, the steps the phone counted indoors, or a treadmill's own, typed
- *  after Finish. A server from before sends none: the GPS. */
-export const runDistanceFromSchema = z.enum(["gps", "steps", "treadmill"]).default("gps");
+ *  after Finish; or (40a) the app it came from, for a run from Health Connect with no route. A server from before sends
+ *  none: the GPS. */
+export const runDistanceFromSchema = z.enum(["gps", "steps", "treadmill", "app"]).default("gps");
 export type RunDistanceFrom = z.infer<typeof runDistanceFromSchema>;
 /** The steps counted on an indoor run (37q); null outdoors. */
 const runStepsSchema = z.number().int().nonnegative().nullable().default(null);
@@ -346,6 +351,39 @@ const indoorWithRoute = { message: "an indoor run has no points and no still str
 export const saveRunRequestSchema = saveRunObject.refine(stillWithin, stillPastEnd).refine(indoorHasNoRoute, indoorWithRoute);
 export type SaveRunRequest = z.infer<typeof saveRunRequestSchema>;
 
+// ── A run from another app, through Health Connect (POST /v1/geo/runs/from-app; ROADMAP 40a) ─────────────────────
+// The phone reads it from Health Connect (`appRunParts`) and sends it as its own runs are sent: the server works every
+// number out again. With its route, from the route, as for a run recorded in KWAZO; with none (Garmin Connect shares
+// none, and a treadmill has none), the distance its app wrote, taken only where somebody could have run it in that
+// time. Its id is worked out on the phone from the person and Health Connect's id, so reading it again saves nothing.
+/** An Android app's package name, as Health Connect names the app that wrote a run. */
+const androidPackageSchema = z
+  .string()
+  .min(3)
+  .max(255)
+  .regex(/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/);
+export const saveAppRunRequestSchema = z
+  .object({
+    runId: z.uuid(),
+    startedAt: z.iso.datetime(),
+    elapsedMs: msIntoRun.min(APP_RUN_LEAST_MS),
+    name: z.string().max(200).transform(noNul).pipe(z.string().trim().min(1).max(60)),
+    points: quickList(runPointSchema, isRunPoint, RUN_MAX_POINTS, "too many points"),
+    pauses: quickList(z.tuple([msIntoRun, msIntoRun]), isMsPair, RUN_MAX_PAUSES, "too many pauses"),
+    heart: heartSamplesSchema.optional(),
+    timeZone: z.string().min(1).max(64).optional(),
+    /** The app that wrote it: its package name, and its name as the phone shows it. */
+    app: z.object({ id: androidPackageSchema, name: z.string().max(200).transform(noNul).pipe(z.string().trim().min(1).max(60)) }).strict(),
+    /** A treadmill run: no route. */
+    treadmill: z.boolean(),
+    /** The distance and active calories its app wrote for it, null where it wrote none. Any whole number is read: one
+     *  nobody could have run or burned is not taken, never a run refused for it alone. */
+    distanceM: z.number().int().min(0).max(1_000_000_000).nullable(),
+    kcal: z.number().int().min(0).max(1_000_000_000).nullable(),
+  })
+  .strict()
+  .refine((run) => !run.treadmill || run.points.length === 0, { message: "a treadmill run has no route", path: ["points"] });
+export type SaveAppRunRequest = z.infer<typeof saveAppRunRequestSchema>;
 
 /** A saved run, everything its summary shows. */
 export const savedRunSchema = z.object({
@@ -413,6 +451,21 @@ export type RunClimb = z.infer<typeof runClimbSchema>;
 export const runClimbResponseSchema = z.object({ climb: runClimbSchema });
 
 export const saveRunResponseSchema = z.object({ status: z.enum(["created", "duplicate"]), run: savedRunSchema });
+/** A run from another app (40a): saved, sent again, or the same run as one the person already has (`mostlyOverlaps`),
+ *  which is kept and this one not. */
+export const saveAppRunResponseSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("created"), run: savedRunSchema }),
+  z.object({ status: z.literal("duplicate"), run: savedRunSchema }),
+  z.object({ status: z.literal("overlaps"), runId: z.uuid() }),
+]);
+export type SaveAppRunResponse = z.infer<typeof saveAppRunResponseSchema>;
+/** Why a run from another app was not saved, as the phone says it beside the run (422 `not_a_run`). */
+export const APP_RUN_REFUSED = {
+  no_distance: "No distance came with it.",
+  too_fast: "Its distance is faster than anyone has ever run.",
+  no_moving_time: "It was paused the whole time.",
+} as const;
+export type AppRunRefused = keyof typeof APP_RUN_REFUSED;
 export type SaveRunResponse = z.infer<typeof saveRunResponseSchema>;
 
 // ── The map under a run (GET /v1/geo/map; ROADMAP 37b-i) ───────────────────────────────────────
