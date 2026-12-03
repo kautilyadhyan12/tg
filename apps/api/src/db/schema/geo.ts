@@ -73,6 +73,10 @@ export const runs = pgTable(
     // 0250 (ROADMAP 37u): the height `steps_m` was worked out with, so a treadmill's lesson is read at the height the
     // person has now; empty outdoors and on indoor runs saved before it.
     stepsHeightCm: numeric("steps_height_cm"),
+    // 0256 (ROADMAP 40a): a run from a watch through Health Connect: the app it came from, by the name the phone showed
+    // and by its Android package name; both empty for a run recorded in KWAZO. Its source is 'health_connect'.
+    fromApp: text("from_app"),
+    fromPackage: text("from_package"),
   },
   (t) => [
     index("runs_user_started_idx").on(t.userId, t.startedAt.desc()),
@@ -99,6 +103,10 @@ export const runs = pgTable(
     ),
     index("runs_user_treadmill_idx").on(t.userId, t.startedAt.desc()).where(sql`${t.treadmillM} IS NOT NULL`),
     check("runs_steps_height_check", sql`${t.stepsHeightCm} IS NULL OR ${t.stepsHeightCm} > 0`),
+    check(
+      "runs_from_app_check",
+      sql`(${t.fromApp} IS NULL AND ${t.fromPackage} IS NULL) OR (char_length(${t.fromApp}) BETWEEN 1 AND 60 AND char_length(${t.fromPackage}) BETWEEN 3 AND 255 AND ${t.kind} = 'outdoor')`,
+    ),
     check(
       "runs_heart_check",
       sql`(${t.heartAvg} IS NULL AND ${t.heartMax} IS NULL) OR (${t.heartAvg} BETWEEN 30 AND 240 AND ${t.heartMax} BETWEEN 30 AND 240 AND ${t.heartAvg} <= ${t.heartMax})`,

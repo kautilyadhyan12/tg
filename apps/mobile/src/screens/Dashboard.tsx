@@ -57,6 +57,7 @@ import { Recommended } from "./food/MealPlan";
 import { useSetupFirst } from "./setupFirst";
 import { useMealOutbox } from "./food/MealOutbox";
 import { useRunOutbox } from "./running/RunOutbox";
+import { useWatchRuns } from "../watch/WatchRuns";
 import { RunPage } from "./running/RunPage";
 import { RunRecommended } from "./running/RunRecommended";
 import { PastWorkout } from "./workout/PastWorkout";
@@ -106,15 +107,17 @@ export function DashboardScreen() {
   const zoneSaved = useZoneSaved();
   // A run the server has just taken changes the sessions, the XP, the week and Recent Activity (37a).
   const { view: runsSent } = useRunOutbox();
+  // Runs from a watch (40a) count as runs sent: the day's runs read again.
+  const { view: watchRuns } = useWatchRuns();
   // So does a workout (64a-v): the number of them the server has taken since the app opened.
   const workoutsSent = useSentCount();
-  const fresh = zoneSaved + runsSent.sent + workoutsSent;
+  const fresh = zoneSaved + runsSent.sent + watchRuns.added + workoutsSent;
   const overview = useRead(DASHBOARD_READS.overview, progressOverviewSchema, fresh);
   const me = useRead(DASHBOARD_READS.me, gamificationMeSchema, fresh);
   const week = useRead(DASHBOARD_READS.week, progressTrendSchema, fresh);
   const challenges = useRead(DASHBOARD_READS.challenges, weeklyChallengesSchema);
   const recent = useRead(DASHBOARD_READS.recent, workoutPageSchema, workoutsSent);
-  const runs = useRead(DASHBOARD_READS.runs, runPageSchema, runsSent.sent);
+  const runs = useRead(DASHBOARD_READS.runs, runPageSchema, runsSent.sent + watchRuns.added);
   // A meal logged from the Recommended box shows in Recent Activity once the server has it.
   const { view: mealsSent } = useMealOutbox();
   // Each meal read on its own: one this app version cannot read is left out, never the whole box (33e, B1).

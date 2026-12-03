@@ -6,7 +6,7 @@
 // module; written here like the nutrition/coach tasks' disclosed crossings
 // (getLiveGymId duplicated from nutrition/repo.ts — a cross-module repo import
 // would violate R7.1).
-import { stepBasisOf, type OwnWeek, type RunBests, type RunClimb, type RunPick, type RunPlanAnswers, type RunRecordKind, type StepLesson } from "@app/shared";
+import { mostlyOverlaps, stepBasisOf, type OwnWeek, type RunBests, type RunClimb, type RunPick, type RunPlanAnswers, type RunRecordKind, type StepLesson } from "@app/shared";
 import type { PendingQuery, Row, Sql, TransactionSql } from "postgres";
 import { ORS_ROUTE_COST_MICRO } from "./cost.js";
 
@@ -32,6 +32,8 @@ export interface RunRow {
   legacy: boolean;
   /** Run indoors (37q), with no route. */
   indoor: boolean;
+  /** The app it came from through Health Connect (40a), by its name; null for a run recorded in KWAZO. */
+  fromApp: string | null;
 }
 
 /** A run's own page: the summary's row and what its page shows besides. */
@@ -83,6 +85,7 @@ interface RunDbRow {
   shape_splits: unknown;
   legacy: boolean;
   kind: string;
+  from_app: string | null;
 }
 
 interface RunDetailDbRow extends RunDbRow {
@@ -126,6 +129,7 @@ const toRun = (r: RunDbRow): RunRow => ({
   shapeFrom: r.shape === null && r.shape_polyline !== null ? { polyline: r.shape_polyline, splits: r.shape_splits } : null,
   legacy: r.legacy,
   indoor: r.kind === "indoor",
+  fromApp: r.from_app,
 });
 
 const toRunDetail = (r: RunDetailDbRow): RunDetailRow => ({
@@ -193,7 +197,7 @@ export async function listRuns(
            name, elapsed_s, climb_m, shape, to_char(${runLocal(sql, timeZone)}, 'YYYY-MM-DD') AS day,
            CASE WHEN shape IS NULL THEN polyline END AS shape_polyline,
            CASE WHEN shape IS NULL THEN splits END AS shape_splits,
-           legacy_mongo_id IS NOT NULL AS legacy, kind
+           legacy_mongo_id IS NOT NULL AS legacy, kind, from_app
     FROM runs
     WHERE user_id = ${userId}
       AND (${cursor === null} OR (started_at, id) < (${cursor?.at ?? null}, ${cursor?.id ?? null}))
@@ -287,7 +291,7 @@ const runDetailColumns = (sql: Sql, timeZone: string) => sql`
   to_char(${runLocal(sql, timeZone)}, 'YYYY-MM-DD') AS day,
   CASE WHEN shape IS NULL THEN polyline END AS shape_polyline, CASE WHEN shape IS NULL THEN splits END AS shape_splits,
   splits, effort, note, left_out_m, left_out_s, legacy_mongo_id IS NOT NULL AS legacy,
-  best_1k_s, best_mile_s, best_5k_s, best_10k_s, heart_avg, heart_max, kind, steps, treadmill_m`;
+  best_1k_s, best_mile_s, best_5k_s, best_10k_s, heart_avg, heart_max, kind, steps, treadmill_m, from_app`;
 
 export async function getRun(sql: Sql, userId: string, id: string, timeZone: string): Promise<RunDetailRow | null> {
   const rows = await sql<RunDetailDbRow[]>`
@@ -531,6 +535,9 @@ export interface NewRun {
   /** Indoors (37q): the steps counted, the distance from the height alone and the height it was worked out with (37u),
    *  and the treadmill's distance where it was taken; null outdoors. Its polyline and shape are then null. */
   indoor?: { steps: number; plainM: number; heightCm: number; treadmillM: number | null } | null;
+  /** From another app through Health Connect (40a): its name as the phone showed it and its package name; none for a
+   *  run recorded in KWAZO. */
+  from?: { app: string; package: string } | null;
 }
 
 export interface SavedRunRow {
@@ -551,6 +558,8 @@ export interface SavedRunRow {
   heart: RunHeart | null;
   /** Indoors (37q): the steps counted, and the treadmill's distance where it was taken; null outdoors. */
   indoor: { steps: number; treadmillM: number | null } | null;
+  /** The app it came from through Health Connect (40a); null for a run recorded in KWAZO. */
+  fromApp: string | null;
 }
 
 interface SavedRunDbRow {
@@ -573,6 +582,7 @@ interface SavedRunDbRow {
   kind: string;
   steps: number | null;
   treadmill_m: number | null;
+  from_app: string | null;
 }
 
 const toSavedRun = (r: SavedRunDbRow): SavedRunRow => ({
@@ -592,12 +602,31 @@ const toSavedRun = (r: SavedRunDbRow): SavedRunRow => ({
   climbM: r.climb_m,
   heart: heartOf(r.heart_avg, r.heart_max),
   indoor: r.kind === "indoor" ? { steps: r.steps ?? 0, treadmillM: r.treadmill_m } : null,
+  fromApp: r.from_app,
 });
+
+/** The person's runs whose time can overlap [start, end): a run is a day long at most, so none started more than a day
+ *  before; `except` is the run being saved. Under `lockRunTimes`. */
+async function runsAround(tx: TransactionSql, userId: string, start: Date, end: Date, except: string): Promise<{ id: string; startMs: number; endMs: number; fromApp: boolean }[]> {
+  const rows = await tx<{ id: string; started_at: Date; len_s: number; from_package: string | null }[]>`
+    SELECT id, started_at, coalesce(greatest(elapsed_s, duration_s), duration_s) AS len_s, from_package
+    FROM runs
+    WHERE user_id = ${userId} AND id <> ${except}
+      AND started_at > ${new Date(start.getTime() - 24 * 3_600_000)} AND started_at < ${end}
+    ORDER BY started_at, id`;
+  return rows.map((r) => ({ id: r.id, startMs: r.started_at.getTime(), endMs: r.started_at.getTime() + r.len_s * 1000, fromApp: r.from_package !== null }));
+}
+
+/** One person's saves weighed against each other's times one at a time (40a), so two runs that are one run, sent at
+ *  once, can never both be kept. Taken after the run id's own lock, always in that order. */
+const lockRunTimes = async (tx: TransactionSql, userId: string): Promise<void> => {
+  await tx`SELECT pg_advisory_xact_lock(hashtext(${`run-times:${userId}`}))`;
+};
 
 /** Saves a run once: a second send of the same id changes nothing and reads back what the first
  *  saved. Whose it is is checked on the row as it stands after the insert, so two people's first
  *  sends of one id can never both pass. */
-export async function insertRun(sql: Sql, userId: string, run: NewRun): Promise<{ created: boolean; row: SavedRunRow } | "removed"> {
+export async function insertRun(sql: Sql, userId: string, run: NewRun): Promise<{ created: boolean; row: SavedRunRow } | "removed" | { overlaps: string }> {
   return await sql.begin(async (tx) => {
     await lockRunId(tx, run.id);
     // Deleted while its send was on its way: kept nothing (37c-i). Another person's deleted id is refused as it
@@ -607,23 +636,40 @@ export async function insertRun(sql: Sql, userId: string, run: NewRun): Promise<
       if (removed[0].user_id !== userId) throw new ForeignRunError();
       return "removed" as const;
     }
+    // The same run told twice (40a, `mostlyOverlaps`): a run from another app is not kept where the person already has
+    // one at that time, whichever way it came; a run recorded in KWAZO is always kept, and a copy from another app already
+    // kept gives way to it, its id kept as deleted so it never comes back. Asked only of a run not saved before.
+    await lockRunTimes(tx, userId);
+    const startMs = run.startedAt.getTime();
+    const endMs = startMs + Math.max(run.elapsedS, run.movingS) * 1000;
+    const already = (await tx<{ user_id: string }[]>`SELECT user_id FROM runs WHERE id = ${run.id}`)[0];
+    const around = already === undefined ? (await runsAround(tx, userId, run.startedAt, new Date(endMs), run.id)).filter((r) => mostlyOverlaps(startMs, endMs, r.startMs, r.endMs)) : [];
+    const kept = around[0];
+    if (run.from && kept !== undefined) return { overlaps: kept.id };
+    const copies = run.from ? [] : around.filter((r) => r.fromApp).map((r) => r.id);
+    if (copies.length > 0) {
+      await tx`DELETE FROM runs WHERE user_id = ${userId} AND id IN ${tx(copies)}`;
+      await tx`INSERT INTO run_removed_ids ${tx(copies.map((id) => ({ id, user_id: userId })))} ON CONFLICT (id) DO NOTHING`;
+    }
     const inserted = await tx`
       INSERT INTO runs (id, user_id, started_at, duration_s, distance_m, polyline, splits, kcal_point,
                         kcal_calc_version, source, name, effort, note, elapsed_s, left_out_m, left_out_s,
                         run_calc_version, climb_m, climb_state, shape, best_1k_s, best_mile_s, best_5k_s, best_10k_s,
-                        heart_avg, heart_max, time_zone, kind, steps, steps_m, steps_height_cm, treadmill_m)
+                        heart_avg, heart_max, time_zone, kind, steps, steps_m, steps_height_cm, treadmill_m,
+                        from_app, from_package)
       VALUES (${run.id}, ${userId}, ${run.startedAt}, ${run.movingS}, ${run.distanceM}, ${run.polyline},
-              ${tx.json(run.splits)}, ${run.kcal}, ${run.calcVersion}, 'mobile', ${run.name}, ${run.effort},
+              ${tx.json(run.splits)}, ${run.kcal}, ${run.calcVersion}, ${run.from ? "health_connect" : "mobile"}, ${run.name}, ${run.effort},
               ${run.note}, ${run.elapsedS}, ${run.leftOutM}, ${run.leftOutS}, ${run.calcVersion},
               ${run.climb.state === "done" ? run.climb.m : null}, ${run.climb.state}, ${run.shape},
               ${run.bests.k1}, ${run.bests.mile}, ${run.bests.k5}, ${run.bests.k10},
               ${run.heart?.avg ?? null}, ${run.heart?.max ?? null},
               ${run.timeZone}, ${run.indoor ? "indoor" : "outdoor"}, ${run.indoor?.steps ?? null}, ${run.indoor?.plainM ?? null},
-              ${run.indoor?.heightCm ?? null}, ${run.indoor?.treadmillM ?? null})
+              ${run.indoor?.heightCm ?? null}, ${run.indoor?.treadmillM ?? null},
+              ${run.from?.app ?? null}, ${run.from?.package ?? null})
       ON CONFLICT (id) DO NOTHING`;
     const rows = await tx<(SavedRunDbRow & { user_id: string })[]>`
       SELECT id, user_id, started_at, name, effort, note, distance_m, duration_s, elapsed_s, left_out_m,
-             left_out_s, kcal_point, splits, polyline, climb_m, heart_avg, heart_max, kind, steps, treadmill_m
+             left_out_s, kcal_point, splits, polyline, climb_m, heart_avg, heart_max, kind, steps, treadmill_m, from_app
       FROM runs WHERE id = ${run.id}`;
     const row = rows[0];
     if (row === undefined || row.user_id !== userId) throw new ForeignRunError();
@@ -638,7 +684,7 @@ export async function getSavedRunHeld(sql: Sql, userId: string, id: string): Pro
     await lockRunId(tx, id);
     const rows = await tx<SavedRunDbRow[]>`
       SELECT id, started_at, name, effort, note, distance_m, duration_s, elapsed_s, left_out_m, left_out_s,
-             kcal_point, splits, polyline, climb_m, heart_avg, heart_max, kind, steps, treadmill_m
+             kcal_point, splits, polyline, climb_m, heart_avg, heart_max, kind, steps, treadmill_m, from_app
       FROM runs WHERE id = ${id} AND user_id = ${userId}`;
     return rows[0] === undefined ? null : toSavedRun(rows[0]);
   });
@@ -648,7 +694,7 @@ export async function getSavedRunHeld(sql: Sql, userId: string, id: string): Pro
 export async function getSavedRun(sql: Sql, userId: string, id: string): Promise<SavedRunRow | null> {
   const rows = await sql<SavedRunDbRow[]>`
     SELECT id, started_at, name, effort, note, distance_m, duration_s, elapsed_s, left_out_m, left_out_s,
-           kcal_point, splits, polyline, climb_m, heart_avg, heart_max, kind, steps, treadmill_m
+           kcal_point, splits, polyline, climb_m, heart_avg, heart_max, kind, steps, treadmill_m, from_app
     FROM runs WHERE id = ${id} AND user_id = ${userId}`;
   return rows[0] === undefined ? null : toSavedRun(rows[0]);
 }

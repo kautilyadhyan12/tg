@@ -1,0 +1,49 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Runs from a watch through Health Connect (40a). Read only: a run's session, its route, its distance, its heart
+       rate and its active calories, as the watch's own app wrote them. Nothing is written, and nothing is read in the
+       background: only while the app is open. Android asks the person for each, in Health Connect's own box. -->
+  <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+  <uses-permission android:name="android.permission.health.READ_EXERCISE_ROUTES" />
+  <uses-permission android:name="android.permission.health.READ_DISTANCE" />
+  <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+  <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
+
+  <queries>
+    <!-- Health Connect itself, on Android 13 and older, where it is an app from Google Play. -->
+    <package android:name="com.google.android.apps.healthdata" />
+    <!-- The apps that share with Health Connect, so the phone can say a run came "From Garmin Connect" by the app's own
+         name: every such app answers these. -->
+    <intent>
+      <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+    </intent>
+    <intent>
+      <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+      <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+    </intent>
+  </queries>
+
+  <application>
+    <!-- Health Connect's "Read privacy policy" link opens our Privacy Policy (Google requires it, or Android never shows
+         the box). Android 13 and older ask with the first; Android 14 and later with the second. -->
+    <activity
+      android:name="expo.modules.healthconnect.PrivacyPolicyActivity"
+      android:exported="true"
+      android:excludeFromRecents="true"
+      android:noHistory="true"
+      android:theme="@android:style/Theme.Translucent.NoTitleBar">
+      <intent-filter>
+        <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+      </intent-filter>
+    </activity>
+    <activity-alias
+      android:name="expo.modules.healthconnect.ViewPermissionUsageActivity"
+      android:exported="true"
+      android:targetActivity="expo.modules.healthconnect.PrivacyPolicyActivity"
+      android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+        <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+      </intent-filter>
+    </activity-alias>
+  </application>
+</manifest>

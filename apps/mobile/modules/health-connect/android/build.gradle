@@ -1,0 +1,25 @@
+// Runs from a watch through Health Connect (ROADMAP Stage 5 item 40a): this app's own Android code, linked by Expo
+// from apps/mobile/modules as any Expo package is.
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.healthconnect'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.healthconnect"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+dependencies {
+  // Google's own Health Connect library, pinned (1.1.0, published 8 October 2025; Kd's yes, 2026-12-03). It asks for
+  // Android 8 and the app runs from Android 7: its classes are reached only once `status` says Health Connect is on the
+  // phone, which it never is before Android 9 (`HealthConnectClient.getSdkStatus`), and the app's manifest lets it in
+  // (plugins/healthConnect.js).
+  implementation "androidx.health.connect:connect-client:1.1.0"
+}
