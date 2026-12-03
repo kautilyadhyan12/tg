@@ -468,6 +468,26 @@ export const APP_RUN_REFUSED = {
 export type AppRunRefused = keyof typeof APP_RUN_REFUSED;
 export type SaveRunResponse = z.infer<typeof saveRunResponseSchema>;
 
+// ── A watch run's map, asked for on its page (PUT /v1/geo/runs/:id/route; ROADMAP 40a-ii) ─────────────────────────
+// Health Connect asks the person before it lets an app read another app's route, run by run, so a run from a watch can
+// come in with no map. On its page, Show map opens Android's own box for that one run; allowed, the phone reads the run
+// again whole, now with its route, and sends it as it would have been sent had the route come with it. The server works
+// out every number the route gives from it, and keeps the run's name, how it felt, its note, its heart rate and zones.
+/** The run read again from Health Connect with its route: the body `saveAppRunRequestSchema` reads, its `runId` the
+ *  run's own, with two places at least. */
+export const appRunRouteRequestSchema = saveAppRunRequestSchema.refine((run) => run.points.length >= 2, { message: "a route has two places at least", path: ["points"] });
+export type AppRunRouteRequest = z.infer<typeof appRunRouteRequestSchema>;
+/** Its route added now, or it had one already (sent again, or from another phone): the run as it stands either way. */
+export const appRunRouteResponseSchema = z.object({ status: z.enum(["added", "had"]), run: runDetailSchema });
+export type AppRunRouteResponse = z.infer<typeof appRunRouteResponseSchema>;
+/** Why a route was not added (422 `route_not_added`), as the run's page says it. */
+export const APP_RUN_ROUTE_REFUSED = {
+  not_from_app: "Only a run brought in from Google Health Connect can take its route here.",
+  not_this_run: "This route doesn't match this run.",
+  unreadable: "This run's route couldn't be read.",
+} as const;
+export type AppRunRouteRefused = keyof typeof APP_RUN_ROUTE_REFUSED;
+
 // ── The map under a run (GET /v1/geo/map; ROADMAP 37b-i) ───────────────────────────────────────
 // Which map the phones draw a run on, as the server says: OpenFreeMap's, or our own copy of
 // Protomaps' world file the day OpenFreeMap stops (RUNBOOK/switch-the-map.md), with no new app

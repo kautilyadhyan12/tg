@@ -6,7 +6,7 @@
 // module; written here like the nutrition/coach tasks' disclosed crossings
 // (getLiveGymId duplicated from nutrition/repo.ts — a cross-module repo import
 // would violate R7.1).
-import { mostlyOverlaps, stepBasisOf, type OwnWeek, type RunBests, type RunClimb, type RunPick, type RunPlanAnswers, type RunRecordKind, type StepLesson } from "@app/shared";
+import { mostlyOverlaps, stepBasisOf, type HeartZones, type OwnWeek, type RunBests, type RunClimb, type RunPick, type RunPlanAnswers, type RunRecordKind, type StepLesson } from "@app/shared";
 import type { PendingQuery, Row, Sql, TransactionSql } from "postgres";
 import { ORS_ROUTE_COST_MICRO } from "./cost.js";
 
@@ -697,6 +697,95 @@ export async function getSavedRun(sql: Sql, userId: string, id: string): Promise
            kcal_point, splits, polyline, climb_m, heart_avg, heart_max, kind, steps, treadmill_m, from_app
     FROM runs WHERE id = ${id} AND user_id = ${userId}`;
   return rows[0] === undefined ? null : toSavedRun(rows[0]);
+}
+
+// ── A watch run's map, asked for on its page (ROADMAP 40a-ii) ────────────────────────────────────
+
+/** A person's run as its route is about to be added: when it began, how long it was, the app it came from (null for a
+ *  run recorded in KWAZO), whether it has a route already, and what its heart rate and zones were saved with. */
+export interface RunForRoute {
+  startedAt: Date;
+  elapsedS: number | null;
+  fromPackage: string | null;
+  hasRoute: boolean;
+  indoor: boolean;
+  /** Saved with a heart rate (37f-i): only then is a heart rate line drawn along the route. */
+  heart: boolean;
+  splits: unknown;
+}
+
+interface RunForRouteDbRow {
+  started_at: Date;
+  elapsed_s: number | null;
+  from_package: string | null;
+  has_route: boolean;
+  kind: string;
+  heart: boolean;
+  splits: unknown;
+}
+
+const toRunForRoute = (r: RunForRouteDbRow): RunForRoute => ({
+  startedAt: r.started_at,
+  elapsedS: r.elapsed_s,
+  fromPackage: r.from_package,
+  hasRoute: r.has_route,
+  indoor: r.kind === "indoor",
+  heart: r.heart,
+  splits: r.splits,
+});
+
+const runForRouteColumns = (sql: Sql | TransactionSql) => sql`
+  started_at, elapsed_s, from_package, polyline IS NOT NULL AS has_route, kind, heart_avg IS NOT NULL AS heart, splits`;
+
+/** The person's own run by its id, as its route is about to be added; null where they have none by it. */
+export async function getRunForRoute(sql: Sql, userId: string, id: string): Promise<RunForRoute | null> {
+  const rows = await sql<RunForRouteDbRow[]>`SELECT ${runForRouteColumns(sql)} FROM runs WHERE id = ${id} AND user_id = ${userId}`;
+  return rows[0] === undefined ? null : toRunForRoute(rows[0]);
+}
+
+/** Everything a route gives a run, worked out from it (`addAppRunRoute`). */
+export interface RunRouteSums {
+  distanceM: number;
+  movingS: number;
+  leftOutM: number;
+  leftOutS: number;
+  kcal: number;
+  splits: NewRun["splits"] & { heart?: number[]; zones?: HeartZones };
+  polyline: string;
+  climb: RunClimb;
+  shape: string | null;
+  bests: RunBests;
+}
+
+/** Adds its route to the person's own run, once, under the lock a save and a delete of that id take: "added"; "had" where
+ *  it has a route already (sent again, or from another phone); "changed" where the run is no longer the one `expect`
+ *  describes (`same` says, read under the lock); null where the person has no run by this id (deleted meanwhile, or
+ *  never theirs). Its name, how it felt, its note and its heart rate stay as they are. */
+export async function addRunRoute(
+  sql: Sql,
+  userId: string,
+  id: string,
+  same: (run: RunForRoute) => boolean,
+  route: RunRouteSums,
+): Promise<"added" | "had" | "changed" | null> {
+  return await sql.begin(async (tx) => {
+    await lockRunId(tx, id);
+    const rows = await tx<RunForRouteDbRow[]>`SELECT ${runForRouteColumns(tx)} FROM runs WHERE id = ${id} AND user_id = ${userId}`;
+    const row = rows[0];
+    if (row === undefined) return null;
+    const run = toRunForRoute(row);
+    if (run.hasRoute) return "had" as const;
+    if (!same(run)) return "changed" as const;
+    const done = await tx`
+      UPDATE runs SET
+        distance_m = ${route.distanceM}, duration_s = ${route.movingS}, left_out_m = ${route.leftOutM},
+        left_out_s = ${route.leftOutS}, kcal_point = ${route.kcal}, splits = ${tx.json(route.splits)},
+        polyline = ${route.polyline}, climb_m = ${route.climb.state === "done" ? route.climb.m : null},
+        climb_state = ${route.climb.state}, shape = ${route.shape}, best_1k_s = ${route.bests.k1},
+        best_mile_s = ${route.bests.mile}, best_5k_s = ${route.bests.k5}, best_10k_s = ${route.bests.k10}
+      WHERE id = ${id} AND user_id = ${userId} AND polyline IS NULL`;
+    return done.count === 1 ? ("added" as const) : ("had" as const);
+  });
 }
 
 // ── What an indoor run's steps are measured with (ROADMAP 37q) ──────────────────────────────────

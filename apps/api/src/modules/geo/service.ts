@@ -29,6 +29,8 @@ import type {
   RunRecords,
   RunSummary,
   AppRunRefused,
+  AppRunRouteRefused,
+  AppRunRouteRequest,
   SaveAppRunRequest,
   SaveRunRequest,
   SavedRun,
@@ -683,6 +685,99 @@ export async function saveAppRun(deps: SaveDeps, userId: string, input: SaveAppR
     kcal: appKcalTaken(input.kcal, sums.movingS) ? input.kcal : sums.kcal,
     from: { app: input.app.name, package: input.app.id },
   });
+}
+
+// ── A watch run's map, asked for on its page (ROADMAP 40a-ii) ────────────────────────────────────
+
+/** A route that cannot be added to this run: not added, and the run's page says why. */
+export class AppRunRouteRefusedError extends Error {
+  constructor(readonly reason: AppRunRouteRefused) {
+    super(`a route was not added: ${reason}`);
+    this.name = "AppRunRouteRefusedError";
+  }
+}
+
+/** The run the route was read for: started at the same moment (to the second, as it was saved), as long, and from the
+ *  same app. A route read for another run, of this person's or anybody's, never lands on this one. */
+export function sameAppRun(run: Pick<repo.RunForRoute, "startedAt" | "elapsedS" | "fromPackage">, input: Pick<AppRunRouteRequest, "startedAt" | "elapsedMs" | "app">): boolean {
+  return (
+    run.fromPackage !== null &&
+    run.fromPackage === input.app.id &&
+    Math.abs(run.startedAt.getTime() - Date.parse(input.startedAt)) < 1000 &&
+    run.elapsedS === Math.round(input.elapsedMs / 1000)
+  );
+}
+
+/** Adds its route to a run brought in from another app with none (40a-ii): the person pressed Show map on the run's page
+ *  and allowed it in Android's own box. Every number the route gives is worked out from it, as for a run whose route
+ *  came with it (`saveAppRun`): its distance, moving time, splits, pace chart, best efforts, climb, the heart rate line
+ *  along it, and its calories where its app's are not taken. Its name, how it felt, its note, its heart rate and its
+ *  zones stay as saved. Only the person's own run, only once, and only the run the route was read for (`sameAppRun`).
+ *  Null: they have no run by this id. */
+export async function addAppRunRoute(deps: SaveDeps, userId: string, runId: string, input: AppRunRouteRequest): Promise<{ status: "added" | "had"; run: RunDetail } | null> {
+  const run = await repo.getRunForRoute(deps.sql, userId, runId);
+  if (run === null) return null;
+  if (run.fromPackage === null || run.indoor) throw new AppRunRouteRefusedError("not_from_app");
+  if (run.hasRoute) return await routeHad(deps, userId, runId);
+  if (!sameAppRun(run, input)) throw new AppRunRouteRefusedError("not_this_run");
+  const ctx = await getUserSyncContext(deps.sql, userId);
+  const sums = await deps.work.slices(() => runSumsInSlices(input.points, input.pauses, input.elapsedMs, ctx.weightKg ?? 0));
+  // A route that counted nothing (every place too unsure) is no route: the run stays as it is (`saveAppRun`'s rule).
+  if (!(sums.distanceM > 0) || sums.track.length < 2) throw new AppRunRouteRefusedError("unreadable");
+  const kept = splitsStoredSchema.safeParse(run.splits);
+  const zones = kept.success ? kept.data.zones : undefined;
+  const heartLine = run.heart ? heartLineFrom(heartStretches(input.heart ?? [], input.pauses, input.elapsedMs), sums.paceSpans) : [];
+  const polyline = encodePolyline(sums.track);
+  const shape = routeShape(sums.track, sums.trackStarts);
+  deps.mathsDone();
+  let climb: RunClimb;
+  try {
+    climb = await climbOfLine(deps.heights, polyline, sums.trackStarts, SAVE_CLIMB_WAIT_MS, { id: userId, inGym: await repo.isInGym(deps.sql, userId) }, sums.paceLine.length);
+  } catch (err) {
+    deps.log.error({ event: "geo.climb_failed", errName: err instanceof Error ? err.name : typeof err }, "elevation gain not worked out");
+    climb = { state: "waiting" };
+  }
+  const added = await repo.addRunRoute(deps.sql, userId, runId, (now) => !now.indoor && sameAppRun(now, input), {
+    distanceM: sums.distanceM,
+    movingS: sums.movingS,
+    leftOutM: sums.leftOutM,
+    leftOutS: sums.leftOutS,
+    kcal: appKcalTaken(input.kcal, sums.movingS) ? input.kcal : sums.kcal,
+    splits: {
+      km: sums.splitsKm,
+      mi: sums.splitsMi,
+      starts: sums.trackStarts,
+      pace: sums.paceLine,
+      hills: climb.state === "done" ? climb.hills : [],
+      ...(heartLine.length > 0 ? { heart: heartLine } : {}),
+      ...(zones === undefined ? {} : { zones }),
+    },
+    polyline,
+    climb,
+    shape,
+    bests: sums.bests,
+  });
+  if (added === null) return null;
+  if (added === "changed") throw new AppRunRouteRefusedError("not_this_run");
+  if (added === "had") return await routeHad(deps, userId, runId);
+  // Its distance and best efforts changed: the streak, badges and XP are worked out again from history, as after a save.
+  // A failure here is answered as one (the phone sends again), and the send that follows heals it (`routeHad`).
+  await onWorkoutSynced({ sql: deps.sql }, userId, await dbZone(deps.sql, ctx.timezone));
+  const detail = await getRun(deps, userId, runId);
+  return detail === null ? null : { status: "added", run: detail };
+}
+
+/** A run that has its route already: as it stands, its streak, badges and XP worked out again first, so a send whose
+ *  first try failed after the route was kept heals here. */
+async function routeHad(deps: SaveDeps, userId: string, runId: string): Promise<{ status: "had"; run: RunDetail } | null> {
+  deps.mathsDone();
+  try {
+    await onWorkoutSynced({ sql: deps.sql }, userId, await zoneOf(deps, userId));
+  } catch (err) {
+    deps.log.error({ event: "geo.run_route_heal_failed", userId, errName: err instanceof Error ? err.name : typeof err }, "streak, badges and XP not worked out again");
+  }
+  const detail = await getRun(deps, userId, runId);
+  return detail === null ? null : { status: "had", run: detail };
 }
 
 // ── The maximum heart rate the zones are worked from (ROADMAP 37f-ii-a) ───────────────────────────
