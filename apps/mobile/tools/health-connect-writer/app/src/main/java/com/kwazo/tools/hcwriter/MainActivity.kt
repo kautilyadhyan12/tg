@@ -12,6 +12,7 @@ import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ExerciseRoute
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.time.TimeRangeFilter
@@ -46,13 +47,17 @@ private val RUNS = listOf(
 private const val SECONDS = 1800
 private const val EVERY_S = 3
 
-/** A test tool for ROADMAP Stage 5 items 40a and 40a-ii: writes made-up runs into Health Connect as a watch's app would. */
+/** A test tool for ROADMAP Stage 5 items 40a, 40a-ii and 40b: writes made-up runs and steps into Health Connect as a
+ *  watch's app would. */
 class MainActivity : ComponentActivity() {
   private val needed = setOf(
     "android.permission.health.WRITE_EXERCISE",
     "android.permission.health.WRITE_EXERCISE_ROUTE",
     "android.permission.health.WRITE_DISTANCE",
+    "android.permission.health.WRITE_STEPS",
   )
+  /** The second writer (`-Psecond`) stands for a second watch's app, with a number of its own for the same hour. */
+  private val second get() = packageName.endsWith(".two")
   private lateinit var status: TextView
   private lateinit var ask: ActivityResultLauncher<Set<String>>
 
@@ -68,7 +73,8 @@ class MainActivity : ComponentActivity() {
     root.addView(TextView(this).apply { text = "HC Test Writer"; textSize = 24f })
     root.addView(TextView(this).apply { text = "A test tool. It writes made-up runs into Health Connect."; textSize = 16f })
     for (run in RUNS) root.addView(Button(this).apply { text = "Put ${run.label} in"; setOnClickListener { write(run) } })
-    root.addView(Button(this).apply { text = "Remove test runs"; setOnClickListener { removeAll() } })
+    root.addView(Button(this).apply { text = "Put steps in (${stepsLabel()})"; setOnClickListener { writeSteps() } })
+    root.addView(Button(this).apply { text = "Remove test runs and steps"; setOnClickListener { removeAll() } })
     status = TextView(this).apply { textSize = 16f; setPadding(0, 32, 0, 0) }
     root.addView(status)
     setContentView(root)
@@ -123,6 +129,36 @@ class MainActivity : ComponentActivity() {
     }
   }
 
+  private fun stepsLabel(): String = if (second) "2,400 yesterday 06:00-07:00" else "3,000 yesterday 06:00-07:00, 1,234 the day before"
+
+  /** Made-up steps as a watch's app writes them (40b): yesterday from 06:00 to 07:00, 3,000 from this writer and 2,400 from
+   *  the second, so the same hour is held by two apps; and 1,234 the day before from this writer alone. */
+  private fun writeSteps() {
+    lifecycleScope.launch {
+      try {
+        val hc = client() ?: return@launch
+        if (!hc.permissionController.getGrantedPermissions().containsAll(needed)) {
+          ask.launch(needed)
+          return@launch
+        }
+        val zone = ZoneId.systemDefault()
+        val watch = Device(Device.TYPE_WATCH, "KWAZO test", if (second) "Second test watch" else "Test watch")
+        fun hour(daysAgo: Long, count: Long, key: String): StepsRecord {
+          val start = LocalDate.now(zone).minusDays(daysAgo).atTime(6, 0).atZone(zone).toInstant()
+          val end = start.plusSeconds(3600)
+          val offset = zone.rules.getOffset(start)
+          // The same key again replaces the steps instead of adding more.
+          return StepsRecord(start, offset, end, offset, count, Metadata.activelyRecorded(watch, key, 1))
+        }
+        val records = if (second) listOf(hour(1, 2400, "kwazo-test-steps-two-1")) else listOf(hour(1, 3000, "kwazo-test-steps-1"), hour(2, 1234, "kwazo-test-steps-2"))
+        hc.insertRecords(records)
+        say("Written: steps, ${stepsLabel()}.")
+      } catch (e: Exception) {
+        say("Not written: ${e.message}")
+      }
+    }
+  }
+
   /** An ellipse around the park's middle, once round in 30 minutes, a place every 3 seconds. */
   private fun routeOf(run: TestRun, start: Instant): List<ExerciseRoute.Location> =
     (0 until SECONDS / EVERY_S).map { i ->
@@ -141,7 +177,8 @@ class MainActivity : ComponentActivity() {
         val all = TimeRangeFilter.between(Instant.now().minus(400, ChronoUnit.DAYS), Instant.now().plus(1, ChronoUnit.DAYS))
         hc.deleteRecords(ExerciseSessionRecord::class, all)
         hc.deleteRecords(DistanceRecord::class, all)
-        say("Removed every test run this app wrote.")
+        hc.deleteRecords(StepsRecord::class, all)
+        say("Removed every test run and step this app wrote.")
       } catch (e: Exception) {
         say("Not removed: ${e.message}")
       }
