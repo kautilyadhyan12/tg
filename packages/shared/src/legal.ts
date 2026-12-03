@@ -259,7 +259,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
     title: "Privacy Policy",
     lead: [
       `This Privacy Policy ("Policy") explains how ${KWAZO_IS}, collects, uses, shares, retains, and protects personal information when you use the KWAZO mobile application (the "Application"), the KWAZO website, and related services (together, the "Services").`,
-      "KWAZO is used by individuals who train on their own and by the members, owners, and staff of gyms, fitness studios, and other fitness businesses. This Policy describes the personal information KWAZO collects, the purposes for which it is used, the parties that receive it, how long it is kept, and the rights and choices available to you. Section 1 summarises KWAZO's principal commitments.",
+      "KWAZO is used by individuals who train on their own and by the members, owners, and staff of gyms, fitness studios, and other fitness businesses. This Policy describes the personal information KWAZO collects, the purposes for which it is used, the parties that receive it, how long it is kept, and the rights and choices available to you. Section 1 summarizes KWAZO's principal commitments.",
     ],
     sections: [
       {
