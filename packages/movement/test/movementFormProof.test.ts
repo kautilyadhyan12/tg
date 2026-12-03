@@ -17,6 +17,7 @@ import { LEAD_IN, proofVideos, readExercise, readMovement, replayTable, runMovem
 import { REPLAYS } from "../scripts/replays.js";
 import { correctionsOf, saidOf, speaking } from "../scripts/coachCheck.js";
 import { readVoice } from "../scripts/voiceLines.js";
+import { countOf } from "../scripts/videoCounts.js";
 
 const SQUAT = readMovement("squat");
 const EXERCISE = readExercise("squat");
@@ -32,9 +33,8 @@ describe("the worst thing, under every replay of the world: no proper squat is t
 
   it("every good-form set under each of the 14 replays that must hold, and with its person left out", () => {
     expect(held.length).toBe(14);
-    // 45 runs as filmed since 54f, its two Smith machine squats counted by eye; 43 since 54c, its two plate goblet squats
-    // facing the phone.
-    expect(rows.length).toBe(15 * 45);
+    // Each run as filmed (the list's own size, video-counts) under the 14 and as filmed.
+    expect(rows.length).toBe(15 * countOf("squat runs as filmed"));
   });
 
   it.each(held.map((r) => [r.name] as const))("%s: no mistake is marked, and nobody is told to keep the chest up", (name) => {

@@ -2,6 +2,7 @@
     python packages/movement/scripts/test_points.py
 Videos are made here from nothing; no real video is needed."""
 import json
+import math
 import os
 import subprocess
 import sys
@@ -268,6 +269,119 @@ class WholeRun(unittest.TestCase):
             self.assertEqual(len(lines) - 1, 60)
             self.assertTrue(all(f["people"] == [] and f["down"] == [0, 1, 0] for f in lines[1:]))
             self.assertAlmostEqual(lines[1]["aspect"], 320 / 180)
+
+
+class Check(unittest.TestCase):
+    """check (ROADMAP 54j): the room's change and move, on videos made here from a textured room."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        rng = np.random.default_rng(5)
+        # Two rooms of edges, as a room's shelves, racks and floor give: rectangles of grey laid
+        # one over another, softened a little as a camera does.
+        self.rooms = []
+        for _ in range(2):
+            img = np.full((720, 1280), 128, np.uint8)
+            for _ in range(500):
+                x, y = int(rng.integers(0, 1280)), int(rng.integers(0, 720))
+                w, h = int(rng.integers(10, 90)), int(rng.integers(10, 90))
+                cv2.rectangle(img, (x, y), (x + w, y + h), int(rng.integers(0, 255)), -1)
+            self.rooms.append(cv2.GaussianBlur(img, (0, 0), 1.5))
+
+    def run_check(self, picture, seconds=3, fps=30):
+        """A video whose frame n is picture(n), measured with nobody in it, then checked; the rows."""
+        path = os.path.join(self.dir.name, "v.mp4")
+        raw = path + ".raw.mp4"
+        w = cv2.VideoWriter(raw, cv2.VideoWriter_fourcc(*"mp4v"), fps, (640, 360))
+        for n in range(fps * seconds):
+            w.write(cv2.cvtColor(picture(n), cv2.COLOR_GRAY2BGR))
+        w.release()
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", raw, "-crf", "12", path], check=True)
+        cap = cv2.VideoCapture(path)
+        times = [t for t, _ in pt.sampled_frames(cap, fps)]
+        cap.release()
+        measured = os.path.join(self.dir.name, "measured.jsonl")
+        with open(measured, "w", encoding="utf-8") as f:
+            f.write(json.dumps({"label": "made", "fps": fps}) + "\n")
+            for t in times:
+                f.write(json.dumps({"t": t, "people": []}) + "\n")
+        out = os.path.join(self.dir.name, "check.json")
+        pt.check(type("A", (), {"video": path, "measured": measured, "out": out})())
+        with open(out, encoding="utf-8") as f:
+            return json.load(f)["frames"]
+
+    def window(self, room, x, y=100, zoom=1.0):
+        w, h = round(640 / zoom), round(360 / zoom)
+        return cv2.resize(self.rooms[room][y:y + h, x:x + w], (640, 360), interpolation=cv2.INTER_AREA)
+
+    def test_a_still_room_does_not_move_and_hardly_changes(self):
+        rows = self.run_check(lambda n: self.window(0, 200))
+        moved = [r for r in rows[30:] if (r[6], r[7], r[8], r[9]) != (0, 0, 1, 0)]
+        self.assertEqual(moved, [])
+        self.assertLess(max(r[1] for r in rows[1:]), 0.01)
+
+    def test_another_take_changes_the_room_at_once_in_its_one_frame(self):
+        rows = self.run_check(lambda n: self.window(0 if n < 45 else 1, 200))
+        changes = [r[1] for r in rows[1:]]
+        self.assertEqual(changes.index(max(changes)) + 1, 45)
+        self.assertGreater(max(changes), 20 * sorted(changes)[len(changes) // 2])
+        # nearly every cell of the room changes at the cut, none elsewhere
+        self.assertGreater(rows[45][13], 0.9)
+        self.assertLess(max(r[13] for r in rows[1:45] + rows[46:]), 0.1)
+
+    def test_a_caption_that_changes_changes_only_the_cells_it_covers(self):
+        def picture(n):
+            img = self.window(0, 200).copy()
+            cv2.putText(img, "SETUP" if n < 45 else "STAND TALL", (20, 330), cv2.FONT_HERSHEY_SIMPLEX, 1.4, 255, 4)
+            return img
+        rows = self.run_check(picture)
+        self.assertGreater(rows[45][1], 0.003)
+        self.assertLess(rows[45][13], 0.3)
+
+    def test_a_pan_is_a_move_across_the_picture(self):
+        # 3 pixels of the 640 a frame: 90 a second, a quarter of the picture's height.
+        rows = self.run_check(lambda n: self.window(0, 100 + 3 * n))
+        dx = [r[6] for r in rows[30:]]
+        for d in dx:
+            self.assertAlmostEqual(d, -90 / 360, delta=0.02)
+        self.assertTrue(all(abs(r[7]) < 0.02 and abs(r[8] - 1) < 0.01 for r in rows[30:]))
+
+    def test_a_zoom_is_a_change_of_scale(self):
+        rows = self.run_check(lambda n: self.window(0, 200, zoom=1 + 0.002 * n))
+        # 6% a second, the room growing on the picture
+        self.assertTrue(all(abs(r[8] - 1.06) < 0.015 for r in rows[40:]), [round(r[8], 3) for r in rows[40:]])
+
+    def test_a_caption_that_slides_in_over_a_plain_wall_is_no_move(self):
+        # squat_jump_3: "Squat Jump" slides in over a white wall, a channel's logo still in a corner.
+        def picture(n):
+            img = np.full((360, 640), 235, np.uint8)
+            cv2.putText(img, "EX", (570, 340), cv2.FONT_HERSHEY_SIMPLEX, 1.2, 190, 3)
+            cv2.putText(img, "Squat Jump", (-250 + 6 * min(n, 60), 50), cv2.FONT_HERSHEY_SIMPLEX, 1.6, 90, 4)
+            return img
+        rows = self.run_check(picture)
+        # While it slides (to 2 s) no move is read: the room is too plain, so the move is unread.
+        sliding = [r for r in rows[30:] if r[0] <= 2000]
+        self.assertEqual([r[0] for r in sliding if r[6] is not None and (r[6], r[7], r[8], r[9]) != (0, 0, 1, 0)], [])
+        self.assertTrue(any(r[6] is None for r in sliding))
+        # As it stops, its last step and the logo can agree on a sliver of a move: a caption and a
+        # logo are two bunches of points, which one move that turns and zooms a little always
+        # fits. At the picture's middle, where the person stands, never more than that last step
+        # (6 pixels of 360), far under a still phone's shake.
+        def at_middle(r):
+            a, b = r[8] * math.cos(math.radians(r[9])), r[8] * math.sin(math.radians(r[9]))
+            cx, cy = 640 / 360 / 2, 0.5
+            return math.hypot(a * cx - b * cy + r[6] - cx, b * cx + a * cy + r[7] - cy)
+        self.assertLessEqual(max(at_middle(r) for r in rows[30:] if r[6] is not None), 6 / 360)
+
+    def test_writing_that_slides_over_a_still_room_is_no_move(self):
+        def picture(n):
+            img = self.window(0, 200).copy()
+            cv2.putText(img, "REVERSE LUNGE", (20, 340 - 2 * min(n, 60)), cv2.FONT_HERSHEY_SIMPLEX, 1.4, 255, 4)
+            return img
+        rows = self.run_check(picture)
+        moved = [r[0] for r in rows[30:] if (r[6], r[7], r[8], r[9]) != (0, 0, 1, 0)]
+        self.assertEqual(moved, [])
 
 
 if __name__ == "__main__":

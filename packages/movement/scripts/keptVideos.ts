@@ -18,6 +18,9 @@ export interface KeptVideo {
   readonly sha256?: string;
   /** What the pictures showed, in a line. */
   readonly seen: string;
+  /** What the video check (videoCheck.ts, ROADMAP 54j) finds in a video that sets numbers, looked at by eye: why it
+   *  stands, or the job that settles it. */
+  readonly checked?: string;
 }
 
 export const KEPT_VIDEOS: Readonly<Record<string, KeptVideo>> = {

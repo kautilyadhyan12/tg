@@ -46,6 +46,10 @@ export interface MovementVideo {
   readonly sha256?: string;
   /** What the pictures showed, in a line. */
   readonly seen: string;
+  /** What the video check (videoCheck.ts, ROADMAP 54j) finds in the part played of a video that sets numbers, looked at
+   *  by eye: why it stands, or the job that settles it. A video that sets numbers with a finding not written here fails
+   *  the check's test. */
+  readonly checked?: string;
   /** A known wrong count, kept in the table in plain sight until the job named here fixes it. */
   readonly open?: string;
   /** Another movement whose dips the squat's own words reach, counted 0: why, in plain sight. Every other movement says
@@ -156,6 +160,9 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sets: true,
     sha256: "c28b8a45ebb99f1acc4caedadaed84614237be010856efb7378caf257b67d9de",
     seen: "2026-11-19, 16 frames: the one woman facing the phone in each; a play button over her in the first second.",
+    checked:
+      "54j, 2026-12-03: at 8.43 s the video starts again from its first picture. Her three squats are all before it; the 1.1 s after it is " +
+      "her standing and lifting her hands, no squat.",
   },
   {
     file: "movement-points/prisoner_squat_2",
@@ -176,6 +183,9 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sets: true,
     sha256: "8806f6f9ce1cad1aaed328bee64899efdc354d61fd0dc01f9f0d06333c46c77a",
     seen: "2026-11-19, 16 frames and the last 1.6 s: the one woman, turned half way, in each; the fifth rep ends standing as the video ends.",
+    checked:
+      "54j, 2026-12-03: filmed by a hand that drifts 14 cm over the 8.3 s, under 2 cm a second, never turning 2 degrees. Told Kd that day: " +
+      "it sets numbers as before until he decides.",
   },
   {
     file: "movement-points/prisoner_squat_4",
@@ -196,6 +206,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sets: true,
     sha256: "94452c33a124f7ea9ff1593b6ddd1e868374312f2c2dfdc67db28d23e4ca1118",
     seen: "2026-11-19, 16 frames: the one woman in each, a title over her in the first frame and text above her. The first 12.1 s of sumo squat2.mp4, before it cuts to a man.",
+    checked: "54j, 2026-12-03: the title over her fades off by 0.5 s, as she stands; her first squat begins at about 0.7 s.",
   },
   {
     file: "movement-points/sumo_squat_2b",
@@ -514,6 +525,9 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sets: true,
     sha256: "c9b9b67569294fa3bc24dc0da063da898bb85f8fe39e40f3b12284a7c5a3cfbf",
     seen: "2026-11-23 (52c-i): the one man, facing right and a little away, the bar's plate over his back. Two forward lunges, each with his right leg in front (the near leg, its foot lower on the picture).",
+    checked:
+      "54j, 2026-12-03: the camera follows him as he walks, up to 39 cm a second, the whole video, so where his feet land and how far he " +
+      "goes are not his own. Told Kd that day: it sets numbers as before until he decides, and 54k-iii measures it beside the new lunge people.",
   },
   {
     file: "movement-points/fresh_lunge_forward_barbell_2",
@@ -526,6 +540,9 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sets: true,
     sha256: "2613636862a1dcce25b42742297c0ee89cad216b4d304a83516a9fc0c1b0fd8d",
     seen: "2026-11-23 (52c-i): the one man on a rooftop, facing left, his left side to the phone. The video fades from one take to the next at 3.5 s (the same place; the person lost for half a second, which a phone's live picture never does), so each take is a set of its own. This one: one forward lunge, his left leg in front (the near leg).",
+    checked:
+      "54j, 2026-12-03: in the part played the camera follows him for its first 1.5 s, up to 15 cm a second, then stands. Told Kd that day: " +
+      "it sets numbers as before until he decides, and 54k-iii measures it beside the new lunge people.",
   },
   {
     file: "movement-points/fresh_lunge_forward_barbell_2",
@@ -684,6 +701,9 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     seen:
       "2026-11-24 (52c-ii), 16 frames drawn with the model's points, looked at again 2026-12-03 (54f): the one man in each, followed in every one, filmed from in front of his feet and above. He settles low, then three hip thrusts (the tops at 3.3, 6.0 and 8.9 s), and slides down off the bench to the floor as it ends. " +
       "Judged since 54f, when the hip thrust came to be counted by its hips opening (movements/hip-thrust.json): his hips' height on the picture is not given at the top of each thrust, from in front and above, but the angle at his hips is.",
+    checked:
+      "54j, 2026-12-03: filmed by a hand that drifts 13 cm over the 10.7 s, about 1 cm a second, never turning 2 degrees; his hips' height " +
+      "on the picture is read beside it. Told Kd that day: it sets numbers as before until he decides.",
   },
   {
     file: "movement-points/hip_thrust_smith_1",
@@ -773,6 +793,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sets: true,
     sha256: "516d1a71c33de618423c339973044fd48cd315caf8faef905de930b11c0041fb",
     seen: "2026-11-24 (52c-ii), 16 frames drawn with the model's points and 6 more from 3.07 to 3.23 s: the one man in an L-sit on a dip station, turned half way, from the first picture to 3.10 s; at 3.13 s the video cuts to him in a support with his knees bent and hanging (\"Bent leg sit\"), to its end at 3.83 s.",
+    checked: "54j, 2026-12-03: the cut at 3.13 s is the one seen above; the hold it times ends at 3.1 s, before it.",
   },
   {
     file: "movement-points/support_hold_bars",
@@ -903,6 +924,9 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       },
     },
     seen: "2026-12-02 (54d), 16 frames drawn with the model's points: the one woman, half turned to the phone. The plate at her chest at the start; two presses overhead and back to the chest (the tops at 1.3 and 3.4 s), and a third reaches the top as it ends at 5.8 s.",
+    checked:
+      "54j, 2026-12-03: filmed by a hand that moves and turns the whole video, up to 24 cm and 4.5 degrees a second, so which way is down " +
+      "leans with it. Told Kd that day: it sets numbers as before until he decides, and 54k-ii measures it beside the new press people.",
   },
   {
     file: "movement-points/overhead_press_plate_2",

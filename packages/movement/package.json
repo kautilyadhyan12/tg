@@ -31,7 +31,10 @@
     "lock-check": "tsx scripts/lock-check.ts",
     "turn-check": "tsx scripts/turn-check.ts",
     "voice-script": "tsx scripts/voice-script.ts",
-    "voice-cut": "tsx scripts/voice-cut.ts"
+    "voice-cut": "tsx scripts/voice-cut.ts",
+    "video-counts": "tsx scripts/video-counts.ts",
+    "video-check": "tsx scripts/video-check.ts",
+    "keep-video-checks": "tsx scripts/keep-video-checks.ts"
   },
   "devDependencies": {
     "@app/config": "workspace:*",

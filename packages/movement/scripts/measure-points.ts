@@ -6,6 +6,9 @@
 // --keep also puts the small file in test/body-points/, where the tests read it; a file
 // already kept there under the same name is replaced only with --replace. Only a run of the
 // phone's own model asked for one person at 30 frames a second is kept (ROADMAP 51c, keptVideos.ts).
+// Every run checks the video itself (video-check, ROADMAP 54j: another take, a fade, a moving
+// camera, the feet outside the picture) and says what it found; --keep also writes that check
+// beside the kept file (test/video-checks), where the tests judge it.
 // Runs on the laptop only: it needs Python with mediapipe and cv2.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -18,6 +21,8 @@ import { TOOL_VERSION, framesToLook, labelFor, readMeasurement, summaryLines } f
 import { KEPT_MODEL } from "./keptVideos.js";
 import { checkOutFolder, prepareOutFolder } from "./outFolder.js";
 import { MODELS } from "./phoneRun.js";
+import { judgeVideo, roundSignals, verdictLine } from "./videoCheck.js";
+import { keepVideoCheck, readSignals } from "./videoCheckRun.js";
 
 const REPO = resolve(import.meta.dirname, "../../..");
 const POINTS_PY = join(import.meta.dirname, "points.py");
@@ -162,6 +167,12 @@ if (values.keep) {
   mkdirSync(KEPT, { recursive: true });
   copyFileSync(keptPath, keptForTests);
   lines.push(`Kept for the tests: packages/movement/test/body-points/${label}.bodypoints`);
+  const checked = keepVideoCheck({ label, video: input, measured: measuredPath, kept: new Uint8Array(readFileSync(keptPath)), python: values.python, work: out });
+  if ("problem" in checked) fail(`${label} is kept, but its video check could not be written: ${checked.problem}`);
+  lines.push(`Video check: ${verdictLine(checked.verdict)}`, `Its check, for the tests: packages/movement/test/video-checks/${label}.json`);
+} else {
+  const read = readSignals(values.python, input, measuredPath, join(out, "check.json"));
+  lines.push(typeof read === "string" ? `Video check: not checked: ${read}` : `Video check: ${verdictLine(judgeVideo(roundSignals(read), readMeasurement(readFileSync(measuredPath, "utf8")).frames))}`);
 }
 for (const line of lines) console.log(line);
 console.log(`Took ${((Date.now() - started) / 1000).toFixed(0)} s. Pictures: ${out}`);

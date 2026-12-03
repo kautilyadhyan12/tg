@@ -397,6 +397,54 @@ export const videoFramesSchema = z
   })
   .strict();
 
+// ── The video check (ROADMAP 54j) ─────────────────────────────────────────────────────
+/** One measured frame as points.py `check` reads the picture around the person: [t ms, the room's change from the frame
+ *  before, the person's box's change, the whole picture's change, brightness, contrast, then how the room moved since the
+ *  picture a second before (across and down in picture heights, its scale, its turn in degrees, the corners that agree),
+ *  and the room's change since that picture, lined up by that move and not, and the share of the room's patches that
+ *  changed from the frame before]. The first three changes, brightness and contrast are shares of full white; the two
+ *  changes since a second before are in the room's own standard deviations. A move that does not line the room up better
+ *  than leaving it is no move (0, 0, 1, 0). The first frame has no change, the first second no move and no change since,
+ *  a move too few corners agree on is null, and so is the share of patches in a picture the person fills. */
+const roomStep = z.number().min(-POINT_LIMIT).max(POINT_LIMIT).nullable();
+const sinceChange = z.number().nonnegative().max(POINT_LIMIT).nullable();
+export const videoCheckRowSchema = z.tuple([
+  z.number().nonnegative(),
+  share.nullable(),
+  share.nullable(),
+  share.nullable(),
+  share,
+  share,
+  roomStep,
+  roomStep,
+  z.number().positive().max(POINT_LIMIT).nullable(),
+  z.number().min(-180).max(180).nullable(),
+  count.nullable(),
+  sinceChange,
+  sinceChange,
+  share.nullable(),
+]);
+export const videoCheckSignalsSchema = z
+  .object({
+    label,
+    picture: z.object({ width: pixels, height: pixels }).strict(),
+    fps: z.number().min(MIN_FPS).max(MAX_FPS),
+    frames: z.array(videoCheckRowSchema).min(2),
+  })
+  .strict();
+/** A kept video's check (`test/video-checks/<label>.json`): the signals, rounded once, with the body-points file it was
+ *  read beside and the video it was read from (its name in Kd's folder and its SHA-256), so a file measured again, or
+ *  another video under the same name, is never judged by an old check. */
+export const keptVideoCheckSchema = videoCheckSignalsSchema
+  .extend({
+    points: sha256,
+    video: z.object({ name: z.string().min(1).max(300), sha256 }).strict(),
+  })
+  .strict();
+
+export type VideoCheckRow = z.infer<typeof videoCheckRowSchema>;
+export type VideoCheckSignals = z.infer<typeof videoCheckSignalsSchema>;
+export type KeptVideoCheck = z.infer<typeof keptVideoCheckSchema>;
 export type VideoFrames = z.infer<typeof videoFramesSchema>;
 export type PhoneHeat = z.infer<typeof phoneHeatSchema>;
 export type PhoneRunHeader = z.infer<typeof phoneRunHeaderSchema>;
