@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { Check, Circle, CreditCard, Loader2 } from 'lucide-react';
 import { MEMBER_CARD_WORDS } from '@app/shared';
-import { orgService, errorText } from '../../api/orgsApi';
+import { orgService, errorStatus, errorText } from '../../api/orgsApi';
 import { viewerPrivileges } from './consoleView';
 import { placeFor } from './consolePlaces';
 import { consoleIsReadOnly } from './billingView';
@@ -241,6 +241,10 @@ function TerminalNotSaved({ line, busy, onAgain, onType, onBack }) {
   );
 }
 
+/** An answer that says nothing of the card (M8): the server was not reached, failed, or Square did not answer it
+ *  (`square_unavailable`, a 503), or what came back cannot be read. Square may have saved the card. */
+const saidNothingOfTheCard = (err) => err?.isContractError === true || err?.response === undefined || (errorStatus(err) ?? 0) >= 500;
+
 /** Square's card boxes, the agreement and Save card. */
 function CardForm({ gymId, entryId, view, name, onSaved, onBack }) {
   const words = cardFormWords(view, name);
@@ -251,6 +255,9 @@ function CardForm({ gymId, entryId, view, name, onSaved, onBack }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(null);
   const tickId = useId();
+  // The press sent when its answer said nothing of the card (M8): the next Save sends it again, and Square answers with the
+  // card it saved, never a second one. Kept for this page only; typing in Square's boxes again starts a new press.
+  const kept = useRef(null);
 
   useEffect(() => {
     // Each form in a slot of its own: stopping one empties its slot alone, so a form drawn
@@ -262,6 +269,11 @@ function CardForm({ gymId, entryId, view, name, onSaved, onBack }) {
     attachCardForm(view.form, slot).then(
       (c) => {
         made = c;
+        if (typeof c.addEventListener === 'function') {
+          c.addEventListener('focusClassAdded', () => {
+            kept.current = null;
+          });
+        }
         if (live) setCard(c);
         else void c.destroy();
       },
@@ -282,16 +294,22 @@ function CardForm({ gymId, entryId, view, name, onSaved, onBack }) {
     if (card === null) return;
     setBusy(true);
     setProblem(null);
+    let press = kept.current;
     try {
-      // Square's own boxes say what was wrong with what was typed.
-      const token = await tokenizeToSave(card, view.form.contact).catch(() => null);
-      if (token === null) {
-        setProblem(CARD_NOT_TAKEN);
-        return;
+      if (press === null) {
+        // Square's own boxes say what was wrong with what was typed.
+        const token = await tokenizeToSave(card, view.form.contact).catch(() => null);
+        if (token === null) {
+          setProblem(CARD_NOT_TAKEN);
+          return;
+        }
+        press = { sourceId: token, requestKey: globalThis.crypto.randomUUID() };
       }
-      const res = await orgService.saveMemberCard(gymId, entryId, { sourceId: token, agreed: true, agreement: view.agreement, requestKey: globalThis.crypto.randomUUID() });
+      const res = await orgService.saveMemberCard(gymId, entryId, { ...press, agreed: true, agreement: view.agreement });
+      kept.current = null;
       onSaved(res.data.cardOnFile);
     } catch (err) {
+      kept.current = saidNothingOfTheCard(err) ? press : null;
       setProblem(errorText(err, "We couldn't save the card. Try again."));
     } finally {
       setBusy(false);
