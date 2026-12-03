@@ -424,6 +424,18 @@ export async function readMyCard(deps: PaymentsDeps, userId: string, gymId: stri
   return await myView(deps, gymId, mine);
 }
 
+/** The switched-on card a press of Save card made for this person's Square customer, found by its mark (M8); unavailable when
+ *  Square cannot say; null when it made none, or Square refuses to list. A card the mark finds on another customer is the press
+ *  sent for somebody else: it is left alone, never kept here and never stopped. */
+async function madeByPress(ready: Ready, mark: string, customerId: string): Promise<SquareResult<SquareCard> | null> {
+  const listed = await ready.square.api.listCards(ready.token, { referenceId: mark, cursor: null });
+  if (listed.kind === "unavailable") return listed;
+  if (listed.kind === "refused") return null;
+  if (listed.value.unread > 0 || listed.value.cursor !== null) return { kind: "unavailable", status: null };
+  const [card, more] = listed.value.cards.filter((c) => c.reference_id === mark && c.enabled !== false && c.customer_id === customerId);
+  return card === undefined || more !== undefined ? null : { kind: "ok", value: card };
+}
+
 /** The member adds or updates their own card in the app. There is no remove: the desk does it. */
 export async function saveMyCard(deps: PaymentsDeps, userId: string, gymId: string, body: SaveCardRequest, limit: Limit): Promise<MyCardResponse | null> {
   const mine = await ownRecord(deps, gymId, userId);
@@ -556,13 +568,17 @@ async function save(deps: PaymentsDeps, s: SaveFor): Promise<void> {
   if (payer !== null) throw paidBy(payer.name, person.fullName);
 
   const customerId = await customerFor(deps, ready, s.gymId, person);
-  const created = await ready.square.api.createCard(ready.token, {
+  const mark = cardPressMark(s.body.requestKey);
+  const asked = await ready.square.api.createCard(ready.token, {
     idempotencyKey: s.body.requestKey,
     sourceId: s.body.sourceId,
     customerId,
     cardholderName: null,
-    referenceId: cardPressMark(s.body.requestKey),
+    referenceId: mark,
   });
+  // The same press sent again after a lost answer (M8): Square refuses its card form's token, already used, with the same key
+  // or another (Square's test area, 2026-12-03), so the card it made, if any, is found by the press's mark.
+  const created = asked.kind === "refused" && cardRefusalOf(asked.status, asked.code).code === "card_form_expired" ? ((await madeByPress(ready, mark, customerId)) ?? asked) : asked;
   if (created.kind !== "ok") {
     // Square may have saved the card (M8). The page sends this press again on the next Save, which gives back that card;
     // if nobody does, the worker looks for it a quarter of an hour on and switches it off (`cardSaveChecks.ts`).

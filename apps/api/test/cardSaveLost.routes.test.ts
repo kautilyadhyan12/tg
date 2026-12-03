@@ -293,6 +293,63 @@ d("Saving a card when Square's answer is lost, and saving a card's three small f
     expect(madeBy(body.requestKey).enabled).toBe(true);
   });
 
+  it("the answer lost on its way back to the page after the card was kept: Save card again says it is saved, the same card", async () => {
+    clock = new Date();
+    const gym = await makeGym("Lost Back");
+    const bea = await person(gym, "Bea Back");
+    const body = press(gym, "3434");
+    expect((await saveAt(gym, bea, body)).statusCode).toBe(200);
+    const kept = await cardOf(gym, bea);
+    // The page never heard, and sends the same press again: Square refuses the token, used, and the card is found by its mark.
+    const lists = square.state.cardLists.length;
+    const res = await saveAt(gym, bea, body);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(square.state.cardLists.slice(lists)).toEqual([{ accountId: gym.acct.merchantId, referenceId: cardPressMark(body.requestKey) }]);
+    expect((await cardOf(gym, bea))?.card_id).toBe(kept?.card_id);
+    expect(madeBy(body.requestKey)).toEqual({ id: kept?.card_id, enabled: true });
+    expect(await sql`SELECT 1 FROM gym_card_disables WHERE gym_id = ${gym.id}`).toHaveLength(0);
+  });
+
+  it("a press sent again for another person: their card is never kept on that person, and never switched off", async () => {
+    clock = new Date();
+    const gym = await makeGym("Lost Other");
+    const ann = await person(gym, "Ann Other");
+    const bob = await person(gym, "Bob Other");
+    const body = press(gym, "3636");
+    expect((await saveAt(gym, ann, body)).statusCode).toBe(200);
+    const anns = await cardOf(gym, ann);
+    const res = await saveAt(gym, bob, body);
+    expect(res.statusCode, res.body).toBe(409);
+    expect(errorOf(res)).toEqual({ error: "card_form_expired", message: MEMBER_CARD_WORDS.form_expired });
+    expect(await cardOf(gym, bob)).toBeNull();
+    expect((await cardOf(gym, ann))?.card_id).toBe(anns?.card_id);
+    expect(square.cards.get(anns?.card_id ?? "")?.enabled).toBe(true);
+    expect(await sql`SELECT 1 FROM gym_card_disables WHERE gym_id = ${gym.id}`).toHaveLength(0);
+  });
+
+  it("Square not answering the look for a press sent again: nothing is kept, the page is told to press again, and the check waits", async () => {
+    clock = new Date();
+    const gym = await makeGym("Lost Look");
+    const cy = await person(gym, "Cy Look");
+    const body = press(gym, "3535");
+    await lostPress(gym, cy, body);
+    square.state.listCardsDown = true;
+    try {
+      const res = await saveAt(gym, cy, body);
+      expect(res.statusCode, res.body).toBe(503);
+      expect(errorOf(res)).toEqual({ error: "square_unavailable", message: MEMBER_CARD_WORDS.save_unknown });
+    } finally {
+      square.state.listCardsDown = false;
+    }
+    expect(await cardOf(gym, cy)).toBeNull();
+    expect(await checkOf(gym, body.requestKey)).toMatchObject({ looked_at: null, stopped: false });
+    // Square answers again: the press sent once more keeps that card, and its check goes.
+    const res = await saveAt(gym, cy, body);
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await cardOf(gym, cy))?.card_id).toBe(madeBy(body.requestKey).id);
+    expect(await checkOf(gym, body.requestKey)).toBeNull();
+  });
+
   it("a second press with a new key, as the phone sends: the new card is kept and the lost one is still switched off", async () => {
     clock = new Date();
     const gym = await makeGym("Lost Phone");
@@ -319,7 +376,7 @@ d("Saving a card when Square's answer is lost, and saving a card's three small f
     clock = new Date(clock.getTime() + 16 * MIN);
     await work(gym);
     expect(madeBy(body.requestKey).enabled).toBe(false);
-    // The page left open an hour, then Save card again: Square answers the same key with that card, switched off.
+    // The page left open an hour, then Save card again: Square refuses the token, used, and lists no card with the mark.
     clock = new Date(clock.getTime() + 60 * MIN);
     const res = await saveAt(gym, cal, body);
     expect(res.statusCode, res.body).toBe(409);
@@ -338,12 +395,12 @@ d("Saving a card when Square's answer is lost, and saving a card's three small f
     const body = press(gym, "6767");
     await lostPress(gym, eli, body);
     clock = new Date(clock.getTime() + 16 * MIN);
-    // Square answers with the card switched on; the follow-up then switches it off before the save reads that answer.
-    square.state.afterCard = async () => {
+    // Square lists the card switched on; the follow-up then switches it off before the save reads that answer.
+    square.state.afterListCards = async () => {
       expect((await work(gym)).cardSaveChecks).toMatchObject({ looked: 1, stopped: 1 });
     };
     const res = await saveAt(gym, eli, body);
-    expect(square.state.afterCard).toBeNull();
+    expect(square.state.afterListCards).toBeNull();
     expect(res.statusCode, res.body).toBe(409);
     expect(errorOf(res)).toEqual({ error: "card_form_expired", message: MEMBER_CARD_WORDS.form_expired });
     expect(madeBy(body.requestKey).enabled).toBe(false);

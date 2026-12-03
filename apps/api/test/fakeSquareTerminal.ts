@@ -21,9 +21,10 @@
 // made through the API reads `THIRD_PARTY`. A refund (18d-iv-a) answers as Square's test area did on 2026-10-30
 // (`.cost/18d-iv-a/probe-refund.mts`): PENDING first; the same key gives back the same refund, another amount under it is
 // refused (CONFLICTING_PARAMETERS), more than is left is refused (REFUND_AMOUNT_INVALID), and the payment's `refunded_money`
-// grows. A card saved from Square's form (M8) is saved once a key, as Square's test area did on 2026-12-03
-// (`.cost/m8/probe-mark.mts`): the same key with the same body gives back the same card, keeps the `reference_id` it was
-// saved with, and ListCards finds the account's switched-on cards by it, 25 a page; a stopped card is no longer listed.
+// grows. A card saved from Square's form (M8) keeps the `reference_id` it was saved with, and ListCards finds the account's
+// switched-on cards by it, 25 a page; a stopped card is no longer listed (`.cost/m8/probe-mark.mts`, 2026-12-03). The form's
+// token is used once: sent again, with the same key or another, it is refused SOURCE_USED, as Square's test area refused a
+// token its card form made (M8's walk, `.cost/m8/walk.mjs`); only Square's reusable test token gives back the same card.
 import type { SquareDispute } from "@app/shared";
 import { randomBytes } from "node:crypto";
 import type { SquareCustomer, SquareCustomerFound, SquareLocation, SquareOrder, SquarePayment, SquareRefund, SquareTerminalCheckout, SquareTerminalRefund } from "@app/shared";
@@ -80,7 +81,7 @@ export interface FakeLink {
 export function fakeSquare() {
   const cards = new Map<
     string,
-    { accountId: string; customerId: string; behaviour: CardBehaviour; fromKey?: string; formKey?: string; formBody?: string; referenceId?: string; enabled?: boolean }
+    { accountId: string; customerId: string; behaviour: CardBehaviour; fromKey?: string; brand?: string; last4?: string; referenceId?: string; enabled?: boolean }
   >();
   /** Terminal agreements (18d-vi-c), as Square's CONFIRMATION action answers: a simulated Terminal agrees on its first look. */
   const actions = new Map<string, { id: string; accountId: string; key: string; deviceId: string; body: string; status: string; agreed: boolean | null; cancelReason: string | null }>();
@@ -170,8 +171,9 @@ export function fakeSquare() {
     listCardsDown: boolean;
     cardsUnread: number;
     cardPageSize: number;
-    /** Runs once, as a ListCards arrives, before Square answers. */
+    /** Runs once, as a ListCards arrives, before Square answers; and after Square answered, before the app reads it. */
     beforeListCards: (() => Promise<void>) | null;
+    afterListCards: (() => Promise<void>) | null;
     /** Every ListCards asked: the account and the mark. */
     cardLists: { accountId: string; referenceId: string }[];
     /** RefundPayment (18d-iv-a): gives no answer and makes nothing; makes the refund and loses the answer; is refused with
@@ -220,6 +222,7 @@ export function fakeSquare() {
     cardsUnread: 0,
     cardPageSize: 25,
     beforeListCards: null,
+    afterListCards: null,
     cardLists: [],
     cardFromPaymentRefused: null,
     cardFromPaymentDown: false,
@@ -235,6 +238,8 @@ export function fakeSquare() {
     now: () => new Date(),
   };
   let n = 0;
+  /** The card form tokens Square has taken: each is used once (M8). */
+  const spentForms = new Set<string>();
   const unavailable = { kind: "unavailable", status: 503 } as const;
   const unauthorized = { kind: "refused", status: 401, code: "UNAUTHORIZED" } as const;
   const notFound = { kind: "refused", status: 404, code: "NOT_FOUND" } as const;
@@ -621,9 +626,12 @@ export function fakeSquare() {
       }
       const m = /^cnon:ok-([A-Z_]+)-([0-9]{4})/.exec(c.sourceId);
       if (m === null) return Promise.resolve({ kind: "refused", status: 400, code: "INVALID_CARD_DATA" });
-      const formKey = `${a.merchantId}:${c.idempotencyKey}`;
-      const formBody = JSON.stringify({ s: c.sourceId, c: customerId, r: c.referenceId ?? null });
-      const shown = (id: string, x: { customerId: string; referenceId?: string; enabled?: boolean }) => ({
+      if (spentForms.has(c.sourceId)) {
+        if (state.loseCards) return Promise.resolve(unavailable);
+        return Promise.resolve({ kind: "refused", status: 400, code: "SOURCE_USED" });
+      }
+      spentForms.add(c.sourceId);
+      const shown = (id: string, x: { customerId: string; referenceId?: string }) => ({
         id,
         card_brand: m[1] ?? "VISA",
         last_4: m[2] ?? "1111",
@@ -631,28 +639,20 @@ export function fakeSquare() {
         exp_year: 2031,
         customer_id: x.customerId,
         merchant_id: a.merchantId,
-        // The same key sent again gives back the card as it is now: switched off once it was (Square's test area, 2026-12-03,
-        // `.cost/m8/replay.mts`).
-        enabled: x.enabled !== false,
+        enabled: true,
         ...(x.referenceId === undefined ? {} : { reference_id: x.referenceId }),
       });
-      const again = [...cards.entries()].find(([, x]) => x.formKey === formKey);
-      if (again !== undefined) {
-        const [id, x] = again;
-        if (x.formBody !== formBody) return Promise.resolve({ kind: "refused", status: 400, code: "IDEMPOTENCY_KEY_REUSED" });
-        if (state.loseCards) return Promise.resolve(unavailable);
-        const answer = { kind: "ok" as const, value: shown(id, x) };
-        // Something done after Square answered and before the app reads the answer.
-        const late = state.afterCard;
-        if (late !== null) {
-          state.afterCard = null;
-          await late();
-        }
-        return answer;
-      }
       n += 1;
       const id = `ccof:fake${String(n)}${randomBytes(4).toString("hex")}`;
-      const made = { accountId: a.merchantId, customerId, behaviour: "pays" as const, formKey, formBody, enabled: true, ...(c.referenceId === undefined ? {} : { referenceId: c.referenceId }) };
+      const made = {
+        accountId: a.merchantId,
+        customerId,
+        behaviour: "pays" as const,
+        brand: m[1] ?? "VISA",
+        last4: m[2] ?? "1111",
+        enabled: true,
+        ...(c.referenceId === undefined ? {} : { referenceId: c.referenceId }),
+      };
       cards.set(id, made);
       const after = state.afterCard;
       if (after !== null) {
@@ -676,13 +676,13 @@ export function fakeSquare() {
       const from = q.cursor === null ? 0 : Number(q.cursor);
       const page = all.slice(from, from + state.cardPageSize);
       const next = from + state.cardPageSize < all.length ? String(from + state.cardPageSize) : null;
-      return Promise.resolve({
-        kind: "ok",
+      const answer = {
+        kind: "ok" as const,
         value: {
           cards: page.map(([id, x]) => ({
             id,
-            card_brand: "VISA",
-            last_4: "1111",
+            card_brand: x.brand ?? "VISA",
+            last_4: x.last4 ?? "1111",
             exp_month: 12,
             exp_year: 2031,
             customer_id: x.customerId,
@@ -693,7 +693,13 @@ export function fakeSquare() {
           unread: state.cardsUnread,
           cursor: next,
         },
-      });
+      };
+      const late = state.afterListCards;
+      if (late !== null) {
+        state.afterListCards = null;
+        await late();
+      }
+      return answer;
     },
     retrieveCard(token, cardId) {
       if (state.down) return Promise.resolve(unavailable);
