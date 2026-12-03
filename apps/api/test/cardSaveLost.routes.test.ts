@@ -327,6 +327,33 @@ d("Saving a card when Square's answer is lost, and saving a card's three small f
     expect(await sql`SELECT 1 FROM gym_card_disables WHERE gym_id = ${gym.id}`).toHaveLength(0);
   });
 
+  it("a press whose token was used, with Square listing cards without its mark: the business's own card is never kept", async () => {
+    clock = new Date();
+    const gym = await makeGym("Lost Dash");
+    const dot = await person(gym, "Dot Dash");
+    const eve = await person(gym, "Eve Dash");
+    const spent = press(gym, "3737");
+    expect((await saveAt(gym, eve, spent)).statusCode).toBe(200);
+    // The business added a card on Dot's Square customer in its Square Dashboard, with no mark; Square then lists it whatever
+    // mark is asked for.
+    const dash = `ccof:dash${uniq()}`;
+    square.state.beforeCard = async () => {
+      const [c] = await sql<{ customer_id: string }[]>`SELECT customer_id FROM gym_square_customers WHERE gym_id = ${gym.id} AND entry_id = ${dot}`;
+      square.card(dash, gym.acct.merchantId, c?.customer_id ?? "");
+    };
+    square.state.listIgnoresMark = true;
+    try {
+      const res = await saveAt(gym, dot, { ...press(gym, "3737"), sourceId: spent.sourceId });
+      expect(res.statusCode, res.body).toBe(409);
+      expect(errorOf(res)).toEqual({ error: "card_form_expired", message: MEMBER_CARD_WORDS.form_expired });
+    } finally {
+      square.state.listIgnoresMark = false;
+    }
+    expect(square.state.beforeCard).toBeNull();
+    expect(await cardOf(gym, dot)).toBeNull();
+    expect(square.cards.get(dash)?.enabled).toBe(true);
+  });
+
   it("Square not answering the look for a press sent again: nothing is kept, the page is told to press again, and the check waits", async () => {
     clock = new Date();
     const gym = await makeGym("Lost Look");

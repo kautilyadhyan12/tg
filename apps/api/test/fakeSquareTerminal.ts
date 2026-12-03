@@ -167,8 +167,10 @@ export function fakeSquare() {
     loseCards: boolean;
     /** Runs once, as a typed card is saved, after Square made it and before it answers. */
     afterCard: (() => Promise<void>) | null;
-    /** ListCards gives no answer; sends this many cards that cannot be read; lists this many a page. */
+    /** ListCards gives no answer; lists the account's switched-on cards whatever their mark; sends this many cards that
+     *  cannot be read; lists this many a page. */
     listCardsDown: boolean;
+    listIgnoresMark: boolean;
     cardsUnread: number;
     cardPageSize: number;
     /** Runs once, as a ListCards arrives, before Square answers; and after Square answered, before the app reads it. */
@@ -219,6 +221,7 @@ export function fakeSquare() {
     loseCards: false,
     afterCard: null,
     listCardsDown: false,
+    listIgnoresMark: false,
     cardsUnread: 0,
     cardPageSize: 25,
     beforeListCards: null,
@@ -672,7 +675,7 @@ export function fakeSquare() {
       const a = tokenAccount(token);
       if (a === undefined) return Promise.resolve(unauthorized);
       state.cardLists.push({ accountId: a.merchantId, referenceId: q.referenceId });
-      const all = [...cards.entries()].filter(([, x]) => x.accountId === a.merchantId && x.referenceId === q.referenceId && x.enabled !== false);
+      const all = [...cards.entries()].filter(([, x]) => x.accountId === a.merchantId && (state.listIgnoresMark || x.referenceId === q.referenceId) && x.enabled !== false);
       const from = q.cursor === null ? 0 : Number(q.cursor);
       const page = all.slice(from, from + state.cardPageSize);
       const next = from + state.cardPageSize < all.length ? String(from + state.cardPageSize) : null;
