@@ -90,7 +90,7 @@ describe("the Business Terms and the Data Processing Agreement say only what KWA
       { claim: "httpOnly cookies", file: "apps/api/src/modules/auth/tokens.ts", shows: /httpOnly: true/ },
       { claim: "secure storage", file: "apps/mobile/src/session/keyStore.ts", shows: /SecureStore/ },
       { claim: "removed from error reports before they are sent", file: "apps/api/src/app.ts", shows: /captureException\(scrubbedForSentry\(/ },
-      { claim: "are discarded and never stored", file: "packages/shared/src/memberList.ts", shows: /payment_card: "Not kept[\s\S]*bank_details[\s\S]*government_id[\s\S]*password_or_pin[\s\S]*medical: "Not kept/ },
+      { claim: "are discarded and not stored", file: "packages/shared/src/memberList.ts", shows: /payment_card: "Not kept[\s\S]*bank_details[\s\S]*government_id[\s\S]*password_or_pin[\s\S]*medical: "Not kept/ },
       { claim: "audit log", file: "apps/api/src/db/schema/ops.ts", shows: /"audit_log"/ },
     ];
     expect(EVIDENCE.filter((e) => !said.includes(e.claim))).toEqual([]);
@@ -117,6 +117,49 @@ describe("the Business Terms and the Data Processing Agreement say only what KWA
     expect(text(businessTerms())).toContain("https://commonpaper.com/standards/cloud-service-agreement/3.0/");
     expect(text(dataProcessingAgreement())).toContain("Common Paper Data Processing Agreement Standard Terms Version 1.1");
     expect(text(dataProcessingAgreement())).toContain("https://commonpaper.com/standards/data-processing-agreement/1.1/");
+  });
+});
+
+describe("every clause is numbered in order, and every reference names a clause that exists", () => {
+  type Numbered = { defined: Set<string>; order: string[] };
+  const numbered = (d: LegalDocument): Numbered => {
+    const defined = new Set<string>();
+    const order: string[] = [];
+    for (const s of d.sections) {
+      const head = /^(\d+)\. /.exec(s.heading)?.[1];
+      if (head === undefined) continue;
+      defined.add(head);
+      const clauses = s.blocks.flatMap((b) => (b.kind === "p" ? [/^(\d+\.\d+)\. /.exec(b.text)?.[1]] : [])).filter((n): n is string => n !== undefined);
+      expect(clauses, `section ${head}`).toEqual(clauses.map((_, i) => `${head}.${String(i + 1)}`));
+      for (const c of clauses) defined.add(c);
+      order.push(head);
+    }
+    return { defined, order };
+  };
+  const terms = businessTerms();
+  const dpa = dataProcessingAgreement();
+  const own = { terms: numbered(terms), dpa: numbered(dpa) };
+
+  it("sections run 1, 2, 3 … and each section's clauses run N.1, N.2 …", () => {
+    for (const { order } of [own.terms, own.dpa]) expect(order).toEqual(order.map((_, i) => String(i + 1)));
+  });
+
+  it("each 'Section x.y' points to a clause of the document it names", () => {
+    const missing: string[] = [];
+    const pairs: [LegalDocument, Numbered, Numbered][] = [[terms, own.terms, own.dpa], [dpa, own.dpa, own.terms]];
+    for (const [doc, mine, other] of pairs) {
+      for (const m of text(doc).matchAll(/(?<!its )Sections? (\d+(?:\.\d+)?)( of the (?:Business Terms|Data Processing Agreement))?/g)) {
+        const target = m[2] === undefined ? mine : other;
+        if (!target.defined.has(m[1] ?? "")) missing.push(`${doc.title}: ${m[0]}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("the Business Terms' survival clause lists only clauses that exist", () => {
+    const survival = JSON.stringify(section(terms, "term")).match(/\d+\.\d+\. Survival\.[^"]*/)?.[0] ?? "";
+    expect(survival).not.toBe("");
+    for (const n of survival.match(/\b\d+(?:\.\d+)?\b/g) ?? []) expect(own.terms.defined.has(n), n).toBe(true);
   });
 });
 
