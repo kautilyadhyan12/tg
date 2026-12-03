@@ -480,9 +480,9 @@ describe("the sender: what each reply of the server becomes", () => {
     ["no distance", refusal(422, APP_RUN_REFUSED.no_distance), { kind: "refused", message: APP_RUN_REFUSED.no_distance }],
     ["faster than anyone has run", refusal(422, APP_RUN_REFUSED.too_fast), { kind: "refused", message: APP_RUN_REFUSED.too_fast }],
     // Words the app does not know are never shown as the person's fault.
-    ["a 422 in words this copy cannot read", refusal(422, "Something else."), { kind: "refused", message: "This run couldn't be brought in." }],
-    ["a shape the server would not read", refusal(400), { kind: "refused", message: "This run couldn't be brought in." }],
-    ["another person's run id", refusal(404), { kind: "refused", message: "This run couldn't be brought in." }],
+    ["a 422 in words this copy cannot read", refusal(422, "Something else."), { kind: "refused", message: "This run couldn't be added." }],
+    ["a shape the server would not read", refusal(400), { kind: "refused", message: "This run couldn't be added." }],
+    ["another person's run id", refusal(404), { kind: "refused", message: "This run couldn't be added." }],
     ["no answer", { kind: "no_answer" }, { kind: "later" }],
     ["the gateway down", { kind: "no_answer", gateway: true }, { kind: "later" }],
     ["a sign-in being renewed", refusal(401), { kind: "later" }],

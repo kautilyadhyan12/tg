@@ -455,7 +455,7 @@ export function createWatchRuns(opts: {
 
 /** Any reply, read here and not by the call. */
 const anyReply: Shape<unknown> = { safeParse: (raw) => ({ success: true, data: raw }) };
-const COULD_NOT = "This run couldn't be brought in.";
+const COULD_NOT = "This run couldn't be added.";
 const refusedWords = new Set<string>(Object.values(APP_RUN_REFUSED));
 
 /** Nothing can go now: no connection, a sign-in being renewed or gone, too many at once, or the server failing. */

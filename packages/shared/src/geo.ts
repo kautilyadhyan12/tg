@@ -482,7 +482,7 @@ export const appRunRouteResponseSchema = z.object({ status: z.enum(["added", "ha
 export type AppRunRouteResponse = z.infer<typeof appRunRouteResponseSchema>;
 /** Why a route was not added (422 `route_not_added`), as the run's page says it. */
 export const APP_RUN_ROUTE_REFUSED = {
-  not_from_app: "Only a run brought in from Google Health Connect can take its route here.",
+  not_from_app: "Only a run added from Google Health Connect can take its route here.",
   not_this_run: "This route doesn't match this run.",
   unreadable: "This run's route couldn't be read.",
 } as const;

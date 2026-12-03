@@ -321,7 +321,8 @@ describe("the privacy policy against the code", () => {
     expect(policy).toContain("passes over every one that is not a run without keeping or sending it");
     expect(policy).toContain("If its calories cannot be right, they are worked out from its pace instead.");
     // 40a-ii: a route asked for on a run's page, of a run of any age, is read and sent too.
-    expect(policy).toContain("Show map on that run's page asks your device for that one run's route.");
+    expect(policy).toContain("On that run's page you can allow routes for KWAZO in Google Health Connect, or ask your device for that one run's route.");
+    expect(policy).toContain("The route of any other run is read only when you press Show map on its page.");
   });
 
   it("the three documents never call KWAZO a health app, and say it is a fitness and nutrition app", () => {
