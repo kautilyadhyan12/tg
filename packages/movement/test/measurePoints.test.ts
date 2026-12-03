@@ -7,8 +7,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { BodyPointsHeader, MovementFrame, SeenPerson } from "@app/shared";
-import { framesToLook, labelFor, peopleCounts, readMeasurement, safeLabel } from "../scripts/measurePoints.js";
-import { KD_VIDEOS, MARKER, assertFolderStaysOutOfGit, prepareOutFolder } from "../scripts/outFolder.js";
+import { checkLabel, framesToLook, labelFor, peopleCounts, readMeasurement, safeLabel } from "../scripts/measurePoints.js";
+import { KD_VIDEOS, MARKER, assertFolderStaysOutOfGit, inFinalFolder, prepareOutFolder } from "../scripts/outFolder.js";
 
 const REPO = resolve(import.meta.dirname, "../../..");
 const COMMAND = join(import.meta.dirname, "../scripts/measure-points.ts");
@@ -98,6 +98,26 @@ describe("a name that reaches a kept file is never a path", () => {
 
   it("is never longer than a header allows", () => {
     expect(safeLabel("a".repeat(200)).length).toBe(80);
+  });
+
+  it("starts and ends with a letter or a digit, so points.py never reads it as an option of its own", () => {
+    // Kd's videos whose last 60 letters began "-Bar" or "-Machine": points.py refused each (54j, 8 of 359).
+    const cases = [
+      "EZ curl bar\\Lying EZ-Bar Triceps Extension\\Lying EZ-Bar Triceps Extension correct.mp4",
+      "Parallel-Bar Dip\\Parallel-Bar Support Hold\\Parallel-Bar Support Hold.mp4",
+      "smith machines\\Smith-Machine Standing Calf Raise\\Smith-Machine Standing Calf Raise1.mp4",
+    ];
+    for (const name of cases) {
+      const label = checkLabel(name, `D:\\videos\\${name}`);
+      expect(label, name).toMatch(/^[A-Za-z0-9][A-Za-z0-9_-]*_[0-9a-f]{8}$/);
+      expect(label.length, name).toBeLessThanOrEqual(69);
+    }
+    // The end of the name tells apart the videos of one exercise, however long the path before it.
+    const long = "D:\\vidoe referene\\exercise video collection\\smith machines\\Smith-Machine Standing Calf Raise\\Smith-Machine Standing Calf Raise4.mp4";
+    expect(checkLabel(long, long)).toMatch(/_Calf_Raise4_[0-9a-f]{8}$/);
+    expect(checkLabel("a.mp4", "D:\\one\\a.mp4")).not.toBe(checkLabel("a.mp4", "D:\\two\\a.mp4"));
+    expect(checkLabel("--.mp4", "D:\\--.mp4")).toMatch(/^video_[0-9a-f]{8}$/);
+    expect(labelFor(undefined, "D:\\videos\\-squat-.mp4")).toBe("squat");
   });
 });
 
@@ -199,5 +219,24 @@ describe("the command refuses before any model runs, and makes no folder", () =>
     }
     expect(runCommand([join(REPO, "no-such-video.mp4")]).stderr).toMatch(/No file at/);
     expect(runCommand([]).stderr).toMatch(/Usage/);
+  });
+
+  it("never keeps one of Kd's generated clips, from a folder named final in any case (Kd, 2026-12-03)", () => {
+    const folder = mkdtempSync(join(tmpdir(), "measure-points-"));
+    try {
+      mkdirSync(join(folder, "Final"));
+      const clip = join(folder, "Final", "clip_made.mp4");
+      writeFileSync(clip, "x");
+      const r = runCommand([clip, "--keep"]);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toMatch(/folder named final.*never set a rule/);
+      expect(existsSync(join(REPO, "measured", "clip_made"))).toBe(false);
+    } finally {
+      rmSync(folder, { recursive: true });
+    }
+    expect(inFinalFolder(join("D:", "vidoe referene", "Squat", "final", "a.mp4"))).toBe(true);
+    expect(inFinalFolder(join("D:", "videos", "FINAL", "deeper", "a.mp4"))).toBe(true);
+    expect(inFinalFolder(join("D:", "videos", "finals", "a.mp4"))).toBe(false);
+    expect(inFinalFolder(join("D:", "videos", "final.mp4"))).toBe(false);
   });
 });

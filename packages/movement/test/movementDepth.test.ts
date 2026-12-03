@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { MATCH_LIMITS, breakOf } from "../src/index.js";
 import { asReplayed, fit, measuringMovement, proofVideos, readMovement, replayed, repsOf, runMovement } from "../scripts/movementCheck.js";
 import { REPLAYS } from "../scripts/replays.js";
+import { countOf } from "../scripts/videoCounts.js";
 
 const SQUAT = readMovement("squat");
 const VIDEOS = proofVideos();
@@ -31,9 +32,8 @@ describe("the worst thing: a quarter squat is not counted, and a proper squat is
   const squats = VIDEOS.filter((v) => v.entry.movement === "squat" && v.entry.reps !== null);
 
   it("every squat video with a count by eye is tried: the eight people, the twins, a man's own floor and raised sets, the plate goblet squats, the Smith machine squats", () => {
-    // 27 since 54f: its two Smith machine squats counted by eye (the third, whose camera moves, is reported); 25 since 54c:
-    // its two plate goblet squats filmed facing the phone.
-    expect(squats.length).toBe(27);
+    // The list's own number (video-counts); a video whose camera moves is reported, with no count by eye.
+    expect(squats.length).toBe(countOf("squat sets with a count by eye"));
   });
 
   it.each(squats.map((v) => [v.video.label, v] as const))("%s counts what was counted by eye, and no rep of it is told to go lower", (_label, v) => {

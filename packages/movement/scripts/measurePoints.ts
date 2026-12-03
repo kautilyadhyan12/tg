@@ -1,6 +1,7 @@
 // What measure-points does between the Python steps: read what the pose model gave,
 // choose the frames worth a picture, and say what happened in plain lines.
 // The Windows rules split a path at "\" and "/" alike, on every machine.
+import { createHash } from "node:crypto";
 import { win32 } from "node:path";
 import { bodyPointsHeaderSchema, movementFrameSchema, type MovementFrame } from "@app/shared";
 import { BodyPointsError, HALF_STEP, KINDS, type BodyPoints, type Changes } from "./bodyPoints.js";
@@ -9,9 +10,21 @@ export const TOOL_VERSION = 1;
 const MOST_CHANGES_DRAWN = 32;
 const EVENLY_SPACED = 8;
 
-/** The name the tool may put in a file that goes to git: never a path. */
+/** A name's ends trimmed of hyphens and underscores. */
+const trimmed = (name: string): string => name.replace(/^[-_]+|[-_]+$/g, "");
+
+/** The name the tool may put in a file that goes to git: never a path, and starting and ending with a letter or a digit,
+ *  so no command reads it as one of its own options (points.py refused "-Bar_Triceps..." as one: 54j). */
 export function safeLabel(name: string): string {
-  return name.replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 80);
+  return trimmed(trimmed(name.replace(/[^A-Za-z0-9_-]+/g, "_")).slice(0, 80));
+}
+
+/** video-check's name for one video's folder: the end of the video's name, as the end tells apart the videos of one
+ *  exercise (the last 60 letters, from a letter or a digit), and a short sum of its whole path, so two videos of one
+ *  name differ. */
+export function checkLabel(name: string, path: string): string {
+  const end = safeLabel(name.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9_-]+/g, "_").slice(-60));
+  return `${end === "" ? "video" : end}_${createHash("sha256").update(path).digest("hex").slice(0, 8)}`;
 }
 
 /** The run's name: the one typed, else the video's own, and never a path. */

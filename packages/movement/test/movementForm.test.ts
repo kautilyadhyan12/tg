@@ -13,6 +13,7 @@ import { formRows } from "../scripts/formCheck.js";
 import { proofVideos, readExercise, readMovement, runMovement } from "../scripts/movementCheck.js";
 import { MOVEMENT_VIDEOS } from "../scripts/movementVideos.js";
 import { CHOSEN_RUN, pairedMarks, phoneTable } from "../scripts/phoneCounts.js";
+import { countOf } from "../scripts/videoCounts.js";
 
 const SQUAT = readMovement("squat");
 const EXERCISE = readExercise("squat");
@@ -22,11 +23,10 @@ describe("the worst thing: nobody squatting properly is told to change their for
   const rows = formRows(SQUAT, EXERCISE, [], VIDEOS);
 
   it("every good-form squat set is tried, as filmed, and each whose person sets numbers with that person left out too", () => {
-    // 27 since 54f, its two Smith machine squats counted by eye (the third, its camera moving, is reported); 25 since 54c,
-    // its two plate goblet squats filmed facing the phone; none of them sets numbers.
-    expect(rows.filter((r) => !r.leftOut).length).toBe(27);
-    // 17 sets set numbers; the 18th is the floor man's first set, floor_phone_test 0-12, which sets none (52e).
-    expect(rows.filter((r) => r.leftOut).length).toBe(18);
+    // The sizes are the list's own (video-counts, 54j). Of the sets with their person left out, the floor man's first,
+    // floor_phone_test 0-12, sets no number itself (52e).
+    expect(rows.filter((r) => !r.leftOut).length).toBe(countOf("squat sets judged"));
+    expect(rows.filter((r) => r.leftOut).length).toBe(countOf("squat sets whose person sets numbers"));
   });
 
   it.each(rows.map((r) => [`${r.label}${r.leftOut ? ", its person left out" : ""}`, r] as const))("%s: no mistake is marked, and nobody is told to keep the chest up", (_label, r) => {
@@ -35,9 +35,7 @@ describe("the worst thing: nobody squatting properly is told to change their for
   });
 
   it("52b-ii-b's worst thing: on no video Kd's folders hold, as filmed, is any rep told \"Keep your chest up.\"", () => {
-    // 133 since 54f, its three Smith machine squats; 130 since 54d, its two front raises, three plate presses and a plate halo; 124 since 54c, its two plate goblet squats; 122 since 52c-ii, its 21 videos of floor work and holds (101 since 52c-i: a man's rooftop lunges are two takes joined by a
-    // fade, each a set of its own).
-    expect(VIDEOS.length).toBe(133);
+    expect(VIDEOS.length).toBe(countOf("proof videos"));
     const told = VIDEOS.flatMap((v) => runMovement(SQUAT, v.video, EXERCISE).reps.filter((r) => r.verdict === "refused").map((r) => `${v.video.label} ${((r.start - 1000) / 1000).toFixed(1)} s`));
     expect(told).toEqual([]);
   });
@@ -45,7 +43,7 @@ describe("the worst thing: nobody squatting properly is told to change their for
   it("the phone's own runs of the same pictures mark no mistake either, and mark what the laptop marks", () => {
     const entries = MOVEMENT_VIDEOS.filter((e) => e.movement === "squat" && e.reps !== null && e.open === undefined);
     const phone = phoneTable(SQUAT, entries, CHOSEN_RUN, EXERCISE);
-    expect(phone.length).toBe(27);
+    expect(phone.length).toBe(countOf("squat sets judged"));
     const made = phone.flatMap((r) => (r.phone?.reps ?? []).flatMap((x) => x.form.filter((f) => f.status === "made").map((f) => `${r.label}: ${f.mistake}`)));
     expect(made).toEqual([]);
     expect(phone.flatMap((r) => r.why.filter((w) => w.includes("marks")))).toEqual([]);
