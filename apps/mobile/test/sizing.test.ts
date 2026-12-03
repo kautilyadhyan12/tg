@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pictureTopHeight, modalHeight, wholePictureHeight, WHOLE_PICTURE_LEAST, workoutPictureHeight } from "../src/look/sizing";
+import { floorLineIn, pictureTopHeight, modalHeight, wholePictureHeight, WHOLE_PICTURE_LEAST, workoutPictureHeight } from "../src/look/sizing";
 
 // Screen shapes in the phone's own points (dp), width by height: shapes, not any one model's measured size.
 describe("a page over the app", () => {
@@ -74,5 +74,26 @@ describe("an exercise's clip at the top of a workout", () => {
 
   it("a picture whose own shape is shorter than the least keeps its own shape", () => {
     expect(workoutPictureHeight(360, 760, { width: 1280, height: 400 })).toBe(113);
+  });
+});
+
+// 65a: the phone runs a picture's floor colour round it from its floor line down, so its floor carries on to the box's edges.
+describe("where a picture's floor line falls in the box it is shown whole in", () => {
+  const tall = { width: 720, height: 1280 };
+
+  it("in a box wider than the picture (a Library card, the page's top), the picture fills its height", () => {
+    // A floor from row 906, as the prisoner squat picture's was first measured, in a card's top 124 tall: 906 of 1280 rows down it.
+    expect(floorLineIn({ width: 182, height: 124 }, tall, 906)).toBeCloseTo((124 * 906) / 1280, 6);
+    expect(floorLineIn({ width: 1080, height: 900 }, tall, 640)).toBeCloseTo(450, 6);
+  });
+
+  it("in a box taller than the picture (a narrow one), the picture is centred and the line moves down with it", () => {
+    // 360 wide: the picture drawn 640 tall, 80 down a box 800 tall; its middle row 320 into it.
+    expect(floorLineIn({ width: 360, height: 800 }, tall, 640)).toBeCloseTo(80 + 320, 6);
+  });
+
+  it("its first row is the picture's top, its last the picture's foot", () => {
+    expect(floorLineIn({ width: 500, height: 400 }, tall, 0)).toBe(0);
+    expect(floorLineIn({ width: 500, height: 400 }, tall, 1280)).toBeCloseTo(400, 6);
   });
 });

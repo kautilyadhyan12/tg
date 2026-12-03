@@ -1,6 +1,7 @@
 import { Suspense, useState } from "react";
 import { StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { ClipNative } from "../../library/clipNative";
+import { PictureGround, type Floor, type Wall } from "../../look/PictureGround";
 import { useOwnClip, type OwnClip } from "./ExerciseImage";
 
 /** Whether this exercise's clip can play on this phone now: it has one, it has come, and the app has a player. */
@@ -10,7 +11,8 @@ export function useClipReady(clip: OwnClip | null): boolean {
 
 /** How far in a clip's edges melt into the grey round it, as a share of its width (sides) and height (top, foot), short of
  *  KWAZO (4 % of the short side in from a bottom corner, about 2.3 % up from the foot). The clip command moves a clip's grey
- *  to meet its picture's (62b), so only the little left over, the grey's own unevenness, is melted. */
+ *  to meet its picture's (62b), so only the little left over, the grey's own unevenness, is melted. A clip made since 65a
+ *  melts in its own file into its own wall and floor, which the command checks, and is not melted again here. */
 const MELT_SIDE = 0.035;
 const MELT_TOP = 0.05;
 const MELT_FOOT = 0.018;
@@ -18,20 +20,39 @@ const MELT_FOOT = 0.018;
 /** An exercise's clip (62b), laid over its own picture in the same box: looping, no sound. Nothing until the clip has
  *  come, and nothing on a copy of the app with no player: the picture under it shows. Each exercise's clip has a player
  *  of its own and stays unseen until its own first frame is drawn, so the last exercise's clip is never what shows.
- *  `ground` is the picture's own grey round it, which the clip's edges melt into, so it never reads as a box. */
-export function ClipOver({ id, clip, playing, ground }: { id: string; clip: OwnClip | null; playing: boolean; ground: string }) {
+ *  `ground` is the picture's own grey round it; once the clip is seen, its own wall and floor run round it (65a: a clip's
+ *  floor is not where its picture's is), `below` further, under the box, as the picture's do. */
+export function ClipOver({ id, clip, playing, ground, below = 0 }: { id: string; clip: OwnClip | null; playing: boolean; ground: string; below?: number }) {
   const uri = useOwnClip(clip);
   if (clip === null || uri === null || ClipNative === null) return null;
-  return <Shown key={`${id} ${clip.file}`} id={id} uri={uri} playing={playing} shape={clip} ground={ground} />;
+  return <Shown key={`${id} ${clip.file}`} id={id} uri={uri} playing={playing} shape={clip} ground={ground} wall={clip.wall} floor={clip.floor} below={below} />;
 }
 
-function Shown({ id, uri, playing, shape, ground }: { id: string; uri: string; playing: boolean; shape: { width: number; height: number }; ground: string }) {
+function Shown({
+  id,
+  uri,
+  playing,
+  shape,
+  ground,
+  wall,
+  floor,
+  below,
+}: {
+  id: string;
+  uri: string;
+  playing: boolean;
+  shape: { width: number; height: number };
+  ground: string;
+  wall: Wall | null;
+  floor: Floor | null;
+  below: number;
+}) {
   const [seen, setSeen] = useState(false);
   const [box, setBox] = useState<{ width: number; height: number } | null>(null);
   const Player = ClipNative;
   if (Player === null) return null;
-  // The clip as it is fitted whole in the box, centred: where its edges are.
-  const fitted = box === null ? null : (() => {
+  // The clip as it is fitted whole in the box, centred: where its edges are. Melted here only when made before 65a.
+  const fitted = box === null || wall !== null ? null : (() => {
     const width = Math.min(box.width, (box.height * shape.width) / shape.height);
     const height = (width * shape.height) / shape.width;
     return { width, height, left: (box.width - width) / 2, top: (box.height - height) / 2 };
@@ -47,6 +68,7 @@ function Shown({ id, uri, playing, shape, ground }: { id: string; uri: string; p
         setBox({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height });
       }}
     >
+      <PictureGround shape={shape} ground={ground} wall={wall} floor={floor} below={below} testID={`clip-ground-${id}`} />
       <Suspense fallback={null}>
         <Player
           uri={uri}
@@ -58,7 +80,7 @@ function Shown({ id, uri, playing, shape, ground }: { id: string; uri: string; p
         />
       </Suspense>
       {fitted === null ? null : (
-        <View style={[styles.edges, { left: fitted.left, top: fitted.top, width: fitted.width, height: fitted.height }]}>
+        <View testID={`clip-melt-${id}`} style={[styles.edges, { left: fitted.left, top: fitted.top, width: fitted.width, height: fitted.height }]}>
           <View style={[styles.side, { left: -1, width: fitted.width * MELT_SIDE, experimental_backgroundImage: melt("right") }]} />
           <View style={[styles.side, { right: -1, width: fitted.width * MELT_SIDE, experimental_backgroundImage: melt("left") }]} />
           <View style={[styles.end, { top: -1, height: fitted.height * MELT_TOP, experimental_backgroundImage: melt("bottom") }]} />

@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import { CAMERA_EXERCISES, cameraFileOf, cameraFor, coaches } from "../src/camera/cameraExercises";
+import { realLibrary } from "./realLibrary";
+
+// Where the Library meets the camera (ROADMAP Stage 5 65a; spec Part 2 §13.3): the squat's family in the Library, each
+// exercise's Start and the workout's camera opening exercise folder 1's rules for it.
+//
+// THE WORST THING THIS JOB COULD DO TO A REAL PERSON: a member opens one exercise and is shown another's clip, or is counted
+// and coached by another exercise's camera rules (Sumo Squat judged as a Squat), and so copies the wrong movement or is told
+// to change good form. That comes first, against the real Library files and the real camera files, whatever their number.
+
+const LIBRARY = realLibrary();
+const libraryIds = new Set(LIBRARY.map((e) => e.id));
+
+describe("65a, the worst thing: each Library exercise opens its own camera rules, never another's", () => {
+  it.each([
+    ["prisoner_squat", "prisoner-squat"],
+    ["sumo_squat", "sumo-squat"],
+    ["squat_jump", "squat-jump"],
+    ["squat_jack", "squat-jack"],
+    ["squat", "squat"],
+  ])("%s opens its own camera file, which names it", (libraryId, key) => {
+    const camera = cameraFor(libraryId, "reps");
+    expect(camera?.key).toBe(key);
+    expect(camera?.camera?.id).toBe(libraryId);
+    expect(cameraFileOf(libraryId)?.id).toBe(libraryId);
+  });
+
+  it("every camera exercise that names a Library exercise names a real one, measured the same way, and a camera file names that same exercise", () => {
+    const named = CAMERA_EXERCISES.filter((e) => e.libraryId !== null);
+    for (const e of named) {
+      const entry = LIBRARY.find((l) => l.id === e.libraryId);
+      expect(entry, `${e.key} names ${String(e.libraryId)}, which the Library does not hold`).toBeDefined();
+      expect(entry?.set.measuredIn, e.key).toBe(e.measuredIn);
+      if (e.camera !== null) expect(e.camera.id, e.key).toBe(e.libraryId);
+    }
+  });
+
+  it("a joined exercise with camera data shows its camera file's mistakes, the same ids in the same order, never a list of its own (spec §13.3)", () => {
+    const joined = CAMERA_EXERCISES.filter((e) => e.libraryId !== null && e.camera !== null);
+    expect(joined.map((e) => e.libraryId)).toEqual(expect.arrayContaining(["squat", "prisoner_squat", "sumo_squat", "squat_jump", "squat_jack"]));
+    for (const e of joined) {
+      const page = LIBRARY.find((l) => l.id === e.libraryId)?.text.en.mistakes.map((m) => m.id);
+      expect(page, String(e.libraryId)).toEqual(e.camera?.mistakes.map((m) => m.id));
+    }
+  });
+
+  it("no two camera exercises name one Library exercise, so the first found is never a stand-in for the right one", () => {
+    const ids = CAMERA_EXERCISES.flatMap((e) => (e.libraryId === null ? [] : [e.libraryId]));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("a camera file whose exercise the Library holds is joined to it: none is left only in Try the camera", () => {
+    const unjoined = CAMERA_EXERCISES.filter((e) => e.camera !== null && e.libraryId === null && libraryIds.has(e.camera.id)).map((e) => e.key);
+    expect(unjoined).toEqual([]);
+  });
+
+  it("each of the squat's family shows its own clip and picture, none shared with another exercise", () => {
+    const family = ["squat", "prisoner_squat", "sumo_squat", "squat_jump", "squat_jack"].map((id) => LIBRARY.find((e) => e.id === id));
+    const files = family.flatMap((e) => [e?.clip?.file, e?.picture?.file]);
+    expect(files.every((f) => typeof f === "string")).toBe(true);
+    const everyFile = LIBRARY.flatMap((e) => [e.clip?.file, e.picture?.file]).filter((f): f is string => typeof f === "string");
+    expect(new Set(everyFile).size).toBe(everyFile.length);
+  });
+
+  it("the camera coaches the prisoner and sumo squats and only counts the two jumps, as their camera files say", () => {
+    const level = (id: string) => {
+      const e = cameraFor(id, "reps");
+      return e === null ? "hand" : coaches(e) ? "coaches" : "counts";
+    };
+    expect(["prisoner_squat", "sumo_squat", "squat_jump", "squat_jack"].map(level)).toEqual(["coaches", "coaches", "counts", "counts"]);
+  });
+});
