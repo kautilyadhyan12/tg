@@ -16,8 +16,8 @@ import { mapSourceFor } from "./mapSource.js";
 import { createOrsRouteProvider, type RouteProvider } from "./ors.adapter.js";
 import { ForeignRunError } from "./repo.js";
 import { createRunWork, type RunWork } from "./runWork.js";
-import { APP_RUN_REFUSED, APP_RUNS_A_DAY_MOST, RUN_MAX_PAUSES, RUN_MAX_POINTS, RUN_WORDS, RUNS_A_DAY_MOST, SAVED_ROUTES_MOST, runPlanAnswersSchema, runPlanQuerySchema, putHeartMaxRequestSchema, putOwnRunPlanRequestSchema, putRunChoiceRequestSchema, changeRunRequestSchema, runDaysQuerySchema, runListQuerySchema } from "@app/shared";
-import { generateRoutesRequestSchema, geoListQuerySchema, runClimbRequestSchema, saveAppRunRequestSchema, saveRunRequestSchema, savedRouteCreateSchema } from "./schemas.js";
+import { APP_RUN_REFUSED, APP_RUN_ROUTE_REFUSED, APP_RUNS_A_DAY_MOST, RUN_MAX_PAUSES, RUN_MAX_POINTS, RUN_WORDS, RUNS_A_DAY_MOST, SAVED_ROUTES_MOST, runPlanAnswersSchema, runPlanQuerySchema, putHeartMaxRequestSchema, putOwnRunPlanRequestSchema, putRunChoiceRequestSchema, changeRunRequestSchema, runDaysQuerySchema, runListQuerySchema } from "@app/shared";
+import { appRunRouteRequestSchema, generateRoutesRequestSchema, geoListQuerySchema, runClimbRequestSchema, saveAppRunRequestSchema, saveRunRequestSchema, savedRouteCreateSchema } from "./schemas.js";
 import * as service from "./service.js";
 import type { GeoDeps } from "./service.js";
 
@@ -344,6 +344,48 @@ export function registerGeoRoutes(
         if (err instanceof service.RemovedRunError) return runDeleted(req, reply);
         if (err instanceof service.AppRunRefusedError) {
           return reply.status(422).send({ error: "not_a_run", reason: err.reason, message: APP_RUN_REFUSED[err.reason], requestId: req.id });
+        }
+        throw err;
+      }
+    },
+  );
+
+  // ── a watch run's map, asked for on its page (ROADMAP 40a-ii) ─────────────────
+  // The person pressed Show map on a run brought in from Health Connect with no route, and allowed it in Android's own
+  // box: the phone sends the run again whole, with its route. Ten a minute for a person, never by address: one press
+  // each, and a map waiting on the phone is sent again on the next look. The body is a run's, so it takes the run's turn
+  // and is counted as a saved run is.
+  const routeLimit = createDualRateLimit({
+    name: "geo_run_route",
+    max: 10,
+    ipMax: null,
+    windowMs: 60 * 1000,
+    identifier: (req) => req.authUser?.id ?? null,
+    redis: deps.redis,
+  });
+  app.put<{ Params: { id: string } }>(
+    "/v1/geo/runs/:id/route",
+    {
+      onRequest: [app.authenticate, routeLimit],
+      onResponse: turnBackHook,
+      onRequestAbort: turnBackHook,
+      bodyLimit: 4 * 1024 * 1024,
+      config: { listItemsMost: SAVE_RUN_LIST_ITEMS_MOST, beforeRead: takeRunTurn },
+    },
+    async (req, reply) => {
+      if (!UUID.test(req.params.id)) return runNotFound(req, reply);
+      const input = parse(appRunRouteRequestSchema, req.body, req, reply);
+      if (input === null) return;
+      if (input.runId !== req.params.id) return reply.status(400).send({ error: "run_id_mismatch", message: "Body runId must equal the run in the path", requestId: req.id });
+      try {
+        const added = await service.addAppRunRoute({ sql: deps.sql, now: () => new Date(), heights, work, mathsDone: () => {
+          giveRunTurnBack(req);
+        }, log: app.log }, authedUserId(req), req.params.id, input);
+        if (added === null) return await runNotFound(req, reply);
+        return await reply.send(added);
+      } catch (err) {
+        if (err instanceof service.AppRunRouteRefusedError) {
+          return reply.status(422).send({ error: "route_not_added", reason: err.reason, message: APP_RUN_ROUTE_REFUSED[err.reason], requestId: req.id });
         }
         throw err;
       }

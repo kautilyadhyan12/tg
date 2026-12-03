@@ -7,23 +7,36 @@
 // their own file on the phone says so (`watch-runs-<id>.json`), with the runs already answered, so none is read twice.
 // A run's id is worked out from the person and Health Connect's own id: sent again, from this phone or another, the
 // server keeps one.
+//
+// A watch run's map (40a-ii): Health Connect asks the person before it lets an app read another app's route, run by
+// run, so a run can come in with no map. Show map on its page finds it again in this phone's Health Connect, by the same
+// id (only a run THIS person brought in matches), opens Android's own box for it (or, where the person allowed every
+// route in Health Connect, reads it straight away), and sends the run again with its route; kept in the person's file
+// until the server has it.
 import * as Crypto from "expo-crypto";
 import {
   APP_RUN_REFUSED,
+  APP_RUN_ROUTE_REFUSED,
   APP_RUNS_BACK_DAYS,
   APP_SESSIONS_MOST,
+  HC_RUNNING,
   HC_RUNNING_TREADMILL,
   HEALTH_CONNECT,
   WATCH_DONE_MOST,
+  WATCH_MAPS_MOST,
   WATCH_NOT_BROUGHT_MOST,
   appNameOf,
   appRunName,
   appRunParts,
+  appRunRouteRequestSchema,
   appRunsInOrder,
   isAppRun,
   phoneAppRunSchema,
   phoneAppSessionsSchema,
+  phoneRouteSchema,
   watchRunsFileSchema,
+  type AppRunRouteRequest,
+  type RunDetail,
   type SaveAppRunRequest,
   type WatchRunsFile,
 } from "@app/shared";
@@ -63,6 +76,10 @@ export interface WatchView {
   /** Another account has connected in this app on this phone: the phone's Health Connect may hold their runs, and the
    *  box says so before this person sets it up (round one, H3). */
   othersHere: boolean;
+  /** Bumped each time a run's map reached the server (40a-ii): its page reads the run again. */
+  mapped: number;
+  /** The runs whose map the person allowed and the server has not yet. */
+  maps: string[];
 }
 
 /** What sending one run came to. `later`: nothing could go now (no connection, signed out, too many at once, the server
@@ -70,15 +87,35 @@ export interface WatchView {
 export type AppRunSent = { kind: "added" } | { kind: "had" } | { kind: "refused"; message: string } | { kind: "later" };
 export type AppRunSender = (run: SaveAppRunRequest) => Promise<AppRunSent>;
 
+/** Where a run's map stands on this phone (40a-ii): nothing to ask ("none": not connected here, the run not in this
+ *  phone's Health Connect, a treadmill, or its app shared no route); Show map, which opens Android's box ("ask", with
+ *  `noRoute` where the last time it was opened no route came back, Android having closed KWAZO meanwhile too), or which
+ *  reads the route straight away, the person having allowed every route in Health Connect ("ready", with `asked` where
+ *  this run's page sent them to Health Connect's page to allow it), each with the run's Health Connect id; or allowed and
+ *  kept on the phone until the server has it ("waiting"). */
+export type MapState = { kind: "none" } | { kind: "ask"; healthId: string; noRoute: boolean } | { kind: "ready"; healthId: string; asked: boolean } | { kind: "waiting" };
+/** What Show map, or sending a waiting map again, came to: the server has it ("added"); the person did not allow it in
+ *  Android's box ("refused"); no route came with the run ("none"); kept on the phone, sent when the app is next online
+ *  ("later"); not added, and why ("notAdded"); the run was deleted ("gone"). */
+export type MapShown = { kind: "added" } | { kind: "refused" } | { kind: "none" } | { kind: "later" } | { kind: "full" } | { kind: "notAdded"; message: string } | { kind: "gone" };
+/** What sending one map came to (`mapSender`). */
+export type MapSent = { kind: "added" } | { kind: "gone" } | { kind: "refused"; message: string } | { kind: "later" };
+export type MapSender = (runId: string, body: AppRunRouteRequest) => Promise<MapSent>;
+/** The run as its page has it, for `mapState`. */
+export type MapRun = Pick<RunDetail, "id" | "startedAt" | "fromApp" | "polyline" | "indoor">;
+
 /** Said for a run Health Connect handed over in a shape the app could not read. */
 export const COULD_NOT_READ = `This run couldn't be read from ${HEALTH_CONNECT}.`;
+/** Said for a map the server would not take, where it gave none of its own reasons. */
+export const COULD_NOT_ADD_MAP = "This run's map couldn't be added.";
 
 /** How long ago a look may be before coming back to the app looks again; "Check now" looks whenever pressed. */
 export const LOOK_AGAIN_MS = 5 * 60_000;
 /** An answered run is remembered this long past its start: Health Connect lets the app read 30 days back, no further. */
 const REMEMBER_MS = (APP_RUNS_BACK_DAYS + 10) * 86_400_000;
 type WatchFile = WatchRunsFile;
-const EMPTY_FILE: WatchFile = { version: 1, connected: false, done: [], notBrought: [], last: null };
+const EMPTY_FILE: WatchFile = { version: 1, connected: false, done: [], notBrought: [], last: null, maps: [], noRoute: null, allowing: null };
+const DAY_MS = 86_400_000;
 
 /** The run's id: from the person and Health Connect's own id, as a UUID (RFC 9562's version 8, made by its own rule),
  *  the same on every phone and every look. */
@@ -103,6 +140,14 @@ export interface WatchRuns {
   disconnect: () => Promise<void>;
   /** Where Health Connect stands again, as the person comes back from Google Play or Health Connect's settings. */
   recheck: () => Promise<void>;
+  /** Where this run's map stands on this phone (40a-ii). */
+  mapState: (run: MapRun) => Promise<MapState>;
+  /** Show map: Android's own box for this run's route, then the run sent again with it. */
+  showMap: (runId: string, healthId: string) => Promise<MapShown>;
+  /** Kept before Health Connect's own page opens from this run's page: back with routes allowed, its map is added. */
+  allowFor: (runId: string) => Promise<void>;
+  /** Sends this run's waiting map again (Try again); null where none waits. */
+  sendMap: (runId: string) => Promise<MapShown | null>;
   stop: () => void;
 }
 
@@ -117,6 +162,8 @@ export function createWatchRuns(opts: {
   /** The person's own file on this phone (`watch-runs-<id>.json`). */
   store: TextStore;
   send: AppRunSender;
+  /** Sends a run's map (40a-ii, `mapSender`). */
+  sendMap: MapSender;
   now?: () => number;
   /** "Morning Run", for a run its app gave no name: the phone's own time. */
   nameByHour: (at: Date) => string;
@@ -127,7 +174,7 @@ export function createWatchRuns(opts: {
   const { userId, native, store, send } = opts;
   const now = opts.now ?? Date.now;
   let file: WatchFile = EMPTY_FILE;
-  let view: WatchView = { phase: "loading", bringing: false, added: 0, last: null, notBrought: [], stopped: false, othersHere: false };
+  let view: WatchView = { phase: "loading", bringing: false, added: 0, last: null, notBrought: [], stopped: false, othersHere: false, mapped: 0, maps: [] };
   let stopped = false;
   /** Read afresh after each wait: the person may have left meanwhile. */
   const left = (): boolean => stopped;
@@ -140,7 +187,12 @@ export function createWatchRuns(opts: {
   };
   const write = async () => {
     const cutoff = now() - REMEMBER_MS;
-    file = { ...file, done: file.done.filter(([, startMs]) => startMs >= cutoff).slice(-WATCH_DONE_MOST), notBrought: file.notBrought.slice(-WATCH_NOT_BROUGHT_MOST) };
+    file = {
+      ...file,
+      done: file.done.filter(([, startMs]) => startMs >= cutoff).slice(-WATCH_DONE_MOST),
+      notBrought: file.notBrought.slice(-WATCH_NOT_BROUGHT_MOST),
+      maps: file.maps.slice(-WATCH_MAPS_MOST),
+    };
     try {
       await store.write(JSON.stringify(file));
     } catch {
@@ -159,10 +211,137 @@ export function createWatchRuns(opts: {
     return granted.includes(READ_EXERCISE) ? "on" : "blocked";
   };
 
+  // ── A watch run's map (40a-ii) ──
+
+  /** Sends one map, and keeps it until the server has it or turns it away. */
+  const sendOne = async (runId: string, body: AppRunRouteRequest): Promise<MapShown> => {
+    const sent = await opts.sendMap(runId, body).catch((): MapSent => ({ kind: "later" }));
+    if (sent.kind === "later") return { kind: "later" };
+    file = { ...file, maps: file.maps.filter((m) => m.runId !== runId) };
+    await write();
+    change({ maps: file.maps.map((m) => m.runId), ...(sent.kind === "added" ? { mapped: view.mapped + 1 } : {}) });
+    if (sent.kind === "added") return { kind: "added" };
+    if (sent.kind === "gone") return { kind: "gone" };
+    return { kind: "notAdded", message: sent.message };
+  };
+
+  /** Sends the maps waiting (or only `only`'s), oldest first, until the server cannot take one now. What the last came
+   *  to; null where none waited. A map the app can no longer read is let go: the person presses Show map again. */
+  const sendMaps = async (only: string | null): Promise<MapShown | null> => {
+    let last: MapShown | null = null;
+    for (const waiting of [...file.maps]) {
+      if (left()) break;
+      if (only !== null && waiting.runId !== only) continue;
+      const body = appRunRouteRequestSchema.safeParse(waiting.body);
+      if (!body.success || body.data.runId !== waiting.runId) {
+        file = { ...file, maps: file.maps.filter((m) => m !== waiting) };
+        await write();
+        change({ maps: file.maps.map((m) => m.runId) });
+        continue;
+      }
+      last = await sendOne(waiting.runId, body.data);
+      if (last.kind === "later") break;
+    }
+    return last;
+  };
+
+  const mapState = async (run: MapRun): Promise<MapState> => {
+    if (file.maps.some((m) => m.runId === run.id)) return { kind: "waiting" };
+    if (stopped || native === null || run.fromApp === null || run.polyline !== null || run.indoor) return { kind: "none" };
+    const phase = await phaseNow().catch((): WatchPhase => "none");
+    const startMs = Date.parse(run.startedAt);
+    if (phase !== "on" || !Number.isFinite(startMs)) return { kind: "none" };
+    try {
+      // Health Connect lists by when a session began; a day either side holds it, whatever the phone's clock did.
+      const listed = phoneAppSessionsSchema.safeParse(await native.sessions(startMs - DAY_MS, startMs + DAY_MS));
+      if (!listed.success) return { kind: "none" };
+      const own = native.ownApp();
+      for (const s of listed.data) {
+        if (!isAppRun(s, own) || s.type !== HC_RUNNING || s.route === "none") continue;
+        // Only a run THIS person brought in has this id: another person's runs on a shared phone never match.
+        if ((await appRunId(userId, s.id)) === run.id) {
+          return s.route === "data" ? { kind: "ready", healthId: s.id, asked: file.allowing === run.id } : { kind: "ask", healthId: s.id, noRoute: file.noRoute === s.id };
+        }
+      }
+    } catch {
+      // Health Connect would not answer: nothing to ask now.
+    }
+    return { kind: "none" };
+  };
+
+  const showMap = async (runId: string, healthId: string): Promise<MapShown> => {
+    if (stopped || native === null) return { kind: "none" };
+    // The map asked for from Health Connect's page is being asked for now: never again by itself, whatever comes of it.
+    if (file.allowing === runId) {
+      file = { ...file, allowing: null };
+      await write();
+    }
+    // As many maps wait as the file keeps: they go first, and where they cannot, Android's box is not opened, since a
+    // route it hands over could not be kept (it hands each over once).
+    const othersWaiting = () => file.maps.filter((m) => m.runId !== runId).length;
+    if (othersWaiting() >= WATCH_MAPS_MOST) await sendMaps(null).catch(() => null);
+    if (othersWaiting() >= WATCH_MAPS_MOST) return { kind: "full" };
+    let raw: unknown;
+    try {
+      raw = await native.session(healthId);
+    } catch {
+      return { kind: "notAdded", message: COULD_NOT_READ };
+    }
+    // Gone from Health Connect since the page looked.
+    if (raw === null) return { kind: "none" };
+    const read = phoneAppRunSchema.safeParse(raw);
+    if (!read.success) return { kind: "notAdded", message: COULD_NOT_READ };
+    const run = read.data;
+    // The run this person brought in, and none other (the job's worst thing: a route on another person's run).
+    if (run.type !== HC_RUNNING || (await appRunId(userId, run.id)) !== runId) return { kind: "none" };
+    let points = run.route === "data" ? run.points : [];
+    if (points.length < 2) {
+      if (run.route !== "consent") return { kind: "none" };
+      let asked: unknown = null;
+      // Written before the box opens: on a phone short of memory Android may close KWAZO while it is up, and the answer
+      // never comes back; opened again, the run's page says so.
+      file = { ...file, noRoute: healthId };
+      await write();
+      try {
+        asked = await native.askRoute(healthId);
+      } catch {
+        // The box would not open: as if it was closed.
+      }
+      const route = phoneRouteSchema.safeParse(asked);
+      if (!route.success) return { kind: "notAdded", message: COULD_NOT_READ };
+      if (route.data === null) return { kind: "refused" };
+      points = route.data;
+    }
+    if (file.noRoute === healthId) {
+      file = { ...file, noRoute: null };
+      await write();
+    }
+    // Signed out while the box was up: nothing is kept or sent for them now.
+    if (left()) return { kind: "none" };
+    const parts = appRunParts({ ...run, points });
+    if (parts.points.length < 2) return { kind: "none" };
+    const zone = opts.timeZone();
+    const body = appRunRouteRequestSchema.safeParse({
+      runId,
+      name: appRunName(run.title, parts.treadmill, opts.nameByHour(new Date(run.startMs))),
+      app: { id: run.app, name: appNameOf(run.app, run.appName) },
+      ...parts,
+      ...(zone === null ? {} : { timeZone: zone }),
+    });
+    if (!body.success) return { kind: "notAdded", message: COULD_NOT_ADD_MAP };
+    file = { ...file, maps: [...file.maps.filter((m) => m.runId !== runId), { runId, body: body.data }].slice(-WATCH_MAPS_MOST) };
+    await write();
+    change({ maps: file.maps.map((m) => m.runId) });
+    return await sendOne(runId, body.data);
+  };
+
   const bring = async (force: boolean): Promise<number | null> => {
     if (stopped || native === null || looking) return null;
     if (!force && view.last !== null && now() - view.last.at < LOOK_AGAIN_MS) return null;
     looking = true;
+    // The maps the person allowed while the server could not take them go first, whether or not KWAZO still reads
+    // Health Connect: they were read already.
+    await sendMaps(null).catch(() => null);
     const phase = await phaseNow().catch((): WatchPhase => "none");
     if (phase !== view.phase) change({ phase });
     if (phase !== "on" || left()) {
@@ -242,7 +421,7 @@ export function createWatchRuns(opts: {
         // Never a reason to stop: the box says nothing about other accounts.
       }
       if (left()) return;
-      change({ phase: await phaseNow(), last: file.last, notBrought: file.notBrought, othersHere });
+      change({ phase: await phaseNow(), last: file.last, notBrought: file.notBrought, othersHere, maps: file.maps.map((m) => m.runId) });
     },
     view: () => view,
     subscribe: (listener) => {
@@ -274,6 +453,14 @@ export function createWatchRuns(opts: {
     recheck: async () => {
       change({ phase: await phaseNow() });
     },
+    mapState,
+    showMap,
+    allowFor: async (runId) => {
+      if (stopped) return;
+      file = { ...file, allowing: runId };
+      await write();
+    },
+    sendMap: async (runId) => await sendMaps(runId),
     stop: () => {
       stopped = true;
       listeners.clear();
@@ -283,12 +470,30 @@ export function createWatchRuns(opts: {
 
 /** Any reply, read here and not by the call. */
 const anyReply: Shape<unknown> = { safeParse: (raw) => ({ success: true, data: raw }) };
-const COULD_NOT = "This run couldn't be brought in.";
+const COULD_NOT = "This run couldn't be added.";
 const refusedWords = new Set<string>(Object.values(APP_RUN_REFUSED));
 
 /** Nothing can go now: no connection, a sign-in being renewed or gone, too many at once, or the server failing. */
 const notNow = (answer: Answer<unknown>): boolean =>
   answer.kind === "no_answer" || (answer.kind === "refused" && (answer.status === 401 || answer.status === 429 || answer.status === 408 || answer.status === 425 || answer.status >= 500));
+
+const routeRefusedWords = new Set<string>(Object.values(APP_RUN_ROUTE_REFUSED));
+
+/** Sends a run's map as `ownerId` only (40a-ii), as their runs are sent: asked while somebody else is signed in, nothing
+ *  goes. Sent again, the server answers with the run as it stands. */
+export function mapSender(session: Session, ownerId: string): MapSender {
+  return async (runId, body) => {
+    const state = session.state();
+    if (state.kind !== "in" || state.user.id !== ownerId) return { kind: "later" };
+    const answer = await session.signedIn({ method: "PUT", path: `/v1/geo/runs/${runId}/route`, body, waitMs: 60_000 }, anyReply);
+    if (answer.kind === "ok") return { kind: "added" };
+    if (notNow(answer) || answer.kind !== "refused") return { kind: "later" };
+    // Deleted from Your runs, on this phone or another.
+    if (answer.status === 404) return { kind: "gone" };
+    if (answer.status === 422 && routeRefusedWords.has(answer.message)) return { kind: "refused", message: answer.message };
+    return { kind: "refused", message: COULD_NOT_ADD_MAP };
+  };
+}
 
 /** Sends as `ownerId` only, as their saved runs are sent (`runSender`): asked while somebody else is signed in, nothing
  *  goes. */
