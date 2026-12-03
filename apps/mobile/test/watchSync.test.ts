@@ -545,9 +545,27 @@ describe("the worst thing: somebody's route on another person's run, or on anoth
     const ashas = asked("hc-asha", 2, { route: "data" });
     const { w: raviWatch } = await connectedWith(RAVI, [ravis, ashas]);
     const { w: ashaWatch } = await connectedWith(ASHA, [ravis, ashas]);
-    expect(await ashaWatch.mapState(await pageOf(ASHA, ashas))).toEqual({ kind: "ready", healthId: "hc-asha" });
-    expect(await raviWatch.mapState(await pageOf(RAVI, ravis))).toEqual({ kind: "ready", healthId: "hc-ravi" });
+    expect(await ashaWatch.mapState(await pageOf(ASHA, ashas))).toEqual({ kind: "ready", healthId: "hc-asha", asked: false });
+    expect(await raviWatch.mapState(await pageOf(RAVI, ravis))).toEqual({ kind: "ready", healthId: "hc-ravi", asked: false });
     expect(await ashaWatch.mapState(await pageOf(RAVI, ravis))).toEqual({ kind: "none" });
+  });
+
+  it("allowing routes from one run's page marks that run alone, for that person alone: another run of theirs, and the other person's on the phone they share, are never added by themselves", async () => {
+    const ravis = asked("hc-ravi", 2, { route: "data" });
+    const ravisOther = asked("hc-ravi-2", 1, { route: "data" });
+    const ashas = asked("hc-asha", 2, { route: "data" });
+    const m = memory();
+    const { w: raviWatch } = await connectedWith(RAVI, [ravis, ravisOther, ashas], mapServer(), m);
+    const { w: ashaWatch, p: ashaPhone } = await connectedWith(ASHA, [ravis, ravisOther, ashas], mapServer(), m);
+    await raviWatch.allowFor((await pageOf(RAVI, ravis)).id);
+    expect(await raviWatch.mapState(await pageOf(RAVI, ravis))).toEqual({ kind: "ready", healthId: "hc-ravi", asked: true });
+    expect(await raviWatch.mapState(await pageOf(RAVI, ravisOther))).toEqual({ kind: "ready", healthId: "hc-ravi-2", asked: false });
+    expect(await ashaWatch.mapState(await pageOf(ASHA, ashas))).toEqual({ kind: "ready", healthId: "hc-asha", asked: false });
+    // Asha's own phone app, opened again from her file, has no note of Ravi's either.
+    ashaWatch.stop();
+    const ashaAgain = watchFor(ASHA, ashaPhone, m, server());
+    await ashaAgain.start();
+    expect(await ashaAgain.mapState(await pageOf(ASHA, ashas))).toEqual({ kind: "ready", healthId: "hc-asha", asked: false });
   });
 
   it("Show map with a Health Connect id that is not this run's: nothing is asked, kept or sent", async () => {
@@ -729,10 +747,31 @@ describe("Show map", () => {
     const run = asked("hc-1", 2, { route: "data" });
     const { p, w, maps } = await connectedWith(RAVI, [run]);
     // Its page says the route may be read, not that Android asks first.
-    expect(await w.mapState(await pageOf(RAVI, run))).toEqual({ kind: "ready", healthId: "hc-1" });
+    expect(await w.mapState(await pageOf(RAVI, run))).toEqual({ kind: "ready", healthId: "hc-1", asked: false });
     expect(await w.showMap((await pageOf(RAVI, run)).id, "hc-1")).toEqual({ kind: "added" });
     expect(p.state.routeAsks).toEqual([]);
     expect(maps.sent[0]?.body.points.length).toBe(500);
+  });
+
+  it("allowing routes from a run's page is kept in the person's file: after Android closes KWAZO, that run's page finds it asked for; asked for once, it is let go", async () => {
+    const run = asked("hc-1", 2, { route: "data" });
+    const { p, w, m, maps } = await connectedWith(RAVI, [run]);
+    const page = await pageOf(RAVI, run);
+    await w.allowFor(page.id);
+    // Android closes KWAZO while Health Connect's page is up; opened again, from the person's file.
+    w.stop();
+    const again = watchFor(RAVI, p, m, server(), { at: NOW }, maps);
+    await again.start();
+    expect(await again.mapState(page)).toEqual({ kind: "ready", healthId: "hc-1", asked: true });
+    expect(await again.showMap(page.id, "hc-1")).toEqual({ kind: "added" });
+    expect(await again.mapState(page)).toEqual({ kind: "ready", healthId: "hc-1", asked: false });
+    // Let go in the file too: opened yet again, nothing is asked for by itself.
+    again.stop();
+    const third = watchFor(RAVI, p, m, server(), { at: NOW }, maps);
+    await third.start();
+    expect(await third.mapState(page)).toEqual({ kind: "ready", healthId: "hc-1", asked: false });
+    expect(maps.sent).toHaveLength(1);
+    expect(p.state.routeAsks).toEqual([]);
   });
 
   it("nothing to ask: not connected here, a treadmill, an app that shared no route, a run with its map, a run recorded in KWAZO, a run not in this phone's Health Connect", async () => {

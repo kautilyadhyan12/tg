@@ -4,10 +4,10 @@
 //
 // On a phone short of memory Health Connect can fail to draw its one-run box at all (a dark, empty screen: Kd's phone,
 // 3 Dec 2026), and nothing on it tells the person to press Back. So the box leads with the way that always works:
-// Health Connect's own page, where every route can be allowed for KWAZO, with what to tap there; back from it, the map
-// of the run the person went there for is added with no second press. Android's box for this one run is the second
-// choice. Another run's route is read only when Show map is pressed on its own page.
-import { useEffect, useRef, useState } from "react";
+// Health Connect's own page, where every route can be allowed for KWAZO, with what to tap there; back on that run's
+// page, even after Android closed KWAZO meanwhile (Kd's phone does), its map is added with no second press. Android's
+// box for this one run is the second choice. Another run's route is read only when Show map is pressed on its own page.
+import { useEffect, useState } from "react";
 import { AppState, StyleSheet, View } from "react-native";
 import { RUN_WORDS, WATCH_MAPS_MOST, type RunDetail } from "@app/shared";
 import { Button } from "../look/Button";
@@ -29,7 +29,7 @@ export const MAP_WORDS = {
    *  Kd's phone, under See more health apps or App permissions where more apps or an older Health Connect put it. */
   allowLead: "There, tap:",
   allowSteps: ["KWAZO, in your apps", "Additional access", "Access exercise routes", "Always allow"],
-  allowBack: "Then come back here, and the map is added.",
+  allowBack: "Then come back to this run, and its map is added.",
   none: "No route came with this run.",
   later: "No connection. The map is added when you're back online.",
   full: `No connection. ${String(WATCH_MAPS_MOST)} maps are already waiting to be added. Try this one again when you're back online.`,
@@ -69,8 +69,6 @@ export function WatchRunMap({ run }: { run: Pick<RunDetail, "id" | "startedAt" |
   const [asking, setAsking] = useState(true);
   /** Grows each time the person comes back to the app (from Health Connect's page): the box looks again. */
   const [looks, setLooks] = useState(0);
-  /** The run whose box sent the person to Health Connect's page: its map is added once every route is allowed. */
-  const wanted = useRef<string | null>(null);
 
   useEffect(() => {
     setSaid(null);
@@ -121,15 +119,15 @@ export function WatchRunMap({ run }: { run: Pick<RunDetail, "id" | "startedAt" |
     setBusy(false);
   };
 
-  // Back from Health Connect's page with every route allowed: the map this run's box sent the person there for.
-  const readyId = state?.kind === "ready" ? state.healthId : null;
+  // Back with every route allowed, after this run's box sent the person to Health Connect's page: its map, with no second
+  // press. The note is let go as the map is asked for, so it is asked for once.
+  const askedId = state?.kind === "ready" && state.asked ? state.healthId : null;
   useEffect(() => {
-    if (readyId === null || wanted.current !== run.id) return;
-    wanted.current = null;
-    void show(readyId);
+    if (askedId === null) return;
+    void show(askedId);
     // `show` is made anew each render and reads only the watch and this run.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [readyId, run.id]);
+  }, [askedId, run.id]);
 
   const again = async () => {
     if (watch === null || busy) return;
@@ -167,10 +165,12 @@ export function WatchRunMap({ run }: { run: Pick<RunDetail, "id" | "startedAt" |
             small
             say="Open Google Health Connect to allow routes"
             disabled={busy}
-            style={styles.button}
+            style={styles.grows}
             onPress={() => {
-              wanted.current = run.id;
-              healthNative?.openSettings();
+              // Kept before the page opens: Android may close KWAZO while it is up.
+              void watch?.allowFor(run.id).then(() => {
+                healthNative?.openSettings();
+              });
             }}
           />
           <View style={styles.steps} testID="watch-run-map-steps">
@@ -198,5 +198,7 @@ export function WatchRunMap({ run }: { run: Pick<RunDetail, "id" | "startedAt" |
 const styles = StyleSheet.create({
   card: { borderRadius: sizes.boxRadius, backgroundColor: colours.box, borderWidth: 1, borderColor: colours.line, padding: 16, gap: 12 },
   button: { alignSelf: "flex-start" },
+  /** Its words are long and wrap on a small phone or with large text: the button grows with them. */
+  grows: { alignSelf: "flex-start", height: undefined, minHeight: sizes.press, paddingVertical: 10 },
   steps: { gap: 4 },
 });

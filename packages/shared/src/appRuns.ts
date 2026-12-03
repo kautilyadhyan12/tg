@@ -268,6 +268,10 @@ export const watchRunsFileSchema = z.object({
   /** The Health Connect id of the run whose route was last asked for in Android's box and has not come back (40a-ii):
    *  written as the box opens, so it stands if Android closes KWAZO meanwhile; let go when a route comes. */
   noRoute: z.string().min(1).max(200).nullable().default(null),
+  /** The run whose page sent the person to Health Connect's own page to allow routes (40a-ii, Kd's click-through):
+   *  written before the page opens, so it stands if Android closes KWAZO meanwhile; back on that run's page with routes
+   *  allowed, its map is added with no second press, and the note is let go. */
+  allowing: z.string().min(1).max(64).nullable().default(null),
 });
 export type WatchRunsFile = z.infer<typeof watchRunsFileSchema>;
 

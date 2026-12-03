@@ -90,9 +90,10 @@ export type AppRunSender = (run: SaveAppRunRequest) => Promise<AppRunSent>;
 /** Where a run's map stands on this phone (40a-ii): nothing to ask ("none": not connected here, the run not in this
  *  phone's Health Connect, a treadmill, or its app shared no route); Show map, which opens Android's box ("ask", with
  *  `noRoute` where the last time it was opened no route came back, Android having closed KWAZO meanwhile too), or which
- *  reads the route straight away, the person having allowed every route in Health Connect ("ready"), each with the
- *  run's Health Connect id; or allowed and kept on the phone until the server has it ("waiting"). */
-export type MapState = { kind: "none" } | { kind: "ask"; healthId: string; noRoute: boolean } | { kind: "ready"; healthId: string } | { kind: "waiting" };
+ *  reads the route straight away, the person having allowed every route in Health Connect ("ready", with `asked` where
+ *  this run's page sent them to Health Connect's page to allow it), each with the run's Health Connect id; or allowed and
+ *  kept on the phone until the server has it ("waiting"). */
+export type MapState = { kind: "none" } | { kind: "ask"; healthId: string; noRoute: boolean } | { kind: "ready"; healthId: string; asked: boolean } | { kind: "waiting" };
 /** What Show map, or sending a waiting map again, came to: the server has it ("added"); the person did not allow it in
  *  Android's box ("refused"); no route came with the run ("none"); kept on the phone, sent when the app is next online
  *  ("later"); not added, and why ("notAdded"); the run was deleted ("gone"). */
@@ -113,7 +114,7 @@ export const LOOK_AGAIN_MS = 5 * 60_000;
 /** An answered run is remembered this long past its start: Health Connect lets the app read 30 days back, no further. */
 const REMEMBER_MS = (APP_RUNS_BACK_DAYS + 10) * 86_400_000;
 type WatchFile = WatchRunsFile;
-const EMPTY_FILE: WatchFile = { version: 1, connected: false, done: [], notBrought: [], last: null, maps: [], noRoute: null };
+const EMPTY_FILE: WatchFile = { version: 1, connected: false, done: [], notBrought: [], last: null, maps: [], noRoute: null, allowing: null };
 const DAY_MS = 86_400_000;
 
 /** The run's id: from the person and Health Connect's own id, as a UUID (RFC 9562's version 8, made by its own rule),
@@ -143,6 +144,8 @@ export interface WatchRuns {
   mapState: (run: MapRun) => Promise<MapState>;
   /** Show map: Android's own box for this run's route, then the run sent again with it. */
   showMap: (runId: string, healthId: string) => Promise<MapShown>;
+  /** Kept before Health Connect's own page opens from this run's page: back with routes allowed, its map is added. */
+  allowFor: (runId: string) => Promise<void>;
   /** Sends this run's waiting map again (Try again); null where none waits. */
   sendMap: (runId: string) => Promise<MapShown | null>;
   stop: () => void;
@@ -256,7 +259,9 @@ export function createWatchRuns(opts: {
       for (const s of listed.data) {
         if (!isAppRun(s, own) || s.type !== HC_RUNNING || s.route === "none") continue;
         // Only a run THIS person brought in has this id: another person's runs on a shared phone never match.
-        if ((await appRunId(userId, s.id)) === run.id) return s.route === "data" ? { kind: "ready", healthId: s.id } : { kind: "ask", healthId: s.id, noRoute: file.noRoute === s.id };
+        if ((await appRunId(userId, s.id)) === run.id) {
+          return s.route === "data" ? { kind: "ready", healthId: s.id, asked: file.allowing === run.id } : { kind: "ask", healthId: s.id, noRoute: file.noRoute === s.id };
+        }
       }
     } catch {
       // Health Connect would not answer: nothing to ask now.
@@ -266,6 +271,11 @@ export function createWatchRuns(opts: {
 
   const showMap = async (runId: string, healthId: string): Promise<MapShown> => {
     if (stopped || native === null) return { kind: "none" };
+    // The map asked for from Health Connect's page is being asked for now: never again by itself, whatever comes of it.
+    if (file.allowing === runId) {
+      file = { ...file, allowing: null };
+      await write();
+    }
     // As many maps wait as the file keeps: they go first, and where they cannot, Android's box is not opened, since a
     // route it hands over could not be kept (it hands each over once).
     const othersWaiting = () => file.maps.filter((m) => m.runId !== runId).length;
@@ -445,6 +455,11 @@ export function createWatchRuns(opts: {
     },
     mapState,
     showMap,
+    allowFor: async (runId) => {
+      if (stopped) return;
+      file = { ...file, allowing: runId };
+      await write();
+    },
     sendMap: async (runId) => await sendMaps(runId),
     stop: () => {
       stopped = true;

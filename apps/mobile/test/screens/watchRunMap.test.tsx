@@ -24,7 +24,7 @@ const NO_ROUTE = "No route came back from Google Health Connect.";
 const ALLOW = "Open Google Health Connect to allow routes";
 /** Its second choice: Android's box for this one run. */
 const ONE_RUN = "Ask Google Health Connect for this run's route only";
-const STEPS = ["There, tap:", "1. KWAZO, in your apps", "2. Additional access", "3. Access exercise routes", "4. Always allow", "Then come back here, and the map is added."];
+const STEPS = ["There, tap:", "1. KWAZO, in your apps", "2. Additional access", "3. Access exercise routes", "4. Always allow", "Then come back to this run, and its map is added."];
 
 interface Held {
   id: string;
@@ -221,7 +221,9 @@ describe("my watch run came in with no map; I allow routes in Google Health Conn
     const steps = within(screen.getByTestId("watch-run-map-steps"));
     for (const step of STEPS) expect(steps.getByText(step)).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: ALLOW }));
-    expect(health.opened).toEqual(["settings"]);
+    await waitFor(() => {
+      expect(health.opened).toEqual(["settings"]);
+    });
     // Back without changing anything: what is left to do is still said, with its button.
     await comeBack();
     expect(screen.getByText(ASKS)).toBeTruthy();
@@ -239,6 +241,27 @@ describe("my watch run came in with no map; I allow routes in Google Health Conn
     expect(health.routeAsks).toEqual([]);
     expect(s.sent).toHaveLength(1);
     expect(s.sent[0]).toMatchObject({ runId: s.held.run.id, startedAt: new Date(session.startMs).toISOString(), elapsedMs: 30 * 60_000 });
+  });
+
+  it("Android closes KWAZO while Health Connect's page is open (Kd's phone does): opened again on that run, its map is added by itself", async () => {
+    const session = watchSession("hc-1");
+    health.held = [session];
+    health.routes[session.id] = routeOf(session);
+    await connected(session);
+    const s = mapServer(savedRun(await appRunId(RAVI.id, "hc-1"), session));
+    await openRun(s);
+    await fireEvent.press(await screen.findByRole("button", { name: ALLOW }));
+    await waitFor(() => {
+      expect(health.opened).toEqual(["settings"]);
+    });
+    await screen.unmount();
+    // Always allow chosen there; KWAZO opened again, and the run's page with it.
+    health.held = [{ ...session, route: "data" }];
+    await openRun(s);
+    expect(await screen.findByTestId("run-map")).toBeTruthy();
+    expect(screen.getByText(ADDED)).toBeTruthy();
+    expect(health.routeAsks).toEqual([]);
+    expect(s.sent).toHaveLength(1);
   });
 
   it("no route comes back from the one-run box (Don't allow, or a dark screen and Back): said in the box, Health Connect's page and the one-run box are both still offered, nothing is sent", async () => {
