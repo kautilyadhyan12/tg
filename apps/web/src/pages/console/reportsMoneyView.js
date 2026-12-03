@@ -213,15 +213,22 @@ export function moneyProductRows(report) {
 
 /** What an account that has since been deleted is called in the staff table. */
 export const DELETED_STAFF = 'Deleted account';
+/** The rows of money nobody at the desk took (M7), and a deleted account's, by their kind. */
+const STAFF_KIND_NAMES = { app: 'Paid in the app', automatic: 'Autopay', deleted: DELETED_STAFF };
+const staffName = (m) => (m.kind === 'staff' && m.name !== null ? m.name : (STAFF_KIND_NAMES[m.kind] ?? DELETED_STAFF));
 
-export const MONEY_STAFF_NOTE = 'The membership payments and product sales each staff member recorded. Refunds are taken off Collected, not off anybody here.';
+/** The line under Sales by staff; it names the rows of their own where the period has them. */
+export function moneyStaffNote(report) {
+  const apart = report.staff.some((m) => m.kind === 'app' || m.kind === 'automatic') ? ' Payments members made in the app, and autopay, have rows of their own.' : '';
+  return `The membership payments and product sales each staff member recorded.${apart} Refunds are taken off Collected, not off anybody here.`;
+}
 
-/** A row for each staff member who recorded a payment or a sale in the period. */
+/** A row for each staff member who recorded a payment or a sale in the period, then the money nobody at the desk took. */
 export function moneyStaffRows(report) {
   const cur = report.currency;
   return report.staff.map((m, i) => ({
-    key: `${String(i)}-${m.name ?? ''}`,
-    name: m.name ?? DELETED_STAFF,
+    key: `${String(i)}-${m.kind}-${m.name ?? ''}`,
+    name: staffName(m),
     paid: moneyText(m.paidMinor, cur),
     sold: moneyText(m.soldMinor, cur),
     total: moneyText(m.totalMinor, cur),
@@ -276,6 +283,6 @@ export function moneyStaffCsv(report) {
   const cur = report.currency;
   return csv([
     ['Staff member', `Membership payments (${cur})`, `Product sales (${cur})`, `Total (${cur})`],
-    ...report.staff.map((m) => [csvWords(m.name ?? DELETED_STAFF), plain(m.paidMinor, cur), plain(m.soldMinor, cur), plain(m.totalMinor, cur)]),
+    ...report.staff.map((m) => [csvWords(staffName(m)), plain(m.paidMinor, cur), plain(m.soldMinor, cur), plain(m.totalMinor, cur)]),
   ]);
 }

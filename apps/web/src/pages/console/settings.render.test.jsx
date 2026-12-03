@@ -4,7 +4,7 @@
 // their tests are in `membersStaff.render.test.jsx`.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
-import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { ROLE_PRIVILEGES } from '@app/shared';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
@@ -1203,5 +1203,46 @@ describe('a link to one section of Settings', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(into).not.toHaveBeenCalled();
     expect(shown('gym-details')).toBe(true);
+  });
+});
+
+describe("Square's answer on the way back (M7)", () => {
+  it("is said once: the page's history no longer holds it, so a reload of the same page says nothing", async () => {
+    let seen = null;
+    function Where() {
+      seen = useLocation();
+      return null;
+    }
+    const draw = (entry) =>
+      render(
+        <MemoryRouter initialEntries={[entry]}>
+          <Routes>
+            <Route
+              path="/console/:orgSlug/settings"
+              element={
+                <>
+                  <Settings />
+                  <Where />
+                </>
+              }
+            />
+          </Routes>
+        </MemoryRouter>,
+      );
+    draw({ pathname: '/console/iron-house/settings', hash: '#payments', state: { squareOutcome: { outcome: 'connected', refusal: null } } });
+    expect(await screen.findByText('Square is connected.')).toBeTruthy();
+    await waitFor(() => expect(seen.state).toBeNull());
+    expect(seen.pathname).toBe('/console/iron-house/settings');
+    expect(seen.hash).toBe('#payments');
+    // Still said where it was, on the same section.
+    expect(screen.getByText('Square is connected.')).toBeTruthy();
+
+    // A reload opens the same history entry again.
+    const again = { pathname: seen.pathname, search: seen.search, hash: seen.hash, state: seen.state };
+    cleanup();
+    draw(again);
+    await screen.findByRole('button', { name: /^Payments/ });
+    await waitFor(() => expect(orgService.getGymPayments).toHaveBeenCalled());
+    expect(screen.queryByText('Square is connected.')).toBeNull();
   });
 });

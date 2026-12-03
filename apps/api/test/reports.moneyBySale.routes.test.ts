@@ -190,6 +190,48 @@ d("Reports, money by product and by staff: whose sales, who reads them (real Pos
     });
   };
 
+  /** A membership given unpaid on `day` to somebody new: its first bill, owed. */
+  const owedBill = async (gymId: string, owner: User, typeId: string, day: string, name: string) => {
+    const entryId = await listed(gymId, name);
+    await heldService.giveHeldMembership({ sql, now: () => noon(day) }, owner.userId, gymId, entryId, { requestKey: nextKey(), typeId, startsOn: day, paid: false });
+    const [bill] = await sql<{ id: string; held_membership_id: string; currency: string }[]>`
+      SELECT b.id, b.held_membership_id, b.currency FROM gym_member_bills b
+      JOIN gym_held_memberships h ON h.gym_id = b.gym_id AND h.id = b.held_membership_id
+      WHERE b.gym_id = ${gymId} AND h.entry_id = ${entryId} AND b.status = 'open'`;
+    if (bill === undefined) throw new Error(`no bill for ${name}`);
+    return { entryId, heldId: bill.held_membership_id, billId: bill.id, currency: bill.currency };
+  };
+  let squareNo = 0;
+  /** A payment on a bill written as the server writes one: by hand (`cash`), paid by the member in the app (`app`), or a
+   *  card on file charged through Square (`company`), whose charge is the payment's key and says whether the schedule
+   *  charged it or staff pressed Charge card (`bySchedule`). */
+  const paidOn = async (
+    gymId: string,
+    bill: { entryId: string; heldId: string; billId: string; currency: string },
+    p: { method: "cash" | "app" | "company"; amountMinor: number; day: string; recordedBy: string | null; bySchedule?: boolean },
+  ): Promise<string> => {
+    const key = nextKey();
+    squareNo += 1;
+    const squareId = p.method === "cash" ? null : `RPT${RUN_TAG}${String(squareNo)}`;
+    const [row] = await sql<{ id: string }[]>`
+      WITH n AS (UPDATE gyms SET receipts_issued = receipts_issued + 1 WHERE id = ${gymId} RETURNING receipts_issued AS number)
+      INSERT INTO gym_member_payments (gym_id, bill_id, amount_minor, currency, method, provider, provider_payment_id, request_key, paid_on, recorded_by, receipt_number)
+      SELECT ${gymId}, ${bill.billId}, ${p.amountMinor}, ${bill.currency}, ${p.method}, ${squareId === null ? null : "square"}, ${squareId}, ${key}, ${p.day}, ${p.recordedBy}, n.number
+      FROM n RETURNING id`;
+    if (row === undefined) throw new Error("no payment");
+    if (p.method === "company") {
+      const at = noon(p.day);
+      await sql`
+        INSERT INTO gym_card_charges (id, gym_id, entry_id, held_membership_id, bill_id, period_index, environment, account_id, location_id, customer_id, card_id,
+                                      brand, last4, amount_minor, currency, by_schedule, request_key, payment_key, state, outcome, square_payment_id,
+                                      member_payment_id, started_by, started_at, checked_at, finished_at)
+        VALUES (${key}, ${gymId}, ${bill.entryId}, ${bill.heldId}, ${bill.billId}, 0, 'sandbox', 'RPTACCOUNT', 'RPTLOCATION', 'RPTCUSTOMER', 'ccof:rpt-card',
+                'VISA', '1111', ${p.amountMinor}, ${bill.currency}, ${p.bySchedule === true}, ${nextKey()}, ${`rpt-${RUN_TAG}-${String(squareNo)}`}, 'done', 'paid', ${squareId},
+                ${row.id}, ${p.bySchedule === true ? null : p.recordedBy}, ${at}, ${at}, ${at})`;
+    }
+    return row.id;
+  };
+
   const moneyUrl = (gymId: string, period: string) => `/v1/orgs/${gymId}/reports/money?period=${period}`;
   const read = async (gymId: string, who: User, period = "4w"): Promise<MoneyReport> => {
     const res = await get(moneyUrl(gymId, period), who.cookies);
@@ -259,8 +301,8 @@ d("Reports, money by product and by staff: whose sales, who reads them (real Pos
         { name: "Water", sold: 2, minor: 300 },
       ]);
       expect(mine.staff).toEqual([
-        { name: ravi.name, paidMinor: 4000, soldMinor: 800, totalMinor: 4800 },
-        { name: owner.name, paidMinor: 0, soldMinor: 1500, totalMinor: 1500 },
+        { name: ravi.name, kind: "staff", paidMinor: 4000, soldMinor: 800, totalMinor: 4800 },
+        { name: owner.name, kind: "staff", paidMinor: 0, soldMinor: 1500, totalMinor: 1500 },
       ]);
       // The staff add up to the period's money taken, and the products to its sales.
       expect(mine.staff.reduce((sum, m) => sum + m.totalMinor, 0)).toBe(mine.inPeriod.paidMinor + mine.inPeriod.soldMinor);
@@ -279,7 +321,7 @@ d("Reports, money by product and by staff: whose sales, who reads them (real Pos
       const theirs = figures(await read(next, nextOwner));
       expect(theirs.inPeriod).toEqual({ paidMinor: 0, soldMinor: 4995 * 3, refundedMinor: 0, netMinor: 4995 * 3 });
       expect(theirs.products).toEqual([{ name: "Water", sold: 15, minor: 4995 * 3 }]);
-      expect(theirs.staff).toEqual([{ name: nextOwner.name, paidMinor: 0, soldMinor: 4995 * 3, totalMinor: 4995 * 3 }]);
+      expect(theirs.staff).toEqual([{ name: nextOwner.name, kind: "staff", paidMinor: 0, soldMinor: 4995 * 3, totalMinor: 4995 * 3 }]);
       // Neither gym's answer holds the other's people.
       const mineBody = (await get(moneyUrl(gym, "12m"), owner.cookies)).body;
       expect(mineBody).not.toContain(nextOwner.name);
@@ -348,9 +390,9 @@ d("Reports, money by product and by staff: whose sales, who reads them (real Pos
       // The two deleted accounts are one row with no name, last; the owner and the
       // member of staff with the same name are told apart by their email.
       expect(r.staff).toEqual([
-        { name: `${owner.name} (rep-s-${RUN_TAG}-desk)`, paidMinor: 0, soldMinor: 250, totalMinor: 250 },
-        { name: `${owner.name} (rep-s-${RUN_TAG}-twin)`, paidMinor: 0, soldMinor: 250, totalMinor: 250 },
-        { name: null, paidMinor: 0, soldMinor: 500, totalMinor: 500 },
+        { name: `${owner.name} (rep-s-${RUN_TAG}-desk)`, kind: "staff", paidMinor: 0, soldMinor: 250, totalMinor: 250 },
+        { name: `${owner.name} (rep-s-${RUN_TAG}-twin)`, kind: "staff", paidMinor: 0, soldMinor: 250, totalMinor: 250 },
+        { name: null, kind: "deleted", paidMinor: 0, soldMinor: 500, totalMinor: 500 },
       ]);
       expect(JSON.stringify(r.staff)).not.toContain("Deleted user");
       expect(r.recurring).toEqual({ monthlyMinor: 0, memberships: 0 });
@@ -360,6 +402,59 @@ d("Reports, money by product and by staff: whose sales, who reads them (real Pos
       // Three months a year earlier are 1 Aug to 20 Oct 2025.
       const quarter = figures(await read(gym, owner, "3m"));
       expect(quarter.yearEarlier).toEqual({ state: "ok", from: "2025-08-01", to: "2025-10-20", paidMinor: 0, soldMinor: 1250, refundedMinor: 0, netMinor: 1250 });
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "money nobody at the desk took has rows of its own: paid in the app, and autopay; Deleted account holds only accounts since deleted, a Charge card press among them",
+    async () => {
+      const owner = await makeUser("who-owner");
+      const gym = await makeGym(owner, "Rep Sales Who Took It");
+      const gone = await makeUser("who-gone");
+      await makeStaff(gym, gone, "manager", ["billing.members"]);
+      const res = await post(
+        `/v1/orgs/${gym}/membership-types`,
+        { name: "Silver", description: null, kind: "recurring", priceMinor: 6000, termCount: 1, termUnit: "month", packClasses: null, packDays: null, access: "all_classes", bookingsLimit: null, bookingsPeriod: null, classTypeIds: null, includesPt: false, ptLimit: null, ptPeriod: null },
+        owner.cookies,
+      );
+      expect(res.statusCode, res.body).toBe(201);
+      const silver = (JSON.parse(res.body) as GymMembershipTypesResponse).types.find((t) => t.name === "Silver")?.id ?? "";
+      const ana = await owedBill(gym, owner, silver, "2026-09-25", "Ana Who");
+      const ben = await owedBill(gym, owner, silver, "2026-09-26", "Ben Who");
+      const cy = await owedBill(gym, owner, silver, "2026-09-27", "Cy Who");
+      const bar = await addProduct(gym, owner, "Protein bar", 250);
+
+      // The owner at the desk: cash, a Charge card press, and a sale.
+      await paidOn(gym, ana, { method: "cash", amountMinor: 4000, day: "2026-10-06", recordedBy: owner.userId });
+      await paidOn(gym, ben, { method: "company", amountMinor: 1200, day: "2026-10-07", recordedBy: owner.userId, bySchedule: false });
+      await sell(gym, owner, bar, "2026-10-08", 1, 250);
+      // Members paying in the app, one before the period (not counted).
+      await paidOn(gym, cy, { method: "app", amountMinor: 1500, day: "2026-10-09", recordedBy: null });
+      await paidOn(gym, ana, { method: "app", amountMinor: 2500, day: "2026-10-10", recordedBy: null });
+      await paidOn(gym, cy, { method: "app", amountMinor: 999, day: "2026-09-01", recordedBy: null });
+      // The card on file charged by the schedule.
+      await paidOn(gym, ben, { method: "company", amountMinor: 3000, day: "2026-10-11", recordedBy: null, bySchedule: true });
+      // A manager since deleted: cash they took, and a Charge card press whose account is gone for good, which leaves no
+      // name on the payment or the charge, as a user's row deleted does.
+      await paidOn(gym, cy, { method: "cash", amountMinor: 900, day: "2026-10-12", recordedBy: gone.userId });
+      const pressed = await paidOn(gym, ana, { method: "company", amountMinor: 700, day: "2026-10-13", recordedBy: gone.userId, bySchedule: false });
+      await sql`UPDATE users SET status = 'deleted', deleted_at = now() WHERE id = ${gone.userId}`;
+      await sql.begin((tx) => anonymizeUser(tx, gone.userId));
+      deleted.push(gone.userId);
+      await sql`UPDATE gym_member_payments SET recorded_by = NULL WHERE id = ${pressed}`;
+      await sql`UPDATE gym_card_charges SET started_by = NULL WHERE member_payment_id = ${pressed}`;
+
+      const r = figures(await read(gym, owner, "4w"));
+      expect(r.staff).toEqual([
+        { name: owner.name, kind: "staff", paidMinor: 5200, soldMinor: 250, totalMinor: 5450 },
+        { name: null, kind: "app", paidMinor: 4000, soldMinor: 0, totalMinor: 4000 },
+        { name: null, kind: "automatic", paidMinor: 3000, soldMinor: 0, totalMinor: 3000 },
+        { name: null, kind: "deleted", paidMinor: 1600, soldMinor: 0, totalMinor: 1600 },
+      ]);
+      // Every payment and sale of the period is on exactly one row.
+      expect(r.staff.reduce((sum, m) => sum + m.totalMinor, 0)).toBe(r.inPeriod.paidMinor + r.inPeriod.soldMinor);
+      expect(r.inPeriod.paidMinor + r.inPeriod.soldMinor).toBe(14_050);
     },
     TEST_TIMEOUT_MS,
   );

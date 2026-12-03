@@ -668,7 +668,7 @@ describe('the Bills card on Memberships', () => {
     expect(card().getByText("A bill due on 1 March reads Overdue from 9 March if it isn't paid.")).toBeTruthy();
     expect(orgService.saveBillSettings).not.toHaveBeenCalled();
     fireEvent.click(card().getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(orgService.saveBillSettings).toHaveBeenCalledWith(GYM, { overdueAfterDays: 7, billDay: null }));
+    await waitFor(() => expect(orgService.saveBillSettings).toHaveBeenCalledWith(GYM, { overdueAfterDays: 7 }));
     expect(await card().findByText('Saved.')).toBeTruthy();
     expect(card().getByRole('button', { name: 'Save' }).disabled).toBe(true);
   });

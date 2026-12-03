@@ -28,7 +28,6 @@ import {
 } from './reportsAttendanceView';
 import {
   OTHER_CURRENCY_NOTE,
-  MONEY_STAFF_NOTE,
   canReadMoney,
   moneyLine,
   moneyMissing,
@@ -40,6 +39,7 @@ import {
   moneyProductRows,
   moneyProductsCsv,
   moneyStaffCsv,
+  moneyStaffNote,
   moneyStaffRows,
   moneyTiles,
   moneyTypeRows,
@@ -567,7 +567,7 @@ function MoneyFigures({ report, org, orgSlug }) {
           <div className="px-4 md:px-5 pt-4 pb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-col gap-1">
               <h3 className="c-h3">Sales by staff</h3>
-              <p className="c-s14 c-t3 m-0">{MONEY_STAFF_NOTE}</p>
+              <p className="c-s14 c-t3 m-0">{moneyStaffNote(report)}</p>
             </div>
             <CsvButton name={csvName('money-by-staff', report)} text={moneyStaffCsv(report)} />
           </div>
