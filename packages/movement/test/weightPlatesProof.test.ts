@@ -15,6 +15,7 @@ import { REPLAYS } from "../scripts/replays.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
 import { phoneTable } from "../scripts/phoneCounts.js";
 import { MOVEMENT_VIDEOS, forMovement } from "../scripts/movementVideos.js";
+import { countOf } from "../scripts/videoCounts.js";
 
 const VIDEOS = proofVideos();
 const LUNGE = readMovement("lunge");
@@ -66,7 +67,7 @@ describe("the lunge's lean: never marked on a proper lunge, marked past its line
   it("its line is what form-check sets: the squat's range moved by the camera's room, 46 to 47 whoever is left out", () => {
     const setting = VIDEOS.filter((v) => v.entry.movement === "lunge" && v.video.sets);
     const people = [...new Set(setting.map((v) => v.entry.person))];
-    expect(people.length).toBe(6);
+    expect(people.length).toBe(countOf("lunge people who set numbers"));
     expect(fitForm(LUNGE, LUNGE_FILE, setting).map((f) => [f.mistake, f.bound])).toEqual([["lean_forward", 47]]);
     const folds = people.map((p) => fitForm(LUNGE, LUNGE_FILE, setting.filter((v) => v.entry.person !== p))[0]?.bound);
     expect([Math.min(...folds.map(Number)), Math.max(...folds.map(Number))]).toEqual([46, 47]);
@@ -75,7 +76,7 @@ describe("the lunge's lean: never marked on a proper lunge, marked past its line
   const rows = formRows(LUNGE, LUNGE_FILE, REPLAYS.filter((r) => r.hold), VIDEOS);
 
   it("every good-form lunge video, as filmed and under the 14 replays that must hold, with its person left out too: nothing marked, told or said", () => {
-    expect(rows.length).toBe(15 * 21);
+    expect(rows.length).toBe(15 * countOf("lunge runs as filmed"));
     expect(rows.filter((r) => r.made.length > 0 || r.told.length > 0 || r.said.length > 0).map((r) => `${r.label} ${r.replay?.name ?? "as filmed"}${r.leftOut ? " (left out)" : ""}`)).toEqual([]);
   });
 

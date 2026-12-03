@@ -1,0 +1,65 @@
+{
+  "writtenBy": "corepack pnpm --filter @app/movement video-counts",
+  "counts": [
+    {
+      "name": "proof videos",
+      "count": 133,
+      "counts": "every video and set in the list, each a row of the proof"
+    },
+    {
+      "name": "squat sets with a count by eye",
+      "count": 27,
+      "counts": "the squat's own sets with a count by eye, the moving cameras' left out"
+    },
+    {
+      "name": "squat sets judged",
+      "count": 27,
+      "counts": "the squat's own sets it is judged on: a count by eye and no known wrong count"
+    },
+    {
+      "name": "squat sets whose person sets numbers",
+      "count": 18,
+      "counts": "of those, the ones also run with their person left out of the numbers"
+    },
+    {
+      "name": "squat runs as filmed",
+      "count": 45,
+      "counts": "the squat's judged sets as filmed, and again with their person left out"
+    },
+    {
+      "name": "squat sets the floor view tries",
+      "count": 22,
+      "counts": "the squat's judged sets not filmed from the floor (the floor view redraws a raised phone)"
+    },
+    {
+      "name": "other videos judged under the squat",
+      "count": 98,
+      "counts": "every other movement's videos with a count by eye, judged under the squat"
+    },
+    {
+      "name": "other videos the floor view tries",
+      "count": 91,
+      "counts": "of those, the ones not filmed from the floor"
+    },
+    {
+      "name": "lunge runs as filmed",
+      "count": 21,
+      "counts": "the lunge's judged sets as filmed, and again with their person left out"
+    },
+    {
+      "name": "lunge people who set numbers",
+      "count": 6,
+      "counts": "the people whose lunges set the lunge's numbers"
+    },
+    {
+      "name": "sit-up people counted by eye",
+      "count": 6,
+      "counts": "the people with a sit-up counted by eye"
+    },
+    {
+      "name": "hip thrust people counted by eye",
+      "count": 3,
+      "counts": "the people with a hip thrust counted by eye"
+    }
+  ]
+}

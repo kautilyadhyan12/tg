@@ -4,6 +4,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { measurePointsRecordSchema, type MeasurePointsRecord } from "@app/shared";
 
 export const MARKER = ".measure-points.json";
 // Kd's own folder is read, never changed (Part 2 §11.7).
@@ -88,4 +89,24 @@ export function prepareOutFolder(folder: string, source: string): void {
   if (existsSync(join(target, MARKER))) return;
   mkdirSync(target, { recursive: true });
   writeFileSync(join(target, MARKER), JSON.stringify({ source, pictures: [] }));
+}
+
+/** The folder's record of what it measured (`MARKER`). */
+export function readRecord(folder: string): MeasurePointsRecord {
+  return measurePointsRecordSchema.parse(JSON.parse(readFileSync(join(folder, MARKER), "utf8")));
+}
+
+/** Records, beside a measuring, the SHA-256 of the very video it was measured from: a check is later written only for
+ *  that video (videoCheckRun.ts `keepVideoCheck`). */
+export function recordVideoSum(folder: string, sum: string): void {
+  writeFileSync(join(folder, MARKER), JSON.stringify({ ...readRecord(folder), sha256: sum }));
+}
+
+/** Whether a folder's name is `final` (any case): where Kd's generated clips are, which show the member where to stand
+ *  the phone and are never measured for a rule (Kd, 2026-12-03, `rulings/2026-12-03-54j.md`). */
+export const isFinal = (folderName: string): boolean => folderName.toLowerCase() === "final";
+
+/** Whether a video is in a folder named `final`, at any depth. */
+export function inFinalFolder(video: string): boolean {
+  return dirname(resolve(video)).split(/[\\/]/).some(isFinal);
 }

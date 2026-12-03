@@ -3287,6 +3287,38 @@ only, inside the privacy ruling of 2026-10-18), and a weak exercise is switched 
 by hand" with no new app version. The bar an exercise must reach is set from the first
 movements' real numbers and written here then; until then it is not a number.
 
+**As built, the line's two tools (54j, 2026-12-03; `rulings/2026-12-03-54j.md`).** **The video check.** Kd's videos are
+what he can find: many are joined from several takes, some fade from one to the next, some are filmed by a hand or by a
+camera that follows the person. A phone standing still films none of these, and earlier jobs found each by eye, one at a
+time. `corepack pnpm --filter @app/movement video-check "<video or folder>"` now finds them before a video is measured
+for an exercise: points.py `check` reads, for each measured frame, the room (the picture with the person's box, grown by
+15% on every side, left out): how much it changed from the frame before and in how many of its patches (an 8 by 8 grid), how it
+moved since the picture a second before, and how much it changed since. `scripts/videoCheck.ts` judges those numbers and
+the body points into **another take** (the room changes all at once, five times its usual change around it, and either
+most of its patches changed or six of the body's points jumped 10 cm farther in that one frame than in the frames either
+side: a caption, a title or a screen recording's taskbar changes only the patches it covers, and the body does not
+jump), **a fade** (over a second the room, lined up by the camera's move, becomes another), **a moving camera** (in a
+second the room slides past 8 cm at the person, zooms past 4% or turns past 2 degrees; or, added up second by second, it
+drifts past 3 cm, 5% or 2 degrees, the 3 cm twice the most a phone standing still reads, under a hand's slow drift; or
+the person grows or shrinks past 15% in the picture), the feet outside the picture
+and a room too plain to read (both told, never a fault), and **the clean part**, the longest stretch with no take, fade
+or moving camera. A move is read only from 20 corners or more, a quarter of those followed, not bunched in one place: a
+caption sliding over a plain white wall is no move (`squat_jump_3`), and a room too plain to read says so. A video an
+exercise plays only in part is judged on that part, as its own video (`judgePart`). A folder named `final` is skipped, and
+`measure-points --keep` refuses a clip from one: Kd's generated clips there show the member where to stand the phone and
+never set a rule (his ruling of 2026-12-03). `measure-points` runs the check on every video it measures and says what it
+found, and records the video's SHA-256 beside the measuring; `--keep` writes the check beside the kept body points
+(`test/video-checks/<label>.json`, the signals rounded once, tied to the body-points file and the video by their
+SHA-256), and `keep-video-checks` writes them for the files kept before. A check is written only for the very video
+measured: the SHA-256 recorded, or, for a measuring made before that, the video measured again giving the kept file's
+own body points (the model gives the very same numbers for the same pictures). `test/videoCheckVideos.test.ts` judges
+every kept video: each cut, fade and moving camera seen by eye is found, each caption, taskbar and mirror seen by eye is
+no take, each phone standing still seen by eye has no moving camera, and a video that sets numbers has nothing in the part
+it plays, or its entry names each kind the check found there and says why it stands (`checked`). **The tests' video
+counts.** `corepack pnpm --filter @app/movement video-counts` writes
+`test/video-counts.json` from the video lists, and the tests read each size with `countOf`; how many reps count right
+stays written by hand.
+
 ### 12.6 The coach's voice (added to §11.8)
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say
