@@ -140,6 +140,9 @@ describe("the rule, case by case", () => {
       "plate-lunge": "coaches",
       "sit-up": "counts",
       "weighted-sit-up": "counts",
+      // 54d: the plate front raise and overhead press check nothing yet, so the camera counts them only.
+      "plate-front-raise": "counts",
+      "plate-overhead-press": "counts",
       "hip-thrust": "counts",
       "l-sit": "counts",
     });

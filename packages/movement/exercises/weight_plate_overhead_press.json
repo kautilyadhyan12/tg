@@ -1,0 +1,69 @@
+{
+  "format": 1,
+  "id": "weight_plate_overhead_press",
+  "version": 1,
+  "movement": "overhead-press",
+  "research": "Kd's research file, \"Weight-Plate Overhead Press\" (his folder, Weight plates/Weight-Plate Overhead Press), its eight common mistakes; its reference video, the one members are shown, is filmed side on (Overhead Press3; Kd, 2026-12-02).",
+  "cue": {
+    "words": "Press the plate straight up from your chest until your arms are straight.",
+    "source": "Research file, \"Weight-Plate Overhead Press\", execution: drive the plate straight up, keeping it close to your face; finish with your arms fully extended; bring the plate slowly back to your upper chest."
+  },
+  "mistakes": [
+    {
+      "id": "lean_back",
+      "name": "Leaning back or over-arching",
+      "source": "Research file: \"Leaning back or over-arching the lower back: This is the most common fault and strains the spine. Squeeze your glutes and keep your ribs down.\"",
+      "camera": "not checked",
+      "why": "A lean back is read side on, as the reference is filmed, and only one of Kd's three press people is filmed so: a line set from one person could mark a proper press of the next. Checked once more people are filmed side on (54)."
+    },
+    {
+      "id": "forward_arc",
+      "name": "Pressing forward in an arc",
+      "source": "Research file: \"Pressing the plate forward in an arc: The plate should travel in a straight vertical line. Keep it close to your face on the way up.\"",
+      "camera": "not checked",
+      "why": "The plate's path is the wrists' place against the shoulders at each height of the press, which no measure reads yet, and only one person is filmed side on, where the path shows (54)."
+    },
+    {
+      "id": "flared_elbows",
+      "name": "Flared elbows",
+      "source": "Research file: \"Flared elbows: Keep your elbows slightly forward rather than out to the sides.\"",
+      "camera": "not checked",
+      "why": "Elbows out to the sides show only facing the phone (side on, their width points at it), and only one of Kd's plate press people faces it: a line set from one person could mark a proper press of the next (54)."
+    },
+    {
+      "id": "soft_lockout",
+      "name": "Soft lockout",
+      "source": "Research file: \"Soft lockout: Fully extend your arms at the top for shoulder stability.\"",
+      "camera": "not checked",
+      "why": "A soft lockout stops a few degrees short of straight, and Kd's people's fully extended presses read 158 to 178 degrees at the elbow as filmed, 156 from the floor (measured 2026-12-03): a line between would refuse proper presses. The camera refuses only a press stopped about halfway, elbows under 131, and says \"Straighten your arms overhead.\""
+    },
+    {
+      "id": "leg_drive",
+      "name": "Using leg drive",
+      "source": "Research file: \"Using leg drive: Bouncing off your legs turns it into a push press. Keep your legs locked unless you're doing that on purpose.\"",
+      "camera": "counting",
+      "rule": "legs still"
+    },
+    {
+      "id": "bent_wrists",
+      "name": "Bent wrists",
+      "source": "Research file: \"Bent wrists: The plate can pull your wrists back. Keep them stacked over your forearms.\"",
+      "camera": "cannot see",
+      "why": "A wrist's bend is a few degrees between the forearm and the hand, and the hand is round the plate's rim, behind or across it in the picture: the pose model's hand points are not read well enough there to measure it."
+    },
+    {
+      "id": "dropping",
+      "name": "Dropping the plate on the way down",
+      "source": "Research file: \"Dropping the plate on the way down: Control the lowering phase.\"",
+      "camera": "not checked",
+      "why": "The camera times a whole rep, not its way down alone, yet (54, with the time of a rep's lowering half)."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Going too heavy: A plate that's too heavy slips from your grip and pulls your form apart.\"",
+      "camera": "cannot see",
+      "why": "The camera sees the body, not the plate's weight. What a plate too heavy does to the body, leaning back, is listed under its own name."
+    }
+  ]
+}

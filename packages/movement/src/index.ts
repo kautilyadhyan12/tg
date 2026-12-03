@@ -25,6 +25,7 @@ export {
   BodyMeasures,
   MEASURE_LIMITS,
   MEASURE_LIST,
+  BODY_MEASURES,
   type MeasureLimits,
   type MeasureName,
   type MeasuredBody,

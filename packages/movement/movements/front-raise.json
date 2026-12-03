@@ -1,0 +1,167 @@
+{
+  "format": 1,
+  "name": "front-raise",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, side-on, the whole body in the picture with room above the head for the arms.",
+  "drive": {
+    "measure": "upper arms lean",
+    "toward": "higher"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atLeast": 160,
+      "from": "Standing tall: the knees within 20 degrees of straight (the usual definition; not fitted)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 20,
+      "from": "Standing tall: the trunk within 20 degrees of upright (the usual definition; not fitted)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "hips height"
+        ]
+      },
+      "atLeast": 0.6,
+      "from": "Standing: the hips more than half a leg above the floor (not fitted). Measured (54d): standing ready, Kd's front raise and press videos read 1.05 to 1.20 legs; sitting on the floor with the legs straight and the trunk upright (his own floor video), 0 to 0.16: such a person is never ready."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atMost": 40,
+      "from": "The plate hangs at arm's length in front of the thighs, the arms straight down (Kd's research file, \"Weight-Plate Front Raise\", starting position): the upper arms within 40 degrees of hanging (not fitted). Measured (54d): standing so, Kd's three front raise videos read 0 to 27 degrees; at the bottom of an overhead press, with the plate at the chest, 0 to 60."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left elbow",
+          "right elbow"
+        ]
+      },
+      "atLeast": 130,
+      "from": "The arms straight down with the elbows slightly bent (the research file's starting position): the elbows within 50 degrees of straight (not fitted). Holding a plate at the chest for a press or a halo, the elbows bend to about 50 to 60 degrees (Kd's reference press, measured 2026-12-02): such a person is never ready for a front raise."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 45,
+      "seen": "always",
+      "short": "Raise the plate to shoulder height.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from 3 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 80 reps: a quarter of the way back towards standing from the shallowest rep (60.58; standing 0)."
+    },
+    {
+      "name": "shoulder height",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atLeast": 51,
+      "seen": "always",
+      "short": "Raise the plate to shoulder height.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from 3 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 80 reps: a quarter of the way back towards standing from the shallowest rep (66.45; standing 6.53)."
+    },
+    {
+      "name": "not overhead",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atMost": 117,
+      "seen": "when-seen",
+      "standard": {
+        "at": 117,
+        "room": "none",
+        "source": "Not fitted: the research file's top, the hands at eye or shoulder level. In Winter's Biomechanics and Motor Control of Human Movement (Drillis and Contini) hands at eye level raise the arm 21 degrees above level, 111. A phone on the floor reads a raise higher (a half-turned man's 93.8 as 111.6), so the line is halfway to the press's top, 123: a rep between is neither. Fitted, 104."
+      },
+      "from": "Set by movement-check from its standard, 117 (its source beside it), used as it is. The people's furthest rep reads 96.35."
+    },
+    {
+      "name": "legs still",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atMost": 20,
+      "seen": "or another movement",
+      "standard": {
+        "at": 20,
+        "room": "none",
+        "source": "Not fitted: half the least a push press bends the knees, a quarter squat (the squat's research file: 110 to 140 degrees, 40 or more from straight; Kd's kettlebell push press, 120 to 127); over twice the most a still knee read moving while the arms worked (7.4 degrees, six people of Kd's front raise and press videos, measured 2026-12-02). Fitted from them, one person left out refused his own rep."
+      },
+      "from": "Set by movement-check from its standard, 20 (its source beside it), used as it is. The people's furthest rep reads 7.08."
+    },
+    {
+      "name": "hips stay",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "hips height"
+        ]
+      },
+      "atMost": 0.07,
+      "seen": "when-seen",
+      "from": "Set by movement-check from 3 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 80 reps: beyond the furthest rep by half its distance from the middle rep (0.06; standing 0)."
+    },
+    {
+      "name": "hands on the plate",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "hands apart"
+        ]
+      },
+      "atMost": 1.2,
+      "seen": "when-seen",
+      "standard": {
+        "at": 1.2,
+        "room": "none",
+        "source": "Not fitted: one plate in both hands. A full-size plate is 45 cm across (the IWF's 450 mm), the hands on its rim at 9 and 3 o'clock, about 0.55 m between the wrists: 1.2 of a small adult's 0.45 m trunk. Measured 2026-12-02: Kd's front raises 0.50 to 0.94; arms lifted with no plate (a man turning round, a squat jump's swing) 1.19 to 2.42."
+      },
+      "from": "Set by movement-check from its standard, 1.2 (its source beside it), used as it is. The people's furthest rep reads 0.95."
+    }
+  ]
+}

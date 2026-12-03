@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 6,
+  "version": 7,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -10,6 +10,9 @@
     { "id": "go_lower", "when": "rule", "wordings": ["Go lower to count.", "A little lower to count.", "Go a little deeper to count."] },
     { "id": "sit_up_higher", "when": "rule", "wordings": ["Sit up higher to count.", "Come up a little higher to count."] },
     { "id": "hips_higher", "when": "rule", "wordings": ["Push your hips higher to count.", "Drive your hips a little higher to count."] },
+    { "id": "raise_to_shoulders", "when": "rule", "wordings": ["Raise the plate to shoulder height.", "Lift the plate a little higher."] },
+    { "id": "press_higher", "when": "rule", "wordings": ["Press all the way up.", "Press a little higher."] },
+    { "id": "arms_straight", "when": "rule", "wordings": ["Straighten your arms overhead.", "Fully extend your arms overhead."] },
     { "id": "whole_body", "when": "rule", "wordings": ["Keep your whole body in view.", "Make sure the camera can see your whole body."] },
     { "id": "chest_up", "when": "rule", "wordings": ["Keep your chest up.", "Lift your chest.", "Chest up."] },
     { "id": "how_squat", "when": "rule", "wordings": ["Feet shoulder-width apart. Push your hips back and keep your chest up."] },
@@ -20,6 +23,8 @@
     { "id": "how_plate_goblet_squat", "when": "rule", "wordings": ["Plate against your chest. Push your hips back and keep your chest up."] },
     { "id": "how_plate_lunge", "when": "rule", "wordings": ["Take a long step forward. Lower your hips straight down, chest up."] },
     { "id": "how_weighted_sit_up", "when": "rule", "wordings": ["Curl up until your torso is upright, then lower back down slowly."] },
+    { "id": "how_plate_front_raise", "when": "rule", "wordings": ["Raise the plate to shoulder height, elbows soft. Lower it slowly."] },
+    { "id": "how_plate_overhead_press", "when": "rule", "wordings": ["Press the plate straight up from your chest until your arms are straight."] },
     {
       "id": "knees_out",
       "when": "rule",
