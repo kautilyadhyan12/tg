@@ -64,6 +64,8 @@ import { OrgsError, requirePrivilege, requireStaff, requireWritablePrivilege } f
 import { cardPaysForRenewal, noticeOfCard, remindersOn } from "./cardExpiryRepo.js";
 import { askOfRecord } from "./cardRequests.js";
 import { pausedOn } from "./autopayRepo.js";
+import { CARD_SAVE_LOOK_AFTER_MS, cardPressMark } from "./cardSaveCheckRule.js";
+import * as saveChecks from "./cardSaveChecksRepo.js";
 import * as cards from "./cardsRepo.js";
 import * as repo from "./repo.js";
 import { followMerge } from "./squareMerges.js";
@@ -422,6 +424,18 @@ export async function readMyCard(deps: PaymentsDeps, userId: string, gymId: stri
   return await myView(deps, gymId, mine);
 }
 
+/** The switched-on card a press of Save card made for this person's Square customer, found by its mark (M8); unavailable when
+ *  Square cannot say; null when it made none, or Square refuses to list. A card the mark finds on another customer is the press
+ *  sent for somebody else: it is left alone, never kept here and never stopped. */
+async function madeByPress(ready: Ready, mark: string, customerId: string): Promise<SquareResult<SquareCard> | null> {
+  const listed = await ready.square.api.listCards(ready.token, { referenceId: mark, cursor: null });
+  if (listed.kind === "unavailable") return listed;
+  if (listed.kind === "refused") return null;
+  if (listed.value.unread > 0 || listed.value.cursor !== null) return { kind: "unavailable", status: null };
+  const [card, more] = listed.value.cards.filter((c) => c.reference_id === mark && c.enabled !== false && c.customer_id === customerId);
+  return card === undefined || more !== undefined ? null : { kind: "ok", value: card };
+}
+
 /** The member adds or updates their own card in the app. There is no remove: the desk does it. */
 export async function saveMyCard(deps: PaymentsDeps, userId: string, gymId: string, body: SaveCardRequest, limit: Limit): Promise<MyCardResponse | null> {
   const mine = await ownRecord(deps, gymId, userId);
@@ -481,7 +495,10 @@ export function refusalError(result: Exclude<SquareResult<unknown>, { kind: "ok"
  *  with the key Square is asked with, and every save for that person meanwhile asks with that
  *  same key, so Square makes one customer; nothing holds the database while Square answers. A
  *  key Square refused is let go, so the next save asks afresh; one Square did not answer is kept,
- *  so the next save gets back what Square may have made. */
+ *  so the next save gets back what Square may have made. The customer is asked for, and looked
+ *  for, with the reference id the row was claimed with (`made_as`), never the record the save is
+ *  for: after two records are joined the row moves to the kept one still being made, and Square
+ *  may have made that customer with the other's id (M8). */
 export async function customerFor(deps: PaymentsDeps, ready: Ready, gymId: string, person: cards.CardPerson): Promise<string> {
   const key = { gymId, entryId: person.entryId, environment: ready.square.environment, accountId: ready.row.accountId };
   const claimed = await cards.claimCustomer(deps.sql, key, randomUUID());
@@ -494,23 +511,23 @@ export async function customerFor(deps: PaymentsDeps, ready: Ready, gymId: strin
     email: person.email,
     // Square needs a name, an email or a phone: every record has an email or a phone.
     phone: givenName === "" && person.email === null ? person.phone : null,
-    referenceId: person.entryId,
+    referenceId: claimed.madeAs,
   });
   if (result.kind !== "ok") {
     // The key asked with another body (a customer made before 18d-iii-b-v with the person's phone as well): the
     // customer Square made carries the record's id as its reference, found by it and written; not found yet, this
     // save is tried again (18d-iii-b-ii-b-i, round one, High 2).
     if (result.kind === "refused" && result.code === "IDEMPOTENCY_KEY_REUSED") {
-      const found = await ready.square.api.searchCustomers(ready.token, { referenceId: person.entryId });
+      const found = await ready.square.api.searchCustomers(ready.token, { referenceId: claimed.madeAs });
       const made =
         found.kind === "ok"
-          ? found.value.customers.filter((c) => c.reference_id === person.entryId && !squareMadeByMerge(c)).sort((x, y) => (x.id < y.id ? -1 : 1))[0]
+          ? found.value.customers.filter((c) => c.reference_id === claimed.madeAs && !squareMadeByMerge(c)).sort((x, y) => (x.id < y.id ? -1 : 1))[0]
           : undefined;
       if (made === undefined) throw unavailable();
-      if (await cards.finishCustomer(deps.sql, key, claimed.makingKey, made.id)) return made.id;
+      if (await cards.finishCustomer(deps.sql, key, claimed.makingKey, made.id, claimed.madeAs)) return made.id;
       const now = await cards.claimCustomer(deps.sql, key, randomUUID());
       if ("customerId" in now) return now.customerId;
-      await cards.finishCustomer(deps.sql, key, now.makingKey, made.id);
+      await cards.finishCustomer(deps.sql, key, now.makingKey, made.id, claimed.madeAs);
       return made.id;
     }
     if (result.kind === "refused") {
@@ -519,13 +536,13 @@ export async function customerFor(deps: PaymentsDeps, ready: Ready, gymId: strin
     }
     throw refusalError(result);
   }
-  if (await cards.finishCustomer(deps.sql, key, claimed.makingKey, result.value.id)) return result.value.id;
+  if (await cards.finishCustomer(deps.sql, key, claimed.makingKey, result.value.id, claimed.madeAs)) return result.value.id;
   // Another save wrote it first, asked with the same key: Square's answer is the same customer.
   // Or another save Square refused let the row go meanwhile: the customer Square made here is
   // the person's, and is written, so no row is left being made for a later save to ask again.
   const now = await cards.claimCustomer(deps.sql, key, randomUUID());
   if ("customerId" in now) return now.customerId;
-  await cards.finishCustomer(deps.sql, key, now.makingKey, result.value.id);
+  await cards.finishCustomer(deps.sql, key, now.makingKey, result.value.id, claimed.madeAs);
   return result.value.id;
 }
 
@@ -551,18 +568,58 @@ async function save(deps: PaymentsDeps, s: SaveFor): Promise<void> {
   if (payer !== null) throw paidBy(payer.name, person.fullName);
 
   const customerId = await customerFor(deps, ready, s.gymId, person);
-  const created = await ready.square.api.createCard(ready.token, { idempotencyKey: s.body.requestKey, sourceId: s.body.sourceId, customerId, cardholderName: null });
+  // One press, one key, in one case: the worker builds the mark again from the key as Postgres gives it back, in lower case.
+  const requestKey = s.body.requestKey.toLowerCase();
+  const mark = cardPressMark(requestKey);
+  // Written before Square is asked (M8): whatever fails once Square has saved the card (its answer, the database, the api
+  // ending), the worker looks for the card a quarter of an hour on and switches it off unless a record holds it. The
+  // transaction that keeps the card takes the check away.
+  const oweCheck = async (): Promise<void> => {
+    const at = deps.now();
+    await saveChecks.oweSaveCheck(deps.sql, {
+      gymId: s.gymId,
+      environment: ready.square.environment,
+      accountId: ready.row.accountId,
+      requestKey,
+      at,
+      notBefore: new Date(at.getTime() + CARD_SAVE_LOOK_AFTER_MS),
+    });
+  };
+  await oweCheck();
+  const asked = await ready.square.api.createCard(ready.token, {
+    idempotencyKey: requestKey,
+    sourceId: s.body.sourceId,
+    customerId,
+    cardholderName: null,
+    referenceId: mark,
+  });
+  // The same press sent again after a lost answer (M8): Square refuses its card form's token, already used, with the same key
+  // or another (Square's test area, 2026-12-03), so the card it made, if any, is found by the press's mark.
+  const created = asked.kind === "refused" && cardRefusalOf(asked.status, asked.code).code === "card_form_expired" ? ((await madeByPress(ready, mark, customerId)) ?? asked) : asked;
   if (created.kind !== "ok") {
-    if (created.kind === "refused") {
-      deps.log.warn({ event: "square.card_refused", gymId: s.gymId, status: created.status, code: created.code }, "Square refused a card");
-      // The gym deleted the customer inside Square: the next save makes a new one.
-      if (created.code === "CUSTOMER_NOT_FOUND") await cards.dropCustomer(deps.sql, s.gymId, s.entryId, ready.square.environment, ready.row.accountId, customerId);
+    // Square may have saved the card (M8). The page sends this press again on the next Save, which gives back that card;
+    // if nobody does, the worker looks for it a quarter of an hour from now (`cardSaveChecks.ts`). A refusal leaves the check
+    // to the worker too, which finds nothing.
+    if (created.kind === "unavailable") {
+      await oweCheck();
+      throw new OrgsError(503, "square_unavailable", MEMBER_CARD_WORDS.save_unknown);
     }
+    deps.log.warn({ event: "square.card_refused", gymId: s.gymId, status: created.status, code: created.code }, "Square refused a card");
+    // The gym deleted the customer inside Square: the next save makes a new one.
+    if (created.code === "CUSTOMER_NOT_FOUND") await cards.dropCustomer(deps.sql, s.gymId, s.entryId, ready.square.environment, ready.row.accountId, customerId);
     throw refusalError(created);
   }
   const card = created.value;
   const environment = ready.square.environment;
   const accountId = ready.row.accountId;
+  // This press sent again after the card it made was switched off at Square (M8: by the follow-up, or in Square's Dashboard):
+  // Square gives back that card, switched off. Nothing is kept, and the card is typed again. Told to stop once more, which
+  // Square takes for a card already off.
+  if (card.enabled === false) {
+    deps.log.info({ event: "square.card_save_switched_off", gymId: s.gymId }, "a press sent again after its card was switched off");
+    await letGoOfCard(deps, ready.square, { gymId: s.gymId, environment, accountId, cardId: card.id });
+    throw new OrgsError(409, "card_form_expired", MEMBER_CARD_WORDS.form_expired);
+  }
   // Saved on another customer: Square merged the one asked into it since the app last heard (18d-iii-b-ii-b-ii-a).
   const merged = await onMergedCustomer(deps, ready.square, ready.token, accountId, card, customerId);
   const usable = merged?.usable ?? usableCard(card, customerId, accountId);
@@ -572,8 +629,10 @@ async function save(deps: PaymentsDeps, s: SaveFor): Promise<void> {
     throw unavailable();
   }
   const now = deps.now();
-  const outcome = await deps.sql.begin(async (tx) => {
+  const outcome = await deps.sql.begin(async (tx): Promise<Kept | { kind: "stopped"; owed: string[] }> => {
     await lockGym(tx, s.gymId);
+    // This press's answer was lost before and the worker has since told Square to stop the card it made (M8).
+    if ((await saveChecks.takeSaveCheck(tx, s.gymId, requestKey)) === "stopped") return { kind: "stopped", owed: [] };
     return await keepCard(tx, {
       gymId: s.gymId,
       entryId: s.entryId,
@@ -596,6 +655,7 @@ async function save(deps: PaymentsDeps, s: SaveFor): Promise<void> {
   if (outcome.kind === "paid_by") throw paidBy(outcome.payer, person.fullName);
   if (outcome.kind === "not_ready") throw notReady();
   if (outcome.kind === "merged_away") throw new OrgsError(409, "card_merged_away", MEMBER_CARD_WORDS.merged_away);
+  if (outcome.kind === "stopped") throw new OrgsError(409, "card_form_expired", MEMBER_CARD_WORDS.form_expired);
 }
 
 /** A card Square saved, as it may be kept. */

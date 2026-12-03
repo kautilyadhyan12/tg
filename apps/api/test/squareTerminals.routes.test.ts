@@ -132,6 +132,7 @@ function fakeSquare(clock: () => Date) {
     },
     createCustomer: () => Promise.resolve(unavailable),
     createCard: () => Promise.resolve(unavailable),
+    listCards: () => Promise.resolve(unavailable),
     retrieveCard: () => Promise.resolve(unavailable),
     retrieveCustomer: () => Promise.resolve(unavailable),
     disableCard: () => Promise.resolve(unavailable),

@@ -103,11 +103,21 @@ export const squareCardSchema = z.object({
   customer_id: squareObjectIdSchema.optional(),
   merchant_id: squareObjectIdSchema.optional(),
   enabled: z.boolean().optional(),
+  /** What the app marked the card with when it saved it (M8: the press it was saved by); Square keeps up to 128 characters. */
+  reference_id: z.string().max(128).optional(),
 });
 export type SquareCard = z.infer<typeof squareCardSchema>;
 
 /** CreateCard's, RetrieveCard's and DisableCard's answer. */
 export const squareCardAnswerSchema = z.object({ card: squareCardSchema });
+
+/** ListCards' answer (M8): "The response returns up to 25 cards. If there are more cards to retrieve, the response includes a
+ *  cursor" ("Manage cards on file", read 2026-12-03). Each card is read on its own, so one Square cannot read never hides the
+ *  rest. */
+export const squareCardsPageSchema = z.object({
+  cards: z.array(z.unknown()).max(100).nullish(),
+  cursor: z.string().max(2048).nullish(),
+});
 
 /** CreateCustomer's and RetrieveCustomer's answer: the customer's id, and what Square has of them. */
 export const squareCustomerAnswerSchema = z.object({
