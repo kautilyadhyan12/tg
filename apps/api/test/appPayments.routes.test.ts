@@ -31,13 +31,14 @@ import { openDueBills } from "../src/modules/orgs/memberships/billsRepo.js";
 import { openDueFreezeFees } from "../src/modules/orgs/memberships/freezeFees.js";
 import { appointmentById } from "../src/modules/orgs/pt/repo.js";
 import { loadConfig } from "../src/config.js";
-import { APP_PAYMENT } from "../src/modules/orgs/payments/appPayments.js";
+import { APP_PAYMENT, processAppPayments } from "../src/modules/orgs/payments/appPayments.js";
 import { writeOpen } from "../src/modules/orgs/payments/appPaymentsRepo.js";
 import { squareSettings } from "../src/modules/orgs/payments/settings.js";
 import { processSquareWork } from "../src/modules/orgs/payments/work.js";
 import { account, fakeSquare, type Account } from "./fakeSquareTerminal.js";
 import { recordingHub } from "./liveNewsRecorder.js";
 import { proveAddress } from "./proveAddress.js";
+import { BROKEN_ROW, breaksOnce, keptGuard, ready } from "./workRows.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -485,6 +486,34 @@ d("Pay what they owe in the app: charged once, on this bill alone (real Postgres
     const cash = await byHand(gym, lee);
     expect(cash.statusCode, cash.body).toBe(200);
     expect((await paymentsOf(gym.id)).map((p) => p.method)).toEqual(["cash"]);
+  });
+
+  it("M10: a page whose close at Square breaks leaves the next page closed that minute, and is closed itself once its hold runs out", async () => {
+    clock = new Date();
+    const gym = await makeGym("App Pay Rows");
+    const acct = account(`APR${uniq().slice(-6)}`);
+    await connect(gym, acct);
+    const typeId = await typeOf(gym);
+    for (const name of ["Ivy Rows", "Jo Rows"]) {
+      const owes = await owing(gym, typeId, name);
+      const member = await signedIn(name);
+      await inApp(gym, member, owes.entryId);
+      await pay(gym, member, owes);
+    }
+    const pages = () => sql<{ id: string; outcome: string | null }[]>`SELECT id, outcome FROM gym_app_payments WHERE gym_id = ${gym.id} ORDER BY id`;
+    clock = new Date(clock.getTime() + APP_PAYMENT.openMs + 1000);
+    const broken = breaksOnce(square.api);
+    const { guard, errors } = keptGuard("appPayments");
+    expect((await processAppPayments(workDeps(), ready(squareSettings(config(), broken.api)), [gym.id], guard)).asked).toBe(2);
+    expect(guard.count()).toBe(1);
+    const after = await pages();
+    expect(after.map((p) => p.outcome ?? "open").sort()).toEqual(["closed", "open"]);
+    const left = after.find((p) => p.outcome === null);
+    expect(errors).toEqual([{ event: "square.work_row_failed", step: "appPayments", gymId: gym.id, pageId: left?.id, errName: "Error", errMessage: BROKEN_ROW }]);
+    // Once its hold runs out it is taken again, and closed.
+    clock = new Date(clock.getTime() + APP_PAYMENT.leaseMs + APP_PAYMENT.idleMs + 1000);
+    await work([gym.id]);
+    expect((await pages()).map((p) => p.outcome)).toEqual(["closed", "closed"]);
   });
 
   it("Square taking another amount is kept and never put on the bill", async () => {

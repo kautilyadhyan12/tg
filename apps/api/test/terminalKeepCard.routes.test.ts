@@ -18,10 +18,12 @@ import {
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { squareSettings } from "../src/modules/orgs/payments/settings.js";
+import { TERMINAL_PAYMENT, processTerminalPayments } from "../src/modules/orgs/payments/terminalPayments.js";
 import { processSquareWork } from "../src/modules/orgs/payments/work.js";
 import { account, fakeSquare, type Account, type Behaviour } from "./fakeSquareTerminal.js";
 import { recordingHub } from "./liveNewsRecorder.js";
 import { proveAddress } from "./proveAddress.js";
+import { BROKEN_ROW, breaksOnce, keptGuard, ready } from "./workRows.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -480,6 +482,36 @@ d("The card kept from a Terminal payment: only with their I agree, on their reco
     expect(gaveUp.payment.card).toMatchObject({ step: "not_saved" });
     expect((await paymentsOf(gym.id)).length).toBe(3);
     expect((await cardsOf(gym.id)).map((x) => x.entry_id)).toEqual([ben.entryId]);
+  });
+
+  it("M10: a card whose keep breaks leaves the next payment's card kept that minute, and is kept itself once its hold runs out", async () => {
+    clock = new Date();
+    const { gym, goldId, desk } = await setUp("Rows");
+    const paid: { entryId: string; payId: string }[] = [];
+    square.state.cardFromPaymentDown = true;
+    try {
+      for (const name of ["Ann Rows", "Ben Rows"]) {
+        const who = await owing(gym, goldId, name);
+        const started = await pay(gym, gym.owner, who, desk.id, { keepCard: true });
+        expect((await answersAndPays(gym, who, started.payment.id, desk.deviceId, true)).payment).toMatchObject({ outcome: "paid", card: { step: "keeping" } });
+        paid.push({ entryId: who.entryId, payId: started.payment.id });
+      }
+    } finally {
+      square.state.cardFromPaymentDown = false;
+    }
+    clock = new Date(clock.getTime() + TERMINAL_PAYMENT.idleMs + 1000);
+    const broken = breaksOnce(square.api);
+    const { guard, errors } = keptGuard("terminalPayments");
+    expect((await processTerminalPayments(workDeps(), ready(squareSettings(config(), broken.api)), [gym.id], guard)).asked).toBe(1);
+    expect(guard.count()).toBe(1);
+    const kept = (await cardsOf(gym.id)).map((c) => c.entry_id);
+    expect(kept).toHaveLength(1);
+    const left = paid.find((p) => !kept.includes(p.entryId));
+    expect(errors).toEqual([{ event: "square.work_row_failed", step: "terminalPayments", gymId: gym.id, paymentId: left?.payId, errName: "Error", errMessage: BROKEN_ROW }]);
+    // Once its hold runs out it is taken again, and kept.
+    clock = new Date(clock.getTime() + TERMINAL_PAYMENT.leaseMs + TERMINAL_PAYMENT.idleMs + 1000);
+    await work([gym.id]);
+    expect((await cardsOf(gym.id)).map((c) => c.entry_id).sort()).toEqual(paid.map((p) => p.entryId).sort());
   });
 
   it("no tick, no agreement; Cancel on the agreement charges nothing; a join sends the card to the record holding the membership", async () => {
