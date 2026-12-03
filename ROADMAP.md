@@ -931,7 +931,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54c. [x] **The weight-plate goblet squat, forward lunge and weighted sit-up** — merged 2026-12-02 (PR #719).
     - 54d. [x] **The weight-plate front raise and overhead press** — merged 2026-12-03 (PR #721).
     - 54e. [ ] **The weight-plate halo** (after 54d): the plate circles the head.
-    - 54f. [ ] **The Smith machine squat and hip thrust**: exact from Kd's reference videos' places; the hip thrust counted by its hips opening.
+    - 54f. [x] **The Smith machine squat and hip thrust** — merged 2026-12-03 (PR #725).
     - 54i. [ ] **The exercises sorted into families of movement** (after 54f, before 54g; a planning terminal, no code): Kd's 113 exercise folders listed by movement, the biggest families first, and each later job one family of about 5.
     - 54j. [ ] **The line's two tools** (after 54i): a check of every video before it is measured (a jump to another take, a moving camera, feet outside the picture), and the tests' video counts written by a command.
     - 54g. [ ] **The Smith machine split squat** (after 54j), exact from its reference video's place.
