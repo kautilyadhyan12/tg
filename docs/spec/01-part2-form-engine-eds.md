@@ -3163,6 +3163,37 @@ turned (past 0.5) whose jacks never turned past side on (0.57) at the bottom sti
 movement only because its width went unread at a side-on bottom, they are told the same as they stand, until they face the
 phone past 0.57 or a jack counts. Kd's second man, standing at 0.56 and opening to 0.65 to 0.73 at the bottom, never is.
 
+**As built, the Smith machine squat and hip thrust (54f, 2026-12-03; `rulings/2026-12-03-54f.md`).** Two of Kd's Smith
+machines folder: the Smith Machine Squat on the squat's movement and the Smith Machine Hip Thrust on the hip thrust's, each a
+camera file of its research file's mistakes (17 and 12), with its how-to (voice lines version 8). As in 54c each reference
+video sets where the phone stands and must be exact (Kd, 2026-12-03): the squat's is filmed half turned (a man, 3 squats), the
+hip thrust's facing her feet (a woman, 2 thrusts). **The squat** keeps the squat's rules and lines; of Kd's other Smith squats one, facing
+the phone, counts its 2 by eye, one whose camera moves is reported, and one that starts at the bottom counts 0. From the reference's place the camera
+counts only: half turned, the picture gives the knees' width in 6 of 458 frames and no side-on lean, so "knees caving in"
+(front, the squat's -0.11) and "leaning too far forward" (side, 46, silent) say "unseen" there and nothing is marked.
+**The hip thrust** is counted by the angle at both hips opening (a measure of its own, "both hips", the middle of the two
+hips the picture gives), no longer the hips' height: facing the feet the picture does not give the hips' height for up to
+half a second at the top of a thrust (the reference, played slower, lost a thrust), and from in front and above for more
+than a second (the barbell man, reported until now), where the hips' angle breaks off for 0.1 s at most. A thrust counts
+when the hips open 35 degrees from the seated start and past 147; "back on the bench" is set from the research file's level
+trunk, 40 from upright (not fitted: from the front a level trunk reads 57.6 at the least on the picture, and fitted with the
+reference left out it is 62 and refuses her). Of other movements' reps that reach the thrust's depth and hips open, the
+furthest reads 34.5 (Kd standing up from a chair, the phone on the floor), and the least any moves its shoulders is 0.288,
+past "shoulders stay" (0.21; a counted thrust 0.164 at the most): both rooms are held by a test. The reference ends two pictures early: at 8.27 s her video jumps to another take for two
+pictures (her hips higher), which a phone's live picture never does and which, played slower, read as a half thrust told
+"Push your hips higher to count."; cut there, it is a set to 8.2 s, after her second thrust. **Measured:** each reference
+counts every rep with nothing marked and nothing said, as filmed, under every replay that must hold and from a phone on
+the floor; the squat's loses one squat under a passer-by at the bottom, silent, as 54c's goblet squat does. Every judged hip
+thrust (three people, 8 thrusts) counts each, with its person left out too, as filmed and under every held replay, a
+passer-by at the bottom hiding at most the thrust it covers; the three Smith squats and the barbell hip thrust count 0 and say nothing under every other movement and
+replay. The lock's and the turn's numbers do not move with the four new proper sets. The phone's own reading counts, marks and
+says what the laptop's does on both references and on every judged Smith squat and hip thrust (129 of 133 proof videos the
+same under the squat); the two reported videos whose pictures fail differ, each as written on it (the moving camera's Smith
+squat, 3 on the phone and 2 on the laptop; the second Smith machine hip thrust, 2 and 1). **What the camera does not check**
+(each on its page, with why in its file): the squat's safety stops, hooks, heels, rounded back, depth control, bounce, bar
+on the neck, weight, locked knees, breath and leaning on the track; the hip thrust's arched back, feet and neck, pad, heels,
+knees, bench height, momentum, weight and racking. Short of lockout is the count's own word.
+
 **As built, the front raise and the overhead press (54d, 2026-12-03; `rulings/2026-12-02-54d.md`).** Kd's Weight-Plate
 Front Raise and Weight-Plate Overhead Press, each a movement of its own (`front-raise`, `overhead-press`), counted from the
 arms while the legs stay still, each a camera file of its research file's mistakes (seven and eight), with its how-to (voice

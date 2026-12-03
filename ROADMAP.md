@@ -931,6 +931,11 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54c. [x] **The weight-plate goblet squat, forward lunge and weighted sit-up** — merged 2026-12-02 (PR #719).
     - 54d. [x] **The weight-plate front raise and overhead press** — merged 2026-12-03 (PR #721).
     - 54e. [ ] **The weight-plate halo** (after 54d): the plate circles the head.
+    - 54f. [x] **The Smith machine squat and hip thrust** — merged 2026-12-03 (PR #725).
+    - 54i. [ ] **The exercises sorted into families of movement** (after 54f, before 54g; a planning terminal, no code): Kd's 113 exercise folders listed by movement, the biggest families first, and each later job one family of about 5.
+    - 54j. [ ] **The line's two tools** (after 54i): a check of every video before it is measured (a jump to another take, a moving camera, feet outside the picture), and the tests' video counts written by a command.
+    - 54g. [ ] **The Smith machine split squat** (after 54j), exact from its reference video's place.
+    - 54h. [ ] **The Smith machine standing calf raise** (after 54g), exact from its reference video's place.
 55. Folded into 54 on 2026-11-16.
 
 **Exercise folder 2 — `D:\Projects\ai-home-gym-ex2`: the Exercise Library and the Workout section** (spec Part 2 §13, which wins over §11 where they differ and never over §12). **Re-planned 2026-11-16** (Kd; `rulings/2026-11-16-exercise-library.md`): made fresh; new code never uses the old exercise code, which only the web's old pages keep; nothing a member can do today is lost (§13.8). Built in this order: 60, 61, 63, 64a, 62, 64b, with 65 alongside from 60.

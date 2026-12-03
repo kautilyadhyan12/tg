@@ -404,8 +404,41 @@ describe("both upper arms as one lean (54d): the arms the picture shows, flat an
   });
 
   it("is read from its sides, so the engine's own limits are set from the measures read from the body alone, the list before it", () => {
-    expect(MEASURE_LIST.map((m) => m.name).filter((n) => !BODY_MEASURES.some((b) => b.name === n))).toEqual(["upper arms lean"]);
-    expect(BODY_MEASURES.length).toBe(MEASURE_LIST.length - 1);
+    expect(MEASURE_LIST.map((m) => m.name).filter((n) => !BODY_MEASURES.some((b) => b.name === n))).toEqual(["upper arms lean", "both hips"]);
+    expect(BODY_MEASURES.length).toBe(MEASURE_LIST.length - 2);
+  });
+});
+
+describe("both hips as one angle (54f): the hips the picture shows, flat and in 3D from the same hips", () => {
+  // Seated side on, the right thigh lowered 30 degrees below level, its shin carried with it: the left hip 90, the right 120.
+  const oneRaised = (): P[] => {
+    const body = seated();
+    const [dx, dy] = [0.42 - 0.42 * Math.cos(Math.PI / 6), 0.42 * Math.sin(Math.PI / 6)];
+    for (const i of [KP.right_knee, KP.right_ankle, KP.right_heel, KP.right_foot_index]) {
+      const [x, y, z] = body[i] ?? [0, 0, 0];
+      body[i] = [x + dx, y + dy, z];
+    }
+    return body;
+  };
+
+  it("both hips on the picture: the middle of the two", () => {
+    const m = once(oneRaised());
+    expect(read(m, "left hip").flat).toBeCloseTo(90, 6);
+    expect(read(m, "right hip").flat).toBeCloseTo(120, 6);
+    expect(read(m, "both hips").flat).toBeCloseTo(105, 6);
+    expect(read(m, "both hips").world).toBeCloseTo(105, 6);
+  });
+
+  it("one hip hidden: the other alone, flat and in 3D", () => {
+    const m = once(oneRaised(), { hidden: [KP.right_knee] });
+    expect(read(m, "right hip").flat).toBeNull();
+    expect(read(m, "both hips").flat).toBeCloseTo(90, 6);
+    expect(read(m, "both hips").world).toBeCloseTo(90, 6);
+  });
+
+  it("neither seen: nothing", () => {
+    const m = once(oneRaised(), { hidden: [KP.left_knee, KP.right_knee] });
+    expect(read(m, "both hips")).toEqual({ flat: null, world: null, shown: null, off: null });
   });
 });
 

@@ -56,8 +56,9 @@ describe("each squat video counts what a person counts by eye, however the world
       "twice as slow",
     ]);
     // The 13 squat videos with a count by eye, and a man's own ten sets from a phone on the floor and raised (52a-ii-b-i;
-    // his dull-floor set cut in two where he turns round, 52a-ii-b-ii-b-ii); since 54c, two plate goblet squats facing the phone.
-    expect(new Set(ROWS.map((r) => r.label)).size).toBe(25);
+    // his dull-floor set cut in two where he turns round, 52a-ii-b-ii-b-ii); since 54c, two plate goblet squats facing the phone;
+    // since 54f, two Smith machine squats, half turned and facing the phone.
+    expect(new Set(ROWS.map((r) => r.label)).size).toBe(27);
   });
 
   it.each(ROWS.filter((r) => r.tried && !openRow(r)).map((r) => [`${r.replay.name}: ${r.label}`, r] as const))("%s, with the squat's numbers and, where the video sets them, with its person left out", (_name, r) => {

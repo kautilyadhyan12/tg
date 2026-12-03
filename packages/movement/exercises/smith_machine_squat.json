@@ -1,0 +1,173 @@
+{
+  "format": 1,
+  "id": "smith_machine_squat",
+  "version": 1,
+  "movement": "squat",
+  "research": "Kd's research file, \"Smith-Machine Squat\" (his folder, smith machines/Smith-Machine Squat), its sixteen common mistakes; its reference video, the one members are shown, is filmed half turned (Kd, 2026-12-03, \"Smith-Machine Squat3\").",
+  "cue": {
+    "words": "Feet a little in front of the bar. Sit down and back, chest up.",
+    "source": "Research file, \"Smith-Machine Squat\", correct technique: stand about 15 to 30 cm in front of the bar's line; sit down and slightly back as if into a chair, keeping your torso fairly upright."
+  },
+  "mistakes": [
+    {
+      "id": "feet_under_bar",
+      "name": "Feet directly under the bar",
+      "source": "Research file: \"Feet directly under the bar: Pushes the knees far forward and strains the knees and lower back.\"",
+      "camera": "not checked",
+      "why": "Side on, where the feet stand against the bar is where the ankles stand against the shoulders, which carry it. No source gives that distance in the body's own lengths, and Kd's Smith machine squats are filmed facing the phone or half turned, where the picture shortens it: no line can be set from them yet (54)."
+    },
+    {
+      "id": "feet_too_far",
+      "name": "Feet too far in front of the bar",
+      "source": "Research file: \"Feet too far in front of the bar: You lean back into the bar, and the lower back and hips take the strain.\"",
+      "camera": "not checked",
+      "why": "Read where the feet under the bar would be, the ankles against the shoulders side on: no source gives a distance in the body's own lengths, and no side-on Smith machine squat is filmed to set one (54)."
+    },
+    {
+      "id": "safety_stops",
+      "name": "Not setting the safety stops",
+      "source": "Research file: \"Not using or setting the safety stops: The bar can trap you at the bottom if you fail.\"",
+      "camera": "cannot see",
+      "why": "The safety stops are part of the machine: the camera sees only the body's own points."
+    },
+    {
+      "id": "hooks_not_turned",
+      "name": "Not turning the hooks to unlock or lock the bar",
+      "source": "Research file: \"Not rotating the hooks to unlock or re-lock the bar: You can get stuck under the bar or struggle to rack it.\"",
+      "camera": "cannot see",
+      "why": "The hooks and the bar are not among the body's points, and the wrists turning them move a few centimetres at the shoulders, where they hold the bar through the whole set."
+    },
+    {
+      "id": "heels_lift",
+      "name": "Heels lifting",
+      "source": "Research file: \"Heels lifting off the floor: Loads the knees and reduces stability.\" Its technique: keep your whole foot planted.",
+      "camera": "cannot see",
+      "why": "On proper squats the heel point alone reads up to 11.5 cm above where it stood, its toes down, from a phone on the floor (5.3 in the middle), and up to 5.1 cm from hip height (4.2 in 95 of 100): a heel lifted less than that cannot be told from the pose model's own wander (measured 2026-11-22, 72 feet of 43 reps)."
+    },
+    {
+      "id": "knees_cave_in",
+      "name": "Knees caving inward",
+      "source": "Research file: \"Knees caving inward: Stresses the knee ligaments and weakens the drive.\" Its technique: keep your knees tracking over your toes. ACE: keep your knees in line with your second toes.",
+      "camera": "checked",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "knees apart"
+        ],
+        "less": [
+          "feet apart"
+        ]
+      },
+      "at": "rep",
+      "view": "front",
+      "against": "standing",
+      "atLeast": -0.11,
+      "standard": {
+        "at": 0,
+        "source": "ACE: keep your knees in line with your second toes; the research file: keep your knees pointing in the direction of your toes. So the knees never come closer together, against the feet, than they stood."
+      },
+      "coach": {
+        "words": "Keep your knees in line with your toes."
+      },
+      "from": "The squat's own line (exercises/squat.json), read and judged the same way: set by form-check from the squat's people, whose reps the Smith machine squat shares (§12.3, twins by declaration). Read facing the phone: half turned, as the reference video is filmed, the picture gives his knees' width in 6 frames of 458, and the camera says nothing of it (measured 2026-12-03)."
+    },
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file: \"Rounding the lower back at the bottom: Loads the discs and ligaments, especially with weight.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "lean_forward",
+      "name": "Leaning too far forward",
+      "source": "Research file: \"Leaning forward or letting your hips rise first: Turns the squat into a good-morning and strains the back.\" Its key angles: torso fairly upright, leaning only slightly forward.",
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "at": "bottom",
+      "view": "side",
+      "against": "nothing",
+      "atMost": 46,
+      "standard": {
+        "at": 45,
+        "source": "The squat's research file (\"Normal Squat\"), key angles: torso lean moderate, about 30 to 45 degrees forward from vertical. The Smith machine squat's own file gives no number (torso fairly upright, leaning only slightly forward), so the squat's range is the furthest it may lean."
+      },
+      "refused": {
+        "rule": "chest up",
+        "words": "Keep your chest up."
+      },
+      "coach": {
+        "silent": "No published source gives a fixed lean as a mistake: the research file's 30 to 45 degrees is a usual range, and Myer et al. 2014 (Strength Cond J), the trunk about parallel to the shins, reads proper squats of three people up to 20.8 degrees past it, its line 12 to 25 with one person left out (measured 2026-11-27). Spoken once Kd rules it or more side-on bodies set it (54)."
+      },
+      "from": "The squat's own line (exercises/squat.json), read and judged the same way: set by form-check from the squat's people. Read side on only: from Kd's reference video, filmed half turned, the camera does not read the lean and says nothing of it."
+    },
+    {
+      "id": "hips_rise_first",
+      "name": "Hips rising before the chest",
+      "source": "Research file: \"Leaning forward or letting your hips rise first: Turns the squat into a good-morning and strains the back.\" Its technique: stand up in a smooth line, without letting your hips shoot up first.",
+      "camera": "not checked",
+      "why": "From a phone on the floor a man's own proper squats read the chest 3.1 to 4.2 degrees further forward half way out of the bottom than at it (once 12.6), as filmed and replayed; a line set from the eight others alone, all filmed from hip height, lies at 3 degrees and marks his proper squats. He is the only person filmed from the floor: tried again with more floor bodies (jobs 53 and 54)."
+    },
+    {
+      "id": "deep_uncontrolled",
+      "name": "Going too deep without control",
+      "source": "Research file: \"Going too deep without control: The lower back rounds and the knees take the strain.\"",
+      "camera": "cannot see",
+      "why": "Depth alone is no mistake (the research file: thighs at least parallel, or deeper with the heels flat and the back neutral); what goes wrong deep, the lower back rounding, is not in what the pose model sees: it gives no point along the spine or on the pelvis."
+    },
+    {
+      "id": "quarter_reps",
+      "name": "Quarter reps",
+      "source": "Research file: \"Not going deep enough: Cuts the range and reduces glute and quad work.\" Its key angles: thighs parallel, the knees bent about 90 to 110 degrees at the bottom.",
+      "camera": "counting",
+      "rule": "knees bent"
+    },
+    {
+      "id": "bounce",
+      "name": "Bouncing out of the bottom",
+      "source": "Research file: \"Bouncing out of the bottom: Momentum replaces strength and jars the joints.\"",
+      "camera": "cannot see",
+      "why": "Proper squats in the videos stay at the bottom for as little as 0.10 s (0.17 s in 5 of 100), three pictures at 30 a second: a bounce is as short, and the muscles let go are not in the body's points, so it cannot be told from a brisk proper squat (measured 2026-11-22, 43 reps)."
+    },
+    {
+      "id": "bar_on_neck",
+      "name": "Bar on the neck instead of the upper back",
+      "source": "Research file: \"Bar on the neck instead of the upper traps: Painful and risks neck strain.\"",
+      "camera": "cannot see",
+      "why": "The bar is not one of the body's points, and the neck and the upper traps under it lie a few centimetres apart, behind the shoulders from every side the phone stands."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Weights too heavy: The form breaks down and the fixed path hides a bad squat pattern.\"",
+      "camera": "cannot see",
+      "why": "The camera sees the body, not the weight on the bar. What a weight too heavy does to the body, the knees caving in or the chest falling forward, is checked under its own name."
+    },
+    {
+      "id": "knees_lock",
+      "name": "Locking the knees hard at the top",
+      "source": "Research file: \"Locking the knees hard at the top: Jerks the joints and releases tension.\"",
+      "camera": "cannot see",
+      "why": "A knee's angle reads 180 degrees at its straightest and never past it, and how hard a joint locks is a force, not a place the camera sees."
+    },
+    {
+      "id": "breath_held",
+      "name": "Holding your breath for the whole rep",
+      "source": "Research file: \"Holding your breath for too long: Raises pressure in the head and neck.\"",
+      "camera": "cannot see",
+      "why": "Breathing is not a movement of the body's points."
+    },
+    {
+      "id": "leans_on_track",
+      "name": "Relying on the track for balance",
+      "source": "Research file: \"Relying on the fixed track to balance: Weakens your own stabilizers over time.\"",
+      "camera": "cannot see",
+      "why": "How much of the balance the machine's track gives is a force on the bar, not a place the body's points show: a body balanced by the track moves as one balanced by itself."
+    }
+  ]
+}

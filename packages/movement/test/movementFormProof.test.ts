@@ -32,8 +32,9 @@ describe("the worst thing, under every replay of the world: no proper squat is t
 
   it("every good-form set under each of the 14 replays that must hold, and with its person left out", () => {
     expect(held.length).toBe(14);
-    // 43 runs as filmed since 54c, its two plate goblet squats facing the phone.
-    expect(rows.length).toBe(15 * 43);
+    // 45 runs as filmed since 54f, its two Smith machine squats counted by eye; 43 since 54c, its two plate goblet squats
+    // facing the phone.
+    expect(rows.length).toBe(15 * 45);
   });
 
   it.each(held.map((r) => [r.name] as const))("%s: no mistake is marked, and nobody is told to keep the chest up", (name) => {

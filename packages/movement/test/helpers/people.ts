@@ -94,5 +94,7 @@ export const PAIRS: readonly (readonly [string, string, string])[] = [
   ["lunge", "lunge_forward_kettlebell", "fresh_lunge_forward_kettlebell_0"],
   ["squat-jump", "squat_jump_3 0.69-8.6 s", "squat_jump_1 0.69-6.7 s"],
   ["sit-up", "sit_up_plate_0", "sit_up_plate_2"],
-  ["hip-thrust", "hip_thrust_dumbbell", "hip_thrust_smith_1"],
+  // The barbell man since 54f, judged since: the Smith machine woman, seated low with her feet near the picture's foot,
+  // put 1.6 times the member's size runs off its foot and is never counted alone there.
+  ["hip-thrust", "hip_thrust_dumbbell", "hip_thrust_barbell"],
 ];

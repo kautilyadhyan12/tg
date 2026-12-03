@@ -69,9 +69,9 @@ describe("the worst thing: a proper rep of each is never told to change its form
 describe("one mistake, one line: a mistake two exercises of a movement check is read and judged the same way in each", () => {
   const same = (m: CheckedMistake) => ({ read: m.read, at: m.at, view: m.view, against: m.against, atLeast: m.atLeast, atMost: m.atMost, standard: m.standard?.at, refused: m.refused, coach: m.coach });
 
-  it("the squat's movement: the squat, the prisoner squat, the sumo squat and the plate goblet squat (54c)", () => {
+  it("the squat's movement: the squat, the prisoner squat, the sumo squat, the plate goblet squat (54c) and the Smith machine squat (54f)", () => {
     const files = exercisesOf(SQUAT);
-    expect(files.map((f) => f.id)).toEqual(["prisoner_squat", "squat", "sumo_squat", "weight_plate_goblet_squat"]);
+    expect(files.map((f) => f.id)).toEqual(["prisoner_squat", "smith_machine_squat", "squat", "sumo_squat", "weight_plate_goblet_squat"]);
     const squat = files.find((f) => f.id === "squat");
     if (squat === undefined) throw new Error("no squat file");
     for (const f of files) {

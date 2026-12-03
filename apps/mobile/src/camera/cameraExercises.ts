@@ -1,5 +1,7 @@
 import { checkedOf, parseExercise, parseMovementFile, type CameraCounts } from "@app/movement";
 import prisonerSquatCamera from "@app/movement/exercises/prisoner_squat.json";
+import smithHipThrustCamera from "@app/movement/exercises/smith_machine_hip_thrust.json";
+import smithSquatCamera from "@app/movement/exercises/smith_machine_squat.json";
 import squatJackCamera from "@app/movement/exercises/squat_jack.json";
 import squatJumpCamera from "@app/movement/exercises/squat_jump.json";
 import squatCamera from "@app/movement/exercises/squat.json";
@@ -72,12 +74,17 @@ const plateSitUpWithCamera = withCamera(sitUp, plateSitUpCamera);
 // reference videos are filmed; neither checks a mistake yet, so the camera counts them only.
 const plateFrontRaiseWithCamera = withCamera(frontRaise, plateFrontRaiseCamera);
 const plateOverheadPressWithCamera = withCamera(overheadPress, plateOverheadPressCamera);
+// Kd's Smith machine exercises (54f) on movements already proven, each with its own camera file: the squat checks what the
+// squat checks; the hip thrust, counted by its hips opening since 54f, checks nothing yet, so the camera counts it only.
+const smithSquatWithCamera = withCamera(squat, smithSquatCamera);
+const smithHipThrustWithCamera = withCamera(hipThrust, smithHipThrustCamera);
 
 export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "squat", name: "Squat", ...squatWithCamera, libraryId: "squat", picture: "squat", measuredIn: "reps", target: 10 },
   // The squat's twin by declaration (§12.3): counted by the squat's movement, its own mistakes not yet written (54).
   { key: "goblet", name: "Kettlebell Goblet Squat", counts: counted(squat), camera: null, libraryId: "kettlebell_goblet_squat", picture: null, measuredIn: "reps", target: 10 },
   { key: "plate-goblet-squat", name: "Plate Goblet Squat", ...plateGobletWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "smith-squat", name: "Smith Machine Squat", ...smithSquatWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "prisoner-squat", name: "Prisoner Squat", ...prisonerWithCamera, libraryId: "prisoner_squat", picture: null, measuredIn: "reps", target: 10 },
   { key: "sumo-squat", name: "Sumo Squat", ...sumoWithCamera, libraryId: "sumo_squat", picture: null, measuredIn: "reps", target: 10 },
   { key: "squat-jump", name: "Squat Jump", ...squatJumpWithCamera, libraryId: "squat_jump", picture: "jumpsquat", measuredIn: "reps", target: 10 },
@@ -89,6 +96,7 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "plate-front-raise", name: "Plate Front Raise", ...plateFrontRaiseWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "plate-overhead-press", name: "Plate Overhead Press", ...plateOverheadPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "hip-thrust", name: "Hip Thrust", counts: counted(hipThrust), camera: null, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "smith-hip-thrust", name: "Smith Machine Hip Thrust", ...smithHipThrustWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "l-sit", name: "L-sit", counts: counted(lSit), camera: null, libraryId: null, picture: null, measuredIn: "time", target: 20 },
 ];
 
