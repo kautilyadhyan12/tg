@@ -1,12 +1,12 @@
 package expo.modules.healthconnect
 
-import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
+import androidx.activity.ComponentActivity
+import androidx.activity.result.ActivityResultLauncher
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
@@ -21,6 +21,7 @@ import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.functions.Coroutine
+import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.time.Instant
@@ -45,6 +46,9 @@ class HealthConnectModule : Module() {
   /** The ask Android is showing now, answered when its box closes. */
   private var asking: Promise? = null
 
+  /** The screen's own way to ask, kept only while its box is up. */
+  private var asker: ActivityResultLauncher<Set<String>>? = null
+
   override fun definition() = ModuleDefinition {
     Name("HealthConnect")
 
@@ -63,7 +67,7 @@ class HealthConnectModule : Module() {
     /** Health Connect's own box asking for PERMISSIONS; answered with those allowed when it closes. Android shows nothing
      *  after the person has said no twice: the answer is then the same as before, and the app offers Health Connect's
      *  own settings. */
-    AsyncFunction("ask") { promise: Promise -> ask(promise) }
+    AsyncFunction("ask") { promise: Promise -> ask(promise) }.runOnQueue(Queues.MAIN)
 
     /** The sessions that began between the two times (epoch ms), oldest first, each as `phoneAppSessionSchema`. */
     AsyncFunction("sessions") Coroutine { fromMs: Double, toMs: Double -> sessions(fromMs, toMs) }
@@ -89,17 +93,9 @@ class HealthConnectModule : Module() {
       true
     }
 
-    OnActivityResult { _, payload ->
-      if (payload.requestCode != ASK_CODE) return@OnActivityResult
-      val waiting = asking ?: return@OnActivityResult
-      asking = null
-      val allowed = try {
-        PermissionController.createRequestPermissionResultContract().parseResult(payload.resultCode, payload.data)
-      } catch (_: Exception) {
-        emptySet()
-      }
-      waiting.resolve(allowed.filter { it in PERMISSIONS }.toList())
-    }
+    // The screen went away with the box up (the phone closed it): the ask is answered with nothing, and the person
+    // presses Connect again.
+    OnActivityDestroys { answer(emptySet()) }
   }
 
   private fun status(ctx: Context?): String {
@@ -118,23 +114,37 @@ class HealthConnectModule : Module() {
     return HealthConnectClient.getOrCreate(ctx)
   }
 
+  // Asked through the screen's own result registry, as Google's contract is meant to be used: on Android 14 and later
+  // Health Connect's permissions are Android's own, asked with the screen's permission request (an intent started on
+  // its own finds nothing there, and nothing opens); on Android 9 to 13 the registry opens Health Connect's box.
   private fun ask(promise: Promise) {
     val ctx = context
-    val activity: Activity? = appContext.currentActivity
+    val activity = appContext.currentActivity as? ComponentActivity
     if (ctx == null || activity == null || status(ctx) != "available") {
       promise.resolve(emptyList<String>())
       return
     }
     // A second press while the box is up answers the first with nothing: only the newest is waited for.
-    asking?.resolve(emptyList<String>())
+    answer(emptySet())
     asking = promise
     try {
-      val intent = PermissionController.createRequestPermissionResultContract().createIntent(ctx, PERMISSIONS)
-      activity.startActivityForResult(intent, ASK_CODE)
+      val next = activity.activityResultRegistry.register(ASK_KEY, PermissionController.createRequestPermissionResultContract()) { allowed ->
+        answer(allowed)
+      }
+      asker = next
+      next.launch(PERMISSIONS)
     } catch (_: Exception) {
-      asking = null
-      promise.resolve(emptyList<String>())
+      answer(emptySet())
     }
+  }
+
+  /** Answers the ask waiting, if any, with those of PERMISSIONS allowed, and lets go of the screen's registry. */
+  private fun answer(allowed: Set<String>) {
+    asker?.unregister()
+    asker = null
+    val waiting = asking ?: return
+    asking = null
+    waiting.resolve(allowed.filter { it in PERMISSIONS }.toList())
   }
 
   /** Every page of a read, up to `most` records. */
@@ -220,6 +230,8 @@ class HealthConnectModule : Module() {
     return out
   }
 
+  // A page the phone has not got, or will not open for this app, is answered with false and never thrown: a press on
+  // the box must never close the app.
   private fun start(intent: Intent): Boolean {
     val activity = appContext.currentActivity
     return try {
@@ -232,17 +244,15 @@ class HealthConnectModule : Module() {
       true
     } catch (_: ActivityNotFoundException) {
       false
+    } catch (_: SecurityException) {
+      false
     }
   }
 
-  private fun openSettings(): Boolean {
-    val ctx = context ?: return false
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-      val own = Intent("android.health.connect.action.MANAGE_HEALTH_PERMISSIONS").putExtra(Intent.EXTRA_PACKAGE_NAME, ctx.packageName)
-      if (start(own)) return true
-    }
-    return start(Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS))
-  }
+  // Health Connect's own settings, the page Google's library names for every Android (from 14 its main page). The page
+  // for one app alone (MANAGE_HEALTH_PERMISSIONS) opens for Android's own apps only: 40a's walk on Kd's Android 15 phone
+  // was refused it ("Permission Denial"). From the main page, App permissions lists this app.
+  private fun openSettings(): Boolean = start(Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS))
 
   private fun openStore(): Boolean {
     val play = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$PROVIDER&url=healthconnect%3A%2F%2Fonboarding")).setPackage("com.android.vending")
@@ -252,7 +262,7 @@ class HealthConnectModule : Module() {
   companion object {
     const val PREFS = "kwazo.health_connect"
     const val PRIVACY_URL = "privacy_url"
-    private const val ASK_CODE = 4041
+    private const val ASK_KEY = "kwazo.health_connect.ask"
     private const val PROVIDER = "com.google.android.apps.healthdata"
     private const val MOST_SESSIONS = 5000
     private const val MOST_RECORDS = 50_000

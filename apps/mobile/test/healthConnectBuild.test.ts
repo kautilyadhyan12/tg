@@ -51,6 +51,23 @@ describe("what the app may read from Health Connect", () => {
     expect(manifest).toContain('android:permission="android.permission.START_VIEW_PERMISSION_USAGE"');
   });
 
+  // 40a's walk on Kd's Android 15 phone: Connect opened nothing. The ask was started as an intent of its own, which only
+  // Android 9 to 13 can open ("START_INTENT_NOT_RESOLVED" in the phone's log); from Android 14 the permissions are
+  // Android's own and are asked through the screen's result registry, which serves both.
+  it("asks through the screen's own result registry, on the main thread, never with an intent started on its own", () => {
+    expect(kotlin).toContain("activity.activityResultRegistry.register(ASK_KEY, PermissionController.createRequestPermissionResultContract())");
+    expect(kotlin).toContain('AsyncFunction("ask") { promise: Promise -> ask(promise) }.runOnQueue(Queues.MAIN)');
+    expect(kotlin).not.toMatch(/startActivityForResult|createRequestPermissionResultContract\(\)\.createIntent/);
+  });
+
+  // The same walk: "Health Connect settings" threw ("Permission Denial" on MANAGE_HEALTH_PERMISSIONS, a page only
+  // Android's own apps may open) and would have closed the store app.
+  it("opens only the settings page any app may open, and a refusal is never thrown", () => {
+    expect(kotlin).not.toMatch(/Intent\("android\.health\.connect\.action\.MANAGE_HEALTH_PERMISSIONS"/);
+    expect(kotlin).toContain("private fun openSettings(): Boolean = start(Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS))");
+    expect(kotlin).toMatch(/catch \(_: ActivityNotFoundException\) \{\n\s+false\n\s+\} catch \(_: SecurityException\) \{\n\s+false\n/);
+  });
+
   it("Google's library is pinned to one version", () => {
     const lines = text(join(MODULE, "build.gradle"))
       .split("\n")
