@@ -17,7 +17,7 @@ import { RunCalendar, monthWords } from "./RunCalendar";
 import { RunPage, RUNS_PATH } from "./RunPage";
 import { RunRow } from "./RunRow";
 import { useRunOutbox } from "./RunOutbox";
-import { useWatchRuns } from "../../watch/WatchRuns";
+import { useWatchRuns, watchRunsChanged } from "../../watch/WatchRuns";
 import { distance, runWhen, unitWord } from "./runWords";
 
 const PAGE = 20;
@@ -51,7 +51,7 @@ export function RunsPage({ open, units, onClose, onStart }: { open: boolean; uni
   const me = state.kind === "in" ? state.user.id : null;
   const insets = useSafeAreaInsets();
   const { view } = useRunOutbox();
-  const { view: watchView } = useWatchRuns();
+  const watchChanged = watchRunsChanged(useWatchRuns().view);
   const [listed, setListed] = useState<Listed>(EMPTY);
   const [status, setStatus] = useState<Status>("loading");
   const [more, setMore] = useState<"idle" | "loading" | "failed">("idle");
@@ -114,7 +114,7 @@ export function RunsPage({ open, units, onClose, onStart }: { open: boolean; uni
   useEffect(() => {
     if (!open) return;
     void first();
-  }, [open, first, view.sent, watchView.added, changed]);
+  }, [open, first, view.sent, watchChanged, changed]);
   // Closed: nothing of the list is kept, so it is never drawn again before a new read lands.
   useEffect(() => {
     if (open) return;

@@ -1,0 +1,36 @@
+apply plugin: "com.android.application"
+apply plugin: "org.jetbrains.kotlin.android"
+
+android {
+  namespace "com.kwazo.tools.hcwriter"
+  compileSdk 36
+
+  defaultConfig {
+    applicationId "com.kwazo.tools.hcwriter"
+    // Health Connect's library asks for 26 at least; aimed at 36, as the phone app is.
+    minSdk 26
+    targetSdk 36
+    versionCode 1
+    versionName "1.0"
+  }
+
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+  kotlinOptions {
+    jvmTarget = "17"
+  }
+}
+
+dependencies {
+  implementation "androidx.health.connect:connect-client:1.1.0"
+  implementation "androidx.activity:activity-ktx:1.10.1"
+  implementation "androidx.lifecycle:lifecycle-runtime-ktx:2.9.3"
+  // The versions the phone app's own build resolves, so the build needs nothing not already on the laptop (Health
+  // Connect's library asks for older ones).
+  implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0"
+  implementation "org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.11.0"
+  implementation "com.google.guava:guava:33.3.1-android"
+  implementation "androidx.tracing:tracing:1.2.0"
+}

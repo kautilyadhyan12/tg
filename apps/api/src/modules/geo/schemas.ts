@@ -1,4 +1,5 @@
 export {
+  appRunRouteRequestSchema,
   generateRoutesRequestSchema,
   geoListQuerySchema,
   runClimbRequestSchema,

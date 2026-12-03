@@ -16,6 +16,9 @@ export interface HealthNative {
   sessions(fromMs: number, toMs: number): Promise<unknown>;
   /** One session whole, read through phoneAppRunSchema; null where it is gone. */
   session(id: string): Promise<unknown>;
+  /** Android's own box asking to share one session's route (40a-ii), read through phoneRouteSchema; null where the
+   *  person did not allow it. */
+  askRoute(id: string): Promise<unknown>;
   /** Takes back every permission the person gave the app. */
   disconnect(): Promise<boolean>;
   /** Health Connect's own page for this app. */
