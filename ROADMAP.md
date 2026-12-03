@@ -561,6 +561,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - M5. [x] **Every ending of a Square payment is said on its bill** · merged 2026-12-02 · PR #717
    - M6. [x] **The Square Terminal: the first seconds, Cancel on a lost card step, a payment that waits for good, a join** · merged 2026-12-03 · PR #720
    - M7. [x] **Six small console fixes from the payments hunt** · merged 2026-12-03 · PR #723
+   - M8. [ ] **Saving a card: a lost answer from Square switched off, and three small faults**
 
 ## Stage 3 — Money
 
