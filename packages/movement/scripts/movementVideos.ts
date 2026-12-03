@@ -846,14 +846,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
             "0.07 and he counts 3 of 3 under every replay; his proper raises read at most 0.064, and a squat filmed from the floor, hidden at " +
             "its bottom, 0.057, so no number from a source parts them yet (measured 2026-12-02).",
         },
-        replayOpen: {
-          replays: ["on the floor"],
-          why:
-            "54, with a front raise filmed from a phone on the floor: redrawn from the floor (a replay shown, not held: replays.ts), his " +
-            "second raise reads 111.6 degrees, as filmed 94, just past the research file's eye level (111, \"not overhead\"), and is not " +
-            "counted, with no word; half turned, his raised arm points partly towards the phone, and from below it reads higher. The " +
-            "reference video, side on, counts both its raises on the floor (measured 2026-12-02).",
-        },
       },
     },
     seen: "2026-12-02 (54d), 16 frames drawn with the model's points: the one man, half turned to the phone (facing the picture's left), the plate held at its top and bottom edges. It hangs at his hips at the start; three raises to about shoulder height and back (the tops at 2.0, 3.6 and 5.3 s), and a fourth reaches the top as it ends at 6.7 s. Play and sound buttons over the first 1.3 s.",
@@ -919,7 +911,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     view: "front",
     reps: 0,
     sets: false,
-    seen: "2026-12-02 (54d), Kd's unnumbered Overhead Press, the picture cut off at his thighs: three presses by eye, but with no knee in view he is never read standing, so the camera counts nothing and says nothing. Kept for the arms only: at his chest they read 51 to 60 degrees, why the press's start position allows 70.",
+    seen: "2026-12-02 (54d), Kd's unnumbered Overhead Press, the picture cut off at his thighs: three presses by eye, but with no knee in view he is never read standing, so the camera counts nothing and says nothing. Kept for the arms only: at his chest they read 51 to 60 degrees, why the press's start position allows 90.",
   },
   {
     file: "movement-points/overhead_press_kettlebell",

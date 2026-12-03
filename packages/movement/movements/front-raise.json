@@ -101,14 +101,14 @@
           "upper arms lean"
         ]
       },
-      "atMost": 111,
+      "atMost": 117,
       "seen": "when-seen",
       "standard": {
-        "at": 111,
+        "at": 117,
         "room": "none",
-        "source": "Not fitted: the research file's top, the hands at eye or shoulder level, above eye level too high. In Winter's Biomechanics and Motor Control of Human Movement (Drillis and Contini's proportions) the eyes are 0.118 of a body's height above the shoulders and the arm 0.332 long: hands at eye level raise it 21 degrees above level, 111. Fitted from Kd's people, 104."
+        "source": "Not fitted: the research file's top, the hands at eye or shoulder level. In Winter's Biomechanics and Motor Control of Human Movement (Drillis and Contini) hands at eye level raise the arm 21 degrees above level, 111. A phone on the floor reads a raise higher (a half-turned man's 93.8 as 111.6), so the line is halfway to the press's top, 123: a rep between is neither. Fitted, 104."
       },
-      "from": "Set by movement-check from its standard, 111 (its source beside it), used as it is. The people's furthest rep reads 96.35."
+      "from": "Set by movement-check from its standard, 117 (its source beside it), used as it is. The people's furthest rep reads 96.35."
     },
     {
       "name": "legs still",

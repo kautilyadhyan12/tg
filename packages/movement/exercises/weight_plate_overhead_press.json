@@ -34,8 +34,8 @@
       "id": "soft_lockout",
       "name": "Soft lockout",
       "source": "Research file: \"Soft lockout: Fully extend your arms at the top for shoulder stability.\"",
-      "camera": "counting",
-      "rule": "arms straight"
+      "camera": "not checked",
+      "why": "A soft lockout stops a few degrees short of straight, and Kd's people's fully extended presses read 158 to 178 degrees at the elbow as filmed, 156 from the floor (measured 2026-12-03): a line between would refuse proper presses. The camera refuses only a press stopped about halfway, elbows under 131, and says \"Straighten your arms overhead.\""
     },
     {
       "id": "leg_drive",

@@ -3169,15 +3169,20 @@ arms while the legs stay still, each a camera file of its research file's mistak
 lines version 7; Kd, 2026-12-03, *"to count to count etc not needed"*: the new lines name the move and not the count). As
 in 54c each reference video sets where the phone stands and must be exact: both are filmed side on, the front raise's woman
 (2 raises) and the press's man (3 presses). A rep starts only from standing tall: the knees within 20 degrees of straight,
-the trunk within 20 of upright and the hips at least 0.6 of the body's height up, so a person sitting on the floor is never
-read as ready. **The front raise** counts when both upper arms rise to shoulder height; past 111 degrees from the body
-(eye level, from Winter's body proportions; the research file's "lifting too high") the rep is another movement, so a press
-is never a front raise. **The press** counts when the upper arms pass 123 degrees (straight arms above the head's top, from
-the same proportions) and the elbows straighten past 131; a rep short of straight is told "Straighten your arms overhead.",
-the research file's "soft lockout". A front raise never reaches 123, so it is never a press. In both a knee bending more
+the trunk within 20 of upright and the hips at least 0.6 of a leg above the floor, so a person sitting on the floor is never
+read as ready. **The front raise** counts once both upper arms pass 51 degrees from hanging, well short of shoulder height,
+so every proper raise counts (Kd's read 71 to 96 as filmed). Past 117 degrees the rep is another movement (the research
+file's "lifting too high"): eye level is 111 by Winter's body proportions, and a phone on the floor reads a raise higher (a
+half-turned man's shoulder-height raise, 93.8 as filmed, reads 111.6), so the line is halfway from eye level to the press's
+top, 123, and a rep between the two is neither. **The press** counts when the upper arms pass 123 degrees (straight arms above the head's top, from
+the same proportions) and the elbows straighten past 131; a press stopped about halfway at the elbows is told "Straighten your arms
+overhead.". The research file's "soft lockout", a few degrees short of straight, is not checked: Kd's people's fully extended
+presses read 158 to 178 degrees at the elbow as filmed and 156 from the floor, so a line between would refuse proper presses.
+"Arms overhead" is a match rule and says nothing: a front raise with bent arms is ready as a press, and "Press all the way up." would
+be said to it; so a press stopped in front of the face is another movement, with no count and no word. In both a knee bending more
 than 20 degrees (a push press, the research file's "leg drive", or a squat) makes the rep another movement, with no count
 and no word, and so does a rep whose legs the picture loses. Each has one fitted line of its own that keeps strays out: the
-front raise's hips stay within 0.07 of a trunk, the press's hands level within 0.24 (the plate halo reads 0.34 or more).
+front raise's hips stay within 0.07 of a leg, the press's hands level within 0.24 of a leg (the plate halo reads 0.34 or more).
 **Measured:** each reference counts every rep with nothing marked and nothing said, as filmed, under every replay that must
 hold and from a phone on the floor; the one rep either loses is under a passer-by at the bottom, whose legs hide that rep,
 which is then another movement and silent, as 54c's goblet squat loses its hidden squat. The other plate videos (two half-turned
@@ -3186,9 +3191,9 @@ never setting a number, count 3 each; every other proof video counts 0 and says 
 all six plate videos counts, marks and says what the laptop's does (127 of 130 proof videos the same on both). Two known
 cases are written on their videos: with the man in the maroon top left out, the hips line falls to 0.06 and his own 0.064
 drops a raise under the "uneven" replay; with the press's woman left out, the hands line falls to 0.17 and her 0.206 drops a
-press under the chip's gap; and from the floor his second raise reads 111.6 degrees and is not counted. **What the camera does
-not check** (each marked "the camera cannot see this from here" in its file): leaning back and swinging, side on, as only one
-person of each is filmed so; locked elbows in the raise; shrugging; lowering too fast (a rep's lowering half is not timed
+press under the chip's gap. From the floor every plate raise and press counts. **What the camera does
+not check** (each "Not checked by the camera" on its page, with why in its file): leaning back and swinging, side on, as only one
+person of each is filmed so; locked elbows in the raise; the press's soft lockout; shrugging; lowering too fast (a rep's lowering half is not timed
 alone); bent wrists; a plate too heavy; the press's forward arc and flared elbows.
 
 **As built, the weight-plate exercises (54c, 2026-12-02; `rulings/2026-12-02-54c.md`).** The three of Kd's Weight plates

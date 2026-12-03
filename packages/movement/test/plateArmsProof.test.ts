@@ -2,8 +2,8 @@
 // `PROOF_FILES`, GitHub's "front-raise" part).
 //   - Each exercise's reference video, the clip members are shown and so where they stand the phone (Kd, 2026-12-02), under
 //     every replay that must hold and from a phone on the floor: every rep counted by eye but the one a passer-by hides,
-//     nothing marked, nothing said.
-//   - The other plate videos from a phone on the floor: every rep counted, but the case written on its video.
+//     nothing said.
+//   - The other plate videos from a phone on the floor: every rep counted.
 //   - Every plate video of the two, as the phone's own pose model read it (test/phone-points): counted, marked and said as the
 //     laptop's reading is.
 import { describe, expect, it } from "vitest";
@@ -29,7 +29,7 @@ const made = (reps: readonly { verdict: string; form: readonly { mistake: string
   reps.flatMap((r) => (r.verdict === "counted" ? r.form.filter((f) => f.status === "made").map((f) => f.mistake) : []));
 
 describe("each reference video, where members stand the phone: exact under every replay and on the floor, but the rep a passer-by hides", () => {
-  it.each(REFERENCES.map((r) => [r.label, r.id, r.reps] as const))("%s under %s: %i reps counted, nothing marked, nothing said", (label, id, reps) => {
+  it.each(REFERENCES.map((r) => [r.label, r.id, r.reps] as const))("%s under %s: %i reps counted, nothing said", (label, id, reps) => {
     const file: ExerciseCamera = readExercise(id);
     const movement: Movement = readMovement(file.movement);
     const v = videoOf(label);
@@ -38,7 +38,8 @@ describe("each reference video, where members stand the phone: exact under every
     const said = (rs: Parameters<typeof saidOf>[0]): string[] => saidOf(rs, speaking(file, movement)).map((s) => s.words);
     const told = (rs: readonly { reason: string | null }[]): string[] => rs.flatMap((r) => (r.reason === null ? [] : [r.reason]));
     expect([filmed.count, made(filmed.reps), said(filmed.reps), told(filmed.reps)]).toEqual([reps, [], [], []]);
-    // Every replay that must hold, and the phone on the floor: nothing marked, said or told anywhere.
+    // Every replay that must hold, and the phone on the floor: nothing said or told anywhere (and nothing marked, which neither
+    // file can do yet: it checks no mistake; kept so the day one is checked, it is proven here too).
     const rows = replayTable(movement, [v], REPLAYS.filter((r) => r.hold || r.name === "on the floor"), file);
     expect(rows.length).toBe(15);
     const wrong = rows.filter((r) => made(r.reps).length > 0 || said(r.reps).length > 0 || told(r.reps).length > 0);
@@ -53,9 +54,9 @@ describe("each reference video, where members stand the phone: exact under every
 
 describe("the other plate videos from a phone on the floor", () => {
   it.each([
-    ["front-raise", ["front_raise_plate", "front_raise_plate_3 1.65-7 s"], ["front_raise_plate"]],
+    ["front-raise", ["front_raise_plate", "front_raise_plate_3 1.65-7 s"], []],
     ["overhead-press", ["overhead_press_plate_1", "overhead_press_plate_2"], []],
-  ] as const)("%s: every rep counted, but the case written on its video, which says nothing", (name, labels, open) => {
+  ] as const)("%s: every rep counted, no case written on any video, and nothing said", (name, labels, open) => {
     const movement = readMovement(name);
     // As filmed, each counts what the eye counts (plateArms.test.ts); the table reads each entry for the movement itself.
     const vs = labels.map(videoOf);
