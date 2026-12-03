@@ -1786,6 +1786,13 @@
       "when": 1790985600255,
       "tag": "0255_card_step_asked_at",
       "breakpoints": true
+    },
+    {
+      "idx": 255,
+      "version": "7",
+      "when": 1790985600256,
+      "tag": "0256_card_save_checks",
+      "breakpoints": true
     }
   ]
 }

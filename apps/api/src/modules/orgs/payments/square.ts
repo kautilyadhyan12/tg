@@ -23,9 +23,13 @@
 // ("Refund Payments", Square's API definition, read 2026-10-30): no new permission. Paying in the app (18k-ii-a) makes
 // Square's own payment page with CreatePaymentLink, which needs ORDERS_WRITE, ORDERS_READ and PAYMENTS_WRITE, deletes it
 // with DeletePaymentLink (ORDERS_READ, ORDERS_WRITE) and reads its order with RetrieveOrder (ORDERS_READ) ("OAuth
-// Permissions Reference" and Square's API definition, read 2026-11-06): a gym connected before then connects again.
+// Permissions Reference" and Square's API definition, read 2026-11-06): a gym connected before then connects again. A card
+// whose save answer was lost is looked for with ListCards by the mark it was saved with (M8), PAYMENTS_READ ("OAuth Permissions
+// Reference", read 2026-12-03): no new permission.
 import {
   squareCardAnswerSchema,
+  squareCardSchema,
+  squareCardsPageSchema,
   squareCustomerAnswerSchema,
   squareCustomerSchema,
   squareDeletedLinkSchema,
@@ -98,8 +102,17 @@ export interface SquareApi {
    *  matched to it. */
   createCustomer(accessToken: string, customer: NewSquareCustomer): Promise<SquareResult<{ id: string }>>;
   /** Save the card Square's form tokenised (`sourceId`) on that customer. `idempotencyKey`:
-   *  the same press sent twice gives back the same card. */
-  createCard(accessToken: string, card: { idempotencyKey: string; sourceId: string; customerId: string; cardholderName: string | null }): Promise<SquareResult<SquareCard>>;
+   *  the same press sent twice gives back the same card. `referenceId`: what the card is marked with at Square (M8, the
+   *  press, so a card whose answer was lost can be found by it; Square's test area kept it and listed by it, 2026-12-03,
+   *  `.cost/m8/probe-mark.mts`). */
+  createCard(
+    accessToken: string,
+    card: { idempotencyKey: string; sourceId: string; customerId: string; cardholderName: string | null; referenceId?: string },
+  ): Promise<SquareResult<SquareCard>>;
+  /** The account's switched-on cards marked with `referenceId` (M8), a page of up to 25: "By default, only enabled cards are
+   *  returned in the response" ("Manage cards on file", read 2026-12-03). PAYMENTS_READ. `unread`: cards Square sent that
+   *  cannot be read. */
+  listCards(accessToken: string, q: { referenceId: string; cursor: string | null }): Promise<SquareResult<{ cards: SquareCard[]; unread: number; cursor: string | null }>>;
   retrieveCard(accessToken: string, cardId: string): Promise<SquareResult<SquareCard>>;
   /** 404 is a customer the gym deleted inside Square. An old id of a merged customer answers the merged one. */
   retrieveCustomer(accessToken: string, customerId: string): Promise<SquareResult<SquareCustomer>>;
@@ -503,9 +516,26 @@ export function createSquareApi(opts: {
       const result = await call("POST", "/v2/cards", squareCardAnswerSchema, bearer(accessToken), {
         idempotency_key: c.idempotencyKey,
         source_id: c.sourceId,
-        card: { customer_id: c.customerId, ...(c.cardholderName === null ? {} : { cardholder_name: c.cardholderName }) },
+        card: {
+          customer_id: c.customerId,
+          ...(c.cardholderName === null ? {} : { cardholder_name: c.cardholderName }),
+          ...(c.referenceId === undefined ? {} : { reference_id: c.referenceId }),
+        },
       });
       return result.kind === "ok" ? { kind: "ok", value: result.value.card } : result;
+    },
+    async listCards(accessToken, q) {
+      const query = new URLSearchParams({ reference_id: q.referenceId, ...(q.cursor === null ? {} : { cursor: q.cursor }) });
+      const result = await call("GET", `/v2/cards?${query.toString()}`, squareCardsPageSchema, bearer(accessToken));
+      if (result.kind !== "ok") return result;
+      const cards: SquareCard[] = [];
+      let unread = 0;
+      for (const raw of result.value.cards ?? []) {
+        const one = squareCardSchema.safeParse(raw);
+        if (one.success) cards.push(one.data);
+        else unread += 1;
+      }
+      return { kind: "ok", value: { cards, unread, cursor: result.value.cursor ?? null } };
     },
     async retrieveCard(accessToken, cardId) {
       const result = await call("GET", cardPath(cardId), squareCardAnswerSchema, bearer(accessToken));

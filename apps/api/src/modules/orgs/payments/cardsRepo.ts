@@ -91,26 +91,26 @@ interface CustomerKey {
   accountId: string;
 }
 
-/** The record's customer in that Square account: Square's id once made, or the key Square is
- *  being asked to make it with. Null for neither. A row is claimed for `key` when there is
- *  none, in one statement, so saves at the same instant all read the one key. */
-export async function claimCustomer(sql: SqlOrTx, c: CustomerKey, key: string): Promise<{ customerId: string } | { makingKey: string }> {
-  await sql`
+/** The record's customer in that Square account: Square's id once made, or the key Square is being asked to make it with and
+ *  the reference id it is asked with (`made_as`: the record's id when the row was claimed, which stays the same when two
+ *  records are joined and the row moves; M8). A row is claimed for `key` when there is none, and read, in one statement, so
+ *  saves at the same instant all read the one key and a row another save lets go meanwhile is never read as missing (M8). */
+export async function claimCustomer(sql: SqlOrTx, c: CustomerKey, key: string): Promise<{ customerId: string } | { makingKey: string; madeAs: string }> {
+  const [row] = await sql<{ customer_id: string | null; making_key: string | null; made_as: string | null }[]>`
     INSERT INTO gym_square_customers (gym_id, entry_id, environment, account_id, making_key, made_as)
     VALUES (${c.gymId}, ${c.entryId}, ${c.environment}, ${c.accountId}, ${key}, ${c.entryId})
-    ON CONFLICT (gym_id, entry_id, environment, account_id) DO NOTHING`;
-  const [row] = await sql<{ customer_id: string | null; making_key: string | null }[]>`
-    SELECT customer_id, making_key FROM gym_square_customers
-    WHERE gym_id = ${c.gymId} AND entry_id = ${c.entryId} AND environment = ${c.environment} AND account_id = ${c.accountId}`;
+    ON CONFLICT (gym_id, entry_id, environment, account_id) DO UPDATE SET making_key = gym_square_customers.making_key
+    RETURNING customer_id, making_key, made_as`;
   if (row?.customer_id != null) return { customerId: row.customer_id };
-  if (row?.making_key != null) return { makingKey: row.making_key };
+  if (row?.making_key != null) return { makingKey: row.making_key, madeAs: row.made_as ?? c.entryId };
   throw new Error("a Square customer row was neither made nor being made");
 }
 
-/** Square made the customer asked for with `key`. False when another save wrote it first. */
-export async function finishCustomer(sql: SqlOrTx, c: CustomerKey, key: string, customerId: string): Promise<boolean> {
+/** Square made the customer asked for with `key`, carrying `madeAs` as its reference id. False when another save wrote it
+ *  first. */
+export async function finishCustomer(sql: SqlOrTx, c: CustomerKey, key: string, customerId: string, madeAs: string): Promise<boolean> {
   const rows = await sql<{ entry_id: string }[]>`
-    UPDATE gym_square_customers SET customer_id = ${customerId}, making_key = NULL
+    UPDATE gym_square_customers SET customer_id = ${customerId}, making_key = NULL, made_as = ${madeAs}
     WHERE gym_id = ${c.gymId} AND entry_id = ${c.entryId} AND environment = ${c.environment}
       AND account_id = ${c.accountId} AND making_key = ${key}
     RETURNING entry_id`;
@@ -176,7 +176,7 @@ export interface NewCard {
 }
 
 /** The record's card, in place of any before it. The caller holds the gym's lock and owes the
- *  old card's stop. */
+ *  old card's stop. A new card never carries the old one's "being removed" mark (M8). */
 export async function writeCard(tx: TransactionSql, c: NewCard): Promise<void> {
   await tx`
     INSERT INTO gym_member_cards (gym_id, entry_id, environment, account_id, customer_id, card_id, brand, last4,
@@ -187,7 +187,8 @@ export async function writeCard(tx: TransactionSql, c: NewCard): Promise<void> {
       environment = EXCLUDED.environment, account_id = EXCLUDED.account_id, customer_id = EXCLUDED.customer_id,
       card_id = EXCLUDED.card_id, brand = EXCLUDED.brand, last4 = EXCLUDED.last4, exp_month = EXCLUDED.exp_month,
       exp_year = EXCLUDED.exp_year, saved_from = EXCLUDED.saved_from, saved_by = EXCLUDED.saved_by,
-      agreement_id = EXCLUDED.agreement_id, saved_at = EXCLUDED.saved_at, updated_at = EXCLUDED.updated_at, merged_away_at = NULL`;
+      agreement_id = EXCLUDED.agreement_id, saved_at = EXCLUDED.saved_at, updated_at = EXCLUDED.updated_at, merged_away_at = NULL,
+      removing_since = NULL`;
 }
 
 /** The record's customer in that Square account is this one (18d-iii-b-ii-b-ii-a). */

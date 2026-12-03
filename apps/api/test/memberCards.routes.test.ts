@@ -187,6 +187,8 @@ function fakeSquare() {
       if (state.odd === "no_last4") return { kind: "ok", value: { ...answer, last_4: undefined } };
       return { kind: "ok", value: answer };
     },
+    // Lost card saves (M8) are driven in `cardSaveLost.routes.test.ts`.
+    listCards: () => Promise.resolve(unavailable),
     retrieveCard(token, id) {
       if (state.down) return Promise.resolve(unavailable);
       const a = tokens.get(token);
