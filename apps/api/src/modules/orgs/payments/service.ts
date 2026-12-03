@@ -50,6 +50,7 @@ import { anyOpenIn } from "./appPaymentsRepo.js";
 import { anyChargingIn } from "./cardChargesRepo.js";
 import * as terminalsRepo from "./terminalsRepo.js";
 import type { TokenContext } from "./tokenBox.js";
+import { AT_ONCE, type RowGuard } from "./workGuard.js";
 
 export interface PaymentsLog {
   info: (obj: object, msg: string) => void;
@@ -230,46 +231,51 @@ export async function sendOwedRevokes(
   ids: readonly string[] | null,
   limit = 50,
   gymIds: readonly string[] | null = null,
+  guard: RowGuard = AT_ONCE,
 ): Promise<{ sent: number; deferred: number; givenUp: number }> {
   const run = { sent: 0, deferred: 0, givenUp: 0 };
   const now = deps.now();
   const owed = await repo.claimDueRevokes(deps.sql, square.environment, now, 5 * 60_000, limit, ids, gymIds);
   for (const revoke of owed) {
-    const token = square.tokens.open(revoke.accessToken, accessContext(revoke.gymId));
-    if (token === null) {
-      // Locked under a key this server no longer has: nothing can be sent with it.
-      await repo.finishRevoke(deps.sql, revoke.id);
-      deps.log.error({ event: "square.revoke_unreadable", revokeId: revoke.id }, "an owed Square revoke could not be opened");
-      run.givenUp += 1;
-      continue;
+    try {
+      const token = square.tokens.open(revoke.accessToken, accessContext(revoke.gymId));
+      if (token === null) {
+        // Locked under a key this server no longer has: nothing can be sent with it.
+        await repo.finishRevoke(deps.sql, revoke.id);
+        deps.log.error({ event: "square.revoke_unreadable", revokeId: revoke.id }, "an owed Square revoke could not be opened");
+        run.givenUp += 1;
+        continue;
+      }
+      // From the count to Square's answer under the account's lock: a gym connecting this account
+      // meanwhile waits for it, so the whole account is stopped only while no gym here holds it,
+      // however long ago the stop was owed. The lock is held over one call of at most
+      // SQUARE_TIMEOUT_MS; a connection's own write takes the same lock.
+      const result = await deps.sql.begin(async (tx) => {
+        await repo.lockAccount(tx, square.environment, revoke.accountId);
+        const whole = revoke.wholeAccount && (await repo.holders(tx, square.environment, revoke.accountId)) === 0;
+        return await square.api.revoke(token, whole);
+      });
+      // Done when Square stopped it, or says the token is already dead. Square's own refusal of
+      // US (a wrong secret answers 401 `service.not_authorized`, measured 2026-10-20) is not.
+      if (result.kind === "ok" || (result.kind === "refused" && result.status === 401 && result.code === "UNAUTHORIZED")) {
+        await repo.finishRevoke(deps.sql, revoke.id);
+        run.sent += 1;
+        continue;
+      }
+      if (result.kind === "refused") {
+        deps.log.error({ event: "square.revoke_refused", revokeId: revoke.id, status: result.status, code: result.code }, "Square refused a revoke");
+      }
+      if (revoke.tries + 1 >= REVOKE_MAX_TRIES) {
+        await repo.finishRevoke(deps.sql, revoke.id);
+        deps.log.error({ event: "square.revoke_given_up", revokeId: revoke.id }, "Square did not stop a token; given up");
+        run.givenUp += 1;
+        continue;
+      }
+      await repo.deferRevoke(deps.sql, revoke.id, new Date(now.getTime() + REVOKE_RETRY_MS * 2 ** Math.min(revoke.tries, 6)));
+      run.deferred += 1;
+    } catch (err) {
+      guard.failed(err, { gymId: revoke.gymId, revokeId: revoke.id });
     }
-    // From the count to Square's answer under the account's lock: a gym connecting this account
-    // meanwhile waits for it, so the whole account is stopped only while no gym here holds it,
-    // however long ago the stop was owed. The lock is held over one call of at most
-    // SQUARE_TIMEOUT_MS; a connection's own write takes the same lock.
-    const result = await deps.sql.begin(async (tx) => {
-      await repo.lockAccount(tx, square.environment, revoke.accountId);
-      const whole = revoke.wholeAccount && (await repo.holders(tx, square.environment, revoke.accountId)) === 0;
-      return await square.api.revoke(token, whole);
-    });
-    // Done when Square stopped it, or says the token is already dead. Square's own refusal of
-    // US (a wrong secret answers 401 `service.not_authorized`, measured 2026-10-20) is not.
-    if (result.kind === "ok" || (result.kind === "refused" && result.status === 401 && result.code === "UNAUTHORIZED")) {
-      await repo.finishRevoke(deps.sql, revoke.id);
-      run.sent += 1;
-      continue;
-    }
-    if (result.kind === "refused") {
-      deps.log.error({ event: "square.revoke_refused", revokeId: revoke.id, status: result.status, code: result.code }, "Square refused a revoke");
-    }
-    if (revoke.tries + 1 >= REVOKE_MAX_TRIES) {
-      await repo.finishRevoke(deps.sql, revoke.id);
-      deps.log.error({ event: "square.revoke_given_up", revokeId: revoke.id }, "Square did not stop a token; given up");
-      run.givenUp += 1;
-      continue;
-    }
-    await repo.deferRevoke(deps.sql, revoke.id, new Date(now.getTime() + REVOKE_RETRY_MS * 2 ** Math.min(revoke.tries, 6)));
-    run.deferred += 1;
   }
   return run;
 }

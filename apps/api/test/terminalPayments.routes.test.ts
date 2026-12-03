@@ -21,11 +21,12 @@ import {
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { squareSettings } from "../src/modules/orgs/payments/settings.js";
-import { TERMINAL_PAYMENT } from "../src/modules/orgs/payments/terminalPayments.js";
+import { TERMINAL_PAYMENT, processTerminalPayments } from "../src/modules/orgs/payments/terminalPayments.js";
 import { processSquareWork } from "../src/modules/orgs/payments/work.js";
 import { account, fakeSquare, type Account, type Behaviour } from "./fakeSquareTerminal.js";
 import { recordingHub } from "./liveNewsRecorder.js";
 import { proveAddress } from "./proveAddress.js";
+import { BROKEN_ROW, breaksOnce, keptGuard, ready } from "./workRows.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -497,6 +498,31 @@ d("Take payment on Terminal: charged once, on this bill alone (real Postgres)", 
     expect((await work([gym.id])).terminalPayments.asked).toBe(1);
     expect(await paymentsOf(gym.id)).toHaveLength(1);
     expect((await check(gym, gym.owner, person.entryId, started.payment.id)).payment.outcome).toBe("paid");
+  });
+
+  it("M10: a payment whose look at Square breaks leaves the next one recorded that minute, and is recorded itself once its hold runs out", async () => {
+    clock = new Date();
+    const gym = await makeGym("Pay Rows");
+    const acct = account(`TPR${uniq().slice(-6)}`);
+    await connect(gym, acct);
+    const typeId = await typeOf(gym);
+    for (const name of ["Leo Rows", "Mia Rows"]) {
+      const desk = await terminal(gym, acct);
+      await pay(gym, gym.owner, await owing(gym, typeId, name), desk.id);
+      square.at(desk.deviceId).taps();
+    }
+    clock = new Date(clock.getTime() + TERMINAL_PAYMENT.idleMs + 1000);
+    const broken = breaksOnce(square.api);
+    const { guard, errors } = keptGuard("terminalPayments");
+    expect((await processTerminalPayments(workDeps(), ready(squareSettings(config(), broken.api)), [gym.id], guard)).asked).toBe(2);
+    expect(guard.count()).toBe(1);
+    expect(await paymentsOf(gym.id)).toHaveLength(1);
+    const [left] = await sql<{ id: string }[]>`SELECT id FROM gym_terminal_payments WHERE gym_id = ${gym.id} AND outcome IS NULL`;
+    expect(errors).toEqual([{ event: "square.work_row_failed", step: "terminalPayments", gymId: gym.id, paymentId: left?.id, errName: "Error", errMessage: BROKEN_ROW }]);
+    // Once its hold runs out it is taken again, and recorded once.
+    clock = new Date(clock.getTime() + TERMINAL_PAYMENT.leaseMs + TERMINAL_PAYMENT.idleMs + 1000);
+    await work([gym.id]);
+    expect(await paymentsOf(gym.id)).toHaveLength(2);
   });
 
   it("Square's answer lost on the way: Cancel stops the checkout Square made, and only Square's word says Cancelled", async () => {

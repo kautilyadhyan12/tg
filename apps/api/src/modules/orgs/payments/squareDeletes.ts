@@ -18,6 +18,7 @@ import { REVOKE_MAX_TRIES, REVOKE_RETRY_MS, accessContext, type PaymentsDeps } f
 import type { SquareSettings } from "./settings.js";
 import { decideDelete } from "./squareDeleteRule.js";
 import * as deletes from "./squareDeletesRepo.js";
+import { AT_ONCE, type RowGuard } from "./workGuard.js";
 
 /** The customers of Square's own subscriptions that still charge: ACTIVE, PENDING (starts later), PAUSED. */
 export const SQUARE_SUBSCRIPTION_CHARGES: readonly string[] = ["ACTIVE", "PENDING", "PAUSED"];
@@ -130,30 +131,45 @@ async function work(deps: PaymentsDeps, square: SquareSettings, owed: deletes.Ow
 }
 
 /** The worker's minute: the deletions that are due, a few at a time. `gymIds`: only these gyms, for a test; production passes null. */
-export async function sendOwedCustomerDeletes(deps: PaymentsDeps, square: SquareSettings, gymIds: readonly string[] | null = null): Promise<SquareDeletesRun> {
+export async function sendOwedCustomerDeletes(deps: PaymentsDeps, square: SquareSettings, gymIds: readonly string[] | null = null, guard: RowGuard = AT_ONCE): Promise<SquareDeletesRun> {
   const run: SquareDeletesRun = { deleted: 0, kept: 0, deferred: 0, givenUp: 0 };
   const now = deps.now();
   const due = await deletes.claimDue(deps.sql, square.environment, now, SQUARE_DELETES.leaseMs, SQUARE_DELETES.perMinute, gymIds);
   for (let i = 0; i < due.length; i += SQUARE_DELETES.atOnce) {
     const batch = due.slice(i, i + SQUARE_DELETES.atOnce);
-    const outcomes = await Promise.all(batch.map((owed) => work(deps, square, owed)));
+    const outcomes = await Promise.all(
+      batch.map(async (owed): Promise<Outcome | "failed"> => {
+        try {
+          return await work(deps, square, owed);
+        } catch (err) {
+          guard.failed(err, { gymId: owed.gymId, deleteId: owed.id });
+          return "failed";
+        }
+      }),
+    );
     for (const [at, owed] of batch.entries()) {
       const outcome = outcomes[at] ?? "deferred";
-      if (outcome === "deleted" || outcome === "kept" || outcome === "given_up") {
-        await deletes.finish(deps.sql, owed.id);
-        if (outcome === "deleted") run.deleted += 1;
-        else if (outcome === "kept") run.kept += 1;
-        else run.givenUp += 1;
-        continue;
+      // Its work failed: left to its lease, and tried again when that runs out (M10).
+      if (outcome === "failed") continue;
+      try {
+        if (outcome === "deleted" || outcome === "kept" || outcome === "given_up") {
+          await deletes.finish(deps.sql, owed.id);
+          if (outcome === "deleted") run.deleted += 1;
+          else if (outcome === "kept") run.kept += 1;
+          else run.givenUp += 1;
+          continue;
+        }
+        if (owed.tries + 1 >= REVOKE_MAX_TRIES) {
+          await deletes.finish(deps.sql, owed.id);
+          deps.log.error({ event: "square.customer_delete_given_up", deleteId: owed.id }, "Square did not delete a customer; given up");
+          run.givenUp += 1;
+          continue;
+        }
+        await deletes.defer(deps.sql, owed.id, new Date(now.getTime() + REVOKE_RETRY_MS * 2 ** Math.min(owed.tries, 6)));
+        run.deferred += 1;
+      } catch (err) {
+        guard.failed(err, { gymId: owed.gymId, deleteId: owed.id });
       }
-      if (owed.tries + 1 >= REVOKE_MAX_TRIES) {
-        await deletes.finish(deps.sql, owed.id);
-        deps.log.error({ event: "square.customer_delete_given_up", deleteId: owed.id }, "Square did not delete a customer; given up");
-        run.givenUp += 1;
-        continue;
-      }
-      await deletes.defer(deps.sql, owed.id, new Date(now.getTime() + REVOKE_RETRY_MS * 2 ** Math.min(owed.tries, 6)));
-      run.deferred += 1;
     }
   }
   return run;

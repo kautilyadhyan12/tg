@@ -18,6 +18,7 @@ import * as repo from "./repo.js";
 import * as sales from "./saleCardRefundsRepo.js";
 import { accessContext, type PaymentsDeps } from "./service.js";
 import type { SquareSettings } from "./settings.js";
+import { AT_ONCE, type RowGuard } from "./workGuard.js";
 
 export const SQUARE_REFUND_EVENTS: readonly string[] = ["refund.created", "refund.updated"];
 
@@ -155,21 +156,29 @@ async function lookAtLost(deps: PaymentsDeps, square: SquareSettings, press: ref
 }
 
 /** The worker's minute. `gymIds`: only these gyms, for a test sharing its database; production passes null. */
-export async function processMadeInSquare(deps: PaymentsDeps, square: SquareSettings, gymIds: readonly string[] | null = null): Promise<MadeInSquareRun> {
+export async function processMadeInSquare(deps: PaymentsDeps, square: SquareSettings, gymIds: readonly string[] | null = null, guard: RowGuard = AT_ONCE): Promise<MadeInSquareRun> {
   const run: MadeInSquareRun = { reads: 0, lostLooks: 0 };
   const now = deps.now();
   const dueBefore = new Date(now.getTime() - MADE_IN_SQUARE.readEveryMs);
   for (const { row, readBefore } of await repo.claimRefundReads(deps.sql, square.environment, now, dueBefore, MADE_IN_SQUARE.readsPerRun, gymIds)) {
     run.reads += 1;
-    // A first read goes back as far as Square lets a payment be refunded.
-    const from = readBefore === null ? new Date(now.getTime() - CARD_REFUND_LIMITS.daysToRefund * 24 * 60 * 60_000) : new Date(readBefore.getTime() - MADE_IN_SQUARE.overlapMs);
-    const end = await readConnection(deps, square, row, from);
-    if (end.kind === "again") await repo.setRefundsRead(deps.sql, row.gymId, square.environment, readBefore);
-    if (end.kind === "more") await repo.setRefundsRead(deps.sql, row.gymId, square.environment, new Date(Math.min(now.getTime(), end.upTo.getTime() + MADE_IN_SQUARE.overlapMs)));
+    try {
+      // A first read goes back as far as Square lets a payment be refunded.
+      const from = readBefore === null ? new Date(now.getTime() - CARD_REFUND_LIMITS.daysToRefund * 24 * 60 * 60_000) : new Date(readBefore.getTime() - MADE_IN_SQUARE.overlapMs);
+      const end = await readConnection(deps, square, row, from);
+      if (end.kind === "again") await repo.setRefundsRead(deps.sql, row.gymId, square.environment, readBefore);
+      if (end.kind === "more") await repo.setRefundsRead(deps.sql, row.gymId, square.environment, new Date(Math.min(now.getTime(), end.upTo.getTime() + MADE_IN_SQUARE.overlapMs)));
+    } catch (err) {
+      guard.failed(err, { gymId: row.gymId });
+    }
   }
   for (const press of await refunds.claimLostLooks(deps.sql, square.environment, now, MADE_IN_SQUARE.lostLooksPerRun, gymIds)) {
     run.lostLooks += 1;
-    await lookAtLost(deps, square, press, now);
+    try {
+      await lookAtLost(deps, square, press, now);
+    } catch (err) {
+      guard.failed(err, { gymId: press.gymId, pressId: press.id });
+    }
   }
   return run;
 }

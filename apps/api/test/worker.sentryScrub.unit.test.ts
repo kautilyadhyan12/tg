@@ -16,6 +16,11 @@ describe("the worker's error reports", () => {
     expect(reports.filter((r) => !r.startsWith("Sentry.captureException(scrubbedForSentry("))).toEqual([]);
   });
 
+  it("the every-minute Square work runs through squareMinute, which writes the minute's line and then fails the job when a step failed (M10)", () => {
+    expect(worker).toContain("await squareMinute(");
+    expect(worker).not.toContain("processSquareWork(");
+  });
+
   it("nothing else in the server sends Sentry anything: only app.ts and worker.ts capture", () => {
     const dir = new URL("../src/", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
     const files = (d: string): string[] =>
@@ -53,5 +58,21 @@ describe("the worker's error reports", () => {
       query: false,
       message: 'new row violates check constraint "x"',
     });
+  });
+
+  it("the scrubber takes them off every error down the cause chain, as the Square minute's failure carries one (M10)", () => {
+    const row = () => ({ detail: "Failing row contains (Amara, amara@realgym.example)", parameters: ["Amara"], query: "INSERT INTO gym_members …" });
+    const driver = Object.assign(new Error('new row violates check constraint "x"'), row());
+    const middle = Object.assign(new Error("wrapped", { cause: driver }), row());
+    const minute = new Error("Square work steps failed: cardCharges", { cause: middle });
+    expect(scrubbedForSentry(minute)).toBe(minute);
+    for (const e of [middle, driver]) expect({ detail: "detail" in e, parameters: "parameters" in e, query: "query" in e }).toEqual({ detail: false, parameters: false, query: false });
+    expect(driver.message).toBe('new row violates check constraint "x"');
+    // A chain that loops back on itself still ends.
+    const a = new Error("a");
+    const b = new Error("b", { cause: a });
+    Object.assign(a, { cause: b, detail: "Amara" });
+    expect(scrubbedForSentry(b)).toBe(b);
+    expect("detail" in a).toBe(false);
   });
 });
