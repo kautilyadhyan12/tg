@@ -8,7 +8,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { BodyPointsHeader, MovementFrame, SeenPerson } from "@app/shared";
 import { framesToLook, labelFor, peopleCounts, readMeasurement, safeLabel } from "../scripts/measurePoints.js";
-import { KD_VIDEOS, MARKER, assertFolderStaysOutOfGit, prepareOutFolder } from "../scripts/outFolder.js";
+import { KD_VIDEOS, MARKER, assertFolderStaysOutOfGit, inFinalFolder, prepareOutFolder } from "../scripts/outFolder.js";
 
 const REPO = resolve(import.meta.dirname, "../../..");
 const COMMAND = join(import.meta.dirname, "../scripts/measure-points.ts");
@@ -199,5 +199,24 @@ describe("the command refuses before any model runs, and makes no folder", () =>
     }
     expect(runCommand([join(REPO, "no-such-video.mp4")]).stderr).toMatch(/No file at/);
     expect(runCommand([]).stderr).toMatch(/Usage/);
+  });
+
+  it("never keeps one of Kd's generated clips, from a folder named final in any case (Kd, 2026-12-03)", () => {
+    const folder = mkdtempSync(join(tmpdir(), "measure-points-"));
+    try {
+      mkdirSync(join(folder, "Final"));
+      const clip = join(folder, "Final", "clip_made.mp4");
+      writeFileSync(clip, "x");
+      const r = runCommand([clip, "--keep"]);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toMatch(/folder named final.*never set a rule/);
+      expect(existsSync(join(REPO, "measured", "clip_made"))).toBe(false);
+    } finally {
+      rmSync(folder, { recursive: true });
+    }
+    expect(inFinalFolder(join("D:", "vidoe referene", "Squat", "final", "a.mp4"))).toBe(true);
+    expect(inFinalFolder(join("D:", "videos", "FINAL", "deeper", "a.mp4"))).toBe(true);
+    expect(inFinalFolder(join("D:", "videos", "finals", "a.mp4"))).toBe(false);
+    expect(inFinalFolder(join("D:", "videos", "final.mp4"))).toBe(false);
   });
 });

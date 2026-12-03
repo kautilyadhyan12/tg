@@ -159,14 +159,21 @@ describe("what a still phone films is clean", () => {
     expect(verdictLine(v)).toBe("clean");
   });
 
-  it("the same picture repeated by the video's maker (no change, then two frames' change at once) is no take", () => {
-    const v = judged(
-      video(8, (i, row) => {
-        if (i > 0 && i % 5 === 0) row[1] = row[3] = 0.00005;
-        if (i > 1 && i % 5 === 1) row[1] = row[3] = 0.003;
-      }),
-    );
-    expect(faults(v)).toEqual([]);
+  it("a video made from few pictures, each repeated (2.5 a second shown at 30): its new pictures are its usual change, and none is a take", () => {
+    // Every twelfth frame a new picture (a change of 0.004), the eleven between it the same picture again (0.00005); at
+    // 4 s a new picture changes 0.012, most of its patches with it. Counted as usual, the repeated frames would make
+    // 0.012 five times the usual change: only leaving them out, as the maker's repeats, keeps it no take.
+    const m = video(8, (i, row) => {
+      if (i === 0) return;
+      row[1] = row[3] = i % 12 === 0 ? 0.004 : 0.00005;
+      if (i === frameAt(4)) {
+        row[1] = row[3] = 0.012;
+        row[13] = 0.9;
+      }
+    });
+    expect(frameAt(4) % 12).toBe(0);
+    expect(faults(judged(m))).toEqual([]);
+    expect(faults(judgeVideo(roundSignals(m.signals), m.frames, { ...L, repeated: 0 }))).toEqual(["take"]);
   });
 
   it("a caption, a title or a screen recording's taskbar that appears changes the room at once, but only the patches it covers, and the body does not jump: no take", () => {
@@ -200,14 +207,18 @@ describe("what a still phone films is clean", () => {
     expect(faults(v)).toEqual([]);
   });
 
-  it("a change under the least a take needs is no take, however quiet the room is around it", () => {
-    const v = judged(
-      video(8, (i, row) => {
-        if (i > 0) row[1] = row[3] = 0.0002;
-        if (i === frameAt(4)) row[1] = row[3] = L.takeLeast * 0.9;
-      }),
-    );
-    expect(faults(v)).toEqual([]);
+  it("in a room that hardly changes, a change under five times the floor is no take, however many of its patches changed", () => {
+    // The room changes 0.0005 a frame, so 0.009 is eighteen times its usual change: only the floor (0.002, five times
+    // it 0.01) keeps it no take.
+    const m = video(8, (i, row) => {
+      if (i > 0) row[1] = row[3] = 0.0005;
+      if (i === frameAt(4)) {
+        row[1] = row[3] = L.takeTimes * L.takeFloor * 0.9;
+        row[13] = 1;
+      }
+    });
+    expect(faults(judged(m))).toEqual([]);
+    expect(faults(judgeVideo(roundSignals(m.signals), m.frames, { ...L, takeFloor: 0 }))).toEqual(["take"]);
   });
 
   it("a phone that sways back and forth, going nowhere, does not move", () => {

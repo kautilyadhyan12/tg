@@ -3299,18 +3299,23 @@ most of its patches changed or six of the body's points jumped 10 cm farther in 
 side: a caption, a title or a screen recording's taskbar changes only the patches it covers, and the body does not
 jump), **a fade** (over a second the room, lined up by the camera's move, becomes another), **a moving camera** (in a
 second the room slides past 8 cm at the person, zooms past 4% or turns past 2 degrees; or, added up second by second, it
-drifts past 5 cm, 5% or 2 degrees; or the person grows or shrinks past 15% in the picture), the feet outside the picture
+drifts past 3 cm, 5% or 2 degrees, the 3 cm twice the most a phone standing still reads, under a hand's slow drift; or
+the person grows or shrinks past 15% in the picture), the feet outside the picture
 and a room too plain to read (both told, never a fault), and **the clean part**, the longest stretch with no take, fade
 or moving camera. A move is read only from 20 corners or more, a quarter of those followed, not bunched in one place: a
 caption sliding over a plain white wall is no move (`squat_jump_3`), and a room too plain to read says so. A video an
-exercise plays only in part is judged on that part, as its own video (`judgePart`). A folder named `final` is skipped:
-Kd's generated clips there show the member where to stand the phone and never set a rule (his ruling of 2026-12-03).
-`measure-points` runs the check on every video it measures and says what it found; `--keep` writes the check beside the
-kept body points (`test/video-checks/<label>.json`, the signals rounded once, tied to the body-points file and the video
-by their SHA-256), and `keep-video-checks` writes them for the files kept before. `test/videoCheckVideos.test.ts` judges
+exercise plays only in part is judged on that part, as its own video (`judgePart`). A folder named `final` is skipped, and
+`measure-points --keep` refuses a clip from one: Kd's generated clips there show the member where to stand the phone and
+never set a rule (his ruling of 2026-12-03). `measure-points` runs the check on every video it measures and says what it
+found, and records the video's SHA-256 beside the measuring; `--keep` writes the check beside the kept body points
+(`test/video-checks/<label>.json`, the signals rounded once, tied to the body-points file and the video by their
+SHA-256), and `keep-video-checks` writes them for the files kept before. A check is written only for the very video
+measured: the SHA-256 recorded, or, for a measuring made before that, the video measured again giving the kept file's
+own body points (the model gives the very same numbers for the same pictures). `test/videoCheckVideos.test.ts` judges
 every kept video: each cut, fade and moving camera seen by eye is found, each caption, taskbar and mirror seen by eye is
-no take, and a video that sets numbers has nothing in the part it plays, or its entry says what the check found there and
-why it stands (`checked`). **The tests' video counts.** `corepack pnpm --filter @app/movement video-counts` writes
+no take, each phone standing still seen by eye has no moving camera, and a video that sets numbers has nothing in the part
+it plays, or its entry names each kind the check found there and says why it stands (`checked`). **The tests' video
+counts.** `corepack pnpm --filter @app/movement video-counts` writes
 `test/video-counts.json` from the video lists, and the tests read each size with `countOf`; how many reps count right
 stays written by hand.
 

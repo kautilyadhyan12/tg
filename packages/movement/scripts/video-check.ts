@@ -4,24 +4,26 @@
 // with their times and the clean part.
 //   corepack pnpm --filter @app/movement video-check "<video or folder>" [--out folder] [--python command]
 // A folder named `final` is skipped: Kd's generated clips there show the member where to stand the phone, and are never
-// measured (Kd, 2026-12-03). A video measured before, unchanged, is not measured again. The table of every video goes to
+// measured (Kd, 2026-12-03). A video measured before is not measured again while the video, this tool's measuring and
+// the pose model are all unchanged (video-check.json records the three). The table of every video goes to
 // <out>/table.md. Runs on the laptop only: it needs Python with mediapipe and cv2, and the phone's own model.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { videoCheckRecordSchema, type VideoCheckRecord } from "@app/shared";
 import { KEPT_MODEL } from "./keptVideos.js";
 import { TOOL_VERSION, readMeasurement, safeLabel } from "./measurePoints.js";
-import { prepareOutFolder } from "./outFolder.js";
+import { isFinal, prepareOutFolder } from "./outFolder.js";
 import { MODELS } from "./phoneRun.js";
 import { FAULTS, judgeVideo, roundSignals, verdictLine, type VideoVerdict } from "./videoCheck.js";
-import { readSignals, runPython, sha256Of } from "./videoCheckRun.js";
+import { modelPath, readSignals, runPython, sha256Of } from "./videoCheckRun.js";
 
 const REPO = resolve(import.meta.dirname, "../../..");
 const VIDEO_ENDINGS = [".mp4", ".mov", ".m4v", ".webm", ".avi", ".mkv"];
 const PHONE_MODEL = MODELS.find((m) => m.name === KEPT_MODEL.file);
 if (PHONE_MODEL === undefined) throw new Error(`${KEPT_MODEL.file} is not one of the pinned models.`);
-const MODEL = join(REPO, "measured", "phone-test", "models", `${PHONE_MODEL.name}.task`);
+const MODEL = modelPath(PHONE_MODEL.name);
 const typedFrom = process.env["INIT_CWD"] ?? process.cwd();
 
 function fail(message: string): never {
@@ -47,7 +49,7 @@ function videosIn(folder: string): string[] {
   for (const name of readdirSync(folder).sort((a, b) => a.localeCompare(b))) {
     const path = join(folder, name);
     if (statSync(path).isDirectory()) {
-      if (name.toLowerCase() !== "final") out.push(...videosIn(path));
+      if (!isFinal(name)) out.push(...videosIn(path));
     } else if (VIDEO_ENDINGS.includes(extname(name).toLowerCase())) out.push(path);
   }
   return out;
@@ -56,6 +58,8 @@ function videosIn(folder: string): string[] {
 const { input, out, python: py } = options();
 if (!existsSync(input)) fail(`Nothing at ${input}.`);
 if (!existsSync(MODEL)) fail(`No pose model at ${MODEL}: let the phone test fetch the phone's own (phone-test --laptop-only).`);
+// A video measured before is measured again unless the video, this tool's measuring and the model are all the same.
+const MODEL_SUM = sha256Of(MODEL);
 const folder = statSync(input).isDirectory();
 const videos = folder ? videosIn(input) : [input];
 if (videos.length === 0) fail(`No video in ${input}.`);
@@ -79,18 +83,19 @@ for (const [n, video] of videos.entries()) {
     rows.push({ name, verdict: null, problem: err instanceof Error ? err.message : String(err) });
     continue;
   }
-  const sum = sha256Of(video);
+  const now: VideoCheckRecord = { sha256: sha256Of(video), tool: TOOL_VERSION, model: MODEL_SUM };
   const measured = join(work, "measured.jsonl");
   const record = join(work, "video-check.json");
-  const before: unknown = existsSync(record) ? JSON.parse(readFileSync(record, "utf8")) : null;
-  const fresh = typeof before === "object" && before !== null && "sha256" in before && before.sha256 === sum && existsSync(measured);
+  const before = existsSync(record) ? videoCheckRecordSchema.safeParse(JSON.parse(readFileSync(record, "utf8"))) : null;
+  const was = before?.success === true ? before.data : null;
+  const fresh = was !== null && was.sha256 === now.sha256 && was.tool === now.tool && was.model === now.model && existsSync(measured);
   if (!fresh) {
     const problem = runPython(py, ["measure", "--video", video, "--out", measured, "--label", label, "--fps", String(KEPT_MODEL.fps), "--people", String(KEPT_MODEL.people), "--model", MODEL, "--tool-version", String(TOOL_VERSION)]);
     if (problem !== null) {
       rows.push({ name, verdict: null, problem: `not measured: ${problem}` });
       continue;
     }
-    writeFileSync(record, JSON.stringify({ sha256: sum }));
+    writeFileSync(record, JSON.stringify(now));
   }
   try {
     const read = readSignals(py, video, measured, join(work, "check.json"));

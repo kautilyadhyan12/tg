@@ -8,6 +8,8 @@
 // again. bodyCheck.ts `videoOf` adds what the file itself must show (one body in every frame, its size readable, no
 // sign that the body changed).
 
+import type { Checked } from "./movementVideos.js";
+
 /** The model, people asked for and frames a second of every kept file: the phone's own (51b-ii). */
 export const KEPT_MODEL = { file: "pose_landmarker_full", people: 1, fps: 30 } as const;
 
@@ -18,9 +20,9 @@ export interface KeptVideo {
   readonly sha256?: string;
   /** What the pictures showed, in a line. */
   readonly seen: string;
-  /** What the video check (videoCheck.ts, ROADMAP 54j) finds in a video that sets numbers, looked at by eye: why it
-   *  stands, or the job that settles it. */
-  readonly checked?: string;
+  /** What the video check (videoCheck.ts, ROADMAP 54j) finds in a video that sets numbers, looked at by eye: its kinds of
+   *  fault, and why it stands or the job that settles it (movementVideos.ts `checked`). */
+  readonly checked?: Checked;
 }
 
 export const KEPT_VIDEOS: Readonly<Record<string, KeptVideo>> = {

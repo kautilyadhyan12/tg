@@ -28,11 +28,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { keptVideoCheckSchema, type KeptVideoCheck, type MovementFrame, type VideoCheckRow, type VideoCheckSignals } from "@app/shared";
 import { LIMITS, bodySize } from "../src/index.js";
+import { inCut } from "./movementVideos.js";
 
-export type FindingKind = "take" | "fade" | "camera" | "feet" | "unread";
-/** The kinds that break a video: what a phone standing still never films. The feet outside the picture and a room too
- *  plain to read are told, never a fault. */
-export const FAULTS: readonly FindingKind[] = ["take", "fade", "camera"];
+/** The kinds that break a video: what a phone standing still never films. */
+export type FaultKind = "take" | "fade" | "camera";
+/** The feet outside the picture and a room too plain to read are told, never a fault. */
+export type FindingKind = FaultKind | "feet" | "unread";
+export const FAULTS: readonly FindingKind[] = ["take", "fade", "camera"] satisfies readonly FaultKind[];
 
 /** One thing the check found, from and to in seconds of the video's own clock. */
 export interface VideoFinding {
@@ -52,13 +54,12 @@ export interface VideoVerdict {
 }
 
 export interface VideoCheckLimits {
-  /** Another take: the room's change in one frame is at least this share of full white, */
-  readonly takeLeast: number;
-  /** and this many times its usual change around it (the 90th in a hundred of the frames within `takeAround` ms, the
-   *  frames either side of it left out), */
+  /** Another take: the room's change in one frame (a share of full white) is this many times its usual change around it
+   *  (the 90th in a hundred of the frames within `takeAround` ms, the frames either side of it left out), */
   readonly takeTimes: number;
   readonly takeAround: number;
-  /** a usual change under this taken as this: in a room that hardly changes, any small change looks large. */
+  /** a usual change under this taken as this: in a room that hardly changes, any small change looks large. So a take's
+   *  change is never under `takeTimes` × this. */
   readonly takeFloor: number;
   /** and either at least this share of the room's patches changed, */
   readonly takeShare: number;
@@ -78,7 +79,10 @@ export interface VideoCheckLimits {
   readonly cameraZoom: number;
   /** or turns by more than this, in degrees. */
   readonly cameraTurn: number;
-  /** Camera drifts: the same, added up second by second over a stretch. */
+  /** Camera drifts: the same, added up second by second over a stretch. A phone standing still reads at most 1.5 cm
+   *  over 41 s (usual_v11, floor_press_kettlebell_2, fresh_row_kettlebell, each also measured from its first picture to
+   *  its last: 0.2 to 0.8 cm); a hand holding the phone reads 2 cm and more (sit_up_plate_1, l_sit_bars_1 and
+   *  squat_jack_2 4 cm, seen moving in their pictures). The limit is twice the still phone's. */
   readonly driftMetres: number;
   readonly driftZoom: number;
   readonly driftTurn: number;
@@ -94,7 +98,6 @@ export interface VideoCheckLimits {
 }
 
 export const VIDEO_CHECK_LIMITS: VideoCheckLimits = {
-  takeLeast: 0.006,
   takeTimes: 5,
   takeAround: 500,
   takeFloor: 0.002,
@@ -106,7 +109,7 @@ export const VIDEO_CHECK_LIMITS: VideoCheckLimits = {
   cameraMetres: 0.08,
   cameraZoom: 0.04,
   cameraTurn: 2,
-  driftMetres: 0.05,
+  driftMetres: 0.03,
   driftZoom: 0.05,
   driftTurn: 2,
   sizeChange: 0.15,
@@ -188,7 +191,7 @@ function takeFrames(rows: readonly VideoCheckRow[], limits: VideoCheckLimits): n
     const row = rows[i];
     if (row === undefined) continue;
     const change = roomChange(row);
-    if (change === null || change < limits.takeLeast) continue;
+    if (change === null || change < limits.takeTimes * limits.takeFloor) continue;
     const around: number[] = [];
     for (let j = 0; j < rows.length; j++) {
       const other = rows[j];
@@ -385,9 +388,11 @@ export function judgeVideo(signals: VideoCheckSignals, frames: readonly Movement
 export function judgePart(signals: VideoCheckSignals, frames: readonly MovementFrame[], part: readonly [number, number], limits: VideoCheckLimits = VIDEO_CHECK_LIMITS): VideoVerdict {
   if (frames.length !== signals.frames.length) throw new Error(`${signals.label}: the check holds ${String(signals.frames.length)} frames and the body points ${String(frames.length)}: not read from the same measuring.`);
   const step = Math.max(1, Math.round(signals.fps));
+  // The part's frames by the proof's own rule (movementVideos.ts `inCut`), on the body points' clock.
+  const t0 = frames[0]?.t ?? 0;
   const inside = signals.frames.flatMap((row, i) => {
     const frame = frames[i];
-    return frame !== undefined && row[0] / 1000 >= part[0] && row[0] / 1000 <= part[1] ? [{ row, frame }] : [];
+    return frame !== undefined && inCut(part, t0, frame.t) ? [{ row, frame }] : [];
   });
   if (inside.length < 2) throw new Error(`${signals.label}: fewer than two frames between ${seconds(part[0])} and ${seconds(part[1])}.`);
   const rows = inside.map(({ row }, k): VideoCheckRow => {

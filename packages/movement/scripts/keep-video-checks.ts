@@ -2,14 +2,14 @@
 // each kept file in test/body-points and test/movement-points whose measuring folder (measured/<label>) and video are on
 // this laptop. measure-points --keep writes one for each video it keeps; this writes them for the files kept before.
 //   corepack pnpm --filter @app/movement keep-video-checks [label | label=video ...] [--python command]
-// A label=video names the video for a kept file whose video has moved since it was measured; the check is written only
-// when that video gives the very frames the kept file holds.
-// Laptop only: it needs Python with cv2, and Kd's videos.
+// A label=video names the video for a kept file whose video has moved since it was measured. Every check is written only
+// for the very video measured: the SHA-256 recorded when it was measured, or, for a measuring made before that was
+// recorded, the video measured again giving the kept file's own body points (videoCheckRun.ts `keepVideoCheck`).
+// Laptop only: it needs Python with cv2 and mediapipe, the phone's own model, and Kd's videos.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { measurePointsRecordSchema } from "@app/shared";
-import { MARKER } from "./outFolder.js";
+import { MARKER, inFinalFolder, readRecord } from "./outFolder.js";
 import { verdictLine } from "./videoCheck.js";
 import { keepVideoCheck } from "./videoCheckRun.js";
 
@@ -41,7 +41,11 @@ for (const { label, path } of wanted) {
     notWritten.push(`${label}: no measuring folder on this laptop (measured/${label})`);
     continue;
   }
-  const source = named.get(label) ?? measurePointsRecordSchema.parse(JSON.parse(readFileSync(marker, "utf8"))).source;
+  const source = named.get(label) ?? readRecord(work).source;
+  if (inFinalFolder(source)) {
+    notWritten.push(`${label}: ${source} is in a folder named final, one of Kd's generated clips, which never set a rule`);
+    continue;
+  }
   if (!existsSync(source)) {
     notWritten.push(`${label}: its video is not on this laptop (${source})`);
     continue;
