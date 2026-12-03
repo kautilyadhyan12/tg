@@ -119,8 +119,8 @@ describe('the two documents a business agrees to (15a)', () => {
     expect(within(part).getByRole('link', { name: 'Data Processing Agreement' }).getAttribute('href')).toBe(LEGAL_PATHS.dataAgreement);
     cleanup();
     open(LEGAL_PATHS.businessTerms);
-    const commitments = document.getElementById('commitments');
-    expect(within(commitments).getByRole('link', { name: 'Data Processing Agreement' }).getAttribute('href')).toBe(LEGAL_PATHS.dataAgreement);
+    const general = document.getElementById('general');
+    expect(within(general).getByRole('link', { name: 'Data Processing Agreement' }).getAttribute('href')).toBe(LEGAL_PATHS.dataAgreement);
   });
 
   it('the documents everybody accepts carry no version line', () => {

@@ -61,7 +61,7 @@ const hostPlace = (facts: LegalFacts): string =>
 
 /** The inactive-business clause, the same in both documents. */
 const inactiveBusiness = (): string =>
-  `If Customer has no paid KWAZO plan and none of its Staff has signed in for ${inWords(GYM_GONE_AFTER_MONTHS)} consecutive months, KWAZO may delete Customer's member list, enquiries from prospective Members, and pending Staff invitations. KWAZO will first notify Customer's Billing Staff by email at least ${inWords(GYM_GONE_FIRST_NOTICE_DAYS)} days, and again at least ${inWords(GYM_GONE_LAST_NOTICE_DAYS)} days, before the deletion date; if none of them can be reached by email, no deletion takes place. Signing in or starting a plan at any time before that date cancels the deletion, and Members' own KWAZO accounts are not affected.`;
+  `If Customer has no paid KWAZO plan and none of its Staff has signed in for ${inWords(GYM_GONE_AFTER_MONTHS)} consecutive months, KWAZO may delete Customer's member list, enquiries from prospective Members, and pending Staff invitations. KWAZO will first notify Customer's Billing Staff by email at least ${inWords(GYM_GONE_FIRST_NOTICE_DAYS)} days, and again at least ${inWords(GYM_GONE_LAST_NOTICE_DAYS)} days, before the deletion date; if KWAZO holds no verified email address for any of them, no deletion takes place. Signing in or starting a plan at any time before that date cancels the deletion, and Members' own KWAZO accounts are not affected.`;
 
 export function businessTerms(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
   const support = supportLine(facts);
@@ -82,16 +82,10 @@ export function businessTerms(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("1.1. Ownership of Customer Data. As between the parties, Customer retains all rights in Customer Data. KWAZO uses Customer Data only to provide and support the Services for Customer, as set out in these Terms and the Data Processing Agreement."),
           p("1.2. No sale of Customer Data. KWAZO does not sell or rent Customer Data and does not use the contact details in Customer's member list for its own marketing."),
           p("1.3. Member payments. Payments that Members make through KWAZO are processed by Square and settled to Customer's own Square account. KWAZO does not hold Members' funds and does not charge a commission on them."),
-          p("1.4. Access to Customer Data. While its account is active, Customer may export its member list and payment records from the KWAZO console at any time, and may request a copy of its other Customer Data as described in Section 8.5."),
+          p("1.4. Access to Customer Data. Customer may export its member list and payment records from the KWAZO console at any time, and may obtain a copy of all of its Customer Data on request, as described in Section 8.5."),
           p("1.5. Security. KWAZO protects Customer Data with the technical and organisational measures described in the Data Processing Agreement, including encryption in transit and at rest, and will notify Customer of a security incident affecting Customer Data as that agreement provides."),
-          p("1.6. Transparency for Members. The KWAZO Privacy Policy describes the information that each Member may choose to share with Customer through the KWAZO app."),
+          p("1.6. Transparency for Members. KWAZO shares a Member's app information with Customer only as the KWAZO Privacy Policy and the Member's own choices permit."),
           p("1.7. Notice of changes. KWAZO will give Customer advance notice of any material change to these Terms, as set out in Section 12."),
-          p("1.8. The following documents are available on the KWAZO website:"),
-          { kind: "links", items: [
-            { label: "Data Processing Agreement", to: LEGAL_PATHS.dataAgreement },
-            { label: "Privacy Policy", to: LEGAL_PATHS.privacy },
-            { label: "Terms of Use", to: LEGAL_PATHS.terms },
-          ] },
         ],
       },
       {
@@ -102,20 +96,20 @@ export function businessTerms(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("2.2. Staff accounts. Customer decides which Staff may use the Services and what each of them may view and do. Customer is responsible for actions taken through its Staff accounts and for its Staff's compliance with these Terms. Customer will keep sign-in details secure and will promptly inform KWAZO if it suspects that an account has been compromised."),
           p("2.3. Members and the KWAZO app. Members who use the KWAZO app hold their own accounts under the KWAZO Terms of Use and Privacy Policy. The personal fitness and nutrition information that a Member records in their own account belongs to that Member and is shared with Customer only as the Privacy Policy describes."),
           p("2.4. Updates to the Services. KWAZO may update the Services from time to time, provided that it does not materially reduce their core functionality during a paid billing period."),
-          p(`2.5. Support. Customer may contact KWAZO for assistance at ${support}.`),
-          p("2.6. Feedback and usage information. Customer may share feedback, which KWAZO may use freely to improve the Services. KWAZO may use information about how the Services are used to maintain and improve them, and discloses such information only in aggregated form that does not identify Customer, its Staff, or its Members."),
+          p(`2.5. Availability and support. KWAZO will use commercially reasonable efforts to keep the Services available, other than during maintenance and events beyond its reasonable control. Customer may contact KWAZO for assistance at ${support}, and KWAZO will respond within a reasonable time.`),
+          p("2.6. Feedback and usage information. Customer may share feedback, which KWAZO may use freely to improve the Services. KWAZO may use information about how the Services are used to maintain and improve them, and discloses such information only in aggregated form that does not identify Customer or any individual."),
         ],
       },
       {
         id: "fees",
         heading: "3. Free Trial, Plans, and Fees",
         blocks: [
-          p(`3.1. Free trial. A new Customer may use KWAZO free of charge for ${inWords(GYM_TRIAL_DAYS)} days. No payment details are required to start the trial. Each Customer is eligible for one free trial, and an individual who has already started a free trial for another business is not eligible for another.`),
-          p("3.2. Plans. After the trial, continued use of paid features requires a KWAZO plan. Fees are as displayed in the KWAZO console at the time of purchase and are billed in advance for each billing period."),
-          p("3.3. Payment processing. Outside India, KWAZO plans are sold through Paddle.com, which acts as the Merchant of Record and reseller for those orders and handles billing, payment, invoicing, and applicable sales taxes; Paddle's buyer terms apply to the purchase. In India, plan payments are processed by Razorpay. KWAZO does not receive or store full payment card details for plan purchases."),
+          p(`3.1. Free trial. A new Customer may use KWAZO free of charge for ${inWords(GYM_TRIAL_DAYS)} days. No payment details are required to start the trial. Free trials are limited to one for each Customer, and to one for each individual across all of the businesses they own.`),
+          p("3.2. Plans. After the trial, continued use of paid features requires a KWAZO plan. Fees are as displayed in the KWAZO console at the time of purchase and are billed in advance for each billing period. KWAZO may change its Fees with effect from Customer's next billing period by giving the Account Owner at least thirty (30) days' notice by email."),
+          p("3.3. Payment processing. Outside India, KWAZO plans are sold through Paddle.com, which acts as the Merchant of Record and reseller for those orders and handles billing, payment, invoicing, and applicable sales taxes; Paddle's buyer terms govern the payment transaction, and these Terms govern Customer's use of the Services. In India, plan payments are processed by Razorpay. KWAZO does not receive or store full payment card details for plan purchases."),
           p("3.4. Taxes. Fees are exclusive of taxes unless stated otherwise at checkout. Customer is responsible for the taxes that apply to its purchase, other than taxes on KWAZO's income. Where Paddle is the Merchant of Record, Paddle calculates and collects the applicable sales tax."),
           p("3.5. Renewal and cancellation. Plans renew automatically at the end of each billing period until cancelled. Customer may cancel at any time; cancellation takes effect at the end of the current billing period, and Customer retains access until then. Except where required by Applicable Laws or stated in these Terms, Fees are non-refundable."),
-          p(`3.6. Billing disputes. Customer must notify KWAZO in writing, which may be by email, of any disputed charge within ${inWords(30)} days of the charge. The parties will work together in good faith to resolve the dispute, and Customer will pay any undisputed amounts when due.`),
+          p(`3.6. Billing disputes. Customer must notify KWAZO in writing (email is sufficient) of any disputed charge within ${inWords(30)} days of the charge. The parties will work together in good faith to resolve the dispute, and Customer will pay any undisputed amounts when due.`),
         ],
       },
       {
@@ -135,7 +129,7 @@ export function businessTerms(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         blocks: [
           p("5.1. Customer's business. Customer is responsible for the services it provides to its Members, including their instruction, supervision, and safety; for its prices, memberships, terms and conditions, waivers, and cancellation and refund policies; and for complying with the Applicable Laws that govern its business, including consumer protection laws. KWAZO provides software that helps Customer run its business and is not a party to the agreements between Customer and its Members."),
           p("5.2. Member information and messages. Customer confirms that it has the right to add its Members' information to the Services and to have KWAZO send invitations, receipts, reminders, and other messages to its Members on its behalf, and that it has given the notices and obtained the consents that Applicable Laws require, including the consent of a parent or guardian for a Member below the age of majority where required. Customer is responsible for the content of the messages it sends through the Services and for complying with the laws that govern electronic messages."),
-          p("5.3. Information not to be entered. Customer will not enter payment card numbers, bank account details, government identification numbers, passwords or access codes, or medical or health records about its Members into the Services. KWAZO may delete or decline to store such information, and the Services are designed to discard columns of an imported member list that appear to contain it."),
+          p("5.3. Information not to be entered. Customer will not enter into the Services payment card numbers, bank account details, government identification numbers, passwords or access codes, medical or health records, other special categories of personal data, or personal data relating to criminal convictions. KWAZO may delete such information without notice, and member-list imports automatically exclude columns that appear to contain it."),
           p("5.4. Acceptable use. Customer will not, and will not permit others to:"),
           list(
             "Copy, modify, reverse engineer, resell, or sublicense the Services, except as Applicable Laws permit.",
@@ -152,7 +146,7 @@ export function businessTerms(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         heading: "6. Data Protection",
         blocks: [
           p("6.1. Each party will comply with the data protection laws that apply to it. For personal data that KWAZO processes on Customer's behalf, Customer is the controller and KWAZO is the processor, as set out in the Data Processing Agreement, which prevails over these Terms in the event of any conflict concerning the processing of personal data."),
-          p(`6.2. Customer Data is hosted by ${hostPlace(facts)} and may be accessed from India to operate and support the Services. The Data Processing Agreement lists KWAZO's subprocessors and the safeguards that apply to international transfers.`),
+          p(`6.2. Customer Data is hosted by ${hostPlace(facts)} and may be accessed from India to operate and support the Services. The Data Processing Agreement lists KWAZO's subprocessors, their locations, and the safeguards that apply to international transfers.`),
         ],
       },
       {
@@ -168,13 +162,13 @@ export function businessTerms(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         id: "term",
         heading: "8. Term, Suspension, and Termination",
         blocks: [
-          p("8.1. Term. These Terms apply from the time Customer creates its business account and continue while Customer uses the Services."),
-          p("8.2. Termination by Customer. Customer may stop using the Services and cancel its plan at any time."),
+          p("8.1. Term. These Terms take effect when Customer creates its business account and continue until terminated under this Section 8."),
+          p("8.2. Termination by Customer. Customer may cancel its plan and stop using the Services at any time, and may terminate these Terms by notice to KWAZO."),
           p("8.3. Suspension. KWAZO may temporarily suspend Customer's access to the Services if Customer breaches Section 5.4, if KWAZO reasonably suspects fraud, or if Customer's use materially harms the Services or other users. KWAZO will notify Customer beforehand where practical, and will restore access promptly once the issue is resolved."),
           p(`8.4. Termination for breach. Either party may terminate these Terms if the other party materially breaches them and does not cure the breach within ${inWords(30)} days of written notice.`),
-          p(`8.5. Customer Data after termination. Within ${inWords(60)} days after its account ends, Customer may ask KWAZO, in writing, for a copy of its Customer Data in a commonly used electronic format or for its deletion, and KWAZO will provide the copy or complete the deletion within ${inWords(60)} days of the request, subject to the Data Processing Agreement and to any retention that Applicable Laws require.`),
+          p(`8.5. Copies and deletion of Customer Data. At any time during the term, and within ${inWords(60)} days after these Terms end, Customer may ask KWAZO in writing for a copy of its Customer Data in a commonly used electronic format, and KWAZO will provide it within ${inWords(30)} days of the request. After these Terms end, KWAZO will delete Customer Data within ${inWords(60)} days of Customer's written request, subject to the Data Processing Agreement and to any retention that Applicable Laws require. If Customer makes no request, KWAZO retains Customer Data so that Customer can resume using the Services, subject to Section 8.6 and to deletion at any time on Customer's request.`),
           p(`8.6. Inactive businesses. ${inactiveBusiness()}`),
-          p("8.7. Survival. Sections 3 (for Fees accrued before termination), 5.1, 7, 8.5, 10, 11, and 13 survive the end of these Terms."),
+          p("8.7. Survival. Sections 3 (for Fees accrued before termination), 5.1, 7, 8.5, 8.6, 9.4, 10, 11, 13, and 15 survive the end of these Terms."),
         ],
       },
       {
@@ -211,7 +205,7 @@ export function businessTerms(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         heading: "12. Changes to These Terms",
         blocks: [
           p("12.1. KWAZO may update these Terms or the Data Processing Agreement from time to time, for example to reflect new features, legal requirements, or changes to its subprocessors. Each version is numbered and dated."),
-          p(`12.2. KWAZO will notify Customer of a material change at least ${inWords(30)} days before it takes effect, by email to the Account Owner and in the KWAZO console, and will ask the Account Owner to review and accept the new version. Changes required by Applicable Laws or to protect the security of the Services may take effect sooner.`),
+          p(`12.2. KWAZO will notify Customer of a material change at least ${inWords(30)} days before it takes effect, by email to the Account Owner and in the KWAZO console, and will ask the Account Owner to review and accept the new version. If the new version has not been accepted by its effective date, Customer's continued use of the Services after that date constitutes acceptance. Changes required by Applicable Laws or to protect the security of the Services may take effect sooner.`),
           p("12.3. If Customer does not agree to a change, it may cancel its plan before the change takes effect."),
         ],
       },
@@ -220,13 +214,19 @@ export function businessTerms(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         heading: "13. General Terms",
         blocks: [
           p("13.1. Governing law and jurisdiction. These Terms are governed by the laws of India, and the courts of India have exclusive jurisdiction over any dispute arising out of or relating to them."),
-          p("13.2. Entire agreement. These Terms, the Data Processing Agreement, the plan details shown at purchase, and the documents they refer to form the entire agreement between the parties regarding their subject matter."),
-          p("13.3. Assignment. Neither party may assign these Terms without the other party's prior written consent, except that either party may assign them upon notice to a successor in connection with a merger, reorganisation, or sale of its business, and KWAZO may assign them upon notice to a company established to operate KWAZO."),
-          p(`13.4. Notices. Notices under these Terms are given by email: to Customer, at the email address of the Account Owner; and to KWAZO, at ${support}.`),
-          p("13.5. Relationship. The parties are independent contractors. These Terms create no partnership, agency, or employment relationship, and no third party has rights under them."),
-          p("13.6. Force majeure. Neither party is liable for a delay or failure to perform caused by events beyond its reasonable control, other than Customer's obligation to pay Fees."),
-          p("13.7. Severability and waiver. If any provision of these Terms is held unenforceable, the remaining provisions remain in full force. A failure to enforce a provision is not a waiver of it."),
-          p("13.8. Electronic acceptance. These Terms may be accepted electronically, and electronic acceptance has the same effect as a signature."),
+          p("13.2. Entire agreement and order of precedence. These Terms, the Data Processing Agreement, and the plan details shown at purchase form the entire agreement between the parties regarding their subject matter. In the event of conflict, the Data Processing Agreement prevails for the processing of personal data, then these Terms, then the plan details. The KWAZO Privacy Policy and Terms of Use govern Members' and Staff members' own KWAZO accounts and are referred to in these Terms for information."),
+          p("13.3. Documents. The Data Processing Agreement, the Privacy Policy, and the Terms of Use are published on the KWAZO website:"),
+          { kind: "links", items: [
+            { label: "Data Processing Agreement", to: LEGAL_PATHS.dataAgreement },
+            { label: "Privacy Policy", to: LEGAL_PATHS.privacy },
+            { label: "Terms of Use", to: LEGAL_PATHS.terms },
+          ] },
+          p("13.4. Assignment. Neither party may assign these Terms without the other party's prior written consent, except that either party may assign them upon notice to a successor in connection with a merger, reorganisation, or sale of its business, and KWAZO may assign them upon notice to a company established to operate KWAZO."),
+          p(`13.5. Notices. Notices under these Terms are given by email: to Customer, at the email address of the Account Owner; and to KWAZO, at ${support}.`),
+          p("13.6. Relationship. The parties are independent contractors. These Terms create no partnership, agency, or employment relationship, and no third party has rights under them, except as provided in the Data Processing Agreement."),
+          p("13.7. Force majeure. Neither party is liable for a delay or failure to perform caused by events beyond its reasonable control, other than Customer's obligation to pay Fees."),
+          p("13.8. Severability and waiver. If any provision of these Terms is held unenforceable, the remaining provisions remain in full force. A failure to enforce a provision is not a waiver of it."),
+          p("13.9. Electronic acceptance. These Terms may be accepted electronically, and electronic acceptance has the same effect as a signature."),
         ],
       },
       {
@@ -269,7 +269,7 @@ export function dataProcessingAgreement(facts: LegalFacts = LEGAL_FACTS): LegalD
     updatedOn: BUSINESS_DOCUMENTS.dataAgreement.updatedOn,
     lead: [
       `This Data Processing Agreement ("DPA") forms part of the Business Terms between ${KWAZO_PARTY}, and the fitness business that has accepted those Terms ("Customer").`,
-      "It sets out how KWAZO processes personal data on Customer's behalf when Customer uses KWAZO to manage its members, prospective members, and staff, and the commitments KWAZO makes to protect that data. The parties will process Customer Personal Data in accordance with Applicable Data Protection Laws, and this DPA sets out the terms that Article 28 of the GDPR and of the UK GDPR, and India's Digital Personal Data Protection Act, 2023, require between a controller and a processor.",
+      "It sets out how KWAZO processes personal data on Customer's behalf when Customer uses KWAZO to manage its members, prospective members, and staff, and the commitments KWAZO makes to protect that data. The parties will process Customer Personal Data in accordance with Applicable Data Protection Laws. This DPA sets out the terms required by Article 28(3) of the GDPR and of the UK GDPR, and constitutes the contract required by section 8(2) of India's Digital Personal Data Protection Act, 2023.",
     ],
     sections: [
       {
@@ -311,7 +311,7 @@ export function dataProcessingAgreement(facts: LegalFacts = LEGAL_FACTS): LegalD
               ["Nature and purpose", "Storing, organising, displaying, and transmitting Customer Personal Data to provide membership management, check-in, class booking, payments, communication with Members, and related features; sending invitations, receipts, and reminders on Customer's behalf; providing support; and keeping the Services secure."],
               ["Data subjects", "Customer's Members, former Members, and prospective Members, including individuals whom Customer adds to its member list who do not use the KWAZO app; and Customer's Staff."],
               ["Personal data", "Names, email addresses, phone numbers, dates of birth, and member numbers; membership, attendance, class booking, payment, and billing records; the brand, last four digits, and expiry date of payment cards; notes and other details Customer chooses to record; waivers and agreements signed with Customer; enquiries from prospective Members; and Staff names, contact details, roles, and activity in the console."],
-              ["Special categories", "None. Customer will not submit special categories of personal data, as defined in Article 9 of the GDPR, or personal data relating to criminal convictions and offences."],
+              ["Special categories", "None. Customer will not submit special categories of personal data, as defined in Article 9 of the GDPR, or personal data relating to criminal convictions and offences. Information that a Member chooses to share with Customer from their own account under Section 2.2 is not Customer Personal Data."],
               ["Frequency", "Continuous, for as long as Customer uses the Services."],
             ],
           },
@@ -321,9 +321,9 @@ export function dataProcessingAgreement(facts: LegalFacts = LEGAL_FACTS): LegalD
         id: "customer",
         heading: "4. Customer's Instructions and Responsibilities",
         blocks: [
-          p("4.1. Customer instructs KWAZO to process Customer Personal Data to provide the Services, as configured through Customer's use of the Services, as documented in the Business Terms, and as set out in any other written instruction that KWAZO acknowledges. Customer also authorises KWAZO to use information about how the Services are used, in aggregated form that does not identify any individual, to maintain and improve the Services. KWAZO will inform Customer if it believes an instruction infringes Applicable Data Protection Laws or if it cannot follow an instruction."),
+          p("4.1. Customer instructs KWAZO to process Customer Personal Data to provide the Services, as configured through Customer's use of the Services, as documented in the Business Terms, and as set out in any other written instruction that KWAZO acknowledges. Customer also authorises KWAZO to use information about how the Services are used to maintain and improve them, and to disclose it only in aggregated form that does not identify Customer or any individual. KWAZO will inform Customer if it believes an instruction infringes Applicable Data Protection Laws or if it cannot follow an instruction."),
           p("4.2. Customer has, and will maintain, a lawful basis for the personal data it provides, and has given the notices and obtained the consents that Applicable Data Protection Laws require, including for KWAZO to send invitations, receipts, reminders, and other messages to its Members on Customer's behalf."),
-          p("4.3. Customer will not provide payment card numbers, bank account details, government identification numbers, passwords or access codes, or medical or health records about its Members. KWAZO may delete or decline to store such information, and the Services are designed to discard columns of an imported member list that appear to contain it."),
+          p("4.3. Customer will not provide payment card numbers, bank account details, government identification numbers, passwords or access codes, medical or health records, other special categories of personal data, or personal data relating to criminal convictions. KWAZO may delete such information without notice, and member-list imports automatically exclude columns that appear to contain it."),
         ],
       },
       {
@@ -332,7 +332,8 @@ export function dataProcessingAgreement(facts: LegalFacts = LEGAL_FACTS): LegalD
         blocks: [
           p("5.1. Customer authorises KWAZO to engage the subprocessors listed below. KWAZO will ensure that each subprocessor is bound by written terms that require it to protect personal data to a standard consistent with this DPA and to use it only to provide its services, and KWAZO remains responsible for each subprocessor's performance of those obligations."),
           p(`5.2. KWAZO will notify Customer of any intended addition or replacement of a subprocessor at least ${inWords(30)} days before the change takes effect, by publishing a new version of this DPA and notifying the Account Owner by email and in the KWAZO console. Customer may object on reasonable data protection grounds during that notice period, and the parties will work together in good faith to resolve the objection. If they cannot resolve it, Customer may stop using the affected features or terminate the Business Terms before the change takes effect.`),
-          p("5.3. Square processes Member payments under Customer's own agreement with Square; KWAZO provides Square with the details needed to take and record each payment that Customer or its Members initiate."),
+          p("5.3. Square processes Member payments under Customer's own agreement with Square. KWAZO's responsibility under Section 5.1 covers the details that KWAZO sends to Square to take and record each payment that Customer or its Members initiate."),
+          p("5.4. In the table below, \"the user\" means the Member, prospective Member, or member of Staff concerned."),
           {
             kind: "table",
             head: ["Subprocessor", "Purpose", "Personal data received", "Location"],
@@ -346,14 +347,14 @@ export function dataProcessingAgreement(facts: LegalFacts = LEGAL_FACTS): LegalD
               ...subprocessors.map((s) => [s.name, s.forWhat, s.gets, SUBPROCESSOR_HEADQUARTERS[s.id] ?? ""]),
             ],
           },
-          p("5.4. The other services named in the KWAZO Privacy Policy support Members' own accounts, or KWAZO's own billing of Customer for its plan, for which KWAZO acts as controller; they do not receive Customer Personal Data."),
+          p("5.5. The other services named in the KWAZO Privacy Policy support Members' own accounts, or KWAZO's own billing of Customer for its plan, for which KWAZO acts as controller; they do not receive Customer Personal Data."),
         ],
       },
       {
         id: "transfers",
         heading: "6. International Transfers",
         blocks: [
-          p(`6.1. Customer Personal Data is hosted by ${hostPlace(facts)}. KWAZO is operated from India, and Customer Personal Data may be accessed from India to operate and support the Services. Subprocessors may process Customer Personal Data in the locations shown in Section 5 and in other countries where they operate.`),
+          p(`6.1. Customer Personal Data is hosted by ${hostPlace(facts)}. KWAZO is operated from India, and Customer Personal Data may be accessed from India to operate and support the Services. Subprocessors process Customer Personal Data in the locations listed in Section 5; those that operate global networks, such as Cloudflare and Google Firebase, may also process it in other countries where their infrastructure is located.`),
           p("6.2. Where the GDPR applies and Customer Personal Data is transferred from the European Economic Area to a country without an adequacy decision, the parties are deemed to have entered into the EEA Standard Contractual Clauses, which are incorporated by reference: Module Two where Customer is a controller, and Module Three where Customer is a processor. The optional docking clause in Clause 7 does not apply; Option 2 of Clause 9 applies with the notice period in Section 5.2; the optional wording in Clause 11 does not apply; the competent supervisory authority under Clause 13 is that of the Member State in which Customer is established; the clauses are governed by the laws of Ireland under Clause 17; and the courts of Ireland are chosen under Clause 18. Sections 3, 5, and 7 of this DPA complete the clauses' Annexes, and the parties' details are those given in the Business Terms and in Customer's business account."),
           p("6.3. Where the UK GDPR applies, the parties are deemed to have entered into the UK Addendum, completed with the information in Section 6.2 and in Sections 3, 5, and 7. Neither party may end the UK Addendum under its Section 19."),
           p("6.4. Where Swiss data protection law applies, references to the GDPR in the EEA Standard Contractual Clauses are read as references to the Swiss Federal Act on Data Protection, and the competent supervisory authority includes the Swiss Federal Data Protection and Information Commissioner."),
@@ -406,7 +407,7 @@ export function dataProcessingAgreement(facts: LegalFacts = LEGAL_FACTS): LegalD
         heading: "10. Deletion and Return",
         blocks: [
           p(`10.1. During the term. Customer may delete its Members' records in the KWAZO console at any time. Deleted records are removed from the Services immediately and from all backup copies within ${inWords(BACKUP_MOST_DAYS)} days.`),
-          p(`10.2. At the end of the Services. Within ${inWords(60)} days after its account ends, Customer may ask KWAZO, in writing, to return Customer Personal Data in a commonly used electronic format or to delete it, and KWAZO will do so within ${inWords(60)} days of the request, unless Applicable Laws require KWAZO to retain it. Upon request, KWAZO will certify the deletion.`),
+          p(`10.2. Return and deletion. At any time during the term, and within ${inWords(60)} days after the Business Terms end, Customer may ask KWAZO in writing for a copy of Customer Personal Data in a commonly used electronic format, which KWAZO will provide within ${inWords(30)} days of the request. After the Business Terms end, KWAZO will delete Customer Personal Data within ${inWords(60)} days of Customer's written request, unless Applicable Laws require KWAZO to retain it, and will certify the deletion on request. If Customer makes no request, Section 10.3 applies.`),
           p(`10.3. Inactive businesses. ${inactiveBusiness()}`),
           p("10.4. Retained records. Where a Member deletes their own KWAZO account, KWAZO keeps the waivers and agreements that the Member signed with Customer for up to six years, on Customer's behalf and as evidence of the agreement, unless Customer instructs otherwise. KWAZO also keeps billing records for KWAZO plans for the period that tax laws require, and backup copies until they expire. KWAZO will continue to protect any retained data and will process it only for those purposes."),
         ],
