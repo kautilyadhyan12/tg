@@ -39,15 +39,22 @@ const newKey = () => globalThis.crypto.randomUUID();
 /** One failed payment: who, what for, how much, the facts of the decline, and what can be done
  *  here: Try again where the card can be charged now, Add a new card (the card box of the person's
  *  page, under the row, then the charge in the same place), Take payment, and their page. */
-function Row({ row, org, readOnly, onOpenPerson, onTakePayment, onCharged, onStale, onCardSaved }) {
+function Row({ row, read, org, readOnly, onOpenPerson, onTakePayment, onCharged, onStale, onCardSaved }) {
   /** What is open under the row: 'charge', 'card', or 'saved' (a card just added: the charge box
-   *  opens by itself once the list says it can be charged). */
+   *  opens by itself once the list names the new card). */
   const [opened, setOpened] = useState(null);
+  /** A card just added: the card the row named then, and which read of the list it was. */
+  const [savedFrom, setSavedFrom] = useState(null);
   const [key, setKey] = useState(newKey);
   const [state, setState] = useState({ busy: false, error: null, said: null, done: false });
   const words = orgWords(org.orgType);
   const canTry = row.retry.kind === 'charge' && !state.done;
-  const charging = canTry && (opened === 'charge' || opened === 'saved');
+  // The list read again since the card was saved, and whether it names a card other than the one before (M7).
+  const readSince = savedFrom !== null && read > savedFrom.read;
+  const newCard = readSince && row.retry.kind === 'charge' && row.retry.cardRef !== savedFrom.cardRef;
+  // Read again with no new card to charge: the row says what is true now, with its own buttons.
+  const shown = opened === 'saved' && readSince && !newCard ? null : opened;
+  const charging = canTry && (shown === 'charge' || (shown === 'saved' && newCard));
 
   const charge = async () => {
     setState((was) => ({ ...was, busy: true, error: null }));
@@ -75,6 +82,7 @@ function Row({ row, org, readOnly, onOpenPerson, onTakePayment, onCharged, onSta
     // A press whose answer was lost is never replayed by the next one, on this card or a new one.
     setKey(newKey());
     setOpened(null);
+    setSavedFrom(null);
     setState((was) => ({ ...was, error: null }));
   };
 
@@ -102,13 +110,13 @@ function Row({ row, org, readOnly, onOpenPerson, onTakePayment, onCharged, onSta
           ) : null}
         </div>
         <div className="flex flex-wrap gap-2 self-start flex-shrink-0">
-          {canTry && opened === null ? (
+          {canTry && shown === null ? (
             <button type="button" className="c-btn c-btn-p c-btn-lg" disabled={readOnly} onClick={() => setOpened('charge')}>
               <RotateCw aria-hidden="true" className="w-4 h-4" />
               Try again
             </button>
           ) : null}
-          {canAddCard(row) && opened === null && !state.done ? (
+          {canAddCard(row) && shown === null && !state.done ? (
             <button type="button" className={`c-btn ${canTry ? 'c-btn-s' : 'c-btn-p'} c-btn-lg`} disabled={readOnly} onClick={() => setOpened('card')}>
               <CreditCard aria-hidden="true" className="w-4 h-4" />
               Add a new card
@@ -126,7 +134,7 @@ function Row({ row, org, readOnly, onOpenPerson, onTakePayment, onCharged, onSta
       </div>
       {readOnly ? <p className="c-s13 c-t3">{readOnlyNote(org.orgType)}</p> : null}
 
-      {opened === 'card' && !readOnly ? (
+      {shown === 'card' && !readOnly ? (
         <div className="flex flex-col gap-3" data-testid="failed-payment-card-box">
           <MemberCard
             gymId={org.id}
@@ -136,6 +144,7 @@ function Row({ row, org, readOnly, onOpenPerson, onTakePayment, onCharged, onSta
             readOnly={readOnly}
             onCardSaved={() => {
               setKey(newKey());
+              setSavedFrom({ cardRef: row.retry.kind === 'charge' ? row.retry.cardRef : null, read });
               setOpened('saved');
               onCardSaved();
             }}
@@ -145,7 +154,7 @@ function Row({ row, org, readOnly, onOpenPerson, onTakePayment, onCharged, onSta
           </button>
         </div>
       ) : null}
-      {opened === 'saved' && !canTry && !state.done ? (
+      {shown === 'saved' && !newCard && !state.done ? (
         <p className="c-s14 c-t2" role="status">
           Card saved. Checking it can be charged…
         </p>
@@ -153,7 +162,7 @@ function Row({ row, org, readOnly, onOpenPerson, onTakePayment, onCharged, onSta
 
       {charging ? (
         <div className="flex flex-col gap-3 p-4" style={{ border: '1px solid var(--line)', borderRadius: 12 }} data-testid="failed-payment-box">
-          <p className="c-s15 c-w6 c-t1">{opened === 'saved' ? `Card saved. Charge ${row.name}'s new card now?` : `Charge ${row.name}'s card again`}</p>
+          <p className="c-s15 c-w6 c-t1">{shown === 'saved' ? `Card saved. Charge ${row.name}'s new card now?` : `Charge ${row.name}'s card again`}</p>
           <p className="c-s14 c-t2">{tryAgainDetail(row)}</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="c-btn c-btn-p c-btn-lg" disabled={state.busy || readOnly} onClick={() => void charge()}>
@@ -161,7 +170,7 @@ function Row({ row, org, readOnly, onOpenPerson, onTakePayment, onCharged, onSta
               {state.busy ? 'Charging…' : chargeButton(row)}
             </button>
             <button type="button" className="c-btn c-btn-s c-btn-lg" disabled={state.busy} onClick={close}>
-              {opened === 'saved' ? 'Not now' : 'Cancel'}
+              {shown === 'saved' ? 'Not now' : 'Cancel'}
             </button>
           </div>
           {state.error !== null ? <Refusal>{state.error}</Refusal> : null}
@@ -182,8 +191,9 @@ export default function FailedPayments() {
   const { loading: orgLoading, error: orgError, org, notFound, reload } = useConsoleOrg(orgSlug);
   const gymId = org?.id ?? null;
   const may = canSeeFailedPayments(viewerPrivileges(org));
-  // Each answer carries the gym it was asked for, so another gym's people are never drawn.
-  const [state, setState] = useState({ gymId: null, error: null, refused: false, list: null });
+  // Each answer carries the gym it was asked for, so another gym's people are never drawn. `read`: how many times the list
+  // was read whole, so a row knows when it has been read again since a card was saved.
+  const [state, setState] = useState({ gymId: null, error: null, refused: false, list: null, read: 0 });
   const [more, setMore] = useState({ busy: false, error: null });
   /** The record whose page is open, from a name, Open their page or Take payment: { entryId,
    *  payNow }, `payNow` the bill whose Record payment opens with it. */
@@ -209,9 +219,9 @@ export default function FailedPayments() {
         payments.push(...page.payments.filter((p) => !payments.some((q) => q.billId === p.billId)));
       }
       shownIds.current = payments.map((p) => p.billId);
-      setState({ gymId, error: null, refused: false, list: { ...page, payments } });
+      setState((was) => ({ gymId, error: null, refused: false, list: { ...page, payments }, read: was.read + 1 }));
     } catch (err) {
-      setState((was) => ({ gymId, error: errorText(err, "We couldn't load this list."), refused: errorStatus(err) === 403, list: was.gymId === gymId ? was.list : null }));
+      setState((was) => ({ gymId, error: errorText(err, "We couldn't load this list."), refused: errorStatus(err) === 403, list: was.gymId === gymId ? was.list : null, read: was.read }));
     }
   }, [gymId, may]);
 
@@ -284,7 +294,7 @@ export default function FailedPayments() {
   const privileges = viewerPrivileges(org);
   const words = orgWords(org.orgType);
   const readOnly = consoleIsReadOnly(org);
-  const mine = state.gymId === gymId ? state : { gymId, error: null, refused: false, list: null };
+  const mine = state.gymId === gymId ? state : { gymId, error: null, refused: false, list: null, read: state.read };
   const refused = !may || mine.refused;
   const list = mine.list;
   const headline = list === null ? null : failedHeadline(list);
@@ -318,7 +328,7 @@ export default function FailedPayments() {
             </section>
           ) : null}
 
-          {list.count === 0 ? (
+          {list.count === 0 && list.payments.length === 0 ? (
             list.square ? (
               <section className="c-card p-5 md:p-6">
                 <p className="c-s15 c-t2" data-testid="failed-payments-none">{FAILED_NONE}</p>
@@ -327,13 +337,15 @@ export default function FailedPayments() {
           ) : (
             <section className="c-card overflow-hidden" aria-label="Failed payments">
               <p className="px-4 pt-4 pb-3 c-s15 c-w6 c-t1" data-testid="failed-payments-headline">
-                {headline}
+                {/* The last one just charged: the rows on screen still say what happened to each (M7). */}
+                {headline ?? FAILED_NONE}
               </p>
               <ul className="list-none m-0 p-0">
                 {list.payments.map((row) => (
                   <Row
                     key={row.billId}
                     row={row}
+                    read={mine.read}
                     org={org}
                     readOnly={readOnly}
                     onOpenPerson={openPerson}

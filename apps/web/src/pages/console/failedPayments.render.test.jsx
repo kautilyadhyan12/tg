@@ -241,6 +241,53 @@ describe('Failed payments', () => {
     expect(orgApi.chargeCardOnFile.mock.calls[0][3]).toMatchObject({ amountMinor: 2500, cardRef: 'ref-nina-new' });
   });
 
+  it('charging the only row keeps what happened in that row, under "No failed payments", until the list is read again (M7)', async () => {
+    svc.list.mockResolvedValue(answer({ count: 1, totals: [{ currency: 'USD', minor: 2500 }], payments: [GINA] }));
+    svc.summary.mockResolvedValue({ count: 0, totals: [], square: true });
+    open();
+    await screen.findByText('1 failed payment · $25.00 owed');
+    const gina = row('Gina Declined');
+    fireEvent.click(within(gina).getByRole('button', { name: 'Try again' }));
+    orgApi.chargeCardOnFile.mockResolvedValue(paid(GINA));
+    fireEvent.click(within(gina).getByRole('button', { name: 'Charge $25.00' }));
+    // The count, read again, is nothing: the heading says so, and the row still says what was charged.
+    await screen.findByText('No failed payments. When a payment to a card on file fails, it is listed here.');
+    expect(within(row('Gina Declined')).getByText('Charged $25.00 to Visa ending 1000. Receipt 33.')).toBeTruthy();
+    expect(screen.queryByText(/failed payments? ·/)).toBeNull();
+    expect(within(row('Gina Declined')).queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it('a new card added on a row whose old card could be charged: "Checking" until the list names the new card, never a charge box naming the old one (M7)', async () => {
+    const newCard = { ...GINA, retry: { ...GINA.retry, card: { brand: 'MASTERCARD', last4: '4444' }, cardRef: 'ref-gina-new' } };
+    open();
+    const gina = await waitFor(() => row('Gina Declined'));
+    fireEvent.click(within(gina).getByRole('button', { name: 'Add a new card' }));
+    // The list read again after the save has not answered yet.
+    let answerList;
+    svc.list.mockImplementation(() => new Promise((resolve) => (answerList = resolve)));
+    fireEvent.click(within(gina).getByRole('button', { name: 'Save the card' }));
+    await within(row('Gina Declined')).findByText('Card saved. Checking it can be charged…');
+    expect(within(row('Gina Declined')).queryByTestId('failed-payment-box')).toBeNull();
+    expect(row('Gina Declined').textContent).not.toContain('Visa ending 1000 as soon as');
+    await waitFor(() => expect(answerList).toBeTypeOf('function'));
+    answerList(answer({ payments: [newCard, NINA, FAY, EZRA] }));
+    const box = await within(row('Gina Declined')).findByTestId('failed-payment-box');
+    expect(box.textContent).toContain("Card saved. Charge Gina Declined's new card now?");
+    expect(box.textContent).toContain("$25.00 is charged to Gina Declined's Mastercard ending 4444 as soon as you press Charge $25.00.");
+    expect(within(row('Gina Declined')).queryByText('Card saved. Checking it can be charged…')).toBeNull();
+  });
+
+  it('a new card the list does not name (the old card is still the one on file): the row offers its own buttons again, never "Checking" for good (M7)', async () => {
+    open();
+    const gina = await waitFor(() => row('Gina Declined'));
+    fireEvent.click(within(gina).getByRole('button', { name: 'Add a new card' }));
+    fireEvent.click(within(gina).getByRole('button', { name: 'Save the card' }));
+    await waitFor(() => expect(svc.list).toHaveBeenCalledTimes(2));
+    await within(row('Gina Declined')).findByRole('button', { name: 'Try again' });
+    expect(within(row('Gina Declined')).queryByTestId('failed-payment-box')).toBeNull();
+    expect(within(row('Gina Declined')).queryByText('Card saved. Checking it can be charged…')).toBeNull();
+  });
+
   it("Take payment opens that row's person with that row's own bill: a membership's, or a fee's", async () => {
     open();
     const fay = await waitFor(() => row('Fay Fee'));
@@ -333,9 +380,11 @@ describe('Failed payments', () => {
     await within(gina).findByRole('alert');
     fireEvent.click(within(gina).getByRole('button', { name: 'Cancel' }));
     fireEvent.click(within(gina).getByRole('button', { name: 'Add a new card' }));
+    svc.list.mockResolvedValue(answer({ payments: [{ ...GINA, retry: { ...GINA.retry, card: { brand: 'VISA', last4: '1111' }, cardRef: 'ref-gina-new' } }, NINA, FAY, EZRA] }));
     fireEvent.click(within(gina).getByRole('button', { name: 'Save the card' }));
     fireEvent.click(await within(row('Gina Declined')).findByRole('button', { name: 'Charge $25.00' }));
     await waitFor(() => expect(orgApi.chargeCardOnFile).toHaveBeenCalledTimes(3));
+    expect(orgApi.chargeCardOnFile.mock.calls[2][3]).toMatchObject({ cardRef: 'ref-gina-new' });
     expect(new Set(orgApi.chargeCardOnFile.mock.calls.map((c) => c[3].requestKey)).size).toBe(3);
   });
 

@@ -94,11 +94,14 @@ export default function BillSettingsCard({ gymId, readOnly, readOnlyLine = null 
   // and the reader takes payments), or where it is on (18d-iii-c).
   const hasReminders = Boolean(saved.cardExpiry) || saved.cardExpiryReminders === true;
   const savedReminders = saved.cardExpiryReminders === true;
-  const changed =
-    days !== saved.overdueAfterDays ||
-    billDay !== (saved.billDay ?? null) ||
-    (hasFreezeFee && freezeFee !== (saved.freezeFeeMinor ?? 0)) ||
-    (hasReminders && reminders !== savedReminders);
+  // Only what this person changed is sent: a setting another manager saved meanwhile is never put back.
+  const changes = {
+    ...(days !== saved.overdueAfterDays ? { overdueAfterDays: days } : {}),
+    ...(billDay !== (saved.billDay ?? null) ? { billDay } : {}),
+    ...(hasFreezeFee && freezeFee !== (saved.freezeFeeMinor ?? 0) ? { freezeFeeMinor: freezeFee } : {}),
+    ...(hasReminders && reminders !== savedReminders ? { cardExpiryReminders: reminders } : {}),
+  };
+  const changed = Object.keys(changes).length > 0;
   const expiryBox = cardExpiryBox(saved.cardExpiry, { on: savedReminders, ticked: reminders });
   const sign = saved.currency ? formatMinor(0, saved.currency).replace(/[\d.,\s]/g, '') || saved.currency : '';
 
@@ -111,12 +114,7 @@ export default function BillSettingsCard({ gymId, readOnly, readOnlyLine = null 
     setNotice(null);
     setFailed(null);
     try {
-      const res = await orgService.saveBillSettings(gymId, {
-        overdueAfterDays: days,
-        billDay,
-        ...(hasFreezeFee ? { freezeFeeMinor: freezeFee } : {}),
-        ...(hasReminders ? { cardExpiryReminders: reminders } : {}),
-      });
+      const res = await orgService.saveBillSettings(gymId, changes);
       setSaved(res.data);
       setDays(res.data.overdueAfterDays);
       setBillDay(res.data.billDay ?? null);

@@ -4,7 +4,7 @@
 // names the staff who recorded payments and sales (21b-ii).
 import type { Sql, TransactionSql } from "postgres";
 import { z } from "zod";
-import { REPORT_LIST_LAG_DAYS, REPORT_MONTHS, newCountedFrom, type AttendanceWindows, type ReportClassCounts, type YearEarlierSpan } from "@app/shared";
+import { REPORT_LIST_LAG_DAYS, REPORT_MONTHS, moneyStaffKindSchema, newCountedFrom, type AttendanceWindows, type ReportClassCounts, type YearEarlierSpan } from "@app/shared";
 
 const count = z.number().int().min(0);
 const countsRowSchema = z
@@ -355,7 +355,7 @@ const moneyRowSchema = z.object({
   ),
   sales: z.array(z.object({ month: z.string(), soldMinor: minor, periodSoldMinor: minor, refundedMinor: minor, periodRefundedMinor: minor })),
   products: z.array(z.object({ productId: z.string(), name: z.string(), sold: count, minor })),
-  staff: z.array(z.object({ userId: z.string().nullable(), name: z.string().nullable(), login: z.string().nullable(), paidMinor: minor, soldMinor: minor })),
+  staff: z.array(z.object({ userId: z.string().nullable(), name: z.string().nullable(), login: z.string().nullable(), kind: moneyStaffKindSchema, paidMinor: minor, soldMinor: minor })),
   current_minor: minor,
   current_people: count,
   past_minor: minor,
@@ -375,8 +375,9 @@ export type MoneyCounts = z.infer<typeof moneyRowSchema>;
  *  never earlier than those months. A sale at the desk counts the same way, in the month
  *  of the day it was sold, while it stands, and its refunds that stand in the month each went
  *  back (18p); the period's sales are also given by product,
- *  and its payments and sales by the staff member who recorded them (21b-ii); an account
- *  since deleted (or deleted for good) is no name, all of them one row.
+ *  and its payments and sales by the staff member who recorded them (21b-ii); what members
+ *  paid in the app and the card on file charged on its schedule are a row each, and an account
+ *  since deleted (or deleted for good) is no name, all of them one row (M7).
  *
  *  Owed is every bill still open whose day has come, less what is paid on it, for the
  *  people on the list and for past members apart; overdue is the part of both that is
@@ -402,16 +403,24 @@ export async function readMoney(
       WHERE s.gym_id = ${gymId} AND s.undone_at IS NULL AND s.currency = ${currency} AND s.sold_on >= c.from_day
     ),
     by_staff AS (
-      SELECT x.recorded_by, sum(x.paid) AS paid_minor, sum(x.sold) AS sold_minor
-      FROM (SELECT p.recorded_by, p.amount_minor AS paid, 0 AS sold
+      SELECT x.recorded_by, x.kind, sum(x.paid) AS paid_minor, sum(x.sold) AS sold_minor
+      FROM (SELECT p.recorded_by,
+                   -- Paid by the member in the app; or the card on file charged on its schedule, whose charge is the
+                   -- payment's own key. A Charge card press is its staff member's, whatever became of their account.
+                   CASE WHEN p.method = 'app' THEN 'app'
+                        WHEN p.method = 'company' AND EXISTS (SELECT 1 FROM gym_card_charges cc
+                                                              WHERE cc.id = p.request_key AND cc.gym_id = p.gym_id
+                                                                AND cc.member_payment_id = p.id AND cc.by_schedule) THEN 'automatic'
+                        ELSE 'staff' END AS kind,
+                   p.amount_minor AS paid, 0 AS sold
             FROM gym_member_payments p CROSS JOIN clock c
             WHERE p.gym_id = ${gymId} AND p.undone_at IS NULL AND p.currency = ${currency}
               AND p.paid_on >= c.period_from AND p.paid_on < c.after_month
             UNION ALL
-            SELECT s.recorded_by, 0, s.total_minor
+            SELECT s.recorded_by, 'staff', 0, s.total_minor
             FROM sold s CROSS JOIN clock c
             WHERE s.sold_on >= c.period_from AND s.sold_on < c.after_month) x
-      GROUP BY x.recorded_by
+      GROUP BY x.recorded_by, x.kind
     ),
     paid AS (
       SELECT h.membership_type_id AS type_id, to_char(p.paid_on, 'YYYY-MM') AS month, sum(p.amount_minor) AS minor,
@@ -490,13 +499,14 @@ export async function readMoney(
              WHERE s.sold_on >= c.period_from AND s.sold_on < c.after_month
              GROUP BY s.product_id) x
        JOIN gym_products pr ON pr.gym_id = ${gymId} AND pr.id = x.product_id) AS products,
-      (SELECT COALESCE(json_agg(json_build_object('userId', x.user_id, 'name', x.name, 'login', x.login, 'paidMinor', x.paid_minor, 'soldMinor', x.sold_minor)), '[]'::json)
-       FROM (SELECT CASE WHEN u.status = 'active' THEN b.recorded_by END AS user_id,
-                    CASE WHEN u.status = 'active' THEN u.display_name END AS name,
-                    CASE WHEN u.status = 'active' THEN split_part(u.email, '@', 1) END AS login,
+      (SELECT COALESCE(json_agg(json_build_object('userId', x.user_id, 'name', x.name, 'login', x.login, 'kind', x.kind, 'paidMinor', x.paid_minor, 'soldMinor', x.sold_minor)), '[]'::json)
+       FROM (SELECT CASE WHEN b.kind = 'staff' AND u.status = 'active' THEN b.recorded_by END AS user_id,
+                    CASE WHEN b.kind = 'staff' AND u.status = 'active' THEN u.display_name END AS name,
+                    CASE WHEN b.kind = 'staff' AND u.status = 'active' THEN split_part(u.email, '@', 1) END AS login,
+                    CASE WHEN b.kind <> 'staff' THEN b.kind WHEN u.status = 'active' THEN 'staff' ELSE 'deleted' END AS kind,
                     sum(b.paid_minor) AS paid_minor, sum(b.sold_minor) AS sold_minor
              FROM by_staff b LEFT JOIN users u ON u.id = b.recorded_by
-             GROUP BY 1, 2, 3) x) AS staff,
+             GROUP BY 1, 2, 3, 4) x) AS staff,
       (SELECT COALESCE(sum(left_minor) FILTER (WHERE NOT past), 0)::float8 FROM owed) AS current_minor,
       (SELECT (count(DISTINCT entry_id) FILTER (WHERE NOT past))::int FROM owed) AS current_people,
       (SELECT COALESCE(sum(left_minor) FILTER (WHERE past), 0)::float8 FROM owed) AS past_minor,

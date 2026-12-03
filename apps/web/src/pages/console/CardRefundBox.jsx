@@ -176,7 +176,7 @@ export function RefundToCardBox({ gymId, readKey, read, press, currency, words: 
           </span>
         ) : null}
         <div className="c-inbox-a">
-          {blockNotes(check.block) || inSquare !== null ? note : null}
+          {blockNotes(check.block) ? note : null}
           {back}
         </div>
       </div>

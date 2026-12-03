@@ -131,10 +131,13 @@ const sameState = (a, b) => a !== undefined && a.line === b.line && a.attention 
 /** A section's state as the side list reads it: its own line and mark, Not saved while any of its forms holds a change. */
 const stateOf = (parts) => (parts === undefined ? undefined : { ...parts.main, unsaved: Object.values(parts).some((p) => p.unsaved === true) });
 
+/** The page's history entry holds Square's answer, brought by the return page. */
+const broughtSquare = (state) => state !== null && typeof state === 'object' && 'squareOutcome' in state;
+
 function SettingsPage({ org, orgSlug, section }) {
   const navigate = useNavigate();
   // Each press of a link to one of the other agreements opens it again: the section is told which press.
-  const { key: press, state: arrived, pathname } = useLocation();
+  const { key: press, state: arrived, pathname, search, hash } = useLocation();
 
   // What each section has told the side list, form by form ('main' is the section's own): its
   // line, whether it needs a look, whether it holds changes not saved.
@@ -165,8 +168,14 @@ function SettingsPage({ org, orgSlug, section }) {
   const words = orgWords(org.orgType);
   // Payments is the gym's own owner's to connect (18d-i), whatever their ticks.
   const isGymOwner = org.staffRole === 'owner' && org.coOwner !== true;
-  // What Square said, brought here by the return page (`/connect/square`).
-  const squareOutcome = arrived !== null && typeof arrived === 'object' && 'squareOutcome' in arrived ? arrived.squareOutcome : null;
+  // What Square said, brought here by the return page (`/connect/square`): kept here, and taken out of the page's history at
+  // once, so a reload or Back never says it again (M7).
+  const [squareOutcome] = useState(() => (broughtSquare(arrived) ? arrived.squareOutcome : null));
+  useEffect(() => {
+    if (!broughtSquare(arrived)) return;
+    const rest = Object.fromEntries(Object.entries(arrived).filter(([name]) => name !== 'squareOutcome'));
+    navigate({ pathname, search, hash }, { replace: true, state: Object.keys(rest).length > 0 ? rest : null });
+  }, [arrived, navigate, pathname, search, hash]);
 
   const groups = settingsGroups(org.orgType, { gym: canEditGym, schedule: canEditSchedule, owner: isGymOwner });
   const ids = groups.flatMap((group) => group.sections.map((s) => s.id));

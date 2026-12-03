@@ -1259,7 +1259,8 @@ export async function getBillSettings(deps: HeldDeps, userId: string, gymId: str
 export async function saveBillSettings(deps: HeldDeps, userId: string, gymId: string, req: BillSettings): Promise<BillSettingsResponse> {
   const { org, privileges } = await requireWritablePrivilege(deps, gymId, userId, "members.read");
   if (!privileges.includes(BILLING)) throw new OrgsError(403, "forbidden", NO_BILLING);
-  const days = Math.min(BILL_OVERDUE_DAYS_MAX, Math.max(0, req.overdueAfterDays));
+  // Only what the person changed is sent; a setting left out stays as it is.
+  const days = req.overdueAfterDays === undefined ? undefined : Math.min(BILL_OVERDUE_DAYS_MAX, Math.max(0, req.overdueAfterDays));
   const saved = await billsRepo.saveBillSettings(deps.sql, {
     gymId,
     days,
@@ -1269,7 +1270,6 @@ export async function saveBillSettings(deps: HeldDeps, userId: string, gymId: st
     actorUserId: userId,
   });
   return billSettingsResponseSchema.parse({
-    overdueAfterDays: days,
     ...saved,
     cardExpiry: await cardExpiryPreview(deps, gymId, privileges),
     currency: memberCurrencyForCountry(org.country),

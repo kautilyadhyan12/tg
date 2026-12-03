@@ -527,4 +527,48 @@ d("a fee while frozen (real Postgres)", () => {
     },
     T,
   );
+
+  it(
+    "two managers: a Save that names only the grace keeps the freeze fee the other just lowered, and a member frozen next is charged the new fee",
+    async () => {
+      clock = at("2026-10-15");
+      const owner = await makeUser("two-owner");
+      const org = await makeGym(owner, "Ffee Two Managers Gym");
+      const gymId = org.org.id;
+      const other = await makeUser("two-manager");
+      await makeDeskStaff(org, owner, other);
+      const ticks = await put(`/v1/orgs/${gymId}/staff/${other.userId}/privileges`, { privileges: ["members.read", "members.confirm", "billing.members"] }, owner.cookies);
+      expect(ticks.statusCode, ticks.body).toBe(200);
+      const gold = await addType(gymId, owner.cookies, typeBody("Gold Monthly", 5000));
+      await setFreezeFee(gymId, owner.cookies, 1000);
+      const ida = await addPerson(gymId, owner.cookies, "Ida Two");
+      const idaGold = await give(gymId, ida, owner.cookies, gold, 5000);
+
+      // The other manager lowers the fee and bills on the 1st; the owner's page, opened before, changes only the grace.
+      const lowered = await put(settingsUrl(gymId), { freezeFeeMinor: 500, billDay: 1 }, other.cookies);
+      expect(lowered.statusCode, lowered.body).toBe(200);
+      expect(billSettingsResponseSchema.parse(JSON.parse(lowered.body))).toMatchObject({ overdueAfterDays: 0, billDay: 1, freezeFeeMinor: 500 });
+      const grace = await put(settingsUrl(gymId), { overdueAfterDays: 7 }, owner.cookies);
+      expect(grace.statusCode, grace.body).toBe(200);
+      expect(billSettingsResponseSchema.parse(JSON.parse(grace.body))).toMatchObject({ overdueAfterDays: 7, billDay: 1, freezeFeeMinor: 500 });
+      // Nothing named: nothing changes, and nothing is written to Staff activity.
+      const before = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM audit_log WHERE gym_id = ${gymId}`;
+      const none = await put(settingsUrl(gymId), {}, owner.cookies);
+      expect(none.statusCode, none.body).toBe(200);
+      expect(billSettingsResponseSchema.parse(JSON.parse(none.body))).toMatchObject({ overdueAfterDays: 7, billDay: 1, freezeFeeMinor: 500 });
+      expect((await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM audit_log WHERE gym_id = ${gymId}`)[0]?.n).toBe(before[0]?.n);
+      const [row] = await sql<{ bills_overdue_days: number; bills_day: number | null; freeze_fee_minor: number }[]>`SELECT bills_overdue_days, bills_day, freeze_fee_minor FROM gyms WHERE id = ${gymId}`;
+      expect(row).toEqual({ bills_overdue_days: 7, bills_day: 1, freeze_fee_minor: 500 });
+
+      // A member frozen now is charged the fee the other manager set.
+      clock = at("2026-10-22");
+      expect((await freeze(gymId, ida, idaGold, owner.cookies, { feeMinor: 500 })).statusCode).toBe(200);
+      await run(gymId, "2026-10-22");
+      expect(await fees(idaGold)).toEqual([["2026-10-22", "2026-11-21", 500, "open"]]);
+      // A body that names a setting wrongly is still refused.
+      expect((await put(settingsUrl(gymId), { overdueAfterDays: -1 }, owner.cookies)).statusCode).toBe(400);
+      expect((await put(settingsUrl(gymId), { graceDays: 3 }, owner.cookies)).statusCode).toBe(400);
+    },
+    T,
+  );
 });

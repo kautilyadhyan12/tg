@@ -317,9 +317,9 @@ describe('products sold at the desk, and who took the money (21b-ii)', () => {
       { productId: 's', name: 'Shake', sold: 4, minor: 1600 },
     ],
     staff: [
-      { userId: null, name: null, paidMinor: 6000, soldMinor: 0 },
-      { userId: 'u1', name: 'Ravi Kumar', paidMinor: 20000, soldMinor: 3700 },
-      { userId: 'u2', name: 'Asha', paidMinor: 12000, soldMinor: 0 },
+      { userId: null, name: null, kind: 'deleted', paidMinor: 6000, soldMinor: 0 },
+      { userId: 'u1', name: 'Ravi Kumar', kind: 'staff', paidMinor: 20000, soldMinor: 3700 },
+      { userId: 'u2', name: 'Asha', kind: 'staff', paidMinor: 12000, soldMinor: 0 },
     ],
   };
 
@@ -363,6 +363,43 @@ describe('products sold at the desk, and who took the money (21b-ii)', () => {
     expect(within(screen.getByTestId('money-by-staff')).getByText('The membership payments and product sales each staff member recorded. Refunds are taken off Collected, not off anybody here.')).toBeTruthy();
   });
 
+  it('money nobody at the desk took has rows of its own, named for what it is, in the table and the CSV (M7)', async () => {
+    const saved = [];
+    const real = globalThis.Blob;
+    vi.stubGlobal('Blob', function Blob(parts, options) {
+      saved.push(parts.join(''));
+      return new real(parts, options);
+    });
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    const staff = [
+      { userId: null, name: null, login: null, kind: 'deleted', paidMinor: 6000, soldMinor: 0 },
+      { userId: null, name: null, login: null, kind: 'automatic', paidMinor: 30000, soldMinor: 0 },
+      { userId: 'u1', name: 'Ravi Kumar', login: 'ravi', kind: 'staff', paidMinor: 20000, soldMinor: 3700 },
+      { userId: null, name: null, login: null, kind: 'app', paidMinor: 4500, soldMinor: 0 },
+    ];
+    svc.money.mockResolvedValue(money({ ...desk, staff }));
+    open();
+    await screen.findByTestId('money-by-staff');
+    expect(tableRows('Sales by staff')).toEqual([
+      ['Staff member', 'Membership payments', 'Product sales', 'Total'],
+      ['Autopay', '£300.00', '£0.00', '£300.00'],
+      ['Ravi Kumar', '£200.00', '£37.00', '£237.00'],
+      ['Paid in the app', '£45.00', '£0.00', '£45.00'],
+      ['Deleted account', '£60.00', '£0.00', '£60.00'],
+    ]);
+    expect(
+      within(screen.getByTestId('money-by-staff')).getByText(
+        'The membership payments and product sales each staff member recorded. Payments members made in the app, and autopay, have rows of their own. Refunds are taken off Collected, not off anybody here.',
+      ),
+    ).toBeTruthy();
+    fireEvent.click(within(screen.getByTestId('money-by-staff')).getByRole('button', { name: 'Export CSV' }));
+    vi.unstubAllGlobals();
+    expect(saved).toEqual([
+      '"Staff member","Membership payments (GBP)","Product sales (GBP)","Total (GBP)"\r\n"Autopay","300.00","0.00","300.00"\r\n"Ravi Kumar","200.00","37.00","237.00"\r\n"Paid in the app","45.00","0.00","45.00"\r\n"Deleted account","60.00","0.00","60.00"\r\n',
+    ]);
+  });
+
   it('the staff and product tables download as CSV, a name a spreadsheet would run saved as words', async () => {
     const saved = [];
     const real = globalThis.Blob;
@@ -372,7 +409,7 @@ describe('products sold at the desk, and who took the money (21b-ii)', () => {
     });
     URL.createObjectURL = vi.fn(() => 'blob:x');
     URL.revokeObjectURL = vi.fn();
-    svc.money.mockResolvedValue(money({ ...desk, products: [{ productId: 'x', name: '=SUM(1)', sold: 1, minor: 100 }], staff: [{ userId: 'u', name: '+Bad', paidMinor: 0, soldMinor: 100 }] }));
+    svc.money.mockResolvedValue(money({ ...desk, products: [{ productId: 'x', name: '=SUM(1)', sold: 1, minor: 100 }], staff: [{ userId: 'u', name: '+Bad', kind: 'staff', paidMinor: 0, soldMinor: 100 }] }));
     open();
     fireEvent.click(within(await screen.findByTestId('money-by-product')).getByRole('button', { name: 'Export CSV' }));
     fireEvent.click(within(screen.getByTestId('money-by-staff')).getByRole('button', { name: 'Export CSV' }));
@@ -393,7 +430,7 @@ describe('products sold at the desk, and who took the money (21b-ii)', () => {
   });
 
   it('a gym that only sells at the desk has its figures, with no membership table', async () => {
-    svc.money.mockResolvedValue(money({ ...desk, anyMembership: false, firstPaidOn: null, held: [], months: [], staff: [{ userId: 'u1', name: 'Ravi Kumar', paidMinor: 0, soldMinor: 3700 }] }));
+    svc.money.mockResolvedValue(money({ ...desk, anyMembership: false, firstPaidOn: null, held: [], months: [], staff: [{ userId: 'u1', name: 'Ravi Kumar', kind: 'staff', paidMinor: 0, soldMinor: 3700 }] }));
     open();
     await screen.findByTestId('tile-collected');
     expect(tile('collected').querySelector('.c-big-sm').textContent).toBe('£37.00');

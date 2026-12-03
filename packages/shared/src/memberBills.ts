@@ -501,9 +501,12 @@ const billDaySchema = z.number().int().min(1).max(28).nullable();
 /** `freezeFeeMinor`: charged for each month a renewing membership is frozen (18z); 0 for none.
  *  Left out, it is as it was. */
 const freezeFeeSchema = z.number().int().min(0).max(99_999_999);
+/** `overdueAfterDays`: the days of grace before an unpaid bill reads Overdue. Left out, it is as it was. */
+const overdueDaysSchema = z.number().int().min(0).max(BILL_OVERDUE_DAYS_MAX);
+/** A Save sends only the settings the person changed, so it never puts back another person's change. */
 export const billSettingsSchema = z
   .object({
-    overdueAfterDays: z.number().int().min(0).max(BILL_OVERDUE_DAYS_MAX),
+    overdueAfterDays: overdueDaysSchema.optional(),
     billDay: billDaySchema.optional(),
     freezeFeeMinor: freezeFeeSchema.optional(),
     /** Email cardholders in the month their card on file expires (18d-iii-c). Left out, it is as
@@ -555,6 +558,7 @@ export type CardExpiryPreview = z.infer<typeof cardExpiryPreviewSchema>;
  *  connected to Square) or the reader may not see cards. */
 export const billSettingsResponseSchema = billSettingsSchema
   .extend({
+    overdueAfterDays: overdueDaysSchema,
     billDay: billDaySchema,
     freezeFeeMinor: freezeFeeSchema,
     cardExpiryReminders: z.boolean(),

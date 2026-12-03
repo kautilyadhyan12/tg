@@ -211,27 +211,20 @@ describe('a sale paid on the Terminal', () => {
     expect((await screen.findByRole('status')).textContent).toBe('Refund noted: $19.00 back on all of this sale. Its receipts are #12 and #13.');
   });
 
-  it('where Square shows less left, Note a refund goes back to the products, with no All products, and the note has an amount to type', async () => {
+  it('where Square shows less left, the box says it comes by itself or one product at a time, with no Note a refund to count it twice (M7)', async () => {
     svc.getWholeCardRefund.mockResolvedValue({ card: VISA, leftMinor: 1600, refundedInSquareMinor: 300, block: 'less_in_square' });
+    svc.getCardRefund.mockResolvedValue({ card: VISA, leftMinor: 1500, refundedInSquareMinor: 0, block: null });
     draw([sale(), towel()]);
     await pressRefund('Refund to card');
     fireEvent.change(await screen.findByLabelText('Which product was it for?'), { target: { value: 'all' } });
     const box = await boxOpen();
-    expect(box.getByText(/refund one product at a time/)).toBeTruthy();
-    fireEvent.click(box.getByRole('button', { name: 'Note a refund' }));
-    await screen.findByText('Pick the product, then type what Square gave back.');
-    const list = screen.getByLabelText('Which product was it for?');
-    expect(list.value).toBe('');
-    expect(Array.from(list.options).map((o) => o.textContent)).toEqual(['Choose one', '2 × Water · $4.00 can be refunded', '1 × Towel · $15.00 can be refunded']);
-    expect(screen.queryByTestId('sale-refund-all-form')).toBeNull();
-    expect(screen.queryByTestId('card-refund-box')).toBeNull();
-    fireEvent.change(list, { target: { value: 's2' } });
-    const form = within(await screen.findByTestId('sale-refund-form'));
-    expect(form.getByLabelText('Amount given back (USD)').value).toBe('');
-    fireEvent.change(form.getByLabelText('How you gave it back'), { target: { value: 'card_at_desk' } });
-    fireEvent.change(form.getByLabelText('Why it was refunded'), { target: { value: 'returned' } });
-    fireEvent.click(form.getByRole('button', { name: 'Note refund' }));
-    expect((await form.findByRole('alert')).textContent).toBe('Type the amount you gave back, like 20 or 20.50.');
+    expect(box.getByText(/It will appear here by itself within the hour, or you can refund one product at a time\./)).toBeTruthy();
+    expect(box.getByText('Square shows $3.00 of this payment was already refunded there. It will appear here by itself within the hour.')).toBeTruthy();
+    expect(box.queryByRole('button', { name: 'Note a refund' })).toBeNull();
+    // One product at a time: picked from the list, its own Refund to card.
+    fireEvent.change(screen.getByLabelText('Which product was it for?'), { target: { value: 's2' } });
+    const next = await boxOpen();
+    expect(next.getByText('Refund 1 × Towel to the card')).toBeTruthy();
     expect(svc.refundSale).not.toHaveBeenCalled();
   });
 

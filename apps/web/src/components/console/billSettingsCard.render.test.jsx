@@ -18,8 +18,40 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+describe('one Save never puts back what another manager saved', () => {
+  it('a page opened before another manager lowered the freeze fee: changing only the grace sends only the grace', async () => {
+    // Loaded while the fee was $10.00; another manager has since saved $5.00 and billing on the 1st.
+    orgService.getBillSettings.mockResolvedValue({ data: { overdueAfterDays: 3, billDay: null, freezeFeeMinor: 1000, cardExpiryReminders: false, cardExpiry: { month: '2026-11', people: [] }, currency: 'USD', canChange: true } });
+    orgService.saveBillSettings.mockResolvedValue({ data: { overdueAfterDays: 7, billDay: 1, freezeFeeMinor: 500, cardExpiryReminders: false, cardExpiry: { month: '2026-11', people: [] }, currency: 'USD', canChange: true } });
+    render(<BillSettingsCard gymId={GYM} readOnly={false} />);
+    const grace = (await screen.findAllByRole('combobox'))[0];
+    fireEvent.change(grace, { target: { value: '7' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(orgService.saveBillSettings).toHaveBeenCalledTimes(1));
+    expect(orgService.saveBillSettings.mock.calls[0]).toEqual([GYM, { overdueAfterDays: 7 }]);
+    // The page now shows what the server holds, the other manager's changes among it.
+    expect(await screen.findByText('Saved.')).toBeTruthy();
+    expect(screen.getByTestId('freeze-fee').value).toBe('5.00');
+    expect(screen.getByTestId('bill-day').value).toBe('1');
+  });
+
+  it('each setting changed is sent, and only those', async () => {
+    orgService.getBillSettings.mockResolvedValue({ data: { overdueAfterDays: 3, billDay: null, freezeFeeMinor: 1000, cardExpiryReminders: false, cardExpiry: { month: '2026-11', people: [] }, currency: 'USD', canChange: true } });
+    orgService.saveBillSettings.mockResolvedValue({ data: { overdueAfterDays: 3, billDay: 15, freezeFeeMinor: 1000, cardExpiryReminders: true, cardExpiry: { month: '2026-11', people: [] }, currency: 'USD', canChange: true } });
+    render(<BillSettingsCard gymId={GYM} readOnly={false} />);
+    fireEvent.change(await screen.findByTestId('bill-day'), { target: { value: '15' } });
+    fireEvent.click(screen.getByTestId('card-expiry-reminders'));
+    // Changed and changed back: not sent.
+    fireEvent.change(screen.getByTestId('freeze-fee'), { target: { value: '12' } });
+    fireEvent.change(screen.getByTestId('freeze-fee'), { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(orgService.saveBillSettings).toHaveBeenCalledTimes(1));
+    expect(orgService.saveBillSettings.mock.calls[0]).toEqual([GYM, { billDay: 15, cardExpiryReminders: true }]);
+  });
+});
+
 describe('the billing day in Billing rules', () => {
-  it('picked, said with a real date, and saved with the grace as it is', async () => {
+  it('picked, said with a real date, and saved alone', async () => {
     orgService.getBillSettings.mockResolvedValue({ data: { overdueAfterDays: 3, billDay: null, canChange: true } });
     orgService.saveBillSettings.mockResolvedValue({ data: { overdueAfterDays: 3, billDay: 1, canChange: true } });
     render(<BillSettingsCard gymId={GYM} readOnly={false} />);
@@ -31,7 +63,7 @@ describe('the billing day in Billing rules', () => {
     fireEvent.change(select, { target: { value: '1' } });
     expect(screen.getByText(/Somebody who joins on 20 Mar pays for 20 Mar to 31 Mar first, then the full price on the 1st: each month for a monthly membership, each year for a yearly one\./)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(orgService.saveBillSettings).toHaveBeenCalledWith(GYM, { overdueAfterDays: 3, billDay: 1 }));
+    await waitFor(() => expect(orgService.saveBillSettings).toHaveBeenCalledWith(GYM, { billDay: 1 }));
     expect(await screen.findByText('Saved.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save' }).disabled).toBe(true);
   });
@@ -48,7 +80,7 @@ describe('the billing day in Billing rules', () => {
     fireEvent.change(box, { target: { value: '10' } });
     expect(screen.getByText(/^A member frozen on 5 March is charged \$10\.00 that day, then on 5 April, and so on until they are unfrozen\./)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(orgService.saveBillSettings).toHaveBeenCalledWith(GYM, { overdueAfterDays: 0, billDay: null, freezeFeeMinor: 1000 }));
+    await waitFor(() => expect(orgService.saveBillSettings).toHaveBeenCalledWith(GYM, { freezeFeeMinor: 1000 }));
     expect(await screen.findByText('Saved.')).toBeTruthy();
     expect(box.value).toBe('10.00');
 
@@ -86,7 +118,7 @@ describe('the billing day in Billing rules', () => {
     expect(screen.getByText('Not emailed: their card pays for no membership that renews (1)')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(orgService.saveBillSettings).toHaveBeenCalledWith(GYM, { overdueAfterDays: 0, billDay: null, cardExpiryReminders: true }));
+    await waitFor(() => expect(orgService.saveBillSettings).toHaveBeenCalledWith(GYM, { cardExpiryReminders: true }));
     expect(await screen.findByText('Saved.')).toBeTruthy();
     expect(screen.getByText('Being sent (1)')).toBeTruthy();
     expect(screen.getByText('Will be emailed today (3)')).toBeTruthy();
