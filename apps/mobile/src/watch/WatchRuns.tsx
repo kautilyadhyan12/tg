@@ -3,6 +3,7 @@
 // Running page; and its box, which connects, says what came in and what did not, and disconnects.
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AppState, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { HEALTH_CONNECT as HC } from "@app/shared";
 import { Button } from "../look/Button";
 import { Sheet } from "../look/Sheet";
 import { Txt } from "../look/Txt";
@@ -75,15 +76,15 @@ export const addedWords = (added: number): string => (added === 0 ? "No new runs
 function rowWords(view: WatchView): string {
   switch (view.phase) {
     case "loading":
-      return "Health Connect";
+      return HC;
     case "none":
       return Platform.OS === "ios" ? "Coming soon" : "Not on this phone";
     case "update":
-      return "Needs Health Connect";
+      return `Needs ${HC}`;
     case "off":
-      return "Garmin, Samsung, Fitbit and more";
+      return "Not connected";
     case "blocked":
-      return "Not allowed in Health Connect";
+      return `Not allowed in ${HC}`;
     case "on":
       return view.bringing ? "Checking for runs…" : "Connected";
   }
@@ -158,7 +159,7 @@ export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () =
     <Sheet open={open} title="Runs from a watch" onClose={onClose}>
       {step.kind === "disconnect" ? (
         <View style={styles.step}>
-          <Txt kind="body">KWAZO will stop bringing in your runs from Health Connect. Runs already in Your runs stay.</Txt>
+          <Txt kind="body">{`KWAZO will stop bringing in your runs from ${HC}. Runs already in Your runs stay.`}</Txt>
           <Button
             kind="danger"
             label="Disconnect"
@@ -183,38 +184,36 @@ export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () =
       ) : view.phase === "loading" ? (
         <Txt kind="small">Loading…</Txt>
       ) : view.phase === "none" ? (
-        <Txt kind="body">{Platform.OS === "ios" ? "Coming soon." : "This phone can't use Health Connect. It needs Android 9 or later."}</Txt>
+        <Txt kind="body">{Platform.OS === "ios" ? "Coming soon." : `This phone can't use ${HC}. It needs Android 9 or later.`}</Txt>
       ) : view.phase === "update" ? (
         <View style={styles.step}>
-          <Txt kind="body">Your runs come in through Health Connect. Get it from Google Play, then come back here.</Txt>
-          <Button label="Get Health Connect" wide onPress={() => { healthNative?.openStore(); }} />
+          <Txt kind="body">{`Your runs come in through ${HC}. Get it from Google Play, then come back here.`}</Txt>
+          <Button label={`Get ${HC}`} wide onPress={() => { healthNative?.openStore(); }} />
         </View>
       ) : view.phase === "off" ? (
         <View style={styles.step}>
-          <Txt kind="body">Runs your watch's app shares with Health Connect come into Your runs. The last 30 days come in first.</Txt>
-          <Txt kind="small" colour="textFaint">
-            In your watch's app (Garmin Connect, Samsung Health, Fitbit or another), turn on sharing with Health Connect.
-          </Txt>
+          <Txt kind="body">{`Turn on sharing with ${HC} in your watch's app, and your runs come into Your runs. The last 30 days come in first.`}</Txt>
           {refused ? (
             <Txt kind="small" colour="badText">
               Allow Exercise to bring in your runs.
             </Txt>
           ) : null}
-          <Button label={refused ? "Try again" : "Connect"} wide busy={busy} onPress={connect} />
-          {refused ? <Button kind="link" label="Open Health Connect" style={styles.centred} onPress={openSettings} /> : null}
+          {/* Google asks apps never to offer "Connect" to Health Connect itself, and to say "Set up". */}
+          <Button label={refused ? "Try again" : "Set up"} wide busy={busy} onPress={connect} />
+          {refused ? <Button kind="link" label={`Open ${HC}`} style={styles.centred} onPress={openSettings} /> : null}
         </View>
       ) : view.phase === "blocked" ? (
         <View style={styles.step}>
           <Txt kind="body" colour="badText">
-            KWAZO isn't allowed to read your runs in Health Connect.
+            {`KWAZO isn't allowed to read your runs in ${HC}.`}
           </Txt>
           <Button label="Allow" wide busy={busy} onPress={connect} />
-          {refused ? <Button kind="link" label="Open Health Connect" style={styles.centred} onPress={openSettings} /> : null}
+          {refused ? <Button kind="link" label={`Open ${HC}`} style={styles.centred} onPress={openSettings} /> : null}
           <Button kind="dangerLink" label="Disconnect" style={styles.centred} onPress={() => { setStep({ kind: "disconnect" }); }} />
         </View>
       ) : (
         <View style={styles.step}>
-          <Txt kind="body">Runs your watch's app shares with Health Connect come into Your runs each time you open KWAZO.</Txt>
+          <Txt kind="body">{`Runs your watch's app shares with ${HC} come into Your runs each time you open KWAZO.`}</Txt>
           {view.bringing ? (
             <Txt kind="small" colour="textSoft">
               Checking for runs…
@@ -232,7 +231,7 @@ export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () =
           ) : null}
           <Button kind="plain" label="Check now" wide disabled={view.bringing} onPress={checkNow} />
           <NotBroughtList view={view} />
-          <Button kind="link" label="Health Connect settings" say="Open Health Connect settings" style={styles.centred} onPress={openSettings} />
+          <Button kind="link" label={`${HC} settings`} say={`Open ${HC} settings`} style={styles.centred} onPress={openSettings} />
           <Button kind="dangerLink" label="Disconnect" style={styles.centred} onPress={() => { setStep({ kind: "disconnect" }); }} />
         </View>
       )}

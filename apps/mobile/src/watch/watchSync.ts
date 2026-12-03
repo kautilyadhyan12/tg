@@ -12,6 +12,7 @@ import {
   APP_RUN_REFUSED,
   APP_RUNS_BACK_DAYS,
   HC_RUNNING_TREADMILL,
+  HEALTH_CONNECT,
   WATCH_DONE_MOST,
   WATCH_NOT_BROUGHT_MOST,
   appNameOf,
@@ -66,7 +67,7 @@ export type AppRunSent = { kind: "added" } | { kind: "had" } | { kind: "refused"
 export type AppRunSender = (run: SaveAppRunRequest) => Promise<AppRunSent>;
 
 /** Said for a run Health Connect handed over in a shape the app could not read. */
-export const COULD_NOT_READ = "This run couldn't be read from Health Connect.";
+export const COULD_NOT_READ = `This run couldn't be read from ${HEALTH_CONNECT}.`;
 
 /** How long ago a look may be before coming back to the app looks again; "Check now" looks whenever pressed. */
 export const LOOK_AGAIN_MS = 5 * 60_000;

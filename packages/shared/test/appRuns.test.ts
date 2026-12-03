@@ -153,7 +153,7 @@ describe("names", () => {
     ["Android's own name", "com.garmin.android.apps.connectmobile", "Garmin Connect", "Garmin Connect"],
     ["Android's name, with its own letters", "com.example.watch", "Amazfit Zepp™", "Amazfit Zepp™"],
     ["no name from Android, a well-known app", "com.sec.android.app.shealth", null, "Samsung Health"],
-    ["no name from Android, an app nobody listed", "com.example.newwatch", null, "Health Connect"],
+    ["no name from Android, an app nobody listed", "com.example.newwatch", null, "Google Health Connect"],
     ["an empty name from Android", "com.strava", "  ", "Strava"],
   ])("an app's name: %s", (_name, app, androidName, name) => {
     expect(appNameOf(app, androidName)).toBe(name);

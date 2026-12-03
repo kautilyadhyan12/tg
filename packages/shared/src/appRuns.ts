@@ -236,8 +236,12 @@ export const watchRunsFileSchema = z.object({
 });
 export type WatchRunsFile = z.infer<typeof watchRunsFileSchema>;
 
+/** Health Connect, by the name every screen and the Privacy Policy give it: Kd chose "Google Health Connect" for people
+ *  who have not heard of it (2026-12-03). The policy Google names stays "the Health Connect Permissions policy". */
+export const HEALTH_CONNECT = "Google Health Connect";
+
 /** The names of well-known fitness apps, for where Android does not tell the phone an app's name. Any other is said as
- *  "Health Connect", which is where every one of them came from. */
+ *  HEALTH_CONNECT, which is where every one of them came from. */
 const KNOWN_APPS: Readonly<Record<string, string>> = {
   "com.garmin.android.apps.connectmobile": "Garmin Connect",
   "com.sec.android.app.shealth": "Samsung Health",
@@ -251,9 +255,9 @@ const KNOWN_APPS: Readonly<Record<string, string>> = {
   "com.ouraring.oura": "Oura",
 };
 
-/** The app's name as shown: Android's own, else a well-known one, else "Health Connect". */
+/** The app's name as shown: Android's own, else a well-known one, else HEALTH_CONNECT. */
 export function appNameOf(app: string, androidName: string | null): string {
   const said = (androidName ?? "").replace(/\u0000/g, "").trim();
   if (said !== "") return said.length > 60 ? said.slice(0, 60).trimEnd() : said;
-  return Object.hasOwn(KNOWN_APPS, app) ? (KNOWN_APPS[app] ?? "Health Connect") : "Health Connect";
+  return Object.hasOwn(KNOWN_APPS, app) ? (KNOWN_APPS[app] ?? HEALTH_CONNECT) : HEALTH_CONNECT;
 }
