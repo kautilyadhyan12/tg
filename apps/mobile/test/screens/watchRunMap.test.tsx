@@ -346,6 +346,31 @@ describe("my watch run came in with no map; I press Show map, allow it, and the 
     expect(recent().queryByText("5.0 km")).toBeNull();
   });
 
+  it("a map changes the run's distance: the Dashboard's Running box reads the run plan again", async () => {
+    const session = watchSession("hc-1");
+    health.held = [session];
+    health.routes[session.id] = routeOf(session);
+    await connected(session);
+    const s = mapServer(savedRun(await appRunId(RAVI.id, "hc-1"), session));
+    await render(<App extra={extra} store={memoryStore(kept(1, RAVI))} ask={s.ask} />);
+    await fireEvent.press(await screen.findByRole("radio", { name: "Running" }));
+    const planReads = () => s.asked.filter((one) => one.path === "/v1/geo/run-plan").length;
+    await waitFor(() => {
+      expect(planReads()).toBeGreaterThan(0);
+    });
+    const recent = () => within(screen.getByTestId("recent-activity"));
+    await waitFor(() => {
+      expect(recent().getByText("5.0 km")).toBeTruthy();
+    });
+    const before = planReads();
+    await fireEvent.press(recent().getByText("Evening Run"));
+    await fireEvent.press(await screen.findByRole("button", { name: "Show this run's map" }));
+    expect(await screen.findByTestId("run-map")).toBeTruthy();
+    await waitFor(() => {
+      expect(planReads()).toBeGreaterThan(before);
+    });
+  });
+
   it("no connection: said; left and opened again, the page says the map is still to come, and Try again adds it; what was typed stays", async () => {
     const session = watchSession("hc-1");
     health.held = [session];
