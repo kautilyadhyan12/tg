@@ -3176,8 +3176,10 @@ hips the picture gives), no longer the hips' height: facing the feet the picture
 half a second at the top of a thrust (the reference, played slower, lost a thrust), and from in front and above for more
 than a second (the barbell man, reported until now), where the hips' angle breaks off for 0.1 s at most. A thrust counts
 when the hips open 35 degrees from the seated start and past 147; "back on the bench" is set from the research file's level
-trunk, 40 from upright (not fitted: from the front a level trunk reads 56 to 59 on the picture, and fitted with the reference
-left out it is 62 and refuses her). The reference ends two pictures early: at 8.27 s her video jumps to another take for two
+trunk, 40 from upright (not fitted: from the front a level trunk reads 57.6 at the least on the picture, and fitted with the
+reference left out it is 62 and refuses her). Of other movements' reps that reach the thrust's depth and hips open, the
+furthest reads 34.5 (Kd standing up from a chair, the phone on the floor), and the least any moves its shoulders is 0.288,
+past "shoulders stay" (0.21; a counted thrust 0.164 at the most): both rooms are held by a test. The reference ends two pictures early: at 8.27 s her video jumps to another take for two
 pictures (her hips higher), which a phone's live picture never does and which, played slower, read as a half thrust told
 "Push your hips higher to count."; cut there, it is a set to 8.2 s, after her second thrust. **Measured:** each reference
 counts every rep with nothing marked and nothing said, as filmed, under every replay that must hold and from a phone on
