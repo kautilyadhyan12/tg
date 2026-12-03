@@ -112,6 +112,9 @@ describe("a name that reaches a kept file is never a path", () => {
       expect(label, name).toMatch(/^[A-Za-z0-9][A-Za-z0-9_-]*_[0-9a-f]{8}$/);
       expect(label.length, name).toBeLessThanOrEqual(69);
     }
+    // The end of the name tells apart the videos of one exercise, however long the path before it.
+    const long = "D:\\vidoe referene\\exercise video collection\\smith machines\\Smith-Machine Standing Calf Raise\\Smith-Machine Standing Calf Raise4.mp4";
+    expect(checkLabel(long, long)).toMatch(/_Calf_Raise4_[0-9a-f]{8}$/);
     expect(checkLabel("a.mp4", "D:\\one\\a.mp4")).not.toBe(checkLabel("a.mp4", "D:\\two\\a.mp4"));
     expect(checkLabel("--.mp4", "D:\\--.mp4")).toMatch(/^video_[0-9a-f]{8}$/);
     expect(labelFor(undefined, "D:\\videos\\-squat-.mp4")).toBe("squat");

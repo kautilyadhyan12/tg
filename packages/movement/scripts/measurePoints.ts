@@ -23,7 +23,7 @@ export function safeLabel(name: string): string {
  *  exercise (the last 60 letters, from a letter or a digit), and a short sum of its whole path, so two videos of one
  *  name differ. */
 export function checkLabel(name: string, path: string): string {
-  const end = safeLabel(safeLabel(name.replace(/\.[^.]+$/, "")).slice(-60));
+  const end = safeLabel(name.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9_-]+/g, "_").slice(-60));
   return `${end === "" ? "video" : end}_${createHash("sha256").update(path).digest("hex").slice(0, 8)}`;
 }
 
