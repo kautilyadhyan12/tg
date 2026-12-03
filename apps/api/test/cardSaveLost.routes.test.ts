@@ -258,6 +258,26 @@ d("Saving a card when Square's answer is lost, and saving a card's three small f
     expect((await work(gym)).cardSaveChecks).toEqual({ looked: 0, stopped: 0, deferred: 0, givenUp: 0 });
   });
 
+  it("the worst thing, however it came about: a card the press made that a record holds is left on", async () => {
+    clock = new Date();
+    const gym = await makeGym("Lost Held");
+    const una = await person(gym, "Una Held");
+    const body = press(gym, "2323");
+    await lostPress(gym, una, body);
+    const made = madeBy(body.requestKey);
+    // Whatever road led there, the record holds that very card while its check still waits.
+    const [agreed] = await sql<{ id: string }[]>`
+      INSERT INTO gym_card_agreements (gym_id, entry_id, words, screen, screen_user_id, brand, last4, agreed_at)
+      VALUES (${gym.id}, ${una}, ${cardAgreementWords(gym.name)}, 'desk', NULL, 'VISA', '2323', now()) RETURNING id`;
+    await sql`
+      INSERT INTO gym_member_cards (gym_id, entry_id, environment, account_id, customer_id, card_id, brand, last4, exp_month, exp_year, saved_from, saved_by, agreement_id, saved_at, updated_at)
+      VALUES (${gym.id}, ${una}, 'production', ${gym.acct.merchantId}, ${square.cards.get(made.id)?.customerId ?? ""}, ${made.id}, 'VISA', '2323', 12, 2031, 'desk', NULL, ${agreed?.id ?? null}, now(), now())`;
+    clock = new Date(clock.getTime() + 16 * MIN);
+    expect((await work(gym)).cardSaveChecks).toEqual({ looked: 1, stopped: 0, deferred: 0, givenUp: 0 });
+    expect(madeBy(body.requestKey).enabled).toBe(true);
+    expect(await checkOf(gym, body.requestKey)).toMatchObject({ stopped: false });
+  });
+
   it("the same press sent again on the same page gives back that card and keeps it; the follow-up then leaves it on", async () => {
     clock = new Date();
     const gym = await makeGym("Lost Again");
