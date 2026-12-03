@@ -623,7 +623,7 @@ export function fakeSquare() {
       if (m === null) return Promise.resolve({ kind: "refused", status: 400, code: "INVALID_CARD_DATA" });
       const formKey = `${a.merchantId}:${c.idempotencyKey}`;
       const formBody = JSON.stringify({ s: c.sourceId, c: customerId, r: c.referenceId ?? null });
-      const shown = (id: string, x: { customerId: string; referenceId?: string }) => ({
+      const shown = (id: string, x: { customerId: string; referenceId?: string; enabled?: boolean }) => ({
         id,
         card_brand: m[1] ?? "VISA",
         last_4: m[2] ?? "1111",
@@ -631,8 +631,9 @@ export function fakeSquare() {
         exp_year: 2031,
         customer_id: x.customerId,
         merchant_id: a.merchantId,
-        // Square answers the same key with its first answer: the card as it was made, switched on.
-        enabled: true,
+        // The same key sent again gives back the card as it is now: switched off once it was (Square's test area, 2026-12-03,
+        // `.cost/m8/replay.mts`).
+        enabled: x.enabled !== false,
         ...(x.referenceId === undefined ? {} : { reference_id: x.referenceId }),
       });
       const again = [...cards.entries()].find(([, x]) => x.formKey === formKey);
@@ -640,7 +641,14 @@ export function fakeSquare() {
         const [id, x] = again;
         if (x.formBody !== formBody) return Promise.resolve({ kind: "refused", status: 400, code: "IDEMPOTENCY_KEY_REUSED" });
         if (state.loseCards) return Promise.resolve(unavailable);
-        return Promise.resolve({ kind: "ok", value: shown(id, x) });
+        const answer = { kind: "ok" as const, value: shown(id, x) };
+        // Something done after Square answered and before the app reads the answer.
+        const late = state.afterCard;
+        if (late !== null) {
+          state.afterCard = null;
+          await late();
+        }
+        return answer;
       }
       n += 1;
       const id = `ccof:fake${String(n)}${randomBytes(4).toString("hex")}`;

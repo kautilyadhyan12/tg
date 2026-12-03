@@ -319,7 +319,7 @@ d("Saving a card when Square's answer is lost, and saving a card's three small f
     clock = new Date(clock.getTime() + 16 * MIN);
     await work(gym);
     expect(madeBy(body.requestKey).enabled).toBe(false);
-    // The page left open an hour, then Save card again: Square answers the same key with the card, as it first made it.
+    // The page left open an hour, then Save card again: Square answers the same key with that card, switched off.
     clock = new Date(clock.getTime() + 60 * MIN);
     const res = await saveAt(gym, cal, body);
     expect(res.statusCode, res.body).toBe(409);
@@ -329,6 +329,26 @@ d("Saving a card when Square's answer is lost, and saving a card's three small f
     // The same press lost once more is not looked into again: one key makes one card, already switched off.
     await lostPress(gym, cal, body);
     expect(await checkOf(gym, body.requestKey)).toMatchObject({ stopped: true });
+  });
+
+  it("the follow-up switching the card off after Square answered the press sent again: not kept, and nothing is written", async () => {
+    clock = new Date();
+    const gym = await makeGym("Lost Late Race");
+    const eli = await person(gym, "Eli Late");
+    const body = press(gym, "6767");
+    await lostPress(gym, eli, body);
+    clock = new Date(clock.getTime() + 16 * MIN);
+    // Square answers with the card switched on; the follow-up then switches it off before the save reads that answer.
+    square.state.afterCard = async () => {
+      expect((await work(gym)).cardSaveChecks).toMatchObject({ looked: 1, stopped: 1 });
+    };
+    const res = await saveAt(gym, eli, body);
+    expect(square.state.afterCard).toBeNull();
+    expect(res.statusCode, res.body).toBe(409);
+    expect(errorOf(res)).toEqual({ error: "card_form_expired", message: MEMBER_CARD_WORDS.form_expired });
+    expect(madeBy(body.requestKey).enabled).toBe(false);
+    expect(await cardOf(gym, eli)).toBeNull();
+    expect(await sql`SELECT 1 FROM gym_card_agreements WHERE gym_id = ${gym.id}`).toHaveLength(0);
   });
 
   it("the press sent again while the follow-up asks Square: the card is kept, and the follow-up leaves it on", async () => {

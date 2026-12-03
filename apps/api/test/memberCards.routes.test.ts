@@ -907,7 +907,8 @@ d("A member's card on file: saved on Square's own form, on the right person, wit
       square.state.odd = odd;
       try {
         const res = await saveAt(gym, gym.owner, tara, body(gym, visa("1111")));
-        expect(res.statusCode, odd).toBe(503);
+        // A card handed back switched off is a press's card stopped since (M8): typed again.
+        expect(res.statusCode, odd).toBe(odd === "disabled" ? 409 : 503);
       } finally {
         square.state.odd = null;
       }

@@ -586,6 +586,14 @@ async function save(deps: PaymentsDeps, s: SaveFor): Promise<void> {
   const card = created.value;
   const environment = ready.square.environment;
   const accountId = ready.row.accountId;
+  // This press sent again after the card it made was switched off at Square (M8: by the follow-up, or in Square's Dashboard):
+  // Square gives back that card, switched off. Nothing is kept, and the card is typed again. Told to stop once more, which
+  // Square takes for a card already off.
+  if (card.enabled === false) {
+    deps.log.info({ event: "square.card_save_switched_off", gymId: s.gymId }, "a press sent again after its card was switched off");
+    await letGoOfCard(deps, ready.square, { gymId: s.gymId, environment, accountId, cardId: card.id });
+    throw new OrgsError(409, "card_form_expired", MEMBER_CARD_WORDS.form_expired);
+  }
   // Saved on another customer: Square merged the one asked into it since the app last heard (18d-iii-b-ii-b-ii-a).
   const merged = await onMergedCustomer(deps, ready.square, ready.token, accountId, card, customerId);
   const usable = merged?.usable ?? usableCard(card, customerId, accountId);
