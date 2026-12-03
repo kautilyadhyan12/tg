@@ -1,0 +1,150 @@
+package com.kwazo.tools.hcwriter
+
+import android.os.Bundle
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.result.ActivityResultLauncher
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.PermissionController
+import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.ExerciseRoute
+import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.metadata.Device
+import androidx.health.connect.client.records.metadata.Metadata
+import androidx.health.connect.client.time.TimeRangeFilter
+import androidx.health.connect.client.units.Length
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** One made-up run: a loop in a London park (nobody's home), 30 minutes, yesterday at `hour`. */
+private data class TestRun(
+  val label: String,
+  val key: String,
+  val hour: Int,
+  val lat: Double,
+  val lng: Double,
+  val eastM: Double,
+  val northM: Double,
+  /** The distance the "watch" says, a little off the route's own, as a watch's often is. */
+  val appDistanceM: Double,
+)
+
+private val RUNS = listOf(
+  TestRun("run 1 (Hyde Park, yesterday 07:00)", "kwazo-test-run-1", 7, 51.5073, -0.1640, 750.0, 420.0, 3900.0),
+  TestRun("run 2 (Regent's Park, yesterday 18:00)", "kwazo-test-run-2", 18, 51.5313, -0.1570, 800.0, 650.0, 4400.0),
+)
+private const val SECONDS = 1800
+private const val EVERY_S = 3
+
+/** A test tool for ROADMAP Stage 5 items 40a and 40a-ii: writes made-up runs into Health Connect as a watch's app would. */
+class MainActivity : ComponentActivity() {
+  private val needed = setOf(
+    "android.permission.health.WRITE_EXERCISE",
+    "android.permission.health.WRITE_EXERCISE_ROUTE",
+    "android.permission.health.WRITE_DISTANCE",
+  )
+  private lateinit var status: TextView
+  private lateinit var ask: ActivityResultLauncher<Set<String>>
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    ask = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
+      say(if (granted.containsAll(needed)) "Allowed. Press the button again." else "Not allowed, so nothing was written.")
+    }
+    val root = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      setPadding(48, 200, 48, 48)
+    }
+    root.addView(TextView(this).apply { text = "HC Test Writer"; textSize = 24f })
+    root.addView(TextView(this).apply { text = "A test tool. It writes made-up runs into Health Connect."; textSize = 16f })
+    for (run in RUNS) root.addView(Button(this).apply { text = "Put ${run.label} in"; setOnClickListener { write(run) } })
+    root.addView(Button(this).apply { text = "Remove test runs"; setOnClickListener { removeAll() } })
+    status = TextView(this).apply { textSize = 16f; setPadding(0, 32, 0, 0) }
+    root.addView(status)
+    setContentView(root)
+  }
+
+  private fun say(words: String) {
+    status.text = words
+  }
+
+  private fun client(): HealthConnectClient? {
+    if (HealthConnectClient.getSdkStatus(this) != HealthConnectClient.SDK_AVAILABLE) {
+      say("Health Connect is not available on this phone.")
+      return null
+    }
+    return HealthConnectClient.getOrCreate(this)
+  }
+
+  private fun write(run: TestRun) {
+    lifecycleScope.launch {
+      try {
+        val hc = client() ?: return@launch
+        if (!hc.permissionController.getGrantedPermissions().containsAll(needed)) {
+          ask.launch(needed)
+          return@launch
+        }
+        val zone = ZoneId.systemDefault()
+        val start = LocalDate.now(zone).minusDays(1).atTime(run.hour, 0).atZone(zone).toInstant()
+        val end = start.plusSeconds(SECONDS.toLong())
+        val offset = zone.rules.getOffset(start)
+        val watch = Device(Device.TYPE_WATCH, "KWAZO test", "Test watch")
+        val session = ExerciseSessionRecord(
+          startTime = start,
+          startZoneOffset = offset,
+          endTime = end,
+          endZoneOffset = offset,
+          // The same key again replaces the run instead of adding a second one.
+          metadata = Metadata.activelyRecorded(watch, run.key, 1),
+          exerciseType = ExerciseSessionRecord.EXERCISE_TYPE_RUNNING,
+          title = null,
+          notes = null,
+          segments = emptyList(),
+          laps = emptyList(),
+          exerciseRoute = ExerciseRoute(routeOf(run, start)),
+          plannedExerciseSessionId = null,
+        )
+        val distance = DistanceRecord(start, offset, end, offset, Length.meters(run.appDistanceM), Metadata.activelyRecorded(watch, "${run.key}-distance", 1))
+        hc.insertRecords(listOf<Record>(session, distance))
+        say("Written: ${run.label}, with its route.")
+      } catch (e: Exception) {
+        say("Not written: ${e.message}")
+      }
+    }
+  }
+
+  /** An ellipse around the park's middle, once round in 30 minutes, a place every 3 seconds. */
+  private fun routeOf(run: TestRun, start: Instant): List<ExerciseRoute.Location> =
+    (0 until SECONDS / EVERY_S).map { i ->
+      val s = i * EVERY_S
+      val turn = 2 * PI * s / SECONDS
+      val lat = run.lat + run.northM * sin(turn) / 111_320.0
+      val lng = run.lng + run.eastM * cos(turn) / (111_320.0 * cos(run.lat * PI / 180))
+      ExerciseRoute.Location(start.plusSeconds(s.toLong()), lat, lng, Length.meters(5.0), null, null)
+    }
+
+  /** Health Connect keeps an app's records after the app is gone: this takes back everything this app wrote. */
+  private fun removeAll() {
+    lifecycleScope.launch {
+      try {
+        val hc = client() ?: return@launch
+        val all = TimeRangeFilter.between(Instant.now().minus(400, ChronoUnit.DAYS), Instant.now().plus(1, ChronoUnit.DAYS))
+        hc.deleteRecords(ExerciseSessionRecord::class, all)
+        hc.deleteRecords(DistanceRecord::class, all)
+        say("Removed every test run this app wrote.")
+      } catch (e: Exception) {
+        say("Not removed: ${e.message}")
+      }
+    }
+  }
+}
