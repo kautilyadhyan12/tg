@@ -19,7 +19,7 @@ import { ART_SIZE, EmptyBox, Eyebrow, FromRow } from "../food/MealCard";
 import { useLookOpen } from "../setupFirst";
 import { useRunLayer } from "./RunLayer";
 import { useRunOutbox } from "./RunOutbox";
-import { useWatchRuns } from "../../watch/WatchRuns";
+import { useWatchRuns, watchRunsChanged } from "../../watch/WatchRuns";
 import { RunPlanAsk } from "./RunPlanAsk";
 import { OwnRunWeek } from "./OwnRunWeek";
 import { GymNextRun, GymNoPlan, GymPlanFinished, GymPlanStarts, GymRunFrom, GymRunWeekPage } from "./GymRunPlan";
@@ -40,7 +40,7 @@ export function RunRecommended({ units, onOpenRunning }: { units: Units; onOpenR
   const [changed, setChanged] = useState(0);
   // Read again when a run lands: it ticks today's run and moves the box to the next.
   const { view: watchView } = useWatchRuns();
-  const { read, took } = useRunPlan(view.sent + watchView.added + changed);
+  const { read, took } = useRunPlan(view.sent + watchRunsChanged(watchView) + changed);
   const choice = useRunChoice(read, took);
   const [asking, setAsking] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);

@@ -1,5 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { AppState, Platform } from "react-native";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { AppState, Platform, type AppStateStatus } from "react-native";
 import { appRunRouteRequestSchema, encodePolyline, routeShape, type AppRunRouteRequest, type RunDetail } from "@app/shared";
 import { App } from "../../src/App";
 import { phoneRunFiles } from "../../src/screens/running/recorder";
@@ -18,6 +18,9 @@ const SAMSUNG = "com.sec.android.app.shealth";
 const READ_EXERCISE = "android.permission.health.READ_EXERCISE";
 const ASKS = "Google Health Connect asks you first.";
 const ADDED = "Map added. Its distance and pace now come from the route.";
+const READY = "Routes are allowed in Google Health Connect.";
+const NO_ROUTE = "No route came back from Google Health Connect.";
+const HOW = "There, choose Additional access, then Access exercise routes, then Always allow.";
 
 interface Held {
   id: string;
@@ -37,6 +40,8 @@ interface Health {
   routes: Record<string, Place[]>;
   routeAllowed: boolean;
   routeAsks: string[];
+  /** Each of Health Connect's own pages opened ("settings"). */
+  opened: string[];
   reset: () => void;
 }
 const health = jest.requireMock<{ health: Health }>("../../src/watch/healthNative").health;
@@ -87,11 +92,24 @@ function mapServer(run: RunDetail) {
 }
 
 let wasOS: typeof Platform.OS;
+let handlers: ((state: AppStateStatus) => void)[] = [];
+/** The person leaves the app (for Health Connect's own page) and comes back. */
+const comeBack = async () => {
+  await act(async () => {
+    for (const handler of handlers) handler("background");
+    for (const handler of handlers) handler("active");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+};
 
 beforeEach(async () => {
   wasOS = Platform.OS;
   Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
-  jest.spyOn(AppState, "addEventListener").mockImplementation(() => ({ remove: () => undefined }));
+  handlers = [];
+  jest.spyOn(AppState, "addEventListener").mockImplementation((_type, handler) => {
+    handlers.push(handler);
+    return { remove: () => undefined };
+  });
   health.reset();
   health.missing = false;
   for (const name of [`watch-runs-${RAVI.id}.json`, `watch-runs-${RAVI.id}.unread.json`]) phoneRunFiles.remove(name);
@@ -118,21 +136,27 @@ async function openRun(server: ReturnType<typeof mapServer>) {
 }
 
 describe("the worst thing: somebody's route on another person's run, or on another run of theirs", () => {
-  it("this phone's Health Connect holds another run at the same minute, not this person's: no Show map, and nothing is asked or sent", async () => {
-    const theirs = watchSession("hc-someone-else");
-    health.held = [theirs];
-    health.routes[theirs.id] = routeOf(theirs, 12.97);
-    await connected(theirs);
-    // Ravi's run came from a session this phone does not hold (another phone's Health Connect).
-    const s = mapServer(savedRun(await appRunId(RAVI.id, "hc-on-his-other-phone"), theirs));
-    await openRun(s);
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    });
-    expect(screen.queryByText(ASKS)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Show this run's map" })).toBeNull();
-    expect(health.routeAsks).toEqual([]);
-    expect(s.sent).toEqual([]);
+  it("this phone's Health Connect holds another run at the same minute, not this person's: no Show map, and nothing is asked or sent, even where every route may be read", async () => {
+    for (const route of ["consent", "data"] as const) {
+      health.reset();
+      health.missing = false;
+      const theirs = { ...watchSession("hc-someone-else"), route };
+      health.held = [theirs];
+      health.routes[theirs.id] = routeOf(theirs, 12.97);
+      await connected(theirs);
+      // Ravi's run came from a session this phone does not hold (another phone's Health Connect).
+      const s = mapServer(savedRun(await appRunId(RAVI.id, "hc-on-his-other-phone"), theirs));
+      await openRun(s);
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(screen.queryByText(ASKS)).toBeNull();
+      expect(screen.queryByText(READY)).toBeNull();
+      expect(screen.queryByRole("button", { name: "Show this run's map" })).toBeNull();
+      expect(health.routeAsks).toEqual([]);
+      expect(s.sent).toEqual([]);
+      await screen.unmount();
+    }
   });
 });
 
@@ -154,11 +178,11 @@ describe("my watch run came in with no map; I press Show map, allow it, and the 
     expect(health.routeAsks).toEqual(["hc-1"]);
     expect(s.sent).toHaveLength(1);
     expect(s.sent[0]).toMatchObject({ runId: s.held.run.id, startedAt: new Date(session.startMs).toISOString(), elapsedMs: 30 * 60_000, app: { id: SAMSUNG, name: "Samsung Health" } });
-    // The big distance is the route's now.
-    expect(screen.getByText(/^4\.95/)).toBeTruthy();
+    // The big distance is the route's now, on the run's page.
+    expect(within(screen.getAllByTestId("cover-body").at(-1) ?? screen.getByTestId("cover-body")).getByText(/^4\.95/)).toBeTruthy();
   });
 
-  it("Don't allow in Android's box: said in the card, Show map stays, and nothing is sent", async () => {
+  it("no route comes back (Don't allow, or Health Connect showed nothing): said in the card, Show map stays, nothing is sent; pressed again and allowed, the map comes", async () => {
     const session = watchSession("hc-1");
     health.held = [session];
     health.routes[session.id] = routeOf(session);
@@ -167,13 +191,74 @@ describe("my watch run came in with no map; I press Show map, allow it, and the 
     const s = mapServer(savedRun(await appRunId(RAVI.id, "hc-1"), session));
     await openRun(s);
     await fireEvent.press(await screen.findByRole("button", { name: "Show this run's map" }));
-    expect(await screen.findByText("The route wasn't shared.")).toBeTruthy();
+    expect(await screen.findByText(NO_ROUTE)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Show this run's map" })).toBeTruthy();
     expect(s.sent).toEqual([]);
     // Allowed the second time: the map comes.
     health.routeAllowed = true;
     await fireEvent.press(screen.getByRole("button", { name: "Show this run's map" }));
     expect(await screen.findByTestId("run-map")).toBeTruthy();
+  });
+
+  it("no route comes back: the card offers Health Connect's own page and says what to choose there; back with routes allowed, Show map adds the map with no question", async () => {
+    const session = watchSession("hc-1");
+    health.held = [session];
+    health.routes[session.id] = routeOf(session);
+    health.routeAllowed = false;
+    await connected(session);
+    const s = mapServer(savedRun(await appRunId(RAVI.id, "hc-1"), session));
+    await openRun(s);
+    await fireEvent.press(await screen.findByRole("button", { name: "Show this run's map" }));
+    expect(await screen.findByText(NO_ROUTE)).toBeTruthy();
+    expect(screen.getByText(HOW)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Open Google Health Connect to allow routes" }));
+    expect(health.opened).toEqual(["settings"]);
+    // Back without changing anything: what is left to do is still said, with its button.
+    await comeBack();
+    expect(screen.getByText(NO_ROUTE)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open Google Health Connect to allow routes" })).toBeTruthy();
+    // Back again after choosing Always allow there: Health Connect hands KWAZO the route without asking.
+    await fireEvent.press(screen.getByRole("button", { name: "Open Google Health Connect to allow routes" }));
+    health.held = [{ ...session, route: "data" }];
+    await comeBack();
+    expect(await screen.findByText(READY)).toBeTruthy();
+    expect(screen.queryByText(NO_ROUTE)).toBeNull();
+    expect(screen.queryByText(HOW)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Show this run's map" }));
+    expect(await screen.findByTestId("run-map")).toBeTruthy();
+    expect(screen.getByText(ADDED)).toBeTruthy();
+    // Android's box was opened once, for the first press only.
+    expect(health.routeAsks).toEqual(["hc-1"]);
+    expect(s.sent).toHaveLength(1);
+  });
+
+  it("routes already allowed in Health Connect: the card says so, and Show map adds the map with no question", async () => {
+    const session = { ...watchSession("hc-1"), route: "data" as const };
+    health.held = [session];
+    health.routes[session.id] = routeOf(session);
+    await connected(session);
+    const s = mapServer(savedRun(await appRunId(RAVI.id, "hc-1"), session));
+    await openRun(s);
+    expect(await screen.findByText(READY)).toBeTruthy();
+    expect(screen.queryByText(ASKS)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Show this run's map" }));
+    expect(await screen.findByTestId("run-map")).toBeTruthy();
+    expect(health.routeAsks).toEqual([]);
+    expect(s.sent).toHaveLength(1);
+  });
+
+  it("a map changes the run's distance: closed, the Running page's row says the route's distance, not the watch's", async () => {
+    const session = watchSession("hc-1");
+    health.held = [session];
+    health.routes[session.id] = routeOf(session);
+    await connected(session);
+    const s = mapServer(savedRun(await appRunId(RAVI.id, "hc-1"), session));
+    await openRun(s);
+    await fireEvent.press(await screen.findByRole("button", { name: "Show this run's map" }));
+    expect(await screen.findByTestId("run-map")).toBeTruthy();
+    await fireEvent.press(screen.getAllByRole("button", { name: "Close" }).at(-1) ?? screen.getByRole("button", { name: "Close" }));
+    expect(await screen.findByRole("button", { name: /^Evening Run, .*4\.95 kilometres/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Evening Run, .*5\.00 kilometres/ })).toBeNull();
   });
 
   it("no connection: said; left and opened again, the page says the map is still to come, and Try again adds it; what was typed stays", async () => {

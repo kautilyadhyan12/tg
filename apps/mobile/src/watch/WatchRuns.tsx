@@ -71,6 +71,10 @@ export function useWatchRuns(): { watch: WatchRuns | null; view: WatchView } {
   return { watch, view };
 }
 
+/** Grows each time runs from a watch came in, or one of them got its map (40a-ii: the route's distance, pace and calories
+ *  take the place of its app's): everything read from the person's runs is read again. */
+export const watchRunsChanged = (view: WatchView): number => view.added + view.mapped;
+
 /** "3 runs added." */
 export const addedWords = (added: number): string => (added === 0 ? "No new runs." : added === 1 ? "1 run added." : `${String(added)} runs added.`);
 

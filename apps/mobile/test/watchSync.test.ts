@@ -537,6 +537,16 @@ describe("the worst thing: somebody's route on another person's run, or on anoth
     expect(await ashaWatch.mapState(await pageOf(RAVI, ravis))).toEqual({ kind: "none" });
   });
 
+  it("where Android lets KWAZO read every route, each run's page still finds only the run its own person brought in", async () => {
+    const ravis = asked("hc-ravi", 2, { route: "data" });
+    const ashas = asked("hc-asha", 2, { route: "data" });
+    const { w: raviWatch } = await connectedWith(RAVI, [ravis, ashas]);
+    const { w: ashaWatch } = await connectedWith(ASHA, [ravis, ashas]);
+    expect(await ashaWatch.mapState(await pageOf(ASHA, ashas))).toEqual({ kind: "ready", healthId: "hc-asha" });
+    expect(await raviWatch.mapState(await pageOf(RAVI, ravis))).toEqual({ kind: "ready", healthId: "hc-ravi" });
+    expect(await ashaWatch.mapState(await pageOf(RAVI, ravis))).toEqual({ kind: "none" });
+  });
+
   it("Show map with a Health Connect id that is not this run's: nothing is asked, kept or sent", async () => {
     const one = asked("hc-1", 2);
     const two = asked("hc-2", 1);
@@ -659,6 +669,8 @@ describe("Show map", () => {
   it("where Android already lets KWAZO read every route: the map comes with no box", async () => {
     const run = asked("hc-1", 2, { route: "data" });
     const { p, w, maps } = await connectedWith(RAVI, [run]);
+    // Its page says the route may be read, not that Android asks first.
+    expect(await w.mapState(await pageOf(RAVI, run))).toEqual({ kind: "ready", healthId: "hc-1" });
     expect(await w.showMap((await pageOf(RAVI, run)).id, "hc-1")).toEqual({ kind: "added" });
     expect(p.state.routeAsks).toEqual([]);
     expect(maps.sent[0]?.body.points.length).toBe(500);

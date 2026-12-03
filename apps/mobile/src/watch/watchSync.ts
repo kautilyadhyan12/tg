@@ -10,8 +10,9 @@
 //
 // A watch run's map (40a-ii): Health Connect asks the person before it lets an app read another app's route, run by
 // run, so a run can come in with no map. Show map on its page finds it again in this phone's Health Connect, by the same
-// id (only a run THIS person brought in matches), opens Android's own box for it, and sends the run again with its
-// route; kept in the person's file until the server has it.
+// id (only a run THIS person brought in matches), opens Android's own box for it (or, where the person allowed every
+// route in Health Connect, reads it straight away), and sends the run again with its route; kept in the person's file
+// until the server has it.
 import * as Crypto from "expo-crypto";
 import {
   APP_RUN_REFUSED,
@@ -87,9 +88,10 @@ export type AppRunSent = { kind: "added" } | { kind: "had" } | { kind: "refused"
 export type AppRunSender = (run: SaveAppRunRequest) => Promise<AppRunSent>;
 
 /** Where a run's map stands on this phone (40a-ii): nothing to ask ("none": not connected here, the run not in this
- *  phone's Health Connect, a treadmill, or its app shared no route); Show map ("ask", with the run's Health Connect id);
- *  or allowed and kept on the phone until the server has it ("waiting"). */
-export type MapState = { kind: "none" } | { kind: "ask"; healthId: string } | { kind: "waiting" };
+ *  phone's Health Connect, a treadmill, or its app shared no route); Show map, which opens Android's box ("ask"), or
+ *  which reads the route straight away, the person having allowed every route in Health Connect ("ready"), each with
+ *  the run's Health Connect id; or allowed and kept on the phone until the server has it ("waiting"). */
+export type MapState = { kind: "none" } | { kind: "ask"; healthId: string } | { kind: "ready"; healthId: string } | { kind: "waiting" };
 /** What Show map, or sending a waiting map again, came to: the server has it ("added"); the person did not allow it in
  *  Android's box ("refused"); no route came with the run ("none"); kept on the phone, sent when the app is next online
  *  ("later"); not added, and why ("notAdded"); the run was deleted ("gone"). */
@@ -253,7 +255,7 @@ export function createWatchRuns(opts: {
       for (const s of listed.data) {
         if (!isAppRun(s, own) || s.type !== HC_RUNNING || s.route === "none") continue;
         // Only a run THIS person brought in has this id: another person's runs on a shared phone never match.
-        if ((await appRunId(userId, s.id)) === run.id) return { kind: "ask", healthId: s.id };
+        if ((await appRunId(userId, s.id)) === run.id) return s.route === "data" ? { kind: "ready", healthId: s.id } : { kind: "ask", healthId: s.id };
       }
     } catch {
       // Health Connect would not answer: nothing to ask now.

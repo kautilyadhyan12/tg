@@ -35,7 +35,7 @@ import { RunsPage } from "./RunsPage";
 import { runVoiceNative, speakState, type SpeakState } from "./runVoiceNative";
 import { HeartMonitorRow, HeartMonitorSheet } from "../../heart/HeartMonitor";
 import { useMonitor } from "../../heart/monitor";
-import { WatchRunsRow, WatchRunsSheet, useWatchRuns } from "../../watch/WatchRuns";
+import { WatchRunsRow, WatchRunsSheet, useWatchRuns, watchRunsChanged } from "../../watch/WatchRuns";
 
 /** The map's colours (37b-i): by the sun where the person is, as Google Maps and Waze switch, or fixed. */
 export const MAP_COLOUR_CHOICES: readonly { value: MapColours; label: string; desc?: string }[] = [
@@ -102,9 +102,9 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
   // While the person looks at the app before setup (14d), a run waits for setup.
   const look = useLookOpen();
   const { view: outboxView } = useRunOutbox();
-  // Runs from a watch (40a) land as a sent run does: the lists read again.
+  // Runs from a watch (40a), and a map added to one (40a-ii), land as a sent run does: the lists read again.
   const { view: watchView } = useWatchRuns();
-  const view = { ...outboxView, sent: outboxView.sent + watchView.added };
+  const view = { ...outboxView, sent: outboxView.sent + watchRunsChanged(watchView) };
   const autoPause = useSyncExternalStore(subscribeRun, autoPauseChoice);
   const voiceOn = useSyncExternalStore(subscribeRun, voiceChoice);
   const mapColours = useSyncExternalStore(subscribeRun, mapColoursChoice);
