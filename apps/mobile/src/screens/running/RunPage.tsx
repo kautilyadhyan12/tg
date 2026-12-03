@@ -1,7 +1,7 @@
 // A saved run's own page (ROADMAP Stage 5 37c-i): the summary as it was after Finish, its numbers the
 // server's; its name, how it felt and its note changed and saved with Save changes; Delete run, which
 // asks first. Leaving with changes not saved asks "Save your changes?".
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { decodePolyline, runDetailResponseSchema, type RunDetail, type Units } from "@app/shared";
 import type { Shape } from "../../session/calls";
@@ -14,6 +14,8 @@ import { Sheet } from "../../look/Sheet";
 import { fonts, Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { useHeartMax } from "../../heart/heartMax";
+import { useWatchRuns } from "../../watch/WatchRuns";
+import { MAP_WORDS, WatchRunMap } from "../../watch/WatchRunMap";
 import { HeartCard, HeartMaxSheet } from "../../heart/HeartZones";
 import { BestEffortsCard } from "./RecordParts";
 import { FeelCard, NoteCard, PaceCard, RouteCard, RunFigures, SplitsCard } from "./RunParts";
@@ -63,6 +65,13 @@ export function RunPage({ runId, units, onClose, onChanged, onDeleted }: {
   const [leaving, setLeaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [asked, setAsked] = useState(0);
+  // A watch run's map reached the server (40a-ii): `view.mapped` grows, the run is read again, and the page says so
+  // under the map. What the person has typed into its name, feel or note stays.
+  const { view: watchView } = useWatchRuns();
+  const mappedSeen = useRef(watchView.mapped);
+  const [mapAdded, setMapAdded] = useState(false);
+  /** The route of the run on screen: undefined while none is. */
+  const shownRoute = useRef<string | null | undefined>(undefined);
 
   useEffect(() => {
     if (runId === null) return undefined;
@@ -73,6 +82,7 @@ export function RunPage({ runId, units, onClose, onChanged, onDeleted }: {
     setNaming(false);
     setLeaving(false);
     setDeleting(false);
+    setMapAdded(false);
     void session.signedIn({ method: "GET", path: `${RUNS_PATH}/${runId}` }, runDetailResponseSchema).then((answer) => {
       if (!live) return;
       if (answer.kind === "ok") {
@@ -86,7 +96,25 @@ export function RunPage({ runId, units, onClose, onChanged, onDeleted }: {
     };
   }, [runId, session, asked]);
 
+  useEffect(() => {
+    if (runId === null || watchView.mapped === mappedSeen.current) return undefined;
+    mappedSeen.current = watchView.mapped;
+    let live = true;
+    void session.signedIn({ method: "GET", path: `${RUNS_PATH}/${runId}` }, runDetailResponseSchema).then((answer) => {
+      if (!live || answer.kind !== "ok" || answer.data.run.id !== runId || shownRoute.current === undefined) return;
+      const fresh = answer.data.run;
+      if (shownRoute.current === null && fresh.polyline !== null) setMapAdded(true);
+      setRead((was) => (was.kind === "ok" ? { kind: "ok", run: fresh } : was));
+    });
+    return () => {
+      live = false;
+    };
+  }, [runId, session, watchView.mapped]);
+
   const run = read.kind === "ok" ? read.run : null;
+  useEffect(() => {
+    shownRoute.current = run === null ? undefined : run.polyline;
+  }, [run]);
   const changes = useMemo(() => (run === null ? {} : changesOf(run, draft)), [run, draft]);
   const dirty = Object.keys(changes).length > 0;
   const track = useMemo(() => (run?.polyline == null ? [] : decodePolyline(run.polyline)), [run]);
@@ -231,10 +259,18 @@ export function RunPage({ runId, units, onClose, onChanged, onDeleted }: {
             indoor={read.run.indoor ? { steps: read.run.steps ?? 0, from: read.run.distanceFrom } : null}
             fromApp={read.run.fromApp}
           />
-          {/* An indoor run has no route (37q-ii-a): where its distance is from is said under it instead. */}
-          {read.run.indoor ? null : (
+          {/* An indoor run has no route (37q-ii-a): where its distance is from is said under it instead. A run from a watch
+              with no route (40a-ii): Show map, where this phone's Health Connect can ask for it. */}
+          {read.run.indoor ? null : read.run.fromApp !== null && read.run.polyline === null ? (
+            <WatchRunMap run={read.run} />
+          ) : (
             <RouteCard track={track} starts={read.run.trackStarts} units={units} name={read.run.name} distanceM={read.run.distanceM} movingS={read.run.durationS} testID="run-map" />
           )}
+          {mapAdded ? (
+            <Txt kind="small" colour="goodText" style={styles.centred}>
+              {MAP_WORDS.added}
+            </Txt>
+          ) : null}
           <PaceCard paceLine={read.run.paceLine} hillLine={read.run.hillLine} distanceM={read.run.distanceM} movingS={read.run.durationS} units={units} />
           <SavedRunHeart run={read.run} units={units} />
           <SplitsCard splits={units === "imperial" ? read.run.splitsMi : read.run.splitsKm} units={units} />

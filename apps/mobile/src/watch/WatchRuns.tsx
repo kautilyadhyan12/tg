@@ -16,7 +16,7 @@ import { CopyContext } from "../screens/ThisCopy";
 import { phoneTimeZone } from "../session/phoneTimeZone";
 import { useSession } from "../session/SessionProvider";
 import { healthNative } from "./healthNative";
-import { appRunSender, createWatchRuns, type WatchRuns, type WatchView } from "./watchSync";
+import { appRunSender, createWatchRuns, mapSender, type WatchRuns, type WatchView } from "./watchSync";
 
 const WatchContext = createContext<WatchRuns | null>(null);
 
@@ -34,6 +34,7 @@ export function WatchRunsProvider({ store = watchFile, children }: { store?: (us
       native: healthNative,
       store: store(me),
       send: appRunSender(session, me),
+      sendMap: mapSender(session, me),
       nameByHour: runName,
       timeZone: () => runTimeZone(phoneTimeZone()),
       othersHere: () => othersWatchedHere(me),
@@ -60,7 +61,7 @@ export function WatchRunsProvider({ store = watchFile, children }: { store?: (us
   return <WatchContext.Provider value={watch}>{children}</WatchContext.Provider>;
 }
 
-const LOADING: WatchView = { phase: "loading", bringing: false, added: 0, last: null, notBrought: [], stopped: false, othersHere: false };
+const LOADING: WatchView = { phase: "loading", bringing: false, added: 0, last: null, notBrought: [], stopped: false, othersHere: false, mapped: 0, maps: [] };
 const noListen = () => () => undefined;
 
 /** The person's runs from a watch and where they stand now; `view.added` grows each time runs came in. */

@@ -1,0 +1,249 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { AppState, Platform } from "react-native";
+import { appRunRouteRequestSchema, encodePolyline, routeShape, type AppRunRouteRequest, type RunDetail } from "@app/shared";
+import { App } from "../../src/App";
+import { phoneRunFiles } from "../../src/screens/running/recorder";
+import { dayKey } from "../../src/screens/running/RunCalendar";
+import { LOOK_AGAIN_MS, appRunId } from "../../src/watch/watchSync";
+import { RAVI, fakeServer, kept, lost, memoryStore, tokens, type Reply } from "../kit";
+
+// A watch run's map, asked for on its page (ROADMAP Stage 5 item 40a-ii), through the whole app.
+// THE WORST THING THIS JOB COULD DO TO A REAL PERSON: somebody's route (the streets around their home) drawn on another
+// person's run, or on a different run of their own. A run's page asks only for the run its own person brought in.
+// Then the task in the person's own words: "My watch run came in with no map; I press Show map, allow it, and the map
+// is on my run's page", and every way they can leave on the way.
+
+const extra = { copyName: "Feature 2", apiUrl: "http://localhost:3000", webUrl: "http://127.0.0.1:5174" };
+const SAMSUNG = "com.sec.android.app.shealth";
+const READ_EXERCISE = "android.permission.health.READ_EXERCISE";
+const ASKS = "Google Health Connect asks you first.";
+const ADDED = "Map added. Its distance and pace now come from the route.";
+
+interface Held {
+  id: string;
+  app: string;
+  appName: string | null;
+  type: number;
+  title: string | null;
+  startMs: number;
+  endMs: number;
+  route: "data" | "consent" | "none";
+}
+type Place = [number, number, number, number | null];
+interface Health {
+  missing: boolean;
+  granted: string[];
+  held: Held[];
+  routes: Record<string, Place[]>;
+  routeAllowed: boolean;
+  routeAsks: string[];
+  reset: () => void;
+}
+const health = jest.requireMock<{ health: Health }>("../../src/watch/healthNative").health;
+
+/** Yesterday's 30 minutes from Samsung Health at 18:10, whose route Android asks about run by run. */
+function watchSession(id: string): Held {
+  const at = new Date(Date.now() - 86_400_000);
+  at.setHours(18, 10, 0, 0);
+  return { id, app: SAMSUNG, appName: "Samsung Health", type: 56, title: null, startMs: at.getTime(), endMs: at.getTime() + 30 * 60_000, route: "consent" };
+}
+/** Its route: 600 places three seconds apart, going north from Guwahati, `lat` where it starts. */
+const routeOf = (s: Held, lat = 26.1445): Place[] => Array.from({ length: 600 }, (_, i): Place => [s.startMs + i * 3000, lat + i * 0.000075, 91.7362, 5]);
+
+/** The run as the server keeps it once brought in: its app's 5 km, no map. */
+function savedRun(id: string, s: Held): RunDetail {
+  const at = new Date(s.startMs);
+  return {
+    id, startedAt: at.toISOString(), durationS: 1800, distanceM: 5000, routeName: null, kcalPoint: 320, source: "health_connect", name: "Evening Run",
+    day: dayKey(at), elapsedS: 1800, climbM: null, shape: null, indoor: false, fromApp: "Samsung Health", polyline: null, distanceFrom: "app", steps: null,
+    trackStarts: [0], splitsKm: [], splitsMi: [], effort: null, note: null, leftOutM: 0, leftOutS: 0, bests: { k1: null, mile: null, k5: null, k10: null },
+    records: [], paceLine: [], hillLine: [], heartAvg: null, heartMax: null, heartLine: [], heartZones: null,
+  };
+}
+
+/** The server: the person's one run, its page, and its route taken as the real one takes it (`online` false: no answer). */
+function mapServer(run: RunDetail) {
+  const held = { run, online: true };
+  const sent: AppRunRouteRequest[] = [];
+  const summary = () => {
+    const r = held.run;
+    return { id: r.id, startedAt: r.startedAt, durationS: r.durationS, distanceM: r.distanceM, routeName: null, kcalPoint: r.kcalPoint, source: r.source, name: r.name, day: r.day, elapsedS: r.elapsedS, climbM: null, shape: r.shape, indoor: false, fromApp: r.fromApp };
+  };
+  const server = fakeServer({
+    "/v1/auth/refresh": () => ({ status: 200, body: { tokens: tokens(2) } }),
+    "/v1/geo/runs/records": () => ({ status: 503, body: { error: "unavailable" } }),
+    "/v1/geo/runs": () => ({ status: 200, body: { items: [summary()], nextCursor: null, months: [], total: { runs: 1, distanceM: held.run.distanceM } } }),
+    [`/v1/geo/runs/${run.id}`]: () => ({ status: 200, body: { run: held.run } }),
+    [`/v1/geo/runs/${run.id}/route`]: (body): Reply => {
+      if (!held.online) return lost();
+      const map = appRunRouteRequestSchema.parse(body);
+      sent.push(map);
+      const track = map.points.map(([, lat, lng]): [number, number] => [lat, lng]);
+      held.run = { ...held.run, polyline: encodePolyline(track), shape: routeShape(track, [0]), distanceM: 4954, distanceFrom: "gps", splitsKm: [{ m: 1000, s: 363 }] };
+      return { status: 200, body: { status: "added", run: held.run } };
+    },
+  });
+  return { ...server, held, sent };
+}
+
+let wasOS: typeof Platform.OS;
+
+beforeEach(async () => {
+  wasOS = Platform.OS;
+  Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
+  jest.spyOn(AppState, "addEventListener").mockImplementation(() => ({ remove: () => undefined }));
+  health.reset();
+  health.missing = false;
+  for (const name of [`watch-runs-${RAVI.id}.json`, `watch-runs-${RAVI.id}.unread.json`]) phoneRunFiles.remove(name);
+  await Promise.resolve();
+});
+
+afterEach(() => {
+  Object.defineProperty(Platform, "OS", { value: wasOS, configurable: true });
+});
+
+/** Ravi connected on this phone, the session already brought in, the last look just now. */
+async function connected(s: Held) {
+  health.granted = [READ_EXERCISE];
+  await phoneRunFiles.write(`watch-runs-${RAVI.id}.json`, JSON.stringify({ version: 1, connected: true, done: [[s.id, s.startMs]], notBrought: [], last: { at: Date.now(), added: 0 } }));
+}
+
+/** The Running page, then the run's own page from its last run. */
+async function openRun(server: ReturnType<typeof mapServer>) {
+  await render(<App extra={extra} store={memoryStore(kept(1, RAVI))} ask={server.ask} />);
+  await fireEvent.press(await screen.findByRole("tab", { name: "Workout" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Running" }));
+  await fireEvent.press(await screen.findByRole("button", { name: /^Evening Run, / }));
+  expect(await screen.findByText("From Samsung Health")).toBeTruthy();
+}
+
+describe("the worst thing: somebody's route on another person's run, or on another run of theirs", () => {
+  it("this phone's Health Connect holds another run at the same minute, not this person's: no Show map, and nothing is asked or sent", async () => {
+    const theirs = watchSession("hc-someone-else");
+    health.held = [theirs];
+    health.routes[theirs.id] = routeOf(theirs, 12.97);
+    await connected(theirs);
+    // Ravi's run came from a session this phone does not hold (another phone's Health Connect).
+    const s = mapServer(savedRun(await appRunId(RAVI.id, "hc-on-his-other-phone"), theirs));
+    await openRun(s);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(screen.queryByText(ASKS)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Show this run's map" })).toBeNull();
+    expect(health.routeAsks).toEqual([]);
+    expect(s.sent).toEqual([]);
+  });
+});
+
+describe("my watch run came in with no map; I press Show map, allow it, and the map is on my run's page", () => {
+  it("Show map opens Android's box for this run; allowed, the map is drawn and the page says what changed", async () => {
+    const session = watchSession("hc-1");
+    health.held = [session];
+    health.routes[session.id] = routeOf(session);
+    await connected(session);
+    const s = mapServer(savedRun(await appRunId(RAVI.id, "hc-1"), session));
+    await openRun(s);
+    expect(await screen.findByText("Route")).toBeTruthy();
+    expect(screen.getByText(ASKS)).toBeTruthy();
+    expect(screen.queryByTestId("run-map")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Show this run's map" }));
+    expect(await screen.findByTestId("run-map")).toBeTruthy();
+    expect(screen.getByText(ADDED)).toBeTruthy();
+    expect(screen.queryByText(ASKS)).toBeNull();
+    expect(health.routeAsks).toEqual(["hc-1"]);
+    expect(s.sent).toHaveLength(1);
+    expect(s.sent[0]).toMatchObject({ runId: s.held.run.id, startedAt: new Date(session.startMs).toISOString(), elapsedMs: 30 * 60_000, app: { id: SAMSUNG, name: "Samsung Health" } });
+    // The big distance is the route's now.
+    expect(screen.getByText(/^4\.95/)).toBeTruthy();
+  });
+
+  it("Don't allow in Android's box: said in the card, Show map stays, and nothing is sent", async () => {
+    const session = watchSession("hc-1");
+    health.held = [session];
+    health.routes[session.id] = routeOf(session);
+    health.routeAllowed = false;
+    await connected(session);
+    const s = mapServer(savedRun(await appRunId(RAVI.id, "hc-1"), session));
+    await openRun(s);
+    await fireEvent.press(await screen.findByRole("button", { name: "Show this run's map" }));
+    expect(await screen.findByText("The route wasn't shared.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show this run's map" })).toBeTruthy();
+    expect(s.sent).toEqual([]);
+    // Allowed the second time: the map comes.
+    health.routeAllowed = true;
+    await fireEvent.press(screen.getByRole("button", { name: "Show this run's map" }));
+    expect(await screen.findByTestId("run-map")).toBeTruthy();
+  });
+
+  it("no connection: said; left and opened again, the page says the map is still to come, and Try again adds it; what was typed stays", async () => {
+    const session = watchSession("hc-1");
+    health.held = [session];
+    health.routes[session.id] = routeOf(session);
+    await connected(session);
+    const s = mapServer(savedRun(await appRunId(RAVI.id, "hc-1"), session));
+    s.held.online = false;
+    await openRun(s);
+    await fireEvent.press(await screen.findByRole("button", { name: "Show this run's map" }));
+    expect(await screen.findByText("No connection. The map is added when you're back online.")).toBeTruthy();
+    // The person leaves the run's page, and opens it again: what is left to do is still said, with its button.
+    await fireEvent.press(screen.getAllByRole("button", { name: "Close" }).at(-1) ?? screen.getByRole("button", { name: "Close" }));
+    await fireEvent.press(await screen.findByRole("button", { name: /^Evening Run, / }));
+    expect(await screen.findByText("Map not added yet.")).toBeTruthy();
+    // They write a note meanwhile.
+    await fireEvent.changeText(screen.getByPlaceholderText(/note/i), "Felt strong");
+    s.held.online = true;
+    await fireEvent.press(screen.getByRole("button", { name: "Add this run's map again" }));
+    expect(await screen.findByTestId("run-map")).toBeTruthy();
+    expect(screen.getByText(ADDED)).toBeTruthy();
+    expect(screen.getByDisplayValue("Felt strong")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeTruthy();
+    // Android was asked once.
+    expect(health.routeAsks).toEqual(["hc-1"]);
+  });
+
+  it("no connection, and the app is closed: opened again later, online, the map goes by itself and is on the run's page", async () => {
+    const session = watchSession("hc-1");
+    health.held = [session];
+    health.routes[session.id] = routeOf(session);
+    await connected(session);
+    const s = mapServer(savedRun(await appRunId(RAVI.id, "hc-1"), session));
+    s.held.online = false;
+    await openRun(s);
+    await fireEvent.press(await screen.findByRole("button", { name: "Show this run's map" }));
+    expect(await screen.findByText("No connection. The map is added when you're back online.")).toBeTruthy();
+    // The app is closed; it is opened again later (its last look long ago), online.
+    await screen.unmount();
+    const file = JSON.parse((await phoneRunFiles.read(`watch-runs-${RAVI.id}.json`)) ?? "{}") as Record<string, unknown>;
+    expect(file["maps"]).toEqual([expect.objectContaining({ runId: s.held.run.id })]);
+    await phoneRunFiles.write(`watch-runs-${RAVI.id}.json`, JSON.stringify({ ...file, last: { at: Date.now() - LOOK_AGAIN_MS - 1000, added: 0 } }));
+    s.held.online = true;
+    await openRun(s);
+    await waitFor(() => {
+      expect(s.sent).toHaveLength(1);
+    });
+    expect(await screen.findByTestId("run-map")).toBeTruthy();
+    expect(health.routeAsks).toEqual(["hc-1"]);
+  });
+
+  it("a run whose app shared no route, or a treadmill run: no Show map", async () => {
+    for (const more of [{ route: "none" as const }, { type: 57 }]) {
+      health.reset();
+      health.missing = false;
+      const session = { ...watchSession("hc-1"), ...more };
+      health.held = [session];
+      await connected(session);
+      const s = mapServer(savedRun(await appRunId(RAVI.id, "hc-1"), session));
+      const view = await render(<App extra={extra} store={memoryStore(kept(1, RAVI))} ask={s.ask} />);
+      await fireEvent.press(await screen.findByRole("tab", { name: "Workout" }));
+      await fireEvent.press(await screen.findByRole("button", { name: "Running" }));
+      await fireEvent.press(await screen.findByRole("button", { name: /^Evening Run, / }));
+      expect(await screen.findByText("From Samsung Health")).toBeTruthy();
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(screen.queryByText(ASKS)).toBeNull();
+      await view.unmount();
+    }
+  });
+});

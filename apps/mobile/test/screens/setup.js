@@ -768,7 +768,9 @@ jest.mock("../../src/heart/heartNative", () => {
 // Health Connect's Android code (40a, runs from a watch): `missing` (the default) stands for a phone or a copy without
 // it; a test that uses it sets `missing` false and says what is on the phone: `status`, what the person has allowed
 // (`granted`), what Android's box allows when asked (`allows`), the sessions held (`held`, each read whole by `whole`),
-// and reads each press (`asked`, `opened`, `disconnects`).
+// and reads each press (`asked`, `opened`, `disconnects`). A session's route (40a-ii) is in `routes` by its id: read
+// with it where its `route` is "data"; asked for in Android's own box where it is "consent", which allows it while
+// `routeAllowed`; each ask is in `routeAsks`.
 jest.mock("../../src/watch/healthNative", () => {
   const fresh = () => ({
     missing: true,
@@ -780,9 +782,12 @@ jest.mock("../../src/watch/healthNative", () => {
     opened: [],
     disconnects: 0,
     privacyUrl: null,
+    routes: {},
+    routeAllowed: true,
+    routeAsks: [],
   });
   const health = fresh();
-  health.whole = (s) => ({ ...s, points: [], segments: [], heart: [], distance: [[s.startMs, s.endMs, 5000]], kcal: [[s.startMs, s.endMs, 320]] });
+  health.whole = (s) => ({ ...s, points: s.route === "data" ? (health.routes[s.id] ?? []) : [], segments: [], heart: [], distance: [[s.startMs, s.endMs, 5000]], kcal: [[s.startMs, s.endMs, 320]] });
   health.reset = () => {
     const whole = health.whole;
     Object.assign(health, fresh());
@@ -801,6 +806,10 @@ jest.mock("../../src/watch/healthNative", () => {
     session: (id) => {
       const s = health.held.find((h) => h.id === id);
       return Promise.resolve(s === undefined ? null : health.whole(s));
+    },
+    askRoute: (id) => {
+      health.routeAsks.push(id);
+      return Promise.resolve(health.routeAllowed ? (health.routes[id] ?? null) : null);
     },
     disconnect: () => {
       health.disconnects += 1;

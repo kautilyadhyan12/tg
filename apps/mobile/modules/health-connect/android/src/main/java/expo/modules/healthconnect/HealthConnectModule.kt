@@ -9,9 +9,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
+import androidx.health.connect.client.contracts.ExerciseRouteRequestContract
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.ExerciseRoute
 import androidx.health.connect.client.records.ExerciseRouteResult
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
@@ -38,7 +40,8 @@ import kotlin.reflect.KClass
 //
 // `sessions` lists the sessions in a stretch of time, light (no route); `session` reads one whole: its route, its
 // segments, and the heart rate, distance and active calories ITS OWN app wrote over its time (another app's numbers for
-// the same minutes are never mixed in).
+// the same minutes are never mixed in). `askRoute` (40a-ii, Show map on a run's page) opens Android's own box asking the
+// person to share one session's route, where Health Connect asks before every route.
 class HealthConnectModule : Module() {
   private val context: Context?
     get() = appContext.reactContext?.applicationContext
@@ -48,6 +51,10 @@ class HealthConnectModule : Module() {
 
   /** The screen's own way to ask, kept only while its box is up. */
   private var asker: ActivityResultLauncher<Set<String>>? = null
+
+  /** The route ask Android is showing now (40a-ii), answered when its box closes, and the screen's way to ask it. */
+  private var routeAsking: Promise? = null
+  private var routeAsker: ActivityResultLauncher<String>? = null
 
   override fun definition() = ModuleDefinition {
     Name("HealthConnect")
@@ -75,6 +82,11 @@ class HealthConnectModule : Module() {
     /** One session whole, as `phoneAppRunSchema`; null where it is gone. */
     AsyncFunction("session") Coroutine { id: String -> session(id) }
 
+    /** Android's own box asking the person to share one session's route (40a-ii): its places, as `phoneRouteSchema`, when
+     *  they allow it; null where they do not, close the box, or it has none. Nothing is kept here: Android hands the route
+     *  over once, and the app keeps it until the server has it. */
+    AsyncFunction("askRoute") { id: String, promise: Promise -> askRoute(id, promise) }.runOnQueue(Queues.MAIN)
+
     /** Takes back every permission the person gave this app (Disconnect). Runs already brought in stay. */
     AsyncFunction("disconnect") Coroutine { ->
       client()?.permissionController?.revokeAllPermissions()
@@ -95,7 +107,10 @@ class HealthConnectModule : Module() {
 
     // The screen went away with the box up (the phone closed it): the ask is answered with nothing, and the person
     // presses Connect again.
-    OnActivityDestroys { answer(emptySet()) }
+    OnActivityDestroys {
+      answer(emptySet())
+      routeAnswer(null)
+    }
   }
 
   private fun status(ctx: Context?): String {
@@ -145,6 +160,36 @@ class HealthConnectModule : Module() {
     val waiting = asking ?: return
     asking = null
     waiting.resolve(allowed.filter { it in PERMISSIONS }.toList())
+  }
+
+  // Asked through the screen's own result registry, as the permissions are: Google's contract opens Android's own box
+  // on Android 14 and later, and Health Connect's on Android 9 to 13.
+  private fun askRoute(id: String, promise: Promise) {
+    val ctx = context
+    val activity = appContext.currentActivity as? ComponentActivity
+    if (ctx == null || activity == null || id.isEmpty() || status(ctx) != "available") {
+      promise.resolve(null)
+      return
+    }
+    // A second press while the box is up answers the first with nothing: only the newest is waited for.
+    routeAnswer(null)
+    routeAsking = promise
+    try {
+      val next = activity.activityResultRegistry.register(ROUTE_KEY, ExerciseRouteRequestContract()) { route -> routeAnswer(route) }
+      routeAsker = next
+      next.launch(id)
+    } catch (_: Exception) {
+      routeAnswer(null)
+    }
+  }
+
+  /** Answers the route ask waiting, if any, with its places, and lets go of the screen's registry. */
+  private fun routeAnswer(route: ExerciseRoute?) {
+    routeAsker?.unregister()
+    routeAsker = null
+    val waiting = routeAsking ?: return
+    routeAsking = null
+    waiting.resolve(route?.route?.map { listOf(it.time.toEpochMilli().toDouble(), it.latitude, it.longitude, it.horizontalAccuracy?.inMeters) })
   }
 
   /** Every page of a read, up to `most` records. */
@@ -263,6 +308,7 @@ class HealthConnectModule : Module() {
     const val PREFS = "kwazo.health_connect"
     const val PRIVACY_URL = "privacy_url"
     private const val ASK_KEY = "kwazo.health_connect.ask"
+    private const val ROUTE_KEY = "kwazo.health_connect.route"
     private const val PROVIDER = "com.google.android.apps.healthdata"
     private const val MOST_SESSIONS = 5000
     private const val MOST_RECORDS = 50_000

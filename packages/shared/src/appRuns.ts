@@ -93,6 +93,10 @@ export const phoneAppRunSchema = phoneAppSessionSchema.extend({
 });
 export type PhoneAppRun = z.infer<typeof phoneAppRunSchema>;
 
+/** A run's route as Android's own box hands it over when the person allows it for that one run (40a-ii, Show map):
+ *  [epoch ms, latitude, longitude, how sure in metres or null]; null where they did not allow it, or it had none. */
+export const phoneRouteSchema = z.array(z.tuple([epochMs, z.number(), z.number(), z.number().nullable()])).max(200_000).nullable();
+
 // ── Which sessions are runs, and what a run's numbers are ───────────────────────────────────────
 
 /** A session the phone brings in: a run or a treadmill run, from another app, from one minute to a day long. */
@@ -241,6 +245,9 @@ export function appRunParts(run: PhoneAppRun): AppRunParts {
 /** How many answered runs, and runs not brought in, the file keeps at most. */
 export const WATCH_DONE_MOST = 5000;
 export const WATCH_NOT_BROUGHT_MOST = 50;
+/** Maps the person allowed on a run's page and the server has not yet (40a-ii): kept until it has them, a few at most,
+ *  each a run's whole body (up to its most points). */
+export const WATCH_MAPS_MOST = 3;
 
 /** Whether this person connected on this phone, the Health Connect ids the server has answered (each with when its run
  *  began), the runs not brought in and why, and the last look. */
@@ -252,6 +259,12 @@ export const watchRunsFileSchema = z.object({
     .array(z.object({ id: z.string().min(1).max(200), name: z.string().max(60), startMs: z.number(), app: z.string().max(60), message: z.string().max(200) }))
     .max(WATCH_NOT_BROUGHT_MOST),
   last: z.object({ at: z.number(), added: z.number().int().min(0) }).nullable(),
+  /** Maps waiting for the server (40a-ii): the run's id, and the run read again with its route, as it is sent
+   *  (`appRunRouteRequestSchema`, read again before it goes). A file from before has none. */
+  maps: z
+    .array(z.object({ runId: z.string().min(1).max(64), body: z.unknown() }))
+    .max(WATCH_MAPS_MOST)
+    .default([]),
 });
 export type WatchRunsFile = z.infer<typeof watchRunsFileSchema>;
 
