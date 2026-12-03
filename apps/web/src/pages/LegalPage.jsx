@@ -101,10 +101,13 @@ export function LegalBlock({ block }) {
       </ul>
     );
   }
+  // On a phone each row is a block of its own, every column under its name, so a wide table
+  // never runs off the side of the screen. A two-column table needs no names: its first column is the title.
+  const named = block.head.length > 2;
   return (
-    <div className="overflow-x-auto rounded-xl" style={{ border: `1px solid ${LINE}` }}>
-      <table className="w-full text-left text-[14px] leading-6">
-        <thead style={{ background: '#F1EFEA' }}>
+    <div className="sm:overflow-x-auto rounded-xl" style={{ border: `1px solid ${LINE}` }}>
+      <table className="w-full text-left text-[14px] leading-6 max-sm:block">
+        <thead className="max-sm:sr-only" style={{ background: '#F1EFEA' }}>
           <tr>
             {block.head.map((h) => (
               <th key={h} scope="col" className="px-3 py-2 font-semibold align-top">
@@ -113,11 +116,15 @@ export function LegalBlock({ block }) {
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody className="max-sm:block">
           {block.rows.map((row) => (
-            <tr key={row[0]} style={{ borderTop: `1px solid ${LINE}` }}>
+            <tr key={row[0]} className="border-t max-sm:first:border-t-0 max-sm:block max-sm:py-2" style={{ borderColor: LINE }}>
               {row.map((cell, i) => (
-                <td key={i} className={i === 0 ? 'px-3 py-2 align-top font-semibold' : 'px-3 py-2 align-top'}>
+                <td
+                  key={i}
+                  data-label={named && i > 0 ? block.head[i] : undefined}
+                  className={`px-3 py-2 align-top max-sm:block max-sm:py-1 ${i === 0 ? 'font-semibold' : 'max-sm:before:block max-sm:before:font-semibold max-sm:before:text-[#5E5A52] max-sm:before:content-[attr(data-label)]'}`}
+                >
                   {cell}
                 </td>
               ))}

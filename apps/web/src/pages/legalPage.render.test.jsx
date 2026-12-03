@@ -123,6 +123,14 @@ describe('the two documents a business agrees to (15a)', () => {
     expect(within(general).getByRole('link', { name: 'Data Processing Agreement' }).getAttribute('href')).toBe(LEGAL_PATHS.dataAgreement);
   });
 
+  it('on a phone a wide table reads as blocks: each cell after the first carries its column name, a two-column table none', () => {
+    open(LEGAL_PATHS.dataAgreement);
+    const [details, subprocessors] = document.querySelectorAll('table');
+    const firstRow = subprocessors.querySelector('tbody tr').querySelectorAll('td');
+    expect([...firstRow].map((td) => td.getAttribute('data-label'))).toEqual([null, 'Purpose', 'Personal data received', 'Location']);
+    expect(details.querySelectorAll('td[data-label]')).toHaveLength(0);
+  });
+
   it('the documents everybody accepts carry no version line', () => {
     open(LEGAL_PATHS.privacy);
     expect(screen.queryByText(/^Version /)).toBeNull();
