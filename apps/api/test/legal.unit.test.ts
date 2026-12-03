@@ -314,6 +314,7 @@ describe("the privacy policy against the code", () => {
       DISTANCE: "distance",
       HEART_RATE: "heart rate",
       ACTIVE_CALORIES_BURNED: "active calories",
+      STEPS: "the total number of steps for each of the last 30 days",
     };
     const policy = JSON.stringify(privacyPolicy());
     expect(asked.length).toBeGreaterThan(0);
@@ -323,6 +324,11 @@ describe("the privacy policy against the code", () => {
     // 40a-ii: a route asked for on a run's page, of a run of any age, is read and sent too.
     expect(policy).toContain("On that run's page you can allow routes for KWAZO in Google Health Connect, or ask your device for that one run's route.");
     expect(policy).toContain("The route of any other run is read only when you press Show map on its page.");
+    // 40b: steps are read as each day's total, sent and kept for each day; Disconnect is in the Steps box.
+    expect(policy).toContain("KWAZO reads only these daily totals, never the individual step records, and only while the Application is open.");
+    expect(policy).toContain("Each day's total is sent to us and kept with your account, one number for each day");
+    expect(policy).toContain("with Disconnect on the Running page or in the Steps box on the Dashboard");
+    expect(JSON.stringify(washingtonHealthDataPolicy())).toContain("the total number of steps for each day read from Google Health Connect");
   });
 
   it("the three documents never call KWAZO a health app, and say it is a fitness and nutrition app", () => {

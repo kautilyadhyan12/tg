@@ -98,6 +98,9 @@ function phone(held: Held[] = []) {
     openSettings: () => true,
     openStore: () => true,
     setPrivacyUrl: () => true,
+    stepsStatus: () => state.status,
+    askSteps: () => Promise.resolve([]),
+    stepDays: () => Promise.resolve([]),
   };
   return { state, native };
 }

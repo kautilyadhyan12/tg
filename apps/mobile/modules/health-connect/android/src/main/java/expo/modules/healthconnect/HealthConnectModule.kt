@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.health.connect.client.HealthConnectClient
@@ -18,7 +19,9 @@ import androidx.health.connect.client.records.ExerciseRouteResult
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.metadata.DataOrigin
+import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import expo.modules.kotlin.Promise
@@ -27,6 +30,8 @@ import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.time.Instant
+import java.time.LocalDate
+import java.time.Period
 import kotlin.reflect.KClass
 
 // Runs from a watch through Health Connect (ROADMAP Stage 5 item 40a). Somebody runs with only their watch; the
@@ -42,12 +47,18 @@ import kotlin.reflect.KClass
 // segments, and the heart rate, distance and active calories ITS OWN app wrote over its time (another app's numbers for
 // the same minutes are never mixed in). `askRoute` (40a-ii, Show map on a run's page) opens Android's own box asking the
 // person to share one session's route, where Health Connect asks before every route.
+//
+// Steps (40b): on Android 14 and later Health Connect counts the phone's own steps once an app may read them, and holds a
+// watch's. `stepDays` asks Health Connect for each day's TOTAL (its aggregate, which counts a step once whichever app saw
+// it, in the order the person gave the apps there); the steps records are never read and added up here, which would count
+// a walk twice when the phone and a watch both saw it. Steps are asked for on their own (`askSteps`), never with runs.
 class HealthConnectModule : Module() {
   private val context: Context?
     get() = appContext.reactContext?.applicationContext
 
-  /** The ask Android is showing now, answered when its box closes. */
+  /** The ask Android is showing now, answered when its box closes, and what it asked for (runs' or steps'). */
   private var asking: Promise? = null
+  private var askingFor: Set<String> = emptySet()
 
   /** The screen's own way to ask, kept only while its box is up. */
   private var asker: ActivityResultLauncher<Set<String>>? = null
@@ -65,16 +76,28 @@ class HealthConnectModule : Module() {
     /** This app's own package name: a session it wrote itself is never brought in. */
     Function("ownApp") { context?.packageName ?: "" }
 
-    /** The permissions the person has allowed, of those this app asks for. */
+    /** The permissions the person has allowed, of those this app asks for (runs' and steps'). */
     AsyncFunction("granted") Coroutine { ->
       val client = client() ?: return@Coroutine emptyList<String>()
-      client.permissionController.getGrantedPermissions().filter { it in PERMISSIONS }.toList()
+      client.permissionController.getGrantedPermissions().filter { it in PERMISSIONS || it in STEPS }.toList()
     }
+
+    /** Whether this phone can count steps through Health Connect (40b): "available" on Android 14 and later with Health
+     *  Connect on it, "update" where it is to be updated, "none" otherwise (older Android needs a second way of counting,
+     *  which is not built: Kd, 2026-11-27). */
+    Function("stepsStatus") { if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) "none" else status(context) }
+
+    /** Android's own box asking for Steps alone (40b); answered with what was allowed when it closes. */
+    AsyncFunction("askSteps") { promise: Promise -> ask(promise, STEPS, STEPS_KEY) }.runOnQueue(Queues.MAIN)
+
+    /** Each of the last `days` days' total steps (today the last), as `phoneStepDaysSchema`: `[day, total]`, the day as
+     *  the phone names it ("2026-12-03"), a day no app has steps for left out. Null where steps may not be read. */
+    AsyncFunction("stepDays") Coroutine { days: Int -> stepDays(days) }
 
     /** Health Connect's own box asking for PERMISSIONS; answered with those allowed when it closes. Android shows nothing
      *  after the person has said no twice: the answer is then the same as before, and the app offers Health Connect's
      *  own settings. */
-    AsyncFunction("ask") { promise: Promise -> ask(promise) }.runOnQueue(Queues.MAIN)
+    AsyncFunction("ask") { promise: Promise -> ask(promise, PERMISSIONS, ASK_KEY) }.runOnQueue(Queues.MAIN)
 
     /** The sessions that began between the two times (epoch ms), oldest first, each as `phoneAppSessionSchema`. */
     AsyncFunction("sessions") Coroutine { fromMs: Double, toMs: Double -> sessions(fromMs, toMs) }
@@ -132,7 +155,7 @@ class HealthConnectModule : Module() {
   // Asked through the screen's own result registry, as Google's contract is meant to be used: on Android 14 and later
   // Health Connect's permissions are Android's own, asked with the screen's permission request (an intent started on
   // its own finds nothing there, and nothing opens); on Android 9 to 13 the registry opens Health Connect's box.
-  private fun ask(promise: Promise) {
+  private fun ask(promise: Promise, wanted: Set<String>, key: String) {
     val ctx = context
     val activity = appContext.currentActivity as? ComponentActivity
     if (ctx == null || activity == null || status(ctx) != "available") {
@@ -142,24 +165,27 @@ class HealthConnectModule : Module() {
     // A second press while the box is up answers the first with nothing: only the newest is waited for.
     answer(emptySet())
     asking = promise
+    askingFor = wanted
     try {
-      val next = activity.activityResultRegistry.register(ASK_KEY, PermissionController.createRequestPermissionResultContract()) { allowed ->
+      val next = activity.activityResultRegistry.register(key, PermissionController.createRequestPermissionResultContract()) { allowed ->
         answer(allowed)
       }
       asker = next
-      next.launch(PERMISSIONS)
+      next.launch(wanted)
     } catch (_: Exception) {
       answer(emptySet())
     }
   }
 
-  /** Answers the ask waiting, if any, with those of PERMISSIONS allowed, and lets go of the screen's registry. */
+  /** Answers the ask waiting, if any, with those it asked for that were allowed, and lets go of the screen's registry. */
   private fun answer(allowed: Set<String>) {
     asker?.unregister()
     asker = null
     val waiting = asking ?: return
+    val wanted = askingFor
     asking = null
-    waiting.resolve(allowed.filter { it in PERMISSIONS }.toList())
+    askingFor = emptySet()
+    waiting.resolve(allowed.filter { it in wanted }.toList())
   }
 
   // Asked through the screen's own result registry, as the permissions are: Google's contract opens Android's own box
@@ -275,6 +301,21 @@ class HealthConnectModule : Module() {
     return out
   }
 
+  // Health Connect's own total for each day, in the phone's own days (LocalDateTime: Google's library refuses Instant for
+  // days). A day with no steps from any app has no total and is left out.
+  private suspend fun stepDays(days: Int): List<List<Any>>? {
+    val client = client() ?: return null
+    if (READ_STEPS !in client.permissionController.getGrantedPermissions()) return null
+    val count = days.coerceIn(1, MOST_STEP_DAYS)
+    val today = LocalDate.now()
+    val range = TimeRangeFilter.between(today.minusDays((count - 1).toLong()).atStartOfDay(), today.plusDays(1).atStartOfDay())
+    val rows = client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(metrics = setOf(StepsRecord.COUNT_TOTAL), timeRangeFilter = range, timeRangeSlicer = Period.ofDays(1)))
+    return rows.mapNotNull { row ->
+      val total = row.result[StepsRecord.COUNT_TOTAL] ?: return@mapNotNull null
+      listOf(row.startTime.toLocalDate().toString(), total.toDouble())
+    }
+  }
+
   // A page the phone has not got, or will not open for this app, is answered with false and never thrown: a press on
   // the box must never close the app.
   private fun start(intent: Intent): Boolean {
@@ -309,6 +350,8 @@ class HealthConnectModule : Module() {
     const val PRIVACY_URL = "privacy_url"
     private const val ASK_KEY = "kwazo.health_connect.ask"
     private const val ROUTE_KEY = "kwazo.health_connect.route"
+    private const val STEPS_KEY = "kwazo.health_connect.steps"
+    private const val MOST_STEP_DAYS = 31
     private const val PROVIDER = "com.google.android.apps.healthdata"
     private const val MOST_SESSIONS = 5000
     private const val MOST_RECORDS = 50_000
@@ -325,5 +368,9 @@ class HealthConnectModule : Module() {
     /** All this app ever asks for: runs, their routes, distance, heart rate and active calories. Never sleep, heart rate
      *  variability or anything else (ROADMAP item 40, Kd 2026-11-12). */
     val PERMISSIONS = setOf(READ_EXERCISE, READ_EXERCISE_ROUTES, READ_DISTANCE, READ_HEART_RATE, READ_ACTIVE_CALORIES)
+
+    /** Steps (40b): asked for on their own, in a box of their own. */
+    private val READ_STEPS = HealthPermission.getReadPermission(StepsRecord::class)
+    val STEPS = setOf(READ_STEPS)
   }
 }

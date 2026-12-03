@@ -58,6 +58,7 @@ import { useSetupFirst } from "./setupFirst";
 import { useMealOutbox } from "./food/MealOutbox";
 import { useRunOutbox } from "./running/RunOutbox";
 import { useWatchRuns, watchRunsChanged } from "../watch/WatchRuns";
+import { StepsBox } from "../watch/StepsBox";
 import { RunPage } from "./running/RunPage";
 import { RunRecommended } from "./running/RunRecommended";
 import { PastWorkout } from "./workout/PastWorkout";
@@ -206,6 +207,8 @@ export function DashboardScreen() {
       <Totals overview={overview.read} me={me.read} />
       <Experience me={me.read} week={week.read} now={now} />
       <ThisWeek week={week.read} now={now} />
+      {/* Steps through Health Connect (40b): read again each time the Dashboard is shown. */}
+      <StepsBox focused={focused && awake} />
       <GoalsBox
         read={goals.read}
         onOpen={(on) => {

@@ -1,4 +1,4 @@
-// Runs from a watch through Health Connect (ROADMAP Stage 5 item 40a): this app's Android code in
+// Runs from a watch, and steps (ROADMAP Stage 5 items 40a and 40b), through Health Connect: this app's Android code in
 // `modules/health-connect`. There is none on an iPhone (Apple Health comes with the iPhone version), nor in the tests,
 // which hand in their own; a phone without it is a phone with nothing to connect.
 import { requireOptionalNativeModule } from "expo";
@@ -27,6 +27,13 @@ export interface HealthNative {
   openStore(): boolean;
   /** Where Health Connect's "Read privacy policy" link goes. */
   setPrivacyUrl(url: string): boolean;
+  /** Whether this phone can count steps (40b): "available" on Android 14 and later with Health Connect, "update" where
+   *  Health Connect is to be updated, "none" otherwise. */
+  stepsStatus(): string;
+  /** Android's own box asking for Steps alone (40b); the permissions allowed when it closes. */
+  askSteps(): Promise<string[]>;
+  /** The last `days` days' totals, read through phoneStepDaysSchema; null where steps may not be read. */
+  stepDays(days: number): Promise<unknown>;
 }
 
 export const healthNative: HealthNative | null = requireOptionalNativeModule<HealthNative>("HealthConnect");

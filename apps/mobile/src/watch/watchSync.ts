@@ -80,6 +80,9 @@ export interface WatchView {
   mapped: number;
   /** The runs whose map the person allowed and the server has not yet. */
   maps: string[];
+  /** This person also counts their steps through Health Connect (40b): Disconnect then leaves Android's permissions as
+   *  they are, since their steps still need them. */
+  alsoUsed: boolean;
 }
 
 /** What sending one run came to. `later`: nothing could go now (no connection, signed out, too many at once, the server
@@ -170,11 +173,14 @@ export function createWatchRuns(opts: {
   timeZone: () => string | null;
   /** Whether another account has connected in this app on this phone (`othersWatchedHere`). */
   othersHere?: () => boolean;
+  /** Whether this person also counts their steps through Health Connect (40b: their own steps file says set up). */
+  alsoUsed?: () => Promise<boolean>;
 }): WatchRuns {
   const { userId, native, store, send } = opts;
   const now = opts.now ?? Date.now;
   let file: WatchFile = EMPTY_FILE;
-  let view: WatchView = { phase: "loading", bringing: false, added: 0, last: null, notBrought: [], stopped: false, othersHere: false, mapped: 0, maps: [] };
+  let view: WatchView = { phase: "loading", bringing: false, added: 0, last: null, notBrought: [], stopped: false, othersHere: false, mapped: 0, maps: [], alsoUsed: false };
+  const alsoUsedNow = async (): Promise<boolean> => (await opts.alsoUsed?.().catch(() => false)) ?? false;
   let stopped = false;
   /** Read afresh after each wait: the person may have left meanwhile. */
   const left = (): boolean => stopped;
@@ -420,8 +426,9 @@ export function createWatchRuns(opts: {
       } catch {
         // Never a reason to stop: the box says nothing about other accounts.
       }
+      const alsoUsed = await alsoUsedNow();
       if (left()) return;
-      change({ phase: await phaseNow(), last: file.last, notBrought: file.notBrought, othersHere, maps: file.maps.map((m) => m.runId) });
+      change({ phase: await phaseNow(), last: file.last, notBrought: file.notBrought, othersHere, maps: file.maps.map((m) => m.runId), alsoUsed });
     },
     view: () => view,
     subscribe: (listener) => {
@@ -445,13 +452,16 @@ export function createWatchRuns(opts: {
     },
     bring,
     disconnect: async () => {
-      if (native !== null) await native.disconnect().catch(() => false);
+      // Android takes back every permission at once: kept while this person's steps still need them (40b).
+      const alsoUsed = await alsoUsedNow();
+      if (native !== null && !alsoUsed) await native.disconnect().catch(() => false);
       file = { ...file, connected: false };
       await write();
-      change({ phase: await phaseNow() });
+      change({ phase: await phaseNow(), alsoUsed });
     },
     recheck: async () => {
-      change({ phase: await phaseNow() });
+      const alsoUsed = await alsoUsedNow();
+      change({ phase: await phaseNow(), alsoUsed });
     },
     mapState,
     showMap,
