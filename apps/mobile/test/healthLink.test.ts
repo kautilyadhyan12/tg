@@ -277,6 +277,18 @@ describe("one Set up, wherever it is pressed", () => {
     expect(ravi.runsSent).toHaveLength(1);
   });
 
+  it("Set up pressed where the person is set up already (two places at once): the other kind reads again what Android now allows", async () => {
+    const p = phone();
+    const ravi = personOn(p, RAVI, memory(JSON.stringify({ version: 1, connected: true })));
+    await ravi.start();
+    expect(phases(ravi)).toEqual(["blocked", "blocked"]);
+    expect(await ravi.steps.connect()).toBe("on");
+    await vi.waitFor(() => {
+      expect(phases(ravi)).toEqual(["on", "on"]);
+      expect(ravi.runsSent).toHaveLength(1);
+    });
+  });
+
   it("nothing allowed: neither is set up, and nothing is kept", async () => {
     const p = phone();
     p.state.allAllows = [];

@@ -47,8 +47,9 @@ export function createHealthLink(opts: {
   const left = () => stopped;
   let started: Promise<void> | null = null;
   const listeners = new Set<() => void>();
-  const change = (connected: boolean) => {
-    if (stopped || view.connected === connected) return;
+  /** `always`: told even where it was so already: Android's box has just changed what the app may read. */
+  const change = (connected: boolean, always = false) => {
+    if (stopped || (view.connected === connected && !always)) return;
     view = { connected };
     for (const listener of listeners) listener();
   };
@@ -105,7 +106,7 @@ export function createHealthLink(opts: {
       // Signed out while Android's box was up: nothing is kept for them.
       if (!Array.isArray(allowed) || allowed.length === 0 || left()) return "refused";
       await write(true);
-      change(true);
+      change(true, true);
       return "on";
     },
     disconnect: async () => {
