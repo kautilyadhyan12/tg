@@ -4,12 +4,15 @@
 //     every replay that must hold and from a phone on the floor: every rep counted by eye but the one a passer-by hides,
 //     nothing marked, nothing said.
 //   - The other plate videos from a phone on the floor: every rep counted, but the case written on its video.
+//   - Every plate video of the two, as the phone's own pose model read it (test/phone-points): counted, marked and said as the
+//     laptop's reading is.
 import { describe, expect, it } from "vitest";
 import type { ExerciseCamera, Movement } from "@app/shared";
 import { openRow, proofVideos, readExercise, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";
 import { REPLAYS } from "../scripts/replays.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
-import { forMovement } from "../scripts/movementVideos.js";
+import { phoneTable } from "../scripts/phoneCounts.js";
+import { MOVEMENT_VIDEOS, forMovement } from "../scripts/movementVideos.js";
 
 const VIDEOS = proofVideos();
 const REFERENCES = [
@@ -62,5 +65,23 @@ describe("the other plate videos from a phone on the floor", () => {
     expect(rows.filter((r) => r.count !== r.entry.reps && !openRow(r)).map((r) => [r.label, r.count])).toEqual([]);
     expect(rows.filter(openRow).map((r) => r.label)).toEqual(open);
     expect(rows.flatMap((r) => r.reps.filter((x) => x.reason !== null).map((x) => [r.label, x.reason]))).toEqual([]);
+  });
+});
+
+describe("every plate video of the two, as the phone's own pose model read it", () => {
+  it.each([
+    ["weight_plate_front_raise", ["front_raise_plate", "front_raise_plate_2", "front_raise_plate_3"]],
+    ["weight_plate_overhead_press", ["overhead_press_plate_1", "overhead_press_plate_2", "overhead_press_plate_3"]],
+  ] as const)("under %s: the phone counts, marks and says what the laptop does", (id, labels) => {
+    const file = readExercise(id);
+    const movement = readMovement(file.movement);
+    const entries = labels.map((label) => {
+      const e = MOVEMENT_VIDEOS.find((x) => x.file.endsWith(`/${label}`));
+      if (e === undefined) throw new Error(`no entry ${label}`);
+      return forMovement(e, movement.name);
+    });
+    const rows = phoneTable(movement, entries, undefined, file);
+    expect(rows.map((r) => [r.label, r.verdict, r.why])).toEqual(rows.map((r) => [r.label, "same", []]));
+    expect(rows.map((r) => r.phone?.count)).toEqual(entries.map((e) => e.reps));
   });
 });
