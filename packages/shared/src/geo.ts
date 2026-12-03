@@ -385,7 +385,6 @@ export const saveAppRunRequestSchema = z
   .refine((run) => !run.treadmill || run.points.length === 0, { message: "a treadmill run has no route", path: ["points"] });
 export type SaveAppRunRequest = z.infer<typeof saveAppRunRequestSchema>;
 
-
 /** A saved run, everything its summary shows. */
 export const savedRunSchema = z.object({
   id: z.uuid(),

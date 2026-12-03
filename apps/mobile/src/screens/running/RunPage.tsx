@@ -229,6 +229,7 @@ export function RunPage({ runId, units, onClose, onChanged, onDeleted }: {
             units={units}
             heart={read.run.heartAvg === null || read.run.heartMax === null ? null : { avg: read.run.heartAvg, max: read.run.heartMax }}
             indoor={read.run.indoor ? { steps: read.run.steps ?? 0, from: read.run.distanceFrom } : null}
+            fromApp={read.run.fromApp}
           />
           {/* An indoor run has no route (37q-ii-a): where its distance is from is said under it instead. */}
           {read.run.indoor ? null : (

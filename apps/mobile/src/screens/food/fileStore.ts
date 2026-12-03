@@ -20,6 +20,12 @@ export function runFile(userId: string): TextStore {
   return keptFile(userId, `runs-${userId}.json`, `runs-${userId}.unread.json`);
 }
 
+/** Whether a person connected Health Connect on this phone, and the runs from it already answered (ROADMAP Stage 5 40a),
+ *  kept as their meals are: one file a person, so nobody is handed another's runs. */
+export function watchFile(userId: string): TextStore {
+  return keptFile(userId, `watch-runs-${userId}.json`, `watch-runs-${userId}.unread.json`);
+}
+
 /** A person's minutes in the app not yet on the server (ROADMAP Stage 5 21f), kept as their meals are. */
 export function minutesFile(userId: string): TextStore {
   return keptFile(userId, `minutes-${userId}.json`, `minutes-${userId}.unread.json`);

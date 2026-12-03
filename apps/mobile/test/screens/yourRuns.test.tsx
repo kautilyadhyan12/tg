@@ -68,6 +68,7 @@ function makeRun(n: number, name: string, km: number, minutes: number, daysAgo: 
     heartLine: [],
     heartZones: null,
     indoor: false,
+    fromApp: null,
     distanceFrom: "gps",
     steps: null,
   };

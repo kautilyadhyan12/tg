@@ -245,6 +245,8 @@ function appConfig(build: Build): ExpoConfig {
       // The pose library (the camera screen's, 53a, in every build; and the phone test's, 51a, in a folder's copy) would
       // send Google its usage reports: every build takes the sender away.
       "./plugins/noUsageReports.js",
+      // Google's Health Connect library (runs from a watch, 40a) let into an app that runs from Android 7.
+      "./plugins/healthConnect.js",
     ],
     extra,
   };

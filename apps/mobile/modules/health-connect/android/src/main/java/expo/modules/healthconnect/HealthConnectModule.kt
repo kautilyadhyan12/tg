@@ -1,0 +1,273 @@
+package expo.modules.healthconnect
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.PermissionController
+import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
+import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.ExerciseRouteResult
+import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.metadata.DataOrigin
+import androidx.health.connect.client.request.ReadRecordsRequest
+import androidx.health.connect.client.time.TimeRangeFilter
+import expo.modules.kotlin.Promise
+import expo.modules.kotlin.functions.Coroutine
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+import java.time.Instant
+import kotlin.reflect.KClass
+
+// Runs from a watch through Health Connect (ROADMAP Stage 5 item 40a). Somebody runs with only their watch; the
+// watch's own app (Garmin Connect, Samsung Health, Fitbit, ...) puts the run into Android's Health Connect; this reads
+// it so the app can bring it into Your runs.
+//
+// Written here on Google's own library (androidx.health.connect:connect-client), as the run's voice and the heart rate
+// monitor are written here, rather than taken from a package. It only reads and hands over: which sessions are runs,
+// which distance is a run's and what is sent are decided by the app's own code (packages/shared/src/appRuns.ts), where
+// they are tested. Nothing here writes to Health Connect, and nothing reads in the background.
+//
+// `sessions` lists the sessions in a stretch of time, light (no route); `session` reads one whole: its route, its
+// segments, and the heart rate, distance and active calories ITS OWN app wrote over its time (another app's numbers for
+// the same minutes are never mixed in).
+class HealthConnectModule : Module() {
+  private val context: Context?
+    get() = appContext.reactContext?.applicationContext
+
+  /** The ask Android is showing now, answered when its box closes. */
+  private var asking: Promise? = null
+
+  override fun definition() = ModuleDefinition {
+    Name("HealthConnect")
+
+    /** "available"; "update" (Health Connect to install or update from Google Play); "none" (this phone cannot). */
+    Function("status") { status(context) }
+
+    /** This app's own package name: a session it wrote itself is never brought in. */
+    Function("ownApp") { context?.packageName ?: "" }
+
+    /** The permissions the person has allowed, of those this app asks for. */
+    AsyncFunction("granted") Coroutine { ->
+      val client = client() ?: return@Coroutine emptyList<String>()
+      client.permissionController.getGrantedPermissions().filter { it in PERMISSIONS }.toList()
+    }
+
+    /** Health Connect's own box asking for PERMISSIONS; answered with those allowed when it closes. Android shows nothing
+     *  after the person has said no twice: the answer is then the same as before, and the app offers Health Connect's
+     *  own settings. */
+    AsyncFunction("ask") { promise: Promise -> ask(promise) }
+
+    /** The sessions that began between the two times (epoch ms), oldest first, each as `phoneAppSessionSchema`. */
+    AsyncFunction("sessions") Coroutine { fromMs: Double, toMs: Double -> sessions(fromMs, toMs) }
+
+    /** One session whole, as `phoneAppRunSchema`; null where it is gone. */
+    AsyncFunction("session") Coroutine { id: String -> session(id) }
+
+    /** Takes back every permission the person gave this app (Disconnect). Runs already brought in stay. */
+    AsyncFunction("disconnect") Coroutine { ->
+      client()?.permissionController?.revokeAllPermissions()
+      true
+    }
+
+    /** Health Connect's own page for this app, where the person sees and changes what it may read. */
+    Function("openSettings") { openSettings() }
+
+    /** Google Play's page for Health Connect, to install or update it. */
+    Function("openStore") { openStore() }
+
+    /** The Privacy Policy's address, for Health Connect's "Read privacy policy" link (PrivacyPolicyActivity). */
+    Function("setPrivacyUrl") { url: String ->
+      context?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()?.putString(PRIVACY_URL, url)?.apply()
+      true
+    }
+
+    OnActivityResult { _, payload ->
+      if (payload.requestCode != ASK_CODE) return@OnActivityResult
+      val waiting = asking ?: return@OnActivityResult
+      asking = null
+      val allowed = try {
+        PermissionController.createRequestPermissionResultContract().parseResult(payload.resultCode, payload.data)
+      } catch (_: Exception) {
+        emptySet()
+      }
+      waiting.resolve(allowed.filter { it in PERMISSIONS }.toList())
+    }
+  }
+
+  private fun status(ctx: Context?): String {
+    if (ctx == null) return "none"
+    return when (HealthConnectClient.getSdkStatus(ctx)) {
+      HealthConnectClient.SDK_AVAILABLE -> "available"
+      HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> "update"
+      else -> "none"
+    }
+  }
+
+  /** The client, only where Health Connect is on the phone: never touched otherwise (it needs Android 9). */
+  private fun client(): HealthConnectClient? {
+    val ctx = context ?: return null
+    if (status(ctx) != "available") return null
+    return HealthConnectClient.getOrCreate(ctx)
+  }
+
+  private fun ask(promise: Promise) {
+    val ctx = context
+    val activity: Activity? = appContext.currentActivity
+    if (ctx == null || activity == null || status(ctx) != "available") {
+      promise.resolve(emptyList<String>())
+      return
+    }
+    // A second press while the box is up answers the first with nothing: only the newest is waited for.
+    asking?.resolve(emptyList<String>())
+    asking = promise
+    try {
+      val intent = PermissionController.createRequestPermissionResultContract().createIntent(ctx, PERMISSIONS)
+      activity.startActivityForResult(intent, ASK_CODE)
+    } catch (_: Exception) {
+      asking = null
+      promise.resolve(emptyList<String>())
+    }
+  }
+
+  /** Every page of a read, up to `most` records. */
+  private suspend fun <T : Record> readAll(client: HealthConnectClient, type: KClass<T>, range: TimeRangeFilter, origin: Set<DataOrigin>, most: Int): List<T> {
+    val out = mutableListOf<T>()
+    var token: String? = null
+    do {
+      val page = client.readRecords(ReadRecordsRequest(type, range, dataOriginFilter = origin, pageToken = token))
+      out.addAll(page.records)
+      token = page.pageToken
+    } while (token != null && out.size < most)
+    return out
+  }
+
+  private fun appName(pkg: String): String? {
+    val pm = context?.packageManager ?: return null
+    return try {
+      pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+    } catch (_: PackageManager.NameNotFoundException) {
+      null
+    }
+  }
+
+  private fun header(s: ExerciseSessionRecord): MutableMap<String, Any?> {
+    val pkg = s.metadata.dataOrigin.packageName
+    return mutableMapOf(
+      "id" to s.metadata.id,
+      "app" to pkg,
+      "appName" to appName(pkg),
+      "type" to s.exerciseType,
+      "title" to s.title,
+      "startMs" to s.startTime.toEpochMilli().toDouble(),
+      "endMs" to s.endTime.toEpochMilli().toDouble(),
+      "route" to when (s.exerciseRouteResult) {
+        is ExerciseRouteResult.Data -> "data"
+        is ExerciseRouteResult.ConsentRequired -> "consent"
+        else -> "none"
+      },
+    )
+  }
+
+  private suspend fun sessions(fromMs: Double, toMs: Double): List<Map<String, Any?>> {
+    val client = client() ?: return emptyList()
+    if (READ_EXERCISE !in client.permissionController.getGrantedPermissions()) return emptyList()
+    val range = TimeRangeFilter.between(Instant.ofEpochMilli(fromMs.toLong()), Instant.ofEpochMilli(toMs.toLong()))
+    return readAll(client, ExerciseSessionRecord::class, range, emptySet(), MOST_SESSIONS).map { header(it) }
+  }
+
+  private suspend fun session(id: String): Map<String, Any?>? {
+    val client = client() ?: return null
+    val granted = client.permissionController.getGrantedPermissions()
+    if (READ_EXERCISE !in granted) return null
+    val s = try {
+      client.readRecord(ExerciseSessionRecord::class, id).record
+    } catch (_: Exception) {
+      return null
+    }
+    val origin = setOf(s.metadata.dataOrigin)
+    val range = TimeRangeFilter.between(s.startTime, s.endTime)
+    val out = header(s)
+    val route = s.exerciseRouteResult
+    out["points"] = if (route is ExerciseRouteResult.Data) {
+      route.exerciseRoute.route.map { listOf(it.time.toEpochMilli().toDouble(), it.latitude, it.longitude, it.horizontalAccuracy?.inMeters) }
+    } else {
+      emptyList<List<Any?>>()
+    }
+    out["segments"] = s.segments.map { listOf(it.startTime.toEpochMilli().toDouble(), it.endTime.toEpochMilli().toDouble(), it.segmentType) }
+    out["heart"] = if (READ_HEART_RATE in granted) {
+      readAll(client, HeartRateRecord::class, range, origin, MOST_RECORDS).flatMap { r -> r.samples.map { listOf(it.time.toEpochMilli().toDouble(), it.beatsPerMinute.toDouble()) } }
+    } else {
+      emptyList<List<Any?>>()
+    }
+    out["distance"] = if (READ_DISTANCE in granted) {
+      readAll(client, DistanceRecord::class, range, origin, MOST_RECORDS).map { listOf(it.startTime.toEpochMilli().toDouble(), it.endTime.toEpochMilli().toDouble(), it.distance.inMeters) }
+    } else {
+      emptyList<List<Any?>>()
+    }
+    out["kcal"] = if (READ_ACTIVE_CALORIES in granted) {
+      readAll(client, ActiveCaloriesBurnedRecord::class, range, origin, MOST_RECORDS).map { listOf(it.startTime.toEpochMilli().toDouble(), it.endTime.toEpochMilli().toDouble(), it.energy.inKilocalories) }
+    } else {
+      emptyList<List<Any?>>()
+    }
+    return out
+  }
+
+  private fun start(intent: Intent): Boolean {
+    val activity = appContext.currentActivity
+    return try {
+      if (activity != null) {
+        activity.startActivity(intent)
+      } else {
+        val ctx = context ?: return false
+        ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      }
+      true
+    } catch (_: ActivityNotFoundException) {
+      false
+    }
+  }
+
+  private fun openSettings(): Boolean {
+    val ctx = context ?: return false
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+      val own = Intent("android.health.connect.action.MANAGE_HEALTH_PERMISSIONS").putExtra(Intent.EXTRA_PACKAGE_NAME, ctx.packageName)
+      if (start(own)) return true
+    }
+    return start(Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS))
+  }
+
+  private fun openStore(): Boolean {
+    val play = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$PROVIDER&url=healthconnect%3A%2F%2Fonboarding")).setPackage("com.android.vending")
+    return start(play) || start(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$PROVIDER")))
+  }
+
+  companion object {
+    const val PREFS = "kwazo.health_connect"
+    const val PRIVACY_URL = "privacy_url"
+    private const val ASK_CODE = 4041
+    private const val PROVIDER = "com.google.android.apps.healthdata"
+    private const val MOST_SESSIONS = 5000
+    private const val MOST_RECORDS = 50_000
+
+    private val READ_EXERCISE = HealthPermission.getReadPermission(ExerciseSessionRecord::class)
+    private val READ_DISTANCE = HealthPermission.getReadPermission(DistanceRecord::class)
+    private val READ_HEART_RATE = HealthPermission.getReadPermission(HeartRateRecord::class)
+    private val READ_ACTIVE_CALORIES = HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class)
+
+    /** Another app's routes, all at once, where Android offers it (the library names no constant for it); where it does
+     *  not, a route Android asks about run by run is not read, and the run comes in with no map. */
+    private const val READ_EXERCISE_ROUTES = "android.permission.health.READ_EXERCISE_ROUTES"
+
+    /** All this app ever asks for: runs, their routes, distance, heart rate and active calories. Never sleep, heart rate
+     *  variability or anything else (ROADMAP item 40, Kd 2026-11-12). */
+    val PERMISSIONS = setOf(READ_EXERCISE, READ_EXERCISE_ROUTES, READ_DISTANCE, READ_HEART_RATE, READ_ACTIVE_CALORIES)
+  }
+}

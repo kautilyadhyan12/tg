@@ -130,6 +130,7 @@ const run = (more: Partial<RunSummary>): RunSummary => ({
   climbM: null,
   shape: null,
   indoor: false,
+  fromApp: null,
   ...more,
 });
 

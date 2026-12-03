@@ -57,8 +57,8 @@ export function runNumbersSaid(run: Pick<RunSummary, "distanceM" | "durationS">,
 
 /** One run of the list. */
 export function RunRow({ run, units, onOpen, line = true }: { run: RunSummary; units: Units; onOpen: (id: string) => void; line?: boolean }) {
-  // Indoor beside the day (37q-ii-a), as the drawing.
-  const when = `${runWhen(new Date(run.startedAt))}${run.indoor ? " · Indoor" : ""}`;
+  // Indoor beside the day (37q-ii-a), as the drawing; the app a run from a watch came from (40a).
+  const when = `${runWhen(new Date(run.startedAt))}${run.indoor ? " · Indoor" : ""}${run.fromApp === null ? "" : ` · ${run.fromApp}`}`;
   return (
     <Pressable
       accessibilityRole="button"

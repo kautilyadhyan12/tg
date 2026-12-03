@@ -217,6 +217,25 @@ export function appRunParts(run: PhoneAppRun): AppRunParts {
   };
 }
 
+// ── The phone's own file for a person's runs from a watch (`apps/mobile/src/watch/watchRuns.ts`) ─────────────
+
+/** How many answered runs, and runs not brought in, the file keeps at most. */
+export const WATCH_DONE_MOST = 5000;
+export const WATCH_NOT_BROUGHT_MOST = 50;
+
+/** Whether this person connected on this phone, the Health Connect ids the server has answered (each with when its run
+ *  began), the runs not brought in and why, and the last look. */
+export const watchRunsFileSchema = z.object({
+  version: z.literal(1),
+  connected: z.boolean(),
+  done: z.array(z.tuple([z.string().min(1).max(200), z.number()])).max(WATCH_DONE_MOST),
+  notBrought: z
+    .array(z.object({ id: z.string().min(1).max(200), name: z.string().max(60), startMs: z.number(), app: z.string().max(60), message: z.string().max(200) }))
+    .max(WATCH_NOT_BROUGHT_MOST),
+  last: z.object({ at: z.number(), added: z.number().int().min(0) }).nullable(),
+});
+export type WatchRunsFile = z.infer<typeof watchRunsFileSchema>;
+
 /** The names of well-known fitness apps, for where Android does not tell the phone an app's name. Any other is said as
  *  "Health Connect", which is where every one of them came from. */
 const KNOWN_APPS: Readonly<Record<string, string>> = {
