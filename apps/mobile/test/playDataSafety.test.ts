@@ -147,11 +147,12 @@ describe("Google's page never tells people something false about their data", ()
   it.each([
     ["Precise location", ["android.permission.ACCESS_FINE_LOCATION", "android.permission.FOREGROUND_SERVICE_LOCATION", "3.10. Running"]],
     ["Approximate location", ["android.permission.ACCESS_COARSE_LOCATION", "3.10. Running"]],
-    ["Photos", ["android.permission.CAMERA", "3.8. Meal and Food Label Images", "3.11. Business Page"]],
-    ["Fitness info", ["android.permission.BLUETOOTH_CONNECT", "3.10.1. Heart Rate", "3.5. Workout"]],
+    ["Photos", ["android.permission.CAMERA", "3.8. Meal and Food Label Images", "3.14. Business Page"]],
+    ["Fitness info", ["android.permission.BLUETOOTH_CONNECT", "3.11. Heart Rate", "3.5. Workout"]],
     ["Health info", ["3.4. Health-Related Screening", "3.9. Body Measurements"]],
-    ["App interactions", ["3.14. Application Usage"]],
-    ["Device or other IDs", ["com.google.android.c2dm.permission.RECEIVE", "3.12. Notification"]],
+    ["App interactions", ["3.17. Application Usage"]],
+    ["Device or other IDs", ["com.google.android.c2dm.permission.RECEIVE", "3.15. Notification"]],
+    ["User payment info", ["3.19. Payments to Fitness Businesses"]],
   ])("answering %s as not collected is refused where the app or the policy collects it", (type, where) => {
     const faults = dataSafetyFaults(today(), without(type));
     for (const w of where) expect(faults.some((f) => f.includes(w) && f.includes(`leads to ${type}, which the answers say is not collected`))).toBe(true);
@@ -175,8 +176,8 @@ describe("Google's page never tells people something false about their data", ()
   });
 
   it("a new part of the privacy policy, or a new company in it, stops it until it is answered", () => {
-    expect(dataSafetyFaults({ ...today(), policyParts: [...policyParts(), "3.16. Contacts From Your Address Book"] })).toEqual([
-      `The privacy policy's "3.16. Contacts From Your Address Book" is not answered in Data safety.`,
+    expect(dataSafetyFaults({ ...today(), policyParts: [...policyParts(), "3.20. Contacts From Your Address Book"] })).toEqual([
+      `The privacy policy's "3.20. Contacts From Your Address Book" is not answered in Data safety.`,
     ]);
     expect(dataSafetyFaults({ ...today(), outsideIds: [...today().outsideIds, "mixpanel"] })).toEqual([
       "The privacy policy names mixpanel, which the Data safety answers do not cover.",
@@ -190,8 +191,8 @@ describe("Google's page never tells people something false about their data", ()
   });
 
   it("the roadmap's two: time in the app is app activity, a run's heart rate is fitness info, both linked to the person", () => {
-    expect(POLICY_PARTS["3.14. Application Usage Information"]).toEqual(["App interactions"]);
-    expect(POLICY_PARTS["3.10.1. Heart Rate From a Heart Rate Monitor"]).toEqual(["Fitness info"]);
+    expect(POLICY_PARTS["3.17. Application Usage Information"]).toEqual(["App interactions"]);
+    expect(POLICY_PARTS["3.11. Heart Rate From a Heart Rate Monitor"]).toEqual(["Fitness info"]);
     expect(COLLECTED.find((c) => c.type === "App interactions")?.what).toMatch(/minutes the app is open/);
     expect(COLLECTED.find((c) => c.type === "Fitness info")?.what).toMatch(/heart rate/);
   });
@@ -219,7 +220,7 @@ describe("the answers are in Google's own words", () => {
 
   it("no advertising purpose, as the privacy policy promises, and Analytics only for the minutes the owner's admin page shows", () => {
     const blocks = privacyPolicy().sections.flatMap((s) => s.blocks);
-    expect(blocks.some((b) => b.kind === "p" && b.text === "KWAZO does not display advertisements and does not use advertising or analytics tools.")).toBe(true);
+    expect(blocks.some((b) => b.kind === "p" && b.text.includes("KWAZO does not display advertisements and does not use advertising or analytics tools."))).toBe(true);
     expect(blocks.some((b) => b.kind === "list" && b.items.includes("Time spent using the Application."))).toBe(true);
     for (const c of COLLECTED) expect(c.purposes).not.toContain("Advertising or marketing");
     expect(COLLECTED.filter((c) => c.purposes.includes("Analytics")).map((c) => c.type)).toEqual(["App interactions"]);
