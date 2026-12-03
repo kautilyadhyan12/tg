@@ -24,7 +24,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { openDueBills } from "../src/modules/orgs/memberships/billsRepo.js";
 import { removeFreezeFees } from "../src/modules/orgs/memberships/freezeFees.js";
-import { CARD_REFUND, refundDevice, TERMINAL_REFUND } from "../src/modules/orgs/payments/cardRefunds.js";
+import { CARD_REFUND, processCardRefunds, refundDevice, TERMINAL_REFUND } from "../src/modules/orgs/payments/cardRefunds.js";
 import { waitingOnTerminalOfBill } from "../src/modules/orgs/payments/cardRefundsRepo.js";
 import { linesPage, totals } from "../src/modules/orgs/paymentsDownload/repo.js";
 import { squareSettings } from "../src/modules/orgs/payments/settings.js";
@@ -34,6 +34,7 @@ import { account, fakeSquare, type Account, type Behaviour } from "./fakeSquareT
 import { recordingHub } from "./liveNewsRecorder.js";
 import { proveAddress } from "./proveAddress.js";
 import { expectAttentionMatchesPages } from "./attentionMatches.js";
+import { BROKEN_ROW, breaksOnce, keptGuard, ready } from "./workRows.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -919,6 +920,56 @@ d("Refund to card (real Postgres)", { timeout: T }, () => {
       expect((await refundsOf(maya)).map((r) => r.amount_minor)).toEqual([1500]);
       expect((await pressesOf(maya))[0]?.state).toBe("pending");
       expect((await paymentOnPage(maya)).cardRefund).toBeNull();
+    });
+
+    it("M10: a press whose ask breaks leaves the next press asked that minute, and is asked once itself later", async () => {
+      const own = await makeGym(`Refund Rows ${uniq()}`, `MERCH${uniq()}`);
+      const both = [await paidByCard(own, "Ann Rows"), await paidByCard(own, "Ben Rows")];
+      square.state.refundLost = true;
+      try {
+        for (const p of both) expect(cardRefundResponseSchema.parse(JSON.parse((await press(p, 1000)).body)).step).toBe("checking");
+      } finally {
+        square.state.refundLost = false;
+      }
+      clock = new Date(clock.getTime() + CARD_REFUND.idleMs + 1000);
+      const broken = breaksOnce(square.api);
+      const { guard, errors } = keptGuard("cardRefunds");
+      expect(await processCardRefunds(workDeps(), ready(squareSettings(config(), broken.api)), [own.id], guard)).toMatchObject({ asked: 2 });
+      expect(guard.count()).toBe(1);
+      let recorded = 0;
+      for (const p of both) recorded += (await refundsOf(p)).length;
+      expect(recorded).toBe(1);
+      const [left] = await sql<{ id: string }[]>`SELECT id FROM gym_square_refunds WHERE gym_id = ${own.id} AND square_refund_id IS NULL`;
+      expect(errors).toEqual([{ event: "square.work_row_failed", step: "cardRefunds", gymId: own.id, pressId: left?.id, errName: "Error", errMessage: BROKEN_ROW }]);
+      // Once its hold runs out it is asked again with its key: each refunded once.
+      clock = new Date(clock.getTime() + CARD_REFUND.leaseMs + CARD_REFUND.idleMs + 1000);
+      await processCardRefunds(workDeps(), ready(squareSettings(config(), square.api)), [own.id]);
+      for (const p of both) {
+        expect(madeFor(p)).toHaveLength(1);
+        expect((await refundsOf(p)).map((r) => r.amount_minor)).toEqual([1000]);
+      }
+    });
+
+    it("M10: a refund whose look breaks leaves the next refund read that minute, and is read itself later", async () => {
+      const own = await makeGym(`Refund Looks ${uniq()}`, `MERCH${uniq()}`);
+      for (const p of [await paidByCard(own, "Ann Looks"), await paidByCard(own, "Ben Looks")]) {
+        expect(cardRefundResponseSchema.parse(JSON.parse((await press(p, 1000)).body)).step).toBe("pending");
+        square.refundEnds(madeFor(p)[0]?.id ?? "", "COMPLETED");
+      }
+      const presses = () => sql<{ id: string; state: string }[]>`SELECT id, state FROM gym_square_refunds WHERE gym_id = ${own.id} ORDER BY id`;
+      clock = new Date(clock.getTime() + CARD_REFUND.lookAfterMs[0] + 1000);
+      const broken = breaksOnce(square.api);
+      const { guard, errors } = keptGuard("cardRefunds");
+      expect(await processCardRefunds(workDeps(), ready(squareSettings(config(), broken.api)), [own.id], guard)).toEqual({ asked: 0, looked: 2 });
+      expect(guard.count()).toBe(1);
+      const after = await presses();
+      expect(after.map((r) => r.state).sort()).toEqual(["done", "pending"]);
+      const left = after.find((r) => r.state === "pending");
+      expect(errors).toEqual([{ event: "square.work_row_failed", step: "cardRefunds", gymId: own.id, pressId: left?.id, errName: "Error", errMessage: BROKEN_ROW }]);
+      // Once its hold runs out it is read again.
+      clock = new Date(clock.getTime() + CARD_REFUND.leaseMs + 1000);
+      await processCardRefunds(workDeps(), ready(squareSettings(config(), square.api)), [own.id]);
+      expect((await presses()).map((r) => r.state)).toEqual(["done", "done"]);
     });
 
     it("no answer for an hour: never sent as new, and left to check in Square", async () => {

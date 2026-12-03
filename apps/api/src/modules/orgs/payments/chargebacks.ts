@@ -17,6 +17,7 @@ import * as repo from "./chargebacksRepo.js";
 import * as connections from "./repo.js";
 import { accessContext, type PaymentsDeps } from "./service.js";
 import type { SquareSettings } from "./settings.js";
+import { AT_ONCE, type RowGuard } from "./workGuard.js";
 
 export const SQUARE_DISPUTE_EVENTS: readonly string[] = ["dispute.created", "dispute.state.updated"];
 
@@ -115,13 +116,17 @@ async function readConnection(deps: PaymentsDeps, square: SquareSettings, row: c
 }
 
 /** The worker's minute. `gymIds`: only these gyms, for a test sharing its database; production passes null. */
-export async function processChargebacks(deps: PaymentsDeps, square: SquareSettings, gymIds: readonly string[] | null = null): Promise<{ reads: number }> {
+export async function processChargebacks(deps: PaymentsDeps, square: SquareSettings, gymIds: readonly string[] | null = null, guard: RowGuard = AT_ONCE): Promise<{ reads: number }> {
   const run = { reads: 0 };
   const now = deps.now();
   const claimed = await connections.claimDisputeReads(deps.sql, square.environment, now, new Date(now.getTime() - READS.everyMs), READS.perRun, gymIds);
   for (const { row, readBefore } of claimed) {
     run.reads += 1;
-    if (!(await readConnection(deps, square, row))) await connections.setDisputesRead(deps.sql, row.gymId, square.environment, readBefore);
+    try {
+      if (!(await readConnection(deps, square, row))) await connections.setDisputesRead(deps.sql, row.gymId, square.environment, readBefore);
+    } catch (err) {
+      guard.failed(err, { gymId: row.gymId });
+    }
   }
   return run;
 }
