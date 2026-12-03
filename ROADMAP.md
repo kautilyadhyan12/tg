@@ -930,12 +930,43 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54b. [x] **The squat jack** — merged 2026-12-02 (PR #715).
     - 54c. [x] **The weight-plate goblet squat, forward lunge and weighted sit-up** — merged 2026-12-02 (PR #719).
     - 54d. [x] **The weight-plate front raise and overhead press** — merged 2026-12-03 (PR #721).
-    - 54e. [ ] **The weight-plate halo** (after 54d): the plate circles the head.
+    - 54e. Folded into 54p on 2026-12-03 (54i): the weight-plate halo is one of a family of four.
     - 54f. [x] **The Smith machine squat and hip thrust** — merged 2026-12-03 (PR #725).
-    - 54i. [ ] **The exercises sorted into families of movement** (after 54f, before 54g; a planning terminal, no code): Kd's 113 exercise folders listed by movement, the biggest families first, and each later job one family of about 5.
+    - 54i. [x] **The exercises sorted into families of movement** — merged 2026-12-03 (PR #727).
     - 54j. [ ] **The line's two tools** (after 54i): a check of every video before it is measured (a jump to another take, a moving camera, feet outside the picture), and the tests' video counts written by a command.
     - 54g. [ ] **The Smith machine split squat** (after 54j), exact from its reference video's place.
     - 54h. [ ] **The Smith machine standing calf raise** (after 54g), exact from its reference video's place.
+    - **After 54h, one movement a job, with all its exercises, in this order** (54i, 2026-12-03, `rulings/2026-12-03-54i.md`; spec Part 2 §12.8 "The families" names every folder and its videos):
+    - 54k. **On movements the camera already counts:**
+        - 54k-i. [ ] **Squats with a weight** (8): barbell back, barbell front, kettlebell front, kettlebell goblet, Zercher, PVC front, barbell overhead, PVC overhead.
+        - 54k-ii. [ ] **Overhead presses** (5): barbell, barbell strict, kettlebell, dumbbell standing, dumbbell strict.
+        - 54k-iii. [ ] **Lunges and the step-up** (4): kettlebell and barbell forward lunge, dumbbell reverse lunge; the dumbbell step-up is a new movement.
+        - 54k-iv. [ ] **Hip thrusts, the decline sit-up and calf raises** (5): barbell and dumbbell hip thrust, decline sit-up, calf raise, standing dumbbell calf raise (on 54h's movement).
+    - 54l. **Bending at the hips:**
+        - 54l-i. [ ] **Deadlifts** (5): conventional, sumo, kettlebell, rack pull, PVC snatch-grip.
+        - 54l-ii. [ ] **Romanian deadlifts, the good morning and the 45-degree hip extension** (4).
+    - 54m. **The elbow alone:**
+        - 54m-i. [ ] **Curls** (8): barbell, EZ-bar, seated and incline dumbbell, and the four preacher curls, tried as one movement.
+        - 54m-ii. [ ] **Triceps extensions** (3): dumbbell overhead, incline dumbbell, lying EZ-bar.
+    - 54n. **Pressing from a bench:**
+        - 54n-i. [ ] **Bench presses** (6 folders): flat, incline (two folders) and decline barbell, decline dumbbell, the kettlebell floor press; the flat dumbbell bench press's one video once Kd adds its research file.
+        - 54n-ii. [ ] **Chest flies and the machine chest press** (4).
+    - 54o. **Pulling:**
+        - 54o-i. [ ] **Rows** (5): bent-over barbell, one-arm kettlebell, the three seated rows.
+        - 54o-ii. [ ] **Pulls from above** (4): lat pulldown, reverse-grip, straight-arm, cable face pull.
+    - 54p. [ ] **Straight arms** (4): the weight-plate halo (54e until 2026-12-03) and the kettlebell halo, the PVC pass-through, the chest-supported reverse fly.
+    - 54q. **On the bars and the captain's chair:**
+        - 54q-i. [ ] **Leg raises** (6): three on the captain's chair, two on the bars, the decline-bench reverse crunch.
+        - 54q-ii. [ ] **Dips and holds** (5): the dip, band-assisted and weighted; the support hold and the tuck L-sit.
+    - 54r. [ ] **Leg machines** (4): leg extension, lying leg curl, standing leg curl, leg press.
+    - 54s. **The legs drive, the arms press:**
+        - 54s-i. [ ] **Push presses and jerks** (4): barbell and kettlebell push press, push jerk, split jerk.
+        - 54s-ii. [ ] **The squat into a press** (3): barbell and kettlebell thruster, the Sots press.
+    - 54t. **The fast lifts:**
+        - 54t-i. [ ] **Kettlebell swings and the kettlebell snatch** (3).
+        - 54t-ii. [ ] **Cleans** (4): clean and jerk, hang power clean, dumbbell power clean, sumo deadlift high pull.
+        - 54t-iii. [ ] **Snatches** (4): power, squat, dumbbell squat, snatch balance.
+    - 54u. [ ] **The bar-facing burpee** (1).
 55. Folded into 54 on 2026-11-16.
 
 **Exercise folder 2 — `D:\Projects\ai-home-gym-ex2`: the Exercise Library and the Workout section** (spec Part 2 §13, which wins over §11 where they differ and never over §12). **Re-planned 2026-11-16** (Kd; `rulings/2026-11-16-exercise-library.md`): made fresh; new code never uses the old exercise code, which only the web's old pages keep; nothing a member can do today is lost (§13.8). Built in this order: 60, 61, 63, 64a, 62, 64b, with 65 alongside from 60.
