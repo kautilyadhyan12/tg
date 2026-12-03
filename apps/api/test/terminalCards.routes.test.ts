@@ -101,10 +101,22 @@ function fakeSquare() {
   const actionKeys = new Map<string, string>();
   // `down`: no answer at all. `loseAnswers`: a new action is made and its answer lost on the
   // way. `wordsSaid`: the Terminal answers for other words than asked. `answerAs`: Square's
-  // answer names another Terminal or another kind of action.
-  const state: { down: boolean; loseAnswers: boolean; wordsSaid: string | null; answerAs: { device_id?: string | undefined; type?: string | undefined } | null } = {
+  // answer names another Terminal or another kind of action. `saveCardDown`: a new SAVE_CARD gets no answer and is not
+  // made (M6). `refuseActions`: Square refuses to show an action (403). `refuseCards`: Square refuses to show a card (403).
+  const state: {
+    down: boolean;
+    loseAnswers: boolean;
+    saveCardDown: boolean;
+    refuseActions: boolean;
+    refuseCards: boolean;
+    wordsSaid: string | null;
+    answerAs: { device_id?: string | undefined; type?: string | undefined } | null;
+  } = {
     down: false,
     loseAnswers: false,
+    saveCardDown: false,
+    refuseActions: false,
+    refuseCards: false,
     wordsSaid: null,
     answerAs: null,
   };
@@ -112,6 +124,7 @@ function fakeSquare() {
   const unavailable = { kind: "unavailable", status: 503 } as const;
   const unauthorized = { kind: "refused", status: 401, code: "UNAUTHORIZED" } as const;
   const notFound = { kind: "refused", status: 404, code: "NOT_FOUND" } as const;
+  const forbidden = { kind: "refused", status: 403, code: "FORBIDDEN" } as const;
   const cardJson = (id: string, c: FakeCard): SquareCard => ({
     id,
     card_brand: c.brand,
@@ -196,6 +209,7 @@ function fakeSquare() {
       if (state.down) return Promise.resolve(unavailable);
       const a = tokens.get(token);
       if (a === undefined) return Promise.resolve(unauthorized);
+      if (state.refuseCards) return Promise.resolve(forbidden);
       const card = cards.get(id);
       return Promise.resolve(card?.accountId !== a.merchantId ? notFound : { kind: "ok", value: cardJson(id, card) });
     },
@@ -222,6 +236,7 @@ function fakeSquare() {
       const known = again === undefined ? undefined : actions.get(again);
       if (known !== undefined) return Promise.resolve({ kind: "ok", value: actionJson(known) });
       if (c.type === "SAVE_CARD" && customers.get(c.customerId)?.accountId !== a.merchantId) return Promise.resolve({ kind: "refused", status: 400, code: "NOT_FOUND" });
+      if (c.type === "SAVE_CARD" && state.saveCardDown) return Promise.resolve(unavailable);
       n += 1;
       const made: FakeAction = {
         id: `termapia:${String(n)}${randomBytes(5).toString("hex")}`,
@@ -249,6 +264,7 @@ function fakeSquare() {
       if (a === undefined) return Promise.resolve(unauthorized);
       const action = actions.get(id);
       if (action?.accountId !== a.merchantId) return Promise.resolve(notFound);
+      if (state.refuseActions) return Promise.resolve(forbidden);
       play(action);
       return Promise.resolve({ kind: "ok", value: { ...actionJson(action), ...(state.answerAs ?? {}) } });
     },
@@ -907,5 +923,181 @@ d("Save card on Terminal: the person's own I agree, then their card, on them alo
     square.at(desk.deviceId).gives("3030");
     expect((await check(gym, gym.owner, tara, started.save.id)).save.outcome).toBe("saved");
     expect((await cardRows(gym.id)).map((r) => r.last4)).toEqual(["3030"]);
+  });
+
+  // ── M6, the Square Terminal (the money bugs' sixth job) ─────────────────────────────────────────
+
+  it("the worst thing (M6): Square's answer to the card step lost, then Cancel: the step Square made is stopped, Cancelled is said on Square's word alone, and a card already in is kept", async () => {
+    clock = new Date();
+    const gym = await makeGym("Terminal Lost Card Step");
+    const acct = account(`TCL${uniq().slice(-6)}`);
+    await connect(gym, acct);
+    const desk = await terminal(gym, acct);
+    /** Agreed on the Terminal; Square makes the card step and its answer is lost on the way, so no number for it is kept. */
+    const lostCardStep = async (who: string) => {
+      const person = await record(gym, who);
+      const started = await start(gym, gym.owner, person, desk.id);
+      square.at(desk.deviceId).agrees();
+      square.state.loseAnswers = true;
+      try {
+        expect((await check(gym, gym.owner, person, started.save.id)).save, who).toMatchObject({ step: "card", outcome: null });
+      } finally {
+        square.state.loseAnswers = false;
+      }
+      expect(actionsOn(desk.deviceId, "SAVE_CARD").at(-1)?.status, who).toBe("PENDING");
+      return { person, saveId: started.save.id };
+    };
+
+    // Tara: Cancel asks Square again with the step's own key, gets the step it made, and stops it. Square down meanwhile:
+    // not said Cancelled until Square answers.
+    const tara = await lostCardStep("Tara Lost");
+    square.state.down = true;
+    try {
+      expect(parsed(await cancelPress(gym, gym.owner, tara.person, tara.saveId)).save).toMatchObject({ step: "card", outcome: null, stopping: true });
+    } finally {
+      square.state.down = false;
+    }
+    expect(actionsOn(desk.deviceId, "SAVE_CARD").at(-1)?.status).toBe("PENDING");
+    expect((await check(gym, gym.owner, tara.person, tara.saveId)).save).toMatchObject({ step: "done", outcome: "cancelled" });
+    expect(actionsOn(desk.deviceId, "SAVE_CARD").map((a) => [a.status, a.cancelReason])).toEqual([["CANCELED", "SELLER_CANCELED"]]);
+
+    // Sam: his card went in before Cancel: it is kept on him, as Square saved it.
+    const sam = await lostCardStep("Sam Lost");
+    square.at(desk.deviceId).gives("4242");
+    const kept = parsed(await cancelPress(gym, gym.owner, sam.person, sam.saveId));
+    expect(kept.save).toMatchObject({ step: "done", outcome: "saved" });
+    expect(kept.cardOnFile.card).toMatchObject({ last4: "4242" });
+    expect((await cardRows(gym.id)).map((r) => [r.entry_id, r.last4])).toEqual([[sam.person, "4242"]]);
+
+    // Una: Square gave no answer to the card step and never made it. Cancel makes Square say so: the step it makes with
+    // the same key is stopped at once, and only then is it Cancelled.
+    const una = await record(gym, "Una Unsent");
+    const started = await start(gym, gym.owner, una, desk.id);
+    square.at(desk.deviceId).agrees();
+    square.state.saveCardDown = true;
+    try {
+      expect((await check(gym, gym.owner, una, started.save.id)).save).toMatchObject({ step: "card", outcome: null });
+    } finally {
+      square.state.saveCardDown = false;
+    }
+    const before = actionsOn(desk.deviceId, "SAVE_CARD").length;
+    expect(parsed(await cancelPress(gym, gym.owner, una, started.save.id)).save).toMatchObject({ step: "done", outcome: "cancelled" });
+    expect(actionsOn(desk.deviceId, "SAVE_CARD").slice(before).map((a) => a.status)).toEqual(["CANCELED"]);
+    expect(actionsOn(desk.deviceId).filter((a) => a.status === "PENDING" || a.status === "IN_PROGRESS")).toEqual([]);
+    expect((await cardRows(gym.id)).map((r) => r.last4)).toEqual(["4242"]);
+  });
+
+  it("an answer that is not the card step's own, while the card is asked for, waits Square's own time and a minute: a card of ours may still go in (M6)", async () => {
+    clock = new Date();
+    const gym = await makeGym("Terminal Card Not Ours");
+    const acct = account(`TCM${uniq().slice(-6)}`);
+    await connect(gym, acct);
+    const desk = await terminal(gym, acct);
+    const cardStep = async (who: string) => {
+      const person = await record(gym, who);
+      const started = await start(gym, gym.owner, person, desk.id);
+      square.at(desk.deviceId).agrees();
+      expect((await check(gym, gym.owner, person, started.save.id)).save.step, who).toBe("card");
+      return { person, saveId: started.save.id };
+    };
+
+    // Ann: Square's answer names another Terminal for a while; the card step is still ours, and her card goes in.
+    const ann = await cardStep("Ann Not Ours");
+    square.state.answerAs = { device_id: "R5SOMEOTHERONE" };
+    try {
+      expect((await check(gym, gym.owner, ann.person, ann.saveId)).save).toMatchObject({ step: "card", outcome: null });
+    } finally {
+      square.state.answerAs = null;
+    }
+    square.at(desk.deviceId).gives("1313");
+    expect((await check(gym, gym.owner, ann.person, ann.saveId)).save.outcome).toBe("saved");
+
+    // Ben: it names another kind of action until Square's own time and a minute are past: then it ends, as Square refusing.
+    const ben = await cardStep("Ben Not Ours");
+    square.state.answerAs = { type: "SIGNATURE" };
+    try {
+      clock = new Date(clock.getTime() + TERMINAL_SAVE.deadlineMs);
+      expect((await check(gym, gym.owner, ben.person, ben.saveId)).save).toMatchObject({ step: "card", outcome: null });
+      clock = new Date(clock.getTime() + TERMINAL_SAVE.graceMs + 1000);
+      expect((await check(gym, gym.owner, ben.person, ben.saveId)).save).toMatchObject({ step: "done", outcome: "refused" });
+    } finally {
+      square.state.answerAs = null;
+    }
+    expect((await cardRows(gym.id)).map((r) => [r.entry_id, r.last4])).toEqual([[ann.person, "1313"]]);
+  });
+
+  it("Square refuses to show the card step it made: waited for Square's own time and a minute from the step, as a card may still go in; a card it saved and will not show is stopped at Square (M6)", async () => {
+    clock = new Date();
+    const gym = await makeGym("Terminal Card Refused");
+    const acct = account(`TCR${uniq().slice(-6)}`);
+    await connect(gym, acct);
+    const desk = await terminal(gym, acct);
+    const cardStep = async (who: string) => {
+      const person = await record(gym, who);
+      const started = await start(gym, gym.owner, person, desk.id);
+      square.at(desk.deviceId).agrees();
+      expect((await check(gym, gym.owner, person, started.save.id)).save.step, who).toBe("card");
+      return { person, saveId: started.save.id };
+    };
+    const enabledAt = (last4: string) => [...square.cards.values()].find((c) => c.last4 === last4)?.enabled;
+
+    // Ann: Square will not show the card step for a while, and her card goes in meanwhile: kept once Square shows it.
+    const ann = await cardStep("Ann Refused");
+    square.state.refuseActions = true;
+    try {
+      expect((await check(gym, gym.owner, ann.person, ann.saveId)).save).toMatchObject({ step: "card", outcome: null });
+      square.at(desk.deviceId).gives("1414");
+      expect((await check(gym, gym.owner, ann.person, ann.saveId)).save).toMatchObject({ step: "card", outcome: null });
+    } finally {
+      square.state.refuseActions = false;
+    }
+    expect((await check(gym, gym.owner, ann.person, ann.saveId)).save.outcome).toBe("saved");
+
+    // Ben: Square refuses until its own time and a minute are past: then it ends, as Square refusing.
+    const ben = await cardStep("Ben Refused");
+    square.state.refuseActions = true;
+    try {
+      clock = new Date(clock.getTime() + TERMINAL_SAVE.deadlineMs);
+      expect((await check(gym, gym.owner, ben.person, ben.saveId)).save).toMatchObject({ step: "card", outcome: null });
+      clock = new Date(clock.getTime() + TERMINAL_SAVE.graceMs + 1000);
+      expect((await check(gym, gym.owner, ben.person, ben.saveId)).save).toMatchObject({ step: "done", outcome: "refused" });
+    } finally {
+      square.state.refuseActions = false;
+    }
+
+    // Cy: Square gave no answer to the card step for two minutes after he agreed, so its five minutes began then. An answer
+    // not ours is waited out from the step, not from the agreement.
+    const cy = await record(gym, "Cy Late Step");
+    const cyStart = await start(gym, gym.owner, cy, desk.id);
+    square.at(desk.deviceId).agrees();
+    square.state.saveCardDown = true;
+    try {
+      expect((await check(gym, gym.owner, cy, cyStart.save.id)).save).toMatchObject({ step: "card", outcome: null });
+    } finally {
+      square.state.saveCardDown = false;
+    }
+    clock = new Date(clock.getTime() + 2 * 60_000);
+    expect((await check(gym, gym.owner, cy, cyStart.save.id)).save).toMatchObject({ step: "card", outcome: null });
+    square.state.answerAs = { type: "SIGNATURE" };
+    try {
+      clock = new Date(clock.getTime() + TERMINAL_SAVE.deadlineMs);
+      expect((await check(gym, gym.owner, cy, cyStart.save.id)).save).toMatchObject({ step: "card", outcome: null });
+      clock = new Date(clock.getTime() + TERMINAL_SAVE.graceMs + 1000);
+      expect((await check(gym, gym.owner, cy, cyStart.save.id)).save).toMatchObject({ step: "done", outcome: "refused" });
+    } finally {
+      square.state.answerAs = null;
+    }
+
+    // Dee: her card went in, and Square will not show the card it saved: not kept, and stopped at Square, so Not saved is true.
+    const dee = await cardStep("Dee Unread");
+    square.at(desk.deviceId).gives("2424");
+    square.state.refuseCards = true;
+    try {
+      expect((await check(gym, gym.owner, dee.person, dee.saveId)).save).toMatchObject({ step: "done", outcome: "refused" });
+    } finally {
+      square.state.refuseCards = false;
+    }
+    expect([enabledAt("1414"), enabledAt("2424")]).toEqual([true, false]);
+    expect((await cardRows(gym.id)).map((r) => [r.entry_id, r.last4])).toEqual([[ann.person, "1414"]]);
   });
 });

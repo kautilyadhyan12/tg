@@ -220,23 +220,25 @@ function takenOf(a: Asking, checkout: SquareTerminalCheckout, payments: readonly
 }
 
 /** Square says the checkout is paid: its payment is read and, when it is exactly what was asked,
- *  recorded on the bill; anything else Square took is kept as not recorded and told to the gym. */
+ *  recorded on the bill; anything else Square took is kept as not recorded and told to the gym. A
+ *  payment that cannot be read, or stays approved or pending, is asked about for a day, then left to
+ *  check in Square: the Terminal took the money, so it never ends as nothing taken. */
 async function paid(a: Asking, checkout: SquareTerminalCheckout): Promise<Step> {
   const { deps, square, token, pay } = a;
   const ids = checkout.payment_ids ?? [];
   const read: SquarePayment[] = [];
   for (const id of ids) {
     const got = await square.api.getPayment(token, id);
-    if (got.kind === "unavailable") return null;
+    if (got.kind === "unavailable") return await notYet(a, "unread");
     if (got.kind === "refused") {
       deps.log.error({ event: "square.terminal_payment_unreadable", gymId: pay.gymId, status: got.status, code: got.code }, "Square refused a payment its checkout named");
-      return null;
+      return await notYet(a, "unread");
     }
-    if (got.value.id !== id) return null;
+    if (got.value.id !== id) return await notYet(a, "unread");
     read.push(got.value);
   }
   const taken = takenOf(a, checkout, read);
-  if (taken.kind === "wait") return null;
+  if (taken.kind === "wait") return await notYet(a, "unread");
   if (taken.kind === "none") {
     deps.log.error({ event: "square.terminal_paid_without_payment", gymId: pay.gymId }, "a Terminal checkout finished with no payment taken");
     return await ended(a, "refused");
@@ -484,8 +486,9 @@ async function stopping(a: Asking, checkout: SquareTerminalCheckout): Promise<St
  *  has cancelled it or taken the money, so it ends as one to check in Square, told to Staff activity,
  *  and the bill and the Terminal are not held longer (review round one, Low 1). No answer at all
  *  (`unavailable`) is waited out for a day: Square may have taken the money meanwhile, and it is
- *  recorded when Square answers again (re-check). */
-async function notYet(a: Asking, why: "refused" | "unavailable"): Promise<Step> {
+ *  recorded when Square answers again (re-check). So is a payment Square says the Terminal took and
+ *  will not show, or that stays approved or pending (`unread`). */
+async function notYet(a: Asking, why: "refused" | "unavailable" | "unread"): Promise<Step> {
   const limit = why === "refused" ? TERMINAL_PAYMENT.deadlineMs + TERMINAL_PAYMENT.graceMs : TERMINAL_PAYMENT.giveUpMs;
   if (a.now.getTime() <= sinceOf(a.pay).getTime() + limit) return null;
   a.deps.log.error({ event: "square.terminal_payment_unchecked", gymId: a.pay.gymId, why }, "a Terminal payment could not be read from Square past its time");
@@ -664,15 +667,25 @@ async function terminalFor(deps: PaymentsDeps, gymId: string, terminalId: string
 
 /** A press, and once more when the Terminal was busy with a payment that may be over (its page
  *  closed before the worker's minute): Square is asked about that one once, with its own gym's
- *  token. A card save keeping it busy is that save's to finish. */
-async function pressFreeing<T extends { kind: string }>(deps: PaymentsDeps, ready: Ready, deviceId: string, press: (now: Date) => Promise<T>): Promise<T> {
+ *  token. A card save keeping it busy is that save's to finish. A press is written held until
+ *  `until`, and answered with it: the first look at Square lets go of that very hold, so the page's
+ *  next ask and Cancel reach Square at once. */
+async function pressFreeing<T extends { kind: string }>(
+  deps: PaymentsDeps,
+  ready: Ready,
+  deviceId: string,
+  press: (now: Date, until: Date) => Promise<T>,
+): Promise<{ written: T; until: Date }> {
   const now = deps.now();
-  const written = await press(now);
-  if (written.kind !== "terminal_busy") return written;
-  const blocking = await pays.claimBlocking(deps.sql, ready.square.environment, ready.row.accountId, deviceId, now, leaseFrom(now));
-  if (blocking === null) return written;
-  await advance(deps, ready.square, blocking, leaseFrom(now));
-  return await press(deps.now());
+  const until = leaseFrom(now);
+  const written = await press(now, until);
+  if (written.kind !== "terminal_busy") return { written, until };
+  const blocking = await pays.claimBlocking(deps.sql, ready.square.environment, ready.row.accountId, deviceId, now, until);
+  if (blocking === null) return { written, until };
+  await advance(deps, ready.square, blocking, until);
+  const again = deps.now();
+  const againUntil = leaseFrom(again);
+  return { written: await press(again, againUntil), until: againUntil };
 }
 
 /** Take payment on Terminal at Sell (18d-vi-b-ii): the basket, priced as a sale by hand is, goes to
@@ -681,7 +694,7 @@ async function pressFreeing<T extends { kind: string }>(deps: PaymentsDeps, read
 export async function startTerminalSale(deps: PaymentsDeps, userId: string, gymId: string, body: TerminalSaleRequest): Promise<TerminalPaymentResponse> {
   await requireWritablePrivilege(deps, gymId, userId, BILLING);
   const { gym, ready, deviceId, locationId } = await terminalFor(deps, gymId, body.terminalId);
-  const press = (now: Date): Promise<pays.StartSaleOutcome> =>
+  const press = (now: Date, hold: Date): Promise<pays.StartSaleOutcome> =>
     pays.startSalePayment(deps.sql, {
       gymId,
       entryId: body.entryId,
@@ -697,12 +710,12 @@ export async function startTerminalSale(deps: PaymentsDeps, userId: string, gymI
       startedBy: userId,
       today: dayInTz(now, gym.timezone),
       now,
-      checkingUntil: leaseFrom(now),
+      checkingUntil: hold,
     });
-  const written = await pressFreeing(deps, ready, deviceId, press);
+  const { written, until } = await pressFreeing(deps, ready, deviceId, press);
   switch (written.kind) {
     case "new": {
-      const first = await advance(deps, ready.square, written.payment, leaseFrom(deps.now()));
+      const first = await advance(deps, ready.square, written.payment, until);
       if (first?.refusal !== undefined && first.done === "refused") throw startRefused(first.refusal);
       return await answer(deps, userId, gymId, { sale: true }, written.payment.id);
     }
@@ -778,7 +791,7 @@ async function start(
   const { gym, ready, deviceId, locationId } = await terminalFor(deps, gymId, body.terminalId);
   const keepCardAsk = keep ? await keepAsk(deps, gymId, gym, entryId, membershipId) : null;
 
-  const press = (now: Date): Promise<pays.StartOutcome> =>
+  const press = (now: Date, hold: Date): Promise<pays.StartOutcome> =>
     pays.startPayment(deps.sql, {
       gymId,
       entryId,
@@ -796,12 +809,12 @@ async function start(
       startedBy: userId,
       today: dayInTz(now, gym.timezone),
       now,
-      checkingUntil: leaseFrom(now),
+      checkingUntil: hold,
     });
-  const written = await pressFreeing(deps, ready, deviceId, press);
+  const { written, until } = await pressFreeing(deps, ready, deviceId, press);
   switch (written.kind) {
     case "new": {
-      const first = await advance(deps, ready.square, written.payment, leaseFrom(deps.now()));
+      const first = await advance(deps, ready.square, written.payment, until);
       if (first?.refusal !== undefined && first.done === "refused") throw startRefused(first.refusal);
       return await answer(deps, userId, gymId, { entryId }, written.payment.id);
     }
