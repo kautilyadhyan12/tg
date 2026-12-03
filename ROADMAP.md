@@ -560,6 +560,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - M4. [x] **A bill or fee is never changed while it is being paid** · merged 2026-12-02 · PR #714
    - M5. [x] **Every ending of a Square payment is said on its bill** · merged 2026-12-02 · PR #717
    - M6. [x] **The Square Terminal: the first seconds, Cancel on a lost card step, a payment that waits for good, a join** · merged 2026-12-03 · PR #720
+   - M7. [x] **Six small console fixes from the payments hunt** · merged 2026-12-03 · PR #723
 
 ## Stage 3 — Money
 
@@ -927,7 +928,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54a. [x] **The squat's family, and every wait told** — merged 2026-12-01 (PR #700).
     - 54b. [x] **The squat jack** — merged 2026-12-02 (PR #715).
     - 54c. [x] **The weight-plate goblet squat, forward lunge and weighted sit-up** — merged 2026-12-02 (PR #719).
-    - 54d. [ ] **The weight-plate front raise and overhead press** (after 54c): the arms do the rep while the legs stay still, a new kind of counting.
+    - 54d. [x] **The weight-plate front raise and overhead press** — merged 2026-12-03 (PR #721).
     - 54e. [ ] **The weight-plate halo** (after 54d): the plate circles the head.
 55. Folded into 54 on 2026-11-16.
 

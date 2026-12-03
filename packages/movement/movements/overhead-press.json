@@ -1,0 +1,152 @@
+{
+  "format": 1,
+  "name": "overhead-press",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, side-on, the whole body in the picture with room above the head for the arms.",
+  "drive": {
+    "measure": "upper arms lean",
+    "toward": "higher"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atLeast": 160,
+      "from": "Standing tall: the knees within 20 degrees of straight (the usual definition; not fitted)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 20,
+      "from": "Standing tall: the trunk within 20 degrees of upright (the usual definition; not fitted)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "hips height"
+        ]
+      },
+      "atLeast": 0.6,
+      "from": "Standing: the hips more than half a leg above the floor (not fitted). Measured (54d): standing ready, Kd's front raise and press videos read 1.05 to 1.20 legs; sitting on the floor with the legs straight and the trunk upright (his own floor video), 0 to 0.16: such a person is never ready."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atMost": 90,
+      "from": "The plate against the upper chest with the elbows pointing forward and slightly down (Kd's research file, \"Weight-Plate Overhead Press\", starting position): the upper arms at level or below (not fitted). Measured (54d): so, Kd's plate press videos read 0 to 60 degrees, a kettlebell press with the elbows out 76."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left elbow",
+          "right elbow"
+        ]
+      },
+      "atMost": 120,
+      "from": "The hands at the upper chest: the elbows bent past 120 degrees (not fitted). Kd's reference press reads 51 to 61 there (measured 2026-12-02); standing for a front raise, the arms hang straight, 160 or more: such a person is never ready for a press."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 60,
+      "seen": "always",
+      "standard": {
+        "at": 60,
+        "room": "none",
+        "source": "Not fitted: set by hand under every proper rise. A press starts with the upper arms at most level (90, its ready line) and ends past \"arms overhead\" (123); Kd's people rise 136 or more. Fitted from them it is 102, and a kettlebell press begun with the elbows out (76) rose 98 to straight arms and was told to press higher (measured 2026-12-02), so the rise asked is 60."
+      },
+      "short": "Press all the way up.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 60 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 136.05."
+    },
+    {
+      "name": "arms straight",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left elbow",
+          "right elbow"
+        ]
+      },
+      "atLeast": 131,
+      "seen": "always",
+      "short": "Straighten your arms overhead.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from 3 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 60 reps: a quarter of the way back towards standing from the shallowest rep (154.27; standing 62.93)."
+    },
+    {
+      "name": "arms overhead",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atLeast": 123,
+      "seen": "when-seen",
+      "standard": {
+        "at": 123,
+        "room": "none",
+        "source": "Not fitted: the research file's top, the arms fully extended overhead. In Winter's proportions (Drillis and Contini) the head's top is 0.182 of a body's height above the shoulders and the arm 0.332 long: straight arms pass it 33 degrees above level, 123. A match rule, so never words: a front raise with bent arms is ready as a press. Fitted, 157."
+      },
+      "from": "Set by movement-check from its standard, 123 (its source beside it), used as it is. The people's furthest rep reads 159.08."
+    },
+    {
+      "name": "legs still",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atMost": 20,
+      "seen": "or another movement",
+      "standard": {
+        "at": 20,
+        "room": "none",
+        "source": "Not fitted: half the least a push press bends the knees, a quarter squat (the squat's research file: 110 to 140 degrees, 40 or more from straight; Kd's kettlebell push press, 120 to 127); over twice the most a still knee read moving while the arms worked (7.4 degrees, six people of Kd's front raise and press videos, measured 2026-12-02). Fitted from them, one person left out refused his own rep."
+      },
+      "from": "Set by movement-check from its standard, 20 (its source beside it), used as it is. The people's furthest rep reads 7.41."
+    },
+    {
+      "name": "hands level",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "apart",
+        "measure": "wrist heights, left against right"
+      },
+      "atMost": 0.24,
+      "seen": "when-seen",
+      "from": "Set by movement-check from 3 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 30 reps: beyond the furthest rep by half its distance from the middle rep (0.21; standing 0.04)."
+    }
+  ]
+}

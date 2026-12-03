@@ -676,6 +676,8 @@ describe("who is offered it", () => {
       ["Plate Forward Lunge", "10 reps"],
       ["Sit-up", "10 reps"],
       ["Weighted Sit-up", "10 reps"],
+      ["Plate Front Raise", "10 reps"],
+      ["Plate Overhead Press", "10 reps"],
       ["Hip Thrust", "10 reps"],
       ["L-sit", "20 s"],
     ]) {
@@ -687,13 +689,13 @@ describe("who is offered it", () => {
     await render(<App extra={extra} store={memoryStore(kept(1))} ask={server().ask} />);
     await fireEvent.press(await screen.findByRole("tab", { name: "Me" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Try the camera" }));
-    // Thirteen exercises since 54c: on an opened folding phone the box ended at Weighted Sit-up, with Hip Thrust and the
-    // L-sit under the phone's edge and nothing to scroll.
+    // Thirteen exercises since 54c, fifteen since 54d: on an opened folding phone the box ended at Weighted Sit-up, with Hip
+    // Thrust and the L-sit under the phone's edge and nothing to scroll.
     const list = await screen.findByTestId("try-camera-list");
     expect(list.type).toBe("RCTScrollView");
     // It shrinks to the box rather than growing to all its rows, which would put the last under the phone's edge again.
     expect(StyleSheet.flatten(list.props.style)).toMatchObject({ flexGrow: 0, flexShrink: 1 });
-    for (const name of ["Squat, 10 reps", "Weighted Sit-up, 10 reps", "Hip Thrust, 10 reps", "L-sit, 20 s"]) expect(within(list).getByRole("button", { name })).toBeTruthy();
+    for (const name of ["Squat, 10 reps", "Weighted Sit-up, 10 reps", "Plate Overhead Press, 10 reps", "Hip Thrust, 10 reps", "L-sit, 20 s"]) expect(within(list).getByRole("button", { name })).toBeTruthy();
   });
 
   it("never the store's app, nor a copy built before the camera", async () => {

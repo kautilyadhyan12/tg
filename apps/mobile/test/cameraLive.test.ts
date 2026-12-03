@@ -53,6 +53,8 @@ const FILES = [
   "movement-points/fresh_lunge_forward_plate",
   "movement-points/fresh_goblet_squat_plate",
   "movement-points/sit_up_plate_1",
+  "movement-points/front_raise_plate_2",
+  "movement-points/overhead_press_plate_3",
   "movement-points/hip_thrust_dumbbell",
   "movement-points/l_sit_bars_1",
   "movement-points/deadlift_barbell",
@@ -96,6 +98,9 @@ describe("it counts what the engine's proof counts, and what a person counts by 
     ["plate-goblet-squat", "fresh_goblet_squat_plate"],
     ["plate-lunge", "fresh_lunge_forward_plate"],
     ["weighted-sit-up", "sit_up_plate_1"],
+    // 54d, each on its reference video, filmed side on.
+    ["plate-front-raise", "front_raise_plate_2"],
+    ["plate-overhead-press", "overhead_press_plate_3"],
   ])("%s on %s", (key, file) => {
     const e = exercise(key);
     const v = video(file);
@@ -215,6 +220,9 @@ describe("what the coach says (53b-i)", () => {
     ["plate-goblet-squat", "fresh_goblet_squat_plate"],
     ["plate-lunge", "fresh_lunge_forward_plate"],
     ["weighted-sit-up", "sit_up_plate_1"],
+    // 54d, each on its reference video, filmed side on.
+    ["plate-front-raise", "front_raise_plate_2"],
+    ["plate-overhead-press", "overhead_press_plate_3"],
   ])("%s on %s, a proper set with its count as the target: only the count, never a correction or a reason", (key, file) => {
     const v = video(file);
     const target = v.entry.reps ?? 0;

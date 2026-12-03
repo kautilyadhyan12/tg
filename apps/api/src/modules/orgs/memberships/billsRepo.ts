@@ -640,12 +640,12 @@ export async function voidRefund(
 /** The gym's settings for bills, under its lock, which every membership given takes too: the days
  *  before an unpaid bill reads Overdue, the day of the month it bills everyone on (18y), the freeze
  *  fee (18z) and whether cardholders are emailed before their card expires (18d-iii-c).
- *  Each change is a line of the gym's activity; nothing written where nothing changed. A day left
- *  out stays as it is. Answers the day as it now stands. */
+ *  Each change is a line of the gym's activity; nothing written where nothing changed. A setting left
+ *  out stays as it is, so one person's Save never puts back another's. Answers them as they now stand. */
 export async function saveBillSettings(
   sql: Sql,
-  input: { gymId: string; days: number; billDay: number | null | undefined; freezeFeeMinor: number | undefined; cardExpiryReminders: boolean | undefined; actorUserId: string },
-): Promise<{ billDay: number | null; freezeFeeMinor: number; cardExpiryReminders: boolean }> {
+  input: { gymId: string; days: number | undefined; billDay: number | null | undefined; freezeFeeMinor: number | undefined; cardExpiryReminders: boolean | undefined; actorUserId: string },
+): Promise<{ overdueAfterDays: number; billDay: number | null; freezeFeeMinor: number; cardExpiryReminders: boolean }> {
   return await sql.begin(async (tx) => {
     await lockGym(tx, input.gymId);
     const days = await overdueDaysOf(tx, input.gymId);
@@ -675,7 +675,7 @@ export async function saveBillSettings(
         meta: { freezeFeeMinor: String(input.freezeFeeMinor), freezeFeeBefore: String(freezeFee) },
       });
     }
-    if (days !== input.days) {
+    if (input.days !== undefined && days !== input.days) {
       await setOverdueDays(tx, input.gymId, input.days);
       await insertAudit(tx, {
         actorUserId: input.actorUserId,
@@ -698,6 +698,7 @@ export async function saveBillSettings(
       });
     }
     return {
+      overdueAfterDays: input.days ?? days,
       billDay: input.billDay === undefined ? billDay : input.billDay,
       freezeFeeMinor: input.freezeFeeMinor ?? freezeFee,
       cardExpiryReminders: input.cardExpiryReminders ?? reminders,

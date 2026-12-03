@@ -69,10 +69,9 @@ function useSaysSending(busy, onSending) {
   useEffect(() => () => onSending?.(false), [onSending]);
 }
 
-/** The Refund sale box. `who` is the buyer's name, or null for a walk-in. `typeAmount`: the amount is only what staff type, as
- *  where Square gave back part of the sale with no note here. */
-export function SaleRefundBox({ gymId, country = null, sale, who, typeAmount = false, onDone, onClose, onSending = null }) {
-  const [draft, setDraft] = useState(() => ({ ...saleRefundDraft(sale, newKey), ...(typeAmount ? { amount: '' } : {}) }));
+/** The Refund sale box. `who` is the buyer's name, or null for a walk-in. */
+export function SaleRefundBox({ gymId, country = null, sale, who, onDone, onClose, onSending = null }) {
+  const [draft, setDraft] = useState(() => saleRefundDraft(sale, newKey));
   const [busy, setBusy] = useState(false);
   useSaysSending(busy, onSending);
   const [error, setError] = useState(null);
@@ -321,17 +320,10 @@ export function BasketRefundBox({ gymId, country = null, basket, who, toCard = f
   const [lineId, setLineId] = useState(open.length === 1 ? (open[0]?.id ?? '') : '');
   /** Refund to card said to note it instead: the box stays on the same product. */
   const [noting, setNoting] = useState(false);
-  /** Square gave back part of the sale with no note here: staff pick the product and type what it gave back, never all of it. */
-  const [pickToNote, setPickToNote] = useState(false);
   const line = open.find((l) => l.id === lineId) ?? null;
   const whole = lineId === ALL && open.length > 1;
-  const noteFromWhole = (block) => {
-    if (block === 'less_in_square') {
-      setLineId('');
-      setPickToNote(true);
-    }
-    setNoting(true);
-  };
+  // Square's own refund comes in by itself (18d-iv-d-ii), so Note a refund is offered only where the money goes back another way (M7).
+  const noteFromWhole = () => setNoting(true);
   const wholeBox = () =>
     toCard && !noting ? (
       <WholeCardRefundBox key={ALL} gymId={gymId} basket={basket} lines={open} who={who} paymentsTo={paymentsTo} onDone={onDone} onNote={noteFromWhole} onStopped={onStopped} onClose={onClose} onSending={onSending} />
@@ -342,7 +334,7 @@ export function BasketRefundBox({ gymId, country = null, basket, who, toCard = f
     toCard && !noting ? (
       <SaleCardRefundBox key={sale.id} gymId={gymId} sale={sale} who={who} paymentsTo={paymentsTo} onDone={onDone} onNote={() => setNoting(true)} onStopped={onStopped} onClose={onClose} onSending={onSending} />
     ) : (
-      <SaleRefundBox key={sale.id} gymId={gymId} country={country} sale={sale} who={who} typeAmount={pickToNote} onDone={onDone} onClose={onClose} onSending={onSending} />
+      <SaleRefundBox key={sale.id} gymId={gymId} country={country} sale={sale} who={who} onDone={onDone} onClose={onClose} onSending={onSending} />
     );
   if (basket.lines.length === 1) return box(basket.first);
   return (
@@ -356,11 +348,11 @@ export function BasketRefundBox({ gymId, country = null, basket, who, toCard = f
             value={lineId}
             onChange={(e) => {
               setLineId(e.target.value);
-              setNoting(pickToNote);
+              setNoting(false);
             }}
           >
             <option value="">Choose one</option>
-            {open.length > 1 && !pickToNote ? <option value={ALL}>{wholeRefundOption(open)}</option> : null}
+            {open.length > 1 ? <option value={ALL}>{wholeRefundOption(open)}</option> : null}
             {open.map((l) => (
               <option key={l.id} value={l.id}>
                 {refundLineOption(l)}
@@ -368,7 +360,6 @@ export function BasketRefundBox({ gymId, country = null, basket, who, toCard = f
             ))}
           </select>
         </label>
-        {pickToNote ? <p className="c-s14 c-t2 m-0">Pick the product, then type what Square gave back.</p> : null}
         {line === null && !whole ? (
           <div className="c-inbox-a">
             <button type="button" className={PLAIN} onClick={onClose}>

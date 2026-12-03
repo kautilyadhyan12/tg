@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "id": "weight_plate_front_raise",
+  "version": 1,
+  "movement": "front-raise",
+  "research": "Kd's research file, \"Weight-Plate Front Raise\" (his folder, Weight plates/Weight-Plate Front Raise), its seven common mistakes; its reference video, the one members are shown, is filmed side on (Front Raise2; Kd, 2026-12-02).",
+  "cue": {
+    "words": "Raise the plate to shoulder height, elbows soft. Lower it slowly.",
+    "source": "Research file, \"Weight-Plate Front Raise\", execution: lift the plate straight in front of you, keeping a slight bend in your elbows; stop when your hands are at about eye or shoulder level; lower the plate slowly over 2-3 seconds back to your thighs."
+  },
+  "mistakes": [
+    {
+      "id": "swing_lean_back",
+      "name": "Swinging or leaning back",
+      "source": "Research file: \"Swinging or leaning back: Heaving the plate up with your hips and lower back takes the load off your shoulders. Use a lighter plate and keep your ribs down.\"",
+      "camera": "not checked",
+      "why": "A lean back is read side on, as the reference is filmed, and only one of Kd's three front raise people is filmed so (her trunk moves 2 to 6 degrees in proper reps): a line set from one person could mark a proper rep of the next. A swing that bends the legs is not counted (\"legs still\"). Checked once more people are filmed side on (54)."
+    },
+    {
+      "id": "too_high",
+      "name": "Lifting too high",
+      "source": "Research file: \"Lifting too high: Raising the plate above eye level shifts tension to your traps and puts your shoulder joints in a more vulnerable position.\" Its execution: stop when your hands are at about eye or shoulder level, with your arms roughly parallel to the floor.",
+      "camera": "counting",
+      "rule": "not overhead"
+    },
+    {
+      "id": "locked_elbows",
+      "name": "Locked elbows",
+      "source": "Research file: \"Locked elbows: Fully straight arms put extra stress on the elbows. Keep a soft bend.\"",
+      "camera": "not checked",
+      "why": "A soft bend and a locked elbow differ by 10 to 20 degrees. Side on the reference's soft bend reads 160 to 169 degrees, but only one person is filmed so; half turned, the raised arm points towards the phone and the same elbows read 94 to 136 (measured 2026-12-02). A line between would rest on one person (54)."
+    },
+    {
+      "id": "shrugging",
+      "name": "Rounded shoulders or shrugging",
+      "source": "Research file: \"Rounded shoulders or shrugging: Pulling your shoulders up toward your ears moves the work to your upper traps. Keep your shoulders down and back.\"",
+      "camera": "not checked",
+      "why": "The pose model gives one point for each shoulder, which moves as the upper arm turns; the shoulders against the neck and ears are not measured yet, so a shrug of a few centimetres is not told apart from a raise (54)."
+    },
+    {
+      "id": "dropping",
+      "name": "Dropping the plate on the way down",
+      "source": "Research file: \"Dropping the plate on the way down: Letting gravity do the work wastes the lowering phase and strains the shoulders.\" Its execution: lower the plate slowly over 2-3 seconds.",
+      "camera": "not checked",
+      "why": "The camera times a whole rep, not its way down alone, yet (54, with the time of a rep's lowering half)."
+    },
+    {
+      "id": "bent_wrists",
+      "name": "Bent wrists",
+      "source": "Research file: \"Bent wrists: Letting the plate pull your wrists back puts strain on the joints. Keep them neutral.\"",
+      "camera": "cannot see",
+      "why": "A wrist's bend is a few degrees between the forearm and the hand, and the hand is round the plate's rim, behind or across it in the picture: the pose model's hand points are not read well enough there to measure it."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Going too heavy: The front delts are a small muscle group, and they already work hard in pressing movements.\"",
+      "camera": "cannot see",
+      "why": "The camera sees the body, not the plate's weight. What a plate too heavy does to the body, swinging and leaning back, is listed under its own name."
+    }
+  ]
+}
