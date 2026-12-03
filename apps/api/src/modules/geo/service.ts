@@ -6,7 +6,7 @@
 // candidates only.
 import type { FastifyBaseLogger } from "fastify";
 import type { Sql } from "postgres";
-import { INDOOR_CALC_VERSION, SAVED_ROUTES_MOST, indoorSumsInSlices, stepBasisOf, RUN_CALC_VERSION, GYM_MEAL_PLAN_GIVING_WORDS, RUN_CHOICES, choiceBefore37w, hasOwnRun, ownCapOf, ownPlanOf, ownWeekSchema, planDayPlus, restartsPlan, runPickOf, runPlanAnswersSchema, runPlanOf, runsFrom, sameRace, climbFromHeights, climbSamples, heartLineFrom, heartLineSchema, heartMaxOf, heartStretches, heartSumsFrom, heartZoneSecondsFrom, heartZonesSchema, type HeartMaxResponse, type HeartZones, decodePolyline, encodePolyline, hillLineOf, hillLineSchema, paceLineSchema, routeShape, runSplitSchema, runSumsInSlices } from "@app/shared";
+import { appDistanceTaken, appKcalTaken, cleanPauses, kcalOfRun, INDOOR_CALC_VERSION, SAVED_ROUTES_MOST, indoorSumsInSlices, stepBasisOf, RUN_CALC_VERSION, GYM_MEAL_PLAN_GIVING_WORDS, RUN_CHOICES, choiceBefore37w, hasOwnRun, ownCapOf, ownPlanOf, ownWeekSchema, planDayPlus, restartsPlan, runPickOf, runPlanAnswersSchema, runPlanOf, runsFrom, sameRace, climbFromHeights, climbSamples, heartLineFrom, heartLineSchema, heartMaxOf, heartStretches, heartSumsFrom, heartZoneSecondsFrom, heartZonesSchema, type HeartMaxResponse, type HeartZones, decodePolyline, encodePolyline, hillLineOf, hillLineSchema, paceLineSchema, routeShape, runSplitSchema, runSumsInSlices } from "@app/shared";
 import type {
   GenerateRoutesRequest,
   RouteCandidate,
@@ -28,6 +28,8 @@ import type {
   RunPlanResponse,
   RunRecords,
   RunSummary,
+  AppRunRefused,
+  SaveAppRunRequest,
   SaveRunRequest,
   SavedRun,
   StepLength,
@@ -148,10 +150,13 @@ const asRunSummary = (r: repo.RunRow): RunSummary => ({
   climbM: r.climbM,
   shape: r.shape,
   indoor: r.indoor,
+  fromApp: r.fromApp,
 });
 
-/** Where a run's distance is from (37q): the GPS outdoors; indoors, a treadmill's own where one was taken, else the steps. */
-const distanceFromOf = (indoor: boolean, treadmillM: number | null): RunDistanceFrom => (!indoor ? "gps" : treadmillM !== null ? "treadmill" : "steps");
+/** Where a run's distance is from (37q): the GPS outdoors; indoors, a treadmill's own where one was taken, else the steps;
+ *  for a run from another app with no route (40a), the distance its app wrote. */
+const distanceFromOf = (indoor: boolean, treadmillM: number | null, fromApp: string | null = null, polyline: string | null = null): RunDistanceFrom =>
+  fromApp !== null && polyline === null ? "app" : !indoor ? "gps" : treadmillM !== null ? "treadmill" : "steps";
 
 /** A zone name Node knows as given, or none: the database's list also holds names that are no place (`localtime`,
  *  `posixrules`, `Factory`). */
@@ -256,7 +261,7 @@ const asRunDetail = (row: repo.RunDetailRow): RunDetail => {
   return {
     ...asRunSummary(row),
     polyline: line === null || row.polyline === null ? null : row.legacy ? encodePolyline(line) : row.polyline,
-    distanceFrom: distanceFromOf(row.indoor, row.treadmillM),
+    distanceFrom: distanceFromOf(row.indoor, row.treadmillM, row.fromApp, row.polyline),
     steps: row.steps,
     trackStarts: row.legacy ? [0] : splits.success ? (splits.data.starts ?? [0]) : [0],
     splitsKm: splits.success ? splits.data.km : [],
@@ -365,7 +370,7 @@ const asSavedRun = (r: repo.SavedRunRow): SavedRun => {
     heartMax: r.heart?.max ?? null,
     heartZones: zonesOf(r),
     indoor: r.indoor !== null,
-    distanceFrom: distanceFromOf(r.indoor !== null, r.indoor?.treadmillM ?? null),
+    distanceFrom: distanceFromOf(r.indoor !== null, r.indoor?.treadmillM ?? null, r.fromApp, r.polyline),
     steps: r.indoor?.steps ?? null,
   };
 };
@@ -525,6 +530,32 @@ export async function saveRun(
     indoor = { steps: counted.steps, plainM: counted.plainM, heightCm: basis.heightCm, treadmillM: counted.distanceFrom === "treadmill" ? input.indoor.treadmillM : null };
   }
   const note = input.note === null || input.note === "" ? null : input.note;
+  const kept = await keepRun(deps, userId, ctx, { input, startedAt, sums, polyline, calcVersion, indoor, note, kcal: sums.kcal, from: null });
+  if (kept.status === "overlaps") throw new Error("a run recorded in KWAZO is never refused as another's copy");
+  return kept;
+}
+
+type SaveDeps = ReadDeps & { now: () => Date; heights: HeightMap; work: RunWork; mathsDone: () => void; log: Pick<FastifyBaseLogger, "error"> };
+
+/** What both saves share once the run's numbers are worked out: its heart rate, its climb, the row, and the streak,
+ *  badges and XP worked out again. */
+async function keepRun(
+  deps: SaveDeps,
+  userId: string,
+  ctx: Awaited<ReturnType<typeof getUserSyncContext>>,
+  run: {
+    input: { runId: string; name: string; effort: number | null; pauses: readonly (readonly [number, number])[]; elapsedMs: number; heart?: readonly (readonly [number, number])[] | undefined; timeZone?: string | undefined };
+    startedAt: Date;
+    sums: RunSums;
+    polyline: string | null;
+    calcVersion: number;
+    indoor: NonNullable<repo.NewRun["indoor"]> | null;
+    note: string | null;
+    kcal: number;
+    from: NonNullable<repo.NewRun["from"]> | null;
+  },
+): Promise<{ status: "created" | "duplicate"; run: SavedRun } | { status: "overlaps"; runId: string }> {
+  const { input, startedAt, sums, polyline, calcVersion, indoor, note } = run;
   // The heart rate chart and the zones (37f-ii-a), worked out here from the readings and the person's
   // maximum as it is now, and kept as they were on the day; the readings themselves are not kept.
   // The readings are put in order and cut at the pauses once, for all three.
@@ -562,7 +593,7 @@ export async function saveRun(
     elapsedS: sums.elapsedS,
     leftOutM: sums.leftOutM,
     leftOutS: sums.leftOutS,
-    kcal: sums.kcal,
+    kcal: run.kcal,
     splits: {
       km: sums.splitsKm,
       mi: sums.splitsMi,
@@ -580,13 +611,76 @@ export async function saveRun(
     // Worked out here from the readings, never taken from the phone; the readings are not kept.
     heart,
     indoor,
+    from: run.from,
   });
   if (saved === "removed") throw new RemovedRunError();
+  if ("overlaps" in saved) return { status: "overlaps", runId: saved.overlaps };
   // On every send, as a workout's sync does: the streak, badges and XP are worked out again from history. A
   // repeat is answered before this, by savedRunIfAny, which works them out again too: a send whose first try
   // failed here heals on the next.
   await onWorkoutSynced({ sql: deps.sql }, userId, await dbZone(deps.sql, ctx.timezone));
   return { status: saved.created ? "created" : "duplicate", run: asSavedRun(saved.row) };
+}
+
+// ── A run from another app, through Health Connect (ROADMAP 40a) ────────────────────────────────
+
+/** A run from another app with no distance anybody could have run: not saved, and the phone says why beside it. */
+export class AppRunRefusedError extends Error {
+  constructor(readonly reason: AppRunRefused) {
+    super(`a run from another app was not saved: ${reason}`);
+    this.name = "AppRunRefusedError";
+  }
+}
+
+/** The numbers of a run with no route: the distance its app wrote, over the time less its pauses, with no splits, line
+ *  or best efforts (so it never sets a fastest record), and calories from its average pace. */
+function sumsWithoutRoute(input: SaveAppRunRequest, kg: number): RunSums {
+  const pausedMs = cleanPauses(input.pauses, input.elapsedMs).reduce((sum, [from, to]) => sum + (to - from), 0);
+  const movingS = Math.round(Math.max(0, input.elapsedMs - pausedMs) / 1000);
+  if (input.distanceM === null || input.distanceM === 0) throw new AppRunRefusedError("no_distance");
+  if (!appDistanceTaken(input.distanceM, movingS)) throw new AppRunRefusedError("too_fast");
+  const distanceM = input.distanceM;
+  return {
+    distanceM,
+    elapsedS: Math.round(input.elapsedMs / 1000),
+    movingS,
+    stillS: 0,
+    leftOutM: 0,
+    leftOutS: 0,
+    kcal: Math.round(kcalOfRun([], movingS, distanceM, 0, kg)),
+    splitsKm: [],
+    splitsMi: [],
+    track: [],
+    trackStarts: [0],
+    bests: { k1: null, mile: null, k5: null, k10: null },
+    paceLine: [],
+    paceSpans: [],
+  };
+}
+
+/** Saves a run another app put into Health Connect (40a), once. With its route, every number is worked out from the
+ *  route as for a run recorded in KWAZO; with none, from the distance its app wrote, where somebody could have run it.
+ *  Its calories are its app's where nobody burns more, else from its pace. Not kept where the person already has the
+ *  same run (`mostlyOverlaps`): "overlaps", with the run kept. */
+export async function saveAppRun(deps: SaveDeps, userId: string, input: SaveAppRunRequest): Promise<{ status: "created" | "duplicate"; run: SavedRun } | { status: "overlaps"; runId: string }> {
+  const startedAt = startedAtKept(new Date(input.startedAt), input.elapsedMs, deps.now());
+  const ctx = await getUserSyncContext(deps.sql, userId);
+  const kg = ctx.weightKg ?? 0;
+  const routed = input.points.length >= 2 ? await deps.work.slices(() => runSumsInSlices(input.points, input.pauses, input.elapsedMs, kg)) : null;
+  // A route that counted nothing (every place too unsure) is no route: the app's own distance is read instead.
+  const useRoute = routed !== null && routed.distanceM > 0 && routed.track.length >= 2;
+  const sums = useRoute ? routed : sumsWithoutRoute(input, kg);
+  return await keepRun(deps, userId, ctx, {
+    input: { ...input, effort: null },
+    startedAt,
+    sums,
+    polyline: useRoute ? encodePolyline(sums.track) : null,
+    calcVersion: RUN_CALC_VERSION,
+    indoor: null,
+    note: null,
+    kcal: appKcalTaken(input.kcal, sums.movingS) ? input.kcal : sums.kcal,
+    from: { app: input.app.name, package: input.app.id },
+  });
 }
 
 // ── The maximum heart rate the zones are worked from (ROADMAP 37f-ii-a) ───────────────────────────

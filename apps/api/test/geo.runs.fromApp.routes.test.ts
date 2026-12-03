@@ -1,0 +1,376 @@
+// A run from a watch, brought in through Health Connect (ROADMAP Stage 5 job 40a), against REAL Postgres. DATABASE_URL-gated.
+// The first block is the job's worst thing: one run counted twice, so a person's totals, records and their gym's
+// board show distance they never ran (a watch's run that Garmin Connect and Strava both put into Health Connect; a run
+// recorded in KWAZO and on a watch at once, whichever arrives first; two copies sent at the same instant). Then a
+// stranger, what a run with no route and a run with its route keep and show, what is refused, and a deleted run.
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import postgres from "postgres";
+import { z } from "zod";
+import { runDetailSchema, runPageSchema, saveAppRunResponseSchema, saveRunResponseSchema, type SaveAppRunRequest, type SaveRunRequest } from "@app/shared";
+import { buildApp } from "../src/app.js";
+import { loadConfig } from "../src/config.js";
+import type { EmailSender } from "../src/modules/auth/email.js";
+import type { HeightMap } from "../src/modules/geo/heights.adapter.js";
+
+const url = process.env["DATABASE_URL"];
+const d = describe.skipIf(url === undefined || url === "");
+
+const PASSWORD = "a-Perfectly-fine-pw-1"; // dummy fixture, gitleaks:allow
+
+const baseEnv = {
+  NODE_ENV: "test",
+  DATABASE_URL: url ?? "",
+  WEB_ORIGIN: "http://localhost:5173",
+  JWT_SECRET: "run-test-secret-0123456789abcdef-32", // dummy test value, gitleaks:allow
+  LOG_LEVEL: "error",
+};
+
+type App = Awaited<ReturnType<typeof buildApp>>;
+type Cookies = Record<string, string>;
+
+const silentAuthSender = (): EmailSender => ({
+  sendVerificationEmail: () => Promise.resolve(),
+  sendPasswordResetEmail: () => Promise.resolve(),
+  sendSignInCodeEmail: () => Promise.resolve(),
+});
+
+let ipCounter = 0;
+const nextIp = () => `10.41.${String(Math.floor(ipCounter / 250))}.${String((ipCounter++ % 250) + 1)}`;
+const cookieMap = (res: { cookies: { name: string; value: string }[] }) => Object.fromEntries(res.cookies.map((c) => [c.name, c.value]));
+
+const RAD = Math.PI / 180;
+/** A route going north at `mps` metres a second, one place a second. */
+function northRoute(seconds: number, mps: number): SaveAppRunRequest["points"] {
+  const points: SaveAppRunRequest["points"] = [];
+  for (let i = 0; i <= seconds; i++) points.push([i * 1000, 26.1445 + (i * mps) / 110_760, 91.7362 + 0.00001 * Math.sin(i * RAD * 7), 5]);
+  return points;
+}
+
+/** Two real runs from Garmin watches (msimms/TestFilesForFitnessApps, MIT, as 37f-i kept them): each watch's own
+ *  average and highest heart rate, and its readings. */
+const realRuns = z
+  .object({ runs: z.array(z.object({ file: z.string(), totalS: z.number(), garminAvg: z.number(), garminMax: z.number(), heart: z.array(z.tuple([z.number(), z.number()])) })) })
+  .parse(JSON.parse(readFileSync(new URL("../../../packages/shared/test/real-heart-runs.json", import.meta.url), "utf8")));
+
+const HOUR = 3_600_000;
+/** Thirty minutes from Garmin Connect with no route, 5 km, started `agoMs` before now. */
+const garminRun = (agoMs: number, over: Partial<SaveAppRunRequest> = {}): SaveAppRunRequest => ({
+  runId: randomUUID(),
+  startedAt: new Date(Date.now() - agoMs).toISOString(),
+  elapsedMs: 1_800_000,
+  name: "Guwahati Running",
+  points: [],
+  pauses: [],
+  app: { id: "com.garmin.android.apps.connectmobile", name: "Garmin Connect" },
+  treadmill: false,
+  distanceM: 5000,
+  kcal: 380,
+  ...over,
+});
+/** The same run as Strava put it into Health Connect: its own id, its route, a few seconds apart. */
+const stravaCopy = (of: SaveAppRunRequest): SaveAppRunRequest => ({
+  ...of,
+  runId: randomUUID(),
+  startedAt: new Date(new Date(of.startedAt).getTime() + 4000).toISOString(),
+  elapsedMs: of.elapsedMs - 6000,
+  name: "Morning Run",
+  points: northRoute(Math.floor((of.elapsedMs - 6000) / 1000), 2.75),
+  app: { id: "com.strava", name: "Strava" },
+});
+/** Thirty minutes recorded in KWAZO, started `agoMs` before now. */
+const kwazoRun = (agoMs: number, over: Partial<SaveRunRequest> = {}): SaveRunRequest => ({
+  runId: randomUUID(),
+  startedAt: new Date(Date.now() - agoMs).toISOString(),
+  elapsedMs: 1_800_000,
+  name: "Morning Run",
+  effort: null,
+  note: null,
+  points: northRoute(1800, 2.75),
+  pauses: [],
+  ...over,
+});
+
+d("a run from a watch through Health Connect (real Postgres)", () => {
+  const sql = postgres(url ?? "", { prepare: false, max: 5 });
+  let app: App | undefined;
+  const api = (): App => {
+    if (app === undefined) throw new Error("beforeAll did not build the app");
+    return app;
+  };
+  const inject = (opts: { method: "GET" | "POST" | "DELETE"; url: string; body?: unknown; cookies?: Cookies; key?: string }) =>
+    api().inject({
+      method: opts.method,
+      url: opts.url,
+      remoteAddress: nextIp(),
+      headers: {
+        ...(opts.body !== undefined ? { "content-type": "application/json" } : {}),
+        ...(opts.key !== undefined ? { "idempotency-key": opts.key } : {}),
+      },
+      cookies: opts.cookies ?? {},
+      ...(opts.body !== undefined ? { payload: JSON.stringify(opts.body) } : {}),
+    });
+  const send = (cookies: Cookies, run: SaveAppRunRequest) => inject({ method: "POST", url: "/v1/geo/runs/from-app", body: run, cookies, key: run.runId });
+  const sent = async (cookies: Cookies, run: SaveAppRunRequest, status = 201) => {
+    const res = await send(cookies, run);
+    expect(res.statusCode, res.body).toBe(status);
+    return saveAppRunResponseSchema.parse(JSON.parse(res.body));
+  };
+  const savedApp = async (cookies: Cookies, run: SaveAppRunRequest) => {
+    const answer = await sent(cookies, run);
+    if (answer.status === "overlaps") throw new Error("expected the run saved");
+    return answer.run;
+  };
+  const savedKwazo = async (cookies: Cookies, run: SaveRunRequest, status = 201) => {
+    const res = await inject({ method: "POST", url: "/v1/geo/runs", body: run, cookies, key: run.runId });
+    expect(res.statusCode, res.body).toBe(status);
+    return saveRunResponseSchema.parse(JSON.parse(res.body)).run;
+  };
+  const yours = async (cookies: Cookies) => {
+    const res = await inject({ method: "GET", url: "/v1/geo/runs?limit=50", cookies });
+    expect(res.statusCode).toBe(200);
+    return runPageSchema.parse(JSON.parse(res.body));
+  };
+  const detail = async (cookies: Cookies, id: string) => {
+    const res = await inject({ method: "GET", url: `/v1/geo/runs/${id}`, cookies });
+    expect(res.statusCode, res.body).toBe(200);
+    return runDetailSchema.parse((JSON.parse(res.body) as { run: unknown }).run);
+  };
+
+  let made = 0;
+  const makeUser = async (): Promise<{ cookies: Cookies; id: string }> => {
+    const email = `runapp-${String(made++)}@example.com`;
+    expect((await inject({ method: "POST", url: "/v1/auth/register", body: { email, password: PASSWORD, displayName: "Watch Fixture" } })).statusCode).toBe(201);
+    const login = await inject({ method: "POST", url: "/v1/auth/login", body: { email, password: PASSWORD } });
+    expect(login.statusCode).toBe(200);
+    const id = (await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${email}`)[0]?.id;
+    if (id === undefined) throw new Error(`no fixture ${email}`);
+    return { cookies: cookieMap(login), id };
+  };
+  const rowsOf = async (userId: string) => await sql<{ id: string; source: string; from_app: string | null }[]>`SELECT id, source, from_app FROM runs WHERE user_id = ${userId} ORDER BY started_at, id`;
+
+  const mine = sql`SELECT id FROM users WHERE email LIKE 'runapp-%@example.com'`;
+  const clear = async () => {
+    await sql`DELETE FROM user_achievements WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM user_xp WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM streaks WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM runs WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM run_removed_ids WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM user_fitness_profiles WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM users WHERE email LIKE 'runapp-%@example.com'`;
+  };
+
+  beforeAll(async () => {
+    await clear();
+    // A height map with no heights: the climb is not this file's, and no save waits on the internet.
+    const heights: HeightMap = { heightsAt: (places) => Promise.resolve(places.map(() => null)) };
+    app = await buildApp(loadConfig(baseEnv), { emailSender: silentAuthSender(), geo: { heights } });
+  }, 60_000);
+  afterAll(async () => {
+    await clear();
+    await app?.close();
+    await sql.end();
+  }, 60_000);
+
+  describe("the worst thing: one run counted twice", () => {
+    it("Garmin Connect's and Strava's copies of one run: the second is the same run, and Your runs counts 5 km once", async () => {
+      const runner = await makeUser();
+      const garmin = garminRun(2 * HOUR);
+      const first = await savedApp(runner.cookies, garmin);
+      const second = await sent(runner.cookies, stravaCopy(garmin), 200);
+      expect(second).toEqual({ status: "overlaps", runId: first.id });
+      const page = await yours(runner.cookies);
+      expect(page.total).toEqual({ runs: 1, distanceM: 5000 });
+      expect((await rowsOf(runner.id)).map((r) => r.from_app)).toEqual(["Garmin Connect"]);
+    });
+
+    it("a run recorded in KWAZO first, the watch's copy after: the copy is not kept", async () => {
+      const runner = await makeUser();
+      const own = await savedKwazo(runner.cookies, kwazoRun(3 * HOUR));
+      const copy = garminRun(3 * HOUR - 30_000);
+      expect(await sent(runner.cookies, copy, 200)).toEqual({ status: "overlaps", runId: own.id });
+      expect((await yours(runner.cookies)).total.runs).toBe(1);
+      expect((await rowsOf(runner.id)).map((r) => r.source)).toEqual(["mobile"]);
+    });
+
+    it("the watch's copy first, KWAZO's own run after (sent late from the phone): KWAZO's is kept, and the copy never comes back", async () => {
+      const runner = await makeUser();
+      const copy = garminRun(4 * HOUR);
+      await savedApp(runner.cookies, copy);
+      const own = await savedKwazo(runner.cookies, kwazoRun(4 * HOUR - 20_000));
+      expect((await rowsOf(runner.id)).map((r) => r.id)).toEqual([own.id]);
+      expect((await yours(runner.cookies)).total.runs).toBe(1);
+      // Read again from Health Connect on the next open: the copy stays out.
+      const again = await send(runner.cookies, copy);
+      expect(again.statusCode, again.body).toBe(410);
+      expect((await rowsOf(runner.id)).map((r) => r.id)).toEqual([own.id]);
+    });
+
+    it("two copies sent at the same instant: exactly one is kept", async () => {
+      const runner = await makeUser();
+      const garmin = garminRun(5 * HOUR);
+      const strava = stravaCopy(garmin);
+      const answers = await Promise.all([send(runner.cookies, garmin), send(runner.cookies, strava)]);
+      expect(answers.map((a) => a.statusCode).sort()).toEqual([200, 201]);
+      const said = answers.map((a) => saveAppRunResponseSchema.parse(JSON.parse(a.body)).status).sort();
+      expect(said).toEqual(["created", "overlaps"]);
+      expect((await rowsOf(runner.id)).length).toBe(1);
+    });
+
+    it("a KWAZO run and a watch's copy sent at the same instant: KWAZO's alone is kept", async () => {
+      const runner = await makeUser();
+      const own = kwazoRun(6 * HOUR);
+      const copy = garminRun(6 * HOUR + 10_000);
+      await Promise.all([inject({ method: "POST", url: "/v1/geo/runs", body: own, cookies: runner.cookies, key: own.runId }), send(runner.cookies, copy)]);
+      expect((await rowsOf(runner.id)).map((r) => r.id)).toEqual([own.runId]);
+    });
+
+    it("the same copy read again: answered as sent, one row", async () => {
+      const runner = await makeUser();
+      const garmin = garminRun(7 * HOUR);
+      const first = await savedApp(runner.cookies, garmin);
+      const again = await sent(runner.cookies, garmin, 200);
+      expect(again.status).toBe("duplicate");
+      expect(again.status === "duplicate" ? again.run.id : null).toBe(first.id);
+      expect((await rowsOf(runner.id)).length).toBe(1);
+    });
+
+    // Two runs, not one: they share less than half of the shorter one's time.
+    it.each<[string, number, number]>([
+      ["a run straight after another (a warm-up recorded apart)", 30 * 60_000, 20 * 60_000],
+      ["a run that overlaps the one before by five minutes", 25 * 60_000, 20 * 60_000],
+      ["a run the next morning", 24 * HOUR, 30 * 60_000],
+    ])("%s: both are kept", async (_name, gapMs, secondMs) => {
+      const runner = await makeUser();
+      const first = garminRun(30 * HOUR);
+      await savedApp(runner.cookies, first);
+      const second = garminRun(30 * HOUR - gapMs, { elapsedMs: secondMs, distanceM: 3000 });
+      await savedApp(runner.cookies, second);
+      expect((await yours(runner.cookies)).total).toEqual({ runs: 2, distanceM: 8000 });
+    });
+
+    it("somebody else's run at the same time stops nothing: each keeps their own", async () => {
+      const one = await makeUser();
+      const other = await makeUser();
+      const garmin = garminRun(8 * HOUR);
+      await savedApp(one.cookies, garmin);
+      await savedApp(other.cookies, { ...garmin, runId: randomUUID() });
+      expect((await rowsOf(one.id)).length).toBe(1);
+      expect((await rowsOf(other.id)).length).toBe(1);
+    });
+  });
+
+  describe("a stranger", () => {
+    it("is refused without signing in", async () => {
+      const res = await send({}, garminRun(HOUR));
+      expect(res.statusCode).toBe(401);
+    });
+    it("sending another person's run id learns nothing and changes nothing", async () => {
+      const owner = await makeUser();
+      const stranger = await makeUser();
+      const run = garminRun(9 * HOUR);
+      await savedApp(owner.cookies, run);
+      const res = await send(stranger.cookies, { ...run, distanceM: 9000 });
+      expect(res.statusCode).toBe(404);
+      expect(res.body).not.toContain(owner.id);
+      expect((await rowsOf(stranger.id)).length).toBe(0);
+      expect((await yours(owner.cookies)).total).toEqual({ runs: 1, distanceM: 5000 });
+      // And the owner's run is not theirs to read.
+      expect((await inject({ method: "GET", url: `/v1/geo/runs/${run.runId}`, cookies: stranger.cookies })).statusCode).toBe(404);
+    });
+  });
+
+  describe("what a run from another app keeps and shows", () => {
+    it("with no route (Garmin Connect shares none): its app's distance, its calories, its app's name, no map and no fastest times", async () => {
+      const runner = await makeUser();
+      const run = await savedApp(runner.cookies, garminRun(10 * HOUR, { pauses: [[600_000, 660_000]] }));
+      expect(run).toMatchObject({ distanceM: 5000, movingS: 1740, elapsedS: 1800, kcal: 380, polyline: "", distanceFrom: "app", indoor: false, name: "Guwahati Running" });
+      const page = await yours(runner.cookies);
+      expect(page.items[0]).toMatchObject({ fromApp: "Garmin Connect", shape: null, indoor: false });
+      const shown = await detail(runner.cookies, run.id);
+      expect(shown).toMatchObject({ fromApp: "Garmin Connect", polyline: null, distanceFrom: "app", bests: { k1: null, mile: null, k5: null, k10: null }, splitsKm: [] });
+      expect((await rowsOf(runner.id))[0]?.source).toBe("health_connect");
+    });
+
+    it("with its route: every number from the route, as a run recorded in KWAZO, and its app's name", async () => {
+      const runner = await makeUser();
+      const run = await savedApp(runner.cookies, { ...garminRun(11 * HOUR), points: northRoute(1800, 2.75), distanceM: 9999, app: { id: "com.strava", name: "Strava" } });
+      expect(Math.abs(run.distanceM - 4950)).toBeLessThan(60);
+      expect(run.distanceFrom).toBe("gps");
+      expect(run.polyline).not.toBe("");
+      const shown = await detail(runner.cookies, run.id);
+      expect(shown.fromApp).toBe("Strava");
+      expect(shown.bests.k1).not.toBeNull();
+      expect(shown.splitsKm.length).toBeGreaterThan(3);
+    });
+
+    it("a treadmill run from a watch: its app's distance, no route", async () => {
+      const runner = await makeUser();
+      const run = await savedApp(runner.cookies, garminRun(12 * HOUR, { treadmill: true, name: "Treadmill Run", distanceM: 4200 }));
+      expect(run).toMatchObject({ distanceM: 4200, distanceFrom: "app", polyline: "" });
+    });
+
+    it("calories nobody burns are not believed: worked out from the pace instead", async () => {
+      const runner = await makeUser();
+      const run = await savedApp(runner.cookies, garminRun(13 * HOUR, { kcal: 5000 }));
+      expect(run.kcal).toBeGreaterThan(200);
+      expect(run.kcal).toBeLessThan(600);
+      const none = await savedApp(runner.cookies, garminRun(14 * HOUR, { kcal: null }));
+      expect(none.kcal).toBe(run.kcal);
+    });
+
+    for (const real of realRuns.runs) {
+      it(`a real Garmin run's heart rate gives the watch's own average and highest: ${real.file}`, async () => {
+        const runner = await makeUser();
+        const elapsedMs = Math.round(real.totalS * 1000);
+        const run = await savedApp(runner.cookies, garminRun(15 * HOUR, { elapsedMs, distanceM: 4000, heart: real.heart.filter(([at]) => at <= elapsedMs) }));
+        expect(run.heartMax).toBe(real.garminMax);
+        expect(Math.abs((run.heartAvg ?? 0) - real.garminAvg)).toBeLessThanOrEqual(1);
+      });
+    }
+
+    it("deleted from Your runs, it stays deleted when Health Connect is read again", async () => {
+      const runner = await makeUser();
+      const garmin = garminRun(16 * HOUR);
+      const run = await savedApp(runner.cookies, garmin);
+      expect((await inject({ method: "DELETE", url: `/v1/geo/runs/${run.id}`, cookies: runner.cookies })).statusCode).toBe(204);
+      expect((await send(runner.cookies, garmin)).statusCode).toBe(410);
+      expect((await rowsOf(runner.id)).length).toBe(0);
+    });
+  });
+
+  describe("what is refused", () => {
+    it.each<[string, Partial<SaveAppRunRequest>, string]>([
+      ["no distance came with it", { distanceM: null }, "no_distance"],
+      ["a distance of nothing", { distanceM: 0 }, "no_distance"],
+      ["50 km in thirty minutes", { distanceM: 50_000 }, "too_fast"],
+    ])("%s: not saved, and the phone is told why", async (_name, over, reason) => {
+      const runner = await makeUser();
+      const res = await send(runner.cookies, garminRun(17 * HOUR, over));
+      expect(res.statusCode, res.body).toBe(422);
+      expect(JSON.parse(res.body)).toMatchObject({ error: "not_a_run", reason });
+      expect((await rowsOf(runner.id)).length).toBe(0);
+    });
+
+    it.each<[string, Record<string, unknown>]>([
+      ["a treadmill run with a route", { treadmill: true, points: northRoute(60, 2.5) }],
+      ["under a minute long", { elapsedMs: 59_000 }],
+      ["an app that is no Android app", { app: { id: "not a package", name: "Garmin Connect" } }],
+      ["an app with no name", { app: { id: "com.strava", name: "   " } }],
+      ["a field the phone never sends", { effort: 5 }],
+    ])("%s: refused as a broken phone", async (_name, over) => {
+      const runner = await makeUser();
+      const res = await send(runner.cookies, { ...garminRun(18 * HOUR), ...over });
+      expect(res.statusCode, res.body).toBe(400);
+      expect((await rowsOf(runner.id)).length).toBe(0);
+    });
+
+    it("an Idempotency-Key that is not the run's own", async () => {
+      const runner = await makeUser();
+      const run = garminRun(19 * HOUR);
+      const res = await inject({ method: "POST", url: "/v1/geo/runs/from-app", body: run, cookies: runner.cookies, key: randomUUID() });
+      expect(res.statusCode).toBe(400);
+    });
+  });
+});

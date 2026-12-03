@@ -1,0 +1,240 @@
+// Runs from a watch through Health Connect (ROADMAP Stage 5 item 40a): somebody runs with only their watch, the
+// watch's own app (Garmin Connect, Samsung Health, Fitbit, ...) puts the run into Android's Health Connect, and the
+// phone brings it into Your runs. These are the rules both sides read: what the phone's Android code hands over (read
+// through these schemas, never trusted), which of those are runs to bring in, which distance and calories are the
+// run's, and when two runs are the same run told twice (`mostlyOverlaps`, the job's worst thing: a run counted twice).
+// Walks and other workouts come with item 40d (Kd, 2026-12-03).
+import { z } from "zod";
+import { RUN_MAX_ELAPSED_MS, RUN_MAX_PAUSES, RUN_MAX_POINTS, recordSpeed } from "./runMaths.js";
+import { HEART_BPM_LEAST, HEART_BPM_MOST } from "./heartRate.js";
+import { TREADMILL_MOST_M } from "./indoorRun.js";
+
+/** Health Connect's own numbers for a run outside and a run on a treadmill (`ExerciseSessionRecord.EXERCISE_TYPE_RUNNING`
+ *  and `EXERCISE_TYPE_RUNNING_TREADMILL`, androidx.health.connect:connect-client 1.1.0). Every other kind is not a run. */
+export const HC_RUNNING = 56;
+export const HC_RUNNING_TREADMILL = 57;
+/** Health Connect's own number for a pause inside a session (`ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE`). */
+export const HC_SEGMENT_PAUSE = 39;
+
+/** How far back the phone looks: Health Connect lets an app read 30 days before it was first allowed, and no further. */
+export const APP_RUNS_BACK_DAYS = 30;
+/** A session shorter than this is a watch started by mistake, never a run. */
+export const APP_RUN_LEAST_MS = 60_000;
+/** New runs from another app one person may save in a day: a first connect brings in up to 30 days of them, two a day
+ *  for the keenest runner. A run sent again is answered before it and is not counted. */
+export const APP_RUNS_A_DAY_MOST = 100;
+/** The most calories a minute of running is taken at: a 100 kg runner at 20 km/h burns about 23 (the Compendium's
+ *  running rows, `metAtSpeed`). A watch that says more is not believed, and the run's calories are worked out from its
+ *  pace as KWAZO's own runs are. */
+export const APP_KCAL_A_MINUTE_MOST = 30;
+
+/** Two runs are the same run told twice when they share at least half of the shorter one's time: a watch's run that
+ *  Garmin Connect and Strava both put into Health Connect, or a run recorded in KWAZO and on a watch at once. Runs
+ *  that only touch, or overlap by a few minutes (a warm-up recorded apart), are two runs. */
+export function mostlyOverlaps(aStartMs: number, aEndMs: number, bStartMs: number, bEndMs: number): boolean {
+  const shared = Math.min(aEndMs, bEndMs) - Math.max(aStartMs, bStartMs);
+  if (!(shared > 0)) return false;
+  const shorter = Math.min(aEndMs - aStartMs, bEndMs - bStartMs);
+  return shared * 2 >= shorter;
+}
+
+/** A watch's distance, taken only where somebody could have run it in that moving time, as a treadmill's is. */
+export function appDistanceTaken(distanceM: number | null, movingS: number): distanceM is number {
+  if (distanceM === null || !(distanceM >= 1) || distanceM > TREADMILL_MOST_M || !(movingS > 0)) return false;
+  return distanceM / movingS <= recordSpeed(movingS);
+}
+
+/** A watch's calories, taken where they are more than none and no more than anybody burns running. */
+export function appKcalTaken(kcal: number | null, movingS: number): kcal is number {
+  if (kcal === null || !(kcal >= 1) || !(movingS > 0)) return false;
+  return kcal <= APP_KCAL_A_MINUTE_MOST * (movingS / 60);
+}
+
+// ── What the phone's Android code hands over (`apps/mobile/modules/health-connect`) ─────────────
+
+const epochMs = z.number();
+/** A session as Health Connect lists it: who wrote it, its kind, its times, and whether its route can be read. */
+export const phoneAppSessionSchema = z.object({
+  /** Health Connect's own id for the session. */
+  id: z.string().min(1).max(200),
+  /** The app that wrote it, by its Android package name. */
+  app: z.string().min(1).max(255),
+  /** That app's name as the phone shows it; null where Android would not say. */
+  appName: z.string().max(200).nullable(),
+  type: z.number().int(),
+  title: z.string().max(2000).nullable(),
+  startMs: epochMs,
+  endMs: epochMs,
+  /** "data": its route came with it; "consent": it has one that Android asks about run by run; "none": no route. */
+  route: z.enum(["data", "consent", "none"]),
+});
+export type PhoneAppSession = z.infer<typeof phoneAppSessionSchema>;
+export const phoneAppSessionsSchema = z.array(phoneAppSessionSchema).max(5000);
+
+/** A stretch of a total another app wrote: [from, to, amount], epoch ms, metres or kcal. */
+const spanSchema = z.tuple([epochMs, epochMs, z.number()]);
+export type AppSpan = z.infer<typeof spanSchema>;
+
+/** One session read whole: its route, its segments, the heart rate, distance and active calories its own app wrote over
+ *  its time. Each list is that app's alone (`dataOriginFilter`). */
+export const phoneAppRunSchema = phoneAppSessionSchema.extend({
+  /** [epoch ms, latitude, longitude, how sure in metres or null]. */
+  points: z.array(z.tuple([epochMs, z.number(), z.number(), z.number().nullable()])).max(200_000),
+  /** Its segments: [from, to, Health Connect's kind], epoch ms; a pause is HC_SEGMENT_PAUSE. */
+  segments: z.array(z.tuple([epochMs, epochMs, z.number().int()])).max(20_000),
+  /** [epoch ms, beats a minute]. */
+  heart: z.array(z.tuple([epochMs, z.number()])).max(200_000),
+  distance: z.array(spanSchema).max(20_000),
+  kcal: z.array(spanSchema).max(20_000),
+});
+export type PhoneAppRun = z.infer<typeof phoneAppRunSchema>;
+
+// ── Which sessions are runs, and what a run's numbers are ───────────────────────────────────────
+
+/** A session the phone brings in: a run or a treadmill run, from another app, from one minute to a day long. */
+export function isAppRun(session: Pick<PhoneAppSession, "type" | "app" | "startMs" | "endMs">, ownApp: string): boolean {
+  if (session.type !== HC_RUNNING && session.type !== HC_RUNNING_TREADMILL) return false;
+  if (session.app === ownApp) return false;
+  const length = session.endMs - session.startMs;
+  return length >= APP_RUN_LEAST_MS && length <= RUN_MAX_ELAPSED_MS;
+}
+
+/** The order the runs are sent in: a run with its route before one without, then the oldest first. Two apps' copies of
+ *  one run are the same run (`mostlyOverlaps`), and the first saved stays: the one with the map. */
+export function appRunsInOrder<T extends Pick<PhoneAppSession, "route" | "startMs" | "id">>(sessions: readonly T[]): T[] {
+  return [...sessions].sort((a, b) => Number(a.route !== "data") - Number(b.route !== "data") || a.startMs - b.startMs || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+/** A slack at each end for a total written a little apart from its session (a watch rounds to the second or minute). */
+const EDGE_MS = 60_000;
+/** A total covering this much of the session is the run's own total, written once for the whole run. */
+const WHOLE_SHARE = 0.9;
+
+/** The run's total from the spans its app wrote (a distance or active calories): one span that covers the run whole is
+ *  its total (the largest, where an app wrote it twice); otherwise the pieces that lie inside it are added up, where they
+ *  cover at least half of it. Spans that reach outside the run are another day's (an all-day count) and never added.
+ *  Null where there is none to trust. */
+export function appTotalOf(spans: readonly AppSpan[], startMs: number, endMs: number): number | null {
+  const length = endMs - startMs;
+  if (!(length > 0)) return null;
+  const inside = spans.filter(([from, to, amount]) => from >= startMs - EDGE_MS && to <= endMs + EDGE_MS && to > from && amount >= 0 && Number.isFinite(amount));
+  const whole = inside.filter(([from, to]) => to - from >= WHOLE_SHARE * length);
+  if (whole.length > 0) return Math.max(...whole.map(([, , amount]) => amount));
+  if (inside.length === 0) return null;
+  // Pieces: each moment counted once, so two pieces over the same minutes are not both added.
+  const sorted = [...inside].sort((a, b) => a[0] - b[0]);
+  let covered = 0;
+  let total = 0;
+  let reached = -Infinity;
+  for (const [from, to, amount] of sorted) {
+    if (from < reached) continue;
+    covered += to - from;
+    total += amount;
+    reached = to;
+  }
+  return covered * 2 >= length ? total : null;
+}
+
+/** Keeps at most `most` of a list, evenly, the first and the last always kept. */
+export function evenlyAtMost<T>(list: readonly T[], most: number): T[] {
+  if (list.length <= most) return [...list];
+  if (most <= 0) return [];
+  if (most === 1) return list.slice(0, 1);
+  const out: T[] = [];
+  const step = (list.length - 1) / (most - 1);
+  for (let i = 0; i < most; i++) {
+    const one = list[Math.round(i * step)];
+    if (one !== undefined) out.push(one);
+  }
+  return out;
+}
+
+/** The run's name: what its app called it, else "Treadmill Run" or `nameByHour`'s. */
+export function appRunName(title: string | null, treadmill: boolean, nameByHour: string): string {
+  const said = (title ?? "").replace(/\u0000/g, "").trim().replace(/\s+/g, " ");
+  if (said !== "") return said.length > 60 ? `${said.slice(0, 59).trimEnd()}…` : said;
+  return treadmill ? "Treadmill Run" : nameByHour;
+}
+
+/** What the phone sends for one run (`saveAppRunRequestSchema`, without its id, name and time zone): its times as ms
+ *  into the run, each list in order with one entry a moment, inside the run, within the save's limits. */
+export interface AppRunParts {
+  startedAt: string;
+  elapsedMs: number;
+  treadmill: boolean;
+  points: [number, number, number, number | null][];
+  pauses: [number, number][];
+  heart: [number, number][];
+  distanceM: number | null;
+  kcal: number | null;
+}
+
+/** Ms into the run, whole, inside it. */
+const into = (atMs: number, startMs: number, elapsedMs: number): number => Math.min(elapsedMs, Math.max(0, Math.round(atMs - startMs)));
+
+/** Keeps the first of each moment, in order of time. */
+function oncePerMoment<T extends readonly [number, ...unknown[]]>(list: readonly T[]): T[] {
+  const sorted = [...list].sort((a, b) => a[0] - b[0]);
+  return sorted.filter((one, i) => i === 0 || one[0] !== sorted[i - 1]?.[0]);
+}
+
+export function appRunParts(run: PhoneAppRun): AppRunParts {
+  const elapsedMs = Math.min(RUN_MAX_ELAPSED_MS, Math.max(0, Math.round(run.endMs - run.startMs)));
+  const treadmill = run.type === HC_RUNNING_TREADMILL;
+  const within = (at: number): boolean => at >= run.startMs && at <= run.endMs;
+  const points = treadmill
+    ? []
+    : evenlyAtMost(
+        oncePerMoment(run.points.filter(([at, lat, lng]) => within(at) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180)).map(
+          ([at, lat, lng, acc]): [number, number, number, number | null] => [into(at, run.startMs, elapsedMs), lat, lng, acc === null || !(acc >= 0) || acc > 100_000 ? null : acc],
+        ),
+        RUN_MAX_POINTS,
+      );
+  const pauses = run.segments
+    .filter(([, , kind]) => kind === HC_SEGMENT_PAUSE)
+    .map(([from, to]): [number, number] => [into(from, run.startMs, elapsedMs), into(to, run.startMs, elapsedMs)])
+    .filter(([from, to]) => to > from)
+    .sort((a, b) => a[0] - b[0])
+    .slice(0, RUN_MAX_PAUSES);
+  const heart = evenlyAtMost(
+    oncePerMoment(run.heart.filter(([at, bpm]) => within(at) && Number.isInteger(Math.round(bpm)) && Math.round(bpm) >= HEART_BPM_LEAST && Math.round(bpm) <= HEART_BPM_MOST)).map(
+      ([at, bpm]): [number, number] => [into(at, run.startMs, elapsedMs), Math.round(bpm)],
+    ),
+    RUN_MAX_POINTS,
+  );
+  const distance = appTotalOf(run.distance, run.startMs, run.endMs);
+  const kcal = appTotalOf(run.kcal, run.startMs, run.endMs);
+  return {
+    startedAt: new Date(run.startMs).toISOString(),
+    elapsedMs,
+    treadmill,
+    // Two places at least make a line: one alone is no route.
+    points: points.length >= 2 ? points : [],
+    pauses,
+    heart,
+    distanceM: distance === null ? null : Math.round(distance),
+    kcal: kcal === null ? null : Math.round(kcal),
+  };
+}
+
+/** The names of well-known fitness apps, for where Android does not tell the phone an app's name. Any other is said as
+ *  "Health Connect", which is where every one of them came from. */
+const KNOWN_APPS: Readonly<Record<string, string>> = {
+  "com.garmin.android.apps.connectmobile": "Garmin Connect",
+  "com.sec.android.app.shealth": "Samsung Health",
+  "com.fitbit.FitbitMobile": "Fitbit",
+  "com.google.android.apps.fitness": "Google Fit",
+  "com.strava": "Strava",
+  "fi.polar.polarflow": "Polar Flow",
+  "com.huami.watch.hmwatchmanager": "Zepp",
+  "com.xiaomi.wearable": "Mi Fitness",
+  "com.withings.wiscale2": "Withings",
+  "com.ouraring.oura": "Oura",
+};
+
+/** The app's name as shown: Android's own, else a well-known one, else "Health Connect". */
+export function appNameOf(app: string, androidName: string | null): string {
+  const said = (androidName ?? "").replace(/\u0000/g, "").trim();
+  if (said !== "") return said.length > 60 ? said.slice(0, 60).trimEnd() : said;
+  return Object.hasOwn(KNOWN_APPS, app) ? (KNOWN_APPS[app] ?? "Health Connect") : "Health Connect";
+}

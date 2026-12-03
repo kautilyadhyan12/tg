@@ -2,6 +2,7 @@ export {
   generateRoutesRequestSchema,
   geoListQuerySchema,
   runClimbRequestSchema,
+  saveAppRunRequestSchema,
   saveRunRequestSchema,
   savedRouteCreateSchema,
 } from "@app/shared";
