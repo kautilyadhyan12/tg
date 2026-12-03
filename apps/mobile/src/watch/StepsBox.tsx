@@ -65,6 +65,8 @@ export function useSteps(): { steps: Steps | null; view: StepsView } {
 }
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+/** Under the bars, one letter a day, as step charts show them: three letters do not fit seven bars beside the picture. */
+const DAY_LETTERS = ["S", "M", "T", "W", "T", "F", "S"] as const;
 const DAY_WORDS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
 /** "2026-12-03" as a date at noon on the phone, where its day name is read. */
@@ -165,8 +167,8 @@ export function StepsBox({ focused }: { focused: boolean }) {
                         {/* An empty day draws no fill: no gradient on a view with no height. */}
                         {share > 0 ? <View style={[styles.fill, isToday ? styles.fillToday : null, { flex: share }]} /> : null}
                       </View>
-                      <Txt kind="tiny" colour={isToday ? "orange" : "textFaint"} style={styles.dayName}>
-                        {DAY_NAMES[dateOf(day).getDay()] ?? ""}
+                      <Txt kind="tiny" colour={isToday ? "orange" : "textFaint"} style={styles.dayName} numberOfLines={1}>
+                        {DAY_LETTERS[dateOf(day).getDay()] ?? ""}
                       </Txt>
                     </View>
                   );
@@ -210,7 +212,7 @@ export function StepsBox({ focused }: { focused: boolean }) {
                 Track your daily steps from your phone and watch.
               </Txt>
               {view.othersHere ? (
-                <Txt kind="small" colour="orange" style={styles.narrow}>{`Another account on this phone uses ${HC}. The steps it holds may be theirs.`}</Txt>
+                <Txt kind="small" colour="orange" style={styles.narrow}>{`Another account on this phone has connected ${HC}, so the steps in it may be theirs.`}</Txt>
               ) : null}
               {refused ? (
                 <Txt kind="small" colour="badText" style={styles.narrow}>{`To see your steps, allow Steps in ${HC}.`}</Txt>
@@ -356,7 +358,8 @@ const styles = StyleSheet.create({
   narrow: { maxWidth: "68%" },
   start: { alignSelf: "flex-start" },
   actions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 14 },
-  week: { flexDirection: "row", alignItems: "flex-end", gap: 9, maxWidth: 258, marginTop: 2 },
+  // A share of the box, so the bars end where the picture starts on a small phone too (a fixed 258 ran today's bar under it).
+  week: { flexDirection: "row", alignItems: "flex-end", gap: 9, width: "62%", maxWidth: 258, marginTop: 2 },
   day: { flex: 1, alignItems: "center", gap: 6 },
   track: { width: 14, height: 54, borderRadius: sizes.round, backgroundColor: colours.track, overflow: "hidden" },
   fill: { width: "100%", borderRadius: sizes.round, backgroundColor: colours.stepDay },

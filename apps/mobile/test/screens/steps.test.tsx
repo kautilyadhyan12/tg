@@ -119,7 +119,7 @@ describe("the worst thing: another person's steps shown as yours on a shared pho
     const s = stepsServer(ASHA);
     await openDashboard(s, ASHA);
     expect(await screen.findByText("Track your daily steps from your phone and watch.")).toBeTruthy();
-    expect(screen.getByText(`Another account on this phone uses ${HC}. The steps it holds may be theirs.`)).toBeTruthy();
+    expect(screen.getByText(`Another account on this phone has connected ${HC}, so the steps in it may be theirs.`)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Set up" })).toBeTruthy();
     await turn("active");
     await settle();
@@ -137,7 +137,7 @@ describe("the worst thing: another person's steps shown as yours on a shared pho
     const s = stepsServer();
     await openDashboard(s);
     expect(await screen.findByRole("button", { name: "Set up" })).toBeTruthy();
-    expect(screen.queryByText(`Another account on this phone uses ${HC}. The steps it holds may be theirs.`)).toBeNull();
+    expect(screen.queryByText(`Another account on this phone has connected ${HC}, so the steps in it may be theirs.`)).toBeNull();
   });
 });
 
@@ -153,6 +153,11 @@ describe("I set up steps, and see today's steps and my week on the Dashboard", (
     expect(screen.getByText("6,240")).toBeTruthy();
     expect(screen.getByText("steps today")).toBeTruthy();
     expect(screen.queryAllByTestId(/^step-bar-/, { includeHiddenElements: true }).map((bar): unknown => bar.props.testID)).toEqual(WEEK.map(([day]) => `step-bar-${day}`));
+    // One letter under each bar, on one line (three letters broke onto two lines on the phone), ending with today's.
+    const letters = screen.queryAllByTestId(/^step-bar-/, { includeHiddenElements: true }).map((bar) => within(bar).getByText(/^[SMTWF]$/, { includeHiddenElements: true }));
+    const after = new Date().getDay() + 1;
+    expect(letters.map((letter): unknown => letter.props.children)).toEqual([0, 1, 2, 3, 4, 5, 6].map((i) => "SMTWTFS"[(after + i) % 7]));
+    expect(letters.map((letter): unknown => letter.props.numberOfLines)).toEqual(Array<number>(7).fill(1));
     await waitFor(() => {
       expect(s.sent).toHaveLength(1);
     });
