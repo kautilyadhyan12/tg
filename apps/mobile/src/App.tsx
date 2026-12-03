@@ -45,6 +45,7 @@ import { bodyFile, mealFile, minutesFile, photoSheetFile, runFile } from "./scre
 import { RunLayerProvider } from "./screens/running/RunLayer";
 import { WorkoutLayerProvider } from "./screens/workout/WorkoutLayer";
 import { RunOutboxProvider, keepRunFor } from "./screens/running/RunOutbox";
+import { HealthLinkProvider } from "./watch/HealthConnectSetUp";
 import { WatchRunsProvider } from "./watch/WatchRuns";
 import { StepsProvider } from "./watch/StepsBox";
 import { endRunAtLeaving, handOverOthersRun } from "./screens/running/runLeaving";
@@ -190,17 +191,19 @@ function FiveTabs({ mealStore, bodyStore, runStore }: Stores) {
       <MealOutboxProvider store={mealStore}>
         <BodyOutboxProvider store={bodyStore}>
           <RunOutboxProvider store={runStore}>
-            <WatchRunsProvider>
-              <StepsProvider>
-                <RunLayerProvider>
-                  <WorkoutLayerProvider onNewWorkout={openNewWorkout}>
-                    <NotificationsProvider onTapped={openTappedTab}>
-                      <TabsOfPlaces />
-                    </NotificationsProvider>
-                  </WorkoutLayerProvider>
-                </RunLayerProvider>
-              </StepsProvider>
-            </WatchRunsProvider>
+            <HealthLinkProvider>
+              <WatchRunsProvider>
+                <StepsProvider>
+                  <RunLayerProvider>
+                    <WorkoutLayerProvider onNewWorkout={openNewWorkout}>
+                      <NotificationsProvider onTapped={openTappedTab}>
+                        <TabsOfPlaces />
+                      </NotificationsProvider>
+                    </WorkoutLayerProvider>
+                  </RunLayerProvider>
+                </StepsProvider>
+              </WatchRunsProvider>
+            </HealthLinkProvider>
           </RunOutboxProvider>
         </BodyOutboxProvider>
       </MealOutboxProvider>

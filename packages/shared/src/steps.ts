@@ -58,11 +58,10 @@ export type PhoneStepDays = z.infer<typeof phoneStepDaysSchema>;
 
 // ── The phone's own file for a person's steps (`apps/mobile/src/watch/stepsSync.ts`) ─────────────
 
-/** Whether this person set up steps on this phone, and each day's total as the server last took it, so a day is sent
- *  again only when it changes. */
+/** Each day's total as the server last took it, so a day is sent again only when it changes. Whether the person set up
+ *  Health Connect is in a file of its own, one for runs and steps (`healthConnectFileSchema`). */
 export const stepsFileSchema = z.object({
   version: z.literal(1),
-  connected: z.boolean(),
   sent: z.array(z.tuple([calendarDaySchema, z.number().int().min(0).max(STEPS_DAY_MOST)])).max(STEP_DAYS_KEEP_DAYS),
   sentAt: z.number().nullable(),
 });

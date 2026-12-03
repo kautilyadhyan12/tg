@@ -13,10 +13,11 @@ import { Sheet } from "../look/Sheet";
 import { fonts, Txt } from "../look/Txt";
 import { Shown } from "../look/Waiting";
 import { count } from "../screens/dashboard/words";
-import { connectedIn, othersWatchedHere, stepsFile, watchFile } from "../screens/food/fileStore";
+import { othersWatchedHere, stepsFile } from "../screens/food/fileStore";
 import type { TextStore } from "../screens/food/outbox";
 import { phoneTimeZone } from "../session/phoneTimeZone";
 import { useSession } from "../session/SessionProvider";
+import { DisconnectStep, SetUpStep, useHealthLink } from "./HealthConnectSetUp";
 import { healthNative } from "./healthNative";
 import { createSteps, lastDays, stepsSender, type Steps, type StepsView } from "./stepsSync";
 
@@ -26,17 +27,18 @@ const StepsContext = createContext<Steps | null>(null);
 export function StepsProvider({ store = stepsFile, children }: { store?: (userId: string) => TextStore; children: ReactNode }) {
   const { session, state } = useSession();
   const me = state.kind === "in" ? state.user.id : null;
+  const { link } = useHealthLink();
   const [steps, setSteps] = useState<Steps | null>(null);
 
   useEffect(() => {
-    if (me === null) return undefined;
+    if (me === null || link === null) return undefined;
     const made = createSteps({
       native: healthNative,
       store: store(me),
       send: stepsSender(session, me),
       timeZone: phoneTimeZone,
+      link,
       othersHere: () => othersWatchedHere(me),
-      alsoUsed: () => connectedIn(watchFile(me)),
     });
     setSteps(made);
     void made.start();
@@ -49,12 +51,12 @@ export function StepsProvider({ store = stepsFile, children }: { store?: (userId
       heard.remove();
       setSteps((was) => (was === made ? null : was));
     };
-  }, [me, session, store]);
+  }, [me, session, store, link]);
 
   return <StepsContext.Provider value={steps}>{children}</StepsContext.Provider>;
 }
 
-const LOADING: StepsView = { phase: "loading", days: null, failed: false, othersHere: false, alsoUsed: false };
+const LOADING: StepsView = { phase: "loading", days: null, failed: false, othersHere: false };
 const noListen = () => () => undefined;
 
 /** The person's steps and where they stand now. */
@@ -86,10 +88,9 @@ export const stepsWords = (steps: number): string => `${count(steps)} ${steps ==
 /** The Steps box on the Dashboard. `focused`: the Dashboard is what the person sees, so the steps are read again. */
 export function StepsBox({ focused }: { focused: boolean }) {
   const { steps, view } = useSteps();
-  const [open, setOpen] = useState(false);
-  /** The sheet opens on Disconnect's own step (the box's Disconnect, where Steps is turned off in Health Connect). */
-  const [toDisconnect, setToDisconnect] = useState(false);
-  /** Android said no to its box: pressed again, it may show nothing, so Health Connect's own page is offered too. */
+  /** The sheet, and the step it opens on: the days, Set up (one box for runs and steps), or Disconnect. */
+  const [open, setOpen] = useState<SheetStart | null>(null);
+  /** Android said no to Allow's box: pressed again, it may show nothing, so Health Connect's own page is offered too. */
   const [refused, setRefused] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -97,10 +98,11 @@ export function StepsBox({ focused }: { focused: boolean }) {
     if (focused) void steps?.read(false);
   }, [focused, steps]);
 
-  const connect = () => {
+  /** Allow, where steps were left off: Android's box for Steps alone. */
+  const allow = () => {
     if (steps === null) return;
     setBusy(true);
-    void steps.connect().then((answer) => {
+    void steps.allow().then((answer) => {
       setBusy(false);
       setRefused(answer === "refused");
     });
@@ -110,11 +112,10 @@ export function StepsBox({ focused }: { focused: boolean }) {
   };
   const sheet = (
     <StepsSheet
-      open={open}
-      startAt={toDisconnect ? "disconnect" : "main"}
+      open={open !== null}
+      startAt={open ?? "main"}
       onClose={() => {
-        setOpen(false);
-        setToDisconnect(false);
+        setOpen(null);
       }}
     />
   );
@@ -140,7 +141,7 @@ export function StepsBox({ focused }: { focused: boolean }) {
           accessibilityLabel={`Steps. ${stepsWords(today)} today.`}
           accessibilityHint="Shows your steps for each of the last seven days"
           onPress={() => {
-            setOpen(true);
+            setOpen("main");
           }}
           style={({ pressed }) => [styles.box, pressed ? styles.pressed : null]}
         >
@@ -211,35 +212,18 @@ export function StepsBox({ focused }: { focused: boolean }) {
               <Txt kind="body" style={styles.narrow}>
                 Track your daily steps from your phone and watch.
               </Txt>
-              {view.othersHere ? (
-                <Txt kind="small" colour="orange" style={styles.narrow}>{`Another account on this phone has connected ${HC}, so the steps in it may be theirs.`}</Txt>
-              ) : null}
-              {refused ? (
-                <Txt kind="small" colour="badText" style={styles.narrow}>{`To see your steps, allow Steps in ${HC}.`}</Txt>
-              ) : null}
-              <View style={styles.actions}>
-                {/* Google asks apps never to offer "Connect" to Health Connect itself, and to say "Set up". */}
-                <Button label={refused ? "Try again" : "Set up"} small busy={busy} onPress={connect} />
-                {refused ? <Button kind="link" label={`Open ${HC}`} onPress={openSettings} /> : null}
-              </View>
+              {/* Google asks apps never to offer "Connect" to Health Connect itself, and to say "Set up". */}
+              <Button label="Set up" say="Set up steps" small style={styles.start} onPress={() => { setOpen("setup"); }} />
             </>
           ) : (
             <>
               <Txt kind="small" colour="badText" style={styles.narrow}>{`KWAZO isn't allowed to read your steps in ${HC}.`}</Txt>
               <View style={styles.actions}>
-                <Button label="Allow" small busy={busy} onPress={connect} />
+                <Button label="Allow" small busy={busy} onPress={allow} />
                 {refused ? (
                   <Button kind="link" label={`Open ${HC}`} onPress={openSettings} />
                 ) : (
-                  <Button
-                    kind="dangerLink"
-                    label="Disconnect"
-                    say="Disconnect steps"
-                    onPress={() => {
-                      setToDisconnect(true);
-                      setOpen(true);
-                    }}
-                  />
+                  <Button kind="dangerLink" label="Disconnect" say={`Disconnect ${HC}`} onPress={() => { setOpen("disconnect"); }} />
                 )}
               </View>
             </>
@@ -261,13 +245,14 @@ function Art() {
   );
 }
 
-type Step = "main" | "disconnect" | "disconnected";
+type SheetStart = "main" | "setup" | "disconnect";
 
-/** The sheet: each of the last seven days, newest first; Health Connect's settings; Disconnect, which asks first. */
-export function StepsSheet({ open, startAt = "main", onClose }: { open: boolean; startAt?: "main" | "disconnect"; onClose: () => void }) {
+/** The sheet: each of the last seven days, newest first; Health Connect's settings; Disconnect, which asks first. Opened
+ *  from Set up, it is the Set up step shared with Runs from a watch and Settings, and closes once set up: the box below
+ *  shows the steps. */
+export function StepsSheet({ open, startAt = "main", onClose }: { open: boolean; startAt?: SheetStart; onClose: () => void }) {
   const { steps, view } = useSteps();
-  const [step, setStep] = useState<Step>("main");
-  const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState<SheetStart>("main");
 
   useEffect(() => {
     if (open) setStep(startAt);
@@ -280,35 +265,17 @@ export function StepsSheet({ open, startAt = "main", onClose }: { open: boolean;
   return (
     <Sheet open={open} title="Steps" onClose={onClose}>
       {step === "disconnect" ? (
-        <View style={styles.step}>
-          <Txt kind="body">
-            {view.alsoUsed
-              ? "KWAZO will stop reading your steps. Steps already saved stay in your account."
-              : view.othersHere
-                ? `KWAZO will stop reading ${HC} for every account on this phone. Steps already saved stay in your account.`
-                : `KWAZO will stop reading your steps from ${HC}. Steps already saved stay in your account.`}
-          </Txt>
-          <Button
-            kind="danger"
-            label="Disconnect"
-            wide
-            busy={busy}
-            onPress={() => {
-              if (steps === null) return;
-              setBusy(true);
-              void steps.disconnect().then(() => {
-                setBusy(false);
-                setStep("disconnected");
-              });
-            }}
-          />
-          <Button kind="link" label="Keep connected" style={styles.centred} onPress={() => { setStep("main"); }} />
-        </View>
-      ) : step === "disconnected" ? (
-        <View style={styles.step}>
-          <Txt kind="body">Disconnected. Steps already saved stay in your account.</Txt>
-          <Button kind="link" label="Done" style={styles.centred} onPress={onClose} />
-        </View>
+        <DisconnectStep othersHere={view.othersHere} onKeep={() => { setStep("main"); }} onDone={onClose} />
+      ) : step === "setup" ? (
+        <SetUpStep
+          othersHere={view.othersHere}
+          onSetUp={async () => {
+            const answer = steps === null ? "refused" : await steps.connect();
+            if (answer !== "refused") onClose();
+            return answer;
+          }}
+          onNotNow={onClose}
+        />
       ) : (
         <View style={styles.step}>
           {week.length === 0 ? null : (
@@ -332,7 +299,7 @@ export function StepsSheet({ open, startAt = "main", onClose }: { open: boolean;
           )}
           <Txt kind="small">{`Using a watch? Turn on sharing with ${HC} in your watch's app to include its steps.`}</Txt>
           <Button kind="link" label={`${HC} settings`} say={`Open ${HC} settings`} style={styles.centred} onPress={() => { healthNative?.openSettings(); }} />
-          <Button kind="dangerLink" label="Disconnect" say="Disconnect steps" style={styles.centred} onPress={() => { setStep("disconnect"); }} />
+          <Button kind="dangerLink" label="Disconnect" say={`Disconnect ${HC}`} style={styles.centred} onPress={() => { setStep("disconnect"); }} />
         </View>
       )}
     </Sheet>

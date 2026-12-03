@@ -34,6 +34,9 @@ interface Health {
   allows: string[];
   held: Held[];
   asked: number;
+  allAsks: number;
+  stepsStatus: string;
+  stepsAllows: string[];
   opened: string[];
   disconnects: number;
   privacyUrl: string | null;
@@ -69,7 +72,9 @@ beforeEach(async () => {
   });
   health.reset();
   health.missing = false;
-  for (const who of [RAVI.id, ASHA.id]) for (const name of [`watch-runs-${who}.json`, `watch-runs-${who}.unread.json`]) phoneRunFiles.remove(name);
+  for (const who of [RAVI.id, ASHA.id]) {
+    for (const kind of ["watch-runs", "steps", "health-connect"]) for (const name of [`${kind}-${who}.json`, `${kind}-${who}.unread.json`]) phoneRunFiles.remove(name);
+  }
   await Promise.resolve();
 });
 
@@ -110,8 +115,11 @@ async function openRunning(s: ReturnType<typeof watchServer>, user = RAVI) {
   expect(await screen.findByRole("button", { name: "Start run" })).toBeTruthy();
 }
 
-const connectedFile = (userId: string, more: Record<string, unknown> = {}) =>
-  phoneRunFiles.write(`watch-runs-${userId}.json`, JSON.stringify({ version: 1, connected: true, done: [], notBrought: [], last: null, ...more }));
+/** The person set up Google Health Connect on this phone (or, `connected` false, disconnected); their runs file, as kept. */
+const connectedFile = async (userId: string, more: Record<string, unknown> = {}, connected = true) => {
+  await phoneRunFiles.write(`health-connect-${userId}.json`, JSON.stringify({ version: 1, connected }));
+  await phoneRunFiles.write(`watch-runs-${userId}.json`, JSON.stringify({ version: 1, done: [], notBrought: [], last: null, ...more }));
+};
 
 describe("the worst thing: one person's runs handed to another", () => {
   it("Asha signs in on the phone where Ravi connected: Android still lets the app read, and nothing is sent; her row says Connect", async () => {
@@ -130,6 +138,7 @@ describe("the worst thing: one person's runs handed to another", () => {
     expect(s.sent).toEqual([]);
     // Ravi's own file is left as it was, and nothing of his is written to hers.
     expect(await phoneRunFiles.read(`watch-runs-${ASHA.id}.json`)).toBeNull();
+    expect(await phoneRunFiles.read(`health-connect-${ASHA.id}.json`)).toBeNull();
   });
 });
 
@@ -143,21 +152,22 @@ describe("the worst thing, on a phone two people share", () => {
     const s = watchServer(ASHA);
     await openRunning(s, ASHA);
     await fireEvent.press(await screen.findByRole("button", { name: "Connect a watch" }));
-    expect(await screen.findByText("Another account on this phone has connected Google Health Connect, so the runs in it may be theirs.")).toBeTruthy();
+    expect(await screen.findByText("Another account on this phone has connected Google Health Connect, so the runs and steps in it may be theirs.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Set up" })).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
-    expect(health.asked).toBe(0);
+    await fireEvent.press(screen.getByRole("button", { name: "Not now" }));
+    expect(await screen.findByText("Not connected")).toBeTruthy();
+    expect([health.asked, health.allAsks]).toEqual([0, 0]);
     expect(s.sent).toEqual([]);
   });
 
   it("Ravi alone on his phone: no such line, even with Android's permission still there after his own Disconnect", async () => {
-    await connectedFile(RAVI.id, { connected: false });
+    await connectedFile(RAVI.id, {}, false);
     health.granted = [READ_EXERCISE];
     const s = watchServer();
     await openRunning(s);
     await fireEvent.press(await screen.findByRole("button", { name: "Connect a watch" }));
     expect(await screen.findByRole("button", { name: "Set up" })).toBeTruthy();
-    expect(screen.queryByText("Another account on this phone has connected Google Health Connect, so the runs in it may be theirs.")).toBeNull();
+    expect(screen.queryByText(/^Another account on this phone/)).toBeNull();
   });
 
   it("Ravi disconnects where Asha connected too: the box says it stops for every account on this phone", async () => {
@@ -168,12 +178,12 @@ describe("the worst thing, on a phone two people share", () => {
     await openRunning(s);
     await fireEvent.press(await screen.findByRole("button", { name: "Manage runs from a watch" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Disconnect" }));
-    expect(await screen.findByText("KWAZO will stop adding runs from Google Health Connect for every account on this phone. Runs already added stay in Your runs.")).toBeTruthy();
+    expect(await screen.findByText("KWAZO will stop reading Google Health Connect for every account on this phone. Runs and steps already saved stay in your account.")).toBeTruthy();
   });
 });
 
 describe("I run with only my watch, and the run is in my KWAZO runs", () => {
-  it("Connect on the Running page: Android asks, the run comes in, and it is the last run, from Garmin Connect", async () => {
+  it("Connect on the Running page: one Set up, Android asks once for runs and steps, the run comes in, and it is the last run, from Garmin Connect", async () => {
     health.held = [garminRun("hc-1", 1)];
     const s = watchServer();
     await openRunning(s);
@@ -182,11 +192,13 @@ describe("I run with only my watch, and the run is in my KWAZO runs", () => {
     // Kd, 2026-12-03: no watch's brand is named, on the row or in the box.
     expect(screen.queryByText(/Garmin|Samsung|Fitbit/)).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Connect a watch" }));
-    expect(await screen.findByText("Add the runs from your watch to KWAZO, starting with the last 30 days. First, turn on sharing with Google Health Connect in your watch's app.")).toBeTruthy();
+    expect(await screen.findByText("Add your runs and daily steps to KWAZO from Google Health Connect, starting with the last 30 days. Using a watch? First turn on sharing in your watch's app.")).toBeTruthy();
     expect(screen.queryByText(/Garmin|Samsung|Fitbit/)).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Set up" }));
     expect(await screen.findByText("Connected. 1 run added.")).toBeTruthy();
-    expect(health.asked).toBe(1);
+    expect([health.allAsks, health.asked]).toEqual([1, 0]);
+    expect(health.granted).toContain("android.permission.health.READ_STEPS");
+    expect(JSON.parse((await phoneRunFiles.read(`health-connect-${RAVI.id}.json`)) ?? "null")).toEqual({ version: 1, connected: true });
     expect(s.sent).toHaveLength(1);
     expect(s.sent[0]).toMatchObject({ runId: await appRunId(RAVI.id, "hc-1"), name: "Morning Run", app: { id: GARMIN, name: "Garmin Connect" }, distanceM: 5000, treadmill: false });
     // Sent as Ravi, with its own key: a repeat is the same run.
@@ -236,12 +248,13 @@ describe("I run with only my watch, and the run is in my KWAZO runs", () => {
 describe("what stands in the way, with the button that clears it", () => {
   it("Android's box refused: said in the box, Try again and Health Connect's own page offered; closed, the row still says Connect", async () => {
     health.allows = [];
+    health.stepsAllows = [];
     health.held = [garminRun("hc-1", 1)];
     const s = watchServer();
     await openRunning(s);
     await fireEvent.press(await screen.findByRole("button", { name: "Connect a watch" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Set up" }));
-    expect(await screen.findByText("To add your runs, allow Exercise in Google Health Connect.")).toBeTruthy();
+    expect(await screen.findByText("To set up, allow Exercise or Steps in Google Health Connect.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Open Google Health Connect" }));
     expect(health.opened).toEqual(["settings"]);
     // Allowed in Health Connect's page, then Try again: it comes in.
@@ -250,14 +263,50 @@ describe("what stands in the way, with the button that clears it", () => {
     expect(await screen.findByText("Connected. 1 run added.")).toBeTruthy();
   });
 
-  it("refused and closed: the page it lands on still offers Connect, and nothing was sent", async () => {
+  it("Exercise left off in Android's box, Steps allowed: the box says runs aren't allowed, and Allow asks for runs alone", async () => {
     health.allows = [];
     health.held = [garminRun("hc-1", 1)];
     const s = watchServer();
     await openRunning(s);
     await fireEvent.press(await screen.findByRole("button", { name: "Connect a watch" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Set up" }));
-    expect(await screen.findByText("To add your runs, allow Exercise in Google Health Connect.")).toBeTruthy();
+    expect(await screen.findByText("KWAZO isn't allowed to read your runs in Google Health Connect.")).toBeTruthy();
+    expect(s.sent).toEqual([]);
+    health.allows = [READ_EXERCISE];
+    await fireEvent.press(screen.getByRole("button", { name: "Allow" }));
+    expect(await screen.findByText("1 run added.")).toBeTruthy();
+    expect([health.allAsks, health.asked]).toEqual([1, 1]);
+  });
+
+  it("a phone that cannot count steps: Set up says runs alone, as before steps", async () => {
+    health.stepsStatus = "none";
+    const s = watchServer();
+    await openRunning(s);
+    await fireEvent.press(await screen.findByRole("button", { name: "Connect a watch" }));
+    expect(await screen.findByText("Add the runs from your watch to KWAZO, starting with the last 30 days. First, turn on sharing with Google Health Connect in your watch's app.")).toBeTruthy();
+  });
+
+  it("set up for runs before one Set up: still connected, with no second press", async () => {
+    await phoneRunFiles.write(`watch-runs-${RAVI.id}.json`, JSON.stringify({ version: 1, connected: true, done: [], notBrought: [], last: { at: Date.now(), added: 0 } }));
+    health.granted = [READ_EXERCISE];
+    const s = watchServer();
+    await openRunning(s);
+    expect(await screen.findByText("Connected")).toBeTruthy();
+    expect([health.allAsks, health.asked]).toEqual([0, 0]);
+    await waitFor(async () => {
+      expect(JSON.parse((await phoneRunFiles.read(`health-connect-${RAVI.id}.json`)) ?? "null")).toEqual({ version: 1, connected: true });
+    });
+  });
+
+  it("refused and closed: the page it lands on still offers Connect, and nothing was sent", async () => {
+    health.allows = [];
+    health.stepsAllows = [];
+    health.held = [garminRun("hc-1", 1)];
+    const s = watchServer();
+    await openRunning(s);
+    await fireEvent.press(await screen.findByRole("button", { name: "Connect a watch" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Set up" }));
+    expect(await screen.findByText("To set up, allow Exercise or Steps in Google Health Connect.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Close" }));
     expect(await screen.findByText("Not connected")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Connect a watch" })).toBeTruthy();
@@ -287,7 +336,7 @@ describe("what stands in the way, with the button that clears it", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Manage runs from a watch" }));
     expect(await screen.findByText("KWAZO isn't allowed to read your runs in Google Health Connect.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Allow" }));
-    expect(await screen.findByText("Connected. 1 run added.")).toBeTruthy();
+    expect(await screen.findByText("1 run added.")).toBeTruthy();
   });
 
   it("a phone without Health Connect: the row says so, with no button to press", async () => {
@@ -309,23 +358,24 @@ describe("what stands in the way, with the button that clears it", () => {
 });
 
 describe("Disconnect", () => {
-  it("asks first, saying what stays; Keep connected leaves it; Disconnect takes back Android's permission", async () => {
+  it("asks first, saying it stops runs and steps and what stays; Keep connected leaves it; Disconnect takes back Android's permission", async () => {
     await connectedFile(RAVI.id, { last: { at: Date.now(), added: 0 } });
     health.granted = [READ_EXERCISE];
     const s = watchServer();
     await openRunning(s);
     await fireEvent.press(await screen.findByRole("button", { name: "Manage runs from a watch" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Disconnect" }));
-    expect(await screen.findByText("KWAZO will stop adding runs from Google Health Connect. Runs already added stay in Your runs.")).toBeTruthy();
+    expect(await screen.findByText("KWAZO will stop reading your runs and steps from Google Health Connect. Runs and steps already saved stay in your account.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Keep connected" }));
     expect(await screen.findByRole("button", { name: "Check now" })).toBeTruthy();
     expect(health.disconnects).toBe(0);
     await fireEvent.press(screen.getByRole("button", { name: "Disconnect" }));
-    const box = await screen.findByText("KWAZO will stop adding runs from Google Health Connect. Runs already added stay in Your runs.");
+    const box = await screen.findByText("KWAZO will stop reading your runs and steps from Google Health Connect. Runs and steps already saved stay in your account.");
     expect(box).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Disconnect" }));
-    expect(await screen.findByText("Disconnected. Runs already added stay in Your runs.")).toBeTruthy();
+    expect(await screen.findByText("Disconnected. Runs and steps already saved stay in your account.")).toBeTruthy();
     expect(health.disconnects).toBe(1);
+    expect(JSON.parse((await phoneRunFiles.read(`health-connect-${RAVI.id}.json`)) ?? "null")).toEqual({ version: 1, connected: false });
     await fireEvent.press(screen.getByRole("button", { name: "Done" }));
     expect(await screen.findByText("Not connected")).toBeTruthy();
     expect(screen.queryByText("Connected")).toBeNull();

@@ -1,0 +1,122 @@
+// One Set up for Google Health Connect (ROADMAP Stage 5 item 40b; Kd, 2026-12-04, `rulings/2026-12-03-40b.md`): Android's
+// own box asks once for everything KWAZO reads (runs, and steps where the phone counts them), a switch each, and runs and
+// steps both read whether THIS person set it up. Android takes back every one of the app's Health Connect permissions at
+// once (and only when the app's process ends), so Disconnect stops them all, wherever it is pressed.
+//
+// Set up is the person's, never the phone's: Android lets the APP read Health Connect. Each person's own file on the
+// phone says they set it up (`health-connect-<id>.json`); somebody else who signs in on the same phone reads nothing of
+// it until they set it up themselves.
+import { healthConnectFileSchema, type HealthConnectFile } from "@app/shared";
+import type { TextStore } from "../screens/food/outbox";
+import type { HealthNative } from "./healthNative";
+
+export interface HealthLinkView {
+  /** Whether this person set up Health Connect on this phone; null until their file is read. */
+  connected: boolean | null;
+}
+
+export interface HealthLink {
+  /** Whose set up this is: runs and steps are read only with the link of the person signed in. */
+  userId: string;
+  /** Reads the person's file; the same wait for every caller. */
+  start: () => Promise<void>;
+  view: () => HealthLinkView;
+  /** Told each time the person sets it up or disconnects, wherever they pressed it. */
+  subscribe: (listener: () => void) => () => void;
+  /** Android's own box, once, for everything KWAZO reads. Set up where Android allowed any of it ("on"); "refused" where
+   *  it allowed none. */
+  setUp: () => Promise<"on" | "refused">;
+  /** Takes back every permission the person gave the app, and they are no longer set up. */
+  disconnect: () => Promise<void>;
+  stop: () => void;
+}
+
+export function createHealthLink(opts: {
+  userId: string;
+  native: HealthNative | null;
+  /** The person's own file on this phone (`health-connect-<id>.json`). */
+  store: TextStore;
+  /** Whether the person set up runs before one Set up covered runs and steps (40a's runs file says connected): read once,
+   *  where their own file is not there yet, so they need not set it up again. */
+  before?: () => Promise<boolean>;
+}): HealthLink {
+  const { native, store } = opts;
+  let view: HealthLinkView = { connected: null };
+  let stopped = false;
+  /** Read after a wait: the person may have signed out meanwhile. */
+  const left = () => stopped;
+  let started: Promise<void> | null = null;
+  const listeners = new Set<() => void>();
+  const change = (connected: boolean) => {
+    if (stopped || view.connected === connected) return;
+    view = { connected };
+    for (const listener of listeners) listener();
+  };
+  const write = async (connected: boolean) => {
+    if (stopped) return;
+    const file: HealthConnectFile = { version: 1, connected };
+    try {
+      await store.write(JSON.stringify(file));
+    } catch {
+      // Held in memory for as long as the app is open; the person sets it up again after, if it never reached the phone.
+    }
+  };
+
+  const read = async () => {
+    let connected = false;
+    let found = false;
+    try {
+      const text = await store.read();
+      if (text !== null) {
+        found = true;
+        const kept = healthConnectFileSchema.safeParse(JSON.parse(text));
+        connected = kept.success && kept.data.connected;
+      }
+    } catch {
+      // A file that cannot be read is a person not set up on this phone: they press Set up again.
+      found = true;
+    }
+    if (!found && opts.before !== undefined) {
+      connected = await opts.before().catch(() => false);
+      if (connected) await write(true);
+    }
+    change(connected);
+  };
+
+  return {
+    userId: opts.userId,
+    start: () => {
+      started ??= read();
+      return started;
+    },
+    view: () => view,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    setUp: async () => {
+      if (native === null || stopped) return "refused";
+      // A copy of the app built before one Set up has no `askAll`: nothing is allowed.
+      const allowed: unknown = await Promise.resolve()
+        .then(() => native.askAll())
+        .catch((): string[] => []);
+      // Signed out while Android's box was up: nothing is kept for them.
+      if (!Array.isArray(allowed) || allowed.length === 0 || left()) return "refused";
+      await write(true);
+      change(true);
+      return "on";
+    },
+    disconnect: async () => {
+      if (stopped) return;
+      if (native !== null) await native.disconnect().catch(() => false);
+      await write(false);
+      change(false);
+    },
+    stop: () => {
+      stopped = true;
+      listeners.clear();
+    },
+  };
+}

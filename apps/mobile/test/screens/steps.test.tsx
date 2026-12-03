@@ -29,6 +29,8 @@ interface Health {
   stepDays: [string, number][];
   stepsFail: boolean;
   stepAsks: number;
+  allows: string[];
+  allAsks: number;
   reset: () => void;
 }
 const health = jest.requireMock<{ health: Health }>("../../src/watch/healthNative").health;
@@ -61,7 +63,7 @@ beforeEach(() => {
   });
   health.reset();
   health.missing = false;
-  for (const who of [RAVI.id, ASHA.id]) for (const name of [`steps-${who}.json`, `steps-${who}.json.next`, `watch-runs-${who}.json`]) phoneRunFiles.remove(name);
+  for (const who of [RAVI.id, ASHA.id]) for (const name of [`steps-${who}.json`, `steps-${who}.unread.json`, `watch-runs-${who}.json`, `health-connect-${who}.json`, `health-connect-${who}.unread.json`]) phoneRunFiles.remove(name);
 });
 
 afterEach(() => {
@@ -102,9 +104,17 @@ async function openDashboard(s: ReturnType<typeof stepsServer>, user = RAVI) {
   expect(await screen.findByText("Steps")).toBeTruthy();
 }
 
-const setUpFile = (userId: string, more: Record<string, unknown> = {}) =>
-  phoneRunFiles.write(`steps-${userId}.json`, JSON.stringify({ version: 1, connected: true, sent: [], sentAt: null, ...more }));
-const runsFile = (userId: string) => phoneRunFiles.write(`watch-runs-${userId}.json`, JSON.stringify({ version: 1, connected: true, done: [], notBrought: [], last: null }));
+/** The person set up Google Health Connect on this phone (or, `connected` false, disconnected), with the steps sent. */
+const setUpFile = async (userId: string, more: Record<string, unknown> = {}, connected = true) => {
+  await phoneRunFiles.write(`health-connect-${userId}.json`, JSON.stringify({ version: 1, connected }));
+  await phoneRunFiles.write(`steps-${userId}.json`, JSON.stringify({ version: 1, sent: [], sentAt: null, ...more }));
+};
+const linkFile = async (userId: string): Promise<unknown> => JSON.parse((await phoneRunFiles.read(`health-connect-${userId}.json`)) ?? "null");
+/** The Set up box, opened from the Steps box. */
+const openSetUp = async () => {
+  await fireEvent.press(await screen.findByRole("button", { name: "Set up steps" }));
+  return within(await screen.findByTestId("health-connect-set-up"));
+};
 const settle = async () => {
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -119,37 +129,49 @@ describe("the worst thing: another person's steps shown as yours on a shared pho
     const s = stepsServer(ASHA);
     await openDashboard(s, ASHA);
     expect(await screen.findByText("Track your daily steps from your phone and watch.")).toBeTruthy();
-    expect(screen.getByText(`Another account on this phone has connected ${HC}, so the steps in it may be theirs.`)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Set up" })).toBeTruthy();
     await turn("active");
     await settle();
     expect(screen.queryByText("6,240")).toBeNull();
     expect(screen.queryAllByTestId(/^step-bar-/, { includeHiddenElements: true })).toHaveLength(0);
     expect(s.paths()).not.toContain("/v1/me/step-days");
-    expect(health.stepAsks).toBe(0);
+    // Set up says, before she sets it up, that the phone's Health Connect may hold another account's; Not now asks nothing.
+    const setUp = await openSetUp();
+    expect(setUp.getByText(`Another account on this phone has connected ${HC}, so the runs and steps in it may be theirs.`)).toBeTruthy();
+    await fireEvent.press(setUp.getByRole("button", { name: "Not now" }));
+    await settle();
+    expect([health.allAsks, health.stepAsks]).toEqual([0, 0]);
+    expect(screen.queryByText("6,240")).toBeNull();
     // Nothing of hers is written until she sets it up.
     expect(await phoneRunFiles.read(`steps-${ASHA.id}.json`)).toBeNull();
+    expect(await phoneRunFiles.read(`health-connect-${ASHA.id}.json`)).toBeNull();
   });
 
   it("Ravi alone on his phone, after his own Disconnect: no such line", async () => {
-    await setUpFile(RAVI.id, { connected: false });
+    await setUpFile(RAVI.id, {}, false);
     health.granted = [READ_STEPS];
     const s = stepsServer();
     await openDashboard(s);
-    expect(await screen.findByRole("button", { name: "Set up" })).toBeTruthy();
-    expect(screen.queryByText(`Another account on this phone has connected ${HC}, so the steps in it may be theirs.`)).toBeNull();
+    const setUp = await openSetUp();
+    expect(setUp.getByRole("button", { name: "Set up" })).toBeTruthy();
+    expect(screen.queryByText(/^Another account on this phone/)).toBeNull();
   });
 });
 
 describe("I set up steps, and see today's steps and my week on the Dashboard", () => {
-  it("Set up: Android asks for Steps alone; today's steps and seven bars, today last; the server has each day", async () => {
+  it("before Set up the box is its title, one line and Set up; Set up opens one box, Android asks once for runs and steps; today's steps and seven bars, today last; the server has each day", async () => {
     health.stepDays = WEEK;
     const s = stepsServer();
     await openDashboard(s);
     expect(await screen.findByText("Track your daily steps from your phone and watch.")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Set up" }));
+    expect(screen.queryByText(/Google Health Connect/)).toBeNull();
+    const setUp = await openSetUp();
+    expect(setUp.getByText(`Add your runs and daily steps to KWAZO from ${HC}, starting with the last 30 days. Using a watch? First turn on sharing in your watch's app.`)).toBeTruthy();
+    expect(setUp.queryByText(/^Another account on this phone/)).toBeNull();
+    await fireEvent.press(setUp.getByRole("button", { name: "Set up" }));
     expect(await screen.findByRole("button", { name: "Steps. 6,240 steps today." })).toBeTruthy();
-    expect(health.stepAsks).toBe(1);
+    expect(screen.queryByTestId("health-connect-set-up")).toBeNull();
+    expect([health.allAsks, health.stepAsks]).toEqual([1, 0]);
+    expect(await linkFile(RAVI.id)).toEqual({ version: 1, connected: true });
     expect(screen.getByText("6,240")).toBeTruthy();
     expect(screen.getByText("steps today")).toBeTruthy();
     expect(screen.queryAllByTestId(/^step-bar-/, { includeHiddenElements: true }).map((bar): unknown => bar.props.testID)).toEqual(WEEK.map(([day]) => `step-bar-${day}`));
@@ -192,44 +214,29 @@ describe("I set up steps, and see today's steps and my week on the Dashboard", (
     expect(await screen.findByRole("button", { name: "Steps. 6,240 steps today." })).toBeTruthy();
   });
 
-  it("Disconnect asks first; Keep connected goes back; Disconnect stops reading, and the box offers Set up again", async () => {
+  it("Disconnect asks first and says it stops runs and steps; Keep connected goes back; Disconnect stops both, and the box offers Set up again", async () => {
     await setUpFile(RAVI.id);
-    health.granted = [READ_STEPS];
-    health.stepDays = WEEK;
-    const s = stepsServer();
-    await openDashboard(s);
-    await fireEvent.press(await screen.findByRole("button", { name: "Steps. 6,240 steps today." }));
-    await fireEvent.press(await screen.findByRole("button", { name: "Disconnect steps" }));
-    expect(await screen.findByText(`KWAZO will stop reading your steps from ${HC}. Steps already saved stay in your account.`)).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Keep connected" }));
-    expect(await screen.findByLabelText("Today, 6,240 steps")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Disconnect steps" }));
-    await fireEvent.press(await screen.findByRole("button", { name: "Disconnect" }));
-    expect(await screen.findByText("Disconnected. Steps already saved stay in your account.")).toBeTruthy();
-    expect(health.disconnects).toBe(1);
-    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
-    expect(await screen.findByRole("button", { name: "Set up" })).toBeTruthy();
-    expect(screen.queryByText("6,240")).toBeNull();
-  });
-
-  it("Ravi brings in runs from his watch too: Disconnect stops steps alone and leaves Android's permissions for his runs", async () => {
-    await setUpFile(RAVI.id);
-    await runsFile(RAVI.id);
-    await runsFile(ASHA.id);
     health.granted = [READ_STEPS, READ_EXERCISE];
     health.stepDays = WEEK;
     const s = stepsServer();
     await openDashboard(s);
     await fireEvent.press(await screen.findByRole("button", { name: "Steps. 6,240 steps today." }));
-    await fireEvent.press(await screen.findByRole("button", { name: "Disconnect steps" }));
-    expect(await screen.findByText("KWAZO will stop reading your steps. Steps already saved stay in your account.")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Disconnect" }));
-    expect(await screen.findByText("Disconnected. Steps already saved stay in your account.")).toBeTruthy();
-    expect(health.disconnects).toBe(0);
-    expect(health.granted).toContain(READ_EXERCISE);
+    await fireEvent.press(await screen.findByRole("button", { name: `Disconnect ${HC}` }));
+    expect(await screen.findByText(`KWAZO will stop reading your runs and steps from ${HC}. Runs and steps already saved stay in your account.`)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Keep connected" }));
+    expect(await screen.findByLabelText("Today, 6,240 steps")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: `Disconnect ${HC}` }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Disconnect" }));
+    expect(await screen.findByText("Disconnected. Runs and steps already saved stay in your account.")).toBeTruthy();
+    expect(health.disconnects).toBe(1);
+    expect(health.granted).toEqual([]);
+    expect(await linkFile(RAVI.id)).toEqual({ version: 1, connected: false });
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    expect(await screen.findByRole("button", { name: "Set up steps" })).toBeTruthy();
+    expect(screen.queryByText("6,240")).toBeNull();
   });
 
-  it("Ravi disconnects where Asha set up too, with no runs of his own: the box says it stops for every account on this phone", async () => {
+  it("Ravi disconnects where Asha set up too: the box says it stops for every account on this phone", async () => {
     await setUpFile(RAVI.id);
     await setUpFile(ASHA.id);
     health.granted = [READ_STEPS];
@@ -237,15 +244,15 @@ describe("I set up steps, and see today's steps and my week on the Dashboard", (
     const s = stepsServer();
     await openDashboard(s);
     await fireEvent.press(await screen.findByRole("button", { name: "Steps. 6,240 steps today." }));
-    await fireEvent.press(await screen.findByRole("button", { name: "Disconnect steps" }));
-    expect(await screen.findByText(`KWAZO will stop reading ${HC} for every account on this phone. Steps already saved stay in your account.`)).toBeTruthy();
+    await fireEvent.press(await screen.findByRole("button", { name: `Disconnect ${HC}` }));
+    expect(await screen.findByText(`KWAZO will stop reading ${HC} for every account on this phone. Runs and steps already saved stay in your account.`)).toBeTruthy();
   });
 
   it("the first day: no steps yet in Health Connect, so 0 today and a line that counting starts now; no bars", async () => {
     health.stepDays = [];
     const s = stepsServer();
     await openDashboard(s);
-    await fireEvent.press(await screen.findByRole("button", { name: "Set up" }));
+    await fireEvent.press((await openSetUp()).getByRole("button", { name: "Set up" }));
     expect(await screen.findByRole("button", { name: "Steps. 0 steps today." })).toBeTruthy();
     expect(screen.getByText("Your steps are counted from now. Keep your phone with you.")).toBeTruthy();
     expect(screen.queryAllByTestId(/^step-bar-/, { includeHiddenElements: true })).toHaveLength(0);
@@ -253,21 +260,38 @@ describe("I set up steps, and see today's steps and my week on the Dashboard", (
     expect(s.sent).toEqual([]);
   });
 
-  it("Android said no: the box says what to allow, Try again, and opens Health Connect", async () => {
+  it("Android said no to everything: the Set up box says what to allow, Try again, and opens Health Connect", async () => {
+    health.allows = [];
     health.stepsAllows = [];
     health.stepDays = WEEK;
     const s = stepsServer();
     await openDashboard(s);
-    await fireEvent.press(await screen.findByRole("button", { name: "Set up" }));
-    expect(await screen.findByText(`To see your steps, allow Steps in ${HC}.`)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: `Open ${HC}` }));
+    const setUp = await openSetUp();
+    await fireEvent.press(setUp.getByRole("button", { name: "Set up" }));
+    expect(await setUp.findByText(`To set up, allow Exercise or Steps in ${HC}.`)).toBeTruthy();
+    await fireEvent.press(setUp.getByRole("button", { name: `Open ${HC}` }));
     expect(health.opened).toContain("settings");
     expect(screen.queryByText("6,240")).toBeNull();
+    expect(await phoneRunFiles.read(`health-connect-${RAVI.id}.json`)).toBeNull();
     // Back from Health Connect with Steps allowed there: pressed again, the steps come in.
     health.stepsAllows = [READ_STEPS];
-    await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    await fireEvent.press(setUp.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("button", { name: "Steps. 6,240 steps today." })).toBeTruthy();
+  });
+
+  it("Steps left off in Android's box: the box says so with Allow, and Allow asks for Steps alone", async () => {
+    health.stepsAllows = [];
+    health.stepDays = WEEK;
+    const s = stepsServer();
+    await openDashboard(s);
+    await fireEvent.press((await openSetUp()).getByRole("button", { name: "Set up" }));
+    expect(await screen.findByText(`KWAZO isn't allowed to read your steps in ${HC}.`)).toBeTruthy();
+    expect(screen.queryByTestId("health-connect-set-up")).toBeNull();
+    expect(health.granted).toContain(READ_EXERCISE);
+    health.stepsAllows = [READ_STEPS];
+    await fireEvent.press(screen.getByRole("button", { name: "Allow" }));
+    expect(await screen.findByRole("button", { name: "Steps. 6,240 steps today." })).toBeTruthy();
+    expect([health.allAsks, health.stepAsks]).toEqual([1, 1]);
   });
 
   it("Steps turned off in Health Connect after Set up: the box says so, with Allow; allowed, the steps come back", async () => {
@@ -276,7 +300,7 @@ describe("I set up steps, and see today's steps and my week on the Dashboard", (
     const s = stepsServer();
     await openDashboard(s);
     expect(await screen.findByText(`KWAZO isn't allowed to read your steps in ${HC}.`)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Disconnect steps" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: `Disconnect ${HC}` })).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Allow" }));
     expect(await screen.findByRole("button", { name: "Steps. 6,240 steps today." })).toBeTruthy();
   });
@@ -299,7 +323,7 @@ describe("I set up steps, and see today's steps and my week on the Dashboard", (
     const s = stepsServer();
     await openDashboard(s);
     expect(await screen.findByText("Step counting needs Android 14 or later.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Set up" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Set up steps" })).toBeNull();
   });
 
   it("Health Connect to be updated: the box says so, and Update opens Google Play", async () => {

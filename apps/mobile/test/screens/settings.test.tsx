@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { AppState, Linking } from "react-native";
+import { AppState, Linking, Platform } from "react-native";
 import { missingPlanInputSchema } from "@app/shared";
 import { App } from "../../src/App";
 import { NO_ANSWER } from "../../src/screens/SignIn";
 import { memberSinceText } from "../../src/screens/Settings";
+import { phoneRunFiles } from "../../src/screens/running/recorder";
 import type { Ask } from "../../src/session/calls";
 import { RAVI, fakeServer, kept, lost, memoryStore, profile, refusal, tokens, type Reply, type Route } from "../kit";
 
@@ -370,5 +371,87 @@ describe("Privacy and terms (21b-i)", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Terms of Use" }));
     expect(opened).toEqual(["http://127.0.0.1:5174/privacy", "http://127.0.0.1:5174/terms"]);
     jest.restoreAllMocks();
+  });
+});
+
+// One Set up for Google Health Connect (40b; Kd, 2026-12-04): Settings' own line beside the heart rate monitor, the same
+// set up as the Steps box's and Runs from a watch's.
+describe("Google Health Connect", () => {
+  interface Health {
+    missing: boolean;
+    granted: string[];
+    allAsks: number;
+    disconnects: number;
+    stepsStatus: string;
+    reset: () => void;
+  }
+  const health = jest.requireMock<{ health: Health }>("../../src/watch/healthNative").health;
+  const OTHER = "2c9e7d41-5a3b-4f6e-8d2c-1b0a9f8e7d6c";
+  const HC = "Google Health Connect";
+  let wasOS: typeof Platform.OS;
+  const linkOf = async (userId: string): Promise<unknown> => JSON.parse((await phoneRunFiles.read(`health-connect-${userId}.json`)) ?? "null");
+
+  beforeEach(() => {
+    wasOS = Platform.OS;
+    Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
+    health.reset();
+    health.missing = false;
+    for (const who of [RAVI.id, OTHER]) for (const kind of ["health-connect", "watch-runs", "steps"]) phoneRunFiles.remove(`${kind}-${who}.json`);
+  });
+  afterEach(() => {
+    Object.defineProperty(Platform, "OS", { value: wasOS, configurable: true });
+  });
+
+  it("Set up here asks Android once for runs and steps, and the line says Connected; Disconnect asks first and stops both", async () => {
+    await openSettings(fakeServer(routes()).ask);
+    expect(await screen.findByText(HC)).toBeTruthy();
+    expect(screen.getByText("Runs and steps")).toBeTruthy();
+    expect(await screen.findByText("Not set up")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: `Set up ${HC}` }));
+    const setUp = within(await screen.findByTestId("health-connect-set-up"));
+    expect(setUp.queryByText(/^Another account on this phone/)).toBeNull();
+    await fireEvent.press(setUp.getByRole("button", { name: "Set up" }));
+    expect(await screen.findByText("Set up. KWAZO adds your runs and steps each time you open it.")).toBeTruthy();
+    expect(health.allAsks).toBe(1);
+    expect(await linkOf(RAVI.id)).toEqual({ version: 1, connected: true });
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    expect(await screen.findByText("Connected")).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole("button", { name: `Disconnect ${HC}` }));
+    expect(await screen.findByText(`KWAZO will stop reading your runs and steps from ${HC}. Runs and steps already saved stay in your account.`)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Keep connected" }));
+    expect(await screen.findByText("Connected")).toBeTruthy();
+    expect(health.disconnects).toBe(0);
+    await fireEvent.press(screen.getByRole("button", { name: `Disconnect ${HC}` }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Disconnect" }));
+    expect(await screen.findByText("Disconnected. Runs and steps already saved stay in your account.")).toBeTruthy();
+    expect(health.disconnects).toBe(1);
+    expect(health.granted).toEqual([]);
+    expect(await linkOf(RAVI.id)).toEqual({ version: 1, connected: false });
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    expect(await screen.findByText("Not set up")).toBeTruthy();
+  });
+
+  it("on the phone where another account set it up: Not set up for this person, and the Set up box says the runs and steps may be theirs", async () => {
+    await phoneRunFiles.write(`health-connect-${OTHER}.json`, JSON.stringify({ version: 1, connected: true }));
+    health.granted = ["android.permission.health.READ_EXERCISE", "android.permission.health.READ_STEPS"];
+    await openSettings(fakeServer(routes()).ask);
+    expect(await screen.findByText("Not set up")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: `Set up ${HC}` }));
+    expect(await screen.findByText(`Another account on this phone has connected ${HC}, so the runs and steps in it may be theirs.`)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Not now" }));
+    expect(health.allAsks).toBe(0);
+    expect(await linkOf(RAVI.id)).toBeNull();
+  });
+
+  it("a phone that cannot count steps says Runs; one without Google Health Connect says so, with nothing to press", async () => {
+    health.stepsStatus = "none";
+    await openSettings(fakeServer(routes()).ask);
+    expect(await screen.findByText("Runs")).toBeTruthy();
+    health.missing = true;
+    await screen.unmount();
+    await openSettings(fakeServer(routes()).ask);
+    expect(await screen.findByText("Not on this phone")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: `Set up ${HC}` })).toBeNull();
   });
 });

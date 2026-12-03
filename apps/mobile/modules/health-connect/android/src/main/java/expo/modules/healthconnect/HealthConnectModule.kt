@@ -87,16 +87,21 @@ class HealthConnectModule : Module() {
      *  which is not built: Kd, 2026-11-27). */
     Function("stepsStatus") { if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) "none" else status(context) }
 
-    /** Android's own box asking for Steps alone (40b); answered with what was allowed when it closes. */
+    /** Android's own box asking for Steps alone (40b: Allow, where steps were left off); answered with what was allowed
+     *  when it closes. */
     AsyncFunction("askSteps") { promise: Promise -> ask(promise, STEPS, STEPS_KEY) }.runOnQueue(Queues.MAIN)
+
+    /** Set up (40b; Kd, 2026-12-04: one Set up for runs and steps): Android's own box, once, for everything KWAZO reads,
+     *  a switch each; steps only where the phone counts them (Android 14 and later). Answered with what was allowed. */
+    AsyncFunction("askAll") { promise: Promise -> ask(promise, if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) PERMISSIONS + STEPS else PERMISSIONS, ALL_KEY) }.runOnQueue(Queues.MAIN)
 
     /** Each of the last `days` days' total steps (today the last), as `phoneStepDaysSchema`: `[day, total]`, the day as
      *  the phone names it ("2026-12-03"), a day no app has steps for left out. Null where steps may not be read. */
     AsyncFunction("stepDays") Coroutine { days: Int -> stepDays(days) }
 
-    /** Health Connect's own box asking for PERMISSIONS; answered with those allowed when it closes. Android shows nothing
-     *  after the person has said no twice: the answer is then the same as before, and the app offers Health Connect's
-     *  own settings. */
+    /** Health Connect's own box asking for PERMISSIONS alone (Allow, where runs were left off); answered with those allowed
+     *  when it closes. Android shows nothing after the person has said no twice: the answer is then the same as before,
+     *  and the app offers Health Connect's own settings. */
     AsyncFunction("ask") { promise: Promise -> ask(promise, PERMISSIONS, ASK_KEY) }.runOnQueue(Queues.MAIN)
 
     /** The sessions that began between the two times (epoch ms), oldest first, each as `phoneAppSessionSchema`. */
@@ -351,6 +356,7 @@ class HealthConnectModule : Module() {
     private const val ASK_KEY = "kwazo.health_connect.ask"
     private const val ROUTE_KEY = "kwazo.health_connect.route"
     private const val STEPS_KEY = "kwazo.health_connect.steps"
+    private const val ALL_KEY = "kwazo.health_connect.all"
     private const val MOST_STEP_DAYS = 31
     private const val PROVIDER = "com.google.android.apps.healthdata"
     private const val MOST_SESSIONS = 5000
@@ -369,7 +375,7 @@ class HealthConnectModule : Module() {
      *  variability or anything else (ROADMAP item 40, Kd 2026-11-12). */
     val PERMISSIONS = setOf(READ_EXERCISE, READ_EXERCISE_ROUTES, READ_DISTANCE, READ_HEART_RATE, READ_ACTIVE_CALORIES)
 
-    /** Steps (40b): asked for on their own, in a box of their own. */
+    /** Steps (40b): asked for with runs at Set up (`askAll`), and on their own where they were left off. */
     private val READ_STEPS = HealthPermission.getReadPermission(StepsRecord::class)
     val STEPS = setOf(READ_STEPS)
   }

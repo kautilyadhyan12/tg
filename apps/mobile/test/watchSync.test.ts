@@ -14,6 +14,7 @@ vi.mock("expo-crypto", () => ({
 // Health Connect, not a person: somebody who signs in after them on the same phone must never be sent their runs.
 // That comes first.
 import { COULD_NOT_ADD_MAP, COULD_NOT_READ, LOOK_AGAIN_MS, READ_EXERCISE, appRunId, appRunSender, createWatchRuns, mapSender, type AppRunSent, type MapSent } from "../src/watch/watchSync";
+import { createHealthLink } from "../src/watch/healthLink";
 import type { HealthNative } from "../src/watch/healthNative";
 type Session = Parameters<typeof appRunSender>[0];
 
@@ -64,12 +65,19 @@ function phone(held: Held[] = []) {
     /** Android's box never answers: Android closed KWAZO while it was open. */
     routeHold: false as boolean,
     routeAsks: [] as string[],
+    /** Each person's own set up on this phone (`health-connect-<id>.json`). */
+    links: new Map<string, ReturnType<typeof memory>>(),
   };
   const native: HealthNative = {
     status: () => state.status,
     ownApp: () => OWN,
     granted: () => Promise.resolve(state.granted),
     ask: () => {
+      state.asked += 1;
+      state.granted = [...state.allows];
+      return Promise.resolve(state.granted);
+    },
+    askAll: () => {
       state.asked += 1;
       state.granted = [...state.allows];
       return Promise.resolve(state.granted);
@@ -143,8 +151,15 @@ function mapServer(answer: (runId: string, body: AppRunRouteRequest) => MapSent 
   };
 }
 
+/** The person's set up (one for runs and steps), from their own file on this phone. */
+function linkFor(userId: string, p: ReturnType<typeof phone>) {
+  const kept = p.state.links.get(userId) ?? memory();
+  p.state.links.set(userId, kept);
+  return createHealthLink({ userId, native: p.native, store: kept.store });
+}
+
 function watchFor(userId: string, p: ReturnType<typeof phone>, m: ReturnType<typeof memory>, s: ReturnType<typeof server>, clock = { at: NOW }, maps = mapServer()) {
-  return createWatchRuns({ userId, native: p.native, store: m.store, send: s.send, sendMap: maps.send, now: () => clock.at, nameByHour: () => "Morning Run", timeZone: () => "Asia/Kolkata" });
+  return createWatchRuns({ userId, native: p.native, store: m.store, send: s.send, sendMap: maps.send, now: () => clock.at, nameByHour: () => "Morning Run", timeZone: () => "Asia/Kolkata", link: linkFor(userId, p) });
 }
 
 describe("the worst thing: one person's runs handed to another", () => {
@@ -273,13 +288,19 @@ describe("connecting, and the runs that come in", () => {
     expect(out.sent).toEqual([]);
   });
 
-  it("allowed everything but Exercise: not connected, as nothing could come in", async () => {
+  it("set up with Exercise left off in Android's box: set up, runs not allowed, and Allow asks for runs alone", async () => {
     const p = phone([session("hc-1", 1)]);
     p.state.allows = ["android.permission.health.READ_DISTANCE", "android.permission.health.READ_HEART_RATE"];
-    const w = watchFor(RAVI, p, memory(), server());
+    const out = server();
+    const w = watchFor(RAVI, p, memory(), out);
     await w.start();
-    expect(await w.connect()).toBe("refused");
-    expect(w.view().phase).toBe("off");
+    expect(await w.connect()).toBe("blocked");
+    expect(w.view().phase).toBe("blocked");
+    expect(p.state.listed).toBe(0);
+    p.state.allows = [READ_EXERCISE];
+    expect(await w.allow()).toBe("on");
+    expect(p.state.asked).toBe(2);
+    expect(out.sent).toHaveLength(1);
   });
 
   it("taken back in Health Connect's settings: Not allowed, and nothing read until allowed again", async () => {
@@ -294,7 +315,7 @@ describe("connecting, and the runs that come in", () => {
     expect(w.view().phase).toBe("blocked");
     expect(await w.bring(true)).toBeNull();
     expect(out.sent).toHaveLength(1);
-    expect(await w.connect()).toBe("on");
+    expect(await w.allow()).toBe("on");
     expect(out.sent).toHaveLength(2);
   });
 
@@ -308,13 +329,13 @@ describe("connecting, and the runs that come in", () => {
       expect(await w.bring(true)).toBeNull();
       expect(p.state.listed).toBe(0);
     }
-    const w = createWatchRuns({ userId: RAVI, native: null, store: memory().store, send: server().send, sendMap: mapServer().send, nameByHour: () => "Morning Run", timeZone: () => null });
+    const w = createWatchRuns({ userId: RAVI, native: null, store: memory().store, send: server().send, sendMap: mapServer().send, nameByHour: () => "Morning Run", timeZone: () => null, link: createHealthLink({ userId: RAVI, native: null, store: memory().store }) });
     await w.start();
     expect(w.view().phase).toBe("none");
     expect(await w.connect()).toBe("refused");
   });
 
-  it("Disconnect takes back Android's permission and reads nothing more; the runs brought in stay on the server", async () => {
+  it("Disconnect takes back Android's permission and reads nothing more; the runs brought in stay on the server; the person is not set up", async () => {
     const p = phone([session("hc-1", 1)]);
     const m = memory();
     const out = server();
@@ -328,7 +349,7 @@ describe("connecting, and the runs that come in", () => {
     p.state.held.push(session("hc-2", 0.5));
     expect(await w.bring(true)).toBeNull();
     expect(out.sent).toHaveLength(1);
-    expect(JSON.parse(m.file.text ?? "{}")).toMatchObject({ connected: false });
+    expect(JSON.parse(p.state.links.get(RAVI)?.file.text ?? "{}")).toEqual({ version: 1, connected: false });
   });
 });
 
@@ -457,17 +478,32 @@ describe("when it looks", () => {
     expect(watchRunsFileSchema.parse(JSON.parse(m.file.text ?? "")).done).toEqual([]);
   });
 
-  it("a file that cannot be read is a person not connected: they press Connect again", async () => {
+  it("a runs file that cannot be read: the person is still set up, and the runs are read again, each sent as the same run", async () => {
     const p = phone([session("a", 1)]);
     p.state.granted = [READ_EXERCISE];
-    for (const text of ["{not json", JSON.stringify({ version: 2, connected: true }), JSON.stringify({ version: 1, connected: "yes", done: [], notBrought: [], last: null })]) {
+    p.state.links.set(RAVI, memory(JSON.stringify({ version: 1, connected: true })));
+    const ids = new Set<string>();
+    for (const text of ["{not json", JSON.stringify({ version: 2, done: [] }), JSON.stringify({ version: 1, done: "yes", notBrought: [], last: null })]) {
       const out = server();
       const w = watchFor(RAVI, p, memory(text), out);
       await w.start();
-      expect(w.view().phase).toBe("off");
-      expect(await w.bring(true)).toBeNull();
-      expect(out.sent).toEqual([]);
+      expect(w.view().phase).toBe("on");
+      expect(await w.bring(true)).toBe(1);
+      for (const run of out.sent) ids.add(run.runId);
     }
+    expect(ids.size).toBe(1);
+  });
+
+  it("a person not set up reads nothing, whatever their runs file still says from before one Set up", async () => {
+    const p = phone([session("a", 1)]);
+    p.state.granted = [READ_EXERCISE];
+    p.state.links.set(RAVI, memory(JSON.stringify({ version: 1, connected: false })));
+    const out = server();
+    const w = watchFor(RAVI, p, memory(JSON.stringify({ version: 1, connected: true, done: [], notBrought: [], last: null })), out);
+    await w.start();
+    expect(w.view().phase).toBe("off");
+    expect(await w.bring(true)).toBeNull();
+    expect(out.sent).toEqual([]);
   });
 });
 

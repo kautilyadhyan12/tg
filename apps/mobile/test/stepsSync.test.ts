@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { STEPS_DAY_MOST, stepDaysRequestSchema, stepsFileSchema, type StepDaysRequest } from "@app/shared";
+import { createHealthLink } from "../src/watch/healthLink";
 import type { HealthNative } from "../src/watch/healthNative";
 import { READ_AGAIN_MS, READ_STEPS, SEND_AGAIN_MS, changedDays, createSteps, lastDays, phoneDay, stepsSender, type StepsSent } from "../src/watch/stepsSync";
 type Session = Parameters<typeof stepsSender>[0];
@@ -18,23 +19,32 @@ const READ_EXERCISE = "android.permission.health.READ_EXERCISE";
 const NOW = new Date(2026, 11, 3, 9, 0).getTime();
 const MINUTE = 60_000;
 
-/** Health Connect on the phone as a test says: where steps stand, what is allowed, what Steps' box allows, the totals. */
+/** Health Connect on the phone as a test says: where steps stand, what is allowed, what Set up's box and Steps' own box
+ *  allow, the totals, and each person's own set up on this phone (`health-connect-<id>.json`). */
 function phone(days: unknown = []) {
   const state = {
     stepsStatus: "available",
     granted: [] as string[],
     stepsAllows: [READ_STEPS],
+    allAllows: [READ_EXERCISE, READ_STEPS],
     days,
     reads: 0,
     asks: 0,
+    allAsks: 0,
     disconnects: 0,
     fail: false,
+    links: new Map<string, ReturnType<typeof memory>>(),
   };
   const native: HealthNative = {
     status: () => "available",
     ownApp: () => "com.kwazo.app",
     granted: () => Promise.resolve(state.granted),
     ask: () => Promise.resolve([]),
+    askAll: () => {
+      state.allAsks += 1;
+      state.granted = [...new Set([...state.granted, ...state.allAllows])];
+      return Promise.resolve(state.allAllows);
+    },
     sessions: () => Promise.resolve([]),
     session: () => Promise.resolve(null),
     askRoute: () => Promise.resolve(null),
@@ -87,11 +97,24 @@ function server(answer: () => StepsSent = () => ({ kind: "sent" })) {
   };
 }
 
-function stepsFor(p: ReturnType<typeof phone>, m: ReturnType<typeof memory>, s: ReturnType<typeof server>, clock = { at: NOW }, more: { othersHere?: () => boolean; alsoUsed?: () => Promise<boolean> } = {}) {
-  return createSteps({ native: p.native, store: m.store, send: s.send, now: () => clock.at, timeZone: () => "Asia/Kolkata", ...more });
+/** The person's set up (one for runs and steps), from their own file on this phone. */
+function linkFor(userId: string, p: ReturnType<typeof phone>) {
+  const kept = p.state.links.get(userId) ?? memory();
+  p.state.links.set(userId, kept);
+  return createHealthLink({ userId, native: p.native, store: kept.store });
 }
 
-const setUpFile = (more: Record<string, unknown> = {}) => JSON.stringify({ version: 1, connected: true, sent: [], sentAt: null, ...more });
+function stepsFor(p: ReturnType<typeof phone>, m: ReturnType<typeof memory>, s: ReturnType<typeof server>, clock = { at: NOW }, more: { who?: string; othersHere?: () => boolean } = {}) {
+  const { who = RAVI, ...rest } = more;
+  return createSteps({ native: p.native, store: m.store, send: s.send, now: () => clock.at, timeZone: () => "Asia/Kolkata", link: linkFor(who, p), ...rest });
+}
+
+/** Ravi set up on this phone; his steps file, as kept (`more`: the days sent). */
+function setUpOn(p: ReturnType<typeof phone>, more: Record<string, unknown> = {}) {
+  p.state.links.set(RAVI, memory(JSON.stringify({ version: 1, connected: true })));
+  return memory(JSON.stringify({ version: 1, sent: [], sentAt: null, ...more }));
+}
+const linkText = (p: ReturnType<typeof phone>, who: string) => p.state.links.get(who)?.file.text ?? null;
 
 describe("the worst thing: another person's steps shown or sent as yours", () => {
   it("Asha signs in on the phone where Ravi set up steps: Android still lets the app read, and nothing is read, shown or sent for her", async () => {
@@ -107,7 +130,7 @@ describe("the worst thing: another person's steps shown or sent as yours", () =>
     // Ravi signs out; Asha signs in. Android's permission is the app's, and still given.
     expect(p.state.granted).toContain(READ_STEPS);
     const asha = server();
-    const ashaSteps = stepsFor(p, memory(), asha);
+    const ashaSteps = stepsFor(p, memory(), asha, { at: NOW }, { who: ASHA });
     await ashaSteps.start();
     expect(ashaSteps.view().phase).toBe("off");
     expect(ashaSteps.view().days).toBeNull();
@@ -146,7 +169,7 @@ describe("the worst thing: another person's steps shown or sent as yours", () =>
         answer = resolve;
       });
     const s = server();
-    const steps = stepsFor(p, memory(setUpFile()), s);
+    const steps = stepsFor(p, setUpOn(p), s);
     p.state.granted = [READ_STEPS];
     const started = steps.start();
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -162,7 +185,7 @@ describe("the worst thing: another person's steps shown or sent as yours", () =>
     p.state.granted = [READ_STEPS];
     const s = server();
     const clock = { at: NOW };
-    const steps = stepsFor(p, memory(setUpFile()), s, clock);
+    const steps = stepsFor(p, setUpOn(p), s, clock);
     await steps.start();
     expect(steps.view().days).toEqual([["2026-12-03", 4000]]);
     // The watch's app wrote its steps for the same walk: Health Connect counts each step once, and now gives 3,700.
@@ -181,7 +204,7 @@ describe("the worst thing: another person's steps shown or sent as yours", () =>
     await raviSteps.start();
     await raviSteps.connect();
     raviSteps.stop();
-    const ashaSteps = stepsFor(p, ashaFile, server(), { at: NOW }, { othersHere: () => true });
+    const ashaSteps = stepsFor(p, ashaFile, server(), { at: NOW }, { who: ASHA, othersHere: () => true });
     await ashaSteps.start();
     expect(ashaSteps.view()).toMatchObject({ phase: "off", othersHere: true, days: null });
     await ashaSteps.connect();
@@ -190,8 +213,8 @@ describe("the worst thing: another person's steps shown or sent as yours", () =>
     const again = stepsFor(p, raviFile, server());
     await again.start();
     await again.disconnect();
-    expect(stepsFileSchema.parse(JSON.parse(raviFile.file.text ?? "")).connected).toBe(false);
-    expect(stepsFileSchema.parse(JSON.parse(ashaFile.file.text ?? "")).connected).toBe(true);
+    expect(JSON.parse(linkText(p, RAVI) ?? "")).toEqual({ version: 1, connected: false });
+    expect(JSON.parse(linkText(p, ASHA) ?? "")).toEqual({ version: 1, connected: true });
   });
 });
 
@@ -223,7 +246,7 @@ describe("the days shown and the days sent", () => {
     expect(changedDays([], [], now)).toEqual([]);
   });
 
-  it("set up: Android's own box for Steps alone, then the days are read and sent, each day once", async () => {
+  it("set up: Android's one box for runs and steps, then the days are read and sent, each day once", async () => {
     const p = phone([["2026-12-01", 6577], ["2026-12-02", 9214], ["2026-12-03", 6240]]);
     const s = server();
     const m = memory();
@@ -232,15 +255,16 @@ describe("the days shown and the days sent", () => {
     expect(steps.view().phase).toBe("off");
     expect(p.state.reads).toBe(0);
     expect(await steps.connect()).toBe("on");
-    expect(p.state.asks).toBe(1);
+    expect([p.state.allAsks, p.state.asks]).toEqual([1, 0]);
     expect(steps.view()).toMatchObject({ phase: "on", failed: false, days: [["2026-12-01", 6577], ["2026-12-02", 9214], ["2026-12-03", 6240]] });
     expect(s.sent).toEqual([{ readAt: NOW, zone: "Asia/Kolkata", days: [{ day: "2026-12-01", steps: 6577 }, { day: "2026-12-02", steps: 9214 }, { day: "2026-12-03", steps: 6240 }] }]);
-    expect(stepsFileSchema.parse(JSON.parse(m.file.text ?? ""))).toEqual({ version: 1, connected: true, sent: [["2026-12-01", 6577], ["2026-12-02", 9214], ["2026-12-03", 6240]], sentAt: NOW });
+    expect(stepsFileSchema.parse(JSON.parse(m.file.text ?? ""))).toEqual({ version: 1, sent: [["2026-12-01", 6577], ["2026-12-02", 9214], ["2026-12-03", 6240]], sentAt: NOW });
+    expect(JSON.parse(linkText(p, RAVI) ?? "")).toEqual({ version: 1, connected: true });
   });
 
-  it("Android said no: nothing is read, the box stays at Set up, and nothing is written", async () => {
+  it("Android said no to everything: nothing is read, the box stays at Set up, and nothing is written", async () => {
     const p = phone([["2026-12-03", 6240]]);
-    p.state.stepsAllows = [];
+    p.state.allAllows = [];
     const s = server();
     const m = memory();
     const steps = stepsFor(p, m, s);
@@ -250,9 +274,26 @@ describe("the days shown and the days sent", () => {
     expect(p.state.reads).toBe(0);
     expect(s.sent).toEqual([]);
     expect(m.file.text).toBeNull();
-    // Runs allowed is not steps allowed.
-    p.state.stepsAllows = [READ_EXERCISE];
-    expect(await steps.connect()).toBe("refused");
+    expect(linkText(p, RAVI)).toBeNull();
+  });
+
+  it("runs allowed and Steps left off in Android's box: set up, steps not allowed, and Allow asks for Steps alone", async () => {
+    const p = phone([["2026-12-03", 6240]]);
+    p.state.allAllows = [READ_EXERCISE];
+    const s = server();
+    const steps = stepsFor(p, memory(), s);
+    await steps.start();
+    expect(await steps.connect()).toBe("blocked");
+    expect(steps.view()).toMatchObject({ phase: "blocked", days: null });
+    expect(p.state.reads).toBe(0);
+    p.state.stepsAllows = [];
+    expect(await steps.allow()).toBe("refused");
+    expect(steps.view().phase).toBe("blocked");
+    p.state.stepsAllows = [READ_STEPS];
+    expect(await steps.allow()).toBe("on");
+    expect([p.state.allAsks, p.state.asks]).toEqual([1, 2]);
+    expect(steps.view().days).toEqual([["2026-12-03", 6240]]);
+    expect(s.sent).toHaveLength(1);
   });
 
   it("today's total is sent again at most every five minutes; a past day that changed goes at once", async () => {
@@ -260,7 +301,7 @@ describe("the days shown and the days sent", () => {
     p.state.granted = [READ_STEPS];
     const s = server();
     const clock = { at: NOW };
-    const steps = stepsFor(p, memory(setUpFile()), s, clock);
+    const steps = stepsFor(p, setUpOn(p), s, clock);
     await steps.start();
     expect(s.sent).toHaveLength(1);
     p.state.days = [["2026-12-03", 1400]];
@@ -284,7 +325,7 @@ describe("the days shown and the days sent", () => {
     const p = phone([["2026-12-03", 1000]]);
     p.state.granted = [READ_STEPS];
     const clock = { at: NOW };
-    const steps = stepsFor(p, memory(setUpFile()), server(), clock);
+    const steps = stepsFor(p, setUpOn(p), server(), clock);
     await steps.start();
     expect(p.state.reads).toBe(1);
     clock.at += READ_AGAIN_MS - 1;
@@ -302,7 +343,7 @@ describe("the days shown and the days sent", () => {
     p.state.granted = [READ_STEPS];
     let answer: StepsSent = { kind: "later" };
     const s = server(() => answer);
-    const m = memory(setUpFile());
+    const m = setUpOn(p);
     const clock = { at: NOW };
     const steps = stepsFor(p, m, s, clock);
     await steps.start();
@@ -319,7 +360,7 @@ describe("the days shown and the days sent", () => {
       const p = phone(bad);
       p.state.granted = [READ_STEPS];
       const s = server();
-      const steps = stepsFor(p, memory(setUpFile()), s);
+      const steps = stepsFor(p, setUpOn(p), s);
       await steps.start();
       expect(steps.view()).toMatchObject({ phase: "on", failed: true, days: null });
       expect(s.sent).toEqual([]);
@@ -329,12 +370,12 @@ describe("the days shown and the days sent", () => {
 
 describe("where steps stand", () => {
   it("no Health Connect code on the phone, Android 13 or older, Health Connect to be updated", async () => {
-    const none = createSteps({ native: null, store: memory().store, send: server().send, timeZone: () => "Asia/Kolkata" });
+    const none = createSteps({ native: null, store: memory().store, send: server().send, timeZone: () => "Asia/Kolkata", link: createHealthLink({ userId: RAVI, native: null, store: memory().store }) });
     await none.start();
     expect(none.view().phase).toBe("none");
     const old = phone();
     old.state.stepsStatus = "none";
-    const oldSteps = stepsFor(old, memory(setUpFile()), server());
+    const oldSteps = stepsFor(old, setUpOn(old), server());
     await oldSteps.start();
     expect(oldSteps.view().phase).toBe("none");
     const update = phone();
@@ -346,9 +387,10 @@ describe("where steps stand", () => {
 
   it("a copy of the app built before steps: no steps calls, and steps cannot be set up", async () => {
     const p = phone();
-    const older = { ...p.native, stepsStatus: undefined, askSteps: undefined, stepDays: undefined };
+    const older = { ...p.native, stepsStatus: undefined, askSteps: undefined, stepDays: undefined, askAll: undefined };
     // The Android code of an older copy has no steps calls: the bridge's type says they are there.
-    const steps = createSteps({ native: older as unknown as HealthNative, store: memory().store, send: server().send, timeZone: () => "Asia/Kolkata" });
+    const olderNative = older as unknown as HealthNative;
+    const steps = createSteps({ native: olderNative, store: memory().store, send: server().send, timeZone: () => "Asia/Kolkata", link: createHealthLink({ userId: RAVI, native: olderNative, store: memory().store }) });
     await steps.start();
     expect(steps.view().phase).toBe("none");
     expect(await steps.connect()).toBe("refused");
@@ -357,28 +399,27 @@ describe("where steps stand", () => {
   it("set up, then Steps turned off in Health Connect: blocked, nothing read; allowed again, read again", async () => {
     const p = phone([["2026-12-03", 6240]]);
     const s = server();
-    const steps = stepsFor(p, memory(setUpFile()), s);
+    const steps = stepsFor(p, setUpOn(p), s);
     await steps.start();
     expect(steps.view().phase).toBe("blocked");
     expect(p.state.reads).toBe(0);
-    expect(await steps.connect()).toBe("on");
+    expect(await steps.allow()).toBe("on");
     expect(steps.view().days).toEqual([["2026-12-03", 6240]]);
   });
 
-  it("Disconnect: KWAZO stops reading; Android's permissions are taken back only when the person's runs do not use them", async () => {
-    for (const runsToo of [false, true]) {
-      const p = phone([["2026-12-03", 6240]]);
-      p.state.granted = [READ_STEPS, READ_EXERCISE];
-      const m = memory(setUpFile({ sent: [["2026-12-03", 6240]], sentAt: NOW }));
-      const steps = stepsFor(p, m, server(), { at: NOW }, { alsoUsed: () => Promise.resolve(runsToo) });
-      await steps.start();
-      await steps.disconnect();
-      expect(p.state.disconnects).toBe(runsToo ? 0 : 1);
-      expect(steps.view()).toMatchObject({ phase: "off", days: null, alsoUsed: runsToo });
-      expect(stepsFileSchema.parse(JSON.parse(m.file.text ?? ""))).toEqual({ version: 1, connected: false, sent: [], sentAt: null });
-      const reads = p.state.reads;
-      await steps.read(true);
-      expect(p.state.reads).toBe(reads);
-    }
+  it("Disconnect: Android's permissions are taken back, KWAZO stops reading, the person is not set up; the days the server took stay noted", async () => {
+    const p = phone([["2026-12-03", 6240]]);
+    p.state.granted = [READ_STEPS, READ_EXERCISE];
+    const m = setUpOn(p, { sent: [["2026-12-03", 6240]], sentAt: NOW });
+    const steps = stepsFor(p, m, server());
+    await steps.start();
+    await steps.disconnect();
+    expect(p.state.disconnects).toBe(1);
+    expect(steps.view()).toMatchObject({ phase: "off", days: null });
+    expect(JSON.parse(linkText(p, RAVI) ?? "")).toEqual({ version: 1, connected: false });
+    expect(stepsFileSchema.parse(JSON.parse(m.file.text ?? ""))).toEqual({ version: 1, sent: [["2026-12-03", 6240]], sentAt: NOW });
+    const reads = p.state.reads;
+    await steps.read(true);
+    expect(p.state.reads).toBe(reads);
   });
 });

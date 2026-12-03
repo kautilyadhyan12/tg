@@ -43,11 +43,18 @@ describe("what the app may read from Health Connect", () => {
     }
   });
 
-  it("the Android code asks for the same five the manifest names for runs, and Steps alone in a box of its own", () => {
+  it("the Android code asks for the same five the manifest names for runs; Set up asks for them and Steps in one box, Steps only where the phone counts them; Allow asks for each alone", () => {
     expect(kotlin).toContain("val PERMISSIONS = setOf(READ_EXERCISE, READ_EXERCISE_ROUTES, READ_DISTANCE, READ_HEART_RATE, READ_ACTIVE_CALORIES)");
     expect(kotlin).toContain("private val READ_STEPS = HealthPermission.getReadPermission(StepsRecord::class)");
     expect(kotlin).toContain("val STEPS = setOf(READ_STEPS)");
+    expect(kotlin).toContain(
+      'AsyncFunction("askAll") { promise: Promise -> ask(promise, if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) PERMISSIONS + STEPS else PERMISSIONS, ALL_KEY) }.runOnQueue(Queues.MAIN)',
+    );
     expect(kotlin).toContain('AsyncFunction("askSteps") { promise: Promise -> ask(promise, STEPS, STEPS_KEY) }.runOnQueue(Queues.MAIN)');
+    // Each box its own key in the screen's registry: two boxes never answer each other.
+    const keys = [...kotlin.matchAll(/private const val (\w+_KEY) = "([^"]+)"/g)].map((m) => m[2]);
+    expect(keys).toHaveLength(4);
+    expect(new Set(keys).size).toBe(4);
   });
 
   // The job's worst thing on the phone: a walk the phone and a watch both saw, counted twice. Health Connect's own total

@@ -10,8 +10,11 @@ export interface HealthNative {
   ownApp(): string;
   /** The permissions allowed, of those the app asks for. */
   granted(): Promise<string[]>;
-  /** Health Connect's own box; the permissions allowed when it closes. */
+  /** Health Connect's own box for runs alone (Allow, where runs were left off); the permissions allowed when it closes. */
   ask(): Promise<string[]>;
+  /** Set up (40b): Android's own box, once, for everything KWAZO reads (runs, and steps on Android 14 and later), a
+   *  switch each; the permissions allowed when it closes. */
+  askAll(): Promise<string[]>;
   /** The sessions that began between two times (epoch ms), read through phoneAppSessionsSchema. */
   sessions(fromMs: number, toMs: number): Promise<unknown>;
   /** One session whole, read through phoneAppRunSchema; null where it is gone. */
@@ -30,7 +33,8 @@ export interface HealthNative {
   /** Whether this phone can count steps (40b): "available" on Android 14 and later with Health Connect, "update" where
    *  Health Connect is to be updated, "none" otherwise. */
   stepsStatus(): string;
-  /** Android's own box asking for Steps alone (40b); the permissions allowed when it closes. */
+  /** Android's own box asking for Steps alone (40b: Allow, where steps were left off); the permissions allowed when it
+   *  closes. */
   askSteps(): Promise<string[]>;
   /** The last `days` days' totals, read through phoneStepDaysSchema; null where steps may not be read. */
   stepDays(days: number): Promise<unknown>;

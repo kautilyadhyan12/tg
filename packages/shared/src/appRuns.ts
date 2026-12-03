@@ -249,11 +249,12 @@ export const WATCH_NOT_BROUGHT_MOST = 50;
  *  each a run's whole body (up to its most points). */
 export const WATCH_MAPS_MOST = 3;
 
-/** Whether this person connected on this phone, the Health Connect ids the server has answered (each with when its run
- *  began), the runs not brought in and why, and the last look. */
+/** The Health Connect ids the server has answered (each with when its run began), the runs not brought in and why, and
+ *  the last look. `connected`: 40a's own Set up, read once as the person's Health Connect set up where their file of that
+ *  (`healthConnectFileSchema`) is not there yet; never written since one Set up covers runs and steps (40b). */
 export const watchRunsFileSchema = z.object({
   version: z.literal(1),
-  connected: z.boolean(),
+  connected: z.boolean().optional(),
   done: z.array(z.tuple([z.string().min(1).max(200), z.number()])).max(WATCH_DONE_MOST),
   notBrought: z
     .array(z.object({ id: z.string().min(1).max(200), name: z.string().max(60), startMs: z.number(), app: z.string().max(60), message: z.string().max(200) }))
@@ -278,6 +279,15 @@ export type WatchRunsFile = z.infer<typeof watchRunsFileSchema>;
 /** Health Connect, by the name every screen and the Privacy Policy give it: Kd chose "Google Health Connect" for people
  *  who have not heard of it (2026-12-03). The policy Google names stays "the Health Connect Permissions policy". */
 export const HEALTH_CONNECT = "Google Health Connect";
+
+/** Whether a person set up Google Health Connect on this phone: one Set up for everything KWAZO reads from it, runs and
+ *  steps (40b; Kd, 2026-12-04). A file of the person's own (`health-connect-<id>.json`): Android lets the APP read Health
+ *  Connect, so somebody else who signs in on the same phone reads nothing of it until they set it up themselves. */
+export const healthConnectFileSchema = z.object({
+  version: z.literal(1),
+  connected: z.boolean(),
+});
+export type HealthConnectFile = z.infer<typeof healthConnectFileSchema>;
 
 /** The names of well-known fitness apps, for where Android does not tell the phone an app's name. Any other is said as
  *  HEALTH_CONNECT, which is where every one of them came from. */

@@ -773,6 +773,8 @@ jest.mock("../../src/heart/heartNative", () => {
 // `routeAllowed`, and never answers while `routeHold` (Android closed the app meanwhile); each ask is in `routeAsks`.
 // Steps (40b): `stepsStatus` ("available" on Android 14 and later), what Steps' own box allows (`stepsAllows`), each day's
 // total Health Connect gives (`stepDays`, as `[day, total]`; `stepsFail` makes the read fail), and each ask (`stepAsks`).
+// One Set up (40b): Android's one box for runs and steps allows `allows` and, where the phone counts steps, `stepsAllows`;
+// each ask in `allAsks`.
 jest.mock("../../src/watch/healthNative", () => {
   const fresh = () => ({
     missing: true,
@@ -793,6 +795,7 @@ jest.mock("../../src/watch/healthNative", () => {
     stepDays: [],
     stepsFail: false,
     stepAsks: 0,
+    allAsks: 0,
   });
   const health = fresh();
   health.whole = (s) => ({ ...s, points: s.route === "data" ? (health.routes[s.id] ?? []) : [], segments: [], heart: [], distance: [[s.startMs, s.endMs, 5000]], kcal: [[s.startMs, s.endMs, 320]] });
@@ -809,6 +812,12 @@ jest.mock("../../src/watch/healthNative", () => {
       health.asked += 1;
       health.granted = [...health.allows];
       return Promise.resolve(health.granted);
+    },
+    askAll: () => {
+      health.allAsks += 1;
+      const given = [...health.allows, ...(health.stepsStatus === "available" ? health.stepsAllows : [])];
+      health.granted = [...new Set([...health.granted, ...given])];
+      return Promise.resolve(given);
     },
     sessions: (fromMs, toMs) => Promise.resolve(health.held.filter((s) => s.startMs >= fromMs && s.startMs <= toMs)),
     session: (id) => {
