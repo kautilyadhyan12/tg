@@ -131,6 +131,13 @@ describe('the two documents a business agrees to (15a)', () => {
     expect(details.querySelectorAll('td[data-label]')).toHaveLength(0);
   });
 
+  it("a legal page wears the standard scrollbar while it is open, and leaves the app's own behind it", () => {
+    open(LEGAL_PATHS.businessTerms);
+    expect(document.documentElement.classList.contains('legal-page')).toBe(true);
+    cleanup();
+    expect(document.documentElement.classList.contains('legal-page')).toBe(false);
+  });
+
   it('the documents everybody accepts carry no version line', () => {
     open(LEGAL_PATHS.privacy);
     expect(screen.queryByText(/^Version /)).toBeNull();

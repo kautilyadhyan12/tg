@@ -144,6 +144,12 @@ export default function LegalPage({ which }) {
     document.title = `${doc.title} · KWAZO`;
   }, [doc.title]);
 
+  // The app's thin dark scrollbar all but vanishes on these light pages: a standard one while a legal page is open.
+  useEffect(() => {
+    document.documentElement.classList.add('legal-page');
+    return () => document.documentElement.classList.remove('legal-page');
+  }, []);
+
   // A link to one part ("#members") opens at that part, as a browser does for a page drawn on arrival.
   useEffect(() => {
     if (hash === '') {

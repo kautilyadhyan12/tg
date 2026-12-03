@@ -108,6 +108,24 @@
     background: rgba(255, 138, 31, 0.6);
   }
 
+  /* The legal pages are light: a standard scrollbar there, full width, its grip 3 to 1 on its track (LegalPage.jsx). */
+  html.legal-page {
+    scrollbar-color: #7A7368 #E7E3DC;
+    scrollbar-width: auto;
+  }
+  html.legal-page::-webkit-scrollbar {
+    width: 14px;
+    height: 14px;
+  }
+  html.legal-page::-webkit-scrollbar-track {
+    background: #E7E3DC;
+  }
+  html.legal-page::-webkit-scrollbar-thumb {
+    background: #7A7368;
+    border: 3px solid #E7E3DC;
+    border-radius: 7px;
+  }
+
   ::selection {
     background: rgba(255, 138, 31, 0.25);
     color: #fff;
