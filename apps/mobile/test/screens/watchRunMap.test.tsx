@@ -20,11 +20,13 @@ const ASKS = "Google Health Connect needs your permission to share this run's ro
 const ADDED = "Map added. Its distance and pace now come from the route.";
 const READY = "Routes are allowed in Google Health Connect.";
 const NO_ROUTE = "No route came back from Google Health Connect.";
-/** The box's main button (what it says to a screen reader): Health Connect's own page, where every route is allowed. */
-const ALLOW = "Open Google Health Connect to allow routes";
+/** The Route box's main button: a box from the bottom with what to tap in Health Connect's own page. */
+const ALLOW = "Allow routes in Google Health Connect";
+/** That box's button: Health Connect's own page, where every route is allowed. */
+const OPEN = "Open Google Health Connect";
 /** Its second choice: Android's box for this one run. */
 const ONE_RUN = "Ask Google Health Connect for this run's route only";
-const STEPS = ["There, tap:", "1. KWAZO, in your apps", "2. Additional access", "3. Access exercise routes", "4. Always allow", "Then come back to this run, and its map is added."];
+const STEPS = ["In Google Health Connect, tap:", "1. KWAZO, in your apps", "2. Additional access", "3. Access exercise routes", "4. Always allow", "Then come back to this run, and its map is added."];
 
 interface Held {
   id: string;
@@ -210,7 +212,7 @@ describe("my watch run came in with no map; I allow routes in Google Health Conn
     expect(await screen.findByTestId("run-map")).toBeTruthy();
   });
 
-  it("the box leads with Health Connect's own page and says what to tap there; back with routes allowed, this run's map is added with no second press", async () => {
+  it("the box leads with Health Connect's own page; its button shows what to tap there on the way; back with routes allowed, this run's map is added with no second press", async () => {
     const session = watchSession("hc-1");
     health.held = [session];
     health.routes[session.id] = routeOf(session);
@@ -218,12 +220,31 @@ describe("my watch run came in with no map; I allow routes in Google Health Conn
     const s = mapServer(savedRun(await appRunId(RAVI.id, "hc-1"), session));
     await openRun(s);
     expect(await screen.findByText(ASKS)).toBeTruthy();
-    const steps = within(screen.getByTestId("watch-run-map-steps"));
-    for (const step of STEPS) expect(steps.getByText(step)).toBeTruthy();
+    // The taps are not in the Route box: they come up with its button, before Health Connect opens.
+    expect(screen.queryByTestId("watch-run-map-steps")).toBeNull();
+    const pageCloses = screen.getAllByRole("button", { name: "Close" });
     await fireEvent.press(screen.getByRole("button", { name: ALLOW }));
+    const steps = within(await screen.findByTestId("watch-run-map-steps"));
+    for (const step of STEPS) expect(steps.getByText(step)).toBeTruthy();
+    expect(health.opened).toEqual([]);
+    // Closed without going on: nothing is opened or kept, and the Route box still says what is left, with its button.
+    // The box's own ✕, never the run page's under it.
+    const boxClose = screen.getAllByRole("button", { name: "Close" }).find((one) => !pageCloses.includes(one));
+    expect(boxClose).toBeDefined();
+    if (boxClose !== undefined) await fireEvent.press(boxClose);
+    await waitFor(() => {
+      expect(screen.queryByTestId("watch-run-map-steps")).toBeNull();
+    });
+    expect(health.opened).toEqual([]);
+    const kept = JSON.parse((await phoneRunFiles.read(`watch-runs-${RAVI.id}.json`)) ?? "{}") as Record<string, unknown>;
+    expect(kept["allowing"] ?? null).toBeNull();
+    expect(screen.getByText(ASKS)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: ALLOW }));
+    await fireEvent.press(await screen.findByRole("button", { name: OPEN }));
     await waitFor(() => {
       expect(health.opened).toEqual(["settings"]);
     });
+    expect(screen.queryByTestId("watch-run-map-steps")).toBeNull();
     // Back without changing anything: what is left to do is still said, with its button.
     await comeBack();
     expect(screen.getByText(ASKS)).toBeTruthy();
@@ -231,6 +252,7 @@ describe("my watch run came in with no map; I allow routes in Google Health Conn
     expect(s.sent).toEqual([]);
     // Back again after choosing Always allow there: Health Connect hands KWAZO the route, and the map comes by itself.
     await fireEvent.press(screen.getByRole("button", { name: ALLOW }));
+    await fireEvent.press(await screen.findByRole("button", { name: OPEN }));
     health.held = [{ ...session, route: "data" }];
     await comeBack();
     expect(await screen.findByTestId("run-map")).toBeTruthy();
@@ -251,6 +273,7 @@ describe("my watch run came in with no map; I allow routes in Google Health Conn
     const s = mapServer(savedRun(await appRunId(RAVI.id, "hc-1"), session));
     await openRun(s);
     await fireEvent.press(await screen.findByRole("button", { name: ALLOW }));
+    await fireEvent.press(await screen.findByRole("button", { name: OPEN }));
     await waitFor(() => {
       expect(health.opened).toEqual(["settings"]);
     });
@@ -275,7 +298,6 @@ describe("my watch run came in with no map; I allow routes in Google Health Conn
     await fireEvent.press(await screen.findByRole("button", { name: ONE_RUN }));
     expect(await screen.findByText(NO_ROUTE)).toBeTruthy();
     expect(screen.getByRole("button", { name: ALLOW })).toBeTruthy();
-    expect(screen.getByTestId("watch-run-map-steps")).toBeTruthy();
     expect(screen.getByRole("button", { name: ONE_RUN })).toBeTruthy();
     expect(s.sent).toEqual([]);
   });
@@ -298,7 +320,6 @@ describe("my watch run came in with no map; I allow routes in Google Health Conn
     await openRun(s);
     expect(await screen.findByText(NO_ROUTE)).toBeTruthy();
     expect(screen.queryByText(ASKS)).toBeNull();
-    expect(screen.getByTestId("watch-run-map-steps")).toBeTruthy();
     expect(screen.getByRole("button", { name: ALLOW })).toBeTruthy();
     // The one-run box again, allowed this time: the map comes.
     await fireEvent.press(screen.getByRole("button", { name: ONE_RUN }));

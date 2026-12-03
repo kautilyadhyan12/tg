@@ -4,14 +4,17 @@
 //
 // On a phone short of memory Health Connect can fail to draw its one-run box at all (a dark, empty screen: Kd's phone,
 // 3 Dec 2026), and nothing on it tells the person to press Back. So the box leads with the way that always works:
-// Health Connect's own page, where every route can be allowed for KWAZO, with what to tap there; back on that run's
-// page, even after Android closed KWAZO meanwhile (Kd's phone does), its map is added with no second press. Android's
-// box for this one run is the second choice. Another run's route is read only when Show map is pressed on its own page.
+// Health Connect's own page, where every route can be allowed for KWAZO. Its button opens a box from the bottom with
+// what to tap there and the button that opens it (Kd, 2026-12-03: the taps out of the Route box, and read on the way,
+// never behind a button somebody may skip). Back on that run's page, even after Android closed KWAZO meanwhile (Kd's
+// phone does), its map is added with no second press. Android's box for this one run is the second choice. Another
+// run's route is read only when Show map is pressed on its own page.
 import { useEffect, useState } from "react";
 import { AppState, StyleSheet, View } from "react-native";
 import { RUN_WORDS, WATCH_MAPS_MOST, type RunDetail } from "@app/shared";
 import { Button } from "../look/Button";
 import { colours, sizes } from "../look/colours";
+import { Sheet } from "../look/Sheet";
 import { Txt } from "../look/Txt";
 import { healthNative } from "./healthNative";
 import { useWatchRuns } from "./WatchRuns";
@@ -24,10 +27,11 @@ export const MAP_WORDS = {
   adding: "Adding the map…",
   waiting: "Map not added yet.",
   refused: "No route came back from Google Health Connect.",
-  /** Under the button that opens Health Connect: what to tap there. Android opens its main page, never KWAZO's own
-   *  (an ordinary app is refused that: 40a's walk on Kd's phone), so KWAZO is found first: under Your health apps on
-   *  Kd's phone, under See more health apps or App permissions where more apps or an older Health Connect put it. */
-  allowLead: "There, tap:",
+  /** The box from the bottom: what to tap in Health Connect. Android opens its main page, never KWAZO's own (an
+   *  ordinary app is refused that: 40a's walk on Kd's phone), so KWAZO is found first: under Your health apps on Kd's
+   *  phone, under See more health apps or App permissions where more apps or an older Health Connect put it. */
+  allowTitle: "Allow routes",
+  allowLead: "In Google Health Connect, tap:",
   allowSteps: ["KWAZO, in your apps", "Additional access", "Access exercise routes", "Always allow"],
   allowBack: "Then come back to this run, and its map is added.",
   none: "No route came with this run.",
@@ -69,6 +73,8 @@ export function WatchRunMap({ run }: { run: Pick<RunDetail, "id" | "startedAt" |
   const [asking, setAsking] = useState(true);
   /** Grows each time the person comes back to the app (from Health Connect's page): the box looks again. */
   const [looks, setLooks] = useState(0);
+  /** The box from the bottom with what to tap in Health Connect. */
+  const [howOpen, setHowOpen] = useState(false);
 
   useEffect(() => {
     setSaid(null);
@@ -163,27 +169,12 @@ export function WatchRunMap({ run }: { run: Pick<RunDetail, "id" | "startedAt" |
             kind="soft"
             icon="map"
             small
-            say="Open Google Health Connect to allow routes"
             disabled={busy}
             style={styles.grows}
             onPress={() => {
-              // Kept before the page opens: Android may close KWAZO while it is up.
-              void watch?.allowFor(run.id).then(() => {
-                healthNative?.openSettings();
-              });
+              setHowOpen(true);
             }}
           />
-          <View style={styles.steps} testID="watch-run-map-steps">
-            <Txt kind="small" colour="textSoft">
-              {MAP_WORDS.allowLead}
-            </Txt>
-            {MAP_WORDS.allowSteps.map((step, i) => (
-              <Txt key={step} kind="small" colour="text">{`${String(i + 1)}. ${step}`}</Txt>
-            ))}
-            <Txt kind="small" colour="textSoft">
-              {MAP_WORDS.allowBack}
-            </Txt>
-          </View>
           <Button label="Ask for this run only" kind="link" say="Ask Google Health Connect for this run's route only" busy={busy} style={styles.button} onPress={() => void show(state.healthId)} />
         </>
       ) : state.kind === "ready" && asking && !busy ? (
@@ -191,6 +182,36 @@ export function WatchRunMap({ run }: { run: Pick<RunDetail, "id" | "startedAt" |
       ) : state.kind === "waiting" && said === null ? (
         <Button label="Try again" kind="link" say="Add this run's map again" busy={busy} style={styles.button} onPress={() => void again()} />
       ) : null}
+      <Sheet
+        open={howOpen && state.kind === "ask"}
+        title={MAP_WORDS.allowTitle}
+        onClose={() => {
+          setHowOpen(false);
+        }}
+      >
+        <View style={styles.steps} testID="watch-run-map-steps">
+          <Txt kind="body" colour="textSoft">
+            {MAP_WORDS.allowLead}
+          </Txt>
+          {MAP_WORDS.allowSteps.map((step, i) => (
+            <Txt key={step} kind="body" colour="text">{`${String(i + 1)}. ${step}`}</Txt>
+          ))}
+          <Txt kind="body" colour="textSoft">
+            {MAP_WORDS.allowBack}
+          </Txt>
+        </View>
+        <Button
+          label="Open Google Health Connect"
+          wide
+          onPress={() => {
+            setHowOpen(false);
+            // Kept before the page opens: Android may close KWAZO while it is up.
+            void watch?.allowFor(run.id).then(() => {
+              healthNative?.openSettings();
+            });
+          }}
+        />
+      </Sheet>
     </View>
   );
 }
@@ -200,5 +221,5 @@ const styles = StyleSheet.create({
   button: { alignSelf: "flex-start" },
   /** Its words are long and wrap on a small phone or with large text: the button grows with them. */
   grows: { alignSelf: "flex-start", height: undefined, minHeight: sizes.press, paddingVertical: 10 },
-  steps: { gap: 4 },
+  steps: { gap: 6, marginBottom: 18 },
 });
