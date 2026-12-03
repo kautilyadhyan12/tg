@@ -4,8 +4,8 @@
 // and the map comes once the server has the route. Where nothing can be asked from here, nothing is shown.
 //
 // On a phone short of memory Health Connect can fail to draw its box at all and hand back nothing (Kd's phone, 3 Dec
-// 2026): so where no route comes back, the card also opens Health Connect's own page for KWAZO, where every route can
-// be allowed; back from it, Show map reads the route with no question.
+// 2026): so where no route comes back, the card also opens Health Connect, where every route can be allowed for KWAZO;
+// back from it, Show map reads the route with no question.
 import { useEffect, useState } from "react";
 import { AppState, StyleSheet, View } from "react-native";
 import { RUN_WORDS, type RunDetail } from "@app/shared";
@@ -22,8 +22,9 @@ export const MAP_WORDS = {
   ready: "Routes are allowed in Google Health Connect.",
   waiting: "Map not added yet.",
   refused: "No route came back from Google Health Connect.",
-  /** Under the button that opens Health Connect's page for KWAZO: what to choose there. */
-  allowHow: "There, choose Additional access, then Access exercise routes, then Always allow.",
+  /** Under the button that opens Health Connect: what to choose there. Android opens its main page, never KWAZO's own
+   *  (an ordinary app is refused that: 40a's walk on Kd's phone), so KWAZO is the first thing chosen. */
+  allowHow: "There, choose KWAZO, then Additional access, then Access exercise routes, then Always allow.",
   none: "No route came with this run.",
   later: "No connection. The map is added when you're back online.",
   added: "Map added. Its distance and pace now come from the route.",

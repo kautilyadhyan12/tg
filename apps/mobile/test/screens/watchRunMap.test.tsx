@@ -20,7 +20,7 @@ const ASKS = "Google Health Connect asks you first.";
 const ADDED = "Map added. Its distance and pace now come from the route.";
 const READY = "Routes are allowed in Google Health Connect.";
 const NO_ROUTE = "No route came back from Google Health Connect.";
-const HOW = "There, choose Additional access, then Access exercise routes, then Always allow.";
+const HOW = "There, choose KWAZO, then Additional access, then Access exercise routes, then Always allow.";
 
 interface Held {
   id: string;
