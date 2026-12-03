@@ -7,6 +7,16 @@ import { z } from "zod";
 
 const word = z.string().min(1).max(60);
 const line = z.string().min(1).max(600);
+/** A picture's or clip's floor line and colour (65a): none when it has none, or when the phone cannot read it. */
+const phoneFloorSchema = z
+  .object({ at: z.number().int().min(1).max(10_000), colour: z.string().regex(/^#[0-9A-Fa-f]{6}$/) })
+  .nullable()
+  .catch(null)
+  .default(null);
+/** A picture's or clip's wall down each side, top to floor line, as colours evenly spaced (65a): none when it has none, or
+ *  when the phone cannot read it. */
+const phoneWallSide = z.array(z.string().regex(/^#[0-9A-Fa-f]{6}$/)).min(2).max(17);
+const phoneWallSchema = z.object({ left: phoneWallSide, right: phoneWallSide }).nullable().catch(null).default(null);
 
 /** One exercise as the phone reads it. Facts it does not know are ignored (not refused). */
 export const phoneLibraryEntrySchema = z.object({
@@ -41,6 +51,7 @@ export const phoneLibraryEntrySchema = z.object({
       otherNames: z.array(z.string().min(1).max(80)).max(20).default([]),
       about: line,
       steps: z.array(line).min(1).max(20),
+      /** As many as a published page may hold: its camera file's list (spec §13.3). */
       mistakes: z.array(z.object({ id: word, says: line })).max(20),
       /** Required, an empty list included: an exercise is never shown with its cautions lost. */
       cautions: z.array(line).max(10),
@@ -55,6 +66,10 @@ export const phoneLibraryEntrySchema = z.object({
       width: z.number().int().min(1).max(10_000),
       height: z.number().int().min(1).max(10_000),
       ground: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+      /** Where its floor meets its wall, and the floor's colour (65a): the phone runs the floor's colour round it below
+       *  that line. One the phone cannot read is none: the wall's colour runs all round, as before. */
+      wall: phoneWallSchema,
+      floor: phoneFloorSchema,
     })
     .nullable()
     .catch(null)
@@ -68,6 +83,9 @@ export const phoneLibraryEntrySchema = z.object({
       seconds: z.number().min(0).max(600),
       /** The bottom corner KWAZO is in (62b); a page's own buttons keep to the other. */
       mark: z.enum(["left", "right"]).catch("left").default("left"),
+      /** The clip's own wall and floor (65a), drawn round it while it plays. */
+      wall: phoneWallSchema,
+      floor: phoneFloorSchema,
     })
     .nullable()
     .catch(null)

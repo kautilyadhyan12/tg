@@ -103,6 +103,10 @@ export function checkLibrary(input: LibraryInput): CheckedLibrary {
     if (ex.picture !== null && ex.clip !== null && ex.picture.width > ex.picture.height !== ex.clip.width > ex.clip.height) {
       fault("clip", "the clip and the picture are not the same shape (one tall, one wide): they come from one final folder");
     }
+    // A floor line is a row of its own picture or clip (65a): one past its foot would run the floor's colour round nothing.
+    for (const [at, media] of [["picture.floor.at", ex.picture], ["clip.floor.at", ex.clip]] as const) {
+      if (media?.floor !== undefined && media.floor.at >= media.height) fault(at, `${String(media.floor.at)} is past the foot of a file ${String(media.height)} rows tall`);
+    }
 
     if (table !== null && !codes.has(ex.energy.compendium)) {
       fault("energy.compendium", `${ex.energy.compendium} is not in the Compendium table (${input.compendium.name}); add its row from the Compendium's own page first`);

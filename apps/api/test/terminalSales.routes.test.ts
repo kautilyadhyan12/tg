@@ -69,6 +69,12 @@ d("Take payment on Terminal at Sell: one sale for the money taken, at this gym a
   const sql = postgres(url ?? "", { prepare: false, max: 6 });
   const square = fakeSquare();
   let clock = new Date();
+  /** On, the clock moves one millisecond each time the app reads it, as a real clock does between two reads (M6). */
+  let ticking = false;
+  const now = (): Date => {
+    if (ticking) clock = new Date(clock.getTime() + 1);
+    return clock;
+  };
   let app: App | undefined;
   const api = (): App => {
     if (app === undefined) throw new Error("beforeAll did not build the app");
@@ -76,7 +82,7 @@ d("Take payment on Terminal at Sell: one sale for the money taken, at this gym a
   };
   const config = () => loadConfig(baseEnv);
   const quiet = { info: () => undefined, warn: () => undefined, error: () => undefined };
-  const workDeps = () => ({ sql, square: squareSettings(config(), square.api), log: quiet, now: () => clock });
+  const workDeps = () => ({ sql, square: squareSettings(config(), square.api), log: quiet, now });
 
   const mineSql = sql`SELECT id FROM gyms WHERE owner_user_id IN (SELECT id FROM users WHERE email LIKE 'tsale-t-%@example.com')`;
   const mine = async (): Promise<string[]> => (await sql<{ id: string }[]>`${mineSql}`).map((r) => r.id);
@@ -228,7 +234,7 @@ d("Take payment on Terminal at Sell: one sale for the money taken, at this gym a
       ON CONFLICT (code) DO UPDATE SET active = true`;
     app = await buildApp(config(), {
       squareApi: square.api,
-      orgs: { now: () => clock, gymLimits: { perAccount: 1000, perAddress: 1000, unpaid: 1000 } },
+      orgs: { now, gymLimits: { perAccount: 1000, perAddress: 1000, unpaid: 1000 } },
       emailSender: {
         sendVerificationEmail: () => Promise.resolve(),
         sendPasswordResetEmail: () => Promise.resolve(),
@@ -513,5 +519,32 @@ d("Take payment on Terminal at Sell: one sale for the money taken, at this gym a
     const india = await makeGym("Sale Box India", "IN");
     const there = terminalSalesResponseSchema.parse(JSON.parse((await send("GET", saleUrl(india), india.owner.cookies)).body));
     expect(there).toMatchObject({ square: "not_offered", terminals: [] });
+  });
+
+  it("the worst thing (M6): a sale the Terminal takes in its first seconds is sold at the page's next ask, and Cancel reaches the Terminal at once", async () => {
+    clock = new Date();
+    const gym = await makeGym("Sale First Seconds");
+    const acct = account(`TSF${uniq().slice(-6)}`);
+    await connect(gym, acct);
+    const water = await product(gym, "Water", 200, 5);
+    const desk = await terminal(gym, acct);
+    const heldUntil = async (id: string) => (await sql<{ checking_until: Date | null }[]>`SELECT checking_until FROM gym_terminal_payments WHERE id = ${id}`)[0]?.checking_until;
+    ticking = true;
+    try {
+      // Cancel pressed straight after the press stops the Terminal, on Square's word.
+      const first = parsed(await press(gym, gym.owner, basket(desk.id, null, [[water, 1, 200]])));
+      expect(await heldUntil(first.payment.id)).toBeNull();
+      expect(parsed(await send("POST", `${saleUrl(gym)}/${first.payment.id}/cancel`, gym.owner.cookies)).payment).toMatchObject({ step: "done", outcome: "cancelled" });
+      expect(checkoutsOn(desk.deviceId).at(-1)?.status).toBe("CANCELED");
+      // Pressed again and tapped a moment later: sold at the next ask, not twenty seconds later.
+      const again = parsed(await press(gym, gym.owner, basket(desk.id, null, [[water, 1, 200]])));
+      expect(await heldUntil(again.payment.id)).toBeNull();
+      square.at(desk.deviceId).taps();
+      expect((await check(gym, gym.owner, again.payment.id)).payment).toMatchObject({ step: "done", outcome: "paid" });
+    } finally {
+      ticking = false;
+    }
+    expect((await salesOf(gym.id)).map((s) => [s.product_id, s.method, s.total_minor])).toEqual([[water, "terminal", 200]]);
+    expect(await stockOf(water)).toBe(4);
   });
 });

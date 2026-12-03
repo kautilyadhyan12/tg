@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import type { CameraExercise } from "../../camera/cameraExercises";
 import { pictures } from "../../look/pictures";
+import { PictureGround } from "../../look/PictureGround";
 import { ClipOver } from "../library/ExerciseClip";
 import { useKeepMedia, useOwnPicture } from "../library/ExerciseImage";
 import { useNamed } from "../library/useLibrary";
@@ -23,7 +24,8 @@ export function useReference(exercise: CameraExercise | null): (where: "tile" | 
     if (own?.picture !== null && own?.picture !== undefined && uri !== null) {
       const ground = own.picture.ground;
       return (
-        <View style={[styles.fill, { backgroundColor: ground }]}>
+        <View style={styles.fill}>
+          <PictureGround shape={own.picture} ground={ground} wall={own.picture.wall} floor={own.picture.floor} testID={`${prefix}-ground-${exercise.key}`} />
           <Image source={{ uri }} resizeMode={fit} style={styles.whole} accessible={false} />
           <ClipOver id={`${prefix}-${exercise.key}`} clip={own.clip} playing={playing} ground={ground} />
         </View>

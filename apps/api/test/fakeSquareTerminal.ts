@@ -118,7 +118,8 @@ export function fakeSquare() {
   const customersDeleteAsked: { customerId: string; version: number | null; accountId: string }[] = [];
   // `down`: no answer at all. `refuseNew`: a new checkout is refused (the Terminal is not signed in).
   // `loseAnswers`: a new checkout is made and its answer lost on the way. `refuseRead`: Square
-  // refuses to show a checkout (a permission taken away).
+  // refuses to show a checkout (a permission taken away). `paymentRead`: how GetPayment answers about a payment a
+  // Terminal took: as it is, with no answer, refused, or naming another payment (M6).
   // `chargeOther`: a card on file's charge comes back COMPLETED for another amount than asked;
   // `answerWith`: with these fields of Square's payment changed; `unauthorized`: Square refuses the
   // gym's token (401), as for a token that expired or was taken away. `now`: the clock Square stamps
@@ -128,6 +129,7 @@ export function fakeSquare() {
     refuseNew: boolean;
     loseAnswers: boolean;
     refuseRead: boolean;
+    paymentRead: "ok" | "unavailable" | "refused" | "other";
     chargeOther: boolean;
     answerWith: Partial<SquarePayment> | null;
     unauthorized: boolean;
@@ -176,6 +178,7 @@ export function fakeSquare() {
     refuseNew: false,
     loseAnswers: false,
     refuseRead: false,
+    paymentRead: "ok",
     chargeOther: false,
     answerWith: null,
     unauthorized: false,
@@ -803,7 +806,10 @@ export function fakeSquare() {
       if (a === undefined) return Promise.resolve(unauthorized);
       const p = paymentById(id);
       if (p?.accountId !== a.merchantId) return Promise.resolve(notFound);
-      const payment: SquarePayment = { ...p, refund_ids: refundsMade.filter((f) => f.payment_id === p.id).map((f) => f.id) };
+      const onTerminal = p.terminal_checkout_id != null;
+      if (onTerminal && state.paymentRead === "unavailable") return Promise.resolve(unavailable);
+      if (onTerminal && state.paymentRead === "refused") return Promise.resolve({ kind: "refused", status: 403, code: "FORBIDDEN" });
+      const payment: SquarePayment = { ...p, ...(onTerminal && state.paymentRead === "other" ? { id: `${p.id}X` } : {}), refund_ids: refundsMade.filter((f) => f.payment_id === p.id).map((f) => f.id) };
       delete (payment as { accountId?: string }).accountId;
       return Promise.resolve({ kind: "ok", value: payment });
     },

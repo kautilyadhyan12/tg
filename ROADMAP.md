@@ -559,6 +559,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - M3. [x] **A card is stopped only when the card itself is finished** · merged 2026-12-02 · PR #711
    - M4. [x] **A bill or fee is never changed while it is being paid** · merged 2026-12-02 · PR #714
    - M5. [x] **Every ending of a Square payment is said on its bill** · merged 2026-12-02 · PR #717
+   - M6. [x] **The Square Terminal: the first seconds, Cancel on a lost card step, a payment that waits for good, a join** · merged 2026-12-03 · PR #720
 
 ## Stage 3 — Money
 
@@ -960,6 +961,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 64b-ii-b. [x] **The form score after the workout and in History** — merged 2026-11-29 (PR #681).
     - 64c. [x] **A workout saves by itself** — merged 2026-12-02 (PR #716).
 65. [ ] **Each exercise's Library page**, towards about 200 (§13.2; alongside, from 60): written and checked, never copied across from the old text; Kd's list of names. All camera rules are exercise folder 1's job 54.
+    - 65a. [x] **The squat's family in the Library** — merged 2026-12-03 (PR #718).
 
 **The plan of 2026-09-22 and its items, kept as first written. Where they differ from the lists above, the lists win.**
 

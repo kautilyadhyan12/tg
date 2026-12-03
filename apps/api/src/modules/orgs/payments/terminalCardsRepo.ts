@@ -30,6 +30,8 @@ export interface SaveRow {
   agreedAt: Date | null;
   saveKey: string;
   saveActionId: string | null;
+  /** The first moment Square named the card step: Square keeps it on the Terminal for its own time from about then. */
+  saveAskedAt: Date | null;
   cardId: string | null;
   startedBy: string | null;
   startedAt: Date;
@@ -56,6 +58,7 @@ interface RawSave {
   agreed_at: Date | null;
   save_key: string;
   save_action_id: string | null;
+  save_asked_at: Date | null;
   card_id: string | null;
   started_by: string | null;
   started_at: Date;
@@ -82,6 +85,7 @@ const toRow = (r: RawSave): SaveRow => {
     agreedAt: r.agreed_at,
     saveKey: r.save_key,
     saveActionId: r.save_action_id,
+    saveAskedAt: r.save_asked_at,
     cardId: r.card_id,
     startedBy: r.started_by,
     startedAt: r.started_at,
@@ -92,7 +96,8 @@ const toRow = (r: RawSave): SaveRow => {
 
 const COLUMNS = (sql: SqlOrTx) =>
   sql`id, gym_id, entry_id, environment, account_id, device_id, customer_id, state, outcome, words, confirm_key,
-      confirm_action_id, picked_up, agreed_at, save_key, save_action_id, card_id, started_by, started_at, cancel_wanted_at, cancel_too_late`;
+      confirm_action_id, picked_up, agreed_at, save_key, save_action_id, save_asked_at, card_id, started_by, started_at, cancel_wanted_at,
+      cancel_too_late`;
 
 export interface NewSave {
   gymId: string;
@@ -258,9 +263,10 @@ export async function toSaving(sql: SqlOrTx, id: string, agreedAt: Date): Promis
   return rows.length === 1;
 }
 
-export async function setSaveAction(sql: SqlOrTx, id: string, actionId: string): Promise<boolean> {
+/** The card step Square made, and the first moment it was named (`at`). False once the save has moved on or holds another. */
+export async function setSaveAction(sql: SqlOrTx, id: string, actionId: string, at: Date): Promise<boolean> {
   const rows = await sql<{ id: string }[]>`
-    UPDATE gym_terminal_card_saves SET save_action_id = ${actionId}
+    UPDATE gym_terminal_card_saves SET save_action_id = ${actionId}, save_asked_at = COALESCE(save_asked_at, ${at})
     WHERE id = ${id} AND state = 'saving' AND (save_action_id IS NULL OR save_action_id = ${actionId})
     RETURNING id`;
   return rows.length === 1;

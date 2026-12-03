@@ -353,6 +353,8 @@ export const gymTerminalCardSaves = pgTable(
     agreedAt: timestamp("agreed_at", { withTimezone: true }),
     saveKey: uuid("save_key").notNull(),
     saveActionId: text("save_action_id"),
+    /** The first moment Square named the card step (0255, M6): Square's own five minutes count from about then. */
+    saveAskedAt: timestamp("save_asked_at", { withTimezone: true }),
     cardId: text("card_id"),
     startedBy: uuid("started_by").references(() => users.id, { onDelete: "set null" }),
     startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
@@ -378,6 +380,7 @@ export const gymTerminalCardSaves = pgTable(
       sql`(${t.state} = 'saved') = (${t.outcome} IS NOT DISTINCT FROM 'saved') AND (${t.state} <> 'saved' OR (${t.cardId} IS NOT NULL AND ${t.agreedAt} IS NOT NULL))`,
     ),
     check("gym_terminal_card_saves_agreed_check", sql`${t.state} NOT IN ('saving','saved') OR ${t.agreedAt} IS NOT NULL`),
+    check("gym_terminal_card_saves_asked_check", sql`${t.saveAskedAt} IS NULL OR ${t.saveActionId} IS NOT NULL`),
     check("gym_terminal_card_saves_words_check", sql`char_length(${t.words}) BETWEEN 20 AND 600`),
     uniqueIndex("gym_terminal_card_saves_request_uq").on(t.gymId, t.requestKey),
     uniqueIndex("gym_terminal_card_saves_device_uq").on(t.environment, t.accountId, t.deviceId).where(sql`${t.state} IN ('agreeing','saving')`),

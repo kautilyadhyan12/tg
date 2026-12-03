@@ -1,0 +1,190 @@
+{
+  "id": "squat_jump",
+  "status": "live",
+  "kind": "plyometrics",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "glute_max",
+      "calves",
+      "soleus"
+    ],
+    "also": [
+      "biceps_femoris",
+      "inner_hamstrings",
+      "hip_flexors",
+      "front_delts"
+    ],
+    "steady": [
+      "adductors",
+      "glute_med",
+      "abs",
+      "transverse_abdominis",
+      "obliques",
+      "lower_back"
+    ]
+  },
+  "equipment": [],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "never",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 8
+    }
+  },
+  "energy": {
+    "compendium": "02020"
+  },
+  "text": {
+    "en": {
+      "name": "Squat Jump",
+      "otherNames": [
+        "Jump squat",
+        "Jumping squat"
+      ],
+      "about": "A squat followed by a jump straight up. It builds explosive power in your legs and raises your heart rate quickly.",
+      "steps": [
+        "Stand with your feet hip- to shoulder-width apart, arms at your sides, with clear space above you.",
+        "Brace your core, push your hips back and lower into a quarter or half squat, swinging your arms back.",
+        "Drive through your feet to jump straight up, swinging your arms forward and up.",
+        "Straighten your hips, knees and ankles fully as you leave the floor.",
+        "Land softly and quietly on the middle of your feet, with your knees bent and your hips pushed back.",
+        "Sink straight into the next squat and jump again."
+      ],
+      "mistakes": [
+        {
+          "id": "landing_locked",
+          "says": "Landing with straight knees. Land with your knees bent and your hips pushed back to soak up the landing."
+        },
+        {
+          "id": "landing_loud",
+          "says": "Landing heavily or flat-footed. Land softly and quietly on the middle of your feet, then roll back to your heels."
+        },
+        {
+          "id": "knees_cave_in",
+          "says": "Knees fall inward as you land. Keep your knees in line with your toes as you take off and as you land."
+        },
+        {
+          "id": "too_deep",
+          "says": "Squat before the jump is too deep or too shallow. Sink to a quarter or half squat, then jump."
+        },
+        {
+          "id": "no_arm_swing",
+          "says": "Arms stay still. Swing your arms back as you lower, then forward and up as you jump."
+        },
+        {
+          "id": "back_rounds",
+          "says": "Back rounds or you lean far forward. Keep your chest up and your core tight."
+        },
+        {
+          "id": "toes_only",
+          "says": "Landing on your toes only. Roll through to the middle of your feet on every landing."
+        },
+        {
+          "id": "long_pause",
+          "says": "Pausing too long between jumps. Find your balance for a moment, then go straight into the next jump."
+        },
+        {
+          "id": "fatigue",
+          "says": "Jumping on when you are tired. Stop the set as soon as your landings get heavy or sloppy."
+        },
+        {
+          "id": "breath_held",
+          "says": "Holding your breath for the whole rep. Breathe in as you lower and out as you jump."
+        }
+      ],
+      "cautions": [
+        "Learn to squat and to land softly before you add the jump.",
+        "Never jump until you are exhausted: tiredness spoils your landings and makes an injury much more likely.",
+        "If you have knee, hip, ankle or back problems, or are pregnant, check with a doctor or physiotherapist before doing jump exercises.",
+        "If you feel sharp joint pain, not muscle tiredness, stop and rest."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "National Academy of Sports Medicine (NASM), Exercise Library: Squat Jump",
+      "url": "https://www.nasm.org/resource-center/exercise-library/squat-jump"
+    },
+    {
+      "name": "American Council on Exercise (ACE), Exercise Library: Squat Jump",
+      "url": "https://www.acefitness.org/resources/everyone/exercise-library/222/squat-jump/"
+    }
+  ],
+  "clip": {
+    "file": "4a3e16cb795223ab32bbb91ddaf6a07db454fec7fd280259ad7daa0069c4bd54.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 221766,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#C0C0C0",
+        "#C0C0C0",
+        "#C1C1C1",
+        "#C2C1C1",
+        "#C3C3C2",
+        "#C4C4C3",
+        "#C2C4C3",
+        "#BDC2C2",
+        "#B9BEBE"
+      ],
+      "right": [
+        "#C0C0C0",
+        "#C1C1C0",
+        "#C2C3C2",
+        "#C2C3C2",
+        "#C4C4C3",
+        "#C5C4C4",
+        "#C5C4C4",
+        "#C4C5C4",
+        "#C1C3C1"
+      ]
+    },
+    "floor": {
+      "at": 876,
+      "colour": "#7C7D79"
+    }
+  },
+  "picture": {
+    "file": "8357ceceb351c485e8f1650d367bc72f1a04b80e3c220f2e118a0d6ea97e6b5d.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 25166,
+    "ground": "#C0C0C0",
+    "wall": {
+      "left": [
+        "#C0C0C0",
+        "#C1C1C1",
+        "#C1C1C1",
+        "#C1C1C1",
+        "#C2C2C2",
+        "#C3C3C4",
+        "#C2C2C3",
+        "#C3C2C4",
+        "#C4C3C4"
+      ],
+      "right": [
+        "#C0C0C0",
+        "#C0C0C0",
+        "#C1C0C1",
+        "#C0C0C1",
+        "#C1C1C1",
+        "#C2C2C3",
+        "#C1C1C2",
+        "#C1C1C2",
+        "#C1C1C2"
+      ]
+    },
+    "floor": {
+      "at": 844,
+      "colour": "#848280"
+    }
+  }
+}
