@@ -241,9 +241,10 @@ function TerminalNotSaved({ line, busy, onAgain, onType, onBack }) {
   );
 }
 
-/** An answer that says nothing of the card (M8): the server was not reached, failed, or Square did not answer it
- *  (`square_unavailable`, a 503), or what came back cannot be read. Square may have saved the card. */
-const saidNothingOfTheCard = (err) => err?.isContractError === true || err?.response === undefined || (errorStatus(err) ?? 0) >= 500;
+/** An answer that says nothing of the card (M8): none reached the page, or what came back cannot be read (that error carries
+ *  no response either, `contractError`), or the server failed or Square did not answer it (`square_unavailable`, a 503).
+ *  Square may have saved the card. */
+const saidNothingOfTheCard = (err) => err?.response === undefined || (errorStatus(err) ?? 0) >= 500;
 
 /** Square's card boxes, the agreement and Save card. */
 function CardForm({ gymId, entryId, view, name, onSaved, onBack }) {
