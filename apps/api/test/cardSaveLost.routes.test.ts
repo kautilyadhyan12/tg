@@ -156,7 +156,7 @@ d("Saving a card when Square's answer is lost, and saving a card's three small f
     return (JSON.parse(add.body) as { entry: { entryId: string } }).entry.entryId;
   };
   const visa = (last4: string) => `cnon:ok-VISA-${last4}-12-2031-${uniq()}`;
-  const press = (gym: Gym, last4: string, requestKey = randomUUID()) => ({ sourceId: visa(last4), agreed: true, agreement: cardAgreementWords(gym.name), requestKey });
+  const press = (gym: Gym, last4: string, requestKey: string = randomUUID()) => ({ sourceId: visa(last4), agreed: true, agreement: cardAgreementWords(gym.name), requestKey });
   type Press = ReturnType<typeof press>;
   /** Save card, at the desk. */
   const saveAt = (gym: Gym, entryId: string, body: Press) => send("POST", `${entryUrl(gym, entryId)}/card`, gym.owner.cookies, body);
@@ -276,6 +276,35 @@ d("Saving a card when Square's answer is lost, and saving a card's three small f
     expect((await work(gym)).cardSaveChecks).toEqual({ looked: 1, stopped: 0, deferred: 0, givenUp: 0 });
     expect(madeBy(body.requestKey).enabled).toBe(true);
     expect(await checkOf(gym, body.requestKey)).toMatchObject({ stopped: false });
+  });
+
+  it("anything failing after Square saved the card (the database, the api ending): the card is switched off a quarter of an hour on", async () => {
+    clock = new Date();
+    const gym = await makeGym("Lost After");
+    const fay = await person(gym, "Fay After");
+    const body = press(gym, "3939");
+    // Square saved the card and answered; the request ends there, before the card is kept.
+    square.state.afterCard = () => Promise.reject(new Error("the api ended here"));
+    const res = await saveAt(gym, fay, body);
+    expect(res.statusCode).toBe(500);
+    expect(square.state.afterCard).toBeNull();
+    expect(await cardOf(gym, fay)).toBeNull();
+    expect(madeBy(body.requestKey).enabled).toBe(true);
+    expect(await checkOf(gym, body.requestKey)).toMatchObject({ looked_at: null, stopped: false });
+    clock = new Date(clock.getTime() + 16 * MIN);
+    expect((await work(gym)).cardSaveChecks).toEqual({ looked: 1, stopped: 1, deferred: 0, givenUp: 0 });
+    expect(madeBy(body.requestKey).enabled).toBe(false);
+  });
+
+  it("a press key sent in capitals is marked and looked for in one case", async () => {
+    clock = new Date();
+    const gym = await makeGym("Lost Caps");
+    const gus = await person(gym, "Gus Caps");
+    const key = randomUUID();
+    await lostPress(gym, gus, press(gym, "4040", key.toUpperCase()));
+    clock = new Date(clock.getTime() + 16 * MIN);
+    expect((await work(gym)).cardSaveChecks).toEqual({ looked: 1, stopped: 1, deferred: 0, givenUp: 0 });
+    expect(madeBy(key).enabled).toBe(false);
   });
 
   it("the same press sent again on the same page gives back that card and keeps it; the follow-up then leaves it on", async () => {
@@ -424,6 +453,8 @@ d("Saving a card when Square's answer is lost, and saving a card's three small f
     clock = new Date(clock.getTime() + 16 * MIN);
     // Square lists the card switched on; the follow-up then switches it off before the save reads that answer.
     square.state.afterListCards = async () => {
+      // The press sent again waits its own quarter of an hour: the follow-up comes after it.
+      clock = new Date(clock.getTime() + 16 * MIN);
       expect((await work(gym)).cardSaveChecks).toMatchObject({ looked: 1, stopped: 1 });
     };
     const res = await saveAt(gym, eli, body);
@@ -585,7 +616,10 @@ d("Saving a card when Square's answer is lost, and saving a card's three small f
     const merge = await send("POST", `${entryUrl(gym, gone)}/merge`, gym.owner.cookies, { keepEntryId: keep, acknowledgeLeavesList: true });
     expect(merge.statusCode, merge.body).toBe(200);
     // Save card on the kept record: the customer Square made for the other is found and used, never "Square unavailable".
+    const asked = square.customersMade.length;
     await saved(gym, keep, "1818");
+    // Asked for with the reference id the row was claimed with, the other record's, as Square made it.
+    expect(square.customersMade.slice(asked).map((c) => c.referenceId)).toEqual([gone]);
     const card = await cardOf(gym, keep);
     expect(card?.customer_id).toBe(madeFor[0]?.id);
     const [link] = await sql<{ customer_id: string | null; made_as: string | null }[]>`

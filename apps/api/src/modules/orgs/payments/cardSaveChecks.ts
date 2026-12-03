@@ -1,5 +1,6 @@
-// A press of Save card whose answer from Square was lost (ROADMAP item 27, M8; brief 6b of the payments hunt). Square may have
-// saved the card, and the person was told it isn't saved yet. Every typed card is marked at Square with its press's key
+// A press of Save card whose card was never kept (ROADMAP item 27, M8; brief 6b of the payments hunt): its answer from Square
+// was lost, or something failed after Square saved the card. Square may have saved it, and nobody holds it. Every press is
+// written down before Square is asked, and every typed card is marked at Square with its press's key
 // (`cardPressMark`), so the worker, a quarter of an hour later, asks Square for the cards with that mark and owes a stop to each
 // one still on that no record holds (`cardsToStop`). The same press sent again first gives back that card and takes the check
 // in the transaction that keeps it (`takeSaveCheck`); a press sent again after its card was stopped is not kept. Both happen

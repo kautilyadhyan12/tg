@@ -568,9 +568,26 @@ async function save(deps: PaymentsDeps, s: SaveFor): Promise<void> {
   if (payer !== null) throw paidBy(payer.name, person.fullName);
 
   const customerId = await customerFor(deps, ready, s.gymId, person);
-  const mark = cardPressMark(s.body.requestKey);
+  // One press, one key, in one case: the worker builds the mark again from the key as Postgres gives it back, in lower case.
+  const requestKey = s.body.requestKey.toLowerCase();
+  const mark = cardPressMark(requestKey);
+  // Written before Square is asked (M8): whatever fails once Square has saved the card (its answer, the database, the api
+  // ending), the worker looks for the card a quarter of an hour on and switches it off unless a record holds it. The
+  // transaction that keeps the card takes the check away.
+  const oweCheck = async (): Promise<void> => {
+    const at = deps.now();
+    await saveChecks.oweSaveCheck(deps.sql, {
+      gymId: s.gymId,
+      environment: ready.square.environment,
+      accountId: ready.row.accountId,
+      requestKey,
+      at,
+      notBefore: new Date(at.getTime() + CARD_SAVE_LOOK_AFTER_MS),
+    });
+  };
+  await oweCheck();
   const asked = await ready.square.api.createCard(ready.token, {
-    idempotencyKey: s.body.requestKey,
+    idempotencyKey: requestKey,
     sourceId: s.body.sourceId,
     customerId,
     cardholderName: null,
@@ -581,17 +598,10 @@ async function save(deps: PaymentsDeps, s: SaveFor): Promise<void> {
   const created = asked.kind === "refused" && cardRefusalOf(asked.status, asked.code).code === "card_form_expired" ? ((await madeByPress(ready, mark, customerId)) ?? asked) : asked;
   if (created.kind !== "ok") {
     // Square may have saved the card (M8). The page sends this press again on the next Save, which gives back that card;
-    // if nobody does, the worker looks for it a quarter of an hour on and switches it off (`cardSaveChecks.ts`).
+    // if nobody does, the worker looks for it a quarter of an hour from now (`cardSaveChecks.ts`). A refusal leaves the check
+    // to the worker too, which finds nothing.
     if (created.kind === "unavailable") {
-      const at = deps.now();
-      await saveChecks.oweSaveCheck(deps.sql, {
-        gymId: s.gymId,
-        environment: ready.square.environment,
-        accountId: ready.row.accountId,
-        requestKey: s.body.requestKey,
-        at,
-        notBefore: new Date(at.getTime() + CARD_SAVE_LOOK_AFTER_MS),
-      });
+      await oweCheck();
       throw new OrgsError(503, "square_unavailable", MEMBER_CARD_WORDS.save_unknown);
     }
     deps.log.warn({ event: "square.card_refused", gymId: s.gymId, status: created.status, code: created.code }, "Square refused a card");
@@ -622,7 +632,7 @@ async function save(deps: PaymentsDeps, s: SaveFor): Promise<void> {
   const outcome = await deps.sql.begin(async (tx): Promise<Kept | { kind: "stopped"; owed: string[] }> => {
     await lockGym(tx, s.gymId);
     // This press's answer was lost before and the worker has since told Square to stop the card it made (M8).
-    if ((await saveChecks.takeSaveCheck(tx, s.gymId, s.body.requestKey)) === "stopped") return { kind: "stopped", owed: [] };
+    if ((await saveChecks.takeSaveCheck(tx, s.gymId, requestKey)) === "stopped") return { kind: "stopped", owed: [] };
     return await keepCard(tx, {
       gymId: s.gymId,
       entryId: s.entryId,

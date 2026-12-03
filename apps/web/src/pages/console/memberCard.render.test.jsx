@@ -295,6 +295,38 @@ describe('Card on file: what it says', () => {
     expect(orgService.getMemberCard).toHaveBeenCalledTimes(2);
   });
 
+  it("Back after a lost answer, when the card cannot be read again, says so instead of the old \"No card on file\" (M8)", async () => {
+    orgService.getMemberCard.mockReturnValue(answer());
+    orgService.saveMemberCard.mockRejectedValue(new Error('Network Error'));
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add card' }));
+    await waitFor(() => expect(square.attachCardForm).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save card' }));
+    await screen.findByRole('alert');
+    orgService.getMemberCard.mockRejectedValue({ response: { status: 500, data: {} } });
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(await screen.findByText("We couldn't load their card on file.")).toBeTruthy();
+    expect(screen.queryByText('No card on file')).toBeNull();
+  });
+
+  it('an answer the page cannot read keeps the press too: the next Save card sends it again (M8)', async () => {
+    orgService.getMemberCard.mockReturnValue(answer());
+    orgService.saveMemberCard.mockRejectedValueOnce({ isContractError: true }).mockReturnValueOnce(answer({ card: VISA }));
+    vi.mocked(square.tokenizeToSave).mockResolvedValueOnce('cnon:first-press');
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add card' }));
+    await waitFor(() => expect(square.attachCardForm).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save card' }));
+    expect((await screen.findByRole('alert')).textContent).toBe("The server sent something this screen couldn't read. Please try again.");
+    fireEvent.click(screen.getByRole('button', { name: 'Save card' }));
+    expect((await screen.findByRole('status')).textContent).toBe('Card saved: Visa ending 1111.');
+    const [[, , first], [, , second]] = orgService.saveMemberCard.mock.calls;
+    expect(second).toEqual(first);
+    expect(square.tokenizeToSave).toHaveBeenCalledTimes(1);
+  });
+
   it('Back after a refusal with words does not read the card again (M8)', async () => {
     orgService.getMemberCard.mockReturnValue(answer());
     orgService.saveMemberCard.mockRejectedValue({ response: { status: 409, data: { error: 'card_declined', message: "The bank didn't accept this card. Try another card." } } });

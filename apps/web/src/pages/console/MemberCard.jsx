@@ -508,7 +508,7 @@ export default function MemberCard({ gymId, gym, entryId, name, readOnly, checkE
   const readAgain = useCallback(() => {
     orgService.getMemberCard(gymId, entryId).then(
       (res) => setState((now) => (now.entryId === entryId ? { entryId, view: res.data.cardOnFile, error: null } : now)),
-      () => {},
+      (err) => setState((now) => (now.entryId === entryId ? { entryId, view: null, error: errorText(err, "We couldn't load their card on file.") } : now)),
     );
   }, [gymId, entryId]);
 

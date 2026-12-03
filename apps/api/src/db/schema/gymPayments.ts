@@ -281,8 +281,9 @@ export const gymCardDisables = pgTable(
   ],
 );
 
-/** A press of Save card whose answer from Square was lost (0256; ROADMAP item 27, M8): Square may have saved the card. The
- *  worker looks a quarter of an hour later for a card marked with that press that no record holds, and owes it its stop.
+/** A press of Save card (0257; ROADMAP item 27, M8), written before Square is asked and taken away by the transaction that
+ *  keeps its card: one left behind is a press whose card Square may have saved with nobody told. The worker looks a quarter
+ *  of an hour later for a card marked with that press that no record holds, and owes it its stop.
  *  `request_key` is the press's own key, which the card is marked with at Square; nothing about the person or the card is
  *  kept. `looked_at`: looked, kept a week so that the same press sent again later is not kept as a card Square was told to
  *  stop (`stopped`). */

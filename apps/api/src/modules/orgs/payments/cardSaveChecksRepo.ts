@@ -1,12 +1,14 @@
-// Presses of Save card whose answer from Square was lost (ROADMAP item 27, M8; `cardSaveChecks.ts`). Every statement names
+// Presses of Save card, each written before Square is asked and taken away when its card is kept (ROADMAP item 27, M8;
+// `cardSaveChecks.ts`): one left behind may have a card saved at Square with nobody told. Every statement names
 // the gym, or the environment for the worker's read across gyms, which hands each row back with its gym.
 import type { Sql, TransactionSql } from "postgres";
 import type { SquareEnvironment } from "./square.js";
 
 type SqlOrTx = Sql | TransactionSql;
 
-/** The press is to be looked into at `notBefore`. The same press lost again is looked into again, from then, unless the
- *  card it made was already stopped: one key makes one card at Square, so nothing new can come of it. */
+/** The press is to be looked into at `notBefore`, unless its card is kept first. The same press sent again is looked into
+ *  again, from then, unless the card it made was already stopped: one key makes one card at Square, so nothing new can come
+ *  of it. */
 export async function oweSaveCheck(
   sql: SqlOrTx,
   c: { gymId: string; environment: SquareEnvironment; accountId: string; requestKey: string; at: Date; notBefore: Date },
