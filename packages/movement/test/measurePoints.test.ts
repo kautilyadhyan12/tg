@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { BodyPointsHeader, MovementFrame, SeenPerson } from "@app/shared";
-import { framesToLook, labelFor, peopleCounts, readMeasurement, safeLabel } from "../scripts/measurePoints.js";
+import { checkLabel, framesToLook, labelFor, peopleCounts, readMeasurement, safeLabel } from "../scripts/measurePoints.js";
 import { KD_VIDEOS, MARKER, assertFolderStaysOutOfGit, inFinalFolder, prepareOutFolder } from "../scripts/outFolder.js";
 
 const REPO = resolve(import.meta.dirname, "../../..");
@@ -98,6 +98,23 @@ describe("a name that reaches a kept file is never a path", () => {
 
   it("is never longer than a header allows", () => {
     expect(safeLabel("a".repeat(200)).length).toBe(80);
+  });
+
+  it("starts and ends with a letter or a digit, so points.py never reads it as an option of its own", () => {
+    // Kd's videos whose last 60 letters began "-Bar" or "-Machine": points.py refused each (54j, 8 of 359).
+    const cases = [
+      "EZ curl bar\\Lying EZ-Bar Triceps Extension\\Lying EZ-Bar Triceps Extension correct.mp4",
+      "Parallel-Bar Dip\\Parallel-Bar Support Hold\\Parallel-Bar Support Hold.mp4",
+      "smith machines\\Smith-Machine Standing Calf Raise\\Smith-Machine Standing Calf Raise1.mp4",
+    ];
+    for (const name of cases) {
+      const label = checkLabel(name, `D:\\videos\\${name}`);
+      expect(label, name).toMatch(/^[A-Za-z0-9][A-Za-z0-9_-]*_[0-9a-f]{8}$/);
+      expect(label.length, name).toBeLessThanOrEqual(69);
+    }
+    expect(checkLabel("a.mp4", "D:\\one\\a.mp4")).not.toBe(checkLabel("a.mp4", "D:\\two\\a.mp4"));
+    expect(checkLabel("--.mp4", "D:\\--.mp4")).toMatch(/^video_[0-9a-f]{8}$/);
+    expect(labelFor(undefined, "D:\\videos\\-squat-.mp4")).toBe("squat");
   });
 });
 

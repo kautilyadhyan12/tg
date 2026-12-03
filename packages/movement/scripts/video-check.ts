@@ -7,13 +7,12 @@
 // measured (Kd, 2026-12-03). A video measured before is not measured again while the video, this tool's measuring and
 // the pose model are all unchanged (video-check.json records the three). The table of every video goes to
 // <out>/table.md. Runs on the laptop only: it needs Python with mediapipe and cv2, and the phone's own model.
-import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { videoCheckRecordSchema, type VideoCheckRecord } from "@app/shared";
 import { KEPT_MODEL } from "./keptVideos.js";
-import { TOOL_VERSION, readMeasurement, safeLabel } from "./measurePoints.js";
+import { TOOL_VERSION, checkLabel, readMeasurement } from "./measurePoints.js";
 import { isFinal, prepareOutFolder } from "./outFolder.js";
 import { MODELS } from "./phoneRun.js";
 import { FAULTS, judgeVideo, roundSignals, verdictLine, type VideoVerdict } from "./videoCheck.js";
@@ -75,7 +74,7 @@ const started = Date.now();
 for (const [n, video] of videos.entries()) {
   const name = nameOf(video);
   // Never a path in a file name: the video's own name, and a short sum of its path, so two videos of one name differ.
-  const label = `${safeLabel(name.replace(/\.[^.]+$/, "")).slice(-60)}_${createHash("sha256").update(video).digest("hex").slice(0, 8)}`;
+  const label = checkLabel(name, video);
   const work = join(out, label);
   try {
     prepareOutFolder(work, video);
