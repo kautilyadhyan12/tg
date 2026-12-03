@@ -58,6 +58,7 @@ import * as repo from "./repo.js";
 import { accessContext, type PaymentsDeps } from "./service.js";
 import type { SquareSettings } from "./settings.js";
 import type { CardPaymentResult } from "./square.js";
+import { rowGuard } from "./workGuard.js";
 
 export const CARD_CHARGE = {
   /** One request asks Square about a charge at a time, for at most this long. */
@@ -421,12 +422,17 @@ export async function processCardCharges(
   gymIds: readonly string[] | null = null,
 ): Promise<CardChargeRun> {
   const run: CardChargeRun = { asked: 0, charged: 0, paid: 0, declined: 0 };
+  const guard = rowGuard(deps.log, "cardCharges");
   while (run.asked < CARD_CHARGE.perRun) {
     const at = deps.now();
     const [charge] = await charges.claimUnanswered(deps.sql, square.environment, at, CARD_CHARGE.idleMs, leaseFrom(at), 1, gymIds);
     if (charge === undefined) break;
-    await advance(deps, square, charge, leaseFrom(at));
     run.asked += 1;
+    try {
+      await advance(deps, square, charge, leaseFrom(at));
+    } catch (err) {
+      guard.failed(err, { gymId: charge.gymId, chargeId: charge.id });
+    }
   }
 
   // Tries again first: they are fewer, and each has waited days already.
@@ -444,14 +450,19 @@ export async function processCardCharges(
         looked += 1;
         after = { gymId: bill.gymId, billId: bill.billId };
         if (run.charged >= CARD_CHARGE.perRun) break;
-        const step = await chargeDueBill(deps, square, bill, again);
-        if (step === undefined) continue;
-        run.charged += 1;
-        if (step?.done === "paid") run.paid += 1;
-        if (step?.done === "declined") run.declined += 1;
+        try {
+          const step = await chargeDueBill(deps, square, bill, again);
+          if (step === undefined) continue;
+          run.charged += 1;
+          if (step?.done === "paid") run.paid += 1;
+          if (step?.done === "declined") run.declined += 1;
+        } catch (err) {
+          guard.failed(err, { gymId: bill.gymId, billId: bill.billId });
+        }
       }
     }
   }
+  guard.done();
   return run;
 }
 

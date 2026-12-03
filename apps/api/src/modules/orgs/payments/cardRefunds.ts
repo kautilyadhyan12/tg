@@ -60,6 +60,7 @@ import type { SquareResult } from "./square.js";
 import { pairedTerminals } from "./terminalPayments.js";
 import { SQUARE_PRACTICE_DEVICES } from "./terminals.js";
 import * as terminalsRepo from "./terminalsRepo.js";
+import { rowGuard } from "./workGuard.js";
 
 export const CARD_REFUND = {
   /** One request asks Square about a press at a time, for at most this long. */
@@ -727,39 +728,49 @@ export interface CardRefundRun {
  *  sharing its database; production passes null. */
 export async function processCardRefunds(deps: PaymentsDeps, square: SquareSettings, gymIds: readonly string[] | null = null): Promise<CardRefundRun> {
   const run: CardRefundRun = { asked: 0, looked: 0 };
+  const guard = rowGuard(deps.log, "cardRefunds");
   while (run.asked < CARD_REFUND.perRun) {
     const at = deps.now();
     const [press] = await refunds.claimAsking(deps.sql, square.environment, at, CARD_REFUND.idleMs, leaseFrom(at), 1, gymIds);
     if (press === undefined) break;
     run.asked += 1;
-    const token = await tokenFor(deps, square, press);
-    if (press.deviceId !== null) {
-      await advanceTerminal(deps, square, press, press.deviceId, token);
-      continue;
+    try {
+      const token = await tokenFor(deps, square, press);
+      if (press.deviceId !== null) {
+        await advanceTerminal(deps, square, press, press.deviceId, token);
+        continue;
+      }
+      if (token === null || at.getTime() - press.startedAt.getTime() > CARD_REFUND.resendForMs) {
+        deps.log.warn({ event: "square.card_refund_lost", gymId: press.gymId }, "a refund Square never answered is left to check in Square");
+        await refunds.endAsking(deps.sql, press, { outcome: "lost", code: null }, at);
+        continue;
+      }
+      await ask(deps, token, square, press);
+    } catch (err) {
+      guard.failed(err, { gymId: press.gymId, pressId: press.id });
     }
-    if (token === null || at.getTime() - press.startedAt.getTime() > CARD_REFUND.resendForMs) {
-      deps.log.warn({ event: "square.card_refund_lost", gymId: press.gymId }, "a refund Square never answered is left to check in Square");
-      await refunds.endAsking(deps.sql, press, { outcome: "lost", code: null }, at);
-      continue;
-    }
-    await ask(deps, token, square, press);
   }
   while (run.looked < CARD_REFUND.perRun) {
     const at = deps.now();
     const [press] = await refunds.claimLooks(deps.sql, square.environment, at, leaseFrom(at), 1, gymIds);
     if (press === undefined || press.squareRefundId === null) break;
     run.looked += 1;
-    const token = await tokenFor(deps, square, press);
-    const read = token === null ? null : await square.api.getRefund(token, press.squareRefundId);
-    if (read?.kind === "ok") {
-      const gym = await repo.readGym(deps.sql, press.gymId);
-      const step = await afterTaken(deps, press, read.value, dayInTz(at, gym?.timezone ?? "UTC"), at);
-      if (step !== "taken") continue;
-    } else {
-      deps.log.warn({ event: "square.card_refund_unread", gymId: press.gymId, answer: read?.kind ?? "no_connection", status: read === null ? null : read.status }, "a refund could not be read from Square");
+    try {
+      const token = await tokenFor(deps, square, press);
+      const read = token === null ? null : await square.api.getRefund(token, press.squareRefundId);
+      if (read?.kind === "ok") {
+        const gym = await repo.readGym(deps.sql, press.gymId);
+        const step = await afterTaken(deps, press, read.value, dayInTz(at, gym?.timezone ?? "UTC"), at);
+        if (step !== "taken") continue;
+      } else {
+        deps.log.warn({ event: "square.card_refund_unread", gymId: press.gymId, answer: read?.kind ?? "no_connection", status: read === null ? null : read.status }, "a refund could not be read from Square");
+      }
+      await refunds.lookAgain(deps.sql, press, lookFrom(at, press.looks + 1));
+    } catch (err) {
+      guard.failed(err, { gymId: press.gymId, pressId: press.id });
     }
-    await refunds.lookAgain(deps.sql, press, lookFrom(at, press.looks + 1));
   }
+  guard.done();
   return run;
 }
 

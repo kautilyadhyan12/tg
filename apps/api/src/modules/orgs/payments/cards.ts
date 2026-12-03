@@ -75,6 +75,7 @@ import type { SquareSettings } from "./settings.js";
 import type { SquareEnvironment, SquareResult } from "./square.js";
 import * as terminalSaves from "./terminalCardsRepo.js";
 import * as terminalsRepo from "./terminalsRepo.js";
+import { rowGuard } from "./workGuard.js";
 
 export const BILLING = "billing.members";
 
@@ -822,36 +823,44 @@ export async function sendOwedCardDisables(
 ): Promise<{ sent: number; deferred: number; givenUp: number }> {
   const run = { sent: 0, deferred: 0, givenUp: 0 };
   const now = deps.now();
+  const guard = rowGuard(deps.log, "cardStops");
   for (const owed of await cards.claimDueDisables(deps.sql, square.environment, now, 5 * 60_000, limit, ids, gymIds)) {
-    const row = await repo.readConnection(deps.sql, owed.gymId, square.environment);
-    const token = row?.state === "connected" && row.accountId === owed.accountId && row.accessToken !== null ? square.tokens.open(row.accessToken, accessContext(owed.gymId)) : null;
-    if (token === null) {
-      await cards.finishDisable(deps.sql, owed.id);
-      deps.log.warn({ event: "square.card_disable_unreachable", disableId: owed.id }, "a card owed a stop is in a Square account this gym is no longer connected to");
-      run.givenUp += 1;
-      continue;
+    try {
+      const row = await repo.readConnection(deps.sql, owed.gymId, square.environment);
+      const token = row?.state === "connected" && row.accountId === owed.accountId && row.accessToken !== null ? square.tokens.open(row.accessToken, accessContext(owed.gymId)) : null;
+      if (token === null) {
+        await cards.finishDisable(deps.sql, owed.id);
+        deps.log.warn({ event: "square.card_disable_unreachable", disableId: owed.id }, "a card owed a stop is in a Square account this gym is no longer connected to");
+        run.givenUp += 1;
+        continue;
+      }
+      const result = await square.api.disableCard(token, owed.cardId);
+      // Done when Square stopped it or no longer has it. A 401 is a token that has lapsed while the
+      // connection still reads connected: tried again, and given up only once the connection's own
+      // check takes it off (the branch above) or the tries run out.
+      if (result.kind === "ok" || (result.kind === "refused" && result.status === 404)) {
+        await cards.finishDisable(deps.sql, owed.id);
+        run.sent += 1;
+        continue;
+      }
+      if (result.kind === "refused") {
+        deps.log.error({ event: "square.card_disable_refused", disableId: owed.id, status: result.status, code: result.code }, "Square refused to stop a card");
+      }
+      if (owed.tries + 1 >= REVOKE_MAX_TRIES) {
+        await cards.finishDisable(deps.sql, owed.id);
+        deps.log.error({ event: "square.card_disable_given_up", disableId: owed.id }, "Square did not stop a card; given up");
+        run.givenUp += 1;
+        continue;
+      }
+      await cards.deferDisable(deps.sql, owed.id, new Date(now.getTime() + REVOKE_RETRY_MS * 2 ** Math.min(owed.tries, 6)));
+      run.deferred += 1;
+    } catch (err) {
+      // A press's own rows fail as they always did; the worker's minute goes on past one (M10).
+      if (ids !== null) throw err;
+      guard.failed(err, { gymId: owed.gymId, disableId: owed.id });
     }
-    const result = await square.api.disableCard(token, owed.cardId);
-    // Done when Square stopped it or no longer has it. A 401 is a token that has lapsed while the
-    // connection still reads connected: tried again, and given up only once the connection's own
-    // check takes it off (the branch above) or the tries run out.
-    if (result.kind === "ok" || (result.kind === "refused" && result.status === 404)) {
-      await cards.finishDisable(deps.sql, owed.id);
-      run.sent += 1;
-      continue;
-    }
-    if (result.kind === "refused") {
-      deps.log.error({ event: "square.card_disable_refused", disableId: owed.id, status: result.status, code: result.code }, "Square refused to stop a card");
-    }
-    if (owed.tries + 1 >= REVOKE_MAX_TRIES) {
-      await cards.finishDisable(deps.sql, owed.id);
-      deps.log.error({ event: "square.card_disable_given_up", disableId: owed.id }, "Square did not stop a card; given up");
-      run.givenUp += 1;
-      continue;
-    }
-    await cards.deferDisable(deps.sql, owed.id, new Date(now.getTime() + REVOKE_RETRY_MS * 2 ** Math.min(owed.tries, 6)));
-    run.deferred += 1;
   }
+  guard.done();
   return run;
 }
 

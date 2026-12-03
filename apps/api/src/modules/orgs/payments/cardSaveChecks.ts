@@ -14,6 +14,7 @@ import * as repo from "./repo.js";
 import { REVOKE_MAX_TRIES, REVOKE_RETRY_MS, accessContext, type PaymentsDeps } from "./service.js";
 import type { SquareSettings } from "./settings.js";
 import type { SquareCard } from "@app/shared";
+import { rowGuard } from "./workGuard.js";
 
 export const CARD_SAVE_CHECKS = {
   perRun: 50,
@@ -52,52 +53,58 @@ async function listMarked(square: SquareSettings, token: string, mark: string): 
 export async function processCardSaveChecks(deps: PaymentsDeps, square: SquareSettings, gymIds: readonly string[] | null = null): Promise<CardSaveCheckRun> {
   const run: CardSaveCheckRun = { looked: 0, stopped: 0, deferred: 0, givenUp: 0 };
   const now = deps.now();
+  const guard = rowGuard(deps.log, "cardSaveChecks");
   for (const due of await checks.claimDueSaveChecks(deps.sql, square.environment, now, CARD_SAVE_CHECKS.leaseMs, CARD_SAVE_CHECKS.perRun, gymIds)) {
-    const row = await repo.readConnection(deps.sql, due.gymId, square.environment);
-    const token = row?.state === "connected" && row.accountId === due.accountId && row.accessToken !== null ? square.tokens.open(row.accessToken, accessContext(due.gymId)) : null;
-    // Connected to another Square account since, or not at all: the press's account cannot be asked from here.
-    if (token === null) {
-      await checks.markLooked(deps.sql, due.gymId, due.id, false, now);
-      deps.log.warn({ event: "square.card_save_check_unreachable", checkId: due.id }, "a lost card save is in a Square account this gym is no longer connected to");
-      run.givenUp += 1;
-      continue;
-    }
-    const mark = cardPressMark(due.requestKey);
-    const listed = await listMarked(square, token, mark);
-    if (listed.kind === "unknown") {
-      if (due.tries + 1 >= REVOKE_MAX_TRIES) {
+    try {
+      const row = await repo.readConnection(deps.sql, due.gymId, square.environment);
+      const token = row?.state === "connected" && row.accountId === due.accountId && row.accessToken !== null ? square.tokens.open(row.accessToken, accessContext(due.gymId)) : null;
+      // Connected to another Square account since, or not at all: the press's account cannot be asked from here.
+      if (token === null) {
         await checks.markLooked(deps.sql, due.gymId, due.id, false, now);
-        deps.log.error({ event: "square.card_save_check_given_up", checkId: due.id }, "Square could not be asked about a lost card save; given up");
+        deps.log.warn({ event: "square.card_save_check_unreachable", checkId: due.id }, "a lost card save is in a Square account this gym is no longer connected to");
         run.givenUp += 1;
-      } else {
-        await checks.deferSaveCheck(deps.sql, due.gymId, due.id, new Date(now.getTime() + REVOKE_RETRY_MS * 2 ** Math.min(due.tries, 6)));
-        run.deferred += 1;
+        continue;
       }
-      continue;
-    }
-    const owed = await deps.sql.begin(async (tx) => {
-      await lockGym(tx, due.gymId);
-      if (!(await checks.stillWaiting(tx, due.gymId, due.id))) return null;
-      const held = await checks.heldCards(
-        tx,
-        square.environment,
-        due.accountId,
-        listed.cards.map((c) => c.id),
-      );
-      const stop = cardsToStop(listed.cards, { mark, accountId: due.accountId, held });
-      const ids: string[] = [];
-      for (const cardId of stop) ids.push(await cards.oweDisable(tx, { gymId: due.gymId, environment: square.environment, accountId: due.accountId, cardId, notBefore: now }));
-      await checks.markLooked(tx, due.gymId, due.id, stop.length > 0, now);
-      return ids;
-    });
-    if (owed === null) continue;
-    run.looked += 1;
-    run.stopped += owed.length;
-    if (owed.length > 0) {
-      deps.log.info({ event: "square.card_save_check_stopped", checkId: due.id, cards: owed.length }, "a card from a lost save that nobody keeps is owed its stop");
-      await sendOwedCardDisables(deps, square, owed);
+      const mark = cardPressMark(due.requestKey);
+      const listed = await listMarked(square, token, mark);
+      if (listed.kind === "unknown") {
+        if (due.tries + 1 >= REVOKE_MAX_TRIES) {
+          await checks.markLooked(deps.sql, due.gymId, due.id, false, now);
+          deps.log.error({ event: "square.card_save_check_given_up", checkId: due.id }, "Square could not be asked about a lost card save; given up");
+          run.givenUp += 1;
+        } else {
+          await checks.deferSaveCheck(deps.sql, due.gymId, due.id, new Date(now.getTime() + REVOKE_RETRY_MS * 2 ** Math.min(due.tries, 6)));
+          run.deferred += 1;
+        }
+        continue;
+      }
+      const owed = await deps.sql.begin(async (tx) => {
+        await lockGym(tx, due.gymId);
+        if (!(await checks.stillWaiting(tx, due.gymId, due.id))) return null;
+        const held = await checks.heldCards(
+          tx,
+          square.environment,
+          due.accountId,
+          listed.cards.map((c) => c.id),
+        );
+        const stop = cardsToStop(listed.cards, { mark, accountId: due.accountId, held });
+        const ids: string[] = [];
+        for (const cardId of stop) ids.push(await cards.oweDisable(tx, { gymId: due.gymId, environment: square.environment, accountId: due.accountId, cardId, notBefore: now }));
+        await checks.markLooked(tx, due.gymId, due.id, stop.length > 0, now);
+        return ids;
+      });
+      if (owed === null) continue;
+      run.looked += 1;
+      run.stopped += owed.length;
+      if (owed.length > 0) {
+        deps.log.info({ event: "square.card_save_check_stopped", checkId: due.id, cards: owed.length }, "a card from a lost save that nobody keeps is owed its stop");
+        await sendOwedCardDisables(deps, square, owed);
+      }
+    } catch (err) {
+      guard.failed(err, { gymId: due.gymId, checkId: due.id });
     }
   }
   await checks.forgetLookedSaveChecks(deps.sql, square.environment, new Date(now.getTime() - CARD_SAVE_CHECKS.keepLookedMs), gymIds);
+  guard.done();
   return run;
 }

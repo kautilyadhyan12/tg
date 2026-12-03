@@ -17,6 +17,7 @@ import * as repo from "./chargebacksRepo.js";
 import * as connections from "./repo.js";
 import { accessContext, type PaymentsDeps } from "./service.js";
 import type { SquareSettings } from "./settings.js";
+import { rowGuard } from "./workGuard.js";
 
 export const SQUARE_DISPUTE_EVENTS: readonly string[] = ["dispute.created", "dispute.state.updated"];
 
@@ -119,10 +120,16 @@ export async function processChargebacks(deps: PaymentsDeps, square: SquareSetti
   const run = { reads: 0 };
   const now = deps.now();
   const claimed = await connections.claimDisputeReads(deps.sql, square.environment, now, new Date(now.getTime() - READS.everyMs), READS.perRun, gymIds);
+  const guard = rowGuard(deps.log, "chargebacks");
   for (const { row, readBefore } of claimed) {
     run.reads += 1;
-    if (!(await readConnection(deps, square, row))) await connections.setDisputesRead(deps.sql, row.gymId, square.environment, readBefore);
+    try {
+      if (!(await readConnection(deps, square, row))) await connections.setDisputesRead(deps.sql, row.gymId, square.environment, readBefore);
+    } catch (err) {
+      guard.failed(err, { gymId: row.gymId });
+    }
   }
+  guard.done();
   return run;
 }
 

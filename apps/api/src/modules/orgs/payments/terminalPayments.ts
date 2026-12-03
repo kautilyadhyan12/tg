@@ -82,6 +82,7 @@ import { SQUARE_PRACTICE_DEVICES } from "./terminals.js";
 import { cardOnFileFor } from "./cardCharges.js";
 import * as pays from "./terminalPaymentsRepo.js";
 import * as terminalsRepo from "./terminalsRepo.js";
+import { rowGuard } from "./workGuard.js";
 
 export const TERMINAL_PAYMENT = {
   /** Square cancels a checkout after this: its own default, five minutes. */
@@ -922,12 +923,17 @@ async function cancel(deps: PaymentsDeps, userId: string, gymId: string, of: pay
  *  forget. `gymIds`: only these gyms, for a test sharing its database; production passes null. */
 export async function processTerminalPayments(deps: PaymentsDeps, square: SquareSettings, gymIds: readonly string[] | null = null): Promise<{ asked: number; forgotten: number }> {
   let asked = 0;
+  const guard = rowGuard(deps.log, "terminalPayments");
   while (asked < TERMINAL_PAYMENT.perRun) {
     const at = deps.now();
     const [pay] = await pays.claimIdle(deps.sql, square.environment, at, TERMINAL_PAYMENT.idleMs, leaseFrom(at), 1, gymIds);
     if (pay === undefined) break;
-    await advance(deps, square, pay, leaseFrom(at));
     asked += 1;
+    try {
+      await advance(deps, square, pay, leaseFrom(at));
+    } catch (err) {
+      guard.failed(err, { gymId: pay.gymId, paymentId: pay.id });
+    }
   }
   // Cards Square has not yet saved from a payment it took.
   for (let i = 0; i < TERMINAL_PAYMENT.perRun; i += 1) {
@@ -935,11 +941,16 @@ export async function processTerminalPayments(deps: PaymentsDeps, square: Square
     const until = leaseFrom(at);
     const keeping = await pays.claimKeeping(deps.sql, square.environment, at, TERMINAL_PAYMENT.idleMs, until, gymIds);
     if (keeping === null) break;
-    await keepFromPayment(deps, square, keeping);
-    await pays.release(deps.sql, keeping.id, until);
-    asked += 1;
+    try {
+      await keepFromPayment(deps, square, keeping);
+      await pays.release(deps.sql, keeping.id, until);
+      asked += 1;
+    } catch (err) {
+      guard.failed(err, { gymId: keeping.gymId, paymentId: keeping.id });
+    }
   }
   const forgotten = await pays.forgetDone(deps.sql, new Date(deps.now().getTime() - TERMINAL_PAYMENT.keepMs), gymIds);
+  guard.done();
   return { asked, forgotten };
 }
 

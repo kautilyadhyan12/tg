@@ -57,6 +57,7 @@ import type { SquareSettings } from "./settings.js";
 import type { SquareResult } from "./square.js";
 import * as saves from "./terminalCardsRepo.js";
 import * as terminalsRepo from "./terminalsRepo.js";
+import { rowGuard } from "./workGuard.js";
 
 export const TERMINAL_SAVE = {
   /** Square cancels each action after this, at most five minutes ("TerminalAction"). */
@@ -521,13 +522,19 @@ export async function cancelTerminalSave(deps: PaymentsDeps, userId: string, gym
 export async function processTerminalSaves(deps: PaymentsDeps, square: SquareSettings, gymIds: readonly string[] | null = null): Promise<{ asked: number; forgotten: number }> {
   // One at a time, each held only while it is asked about (review round one, Low 5).
   let asked = 0;
+  const guard = rowGuard(deps.log, "terminalSaves");
   while (asked < TERMINAL_SAVE.perRun) {
     const at = deps.now();
     const [save] = await saves.claimIdle(deps.sql, square.environment, at, TERMINAL_SAVE.idleMs, leaseFrom(at), 1, gymIds);
     if (save === undefined) break;
-    await advance(deps, square, save, leaseFrom(at));
     asked += 1;
+    try {
+      await advance(deps, square, save, leaseFrom(at));
+    } catch (err) {
+      guard.failed(err, { gymId: save.gymId, saveId: save.id });
+    }
   }
   const forgotten = await saves.forgetDone(deps.sql, new Date(deps.now().getTime() - TERMINAL_SAVE.keepMs), gymIds);
+  guard.done();
   return { asked, forgotten };
 }
