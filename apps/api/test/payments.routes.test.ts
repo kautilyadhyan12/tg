@@ -155,6 +155,7 @@ function fakeSquare() {
     // Saved cards (18d-ii) are driven in `memberCards.routes.test.ts`.
     createCustomer: () => Promise.resolve(unavailable),
     createCard: () => Promise.resolve(unavailable),
+    listCards: () => Promise.resolve(unavailable),
     retrieveCard: () => Promise.resolve(unavailable),
     retrieveCustomer: () => Promise.resolve(unavailable),
     disableCard: () => Promise.resolve(unavailable),

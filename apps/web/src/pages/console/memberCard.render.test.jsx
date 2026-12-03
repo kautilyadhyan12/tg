@@ -236,6 +236,139 @@ describe('Card on file: what it says', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
+  it("a lost answer from Square keeps the press: the next Save card sends it again, and Square gives back that card (M8)", async () => {
+    orgService.getMemberCard.mockReturnValue(answer());
+    orgService.saveMemberCard
+      .mockRejectedValueOnce({ response: { status: 503, data: { error: 'square_unavailable', message: "Square didn't answer, so the card isn't saved yet. Press Save card again." } } })
+      .mockReturnValueOnce(answer({ card: VISA }));
+    vi.mocked(square.tokenizeToSave).mockResolvedValueOnce('cnon:first-press');
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add card' }));
+    await waitFor(() => expect(square.attachCardForm).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save card' }));
+    expect((await screen.findByRole('alert')).textContent).toBe("Square didn't answer, so the card isn't saved yet. Press Save card again.");
+    fireEvent.click(screen.getByRole('button', { name: 'Save card' }));
+    expect((await screen.findByRole('status')).textContent).toBe('Card saved: Visa ending 1111.');
+    const [[, , first], [, , second]] = orgService.saveMemberCard.mock.calls;
+    expect(second).toEqual(first);
+    expect(second.sourceId).toBe('cnon:first-press');
+    expect(square.tokenizeToSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('no answer from the server keeps the press too; a refusal with words forgets it, and the next Save is a new press (M8)', async () => {
+    orgService.getMemberCard.mockReturnValue(answer());
+    orgService.saveMemberCard
+      .mockRejectedValueOnce(new Error('Network Error'))
+      .mockRejectedValueOnce({ response: { status: 409, data: { error: 'card_declined', message: "The bank didn't accept this card. Try another card." } } })
+      .mockReturnValueOnce(answer({ card: VISA }));
+    vi.mocked(square.tokenizeToSave).mockResolvedValueOnce('cnon:first-press').mockResolvedValueOnce('cnon:another-card');
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add card' }));
+    await waitFor(() => expect(square.attachCardForm).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save card' }));
+    expect((await screen.findByRole('alert')).textContent).toBe("Couldn't reach the server. Check your connection and try again.");
+    fireEvent.click(screen.getByRole('button', { name: 'Save card' }));
+    expect((await screen.findByRole('alert')).textContent).toBe("The bank didn't accept this card. Try another card.");
+    fireEvent.click(screen.getByRole('button', { name: 'Save card' }));
+    expect((await screen.findByRole('status')).textContent).toBe('Card saved: Visa ending 1111.');
+    const [[, , first], [, , again], [, , fresh]] = orgService.saveMemberCard.mock.calls;
+    expect(again).toEqual(first);
+    expect(fresh.sourceId).toBe('cnon:another-card');
+    expect(fresh.requestKey).not.toBe(first.requestKey);
+  });
+
+  it('Back after a lost answer reads the card again: the card the server kept is shown, not "No card on file" (M8)', async () => {
+    orgService.getMemberCard.mockReturnValue(answer());
+    orgService.saveMemberCard.mockRejectedValue(new Error('Network Error'));
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add card' }));
+    await waitFor(() => expect(square.attachCardForm).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save card' }));
+    await screen.findByRole('alert');
+    // The server kept the card; only its answer was lost.
+    orgService.getMemberCard.mockReturnValue(answer({ card: VISA }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(await screen.findByText('Card on file: Visa ending 1111 · expires 12/2028')).toBeTruthy();
+    expect(orgService.getMemberCard).toHaveBeenCalledTimes(2);
+  });
+
+  it("Back after a lost answer, when the card cannot be read again, says so instead of the old \"No card on file\" (M8)", async () => {
+    orgService.getMemberCard.mockReturnValue(answer());
+    orgService.saveMemberCard.mockRejectedValue(new Error('Network Error'));
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add card' }));
+    await waitFor(() => expect(square.attachCardForm).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save card' }));
+    await screen.findByRole('alert');
+    orgService.getMemberCard.mockRejectedValue({ response: { status: 500, data: {} } });
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(await screen.findByText("We couldn't load their card on file.")).toBeTruthy();
+    expect(screen.queryByText('No card on file')).toBeNull();
+  });
+
+  it('an answer the page cannot read keeps the press too: the next Save card sends it again (M8)', async () => {
+    orgService.getMemberCard.mockReturnValue(answer());
+    orgService.saveMemberCard.mockRejectedValueOnce({ isContractError: true }).mockReturnValueOnce(answer({ card: VISA }));
+    vi.mocked(square.tokenizeToSave).mockResolvedValueOnce('cnon:first-press');
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add card' }));
+    await waitFor(() => expect(square.attachCardForm).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save card' }));
+    expect((await screen.findByRole('alert')).textContent).toBe("The server sent something this screen couldn't read. Please try again.");
+    fireEvent.click(screen.getByRole('button', { name: 'Save card' }));
+    expect((await screen.findByRole('status')).textContent).toBe('Card saved: Visa ending 1111.');
+    const [[, , first], [, , second]] = orgService.saveMemberCard.mock.calls;
+    expect(second).toEqual(first);
+    expect(square.tokenizeToSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('Back after a refusal with words does not read the card again (M8)', async () => {
+    orgService.getMemberCard.mockReturnValue(answer());
+    orgService.saveMemberCard.mockRejectedValue({ response: { status: 409, data: { error: 'card_declined', message: "The bank didn't accept this card. Try another card." } } });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add card' }));
+    await waitFor(() => expect(square.attachCardForm).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save card' }));
+    await screen.findByRole('alert');
+    orgService.getMemberCard.mockReturnValue(answer({ card: VISA }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(await screen.findByText('No card on file')).toBeTruthy();
+    expect(orgService.getMemberCard).toHaveBeenCalledTimes(1);
+  });
+
+  it("typing in Square's boxes again after a lost answer starts a new press (M8)", async () => {
+    const heard = {};
+    vi.mocked(square.attachCardForm).mockResolvedValue({
+      destroy: vi.fn(() => Promise.resolve(true)),
+      addEventListener: (type, callback) => {
+        heard[type] = callback;
+      },
+    });
+    orgService.getMemberCard.mockReturnValue(answer());
+    orgService.saveMemberCard
+      .mockRejectedValueOnce({ response: { status: 503, data: { error: 'square_unavailable', message: "Square didn't answer, so the card isn't saved yet. Press Save card again." } } })
+      .mockReturnValueOnce(answer({ card: VISA }));
+    vi.mocked(square.tokenizeToSave).mockResolvedValueOnce('cnon:first-press').mockResolvedValueOnce('cnon:typed-again');
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add card' }));
+    await waitFor(() => expect(heard.focusClassAdded).toBeTypeOf('function'));
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save card' }));
+    await screen.findByRole('alert');
+    act(() => heard.focusClassAdded({ detail: { field: 'cardNumber' } }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save card' }));
+    expect((await screen.findByRole('status')).textContent).toBe('Card saved: Visa ending 1111.');
+    const [[, , first], [, , second]] = orgService.saveMemberCard.mock.calls;
+    expect(second.sourceId).toBe('cnon:typed-again');
+    expect(second.requestKey).not.toBe(first.requestKey);
+  });
+
   it('a read-only console shows the card and no buttons', async () => {
     orgService.getMemberCard.mockReturnValue(answer({ card: VISA }));
     show({ readOnly: true });

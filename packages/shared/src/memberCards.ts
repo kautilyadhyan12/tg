@@ -332,6 +332,9 @@ export const MEMBER_CARD_WORDS = {
   processing_off: "Your Square location can't take cards yet. The owner can check it in Square.",
   connection_refused: "Square didn't accept the connection to your Square account. The owner can connect Square again in Settings.",
   square_unavailable: "Square didn't answer. Nothing was changed. Try again in a minute.",
+  /** Square's answer to saving the card was lost (M8), so Square may have saved it: pressing again on the same page gives back
+   *  that card, and a card that press made which nobody keeps is switched off at Square a quarter of an hour later. */
+  save_unknown: "Square didn't answer, so the card isn't saved yet. Press Save card again.",
   customer_gone: "Square no longer has this person in your customers. Type the card again to save it.",
   /** Square had merged the person into another customer (18d-iii-b-ii-b-ii-a, round one, High 2). */
   merged_away: "In Square, this person had been merged with another customer, so the card wasn't saved. Type the card again to save it.",

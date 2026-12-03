@@ -281,6 +281,39 @@ export const gymCardDisables = pgTable(
   ],
 );
 
+/** A press of Save card (0257; ROADMAP item 27, M8), written before Square is asked and taken away by the transaction that
+ *  keeps its card: one left behind is a press whose card Square may have saved with nobody told. The worker looks a quarter
+ *  of an hour later for a card marked with that press that no record holds, and owes it its stop.
+ *  `request_key` is the press's own key, which the card is marked with at Square; nothing about the person or the card is
+ *  kept. `looked_at`: looked, kept a week so that the same press sent again later is not kept as a card Square was told to
+ *  stop (`stopped`). */
+export const gymCardSaveChecks = pgTable(
+  "gym_card_save_checks",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    environment: text("environment").notNull(),
+    accountId: text("account_id").notNull(),
+    requestKey: uuid("request_key").notNull(),
+    pressedAt: timestamp("pressed_at", { withTimezone: true }).notNull(),
+    tries: integer("tries").notNull().default(0),
+    notBefore: timestamp("not_before", { withTimezone: true }).notNull(),
+    lookedAt: timestamp("looked_at", { withTimezone: true }),
+    stopped: boolean("stopped").notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("gym_card_save_checks_press_key").on(t.gymId, t.requestKey),
+    check("gym_card_save_checks_environment_check", sql`${t.environment} IN ('sandbox','production')`),
+    check("gym_card_save_checks_account_check", sql`${t.accountId} ~ '^[A-Za-z0-9_-]{1,64}$'`),
+    check("gym_card_save_checks_tries_check", sql`${t.tries} >= 0`),
+    check("gym_card_save_checks_stopped_check", sql`NOT ${t.stopped} OR ${t.lookedAt} IS NOT NULL`),
+    index("gym_card_save_checks_due_idx").on(t.environment, t.notBefore).where(sql`${t.lookedAt} IS NULL`),
+  ],
+);
+
 /** A gym's Square Terminals (0147; ROADMAP 18d-ii-b-i), in the Square account they were paired
  *  in. `pairing`: Square's code waits for a Terminal to sign in with it until `pair_by`; the
  *  code itself is never kept. `paired`: `device_id` is the Terminal's id at Square, the serial

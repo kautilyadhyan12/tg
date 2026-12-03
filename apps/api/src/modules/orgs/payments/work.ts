@@ -10,6 +10,7 @@
 // them by hand, and Square's messages about a payment are no longer kept. Refunds to the card Square has not answered or
 // not finished are read each minute (18d-iv-a, `cardRefunds.ts`); refunds made inside Square are taken in (18d-iv-d-i, `squareMadeRefunds.ts`).
 // Members' payment pages in the app nobody is asking about are read, and closed once their time passes (18k-ii-a, `appPayments.ts`).
+// A card saved by a press whose answer Square lost, and kept by nobody, is switched off a quarter of an hour on (M8, `cardSaveChecks.ts`).
 import * as webhooks from "../../webhooks/repo.js";
 import { insertAudit } from "../repo.js";
 import { SQUARE_CARD_EVENTS, SQUARE_CUSTOMER_DELETED_EVENT, checkSquareCard, checkSquareCustomer, sendOwedCardDisables } from "./cards.js";
@@ -21,6 +22,7 @@ import { processTerminalPayments } from "./terminalPayments.js";
 import { processAppPayments } from "./appPayments.js";
 import { processCardCharges, type CardChargeRun } from "./cardCharges.js";
 import { processCardRefunds, type CardRefundRun } from "./cardRefunds.js";
+import { processCardSaveChecks, type CardSaveCheckRun } from "./cardSaveChecks.js";
 import { sendOwedCustomerDeletes, type SquareDeletesRun } from "./squareDeletes.js";
 import { SQUARE_DISPUTE_EVENTS, checkSquareDispute, processChargebacks } from "./chargebacks.js";
 import { SQUARE_REFUND_EVENTS, checkSquareRefund, processMadeInSquare, type MadeInSquareRun } from "./squareMadeRefunds.js";
@@ -54,6 +56,8 @@ export interface SquareWorkRun {
   revokes: { sent: number; deferred: number; givenUp: number };
   /** Cards Square was owed a stop of (18d-ii). */
   cardStops: { sent: number; deferred: number; givenUp: number };
+  /** Presses of Save card whose answer was lost, looked into (M8). */
+  cardSaveChecks: CardSaveCheckRun;
   /** Customers owed their deletion at Square after a record was deleted for good (18d-iii-b-ii-b-ii-b-ii). */
   customerDeletes: SquareDeletesRun;
   renewed: number;
@@ -154,6 +158,7 @@ export async function processSquareWork(deps: PaymentsDeps, eventIds: readonly s
     forgotten: 0,
     revokes: { sent: 0, deferred: 0, givenUp: 0 },
     cardStops: { sent: 0, deferred: 0, givenUp: 0 },
+    cardSaveChecks: { looked: 0, stopped: 0, deferred: 0, givenUp: 0 },
     customerDeletes: { deleted: 0, kept: 0, deferred: 0, givenUp: 0 },
     renewed: 0,
     renewalsWaiting: 0,
@@ -228,6 +233,7 @@ export async function processSquareWork(deps: PaymentsDeps, eventIds: readonly s
 
   run.revokes = await sendOwedRevokes(deps, square, null, 50, gymIds);
   run.cardStops = await sendOwedCardDisables(deps, square, null, 50, gymIds);
+  run.cardSaveChecks = await processCardSaveChecks(deps, square, gymIds);
   run.customerDeletes = await sendOwedCustomerDeletes(deps, square, gymIds);
   run.terminalSaves = await processTerminalSaves(deps, square, gymIds);
   run.terminalPayments = await processTerminalPayments(deps, square, gymIds);
