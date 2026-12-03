@@ -27,8 +27,11 @@ const capital = (name) => `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 
 /** What Square gave back with no refund here yet, said in a stopped box. The app takes it in by itself, a member's payment
  *  (18d-iv-d-i) and a sale (18d-iv-d-ii) alike, so a note here would count it twice (M7). */
-export function inSquareLine(m, check) {
-  return check.refundedInSquareMinor > 0 ? `Square shows ${formatMinor(check.refundedInSquareMinor, m.currency)} of this payment was already refunded there. It will appear here by itself within the hour.` : null;
+export function inSquareLine(m, check, thing = 'payment') {
+  if (!(check.refundedInSquareMinor > 0)) return null;
+  const shown = `Square shows ${formatMinor(check.refundedInSquareMinor, m.currency)} of this ${thing} was already refunded there.`;
+  // All of a sale with less left in Square: its own line already says it comes by itself.
+  return check.block === 'less_in_square' ? shown : `${shown} It will appear here by itself within the hour.`;
 }
 
 /** The box's words. `live`: the membership is in use. `fee`: the fee it paid (`feeRefundWords`), or null for a period. */

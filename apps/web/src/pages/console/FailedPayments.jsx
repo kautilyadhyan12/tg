@@ -39,17 +39,17 @@ const newKey = () => globalThis.crypto.randomUUID();
 /** One failed payment: who, what for, how much, the facts of the decline, and what can be done
  *  here: Try again where the card can be charged now, Add a new card (the card box of the person's
  *  page, under the row, then the charge in the same place), Take payment, and their page. */
-function Row({ row, read, org, readOnly, onOpenPerson, onTakePayment, onCharged, onStale, onCardSaved }) {
+function Row({ row, read, readsBegun, org, readOnly, onOpenPerson, onTakePayment, onCharged, onStale, onCardSaved }) {
   /** What is open under the row: 'charge', 'card', or 'saved' (a card just added: the charge box
    *  opens by itself once the list names the new card). */
   const [opened, setOpened] = useState(null);
-  /** A card just added: the card the row named then, and which read of the list it was. */
+  /** A card just added: the card the row named then, and how many reads of the list had begun. */
   const [savedFrom, setSavedFrom] = useState(null);
   const [key, setKey] = useState(newKey);
   const [state, setState] = useState({ busy: false, error: null, said: null, done: false });
   const words = orgWords(org.orgType);
   const canTry = row.retry.kind === 'charge' && !state.done;
-  // The list read again since the card was saved, and whether it names a card other than the one before (M7).
+  // A read of the list begun since the card was saved, and whether it names a card other than the one before (M7).
   const readSince = savedFrom !== null && read > savedFrom.read;
   const newCard = readSince && row.retry.kind === 'charge' && row.retry.cardRef !== savedFrom.cardRef;
   // Read again with no new card to charge: the row says what is true now, with its own buttons.
@@ -144,7 +144,7 @@ function Row({ row, read, org, readOnly, onOpenPerson, onTakePayment, onCharged,
             readOnly={readOnly}
             onCardSaved={() => {
               setKey(newKey());
-              setSavedFrom({ cardRef: row.retry.kind === 'charge' ? row.retry.cardRef : null, read });
+              setSavedFrom({ cardRef: row.retry.kind === 'charge' ? row.retry.cardRef : null, read: readsBegun() });
               setOpened('saved');
               onCardSaved();
             }}
@@ -191,8 +191,8 @@ export default function FailedPayments() {
   const { loading: orgLoading, error: orgError, org, notFound, reload } = useConsoleOrg(orgSlug);
   const gymId = org?.id ?? null;
   const may = canSeeFailedPayments(viewerPrivileges(org));
-  // Each answer carries the gym it was asked for, so another gym's people are never drawn. `read`: how many times the list
-  // was read whole, so a row knows when it has been read again since a card was saved.
+  // Each answer carries the gym it was asked for, so another gym's people are never drawn. `read`: the number of the read
+  // drawn, counted when each read begins, so a row knows when one begun since a card was saved has answered.
   const [state, setState] = useState({ gymId: null, error: null, refused: false, list: null, read: 0 });
   const [more, setMore] = useState({ busy: false, error: null });
   /** The record whose page is open, from a name, Open their page or Take payment: { entryId,
@@ -207,9 +207,14 @@ export default function FailedPayments() {
   /** The rows on screen, by bill: a decline that arrived meanwhile moves them down, so one page
    *  more is read while any of them is not found again (a row paid since never is). */
   const shownIds = useRef([]);
+  /** Reads of the list begun so far: a read answering after a newer one has been drawn is left out. */
+  const begun = useRef(0);
+  const readsBegun = useCallback(() => begun.current, []);
 
   const load = useCallback(async () => {
     if (gymId === null || !may) return;
+    begun.current += 1;
+    const number = begun.current;
     try {
       let page = await failedPaymentsService.list(gymId);
       const payments = [...page.payments];
@@ -219,7 +224,7 @@ export default function FailedPayments() {
         payments.push(...page.payments.filter((p) => !payments.some((q) => q.billId === p.billId)));
       }
       shownIds.current = payments.map((p) => p.billId);
-      setState((was) => ({ gymId, error: null, refused: false, list: { ...page, payments }, read: was.read + 1 }));
+      setState((was) => (was.gymId === gymId && number < was.read ? was : { gymId, error: null, refused: false, list: { ...page, payments }, read: number }));
     } catch (err) {
       setState((was) => ({ gymId, error: errorText(err, "We couldn't load this list."), refused: errorStatus(err) === 403, list: was.gymId === gymId ? was.list : null, read: was.read }));
     }
@@ -346,6 +351,7 @@ export default function FailedPayments() {
                     key={row.billId}
                     row={row}
                     read={mine.read}
+                    readsBegun={readsBegun}
                     org={org}
                     readOnly={readOnly}
                     onOpenPerson={openPerson}

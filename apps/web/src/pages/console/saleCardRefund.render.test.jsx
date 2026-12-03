@@ -219,13 +219,25 @@ describe('a sale paid on the Terminal', () => {
     fireEvent.change(await screen.findByLabelText('Which product was it for?'), { target: { value: 'all' } });
     const box = await boxOpen();
     expect(box.getByText(/It will appear here by itself within the hour, or you can refund one product at a time\./)).toBeTruthy();
-    expect(box.getByText('Square shows $3.00 of this payment was already refunded there. It will appear here by itself within the hour.')).toBeTruthy();
+    // The amount, named as a sale, and "within the hour" said once (M7, round one).
+    expect(box.getByText('Square shows $3.00 of this sale was already refunded there.')).toBeTruthy();
+    expect(screen.getByTestId('card-refund-box').textContent.split('within the hour')).toHaveLength(2);
     expect(box.queryByRole('button', { name: 'Note a refund' })).toBeNull();
     // One product at a time: picked from the list, its own Refund to card.
     fireEvent.change(screen.getByLabelText('Which product was it for?'), { target: { value: 's2' } });
     const next = await boxOpen();
     expect(next.getByText('Refund 1 × Towel to the card')).toBeTruthy();
     expect(svc.refundSale).not.toHaveBeenCalled();
+  });
+
+  it('one product refunded in full in Square: its box names the sale, and says it comes by itself (M7, round one)', async () => {
+    svc.getCardRefund.mockResolvedValue({ card: VISA, leftMinor: 0, refundedInSquareMinor: 1500, block: 'nothing_left' });
+    draw([sale(), towel()]);
+    await pressRefund('Refund to card');
+    fireEvent.change(await screen.findByLabelText('Which product was it for?'), { target: { value: 's2' } });
+    const box = await boxOpen();
+    expect(box.getByText('Square shows $15.00 of this sale was already refunded there. It will appear here by itself within the hour.')).toBeTruthy();
+    expect(box.queryByRole('button', { name: 'Note a refund' })).toBeNull();
   });
 
   it('where Square can refund nothing, Note a refund stays on all of the sale, saying the amount', async () => {
