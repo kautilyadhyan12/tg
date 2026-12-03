@@ -320,6 +320,8 @@ describe("the privacy policy against the code", () => {
     expect(asked.filter((kind) => !policy.includes(SAID_AS[kind] ?? `(no words for ${kind})`))).toEqual([]);
     expect(policy).toContain("passes over every one that is not a run without keeping or sending it");
     expect(policy).toContain("If its calories cannot be right, they are worked out from its pace instead.");
+    // 40a-ii: a route asked for on a run's page, of a run of any age, is read and sent too.
+    expect(policy).toContain("Show map on that run's page asks your device for that one run's route.");
   });
 
   it("the three documents never call KWAZO a health app, and say it is a fitness and nutrition app", () => {
