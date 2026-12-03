@@ -361,18 +361,24 @@ describe("what each answer of the server becomes", () => {
 });
 
 // Round one, L3: Health Connect's last page can reach past the most the phone reads, and the list was then thrown
-// away whole and said as "No new runs.".
+// away whole and said as "No new runs.". The re-check's N1: cut before the runs already brought in were left out, every
+// look read the same oldest, and the newest never came in.
 describe("a list longer than the most", () => {
-  it("the oldest are read and sent, and a list that cannot be read is a look cut short, never \"No new runs.\"", async () => {
+  it("the newest run past the most comes in on the next look, each look says it could not check every run, and a list that cannot be read is cut short too", async () => {
     const p = phone([session("a", 2), session("b", 1)]);
-    const many = [...p.state.held.map((h) => ({ ...h })), ...Array.from({ length: APP_SESSIONS_MOST }, (_, i) => ({ ...session(`walk-${String(i)}`, 1), type: 79 }))];
-    p.native.sessions = () => Promise.resolve(many);
+    const [oldest, newest] = p.state.held;
+    const walks = Array.from({ length: APP_SESSIONS_MOST - 1 }, (_, i) => ({ ...session(`walk-${String(i)}`, 1), type: 79 }));
+    // Oldest first, as Health Connect lists them: one run, the walks, and the newest run one past the most.
+    p.native.sessions = () => Promise.resolve([{ ...oldest }, ...walks, { ...newest }]);
     const out = server();
     const w = watchFor(RAVI, p, memory(), out);
     await w.start();
     await w.connect();
-    expect(out.sent.map((r) => r.name)).toHaveLength(2);
-    expect(w.view().stopped).toBe(false);
+    expect(out.sent).toHaveLength(1);
+    expect(w.view().stopped).toBe(true);
+    await w.bring(true);
+    expect(out.sent.map((r) => r.runId)).toEqual([await appRunId(RAVI, "a"), await appRunId(RAVI, "b")]);
+    expect(w.view().stopped).toBe(true);
     p.native.sessions = () => Promise.resolve("not a list");
     expect(await w.bring(true)).toBe(0);
     expect(w.view().stopped).toBe(true);

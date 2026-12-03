@@ -106,6 +106,11 @@ export interface WatchRuns {
   stop: () => void;
 }
 
+/** Whether one of Health Connect's sessions, not yet read through its schema, is a run already answered. */
+function answered(session: unknown, done: ReadonlySet<string>): boolean {
+  return typeof session === "object" && session !== null && "id" in session && typeof session.id === "string" && done.has(session.id);
+}
+
 export function createWatchRuns(opts: {
   userId: string;
   native: HealthNative | null;
@@ -170,11 +175,14 @@ export function createWatchRuns(opts: {
     try {
       const to = now();
       const raw = await native.sessions(to - APP_RUNS_BACK_DAYS * 86_400_000, to);
-      // Health Connect's last page can reach past the most: the oldest are read, and the rest next time.
-      const listed = phoneAppSessionsSchema.safeParse(Array.isArray(raw) ? raw.slice(0, APP_SESSIONS_MOST) : raw);
-      // A list that cannot be read is said as a look cut short, never as "No new runs." (round one, L3).
-      if (!listed.success) stoppedShort = true;
       const done = new Set(file.done.map(([id]) => id));
+      // The runs already answered are left out BEFORE the list is cut to the most: Health Connect lists the oldest
+      // first, and a cut first read the same oldest at every look, never the newest (the re-check's N1).
+      const fresh = Array.isArray(raw) ? raw.filter((one: unknown) => !answered(one, done)) : raw;
+      const listed = phoneAppSessionsSchema.safeParse(Array.isArray(fresh) ? fresh.slice(0, APP_SESSIONS_MOST) : fresh);
+      // A list that cannot be read, or one that reached the most (Android stops reading there, so newer runs may not
+      // be in it), is said as a look cut short, never as "No new runs." (round one, L3).
+      if (!listed.success || (Array.isArray(raw) && raw.length >= APP_SESSIONS_MOST)) stoppedShort = true;
       const own = native.ownApp();
       const runs = listed.success ? appRunsInOrder(listed.data.filter((s) => isAppRun(s, own) && !done.has(s.id))) : [];
       for (const header of runs) {
