@@ -205,6 +205,7 @@ function fakeSquare() {
       return Promise.resolve({ kind: "ok", value: { id } });
     },
     createCard: () => Promise.resolve(unavailable),
+    listCards: () => Promise.resolve(unavailable),
     retrieveCard(token, id) {
       if (state.down) return Promise.resolve(unavailable);
       const a = tokens.get(token);

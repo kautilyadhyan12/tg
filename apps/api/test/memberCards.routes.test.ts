@@ -187,6 +187,8 @@ function fakeSquare() {
       if (state.odd === "no_last4") return { kind: "ok", value: { ...answer, last_4: undefined } };
       return { kind: "ok", value: answer };
     },
+    // Lost card saves (M8) are driven in `cardSaveLost.routes.test.ts`.
+    listCards: () => Promise.resolve(unavailable),
     retrieveCard(token, id) {
       if (state.down) return Promise.resolve(unavailable);
       const a = tokens.get(token);
@@ -905,7 +907,8 @@ d("A member's card on file: saved on Square's own form, on the right person, wit
       square.state.odd = odd;
       try {
         const res = await saveAt(gym, gym.owner, tara, body(gym, visa("1111")));
-        expect(res.statusCode, odd).toBe(503);
+        // A card handed back switched off is a press's card stopped since (M8): typed again.
+        expect(res.statusCode, odd).toBe(odd === "disabled" ? 409 : 503);
       } finally {
         square.state.odd = null;
       }

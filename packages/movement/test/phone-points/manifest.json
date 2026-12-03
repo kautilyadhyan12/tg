@@ -372,6 +372,18 @@
    "kept": "40a6a00d8713e6f02999ecadd65228dc55ec4c13e1c67429cddb9d413f18ba3c",
    "pictures": "d3f19450360d4a323d2ec4eeebc83c09a6931f1b0a7ea3e6cf4e210e22b20630"
   },
+  "smith_squat_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "981ca76d79d4055142b5cd038e97a4304713a691bbc4d42728861a7ff1cb21fe",
+   "pictures": "39924c317438990207e06f3092dbdc4f31ad6982b3f5f229ac8464b19f85ee15"
+  },
+  "smith_squat_3.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "76d1546dde628fa2b128a1ad16bcc609bae267058693bbe9fd7d8d3c5eeaca8f",
+   "pictures": "7e85434681dffb827f93c31765ca922d14faededa9b2ca5a6135498c0572f9c3"
+  },
+  "smith_squat_4.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "ed2eb891d210dd75e5a6344b5c53949234a853c74681f0a0bd5c44bfc0a91c3a",
+   "pictures": "679b0f776f327c3d6b8acb1dd08820882bda2d44214fbfb2080c84226c478999"
+  },
   "split_squat_smith.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "f03a38e003658e7684d725f19350aa864ed812609d0e3ade0b1b892b02210f37",
    "pictures": "3bfd83553d60cc0955a72a81b8c0dc07df62f8543d234180060e0ef14cc50ab0"

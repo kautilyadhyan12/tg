@@ -337,6 +337,50 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sets: false,
     seen: "2026-12-02 (54c), 16 frames drawn with the model's points: the one woman, facing the phone, a wide stance, the plate at her chest. The picture fades in over its first 0.9 s; she stands, then two squats (the bottoms at 1.8 to 2.3 s and 5.4 to 5.9 s), standing tall again as it ends at 6.8 s. A pink stand comes into the picture's left edge from 3.6 s; the gym behind her never moves.",
   },
+  // ── The Smith machine squat's three more people (54f, Kd's smith machines/Smith-Machine Squat 2 to 4; his first is
+  //    fresh_squat_smith above), a twin of the squat, never setting a number: measured 2026-12-03, 8 pictures drawn with the
+  //    model's points, one person in each. Squat 3 is its reference video, the one members are shown (Kd, 2026-12-03). ──
+  {
+    file: "movement-points/smith_squat_3",
+    movement: "squat",
+    person: "man, Smith machine, mirror behind",
+    view: "between",
+    reps: 3,
+    sets: false,
+    seen: "2026-12-03 (54f), 8 frames drawn with the model's points: the one man, half turned to the picture's right, the Smith machine's bar on his upper back; a mirror behind him holds his reflection, never followed. A video player's bar lies over the picture's foot in its first moment. He stands, then three squats (the bottoms at 3.0 to 3.4, 8.6 to 9.0 and 13.8 to 14.0 s), standing tall again as it ends at 15.4 s.",
+  },
+  {
+    file: "movement-points/smith_squat_4",
+    movement: "squat",
+    person: "man, Smith machine, grey gym",
+    view: "front",
+    reps: 2,
+    sets: false,
+    seen: "2026-12-03 (54f), 8 frames drawn with the model's points: the one man, facing the phone and a little to its right, the bar on his upper back. It starts with his knees bent, and he squats and stands (not a rep, begun low), then two squats (the bottoms at 4.4 to 4.6 and 7.5 to 7.7 s), standing tall again as it ends at 9.0 s; a play button over him in its first moment.",
+  },
+  {
+    file: "movement-points/smith_squat_2",
+    movement: "squat",
+    person: "man, Smith machine, black vest",
+    view: "front",
+    reps: null,
+    sets: false,
+    seen:
+      "2026-12-03 (54f), 8 frames drawn with the model's points: the one man, facing the phone, the bar on his upper back; he stands, then three squats (the bottoms at 3.0 to 3.4, 8.2 to 8.8 and 12.6 to 13.4 s), standing as it ends at 14.2 s. " +
+      "Reported, never judged: the camera moves through the set, the floor and the rack rising up the picture as it goes on (pictures at 0, 0.5, 4.5 and 10 s looked at side by side), so his feet are read rising off the floor where they never moved; a member's phone stands still.",
+    phoneOpen: {
+      why:
+        "None: a video reported, never judged. As the camera moves, the laptop reads his feet rising 0.0409 of a leg in his first " +
+        "squat, past \"feet stay down\" (0.04), so the laptop counts his last two squats and the phone, whose points differ, all " +
+        "three.",
+      differences: [
+        "the laptop counts 2, the phone 3",
+        "the laptop says 5.9 s counted, the phone 1.1 s counted",
+        "the laptop says 10.6 s counted, the phone 5.9 s counted",
+        "the phone also says 10.6 s counted",
+      ],
+    },
+  },
   { file: "movement-points/fresh_front_squat_kettlebell", movement: "squat", person: "man, kettlebells in front", view: "front", reps: null, sets: false, seen: "Fresh: a kettlebell front squat facing the phone, three reps by eye; the camera tilts down in its first 0.6 s and moves later (the wall's foot and the bikes shift): reported, never judged." },
   // ── The squat jump (52c-i): Kd's four videos (squat/Squat Jump), each a different person, counted by eye from pictures
   //    at 4 a second; a rep is a dip and the jump out of it, so a dip begun before the video, or one it ends in, does not
@@ -625,19 +669,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     person: "woman, white cap, dumbbell",
     view: "side",
     reps: 3,
-    under: {
-      "hip-thrust": {
-        leftOutOpen: {
-          count: 0,
-          fewer: true,
-          why:
-            "54, once more hip-thrust videos come: two people can be judged (the barbell and the second Smith machine videos are reported), " +
-            "she side on and the other woman facing the phone, so with her left out every line is set from one woman whose shoulders barely move " +
-            "on the picture from the front (0.04 to 0.06 of a leg), \"shoulders stay\" is set at 0.07, and her own shoulders, read side on, move " +
-            "0.12 to 0.14. With both women's numbers (0.17) she counts 3 of 3.",
-        },
-      },
-    },
     sets: true,
     sha256: "9c332ba365d67cb9acc604028a0357f56092831a88a32960aa4ff699b84b684e",
     seen: "2026-11-24 (52c-ii), 16 frames drawn with the model's points: the one woman, side on, her upper back on the bench, a dumbbell at her hips, in each; people walk about far behind her. Low until 2.1 s, then three hip thrusts (the tops at 3.2, 7.2 and 11.0 s), and low again as it ends.",
@@ -647,57 +678,25 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     movement: "hip-thrust",
     person: "man, barbell, wooden platform",
     view: "between",
-    reps: null,
-    sets: false,
+    reps: 3,
+    sets: true,
+    sha256: "9b077f4e7ca15af72fd12a2adda4bcd39edc71148485f81c482a8f2c3fdca672",
     seen:
-      "2026-11-24 (52c-ii), 16 frames drawn with the model's points: the one man in each, filmed from in front of his feet and above. He settles low, then three hip thrusts (the tops at 3.3, 6.0 and 8.9 s), and slides down off the bench to the floor as it ends. " +
-      "Reported, never judged: from there the picture shortens his thighs at the top of each thrust, and his hips' height on the picture is not given for longer than a break (3.4 to 4.2, 6.3 to 6.6 and 9.0 to 9.6 s), nor his feet on the floor line from 6.9 to 7.5 s; a hip thrust's phone stands side-on (movements/hip-thrust.json).",
-    under: {
-      "hip-thrust": {
-        phoneOpen: {
-          why:
-            "None: a video reported, never judged. From in front and above, the laptop's reading loses his hips' height at the top of his " +
-            "first thrust for longer than a break, the phone's does not, so the phone counts it where the laptop says it could not see it.",
-          differences: [
-            "the laptop counts 0, the phone 1",
-            "the laptop says 2.6 s unseen (depth), the phone 2.6 s counted",
-            'the coach says "Keep your whole body in view." on the laptop, "" on the phone',
-          ],
-        },
-      },
-    },
+      "2026-11-24 (52c-ii), 16 frames drawn with the model's points, looked at again 2026-12-03 (54f): the one man in each, followed in every one, filmed from in front of his feet and above. He settles low, then three hip thrusts (the tops at 3.3, 6.0 and 8.9 s), and slides down off the bench to the floor as it ends. " +
+      "Judged since 54f, when the hip thrust came to be counted by its hips opening (movements/hip-thrust.json): his hips' height on the picture is not given at the top of each thrust, from in front and above, but the angle at his hips is.",
   },
   {
     file: "movement-points/hip_thrust_smith_1",
+    cut: [0, 8.2],
     movement: "hip-thrust",
     person: "woman, Smith machine, blue top",
     view: "front",
     reps: 2,
-    under: {
-      "hip-thrust": {
-        leftOutOpen: {
-          count: 0,
-          fewer: true,
-          why:
-            "54, once more hip-thrust videos come: of the two people judged she alone faces the phone, so her trunk at the top, level and pointing " +
-            "at the camera, reads 57 degrees from upright on the picture, where the woman filmed side on reads 92; with her left out \"back on the bench\" " +
-            "is set at 92 from that one woman. With both women's numbers she counts 2 of 2.",
-        },
-        replayOpen: {
-          replays: ["15 a second", "slower", "twice as slow"],
-          why:
-            "54, once more hip-thrust videos come: facing the phone, her thighs point at the camera near the bottom of each thrust, and her " +
-            "hips' height on the picture is not given in stretches there (before her first thrust, and in her second); played 1.5 or 2 times as " +
-            "slowly those stretches pass the break, so her first thrust has no start position read and is not measured, and her second decides " +
-            "nothing (1.5 times) or is split in two, its last 0.9 s read as a short thrust (twice). Since 52e's numbers (\"back on the bench\" 47, " +
-            "39 before) her first thrust is not found at 15 pictures a second either, so she counts 1 of 2 there (0 with her left out). A hip " +
-            "thrust's phone stands side-on: the woman filmed side on counts every thrust under every replay.",
-        },
-      },
-    },
     sets: true,
     sha256: "e4b38c8f0604fe3fcb9ddf066485e870b253f776e8a7b245c8ee47fc47a4e716",
-    seen: "2026-11-24 (52c-ii), 16 frames drawn with the model's points: the one woman in each, facing the phone, the Smith machine's bar on her hips. Two hip thrusts (the tops at 2.1 and 6.5 s), low between them and as it ends.",
+    seen: "2026-11-24 (52c-ii), 16 frames drawn with the model's points: the one woman in each, facing the phone, the Smith machine's bar on her hips. Two hip thrusts (the tops at 2.1 and 6.5 s), low between them and as it ends. " +
+      "Looked at again 2026-12-03 (54f): the video jumps to another take for two pictures at 8.27 s (its frames 248 and 249, her " +
+      "hips higher; a phone's live picture never does), so the set ends at 8.2 s, after her second thrust, sitting low.",
   },
   {
     file: "movement-points/hip_thrust_smith_2",
@@ -708,6 +707,17 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sets: false,
     seen:
       "2026-11-24 (52c-ii), 16 frames drawn with the model's points: reported, never judged. The model loses the man in places (no body at 6.9 s, his legs alone at 2.3 s), a title runs over him from 2 s, and the video ends on a black card from 7.9 s: his thrusts cannot be told apart by eye in the pictures.",
+    under: {
+      "hip-thrust": {
+        phoneOpen: {
+          why:
+            "None: a video reported, never judged. Counted by the angle at his hips since 54f, the laptop's reading of his first thrust " +
+            "breaks off for longer than a break and decides nothing, the phone's does not, so the phone counts it where the laptop says it " +
+            "could not see it.",
+          differences: ["the laptop counts 1, the phone 2", "the laptop says 0.6 s unseen (depth), the phone 0.6 s counted"],
+        },
+      },
+    },
   },
   // ── Holds (52c-ii): Kd's L-sits on the bars, timed by eye from 16 pictures drawn with the model's points (Parallel-Bar
   //    Dip/Parallel-Bar Tuck L-Sit: both clips are of the full L-sit, the legs straight), and his support hold, which is

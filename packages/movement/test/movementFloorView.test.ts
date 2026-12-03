@@ -245,22 +245,22 @@ describe("every proof video seen through the floor view, shown: the numbers the 
   const replay = REPLAYS.find((r) => r.name === "on the floor");
   if (replay === undefined) throw new Error("no floor replay");
 
-  it("every other movement tried counts 0 and calls nothing short: 90 of its 97 videos, the 7 filmed from the floor not tried", () => {
+  it("every other movement tried counts 0 and calls nothing short: 91 of its 98 videos, the 7 filmed from the floor not tried", () => {
     // The push press is judged since 52b-i, when it came to count 0: its dips, a quarter squat to the camera, are told to go
     // lower as a quarter squat is (its video says so).
     const rows = replayTable(SQUAT, VIDEOS.filter((v) => v.entry.movement !== "squat"), [replay]);
-    // 97 since 54d, its two plate front raises, three plate presses and the halo, all tried (91 since 52d-i, his sit-and-stand
+    // 98 since 54f, the barbell hip thrust judged; 97 since 54d, its two plate front raises, three plate presses and the halo, all tried (91 since 52d-i, his sit-and-stand
     // on a chair written open; 92 since 52c-ii, its 18 videos of floor work, holds and others not filmed from the floor; 74
     // since 52c-i).
-    expect([rows.length, rows.filter((r) => r.tried).length]).toEqual([97, 90]);
+    expect([rows.length, rows.filter((r) => r.tried).length]).toEqual([98, 91]);
     expect(rows.filter((r) => r.tried && (r.count > 0 || (r.entry.told === undefined && r.reps.some((x) => x.verdict === "short")))).map((r) => r.label)).toEqual([]);
   });
 
-  it("of the 20 squat sets tried, 19 count by eye; the one that does not, as written in the spec", () => {
+  it("of the 22 squat sets tried, 21 count by eye; the one that does not, as written in the spec", () => {
     // His pair at 22 s with his own videos left out lost a squat until 52b-i (2 and 1). 20 since 54c: two plate goblet
-    // squats facing the phone, 2 and 2.
+    // squats facing the phone, 2 and 2; 22 since 54f: two Smith machine squats, 3 and 2.
     const rows = replayTable(SQUAT, VIDEOS.filter((v) => v.entry.movement === "squat"), [replay]).filter((r) => r.tried);
-    expect(rows).toHaveLength(20);
+    expect(rows).toHaveLength(22);
     expect(rows.filter((r) => !holds(r)).map((r) => [r.label, r.count, r.leftOut])).toEqual([["fresh_front_squat_barbell", 2, null]]);
   });
 });

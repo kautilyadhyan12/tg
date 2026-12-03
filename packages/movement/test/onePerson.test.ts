@@ -174,16 +174,26 @@ describe("the worst thing: once a member's set has counted, a stranger the model
       const theirs = new Set(walkIn.flatMap((f) => f.people));
       const set = new CameraSet({ movement, exercise: null });
       let entered: number | null = null;
+      let memberLast: number | null = null;
       const first: number[] = [];
       for (const f of video.frames) {
         const out = set.next(f);
-        const place = set.place;
         const look = f.people[0] === undefined ? null : lookAt(f.people[0], f.aspect, f.t);
-        if (entered === null && place !== null && look !== null && f.people.some((q) => theirs.has(q))) {
-          const d = fromPlace(look, place);
-          if (d.metres <= PERSON_LIMITS.room && d.size <= PERSON_LIMITS.sizeRoom) entered = f.t;
+        // Inside the lock's room of either of the member's places: where they exercised, or where they were over their last
+        // second, theirs only for 3 s after their newest look, as the engine holds it (person.ts), which the stranger reaches
+        // about a second after the member's last picture (54f: the member's own place lay two pictures further on than that,
+        // and the stranger, taken 3.06 s after reaching it, read as 2.997 s after the other).
+        if (entered === null && look !== null && f.people.some((q) => theirs.has(q))) {
+          const within = (at: { readonly middle: readonly [number, number]; readonly size: number } | null): boolean => {
+            if (at === null) return false;
+            const d = fromPlace(look, at);
+            return d.metres <= PERSON_LIMITS.room && d.size <= PERSON_LIMITS.sizeRoom;
+          };
+          const whereHeld = memberLast !== null && f.t - memberLast < PERSON_LIMITS.takeOver;
+          if (within(set.place) || (whereHeld && within(set.where))) entered = f.t;
         }
         if (f.people.some((q) => theirs.has(q)) && out.person.person !== null) first.push(f.t);
+        if (f.people.some((q) => !theirs.has(q)) && out.person.person !== null) memberLast = f.t;
       }
       expect(entered).not.toBeNull();
       expect(first.length).toBeGreaterThan(0);
