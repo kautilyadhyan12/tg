@@ -69,7 +69,7 @@ import { processPaddleEvents, processRazorpayEvents } from "./modules/billing/ev
 import { paddleSettings, razorpaySettings } from "./modules/billing/settings.js";
 import { sendPlanEndReminders } from "./modules/billing/service.js";
 import { squareSettings } from "./modules/orgs/payments/settings.js";
-import { processSquareWork } from "./modules/orgs/payments/work.js";
+import { SquareWorkFailed, processSquareWork, type SquareWorkRun } from "./modules/orgs/payments/work.js";
 import { createLogOnlyAgreementEmailSender, createResendAgreementEmailSender } from "./modules/orgs/agreement/email.js";
 import { emailBoughtCopy } from "./modules/orgs/agreement/service.js";
 import { sendDueCardExpiryNotices } from "./modules/orgs/payments/cardExpiry.js";
@@ -854,7 +854,16 @@ if (square === null) {
     async (job) => {
       if (job.name !== PAYMENTS_SQUARE_JOB) throw new Error(`unknown job on ${PAYMENTS_QUEUE}: ${job.name}`);
       const startedAt = Date.now();
-      const run = await processSquareWork({ sql, square, log, now: () => new Date(), agreementCopy });
+      // A minute in which a step failed still says what the rest did, then fails the job (M10).
+      let run: SquareWorkRun;
+      let failed: SquareWorkFailed | null = null;
+      try {
+        run = await processSquareWork({ sql, square, log, now: () => new Date(), agreementCopy });
+      } catch (err) {
+        if (!(err instanceof SquareWorkFailed)) throw err;
+        failed = err;
+        run = err.run;
+      }
       const revokes = run.revokes.sent + run.revokes.deferred + run.revokes.givenUp;
       const cardStops = run.cardStops.sent + run.cardStops.deferred + run.cardStops.givenUp;
       const cardSaveChecks = run.cardSaveChecks.looked + run.cardSaveChecks.deferred + run.cardSaveChecks.givenUp;
@@ -863,9 +872,10 @@ if (square === null) {
       const terminalPayments = run.terminalPayments.asked + run.terminalPayments.forgotten;
       const cardCharges = run.cardCharges.asked + run.cardCharges.charged;
       const cardRefunds = run.cardRefunds.asked + run.cardRefunds.looked;
-      if (run.removed + run.unchanged + run.deferred + run.givenUp + run.forgotten + revokes + cardStops + cardSaveChecks + customerDeletes + terminalSaves + terminalPayments + cardRefunds + cardCharges + run.renewed + run.renewalsWaiting > 0) {
+      if (failed !== null || run.removed + run.unchanged + run.deferred + run.givenUp + run.forgotten + revokes + cardStops + cardSaveChecks + customerDeletes + terminalSaves + terminalPayments + cardRefunds + cardCharges + run.renewed + run.renewalsWaiting > 0) {
         log.info({ ...run, durationMs: Date.now() - startedAt, event: "job.finished", job: job.name }, "job finished");
       }
+      if (failed !== null) throw failed;
     },
     { connection },
   );

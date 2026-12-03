@@ -11,6 +11,7 @@
 // not finished are read each minute (18d-iv-a, `cardRefunds.ts`); refunds made inside Square are taken in (18d-iv-d-i, `squareMadeRefunds.ts`).
 // Members' payment pages in the app nobody is asking about are read, and closed once their time passes (18k-ii-a, `appPayments.ts`).
 // A card saved by a press whose answer Square lost, and kept by nobody, is switched off a quarter of an hour on (M8, `cardSaveChecks.ts`).
+// Each step runs on its own, and so does each row inside it: one that fails stops nothing after it (M10, `workGuard.ts`).
 import * as webhooks from "../../webhooks/repo.js";
 import { insertAudit } from "../repo.js";
 import { SQUARE_CARD_EVENTS, SQUARE_CUSTOMER_DELETED_EVENT, checkSquareCard, checkSquareCustomer, sendOwedCardDisables } from "./cards.js";
@@ -26,6 +27,7 @@ import { processCardSaveChecks, type CardSaveCheckRun } from "./cardSaveChecks.j
 import { sendOwedCustomerDeletes, type SquareDeletesRun } from "./squareDeletes.js";
 import { SQUARE_DISPUTE_EVENTS, checkSquareDispute, processChargebacks } from "./chargebacks.js";
 import { SQUARE_REFUND_EVENTS, checkSquareRefund, processMadeInSquare, type MadeInSquareRun } from "./squareMadeRefunds.js";
+import { failureFields, rowGuard } from "./workGuard.js";
 
 export const SQUARE_REVOKED_EVENT = "oauth.authorization.revoked";
 
@@ -75,6 +77,19 @@ export interface SquareWorkRun {
   /** Refunds made inside Square, read each hour, and presses left "We don't know" read against Square's record (18d-iv-d-i). */
   madeInSquare: MadeInSquareRun;
   chargebacks: { reads: number };
+  /** The steps that failed this minute, by name (M10); every other step still ran. */
+  failedSteps: string[];
+}
+
+/** Thrown once every step of a minute has run, when any failed: the job is still marked failed and reported, and
+ *  `run` still says what the minute did. */
+export class SquareWorkFailed extends Error {
+  readonly run: SquareWorkRun;
+  constructor(run: SquareWorkRun) {
+    super(`Square work steps failed: ${run.failedSteps.join(", ")}`);
+    this.name = "SquareWorkFailed";
+    this.run = run;
+  }
 }
 
 type Check = "works" | "removed" | "unknown";
@@ -146,9 +161,102 @@ async function renew(deps: PaymentsDeps, square: SquareSettings, row: repo.Conne
   return written ? "renewed" : "waiting";
 }
 
+/** One kept message of Square's: "finished" when nothing more is owed on it, "again" when Square could not be asked,
+ *  or its answer is not believed yet. */
+async function handleEvent(deps: PaymentsDeps, square: SquareSettings, run: SquareWorkRun, event: webhooks.ClaimedSquareEvent): Promise<"finished" | "again"> {
+  const payload = event.payload;
+  const isCard = payload !== null && SQUARE_CARD_EVENTS.includes(payload.type) && payload.cardId !== undefined;
+  const isCustomer = payload !== null && payload.type === SQUARE_CUSTOMER_DELETED_EVENT && payload.customerId !== undefined;
+  const isRefund = payload !== null && SQUARE_REFUND_EVENTS.includes(payload.type) && payload.refundId !== undefined;
+  const isDispute = payload !== null && SQUARE_DISPUTE_EVENTS.includes(payload.type) && payload.disputeId !== undefined;
+  // Square's message about a payment, kept before Square Point of Sale was taken out (18d-iii-b-v): nothing to do.
+  if (payload?.type.startsWith("payment.") === true) {
+    await webhooks.finishEvent(deps.sql, event, "done", deps.now());
+    run.unchanged += 1;
+    return "finished";
+  }
+  if (payload === null || (payload.type !== SQUARE_REVOKED_EVENT && !isCard && !isCustomer && !isRefund && !isDispute)) {
+    await webhooks.finishEvent(deps.sql, event, "failed", deps.now());
+    deps.log.warn({ event: "square.event_unreadable", webhookEventId: event.id }, "a kept Square event no longer parses");
+    run.givenUp += 1;
+    return "finished";
+  }
+  let unknown = false;
+  if (isDispute && payload.disputeId !== undefined) {
+    unknown = (await checkSquareDispute(deps, square, payload.accountId, payload.disputeId)) === "unknown";
+  } else if (isRefund && payload.refundId !== undefined) {
+    unknown = (await checkSquareRefund(deps, square, payload.accountId, payload.refundId)) === "unknown";
+  } else if (isCard && payload.cardId !== undefined) {
+    unknown = (await checkSquareCard(deps, square, payload.accountId, payload.cardId)) === "unknown";
+  } else if (isCustomer && payload.customerId !== undefined) {
+    unknown = (await checkSquareCustomer(deps, square, payload.accountId, payload.customerId)) === "unknown";
+  } else {
+    let stillWorks = false;
+    for (const row of await repo.connectionsOfAccount(deps.sql, square.environment, payload.accountId)) {
+      const check = await checkConnection(deps, square, row);
+      if (check === "removed") run.removed += 1;
+      if (check === "unknown") unknown = true;
+      if (check === "works") stillWorks = true;
+    }
+    // Square's own check can still pass a token for some seconds after its message (seen in
+    // its test area, 2026-10-20): a token that works is asked about again before it is believed.
+    if (stillWorks && event.tries < SQUARE_WORK.recheckTries) unknown = true;
+  }
+  if (unknown) return "again";
+  await webhooks.finishEvent(deps.sql, event, "done", deps.now());
+  run.unchanged += 1;
+  return "finished";
+}
+
+/** Square's kept messages, one at a time. One whose handling fails is put off and counts a try, as one Square could
+ *  not answer, and is given up after `maxTries` (M10): never taken again every ten minutes for ever. */
+async function takeEvents(deps: PaymentsDeps, square: SquareSettings, run: SquareWorkRun, eventIds: readonly string[] | null): Promise<void> {
+  const guard = rowGuard(deps.log, "events");
+  for (let taken = 0; taken < SQUARE_WORK.eventsPerRun; taken++) {
+    const event = await webhooks.claimDueSquareEvent(deps.sql, deps.now(), SQUARE_WORK.leaseMs, eventIds);
+    if (event === null) break;
+    let failed = false;
+    try {
+      if ((await handleEvent(deps, square, run, event)) === "finished") continue;
+    } catch (err) {
+      failed = true;
+      guard.failed(err, { webhookEventId: event.id });
+    }
+    if (event.tries + 1 >= SQUARE_WORK.maxTries) {
+      await webhooks.finishEvent(deps.sql, event, "failed", deps.now());
+      if (failed) deps.log.error({ event: "square.event_given_up", webhookEventId: event.id, failed }, "a kept Square event kept failing; given up");
+      else deps.log.error({ event: "square.event_given_up", webhookEventId: event.id }, "Square could not be asked about an event; given up");
+      run.givenUp += 1;
+    } else {
+      const wait = SQUARE_WORK.retryAfterMs[Math.min(event.tries, SQUARE_WORK.retryAfterMs.length - 1)] ?? 60_000;
+      await webhooks.deferEvent(deps.sql, event, new Date(deps.now().getTime() + wait), true);
+      run.deferred += 1;
+    }
+  }
+  guard.done();
+}
+
+/** The renewals that are due, each on its own: one that fails stops no other. */
+async function renewDue(deps: PaymentsDeps, square: SquareSettings, run: SquareWorkRun, gymIds: readonly string[] | null): Promise<void> {
+  const guard = rowGuard(deps.log, "renewals");
+  for (const row of await repo.claimDueRefreshes(deps.sql, square.environment, deps.now(), SQUARE_WORK.leaseMs, SQUARE_WORK.refreshesPerRun, gymIds)) {
+    try {
+      const outcome = await renew(deps, square, row);
+      if (outcome === "renewed") run.renewed += 1;
+      else if (outcome === "removed") run.removed += 1;
+      else run.renewalsWaiting += 1;
+    } catch (err) {
+      guard.failed(err, { gymId: row.gymId });
+    }
+  }
+  guard.done();
+}
+
 /** `eventIds`: only these events, and `gymIds`: only these gyms' renewals, revokes, card stops and
  *  presses, for a test sharing its database with a real connection (one run days ahead once
- *  marked Kd's own test connection taken off, 2026-10-20); production passes null for both. */
+ *  marked Kd's own test connection taken off, 2026-10-20); production passes null for both.
+ *  Each step runs on its own (M10): one that fails is logged and the next still runs, and the minute ends by
+ *  throwing `SquareWorkFailed` once every step has run. */
 export async function processSquareWork(deps: PaymentsDeps, eventIds: readonly string[] | null = null, gymIds: readonly string[] | null = null): Promise<SquareWorkRun> {
   const run: SquareWorkRun = {
     removed: 0,
@@ -170,88 +278,39 @@ export async function processSquareWork(deps: PaymentsDeps, eventIds: readonly s
     cardRefunds: { asked: 0, looked: 0 },
     madeInSquare: { reads: 0, lostLooks: 0 },
     chargebacks: { reads: 0 },
+    failedSteps: [],
   };
   const square = deps.square;
   if (square === null) return run;
 
-  for (let taken = 0; taken < SQUARE_WORK.eventsPerRun; taken++) {
-    const event = await webhooks.claimDueSquareEvent(deps.sql, deps.now(), SQUARE_WORK.leaseMs, eventIds);
-    if (event === null) break;
-    const payload = event.payload;
-    const isCard = payload !== null && SQUARE_CARD_EVENTS.includes(payload.type) && payload.cardId !== undefined;
-    const isCustomer = payload !== null && payload.type === SQUARE_CUSTOMER_DELETED_EVENT && payload.customerId !== undefined;
-    const isRefund = payload !== null && SQUARE_REFUND_EVENTS.includes(payload.type) && payload.refundId !== undefined;
-    const isDispute = payload !== null && SQUARE_DISPUTE_EVENTS.includes(payload.type) && payload.disputeId !== undefined;
-    // Square's message about a payment, kept before Square Point of Sale was taken out (18d-iii-b-v): nothing to do.
-    if (payload?.type.startsWith("payment.") === true) {
-      await webhooks.finishEvent(deps.sql, event, "done", deps.now());
-      run.unchanged += 1;
-      continue;
+  /** A step that fails leaves its part of the run at nothing. */
+  const step = async <T>(name: string, nothing: T, work: () => Promise<T>): Promise<T> => {
+    try {
+      return await work();
+    } catch (err) {
+      run.failedSteps.push(name);
+      deps.log.error({ event: "square.work_step_failed", step: name, ...failureFields(err) }, "a step of the every-minute Square work failed");
+      return nothing;
     }
-    if (payload === null || (payload.type !== SQUARE_REVOKED_EVENT && !isCard && !isCustomer && !isRefund && !isDispute)) {
-      await webhooks.finishEvent(deps.sql, event, "failed", deps.now());
-      deps.log.warn({ event: "square.event_unreadable", webhookEventId: event.id }, "a kept Square event no longer parses");
-      run.givenUp += 1;
-      continue;
-    }
-    let unknown = false;
-    if (isDispute && payload.disputeId !== undefined) {
-      unknown = (await checkSquareDispute(deps, square, payload.accountId, payload.disputeId)) === "unknown";
-    } else if (isRefund && payload.refundId !== undefined) {
-      unknown = (await checkSquareRefund(deps, square, payload.accountId, payload.refundId)) === "unknown";
-    } else if (isCard && payload.cardId !== undefined) {
-      unknown = (await checkSquareCard(deps, square, payload.accountId, payload.cardId)) === "unknown";
-    } else if (isCustomer && payload.customerId !== undefined) {
-      unknown = (await checkSquareCustomer(deps, square, payload.accountId, payload.customerId)) === "unknown";
-    } else {
-      let stillWorks = false;
-      for (const row of await repo.connectionsOfAccount(deps.sql, square.environment, payload.accountId)) {
-        const check = await checkConnection(deps, square, row);
-        if (check === "removed") run.removed += 1;
-        if (check === "unknown") unknown = true;
-        if (check === "works") stillWorks = true;
-      }
-      // Square's own check can still pass a token for some seconds after its message (seen in
-      // its test area, 2026-10-20): a token that works is asked about again before it is believed.
-      if (stillWorks && event.tries < SQUARE_WORK.recheckTries) unknown = true;
-    }
-    if (!unknown) {
-      await webhooks.finishEvent(deps.sql, event, "done", deps.now());
-      run.unchanged += 1;
-      continue;
-    }
-    if (event.tries + 1 >= SQUARE_WORK.maxTries) {
-      await webhooks.finishEvent(deps.sql, event, "failed", deps.now());
-      deps.log.error({ event: "square.event_given_up", webhookEventId: event.id }, "Square could not be asked about an event; given up");
-      run.givenUp += 1;
-    } else {
-      const wait = SQUARE_WORK.retryAfterMs[Math.min(event.tries, SQUARE_WORK.retryAfterMs.length - 1)] ?? 60_000;
-      await webhooks.deferEvent(deps.sql, event, new Date(deps.now().getTime() + wait), true);
-      run.deferred += 1;
-    }
-  }
+  };
 
-  run.revokes = await sendOwedRevokes(deps, square, null, 50, gymIds);
-  run.cardStops = await sendOwedCardDisables(deps, square, null, 50, gymIds);
-  run.cardSaveChecks = await processCardSaveChecks(deps, square, gymIds);
-  run.customerDeletes = await sendOwedCustomerDeletes(deps, square, gymIds);
-  run.terminalSaves = await processTerminalSaves(deps, square, gymIds);
-  run.terminalPayments = await processTerminalPayments(deps, square, gymIds);
+  await step("events", undefined, () => takeEvents(deps, square, run, eventIds));
+  // Before the money steps (M10): a permission that is not renewed in time ends the connection, for every business.
+  await step("renewals", undefined, () => renewDue(deps, square, run, gymIds));
+  run.revokes = await step("revokes", run.revokes, () => sendOwedRevokes(deps, square, null, 50, gymIds));
+  run.cardStops = await step("cardStops", run.cardStops, () => sendOwedCardDisables(deps, square, null, 50, gymIds));
+  run.cardSaveChecks = await step("cardSaveChecks", run.cardSaveChecks, () => processCardSaveChecks(deps, square, gymIds));
+  run.customerDeletes = await step("customerDeletes", run.customerDeletes, () => sendOwedCustomerDeletes(deps, square, gymIds));
+  run.terminalSaves = await step("terminalSaves", run.terminalSaves, () => processTerminalSaves(deps, square, gymIds));
+  run.terminalPayments = await step("terminalPayments", run.terminalPayments, () => processTerminalPayments(deps, square, gymIds));
   // Before the card on file is charged: a page paid meanwhile is on its bill first.
-  run.appPayments = await processAppPayments(deps, square, gymIds);
-  run.cardCharges = await processCardCharges(deps, square, gymIds);
-  run.cardRefunds = await processCardRefunds(deps, square, gymIds);
-  run.madeInSquare = await processMadeInSquare(deps, square, gymIds);
-  run.chargebacks = await processChargebacks(deps, square, gymIds);
-
-  for (const row of await repo.claimDueRefreshes(deps.sql, square.environment, deps.now(), SQUARE_WORK.leaseMs, SQUARE_WORK.refreshesPerRun, gymIds)) {
-    const outcome = await renew(deps, square, row);
-    if (outcome === "renewed") run.renewed += 1;
-    else if (outcome === "removed") run.removed += 1;
-    else run.renewalsWaiting += 1;
-  }
-
-  run.startsForgotten = await repo.forgetExpiredStarts(deps.sql, square.environment, deps.now(), gymIds);
-  run.forgotten = await webhooks.forgetOldSquareEvents(deps.sql, new Date(deps.now().getTime() - SQUARE_WORK.keepDays * 24 * 60 * 60 * 1000), 1000);
+  run.appPayments = await step("appPayments", run.appPayments, () => processAppPayments(deps, square, gymIds));
+  run.cardCharges = await step("cardCharges", run.cardCharges, () => processCardCharges(deps, square, gymIds));
+  run.cardRefunds = await step("cardRefunds", run.cardRefunds, () => processCardRefunds(deps, square, gymIds));
+  run.madeInSquare = await step("madeInSquare", run.madeInSquare, () => processMadeInSquare(deps, square, gymIds));
+  run.chargebacks = await step("chargebacks", run.chargebacks, () => processChargebacks(deps, square, gymIds));
+  run.startsForgotten = await step("startsForgotten", 0, () => repo.forgetExpiredStarts(deps.sql, square.environment, deps.now(), gymIds));
+  run.forgotten = await step("forgotten", 0, () => webhooks.forgetOldSquareEvents(deps.sql, new Date(deps.now().getTime() - SQUARE_WORK.keepDays * 24 * 60 * 60 * 1000), 1000));
+  if (run.failedSteps.length > 0) throw new SquareWorkFailed(run);
   return run;
 }
