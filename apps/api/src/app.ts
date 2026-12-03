@@ -46,6 +46,7 @@ import { GoalsError } from "./modules/goals/service.js";
 import { registerEntitlementRoutes } from "./modules/entitlements/routes.js";
 import { registerAdminRoutes } from "./modules/admin/routes.js";
 import { registerAppMinutesRoutes } from "./modules/appMinutes/routes.js";
+import { registerStepsRoutes } from "./modules/steps/routes.js";
 import { createIoRedis, createMemoryRedis, type RedisLike } from "./redis.js";
 import type { AppConfig } from "./config.js";
 import { registerNutritionRoutes, type NutritionRouteOverrides } from "./modules/nutrition/routes.js";
@@ -420,6 +421,8 @@ export async function buildApp(
   registerAdminRoutes(app, { sql, redis, config, ...(overrides.passwordHasher === undefined ? {} : { hasher: overrides.passwordHasher }) });
   // The minutes the app is open each day, from the person's phone (14a-ii; the phone's part is 21f).
   registerAppMinutesRoutes(app, { sql, redis });
+  // A person's steps each day, as Google Health Connect totalled them on their phone (Stage 5 item 40b).
+  registerStepsRoutes(app, { sql, redis });
   registerNutritionRoutes(app, { sql, redis, config, reportError }, overrides.nutrition ?? {});
   registerGeoRoutes(app, { sql, redis, config }, overrides.geo ?? {});
   const invites = inviteSettings(config);
