@@ -21,6 +21,8 @@ export const PROOF_FILES = [
   "test/plateArmsProof.test.ts",
   "test/smithMachineProof.test.ts",
   "test/smithSplitSquatProof.test.ts",
+  "test/calfRaiseProof.test.ts",
+  "test/movementKindsReplaysCalfRaise.test.ts",
   "test/movementKindsReplaysWholes.test.ts",
   "test/movementFloorWorkReplaysSitUp.test.ts",
   "test/movementFloorWorkReplaysHipThrust.test.ts",
@@ -37,7 +39,7 @@ export const PROOF_FILES = [
  *  to be in ci.yml's matrix, or the proof refuses to start (vitest.proof.config.ts). */
 export const PROOF_PARTS: Record<string, string[]> = {
   "squat-jump": ["test/movementKindsReplaysSquatJump.test.ts"],
-  "squat-jack": ["test/movementKindsReplaysSquatJack.test.ts"],
+  "squat-jack": ["test/movementKindsReplaysSquatJack.test.ts", "test/movementKindsReplaysCalfRaise.test.ts", "test/calfRaiseProof.test.ts"],
   lunge: ["test/movementKindsReplaysLunge.test.ts", "test/weightPlatesProof.test.ts"],
   "floor-work": ["test/movementFloorWorkReplaysSitUp.test.ts", "test/movementFloorWorkReplaysHipThrust.test.ts"],
   "front-raise": ["test/movementKindsReplaysFrontRaise.test.ts", "test/plateArmsProof.test.ts"],

@@ -9,6 +9,7 @@
 // those very words, so one phrase is one thing in every exercise. Two or three wordings a line, each a whole sentence,
 // the first the screen's own words; the coach says another wording when a line comes back.
 import { z } from "zod";
+import { SPOKEN_MOST } from "./movementDefinition.js";
 
 export const VOICE_FORMAT = 1;
 
@@ -58,11 +59,13 @@ export type VoiceWhen = (typeof VOICE_WHENS)[number];
 /** The workout's own lines, used by job 64b: recorded with the rest so that Kd records once. */
 export const WORKOUT_WHENS: readonly VoiceWhen[] = ["get ready", "rest", "next exercise", "workout complete"];
 
-/** A wording: one short whole sentence, as the coach says it. */
+/** A wording: one short whole sentence, as the coach says it; a how-to two (`SPOKEN_MOST`). Every line said for a rule
+ *  is one of the very sentences a movement or exercise file gives (voiceLines.ts `voiceGaps`), and those the screen shows
+ *  stay within its 80; only a how-to, spoken and never shown, is longer. */
 const wording = z
   .string()
   .min(2)
-  .max(80)
+  .max(SPOKEN_MOST)
   .regex(/^[A-Z][^\n<>]*[.!]$/);
 
 export const voiceLineSchema = z

@@ -442,6 +442,46 @@ const leftAgainstRight =
     return l === null || r === null ? null : l - r;
   };
 
+/** How high the heel stands above its own toes, along "down", in legs: 0 with the foot flat on level ground, below 0
+ *  with the heel hanging off a step, above it as the heel rises (54h, a calf raise). A heel is never far from its toes,
+ *  so the picture's one size holds between them; on the flat picture only as much as the picture shows "down". */
+const heelLift =
+  (side: Side): Of =>
+  (s) => {
+    const d = s.down();
+    const heel = s.point(side.heel);
+    const toes = s.point(side.toes);
+    if (d === null || heel === null || toes === null || s.leg === null) return null;
+    return (dot(toes, d) - dot(heel, d)) / s.perMetre / s.leg;
+  };
+
+/** How high the hip stands above its own foot's toes, along "down", in legs: the body carried up over the toes (54h, a
+ *  calf raise lifts it as far as it lifts the ankles). On the flat picture only as much as the picture shows "down" and the
+ *  body's line from the toes to the hip, as a height's (`height`). */
+const hipOverToes =
+  (side: Side): Of =>
+  (s) => {
+    const d = s.down();
+    const hip = s.point(side.hip);
+    const toes = s.point(side.toes);
+    if (d === null || hip === null || toes === null || s.leg === null) return null;
+    s.facing(side.toes, side.hip);
+    return (dot(toes, d) - dot(hip, d)) / s.perMetre / s.leg;
+  };
+
+/** How high the hips stand on the picture itself, along "down", in legs: no floor under it, so only how far it moves
+ *  means anything, the phone standing still (54h: a calf raise carries the body up the picture as far as it lifts the
+ *  ankles, while a foot point the model settles elsewhere moves nothing above it). */
+const hipsUp: Of = (s) => {
+  const d = s.down();
+  const hips = HIPS.flatMap((h) => {
+    const p = s.point(h);
+    return p === null ? [] : [dot(p, d ?? [0, 0, 0])];
+  });
+  if (d === null || hips.length === 0 || s.leg === null) return null;
+  return -(hips.reduce((a, b) => a + b, 0) / hips.length) / s.perMetre / s.leg;
+};
+
 function limb(side: Side) {
   return {
     elbow: bend(side.shoulder, side.elbow, side.wrist),
@@ -514,6 +554,22 @@ const DEFS = [
 ] as const satisfies readonly Measure[];
 
 /**
+ * A foot's own measures (54h, the calf raise): the heels' lift above their toes, the hips above the toes, and the hips' place
+ * on the picture itself, read as every measure is, flat and in 3D, but kept out of the engine's own limits (`BODY_MEASURES`,
+ * measure-check): the pose model's 3D foot barely follows a heel the picture shows rising. Measured 2026-12-04 on Kd's
+ * calf raise videos (the mean of the two feet): a woman side on, her heel 0.5 cm under her toes at the bottom and 5.1 cm
+ * over them at the top on the picture, 1.1 and 1.9 cm in 3D; a man from behind, -5.7 and 6.7 on the picture, 0 and 6.7 in
+ * 3D. Their gap measures the 3D foot, not the picture's error, so it sets no limit.
+ */
+const FOOT_DEFS = [
+  { name: "left heel lift", unit: "legs", of: heelLift(LEFT) },
+  { name: "right heel lift", unit: "legs", of: heelLift(RIGHT) },
+  { name: "left hip over toes", unit: "legs", of: hipOverToes(LEFT) },
+  { name: "right hip over toes", unit: "legs", of: hipOverToes(RIGHT) },
+  { name: "hips up the picture", unit: "legs", of: hipsUp },
+] as const satisfies readonly Measure[];
+
+/**
  * Measures of both sides as one, read from the two sides' own readings (54d): the arms whose rep is the movement, side
  * on, where the far arm is hidden behind the body, and facing the phone, where the arm raised straight towards it is
  * refused on the picture and the other is read; and the hips (54f), whose angle opens as a hip thrust rises: facing the
@@ -526,19 +582,28 @@ const DEFS = [
 const BOTH_SIDES = [
   { name: "upper arms lean", unit: "degrees", sides: ["left upper arm lean", "right upper arm lean"] },
   { name: "both hips", unit: "degrees", sides: ["left hip", "right hip"] },
+  { name: "heels lift", unit: "legs", sides: ["left heel lift", "right heel lift"] },
+  { name: "hips over toes", unit: "legs", sides: ["left hip over toes", "right hip over toes"] },
 ] as const satisfies readonly {
   readonly name: string;
   readonly unit: Unit;
-  readonly sides: readonly (typeof DEFS)[number]["name"][];
+  readonly sides: readonly ((typeof DEFS)[number]["name"] | (typeof FOOT_DEFS)[number]["name"])[];
 }[];
 
-export type MeasureName = (typeof DEFS)[number]["name"] | (typeof BOTH_SIDES)[number]["name"];
+export type MeasureName = (typeof DEFS)[number]["name"] | (typeof FOOT_DEFS)[number]["name"] | (typeof BOTH_SIDES)[number]["name"];
 
 /** The fixed list, in order, with each measure's unit. */
-export const MEASURE_LIST: readonly { readonly name: MeasureName; readonly unit: Unit }[] = [...DEFS, ...BOTH_SIDES].map((m) => ({ name: m.name, unit: m.unit }));
+export const MEASURE_LIST: readonly { readonly name: MeasureName; readonly unit: Unit }[] = [...DEFS, ...FOOT_DEFS, ...BOTH_SIDES].map((m) => ({ name: m.name, unit: m.unit }));
+
+/** A foot's own measures and those of both feet together (54h): a heel or a hip over its own toes, or the hips' place on the
+ *  picture, never over the floor. A calf raise moves them a tenth of what a squat moves the hips, so the tool that sets a
+ * movement's numbers looks for reps on them with a smaller measuring step and never sets its line under a floor
+ *  (scripts/movementCheck.ts `MEASURING_FOOT`, `FOOT_LEAST`). */
+export const FOOT_MEASURES: ReadonlySet<string> = new Set<string>([...FOOT_DEFS.map((m) => m.name), "heels lift", "hips over toes"]);
 
 /** The measures read from the body's own points, in the list's order: the list less those of both sides (`BOTH_SIDES`),
- *  which repeat their sides. The engine's own limits are set from these alone (scripts/measureCheck.ts), as before 54d. */
+ *  which repeat their sides, and the heels' lift (`FOOT_DEFS`, 54h). The engine's own limits are set from these alone
+ *  (scripts/measureCheck.ts), as before 54d. */
 export const BODY_MEASURES: readonly { readonly name: MeasureName; readonly unit: Unit }[] = DEFS.map((m) => ({ name: m.name, unit: m.unit }));
 
 const middle = (xs: readonly number[]): number | null => (xs.length === 0 ? null : xs.reduce((a, b) => a + b, 0) / xs.length);
@@ -821,7 +886,7 @@ export class BodyMeasures {
     const worldSpace = new Space(placed, down, worldFloor, 1, leg, trunk);
 
     const readings = new Map<MeasureName, Reading>();
-    for (const m of DEFS) {
+    for (const m of [...DEFS, ...FOOT_DEFS]) {
       const measure: Measure = m;
       const inWorld = finite(measure.of(worldSpace));
       let onPicture: number | null = null;

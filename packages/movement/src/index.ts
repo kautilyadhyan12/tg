@@ -26,6 +26,7 @@ export {
   MEASURE_LIMITS,
   MEASURE_LIST,
   BODY_MEASURES,
+  FOOT_MEASURES,
   type MeasureLimits,
   type MeasureName,
   type MeasuredBody,

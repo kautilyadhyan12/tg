@@ -80,6 +80,7 @@ export interface MatchLimits {
   readonly still: number;
   /** The same, degrees, for a drive on an angle (the sit-up's trunk lean). */
   readonly stillAngle: number;
+
   readonly stillFor: number;
   /** A rep begins when the drive has fallen this share of the movement's depth, and is back once it has come within
    *  `endShare` of standing: of the movement's depth, or of the rep's own deepest, whichever is more. */
@@ -243,6 +244,8 @@ const afterToo = (rule: MovementRule): boolean => rule.read.kind === "lift" || r
 type Spot = { readonly x: number; readonly y: number } | null;
 
 const KNOWN: ReadonlySet<string> = new Set(MEASURE_LIST.map((m) => m.name));
+/** Where the hips stand on the picture itself (54h): a standing of a movement told by its drive alone asks it to be still. */
+const HIPS_ON_PICTURE: MeasureName = "hips up the picture";
 
 /** Where the feet touch the floor: heels and toes. Not the ankles: in a deep squat the pose model's ankle point slides
  *  forward with the shin while the foot stays flat (on Kd's fresh barbell back squat, 8 to 12 cm). */
@@ -644,6 +647,9 @@ export class MovementMatcher {
   private readonly sign: 1 | -1;
   /** How still the drive must stay to be still, in its own unit (`still`, legs; `stillAngle`, degrees). */
   private readonly stillBy: number;
+  /** The movement's start position holds all through its rep (`Movement.startPosition`): its drive alone says where a
+   *  rep is (`standsTall`, `judgedAs`). */
+  private readonly drivesAlone: boolean;
   /** Whether the drive is a height: only then does standing ready wait for the feet on the floor line (the floor under
    *  a height). An angle stands on no floor: a lying trunk's lean is read wherever the feet are. */
   private readonly driveIsHeight: boolean;
@@ -671,6 +677,7 @@ export class MovementMatcher {
     this.driveIsHeight = isHeight(movement.drive.measure);
     this.stillBy = this.driveIsHeight ? limits.still : limits.stillAngle;
     this.facingOnly = movement.rules.some((r) => (r.read.kind === "spread" || r.read.kind === "outward") && r.atLeast !== undefined);
+    this.drivesAlone = movement.startPosition === "held all through the rep";
   }
 
   /** The drive's reading this frame, turned the way the rep goes (`sign`): on the picture, or with `either`, on the
@@ -777,6 +784,11 @@ export class MovementMatcher {
         // would otherwise begin a "next rep" one picture later, and a jump in the moment after would never be judged
         // (round one: a 20 cm jump on a man's floor video was counted so).
         judged = this.judgedAs(this.judge(rep));
+        // Forgotten as another movement (`drivesAlone`): no next rep until the person stands still again.
+        if (this.standing === null) {
+          this.rep = null;
+          return this.frame(t, null, judged);
+        }
         // Read on the move, the next rep stands where the person stood upright between the two (`movingStanding`).
         const origin = this.originOf(this.onTheMove ? (this.movingStanding() ?? rep.standing) : rep.standing);
         const next: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest(), span: this.span() };
@@ -1016,6 +1028,17 @@ export class MovementMatcher {
   /** Keeps where the next rep's feet are read from (`sinceLowest`), as the rep just judged counted or not. */
   private judgedAs(result: RepResult): RepResult {
     this.sinceLowest = result.verdict === "counted" ? this.lowestAt : null;
+    // A movement whose start position holds all through its rep (54h, a calf raise) is told by its drive alone, so a rep
+    // is measured only from a standing seen since the body last did something else: after another movement, or a rep the
+    // camera could not see, where the person stood is forgotten, and the next rep waits until they stand still again. A
+    // man who stood up from a squat between two of them stood elsewhere on the picture than before it (his floor video: the
+    // hips 5 cm higher, his foot points settled anew), and a rise measured from before it was read as a calf raise.
+    if (this.drivesAlone && (result.verdict === "other" || result.verdict === "unseen")) {
+      this.standing = null;
+      this.anchor = null;
+      this.anchorFacing = null;
+      this.held = [];
+    }
     // Another movement only because the feet's width went unread at a bottom turned side on (`statOf`'s gate).
     const rule = this.movement.rules.find((r) => r.name === result.rule);
     const wide = rule !== undefined && (rule.read.kind === "spread" || rule.read.kind === "outward");
@@ -1046,6 +1069,9 @@ export class MovementMatcher {
    *  standing between two halves of one dip, and the second half passed every rule but the knees, by less than a
    *  degree (52b-i). */
   private standsTall(): boolean {
+    // A movement whose start position holds all through its rep (a calf raise) stands tall at its far end too: there,
+    // standing tall says nothing of where the rep is (`Movement.startPosition`).
+    if (this.drivesAlone) return false;
     const L = this.limits;
     const frames = this.recent;
     const first = frames[0];
@@ -1071,6 +1097,16 @@ export class MovementMatcher {
     if (!frames.every((f) => f.ready && f.drive !== null && f.size !== null && (!this.driveIsHeight || f.measured.onFloor))) return null;
     const drives = frames.map((f) => f.drive ?? 0);
     if (Math.max(...drives) - Math.min(...drives) > this.stillBy) return null;
+    // Told by its drive alone (`drivesAlone`), the person stands only with the body still too: the hips' place on the
+    // picture within the same shake. A man standing up slowly from a squat between two calf raises had his heels still
+    // for 0.2 s while his hips still rose, and the rise after it read as a calf raise (his floor video done twice as slowly).
+    if (this.drivesAlone) {
+      const hips = frames.flatMap((f) => {
+        const h = readingOf(f.measured, HIPS_ON_PICTURE)?.flat ?? null;
+        return h === null ? [] : [h];
+      });
+      if (hips.length < frames.length || Math.max(...hips) - Math.min(...hips) > this.limits.still) return null;
+    }
     return this.standingOf(frames);
   }
 

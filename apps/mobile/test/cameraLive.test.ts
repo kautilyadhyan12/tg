@@ -58,6 +58,9 @@ const FILES = [
   "movement-points/smith_squat_3",
   "movement-points/hip_thrust_smith_1",
   "movement-points/fresh_split_squat_smith_2",
+  "movement-points/calf_raise_smith_2",
+  "movement-points/calf_raise",
+  "movement-points/fresh_calf_raise_dumbbell_1",
   "movement-points/hip_thrust_dumbbell",
   "movement-points/l_sit_bars_1",
   "movement-points/deadlift_barbell",
@@ -109,6 +112,11 @@ describe("it counts what the engine's proof counts, and what a person counts by 
     ["smith-hip-thrust", "hip_thrust_smith_1"],
     // 54g, on its reference video (Kd, 2026-12-03): facing the phone and half turned, never standing tall between reps.
     ["smith-split-squat", "fresh_split_squat_smith_2"],
+    // 54h, each on its reference video (Kd, 2026-12-03 and 04): the Smith machine from behind, the plain calf raise side on,
+    // the dumbbell calf raise from the front and a little turned.
+    ["smith-calf-raise", "calf_raise_smith_2"],
+    ["calf-raise", "calf_raise"],
+    ["dumbbell-calf-raise", "fresh_calf_raise_dumbbell_1"],
   ])("%s on %s", (key, file) => {
     const e = exercise(key);
     const v = video(file);
@@ -236,6 +244,11 @@ describe("what the coach says (53b-i)", () => {
     ["smith-hip-thrust", "hip_thrust_smith_1"],
     // 54g, on its reference video (Kd, 2026-12-03): facing the phone and half turned, never standing tall between reps.
     ["smith-split-squat", "fresh_split_squat_smith_2"],
+    // 54h, each on its reference video (Kd, 2026-12-03 and 04): the Smith machine from behind, the plain calf raise side on,
+    // the dumbbell calf raise from the front and a little turned.
+    ["smith-calf-raise", "calf_raise_smith_2"],
+    ["calf-raise", "calf_raise"],
+    ["dumbbell-calf-raise", "fresh_calf_raise_dumbbell_1"],
   ])("%s on %s, a proper set with its count as the target: only the count, never a correction or a reason", (key, file) => {
     const v = video(file);
     const target = v.entry.reps ?? 0;

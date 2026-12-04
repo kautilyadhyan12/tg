@@ -83,10 +83,17 @@ export interface TurnNumber {
   readonly sets: number;
 }
 
-/** The turn's number by the rule above. */
+/** The movements whose sets are held inside the turn's number (onePersonProof.test.ts) but never widen it (54h): the calf
+ *  raise, whose facing, read from straight behind at 15 pictures a second, wobbles 46 degrees between reps where the man
+ *  never turns (Kd's third Smith machine calf raise). Set from it too, the number would be 70, and a person who turned
+ *  between squats would be read against their old standing 20 degrees longer. */
+export const TURN_HELD_INSIDE: readonly string[] = ["calf-raise"];
+
+/** The turn's number by the rule above, from the sets of every movement but those held inside it (`TURN_HELD_INSIDE`). */
 export function turnNumber(rows: readonly TurnRow[]): TurnNumber {
-  const turned = rows.map((r) => r.turned);
+  const setting = rows.filter((r) => !TURN_HELD_INSIDE.includes(r.movement));
+  const turned = setting.map((r) => r.turned);
   const furthest = Math.max(...turned);
   const middle = median(turned);
-  return { turned: upTo(furthest + (furthest - middle) / 2, 5), furthest, middle, sets: rows.length };
+  return { turned: upTo(furthest + (furthest - middle) / 2, 5), furthest, middle, sets: setting.length };
 }
