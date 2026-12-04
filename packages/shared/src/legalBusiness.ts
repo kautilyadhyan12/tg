@@ -18,6 +18,7 @@ import {
   type LegalDocument,
   type LegalFacts,
 } from "./legal.js";
+import { BUSINESS_DOCUMENT_KEYS, type BusinessAgreed } from "./businessAgreements.js";
 import { GYM_TRIAL_DAYS } from "./orgs.js";
 import { GYM_GONE_AFTER_MONTHS, GYM_GONE_FIRST_NOTICE_DAYS, GYM_GONE_LAST_NOTICE_DAYS, GYM_GONE_NOTICE_PRIVILEGES } from "./privacy.js";
 
@@ -27,6 +28,16 @@ export const BUSINESS_DOCUMENTS = {
   businessTerms: { version: "1", updatedOn: "2026-12-03" },
   dataAgreement: { version: "1", updatedOn: "2026-12-03" },
 } as const;
+
+/** The versions a business accepts today, as Create and Accept send them (15c). */
+export function businessAgreedNow(): BusinessAgreed {
+  return { businessTerms: BUSINESS_DOCUMENTS.businessTerms.version, dataAgreement: BUSINESS_DOCUMENTS.dataAgreement.version };
+}
+
+/** Whether the versions a person was shown are the current ones; anything else is refused, never kept. */
+export function isBusinessAgreedCurrent(agreed: BusinessAgreed): boolean {
+  return BUSINESS_DOCUMENT_KEYS.every((key) => agreed[key] === BUSINESS_DOCUMENTS[key].version);
+}
 
 /** The party a business contracts with: the person, in the standard "trading as" form (Kd, 2026-12-03). A contract
  *  names a legal person as its party; the documents everybody accepts open with KWAZO_IS instead. */

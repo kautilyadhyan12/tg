@@ -26,6 +26,8 @@ import {
   ATTENDANCE_PAGE_LIMIT,
   ATTENDANCE_SUMMARY_LIMIT,
   ATTENDANCE_VISITS_PER_PERSON,
+  BUSINESS_DOCUMENT_KEYS,
+  BUSINESS_DOCUMENT_STORED,
   gymAttendanceHoursStatusSchema,
   gymAttendanceMethodSchema,
   gymCheerPresetSchema,
@@ -53,6 +55,7 @@ import {
   planIntervalSchema,
 } from "@app/shared";
 import type {
+  BusinessAgreed,
   GymAttendanceHoursStatus,
   GymAttendanceMethod,
   GymCheerPreset,
@@ -371,6 +374,9 @@ export interface CreateOrgInput {
   billingMobile: string | null;
   /** The owner's "Do you train here too?": yes is an ordinary seat (§10.4). */
   trainsHere: boolean;
+  /** The versions of the Business Terms and the Data Processing Agreement the owner ticked (15c), already checked by the
+   *  service to be the current ones; kept with the gym, in the same transaction. */
+  agreed: BusinessAgreed;
   /** The form's key for this press, or null; a gym already made with it is answered again. */
   createKey: string | null;
   /** The owner's starting ticks, computed by the service from the owner role's
@@ -472,6 +478,13 @@ export async function createOrgAttempt(
         await tx`
           INSERT INTO gym_members (gym_id, user_id, code_id, consent_at, complimentary)
           VALUES (${org.id}, ${input.ownerUserId}, NULL, now(), false)`;
+      }
+
+      // The tick above Create (15c): the business's acceptance, by the owner who made it, at the moment it was made.
+      for (const key of BUSINESS_DOCUMENT_KEYS) {
+        await tx`
+          INSERT INTO gym_business_agreements (gym_id, document, version, accepted_by)
+          VALUES (${org.id}, ${BUSINESS_DOCUMENT_STORED[key]}, ${input.agreed[key]}, ${input.ownerUserId})`;
       }
 
       await insertAudit(tx, {

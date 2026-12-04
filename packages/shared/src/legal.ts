@@ -241,7 +241,7 @@ export const KEPT_AFTER_DELETION = [
   },
   {
     id: "change_log",
-    what: "Application change logs recording the identity of the individual making a change, the change performed, and the time of the change",
+    what: "Application change logs recording the identity of the individual making a change, the change performed, and the time of the change, and the record of which owner accepted KWAZO's Business Terms for a business",
     howLong: "Retained for service security and dispute-resolution purposes. Following account deletion, the individual's identity is displayed as a deleted user.",
   },
   {
@@ -431,6 +431,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "The version of the Application.",
             "The date and time of acknowledgment.",
           ),
+          p("When you accept KWAZO's Business Terms and Data Processing Agreement on behalf of a fitness business, as its owner, we keep a record of which business, the version of each document you accepted, and the date and time, as that business's record of its agreement with KWAZO."),
           h3("3.17. Application Usage Information"),
           p("To operate the Services, we collect limited information about your use of the Application:"),
           list(
