@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
-import { GYM_TRIAL_DAYS, GYM_TRIAL_MEMBERS, normaliseIndianMobile } from '@app/shared';
+import { GYM_TRIAL_DAYS, GYM_TRIAL_MEMBERS, businessAgreedNow, normaliseIndianMobile } from '@app/shared';
 import Select from '../../components/common/Select';
 import { ConsoleFailed } from '../../components/console/ConsoleStates';
 import { StepsPage } from '../../components/console/ConsoleBoxes';
+import { BusinessTermsTick } from '../../components/console/BusinessTerms';
 import { orgService, errorCode, errorText } from '../../api/orgsApi';
 import { refreshConsoleOrgs } from './consoleOrgs';
 import { useConsoleSignOut } from './consoleSignOut';
@@ -87,6 +88,10 @@ export default function NewGym() {
   // "Do you train here too?" (spec Part 3 §10.4): null until answered, never guessed.
   // Yes gives the owner the member app on one of the places; no, the console only.
   const [trainsHere, setTrainsHere] = useState(null);
+  // KWAZO's Business Terms and Data Processing Agreement (Stage 4 item 15c): one tick, never ticked for them.
+  const [agreed, setAgreed] = useState(false);
+  // The documents changed while this page was open: the way on is to reload it and read the new ones.
+  const [termsChanged, setTermsChanged] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
@@ -111,7 +116,7 @@ export default function NewGym() {
   const inIndia = country === 'IN';
   const mobileOk = !inIndia || normaliseIndianMobile(mobile) !== null;
   const canSubmit =
-    name.trim() !== '' && country !== '' && timezone.trim() !== '' && mobileOk && trainsHere !== null && !submitting;
+    name.trim() !== '' && country !== '' && timezone.trim() !== '' && mobileOk && trainsHere !== null && agreed && !submitting;
   const trainChoices = trainsHereChoices(orgType);
 
   const submit = async (e) => {
@@ -120,6 +125,7 @@ export default function NewGym() {
     setSubmitting(true);
     setError(null);
     setThrowaway(false);
+    setTermsChanged(false);
     try {
       // The body is `.strict()` server-side, so only the wizard's own fields go
       // up. `currencyDisplay` is deliberately absent — a gym that could declare
@@ -132,6 +138,8 @@ export default function NewGym() {
         timezone: timezone.trim(),
         ...(inIndia ? { billingMobile: mobile } : {}),
         trainsHere,
+        // The versions this page shows; the server keeps them only while they are the ones in force.
+        agreed: businessAgreedNow(),
         createKey,
       });
       // THE CONSOLE HAS TO BE TOLD, AND THIS IS THE ONLY PLACE THAT CAN TELL IT
@@ -153,6 +161,7 @@ export default function NewGym() {
       setError(errorText(err, `We couldn't create your ${words.it}. Please try again.`));
       setThrowaway(errorCode(err) === 'email_throwaway');
       setAtUnpaidLimit(errorCode(err) === 'unpaid_gym_limit');
+      setTermsChanged(errorCode(err) === 'business_terms_changed');
     } finally {
       setSubmitting(false);
     }
@@ -286,7 +295,7 @@ export default function NewGym() {
   const foot = (
     <div className="c-create-foot c-stack-s">
       {error !== null ? <ConsoleFailed newLook message={error} /> : null}
-      {throwaway || atUnpaidLimit ? (
+      {throwaway || atUnpaidLimit || termsChanged ? (
         <div className="c-flow-s">
           {throwaway ? (
             <button type="button" onClick={signOut} disabled={signingOut} className="c-btn c-btn-lg c-btn-soft">
@@ -298,8 +307,14 @@ export default function NewGym() {
               Your organisations
             </Link>
           ) : null}
+          {termsChanged ? (
+            <button type="button" onClick={() => window.location.reload()} className="c-btn c-btn-lg c-btn-soft">
+              Reload the page
+            </button>
+          ) : null}
         </div>
       ) : null}
+      <BusinessTermsTick checked={agreed} onChange={setAgreed} itWord={words.it} disabled={submitting} />
       <div className="c-flow">
         <button type="submit" disabled={!canSubmit} className="c-btn c-btn-lg c-btn-p">
           {submitting ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : null}

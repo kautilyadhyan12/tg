@@ -14,6 +14,10 @@ describe('who sees which section: each on the power the server gates it with', (
     ],
     ['schedule.manage alone', { gym: false, schedule: true, owner: false }, ['booking-rules']],
     ["the gym's own owner without org.manage", { gym: false, schedule: false, owner: true }, ['payments']],
+    // KWAZO's Business Terms (15c): every owner's, a co-owner included, after Payments; nobody else's.
+    ['an owner', { gym: true, schedule: true, owner: true, anyOwner: true }, [...ALL.slice(0, 2), 'kwazo-business-terms', ...ALL.slice(2)]],
+    ['a co-owner', { gym: true, schedule: true, owner: false, anyOwner: true }, [...ALL.slice(0, 2), 'kwazo-business-terms', ...ALL.slice(2)]],
+    ['an owner without org.manage', { gym: false, schedule: false, owner: false, anyOwner: true }, ['kwazo-business-terms']],
     ['neither', { gym: false, schedule: false, owner: false }, []],
   ])('%s', (_who, may, expected) => {
     expect(ids(settingsGroups('gym', may))).toEqual(expected);

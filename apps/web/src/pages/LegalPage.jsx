@@ -51,7 +51,8 @@ function Words({ text }) {
   ));
 }
 
-export function LegalBlock({ block }) {
+/** `newTab`: a link to another document opens beside the page, as in a sign-up form, so the form under it is kept. */
+export function LegalBlock({ block, newTab = false }) {
   if (block.kind === 'h3') {
     return (
       <h3 className="text-[17px] font-semibold leading-snug mt-2" style={{ color: INK }}>
@@ -92,7 +93,7 @@ export function LegalBlock({ block }) {
             </li>
           ) : (
             <li key={item.to}>
-              <Link to={item.to} style={{ color: ACCENT }} className="underline">
+              <Link to={item.to} style={{ color: ACCENT }} className="underline" {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
                 {item.label}
               </Link>
             </li>
@@ -132,6 +133,34 @@ export function LegalBlock({ block }) {
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/** A document's sections, numbered clause by clause, as the public page shows them. */
+function LegalSections({ doc, newTab = false }) {
+  return doc.sections.map((section) => (
+    <section key={section.id} id={section.id} className="min-w-0 flex flex-col gap-3 scroll-mt-6">
+      <h2 className="text-[20px] font-bold leading-snug" style={{ color: INK }}>{section.heading}</h2>
+      {section.blocks.map((block, i) => (
+        <LegalBlock key={i} block={block} newTab={newTab} />
+      ))}
+    </section>
+  ));
+}
+
+/** One of the two business documents, read in the console over the page that asked (15c): the same words as its
+ *  public page, on the same light paper. A link to another document opens in a new tab, so the form behind is kept. */
+export function LegalPaper({ which }) {
+  const doc = DOCUMENTS[which]();
+  return (
+    <div className="min-w-0 flex flex-col gap-6 rounded-xl p-5" style={{ background: '#F6F5F2', color: INK }} data-testid={`legal-paper-${which}`}>
+      {doc.lead.map((para) => (
+        <p key={para} className="text-[16px] leading-7">
+          {para}
+        </p>
+      ))}
+      <LegalSections doc={doc} newTab />
     </div>
   );
 }
@@ -182,14 +211,7 @@ export default function LegalPage({ which }) {
           ))}
         </header>
 
-        {doc.sections.map((section) => (
-          <section key={section.id} id={section.id} className="min-w-0 flex flex-col gap-3 scroll-mt-6">
-            <h2 className="text-[20px] font-bold leading-snug" style={{ color: INK }}>{section.heading}</h2>
-            {section.blocks.map((block, i) => (
-              <LegalBlock key={i} block={block} />
-            ))}
-          </section>
-        ))}
+        <LegalSections doc={doc} />
 
         <footer className="flex flex-col gap-2 pt-6 text-sm" style={{ borderTop: `1px solid ${LINE}`, color: MUTED }}>
           {OTHERS.filter((o) => o.key !== which).map((o) => (

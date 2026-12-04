@@ -15,6 +15,7 @@ import AppPaymentChecksCard from '../../components/console/AppPaymentChecksCard'
 import AppCancelsCard from '../../components/console/AppCancelsCard';
 import TrialCard from '../../components/console/TrialCard';
 import CoOwnerRequest from '../../components/console/CoOwnerRequest';
+import { BusinessTermsBox } from '../../components/console/BusinessTerms';
 import { refreshConsoleOrgsAfterChange } from './consoleOrgs';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
 import { codesRetired, orgService, errorText, isRetryable } from '../../api/orgsApi';
@@ -472,6 +473,9 @@ export default function Overview() {
           own read of the business is taken again. */}
       <CoOwnerRequest gymId={org.id} gymName={org.name} onAccepted={refreshConsoleOrgsAfterChange} />
       <CoOwnerRequest kind="owner" gymId={org.id} gymName={org.name} onAccepted={refreshConsoleOrgsAfterChange} />
+
+      {/* KWAZO's Business Terms (15c): a version the business has not accepted, for its owners to read and accept. */}
+      <BusinessTermsBox key={org.id} org={org} />
 
       {list.show === 'list' ? (
         <StartHereCard

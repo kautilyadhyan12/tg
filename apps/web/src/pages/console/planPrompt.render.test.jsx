@@ -35,6 +35,12 @@ import { render, screen, waitFor, cleanup, fireEvent, within, configure } from '
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { attendanceDay, overview } from './__fixtures__/overview';
 
+/** The tick above Create (15c), ticked once: a second press would untick it. */
+const agreeToTerms = () => {
+  const box = screen.getByLabelText(/I agree to KWAZO/);
+  if (!box.checked) fireEvent.click(box);
+};
+
 // Under a whole run's load the prompt has taken 1.9 s to draw (master, 2026-10-23): wait as long
 // as the other new-gym files do.
 configure({ asyncUtilTimeout: 3000 });
@@ -521,6 +527,7 @@ describe('a gym the moment it is created', () => {
     fireEvent.click(screen.getByLabelText('Country'));
     fireEvent.click(await screen.findByText('United States'));
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
+    agreeToTerms();
     fireEvent.click(screen.getByText('Create'));
   };
 

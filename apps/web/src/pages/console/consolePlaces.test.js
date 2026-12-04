@@ -124,6 +124,7 @@ describe('where each place is', () => {
       deletedForms: 'deleted-forms',
       referrals: 'refer-a-friend',
       payments: 'payments',
+      businessTerms: 'kwazo-business-terms',
     });
     // The postal address and the country are boxes inside the details: a link to either opens them.
     expect(DETAILS_SECTIONS).toEqual(['gym-details', 'postal-address', 'country']);
