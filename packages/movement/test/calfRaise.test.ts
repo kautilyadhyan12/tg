@@ -14,8 +14,9 @@ import { describe, expect, it } from "vitest";
 import { SHOWN_MOST, SPOKEN_MOST, exerciseCameraSchema, mistakeMark, movementRuleSchema, voiceLineSchema, type ExerciseCamera } from "@app/shared";
 import { Coach, FACING_HIDES_HEELS, MovementMatcher, coachWords, parseMovement } from "../src/index.js";
 import { runOf } from "../scripts/measureCheck.js";
-import { FOOT_LEAST, MEASURING_FOOT, alsoOf, fit, proofVideos, readExercise, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";
+import { FOOT_LEAST, LEAD_IN, MEASURING_FOOT, alsoOf, fit, proofVideos, readExercise, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";
 import { REPLAYS } from "../scripts/replays.js";
+import { editPeople } from "./helpers/body.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
 import { readVoice } from "../scripts/voiceLines.js";
 
@@ -112,6 +113,28 @@ describe("facing the phone squarely, the heels are hidden behind the feet: not r
     ] as const) {
       expect([label, heelsHiddenIn(label).hidden, runMovement(CALF, videoOf(label).video, file).count]).toEqual([label, 0, reps]);
     }
+  });
+
+  it("turning to face the phone in the middle of a calf raise: that one is not counted and nothing is said of it; the camera then asks her to turn a little (the re-check, Low 1)", () => {
+    const v = videoOf("fresh_calf_raise_dumbbell_1").video;
+    const second = runMovement(CALF, v, DUMBBELL).reps.filter((r) => r.verdict === "counted")[1];
+    expect(second).toBeDefined();
+    // From 0.15 s into her second calf raise, her 3D points turned 44 degrees about "down" (straight down her picture): she
+    // faces the phone from then on (measured: -1 to 1 degrees).
+    const from = (second?.start ?? 0) - LEAD_IN + 150;
+    const a = (44 * Math.PI) / 180;
+    const frames = editPeople(v.frames, (p, f) =>
+      f.t >= from && p.world !== null ? { ...p, world: p.world.map(([x, y, z]) => [x * Math.cos(a) + z * Math.sin(a), y, -x * Math.sin(a) + z * Math.cos(a)]) } : p,
+    );
+    const run = runMovement(CALF, { ...v, frames }, DUMBBELL);
+    expect([run.count, run.reps.flatMap((r) => (r.reason === null ? [] : [r.reason])), saidOf(run.reps, speaking(DUMBBELL, CALF))]).toEqual([1, [], []]);
+    const { steady, measured } = runOf({ ...v, frames });
+    const m = new MovementMatcher(CALF);
+    const hidden = steady.filter((b, i) => {
+      const me = measured[i];
+      return me !== undefined && m.next(b, me).heelsHidden;
+    }).length;
+    expect(hidden).toBeGreaterThan(30);
   });
 
   it("only a movement driven by the heels is held so: the squat, facing the phone, is never told to turn", () => {

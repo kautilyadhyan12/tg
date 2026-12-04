@@ -3407,7 +3407,10 @@ shin and the model guesses it: a drive on the heels' lift is not read there, not
 and the camera screen says "Turn a little to one side so the camera can see your heels." (`MatchFrame.heelsHidden`), as the
 squat jack's says to face the phone; no recorded line says it, so the coach is silent. Measured, the middle 80 of every 100
 frames: the dumbbell calf raise filmed straight from the front faces 18 to 20 degrees off, its reference, a little turned, 43
-to 45, side on 82 to 86, and from behind, where the heel is the nearest point of the foot and seen rising, 116 to 151.
+to 45, side on 82 to 86, and from behind, where the heel is the nearest point of the foot and seen rising, 116 to 151; no
+video lies between 20 and 42, so a phone 30 to 40 degrees off is untried (54k-iv, a calf raise filmed about 35 degrees off
+if one is found). A rep lost because the person turned to face the phone squarely says nothing of itself; the turn line
+follows once it is over.
 **The tools:** the reps on a foot's own drive are found from half of `MEASURING_FOOT` (0.04 of a leg, against the squat's
 0.15), and the depth line is never under `FOOT_LEAST`, 0.05: while the straight-front video's hidden heels were read, a
 quarter back from the shallowest rep gave 0.03, at which a rep starts within the 0.022 of a leg the heel rests above where it

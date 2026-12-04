@@ -605,7 +605,8 @@ export const FOOT_MEASURES: ReadonlySet<string> = new Set<string>([...FOOT_NAMES
 /** The heels' lift, each heel's and both together (54h): read on the picture as a heel's height over its own toes, which
  *  facing the phone lie one behind the other, the heel hidden behind its foot and shin. The camera does not read a drive on
  *  them from there (matcher.ts `FACING_HIDES_HEELS`). */
-export const HEEL_MEASURES: ReadonlySet<string> = new Set<string>(["left heel lift", "right heel lift", ...BOTH_SIDES.filter((b) => b.sides.every((side) => side.endsWith(" heel lift"))).map((b) => b.name)]);
+const HEEL_NAMES: readonly string[] = FOOT_DEFS.filter((d) => d.name.endsWith(" heel lift")).map((d) => d.name);
+export const HEEL_MEASURES: ReadonlySet<string> = new Set<string>([...HEEL_NAMES, ...BOTH_SIDES.filter((b) => b.sides.every((side) => HEEL_NAMES.includes(side))).map((b) => b.name)]);
 
 /** The measures read from the body's own points, in the list's order: the list less those of both sides (`BOTH_SIDES`),
  *  which repeat their sides, and the heels' lift (`FOOT_DEFS`, 54h). The engine's own limits are set from these alone

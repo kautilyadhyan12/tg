@@ -948,7 +948,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
         - 54k-i. [ ] **Squats with a weight** (8): barbell back, barbell front, kettlebell front, kettlebell goblet, Zercher, PVC front, barbell overhead, PVC overhead.
         - 54k-ii. [ ] **Overhead presses** (5): barbell, barbell strict, kettlebell, dumbbell standing, dumbbell strict.
         - 54k-iii. [ ] **Lunges and the step-up** (4): kettlebell and barbell forward lunge, dumbbell reverse lunge; the dumbbell step-up is a new movement.
-        - 54k-iv. [ ] **Hip thrusts and the decline sit-up** (3): barbell and dumbbell hip thrust, decline sit-up (the calf raise and the standing dumbbell calf raise were made in 54h, Kd, 2026-12-04).
+        - 54k-iv. [ ] **Hip thrusts and the decline sit-up** (3): barbell and dumbbell hip thrust, decline sit-up (the calf raise and the standing dumbbell calf raise were made in 54h, Kd, 2026-12-04); a calf raise filmed about 35 degrees from straight in front, if one is found, tries 54h's 30-degree line.
     - 54l. **Bending at the hips:**
         - 54l-i. [ ] **Deadlifts** (5): conventional, sumo, kettlebell, rack pull, PVC snatch-grip.
         - 54l-ii. [ ] **Romanian deadlifts, the good morning and the 45-degree hip extension** (4).

@@ -1604,7 +1604,12 @@ export class MovementMatcher {
     const readings: Record<string, number | null> = {};
     for (const rule of this.movement.rules) readings[rule.name] = this.statOf(rule, rep);
     const drive = (r: MovementRule): boolean => r.read.kind === "drop" && r.role === "count";
-    return { start: rep.start, end: t, readings, standing: rep.standing.reads, ...this.verdictOf(rep, readings, drive), form: [], turn: this.turnAtBottom(rep), side: null };
+    const verdict = this.verdictOf(rep, readings, drive);
+    // Lost because the person turned to face the phone squarely (`FACING_HIDES_HEELS`), where the body is in view: no word
+    // for the rep; once it is over, the camera screen tells them to turn a little (`MatchFrame.heelsHidden`; the re-check
+    // of 54h's review, Low 1).
+    const said = this.hiddenNow ? { ...verdict, reason: null } : verdict;
+    return { start: rep.start, end: t, readings, standing: rep.standing.reads, ...said, form: [], turn: this.turnAtBottom(rep), side: null };
   }
 
   /** A rep longer than any rep of its kind is not one: no count and no word. */
