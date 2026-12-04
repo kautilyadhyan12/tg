@@ -14,6 +14,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, s
 import { dirname, join, relative, resolve } from "node:path";
 import v8 from "node:v8";
 import { gunzipSync, gzipSync } from "node:zlib";
+import ts from "typescript";
 import type { MovementFrame } from "@app/shared";
 import type { MeasuredBody } from "../src/body/measures.js";
 import type { CheckedBody } from "../src/body/possible.js";
@@ -83,11 +84,15 @@ export function contentKey(value: unknown): string {
       }
     } else if (typeof x === "object" && Object.getPrototypeOf(x) === Object.prototype) {
       const keys = Object.keys(x);
+      // Only plain fields: one hidden from Object.keys or worked out by a getter would be left out of the key.
+      if (Object.getOwnPropertyNames(x).length !== keys.length || Object.getOwnPropertySymbols(x).length > 0) throw new Error("keptReadings: a field of the pictures is hidden");
       put(9);
       put(keys.length);
       for (const k of keys) {
+        const field = Object.getOwnPropertyDescriptor(x, k);
+        if (field === undefined || !("value" in field)) throw new Error(`keptReadings: the pictures' field ${k} is worked out, not held`);
         text(k);
-        walk(Object.getOwnPropertyDescriptor(x, k)?.value);
+        walk(field.value);
       }
     } else throw new Error(`keptReadings: a ${Object.prototype.toString.call(x)} in the pictures cannot be named`);
   };
@@ -97,42 +102,86 @@ export function contentKey(value: unknown): string {
 }
 
 // ── The key of the code ─────────────────────────────────────────────────────────────────
-/** One import of a file: where from, and the names it takes ("all": the whole module). */
+/** One import of a file: where from, and the names it takes, by their name in the module they come from ("all": the
+ *  whole module). */
 interface Taken {
   readonly from: string;
   readonly names: readonly string[] | "all";
 }
 
-/** import X, * as X, { a, b as c } and X, { a }: the clause of an import or a re-export. */
-const CLAUSE = String.raw`(\*(?:\s+as\s+\w+)?|\{[^}]*\}|\w+(?:\s*,\s*(?:\{[^}]*\}|\*\s+as\s+\w+))?)`;
-const FROM = new RegExp(String.raw`^\s*(import|export)\s+(type\s+)?${CLAUSE}\s*from\s*["']([^"']+)["']`, "gm");
-const BARE = /^\s*import\s*["']([^"']+)["']/gm;
-const DYNAMIC = /\bimport\(\s*["']([^"']+)["']\s*\)/g;
+/** A file as TypeScript's own parser reads it: every way of writing an import is read the way the code itself is. */
+const parsed = (file: string, text: string): ts.SourceFile => ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
+const specifier = (n: ts.Expression | undefined): string | null => (n !== undefined && ts.isStringLiteralLike(n) ? n.text : null);
 
-/** The names a clause takes at run time, by their name in the module they come from: a type is erased. */
-function namesOf(clause: string, kind: string): readonly string[] | "all" {
-  const braces = /\{([^}]*)\}/.exec(clause);
-  if (braces === null || /^\s*\w+\s*,/.test(clause) || clause.includes("*")) return "all";
-  return (braces[1] ?? "")
-    .split(",")
-    .map((n) => n.trim())
-    .filter((n) => n !== "" && !n.startsWith("type "))
-    .map((n) => (kind === "import" ? (n.split(/\s+as\s+/)[0] ?? n) : n).trim());
+/** Every import and re-export of a file that runs code, `import("x")` and `require("x")` anywhere in it included; what
+ *  is imported only as a type is left out (it is erased). */
+export function takenBy(text: string): Taken[] {
+  const source = parsed("taken.ts", text);
+  const out: Taken[] = [];
+  for (const s of source.statements) {
+    if (ts.isImportDeclaration(s)) {
+      const from = specifier(s.moduleSpecifier);
+      const clause = s.importClause;
+      if (from === null) continue;
+      if (clause === undefined) {
+        out.push({ from, names: "all" });
+        continue;
+      }
+      if (clause.phaseModifier === ts.SyntaxKind.TypeKeyword) continue;
+      const bound = clause.namedBindings;
+      if (clause.name !== undefined || (bound !== undefined && ts.isNamespaceImport(bound))) {
+        out.push({ from, names: "all" });
+        continue;
+      }
+      const names = bound === undefined ? [] : bound.elements.filter((e) => !e.isTypeOnly).map((e) => (e.propertyName ?? e.name).text);
+      if (names.length > 0) out.push({ from, names });
+    } else if (ts.isExportDeclaration(s)) {
+      const from = specifier(s.moduleSpecifier);
+      const clause = s.exportClause;
+      if (from === null || s.isTypeOnly) continue;
+      if (clause === undefined || ts.isNamespaceExport(clause)) {
+        out.push({ from, names: "all" });
+        continue;
+      }
+      const names = clause.elements.filter((e) => !e.isTypeOnly).map((e) => (e.propertyName ?? e.name).text);
+      if (names.length > 0) out.push({ from, names });
+    } else if (ts.isImportEqualsDeclaration(s) && !s.isTypeOnly && ts.isExternalModuleReference(s.moduleReference)) {
+      const from = specifier(s.moduleReference.expression);
+      if (from !== null) out.push({ from, names: "all" });
+    }
+  }
+  const calls = (n: ts.Node): void => {
+    if (ts.isCallExpression(n) && (n.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(n.expression) && n.expression.text === "require"))) {
+      const from = specifier(n.arguments[0]);
+      if (from !== null) out.push({ from, names: "all" });
+    }
+    ts.forEachChild(n, calls);
+  };
+  calls(source);
+  return out;
 }
 
-/** Every import and re-export of a file that runs code: `import type` and `export type` are left out. */
-export function takenBy(text: string): Taken[] {
-  const out: Taken[] = [];
-  for (const m of text.matchAll(FROM)) {
-    const [, kind = "", type, clause = "", from = ""] = m;
-    if (type !== undefined) continue;
-    const names = namesOf(clause, kind);
-    if (names !== "all" && names.length === 0) continue;
-    out.push({ from, names });
+/** The names a statement of a file defines and exports itself (not by passing on another file's). */
+function exportedHere(s: ts.Statement): string[] {
+  if (ts.isExportDeclaration(s)) return s.moduleSpecifier === undefined && s.exportClause !== undefined && ts.isNamedExports(s.exportClause) ? s.exportClause.elements.map((e) => e.name.text) : [];
+  if (ts.isExportAssignment(s)) return ["default"];
+  const exported = ts.canHaveModifiers(s) && (ts.getModifiers(s) ?? []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+  if (!exported) return [];
+  const isDefault = (ts.getModifiers(s) ?? []).some((m) => m.kind === ts.SyntaxKind.DefaultKeyword);
+  if (ts.isVariableStatement(s)) {
+    const names: string[] = [];
+    const bind = (n: ts.BindingName): void => {
+      if (ts.isIdentifier(n)) names.push(n.text);
+      else for (const e of n.elements) if (!ts.isOmittedExpression(e)) bind(e.name);
+    };
+    for (const d of s.declarationList.declarations) bind(d.name);
+    return names;
   }
-  for (const m of text.matchAll(BARE)) out.push({ from: m[1] ?? "", names: "all" });
-  for (const m of text.matchAll(DYNAMIC)) out.push({ from: m[1] ?? "", names: "all" });
-  return out;
+  if (ts.isFunctionDeclaration(s) || ts.isClassDeclaration(s) || ts.isEnumDeclaration(s) || ts.isInterfaceDeclaration(s) || ts.isTypeAliasDeclaration(s) || ts.isModuleDeclaration(s)) {
+    const own = s.name !== undefined && ts.isIdentifier(s.name) ? [s.name.text] : [];
+    return isDefault ? [...own, "default"] : own;
+  }
+  return [];
 }
 
 /** The repository's own packages, by name: their entry file. */
@@ -156,30 +205,24 @@ function fileOf(from: string, spec: string): string {
   throw new Error(`keptReadings: ${spec}, imported by ${relative(REPO, from)}, is no file`);
 }
 
-/** Whether a file itself defines an exported name (not by passing on another file's). */
-function definesHere(text: string, name: string): boolean {
-  if (new RegExp(String.raw`^\s*export\s+(?:declare\s+)?(?:default\s+)?(?:async\s+)?(?:const|let|var|function\*?|(?:abstract\s+)?class|enum)\s+${name}\b`, "m").test(text)) return true;
-  return [...text.matchAll(/^\s*export\s*\{([^}]*)\}\s*;/gm)].some((m) => (m[1] ?? "").split(",").some((n) => (n.trim().split(/\s+as\s+/).pop() ?? "").trim() === name));
-}
-
 /** The file that defines `name` among what `file` exports, following its re-exports. */
 function definerOf(file: string, name: string, read: (f: string) => string): string | null {
-  const text = read(file);
-  if (definesHere(text, name)) return file;
-  for (const m of text.matchAll(FROM)) {
-    const [, kind = "", type, clause = "", spec = ""] = m;
-    if (kind !== "export" || type !== undefined || !spec.startsWith(".")) continue;
+  const source = parsed(file, read(file));
+  if (source.statements.some((s) => exportedHere(s).includes(name))) return file;
+  for (const s of source.statements) {
+    if (!ts.isExportDeclaration(s) || s.isTypeOnly) continue;
+    const spec = specifier(s.moduleSpecifier);
+    if (spec === null || !spec.startsWith(".")) continue;
     const target = fileOf(file, spec);
-    if (clause.trim() === "*") {
+    const clause = s.exportClause;
+    if (clause === undefined) {
       const found = definerOf(target, name, read);
       if (found !== null) return found;
-      continue;
-    }
-    const names = namesOf(clause, "export");
-    if (names === "all") continue;
-    for (const n of names) {
-      const [own = "", as = own] = n.split(/\s+as\s+/).map((x) => x.trim());
-      if (as === name) return definerOf(target, own, read);
+    } else if (ts.isNamespaceExport(clause)) {
+      if (clause.name.text === name) return target;
+    } else {
+      const e = clause.elements.find((x) => x.name.text === name);
+      if (e !== undefined) return definerOf(target, (e.propertyName ?? e.name).text, read);
     }
   }
   return null;
@@ -216,11 +259,19 @@ export function readingFiles(start: string = READING_FILE, read: (f: string) => 
   return [...files].sort();
 }
 
+/** The files whose text is in the key of the code: the body reading's, and this file. */
+export const codeFiles = (read: (f: string) => string = (f) => readFileSync(f, "utf8")): string[] => [...readingFiles(READING_FILE, read), THIS_FILE];
+
 /** The key of the code: the body reading's files, this file, Node's version and the format's number. Line ends are
  *  read alike, so git writing a file with other line ends changes nothing. */
-export function codeKey(files: readonly string[] = [...readingFiles(), THIS_FILE], read: (f: string) => string = (f) => readFileSync(f, "utf8")): string {
-  const hash = createHash("sha256").update(`format ${String(KEPT_FORMAT)}\0node ${process.version}\0`);
-  for (const f of [...files].sort()) hash.update(`${relative(REPO, f).replaceAll("\\", "/")}\0${read(f).replaceAll("\r\n", "\n")}\0`);
+export function codeKey(
+  files: readonly string[] | null = null,
+  read: (f: string) => string = (f) => readFileSync(f, "utf8"),
+  node: string = process.version,
+  format: number = KEPT_FORMAT,
+): string {
+  const hash = createHash("sha256").update(`format ${String(format)}\0node ${node}\0`);
+  for (const f of [...(files ?? codeFiles(read))].sort()) hash.update(`${relative(REPO, f).replaceAll("\\", "/")}\0${read(f).replaceAll("\r\n", "\n")}\0`);
   return hash.digest("hex");
 }
 
@@ -288,11 +339,10 @@ export function keptOf(frames: readonly MovementFrame[], place: Place, key: stri
   }
 }
 
-let tidied = false;
-/** Once a process: the readings of any other code deleted, and the oldest past `KEPT_MOST`. */
+/** At a run's first write and every `TIDY_EVERY` writes after it (a long run can keep 400 MB in 500): the readings of
+ *  any other code deleted, and the oldest past `KEPT_MOST`. */
+const TIDY_EVERY = 500;
 function tidy(place: Place, most: number): void {
-  if (tidied) return;
-  tidied = true;
   const own = folderOf(place);
   try {
     for (const d of readdirSync(place.root)) if (join(place.root, d) !== own) rmSync(join(place.root, d), { recursive: true, force: true });
@@ -328,7 +378,7 @@ export function keep(frames: readonly MovementFrame[], run: Run, place: Place, k
   const part = `${file}.${String(process.pid)}.${String(written++)}.part`;
   try {
     mkdirSync(own, { recursive: true });
-    tidy(place, most);
+    if (written % TIDY_EVERY === 1) tidy(place, most);
     const kept: Kept = { key, code: place.code, steady: run.steady, measured: run.measured };
     writeFileSync(part, gzipSync(v8.serialize(kept), { level: 1 }));
     renameSync(part, file);

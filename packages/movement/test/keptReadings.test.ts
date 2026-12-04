@@ -3,7 +3,7 @@
 // counted wrong. So: a kept reading is used only for the very same pictures and the very same body-reading code; every
 // file the body reading loads is in the key; and a kept reading is the very reading, number for number.
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -11,7 +11,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { KEYPOINT_COUNT, KP, type MovementFrame, type SeenPoint } from "@app/shared";
 import { MATCH_LIMITS, MovementMatcher, type RepResult } from "../src/index.js";
 import { readBody, type Run } from "../scripts/bodyReading.js";
-import { KEPT_DIR, READING_FILE, codeKey, contentKey, framesKey, keep, keepingOn, keptOf, readingFiles, readingOf, type Place } from "../scripts/keptReadings.js";
+import { KEPT_DIR, KEPT_FORMAT, READING_FILE, codeFiles, codeKey, contentKey, framesKey, keep, keepingOn, keptOf, readingFiles, readingOf, takenBy, type Place } from "../scripts/keptReadings.js";
 import { countedTimes, fit, fitAfresh, proofVideos, readMovement, seedOf, withLeadIn, type ProofVideo } from "../scripts/movementCheck.js";
 import { REPLAYS, type Replay } from "../scripts/replays.js";
 
@@ -67,6 +67,19 @@ describe("the worst thing: a kept reading is never used for other pictures or ol
     expect(() => contentKey([new Map()])).toThrow();
   });
 
+  it("pictures with a field worked out by a getter, or hidden, are never named: read afresh, nothing kept", () => {
+    const place = placeFor();
+    const first = filmed[0];
+    if (first === undefined) throw new Error("no picture");
+    const worked = [Object.defineProperty({ ...first }, "aspect", { get: () => first.aspect, enumerable: true }), ...filmed.slice(1)];
+    const hidden = [Object.defineProperty({ ...first }, "extra", { value: 1, enumerable: false }), ...filmed.slice(1)];
+    for (const frames of [worked, hidden]) {
+      expect(() => framesKey(frames)).toThrow();
+      expect(readingOf(frames, place).measured).toStrictEqual(readBody(frames).measured);
+    }
+    expect(existsSync(join(place.root, place.code.slice(0, 24)))).toBe(false);
+  });
+
   it("refused once one number of one picture is changed: the video measured again, or another video", () => {
     const place = placeFor();
     keep(filmed, marked(readBody(filmed)), place);
@@ -109,11 +122,16 @@ describe("the worst thing: a kept reading is never used for other pictures or ol
 
   it("refused once any file of the body-reading code changes by one character, and kept apart by the code's key", () => {
     const files = [...readingFiles(), resolve(import.meta.dirname, "../scripts/keptReadings.ts")];
-    const plain = codeKey(files);
+    expect(codeFiles().map((f) => resolve(f))).toEqual(files.map((f) => resolve(f)));
+    const plain = codeKey();
+    expect(codeKey(files)).toBe(plain);
     for (const changed of files) {
-      const read = (f: string): string => `${f === changed ? " " : ""}${readFileSync(f, "utf8")}`;
-      expect([changed, codeKey(files, read)]).not.toEqual([changed, plain]);
+      const read = (f: string): string => `${resolve(f) === resolve(changed) ? " " : ""}${readFileSync(f, "utf8")}`;
+      expect([changed, codeKey(null, read)]).not.toEqual([changed, plain]);
     }
+    // Another Node, or another format of the kept file, is other code too.
+    expect(codeKey(null, undefined, `${process.version}.1`)).not.toBe(plain);
+    expect(codeKey(null, undefined, process.version, KEPT_FORMAT + 1)).not.toBe(plain);
     // A reading kept under other code is never read under this code, even moved into this code's own folder.
     const old = placeFor(`${"0".repeat(63)}1`);
     keep(filmed, marked(readBody(filmed)), old);
@@ -127,19 +145,51 @@ describe("the worst thing: a kept reading is never used for other pictures or ol
     expect(isMarked(readingOf(filmed, now))).toBe(false);
   });
 
+  it("every way of writing an import is read the way TypeScript reads it: the key never leaves out a file the code loads", () => {
+    const forms: [string, unknown][] = [
+      ['import{a}from"./x.js"', [{ from: "./x.js", names: ["a"] }]],
+      ['/* note */ import { a } from "./x.js";', [{ from: "./x.js", names: ["a"] }]],
+      ['const z = 1; import { a } from "./x.js";', [{ from: "./x.js", names: ["a"] }]],
+      ['import {\n  // the lock\n  a,\n  b as c,\n} from "./x.js";', [{ from: "./x.js", names: ["a", "b"] }]],
+      ['export { KP as POINTS } from "@app/shared";', [{ from: "@app/shared", names: ["KP"] }]],
+      ['import type { T } from "./t.js"; export type { U } from "./u.js";', []],
+      ['import { type T, u } from "./t.js";', [{ from: "./t.js", names: ["u"] }]],
+      ['import d from "./d.js"; import * as n from "./n.js"; import "./side.js";', [{ from: "./d.js", names: "all" }, { from: "./n.js", names: "all" }, { from: "./side.js", names: "all" }]],
+      ['export * from "./all.js"; export * as ns from "./ns.js";', [{ from: "./all.js", names: "all" }, { from: "./ns.js", names: "all" }]],
+      ['const m = await import("./dyn.js"); const r = require("./req.js");', [{ from: "./dyn.js", names: "all" }, { from: "./req.js", names: "all" }]],
+      ['import x = require("./eq.js");', [{ from: "./eq.js", names: "all" }]],
+    ];
+    for (const [text, taken] of forms) expect([text, takenBy(text)]).toEqual([text, taken]);
+    // The body reading importing the facing file in the tightest form there is: the facing file is in the key.
+    const facing = resolve(import.meta.dirname, "../src/body/facing.ts");
+    const read = (f: string): string => `${readFileSync(f, "utf8")}${resolve(f) === resolve(READING_FILE) ? '\nimport{facingOf}from"../src/body/facing.js"' : ""}`;
+    expect(readingFiles().map((f) => resolve(f))).not.toContain(facing);
+    expect(readingFiles(READING_FILE, read).map((f) => resolve(f))).toContain(facing);
+  });
+
   it("every file of this repository the body reading loads when it runs is in the code's key, and each name it takes from @app/shared comes from the file the key holds", async () => {
     const hooks = join(placeFor().root, "hooks.mjs");
     writeFileSync(hooks, 'export async function resolve(s, c, n) { const r = await n(s, c); if (r.url.startsWith("file:")) process.stderr.write(`LOADED ${r.url}\\n`); return r; }\n');
-    const entry = join(placeFor().root, "entry.mjs");
-    writeFileSync(entry, `import { register } from "node:module";\nregister(${JSON.stringify(pathToFileURL(hooks).href)});\nawait import(${JSON.stringify(pathToFileURL(READING_FILE).href)});\n`);
-    const out = spawnSync(process.execPath, ["--import", "tsx", entry], { cwd: resolve(import.meta.dirname, ".."), encoding: "utf8" });
-    expect(out.status).toBe(0);
-    const loaded = [...out.stderr.matchAll(/LOADED (file:\S+)/g)].map((m) => resolve(new URL(m[1] ?? "").pathname.replace(/^\/([A-Za-z]:)/, "$1")));
     const movement = resolve(import.meta.dirname, "..");
-    const own = loaded.filter((f) => f.startsWith(movement) && !f.includes("node_modules"));
-    expect(own.length).toBeGreaterThan(3);
+    const repo = resolve(movement, "../..");
+    /** The files of this repository (never a package from outside it) Node loads to run `file`. */
+    const loadedBy = (file: string): string[] => {
+      const entry = join(placeFor().root, "entry.mjs");
+      writeFileSync(entry, `import { register } from "node:module";\nregister(${JSON.stringify(pathToFileURL(hooks).href)});\nawait import(${JSON.stringify(pathToFileURL(file).href)});\n`);
+      const out = spawnSync(process.execPath, ["--import", "tsx", entry], { cwd: movement, encoding: "utf8" });
+      expect(out.status).toBe(0);
+      return [...out.stderr.matchAll(/LOADED (file:\S+)/g)]
+        .map((m) => resolve(new URL(m[1] ?? "").pathname.replace(/^\/([A-Za-z]:)/, "$1")))
+        .filter((f) => f.startsWith(repo) && !f.includes("node_modules") && f !== entry);
+    };
     const key = readingFiles().map((f) => resolve(f));
+    // The body reading's own package whole; from another package, everything the file the key holds there loads itself.
+    const own = loadedBy(READING_FILE).filter((f) => f.startsWith(movement));
+    expect(own.length).toBeGreaterThan(3);
     expect(own.filter((f) => !key.includes(f))).toEqual([]);
+    const elsewhere = key.filter((f) => !f.startsWith(movement));
+    expect(elsewhere.length).toBeGreaterThan(0);
+    for (const f of elsewhere) expect([f, loadedBy(f).filter((x) => !key.includes(x))]).toEqual([f, []]);
     // From @app/shared the key holds only the files that define what the body reading takes: those must be the very
     // values the package gives.
     const pose: unknown = await import(pathToFileURL(resolve(movement, "../shared/src/pose.ts")).href);
@@ -233,7 +283,15 @@ describe("the numbers are set once in a run, and only for the very same videos",
     const cut = fit(JACK, shorter);
     expect(cut).toEqual(fitAfresh(JACK, shorter, null, null));
     expect(cut.map((f) => f.reps)).not.toEqual(first.map((f) => f.reps));
-    const deeper = { ...JACK, rules: JACK.rules.map((r, i) => (i === 0 ? { ...r, standard: undefined, name: `${r.name} ` } : r)) };
-    expect(fit(deeper, setting(VIDEOS)).map((f) => f.rule)).toEqual(deeper.rules.map((r) => r.name));
+    const renamed = { ...JACK, rules: JACK.rules.map((r, i) => (i === 0 ? { ...r, name: `${r.name} ` } : r)) };
+    expect(fit(renamed, setting(VIDEOS)).map((f) => f.rule)).toEqual(renamed.rules.map((r) => r.name));
+    // One number of one rule, every name the same: the knees' form standard (its line is the standard plus the camera's room).
+    const knees = JACK.rules.find((r) => r.name === "knees bent")?.standard;
+    expect(knees?.at).toBe(110);
+    const deeper = { ...JACK, rules: JACK.rules.map((r) => (r.name === "knees bent" && r.standard !== undefined ? { ...r, standard: { ...r.standard, at: 111 } } : r)) };
+    const moved = fit(deeper, setting(VIDEOS));
+    expect(moved).toEqual(fitAfresh(deeper, setting(VIDEOS), null, null));
+    const bound = (list: readonly { rule: string; bound: number }[]): number | undefined => list.find((f) => f.rule === "knees bent")?.bound;
+    expect([bound(first), bound(moved)]).toEqual([bound(first), (bound(first) ?? 0) + 1]);
   });
 });
