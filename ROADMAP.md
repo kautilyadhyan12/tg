@@ -942,7 +942,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54j. [x] **The line's two tools** — merged 2026-12-03 (PR #729).
     - 54g. [x] **The Smith machine split squat** — merged 2026-12-04 (PR #733).
     - 54v. [x] **The proof keeps what it has read** — merged 2026-12-04 (PR #736).
-    - 54h. [ ] **The Smith machine standing calf raise** (after 54g), exact from its reference video's place.
+    - 54h. [x] **The calf raises** (Smith machine, plain and dumbbell) — merged 2026-12-04 (PR #739).
     - **After 54h, one movement a job, with all its exercises, in this order** (54i, 2026-12-03, `rulings/2026-12-03-54i.md`; spec Part 2 §12.8 "The families" names every folder and its videos):
     - 54k. **On movements the camera already counts:**
         - 54k-i. [ ] **Squats with a weight** (8): barbell back, barbell front, kettlebell front, kettlebell goblet, Zercher, PVC front, barbell overhead, PVC overhead.
