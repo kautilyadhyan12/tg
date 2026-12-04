@@ -14,6 +14,7 @@ import { useSession } from "../../session/SessionProvider";
 import { useZoneSaved } from "../../session/TimeZoneSync";
 import { useRead, type Read } from "../dashboard/useRead";
 import { newGoalId } from "../goals/words";
+import { ScaleLine, useWeighIns } from "../../watch/WeightFromScale";
 import { BodyChart } from "./BodyChart";
 import { useBodyOutbox } from "./BodyOutbox";
 import {
@@ -25,6 +26,8 @@ import {
   refusedWords,
   holdsWords,
   lastValues,
+  latestWords,
+  appOf,
   loggedMeasures,
   MEASURES,
   series,
@@ -39,7 +42,8 @@ import { ArtBox, BoxTitle, ReadOr } from "./parts";
 
 // Progress's Body (ROADMAP Stage 5 35c-i, 35c-ii): the browser's Body Measurements. The newest weight
 // big; a chip for each measurement logged and its line; the recent entries, each with its bin; and
-// Log measurements, kept on the phone until the server has it.
+// Log measurements, kept on the phone until the server has it. Weigh-ins from a smart scale's app come
+// in through Google Health Connect (40c), each saying the app; its one line is at the box's foot.
 
 export const MEASUREMENTS_READ = "/v1/nutrition/body-measurements?limit=60";
 const SHOWN_ENTRIES = 5;
@@ -48,7 +52,8 @@ export function BodyTab() {
   const { state } = useSession();
   const units = state.kind === "in" ? state.user.units : "metric";
   const { outbox, view } = useBodyOutbox();
-  const list = useRead(MEASUREMENTS_READ, bodyMeasurementListResponseSchema, useZoneSaved() + view.sent);
+  const scale = useWeighIns();
+  const list = useRead(MEASUREMENTS_READ, bodyMeasurementListResponseSchema, useZoneSaved() + view.sent + scale.view.added);
   const [logging, setLogging] = useState(false);
   const [removing, setRemoving] = useState<BodyMeasurement | null>(null);
   const [said, setSaid] = useState<string | null>(null);
@@ -103,6 +108,7 @@ export function BodyTab() {
             </>
           )}
         </ReadOr>
+        <ScaleLine />
       </ArtBox>
       <LogSheet
         open={logging}
@@ -158,7 +164,7 @@ function Body({ items, waiting, units, whole, complete, onRemove }: { items: rea
             <Txt kind="hero">{shown(latest.weightKg, "weight", units)}</Txt>
             <Txt kind="small">{`${unitOf("weight", units)} · weight`}</Txt>
           </View>
-          <Txt kind="small">{`Logged ${dateWords(entryDay(latest))}${latest.source === "self_reported" ? ", typed by you" : ""}`}</Txt>
+          <Txt kind="small">{latestWords(latest, dateWords(entryDay(latest)))}</Txt>
         </View>
       )}
       {!whole || logged.length === 0 || measure === undefined ? null : (
@@ -370,6 +376,7 @@ function RemoveSheet({ entry, units, onClose, onRemove }: { entry: BodyMeasureme
             </View>
             <Txt kind="strong">{w.weight}</Txt>
           </View>
+          {entry.source === "health_connect" ? <Txt kind="small">{`It won't come back from ${appOf(entry)}.`}</Txt> : null}
           <View style={styles.foot}>
             <Button label="Cancel" kind="link" onPress={onClose} />
             <Button label="Remove" kind="danger" wide style={styles.grow} onPress={() => { onRemove(entry); }} />

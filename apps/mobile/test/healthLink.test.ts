@@ -17,6 +17,7 @@ import { createHealthLink, type HealthLink } from "../src/watch/healthLink";
 import type { HealthNative } from "../src/watch/healthNative";
 import { READ_STEPS, createSteps, type StepsSent } from "../src/watch/stepsSync";
 import { READ_EXERCISE, createWatchRuns, type AppRunSent, type MapSent } from "../src/watch/watchSync";
+import { READ_WEIGHT } from "../src/watch/weightSync";
 
 const RAVI = "7b0c8a52-6f0e-4d59-9a3c-1f2e3d4c5b6a";
 const ASHA = "3e9d1f20-8c4b-4a7e-b5d6-0f1e2d3c4b5a";
@@ -34,14 +35,15 @@ function phone() {
     allAllows: [...RUNS, READ_STEPS],
     runsAllows: RUNS,
     stepsAllows: [READ_STEPS],
-    asked: [] as ("all" | "runs" | "steps")[],
+    weightAllows: [READ_WEIGHT],
+    asked: [] as ("all" | "runs" | "steps" | "weight")[],
     listed: 0,
     stepReads: 0,
     disconnects: 0,
     /** A Disconnect Android has not finished: it takes the permissions back when KWAZO closes (Android 14 and later). */
     pending: false,
   };
-  const allow = (kind: "all" | "runs" | "steps", given: string[]) => {
+  const allow = (kind: "all" | "runs" | "steps" | "weight", given: string[]) => {
     state.asked.push(kind);
     state.granted = [...new Set([...state.granted, ...given])];
     return Promise.resolve(given);
@@ -53,6 +55,8 @@ function phone() {
     askAll: () => allow("all", state.allAllows),
     ask: () => allow("runs", state.runsAllows),
     askSteps: () => allow("steps", state.stepsAllows),
+    askWeight: () => allow("weight", state.weightAllows),
+    weighIns: () => Promise.resolve(state.granted.includes(READ_WEIGHT) ? [] : null),
     sessions: () => {
       state.listed += 1;
       return Promise.resolve(state.granted.includes(READ_EXERCISE) ? [run] : []);
@@ -218,7 +222,7 @@ describe("one Set up, wherever it is pressed", () => {
       expect(ravi.runsSent).toHaveLength(1);
     });
     expect(ravi.steps.view().days).toEqual([["2026-12-03", 6240]]);
-    expect(JSON.parse(ravi.linkFile.file.text ?? "")).toEqual({ version: 1, connected: true });
+    expect(JSON.parse(ravi.linkFile.file.text ?? "")).toEqual({ version: 1, connected: true, weightAsked: true });
   });
 
   it("Set up in Runs from a watch turns steps on too", async () => {
@@ -432,7 +436,8 @@ describe("the person's own file", () => {
     // Read again on another day: still asked.
     const again = createHealthLink({ userId: RAVI, native: p.native, store: ravi.linkFile.store });
     await again.start();
-    expect(again.view()).toEqual({ connected: true, stepsAsked: true });
+    // Never asked about Weight either (40c): Body asks them.
+    expect(again.view()).toEqual({ connected: true, stepsAsked: true, weightAsked: false });
     again.stop();
     ravi.stop();
   });

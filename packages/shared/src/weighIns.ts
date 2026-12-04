@@ -85,7 +85,7 @@ export type WeighInsFromAppResponse = z.infer<typeof weighInsFromAppResponseSche
 /** Each weighing Health Connect holds in the time asked, as `[its id, when (epoch ms), kilograms, the app's package, the
  *  app's name or null]`. */
 export const phoneWeighInsSchema = z
-  .array(z.tuple([z.string().min(1).max(200), z.number().finite(), z.number().finite(), z.string().max(255), z.string().max(200).nullable()]))
+  .array(z.tuple([z.string().min(1).max(200), z.number(), z.number(), z.string().max(255), z.string().max(200).nullable()]))
   .max(WEIGH_INS_READ_MOST);
 export type PhoneWeighIns = z.infer<typeof phoneWeighInsSchema>;
 

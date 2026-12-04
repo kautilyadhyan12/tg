@@ -1,6 +1,6 @@
 // One Set up for Google Health Connect (ROADMAP Stage 5 item 40b; Kd, 2026-12-04, `rulings/2026-12-03-40b.md`): Android's
-// own box asks once for everything KWAZO reads (runs, and steps where the phone counts them), a switch each, and runs and
-// steps both read whether THIS person set it up. Android takes back every one of the app's Health Connect permissions at
+// own box asks once for everything KWAZO reads (runs, steps where the phone counts them, and weight since 40c), a switch
+// each, and runs, steps and weight all read whether THIS person set it up. Android takes back every one of the app's Health Connect permissions at
 // once (and only when the app's process ends), so Disconnect stops them all, wherever it is pressed.
 //
 // Set up is the person's, never the phone's: Android lets the APP read Health Connect. Each person's own file on the
@@ -15,6 +15,8 @@ export interface HealthLinkView {
   connected: boolean | null;
   /** False where they set up runs before one Set up covered steps (40a) and were never asked about Steps since. */
   stepsAsked: boolean;
+  /** False where they set up before Set up covered weight (40c) and were never asked about Weight since: Body asks them. */
+  weightAsked: boolean;
 }
 
 export interface HealthLink {
@@ -32,6 +34,8 @@ export interface HealthLink {
   disconnect: () => Promise<void>;
   /** The person has now been asked about Steps (Allow, in the Steps box or Settings). */
   askedSteps: () => Promise<void>;
+  /** The person has now been asked about Weight (Allow, on Body). */
+  askedWeight: () => Promise<void>;
   /** Whether a Disconnect on this phone is waiting for KWAZO to close: Android takes the permissions back only then, so a
    *  Set up before it would show no box and be undone. */
   needsRestart: () => boolean;
@@ -48,7 +52,7 @@ export function createHealthLink(opts: {
   before?: () => Promise<boolean>;
 }): HealthLink {
   const { native, store } = opts;
-  let view: HealthLinkView = { connected: null, stepsAsked: true };
+  let view: HealthLinkView = { connected: null, stepsAsked: true, weightAsked: true };
   let stopped = false;
   /** Read after a wait: the person may have signed out meanwhile. */
   const left = () => stopped;
@@ -64,10 +68,15 @@ export function createHealthLink(opts: {
   const listeners = new Set<() => void>();
   /** `always`: told even where it was so already: Android's box has just changed what the app may read. */
   const change = (next: HealthLinkView, always = false) => {
-    if (stopped || (view.connected === next.connected && view.stepsAsked === next.stepsAsked && !always)) return;
+    if (stopped || (view.connected === next.connected && view.stepsAsked === next.stepsAsked && view.weightAsked === next.weightAsked && !always)) return;
     view = next;
     for (const listener of listeners) listener();
   };
+  /** The person's file as `next` says: a flag only where they are set up, and only as it differs from a file before it. */
+  const fileOf = (next: HealthLinkView): HealthConnectFile =>
+    next.connected !== true
+      ? { version: 1, connected: false }
+      : { version: 1, connected: true, ...(next.stepsAsked ? {} : { stepsAsked: false }), ...(next.weightAsked ? { weightAsked: true } : {}) };
   const write = async (file: HealthConnectFile) => {
     if (stopped) return;
     try {
@@ -80,6 +89,7 @@ export function createHealthLink(opts: {
   const read = async () => {
     let connected = false;
     let stepsAsked = true;
+    let weightAsked = true;
     let found = false;
     try {
       const text = await store.read();
@@ -88,6 +98,8 @@ export function createHealthLink(opts: {
         const kept = healthConnectFileSchema.safeParse(JSON.parse(text));
         connected = kept.success && kept.data.connected;
         stepsAsked = !kept.success || kept.data.stepsAsked !== false;
+        // A file written before Set up covered weight says nothing of it: they were never asked.
+        weightAsked = !kept.success || !kept.data.connected || kept.data.weightAsked === true;
       }
     } catch {
       // A file that cannot be read is a person not set up on this phone: they press Set up again.
@@ -95,13 +107,14 @@ export function createHealthLink(opts: {
     }
     if (!found && opts.before !== undefined) {
       connected = await opts.before().catch(() => false);
-      // Set up for runs only: Android never asked them about Steps.
+      // Set up for runs only: Android never asked them about Steps, or Weight.
       if (connected) {
         stepsAsked = false;
-        await write({ version: 1, connected: true, stepsAsked: false });
+        weightAsked = false;
+        await write(fileOf({ connected: true, stepsAsked, weightAsked }));
       }
     }
-    change({ connected, stepsAsked });
+    change({ connected, stepsAsked, weightAsked });
   };
 
   return {
@@ -126,20 +139,29 @@ export function createHealthLink(opts: {
         .catch((): string[] => []);
       // Signed out while Android's box was up: nothing is kept for them.
       if (!Array.isArray(allowed) || allowed.length === 0 || left()) return "refused";
-      await write({ version: 1, connected: true });
-      change({ connected: true, stepsAsked: true }, true);
+      const now: HealthLinkView = { connected: true, stepsAsked: true, weightAsked: true };
+      await write(fileOf(now));
+      change(now, true);
       return "on";
     },
     disconnect: async () => {
       if (stopped) return;
       if (native !== null) await native.disconnect().catch(() => false);
-      await write({ version: 1, connected: false });
-      change({ connected: false, stepsAsked: true });
+      const now: HealthLinkView = { connected: false, stepsAsked: true, weightAsked: true };
+      await write(fileOf(now));
+      change(now);
     },
     askedSteps: async () => {
       if (stopped || view.stepsAsked || view.connected !== true) return;
-      await write({ version: 1, connected: true });
-      change({ connected: true, stepsAsked: true });
+      const now: HealthLinkView = { ...view, stepsAsked: true };
+      await write(fileOf(now));
+      change(now);
+    },
+    askedWeight: async () => {
+      if (stopped || view.weightAsked || view.connected !== true) return;
+      const now: HealthLinkView = { ...view, weightAsked: true };
+      await write(fileOf(now));
+      change(now);
     },
     needsRestart: pending,
     stop: () => {

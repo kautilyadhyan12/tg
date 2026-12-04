@@ -250,7 +250,7 @@ d("weight from a smart scale (real Postgres)", { timeout: 60_000 }, () => {
       const a = { ...weighing(80.15, 0), measuredAt: at };
       const b = { ...weighing(80.1, 0, COPIER), measuredAt: at };
       const [one, two] = await Promise.all([send(ravi.cookies, [a], "one"), send(ravi.cookies, [b], "other")]);
-      expect([...(one ?? []), ...(two ?? [])].sort()).toEqual(["added", "same"]);
+      expect([...one, ...two].sort()).toEqual(["added", "same"]);
       expect(await rowsOf(ravi.id)).toHaveLength(1);
     });
   });
