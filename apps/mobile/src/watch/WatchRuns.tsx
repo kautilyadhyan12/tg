@@ -91,7 +91,7 @@ function rowWords(view: WatchView): string {
     case "update":
       return `Needs ${HC}`;
     case "off":
-      return "Not connected";
+      return "Not set up";
     case "blocked":
       return `Not allowed in ${HC}`;
     case "on":
@@ -112,7 +112,7 @@ export function WatchRunsRow({ onOpen }: { onOpen: () => void }) {
         </Txt>
       </View>
       {view.phase === "none" || view.phase === "loading" ? null : (
-        <Button kind="link" label={connected ? "Manage" : "Connect"} say={connected ? "Manage runs from a watch" : "Connect a watch"} onPress={onOpen} />
+        <Button kind="link" label={connected ? "Manage" : "Set up"} say={connected ? "Manage runs from a watch" : "Set up runs from a watch"} onPress={onOpen} />
       )}
     </>
   );

@@ -128,8 +128,8 @@ describe("the worst thing: one person's runs handed to another", () => {
     health.held = [garminRun("hc-ravi-1", 1), garminRun("hc-ravi-2", 3)];
     const s = watchServer(ASHA);
     await openRunning(s, ASHA);
-    expect(await screen.findByText("Not connected")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Connect a watch" })).toBeTruthy();
+    expect(await screen.findByText("Not set up")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Set up runs from a watch" })).toBeTruthy();
     await turn("active");
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
@@ -151,11 +151,11 @@ describe("the worst thing, on a phone two people share", () => {
     health.held = [garminRun("hc-ravi-1", 1)];
     const s = watchServer(ASHA);
     await openRunning(s, ASHA);
-    await fireEvent.press(await screen.findByRole("button", { name: "Connect a watch" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Set up runs from a watch" }));
     expect(await screen.findByText("Another account on this phone has connected Google Health Connect, so the runs and steps in it may be theirs.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Set up" })).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Not now" }));
-    expect(await screen.findByText("Not connected")).toBeTruthy();
+    expect(await screen.findByText("Not set up")).toBeTruthy();
     expect([health.asked, health.allAsks]).toEqual([0, 0]);
     expect(s.sent).toEqual([]);
   });
@@ -165,7 +165,7 @@ describe("the worst thing, on a phone two people share", () => {
     health.granted = [READ_EXERCISE];
     const s = watchServer();
     await openRunning(s);
-    await fireEvent.press(await screen.findByRole("button", { name: "Connect a watch" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Set up runs from a watch" }));
     expect(await screen.findByRole("button", { name: "Set up" })).toBeTruthy();
     expect(screen.queryByText(/^Another account on this phone/)).toBeNull();
   });
@@ -188,10 +188,10 @@ describe("I run with only my watch, and the run is in my KWAZO runs", () => {
     const s = watchServer();
     await openRunning(s);
     expect(await screen.findByText("Runs from a watch")).toBeTruthy();
-    expect(screen.getByText("Not connected")).toBeTruthy();
+    expect(screen.getByText("Not set up")).toBeTruthy();
     // Kd, 2026-12-03: no watch's brand is named, on the row or in the box.
     expect(screen.queryByText(/Garmin|Samsung|Fitbit/)).toBeNull();
-    await fireEvent.press(screen.getByRole("button", { name: "Connect a watch" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Set up runs from a watch" }));
     expect(await screen.findByText("Add your runs and daily steps to KWAZO from Google Health Connect, starting with the last 30 days. Using a watch? First turn on sharing in your watch's app.")).toBeTruthy();
     expect(screen.queryByText(/Garmin|Samsung|Fitbit/)).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Set up" }));
@@ -236,7 +236,7 @@ describe("I run with only my watch, and the run is in my KWAZO runs", () => {
     health.held = [garminRun("hc-1", 2, { title: "Track session" }), garminRun("hc-2", 1)];
     const s = watchServer(RAVI, { "Track session": "too_fast" });
     await openRunning(s);
-    await fireEvent.press(await screen.findByRole("button", { name: "Connect a watch" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Set up runs from a watch" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Set up" }));
     expect(await screen.findByText("Connected. 1 run added.")).toBeTruthy();
     expect(screen.getByText("1 run wasn't added")).toBeTruthy();
@@ -252,7 +252,7 @@ describe("what stands in the way, with the button that clears it", () => {
     health.held = [garminRun("hc-1", 1)];
     const s = watchServer();
     await openRunning(s);
-    await fireEvent.press(await screen.findByRole("button", { name: "Connect a watch" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Set up runs from a watch" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Set up" }));
     expect(await screen.findByText("To set up, allow Exercise or Steps in Google Health Connect.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Open Google Health Connect" }));
@@ -268,7 +268,7 @@ describe("what stands in the way, with the button that clears it", () => {
     health.held = [garminRun("hc-1", 1)];
     const s = watchServer();
     await openRunning(s);
-    await fireEvent.press(await screen.findByRole("button", { name: "Connect a watch" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Set up runs from a watch" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Set up" }));
     expect(await screen.findByText("KWAZO isn't allowed to read your runs in Google Health Connect.")).toBeTruthy();
     expect(s.sent).toEqual([]);
@@ -282,7 +282,7 @@ describe("what stands in the way, with the button that clears it", () => {
     health.stepsStatus = "none";
     const s = watchServer();
     await openRunning(s);
-    await fireEvent.press(await screen.findByRole("button", { name: "Connect a watch" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Set up runs from a watch" }));
     expect(await screen.findByText("Add the runs from your watch to KWAZO, starting with the last 30 days. First, turn on sharing with Google Health Connect in your watch's app.")).toBeTruthy();
   });
 
@@ -304,12 +304,12 @@ describe("what stands in the way, with the button that clears it", () => {
     health.held = [garminRun("hc-1", 1)];
     const s = watchServer();
     await openRunning(s);
-    await fireEvent.press(await screen.findByRole("button", { name: "Connect a watch" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Set up runs from a watch" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Set up" }));
     expect(await screen.findByText("To set up, allow Exercise or Steps in Google Health Connect.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Close" }));
-    expect(await screen.findByText("Not connected")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Connect a watch" })).toBeTruthy();
+    expect(await screen.findByText("Not set up")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Set up runs from a watch" })).toBeTruthy();
     expect(s.sent).toEqual([]);
   });
 
@@ -318,7 +318,7 @@ describe("what stands in the way, with the button that clears it", () => {
     const s = watchServer();
     await openRunning(s);
     expect(await screen.findByText("Needs Google Health Connect")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Connect a watch" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Set up runs from a watch" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Get Google Health Connect" }));
     expect(health.opened).toEqual(["store"]);
     health.status = "available";
@@ -344,7 +344,7 @@ describe("what stands in the way, with the button that clears it", () => {
     const s = watchServer();
     await openRunning(s);
     expect(await screen.findByText("Not on this phone")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Connect a watch" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Set up runs from a watch" })).toBeNull();
   });
 
   it("an iPhone: Coming soon, with no button to press", async () => {
@@ -353,7 +353,7 @@ describe("what stands in the way, with the button that clears it", () => {
     const s = watchServer();
     await openRunning(s);
     expect(await screen.findByText("Coming soon")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Connect a watch" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Set up runs from a watch" })).toBeNull();
   });
 });
 
@@ -377,7 +377,7 @@ describe("Disconnect", () => {
     expect(health.disconnects).toBe(1);
     expect(JSON.parse((await phoneRunFiles.read(`health-connect-${RAVI.id}.json`)) ?? "null")).toEqual({ version: 1, connected: false });
     await fireEvent.press(screen.getByRole("button", { name: "Done" }));
-    expect(await screen.findByText("Not connected")).toBeTruthy();
+    expect(await screen.findByText("Not set up")).toBeTruthy();
     expect(screen.queryByText("Connected")).toBeNull();
   });
 });
