@@ -37,3 +37,20 @@ adb shell pm grant com.kwazo.tools.hcwriter android.permission.health.WRITE_STEP
 ```
 
 After the walk, press "Remove test runs and steps" in each, then `adb uninstall com.kwazo.tools.hcwriter.two` as well.
+
+## Weighings (40c)
+
+"Put weighings in" writes made-up weighings as a smart scale's app would: 82.6 kg yesterday at 07:10, 83.1 kg the day
+before at 07:05, and 4.2 kg today at 08:00 (a bag on the scale). The second writer writes 82.55 kg yesterday at 07:10:04,
+standing for an app that copies the scale's weighing. KWAZO must show yesterday's weighing once, 82.6 kg "From HC Test
+Writer", and never the 4.2 kg.
+
+```
+adb shell pm grant com.kwazo.tools.hcwriter android.permission.health.WRITE_WEIGHT
+adb shell pm grant com.kwazo.tools.hcwriter.two android.permission.health.WRITE_WEIGHT
+```
+
+As with steps (40b), a writer given its permission from the laptop is not on Health Connect's "Data sources and
+priority" list; for weighings that does not matter, since KWAZO reads each weighing, never a total.
+
+After the walk, press "Remove test runs, steps and weighings" in each.
