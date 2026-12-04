@@ -34,6 +34,7 @@ import { account, fakeSquare, type Account, type CardBehaviour } from "./fakeSqu
 import { recordingHub } from "./liveNewsRecorder.js";
 import { proveAddress } from "./proveAddress.js";
 import { expectAttentionMatchesPages } from "./attentionMatches.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -179,7 +180,7 @@ d("M5: every ending of a Square payment is said on its bill (real Postgres)", { 
   /** A gym in Chicago's time, connected to its own Square account, with a $10.00 no-show fee. */
   const makeGym = async (name: string): Promise<Gym> => {
     const owner = await signedIn(`${name} Owner`);
-    const created = ok(await send("POST", "/v1/orgs", owner.cookies, { trainsHere: false, name, city: "Austin", country: "US", timezone: "America/Chicago" }), 201) as { org: { id: string } };
+    const created = ok(await send("POST", "/v1/orgs", owner.cookies, { ...AGREED_TERMS, trainsHere: false, name, city: "Austin", country: "US", timezone: "America/Chicago" }), 201) as { org: { id: string } };
     const id = created.org.id;
     await sql`
       INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider)

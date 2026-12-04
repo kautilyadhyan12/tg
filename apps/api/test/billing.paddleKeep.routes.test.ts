@@ -16,6 +16,7 @@ import { applyPaddleSubscription, endHandedOverPlan, type BillingDeps } from "..
 import { handedOverPlansToEnd } from "../src/modules/billing/repo.js";
 import { FakePaddle } from "./fakePaddle.js";
 import { ROLE_PRIVILEGES, myOwnerRequestResponseSchema, orgPlanCancelResponseSchema, type OrgRole } from "@app/shared";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -124,7 +125,7 @@ d("Keep my plan for a Paddle plan set to end (real Postgres)", () => {
   /** A gym its owner pays for through Paddle, its month ending `endsInMs` from now. */
   const makePaidGym = async (ownerName: string, endsInMs = 20 * DAY_MS): Promise<Gym> => {
     const owner = await person(ownerName);
-    const res = await send("POST", "/v1/orgs", owner, { trainsHere: false, name: `${ownerName}'s Gym ${String(++count)}`, city: "Austin", country: "US", timezone: "America/Chicago" });
+    const res = await send("POST", "/v1/orgs", owner, { ...AGREED_TERMS, trainsHere: false, name: `${ownerName}'s Gym ${String(++count)}`, city: "Austin", country: "US", timezone: "America/Chicago" });
     expect(res.statusCode, res.body).toBe(201);
     const { org } = JSON.parse(res.body) as { org: { id: string } };
     await sql`DELETE FROM subscriptions WHERE owner_type = 'gym' AND owner_id = ${org.id}`;

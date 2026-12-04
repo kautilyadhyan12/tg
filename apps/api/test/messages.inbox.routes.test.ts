@@ -13,6 +13,7 @@ import { gymsWithPeople } from "../src/modules/orgs/messages/repo.js";
 import { sendDueMessages } from "../src/modules/orgs/messages/send.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -117,7 +118,7 @@ d("a gym's messages and the member's inbox (real Postgres)", () => {
   const NEW_YORK = { city: "New York", country: "US", timezone: "America/New_York" };
   const makeGym = async (name: string, place = KOLKATA, plan = true): Promise<Gym> => {
     const owner = await signedIn(`${name} Owner`);
-    const res = await inject("POST", "/v1/orgs", owner.cookies, { trainsHere: false, name, ...place });
+    const res = await inject("POST", "/v1/orgs", owner.cookies, { ...AGREED_TERMS, trainsHere: false, name, ...place });
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     if (plan) await livePlan(id);

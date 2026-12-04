@@ -16,6 +16,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { openDueBills } from "../src/modules/orgs/memberships/billsRepo.js";
 import { createMemoryRedis } from "../src/redis.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -116,7 +117,7 @@ d("discounts on memberships (real Postgres)", () => {
     return { userId, cookies: cookieMap(login) };
   };
   const makeGym = async (owner: Person, name: string): Promise<string> => {
-    const res = await post("/v1/orgs", { trainsHere: false, name, city: "Austin", country: "US", timezone: "America/Chicago" }, owner.cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: false, name, city: "Austin", country: "US", timezone: "America/Chicago" }, owner.cookies);
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await sql`DELETE FROM subscriptions WHERE owner_type = 'gym' AND owner_id = ${id}`;

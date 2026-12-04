@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { UNPAID_GYMS_PER_OWNER } from "../src/modules/orgs/service.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -103,7 +104,7 @@ d("creating gyms: how fast and how many (real Postgres)", () => {
       headers: { "content-type": "application/json" },
       cookies: owner.cookies,
       payload: JSON.stringify({
-        trainsHere: false,
+        ...AGREED_TERMS, trainsHere: false,
         name: `Gym Limits ${run} ${String(gymSeq++)}`,
         city: "Pune",
         country: "IN",
@@ -194,7 +195,7 @@ d("creating gyms: how fast and how many (real Postgres)", () => {
           remoteAddress: ip,
           headers: { "content-type": "application/json" },
           cookies: owner.cookies,
-          payload: JSON.stringify({ trainsHere: false, city: "Pune", timezone: "Asia/Kolkata", ...payload }),
+          payload: JSON.stringify({ ...AGREED_TERMS, trainsHere: false, city: "Pune", timezone: "Asia/Kolkata", ...payload }),
         });
       for (let i = 0; i < 25; i++) {
         // A blank name, a mistyped mobile, a country we are not open in: each refused, none counted.

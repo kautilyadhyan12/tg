@@ -26,6 +26,7 @@ import { openDueBills } from "../src/modules/orgs/memberships/billsRepo.js";
 import type { CancelLetter } from "../src/modules/orgs/myMembership/cancelEmail.js";
 import { proveAddress } from "./proveAddress.js";
 import { expectAttentionMatchesPages } from "./attentionMatches.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -148,7 +149,7 @@ d("cancel in the app (real Postgres)", { timeout: T }, () => {
   ];
   const makeGym = async (name: string): Promise<Gym> => {
     const owner = await signedIn(`${name} Owner`);
-    const res = await inject("POST", "/v1/orgs", owner.cookies, { trainsHere: false, name, city: "Austin", country: "US", timezone: "America/Chicago" });
+    const res = await inject("POST", "/v1/orgs", owner.cookies, { ...AGREED_TERMS, trainsHere: false, name, city: "Austin", country: "US", timezone: "America/Chicago" });
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await sql`

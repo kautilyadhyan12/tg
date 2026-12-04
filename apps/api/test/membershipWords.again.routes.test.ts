@@ -19,6 +19,7 @@ import type {
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import * as wordsRepo from "../src/modules/orgs/memberships/wordsRepo.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -114,7 +115,7 @@ d("a later date on the gym's list gives the next term: who is offered it again (
   };
 
   const makeGym = async (cookies: Cookies, name: string): Promise<string> => {
-    const res = await post("/v1/orgs", { trainsHere: true, name, city: "Leeds", country: "GB", timezone: "Europe/London" }, cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: true, name, city: "Leeds", country: "GB", timezone: "Europe/London" }, cookies);
     expect(res.statusCode, res.body).toBe(201);
     const gymId = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await sql`

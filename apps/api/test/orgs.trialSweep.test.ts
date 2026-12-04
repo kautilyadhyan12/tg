@@ -35,6 +35,7 @@ import { loadConfig } from "../src/config.js";
 import { getCandidates } from "../src/modules/entitlements/repo.js";
 import { expireLapsedGymTrials } from "../src/modules/orgs/trialSweep.js";
 import { confirmOwnerOf } from "./confirmOwner.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -180,7 +181,7 @@ d("gym trial expiry sweep (real Postgres)", () => {
     const res = await post(
       "/v1/orgs",
       {
-        trainsHere: true, name: `Trial Sweep ${String(orgSeq++)} ${String(Date.now() % 100000)}`,
+        ...AGREED_TERMS, trainsHere: true, name: `Trial Sweep ${String(orgSeq++)} ${String(Date.now() % 100000)}`,
         city: "Austin",
         country: "IN",
         timezone: "Asia/Kolkata",

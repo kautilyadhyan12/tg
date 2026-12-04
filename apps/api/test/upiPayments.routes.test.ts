@@ -14,6 +14,7 @@ import { UPI_ONLY_IN_INDIA, receiptSchema, sellPageResponseSchema, type GymMembe
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createMemoryRedis } from "../src/redis.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -107,7 +108,7 @@ d("UPI as a payment method, for gyms in India (real Postgres)", () => {
     return { userId, cookies: cookieMap(login) };
   };
   const makeGym = async (cookies: Cookies, name: string, country: string, city: string, timezone: string): Promise<string> => {
-    const res = await post("/v1/orgs", { trainsHere: false, name, city, country, timezone }, cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: false, name, city, country, timezone }, cookies);
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await sql`DELETE FROM subscriptions WHERE owner_type = 'gym' AND owner_id = ${id}`;

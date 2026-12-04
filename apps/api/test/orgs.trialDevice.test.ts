@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { cookieOptions } from "../src/modules/auth/tokens.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -144,7 +145,7 @@ d("one device, one free trial (real Postgres)", () => {
       headers: { "content-type": "application/json" },
       cookies: owner.cookies,
       payload: JSON.stringify({
-        trainsHere: false,
+        ...AGREED_TERMS, trainsHere: false,
         name: `Trial Device Gym ${run} ${String(gymSeq++)}`,
         city: "Pune",
         country: "IN",

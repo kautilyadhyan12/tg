@@ -24,6 +24,7 @@ import type { InviteEmail } from "../src/email/resend.js";
 import { sendDueCardExpiryNotices } from "../src/modules/orgs/payments/cardExpiry.js";
 import { account, fakeSquare, type Account } from "./fakeSquareTerminal.js";
 import { proveAddress } from "./proveAddress.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -166,7 +167,7 @@ d("A reminder before a card expires (real Postgres)", { timeout: T }, () => {
   const makeGym = async (label: string): Promise<Gym> => {
     const owner = await signedIn(`${label} Owner`);
     const name = `${label} ${uniq()}`;
-    const res = await send("POST", "/v1/orgs", owner.cookies, { trainsHere: false, name, city: "Chicago", country: "US", timezone: "America/Chicago" });
+    const res = await send("POST", "/v1/orgs", owner.cookies, { ...AGREED_TERMS, trainsHere: false, name, city: "Chicago", country: "US", timezone: "America/Chicago" });
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await sql`INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider) VALUES ('gym', ${id}, (SELECT id FROM plans WHERE code = ${LIVE_PLAN}), 'trialing', 'pilot')`;
@@ -627,7 +628,7 @@ d("A reminder before a card expires (real Postgres)", { timeout: T }, () => {
     expect(lines.map((l) => l.meta.cardExpiryReminders)).toEqual(["on", "off"]);
     // A gym not connected to Square has no cards to remind about: the box draws no list.
     const loose = await signedIn("Loose Owner");
-    const res = await send("POST", "/v1/orgs", loose.cookies, { trainsHere: false, name: `Loose Gym ${uniq()}`, city: "Chicago", country: "US", timezone: "America/Chicago" });
+    const res = await send("POST", "/v1/orgs", loose.cookies, { ...AGREED_TERMS, trainsHere: false, name: `Loose Gym ${uniq()}`, city: "Chicago", country: "US", timezone: "America/Chicago" });
     const looseId = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     const looseSettings = billSettingsResponseSchema.parse(JSON.parse((await send("GET", `/v1/orgs/${looseId}/bill-settings`, loose.cookies)).body));
     expect(looseSettings.cardExpiry).toBeNull();

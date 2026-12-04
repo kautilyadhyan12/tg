@@ -10,6 +10,7 @@ import { loadConfig } from "../src/config.js";
 import { createIoRedis, createMemoryRedis, type RedisLike } from "../src/redis.js";
 import { restoreGym } from "../src/modules/orgs/repo.js";
 import { proveAddress } from "./proveAddress.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -87,7 +88,7 @@ d("an owner hands the gym over before deleting their account (real Postgres)", {
     return { userId, cookies: cookieMap(login), name: displayName, email };
   };
   const createGym = (owner: Person, name: string, target = api()) =>
-    inject("POST", "/v1/orgs", owner.cookies, { trainsHere: false, name, city: "Leeds", country: "GB", timezone: "Europe/London" }, target);
+    inject("POST", "/v1/orgs", owner.cookies, { ...AGREED_TERMS, trainsHere: false, name, city: "Leeds", country: "GB", timezone: "Europe/London" }, target);
   interface Gym {
     id: string;
     slug: string;

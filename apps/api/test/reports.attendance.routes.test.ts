@@ -11,6 +11,7 @@ import { attendanceReportResponseSchema, orgOverviewResponseSchema, type Attenda
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createIoRedis, createMemoryRedis } from "../src/redis.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -107,7 +108,7 @@ d("Reports, attendance: whose figures, who reads them, and what they count (real
   };
 
   const makeGym = async (owner: User, name: string, timezone = "Europe/London"): Promise<string> => {
-    const res = await post("/v1/orgs", { trainsHere: false, name, city: "Leeds", country: "GB", timezone }, owner.cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: false, name, city: "Leeds", country: "GB", timezone }, owner.cookies);
     expect(res.statusCode, res.body).toBe(201);
     const gymId = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await subscribeGym(gymId);

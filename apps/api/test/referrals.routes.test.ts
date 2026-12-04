@@ -13,6 +13,7 @@ import type { RobotCheck } from "../src/modules/orgs/gymPage/robotCheck.js";
 import { takeEnquiry } from "../src/modules/orgs/gymPage/service.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { REFERRAL_WORDS, SETTINGS_CHANGED_WORDS, type Lead, type MemberReferralResponse, type PublicInvite, type ReferralSettings } from "@app/shared";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -113,7 +114,7 @@ d("Refer a friend (real Postgres)", () => {
   };
 
   const makeOrg = async (cookies: Record<string, string>, name: string): Promise<CreatedOrg> => {
-    const res = await post("/v1/orgs", { trainsHere: true, name, city: "Leeds", country: "GB", timezone: "Europe/London" }, cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: true, name, city: "Leeds", country: "GB", timezone: "Europe/London" }, cookies);
     expect(res.statusCode).toBe(201);
     const created = JSON.parse(res.body) as CreatedOrg;
     await sql`

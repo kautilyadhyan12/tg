@@ -21,6 +21,7 @@ import { ROLE_PRIVILEGES, myOwnerRequestResponseSchema, orgStaffResponseSchema }
 import { BILLING_LOCK_WAIT_MS, holdBillingSuiteLock } from "./billingSuiteLock.js";
 import { confirmOwnerOf } from "./confirmOwner.js";
 import { FakeRazorpay } from "./fakeRazorpay.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -176,7 +177,7 @@ d("a gym paying through Razorpay handed to a co-owner (real Postgres, fake Razor
   const makePaidGym = async (ownerName: string, planCode: string = BIG): Promise<Gym> => {
     razorpay.clock = Math.floor(Date.now() / 1000) - 24 * 60 * 60;
     const owner = await person(ownerName);
-    const res = await send("POST", "/v1/orgs", owner, { trainsHere: false, name: `${ownerName}'s Rupee Gym ${String(seq++)}`, city: "Pune", country: "IN", timezone: "Asia/Kolkata" });
+    const res = await send("POST", "/v1/orgs", owner, { ...AGREED_TERMS, trainsHere: false, name: `${ownerName}'s Rupee Gym ${String(seq++)}`, city: "Pune", country: "IN", timezone: "Asia/Kolkata" });
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     const win = opened(await send("POST", `/v1/orgs/${id}/billing/checkout`, owner, { planCode }, { "idempotency-key": key() }));
@@ -477,7 +478,7 @@ d("a gym paying through Razorpay handed to a co-owner (real Postgres, fake Razor
 
     it("a paid trial is cancelled at Razorpay before its first payment, and never charged", async () => {
       const owner = await person("Kd");
-      const res = await send("POST", "/v1/orgs", owner, { trainsHere: false, name: `Kd's Trial Gym ${String(seq++)}`, city: "Pune", country: "IN", timezone: "Asia/Kolkata" });
+      const res = await send("POST", "/v1/orgs", owner, { ...AGREED_TERMS, trainsHere: false, name: `Kd's Trial Gym ${String(seq++)}`, city: "Pune", country: "IN", timezone: "Asia/Kolkata" });
       expect(res.statusCode, res.body).toBe(201);
       const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;
       await confirmOwnerOf(sql, id);

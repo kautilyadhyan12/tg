@@ -22,6 +22,7 @@ import { createMemoryRedis } from "../src/redis.js";
 import { ROLE_PRIVILEGES, myOwnerRequestResponseSchema, orgCheckoutSyncResponseSchema, orgPlanCancelResponseSchema } from "@app/shared";
 import { BILLING_LOCK_WAIT_MS, holdBillingSuiteLock } from "./billingSuiteLock.js";
 import { FakeRazorpay } from "./fakeRazorpay.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -193,7 +194,7 @@ d("a new owner chooses their plan before a Razorpay plan handed over with the gy
   const makePaidGym = async (ownerName: string): Promise<Gym> => {
     razorpay.clock = Math.floor(Date.now() / 1000) - 24 * 60 * 60;
     const owner = await person(ownerName);
-    const res = await send("POST", "/v1/orgs", owner, { trainsHere: false, name: `${ownerName}'s Next Gym ${String(seq++)}`, city: "Pune", country: "IN", timezone: "Asia/Kolkata" });
+    const res = await send("POST", "/v1/orgs", owner, { ...AGREED_TERMS, trainsHere: false, name: `${ownerName}'s Next Gym ${String(seq++)}`, city: "Pune", country: "IN", timezone: "Asia/Kolkata" });
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     const win = opened(await send("POST", `/v1/orgs/${id}/billing/checkout`, owner, { planCode: BIG }, { "idempotency-key": key() }));

@@ -60,6 +60,7 @@ import { GYM_CHEER_PRESETS, ON_A_ROLL_MIN_WEEKS } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import * as orgRepo from "../src/modules/orgs/repo.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 /** THE ORGS REPO MUST NOT REACH INTO `gamification/`, AND THIS IS THE ONLY
  *  INSTRUMENT THAT CAN SAY SO.
@@ -229,7 +230,7 @@ d("gym cheers and the on-a-roll list (real Postgres)", () => {
     name: string,
     timezone = "Asia/Kolkata",
   ): Promise<CreatedOrg> => {
-    const res = await post("/v1/orgs", { trainsHere: true, name, city: "Jorhat", country: "IN", timezone }, cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: true, name, city: "Jorhat", country: "IN", timezone }, cookies);
     expect(res.statusCode).toBe(201);
     const created = JSON.parse(res.body) as CreatedOrg;
     await subscribeGym(created.org.id);

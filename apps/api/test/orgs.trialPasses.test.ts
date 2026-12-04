@@ -12,6 +12,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { deleteAddressKeyedRows } from "../src/modules/privacy/repo.js";
 import { createMemoryRedis } from "../src/redis.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -106,7 +107,7 @@ d("the free trial's doors after the two passes (real Postgres)", () => {
       headers: { "content-type": "application/json" },
       cookies: owner.cookies,
       payload: JSON.stringify({
-        trainsHere: false,
+        ...AGREED_TERMS, trainsHere: false,
         name: `Trial Passes Gym ${run} ${String(gymSeq++)}`,
         city: "Pune",
         country: "IN",

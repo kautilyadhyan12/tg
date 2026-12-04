@@ -12,6 +12,7 @@ import { trialPersonKey } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { isThrowawayEmail, THROWAWAY_DOMAIN_COUNT } from "../src/modules/orgs/throwaway.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -105,7 +106,7 @@ d("one free trial per person (real Postgres)", () => {
     send(
       "POST",
       "/v1/orgs",
-      { trainsHere: false, name: `Trial Person Gym ${run} ${String(gymSeq++)}`, city: "Pune", country: "IN", timezone: "Asia/Kolkata" },
+      { ...AGREED_TERMS, trainsHere: false, name: `Trial Person Gym ${run} ${String(gymSeq++)}`, city: "Pune", country: "IN", timezone: "Asia/Kolkata" },
       owner.cookies,
     );
   const makeGym = async (owner: Account): Promise<string> => {

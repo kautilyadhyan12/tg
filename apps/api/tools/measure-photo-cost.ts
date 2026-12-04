@@ -6,6 +6,7 @@
 //   DATABASE_URL=postgres://aihg:aihg@localhost:5433/aihg_b corepack pnpm --filter api exec tsx tools/measure-photo-cost.ts <photo.jpg>
 //
 // It makes its own owner and gym (`gphoto-cost-*`) and deletes them after.
+import { businessAgreedNow } from "@app/shared";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -70,7 +71,7 @@ try {
   await inject("POST", "/v1/auth/register", { email, password: "a-Perfectly-fine-pw-1", displayName: "Cost" }); // gitleaks:allow
   const login = await inject("POST", "/v1/auth/login", { email, password: "a-Perfectly-fine-pw-1" }); // gitleaks:allow
   const cookies = Object.fromEntries(login.cookies.map((c) => [c.name, c.value]));
-  const created = JSON.parse((await inject("POST", "/v1/orgs", { trainsHere: true, name: "Cost Gym", city: "Leeds", country: "GB", timezone: "Europe/London" }, cookies)).body) as {
+  const created = JSON.parse((await inject("POST", "/v1/orgs", { agreed: businessAgreedNow(), trainsHere: true, name: "Cost Gym", city: "Leeds", country: "GB", timezone: "Europe/London" }, cookies)).body) as {
     org: { id: string; slug: string };
   };
   const gym = created.org;

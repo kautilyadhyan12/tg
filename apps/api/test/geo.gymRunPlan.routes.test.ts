@@ -18,6 +18,7 @@ import { insertRun } from "../src/modules/geo/repo.js";
 import { markReached } from "../src/modules/nutrition/gymRunPlanRepo.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -120,7 +121,7 @@ d("a gym's run plan on the member's phone (real Postgres)", () => {
     return { userId, email, cookies: cookieMap(login) };
   };
   const makeGym = async (owner: Person, name: string): Promise<string> => {
-    const res = await post("/v1/orgs", { trainsHere: true, name, city: "Austin", country: "US", timezone: "America/Chicago" }, owner.cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: true, name, city: "Austin", country: "US", timezone: "America/Chicago" }, owner.cookies);
     expect(res.statusCode, res.body).toBe(201);
     const gymId = (JSON.parse(res.body) as CreatedOrg).org.id;
     await sql`DELETE FROM subscriptions WHERE owner_type = 'gym' AND owner_id = ${gymId}`;

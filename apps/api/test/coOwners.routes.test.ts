@@ -22,6 +22,7 @@ import {
   sendCoOwnerRequestResponseSchema,
   type OrgRole,
 } from "@app/shared";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -109,7 +110,7 @@ d("co-owners (real Postgres)", () => {
   const person = (name: string) => signIn(addr(`${name.toLowerCase()}-${String(++count)}`), name);
   const makeGym = async (ownerName: string): Promise<Gym> => {
     const owner = await person(ownerName);
-    const res = await send("POST", "/v1/orgs", owner, { trainsHere: false, name: `${ownerName}'s Gym`, city: "Leeds", country: "GB", timezone: "Europe/London" });
+    const res = await send("POST", "/v1/orgs", owner, { ...AGREED_TERMS, trainsHere: false, name: `${ownerName}'s Gym`, city: "Leeds", country: "GB", timezone: "Europe/London" });
     expect(res.statusCode, res.body).toBe(201);
     const { org } = JSON.parse(res.body) as { org: { id: string; slug: string } };
     await sql`
