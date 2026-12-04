@@ -741,7 +741,15 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 21c-i. [x] **The store version on Kd's phone** · merged 2026-11-15 · PR #557
       - 21c-ii. [x] **KWAZO on Google Play's closed test** · merged 2026-11-16 · PR #560
     - 21d. [ ] **Google's closed test**, 14 days, at least 12 testers: starts once 21a to 21c, 21f, 12e, 14d, 31h and Stage 2's 14a-i and 14a-ii are done (Kd raises his testers' meal scans on the admin page), never waiting for workouts or exercises, which arrive by update. Production access is applied for the day after, while at least 12 testers are still in; publishing waits for the finished app.
-    - 21e. [ ] **Paying in the app and production**: the $10 plan through the stores (item 6), one device one trial (Stage 3's 2c), production access; the paid server and the domain chosen then; then the iPhone version with Apple sign-in.
+    - 21e. **Paying in the app and production** (planned 2026-12-05 on Kd's prices, $7.99 a month and $69.99 a year, and his free plan, `rulings/2026-12-05-21e-plan.md`; split in eight, buying first; `handoff/2026-12-05-21e-plan.md` keeps the line as first written and the plan).
+      - 21e-i. [ ] **A purchase on Google Play reaches the server**: the two prices; a purchase, a renewal, a cancellation and a refund told by the store change the person's plan, each counted once. Server only. Risky.
+      - 21e-ii. [ ] **The plan page and Buy on the phone**: what the paid plan gives, the two prices, Buy through Google Play, Restore, and Settings says the plan and where to manage it. Risky; a new package.
+      - 21e-iii. [ ] **The free plan's food**: Your meal plan, What to eat's ideas, your own daily numbers and the Nutrients page are in the paid plan; each shows a lock, one line and a button to the plan page.
+      - 21e-iv. [ ] **The free plan's history: 7 days**, wherever a past day is read (workouts, runs, food, body); nothing is deleted, and Download my data gives everything.
+      - 21e-v. [ ] **The free plan's workouts**: 4 saved workouts of 10 exercises each, and the camera on the starter exercises only, one of each family of movement; every other exercise is counted by hand.
+      - 21e-vi. [ ] **The free plan's running and Progress**: the run plan, the pace chart and the predictions are in the paid plan.
+      - 21e-vii. [ ] **The two extra passes over paying in the app**, 21e-i to 21e-vi, before anybody outside the testers has it.
+      - 21e-viii. [ ] **Production**: Stage 4 item 22 first; the store page's words and pictures with workouts and the camera; a business address; the paid server measured and chosen; then published. The iPhone version with Apple sign-in after it.
     - 21f. [x] **Minutes in the app** · merged 2026-11-09 · PR #512
     - 21g. [x] **The KWAZO wizard: the app's icon, opening screen and store pictures** · merged 2026-11-15 · PR #556
 
