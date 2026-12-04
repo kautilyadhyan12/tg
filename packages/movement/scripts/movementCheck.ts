@@ -18,8 +18,9 @@
 //     is already the least the body allows;
 //   - a "match" rule (what kind of movement) is placed beyond the furthest rep any of those people did, by half of how
 //     far that rep lay from the middle rep (the middle of each person's own middle rep, each person counted once): a body
-//     never seen is given room, and every other movement is still far outside; the feet leaving the floor never above
-//     `LIFT_CEILING`;
+//     never seen is given room; the feet leaving the floor never above `LIFT_CEILING`; and never nearer another movement
+//     than its own reps: where a rep of another movement's video, as filmed, that this rule alone keeps out lies within
+//     that room, the rule sits half way between it and the furthest rep (`keptOut`, 54g);
 // "standing" is the rule's own reading while the person stood ready (0 for a drop).
 // Each video is played with its first picture held for a second before it, and its last picture for a second after it:
 // the engine learns a body in its first half second, a live set starts with the person already in view (they walked
@@ -308,6 +309,8 @@ export interface Fitted {
   readonly from: number;
   readonly standing: number;
   readonly reps: number;
+  /** Where another movement's rep that only this rule keeps out moved the line half way to it (54g): that rep's reading. */
+  readonly keptOut?: number;
   /** For a rule set from a form standard: the camera's room the standard's line was moved by, and how many reps, as
    *  filmed and replayed, it was measured on. */
   readonly room?: { readonly size: number; readonly pairs: number };
@@ -377,7 +380,47 @@ const sharedWith = (also: Also | null, rule: MovementRule): boolean =>
 /** Sets every rule's number from the reps of the videos given, as filmed and as each replay that sets numbers, by the
  *  rules above; a "match" rule the movement shares with `also` (`Movement.alsoFrom`) from that movement's people as well,
  *  their dips read by this movement. */
-export function fit(movement: Movement, videos: readonly ProofVideo[], also: Also | null = null): Fitted[] {
+/** Every rep of every other movement's video as filmed (no known open case under this movement), read with no line on any
+ *  rule but the measuring depth, as the movement's own reps are (`repsOf`): kept for each movement read, since the lines do
+ *  not change what the reps read. */
+const otherReps = new WeakMap<Movement, readonly RepResult[]>();
+function otherRepsOf(movement: Movement, all: readonly ProofVideo[]): readonly RepResult[] {
+  const known = otherReps.get(movement);
+  if (known !== undefined) return known;
+  const measuring = measuringMovement(movement);
+  const made = asRead(all, movement)
+    .filter((v) => isOther(v.entry, movement.name) && v.entry.open === undefined)
+    .flatMap((v) => runMovement(measuring, v.video).reps.filter((r) => r.verdict !== "unseen"));
+  otherReps.set(movement, made);
+  return made;
+}
+
+/** Whether a reading passes a rule's line. */
+const passes = (rule: MovementRule, bound: number, value: number): boolean => (rule.atLeast !== undefined ? value >= bound : value <= bound);
+
+/** For a match rule with these lines: the reading of the other movements' rep nearest it that every other rule lets
+ *  through, so that only this rule keeps it out (null when none). Kd's floor-phone squat reads its shins 14.2 degrees apart
+ *  as filmed, the lunge's "legs split" its only rule against it, and 54g's split squats read 36.6 at the least: the usual
+ *  room put the line at 17, and played faster or with a passer-by the squat read 16.8. */
+function keptOut(movement: Movement, rule: MovementRule, bounds: ReadonlyMap<string, number>, reps: readonly RepResult[]): number | null {
+  const near = reps.flatMap((r) => {
+    const v = r.readings[rule.name] ?? null;
+    if (v === null) return [];
+    const others = movement.rules.filter((o) => o.name !== rule.name);
+    const through = others.every((o) => {
+      const x = r.readings[o.name] ?? null;
+      const b = bounds.get(o.name);
+      return x !== null && b !== undefined && passes(o, b, x);
+    });
+    return through ? [v] : [];
+  });
+  if (near.length === 0) return null;
+  return rule.atLeast !== undefined ? Math.max(...near) : Math.min(...near);
+}
+
+/** `all`: every proof video, for the other movements' reps a match rule must keep out (`keptOut`); null sets the lines
+ *  from the movement's own reps alone. */
+export function fit(movement: Movement, videos: readonly ProofVideo[], also: Also | null = null, all: readonly ProofVideo[] | null = null): Fitted[] {
   const ownReps = repsOf(movement, videos.flatMap((v) => [v, ...asReplayed(v)]));
   const alsoReps = also === null ? [] : repsOf(movement, also.videos.flatMap((v) => [v, ...asReplayed(v)]));
   // Each person's own reps, for the middle rep: each person counts once there, as each is left out once (52a-ii-b-i).
@@ -390,7 +433,7 @@ export function fit(movement: Movement, videos: readonly ProofVideo[], also: Als
     );
   const ownPeople = peopleOf(videos);
   const alsoPeople = also === null ? [] : peopleOf(also.videos);
-  return movement.rules.map((rule) => {
+  const usual = movement.rules.map((rule) => {
     const shared = sharedWith(also, rule);
     const reps = shared ? [...ownReps, ...alsoReps] : ownReps;
     const people = shared ? [...ownPeople, ...alsoPeople] : ownPeople;
@@ -433,6 +476,22 @@ export function fit(movement: Movement, videos: readonly ProofVideo[], also: Als
       ...(room === undefined ? {} : { room }),
     };
   });
+  if (all === null) return usual;
+  // A match rule's room never reaches nearer another movement's rep that only it keeps out than its own furthest rep: it
+  // sits half way between the two, rounded towards the reps. Where that rep lies beyond the furthest rep, no line on this
+  // rule could keep it out, and the rule stays as placed.
+  const bounds = new Map(usual.map((f) => [f.rule, f.bound]));
+  const reps = otherRepsOf(movement, all);
+  return usual.map((f) => {
+    const rule = movement.rules.find((r) => r.name === f.rule);
+    if (rule === undefined || rule.role !== "match" || rule.standard !== undefined) return f;
+    const near = keptOut(movement, rule, bounds, reps);
+    if (near === null || !passes(rule, near, f.from) || near === f.from) return f;
+    const atLeast = rule.atLeast !== undefined;
+    const half = rounded((f.from + near) / 2, step(rule, movement), atLeast);
+    const bound = atLeast ? Math.max(f.bound, half) : Math.min(f.bound, half);
+    return bound === f.bound ? f : { ...f, bound, keptOut: near };
+  });
 }
 
 export function withNumbers(movement: Movement, fitted: readonly Fitted[]): Movement {
@@ -470,10 +529,10 @@ export function proofTable(movement: Movement, all: readonly ProofVideo[] = proo
   const own = videos.filter((v) => v.entry.movement === movement.name);
   const setting = own.filter((v) => v.video.sets);
   const also = alsoOf(movement, videos);
-  const fitted = fit(movement, setting, also);
+  const fitted = fit(movement, setting, also, all);
   const full = withNumbers(movement, fitted);
   const people = [...new Set(setting.map((v) => v.entry.person))];
-  const folds = people.map((person) => ({ person, fitted: fit(movement, setting.filter((v) => v.entry.person !== person), also) }));
+  const folds = people.map((person) => ({ person, fitted: fit(movement, setting.filter((v) => v.entry.person !== person), also, all) }));
   // A known open case is left out of the worst count, and kept in the table, in plain sight.
   const others = videos.filter((v) => isOther(v.entry, movement.name) && v.entry.open === undefined);
   let worstOther = 0;
@@ -547,13 +606,14 @@ export function replayed(movement: Movement, v: ProofVideo, replay: Replay, left
  *  itself. */
 export function replayTable(movement: Movement, videos: readonly ProofVideo[] = proofVideos(), replays: readonly Replay[] = REPLAYS, exercise: ExerciseCamera | null = null): ReplayRow[] {
   const judged = asRead(videos, movement).filter((v) => v.entry.reps !== null && v.entry.open === undefined);
-  const setting = proofVideos().filter((v) => v.entry.movement === movement.name && v.video.sets);
-  const also = alsoOf(movement);
+  const every = proofVideos();
+  const setting = every.filter((v) => v.entry.movement === movement.name && v.video.sets);
+  const also = alsoOf(movement, every);
   const folds = new Map<string, Movement>();
   const foldOf = (person: string): Movement => {
     const known = folds.get(person);
     if (known !== undefined) return known;
-    const m = withNumbers(movement, fit(movement, setting.filter((v) => v.entry.person !== person), also));
+    const m = withNumbers(movement, fit(movement, setting.filter((v) => v.entry.person !== person), also, every));
     folds.set(person, m);
     return m;
   };

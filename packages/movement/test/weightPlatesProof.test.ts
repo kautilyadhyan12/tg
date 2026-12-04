@@ -22,7 +22,7 @@ const LUNGE = readMovement("lunge");
 const LUNGE_FILE = readExercise("weight_plate_forward_lunge", LUNGE);
 const REFERENCES = [
   { label: "fresh_goblet_squat_plate", id: "weight_plate_goblet_squat", reps: 4 },
-  // From 3.1 s, where he stands tall before his first whole lunge (54g: the entry says why).
+  // From 3.1 s, where he stands tall before his next lunge, as a live set begins (Kd, 2026-12-04; the entry says why).
   { label: "fresh_lunge_forward_plate 3.1-15.1 s", id: "weight_plate_forward_lunge", reps: 3 },
   { label: "sit_up_plate_1", id: "weight_plate_sit_up", reps: 2 },
 ] as const;

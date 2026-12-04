@@ -6,7 +6,7 @@
 //   - The two other split squats judged by eye, filmed from other sides ("the othr direction are also added for your
 //     helfulness ... so that even if there is some chnage counting and analsysis has no effect"), the same way.
 import { describe, expect, it } from "vitest";
-import { proofVideos, readExercise, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";
+import { alsoOf, fit, proofVideos, readExercise, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";
 import { REPLAYS } from "../scripts/replays.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
 import { phoneTable } from "../scripts/phoneCounts.js";
@@ -52,6 +52,37 @@ describe("each split squat judged by eye: exact under every replay that must hol
     if (entry === undefined) throw new Error(`no entry ${label}`);
     const [row] = phoneTable(LUNGE, [forMovement(entry, LUNGE.name)], undefined, FILE);
     expect([row?.verdict, row?.why]).toEqual(["same", []]);
+  });
+});
+
+// The worst thing's nearest case: Kd's own squat from a phone on the floor, the other movement whose shins read nearest a
+// split stance (14.2 degrees apart as filmed, up to 16.8 under the replays), "legs split" the only rule against it.
+describe("a squat is never counted as a split squat: the nearest one, Kd's floor-phone squat", () => {
+  it("counts 0 and is told nothing as filmed, under every replay that must hold and from a phone on the floor", () => {
+    const v = videoOf("floor_phone_test 13.9-21.1 s");
+    const rows = replayTable(LUNGE, [v], REPLAYS.filter((r) => r.hold || r.name === "on the floor"), FILE);
+    expect(rows.length).toBe(15);
+    expect([runMovement(LUNGE, v.video, FILE).count, ...rows.map((r) => r.count)].every((n) => n === 0)).toBe(true);
+    expect(rows.flatMap((r) => said(r.reps))).toEqual([]);
+    // Every rep it makes is kept out by "legs split", with at least 9 degrees to spare.
+    const split = rows.flatMap((r) =>
+      r.reps.flatMap((x) => {
+        const apart = x.readings["legs split"] ?? null;
+        return apart === null ? [] : [apart];
+      }),
+    );
+    const line = LUNGE.rules.find((r) => r.name === "legs split")?.atLeast ?? 0;
+    expect(split.length).toBeGreaterThan(0);
+    expect(line - Math.max(...split)).toBeGreaterThan(9);
+  });
+
+  it("\"legs split\" sits half way between the split squats' narrowest rep and that squat, where the usual room would have put it 0.2 degrees from it", () => {
+    const setting = VIDEOS.filter((v) => v.entry.movement === "lunge" && v.video.sets);
+    const also = alsoOf(LUNGE, VIDEOS);
+    const usual = fit(LUNGE, setting, also).find((f) => f.rule === "legs split");
+    const kept = fit(LUNGE, setting, also, VIDEOS).find((f) => f.rule === "legs split");
+    expect([usual?.bound, kept?.bound, kept?.keptOut?.toFixed(2), kept?.from.toFixed(2)]).toEqual([17, 26, "14.18", "36.61"]);
+    expect(LUNGE.rules.find((r) => r.name === "legs split")?.atLeast).toBe(kept?.bound);
   });
 });
 

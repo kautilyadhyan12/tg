@@ -3174,26 +3174,30 @@ stood ready on the mean of both knees within 20 degrees of straight, and the ref
 stays bent, 123 to 132 degrees at each top, so it counted 0. A position may now read "most", the largest of the measures it
 names, and the lunge stands ready on its straighter knee at the same 160 (the usual line, not fitted): standing tall, or in a
 split stance. Its first top reads 164. **The numbers**, set from 9 people since the three split squats judged by eye set them
-too: depth 0.26 and chest up 57 unchanged, knees bent 119 (was 120), legs split 17 (was 27: the side-on split squat man's
-shins read 38.8 apart at the least as filmed, 36.6 under a replay that sets numbers, where the lunges' least was 44.7; 17 to
-29 with one person left out). **Found on the way:** Kd's plate lunge reference begins with him lifting his foot to step into
-a lunge (its first picture: soft knees, the front one 158); played 1.5 or 2 times as slowly the step's landing stood still
-past 160 and that lunge, never a rep by eye, was counted. Its set now begins at 3.1 s, where he stands tall before his first
-whole lunge, as a live set begins with the person in view. **Measured:** each split squat judged by eye counts every rep with
-nothing marked and nothing said, as filmed, under every replay that must hold and from a phone on the floor, with its person
-left out of the numbers too: the reference 3 of 3, the side-on man 3 of 3, the woman from behind 1 of 1, which a passer-by
-walking past hides, silently. The phone's own reading counts, marks and says what the laptop's does on all three; Split
-Squat3, whose camera moves, is reported (the laptop 1, the phone 0, written on it). Every lunge counts as before under every
-replay that must hold (the kettlebell lunger slowed 2 of 3, as on master), and every other movement 0. The lock's numbers do
-not move; the turn's, by its rule, goes from 45 to 50 (the kettlebell lunger's shaken set, now counted whole, turns 31.2
-between lunges), and the man who turns between his squat sets still counts 10, 3 and 8. **What the camera checks:** the
-lunge's lean side on (47, the plate lunge's line, silent); none of the three split squat videos stands side on enough at the
-bottom (the hips show 0.64 to 0.89 of their width), the reference among them, so there the camera counts only. **What it does
-not check** (each on its page, with why in its file): the front foot under the bar, the stance's length, a tightrope stance,
-weight on the back leg, pushing off the back foot, the front heel, the front knee caving in (one split squat filmed from
-behind: no line from one person), the hips rising first, an arched back, the back knee slamming, the safety stops and hooks,
-weight, rushing (the file's 2 to 3 seconds is a tempo: the whole of each proper rep takes 1.2 to 2.1 s), a bounce, locked
-knees, breath, and switching legs without racking.
+too: depth 0.26 and chest up 57 unchanged, knees bent 119 (was 120), legs split 26 (was 27: the side-on split squat man's
+shins read 38.8 apart at the least as filmed, 36.6 under a replay that sets numbers, where the lunges' least was 44.7).
+**Kept out:** the usual room put "legs split" at 17, and Kd's floor-phone squat, whose only rule against it is that one,
+reads its shins 14.2 apart as filmed and 16.8 under the replays: a match rule now never sits nearer another movement's rep,
+as filmed, that only it keeps out than its own furthest rep, half way between the two (`keptOut` in
+`scripts/movementCheck.ts`; 26, and 26 or 30 with one person left out). No other movement's line moves. **Found on the way:**
+Kd's plate lunge reference holds 4 lunges, the first begun in its first picture with soft knees (the front one 158), before
+the camera has seen him stand: as filmed it counts 3, played 1.5 or 2 times as slowly or from a phone on the floor 4, the
+step's landing standing still past 160. It is tested from 3.1 s, where he first stands tall, as a live set begins (Kd,
+2026-12-04). **Measured:** each split squat judged by eye counts every rep with nothing marked and nothing said, as filmed,
+under every replay that must hold and from a phone on the floor, with its person left out of the numbers too: the reference 3
+of 3, the side-on man 3 of 3, the woman from behind 1 of 1, which a passer-by walking past hides, silently. The phone's own
+reading counts, marks and says what the laptop's does on all three; Split Squat3, whose camera moves and hides his far leg,
+is an open case under the lunge (0 of 2, on the laptop and the phone) and counts 0 under every other movement. Every lunge
+counts as before under every replay that must hold (the kettlebell lunger slowed 2 of 3, as on master), and every other
+movement 0. The lock's numbers do not move; the turn's, by its rule, goes from 45 to 50 (the kettlebell lunger's shaken set,
+now counted whole, turns 31.2 between lunges), and the man who turns between his squat sets still counts 10, 3 and 8. **What
+the camera checks:** the lunge's lean side on (47, the plate lunge's line, silent); none of the three split squat videos
+stands side on enough at the bottom (the hips show 0.64 to 0.89 of their width), the reference among them, so there the
+camera counts only. **What it does not check** (each on its page, with why in its file): the front foot under the bar, the
+stance's length, a tightrope stance, weight on the back leg, pushing off the back foot, the front heel, the front knee caving
+in (one split squat filmed from behind: no line from one person), the hips rising first, an arched back, the back knee
+slamming, the safety stops and hooks, weight, rushing (the file's 2 to 3 seconds is a tempo: the whole of each proper rep
+takes 1.2 to 2.1 s), a bounce, locked knees, breath, and switching legs without racking.
 
 **As built, the Smith machine squat and hip thrust (54f, 2026-12-03; `rulings/2026-12-03-54f.md`).** Two of Kd's Smith
 machines folder: the Smith Machine Squat on the squat's movement and the Smith Machine Hip Thrust on the hip thrust's, each a

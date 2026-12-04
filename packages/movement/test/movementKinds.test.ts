@@ -9,7 +9,7 @@ import { MovementMatcher, checkMovement, type RepResult } from "../src/index.js"
 import type { Video } from "../scripts/bodyCheck.js";
 import { LEAD_IN, proofTable, proofVideos, readExercise, readMovement, runMovement } from "../scripts/movementCheck.js";
 import { MOVEMENT_VIDEOS, isOther } from "../scripts/movementVideos.js";
-import { asWritten, phoneRowsFor, type PhoneRow } from "../scripts/phoneCounts.js";
+import { phoneRowsFor, type PhoneRow } from "../scripts/phoneCounts.js";
 import { editPeople } from "./helpers/body.js";
 
 const SQUAT_JUMP = readMovement("squat-jump");
@@ -64,15 +64,15 @@ describe("the open cases, each in plain sight", () => {
     ]);
   });
 
-  it("the lunge has none since 54g: a rep starts from the split stance too, so the Smith machine split squats, which never stand tall between reps, count every rep by eye", () => {
-    expect(tableOf(LUNGE).rows.filter((r) => r.entry.open !== undefined).map((r) => r.label)).toEqual([]);
+  it("the lunge has one since 54g, the split squat whose camera moves: a rep starts from the split stance too, so the Smith machine split squats, which never stand tall between reps, count every rep by eye", () => {
+    expect(tableOf(LUNGE).rows.filter((r) => r.entry.open !== undefined).map((r) => r.label)).toEqual(["fresh_split_squat_smith_3"]);
     const split = tableOf(LUNGE).rows.filter((r) => r.label.includes("split_squat_smith"));
     expect(split.map((r) => [r.label, r.entry.reps, r.count])).toEqual([
       ["split_squat_smith", 1, 1],
       ["fresh_split_squat_smith_0 0-8.63 s", 3, 3],
       ["fresh_split_squat_smith_2", 3, 3],
-      // Reported, its camera moving (54j's video check): counted, never judged.
-      ["fresh_split_squat_smith_3", null, 1],
+      // Its camera moving (54j's video check), his far leg hidden: open, and nothing counted.
+      ["fresh_split_squat_smith_3", 2, 0],
     ]);
   });
 });
@@ -133,9 +133,7 @@ describe("the phone's own runs of every proof video (test/phone-points), judged 
   it.each([SQUAT_JUMP, SQUAT_JACK, LUNGE].map((m) => [m.name]))("under the %s the phone counts and says what the laptop does on every video", (name) => {
     const rows = rowsOf.get(name) ?? [];
     expect(rows).toHaveLength(MOVEMENT_VIDEOS.length);
-    expect(rows.filter((r) => r.verdict !== "same" && !asWritten(r)).map((r) => [r.label, r.laptop.count, r.phone?.count])).toEqual([]);
-    // Differing only as written on it: the split squat whose camera moves, reported, never judged (54g).
-    expect(rows.filter((r) => r.verdict !== "same").map((r) => r.label)).toEqual(name === "lunge" ? ["fresh_split_squat_smith_3"] : []);
+    expect(rows.filter((r) => r.verdict !== "same").map((r) => [r.label, r.laptop.count, r.phone?.count])).toEqual([]);
   });
 
   it("the squat jack's own two videos count 5 and 4 on the phone, as by eye", () => {

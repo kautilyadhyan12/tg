@@ -519,7 +519,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sha256: "2e162d1c8a62b94b9f7ad9cf53776ad38163ff0f29d1857b3e4a044808a46158",
     seen:
       "2026-11-23 (52c-i): the same man as the kettlebell lunges (the same gym), a plate at his chest, facing left. He is already stepping into his first lunge in the first picture (right leg in front: not a rep), then three, the legs taking turns: left, right, left. " +
-      "Played from 3.1 s since 54g, where he stands tall before his first whole lunge (seen at 3.1, 3.4 and 3.8 s): in the first picture he stands with soft knees as he lifts his right foot to step (seen picture by picture to 0.53 s), his front knee 158 degrees by the model, and done 1.5 or 2 times as slowly his step's landing stood still past the split stance's line (160) and that lunge was counted. A live set begins with the person in view before the first rep.",
+      "Played from 3.1 s since 54g (Kd, 2026-12-04, rulings/2026-12-03-54g.md), where he stands tall before his next lunge (seen at 3.1, 3.4 and 3.8 s): the video holds 4 lunges, the first begun in its first picture, where he stands with soft knees (his front knee 158 degrees by the model) and lifts his right foot to step (seen at 0, 0.5, 1, 1.5, 2 and 2.5 s: landing, the bottom, standing again). As filmed the camera never sees him stand before that first lunge and counts 3; played 1.5 or 2 times as slowly or from a phone on the floor, his step's landing stands still past the split stance's line (160) and it counts all 4. A live set begins with the person standing in view.",
   },
   {
     file: "movement-points/lunge_forward_barbell",
@@ -532,7 +532,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sha256: "c9b9b67569294fa3bc24dc0da063da898bb85f8fe39e40f3b12284a7c5a3cfbf",
     seen:
       "2026-11-23 (52c-i): the one man, facing right and a little away, the bar's plate over his back. Two forward lunges, each with his right leg in front (the near leg, its foot lower on the picture). " +
-      "His shins read 46 to 57 degrees apart at the bottom, the narrowest of the first six lunge people: with his own videos left out \"legs split\" was set at 52 and he counted 0, until 54g's split squats, narrower still, set it at 29 at the most without him.",
+      "His shins read 46 to 57 degrees apart at the bottom, the narrowest of the first six lunge people: with his own videos left out \"legs split\" was set at 52 and he counted 0, until 54g's split squats, narrower still, set it at 26 without him.",
     checked: {
       kinds: ["camera"],
       why:
@@ -1102,21 +1102,18 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     movement: "lunge",
     person: "man, Smith machine split squat, moving camera",
     view: "side",
-    reps: null,
+    reps: 2,
     sets: false,
     under: {
       lunge: {
-        phoneOpen: {
-          why:
-            "None: a video reported, never judged. As the camera moves, his far leg hidden in most pictures, the laptop reads his first split " +
-            "squat's shins 18.9 degrees apart at the bottom, just past \"legs split\" (17), and counts it; on the phone's points no rep begins.",
-          differences: ["the laptop counts 1, the phone 0", "the phone does not say 4.2 s counted"],
-        },
+        open:
+          "None to fix, since 54g: the camera moves (54j's video check) and, side on, his far leg is hidden in most pictures, so " +
+          "\"legs split\" keeps out both his split squats (the first's shins 18.9 degrees apart): 0 of 2. A member's phone stands still.",
       },
     },
     seen:
       "2026-11-23 (52c-i; Kd's smith machines/Smith-Machine Split Squat3), counted by eye from pictures at 2 and 4 a second. Side on, his back half to the phone: he sets up until 3.5 s, steps back, then two split squats (the bottoms at 4.3 and 6.8 s). " +
-      "Reported, never judged, since 54g: the video check finds the camera moving, sliding up to 10 cm a second until 2.73 s and drifting 8 cm after, the room too plain to read from 6.2 s (a member's phone stands still). Side on, his far leg is hidden in most pictures, and both his dips read as another movement.",
+      "An open case under the lunge since 54g, judged under every other movement (0 each): the video check finds the camera moving, sliding up to 10 cm a second until 2.73 s and drifting 8 cm after, the room too plain to read from 6.2 s (a member's phone stands still). Side on, his far leg is hidden in most pictures, and both his dips read as another movement.",
   },
   other("movement-points/fresh_curl_barbell", "fresh: barbell biceps curl, one", "front", "Fresh: a barbell biceps curl."),
   other("movement-points/fresh_rack_pull_barbell", "fresh: barbell rack pull, one", "between", "Fresh: a barbell rack pull."),
