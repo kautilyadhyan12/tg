@@ -30,7 +30,7 @@ const capital = (words: string): string => words.charAt(0).toUpperCase() + words
 /** What the person set up and Android does not allow, as the runs, the steps and the weight read it: a phase still being
  *  read is neither (it is said once it is read). */
 export function notAllowed(runs: WatchPhase, steps: StepsPhase, weight: WeightPhase, phoneCounts: boolean): Record<Kind, boolean> {
-  return { runs: runs === "blocked", steps: phoneCounts && steps === "blocked", weight: weight === "blocked" };
+  return { runs: runs === "blocked", steps: phoneCounts && steps === "blocked", weight: weight === "blocked" || weight === "ask" };
 }
 
 /** What Set up came to, in one sentence, once Android's box has closed: only what was allowed is named. */
@@ -48,8 +48,6 @@ export function setUpWords(runs: WatchPhase, steps: StepsPhase, weight: WeightPh
   return `Set up. KWAZO adds your ${kinds(phoneCounts)} each time you open it.`;
 }
 
-/** Nothing to ask with (no link or box yet): as if Android said no. */
-const nothingAsked = (): Promise<"on" | "refused"> => Promise.resolve("refused");
 
 export function HealthConnectRow() {
   const { state } = useSession();
@@ -60,16 +58,14 @@ export function HealthConnectRow() {
   const { view: weightView } = useWeighIns();
   const [open, setOpen] = useState<"setUp" | "disconnect" | "setUpDone" | null>(null);
   const [othersHere, setOthersHere] = useState(false);
-  const [busy, setBusy] = useState(false);
-  /** Android said no to Allow's box: pressed again, it may show nothing, so Health Connect's own page is offered. */
-  const [refused, setRefused] = useState(false);
   const status = healthNative?.status() ?? "none";
   const counts = phoneSteps();
   const off = notAllowed(runsView.phase, stepsView.phase, weightView.phase, counts);
   const here = kindsHere(counts);
   const offKinds = here.filter((k) => off[k]);
-  /** Left off in Android's box, as against never asked (set up before Set up covered steps, or weight). */
-  const asked: Record<Kind, boolean> = { runs: true, steps: view.stepsAsked, weight: view.weightAsked };
+  /** Left off in Android's box, as against not yet chosen by this person (set up before Set up covered steps or weight,
+   *  or weight allowed on this phone only by another account's yes). */
+  const asked: Record<Kind, boolean> = { runs: true, steps: view.stepsAsked, weight: weightView.phase !== "ask" };
   const offAsked = offKinds.filter((k) => asked[k]);
   const anyOff = view.connected === true && offKinds.length > 0;
   /** Android allows KWAZO nothing it set up: Allow asks the one Set up box again. */
@@ -80,9 +76,6 @@ export function HealthConnectRow() {
   useEffect(() => {
     if (open !== null && me !== null) setOthersHere(othersWatchedHere(me));
   }, [open, me]);
-  useEffect(() => {
-    if (!nothing) setRefused(false);
-  }, [nothing]);
 
   const ready = healthNative !== null && status === "available" && view.connected !== null;
   const bad = ready && anyOff && !waiting && offAsked.length > 0;
@@ -106,14 +99,6 @@ export function HealthConnectRow() {
                   : offAsked.length > 0
                     ? `${capital(listed(offAsked))} not allowed in ${HC}`
                     : `Connected for ${listed(here.filter((k) => !off[k]))}`;
-  /** Allow, where Android allows nothing: the one Set up box again, for everything. */
-  const allow = () => {
-    setBusy(true);
-    void (link?.setUp() ?? nothingAsked()).then((answer) => {
-      setBusy(false);
-      setRefused(answer === "refused");
-    });
-  };
   const close = () => {
     setOpen(null);
   };
@@ -136,11 +121,9 @@ export function HealthConnectRow() {
           <Button kind="dangerLink" label="Disconnect" say={`Disconnect ${HC}`} onPress={() => { setOpen("disconnect"); }} />
         ) : (
           <View style={styles.actions}>
-            {refused ? (
-              <Button kind="link" label="Open" say={`Open ${HC}`} style={styles.end} onPress={() => { healthNative?.openSettings(); }} />
-            ) : (
-              <Button kind="link" label="Allow" say={`Allow ${kinds(counts)}`} busy={busy} style={styles.end} onPress={allow} />
-            )}
+            {/* Allow, where Android allows nothing: the one Set up box again (round one L1), which says first where another
+                account on this phone has set it up, and offers Health Connect's own page where Android says no. */}
+            <Button kind="link" label="Allow" say={`Allow ${kinds(counts)}`} style={styles.end} onPress={() => { setOpen("setUp"); }} />
             <Button kind="dangerLink" label="Disconnect" say={`Disconnect ${HC}`} style={styles.end} onPress={() => { setOpen("disconnect"); }} />
           </View>
         )}

@@ -418,7 +418,7 @@ describe("Google Health Connect", () => {
     await fireEvent.press(setUp.getByRole("button", { name: "Set up" }));
     expect(await screen.findByText("Set up. KWAZO adds your runs, steps and weight each time you open it.")).toBeTruthy();
     expect(health.allAsks).toBe(1);
-    expect(await linkOf(RAVI.id)).toEqual({ version: 1, connected: true, weightAsked: true });
+    expect(await linkOf(RAVI.id)).toEqual({ version: 1, connected: true, weightAsked: true, weightAllowed: true });
     await fireEvent.press(screen.getByRole("button", { name: "Done" }));
     expect(await screen.findByText("Connected")).toBeTruthy();
 
@@ -437,7 +437,7 @@ describe("Google Health Connect", () => {
     expect(await screen.findByText("Not set up")).toBeTruthy();
   });
 
-  it("set up, and Android now allows nothing (switched off in Google Health Connect, or another account's Disconnect): the line says Not allowed, as the Steps box and the runs do; Allow asks once for both", async () => {
+  it("set up, and Android now allows nothing (switched off in Google Health Connect, or another account's Disconnect): the line says Not allowed, as the Steps box and the runs do; Allow opens the one Set up box, which asks once for all three", async () => {
     await phoneRunFiles.write(`health-connect-${RAVI.id}.json`, JSON.stringify({ version: 1, connected: true }));
     health.granted = [];
     await openSettings(fakeServer(routes()).ask);
@@ -445,6 +445,12 @@ describe("Google Health Connect", () => {
     expect(screen.queryByText("Connected")).toBeNull();
     expect(screen.getByRole("button", { name: `Disconnect ${HC}` })).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Allow runs, steps and weight" }));
+    // Round one, L1: the same box as Set up, which says first where another account has set it up; Android only when pressed.
+    const setUp = within(await screen.findByTestId("health-connect-set-up"));
+    expect(health.allAsks).toBe(0);
+    await fireEvent.press(setUp.getByRole("button", { name: "Set up" }));
+    expect(await screen.findByText("Set up. KWAZO adds your runs, steps and weight each time you open it.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
     expect(await screen.findByText("Connected")).toBeTruthy();
     expect([health.allAsks, health.stepAsks]).toEqual([1, 0]);
   });

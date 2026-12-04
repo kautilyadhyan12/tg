@@ -36,7 +36,7 @@ export function HealthLinkProvider({ store = healthConnectFile, children }: { st
   return <LinkContext.Provider value={link}>{children}</LinkContext.Provider>;
 }
 
-const LOADING: HealthLinkView = { connected: null, stepsAsked: true, weightAsked: true };
+const LOADING: HealthLinkView = { connected: null, stepsAsked: true, weightAsked: true, weightAllowed: false };
 const noListen = () => () => undefined;
 
 /** The signed-in person's Health Connect set up; null while nobody is signed in. */

@@ -170,6 +170,19 @@ d("weight from a smart scale (real Postgres)", { timeout: 60_000 }, () => {
       expect(await weightOf(ravi.cookies)).toBeNull();
     });
 
+    // Round one, L3: an id Asha removed says no more about her than one she still has.
+    it("an id Asha removed is refused for Ravi, as her live one is, keeps nothing for him, and still says 'removed' to her", async () => {
+      const asha = await makeUser();
+      const ravi = await makeUser();
+      const hers = weighing(61.4, HOUR);
+      expect(await send(asha.cookies, [hers])).toEqual(["added"]);
+      expect((await inject({ method: "DELETE", url: `/v1/nutrition/body-measurements/${hers.id}`, cookies: asha.cookies })).statusCode).toBe(204);
+      expect(await send(ravi.cookies, [{ ...hers, weightKg: 95 }])).toEqual(["refused"]);
+      expect(await rowsOf(ravi.id)).toEqual([]);
+      expect(await send(asha.cookies, [hers])).toEqual(["removed"]);
+      expect(await rowsOf(asha.id)).toEqual([]);
+    });
+
     it("a body that names a person is refused, and nobody's history changes", async () => {
       const asha = await makeUser();
       const ravi = await makeUser();

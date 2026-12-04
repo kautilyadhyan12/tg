@@ -83,7 +83,7 @@ const MORNING = (): Health["weighIns"] => [
   ["rp-yesterday", Date.now() - 25 * HOUR, 83.1, RENPHO, "Renpho"],
   ["rp-today", Date.now() - HOUR, 82.6, RENPHO, "Renpho"],
 ];
-const setUpFile = (userId: string, more: Record<string, unknown> = { weightAsked: true }) =>
+const setUpFile = (userId: string, more: Record<string, unknown> = { weightAsked: true, weightAllowed: true }) =>
   phoneRunFiles.write(`health-connect-${userId}.json`, JSON.stringify({ version: 1, connected: true, ...more }));
 
 let handlers: ((state: AppStateStatus) => void)[] = [];
@@ -151,6 +151,21 @@ describe("the worst thing: somebody else's weight taken as yours", () => {
     expect(s.sent.map((w) => w.id)).toEqual([await weighInId(ASHA.id, "rp-yesterday"), await weighInId(ASHA.id, "rp-today")]);
   });
 
+  // Round one, H1: Asha turned Weight off at her own Set up; Ravi then allowed it, which Android gives the app.
+  it("Asha turned Weight off at her own Set up, and Ravi has since allowed it on this phone: Body asks her again, saying the weight may be his, and nothing comes in", async () => {
+    await setUpFile(RAVI.id);
+    await setUpFile(ASHA.id, { weightAsked: true });
+    health.granted = [READ_EXERCISE, READ_WEIGHT];
+    health.weighIns = MORNING();
+    const s = scaleServer(ASHA);
+    await openBody(s);
+    expect(await screen.findByText("Another account on this phone has connected Google Health Connect, so the weight in it may be theirs.")).toBeTruthy();
+    expect(screen.getByText("Add weigh-ins from your smart scale.")).toBeTruthy();
+    expect(screen.queryByText(/isn't allowed/)).toBeNull();
+    await turn("active");
+    expect(s.sent).toEqual([]);
+  });
+
   it("Ravi's weighings go under his own ids, never ones Asha's would have", async () => {
     await setUpFile(RAVI.id);
     health.granted = [READ_EXERCISE, READ_WEIGHT];
@@ -216,7 +231,7 @@ describe("I step on my smart scale, and my weight in KWAZO is that weighing", ()
     expect(health.allAsks).toBe(0);
     expect(await screen.findByText("Weigh-ins from your smart scale now come in each time you open KWAZO.")).toBeTruthy();
     expect(await screen.findByLabelText(/^Weight 82\.6 kg, /)).toBeTruthy();
-    expect(JSON.parse((await phoneRunFiles.read(`health-connect-${RAVI.id}.json`)) ?? "null")).toEqual({ version: 1, connected: true, weightAsked: true });
+    expect(JSON.parse((await phoneRunFiles.read(`health-connect-${RAVI.id}.json`)) ?? "null")).toEqual({ version: 1, connected: true, weightAsked: true, weightAllowed: true });
   });
 
   it("Weight left off in Android's box: the line says so with Allow; refused again, it offers Google Health Connect", async () => {

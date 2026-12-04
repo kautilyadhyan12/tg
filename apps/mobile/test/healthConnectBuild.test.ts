@@ -82,7 +82,10 @@ describe("what the app may read from Health Connect", () => {
 
   it("a weighing is read only where Weight is allowed, in kilograms, never KWAZO's own, with the app that saved it", () => {
     expect(kotlin).toContain("if (READ_WEIGHT !in client.permissionController.getGrantedPermissions()) return null");
-    expect(kotlin).toContain("readAll(client, WeightRecord::class, range, emptySet(), MOST_WEIGHINGS)");
+    // Newest first, then the most kept: past it, the oldest are left out (round one L5).
+    expect(kotlin).toContain("readAll(client, WeightRecord::class, range, emptySet(), MOST_WEIGHINGS, ascending = false)");
+    expect(kotlin).toContain("ReadRecordsRequest(type, range, dataOriginFilter = origin, ascendingOrder = ascending, pageToken = token)");
+    expect(kotlin).toMatch(/\.filter \{ it\.metadata\.dataOrigin\.packageName != own \}\s*\.take\(MOST_WEIGHINGS\)\s*\.sortedBy \{ it\.time \}/);
     expect(kotlin).toContain(".filter { it.metadata.dataOrigin.packageName != own }");
     expect(kotlin).toContain("listOf(it.metadata.id, it.time.toEpochMilli().toDouble(), it.weight.inKilograms, pkg, names.getOrPut(pkg) { appName(pkg) })");
     expect(kotlin).not.toMatch(/inPounds/);

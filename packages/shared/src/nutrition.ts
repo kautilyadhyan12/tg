@@ -490,8 +490,9 @@ export type PatchBodyMeasurement = z.infer<typeof patchBodyMeasurementSchema>;
 // the person has, so its measuredAt can sit ahead of the clock, and the web
 // shows it under the day it was written instead.
 // A weigh-in brought in from another app through Google Health Connect (ROADMAP Stage 5 40c) is "health_connect", with
-// `fromApp`, the app's name ("Renpho"), said as "From Renpho" under it. `fromApp` is sent only with such a weigh-in, so
-// an older phone, which knows no such key, still reads every list without one.
+// `fromApp`, the app's name ("Renpho"), said as "From Renpho" under it. `fromApp` is sent only with such a weigh-in, so an
+// older phone still reads every list that holds none; one that holds such a weigh-in fails on an older phone's strict
+// shape (its `source` knows only "manual" and "self_reported"), and its Body says the list could not load.
 export const bodyMeasurementSchema = z.object({
   id: z.uuid(),
   measuredAt: z.iso.datetime(),

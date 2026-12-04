@@ -246,12 +246,12 @@ class HealthConnectModule : Module() {
     waiting.resolve(route?.route?.map { listOf(it.time.toEpochMilli().toDouble(), it.latitude, it.longitude, it.horizontalAccuracy?.inMeters) })
   }
 
-  /** Every page of a read, up to `most` records. */
-  private suspend fun <T : Record> readAll(client: HealthConnectClient, type: KClass<T>, range: TimeRangeFilter, origin: Set<DataOrigin>, most: Int): List<T> {
+  /** Every page of a read, up to `most` records; oldest first, or newest first where `ascending` is false. */
+  private suspend fun <T : Record> readAll(client: HealthConnectClient, type: KClass<T>, range: TimeRangeFilter, origin: Set<DataOrigin>, most: Int, ascending: Boolean = true): List<T> {
     val out = mutableListOf<T>()
     var token: String? = null
     do {
-      val page = client.readRecords(ReadRecordsRequest(type, range, dataOriginFilter = origin, pageToken = token))
+      val page = client.readRecords(ReadRecordsRequest(type, range, dataOriginFilter = origin, ascendingOrder = ascending, pageToken = token))
       out.addAll(page.records)
       token = page.pageToken
     } while (token != null && out.size < most)
@@ -352,9 +352,10 @@ class HealthConnectModule : Module() {
     val range = TimeRangeFilter.between(Instant.ofEpochMilli(fromMs.toLong()), Instant.ofEpochMilli(toMs.toLong()))
     val own = context?.packageName
     val names = mutableMapOf<String, String?>()
-    return readAll(client, WeightRecord::class, range, emptySet(), MOST_WEIGHINGS)
-      .take(MOST_WEIGHINGS)
+    // Newest first, so that past the most it is the oldest that is left out, never today's weighing (round one L5).
+    return readAll(client, WeightRecord::class, range, emptySet(), MOST_WEIGHINGS, ascending = false)
       .filter { it.metadata.dataOrigin.packageName != own }
+      .take(MOST_WEIGHINGS)
       .sortedBy { it.time }
       .map {
         val pkg = it.metadata.dataOrigin.packageName

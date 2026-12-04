@@ -16,6 +16,7 @@ import {
   WEIGHT_DONE_MOST,
   appNameOf,
   phoneWeighInsSchema,
+  weighInFromAppSchema,
   weighInInRange,
   weighInsFromAppResponseSchema,
   weightFileSchema,
@@ -26,17 +27,17 @@ import {
 import type { Answer, Shape } from "../session/calls";
 import type { Session } from "../session/session";
 import type { TextStore } from "../screens/food/outbox";
-import type { HealthLink } from "./healthLink";
+import { READ_WEIGHT, type HealthLink } from "./healthLink";
 import type { HealthNative } from "./healthNative";
 
-/** Reading the person's weighings: the one permission weight needs. */
-export const READ_WEIGHT = "android.permission.health.READ_WEIGHT";
+export { READ_WEIGHT };
 
 /** How the phone stands with weight for this person: it cannot ("none": no Health Connect, or an iPhone); Health Connect
- *  is to be installed or updated ("update"); not set up ("off"); set up, but weight is not read for them ("blocked": the
- *  switch left off in Android's box, turned off since, or this person never asked, whatever Android allows the app); set
- *  up ("on"). "loading" until the person's files are read. */
-export type WeightPhase = "loading" | "none" | "update" | "off" | "blocked" | "on";
+ *  is to be installed or updated ("update"); not set up ("off"); set up, and this person has not allowed weight
+ *  themselves ("ask": never asked, or Android allows the app only through somebody else's yes on this phone); set up, and
+ *  Android does not let KWAZO read it ("blocked": the switch left off in Android's box, or turned off since); set up and
+ *  allowed ("on"). "loading" until the person's files are read. */
+export type WeightPhase = "loading" | "none" | "update" | "off" | "ask" | "blocked" | "on";
 
 export interface WeightView {
   phase: WeightPhase;
@@ -144,12 +145,16 @@ export function createWeighIns(opts: {
     const status = native.status();
     if (status === "none") return "none";
     if (status !== "available") return "update";
-    if (link.view().connected !== true) return "off";
-    // Set up before weight was read, and never asked about it since: Android lets the APP read weight once anybody on
-    // this phone allowed it, so this person's weighings wait for their own Allow (found on Kd's phone, 2026-12-04).
-    if (!link.view().weightAsked) return "blocked";
+    const own = link.view();
+    if (own.connected !== true) return "off";
     const granted: unknown = await native.granted().catch((): string[] => []);
-    return Array.isArray(granted) && granted.includes(READ_WEIGHT) ? "on" : "blocked";
+    const appAllows = Array.isArray(granted) && granted.includes(READ_WEIGHT);
+    // Android lets the APP read weight once anybody on this phone allowed it: only this person's own yes lets theirs in
+    // (found on Kd's phone, 2026-12-04, for somebody never asked; round one H1, for somebody who said no).
+    if (appAllows && own.weightAllowed) return "on";
+    // Asked, and Android does not allow it: they turned it off, in Android's box or in Health Connect since.
+    if (own.weightAsked && !appAllows) return "blocked";
+    return "ask";
   };
 
   /** Sends the weighings in turn, a hundred at a time, each settled one remembered; stops at the first that cannot go. */
@@ -159,10 +164,13 @@ export function createWeighIns(opts: {
       const part = list.slice(i, i + WEIGH_INS_SEND_MOST);
       const body: WeighInFromApp[] = [];
       for (const [healthId, atMs, kg, app, name] of part) {
-        body.push({ id: await weighInId(opts.userId, healthId), measuredAt: new Date(atMs).toISOString(), weightKg: kg, app, appName: appNameOf(app, name) });
+        // One the server would refuse (a package name Android never writes, a year past 9999) is never sent: in a send of a
+        // hundred it would have the other ninety-nine refused with it. It is remembered as answered, and never read again.
+        const one = weighInFromAppSchema.safeParse({ id: await weighInId(opts.userId, healthId), measuredAt: new Date(atMs).toISOString(), weightKg: kg, app, appName: appNameOf(app, name) });
+        if (one.success) body.push(one.data);
       }
       if (left()) return added;
-      const answer = await opts.send(body).catch((): WeighInsSent => ({ kind: "later" }));
+      const answer = body.length === 0 ? ({ kind: "sent", added: 0 } as const) : await opts.send(body).catch((): WeighInsSent => ({ kind: "later" }));
       if (answer.kind === "later" || left()) return added;
       added += answer.added;
       const keep = readAt - REMEMBER_MS;
@@ -261,17 +269,18 @@ export function createWeighIns(opts: {
       // A Disconnect waiting for KWAZO to close: Android would answer with what it is about to take back.
       if (native === null || stopped || link.needsRestart()) return "refused";
       // A copy of the app built before weight has no `askWeight`: nothing is allowed.
-      const allowed: unknown = await Promise.resolve()
+      const answered: unknown = await Promise.resolve()
         .then(() => native.askWeight())
         .catch((): string[] => []);
-      // Asked now: this Allow reads the weighings itself, so the link's word of it is not acted on twice.
+      const allowed = Array.isArray(answered) && answered.includes(READ_WEIGHT);
+      // Their own answer, kept: this Allow reads the weighings itself, so the link's word of it is not acted on twice.
       connecting = true;
-      await link.askedWeight().finally(() => {
+      await link.askedWeight(allowed).finally(() => {
         connecting = false;
       });
       const phase = await phaseNow().catch((): WeightPhase => "none");
       change({ phase });
-      if (!Array.isArray(allowed) || !allowed.includes(READ_WEIGHT) || phase !== "on" || left()) return "refused";
+      if (!allowed || phase !== "on" || left()) return "refused";
       await read(true);
       return "on";
     },
@@ -307,7 +316,8 @@ export function weighInsSender(session: Session, ownerId: string): WeighInsSende
       if (!reply.success) return { kind: "later" };
       return { kind: "sent", added: reply.data.results.filter((r) => r.status === "added").length };
     }
-    if (notNow(answer) || answer.kind !== "refused") return { kind: "later" };
+    // 404: a server without this route (one not yet updated, or another folder's): sent again once it has it.
+    if (notNow(answer) || answer.kind !== "refused" || answer.status === 404) return { kind: "later" };
     return { kind: "sent", added: 0 };
   };
 }

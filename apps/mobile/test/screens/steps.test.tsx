@@ -218,7 +218,7 @@ describe("I set up steps, and see today's steps and my week on the Running page"
     expect(await screen.findByRole("button", { name: "Steps. 6,240 steps today." })).toBeTruthy();
     expect(screen.queryByTestId("health-connect-set-up")).toBeNull();
     expect([health.allAsks, health.stepAsks]).toEqual([1, 0]);
-    expect(await linkFile(RAVI.id)).toEqual({ version: 1, connected: true, weightAsked: true });
+    expect(await linkFile(RAVI.id)).toEqual({ version: 1, connected: true, weightAsked: true, weightAllowed: true });
     expect(screen.getByText("6,240")).toBeTruthy();
     expect(screen.getByText("steps today")).toBeTruthy();
     expect(screen.queryAllByTestId(/^step-bar-/, { includeHiddenElements: true }).map((bar): unknown => bar.props.testID)).toEqual(WEEK.map(([day]) => `step-bar-${day}`));

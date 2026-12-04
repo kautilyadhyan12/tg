@@ -121,7 +121,7 @@ function personOn(p: ReturnType<typeof phone>, who: string, s: ReturnType<typeof
 }
 
 /** Ravi set up on this phone, asked about weight and allowed it. */
-function setUp(p: ReturnType<typeof phone>, who = RAVI, link: Record<string, unknown> = { version: 1, connected: true, weightAsked: true }) {
+function setUp(p: ReturnType<typeof phone>, who = RAVI, link: Record<string, unknown> = { version: 1, connected: true, weightAsked: true, weightAllowed: true }) {
   p.state.links.set(who, memory(JSON.stringify(link)));
   p.state.granted = [READ_EXERCISE, READ_WEIGHT];
 }
@@ -209,13 +209,59 @@ describe("the worst thing: somebody else's weighings sent as the person's", () =
     const asha = personOn(p, ASHA, ashaServer);
     await asha.weighIns.start();
     await asha.weighIns.read(true);
-    expect(asha.weighIns.view().phase).toBe("blocked");
+    expect(asha.weighIns.view().phase).toBe("ask");
     expect(asha.link.view().weightAsked).toBe(false);
     expect(p.state.reads).toHaveLength(reads);
     expect(ashaServer.sent).toEqual([]);
     // Her own Allow: Android already allows the app, so no box shows; from then on, she has chosen it.
     expect(await asha.weighIns.allow()).toBe("on");
     expect(ashaServer.all()).toHaveLength(7);
+  });
+
+  // Round one, H1: Asha turned Weight off in Android's box at her own Set up; Ravi then allowed it, which Android gives the
+  // APP. Her own answer stands: nothing of the phone's weighings is hers until she allows it herself.
+  it("Asha turned Weight off at her own Set up; Ravi then allowed it on this phone: nothing is read or sent for her until she presses Allow", async () => {
+    const p = phone();
+    p.state.allAllows = [READ_EXERCISE];
+    const ashaServer = server();
+    const asha = personOn(p, ASHA, ashaServer);
+    await asha.weighIns.start();
+    expect(await asha.weighIns.connect()).toBe("blocked");
+    asha.weighIns.stop();
+
+    p.state.allAllows = [READ_EXERCISE, READ_WEIGHT];
+    const raviServer = server();
+    const ravi = personOn(p, RAVI, raviServer);
+    await ravi.weighIns.start();
+    expect(await ravi.weighIns.connect()).toBe("on");
+    ravi.weighIns.stop();
+    expect(p.state.granted).toContain(READ_WEIGHT);
+
+    const reads = p.state.reads.length;
+    const again = personOn(p, ASHA, ashaServer);
+    await again.weighIns.start();
+    await again.weighIns.read(true);
+    expect(again.weighIns.view().phase).not.toBe("on");
+    expect(p.state.reads).toHaveLength(reads);
+    expect(ashaServer.sent).toEqual([]);
+    // Her own Allow, from now on.
+    expect(await again.weighIns.allow()).toBe("on");
+    expect(ashaServer.all()).toHaveLength(7);
+  });
+
+  it("Ravi allowed Weight himself: Android taking it back stops it; allowing it again in Android brings it back for him", async () => {
+    const p = phone();
+    const s = server();
+    const clock = { at: NOW };
+    const ravi = personOn(p, RAVI, s, clock);
+    await ravi.weighIns.start();
+    expect(await ravi.weighIns.connect()).toBe("on");
+    p.state.granted = [READ_EXERCISE];
+    await ravi.weighIns.recheck();
+    expect(ravi.weighIns.view().phase).toBe("blocked");
+    p.state.granted = [READ_EXERCISE, READ_WEIGHT];
+    await ravi.weighIns.recheck();
+    expect(ravi.weighIns.view().phase).toBe("on");
   });
 
   it("a read still on its way when Ravi signs out is never sent", async () => {
@@ -305,6 +351,39 @@ describe("what is sent, and once", () => {
     // The first hundred were answered: never sent again.
     expect(s.sent.slice(2).map((l) => l.length)).toEqual([100, 50]);
     expect(new Set(s.all().slice(100).map((w) => w.id)).size).toBe(250 - 100);
+  });
+
+  // Round one, L2: one weighing the server would refuse never goes in a send, so the others are never refused with it.
+  it("a weighing the server would refuse (a package Android never writes, a year past 9999) is left out; the rest go, and it is not read again", async () => {
+    const p = phone([
+      ["bad-app", NOW - 3 * DAY, 82.4, "", "Renpho"],
+      ["far-ahead", 253_402_300_800_000 + DAY, 82.3, RENPHO, "Renpho"],
+      ["good", NOW - 2 * DAY, 82.2, RENPHO, "Renpho"],
+    ]);
+    setUp(p);
+    const s = server();
+    const clock = { at: NOW };
+    const ravi = personOn(p, RAVI, s, clock);
+    await ravi.weighIns.start();
+    expect(s.sent).toHaveLength(1);
+    expect(s.all().map((w) => w.weightKg)).toEqual([82.2]);
+    clock.at += LOOK_AGAIN_MS;
+    await ravi.weighIns.read(false);
+    expect(s.sent).toHaveLength(1);
+  });
+
+  it("a server without the route answers 404: nothing is remembered as sent, and the next look sends them all", async () => {
+    const p = phone();
+    setUp(p);
+    let first = true;
+    const s = server(() => (first ? { kind: "later" } : { kind: "sent", added: 7 }));
+    const clock = { at: NOW };
+    const ravi = personOn(p, RAVI, s, clock);
+    await ravi.weighIns.start();
+    first = false;
+    clock.at += LOOK_AGAIN_MS;
+    await ravi.weighIns.read(false);
+    expect(s.sent.map((l) => l.length)).toEqual([7, 7]);
   });
 
   it("what Health Connect hands over in a shape the app cannot read sends nothing", async () => {
@@ -404,11 +483,11 @@ describe("Set up and Allow, from Body", () => {
     p.state.granted = [READ_EXERCISE];
     const ravi = personOn(p, RAVI, server());
     await ravi.weighIns.start();
-    expect(ravi.weighIns.view().phase).toBe("blocked");
-    expect(ravi.link.view()).toEqual({ connected: true, stepsAsked: false, weightAsked: false });
+    expect(ravi.weighIns.view().phase).toBe("ask");
+    expect(ravi.link.view()).toEqual({ connected: true, stepsAsked: false, weightAsked: false, weightAllowed: false });
     expect(await ravi.weighIns.allow()).toBe("on");
-    expect(ravi.link.view()).toEqual({ connected: true, stepsAsked: false, weightAsked: true });
-    expect(JSON.parse(ravi.linkFile.file.text ?? "")).toEqual({ version: 1, connected: true, stepsAsked: false, weightAsked: true });
+    expect(ravi.link.view()).toEqual({ connected: true, stepsAsked: false, weightAsked: true, weightAllowed: true });
+    expect(JSON.parse(ravi.linkFile.file.text ?? "")).toEqual({ version: 1, connected: true, stepsAsked: false, weightAsked: true, weightAllowed: true });
   });
 
   it("Allow refused by Android: 'refused', asked all the same, and nothing read", async () => {
@@ -466,6 +545,8 @@ describe("the sender", () => {
     ["too many at once (429)", { kind: "refused", status: 429 }, { kind: "later" }],
     ["the server failing (503)", { kind: "refused", status: 503 }, { kind: "later" }],
     ["refused as the app's own fault (400): not sent at every look", { kind: "refused", status: 400 }, { kind: "sent", added: 0 }],
+    // Round one, L2: a server without the route (not yet updated, or another folder's) loses nothing.
+    ["a server without the route (404): sent again later", { kind: "refused", status: 404 }, { kind: "later" }],
   ])("%s", async (_name, answer, expected) => {
     expect(await answering(answer)([one])).toEqual(expected);
   });

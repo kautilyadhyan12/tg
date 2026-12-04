@@ -199,7 +199,7 @@ describe("I run with only my watch, and the run is in my KWAZO runs", () => {
     expect(await screen.findByText("Connected. 1 run added.")).toBeTruthy();
     expect([health.allAsks, health.asked]).toEqual([1, 0]);
     expect(health.granted).toContain("android.permission.health.READ_STEPS");
-    expect(JSON.parse((await phoneRunFiles.read(`health-connect-${RAVI.id}.json`)) ?? "null")).toEqual({ version: 1, connected: true, weightAsked: true });
+    expect(JSON.parse((await phoneRunFiles.read(`health-connect-${RAVI.id}.json`)) ?? "null")).toEqual({ version: 1, connected: true, weightAsked: true, weightAllowed: true });
     expect(s.sent).toHaveLength(1);
     expect(s.sent[0]).toMatchObject({ runId: await appRunId(RAVI.id, "hc-1"), name: "Morning Run", app: { id: GARMIN, name: "Garmin Connect" }, distanceM: 5000, treadmill: false });
     // Sent as Ravi, with its own key: a repeat is the same run.

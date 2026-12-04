@@ -964,8 +964,8 @@ export async function saveWeighInsFromApp(
     const hi = new Date(Math.max(...times) + SAME_WEIGHING_MS);
     const known = await tx<{ id: string; mine: boolean }[]>`
       SELECT id, user_id = ${userId} AS mine FROM body_measurements WHERE id = ANY(${ids}::uuid[])`;
-    const removed = await tx<{ id: string }[]>`
-      SELECT id FROM body_measurement_removed_ids WHERE id = ANY(${ids}::uuid[])`;
+    const removed = await tx<{ id: string; mine: boolean }[]>`
+      SELECT id, user_id = ${userId} AS mine FROM body_measurement_removed_ids WHERE id = ANY(${ids}::uuid[])`;
     const near = await tx<{ measured_at: Date; weight_kg: string }[]>`
       SELECT measured_at, weight_kg FROM body_measurements
       WHERE user_id = ${userId} AND weight_kg IS NOT NULL AND measured_at BETWEEN ${lo} AND ${hi}`;
@@ -976,8 +976,9 @@ export async function saveWeighInsFromApp(
     const decided = decideWeighIns(
       incoming,
       {
-        kept: new Map(known.map((r) => [r.id, r.mine ? "mine" : "other"])),
-        removedIds: new Set(removed.map((r) => r.id)),
+        // An id somebody else removed is theirs: answered as their live one is, and never added for this person.
+        kept: new Map([...known.map((r): [string, "mine" | "other"] => [r.id, r.mine ? "mine" : "other"]), ...removed.filter((r) => !r.mine).map((r): [string, "other"] => [r.id, "other"])]),
+        removedIds: new Set(removed.filter((r) => r.mine).map((r) => r.id)),
         weighings: near.map(weighing),
         removedWeighings: nearRemoved.map(weighing),
       },

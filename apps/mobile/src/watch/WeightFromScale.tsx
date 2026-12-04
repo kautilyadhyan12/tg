@@ -66,7 +66,7 @@ export function useWeighIns(): { weighIns: WeighIns | null; view: WeightView } {
  *  stepped off the scale opens Progress to see it. */
 export function ScaleLine() {
   const { weighIns, view } = useWeighIns();
-  const { link, view: healthView } = useHealthLink();
+  const { link } = useHealthLink();
   const [setUp, setSetUp] = useState(false);
   const [busy, setBusy] = useState(false);
   /** Android said no to Allow's box: pressed again, it may show nothing, so Health Connect's own page is offered too. */
@@ -109,14 +109,15 @@ export function ScaleLine() {
         <Button label="Set up" say="Set up weigh-ins from a smart scale" small onPress={() => { setSetUp(true); }} />
       </>
     );
-  } else if (view.phase === "blocked") {
+  } else if (view.phase === "blocked" || view.phase === "ask") {
     line =
       link?.needsRestart() === true ? (
         // A Disconnect waits for KWAZO to close (Android takes the permissions back then): Allow would be undone.
         <Txt kind="small" style={styles.grow}>To allow weight, close KWAZO and open it again.</Txt>
-      ) : !healthView.weightAsked ? (
-        // Set up before Set up covered weight: never asked about Weight, so asked here. Where another account on this phone
-        // set it up, the weight in Google Health Connect may be theirs, and Allow says so first, as Set up does.
+      ) : view.phase === "ask" ? (
+        // This person has not allowed weight themselves: never asked (set up before Set up covered weight), or Android
+        // allows the app only through another account's yes on this phone. Asked here; where another account set it up,
+        // the weight in Google Health Connect may be theirs, and Allow says so first, as Set up does.
         <>
           {view.othersHere ? (
             <Txt kind="small" colour="orange" style={styles.whole}>{`Another account on this phone has connected ${HC}, so the weight in it may be theirs.`}</Txt>

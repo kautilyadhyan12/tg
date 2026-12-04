@@ -437,7 +437,7 @@ describe("the person's own file", () => {
     const again = createHealthLink({ userId: RAVI, native: p.native, store: ravi.linkFile.store });
     await again.start();
     // Never asked about Weight either (40c): Body asks them.
-    expect(again.view()).toEqual({ connected: true, stepsAsked: true, weightAsked: false });
+    expect(again.view()).toEqual({ connected: true, stepsAsked: true, weightAsked: false, weightAllowed: false });
     again.stop();
     ravi.stop();
   });

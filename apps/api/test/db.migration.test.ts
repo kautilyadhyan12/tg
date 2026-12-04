@@ -1162,6 +1162,15 @@ d("0001_init on a real database", () => {
         sql`INSERT INTO body_measurements (user_id, measured_at, weight_kg, source, from_app, from_package) VALUES (${u.id}, now(), 72, 'manual', 'Renpho', 'com.qingniu.renpho')`,
       ).rejects.toMatchObject({ code: "23514" });
       await sql`INSERT INTO body_measurements (user_id, measured_at, weight_kg, source, from_app, from_package) VALUES (${u.id}, now(), 72, 'health_connect', 'Renpho', 'com.qingniu.renpho')`;
+      // A removed weighing keeps both its time and its weight, or neither.
+      await expect(
+        sql`INSERT INTO body_measurement_removed_ids (id, user_id, measured_at) VALUES (gen_random_uuid(), ${u.id}, now())`,
+      ).rejects.toMatchObject({ code: "23514" });
+      await expect(
+        sql`INSERT INTO body_measurement_removed_ids (id, user_id, weight_kg) VALUES (gen_random_uuid(), ${u.id}, 72)`,
+      ).rejects.toMatchObject({ code: "23514" });
+      await sql`INSERT INTO body_measurement_removed_ids (id, user_id, measured_at, weight_kg) VALUES (gen_random_uuid(), ${u.id}, now(), 72)`;
+      await sql`INSERT INTO body_measurement_removed_ids (id, user_id) VALUES (gen_random_uuid(), ${u.id})`;
     } finally {
       await sql`DELETE FROM users WHERE id = ${u.id}`;
     }

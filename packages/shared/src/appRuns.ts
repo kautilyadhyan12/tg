@@ -292,6 +292,9 @@ export const healthConnectFileSchema = z.object({
   /** True where the person was asked about Weight (40c): at a Set up since, or Allow on Body. Left out: set up before
    *  weight was read, never asked, so Body asks them and never says they turned it off. */
   weightAsked: z.boolean().optional(),
+  /** True where the person's own last answer about Weight allowed it (40c, round one H1): at their own Set up or Allow.
+   *  Android gives Weight to the APP, so somebody else's yes on this phone never counts as theirs. Left out: no. */
+  weightAllowed: z.boolean().optional(),
 });
 export type HealthConnectFile = z.infer<typeof healthConnectFileSchema>;
 
