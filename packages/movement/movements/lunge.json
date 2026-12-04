@@ -19,14 +19,14 @@
   "ready": [
     {
       "read": {
-        "kind": "value",
+        "kind": "most",
         "measures": [
           "left knee",
           "right knee"
         ]
       },
       "atLeast": 160,
-      "from": "Standing tall: the knees within 20 degrees of straight (the usual definition; not fitted)."
+      "from": "Standing tall, or in a split stance between split squats: the straighter knee within 20 degrees of straight (the usual definition, read on the leg that stands; not fitted). A split squat stays split, its back knee bent: Kd's reference reads it 123 to 132 at every top (54g)."
     },
     {
       "read": {
@@ -51,7 +51,7 @@
       "seen": "always",
       "short": "Go lower to count.",
       "unseen": "Keep your whole body in view.",
-      "from": "Set by movement-check from 6 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 200 reps: a quarter of the way back towards standing from the shallowest rep (0.35; standing 0)."
+      "from": "Set by movement-check from 9 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 270 reps: a quarter of the way back towards standing from the shallowest rep (0.35; standing 0)."
     },
     {
       "name": "knees bent",
@@ -64,11 +64,11 @@
           "right knee"
         ]
       },
-      "atMost": 120,
+      "atMost": 119,
       "seen": "always",
       "short": "Go lower to count.",
       "unseen": "Keep your whole body in view.",
-      "from": "Set by movement-check from 6 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 200 reps: a quarter of the way back towards standing from the shallowest rep (103.84; standing 167.35)."
+      "from": "Set by movement-check from 9 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 270 reps: a quarter of the way back towards standing from the shallowest rep (103.84; standing 163.76)."
     },
     {
       "name": "legs split",
@@ -78,9 +78,9 @@
         "kind": "apart",
         "measure": "shins, left against right"
       },
-      "atLeast": 27,
+      "atLeast": 26,
       "seen": "or another movement",
-      "from": "Set by movement-check from 6 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 200 reps: beyond the furthest rep by half its distance from the middle rep (44.65; standing 4.84)."
+      "from": "Set by movement-check from 9 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 270 reps: half way to the nearest rep of another movement, as filmed, that only this rule keeps out (14.18: movementCheck.ts `keptOut`), nearer than the usual room (36.61; standing 14.66)."
     },
     {
       "name": "chest up",
@@ -95,7 +95,7 @@
       "atMost": 57,
       "seen": "always",
       "unseen": "Keep your whole body in view.",
-      "from": "Set by movement-check from 6 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 589 reps: beyond the furthest rep by half its distance from the middle rep (43.58; standing 2.51)."
+      "from": "Set by movement-check from 9 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 659 reps: beyond the furthest rep by half its distance from the middle rep (43.58; standing 2.94)."
     }
   ]
 }

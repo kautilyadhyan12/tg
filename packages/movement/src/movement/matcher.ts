@@ -154,7 +154,7 @@ export const MATCH_LIMITS: MatchLimits = {
   lower: 1000,
   tried: 0.75,
   moving: 2000,
-  turned: 45,
+  turned: 50,
 };
 
 export type Verdict =
@@ -372,6 +372,7 @@ const FOOT_ENDS: readonly (readonly [number, number])[] = [
 function namesOf(read: MovementRead): string[] {
   switch (read.kind) {
     case "value":
+    case "most":
     case "rise":
     case "change":
       return read.measures;
@@ -426,14 +427,18 @@ export function positionNames(read: MovementRead): string[] {
 }
 
 /** A position's reading this frame (a condition of standing ready, or of a hold): "value", the mean of the measures read
- *  (on the picture where the picture gives it, else in 3D); "gap", pair by pair; "apart", how far from nothing a
- *  left-against-right measure lies, both readings seeing the sides differ. Null when not read, and for any other kind (a
- *  position reads the body, never a rep's way). */
+ *  (on the picture where the picture gives it, else in 3D); "most", the largest of them (a split stance's front knee);
+ *  "gap", pair by pair; "apart", how far from nothing a left-against-right measure lies, both readings seeing the sides
+ *  differ. Null when not read, and for any other kind (a position reads the body, never a rep's way). */
 export function readPosition(read: MovementRead, measured: MeasuredBody): number | null {
   const get = (name: string): number | null => either(readingOf(measured, name));
   switch (read.kind) {
     case "value":
       return mean(read.measures.map(get));
+    case "most": {
+      const seen = read.measures.map(get).filter((v): v is number => v !== null);
+      return seen.length === 0 ? null : Math.max(...seen);
+    }
     case "gap":
       return mean(
         read.from.map((a, k) => {
@@ -1302,6 +1307,7 @@ export class MovementMatcher {
         return d === null || standing === null ? null : standing.drive - d;
       }
       case "value":
+      case "most":
       case "gap":
       case "apart":
         return readPosition(read, measured);

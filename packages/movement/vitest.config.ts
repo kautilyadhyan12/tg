@@ -20,6 +20,7 @@ export const PROOF_FILES = [
   "test/movementKindsReplaysOverheadPress.test.ts",
   "test/plateArmsProof.test.ts",
   "test/smithMachineProof.test.ts",
+  "test/smithSplitSquatProof.test.ts",
   "test/movementKindsReplaysWholes.test.ts",
   "test/movementFloorWorkReplaysSitUp.test.ts",
   "test/movementFloorWorkReplaysHipThrust.test.ts",
@@ -30,7 +31,7 @@ export const PROOF_FILES = [
 ];
 
 /** GitHub runs the proof on eight machines at once (.github/workflows/ci.yml, PROOF_PART): the squat jump's, the squat
- *  jack's (54b), the lunge's, the front raise's and the overhead press's (54d) tables each alone (the press's beside the Smith machine's references, 54f), the sit-up's and the hip thrust's side by side ("floor-work", 52c-ii), the lock's numbers
+ *  jack's (54b), the lunge's, the front raise's and the overhead press's (54d) tables each alone (the press's beside the Smith machine's references, 54f and 54g), the sit-up's and the hip thrust's side by side ("floor-work", 52c-ii), the lock's numbers
  *  set from every counted set and its replays, the proof's run against the camera's own, and every set under a still
  *  phone's real readings ("person", 52d-i and 53c; about 4, 3.5 and 1.5 minutes on the laptop, "rest" already 18 on GitHub, where a part past 25 is red), and "rest", every other proof file. "rest" is whatever the named parts leave, and a part named here has
  *  to be in ci.yml's matrix, or the proof refuses to start (vitest.proof.config.ts). */
@@ -40,7 +41,7 @@ export const PROOF_PARTS: Record<string, string[]> = {
   lunge: ["test/movementKindsReplaysLunge.test.ts", "test/weightPlatesProof.test.ts"],
   "floor-work": ["test/movementFloorWorkReplaysSitUp.test.ts", "test/movementFloorWorkReplaysHipThrust.test.ts"],
   "front-raise": ["test/movementKindsReplaysFrontRaise.test.ts", "test/plateArmsProof.test.ts"],
-  "overhead-press": ["test/movementKindsReplaysOverheadPress.test.ts", "test/smithMachineProof.test.ts"],
+  "overhead-press": ["test/movementKindsReplaysOverheadPress.test.ts", "test/smithMachineProof.test.ts", "test/smithSplitSquatProof.test.ts"],
   person: ["test/onePersonProof.test.ts", "test/movementCamera.test.ts", "test/phoneMovedProof.test.ts"],
 };
 

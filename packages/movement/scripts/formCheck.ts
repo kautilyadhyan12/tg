@@ -143,7 +143,7 @@ export function formRows(movement: Movement, exercise: ExerciseCamera, replays: 
     const known = folds.get(person);
     if (known !== undefined) return known;
     const others = setting.filter((v) => v.entry.person !== person);
-    const m = withNumbers(movement, fit(movement, others, also));
+    const m = withNumbers(movement, fit(movement, others, also, videos));
     const made = { movement: m, exercise: withFormNumbers(exercise, fitForm(movement, exercise, others)) };
     folds.set(person, made);
     return made;

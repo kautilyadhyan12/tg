@@ -1,5 +1,5 @@
 {
-  "version": 8,
+  "version": 9,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -242,6 +242,14 @@
       "by": "ggml-small.en",
       "sha256": "e2ffcf20c92952fe891ec853ed4a2ea4e574bca5de7cbba997139ac93039e018",
       "seconds": 4.44
+    },
+    {
+      "file": "how_smith_split_squat_1.m4a",
+      "words": "Front foot forward, back heel up. Lower your hips straight down, chest up.",
+      "heard": "Front foot forward, back heel up. Lower your hips straight down, chest up.",
+      "by": "ggml-base.en",
+      "sha256": "4a798f52862e23d13e2f5c04cc6b5888132a3458c5f231b933e1831273c55b0a",
+      "seconds": 5.56
     },
     {
       "file": "knees_out_1.m4a",

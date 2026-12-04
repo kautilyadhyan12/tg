@@ -57,6 +57,7 @@ const FILES = [
   "movement-points/overhead_press_plate_3",
   "movement-points/smith_squat_3",
   "movement-points/hip_thrust_smith_1",
+  "movement-points/fresh_split_squat_smith_2",
   "movement-points/hip_thrust_dumbbell",
   "movement-points/l_sit_bars_1",
   "movement-points/deadlift_barbell",
@@ -106,6 +107,8 @@ describe("it counts what the engine's proof counts, and what a person counts by 
     // 54f, each on its reference video (Kd, 2026-12-03): the squat half turned, the hip thrust facing the phone.
     ["smith-squat", "smith_squat_3"],
     ["smith-hip-thrust", "hip_thrust_smith_1"],
+    // 54g, on its reference video (Kd, 2026-12-03): facing the phone and half turned, never standing tall between reps.
+    ["smith-split-squat", "fresh_split_squat_smith_2"],
   ])("%s on %s", (key, file) => {
     const e = exercise(key);
     const v = video(file);
@@ -231,6 +234,8 @@ describe("what the coach says (53b-i)", () => {
     // 54f, each on its reference video (Kd, 2026-12-03): the squat half turned, the hip thrust facing the phone.
     ["smith-squat", "smith_squat_3"],
     ["smith-hip-thrust", "hip_thrust_smith_1"],
+    // 54g, on its reference video (Kd, 2026-12-03): facing the phone and half turned, never standing tall between reps.
+    ["smith-split-squat", "fresh_split_squat_smith_2"],
   ])("%s on %s, a proper set with its count as the target: only the count, never a correction or a reason", (key, file) => {
     const v = video(file);
     const target = v.entry.reps ?? 0;
