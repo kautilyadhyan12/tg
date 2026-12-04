@@ -249,19 +249,42 @@ describe("the worst thing: somebody else's weighings sent as the person's", () =
     expect(ashaServer.all()).toHaveLength(7);
   });
 
-  it("Ravi allowed Weight himself: Android taking it back stops it; allowing it again in Android brings it back for him", async () => {
+  // The re-check, L7: Android taking Weight back (her switching it off in Health Connect, or anybody's Disconnect) is kept as
+  // her no; another account's yes afterwards is never taken as hers.
+  it("Asha allowed Weight, then switched it off in Health Connect; Ravi then allowed it: nothing comes in for her until she presses Allow again", async () => {
     const p = phone();
-    const s = server();
+    const ashaServer = server();
     const clock = { at: NOW };
-    const ravi = personOn(p, RAVI, s, clock);
-    await ravi.weighIns.start();
-    expect(await ravi.weighIns.connect()).toBe("on");
+    const asha = personOn(p, ASHA, ashaServer, clock);
+    await asha.weighIns.start();
+    expect(await asha.weighIns.connect()).toBe("on");
+    expect(ashaServer.all()).toHaveLength(7);
     p.state.granted = [READ_EXERCISE];
-    await ravi.weighIns.recheck();
-    expect(ravi.weighIns.view().phase).toBe("blocked");
+    await asha.weighIns.recheck();
+    expect(asha.weighIns.view().phase).toBe("blocked");
+    expect(asha.link.view().weightAllowed).toBe(false);
+    asha.weighIns.stop();
+
     p.state.granted = [READ_EXERCISE, READ_WEIGHT];
-    await ravi.weighIns.recheck();
+    p.state.held = [...WEEK, ["rp-new", NOW - MINUTE, 81.9, RENPHO, "Renpho"]];
+    const again = personOn(p, ASHA, ashaServer, clock, asha.file);
+    await again.weighIns.start();
+    expect(again.weighIns.view().phase).toBe("ask");
+    expect(ashaServer.all()).toHaveLength(7);
+    // Her own Allow again (Android shows no box: it already allows the app).
+    expect(await again.weighIns.allow()).toBe("on");
+    expect(ashaServer.all().map((w) => w.weightKg).at(-1)).toBe(81.9);
+  });
+
+  it("Health Connect not answering which permissions it gives keeps her yes: a fault never takes her answer away", async () => {
+    const p = phone();
+    setUp(p);
+    const ravi = personOn(p, RAVI, server());
+    await ravi.weighIns.start();
     expect(ravi.weighIns.view().phase).toBe("on");
+    p.native.granted = () => Promise.reject(new Error("Health Connect did not answer"));
+    await ravi.weighIns.recheck();
+    expect(ravi.link.view().weightAllowed).toBe(true);
   });
 
   it("a read still on its way when Ravi signs out is never sent", async () => {

@@ -147,11 +147,23 @@ export function createWeighIns(opts: {
     if (status !== "available") return "update";
     const own = link.view();
     if (own.connected !== true) return "off";
-    const granted: unknown = await native.granted().catch((): string[] => []);
+    let granted: unknown;
+    try {
+      granted = await native.granted();
+    } catch {
+      // Health Connect did not answer: nothing is read, and nobody's answer is changed for a fault.
+      return own.weightAsked ? "blocked" : "ask";
+    }
     const appAllows = Array.isArray(granted) && granted.includes(READ_WEIGHT);
     // Android lets the APP read weight once anybody on this phone allowed it: only this person's own yes lets theirs in
     // (found on Kd's phone, 2026-12-04, for somebody never asked; round one H1, for somebody who said no).
     if (appAllows && own.weightAllowed) return "on";
+    // Their yes, and Android no longer allows it: they switched it off in Health Connect, or somebody's Disconnect took it
+    // back. Kept as their no, so that another account's yes afterwards is never taken as theirs (the re-check's L7).
+    if (own.weightAllowed && Array.isArray(granted)) {
+      await link.askedWeight(false);
+      return "blocked";
+    }
     // Asked, and Android does not allow it: they turned it off, in Android's box or in Health Connect since.
     if (own.weightAsked && !appAllows) return "blocked";
     return "ask";
