@@ -13,26 +13,14 @@
 // tried, never used to set a number.
 import { createHash } from "node:crypto";
 import type { MovementFrame, SeenPerson } from "@app/shared";
-import {
-  LIMITS,
-  MAIN_JOINTS,
-  OnePerson,
-  POINT_NAMES,
-  PossibleBody,
-  STEADY,
-  SteadyPoints,
-  bodySize,
-  type CheckedBody,
-  type Limits,
-  type PersonFrame,
-  type Refusal,
-  type Smoothing,
-  type SteadyBody,
-  type SteadySettings,
-} from "../src/index.js";
+import { LIMITS, MAIN_JOINTS, OnePerson, POINT_NAMES, STEADY, bodySize, type CheckedBody, type Refusal, type Smoothing, type SteadyBody } from "../src/index.js";
+import { lockedOf, runChecks, runSteady } from "./bodyReading.js";
 import { decodeBodyPoints, type BodyPoints } from "./bodyPoints.js";
 import { bodyChanges } from "./follow.js";
 import { KEPT_MODEL, KEPT_VIDEOS, type KeptVideo } from "./keptVideos.js";
+
+// The body reading lives in bodyReading.ts (its imports are the key of a reading kept on the disk, keptReadings.ts).
+export { lockedOf, runChecks, runSteady } from "./bodyReading.js";
 
 export interface Video {
   readonly label: string;
@@ -84,23 +72,6 @@ export function videoOf(file: KeptFile, kept: Readonly<Record<string, KeptVideo>
   return { label, frames, sets: true, why: seen.seen };
 }
 
-/** Who the lock (52d-i, `OnePerson`) gives in each frame. Told nothing of a set counting (`confirmAt` null), it is the
- *  lock before a set has counted: whoever the model follows, a body that came all at once withheld, and a new person
- *  learned where such a body stays. `confirmAt`: the frame after which the set had counted. */
-const lockedOnce = new WeakMap<readonly MovementFrame[], readonly PersonFrame[]>();
-export function lockedOf(frames: readonly MovementFrame[], confirmAt: number | null = null): readonly PersonFrame[] {
-  const known = confirmAt === null ? lockedOnce.get(frames) : undefined;
-  if (known !== undefined) return known;
-  const lock = new OnePerson();
-  const out = frames.map((f, i) => {
-    const p = lock.next(f);
-    if (i === confirmAt) lock.confirm();
-    return p;
-  });
-  if (confirmAt === null) lockedOnce.set(frames, out);
-  return out;
-}
-
 /** Whether the lock told after frame `at` that the set had counted gives every later frame the very body, and the same
  *  new person, as the lock told nothing: then a run made once with the lock told nothing (`runOf`) is the set's own run,
  *  and only a set where it is not (a stranger the confirmed lock refuses) is run again whole (`CameraSet`). False too when
@@ -116,17 +87,6 @@ export function lockAgrees(frames: readonly MovementFrame[], at: number): boolea
     if (i > at && (p.person !== told[i]?.person || p.fresh !== told[i]?.fresh)) return false;
   }
   return true;
-}
-
-export function runChecks(frames: readonly MovementFrame[], limits: Limits = LIMITS): CheckedBody[] {
-  const locked = lockedOf(frames);
-  const check = new PossibleBody(limits);
-  return frames.map((f, i) => check.check(f.t, f.aspect, f.down, locked[i]?.person ?? null, locked[i]?.fresh ?? false));
-}
-
-export function runSteady(checked: readonly CheckedBody[], settings: SteadySettings = STEADY): SteadyBody[] {
-  const steady = new SteadyPoints(settings);
-  return checked.map((c) => steady.next(c));
 }
 
 export const REASONS: readonly Refusal[] = ["time", "not-found", "no-3d", "hidden", "outside", "settling", "unchecked", "bone", "jump", "swap"];
