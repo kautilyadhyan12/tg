@@ -9,6 +9,7 @@ import ListDownload from './ListDownload';
 import PaymentsDownloadAll from './PaymentsDownloadAll';
 import ManagePaymentButton from './ManagePaymentButton';
 import RazorpayPlanActions from './RazorpayPlanActions';
+import { useShellBoxOpen } from './shellBoxes';
 import { usePaddleSubscribe } from './usePaddleSubscribe';
 
 // THE PROMPT A GYM OWNER CANNOT SKIP — Kd's ruling of 2026-08-28 (:22215), and
@@ -145,6 +146,7 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
 
   const arm = planPromptFor(org);
   const showing = arm === null ? null : trialSpent ? 'subscribe' : arm;
+  useShellBoxOpen('plan', showing !== null);
 
   /** THE PROMPT HAS TO CONTAIN THE KEYBOARD, NOT ONLY COVER THE SCREEN — T3
    *  round 1, Low-1, and it is the only finding that touched the ruling itself.

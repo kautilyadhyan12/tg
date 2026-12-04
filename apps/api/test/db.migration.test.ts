@@ -1130,7 +1130,7 @@ d("0001_init on a real database", () => {
   /** MIGRATION `0027`: BODY WEIGHT HAS NO COPY. `users.weight_kg` is gone, the
    *  history's `source` has its CHECK, and an age under the app's floor is
    *  unanswered — all read back off the deployed catalogue. */
-  it("0027 dropped users.weight_kg and checks body_measurements.source (0259 added 'health_connect')", async () => {
+  it("0027 dropped users.weight_kg and checks body_measurements.source (0260 added 'health_connect')", async () => {
     const [col] = await sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM information_schema.columns
       WHERE table_name = 'users' AND column_name = 'weight_kg'`;
@@ -1154,7 +1154,7 @@ d("0001_init on a real database", () => {
       ).rejects.toMatchObject({ code: "23514" });
       await sql`INSERT INTO body_measurements (user_id, measured_at, weight_kg, source) VALUES (${u.id}, now(), 70, 'manual')`;
       await sql`INSERT INTO body_measurements (user_id, measured_at, weight_kg, source) VALUES (${u.id}, now(), 71, 'self_reported')`;
-      // 0259 (40c): a weigh-in from another app names its app, and only such a weigh-in does.
+      // 0260 (40c): a weigh-in from another app names its app, and only such a weigh-in does.
       await expect(
         sql`INSERT INTO body_measurements (user_id, measured_at, weight_kg, source) VALUES (${u.id}, now(), 72, 'health_connect')`,
       ).rejects.toMatchObject({ code: "23514" });

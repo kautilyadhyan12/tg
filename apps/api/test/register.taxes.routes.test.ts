@@ -14,6 +14,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { saleOnTerminalSchema } from "../src/modules/orgs/payments/terminalPaymentsRepo.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -84,7 +85,7 @@ d("several taxes on one product (real Postgres)", () => {
     return cookieMap(login);
   };
   const makeGym = async (owner: Cookies, name: string, country: string, timezone: string): Promise<string> => {
-    const res = await post("/v1/orgs", { trainsHere: false, name, city: "Montreal", country, timezone }, owner);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: false, name, city: "Montreal", country, timezone }, owner);
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await sql`DELETE FROM subscriptions WHERE owner_type = 'gym' AND owner_id = ${id}`;

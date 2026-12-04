@@ -104,7 +104,7 @@ export const mealRemovedIds = pgTable(
 );
 
 /** A removed body measurement's id, kept for its owner (0205): a late save of it keeps nothing. For a weigh-in from
- *  another app (0259, ROADMAP 40c), also when it was weighed and what it weighed: the same weighing saved by a second
+ *  another app (0260, ROADMAP 40c), also when it was weighed and what it weighed: the same weighing saved by a second
  *  app is not brought in again. */
 export const bodyMeasurementRemovedIds = pgTable(
   "body_measurement_removed_ids",
@@ -134,7 +134,7 @@ export const bodyMeasurements = pgTable(
     weightKg: numeric("weight_kg", { precision: 5, scale: 2 }),
     metrics: jsonb("metrics").notNull().default(sql`'{}'`), // waist_cm etc. — display-only, never computed upon except weight
     source: text("source").notNull().default("manual"),
-    // 0259 (ROADMAP 40c): a weigh-in from another app through Google Health Connect, its app's name and package.
+    // 0260 (ROADMAP 40c): a weigh-in from another app through Google Health Connect, its app's name and package.
     fromApp: text("from_app"),
     fromPackage: text("from_package"),
     legacyMongoId: text("legacy_mongo_id").unique(),

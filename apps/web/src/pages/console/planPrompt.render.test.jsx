@@ -35,6 +35,15 @@ import { render, screen, waitFor, cleanup, fireEvent, within, configure } from '
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { attendanceDay, overview } from './__fixtures__/overview';
 
+/** Create (15c): it opens KWAZO's Business Terms, then the Data Processing Agreement, each agreed to; the last Agree
+ *  makes the business. Nothing opens while the form cannot be sent. */
+const pressCreate = () => {
+  fireEvent.click(screen.getByText('Create'));
+  if (screen.queryByTestId('create-terms') === null) return;
+  fireEvent.click(within(screen.getByTestId('create-terms')).getByRole('button', { name: 'Agree and continue' }));
+  fireEvent.click(within(screen.getByTestId('create-terms')).getByRole('button', { name: 'Agree and create' }));
+};
+
 // Under a whole run's load the prompt has taken 1.9 s to draw (master, 2026-10-23): wait as long
 // as the other new-gym files do.
 configure({ asyncUtilTimeout: 3000 });
@@ -521,7 +530,7 @@ describe('a gym the moment it is created', () => {
     fireEvent.click(screen.getByLabelText('Country'));
     fireEvent.click(await screen.findByText('United States'));
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
-    fireEvent.click(screen.getByText('Create'));
+    pressCreate();
   };
 
   it('opens its console under the prompt, so a gym on no plan is not handing out its code', async () => {

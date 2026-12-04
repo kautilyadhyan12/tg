@@ -15,6 +15,7 @@ import type { EmailSender } from "../src/modules/auth/email.js";
 import type { PushMessage, PushResult, PushSender } from "../src/modules/push/fcm.adapter.js";
 import { sendTrainingNudges } from "../src/modules/reminders/nudges.js";
 import { sendTrainingReminders } from "../src/modules/reminders/sweep.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -234,7 +235,7 @@ d("the streak reminder, badges and the Sunday summary (real Postgres)", () => {
     const visitor = await phone("visitor", india(9, 0, TUE));
     await streak(visitor, 5, 0);
     const owner = await phone("owner", india(9, 0, TUE));
-    const gymRes = await request("POST", "/v1/orgs", { bearer: owner.accessToken, payload: { trainsHere: false, name: "Iron House", city: "Jorhat", country: "IN", timezone: "Asia/Kolkata" } });
+    const gymRes = await request("POST", "/v1/orgs", { bearer: owner.accessToken, payload: { ...AGREED_TERMS, trainsHere: false, name: "Iron House", city: "Jorhat", country: "IN", timezone: "Asia/Kolkata" } });
     expect(gymRes.statusCode, gymRes.body).toBe(201);
     const gymId = (JSON.parse(gymRes.body) as { org: { id: string } }).org.id;
     await sql`

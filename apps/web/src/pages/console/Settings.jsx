@@ -19,6 +19,7 @@ import AgreementPanel from '../../components/console/AgreementPanel';
 import DeletedFormsPanel from '../../components/console/DeletedFormsPanel';
 import BookingSettingsPanel from '../../components/console/BookingSettingsPanel';
 import PaymentsPanel from '../../components/console/PaymentsPanel';
+import { BusinessTermsPanel } from '../../components/console/BusinessTerms';
 import { useConsoleOrg } from './useConsoleOrg';
 import { useSectionLink } from './useSectionLink';
 import { SETTINGS_SECTION, placeTo } from './consolePlaces';
@@ -29,6 +30,7 @@ import { viewerPrivileges } from './consoleView';
 import { membersPageName } from './consoleMenu';
 import { agreementOfSection } from './agreementView';
 import { leaveQuestion, settingsGroups, shownSection } from './settingsView';
+import { isAnOwner } from './businessTermsView';
 
 // SETTINGS — the gym's own details, payments, when it is open, how its members reach it, its
 // automatic messages, bookings, agreements, the front desk and the follow-up emails to leads.
@@ -177,7 +179,8 @@ function SettingsPage({ org, orgSlug, section }) {
     navigate({ pathname, search, hash }, { replace: true, state: Object.keys(rest).length > 0 ? rest : null });
   }, [arrived, navigate, pathname, search, hash]);
 
-  const groups = settingsGroups(org.orgType, { gym: canEditGym, schedule: canEditSchedule, owner: isGymOwner });
+  // KWAZO's Business Terms (15c) are every owner's, a co-owner included.
+  const groups = settingsGroups(org.orgType, { gym: canEditGym, schedule: canEditSchedule, owner: isGymOwner, anyOwner: isAnOwner(org) });
   const ids = groups.flatMap((group) => group.sections.map((s) => s.id));
   const shown = shownSection(section, ids);
 
@@ -213,6 +216,8 @@ function SettingsPage({ org, orgSlug, section }) {
         countryTo={placeTo(orgSlug, 'country')}
       />
     ),
+    // KWAZO'S BUSINESS TERMS (15c): what the business accepted, by whom and when; Accept while a version waits.
+    [SETTINGS_SECTION.businessTerms]: () => <BusinessTermsPanel key={`business-terms-${org.id}`} org={org} />,
     [SETTINGS_SECTION.hours]: () => (
       <OpeningHoursPanel key={`hours-${org.id}`} org={org} privileges={privileges} readOnly={readOnly} />
     ),

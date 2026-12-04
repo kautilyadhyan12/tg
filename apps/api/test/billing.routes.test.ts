@@ -19,6 +19,7 @@ import { BILLING_LOCK_WAIT_MS, holdBillingSuiteLock } from "./billingSuiteLock.j
 import { FakePaddle, paddleId } from "./fakePaddle.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { confirmOwnerOf } from "./confirmOwner.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -172,7 +173,7 @@ d("a gym pays through Paddle (real Postgres, fake Paddle)", () => {
     };
   };
   const makeGym = async (cookies: Cookies, country = "US"): Promise<string> => {
-    const res = await post("/v1/orgs", { trainsHere: false, name: `Billing Gym ${String(seq++)}`, city: "Austin", country, timezone: "America/Chicago" }, cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: false, name: `Billing Gym ${String(seq++)}`, city: "Austin", country, timezone: "America/Chicago" }, cookies);
     expect(res.statusCode).toBe(201);
     return (JSON.parse(res.body) as { org: { id: string } }).org.id;
   };

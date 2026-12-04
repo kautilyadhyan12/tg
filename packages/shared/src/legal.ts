@@ -95,9 +95,13 @@ const h3 = (text: string): LegalBlock => ({ kind: "h3", text });
 const strong = (text: string): LegalBlock => ({ kind: "strong", text });
 const list = (...items: string[]): LegalBlock => ({ kind: "list", items });
 
-/** "KWAZO ("KWAZO," "we," "us," or "our"), a fitness and nutrition application provided by …, trading as KWAZO": KWAZO
- *  first, then who provides it (Kd, 2026-11-08), in the standard "trading as" form (Kd, 2026-12-03). */
-export const KWAZO_IS = `KWAZO ("KWAZO," "we," "us," or "our"), a fitness and nutrition application provided by ${LEGAL_OWNER}, trading as KWAZO, based in India`;
+/** How the three documents everybody accepts open: KWAZO, a fitness and nutrition application. Who provides it is said
+ *  further down, never in the first sentence (Kd, 2026-12-04, rulings/2026-12-04-15c.md). */
+export const KWAZO_IS = `KWAZO ("KWAZO," "we," "us," or "our"), a fitness and nutrition application`;
+
+/** Who KWAZO is in law, in the standard "trading as" form (Kd, 2026-12-03): each of the five documents says it once, in
+ *  its definitions or where it gives its contact details (Kd, 2026-12-04). */
+export const KWAZO_PARTY = `${LEGAL_OWNER}, trading as KWAZO, based in India`;
 
 const emailNow = (facts: LegalFacts): string =>
   facts.supportEmail === null
@@ -241,7 +245,7 @@ export const KEPT_AFTER_DELETION = [
   },
   {
     id: "change_log",
-    what: "Application change logs recording the identity of the individual making a change, the change performed, and the time of the change",
+    what: "Application change logs recording the identity of the individual making a change, the change performed, and the time of the change, and the record of which owner accepted KWAZO's Business Terms for a business",
     howLong: "Retained for service security and dispute-resolution purposes. Following account deletion, the individual's identity is displayed as a deleted user.",
   },
   {
@@ -277,13 +281,12 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         ],
       },
       {
-        id: "who-we-are",
-        heading: "2. Who We Are and Scope of This Policy",
+        id: "scope",
+        heading: "2. Scope of This Policy",
         blocks: [
-          p(`2.1. KWAZO is provided by ${LEGAL_OWNER}, trading as KWAZO, based in India.`),
-          p("2.2. For the personal information processed in connection with individual KWAZO accounts and the operation of the Application, KWAZO determines the purposes and means of processing."),
-          p("2.3. Where a gym, fitness studio, or other fitness business uses KWAZO to manage its members, prospective members, payments, or other business records, that business determines how its records are used, and KWAZO processes them on the business's behalf, as set out in the KWAZO Business Terms and Data Processing Agreement."),
-          p("2.4. This Policy applies to everyone who uses the Services: individuals who train on their own, members of participating fitness businesses, business owners, and authorized staff. Section 3 describes the information KWAZO collects, according to the features each person uses. The following Sections apply according to your relationship with KWAZO:"),
+          p("2.1. For the personal information processed in connection with individual KWAZO accounts and the operation of the Application, KWAZO determines the purposes and means of processing."),
+          p("2.2. Where a gym, fitness studio, or other fitness business uses KWAZO to manage its members, prospective members, payments, or other business records, that business determines how its records are used, and KWAZO processes them on the business's behalf, as set out in the KWAZO Business Terms and Data Processing Agreement."),
+          p("2.3. This Policy applies to everyone who uses the Services: individuals who train on their own, members of participating fitness businesses, business owners, and authorized staff. Section 3 describes the information KWAZO collects, according to the features each person uses. The following Sections apply according to your relationship with KWAZO:"),
           {
             kind: "links",
             items: [
@@ -293,7 +296,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
               { label: "Individuals Added by a Business: individuals whose information a participating business keeps but who do not use the Application themselves. See Section 9.", to: "#added-by-a-business" },
             ],
           },
-          p(`2.5. ${emailNow(facts)} Questions about this Policy may be sent to that address at any time.`),
+          p(`2.4. ${emailNow(facts)} Questions about this Policy may be sent to that address at any time.`),
         ],
       },
       {
@@ -434,6 +437,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "The version of the Application.",
             "The date and time of acknowledgment.",
           ),
+          p("When you accept KWAZO's Business Terms and Data Processing Agreement on behalf of a fitness business, as its owner, we keep a record that you accepted them, for which business, the version of each document, and the date and time, as that business's record of its agreement with KWAZO. The business's other owners can see who accepted each version and when."),
           h3("3.17. Application Usage Information"),
           p("To operate the Services, we collect limited information about your use of the Application:"),
           list(
@@ -763,8 +767,9 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         id: "contact",
         heading: "16. Contact Information",
         blocks: [
-          p(`16.1. Questions, requests, or complaints about this Policy or about how KWAZO handles personal information may be sent to ${support}.`),
-          p(`16.2. Under India's Digital Personal Data Protection Act, the person who answers questions about the processing of personal information on KWAZO's behalf is ${LEGAL_OWNER}, who may be contacted at ${support}.`),
+          p(`16.1. KWAZO is provided by ${KWAZO_PARTY}.`),
+          p(`16.2. Questions, requests, or complaints about this Policy or about how KWAZO handles personal information may be sent to ${support}.`),
+          p(`16.3. Under India's Digital Personal Data Protection Act, the person who answers questions about the processing of personal information on KWAZO's behalf is ${LEGAL_OWNER}, who may be contacted at ${support}.`),
         ],
       },
     ],
@@ -952,8 +957,11 @@ export function termsOfUse(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
       },
       {
         id: "contact",
-        heading: "15. Contact Information",
-        blocks: [p(`15.1. Questions about these Terms or the Services may be sent to ${support}.`)],
+        heading: "15. Who We Are and Contact Information",
+        blocks: [
+          p(`15.1. "KWAZO," "we," "us," and "our" in these Terms mean ${KWAZO_PARTY}.`),
+          p(`15.2. Questions about these Terms or the Services may be sent to ${support}.`),
+        ],
       },
     ],
   };
@@ -1081,7 +1089,10 @@ export function washingtonHealthDataPolicy(facts: LegalFacts = LEGAL_FACTS): Leg
       {
         id: "contact",
         heading: "7. Contact Information",
-        blocks: [p(`7.1. Questions, requests, or appeals concerning this Policy or the processing of consumer health data may be sent to ${support}.`)],
+        blocks: [
+          p(`7.1. KWAZO is provided by ${KWAZO_PARTY}.`),
+          p(`7.2. Questions, requests, or appeals concerning this Policy or the processing of consumer health data may be sent to ${support}.`),
+        ],
       },
     ],
   };

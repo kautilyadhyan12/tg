@@ -24,6 +24,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { SQUARE_SCOPES } from "../src/modules/orgs/payments/square.js";
 import { createMemoryRedis } from "../src/redis.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -123,7 +124,7 @@ d("what a gym sells in the app (real Postgres)", () => {
   };
   /** A gym, in the US (tax added on top) unless said, with its details for the agreement and a live plan. */
   const makeGym = async (owner: Cookies, name: string, where = { country: "US", timezone: "America/Chicago", city: "Austin" }): Promise<string> => {
-    const res = await send("POST", "/v1/orgs", owner, { trainsHere: true, name, ...where });
+    const res = await send("POST", "/v1/orgs", owner, { ...AGREED_TERMS, trainsHere: true, name, ...where });
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await sql`DELETE FROM subscriptions WHERE owner_type = 'gym' AND owner_id = ${id}`;

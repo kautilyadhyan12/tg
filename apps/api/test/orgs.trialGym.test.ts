@@ -33,6 +33,7 @@ import { makeSecondTrialCode, saveSecondTrialCode } from "../src/modules/orgs/se
 import { sha256Hex } from "../src/modules/auth/tokens.js";
 import { FakePaddle, paddleId } from "./fakePaddle.js";
 import { FakeRazorpay } from "./fakeRazorpay.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -182,8 +183,8 @@ d("the trial belongs to the gym (real Postgres)", () => {
       "POST",
       "/v1/orgs",
       us
-        ? { trainsHere: false, name: `Trial Gym ${run} ${String(seq++)}`, city: "Austin", country: "US", timezone: "America/Chicago" }
-        : { trainsHere: false, name: `Trial Gym ${run} ${String(seq++)}`, city: "Pune", country: "IN", timezone: "Asia/Kolkata" },
+        ? { ...AGREED_TERMS, trainsHere: false, name: `Trial Gym ${run} ${String(seq++)}`, city: "Austin", country: "US", timezone: "America/Chicago" }
+        : { ...AGREED_TERMS, trainsHere: false, name: `Trial Gym ${run} ${String(seq++)}`, city: "Pune", country: "IN", timezone: "Asia/Kolkata" },
       owner.cookies,
     );
     expect(res.statusCode).toBe(201);
@@ -825,7 +826,7 @@ d("the trial belongs to the gym (real Postgres)", () => {
       const made = await send(
         "POST",
         "/v1/orgs",
-        { trainsHere: false, name: `Trial Gym ${run} ${String(seq++)}`, city: "Pune", country: "IN", timezone: "Asia/Kolkata" },
+        { ...AGREED_TERMS, trainsHere: false, name: `Trial Gym ${run} ${String(seq++)}`, city: "Pune", country: "IN", timezone: "Asia/Kolkata" },
         owner.cookies,
       );
       expect(made.statusCode).toBe(201);

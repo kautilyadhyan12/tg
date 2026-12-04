@@ -18,6 +18,7 @@ import { applyPaddleSubscription, endHandedOverPlans, endExpiredGraces, type Bil
 import { processPaddleEvents } from "../src/modules/billing/events.js";
 import { FakePaddle } from "./fakePaddle.js";
 import { ROLE_PRIVILEGES, myOwnerRequestResponseSchema, orgStaffResponseSchema, type OrgRole } from "@app/shared";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -129,7 +130,7 @@ d("a gym paying through Paddle handed to a co-owner (real Postgres)", () => {
   /** A gym its owner pays for through Paddle. */
   const makePaidGym = async (ownerName: string): Promise<Gym> => {
     const owner = await person(ownerName);
-    const res = await send("POST", "/v1/orgs", owner, { trainsHere: false, name: `${ownerName}'s Gym ${String(++count)}`, city: "Austin", country: "US", timezone: "America/Chicago" });
+    const res = await send("POST", "/v1/orgs", owner, { ...AGREED_TERMS, trainsHere: false, name: `${ownerName}'s Gym ${String(++count)}`, city: "Austin", country: "US", timezone: "America/Chicago" });
     expect(res.statusCode, res.body).toBe(201);
     const { org } = JSON.parse(res.body) as { org: { id: string } };
     await sql`DELETE FROM subscriptions WHERE owner_type = 'gym' AND owner_id = ${org.id}`;
@@ -395,7 +396,7 @@ d("a gym paying through Paddle handed to a co-owner (real Postgres)", () => {
       const gym = await makePaidGym("Ann");
       const bob = await makeCoOwner(gym, "Bob");
       // Ann's second gym, paid by the same Paddle customer.
-      const res = await send("POST", "/v1/orgs", gym.owner, { trainsHere: false, name: `Ann's Second ${String(Date.now())}`, city: "Austin", country: "US", timezone: "America/Chicago" });
+      const res = await send("POST", "/v1/orgs", gym.owner, { ...AGREED_TERMS, trainsHere: false, name: `Ann's Second ${String(Date.now())}`, city: "Austin", country: "US", timezone: "America/Chicago" });
       expect(res.statusCode, res.body).toBe(201);
       const second = (JSON.parse(res.body) as { org: { id: string } }).org.id;
       const payer = (await planRowRef(gym)).provider_customer_ref;

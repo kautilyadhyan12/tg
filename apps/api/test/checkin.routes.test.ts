@@ -14,6 +14,7 @@ import { rollUpGymDays } from "../src/modules/orgs/rollup.js";
 import { makePass, passWindow } from "../src/modules/orgs/checkin/pass.js";
 import { checkinPassKey } from "../src/modules/orgs/checkin/routes.js";
 import { proveAddress } from "./proveAddress.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -117,7 +118,7 @@ d("check-in at the front desk (real Postgres)", () => {
   };
 
   const makeGym = async (owner: Person, name: string): Promise<string> => {
-    const res = await post("/v1/orgs", { trainsHere: true, name, city: "Jorhat", country: "IN", timezone: "Asia/Kolkata" }, owner.cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: true, name, city: "Jorhat", country: "IN", timezone: "Asia/Kolkata" }, owner.cookies);
     expect(res.statusCode).toBe(201);
     const gymId = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await sql`

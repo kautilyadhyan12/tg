@@ -479,6 +479,11 @@ export const USER_LINKED_NOT_PURGED_TABLES = [
   // record of a person at a gym, kept as the gym's count of its classes and of a pack's
   // charges, and ruled with it.
   "gym_class_bookings",
+  // gym_business_agreements.accepted_by — which owner accepted KWAZO's Business Terms and Data Processing Agreement
+  // for a business, which versions and when (`0259`, Stage 4 item 15c). Kept on audit_log's footing: it is the
+  // business's record of its contract with KWAZO, not the person's own data; deleted with the business. After an
+  // erasure the link points at a tombstone and the console shows a deleted account.
+  "gym_business_agreements",
   // billing_checkouts.created_by — which member of staff pressed Subscribe for a gym
   // (migration `0041`). Kept on audit_log's footing: it is the gym's record of a
   // payment it made, not the person's own data; `ON DELETE set null` if the row goes.

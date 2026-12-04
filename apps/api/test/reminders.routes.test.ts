@@ -14,6 +14,7 @@ import type { EmailSender } from "../src/modules/auth/email.js";
 import type { PushMessage, PushResult, PushSender } from "../src/modules/push/fcm.adapter.js";
 import { sendTrainingReminders } from "../src/modules/reminders/sweep.js";
 import { claim } from "../src/modules/reminders/repo.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -293,7 +294,7 @@ d("the workout and meal reminders (real Postgres)", () => {
       url: "/v1/orgs",
       remoteAddress: nextIp(),
       headers: { "content-type": "application/json", authorization: `Bearer ${gymOwner.accessToken}` },
-      payload: JSON.stringify({ trainsHere: false, name: "Iron House", city: "Jorhat", country: "IN", timezone: "Asia/Kolkata" }),
+      payload: JSON.stringify({ ...AGREED_TERMS, trainsHere: false, name: "Iron House", city: "Jorhat", country: "IN", timezone: "Asia/Kolkata" }),
     });
     expect(gymRes.statusCode, gymRes.body).toBe(201);
     const gymId = (JSON.parse(gymRes.body) as { org: { id: string } }).org.id;

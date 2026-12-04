@@ -15,6 +15,7 @@ import { createMemoryRedis } from "../src/redis.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import type { PushMessage, PushResult, PushSender } from "../src/modules/push/fcm.adapter.js";
 import { sendCommentNotifications } from "../src/modules/push/commentsSweep.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -146,7 +147,7 @@ d("phone notifications for comments and replies (real Postgres)", () => {
     owner = await browserSignIn(email("owner"));
     const res = await request("POST", "/v1/orgs", {
       cookies: owner,
-      payload: { trainsHere: false, name, city: "Jorhat", country: "IN", timezone: "Asia/Kolkata" },
+      payload: { ...AGREED_TERMS, trainsHere: false, name, city: "Jorhat", country: "IN", timezone: "Asia/Kolkata" },
     });
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;

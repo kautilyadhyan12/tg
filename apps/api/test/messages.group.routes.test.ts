@@ -27,6 +27,7 @@ import { insertGroupMessage } from "../src/modules/orgs/messages/groupRepo.js";
 import { sendDueMessages } from "../src/modules/orgs/messages/send.js";
 import { createIoRedis, createMemoryRedis } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -169,7 +170,7 @@ d("a message to a chosen group: who gets it, who may send it, and how often (rea
   }
   const makeGym = async (name: string, plan = true, timezone = "Asia/Kolkata"): Promise<Gym> => {
     const owner = await signedIn(`${name} Owner`);
-    const res = await inject("POST", "/v1/orgs", owner.cookies, { trainsHere: false, name, city: "Jorhat", country: "IN", timezone });
+    const res = await inject("POST", "/v1/orgs", owner.cookies, { ...AGREED_TERMS, trainsHere: false, name, city: "Jorhat", country: "IN", timezone });
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     if (plan) {

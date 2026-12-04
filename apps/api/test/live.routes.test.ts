@@ -20,6 +20,7 @@ import { createLiveHub, type LiveHub } from "../src/modules/live/hub.js";
 import { hearRedisNews, liveChannel } from "../src/modules/live/news.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const redisUrl = process.env["TEST_REDIS_URL"];
@@ -234,7 +235,7 @@ d("live updates: the console's open line (real Postgres)", () => {
     return { userId, email, cookies: cookieMap(login) };
   };
   const makeGym = async (owner: Person, name: string): Promise<CreatedOrg> => {
-    const res = await post("/v1/orgs", { trainsHere: true, name, city: "Austin", country: "US", timezone: "America/Chicago" }, owner.cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: true, name, city: "Austin", country: "US", timezone: "America/Chicago" }, owner.cookies);
     expect(res.statusCode, res.body).toBe(201);
     const created = JSON.parse(res.body) as CreatedOrg;
     await sql`DELETE FROM subscriptions WHERE owner_type = 'gym' AND owner_id = ${created.org.id}`;

@@ -51,6 +51,7 @@ import { proveAddress } from "./proveAddress.js";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { rollUpGymDays } from "../src/modules/orgs/rollup.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -202,7 +203,7 @@ d("gym overview numbers (real Postgres)", () => {
     name: string,
     timezone = "Asia/Kolkata",
   ): Promise<CreatedOrg> => {
-    const res = await post("/v1/orgs", { trainsHere: false, name, city: "Jorhat", country: "IN", timezone }, cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: false, name, city: "Jorhat", country: "IN", timezone }, cookies);
     expect(res.statusCode).toBe(201);
     const created = JSON.parse(res.body) as CreatedOrg;
     await subscribeGym(created.org.id);

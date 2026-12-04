@@ -13,6 +13,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { bulkChangeSlots, createSchedule } from "../src/modules/orgs/classes/repo.js";
 import type { GymClassWeekResponse, GymClassesResponse } from "@app/shared";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -145,7 +146,7 @@ d("bulk edit of a class's time slots (real Postgres)", () => {
   const makeOrg = async (cookies: Record<string, string>, name: string): Promise<CreatedOrg> => {
     const res = await post(
       "/v1/orgs",
-      { trainsHere: true, name, city: "Leeds", country: "GB", timezone: "Europe/London" },
+      { ...AGREED_TERMS, trainsHere: true, name, city: "Leeds", country: "GB", timezone: "Europe/London" },
       cookies,
     );
     expect(res.statusCode).toBe(201);

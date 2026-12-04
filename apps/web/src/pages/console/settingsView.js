@@ -18,6 +18,7 @@ export function settingsGroups(orgType, may) {
       sections: [
         gym ? { id: SETTINGS_SECTION.details, title: `${words.itCap} details` } : null,
         gym || may.owner === true ? { id: SETTINGS_SECTION.payments, title: 'Payments' } : null,
+        may.anyOwner === true ? { id: SETTINGS_SECTION.businessTerms, title: "KWAZO's Business Terms" } : null,
         gym ? { id: SETTINGS_SECTION.hours, title: "When we're open" } : null,
         gym ? { id: SETTINGS_SECTION.memberContact, title: memberContactTitle(orgType) } : null,
       ],

@@ -10,6 +10,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -116,7 +117,7 @@ d("staff check-in and the live log (real Postgres)", () => {
   };
 
   const makeGym = async (owner: Person, name: string, live = true): Promise<string> => {
-    const res = await post("/v1/orgs", { trainsHere: true, name, city: "Jorhat", country: "IN", timezone: "Asia/Kolkata" }, owner.cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: true, name, city: "Jorhat", country: "IN", timezone: "Asia/Kolkata" }, owner.cookies);
     expect(res.statusCode).toBe(201);
     const gymId = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     if (live) {

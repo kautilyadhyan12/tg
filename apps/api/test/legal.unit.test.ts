@@ -194,6 +194,7 @@ const KEPT_TABLES: Record<string, KeptAfterDeletionId> = {
   billing_checkouts: "money_records",
   billing_plan_changes: "money_records",
   audit_log: "change_log",
+  gym_business_agreements: "change_log",
   org_daily_stats: "totals",
   leaderboard_snapshots: "totals",
   api_cost_events: "totals",
@@ -378,7 +379,7 @@ describe("the privacy policy against the code", () => {
     const text = (d: LegalDocument) => JSON.stringify(d);
     const docs = [privacyPolicy(), termsOfUse(), washingtonHealthDataPolicy()];
     expect(docs.filter((d) => /health app|medical app|health application/i.test(text(d)))).toEqual([]);
-    // KWAZO first, then who owns it (Kd, 2026-11-08), in all three.
+    // Each opens with KWAZO, a fitness and nutrition application; who provides it is said further down (Kd, 2026-12-04).
     for (const d of docs) expect(d.lead.join(" ")).toContain(KWAZO_IS);
   });
 });

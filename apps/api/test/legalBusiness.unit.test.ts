@@ -216,14 +216,29 @@ describe("every clause is numbered in order, and every reference names a clause 
   });
 });
 
-describe("all five documents name KWAZO in the standard form (Kd, 2026-12-03)", () => {
+describe("all five documents say who KWAZO is in law, in the standard form, never in their first sentence (Kd, 2026-12-03 and 2026-12-04)", () => {
   const docs = [privacyPolicy(), termsOfUse(), washingtonHealthDataPolicy(), businessTerms(), dataProcessingAgreement()];
+  const blocksOf = (s: LegalSection): string => s.blocks.map((b) => (b.kind === "p" ? b.text : "")).join("\n");
 
-  it("the three everybody accepts open with KWAZO, the two contracts with the person trading as KWAZO; never a sole proprietor", () => {
+  // The worst thing moving the name could do: leave a contract that no longer says who it is with. Each document names
+  // the person trading as KWAZO, in full, where it defines KWAZO or gives its contact details.
+  it.each([
+    ["the Privacy Policy", privacyPolicy(), "contact", `16.1. KWAZO is provided by ${LEGAL_OWNER}, trading as KWAZO, based in India.`],
+    ["the Terms of Use", termsOfUse(), "contact", `15.1. "KWAZO," "we," "us," and "our" in these Terms mean ${LEGAL_OWNER}, trading as KWAZO, based in India.`],
+    ["the Washington policy", washingtonHealthDataPolicy(), "contact", `7.1. KWAZO is provided by ${LEGAL_OWNER}, trading as KWAZO, based in India.`],
+    ["the Business Terms", businessTerms(), "definitions", `15.6. "KWAZO" means ${LEGAL_OWNER}, trading as KWAZO, based in India.`],
+    ["the Data Processing Agreement", dataProcessingAgreement(), "definitions", `14.5. "KWAZO" means ${LEGAL_OWNER}, trading as KWAZO, based in India.`],
+  ])("%s names the person trading as KWAZO", (_name, doc, id, line) => {
+    expect(blocksOf(section(doc, id)).split("\n")).toContain(line);
+    expect(KWAZO_PARTY).toBe("Kautilya Darshan Baruah, trading as KWAZO, based in India");
+  });
+
+  it("no first sentence names him, says where he is, or calls him a sole proprietor; the contracts are between KWAZO and the business", () => {
+    for (const d of docs) expect(d.lead.join(" ")).not.toContain(LEGAL_OWNER);
+    for (const d of docs) expect(d.lead.join(" ")).not.toContain("based in India");
     for (const d of docs.slice(0, 3)) expect(d.lead.join(" ")).toContain(KWAZO_IS);
-    for (const d of docs.slice(3)) expect(d.lead[0]).toContain(`between ${KWAZO_PARTY}, and the`);
-    expect(KWAZO_IS).toContain(`${LEGAL_OWNER}, trading as KWAZO`);
-    expect(KWAZO_PARTY).toContain(`${LEGAL_OWNER}, trading as KWAZO`);
+    expect(businessTerms().lead[0]).toContain("form a binding agreement between KWAZO and the gym, fitness studio, or other fitness business");
+    expect(dataProcessingAgreement().lead[0]).toContain("forms part of the Business Terms between KWAZO and the fitness business that has accepted those Terms");
     expect(docs.filter((d) => /sole proprietor/i.test(text(d))).map((d) => d.title)).toEqual([]);
   });
 

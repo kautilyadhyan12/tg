@@ -13,6 +13,7 @@ import { emailChangedEmail, maskedAddress } from "../src/email/templates.js";
 import { liveChannel } from "../src/modules/live/news.js";
 import { changeEmailSenderFor, type ChangeEmailSender } from "../src/modules/users/changeEmailSender.js";
 import { sendDueEmailChangedNotes } from "../src/modules/users/emailChangedNotes.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -900,7 +901,7 @@ d("change email (real Postgres)", { timeout: T }, () => {
   // The person's gyms read again: their page shows the address, and the name where it changed with it.
   it.skipIf(redisUrl === undefined || redisUrl === "")("the person's gyms are told to read their people again", async () => {
     const owner = await person("gymowner");
-    const made = await inject("POST", "/v1/orgs", owner.cookies, { trainsHere: false, name: "Chem Gym", city: "Leeds", country: "GB", timezone: "Europe/London" });
+    const made = await inject("POST", "/v1/orgs", owner.cookies, { ...AGREED_TERMS, trainsHere: false, name: "Chem Gym", city: "Leeds", country: "GB", timezone: "Europe/London" });
     expect(made.statusCode, made.body).toBe(201);
     const gymId = (JSON.parse(made.body) as { org: { id: string } }).org.id;
     const quinn = await person("quinn");

@@ -17,6 +17,7 @@ import {
   type MemberListDeletePreview,
   type MemberListSelection,
 } from "@app/shared";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -88,7 +89,7 @@ d("member list: Delete permanently on the past members selected (real Postgres)"
     return { userId, cookies: cookieMap(login) };
   };
   const makeGym = async (owner: User, name: string): Promise<string> => {
-    const res = await post("/v1/orgs", { trainsHere: true, name, city: "Pune", country: "IN", timezone: "Asia/Kolkata" }, owner.cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: true, name, city: "Pune", country: "IN", timezone: "Asia/Kolkata" }, owner.cookies);
     expect(res.statusCode).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await sql`DELETE FROM subscriptions WHERE owner_type = 'gym' AND owner_id = ${id}`;

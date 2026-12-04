@@ -8,7 +8,7 @@
 // SIZE=200 measures the launch shape. It makes its own owner and business (`cscost-*`) and
 // deletes them after.
 import postgres from "postgres";
-import { LEADS_MAX_PER_GYM, MEMBER_LIST_MAX_DATA_ROWS } from "@app/shared";
+import { LEADS_MAX_PER_GYM, MEMBER_LIST_MAX_DATA_ROWS, businessAgreedNow } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 
@@ -74,7 +74,7 @@ try {
   await inject("POST", "/v1/auth/register", { email, password: "a-Perfectly-fine-pw-1", displayName: "Cost" }, {}); // gitleaks:allow
   const login = await inject("POST", "/v1/auth/login", { email, password: "a-Perfectly-fine-pw-1" }, {}); // gitleaks:allow
   const cookies = Object.fromEntries(login.cookies.map((c) => [c.name, c.value]));
-  const created = JSON.parse((await inject("POST", "/v1/orgs", { trainsHere: true, name: "Search Cost Gym", city: "Leeds", country: "GB", timezone: "Europe/London" }, cookies)).body) as {
+  const created = JSON.parse((await inject("POST", "/v1/orgs", { agreed: businessAgreedNow(), trainsHere: true, name: "Search Cost Gym", city: "Leeds", country: "GB", timezone: "Europe/London" }, cookies)).body) as {
     org: { id: string };
   };
   const gymId = created.org.id;

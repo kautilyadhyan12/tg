@@ -34,6 +34,7 @@ import {
   ROLE_PRIVILEGES,
 } from "@app/shared";
 import type { GymClassesResponse, GymClassWeekResponse } from "@app/shared";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -181,7 +182,7 @@ d("the gym's timetable: who may set it, and what it answers (real Postgres)", ()
   const makeOrg = async (cookies: Record<string, string>, name: string): Promise<CreatedOrg> => {
     const res = await post(
       "/v1/orgs",
-      { trainsHere: true, name, city: "Leeds", country: "GB", timezone: "Europe/London" },
+      { ...AGREED_TERMS, trainsHere: true, name, city: "Leeds", country: "GB", timezone: "Europe/London" },
       cookies,
     );
     expect(res.statusCode).toBe(201);

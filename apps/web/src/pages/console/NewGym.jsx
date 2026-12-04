@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
-import { GYM_TRIAL_DAYS, GYM_TRIAL_MEMBERS, normaliseIndianMobile } from '@app/shared';
+import { BUSINESS_DOCUMENT_KEYS, GYM_TRIAL_DAYS, GYM_TRIAL_MEMBERS, businessAgreedNow, normaliseIndianMobile } from '@app/shared';
 import Select from '../../components/common/Select';
 import { ConsoleFailed } from '../../components/console/ConsoleStates';
 import { StepsPage } from '../../components/console/ConsoleBoxes';
+import { TermsReader } from '../../components/console/BusinessTerms';
+import { useReadDocs } from '../../components/console/useReadDocs';
 import { orgService, errorCode, errorText } from '../../api/orgsApi';
 import { refreshConsoleOrgs } from './consoleOrgs';
 import { useConsoleSignOut } from './consoleSignOut';
@@ -87,6 +89,13 @@ export default function NewGym() {
   // "Do you train here too?" (spec Part 3 §10.4): null until answered, never guessed.
   // Yes gives the owner the member app on one of the places; no, the console only.
   const [trainsHere, setTrainsHere] = useState(null);
+  // KWAZO's Business Terms and Data Processing Agreement (Stage 4 item 15c): Create opens them, each to be read to its
+  // end and agreed to; the last Agree makes the business.
+  const [reading, setReading] = useState(false);
+  // What was read stays read when the box opens again: after Cancel, or a Create that failed.
+  const readDocs = useReadDocs();
+  // The documents changed while this page was open: the way on is to reload it and read the new ones.
+  const [termsChanged, setTermsChanged] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
@@ -114,12 +123,19 @@ export default function NewGym() {
     name.trim() !== '' && country !== '' && timezone.trim() !== '' && mobileOk && trainsHere !== null && !submitting;
   const trainChoices = trainsHereChoices(orgType);
 
-  const submit = async (e) => {
+  // Create: first the documents, then the business.
+  const submit = (e) => {
     e.preventDefault();
+    if (canSubmit) setReading(true);
+  };
+
+  const create = async () => {
+    setReading(false);
     if (!canSubmit) return;
     setSubmitting(true);
     setError(null);
     setThrowaway(false);
+    setTermsChanged(false);
     try {
       // The body is `.strict()` server-side, so only the wizard's own fields go
       // up. `currencyDisplay` is deliberately absent — a gym that could declare
@@ -132,6 +148,8 @@ export default function NewGym() {
         timezone: timezone.trim(),
         ...(inIndia ? { billingMobile: mobile } : {}),
         trainsHere,
+        // The versions this page shows; the server keeps them only while they are the ones in force.
+        agreed: businessAgreedNow(),
         createKey,
       });
       // THE CONSOLE HAS TO BE TOLD, AND THIS IS THE ONLY PLACE THAT CAN TELL IT
@@ -153,6 +171,7 @@ export default function NewGym() {
       setError(errorText(err, `We couldn't create your ${words.it}. Please try again.`));
       setThrowaway(errorCode(err) === 'email_throwaway');
       setAtUnpaidLimit(errorCode(err) === 'unpaid_gym_limit');
+      setTermsChanged(errorCode(err) === 'business_terms_changed');
     } finally {
       setSubmitting(false);
     }
@@ -286,7 +305,7 @@ export default function NewGym() {
   const foot = (
     <div className="c-create-foot c-stack-s">
       {error !== null ? <ConsoleFailed newLook message={error} /> : null}
-      {throwaway || atUnpaidLimit ? (
+      {throwaway || atUnpaidLimit || termsChanged ? (
         <div className="c-flow-s">
           {throwaway ? (
             <button type="button" onClick={signOut} disabled={signingOut} className="c-btn c-btn-lg c-btn-soft">
@@ -297,6 +316,11 @@ export default function NewGym() {
             <Link to="/console" className="c-btn c-btn-lg c-btn-soft">
               Your organisations
             </Link>
+          ) : null}
+          {termsChanged ? (
+            <button type="button" onClick={() => window.location.reload()} className="c-btn c-btn-lg c-btn-soft">
+              Reload the page
+            </button>
           ) : null}
         </div>
       ) : null}
@@ -324,6 +348,12 @@ export default function NewGym() {
           <span className="c-step-n" aria-hidden="true">
             1
           </span>
+          <span>Read KWAZO&apos;s Business Terms and Data Processing Agreement, and agree to them for your {words.it}.</span>
+        </li>
+        <li>
+          <span className="c-step-n" aria-hidden="true">
+            2
+          </span>
           <span>
             Choose a plan, or start a {GYM_TRIAL_DAYS}-day free trial for up to {GYM_TRIAL_MEMBERS} {words.people} if you
             haven&apos;t had one. The trial needs no card.
@@ -331,13 +361,13 @@ export default function NewGym() {
         </li>
         <li>
           <span className="c-step-n" aria-hidden="true">
-            2
+            3
           </span>
           <span>Your Overview opens, with the steps to set up your {words.it}.</span>
         </li>
         <li>
           <span className="c-step-n" aria-hidden="true">
-            3
+            4
           </span>
           <span>Once your {words.people} are on your list, invite them to the app.</span>
         </li>
@@ -363,6 +393,17 @@ export default function NewGym() {
           aside={after}
         />
       </form>
+      {reading ? (
+        <TermsReader
+          keys={BUSINESS_DOCUMENT_KEYS}
+          line={`Before ${name.trim()} is created, read each one to the end and agree to it for your ${words.it}.`}
+          finalLabel="Agree and create"
+          {...readDocs}
+          onAgree={create}
+          onClose={() => setReading(false)}
+          testId="create-terms"
+        />
+      ) : null}
     </div>
   );
 }

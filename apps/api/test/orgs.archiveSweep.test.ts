@@ -50,6 +50,7 @@ import { archiveLapsedGyms } from "../src/modules/orgs/archiveSweep.js";
 import { restoreGym } from "../src/modules/orgs/repo.js";
 import { expireLapsedGymTrials } from "../src/modules/orgs/trialSweep.js";
 import { confirmOwnerOf } from "./confirmOwner.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -197,7 +198,7 @@ d("gym archive sweep (real Postgres)", () => {
     const res = await post(
       "/v1/orgs",
       {
-        trainsHere: true, name: `Arch Sweep ${String(orgSeq++)} ${String(Date.now() % 100000)}`,
+        ...AGREED_TERMS, trainsHere: true, name: `Arch Sweep ${String(orgSeq++)} ${String(Date.now() % 100000)}`,
         city: "Austin",
         country: "IN",
         timezone: "Asia/Kolkata",

@@ -384,7 +384,7 @@ export function AskSheet({ title, sub = null, testId, onClose, footer, busy = fa
         {sub === null ? (
           <h2 className="c-h2 c-ask-title">{title}</h2>
         ) : (
-          <div className="c-stack-xs min-w-0">
+          <div className="c-stack-xs min-w-0 flex-1">
             <h2 className="c-h2 c-ask-title">{title}</h2>
             <p className="c-sub">{sub}</p>
           </div>

@@ -33,6 +33,7 @@ import { recordSaleMadeInSquare } from "../src/modules/orgs/payments/saleCardRef
 import { keepSquareEvent } from "../src/modules/webhooks/repo.js";
 import { account, fakeSquare, type Account } from "./fakeSquareTerminal.js";
 import { proveAddress } from "./proveAddress.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -171,7 +172,7 @@ d("Refund to card at Sell (real Postgres)", { timeout: T }, () => {
   };
   const makeGym = async (name: string, merchantId: string): Promise<Gym> => {
     const owner = await signedIn(`${name} Owner`);
-    const res = await send("POST", "/v1/orgs", owner.cookies, { trainsHere: false, name, city: "Chicago", country: "US", timezone: "America/Chicago" });
+    const res = await send("POST", "/v1/orgs", owner.cookies, { ...AGREED_TERMS, trainsHere: false, name, city: "Chicago", country: "US", timezone: "America/Chicago" });
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await sql`

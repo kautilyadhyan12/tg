@@ -25,6 +25,7 @@ import {
   type MemberListEntriesPage,
   type MemberListEntry,
 } from "@app/shared";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -134,7 +135,7 @@ d("One Remove (real Postgres)", () => {
   let gymCount = 0;
   const makeGym = async (): Promise<Gym> => {
     const owner = await register(addr(`owner-${String(++gymCount)}`));
-    const res = await post("/v1/orgs", { trainsHere: false, name: `One Remove Gym ${String(gymCount)}`, city: "Leeds", country: "GB", timezone: "Europe/London" }, owner.cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: false, name: `One Remove Gym ${String(gymCount)}`, city: "Leeds", country: "GB", timezone: "Europe/London" }, owner.cookies);
     expect(res.statusCode, res.body).toBe(201);
     const { org } = JSON.parse(res.body) as { org: { id: string } };
     await sql`

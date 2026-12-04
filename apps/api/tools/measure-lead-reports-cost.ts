@@ -13,7 +13,7 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import postgres from "postgres";
-import { LEAD_SEND_TAG } from "@app/shared";
+import { LEAD_SEND_TAG, businessAgreedNow } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailRecordReader } from "../src/email/resend.js";
@@ -82,7 +82,7 @@ try {
   if ((await inject("POST", "/v1/auth/register", { email, password: "a-Perfectly-fine-pw-1", displayName: "Cost" })).statusCode !== 201) throw new Error("register"); // gitleaks:allow
   const login = await inject("POST", "/v1/auth/login", { email, password: "a-Perfectly-fine-pw-1" }); // gitleaks:allow
   const cookies = Object.fromEntries(login.cookies.map((c) => [c.name, c.value]));
-  const made = await inject("POST", "/v1/orgs", { trainsHere: true, name: "Report Cost Gym", city: "Leeds", country: "GB", timezone: "Europe/London" }, cookies);
+  const made = await inject("POST", "/v1/orgs", { agreed: businessAgreedNow(), trainsHere: true, name: "Report Cost Gym", city: "Leeds", country: "GB", timezone: "Europe/London" }, cookies);
   const gymId = (JSON.parse(made.body) as { org: { id: string } }).org.id;
 
   // Everything the gym has sent, as the senders leave it, spread over the last year.

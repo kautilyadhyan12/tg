@@ -12,6 +12,7 @@ import { loadConfig } from "../src/config.js";
 import { sendDueMessages } from "../src/modules/orgs/messages/send.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 /** A box's fields as these tests build them; `save` adds the version it read. */
 type SettingsBody = Omit<GymMessageSettingsRequest, "version">;
@@ -120,7 +121,7 @@ d("ask for a review (real Postgres)", () => {
       url: "/v1/orgs",
       remoteAddress: nextIp(),
       cookies: owner.cookies,
-      payload: { trainsHere: false, name, city: "Jorhat", country: "IN", timezone: "Asia/Kolkata" },
+      payload: { ...AGREED_TERMS, trainsHere: false, name, city: "Jorhat", country: "IN", timezone: "Asia/Kolkata" },
     });
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;

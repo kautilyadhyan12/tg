@@ -22,6 +22,7 @@ import { markEndedClasses } from "../src/modules/orgs/classes/attendance.js";
 import { endClassBookings } from "../src/modules/orgs/classes/bookingChanges.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -157,7 +158,7 @@ d("a fee for a late cancel or a no-show, for classes (real Postgres)", { timeout
   /** A gym with a monthly membership and a 10-class pack on sale, and the given fees. */
   const makeGym = async (name: string, fees: { lateCancelMinor: number; noShowMinor: number } = { lateCancelMinor: LATE, noShowMinor: NO_SHOW }): Promise<Gym> => {
     const owner = await signedIn(`${name} Owner`);
-    const res = await inject("POST", "/v1/orgs", owner.cookies, { trainsHere: false, name, city: "Leeds", country: "GB", timezone: ZONE });
+    const res = await inject("POST", "/v1/orgs", owner.cookies, { ...AGREED_TERMS, trainsHere: false, name, city: "Leeds", country: "GB", timezone: ZONE });
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await sql`
