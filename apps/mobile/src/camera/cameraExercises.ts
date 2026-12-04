@@ -1,17 +1,21 @@
 import { checkedOf, parseExercise, parseMovementFile, type CameraCounts } from "@app/movement";
+import calfRaiseCamera from "@app/movement/exercises/calf_raise.json";
 import prisonerSquatCamera from "@app/movement/exercises/prisoner_squat.json";
 import smithHipThrustCamera from "@app/movement/exercises/smith_machine_hip_thrust.json";
 import smithSplitSquatCamera from "@app/movement/exercises/smith_machine_split_squat.json";
 import smithSquatCamera from "@app/movement/exercises/smith_machine_squat.json";
+import smithCalfRaiseCamera from "@app/movement/exercises/smith_machine_standing_calf_raise.json";
 import squatJackCamera from "@app/movement/exercises/squat_jack.json";
 import squatJumpCamera from "@app/movement/exercises/squat_jump.json";
 import squatCamera from "@app/movement/exercises/squat.json";
+import dumbbellCalfRaiseCamera from "@app/movement/exercises/standing_dumbbell_calf_raise.json";
 import sumoSquatCamera from "@app/movement/exercises/sumo_squat.json";
 import plateLungeCamera from "@app/movement/exercises/weight_plate_forward_lunge.json";
 import plateFrontRaiseCamera from "@app/movement/exercises/weight_plate_front_raise.json";
 import plateGobletCamera from "@app/movement/exercises/weight_plate_goblet_squat.json";
 import plateOverheadPressCamera from "@app/movement/exercises/weight_plate_overhead_press.json";
 import plateSitUpCamera from "@app/movement/exercises/weight_plate_sit_up.json";
+import calfRaise from "@app/movement/movements/calf-raise.json";
 import frontRaise from "@app/movement/movements/front-raise.json";
 import hipThrust from "@app/movement/movements/hip-thrust.json";
 import lSit from "@app/movement/movements/l-sit.json";
@@ -82,6 +86,12 @@ const smithHipThrustWithCamera = withCamera(hipThrust, smithHipThrustCamera);
 // The split squat (54g) is the lunge, staying split between reps: a rep starts from the split stance too, the front leg
 // nearly straight. It checks the lunge's lean side on.
 const smithSplitSquatWithCamera = withCamera(lunge, smithSplitSquatCamera);
+// The calf raise (54h): its own movement, told by the heels lifting over the toes while the body rises up the picture, the
+// knees straight; the Smith machine, plain and dumbbell calf raises on it, each checking nothing yet, so the camera counts
+// them only.
+const smithCalfRaiseWithCamera = withCamera(calfRaise, smithCalfRaiseCamera);
+const calfRaiseWithCamera = withCamera(calfRaise, calfRaiseCamera);
+const dumbbellCalfRaiseWithCamera = withCamera(calfRaise, dumbbellCalfRaiseCamera);
 
 export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "squat", name: "Squat", ...squatWithCamera, libraryId: "squat", picture: "squat", measuredIn: "reps", target: 10 },
@@ -102,6 +112,9 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "plate-overhead-press", name: "Plate Overhead Press", ...plateOverheadPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "hip-thrust", name: "Hip Thrust", counts: counted(hipThrust), camera: null, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "smith-hip-thrust", name: "Smith Machine Hip Thrust", ...smithHipThrustWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "smith-calf-raise", name: "Smith Machine Standing Calf Raise", ...smithCalfRaiseWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "calf-raise", name: "Calf Raise", ...calfRaiseWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "dumbbell-calf-raise", name: "Standing Dumbbell Calf Raise", ...dumbbellCalfRaiseWithCamera, libraryId: "standing_dumbbell_calf_raise", picture: null, measuredIn: "reps", target: 10 },
   { key: "l-sit", name: "L-sit", counts: counted(lSit), camera: null, libraryId: null, picture: null, measuredIn: "time", target: 20 },
 ];
 

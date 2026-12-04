@@ -18,9 +18,9 @@ export interface VoiceDeck {
   rest(): void;
 }
 
-/** The longest clip is 5.13 s (a how-to; `packages/movement/voice/heard.json`): a clip that never said it ended frees the
- *  voice after this long, ms, and is stopped. */
-export const LONGEST_CLIP_MS = 8000;
+/** The longest clip is 6.50 s (the standing dumbbell calf raise's how-to, 54h; `packages/movement/voice/heard.json`): a clip
+ *  that never said it ended frees the voice after this long, ms, and is stopped. */
+export const LONGEST_CLIP_MS = 9000;
 
 /** A line asked for while another speaks, and still waiting this long after it was asked, ms, is dropped when its turn
  *  comes: said 2 s late, "Stand still where you started." may be said to somebody already counting. */

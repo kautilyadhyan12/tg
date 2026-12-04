@@ -15,8 +15,9 @@ import { editPeople } from "./helpers/body.js";
 const SQUAT_JUMP = readMovement("squat-jump");
 const SQUAT_JACK = readMovement("squat-jack");
 const LUNGE = readMovement("lunge");
+const CALF_RAISE = readMovement("calf-raise");
 const VIDEOS = proofVideos();
-const TABLES = new Map([SQUAT_JUMP, SQUAT_JACK, LUNGE].map((m) => [m.name, proofTable(m, VIDEOS)]));
+const TABLES = new Map([SQUAT_JUMP, SQUAT_JACK, LUNGE, CALF_RAISE].map((m) => [m.name, proofTable(m, VIDEOS)]));
 const tableOf = (m: Movement) => {
   const t = TABLES.get(m.name);
   if (t === undefined) throw new Error(`no table for ${m.name}`);
@@ -29,7 +30,7 @@ const videoOf = (label: string): Video => {
   return v.video;
 };
 
-describe.each([SQUAT_JUMP, SQUAT_JACK, LUNGE])("the worst thing: no other movement is counted as a $name, or told anything", (movement) => {
+describe.each([SQUAT_JUMP, SQUAT_JACK, LUNGE, CALF_RAISE])("the worst thing: no other movement is counted as a $name, or told anything", (movement) => {
   const rows = tableOf(movement).rows;
   const others = rows.filter((r) => isOther(r.entry, movement.name));
 

@@ -943,13 +943,13 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54j. [x] **The line's two tools** — merged 2026-12-03 (PR #729).
     - 54g. [x] **The Smith machine split squat** — merged 2026-12-04 (PR #733).
     - 54v. [x] **The proof keeps what it has read** — merged 2026-12-04 (PR #736).
-    - 54h. [ ] **The Smith machine standing calf raise** (after 54g), exact from its reference video's place.
+    - 54h. [x] **The calf raises** (Smith machine, plain and dumbbell) — merged 2026-12-04 (PR #739).
     - **After 54h, one movement a job, with all its exercises, in this order** (54i, 2026-12-03, `rulings/2026-12-03-54i.md`; spec Part 2 §12.8 "The families" names every folder and its videos):
     - 54k. **On movements the camera already counts:**
         - 54k-i. [ ] **Squats with a weight** (8): barbell back, barbell front, kettlebell front, kettlebell goblet, Zercher, PVC front, barbell overhead, PVC overhead.
         - 54k-ii. [ ] **Overhead presses** (5): barbell, barbell strict, kettlebell, dumbbell standing, dumbbell strict.
         - 54k-iii. [ ] **Lunges and the step-up** (4): kettlebell and barbell forward lunge, dumbbell reverse lunge; the dumbbell step-up is a new movement.
-        - 54k-iv. [ ] **Hip thrusts, the decline sit-up and calf raises** (5): barbell and dumbbell hip thrust, decline sit-up, calf raise, standing dumbbell calf raise (on 54h's movement).
+        - 54k-iv. [ ] **Hip thrusts and the decline sit-up** (3): barbell and dumbbell hip thrust, decline sit-up (the calf raise and the standing dumbbell calf raise were made in 54h, Kd, 2026-12-04); a calf raise filmed about 35 degrees from straight in front, if one is found, tries 54h's 30-degree line.
     - 54l. **Bending at the hips:**
         - 54l-i. [ ] **Deadlifts** (5): conventional, sumo, kettlebell, rack pull, PVC snatch-grip.
         - 54l-ii. [ ] **Romanian deadlifts, the good morning and the 45-degree hip extension** (4).

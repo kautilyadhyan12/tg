@@ -9,6 +9,7 @@
 // those very words, so one phrase is one thing in every exercise. Two or three wordings a line, each a whole sentence,
 // the first the screen's own words; the coach says another wording when a line comes back.
 import { z } from "zod";
+import { SHOWN_MOST, SPOKEN_MOST } from "./movementDefinition.js";
 
 export const VOICE_FORMAT = 1;
 
@@ -58,12 +59,18 @@ export type VoiceWhen = (typeof VOICE_WHENS)[number];
 /** The workout's own lines, used by job 64b: recorded with the rest so that Kd records once. */
 export const WORKOUT_WHENS: readonly VoiceWhen[] = ["get ready", "rest", "next exercise", "workout complete"];
 
-/** A wording: one short whole sentence, as the coach says it. */
+/** A wording: one short whole sentence, as the coach says it; a how-to two (`SPOKEN_MOST`). Every line said for a rule
+ *  is one of the very sentences a movement or exercise file gives (voiceLines.ts `voiceGaps`); every line but a how-to
+ *  (`HOW_TO`) stays within the screen's `SHOWN_MOST`, since the screen shows the first wording of some ("counts now",
+ *  "better", "good form"); only a how-to, spoken and never shown, is longer (54h's review, L2). */
 const wording = z
   .string()
   .min(2)
-  .max(80)
+  .max(SPOKEN_MOST)
   .regex(/^[A-Z][^\n<>]*[.!]$/);
+
+/** A how-to's line id begins so: `how_<exercise>`. */
+export const HOW_TO = "how_";
 
 export const voiceLineSchema = z
   .object({
@@ -77,7 +84,10 @@ export const voiceLineSchema = z
     wordings: z.array(wording).min(1).max(3),
   })
   .strict()
-  .refine((l) => new Set(l.wordings).size === l.wordings.length, { message: "every wording of a line is its own" });
+  .refine((l) => new Set(l.wordings).size === l.wordings.length, { message: "every wording of a line is its own" })
+  .refine((l) => l.id.startsWith(HOW_TO) || l.wordings.every((w) => w.length <= SHOWN_MOST), {
+    message: `a line the screen may show stays within ${String(SHOWN_MOST)} characters; only a how-to (${HOW_TO}...) is longer`,
+  });
 
 export const voiceSchema = z
   .object({

@@ -89,6 +89,9 @@ export interface LeftOutOpen {
 /** The known cases of a video under one movement (`MovementVideo.under`). */
 export interface KnownCases {
   readonly open?: string;
+  /** This movement's own words said to a dip of this other movement's video under a replay, never a count: why, in plain
+   *  sight (54h: a man rising onto his toes as he turns round, under the calf raise). */
+  readonly told?: string;
   readonly leftOutOpen?: LeftOutOpen;
   readonly replayOpen?: { readonly replays: readonly string[]; readonly why: string };
   readonly phoneOpen?: { readonly why: string; readonly differences: readonly string[] };
@@ -1032,8 +1035,163 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "Until 54g its entry said two, going down again as it ends: the pictures at 6.4 and 6.8 s show her rising. The video check finds it clean.",
   },
   other("movement-points/step_up_dumbbell", "dumbbell step-up", "side", "Dumbbell step-ups onto a box."),
-  other("movement-points/calf_raise", "calf raise", "side", "Calf raises."),
-  other("movement-points/calf_raise_dumbbell", "dumbbell calf raise", "side", "Standing dumbbell calf raises."),
+  // ── The calf raise (54h): Kd's Smith machine, plain and dumbbell calf raises, nine people. Each video's feet drawn four
+  //    times a second and its pictures drawn with the model's points (2026-12-04); a rep is from the heels down, up onto the
+  //    toes and down again, so a video that starts with the heels up, or ends on the way down, does not count that one.
+  {
+    file: "movement-points/calf_raise_smith_1",
+    cut: [0, 8.7],
+    movement: "calf-raise",
+    person: "man, Smith machine calf raise, grey top",
+    view: "between",
+    reps: 2,
+    sets: true,
+    sha256: "2e8efe55b8bc2a84d1c454887cabbfef6f26aebf03d27e257761fbb23ebee8ae",
+    seen:
+      "2026-12-04 (54h; Kd's smith machines/Smith-Machine Standing Calf Raise1), the feet drawn four times a second and 16 frames with the model's points: the one man in each, filmed from behind and to his left, the Smith machine's bar on his upper back, his toes on the floor. " +
+      "His heels are up as it begins (0 to 1.25 s), down at 1.5 to 3.0 s, up at 3.25 to 4.75, down at 5.0 to 6.25, up at 6.5 to 7.75 and down at 8.0 to 8.5: two calf raises from the heels down. Cut at 8.7 s: at 8.73 s the video jumps to another take.",
+    under: {
+      "calf-raise": {
+        replayOpen: {
+          replays: ["twice as slow"],
+          why:
+            "54k-iv, with more calf raise videos from behind: done twice as slowly, his first calf raise carries his hips 0.031 of a leg up the picture, under the line (0.04), so it reads as another movement and says nothing; as filmed 0.081 and 0.073.",
+        },
+      },
+    },
+  },
+  {
+    file: "movement-points/calf_raise_smith_2",
+    cut: [0, 11.5],
+    movement: "calf-raise",
+    person: "man, Smith machine calf raise, red shorts",
+    view: "between",
+    reps: 2,
+    sets: true,
+    sha256: "68f559e6a7e8bc46376941fbb83797d00d902adf923c11ef892361a0af4fd86c",
+    seen:
+      "2026-12-04 (54h; Kd's smith machines/Smith-Machine Standing Calf Raise2, the reference the clip members are shown was made from), the feet drawn four times a second and 16 frames with the model's points: the one man in each, filmed from behind and a little to his left, the Smith machine's bar on his upper back, the front of his feet on a low step; his head is above the picture in every frame and a video player's buttons and bar lie over it at moments. " +
+      "His heels are rising as it begins and up at 0.75 to 1.75 s, coming down at 2.0 to 2.5, down below the step at 2.75 to 5.0, up at 5.25 to 6.0, down at 7.25 to 8.75, up at 9.5 to 10.25 and down again at 11.0 as the picture fades: two calf raises from the heels down.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54h, 2026-12-04: the camera drifts 8 cm over 10.5 s, slowly; the heels' lift and the hips over the toes are each read against the same picture's toes, so a drift moves both ends alike. From 10.53 s the picture fades to the player's end screen while he lowers his heels: played to 11.5 s, where the model still reads him, the fade is not whole and the check does not call it one.",
+    },
+    under: {
+      "calf-raise": {
+        replayOpen: {
+          replays: ["uneven"],
+          why:
+            "none while the video is played whole: his heels are already rising in its first picture, which a live set, begun with the heels down, never is. With pictures dropped unevenly that half rise, from his first standing, carries his hips 0.042 of a leg up the picture (the line 0.04) and counts as a third; played from where his heels are first down (2.75 or 3.5 s) the camera has not yet learned his body there and loses one of his two under other replays.",
+        },
+      },
+      "overhead-press": {
+        told:
+          "54h's review: his hands hold the Smith machine's bar at the top of the picture all through, his elbows bent and his upper arms raised, his head above the picture; done twice as slowly, as he rises onto his toes the model's guess of his elbows at the picture's edge swings, and his upper arms read 30 to 125 degrees, a press that reached overhead with its arms bent to 112, told \"Straighten your arms overhead.\"; never counted, and as filmed told nothing.",
+      },
+    },
+  },
+  {
+    file: "movement-points/calf_raise_smith_3",
+    movement: "calf-raise",
+    person: "man, Smith machine calf raise, white socks",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "479021e60b7b9bb023657f2d7ff1f29d8f01abfa6252bb7294f3a47fe0615265",
+    seen:
+      "2026-12-04 (54h; Kd's smith machines/Smith-Machine Standing Calf Raise3), the feet drawn four times a second and 16 frames with the model's points: the one man in each, filmed from behind, the Smith machine's bar on his upper back, the front of his feet on a step. " +
+      "His heels are down below the step as it begins (0 to 0.5 s), up at 0.75 to 2.25, down at 2.75 to 3.5, up at 3.75 to 5.0, down at 5.5 to 6.25, up at 6.5 to 7.5 and half way down as it ends at 8.17 s: two calf raises.",
+    under: {
+      "calf-raise": {
+        leftOutOpen: {
+          count: 1,
+          replays: ["farther"],
+          why:
+            "54k-iv, with more calf raise videos from behind: with his own videos left out the line on how far the hips rise up the picture is 0.05 (0.04 with him), and filmed farther his second calf raise carries them 0.043, so it reads as another movement and says nothing; with every person's numbers it counts.",
+        },
+      },
+    },
+  },
+  {
+    file: "movement-points/calf_raise_smith_4",
+    movement: "calf-raise",
+    person: "woman, Smith machine calf raise, teal leggings",
+    view: "between",
+    reps: null,
+    sets: false,
+    seen:
+      "2026-12-04 (54h; Kd's smith machines/Smith-Machine Standing Calf Raise4): the one woman, filmed from behind and to her right, the Smith machine's bar on her upper back, words over the picture. The camera drifts 20 cm over 6.8 s and from 5.8 s slides and zooms in on her legs: a moving camera, reported, never judged.",
+  },
+  {
+    file: "movement-points/calf_raise",
+    movement: "calf-raise",
+    person: "woman, calf raise, pink top at a table",
+    view: "side",
+    reps: 3,
+    sets: true,
+    sha256: "726f469969474560c0ff9d0d3a1fd2ae766f976eb2984aab70251cab53149fb2",
+    seen:
+      "2026-12-04 (54h; Kd's 1 Dumbbells (continued)/calf raise/calf raise1, the video the plain calf raise's clip was made from), the feet drawn four times a second and 16 frames with the model's points: the one woman side on, a hand resting on a table, on a flat floor. " +
+      "Her heels are down as it begins (0 s), up at 0.25 to 2.25 s, down at 2.5 to 3.5, up at 3.75 to 5.5, down at 5.75 to 6.75, up at 7.0 to 8.75 and down at 9.0 to its end at 9.66 s: three calf raises. A screen recording: the taskbar appears at the bottom at 9.43 s.",
+  },
+  {
+    file: "movement-points/fresh_calf_raise_2",
+    cut: [0, 10.8],
+    movement: "calf-raise",
+    person: "woman, calf raise, grey top at a wall",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "feec949a17dfef2c1e48aafd4fca2fa263c93e88a2904927b02a4169b6d8aeb1",
+    seen:
+      "2026-12-04 (54h; Kd's 1 Dumbbells (continued)/calf raise/calf raiseor), the feet drawn four times a second and 16 frames with the model's points: the one woman side on, both hands on a wall, on a flat floor. " +
+      "Her heels are up as it begins (0.25 to 1.25 s), down at 2.0 to 3.0, up at 3.25 to 4.5, down at 5.0 to 6.75, up at 7.0 to 8.0 and down from 8.25 s: two calf raises from the heels down. Cut at 10.8 s: at 10.83 s it jumps to the player's end screen.",
+    checked: {
+      kinds: ["camera"],
+      why: "54h, 2026-12-04: the camera drifts 8 cm over 10.8 s, slowly, under 1 cm a second; the heels' lift and the hips over the toes are each read against the same picture's toes, so a drift moves both ends alike.",
+    },
+  },
+  {
+    file: "movement-points/fresh_calf_raise_dumbbell_1",
+    movement: "calf-raise",
+    person: "woman, dumbbell calf raise, purple top",
+    view: "between",
+    reps: 4,
+    sets: true,
+    sha256: "178f097610c780237882a65164674cc860db8c280f7a7a746b141932b0bec60a",
+    seen:
+      "2026-12-04 (54h; Kd's 1 Dumbbells (continued)/Standing Dumbbell Calf Raise/Standing Dumbbell Calf Raise1, the video the dumbbell calf raise's clip was made from), the feet drawn four times a second and 16 frames with the model's points: the one woman facing the phone and a little turned, a dumbbell in each hand, on a flat floor. " +
+      "Her heels are down as it begins (0 to 1.0 s), up at 1.25 to 1.5, down at 2.0 to 2.25, up at 2.5 to 2.75, down at 3.25 to 3.5, up at 3.75 to 4.25, down at 4.5 to 5.0, up at 5.25 to 5.5 and down at its end, 6.1 s: four calf raises.",
+  },
+  {
+    file: "movement-points/fresh_calf_raise_dumbbell_2",
+    movement: "calf-raise",
+    person: "woman, dumbbell calf raise, red socks",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "e618305f4515a0decb8ef92680198cbf9d955f458ca36098e87710ab544bf792",
+    seen:
+      "2026-12-04 (54h; Kd's 1 Dumbbells (continued)/Standing Dumbbell Calf Raise/Standing Dumbbell Calf Raise2), the feet drawn four times a second and 16 frames with the model's points: the one woman facing the phone, a dumbbell in each hand, on a mat, a title beside her. " +
+      "Her heels are down as it begins (0 to 1.0 s), up at 1.5 to 1.75, down at 2.25 to 3.5, up at 3.75 to 4.0 and down at 4.5 to its end at 5.2 s: two calf raises.",
+    under: {
+      "calf-raise": {
+        open:
+          "54h's review (H3): filmed straight from the front, her heels hidden behind her feet, the model reads them rising 0.042 to 0.048 of a leg, under the line (0.05), where they rose about 5 cm: so facing the phone within FACING_HIDES_HEELS (she faces it 18 to 20 degrees off) the camera reads no drive on her heels, counts nothing, says nothing of her calf raises and tells her on the screen to turn a little to one side. From the dumbbell calf raise's reference place, a little turned (fresh_calf_raise_dumbbell_1, 43 to 45 degrees), every one counts.",
+      },
+    },
+  },
+  {
+    file: "movement-points/calf_raise_dumbbell",
+    movement: "calf-raise",
+    person: "woman, dumbbell calf raise, maroon leggings",
+    view: "side",
+    reps: null,
+    sets: false,
+    seen:
+      "2026-12-04 (54h; Kd's 1 Dumbbells (continued)/Standing Dumbbell Calf Raise/Standing Dumbbell Calf Raise): the one woman side on, a dumbbell in each hand. The camera drifts 9 cm in its first 2.6 s and slides up to 19 cm a second after 4.7 s: a moving camera, reported, never judged.",
+  },
   other("movement-points/halo_kettlebell", "kettlebell halo", "front", "A kettlebell halo."),
   other("movement-points/halo_plate", "weight-plate halo", "front", "2026-12-02 (54d), 16 frames drawn: Kd's Weight-Plate Halo, the one woman facing the phone, the plate circled round her head with her elbows bent, its sides at her chest between circles."),
   other("movement-points/curl_ez_bar", "EZ-bar curl", "side", "A standing EZ-bar curl."),
@@ -1065,9 +1223,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   other("movement-points/fresh_romanian_deadlift_dumbbell_3", "fresh: dumbbell Romanian deadlift, 3", "between", "Fresh: a dumbbell Romanian deadlift."),
   other("movement-points/fresh_step_up_dumbbell_0", "fresh: Dumbbell step-ups, 0", "side", "Fresh: Dumbbell step-ups."),
   other("movement-points/fresh_step_up_dumbbell_1", "fresh: Dumbbell step-ups, 1", "between", "Fresh: Dumbbell step-ups."),
-  other("movement-points/fresh_calf_raise_2", "fresh: Calf raises at a wall, 2", "side", "Fresh: Calf raises at a wall."),
-  other("movement-points/fresh_calf_raise_dumbbell_1", "fresh: Standing dumbbell calf raises, 1", "front", "Fresh: Standing dumbbell calf raises."),
-  other("movement-points/fresh_calf_raise_dumbbell_2", "fresh: Standing dumbbell calf raises, 2", "front", "Fresh: Standing dumbbell calf raises."),
   {
     file: "movement-points/fresh_split_squat_smith_0",
     cut: [0, 8.63],
@@ -1172,5 +1327,13 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     seen:
       "The phone raised, on its long side: he sits on the bed and lies down; two sit-ups, his legs straight, lying flat, sitting up and lying back (the tops at 9.2 and 13.5 s, drawn 2026-11-24, 52c-ii); he raises a leg, then both (16 to 20 s), sits up with his knees bent and gets off the bed. Judged under the sit-up, never setting a number.",
   },
-  floorOther("usual_v14", "raised", "front", "The phone raised, upright: he stands and turns round."),
+  {
+    ...floorOther("usual_v14", "raised", "front", "The phone raised, upright: he stands and turns round."),
+    under: {
+      "calf-raise": {
+        told:
+          "54k-iv, with more calf raise videos: done twice as slowly, as he turns he rises onto his toes, his heels 0.043 of a leg over them, his hips 0.050 up the picture, his knees straight and his feet travelling 6 cm, a calf raise short of its line by every reading, and is told \"Rise higher onto your toes to count.\"; never counted, and as filmed told nothing.",
+      },
+    },
+  },
 ];

@@ -9,8 +9,9 @@ import { REPLAYS } from "../../scripts/replays.js";
 /** `videos`: how many of its own videos it has at least, each tried under every held replay. `open`: the rows of
  *  another movement's video written as known cases under this movement (`replayOpen`), "<replay>: <label>", in plain sight.
  *  `untried`, where given: its own videos are exactly `videos`, and these, "<replay>: <label>", are exactly the rows of them a
- *  replay leaves unchanged (`Replay.tried`), so no other row can stop being tried unseen. */
-export function underEveryHeldReplay(name: string, videos = 4, open: readonly string[] = [], untried?: readonly string[]): void {
+ *  replay leaves unchanged (`Replay.tried`), so no other row can stop being tried unseen. `told`: the rows of another
+ *  movement's video written as told this movement's words (`told`, under it), "<replay>: <label>". */
+export function underEveryHeldReplay(name: string, videos = 4, open: readonly string[] = [], untried?: readonly string[], told: readonly string[] = []): void {
   const HELD = REPLAYS.filter((r) => r.hold);
   const VIDEOS = proofVideos();
   const movement = readMovement(name);
@@ -42,7 +43,13 @@ export function underEveryHeldReplay(name: string, videos = 4, open: readonly st
       const others = rows.filter((r) => isOther(r.entry, movement.name));
       expect(others.filter((r) => r.count !== 0 && !openRow(r)).map((r) => [r.replay.name, r.label, r.count])).toEqual([]);
       expect(others.filter(openRow).map((r) => `${r.replay.name}: ${r.label}`)).toEqual(open);
-      expect(others.flatMap((r) => r.reps.filter((x) => x.reason !== null).map((x) => [r.replay.name, r.label, x.reason]))).toEqual([]);
+      // But the dips written on their videos as told this movement's words (`told`, under it), "<replay>: <label>", each in plain sight.
+      expect(others.filter((r) => r.entry.told === undefined).flatMap((r) => r.reps.filter((x) => x.reason !== null).map((x) => [r.replay.name, r.label, x.reason]))).toEqual([]);
+      expect(others.filter((r) => r.entry.told !== undefined && r.reps.some((x) => x.reason !== null)).map((r) => `${r.replay.name}: ${r.label}`)).toEqual(told);
+      // A row written as told is told only this movement's own words for a rep short of its line, never another line
+      // (54h's review): "Keep your whole body in view." there would be a rep the camera could not see, not the dip written.
+      const shorts = new Set(movement.rules.flatMap((r) => (r.role === "count" && r.short !== undefined ? [r.short] : [])));
+      expect(others.filter((r) => r.entry.told !== undefined).flatMap((r) => r.reps.flatMap((x) => (x.reason === null || shorts.has(x.reason) ? [] : [[r.replay.name, r.label, x.reason]])))).toEqual([]);
     });
 
     it("where it counts every lunge, each is given the leg the pictures show in front", () => {
