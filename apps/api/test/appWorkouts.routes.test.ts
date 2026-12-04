@@ -87,7 +87,7 @@ d("gym workouts from a watch (real Postgres)", { timeout: 60_000 }, () => {
     if (picked === undefined) throw new Error("beforeAll did not build the app");
     return picked;
   };
-  const inject = (opts: { method: "GET" | "POST" | "DELETE"; url: string; body?: unknown; cookies?: Cookies; key?: string; on?: "one" | "other" }) =>
+  const inject = (opts: { method: "GET" | "POST" | "PUT" | "DELETE"; url: string; body?: unknown; cookies?: Cookies; key?: string; on?: "one" | "other" }) =>
     api(opts.on).inject({
       method: opts.method,
       url: opts.url,
@@ -273,6 +273,20 @@ d("gym workouts from a watch (real Postgres)", { timeout: 60_000 }, () => {
       expect(await xpOf(ravi.id)).toBe(withWatch);
     });
 
+    // XP pays a bonus for each day trained the day after another (`countStreakContinuationDays`): a watch workout the day
+    // after a KWAZO workout makes a two-day streak and pays no bonus.
+    it("a watch workout the day after a KWAZO workout makes a two-day streak, and the day-after XP bonus is not paid for it", async () => {
+      const asha = await makeUser();
+      await kwazoWorkout(asha.id, yesterday10() - 24 * HOUR, HOUR);
+      const watch = workout(yesterday10(), HOUR);
+      expect(await send(asha.cookies, watch)).toBe("added");
+      expect(await streakOf(asha.id)).toBe(2);
+      const withWatch = await xpOf(asha.id);
+      expect((await inject({ method: "DELETE", url: `/v1/training/app-workouts/${watch.workoutId}`, cookies: asha.cookies })).statusCode).toBe(204);
+      expect(await streakOf(asha.id)).toBe(1);
+      expect(await xpOf(asha.id)).toBe(withWatch);
+    });
+
     it("deleting the day's only workout takes the day out of the streak", async () => {
       const asha = await makeUser();
       const one = workout(Date.now() - 3 * HOUR, HOUR);
@@ -280,6 +294,35 @@ d("gym workouts from a watch (real Postgres)", { timeout: 60_000 }, () => {
       expect(await streakOf(asha.id)).toBe(1);
       expect((await inject({ method: "DELETE", url: `/v1/training/app-workouts/${one.workoutId}`, cookies: asha.cookies })).statusCode).toBe(204);
       expect(await streakOf(asha.id)).toBe(0);
+    });
+  });
+
+  describe("every place workouts are counted shows it; what pays XP does not (Kd, 2026-12-04)", () => {
+    it("Today's totals and week, Progress's Trends and a training-days goal count it; this week's challenges, which pay XP, do not", async () => {
+      const asha = await makeUser();
+      const start = Date.now() - 3 * HOUR;
+      expect(await send(asha.cookies, workout(start, 50 * MIN, { kcal: 310, pauses: [[20 * MIN, 30 * MIN]] }))).toBe("added");
+      const overview = JSON.parse((await inject({ method: "GET", url: "/v1/progress/overview?period=all", cookies: asha.cookies })).body) as Record<string, unknown>;
+      expect([overview["totalWorkouts"], overview["totalKcal"], overview["totalDurationMs"], overview["avgFormScore"]]).toEqual([1, 310, 40 * MIN, null]);
+      const trend = JSON.parse((await inject({ method: "GET", url: "/v1/progress/trend?period=7d", cookies: asha.cookies })).body) as { points: { date: string; workouts: number; kcal: number }[] };
+      expect(trend.points.map((p) => [p.date, p.workouts, p.kcal])).toEqual([[dayOf(start), 1, 310]]);
+      const goal = await inject({ method: "PUT", url: `/v1/goals/${randomUUID()}`, cookies: asha.cookies, body: { kind: "training_days", period: "week", target: 3, exerciseId: null } });
+      expect(goal.statusCode, goal.body).toBeLessThan(300);
+      const goals = JSON.parse((await inject({ method: "GET", url: "/v1/goals", cookies: asha.cookies })).body) as { goals: { kind: string; current: number | null }[] };
+      expect(goals.goals.find((g) => g.kind === "training_days")?.current).toBe(1);
+      const challenges = JSON.parse((await inject({ method: "GET", url: "/v1/gamification/challenges", cookies: asha.cookies })).body) as { challenges: { current: number }[]; xpThisWeek: number };
+      expect(challenges.challenges.map((c) => c.current)).toEqual(challenges.challenges.map(() => 0));
+      expect(challenges.xpThisWeek).toBe(0);
+    });
+
+    it("a copy that gives way to KWAZO's own is counted once: Today's totals say one workout", async () => {
+      const asha = await makeUser();
+      const start = Date.now() - 3 * HOUR;
+      expect(await send(asha.cookies, workout(start, HOUR, { kcal: 400 }))).toBe("added");
+      await kwazoWorkout(asha.id, start + MIN, 55 * MIN);
+      const overview = JSON.parse((await inject({ method: "GET", url: "/v1/progress/overview?period=all", cookies: asha.cookies })).body) as Record<string, unknown>;
+      expect(overview["totalWorkouts"]).toBe(1);
+      expect(overview["totalKcal"]).toBe(0);
     });
   });
 
@@ -310,7 +353,8 @@ d("gym workouts from a watch (real Postgres)", { timeout: 60_000 }, () => {
       const none = await pageOf(ravi.cookies, randomUUID());
       expect(read.statusCode).toBe(404);
       expect(none.statusCode).toBe(404);
-      expect(JSON.parse(read.body).message).toBe(JSON.parse(none.body).message);
+      const messageOf = (body: string) => (JSON.parse(body) as { message: string }).message;
+      expect(messageOf(read.body)).toBe(messageOf(none.body));
       expect((await inject({ method: "DELETE", url: `/v1/training/app-workouts/${hers.workoutId}`, cookies: ravi.cookies })).statusCode).toBe(404);
       const taken = await post(ravi.cookies, { ...hers, name: "Ravi's", startedAt: new Date(yesterday10() + 5 * HOUR).toISOString() });
       expect(taken.statusCode).toBe(404);

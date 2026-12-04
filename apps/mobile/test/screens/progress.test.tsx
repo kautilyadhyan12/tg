@@ -366,6 +366,65 @@ describe("Me → Progress", () => {
     expect(screen.getByText("2 exercises · 4 sets")).toBeTruthy();
   });
 
+  // 40d: a gym workout from a watch on its day, among KWAZO's own: its row says its kind and app, it opens its own page
+  // (time, calories, heart rate, the app), and Delete asks first, says it won't come back, and the Calendar reads again.
+  it("Calendar: a watch's gym workout sits among the day's workouts, opens its own page, and Delete takes it out of the day", async () => {
+    const WATCH = "3c2b1a0f-9e8d-4c7b-8a6f-5e4d3c2b1a0f";
+    const at = new Date();
+    at.setHours(6, 10, 0, 0);
+    const fromWatch = {
+      id: WATCH, kind: 70, kindName: "Strength training", name: "Strength training", startedAt: at.toISOString(),
+      endedAt: new Date(at.getTime() + 60 * 60_000).toISOString(), movingS: 50 * 60, kcal: 310, heartAvg: 128, heartMax: 161, fromApp: "Garmin Connect",
+    };
+    let deleted = false;
+    const holder: { asked: { method: string; path: string }[] } = { asked: [] };
+    const server = progressServer(
+      {},
+      {
+        [`/v1/training/app-workouts/${WATCH}`]: () => {
+          if (holder.asked.at(-1)?.method === "DELETE") {
+            deleted = true;
+            return { status: 204, body: null };
+          }
+          return { status: 200, body: fromWatch };
+        },
+      },
+      (day) => ({ status: 200, body: { day, workouts: [listed(PUSH, 0, 7, 42, "Push day")], total: 1, limitedToDays: null, appWorkouts: deleted ? [] : [fromWatch] } }),
+    );
+    holder.asked = server.asked;
+    await openProgress(server.ask);
+    await openTab("Calendar");
+    await fireEvent.press(await screen.findByRole("button", { name: /, today, 1 workout$/ }));
+    // Earliest first: the watch's 6:10 before Push day's 7:30, both counted in the day's sums.
+    const rows = await screen.findAllByRole("button", { name: /^(Strength training|Push day), / });
+    expect(rows.map((row) => row.props.accessibilityLabel as string)).toEqual([
+      "Strength training, 6:10 am · 50 min, From Garmin Connect, 310 kcal",
+      "Push day, 7:30 am · 42 min · 3 sets, Squat, 21 kcal",
+    ]);
+    expect(screen.getByLabelText("2 workouts")).toBeTruthy();
+    expect(screen.getByLabelText("1h 32m trained")).toBeTruthy();
+    expect(screen.getByLabelText("331 kcal")).toBeTruthy();
+    const closes = await screen.findAllByRole("button", { name: "Close" });
+    await fireEvent.press(rows[0] as never);
+    expect(await screen.findByLabelText("Time, 50:00")).toBeTruthy();
+    expect(screen.getByLabelText("Kcal, about 310 calories")).toBeTruthy();
+    expect(screen.getByText("Heart rate 128 average · 161 highest")).toBeTruthy();
+    // On its page, and on its row in the day under it.
+    expect(screen.getAllByText("From Garmin Connect")).toHaveLength(2);
+    await fireEvent.press(screen.getByRole("button", { name: "Delete workout" }));
+    expect(await screen.findByText(/^Strength training, 50 min on \w+ \d+ \w+, will be deleted\. It won't come back from Garmin Connect\. You can't undo this\.$/)).toBeTruthy();
+    const daysRead = server.asked.filter((one) => one.path === CALENDAR_DAYS_READ).length;
+    const sheet = within(screen.getAllByTestId("sheet").at(-1) as never);
+    await fireEvent.press(sheet.getByRole("button", { name: "Delete workout" }));
+    await waitFor(() => { expect(deleted).toBe(true); });
+    // The page closes, the day and the year are read again, and the day says its one workout left.
+    await waitFor(() => { expect(screen.queryAllByText("From Garmin Connect")).toHaveLength(0); });
+    await waitFor(() => { expect(server.asked.filter((one) => one.path === CALENDAR_DAYS_READ).length).toBeGreaterThan(daysRead); });
+    expect(await screen.findByLabelText("1 workout")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Strength training, / })).toBeNull();
+    expect(closes.length).toBeGreaterThan(0);
+  });
+
   // 64b-ii-b, Kd's drawing of 2026-11-29: the box the screen after the workout showed, from what the server kept. The worst
   // thing first: a workout the camera did not judge has none, and an old web workout of the camera says nothing of mistakes.
   it("Calendar: a workout counted by hand has no form score; one the camera judged shows its score, grade and mistakes, and each set's score", async () => {

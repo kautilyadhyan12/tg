@@ -85,7 +85,7 @@ export function registerAppWorkoutRoutes(app: FastifyInstance, deps: AppWorkoutR
     }
     try {
       const saved = await saveAppWorkout({ sql: deps.sql, now, log: req.log }, userId, input);
-      if (saved === null) return notFound(req, reply);
+      if (saved === null) return await notFound(req, reply);
       return await reply.status(saved.status === "added" ? 201 : 200).send(saved);
     } catch (err) {
       if (err instanceof FutureWorkoutError) {
