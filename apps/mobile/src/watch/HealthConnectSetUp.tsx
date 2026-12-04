@@ -60,10 +60,20 @@ const Kinds = (steps: boolean): string => (steps ? "Runs and steps" : "Runs");
  *  which opens Android's one box for everything (`onSetUp`: the Steps box's, the runs' or the link's own). "Not now"
  *  keeps and opens nothing. */
 export function SetUpStep({ othersHere, onSetUp, onNotNow }: { othersHere: boolean; onSetUp: () => Promise<"on" | "blocked" | "refused">; onNotNow: () => void }) {
+  const { link } = useHealthLink();
   const [busy, setBusy] = useState(false);
   /** Android said no to its box: pressed again, it may show nothing, so Health Connect's own page is offered too. */
   const [refused, setRefused] = useState(false);
   const steps = phoneSteps();
+  // Disconnected since KWAZO was opened: Android takes the permissions back when it closes, and would undo a Set up now.
+  if (link?.needsRestart() === true) {
+    return (
+      <View style={styles.step} testID="health-connect-set-up">
+        <Txt kind="body">To set up again, close KWAZO and open it again.</Txt>
+        <Button kind="link" label="Done" style={styles.centred} onPress={onNotNow} />
+      </View>
+    );
+  }
   return (
     <View style={styles.step} testID="health-connect-set-up">
       <Txt kind="body">

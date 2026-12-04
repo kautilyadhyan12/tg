@@ -59,6 +59,13 @@ describe("what the app may read from Health Connect", () => {
 
   // The job's worst thing on the phone: a walk the phone and a watch both saw, counted twice. Health Connect's own total
   // counts each step once, in the order the person gave the apps there; adding up the apps' steps records would not.
+  it("Disconnect takes back everything, and says while Health Connect waits for the app to close to do it, for the whole process", () => {
+    expect(kotlin).toContain("controller.revokeAllPermissions()");
+    expect(kotlin).toContain("revokePending = controller.getGrantedPermissions().any { it in PERMISSIONS || it in STEPS }");
+    expect(kotlin).toContain('Function("disconnectPending") { revokePending }');
+    expect(kotlin).toMatch(/companion object \{[^}]*@Volatile private var revokePending = false/);
+  });
+
   it("a day's steps are Health Connect's own total, day by day in the phone's days; the steps records are never read", () => {
     expect(kotlin).toContain("client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(metrics = setOf(StepsRecord.COUNT_TOTAL), timeRangeFilter = range, timeRangeSlicer = Period.ofDays(1)))");
     expect(kotlin).toContain("TimeRangeFilter.between(today.minusDays((count - 1).toLong()).atStartOfDay(), today.plusDays(1).atStartOfDay())");

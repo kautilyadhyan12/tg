@@ -103,6 +103,7 @@ function phone(held: Held[] = []) {
       state.granted = [];
       return Promise.resolve(true);
     },
+    disconnectPending: () => false,
     openSettings: () => true,
     openStore: () => true,
     setPrivacyUrl: () => true,

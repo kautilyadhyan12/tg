@@ -51,7 +51,8 @@ import kotlin.reflect.KClass
 // Steps (40b): on Android 14 and later Health Connect counts the phone's own steps once an app may read them, and holds a
 // watch's. `stepDays` asks Health Connect for each day's TOTAL (its aggregate, which counts a step once whichever app saw
 // it, in the order the person gave the apps there); the steps records are never read and added up here, which would count
-// a walk twice when the phone and a watch both saw it. Steps are asked for on their own (`askSteps`), never with runs.
+// a walk twice when the phone and a watch both saw it. Steps are asked for with runs at Set up (`askAll`), and on their
+// own (`askSteps`) where they were left off.
 class HealthConnectModule : Module() {
   private val context: Context?
     get() = appContext.reactContext?.applicationContext
@@ -115,11 +116,18 @@ class HealthConnectModule : Module() {
      *  over once, and the app keeps it until the server has it. */
     AsyncFunction("askRoute") { id: String, promise: Promise -> askRoute(id, promise) }.runOnQueue(Queues.MAIN)
 
-    /** Takes back every permission the person gave this app (Disconnect). Runs already brought in stay. */
+    /** Takes back every permission the person gave this app (Disconnect). Runs already brought in stay. On Android 14 and
+     *  later Health Connect takes them back only when the app's process ends: until then it still says they are allowed,
+     *  and asking again shows no box and is undone when the app closes, so Set up waits for the app to be opened again. */
     AsyncFunction("disconnect") Coroutine { ->
-      client()?.permissionController?.revokeAllPermissions()
+      val controller = client()?.permissionController ?: return@Coroutine true
+      controller.revokeAllPermissions()
+      revokePending = controller.getGrantedPermissions().any { it in PERMISSIONS || it in STEPS }
       true
     }
+
+    /** Whether a Disconnect is waiting for the app to close before Health Connect takes its permissions back. */
+    Function("disconnectPending") { revokePending }
 
     /** Health Connect's own page for this app, where the person sees and changes what it may read. */
     Function("openSettings") { openSettings() }
@@ -351,6 +359,9 @@ class HealthConnectModule : Module() {
   }
 
   companion object {
+    /** Kept for the life of the app's process, as Health Connect's waiting Disconnect is, whoever is signed in. */
+    @Volatile private var revokePending = false
+
     const val PREFS = "kwazo.health_connect"
     const val PRIVACY_URL = "privacy_url"
     private const val ASK_KEY = "kwazo.health_connect.ask"

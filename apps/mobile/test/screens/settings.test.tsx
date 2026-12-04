@@ -383,6 +383,7 @@ describe("Google Health Connect", () => {
     allAsks: number;
     disconnects: number;
     stepsStatus: string;
+    pending: boolean;
     reset: () => void;
   }
   const health = jest.requireMock<{ health: Health }>("../../src/watch/healthNative").health;
@@ -429,6 +430,25 @@ describe("Google Health Connect", () => {
     expect(health.granted).toEqual([]);
     expect(await linkOf(RAVI.id)).toEqual({ version: 1, connected: false });
     await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    expect(await screen.findByText("Not set up")).toBeTruthy();
+  });
+
+  it("disconnected since KWAZO was opened: Set up says to close KWAZO and open it again, and asks and keeps nothing", async () => {
+    await phoneRunFiles.write(`health-connect-${RAVI.id}.json`, JSON.stringify({ version: 1, connected: true }));
+    await openSettings(fakeServer(routes()).ask);
+    await fireEvent.press(await screen.findByRole("button", { name: `Disconnect ${HC}` }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Disconnect" }));
+    expect(await screen.findByText("Disconnected. Runs and steps already saved stay in your account.")).toBeTruthy();
+    // Android 14 and later take the permissions back only when KWAZO closes.
+    health.pending = true;
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    await fireEvent.press(await screen.findByRole("button", { name: `Set up ${HC}` }));
+    const setUp = within(await screen.findByTestId("health-connect-set-up"));
+    expect(setUp.getByText("To set up again, close KWAZO and open it again.")).toBeTruthy();
+    expect(setUp.queryByRole("button", { name: "Set up" })).toBeNull();
+    await fireEvent.press(setUp.getByRole("button", { name: "Done" }));
+    expect(health.allAsks).toBe(0);
+    expect(await linkOf(RAVI.id)).toEqual({ version: 1, connected: false });
     expect(await screen.findByText("Not set up")).toBeTruthy();
   });
 

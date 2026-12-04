@@ -53,6 +53,7 @@ function phone(days: unknown = []) {
       state.granted = [];
       return Promise.resolve(true);
     },
+    disconnectPending: () => false,
     openSettings: () => true,
     openStore: () => true,
     setPrivacyUrl: () => true,

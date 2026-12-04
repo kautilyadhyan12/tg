@@ -24,6 +24,9 @@ export interface HealthNative {
   askRoute(id: string): Promise<unknown>;
   /** Takes back every permission the person gave the app. */
   disconnect(): Promise<boolean>;
+  /** Whether a Disconnect is waiting for the app to close (Android 14 and later take the permissions back only then):
+   *  until it closes, Set up would be undone. */
+  disconnectPending(): boolean;
   /** Health Connect's own page for this app. */
   openSettings(): boolean;
   /** Google Play's page for Health Connect. */

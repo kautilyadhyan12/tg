@@ -774,7 +774,7 @@ jest.mock("../../src/heart/heartNative", () => {
 // Steps (40b): `stepsStatus` ("available" on Android 14 and later), what Steps' own box allows (`stepsAllows`), each day's
 // total Health Connect gives (`stepDays`, as `[day, total]`; `stepsFail` makes the read fail), and each ask (`stepAsks`).
 // One Set up (40b): Android's one box for runs and steps allows `allows` and, where the phone counts steps, `stepsAllows`;
-// each ask in `allAsks`.
+// each ask in `allAsks`. `pending` stands for a Disconnect Android finishes only when the app closes.
 jest.mock("../../src/watch/healthNative", () => {
   const fresh = () => ({
     missing: true,
@@ -796,6 +796,7 @@ jest.mock("../../src/watch/healthNative", () => {
     stepsFail: false,
     stepAsks: 0,
     allAsks: 0,
+    pending: false,
   });
   const health = fresh();
   health.whole = (s) => ({ ...s, points: s.route === "data" ? (health.routes[s.id] ?? []) : [], segments: [], heart: [], distance: [[s.startMs, s.endMs, 5000]], kcal: [[s.startMs, s.endMs, 320]] });
@@ -834,6 +835,7 @@ jest.mock("../../src/watch/healthNative", () => {
       health.granted = [];
       return Promise.resolve(true);
     },
+    disconnectPending: () => health.pending,
     openSettings: () => {
       health.opened.push("settings");
       return true;

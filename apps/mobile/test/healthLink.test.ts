@@ -38,6 +38,8 @@ function phone() {
     listed: 0,
     stepReads: 0,
     disconnects: 0,
+    /** A Disconnect Android has not finished: it takes the permissions back when KWAZO closes (Android 14 and later). */
+    pending: false,
   };
   const allow = (kind: "all" | "runs" | "steps", given: string[]) => {
     state.asked.push(kind);
@@ -62,6 +64,7 @@ function phone() {
       state.granted = [];
       return Promise.resolve(true);
     },
+    disconnectPending: () => state.pending,
     openSettings: () => true,
     openStore: () => true,
     setPrivacyUrl: () => true,
@@ -330,6 +333,45 @@ describe("one Disconnect, wherever it is pressed", () => {
       expect({ listed: p.state.listed, stepReads: p.state.stepReads }).toEqual(before);
     });
   }
+
+  it("Set up again before KWAZO closes, from any place: Android would take it back when KWAZO closes, so nothing is asked or kept until it is opened again, whoever is signed in", async () => {
+    const p = phone();
+    // Android 14 and later: Disconnect waits for KWAZO to close, and Android says everything is still allowed until then.
+    p.native.disconnect = () => {
+      p.state.disconnects += 1;
+      p.state.pending = true;
+      return Promise.resolve(true);
+    };
+    const ravi = personOn(p, RAVI);
+    await ravi.start();
+    await ravi.link.setUp();
+    await vi.waitFor(() => {
+      expect(phases(ravi)).toEqual(["on", "on"]);
+    });
+    expect(ravi.link.needsRestart()).toBe(false);
+    await ravi.link.disconnect();
+    await vi.waitFor(() => {
+      expect(phases(ravi)).toEqual(["off", "off"]);
+    });
+    expect(ravi.link.needsRestart()).toBe(true);
+    const asked = p.state.asked.length;
+    expect(await ravi.steps.connect()).toBe("refused");
+    expect(await ravi.watch.connect()).toBe("refused");
+    expect(await ravi.link.setUp()).toBe("refused");
+    expect(p.state.asked).toHaveLength(asked);
+    expect(phases(ravi)).toEqual(["off", "off"]);
+    expect(JSON.parse(ravi.linkFile.file.text ?? "")).toEqual({ version: 1, connected: false });
+
+    // Asha signs in before KWAZO closes: the same wait, and nothing kept for her.
+    ravi.stop();
+    const asha = personOn(p, ASHA);
+    await asha.start();
+    expect(asha.link.needsRestart()).toBe(true);
+    expect(await asha.link.setUp()).toBe("refused");
+    expect(p.state.asked).toHaveLength(asked);
+    expect(asha.linkFile.file.text).toBeNull();
+    asha.stop();
+  });
 });
 
 describe("the person's own file", () => {

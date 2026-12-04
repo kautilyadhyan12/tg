@@ -28,6 +28,9 @@ export interface HealthLink {
   setUp: () => Promise<"on" | "refused">;
   /** Takes back every permission the person gave the app, and they are no longer set up. */
   disconnect: () => Promise<void>;
+  /** Whether a Disconnect on this phone is waiting for KWAZO to close: Android takes the permissions back only then, so a
+   *  Set up before it would show no box and be undone. */
+  needsRestart: () => boolean;
   stop: () => void;
 }
 
@@ -45,6 +48,14 @@ export function createHealthLink(opts: {
   let stopped = false;
   /** Read after a wait: the person may have signed out meanwhile. */
   const left = () => stopped;
+  const pending = (): boolean => {
+    try {
+      return native?.disconnectPending() === true;
+    } catch {
+      // A copy of the app built before it knew: as before.
+      return false;
+    }
+  };
   let started: Promise<void> | null = null;
   const listeners = new Set<() => void>();
   /** `always`: told even where it was so already: Android's box has just changed what the app may read. */
@@ -98,7 +109,8 @@ export function createHealthLink(opts: {
       };
     },
     setUp: async () => {
-      if (native === null || stopped) return "refused";
+      // Android would answer with what it is about to take back: nothing is kept until KWAZO is opened again.
+      if (native === null || stopped || pending()) return "refused";
       // A copy of the app built before one Set up has no `askAll`: nothing is allowed.
       const allowed: unknown = await Promise.resolve()
         .then(() => native.askAll())
@@ -115,6 +127,7 @@ export function createHealthLink(opts: {
       await write(false);
       change(false);
     },
+    needsRestart: pending,
     stop: () => {
       stopped = true;
       listeners.clear();
