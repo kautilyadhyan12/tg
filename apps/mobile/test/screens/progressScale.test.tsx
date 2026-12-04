@@ -135,6 +135,22 @@ describe("the worst thing: somebody else's weight taken as yours", () => {
     expect(await phoneRunFiles.read(`weight-${ASHA.id}.json`)).toBeNull();
   });
 
+  it("Asha set up before weight was read, and Ravi has since allowed Weight on this phone: Body says the weight may be his, and nothing comes in until she allows it", async () => {
+    await setUpFile(RAVI.id);
+    await setUpFile(ASHA.id, {});
+    health.granted = [READ_EXERCISE, READ_WEIGHT];
+    health.weighIns = MORNING();
+    const s = scaleServer(ASHA);
+    await openBody(s);
+    expect(await screen.findByText("Another account on this phone has connected Google Health Connect, so the weight in it may be theirs.")).toBeTruthy();
+    expect(screen.getByText("Add weigh-ins from your smart scale.")).toBeTruthy();
+    await turn("active");
+    expect(s.sent).toEqual([]);
+    await fireEvent.press(screen.getByRole("button", { name: "Allow weigh-ins from a smart scale" }));
+    expect(await screen.findByText("Weigh-ins from your smart scale now come in each time you open KWAZO.")).toBeTruthy();
+    expect(s.sent.map((w) => w.id)).toEqual([await weighInId(ASHA.id, "rp-yesterday"), await weighInId(ASHA.id, "rp-today")]);
+  });
+
   it("Ravi's weighings go under his own ids, never ones Asha's would have", async () => {
     await setUpFile(RAVI.id);
     health.granted = [READ_EXERCISE, READ_WEIGHT];

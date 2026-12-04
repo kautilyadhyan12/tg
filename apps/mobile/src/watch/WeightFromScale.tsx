@@ -115,8 +115,12 @@ export function ScaleLine() {
         // A Disconnect waits for KWAZO to close (Android takes the permissions back then): Allow would be undone.
         <Txt kind="small" style={styles.grow}>To allow weight, close KWAZO and open it again.</Txt>
       ) : !healthView.weightAsked ? (
-        // Set up before Set up covered weight: never asked about Weight, so asked here, with no warning.
+        // Set up before Set up covered weight: never asked about Weight, so asked here. Where another account on this phone
+        // set it up, the weight in Google Health Connect may be theirs, and Allow says so first, as Set up does.
         <>
+          {view.othersHere ? (
+            <Txt kind="small" colour="orange" style={styles.whole}>{`Another account on this phone has connected ${HC}, so the weight in it may be theirs.`}</Txt>
+          ) : null}
           <Txt kind="small" style={styles.grow}>Add weigh-ins from your smart scale.</Txt>
           <Button label="Allow" say="Allow weigh-ins from a smart scale" small busy={busy} onPress={allow} />
         </>
@@ -158,4 +162,5 @@ export function ScaleLine() {
 const styles = StyleSheet.create({
   line: { flexDirection: "row", alignItems: "center", gap: 12, flexWrap: "wrap" },
   grow: { flex: 1, minWidth: 160 },
+  whole: { width: "100%" },
 });

@@ -192,6 +192,32 @@ describe("the worst thing: somebody else's weighings sent as the person's", () =
     expect(asked).toEqual([{ method: "POST", path: "/v1/nutrition/body-measurements/from-app", body: { weighIns: [one] }, waitMs: 30_000 }]);
   });
 
+  // Found on Kd's phone (2026-12-04): Asha set up before weight was read, so she was never asked about it; Ravi then
+  // allowed Weight, which Android gives the APP. Her account must not take the phone's weighings until she allows it.
+  it("Asha set up before weight was read; Ravi then allowed Weight on this phone: nothing is read or sent for her until she presses Allow", async () => {
+    const p = phone();
+    p.state.links.set(ASHA, memory(JSON.stringify({ version: 1, connected: true })));
+    const raviServer = server();
+    const ravi = personOn(p, RAVI, raviServer);
+    await ravi.weighIns.start();
+    expect(await ravi.weighIns.connect()).toBe("on");
+    ravi.weighIns.stop();
+    expect(p.state.granted).toContain(READ_WEIGHT);
+
+    const reads = p.state.reads.length;
+    const ashaServer = server();
+    const asha = personOn(p, ASHA, ashaServer);
+    await asha.weighIns.start();
+    await asha.weighIns.read(true);
+    expect(asha.weighIns.view().phase).toBe("blocked");
+    expect(asha.link.view().weightAsked).toBe(false);
+    expect(p.state.reads).toHaveLength(reads);
+    expect(ashaServer.sent).toEqual([]);
+    // Her own Allow: Android already allows the app, so no box shows; from then on, she has chosen it.
+    expect(await asha.weighIns.allow()).toBe("on");
+    expect(ashaServer.all()).toHaveLength(7);
+  });
+
   it("a read still on its way when Ravi signs out is never sent", async () => {
     const p = phone();
     setUp(p);

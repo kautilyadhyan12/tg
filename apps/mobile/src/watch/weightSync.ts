@@ -33,9 +33,9 @@ import type { HealthNative } from "./healthNative";
 export const READ_WEIGHT = "android.permission.health.READ_WEIGHT";
 
 /** How the phone stands with weight for this person: it cannot ("none": no Health Connect, or an iPhone); Health Connect
- *  is to be installed or updated ("update"); not set up ("off"); set up, but Android does not let KWAZO read their weight
- *  ("blocked": the switch left off in Android's box, turned off since, or never asked); set up ("on"). "loading" until the
- *  person's files are read. */
+ *  is to be installed or updated ("update"); not set up ("off"); set up, but weight is not read for them ("blocked": the
+ *  switch left off in Android's box, turned off since, or this person never asked, whatever Android allows the app); set
+ *  up ("on"). "loading" until the person's files are read. */
 export type WeightPhase = "loading" | "none" | "update" | "off" | "blocked" | "on";
 
 export interface WeightView {
@@ -114,7 +114,8 @@ export function createWeighIns(opts: {
   let file: WeightFile = EMPTY_FILE;
   let view: WeightView = { phase: "loading", added: 0, othersHere: false };
   let stopped = false;
-  /** Body's own Set up is under way: it reads the weighings itself, so the link's word of it is not acted on twice. */
+  /** Body's own Set up or Allow is under way: it reads the weighings itself, so the link's word of it is not acted on
+   *  twice. */
   let connecting = false;
   /** Started: only a change of set up after the start is acted on. */
   let ready = false;
@@ -144,6 +145,9 @@ export function createWeighIns(opts: {
     if (status === "none") return "none";
     if (status !== "available") return "update";
     if (link.view().connected !== true) return "off";
+    // Set up before weight was read, and never asked about it since: Android lets the APP read weight once anybody on
+    // this phone allowed it, so this person's weighings wait for their own Allow (found on Kd's phone, 2026-12-04).
+    if (!link.view().weightAsked) return "blocked";
     const granted: unknown = await native.granted().catch((): string[] => []);
     return Array.isArray(granted) && granted.includes(READ_WEIGHT) ? "on" : "blocked";
   };
@@ -260,7 +264,11 @@ export function createWeighIns(opts: {
       const allowed: unknown = await Promise.resolve()
         .then(() => native.askWeight())
         .catch((): string[] => []);
-      await link.askedWeight();
+      // Asked now: this Allow reads the weighings itself, so the link's word of it is not acted on twice.
+      connecting = true;
+      await link.askedWeight().finally(() => {
+        connecting = false;
+      });
       const phase = await phaseNow().catch((): WeightPhase => "none");
       change({ phase });
       if (!Array.isArray(allowed) || !allowed.includes(READ_WEIGHT) || phase !== "on" || left()) return "refused";
