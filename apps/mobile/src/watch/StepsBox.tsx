@@ -88,6 +88,7 @@ export const stepsWords = (steps: number): string => `${count(steps)} ${steps ==
 /** The Steps box on the Running page (Kd, 2026-12-04). `focused`: the page is what the person sees, so the steps are read again. */
 export function StepsBox({ focused }: { focused: boolean }) {
   const { steps, view } = useSteps();
+  const { link: health, view: healthView } = useHealthLink();
   /** The sheet, and the step it opens on: the days, Set up (one box for runs and steps), or Disconnect. */
   const [open, setOpen] = useState<SheetStart | null>(null);
   /** Android said no to Allow's box: pressed again, it may show nothing, so Health Connect's own page is offered too. */
@@ -214,6 +215,19 @@ export function StepsBox({ focused }: { focused: boolean }) {
               </Txt>
               {/* Google asks apps never to offer "Connect" to Health Connect itself, and to say "Set up". */}
               <Button label="Set up" say="Set up steps" small style={styles.start} onPress={() => { setOpen("setup"); }} />
+            </>
+          ) : health?.needsRestart() === true ? (
+            // A Disconnect waits for KWAZO to close (Android takes the permissions back then): Allow would be undone.
+            <Txt kind="small" style={styles.narrow}>
+              To allow steps, close KWAZO and open it again.
+            </Txt>
+          ) : !healthView.stepsAsked ? (
+            // Set up for runs before one Set up covered steps: never asked about Steps, so asked here, with no warning.
+            <>
+              <Txt kind="body" style={styles.narrow}>
+                Track your daily steps from your phone and watch.
+              </Txt>
+              <Button label="Allow" say="Allow steps" small busy={busy} style={styles.start} onPress={allow} />
             </>
           ) : (
             <>

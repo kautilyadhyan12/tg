@@ -294,7 +294,7 @@ describe("what stands in the way, with the button that clears it", () => {
     expect(await screen.findByText("Connected")).toBeTruthy();
     expect([health.allAsks, health.asked]).toEqual([0, 0]);
     await waitFor(async () => {
-      expect(JSON.parse((await phoneRunFiles.read(`health-connect-${RAVI.id}.json`)) ?? "null")).toEqual({ version: 1, connected: true });
+      expect(JSON.parse((await phoneRunFiles.read(`health-connect-${RAVI.id}.json`)) ?? "null")).toEqual({ version: 1, connected: true, stepsAsked: false });
     });
   });
 

@@ -220,7 +220,7 @@ d("a person's steps each day (real Postgres)", () => {
   });
 
   describe("what is refused", () => {
-    it("a total over the most, a part step, a day named twice, an unknown zone, no days or too many: 400, nothing kept", async () => {
+    it("a total over the most, a part step, a day named twice, an unknown zone, no days or too many, a time past any date: 400, nothing kept", async () => {
       const asha = await makeUser();
       const good = body([[0, 1000]]);
       const bad: unknown[] = [
@@ -233,6 +233,9 @@ d("a person's steps each day (real Postgres)", () => {
         { ...good, days: [] },
         { ...good, days: Array.from({ length: 32 }, (_, i) => ({ day: dayIn(-i), steps: 10 })) },
         { ...good, readAt: -5 },
+        // Past the last time JavaScript can name: no date at all, refused here rather than failing in the database.
+        { ...good, readAt: 8_640_000_000_000_001 },
+        { ...good, readAt: 9_000_000_000_000_000 },
         { ...good, days: [{ day: dayIn(0), steps: 10, app: "com.garmin.android.apps.connectmobile" }] },
       ];
       for (const one of bad) expect((await put(asha.cookies, one)).statusCode).toBe(400);

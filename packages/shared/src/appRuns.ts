@@ -286,6 +286,9 @@ export const HEALTH_CONNECT = "Google Health Connect";
 export const healthConnectFileSchema = z.object({
   version: z.literal(1),
   connected: z.boolean(),
+  /** False where the person set up runs before one Set up covered steps (40a) and has not been asked about Steps since:
+   *  their Steps box asks them, never says they turned it off. Left out: asked at Set up. */
+  stepsAsked: z.boolean().optional(),
 });
 export type HealthConnectFile = z.infer<typeof healthConnectFileSchema>;
 

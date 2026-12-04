@@ -12,6 +12,7 @@ import {
   STEP_DAYS_READ,
   STEPS_DAY_MOST,
   phoneStepDaysSchema,
+  stepDaysResponseSchema,
   stepsFileSchema,
   type PhoneStepDays,
   type StepDaysRequest,
@@ -257,11 +258,13 @@ export function createSteps(opts: {
       return "on";
     },
     allow: async () => {
-      if (native === null || stopped) return "refused";
+      // A Disconnect waiting for KWAZO to close: Android would answer with what it is about to take back.
+      if (native === null || stopped || link.needsRestart()) return "refused";
       // A copy of the app built before steps has no `askSteps`: nothing is allowed.
       const allowed: unknown = await Promise.resolve()
         .then(() => native.askSteps())
         .catch((): string[] => []);
+      await link.askedSteps();
       const phase = await phaseNow().catch((): StepsPhase => "none");
       change({ phase, failed: false });
       if (!Array.isArray(allowed) || !allowed.includes(READ_STEPS) || phase !== "on" || left()) return "refused";
@@ -299,7 +302,12 @@ export function stepsSender(session: Session, ownerId: string): StepsSender {
     const state = session.state();
     if (state.kind !== "in" || state.user.id !== ownerId) return { kind: "later" };
     const answer = await session.signedIn({ method: "PUT", path: "/v1/me/step-days", body, waitMs: 30_000 }, anyReply);
-    if (answer.kind === "ok") return { kind: "sent" };
+    if (answer.kind === "ok") {
+      // The server kept none of the days (a time zone it does not know, a clock far ahead): none is settled, so they go
+      // again later.
+      const reply = stepDaysResponseSchema.safeParse(answer.data);
+      return reply.success && reply.data.kept === 0 ? { kind: "later" } : { kind: "sent" };
+    }
     if (notNow(answer) || answer.kind !== "refused") return { kind: "later" };
     return { kind: "sent" };
   };

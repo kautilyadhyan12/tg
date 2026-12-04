@@ -383,6 +383,8 @@ describe("Google Health Connect", () => {
     allAsks: number;
     disconnects: number;
     stepsStatus: string;
+    stepsAllows: string[];
+    stepAsks: number;
     pending: boolean;
     reset: () => void;
   }
@@ -433,6 +435,40 @@ describe("Google Health Connect", () => {
     expect(await linkOf(RAVI.id)).toEqual({ version: 1, connected: false });
     await fireEvent.press(screen.getByRole("button", { name: "Done" }));
     expect(await screen.findByText("Not set up")).toBeTruthy();
+  });
+
+  it("set up, and Android now allows nothing (switched off in Google Health Connect, or another account's Disconnect): the line says Not allowed, as the Steps box and the runs do; Allow asks once for both", async () => {
+    await phoneRunFiles.write(`health-connect-${RAVI.id}.json`, JSON.stringify({ version: 1, connected: true }));
+    health.granted = [];
+    await openSettings(fakeServer(routes()).ask);
+    expect(await screen.findByText(`Not allowed in ${HC}`)).toBeTruthy();
+    expect(screen.queryByText("Connected")).toBeNull();
+    expect(screen.getByRole("button", { name: `Disconnect ${HC}` })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Allow runs and steps" }));
+    expect(await screen.findByText("Connected")).toBeTruthy();
+    expect([health.allAsks, health.stepAsks]).toEqual([1, 0]);
+  });
+
+  it("Steps left off: the line says so, and Allow asks for Steps alone", async () => {
+    await phoneRunFiles.write(`health-connect-${RAVI.id}.json`, JSON.stringify({ version: 1, connected: true }));
+    health.granted = ["android.permission.health.READ_EXERCISE"];
+    await openSettings(fakeServer(routes()).ask);
+    expect(await screen.findByText(`Steps not allowed in ${HC}`)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Allow steps" }));
+    expect(await screen.findByText("Connected")).toBeTruthy();
+    expect([health.allAsks, health.stepAsks]).toEqual([0, 1]);
+  });
+
+  it("Set up with Steps left off in Android's box: it says set up for runs only, never that it adds steps, and the line says Steps not allowed", async () => {
+    health.stepsAllows = [];
+    await openSettings(fakeServer(routes()).ask);
+    await fireEvent.press(await screen.findByRole("button", { name: `Set up ${HC}` }));
+    const setUp = within(await screen.findByTestId("health-connect-set-up"));
+    await fireEvent.press(setUp.getByRole("button", { name: "Set up" }));
+    expect(await screen.findByText(`Set up for runs. Steps aren't allowed in ${HC}.`)).toBeTruthy();
+    expect(screen.queryByText(/KWAZO adds your runs and steps/)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    expect(await screen.findByText(`Steps not allowed in ${HC}`)).toBeTruthy();
   });
 
   it("disconnected since KWAZO was opened: Set up says to close KWAZO and open it again, and asks and keeps nothing", async () => {

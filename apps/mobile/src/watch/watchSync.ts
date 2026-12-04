@@ -467,7 +467,8 @@ export function createWatchRuns(opts: {
       return "on";
     },
     allow: async () => {
-      if (native === null || stopped) return "refused";
+      // A Disconnect waiting for KWAZO to close: Android would answer with what it is about to take back.
+      if (native === null || stopped || link.needsRestart()) return "refused";
       const allowed: unknown = await native.ask().catch((): string[] => []);
       const phase = await phaseNow().catch((): WatchPhase => "none");
       change({ phase });

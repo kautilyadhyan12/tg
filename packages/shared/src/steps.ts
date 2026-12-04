@@ -1,7 +1,7 @@
 // A person's steps each day, through Google Health Connect (ROADMAP Stage 5 item 40b; Kd, 2026-11-27 and 2026-12-03).
 // On Android 14 and later Health Connect counts the phone's own steps, and holds a watch's: its total for a day counts a
 // step once, whichever app saw it (the person orders the apps there; the phone's own come last). The phone asks Health
-// Connect for that total, day by day, never adding up the apps' records itself, shows it on the Dashboard, and sends each
+// Connect for that total, day by day, never adding up the apps' records itself, shows it on the Running page, and sends each
 // day's total here, where one number is kept for each person and day: the one read last.
 import { z } from "zod";
 import { timeZoneNameSchema } from "./appMinutes.js";
@@ -14,7 +14,7 @@ export const STEPS_DAY_MOST = 300_000;
 export const STEP_DAYS_READ = 30;
 /** How far back a day is still kept here; older ones are answered as ignored. */
 export const STEP_DAYS_KEEP_DAYS = 40;
-/** The days the Dashboard's box shows: today and the six before it. */
+/** The days the Running page's box shows: today and the six before it. */
 export const STEP_DAYS_SHOWN = 7;
 
 export const stepDaySchema = z
@@ -30,7 +30,8 @@ export type StepDay = z.infer<typeof stepDaySchema>;
  *  are counted. */
 export const stepDaysRequestSchema = z
   .object({
-    readAt: z.number().int().positive(),
+    // Never past the last time JavaScript can name (8.64e15 ms after 1970): a later one is no date at all.
+    readAt: z.number().int().positive().max(8_640_000_000_000_000),
     zone: timeZoneNameSchema,
     days: z
       .array(stepDaySchema)
@@ -41,8 +42,9 @@ export const stepDaysRequestSchema = z
   .strict();
 export type StepDaysRequest = z.infer<typeof stepDaysRequestSchema>;
 
-/** Every day sent is settled: kept (or already held from a later reading), or ignored (too old, in the future, read at a
- *  time the server cannot believe, or a time zone it does not know). The phone sends a day again only when it changes. */
+/** Every day sent is kept (or already held from a later reading), or ignored (too old, in the future, read at a time the
+ *  server cannot believe, or a time zone it does not know). The phone sends a day again when it changes, and sends them all
+ *  again later when the server kept none of them. */
 export const stepDaysResponseSchema = z
   .object({ kept: z.number().int().nonnegative(), ignored: z.number().int().nonnegative() })
   .strict();

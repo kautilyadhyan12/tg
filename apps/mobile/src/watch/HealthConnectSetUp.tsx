@@ -1,14 +1,13 @@
 // One Set up for Google Health Connect (ROADMAP Stage 5 item 40b; Kd, 2026-12-04, `rulings/2026-12-03-40b.md`), on the
 // phone: the signed-in person's set up (`healthLink.ts`), made again for each person who signs in; the Set up step and
-// the Disconnect step that the Steps box, Runs from a watch and Settings share, so the three say one thing one way; and
-// Settings' own line.
+// the Disconnect step that the Steps box, Runs from a watch and Settings share, so the three say one thing one way.
+// Settings' own line is `HealthConnectRow.tsx`.
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { HEALTH_CONNECT as HC } from "@app/shared";
 import { Button } from "../look/Button";
-import { Sheet } from "../look/Sheet";
 import { Txt } from "../look/Txt";
-import { connectedIn, healthConnectFile, othersWatchedHere, watchFile } from "../screens/food/fileStore";
+import { connectedIn, healthConnectFile, watchFile } from "../screens/food/fileStore";
 import type { TextStore } from "../screens/food/outbox";
 import { useSession } from "../session/SessionProvider";
 import { createHealthLink, type HealthLink, type HealthLinkView } from "./healthLink";
@@ -36,7 +35,7 @@ export function HealthLinkProvider({ store = healthConnectFile, children }: { st
   return <LinkContext.Provider value={link}>{children}</LinkContext.Provider>;
 }
 
-const LOADING: HealthLinkView = { connected: null };
+const LOADING: HealthLinkView = { connected: null, stepsAsked: true };
 const noListen = () => () => undefined;
 
 /** The signed-in person's Health Connect set up; null while nobody is signed in. */
@@ -51,10 +50,10 @@ export function useHealthLink(): { link: HealthLink | null; view: HealthLinkView
 }
 
 /** Whether this phone counts steps through Health Connect (Android 14 and later): what Set up and Disconnect name. */
-const phoneSteps = (): boolean => healthNative?.stepsStatus() === "available";
+export const phoneSteps = (): boolean => healthNative?.stepsStatus() === "available";
 /** "runs and steps", or "runs" on a phone that cannot count steps. */
-const kinds = (steps: boolean): string => (steps ? "runs and steps" : "runs");
-const Kinds = (steps: boolean): string => (steps ? "Runs and steps" : "Runs");
+export const kinds = (steps: boolean): string => (steps ? "runs and steps" : "runs");
+export const Kinds = (steps: boolean): string => (steps ? "Runs and steps" : "Runs");
 
 /** The Set up step: what KWAZO will read, the watch's own sharing, another account's set up on this phone, and Set up,
  *  which opens Android's one box for everything (`onSetUp`: the Steps box's, the runs' or the link's own). "Not now"
@@ -147,80 +146,7 @@ export function DisconnectStep({ othersHere, onKeep, onDone }: { othersHere: boo
   );
 }
 
-/** Settings' line for Google Health Connect (Kd, 2026-12-04): where the person's set up stands, and Set up or Disconnect,
- *  each in a box from the bottom; the same set up as the Steps box's and Runs from a watch's. */
-export function HealthConnectRow() {
-  const { state } = useSession();
-  const me = state.kind === "in" ? state.user.id : null;
-  const { link, view } = useHealthLink();
-  const [open, setOpen] = useState<"setUp" | "disconnect" | "setUpDone" | null>(null);
-  const [othersHere, setOthersHere] = useState(false);
-  const status = healthNative?.status() ?? "none";
-  const steps = phoneSteps();
-
-  useEffect(() => {
-    if (open !== null && me !== null) setOthersHere(othersWatchedHere(me));
-  }, [open, me]);
-
-  const words =
-    healthNative === null || status === "none"
-      ? Platform.OS === "ios"
-        ? "Coming soon"
-        : "Not on this phone"
-      : status !== "available"
-        ? `Needs ${HC}`
-        : view.connected === null
-          ? HC
-          : view.connected
-            ? "Connected"
-            : "Not set up";
-  const close = () => {
-    setOpen(null);
-  };
-  return (
-    <>
-      <View style={styles.row}>
-        <View style={styles.rowWords}>
-          <Txt kind="body">{Kinds(steps)}</Txt>
-          <Txt kind="small" colour="textFaint" numberOfLines={2}>
-            {words}
-          </Txt>
-        </View>
-        {healthNative === null || status === "none" || view.connected === null ? null : status !== "available" ? (
-          <Button kind="link" label="Update" say={`Update ${HC}`} onPress={() => { healthNative?.openStore(); }} />
-        ) : view.connected ? (
-          <Button kind="dangerLink" label="Disconnect" say={`Disconnect ${HC}`} onPress={() => { setOpen("disconnect"); }} />
-        ) : (
-          <Button kind="link" label="Set up" say={`Set up ${HC}`} onPress={() => { setOpen("setUp"); }} />
-        )}
-      </View>
-      <Sheet open={open !== null} title={HC} onClose={close}>
-        {open === "disconnect" ? (
-          <DisconnectStep othersHere={othersHere} onKeep={close} onDone={close} />
-        ) : open === "setUpDone" ? (
-          <View style={styles.step}>
-            <Txt kind="body">{`Set up. KWAZO adds your ${kinds(steps)} each time you open it.`}</Txt>
-            <Button kind="link" label="Done" style={styles.centred} onPress={close} />
-          </View>
-        ) : (
-          <SetUpStep
-            othersHere={othersHere}
-            onSetUp={async () => {
-              const answer = link === null ? "refused" : await link.setUp();
-              if (answer === "on") setOpen("setUpDone");
-              return answer;
-            }}
-            onNotNow={close}
-          />
-        )}
-      </Sheet>
-    </>
-  );
-}
-
 const styles = StyleSheet.create({
   step: { gap: 14 },
   centred: { alignSelf: "center" },
-  row: { flexDirection: "row", alignItems: "center", gap: 12 },
-  rowWords: { flex: 1 },
 });

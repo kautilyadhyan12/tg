@@ -45,7 +45,7 @@ import { tabWord } from "./placesHeading";
 import { SAFE_MODE_LINE } from "./remindersView";
 import { TrainingReminders } from "./TrainingReminders";
 import { HeartMonitorRow, HeartMonitorSheet } from "../heart/HeartMonitor";
-import { HealthConnectRow } from "../watch/HealthConnectSetUp";
+import { HealthConnectRow } from "../watch/HealthConnectRow";
 import { useMonitor } from "../heart/monitor";
 import { HeartMaxRow, HeartMaxSheet } from "../heart/HeartZones";
 import { Setup, accountUnits } from "./setup/Setup";
@@ -295,7 +295,7 @@ function UnitsPart({ saves }: { saves: RefObject<number> }) {
 }
 
 /** Google Health Connect (40b; Kd, 2026-12-04): the one Set up for runs and steps, and its Disconnect, beside the heart rate
- *  monitor; the same set up as the Steps box's on the Dashboard and Runs from a watch's on the Running page. */
+ *  monitor; the same set up as the Steps box's and Runs from a watch's, both on the Running page. */
 function HealthConnectPart() {
   return (
     <Part title={HEALTH_CONNECT} icon="footprints">

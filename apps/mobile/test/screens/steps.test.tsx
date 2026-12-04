@@ -31,6 +31,7 @@ interface Health {
   stepAsks: number;
   allows: string[];
   allAsks: number;
+  pending: boolean;
   reset: () => void;
 }
 const health = jest.requireMock<{ health: Health }>("../../src/watch/healthNative").health;
@@ -73,7 +74,7 @@ afterEach(() => {
 const ok = (body: unknown) => (): Reply => ({ status: 200, body });
 /** The Dashboard's and the Running page's own reads, for somebody who has done nothing yet; and the steps sent, each read
  *  through the server's shape. */
-function stepsServer(user = RAVI) {
+function stepsServer(user = RAVI, keep = true) {
   const sent: StepDaysRequest[] = [];
   const routes: Record<string, Route> = {
     "/v1/auth/refresh": ok({ tokens: tokens(2) }),
@@ -95,7 +96,8 @@ function stepsServer(user = RAVI) {
     "/v1/me/step-days": (body): Reply => {
       const read = stepDaysRequestSchema.parse(body);
       sent.push(read);
-      return { status: 200, body: { kept: read.days.length, ignored: 0 } };
+      // `keep` false: the server kept none (a time zone it does not know, a phone clock far ahead).
+      return { status: 200, body: keep ? { kept: read.days.length, ignored: 0 } : { kept: 0, ignored: read.days.length } };
     },
   };
   return { ...fakeServer(routes), sent };
@@ -159,6 +161,45 @@ describe("the worst thing: another person's steps shown as yours on a shared pho
     const setUp = await openSetUp();
     expect(setUp.getByRole("button", { name: "Set up" })).toBeTruthy();
     expect(screen.queryByText(/^Another account on this phone/)).toBeNull();
+  });
+});
+
+describe("what the server and Android allow", () => {
+  it("the server keeps none of the days sent: none is noted as sent on the phone, so they go again", async () => {
+    await setUpFile(RAVI.id);
+    health.granted = [READ_STEPS];
+    health.stepDays = WEEK;
+    const s = stepsServer(RAVI, false);
+    await openRunning(s);
+    expect(await screen.findByText("6,240")).toBeTruthy();
+    await waitFor(() => {
+      expect(s.sent).toHaveLength(1);
+    });
+    await settle();
+    expect(JSON.parse((await phoneRunFiles.read(`steps-${RAVI.id}.json`)) ?? "null")).toMatchObject({ sent: [], sentAt: null });
+  });
+
+  it("set up for runs before steps came (40a), never asked about Steps: the box asks with Allow, never a warning; Allow asks for Steps alone", async () => {
+    await phoneRunFiles.write(`watch-runs-${RAVI.id}.json`, JSON.stringify({ version: 1, connected: true, done: [], notBrought: [], last: null }));
+    health.granted = [READ_EXERCISE];
+    health.stepDays = WEEK;
+    await openRunning(stepsServer());
+    expect(await screen.findByRole("button", { name: "Allow steps" })).toBeTruthy();
+    expect(screen.getByText("Track your daily steps from your phone and watch.")).toBeTruthy();
+    expect(screen.queryByText(/isn't allowed to read your steps/)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Allow steps" }));
+    expect(await screen.findByText("6,240")).toBeTruthy();
+    expect([health.allAsks, health.stepAsks]).toEqual([0, 1]);
+  });
+
+  it("somebody's Disconnect waits for KWAZO to close: Steps not allowed says to close KWAZO and open it again, with no Allow", async () => {
+    await setUpFile(RAVI.id);
+    health.granted = [READ_EXERCISE];
+    health.pending = true;
+    await openRunning(stepsServer());
+    expect(await screen.findByText("To allow steps, close KWAZO and open it again.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Allow steps" })).toBeNull();
+    expect(health.stepAsks).toBe(0);
   });
 });
 

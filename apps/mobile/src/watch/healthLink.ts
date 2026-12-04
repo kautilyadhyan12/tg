@@ -13,6 +13,8 @@ import type { HealthNative } from "./healthNative";
 export interface HealthLinkView {
   /** Whether this person set up Health Connect on this phone; null until their file is read. */
   connected: boolean | null;
+  /** False where they set up runs before one Set up covered steps (40a) and were never asked about Steps since. */
+  stepsAsked: boolean;
 }
 
 export interface HealthLink {
@@ -28,6 +30,8 @@ export interface HealthLink {
   setUp: () => Promise<"on" | "refused">;
   /** Takes back every permission the person gave the app, and they are no longer set up. */
   disconnect: () => Promise<void>;
+  /** The person has now been asked about Steps (Allow, in the Steps box or Settings). */
+  askedSteps: () => Promise<void>;
   /** Whether a Disconnect on this phone is waiting for KWAZO to close: Android takes the permissions back only then, so a
    *  Set up before it would show no box and be undone. */
   needsRestart: () => boolean;
@@ -44,7 +48,7 @@ export function createHealthLink(opts: {
   before?: () => Promise<boolean>;
 }): HealthLink {
   const { native, store } = opts;
-  let view: HealthLinkView = { connected: null };
+  let view: HealthLinkView = { connected: null, stepsAsked: true };
   let stopped = false;
   /** Read after a wait: the person may have signed out meanwhile. */
   const left = () => stopped;
@@ -59,14 +63,13 @@ export function createHealthLink(opts: {
   let started: Promise<void> | null = null;
   const listeners = new Set<() => void>();
   /** `always`: told even where it was so already: Android's box has just changed what the app may read. */
-  const change = (connected: boolean, always = false) => {
-    if (stopped || (view.connected === connected && !always)) return;
-    view = { connected };
+  const change = (next: HealthLinkView, always = false) => {
+    if (stopped || (view.connected === next.connected && view.stepsAsked === next.stepsAsked && !always)) return;
+    view = next;
     for (const listener of listeners) listener();
   };
-  const write = async (connected: boolean) => {
+  const write = async (file: HealthConnectFile) => {
     if (stopped) return;
-    const file: HealthConnectFile = { version: 1, connected };
     try {
       await store.write(JSON.stringify(file));
     } catch {
@@ -76,6 +79,7 @@ export function createHealthLink(opts: {
 
   const read = async () => {
     let connected = false;
+    let stepsAsked = true;
     let found = false;
     try {
       const text = await store.read();
@@ -83,6 +87,7 @@ export function createHealthLink(opts: {
         found = true;
         const kept = healthConnectFileSchema.safeParse(JSON.parse(text));
         connected = kept.success && kept.data.connected;
+        stepsAsked = !kept.success || kept.data.stepsAsked !== false;
       }
     } catch {
       // A file that cannot be read is a person not set up on this phone: they press Set up again.
@@ -90,9 +95,13 @@ export function createHealthLink(opts: {
     }
     if (!found && opts.before !== undefined) {
       connected = await opts.before().catch(() => false);
-      if (connected) await write(true);
+      // Set up for runs only: Android never asked them about Steps.
+      if (connected) {
+        stepsAsked = false;
+        await write({ version: 1, connected: true, stepsAsked: false });
+      }
     }
-    change(connected);
+    change({ connected, stepsAsked });
   };
 
   return {
@@ -117,15 +126,20 @@ export function createHealthLink(opts: {
         .catch((): string[] => []);
       // Signed out while Android's box was up: nothing is kept for them.
       if (!Array.isArray(allowed) || allowed.length === 0 || left()) return "refused";
-      await write(true);
-      change(true, true);
+      await write({ version: 1, connected: true });
+      change({ connected: true, stepsAsked: true }, true);
       return "on";
     },
     disconnect: async () => {
       if (stopped) return;
       if (native !== null) await native.disconnect().catch(() => false);
-      await write(false);
-      change(false);
+      await write({ version: 1, connected: false });
+      change({ connected: false, stepsAsked: true });
+    },
+    askedSteps: async () => {
+      if (stopped || view.stepsAsked || view.connected !== true) return;
+      await write({ version: 1, connected: true });
+      change({ connected: true, stepsAsked: true });
     },
     needsRestart: pending,
     stop: () => {

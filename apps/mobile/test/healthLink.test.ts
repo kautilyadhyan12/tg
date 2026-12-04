@@ -372,6 +372,37 @@ describe("one Disconnect, wherever it is pressed", () => {
     expect(asha.linkFile.file.text).toBeNull();
     asha.stop();
   });
+
+  it("Allow before KWAZO closes, after somebody's Disconnect, asks nothing: Android would take it back when KWAZO closes", async () => {
+    const p = phone();
+    p.native.disconnect = () => {
+      p.state.disconnects += 1;
+      p.state.pending = true;
+      return Promise.resolve(true);
+    };
+    // Asha set up with Steps left off; Ravi signs in on her phone and presses Disconnect.
+    p.state.allAllows = [...RUNS];
+    const asha = personOn(p, ASHA);
+    await asha.start();
+    await asha.link.setUp();
+    await vi.waitFor(() => {
+      expect(phases(asha)).toEqual(["on", "blocked"]);
+    });
+    asha.stop();
+    const ravi = personOn(p, RAVI);
+    await ravi.start();
+    await ravi.link.disconnect();
+    ravi.stop();
+    // Asha back before KWAZO closed: she is set up, Steps still off, and Allow waits for KWAZO to open again.
+    const back = personOn(p, ASHA, asha.linkFile);
+    await back.start();
+    const asked = p.state.asked.length;
+    expect(back.link.needsRestart()).toBe(true);
+    expect(await back.steps.allow()).toBe("refused");
+    expect(await back.watch.allow()).toBe("refused");
+    expect(p.state.asked).toHaveLength(asked);
+    back.stop();
+  });
 });
 
 describe("the person's own file", () => {
@@ -381,8 +412,29 @@ describe("the person's own file", () => {
     const ravi = personOn(p, RAVI, memory(), () => Promise.resolve(true));
     await ravi.start();
     expect(phases(ravi)).toEqual(["on", "on"]);
-    expect(JSON.parse(ravi.linkFile.file.text ?? "")).toEqual({ version: 1, connected: true });
+    // Android never asked them about Steps (40a asked for runs alone): kept so, so their Steps box asks, never warns.
+    expect(JSON.parse(ravi.linkFile.file.text ?? "")).toEqual({ version: 1, connected: true, stepsAsked: false });
+    expect(ravi.link.view().stepsAsked).toBe(false);
     expect(p.state.asked).toEqual([]);
+  });
+
+  it("set up for runs in 40a, never asked about Steps: Allow asks for Steps alone, and from then on they have been asked", async () => {
+    const p = phone();
+    p.state.granted = [...RUNS];
+    const ravi = personOn(p, RAVI, memory(), () => Promise.resolve(true));
+    await ravi.start();
+    expect(phases(ravi)).toEqual(["on", "blocked"]);
+    expect(ravi.link.view().stepsAsked).toBe(false);
+    expect(await ravi.steps.allow()).toBe("on");
+    expect(p.state.asked).toEqual(["steps"]);
+    expect(ravi.link.view().stepsAsked).toBe(true);
+    expect(JSON.parse(ravi.linkFile.file.text ?? "")).toEqual({ version: 1, connected: true });
+    // Read again on another day: still asked.
+    const again = createHealthLink({ userId: RAVI, native: p.native, store: ravi.linkFile.store });
+    await again.start();
+    expect(again.view()).toEqual({ connected: true, stepsAsked: true });
+    again.stop();
+    ravi.stop();
   });
 
   it("their own file wins over the old runs file: disconnected stays disconnected", async () => {

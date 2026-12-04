@@ -123,6 +123,7 @@ type Step = { kind: "main" } | { kind: "disconnect" };
 /** The box: set up (one Set up for runs and steps), see what came in and what did not, check now, or disconnect. */
 export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { watch, view } = useWatchRuns();
+  const { link } = useHealthLink();
   const [step, setStep] = useState<Step>({ kind: "main" });
   /** What the last press came to, said where it was pressed. */
   const [said, setSaid] = useState<string | null>(null);
@@ -191,7 +192,12 @@ export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () =
           <Txt kind="body" colour="badText">
             {`KWAZO isn't allowed to read your runs in ${HC}.`}
           </Txt>
-          <Button label="Allow" say="Allow runs" wide busy={busy} onPress={allow} />
+          {/* A Disconnect waits for KWAZO to close (Android takes the permissions back then): Allow would be undone. */}
+          {link?.needsRestart() === true ? (
+            <Txt kind="body">To allow runs, close KWAZO and open it again.</Txt>
+          ) : (
+            <Button label="Allow" say="Allow runs" wide busy={busy} onPress={allow} />
+          )}
           {refused ? <Button kind="link" label={`Open ${HC}`} style={styles.centred} onPress={openSettings} /> : null}
           <Button kind="dangerLink" label="Disconnect" style={styles.centred} onPress={() => { setStep({ kind: "disconnect" }); }} />
         </View>
