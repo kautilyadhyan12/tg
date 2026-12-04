@@ -11,6 +11,7 @@ import {
   GYM_PAYMENTS_CHANNEL,
   GYM_MESSAGES_CHANNEL,
   GYM_PLACES_CHANNEL,
+  HEALTH_CONNECT,
   TRAINING_PROGRESS_CHANNEL,
   TRAINING_REMINDERS_CHANNEL,
   myOrgsResponseSchema,
@@ -44,6 +45,7 @@ import { tabWord } from "./placesHeading";
 import { SAFE_MODE_LINE } from "./remindersView";
 import { TrainingReminders } from "./TrainingReminders";
 import { HeartMonitorRow, HeartMonitorSheet } from "../heart/HeartMonitor";
+import { HealthConnectRow } from "../watch/HealthConnectRow";
 import { useMonitor } from "../heart/monitor";
 import { HeartMaxRow, HeartMaxSheet } from "../heart/HeartZones";
 import { Setup, accountUnits } from "./setup/Setup";
@@ -180,6 +182,7 @@ function SettingsBody({ onClose }: { onClose: () => void }) {
       <NamePart saves={saves} />
       <UnitsPart saves={saves} />
       <HeartMonitorPart />
+      <HealthConnectPart />
       <NotificationsPart push={push} setPush={setPush} saves={saves} places={memberOf} onAgain={() => { setPush({ kind: "loading" }); setPushTries((n) => n + 1); }} />
       <BoardsPart belongs={memberOf.kind === "ok" && memberOf.orgs.length > 0} />
       <PlacesPart places={memberOf} onAgain={() => { setTries((n) => n + 1); }} />
@@ -287,6 +290,16 @@ function UnitsPart({ saves }: { saves: RefObject<number> }) {
       <Txt kind="small">Weights and heights in the app.</Txt>
       <Segments options={UNIT_OPTIONS} selected={busy ?? now} onPick={(units) => void pick(units)} />
       <Said words={said} bad />
+    </Part>
+  );
+}
+
+/** Google Health Connect (40b; Kd, 2026-12-04): the one Set up for runs and steps, and its Disconnect, beside the heart rate
+ *  monitor; the same set up as the Steps box's and Runs from a watch's, both on the Running page. */
+function HealthConnectPart() {
+  return (
+    <Part title={HEALTH_CONNECT} icon="footprints">
+      <HealthConnectRow />
     </Part>
   );
 }

@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -212,4 +213,29 @@ export const userHeartMax = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [check("user_heart_max_bpm_check", sql`${t.bpm} BETWEEN 100 AND 230`)],
+);
+
+/** A person's steps on one of their own days, as Google Health Connect totalled them on their phone (ROADMAP Stage 5
+ *  item 40b, migration 0258): the phone's own steps and a watch's, each step once. One number a person and day: the
+ *  reading taken last on the phone (`read_at`, its clock) wins, so a total that went down (a watch's steps taking the
+ *  phone's place) is kept as it is now, and a reading that arrives late never takes a newer one's place. `zone` is the
+ *  phone's time zone, in which the day was counted; `source` says how the steps were measured. */
+export const stepDays = pgTable(
+  "step_days",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    steps: integer("steps").notNull(),
+    source: text("source").notNull(),
+    zone: text("zone").notNull(),
+    readAt: timestamp("read_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.day] }),
+    check("step_days_steps_check", sql`${t.steps} BETWEEN 0 AND 300000`),
+    check("step_days_source_check", sql`${t.source} IN ('health_connect')`),
+  ],
 );

@@ -871,7 +871,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - Split in 40a's plan, which Kd approved on 2026-12-03 (`rulings/2026-12-03-40a.md`): Health Connect first (*"for health connect as of now"*), one kind of thing a job; Garmin's and Polar's own connections and the file upload after.
       - 40a. [x] **Runs from a watch through Health Connect** — merged 2026-12-03 (PR #722).
       - 40a-ii. [x] **A watch run's map** — merged 2026-12-03 (PR #728).
-      - 40b. [ ] **Steps through Health Connect** (Android 14 and later).
+      - 40b. [x] **Steps through Health Connect** — merged 2026-12-04 (PR #731).
       - 40c. [ ] **Weight from a smart scale through Health Connect**.
       - 40d. [ ] **Other workouts, and walks, through Health Connect**: walks apart from runs, as Strava keeps them.
 39. [ ] **Share with your photo** (Kd, 2026-10-18; spec Part 2 §11.8): after a workout, a meal photo or a run, the person takes or picks a photo and the stats are drawn on it, made on the phone and sent through the phone's own share menu. A run's map drawn on it hides its start and end near the person's home, as Strava's does (37a's plan, 2026-11-05). Built once for all three, after items 33 and 37 and exercise folder 2's 64; it brings Part 7 §5's share cards forward from After launch.

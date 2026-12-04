@@ -20,18 +20,44 @@ export function runFile(userId: string): TextStore {
   return keptFile(userId, `runs-${userId}.json`, `runs-${userId}.unread.json`);
 }
 
-/** Whether a person connected Health Connect on this phone, and the runs from it already answered (ROADMAP Stage 5 40a),
- *  kept as their meals are: one file a person, so nobody is handed another's runs. */
+/** Whether a person set up Google Health Connect on this phone (40b: one Set up for runs and steps), kept as their meals
+ *  are: one file a person, so nobody else who signs in on the phone reads it until they set it up themselves. */
+export function healthConnectFile(userId: string): TextStore {
+  return keptFile(userId, `health-connect-${userId}.json`, `health-connect-${userId}.unread.json`);
+}
+
+/** The runs from Health Connect a person already has answered (ROADMAP Stage 5 40a), kept as their meals are: one file a
+ *  person, so nobody is handed another's runs. */
 export function watchFile(userId: string): TextStore {
   return keptFile(userId, `watch-runs-${userId}.json`, `watch-runs-${userId}.unread.json`);
 }
 
-/** Whether another account has connected Health Connect in this app on this phone (40a, round one H3): a person's file
- *  is first written when they connect. The phone's Health Connect holds whatever their watch's app put in it. */
+/** The days of a person's steps the server last took (ROADMAP Stage 5 40b), kept as their meals are: one file a person,
+ *  so nobody is shown another's steps. */
+export function stepsFile(userId: string): TextStore {
+  return keptFile(userId, `steps-${userId}.json`, `steps-${userId}.unread.json`);
+}
+
+/** Whether a person's runs file from before one Set up (40a) says they connected Health Connect on this phone, read once
+ *  as their set up: a file that cannot be read says no. */
+export async function connectedIn(store: TextStore): Promise<boolean> {
+  try {
+    const text = await store.read();
+    if (text === null) return false;
+    const kept: unknown = JSON.parse(text);
+    return typeof kept === "object" && kept !== null && "connected" in kept && kept.connected === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Whether another account has set up Health Connect in this app on this phone (40a, round one H3; 40b): each of these
+ *  files of a person is first written once they set it up. The phone's Health Connect holds whatever their watch's app
+ *  put in it, and the steps of whoever carried the phone. */
 export function othersWatchedHere(userId: string): boolean {
   try {
     return Paths.document.list().some((one) => {
-      const found = /^watch-runs-([0-9a-f-]{36})(\.unread)?\.json$/i.exec(one.name);
+      const found = /^(?:health-connect|watch-runs|steps)-([0-9a-f-]{36})(\.unread)?\.json$/i.exec(one.name);
       return found !== null && found[1] !== userId;
     });
   } catch {
