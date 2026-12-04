@@ -1,15 +1,19 @@
-import { BUSINESS_DOCUMENTS, legalDayText } from '@app/shared';
+import { BUSINESS_DOCUMENTS, BUSINESS_DOCUMENT_KEYS, legalDayText } from '@app/shared';
 import { noteDay } from './memberListPeople';
 
-// KWAZO'S BUSINESS TERMS, ACCEPTED FOR A BUSINESS (ROADMAP Stage 4 item 15c): the words of the tick on
-// Create, the box on Overview and the section in Settings. Only an owner, a co-owner included, sees or
-// accepts them (Business Terms 15.1); one owner's Accept is the business's.
+// KWAZO'S BUSINESS TERMS, ACCEPTED FOR A BUSINESS (ROADMAP Stage 4 item 15c): the words of the box that shows each
+// document to be read to its end and agreed to (on Create, and when an owner opens the console while a version
+// waits), the reminder above the page after Later, and the section in Settings. Only an owner, a co-owner included,
+// sees or accepts them (Business Terms 15.1); one owner's Agree is the business's.
 
 /** Each document's name, the same on every screen and on its public page. */
 export const BUSINESS_DOC_NAMES = {
   businessTerms: 'Business Terms',
   dataAgreement: 'Data Processing Agreement',
 };
+
+/** Under the box's Agree while the document has not been read to its end. */
+export const READ_TO_END = 'Scroll to the end to agree.';
 
 /** Whether this person may read and accept them for the business: any owner, a co-owner included. */
 export function isAnOwner(org) {
@@ -22,13 +26,25 @@ export function docVersionLine(key) {
   return `Version ${doc.version} · Last updated ${legalDayText(doc.updatedOn)}`;
 }
 
-/** Overview's box: its title and sentence, or null when nothing waits. `today` is "YYYY-MM-DD". */
+/** The box's title for one document. */
+export function readerTitle(key) {
+  return `KWAZO's ${BUSINESS_DOC_NAMES[key]}`;
+}
+
+/** The line under it: which of the documents this is, when there is more than one, and its version. */
+export function readerSub(key, step, steps) {
+  return steps > 1 ? `${String(step)} of ${String(steps)} · ${docVersionLine(key)}` : docVersionLine(key);
+}
+
+/** What waits to be agreed to for the business, or null when nothing does: the documents, in order, the box's
+ *  first line, and the reminder above the page after Later. `today` is "YYYY-MM-DD". */
 export function termsAsk(terms, gymName, today) {
   if (terms == null || terms.toAccept !== true) return null;
   if (terms.acceptedBefore !== true) {
     return {
-      title: "Accept KWAZO's Business Terms",
-      line: `${gymName} hasn't accepted KWAZO's Business Terms and Data Processing Agreement yet. Read them, then accept them for ${gymName}.`,
+      keys: [...BUSINESS_DOCUMENT_KEYS],
+      line: `${gymName} hasn't accepted KWAZO's Business Terms and Data Processing Agreement yet. Read each one to the end, then agree to it for ${gymName}.`,
+      banner: `${gymName} hasn't accepted KWAZO's Business Terms and Data Processing Agreement yet.`,
     };
   }
   const changed = terms.documents.filter((doc) => doc.accepted?.version !== doc.version);
@@ -37,10 +53,13 @@ export function termsAsk(terms, gymName, today) {
   const latest = changed.map((doc) => doc.updatedOn).sort().at(-1) ?? today;
   const takes = latest > today ? ` The new ${both ? 'versions take' : 'version takes'} effect on ${legalDayText(latest)}.` : '';
   return {
-    title: both ? "KWAZO's Business Terms have changed" : `KWAZO's ${name} has changed`,
+    keys: changed.map((doc) => doc.key),
     line: both
-      ? `KWAZO's Business Terms and Data Processing Agreement have changed since ${gymName} accepted them. Read the new versions, then accept them for ${gymName}.${takes}`
-      : `KWAZO's ${name} has changed since ${gymName} accepted it. Read the new version, then accept it for ${gymName}.${takes}`,
+      ? `KWAZO's Business Terms and Data Processing Agreement have changed since ${gymName} accepted them. Read each one to the end, then agree to it for ${gymName}.${takes}`
+      : `KWAZO's ${name} has changed since ${gymName} accepted it. Read the new version to the end, then agree to it for ${gymName}.${takes}`,
+    banner: both
+      ? `KWAZO's Business Terms and Data Processing Agreement have changed.${takes}`
+      : `KWAZO's ${name} has changed.${takes}`,
   };
 }
 
@@ -54,13 +73,20 @@ export function docStatusLine(doc, timeZone) {
   return `Version ${accepted.version} accepted by ${who} on ${day}. Version ${doc.version} is waiting to be accepted.`;
 }
 
+/** Each document's tag in Settings. */
+export function docTag(doc) {
+  if (doc.accepted == null) return { label: 'Not accepted', tone: 'warn' };
+  if (doc.accepted.version !== doc.version) return { label: 'New version', tone: 'warn' };
+  return { label: 'Accepted', tone: 'good' };
+}
+
 /** The section's line in Settings' side list. */
 export function termsSideLine(terms) {
   if (terms == null) return undefined;
   return terms.toAccept ? 'Waiting to be accepted' : 'Accepted';
 }
 
-/** What is said in the box once an owner has accepted. */
+/** What is said once an owner has agreed, where they pressed Agree. */
 export function acceptedSaid(gymName) {
   return `You accepted KWAZO's Business Terms and Data Processing Agreement for ${gymName}.`;
 }

@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
-import { GYM_TRIAL_DAYS, GYM_TRIAL_MEMBERS, businessAgreedNow, normaliseIndianMobile } from '@app/shared';
+import { BUSINESS_DOCUMENT_KEYS, GYM_TRIAL_DAYS, GYM_TRIAL_MEMBERS, businessAgreedNow, normaliseIndianMobile } from '@app/shared';
 import Select from '../../components/common/Select';
 import { ConsoleFailed } from '../../components/console/ConsoleStates';
 import { StepsPage } from '../../components/console/ConsoleBoxes';
-import { BusinessTermsTick } from '../../components/console/BusinessTerms';
+import { TermsReader } from '../../components/console/BusinessTerms';
 import { orgService, errorCode, errorText } from '../../api/orgsApi';
 import { refreshConsoleOrgs } from './consoleOrgs';
 import { useConsoleSignOut } from './consoleSignOut';
@@ -88,8 +88,9 @@ export default function NewGym() {
   // "Do you train here too?" (spec Part 3 §10.4): null until answered, never guessed.
   // Yes gives the owner the member app on one of the places; no, the console only.
   const [trainsHere, setTrainsHere] = useState(null);
-  // KWAZO's Business Terms and Data Processing Agreement (Stage 4 item 15c): one tick, never ticked for them.
-  const [agreed, setAgreed] = useState(false);
+  // KWAZO's Business Terms and Data Processing Agreement (Stage 4 item 15c): Create opens them, each to be read to its
+  // end and agreed to; the last Agree makes the business.
+  const [reading, setReading] = useState(false);
   // The documents changed while this page was open: the way on is to reload it and read the new ones.
   const [termsChanged, setTermsChanged] = useState(false);
 
@@ -116,11 +117,17 @@ export default function NewGym() {
   const inIndia = country === 'IN';
   const mobileOk = !inIndia || normaliseIndianMobile(mobile) !== null;
   const canSubmit =
-    name.trim() !== '' && country !== '' && timezone.trim() !== '' && mobileOk && trainsHere !== null && agreed && !submitting;
+    name.trim() !== '' && country !== '' && timezone.trim() !== '' && mobileOk && trainsHere !== null && !submitting;
   const trainChoices = trainsHereChoices(orgType);
 
-  const submit = async (e) => {
+  // Create: first the documents, then the business.
+  const submit = (e) => {
     e.preventDefault();
+    if (canSubmit) setReading(true);
+  };
+
+  const create = async () => {
+    setReading(false);
     if (!canSubmit) return;
     setSubmitting(true);
     setError(null);
@@ -314,7 +321,6 @@ export default function NewGym() {
           ) : null}
         </div>
       ) : null}
-      <BusinessTermsTick checked={agreed} onChange={setAgreed} itWord={words.it} disabled={submitting} />
       <div className="c-flow">
         <button type="submit" disabled={!canSubmit} className="c-btn c-btn-lg c-btn-p">
           {submitting ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : null}
@@ -339,6 +345,12 @@ export default function NewGym() {
           <span className="c-step-n" aria-hidden="true">
             1
           </span>
+          <span>Read KWAZO&apos;s Business Terms and Data Processing Agreement, and agree to them for your {words.it}.</span>
+        </li>
+        <li>
+          <span className="c-step-n" aria-hidden="true">
+            2
+          </span>
           <span>
             Choose a plan, or start a {GYM_TRIAL_DAYS}-day free trial for up to {GYM_TRIAL_MEMBERS} {words.people} if you
             haven&apos;t had one. The trial needs no card.
@@ -346,13 +358,13 @@ export default function NewGym() {
         </li>
         <li>
           <span className="c-step-n" aria-hidden="true">
-            2
+            3
           </span>
           <span>Your Overview opens, with the steps to set up your {words.it}.</span>
         </li>
         <li>
           <span className="c-step-n" aria-hidden="true">
-            3
+            4
           </span>
           <span>Once your {words.people} are on your list, invite them to the app.</span>
         </li>
@@ -378,6 +390,16 @@ export default function NewGym() {
           aside={after}
         />
       </form>
+      {reading ? (
+        <TermsReader
+          keys={BUSINESS_DOCUMENT_KEYS}
+          line={`Before ${name.trim()} is created, read each one to the end and agree to it for your ${words.it}.`}
+          finalLabel="Agree and create"
+          onAgree={create}
+          onClose={() => setReading(false)}
+          testId="create-terms"
+        />
+      ) : null}
     </div>
   );
 }

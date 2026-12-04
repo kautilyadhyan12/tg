@@ -16,10 +16,13 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { BUSINESS_DOCUMENTS, BUSINESS_TERMS_CHANGED_MESSAGE, businessAgreedNow, legalDayText, memberListEntryDetailSchema } from '@app/shared';
 import { WEEK_STARTS, attendanceDay, attendee, overview } from './__fixtures__/overview';
 
-/** The tick above Create (15c), ticked once: a second press would untick it. */
-const agreeToTerms = () => {
-  const box = screen.getByLabelText(/I agree to KWAZO/);
-  if (!box.checked) fireEvent.click(box);
+/** Create (15c): it opens KWAZO's Business Terms, then the Data Processing Agreement, each agreed to; the last Agree
+ *  makes the business. Nothing opens while the form cannot be sent. */
+const pressCreate = () => {
+  fireEvent.click(screen.getByText('Create'));
+  if (screen.queryByTestId('create-terms') === null) return;
+  fireEvent.click(within(screen.getByTestId('create-terms')).getByRole('button', { name: 'Agree and continue' }));
+  fireEvent.click(within(screen.getByTestId('create-terms')).getByRole('button', { name: 'Agree and create' }));
 };
 
 // The person's Memberships box (17a-ii) has its own tests in `memberMemberships.render.test.jsx`.
@@ -471,8 +474,7 @@ describe('each answer goes to the business it sits beside (V5-d)', () => {
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
     fireEvent.click(screen.getByRole('radio', { name: /^No, I only run it/ }));
     orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG, name: 'Core Pilates', orgType: 'pilates_studio' }, joinCode: { code: 'K7QM2X', label: 'Front Desk' } } });
-    agreeToTerms();
-    fireEvent.click(screen.getByText('Create'));
+    pressCreate();
     await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(1));
     expect(orgService.createOrg.mock.calls[0][0]).toMatchObject({ name: 'Core Pilates', orgType: 'pilates_studio', country: 'CA', trainsHere: false });
     expect(orgService.createOrg.mock.calls[0][0].billingMobile).toBeUndefined();
@@ -632,8 +634,7 @@ describe('Create a gym', () => {
       },
     });
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
-    agreeToTerms();
-    fireEvent.click(screen.getByText('Create'));
+    pressCreate();
     await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(1));
     expect(orgService.createOrg.mock.calls[0][0].orgType).toBe('pilates_studio');
   });
@@ -659,8 +660,7 @@ describe('Create a gym', () => {
 
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
-    agreeToTerms();
-    fireEvent.click(screen.getByText('Create'));
+    pressCreate();
     await waitFor(() => expect(orgService.createOrg).not.toHaveBeenCalled());
 
     // And it submits once a country IS chosen — a fix that simply broke the
@@ -672,8 +672,7 @@ describe('Create a gym', () => {
       data: { org: { ...ORG }, joinCode: { code: 'K7QM2X', label: 'Front Desk' } },
     });
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
-    agreeToTerms();
-    fireEvent.click(screen.getByText('Create'));
+    pressCreate();
     await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(1));
     expect(orgService.createOrg.mock.calls[0][0].country).toBe('IN');
   });
@@ -690,16 +689,14 @@ describe('Create a gym', () => {
     fireEvent.change(screen.getByLabelText('Mobile number for payments'), { target: { value: '020 2612 3456' } });
     expect(screen.getByTestId('mobile-check').textContent).toBe("This isn't a mobile number. Type your 10-digit mobile number, for example 98765 43210.");
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
-    agreeToTerms();
-    fireEvent.click(screen.getByText('Create'));
+    pressCreate();
     await waitFor(() => expect(orgService.createOrg).not.toHaveBeenCalled());
 
     fireEvent.change(screen.getByLabelText('Mobile number for payments'), { target: { value: '+91 98765-43210' } });
     expect(screen.queryByTestId('mobile-check')).toBeNull();
     orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG }, joinCode: { code: 'K7QM2X', label: 'Front Desk' } } });
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
-    agreeToTerms();
-    fireEvent.click(screen.getByText('Create'));
+    pressCreate();
     await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(1));
     expect(orgService.createOrg.mock.calls[0][0]).toMatchObject({ country: 'IN', billingMobile: '+91 98765-43210' });
   });
@@ -714,8 +711,7 @@ describe('Create a gym', () => {
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
     await chooseCountry('United States');
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
-    agreeToTerms();
-    fireEvent.click(screen.getByText('Create'));
+    pressCreate();
 
     // The new gym's whole console draws after Create: on GitHub's machines that has taken from
     // 1.7 s to past the 1 s wait's end, so it waits up to 5 s.
@@ -737,8 +733,7 @@ describe('Create a gym', () => {
     await chooseCountry('India');
     fireEvent.change(screen.getByLabelText('Mobile number for payments'), { target: { value: '98765 43210' } });
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
-    agreeToTerms();
-    fireEvent.click(screen.getByText('Create'));
+    pressCreate();
     expect(await screen.findByText(/take businesses in that country/i)).toBeTruthy();
   });
 
@@ -749,44 +744,49 @@ describe('Create a gym', () => {
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
     await chooseCountry('United States');
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
-    agreeToTerms();
-    fireEvent.click(screen.getByText('Create'));
+    pressCreate();
     await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.getByText('Create').closest('button').disabled).toBe(false));
-    agreeToTerms();
-    fireEvent.click(screen.getByText('Create'));
+    pressCreate();
     await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(2));
     const [first, second] = orgService.createOrg.mock.calls.map((c) => c[0].createKey);
     expect(first).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(second).toBe(first);
   });
 
-  it("waits for the tick on KWAZO's Business Terms, sends the versions shown, and reading a document never ticks it", async () => {
+  it("Create opens KWAZO's Business Terms, then the Data Processing Agreement, each agreed to once read to its end; the last Agree makes the business with the versions shown", async () => {
     orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG }, joinCode: null } });
     drawNew();
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
     await chooseCountry('United States');
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
-    const box = screen.getByLabelText(/I agree to KWAZO/);
-    expect(box.checked).toBe(false);
-    expect(screen.getByText('Create').closest('button').disabled).toBe(true);
-    // Unticked, nothing is sent, by the button or by Enter.
     fireEvent.click(screen.getByText('Create'));
-    fireEvent.submit(screen.getByText('Create').closest('form'));
     expect(orgService.createOrg).not.toHaveBeenCalled();
 
-    // Reading a document opens it over the form, and leaves the box and the form as they were.
-    fireEvent.click(within(screen.getByTestId('terms-tick')).getByRole('button', { name: 'Data Processing Agreement' }));
-    const panel = await screen.findByTestId('business-doc-dataAgreement');
-    expect(within(panel).getByText(`Version ${BUSINESS_DOCUMENTS.dataAgreement.version} · Last updated ${legalDayText(BUSINESS_DOCUMENTS.dataAgreement.updatedOn)}`)).toBeTruthy();
-    expect(within(panel).getByText((text) => text.startsWith('This Data Processing Agreement ("DPA") forms part of the Business Terms'))).toBeTruthy();
-    fireEvent.click(within(panel).getAllByRole('button', { name: 'Close' }).at(-1));
-    await waitFor(() => expect(screen.queryByTestId('business-doc-dataAgreement')).toBeNull());
-    expect(box.checked).toBe(false);
-    expect(screen.getByLabelText('Gym name').value).toBe('Iron House');
+    // One document at a time, its words in the box.
+    let box = screen.getByTestId('create-terms');
+    expect(within(box).getByRole('heading', { name: "KWAZO's Business Terms" })).toBeTruthy();
+    expect(within(box).getByText(`1 of 2 · Version ${BUSINESS_DOCUMENTS.businessTerms.version} · Last updated ${legalDayText(BUSINESS_DOCUMENTS.businessTerms.updatedOn)}`)).toBeTruthy();
+    expect(within(box).getByText("Before Iron House is created, read each one to the end and agree to it for your gym.")).toBeTruthy();
+    expect(within(screen.getByTestId('terms-text-businessTerms')).getByText("1. KWAZO's Commitments")).toBeTruthy();
 
-    fireEvent.click(box);
+    // Cancel leaves the form as it was, and sends nothing.
+    fireEvent.click(within(box).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByTestId('create-terms')).toBeNull();
+    expect(screen.getByLabelText('Gym name').value).toBe('Iron House');
+    expect(orgService.createOrg).not.toHaveBeenCalled();
+
     fireEvent.click(screen.getByText('Create'));
+    box = screen.getByTestId('create-terms');
+    fireEvent.click(within(box).getByRole('button', { name: 'Agree and continue' }));
+    expect(within(box).getByRole('heading', { name: "KWAZO's Data Processing Agreement" })).toBeTruthy();
+    expect(within(screen.getByTestId('terms-text-dataAgreement')).getByText((text) => text.startsWith('This Data Processing Agreement ("DPA") forms part of the Business Terms'))).toBeTruthy();
+    // Back is the Business Terms again; nothing is sent until the last Agree.
+    fireEvent.click(within(box).getByRole('button', { name: 'Back' }));
+    expect(within(box).getByRole('heading', { name: "KWAZO's Business Terms" })).toBeTruthy();
+    fireEvent.click(within(box).getByRole('button', { name: 'Agree and continue' }));
+    expect(orgService.createOrg).not.toHaveBeenCalled();
+    fireEvent.click(within(box).getByRole('button', { name: 'Agree and create' }));
     await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(1));
     expect(orgService.createOrg.mock.calls[0][0].agreed).toEqual(businessAgreedNow());
   });
@@ -797,8 +797,7 @@ describe('Create a gym', () => {
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
     await chooseCountry('United States');
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
-    agreeToTerms();
-    fireEvent.click(screen.getByText('Create'));
+    pressCreate();
     expect(await screen.findByText(BUSINESS_TERMS_CHANGED_MESSAGE)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Reload the page' })).toBeTruthy();
   });
@@ -811,8 +810,7 @@ describe('Create a gym', () => {
     // submitted DIRECTLY here as well as clicked.
     drawNew();
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
-    agreeToTerms();
-    fireEvent.click(screen.getByText('Create'));
+    pressCreate();
     expect(orgService.createOrg).not.toHaveBeenCalled();
 
     const form = screen.getByText('Create').closest('form');
@@ -834,16 +832,13 @@ describe('Create a gym', () => {
     expect(no.textContent).toContain('You get the console only. You can add yourself later from Members.');
 
     // Unanswered, Create sends nothing, by the button or by Enter.
-    agreeToTerms();
-    fireEvent.click(screen.getByText('Create'));
-    agreeToTerms();
+    pressCreate();
     fireEvent.submit(screen.getByText('Create').closest('form'));
     await waitFor(() => expect(orgService.createOrg).not.toHaveBeenCalled());
 
     fireEvent.click(no);
     expect(no.getAttribute('aria-checked')).toBe('true');
-    agreeToTerms();
-    fireEvent.click(screen.getByText('Create'));
+    pressCreate();
     await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(1));
     expect(orgService.createOrg.mock.calls[0][0].trainsHere).toBe(false);
   });
@@ -859,8 +854,7 @@ describe('Create a gym', () => {
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
     await chooseCountry('United States');
     fireEvent.click(screen.getByRole('radio', { name: /^Yes, I train here too/ }));
-    agreeToTerms();
-    fireEvent.click(screen.getByText('Create'));
+    pressCreate();
     await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(1));
     expect(orgService.createOrg.mock.calls[0][0].trainsHere).toBe(true);
   });
@@ -2721,8 +2715,7 @@ describe('a gym you have just made', () => {
     fireEvent.change(await screen.findByLabelText('Gym name'), { target: { value: 'Iron House' } });
     await chooseCountry('United States');
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
-    agreeToTerms();
-    fireEvent.click(screen.getByText('Create'));
+    pressCreate();
   };
 
   it('opens straight after Create, instead of saying it is not theirs', async () => {

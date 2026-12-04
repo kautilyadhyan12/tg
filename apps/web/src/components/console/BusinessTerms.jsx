@@ -1,89 +1,155 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Check, FileText, Loader2 } from 'lucide-react';
-import { BUSINESS_DOCUMENT_KEYS, businessAgreedNow } from '@app/shared';
-import { LegalPaper } from '../../pages/LegalPage';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Check, FileText, Loader2, X } from 'lucide-react';
+import { businessAgreedNow } from '@app/shared';
+import { LegalDocumentBody } from '../../pages/LegalPage';
 import { errorCode, errorText, orgService } from '../../api/orgsApi';
 import {
   BUSINESS_DOC_NAMES,
+  READ_TO_END,
   acceptedSaid,
   docStatusLine,
+  docTag,
   docVersionLine,
   isAnOwner,
+  readerSub,
+  readerTitle,
   termsAsk,
   termsSideLine,
   todayIn,
 } from '../../pages/console/businessTermsView';
-import { SidePanel } from './ConsoleBoxes';
+import { AskSheet } from './ConsoleBoxes';
 import { ConsoleFailed, ConsoleLoading } from './ConsoleStates';
 import { SettingsCard } from './SettingsSection';
 import { useSettingsState } from './settingsSectionState';
 
-// KWAZO'S BUSINESS TERMS, ACCEPTED FOR A BUSINESS (ROADMAP Stage 4 item 15c).
-//   BusinessTermsTick   the one tick above Create
-//   BusinessTermsBox    Overview, for its owners, while a version waits to be accepted
-//   BusinessTermsPanel  Settings' own section, for its owners: what was accepted, by whom and when
-// Each document opens over the page that asked, in the same tab, so nothing typed is lost.
+// KWAZO'S BUSINESS TERMS, ACCEPTED FOR A BUSINESS (ROADMAP Stage 4 item 15c), as apps ask for an agreement: a box
+// with the document written in it, and Agree only once it has been read to its end; one document after the other.
+//   TermsReader          the box: on Create, when an owner opens the console while a version waits, and in Settings
+//   BusinessTermsPopup   the console, for owners: the box on opening; after Later, a reminder above the page
+//   BusinessTermsPanel   Settings' own section, for owners: each document, who accepted which version and when
 
-/** One document, read over the page: the same words as its public page. */
-export function BusinessDocumentPanel({ which, onClose }) {
-  return (
-    <SidePanel
-      title={BUSINESS_DOC_NAMES[which]}
-      sub={docVersionLine(which)}
-      onClose={onClose}
-      saveLabel={null}
-      cancelLabel="Close"
-      testId={`business-doc-${which}`}
-    >
-      <LegalPaper which={which} />
-    </SidePanel>
-  );
-}
-
-/** A document's name, pressed to read it. */
-function DocLink({ which, onOpen }) {
-  return (
-    <button
-      type="button"
-      className="c-lk c-w6"
-      onClick={(event) => {
-        // Inside the tick's label: reading never ticks the box.
-        event.preventDefault();
-        onOpen(which);
-      }}
-    >
-      {BUSINESS_DOC_NAMES[which]}
-    </button>
-  );
-}
-
-/** "I agree to KWAZO's Business Terms and Data Processing Agreement on behalf of this gym." */
-export function BusinessTermsTick({ checked, onChange, itWord, disabled = false }) {
-  const [reading, setReading] = useState(null);
+/** One document in the box, from its top. Tells the box once it has been read to its end: the box (the `.c-ask`
+ *  that scrolls) is at its foot, or has nothing to scroll. */
+function ReaderPage({ which, line, problem, onRead }) {
+  const endRef = useRef(null);
+  useEffect(() => {
+    const box = endRef.current?.closest('.c-ask') ?? null;
+    if (box === null) return undefined;
+    box.scrollTop = 0;
+    const check = () => {
+      if (box.scrollHeight - box.scrollTop - box.clientHeight <= 24) onRead(which);
+    };
+    check();
+    box.addEventListener('scroll', check, { passive: true });
+    window.addEventListener('resize', check);
+    return () => {
+      box.removeEventListener('scroll', check);
+      window.removeEventListener('resize', check);
+    };
+  }, [which, onRead]);
   return (
     <>
-      <label className="flex items-start gap-2.5 c-s15 c-t1" data-testid="terms-tick">
-        <input
-          type="checkbox"
-          className="mt-0.5 w-[18px] h-[18px] flex-shrink-0"
-          style={{ accentColor: 'var(--accent)' }}
-          checked={checked}
-          onChange={(event) => onChange(event.target.checked)}
-          disabled={disabled}
-        />
-        <span>
-          I agree to KWAZO&apos;s <DocLink which="businessTerms" onOpen={setReading} /> and{' '}
-          <DocLink which="dataAgreement" onOpen={setReading} /> on behalf of this {itWord}.
-        </span>
-      </label>
-      {reading !== null ? <BusinessDocumentPanel which={reading} onClose={() => setReading(null)} /> : null}
+      {line === null ? null : <p className="c-s15 c-w6 c-t1">{line}</p>}
+      <div className="c-legal-doc" data-testid={`terms-text-${which}`}>
+        <LegalDocumentBody which={which} newTab />
+      </div>
+      {problem === null ? null : (
+        <p role="alert" className="c-err">
+          {problem}
+        </p>
+      )}
+      <span ref={endRef} aria-hidden="true" />
     </>
   );
 }
 
-/** The business's acceptance, read for an owner, and Accept. A read that fails is `failed`. */
+/** The box: each of `keys` in turn, its words in the box, Agree once read to its end. `mode` 'read' shows one
+ *  document with Close. The last Agree calls `onAgree`; Later or Cancel (`cancelLabel`), and the X, change nothing. */
+export function TermsReader({
+  keys,
+  line = null,
+  mode = 'agree',
+  finalLabel = 'Agree',
+  cancelLabel = 'Cancel',
+  onAgree,
+  onClose,
+  busy = false,
+  problem = null,
+  changed = false,
+  testId = 'terms-reader',
+}) {
+  const [step, setStep] = useState(0);
+  // Every document read to its end, so one read before Back stays read.
+  const [readKeys, setReadKeys] = useState(() => new Set());
+  const onRead = useCallback((key) => setReadKeys((was) => (was.has(key) ? was : new Set(was).add(key))), []);
+  const hintId = useId();
+  const which = keys[step];
+  const last = step === keys.length - 1;
+  const read = mode === 'read' || readKeys.has(which);
+  const footer =
+    mode === 'read' ? (
+      <button type="button" onClick={onClose} className="c-btn c-btn-s" data-autofocus>
+        Close
+      </button>
+    ) : (
+      <>
+        <button
+          type="button"
+          onClick={() => (last ? void onAgree() : setStep(step + 1))}
+          disabled={!read || busy}
+          aria-describedby={read ? undefined : hintId}
+          className="c-btn c-btn-p"
+        >
+          {busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : null}
+          {last ? finalLabel : 'Agree and continue'}
+        </button>
+        {changed ? (
+          <button type="button" onClick={() => window.location.reload()} className="c-btn c-btn-s">
+            Reload the page
+          </button>
+        ) : step === 0 ? (
+          <button type="button" onClick={onClose} disabled={busy} className="c-btn c-btn-s" data-autofocus>
+            {cancelLabel}
+          </button>
+        ) : (
+          <button type="button" onClick={() => setStep(step - 1)} disabled={busy} className="c-btn c-btn-s">
+            Back
+          </button>
+        )}
+        {read ? null : (
+          <p id={hintId} className="c-s14 c-t2 m-0 self-center md:order-first md:mr-auto">
+            {READ_TO_END}
+          </p>
+        )}
+      </>
+    );
+  return (
+    <AskSheet
+      title={readerTitle(which)}
+      sub={readerSub(which, step + 1, keys.length)}
+      testId={testId}
+      onClose={onClose}
+      busy={busy}
+      wide
+      outsideCloses={false}
+      footer={footer}
+    >
+      <ReaderPage key={which} which={which} line={step === 0 ? line : null} problem={problem} onRead={onRead} />
+    </AskSheet>
+  );
+}
+
+/** The two reads, the console's and Settings', share one answer per business: an Agree in one is seen by the other. */
+const known = new Map();
+const watchers = new Set();
+function publish(gymId, terms) {
+  known.set(gymId, terms);
+  for (const watch of watchers) watch(gymId, terms);
+}
+
+/** The business's acceptance, read for an owner, and Agree. A read that fails is `failed`. */
 function useBusinessTerms(gymId, owner) {
-  const [terms, setTerms] = useState(null);
+  const [terms, setTerms] = useState(() => known.get(gymId) ?? null);
   const [failed, setFailed] = useState(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(null);
@@ -92,17 +158,27 @@ function useBusinessTerms(gymId, owner) {
   const [tries, setTries] = useState(0);
 
   useEffect(() => {
-    if (!owner) return undefined;
+    const watch = (id, next) => {
+      if (id === gymId) setTerms(next);
+    };
+    watchers.add(watch);
+    return () => {
+      watchers.delete(watch);
+    };
+  }, [gymId]);
+
+  useEffect(() => {
+    if (!owner || gymId === null) return undefined;
     let live = true;
-    // As Overview's other reads: whatever goes wrong is a failed read, never a page that stops drawing.
+    // As Overview's reads: whatever goes wrong is a failed read, never a page that stops drawing.
     Promise.resolve()
       .then(() => orgService.getBusinessTerms(gymId))
       .then((res) => {
         if (!live) return;
         const read = res?.data?.businessTerms ?? null;
         if (read === null) throw new Error('no answer');
-        setTerms(read);
         setFailed(null);
+        publish(gymId, read);
       })
       .catch((err) => {
         if (live) setFailed(errorText(err, "We couldn't load KWAZO's Business Terms."));
@@ -118,8 +194,8 @@ function useBusinessTerms(gymId, owner) {
     setChanged(false);
     try {
       const res = await orgService.acceptBusinessTerms(gymId, businessAgreedNow());
-      setTerms(res.data.businessTerms);
       setDone(true);
+      publish(gymId, res.data.businessTerms);
     } catch (err) {
       setProblem(errorText(err, "We couldn't accept them. Please try again."));
       setChanged(errorCode(err) === 'business_terms_changed');
@@ -128,85 +204,85 @@ function useBusinessTerms(gymId, owner) {
     }
   }, [gymId]);
 
-  return { terms, failed, busy, problem, changed, done, accept, retry: () => setTries((n) => n + 1) };
+  const clear = useCallback(() => {
+    setProblem(null);
+    setChanged(false);
+  }, []);
+
+  return { terms, failed, busy, problem, changed, done, accept, clear, retry: () => setTries((n) => n + 1) };
 }
 
-/** Read the two documents, then Accept for the business; a refusal is said above the button. Settings lists the
- *  documents by name already, so it draws no Read buttons. */
-function AcceptPart({ gymName, state, onRead = null }) {
+/** A line above the page, as the console's other banners: a picture, one sentence, and its buttons. */
+function TermsLine({ testId, icon, text, children }) {
+  return (
+    <div className="c-banner-at">
+      <div role="status" data-testid={testId} className="c-banner c-banner-info">
+        {icon}
+        <p className="c-banner-text c-s14 c-t1 m-0">{text}</p>
+        <div className="c-banner-acts">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** The console, for the business's owners while a version waits: the box when the console opens. Later closes it
+ *  for this visit and leaves a line above the page with Review and accept; it opens again the next time the console
+ *  is opened. Nothing for anybody else, and nothing when the read fails: Settings' own section says so. */
+export function BusinessTermsPopup({ org }) {
+  const owner = isAnOwner(org);
+  const state = useBusinessTerms(org?.id ?? null, owner);
+  const [later, setLater] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [saidClosed, setSaidClosed] = useState(false);
+  if (!owner) return null;
+  if (state.done) {
+    if (saidClosed) return null;
+    return (
+      <TermsLine testId="business-terms-done" icon={<Check aria-hidden="true" className="c-banner-ic c-pay-good" />} text={acceptedSaid(org.name)}>
+        <button type="button" aria-label="Close" onClick={() => setSaidClosed(true)} className="c-icon-btn c-t2">
+          <X aria-hidden="true" className="w-5 h-5" />
+        </button>
+      </TermsLine>
+    );
+  }
+  const ask = termsAsk(state.terms, org.name, todayIn(org.timezone));
+  if (ask === null) return null;
   return (
     <>
-      {onRead === null ? null : (
-        <div className="flex flex-wrap items-center gap-2">
-          {BUSINESS_DOCUMENT_KEYS.map((which) => (
-            <button key={which} type="button" onClick={() => onRead(which)} className="c-btn c-btn-s">
-              <FileText size={16} aria-hidden="true" />
-              Read the {BUSINESS_DOC_NAMES[which]}
-            </button>
-          ))}
-        </div>
-      )}
-      {state.problem !== null ? (
-        <p role="alert" className="c-err">
-          {state.problem}
-        </p>
-      ) : null}
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => void state.accept()} disabled={state.busy} className="c-btn c-btn-p">
-          {state.busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : null}
-          Accept for {gymName}
-        </button>
-        {state.changed ? (
-          <button type="button" onClick={() => window.location.reload()} className="c-btn c-btn-s">
-            Reload the page
+      {later ? (
+        <TermsLine testId="business-terms-later" icon={<FileText aria-hidden="true" className="c-banner-ic" />} text={ask.banner}>
+          <button type="button" onClick={() => setOpen(true)} className="c-btn c-btn-sm c-btn-s">
+            Review and accept
           </button>
-        ) : null}
-      </div>
+        </TermsLine>
+      ) : null}
+      {!later || open ? (
+        <TermsReader
+          keys={ask.keys}
+          line={ask.line}
+          cancelLabel="Later"
+          busy={state.busy}
+          problem={state.problem}
+          changed={state.changed}
+          onAgree={state.accept}
+          onClose={() => {
+            state.clear();
+            setLater(true);
+            setOpen(false);
+          }}
+          testId="business-terms-box"
+        />
+      ) : null}
     </>
   );
 }
 
-function AcceptedLine({ gymName, testId }) {
-  return (
-    <p role="status" className="c-s14 c-w6 c-pay-good flex items-center gap-2" data-testid={testId}>
-      <Check aria-hidden="true" size={16} />
-      {acceptedSaid(gymName)}
-    </p>
-  );
-}
-
-/** Overview, at the top, for the business's owners while a version waits to be accepted. Nothing for
- *  anybody else, and nothing when the read fails: Settings' own section says so and offers Try again. */
-export function BusinessTermsBox({ org }) {
-  const owner = isAnOwner(org);
-  const state = useBusinessTerms(org.id, owner);
-  const [reading, setReading] = useState(null);
-  if (!owner) return null;
-  if (state.done) return <AcceptedLine gymName={org.name} testId="business-terms-done" />;
-  const ask = termsAsk(state.terms, org.name, todayIn(org.timezone));
-  if (ask === null) return null;
-  return (
-    <section data-testid="business-terms-box" className="c-card c-ov-ask p-5 flex flex-col gap-3" aria-label={ask.title}>
-      <div className="flex items-start gap-3">
-        <span className="c-pay-ic c-pay-ic-accent" aria-hidden="true">
-          <FileText size={20} />
-        </span>
-        <div className="flex flex-col gap-1 min-w-0">
-          <h2 className="c-s15 c-w6 c-t1">{ask.title}</h2>
-          <p className="c-s14 c-t2">{ask.line}</p>
-        </div>
-      </div>
-      <AcceptPart gymName={org.name} state={state} onRead={setReading} />
-      {reading !== null ? <BusinessDocumentPanel which={reading} onClose={() => setReading(null)} /> : null}
-    </section>
-  );
-}
-
-/** Settings' section, for the business's owners: each document, the version accepted, by whom and when,
- *  and Accept while a version waits. */
+/** Settings' section, for the business's owners, as business software lists its agreements: each document, its
+ *  version, who accepted it and when, Read, and Review and accept while a version waits. */
 export function BusinessTermsPanel({ org }) {
   const state = useBusinessTerms(org.id, true);
   const [reading, setReading] = useState(null);
+  const [accepting, setAccepting] = useState(false);
   useSettingsState({ line: termsSideLine(state.terms), attention: state.failed !== null && state.terms === null });
   const title = "KWAZO's Business Terms";
   const sub = `The agreement between ${org.name} and KWAZO, and how KWAZO looks after your members' information. Only owners can see and accept it.`;
@@ -221,28 +297,70 @@ export function BusinessTermsPanel({ org }) {
       </SettingsCard>
     );
   }
+  const ask = termsAsk(state.terms, org.name, todayIn(org.timezone));
   return (
     <SettingsCard title={title} sub={sub}>
       <div className="flex flex-col gap-5 pb-4">
-        <ul className="flex flex-col gap-4" data-testid="business-terms-lines">
-          {state.terms.documents.map((doc) => (
-            <li key={doc.key} className="flex flex-col gap-1">
-              <button type="button" className="c-lk c-s15 c-w6 self-start" onClick={() => setReading(doc.key)}>
-                {BUSINESS_DOC_NAMES[doc.key]}
-              </button>
-              <span className="c-s14 c-t2">{docVersionLine(doc.key)}</span>
-              <span className="c-s14 c-t1">{docStatusLine(doc, org.timezone)}</span>
-            </li>
-          ))}
+        <ul className="c-bt-docs" data-testid="business-terms-lines">
+          {state.terms.documents.map((doc) => {
+            const tag = docTag(doc);
+            return (
+              <li key={doc.key} className="c-bt-doc" data-testid={`business-doc-${doc.key}`}>
+                <span className="c-pay-ic c-pay-ic-accent flex-shrink-0" aria-hidden="true">
+                  <FileText size={18} />
+                </span>
+                <div className="flex flex-col gap-0.5 min-w-0 flex-1 basis-56">
+                  <span className="c-s15 c-w6 c-t1">{BUSINESS_DOC_NAMES[doc.key]}</span>
+                  <span className="c-s14 c-t2">{docVersionLine(doc.key)}</span>
+                  <span className="c-s14 c-t1">{docStatusLine(doc, org.timezone)}</span>
+                </div>
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <span className={`c-tag c-tag-${tag.tone}`}>{tag.label}</span>
+                  <button
+                    type="button"
+                    onClick={() => setReading(doc.key)}
+                    aria-label={`Read the ${BUSINESS_DOC_NAMES[doc.key]}`}
+                    className="c-btn c-btn-sm c-btn-s"
+                  >
+                    Read
+                  </button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
-        {state.done ? <AcceptedLine gymName={org.name} testId="business-terms-settings-done" /> : null}
-        {state.terms.toAccept ? (
-          <div className="flex flex-col gap-3">
-            <AcceptPart gymName={org.name} state={state} />
+        {state.done ? (
+          <p role="status" className="c-s14 c-w6 c-pay-good flex items-center gap-2" data-testid="business-terms-settings-done">
+            <Check aria-hidden="true" size={16} />
+            {acceptedSaid(org.name)}
+          </p>
+        ) : null}
+        {ask !== null ? (
+          <div>
+            <button type="button" onClick={() => setAccepting(true)} className="c-btn c-btn-p">
+              Review and accept
+            </button>
           </div>
         ) : null}
       </div>
-      {reading !== null ? <BusinessDocumentPanel which={reading} onClose={() => setReading(null)} /> : null}
+      {reading !== null ? <TermsReader keys={[reading]} mode="read" onClose={() => setReading(null)} testId="business-terms-read" /> : null}
+      {accepting && ask !== null ? (
+        <TermsReader
+          keys={ask.keys}
+          line={ask.line}
+          busy={state.busy}
+          problem={state.problem}
+          changed={state.changed}
+          onAgree={async () => {
+            await state.accept();
+          }}
+          onClose={() => {
+            state.clear();
+            setAccepting(false);
+          }}
+          testId="business-terms-accept"
+        />
+      ) : null}
     </SettingsCard>
   );
 }

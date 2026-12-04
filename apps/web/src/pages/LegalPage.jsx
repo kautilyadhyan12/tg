@@ -51,11 +51,17 @@ function Words({ text }) {
   ));
 }
 
-/** `newTab`: a link to another document opens beside the page, as in a sign-up form, so the form under it is kept. */
+// Each colour is read from a name first, so the console can draw the same document in its own look (15c); the
+// public page sets none of them and keeps its light look.
+const C_INK = `var(--legal-ink, ${INK})`;
+const C_ACCENT = `var(--legal-accent, ${ACCENT})`;
+const C_LINE = `var(--legal-line, ${LINE})`;
+
+/** `newTab`: a link to another document opens beside the page, so nothing behind it is lost (the console). */
 export function LegalBlock({ block, newTab = false }) {
   if (block.kind === 'h3') {
     return (
-      <h3 className="text-[17px] font-semibold leading-snug mt-2" style={{ color: INK }}>
+      <h3 className="text-[17px] font-semibold leading-snug mt-2" style={{ color: C_INK }}>
         {block.text}
       </h3>
     );
@@ -87,13 +93,13 @@ export function LegalBlock({ block, newTab = false }) {
         {block.items.map((item) =>
           item.to.startsWith('#') ? (
             <li key={item.to}>
-              <a href={item.to} style={{ color: ACCENT }} className="underline">
+              <a href={item.to} style={{ color: C_ACCENT }} className="underline">
                 {item.label}
               </a>
             </li>
           ) : (
             <li key={item.to}>
-              <Link to={item.to} style={{ color: ACCENT }} className="underline" {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+              <Link to={item.to} style={{ color: C_ACCENT }} className="underline" {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
                 {item.label}
               </Link>
             </li>
@@ -106,9 +112,9 @@ export function LegalBlock({ block, newTab = false }) {
   // never runs off the side of the screen. A two-column table needs no names: its first column is the title.
   const named = block.head.length > 2;
   return (
-    <div className="sm:overflow-x-auto rounded-xl" style={{ border: `1px solid ${LINE}` }}>
+    <div className="sm:overflow-x-auto rounded-xl" style={{ border: `1px solid ${C_LINE}` }}>
       <table className="w-full text-left text-[14px] leading-6 max-sm:block">
-        <thead className="max-sm:sr-only" style={{ background: '#F1EFEA' }}>
+        <thead className="max-sm:sr-only" style={{ background: 'var(--legal-head, #F1EFEA)' }}>
           <tr>
             {block.head.map((h) => (
               <th key={h} scope="col" className="px-3 py-2 font-semibold align-top">
@@ -119,12 +125,12 @@ export function LegalBlock({ block, newTab = false }) {
         </thead>
         <tbody className="max-sm:block">
           {block.rows.map((row) => (
-            <tr key={row[0]} className="border-t max-sm:first:border-t-0 max-sm:block max-sm:py-2" style={{ borderColor: LINE }}>
+            <tr key={row[0]} className="border-t max-sm:first:border-t-0 max-sm:block max-sm:py-2" style={{ borderColor: C_LINE }}>
               {row.map((cell, i) => (
                 <td
                   key={i}
                   data-label={named && i > 0 ? block.head[i] : undefined}
-                  className={`px-3 py-2 align-top max-sm:block max-sm:py-1 ${i === 0 ? 'font-semibold' : 'max-sm:before:block max-sm:before:font-semibold max-sm:before:text-[#5E5A52] max-sm:before:content-[attr(data-label)]'}`}
+                  className={`px-3 py-2 align-top max-sm:block max-sm:py-1 ${i === 0 ? 'font-semibold' : 'max-sm:before:block max-sm:before:font-semibold max-sm:before:text-[color:var(--legal-muted,#5E5A52)] max-sm:before:content-[attr(data-label)]'}`}
                 >
                   {cell}
                 </td>
@@ -137,30 +143,27 @@ export function LegalBlock({ block, newTab = false }) {
   );
 }
 
-/** A document's sections, numbered clause by clause, as the public page shows them. */
-function LegalSections({ doc, newTab = false }) {
-  return doc.sections.map((section) => (
-    <section key={section.id} id={section.id} className="min-w-0 flex flex-col gap-3 scroll-mt-6">
-      <h2 className="text-[20px] font-bold leading-snug" style={{ color: INK }}>{section.heading}</h2>
-      {section.blocks.map((block, i) => (
-        <LegalBlock key={i} block={block} newTab={newTab} />
-      ))}
-    </section>
-  ));
-}
-
-/** One of the two business documents, read in the console over the page that asked (15c): the same words as its
- *  public page, on the same light paper. A link to another document opens in a new tab, so the form behind is kept. */
-export function LegalPaper({ which }) {
+/** A document's words without the page around them, as the console shows it in its box (15c): its opening
+ *  paragraphs, then each section. */
+export function LegalDocumentBody({ which, newTab = false }) {
   const doc = DOCUMENTS[which]();
   return (
-    <div className="min-w-0 flex flex-col gap-6 rounded-xl p-5" style={{ background: '#F6F5F2', color: INK }} data-testid={`legal-paper-${which}`}>
+    <div className="min-w-0 flex flex-col gap-6">
       {doc.lead.map((para) => (
-        <p key={para} className="text-[16px] leading-7">
+        <p key={para} className="text-[15px] leading-7">
           {para}
         </p>
       ))}
-      <LegalSections doc={doc} newTab />
+      {doc.sections.map((section) => (
+        <section key={section.id} className="min-w-0 flex flex-col gap-3">
+          <h3 className="text-[18px] font-bold leading-snug" style={{ color: C_INK }}>
+            {section.heading}
+          </h3>
+          {section.blocks.map((block, i) => (
+            <LegalBlock key={i} block={block} newTab={newTab} />
+          ))}
+        </section>
+      ))}
     </div>
   );
 }
@@ -211,7 +214,14 @@ export default function LegalPage({ which }) {
           ))}
         </header>
 
-        <LegalSections doc={doc} />
+        {doc.sections.map((section) => (
+          <section key={section.id} id={section.id} className="min-w-0 flex flex-col gap-3 scroll-mt-6">
+            <h2 className="text-[20px] font-bold leading-snug" style={{ color: INK }}>{section.heading}</h2>
+            {section.blocks.map((block, i) => (
+              <LegalBlock key={i} block={block} />
+            ))}
+          </section>
+        ))}
 
         <footer className="flex flex-col gap-2 pt-6 text-sm" style={{ borderTop: `1px solid ${LINE}`, color: MUTED }}>
           {OTHERS.filter((o) => o.key !== which).map((o) => (
