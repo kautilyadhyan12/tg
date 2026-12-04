@@ -280,8 +280,8 @@ export type WatchRunsFile = z.infer<typeof watchRunsFileSchema>;
  *  who have not heard of it (2026-12-03). The policy Google names stays "the Health Connect Permissions policy". */
 export const HEALTH_CONNECT = "Google Health Connect";
 
-/** Whether a person set up Google Health Connect on this phone: one Set up for everything KWAZO reads from it, runs and
- *  steps (40b; Kd, 2026-12-04). A file of the person's own (`health-connect-<id>.json`): Android lets the APP read Health
+/** Whether a person set up Google Health Connect on this phone: one Set up for everything KWAZO reads from it, runs,
+ *  steps and weight (40b, 40c; Kd, 2026-12-04). A file of the person's own (`health-connect-<id>.json`): Android lets the APP read Health
  *  Connect, so somebody else who signs in on the same phone reads nothing of it until they set it up themselves. */
 export const healthConnectFileSchema = z.object({
   version: z.literal(1),
@@ -289,6 +289,9 @@ export const healthConnectFileSchema = z.object({
   /** False where the person set up runs before one Set up covered steps (40a) and has not been asked about Steps since:
    *  their Steps box asks them, never says they turned it off. Left out: asked at Set up. */
   stepsAsked: z.boolean().optional(),
+  /** True where the person was asked about Weight (40c): at a Set up since, or Allow on Body. Left out: set up before
+   *  weight was read, never asked, so Body asks them and never says they turned it off. */
+  weightAsked: z.boolean().optional(),
 });
 export type HealthConnectFile = z.infer<typeof healthConnectFileSchema>;
 
