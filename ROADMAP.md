@@ -628,6 +628,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 15a. [x] **Our Business Terms and Data Processing Agreement** — merged 2026-12-04 (PR #730).
     - 15b. [x] **The Terms of Use, the Privacy Policy and Washington's page rewritten** — merged 2026-12-04 (PR #732).
     - 15c. [ ] **The tick on Create**: the version, the time and who agreed kept; a later version asks the owner again.
+    - 15d. [ ] **Owners emailed before a new version**: 30 days before KWAZO's Business Terms or Data Processing Agreement change,
+      each business's owners get an email naming what changes and the day (Business Terms 12.2, DPA 5.2). Overview already asks.
 
 16. [x] **S1 · The server's ready-made parts updated** · merged 2026-10-22 · PR #333
 

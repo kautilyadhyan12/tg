@@ -223,23 +223,25 @@ export function BusinessTermsPanel({ org }) {
   }
   return (
     <SettingsCard title={title} sub={sub}>
-      <ul className="flex flex-col gap-4" data-testid="business-terms-lines">
-        {state.terms.documents.map((doc) => (
-          <li key={doc.key} className="flex flex-col gap-1">
-            <button type="button" className="c-lk c-s15 c-w6 self-start" onClick={() => setReading(doc.key)}>
-              {BUSINESS_DOC_NAMES[doc.key]}
-            </button>
-            <span className="c-s14 c-t2">{docVersionLine(doc.key)}</span>
-            <span className="c-s14 c-t1">{docStatusLine(doc, org.timezone)}</span>
-          </li>
-        ))}
-      </ul>
-      {state.done ? <AcceptedLine gymName={org.name} testId="business-terms-settings-done" /> : null}
-      {state.terms.toAccept ? (
-        <div className="flex flex-col gap-3">
-          <AcceptPart gymName={org.name} state={state} />
-        </div>
-      ) : null}
+      <div className="flex flex-col gap-5 pb-4">
+        <ul className="flex flex-col gap-4" data-testid="business-terms-lines">
+          {state.terms.documents.map((doc) => (
+            <li key={doc.key} className="flex flex-col gap-1">
+              <button type="button" className="c-lk c-s15 c-w6 self-start" onClick={() => setReading(doc.key)}>
+                {BUSINESS_DOC_NAMES[doc.key]}
+              </button>
+              <span className="c-s14 c-t2">{docVersionLine(doc.key)}</span>
+              <span className="c-s14 c-t1">{docStatusLine(doc, org.timezone)}</span>
+            </li>
+          ))}
+        </ul>
+        {state.done ? <AcceptedLine gymName={org.name} testId="business-terms-settings-done" /> : null}
+        {state.terms.toAccept ? (
+          <div className="flex flex-col gap-3">
+            <AcceptPart gymName={org.name} state={state} />
+          </div>
+        ) : null}
+      </div>
       {reading !== null ? <BusinessDocumentPanel which={reading} onClose={() => setReading(null)} /> : null}
     </SettingsCard>
   );
