@@ -124,12 +124,12 @@ describe('authApi refresh-retry interceptor (v1 §6.1)', () => {
     expect(calls['/v1/auth/refresh']).toBe(1); // one shared refresh, not two
   });
 
-  it('a 401 from login itself is NOT retried (no refresh recursion)', async () => {
+  it('a 401 from the sign-in itself is NOT retried (no refresh recursion)', async () => {
     const calls = installAdapter({
-      '/v1/auth/login': () => ({ status: 401, data: { error: 'invalid_credentials' } }),
+      '/v1/auth/code/verify': () => ({ status: 401, data: { error: 'wrong_code' } }),
       '/v1/auth/refresh': () => ({ status: 204 }),
     });
-    await expect(authService.login({ email: 'x@y.z', password: 'nope' }))
+    await expect(authService.verifyCode('x@y.z', '000000'))
       .rejects.toMatchObject({ response: { status: 401 } });
     expect(calls['/v1/auth/refresh']).toBeUndefined(); // never attempted
   });

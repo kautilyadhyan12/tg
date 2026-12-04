@@ -26,7 +26,8 @@
 // Run it (once approved):
 //   pnpm --filter web add -D playwright && npx playwright install chromium
 //   node apps/web/tools/browser-smoke-two-exercises.mjs
-// Needs the three local servers up (rig :8000 healthy, api :3000, web :5173).
+// Needs the three local servers up (rig :8000 healthy, api :3000, web :5173). The api is
+// apps/api/tools/local-api.ts: only it keeps the old password sign-in this signs up with.
 import { randomUUID } from "node:crypto";
 import { chromium } from "playwright";
 
