@@ -16,6 +16,8 @@ describe("the owners' email about a new version", () => {
     expect(mail.text).toContain("Data Processing Agreement, version 1.1\nWhat changes: Read the new version for the details.\nTakes effect for Iron Gym: 10 January 2027");
     expect(mail.text).toContain("If nobody does, they apply to Iron Gym from 10 January 2027 while Iron Gym keeps using KWAZO.");
     expect(mail.text).toContain(`Review and accept: ${LINK}`);
+    expect(mail.text).toContain("Thank you,\n\nKWAZO\n");
+    expect(mail.text).not.toContain("team");
     expect(mail.text).toContain("Sent by KWAZO to the owners of Iron Gym.");
   });
 

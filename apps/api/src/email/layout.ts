@@ -187,7 +187,7 @@ export interface KwazoEmailWords {
 }
 
 export function kwazoEmail(w: KwazoEmailWords): EmailMessage {
-  return letter({ ...w, contact: null, sender: BRAND, signature: `The ${BRAND} team`, unsubscribe: null });
+  return letter({ ...w, contact: null, sender: BRAND, signature: BRAND, unsubscribe: null });
 }
 
 function letter(w: Letter): EmailMessage {
