@@ -1819,7 +1819,14 @@
       "idx": 259,
       "version": "7",
       "when": 1790985600260,
-      "tag": "0260_business_notices",
+      "tag": "0260_weigh_ins_from_app",
+      "breakpoints": true
+    },
+    {
+      "idx": 260,
+      "version": "7",
+      "when": 1790985600261,
+      "tag": "0261_business_notices",
       "breakpoints": true
     }
   ]

@@ -8,7 +8,8 @@ import { STORE, configFor, copyFor, storeConfig } from "../app.config";
 // GitHub never builds the app, so what would reach people if it slipped is held here: the app reads, and only a run's
 // own numbers (never sleep, heart rate variability, or writing anything: ROADMAP item 40, Kd 2026-11-12), never in the
 // background, with Google's library pinned, and every build lets that library in. Steps (40b) are read as Health Connect's
-// own total for each day, asked for on their own, never as the apps' records added up here.
+// own total for each day, asked for on their own, never as the apps' records added up here. Weight (40c) is read as each
+// weighing a scale's app saved, in kilograms, with the app that saved it.
 
 const mobile = join(__dirname, "..");
 const MODULE = join(mobile, "modules", "health-connect", "android");
@@ -24,7 +25,7 @@ interface Manifest {
 const plugin = require(join(mobile, "plugins", "healthConnect.js")) as { withLibraryLetIn: (m: Manifest) => Manifest };
 
 describe("what the app may read from Health Connect", () => {
-  it("asks for a run's session, route, distance, heart rate and active calories, and steps, and nothing else", () => {
+  it("asks for a run's session, route, distance, heart rate and active calories, steps and weight, and nothing else", () => {
     const asked = [...manifest.matchAll(/uses-permission android:name="([^"]+)"/g)].map((m) => m[1]);
     expect(asked).toEqual([
       "android.permission.health.READ_EXERCISE",
@@ -33,6 +34,7 @@ describe("what the app may read from Health Connect", () => {
       "android.permission.health.READ_HEART_RATE",
       "android.permission.health.READ_ACTIVE_CALORIES_BURNED",
       "android.permission.health.READ_STEPS",
+      "android.permission.health.READ_WEIGHT",
     ]);
   });
 
@@ -43,25 +45,28 @@ describe("what the app may read from Health Connect", () => {
     }
   });
 
-  it("the Android code asks for the same five the manifest names for runs; Set up asks for them and Steps in one box, Steps only where the phone counts them; Allow asks for each alone", () => {
+  it("the Android code asks for the same five the manifest names for runs; Set up asks for them, Steps and Weight in one box, Steps only where the phone counts them; Allow asks for each alone", () => {
     expect(kotlin).toContain("val PERMISSIONS = setOf(READ_EXERCISE, READ_EXERCISE_ROUTES, READ_DISTANCE, READ_HEART_RATE, READ_ACTIVE_CALORIES)");
     expect(kotlin).toContain("private val READ_STEPS = HealthPermission.getReadPermission(StepsRecord::class)");
     expect(kotlin).toContain("val STEPS = setOf(READ_STEPS)");
     expect(kotlin).toContain(
-      'AsyncFunction("askAll") { promise: Promise -> ask(promise, if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) PERMISSIONS + STEPS else PERMISSIONS, ALL_KEY) }.runOnQueue(Queues.MAIN)',
+      'AsyncFunction("askAll") { promise: Promise -> ask(promise, if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) PERMISSIONS + STEPS + WEIGHT else PERMISSIONS + WEIGHT, ALL_KEY) }.runOnQueue(Queues.MAIN)',
     );
     expect(kotlin).toContain('AsyncFunction("askSteps") { promise: Promise -> ask(promise, STEPS, STEPS_KEY) }.runOnQueue(Queues.MAIN)');
+    expect(kotlin).toContain("private val READ_WEIGHT = HealthPermission.getReadPermission(WeightRecord::class)");
+    expect(kotlin).toContain("val WEIGHT = setOf(READ_WEIGHT)");
+    expect(kotlin).toContain('AsyncFunction("askWeight") { promise: Promise -> ask(promise, WEIGHT, WEIGHT_KEY) }.runOnQueue(Queues.MAIN)');
     // Each box its own key in the screen's registry: two boxes never answer each other.
     const keys = [...kotlin.matchAll(/private const val (\w+_KEY) = "([^"]+)"/g)].map((m) => m[2]);
-    expect(keys).toHaveLength(4);
-    expect(new Set(keys).size).toBe(4);
+    expect(keys).toHaveLength(5);
+    expect(new Set(keys).size).toBe(5);
   });
 
   // The job's worst thing on the phone: a walk the phone and a watch both saw, counted twice. Health Connect's own total
   // counts each step once, in the order the person gave the apps there; adding up the apps' steps records would not.
   it("Disconnect takes back everything, and says while Health Connect waits for the app to close to do it, for the whole process", () => {
     expect(kotlin).toContain("controller.revokeAllPermissions()");
-    expect(kotlin).toContain("revokePending = controller.getGrantedPermissions().any { it in PERMISSIONS || it in STEPS }");
+    expect(kotlin).toContain("revokePending = controller.getGrantedPermissions().any { it in PERMISSIONS || it in STEPS || it in WEIGHT }");
     expect(kotlin).toContain('Function("disconnectPending") { revokePending }');
     expect(kotlin).toMatch(/companion object \{[^}]*@Volatile private var revokePending = false/);
   });
@@ -73,6 +78,17 @@ describe("what the app may read from Health Connect", () => {
     expect(kotlin).not.toMatch(/StepsRecord::class,/);
     // Steps on Android 14 and later only: older phones do not count their own steps in Health Connect.
     expect(kotlin).toContain('Function("stepsStatus") { if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) "none" else status(context) }');
+  });
+
+  it("a weighing is read only where Weight is allowed, in kilograms, never KWAZO's own, with the app that saved it", () => {
+    expect(kotlin).toContain("if (READ_WEIGHT !in client.permissionController.getGrantedPermissions()) return null");
+    // Newest first, then the most kept: past it, the oldest are left out (round one L5).
+    expect(kotlin).toContain("readAll(client, WeightRecord::class, range, emptySet(), MOST_WEIGHINGS, ascending = false)");
+    expect(kotlin).toContain("ReadRecordsRequest(type, range, dataOriginFilter = origin, ascendingOrder = ascending, pageToken = token)");
+    expect(kotlin).toMatch(/\.filter \{ it\.metadata\.dataOrigin\.packageName != own \}\s*\.take\(MOST_WEIGHINGS\)\s*\.sortedBy \{ it\.time \}/);
+    expect(kotlin).toContain(".filter { it.metadata.dataOrigin.packageName != own }");
+    expect(kotlin).toContain("listOf(it.metadata.id, it.time.toEpochMilli().toDouble(), it.weight.inKilograms, pkg, names.getOrPut(pkg) { appName(pkg) })");
+    expect(kotlin).not.toMatch(/inPounds/);
   });
 
   it("Health Connect's privacy policy link is answered (Android never shows its box without it)", () => {

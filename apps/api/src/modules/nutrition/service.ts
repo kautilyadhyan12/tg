@@ -3,7 +3,7 @@
 // precedence over v1 §6.1's R2 path); the image exists only as a request
 // value handed to the vision adapter. Reformatted to house style at T3.
 import { randomUUID } from "node:crypto";
-import { labelFoodParamSchema, labelNeedsWeight, packagedFactsSchema, panelOfLabel, type LabelDraft, type LabelFoodSave } from "@app/shared";
+import { labelFoodParamSchema, labelNeedsWeight, packagedFactsSchema, panelOfLabel, type LabelDraft, type LabelFoodSave, type WeighInFromApp, type WeighInsFromAppResponse } from "@app/shared";
 import * as labelRepo from "./labelRepo.js";
 import { numbersFit } from "./packagedRows.js";
 import type { LabelReader, LabelResult } from "./vision.adapter.js";
@@ -2158,6 +2158,20 @@ export async function updateMeasurement(
 }
 export async function deleteMeasurement(deps: ReadDeps, userId: string, id: string): Promise<boolean> {
   return await activeOnly(() => repo.deleteMeasurement(deps.sql, userId, id));
+}
+/** Weighings from another app through Google Health Connect (ROADMAP 40c), each kept once; then, where one was added, the
+ *  day's targets follow the person's weight, as they do after a weigh-in logged in KWAZO. What became of each, in the
+ *  order sent. */
+export async function saveWeighInsFromApp(
+  deps: Pick<NutritionDeps, "sql" | "log">,
+  userId: string,
+  list: readonly WeighInFromApp[],
+  now: Date,
+): Promise<WeighInsFromAppResponse> {
+  const decided = await activeOnly(() => repo.saveWeighInsFromApp(deps.sql, userId, list, now));
+  const results = list.map((w) => ({ id: w.id, status: decided.get(w.id) ?? "refused" }));
+  if (results.some((r) => r.status === "added")) await keepTodaysTargetsAfterChange(deps, userId);
+  return { results };
 }
 
 export const CURATED_COUNT = CURATED_FOODS.length;

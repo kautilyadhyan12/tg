@@ -32,7 +32,7 @@ export const gymBusinessAgreements = pgTable(
 );
 
 // The email to a business's owners about a new version of a document it accepted an earlier version of (ROADMAP Stage 4
-// item 15d). Mirrors `0260_business_notices.sql`.
+// item 15d). Mirrors `0261_business_notices.sql`.
 //
 // One row for each business, document and version. A run claims the row before it emails, so a second run, or a retry,
 // never emails again; an email that went to nobody gives the claim back. `takes_effect_on` is the day the email names:

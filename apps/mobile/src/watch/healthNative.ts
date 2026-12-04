@@ -1,4 +1,4 @@
-// Runs from a watch, and steps (ROADMAP Stage 5 items 40a and 40b), through Health Connect: this app's Android code in
+// Runs from a watch, steps and weight (ROADMAP Stage 5 items 40a, 40b and 40c), through Health Connect: this app's Android code in
 // `modules/health-connect`. There is none on an iPhone (Apple Health comes with the iPhone version), nor in the tests,
 // which hand in their own; a phone without it is a phone with nothing to connect.
 import { requireOptionalNativeModule } from "expo";
@@ -41,6 +41,12 @@ export interface HealthNative {
   askSteps(): Promise<string[]>;
   /** The last `days` days' totals, read through phoneStepDaysSchema; null where steps may not be read. */
   stepDays(days: number): Promise<unknown>;
+  /** Android's own box asking for Weight alone (40c: Allow on Body, where weight was left off or never asked); the
+   *  permissions allowed when it closes. */
+  askWeight(): Promise<string[]>;
+  /** The weighings saved between two times (epoch ms), read through phoneWeighInsSchema; null where weight may not be
+   *  read. */
+  weighIns(fromMs: number, toMs: number): Promise<unknown>;
 }
 
 export const healthNative: HealthNative | null = requireOptionalNativeModule<HealthNative>("HealthConnect");

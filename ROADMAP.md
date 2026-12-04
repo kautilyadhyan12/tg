@@ -874,7 +874,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 40a. [x] **Runs from a watch through Health Connect** — merged 2026-12-03 (PR #722).
       - 40a-ii. [x] **A watch run's map** — merged 2026-12-03 (PR #728).
       - 40b. [x] **Steps through Health Connect** — merged 2026-12-04 (PR #731).
-      - 40c. [ ] **Weight from a smart scale through Health Connect**.
+      - 40c. [x] **Weight from a smart scale through Health Connect** — merged 2026-12-04 (PR #737).
       - 40d. [ ] **Other workouts, and walks, through Health Connect**: walks apart from runs, as Strava keeps them.
 39. [ ] **Share with your photo** (Kd, 2026-10-18; spec Part 2 §11.8): after a workout, a meal photo or a run, the person takes or picks a photo and the stats are drawn on it, made on the phone and sent through the phone's own share menu. A run's map drawn on it hides its start and end near the person's home, as Strava's does (37a's plan, 2026-11-05). Built once for all three, after items 33 and 37 and exercise folder 2's 64; it brings Part 7 §5's share cards forward from After launch.
 

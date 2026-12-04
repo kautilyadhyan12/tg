@@ -1,5 +1,6 @@
 -- The email to a business's owners about a new version of KWAZO's Business Terms or Data Processing Agreement (ROADMAP
 -- Stage 4 item 15d). Forward-only. Hand-written, as `0016` onwards are; its journal entry is part of this commit.
+-- Numbered 0261: written as 0260, and `0260_weigh_ins_from_app` reached master first.
 --
 -- One row for each business, document and version: when a run claimed it to send, the day the email names (the new
 -- version takes effect for that business from then on), and once it went, when and to how many owners. Never who: the

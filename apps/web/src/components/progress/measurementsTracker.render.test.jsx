@@ -4,7 +4,7 @@
 // Asserts on the DOM, for the reason `workoutCalendar.render.test.jsx` records.
 // Only the network is mocked.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { progressService } from '../../api/progressApi';
 import MeasurementsTracker from './MeasurementsTracker';
 
@@ -80,5 +80,26 @@ describe('MeasurementsTracker history', () => {
     expect(screen.getByText(shown('2026-09-10T12:00:00.000Z'))).toBeTruthy();
     expect(screen.queryByText(shown('2026-09-11T12:00:00.000Z'))).toBeNull();
     expect(screen.getByText(shown('2026-09-08T12:00:00.000Z'))).toBeTruthy();
+  });
+
+  // 40c, round one L6: one thing, the same answer on the phone and in the browser.
+  it('a weigh-in from a smart scale says its app, and its delete says first that it will not come back', async () => {
+    progressService.getMeasurements.mockResolvedValue({
+      data: {
+        items: [
+          item({ id: 'd4d4d4d4-1111-4111-8111-111111111111', source: 'health_connect', fromApp: 'Renpho', weightKg: 82.6 }),
+          item({ id: 'e5e5e5e5-1111-4111-8111-111111111111', weightKg: 83.1 }),
+        ],
+        nextCursor: null,
+      },
+    });
+    const asked = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<MeasurementsTracker />);
+    await waitFor(() => expect(screen.getByText('Recent entries')).toBeTruthy());
+    expect(screen.getAllByText('from Renpho')).toHaveLength(1);
+    fireEvent.click(screen.getAllByRole('button').filter((b) => b.querySelector('svg.lucide-trash2, svg.lucide-trash-2'))[0]);
+    expect(asked).toHaveBeenCalledWith("Delete this entry? It won't come back from Renpho.");
+    expect(progressService.deleteMeasurement).not.toHaveBeenCalled();
+    asked.mockRestore();
   });
 });

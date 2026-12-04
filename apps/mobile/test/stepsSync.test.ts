@@ -58,6 +58,8 @@ function phone(days: unknown = []) {
     openStore: () => true,
     setPrivacyUrl: () => true,
     stepsStatus: () => state.stepsStatus,
+    askWeight: () => Promise.resolve([]),
+    weighIns: () => Promise.resolve(null),
     askSteps: () => {
       state.asks += 1;
       state.granted = [...new Set([...state.granted, ...state.stepsAllows])];
@@ -215,7 +217,7 @@ describe("the worst thing: another person's steps shown or sent as yours", () =>
     await again.start();
     await again.disconnect();
     expect(JSON.parse(linkText(p, RAVI) ?? "")).toEqual({ version: 1, connected: false });
-    expect(JSON.parse(linkText(p, ASHA) ?? "")).toEqual({ version: 1, connected: true });
+    expect(JSON.parse(linkText(p, ASHA) ?? "")).toEqual({ version: 1, connected: true, weightAsked: true });
   });
 });
 
@@ -260,7 +262,7 @@ describe("the days shown and the days sent", () => {
     expect(steps.view()).toMatchObject({ phase: "on", failed: false, days: [["2026-12-01", 6577], ["2026-12-02", 9214], ["2026-12-03", 6240]] });
     expect(s.sent).toEqual([{ readAt: NOW, zone: "Asia/Kolkata", days: [{ day: "2026-12-01", steps: 6577 }, { day: "2026-12-02", steps: 9214 }, { day: "2026-12-03", steps: 6240 }] }]);
     expect(stepsFileSchema.parse(JSON.parse(m.file.text ?? ""))).toEqual({ version: 1, sent: [["2026-12-01", 6577], ["2026-12-02", 9214], ["2026-12-03", 6240]], sentAt: NOW });
-    expect(JSON.parse(linkText(p, RAVI) ?? "")).toEqual({ version: 1, connected: true });
+    expect(JSON.parse(linkText(p, RAVI) ?? "")).toEqual({ version: 1, connected: true, weightAsked: true });
   });
 
   it("Android said no to everything: nothing is read, the box stays at Set up, and nothing is written", async () => {

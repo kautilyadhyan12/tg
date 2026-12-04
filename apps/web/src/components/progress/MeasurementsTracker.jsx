@@ -214,6 +214,8 @@ export default function MeasurementsTracker() {
         measured_at: m.measuredAt,
         shown_at: m.source === 'self_reported' && m.createdAt ? m.createdAt : m.measuredAt,
         source: m.source,
+        // A weigh-in from a smart scale's app through Google Health Connect (40c): the app's name, as the phone says it.
+        from_app: m.source === 'health_connect' ? (m.fromApp || 'Google Health Connect') : null,
         ...(m.weightKg != null ? { weight_kg: m.weightKg } : {}),
         ...m.metrics,
       }));
@@ -234,10 +236,12 @@ export default function MeasurementsTracker() {
 
   useEffect(() => { load(); }, []);
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Delete this entry?')) return;
+  const handleDelete = async (m) => {
+    // A weigh-in from another app never comes back once removed (40c), and the box says so first, as the phone's does.
+    const ask = m.from_app ? `Delete this entry? It won't come back from ${m.from_app}.` : 'Delete this entry?';
+    if (!window.confirm(ask)) return;
     try {
-      await progressService.deleteMeasurement(id);
+      await progressService.deleteMeasurement(m.id);
       toast.success('Deleted');
       load();
     } catch {
@@ -414,6 +418,12 @@ export default function MeasurementsTracker() {
                             typed by me
                           </span>
                         )}
+                        {m.from_app && (
+                          <span className="ml-2 font-normal"
+                                style={{ color: 'rgba(255,255,255,0.40)' }}>
+                            from {m.from_app}
+                          </span>
+                        )}
                       </p>
                       <p className="text-2xs truncate"
                          style={{ color: 'rgba(255,255,255,0.40)' }}>
@@ -423,7 +433,7 @@ export default function MeasurementsTracker() {
                       </p>
                     </div>
                     <button
-                      onClick={() => handleDelete(m.id)}
+                      onClick={() => handleDelete(m)}
                       className="opacity-0 group-hover:opacity-100 transition-opacity
                                  p-1.5 rounded-lg ml-2"
                       style={{ color: 'rgba(239,68,68,0.7)' }}
