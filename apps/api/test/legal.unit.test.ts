@@ -603,9 +603,9 @@ describe("what the rewrite added is the code's own (15b)", () => {
   it("the email to a business's owners about a new version keeps what 3.16 says, and never an address (15d)", () => {
     const migration = repoText("apps/api/drizzle/0261_business_notices.sql");
     const columns = [...(/CREATE TABLE "gym_business_notices" \(([\s\S]*?)\r?\n\);/.exec(migration)?.[1] ?? "").matchAll(/^\s+"([a-z_]+)"/gm)].map((m) => m[1]);
-    expect(columns).toEqual(["id", "gym_id", "document", "version", "claimed_at", "takes_effect_on", "sent_at", "recipients"]);
+    expect(columns).toEqual(["id", "gym_id", "document", "version", "claimed_at", "takes_effect_on", "sent_at", "recipients", "retry_owner_ids"]);
     expect(clauseText(privacyPolicy(), "3.16")).toContain(
-      "When KWAZO publishes a new version of either document, we email the business's owners about it and keep, for that business, when they were emailed, how many owners the email went to, and the day the new version takes effect for it; we do not keep a copy of the email or the addresses it went to.",
+      "When KWAZO publishes a new version of either document, we email the business's owners about it and keep, for that business, when they were emailed, how many owners the email went to, and the day the new version takes effect for it. If the email cannot be sent to one of the owners, we also keep which owner it was, so that we can send it to them again, until it is sent or it is too late to give them the notice our Business Terms promise. We do not keep a copy of the email or the addresses it went to.",
     );
   });
 });

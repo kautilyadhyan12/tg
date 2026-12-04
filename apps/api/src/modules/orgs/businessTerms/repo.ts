@@ -59,6 +59,7 @@ export async function dueBusinesses(sql: SqlOrTx, current: readonly CurrentVersi
     ), behind AS (
       SELECT a.gym_id, a.document, c.version
       FROM gym_business_agreements a JOIN cur c ON c.document = a.document
+        JOIN gyms g ON g.id = a.gym_id AND g.status = 'active'
       WHERE ${gymIds}::uuid[] IS NULL OR a.gym_id = ANY(${gymIds}::uuid[])
       GROUP BY a.gym_id, a.document, c.version
       HAVING NOT bool_or(a.version = c.version)
@@ -66,7 +67,8 @@ export async function dueBusinesses(sql: SqlOrTx, current: readonly CurrentVersi
     SELECT DISTINCT b.gym_id FROM behind b
     WHERE NOT EXISTS (
       SELECT 1 FROM gym_business_notices n
-      WHERE n.gym_id = b.gym_id AND n.document = b.document AND n.version = b.version AND n.sent_at IS NOT NULL)
+      WHERE n.gym_id = b.gym_id AND n.document = b.document AND n.version = b.version
+        AND n.sent_at IS NOT NULL AND cardinality(n.retry_owner_ids) = 0)
     ORDER BY b.gym_id`;
   return rows.map((r) => r.gym_id);
 }
@@ -117,9 +119,9 @@ export async function claimNotices(tx: TransactionSql, gymId: string, claims: re
 /** The owners to email: everybody who holds the owner role at this business (Business Terms 15.1, "Account Owner"),
  *  co-owners included, whose account is active and whose address is proved (a sign-in code, Google or the verification
  *  link: the marker `auth/repo.ts` `recordVerifiedEmail` keeps). An address typed and never proved may be anybody's. */
-export async function ownersToTell(sql: SqlOrTx, gymId: string): Promise<{ email: string; name: string | null }[]> {
-  const rows = await sql<{ email: string; name: string | null }[]>`
-    SELECT u.email::text AS email, u.display_name AS name
+export async function ownersToTell(sql: SqlOrTx, gymId: string): Promise<{ id: string; email: string; name: string | null }[]> {
+  const rows = await sql<{ id: string; email: string; name: string | null }[]>`
+    SELECT u.id, u.email::text AS email, u.display_name AS name
     FROM gym_staff s JOIN users u ON u.id = s.user_id
     WHERE s.gym_id = ${gymId} AND s.role = 'owner' AND u.status = 'active' AND u.email IS NOT NULL
       AND EXISTS (
@@ -129,14 +131,58 @@ export async function ownersToTell(sql: SqlOrTx, gymId: string): Promise<{ email
   return rows;
 }
 
-/** The email went to `recipients` owners. Only the rows this run claimed at `claimedAt` are marked: a claim another run
- *  took over meanwhile is left as it is. How many rows were marked. */
-export async function markNoticesSent(sql: SqlOrTx, gymId: string, claimedAt: Date, recipients: number): Promise<number> {
+/** The email went to `recipients` owners and did not reach `retryOwnerIds`. Only the rows this run claimed at
+ *  `claimedAt` are marked: a claim another run took over meanwhile is left as it is. How many rows were marked. */
+export async function markNoticesSent(
+  sql: SqlOrTx,
+  gymId: string,
+  claimedAt: Date,
+  recipients: number,
+  retryOwnerIds: readonly string[],
+): Promise<number> {
   const rows = await sql`
-    UPDATE gym_business_notices SET sent_at = clock_timestamp(), recipients = ${recipients}
+    UPDATE gym_business_notices
+    SET sent_at = clock_timestamp(), recipients = ${recipients}, retry_owner_ids = ${retryOwnerIds}::uuid[]
     WHERE gym_id = ${gymId} AND claimed_at = ${claimedAt} AND sent_at IS NULL
     RETURNING id`;
   return rows.length;
+}
+
+/** A row whose email went and did not reach every owner. */
+export interface Retry {
+  document: string;
+  version: string;
+  takesEffectOn: string;
+  retryOwnerIds: string[];
+}
+
+/** Claims this business's rows whose email went without reaching every owner, for this run to email those owners: a
+ *  row claimed `staleMs` ago or more, as `claimNotices`, so two runs never email them both. */
+export async function claimRetries(tx: TransactionSql, gymId: string, at: Date, staleMs: number): Promise<Retry[]> {
+  const rows = await tx<{ document: string; version: string; takes_effect_on: string; retry_owner_ids: string[] }[]>`
+    UPDATE gym_business_notices SET claimed_at = ${at}::timestamptz
+    WHERE gym_id = ${gymId} AND sent_at IS NOT NULL AND cardinality(retry_owner_ids) > 0
+      AND claimed_at <= ${at}::timestamptz - ${staleMs} * INTERVAL '1 millisecond'
+    RETURNING document, version, takes_effect_on::text AS takes_effect_on, retry_owner_ids::text[] AS retry_owner_ids`;
+  return rows.map((r) => ({ document: r.document, version: r.version, takesEffectOn: r.takes_effect_on, retryOwnerIds: r.retry_owner_ids }));
+}
+
+/** A claimed row's owners after this run: `reached` more had it, and `retryOwnerIds` are still to be emailed. Only while
+ *  this run's claim (`claimedAt`) holds. Whether it did. */
+export async function setRetries(
+  sql: SqlOrTx,
+  gymId: string,
+  claimedAt: Date,
+  row: { document: string; version: string },
+  reached: number,
+  retryOwnerIds: readonly string[],
+): Promise<boolean> {
+  const rows = await sql`
+    UPDATE gym_business_notices SET recipients = recipients + ${reached}, retry_owner_ids = ${retryOwnerIds}::uuid[]
+    WHERE gym_id = ${gymId} AND document = ${row.document} AND version = ${row.version}
+      AND claimed_at = ${claimedAt} AND sent_at IS NOT NULL
+    RETURNING id`;
+  return rows.length > 0;
 }
 
 /** Nothing went: the claim is given back, so the next run tries again and works out a new day. */

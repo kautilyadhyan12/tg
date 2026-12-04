@@ -9,7 +9,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { BUSINESS_DOCUMENTS, BUSINESS_TERMS_CHANGED_MESSAGE, businessAgreedNow, legalDayText } from '@app/shared';
+import { BUSINESS_DOCUMENTS, BUSINESS_TERMS_CHANGED_MESSAGE, legalDayText } from '@app/shared';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -205,7 +205,11 @@ describe("Settings' section", () => {
     fireEvent.click(box.getByRole('checkbox'));
     fireEvent.click(box.getByRole('button', { name: 'Accept' }));
     await waitFor(() => expect(orgService.acceptBusinessTerms).toHaveBeenCalledTimes(1));
-    expect(orgService.acceptBusinessTerms).toHaveBeenCalledWith(org.id, businessAgreedNow());
+    // The versions sent are the ones the section showed.
+    const shown = (key) =>
+      /^Version (\S+) · Last updated /.exec(within(screen.getByTestId(`business-doc-${key}`)).getByText(/^Version \S+ · Last updated /).textContent)?.[1];
+    expect(orgService.acceptBusinessTerms).toHaveBeenCalledWith(org.id, { businessTerms: shown('businessTerms'), dataAgreement: shown('dataAgreement') });
+    expect(shown('businessTerms')).toBe(BUSINESS_DOCUMENTS.businessTerms.version);
     expect((await screen.findByTestId('business-terms-settings-done')).textContent).toBe(
       "You accepted KWAZO's Business Terms and Data Processing Agreement for Iron House.",
     );

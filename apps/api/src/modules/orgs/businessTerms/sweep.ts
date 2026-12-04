@@ -9,16 +9,21 @@
 //
 // Once: a run claims the business's rows before it emails (`repo.claimNotices`, one statement, so of two runs at once
 // only one holds a row), sends after the claim's transaction, and marks them sent. An email that went to nobody gives
-// the claim back and the next run tries again, with a new day. A claim an hour old with nothing marked sent is taken
-// again (a second email over none). Claims are stamped by the database's clock, and the day is worked out from that
-// stamp. One business's fault never stops the others; the worker fails the run so it is seen and retried.
+// the claim back and the next run tries again, with a new day. An email that reached some owners and not others is
+// marked sent and keeps the others' account ids, never their addresses: each later run claims them (`repo.claimRetries`)
+// and emails them the same day while it is still 30 days or more away (`notice.stillInTime`), then forgets them. A claim
+// an hour old with nothing marked is taken again (a second email over none). Claims are stamped by the database's clock,
+// and the day is worked out from that stamp. A send whose answer never came (a timeout) counts as not sent, though it may
+// have gone: with one owner, the next run may email again naming a later day, which is the day that applies and the one
+// the console shows. A business with no owner who can be emailed is left alone, nothing written, and counted in the
+// run's last line. One business's fault never stops the others; the worker fails the run so it is seen and retried.
 //
 // The worker runs it hourly (`worker.ts`), from the invitations' sender, never the sign-in codes'.
 import type { Sql } from "postgres";
 import { BUSINESS_DOCUMENTS, BUSINESS_DOCUMENT_KEYS, BUSINESS_DOCUMENT_STORED, type BusinessDocumentFacts, type BusinessDocumentKey } from "@app/shared";
 import type { EmailTransport } from "../../../email/resend.js";
 import { termsNoticeEmail, type NoticeDocument } from "./email.js";
-import { documentsToTell, takesEffectOn } from "./notice.js";
+import { documentsToTell, stillInTime, takesEffectOn } from "./notice.js";
 import * as repo from "./repo.js";
 
 /** A claim this old with nothing marked sent is taken again. */
@@ -47,15 +52,40 @@ export interface BusinessTermsNoticeResult {
   told: number;
   /** Emails sent, one an owner. */
   emails: number;
-  /** Businesses whose email could go to nobody; tried again next run. */
+  /** Businesses with an owner this run's email did not reach; tried again next run. */
   notSent: number;
+  /** Businesses with no owner who can be emailed (an active account with a proved address); asked again next run. */
+  noOwner: number;
   /** Businesses whose step raised. */
   failed: number;
 }
 
 const STORED_TO_KEY = new Map<string, BusinessDocumentKey>(BUSINESS_DOCUMENT_KEYS.map((key) => [BUSINESS_DOCUMENT_STORED[key], key]));
 
-type Claimed = { business: repo.NoticeBusiness; claimedAt: Date; documents: NoticeDocument[] };
+/** A document an email went about, with the owners it did not reach. */
+type Retry = { document: NoticeDocument; ownerIds: readonly string[] };
+
+type Claimed = {
+  business: repo.NoticeBusiness;
+  claimedAt: Date;
+  /** Documents no owner has been emailed about: every owner is. */
+  fresh: NoticeDocument[];
+  retries: Retry[];
+  /** Owners not reached before it was too late to give them 30 days. */
+  gaveUp: string[];
+};
+
+/** A claimed row as the email names it, or null when its version is not the one to tell now. */
+function noticeDocument(
+  row: { document: string; version: string; takesEffectOn: string },
+  documents: Readonly<Record<BusinessDocumentKey, BusinessDocumentFacts>>,
+): NoticeDocument | null {
+  const key = STORED_TO_KEY.get(row.document);
+  if (key === undefined || documents[key].version !== row.version) return null;
+  return { key, version: row.version, changes: documents[key].changes, takesEffectOn: row.takesEffectOn };
+}
+
+const byKey = (a: NoticeDocument, b: NoticeDocument): number => BUSINESS_DOCUMENT_KEYS.indexOf(a.key) - BUSINESS_DOCUMENT_KEYS.indexOf(b.key);
 
 /** Under one transaction: what this business is to be told now, and the claim on it. Null when nothing is, or another
  *  run holds it. */
@@ -82,57 +112,84 @@ async function claim(
       at,
       CLAIM_STALE_MS,
     );
-    const told: NoticeDocument[] = [];
-    for (const row of held) {
-      const key = STORED_TO_KEY.get(row.document);
-      if (key !== undefined) told.push({ key, version: row.version, changes: documents[key].changes, takesEffectOn: row.takesEffectOn });
+    const fresh = held.flatMap((row) => noticeDocument(row, documents) ?? []).sort(byKey);
+    const retries: Retry[] = [];
+    const gaveUp: string[] = [];
+    for (const row of await repo.claimRetries(tx, gymId, at, CLAIM_STALE_MS)) {
+      const document = noticeDocument(row, documents);
+      if (document !== null && keys.includes(document.key) && stillInTime(row.takesEffectOn, at, business.timezone)) {
+        retries.push({ document, ownerIds: row.retryOwnerIds });
+        continue;
+      }
+      // Too late to give them 30 days, or no longer waiting: never emailed now.
+      if (document !== null && keys.includes(document.key)) gaveUp.push(...row.retryOwnerIds);
+      await repo.setRetries(tx, gymId, at, row, 0, []);
     }
-    told.sort((a, b) => BUSINESS_DOCUMENT_KEYS.indexOf(a.key) - BUSINESS_DOCUMENT_KEYS.indexOf(b.key));
-    return told.length === 0 ? null : { business, claimedAt: at, documents: told };
+    return fresh.length === 0 && retries.length === 0 && gaveUp.length === 0 ? null : { business, claimedAt: at, fresh, retries, gaveUp: [...new Set(gaveUp)] };
   });
 }
 
-/** One business: claimed, emailed, marked. */
+/** One business: claimed, one email to each owner naming what is new to them, marked. */
 async function tellBusiness(
   deps: BusinessTermsNoticeDeps,
   gymId: string,
   documents: Readonly<Record<BusinessDocumentKey, BusinessDocumentFacts>>,
   result: BusinessTermsNoticeResult,
 ): Promise<void> {
+  const owners = await repo.ownersToTell(deps.sql, gymId);
+  if (owners.length === 0) {
+    result.noOwner += 1;
+    return;
+  }
   const claimed = await claim(deps, gymId, documents);
   if (claimed === null) return;
-  const owners = await repo.ownersToTell(deps.sql, gymId);
+  if (claimed.gaveUp.length > 0) {
+    deps.log.error(
+      { event: "orgs.business_terms_notice.owners_not_reached", gymId, userIds: claimed.gaveUp },
+      "owners an email about new Business Terms did not reach were not reached in time",
+    );
+  }
   const reviewLink = `${deps.mail.webOrigin}/console/${encodeURIComponent(claimed.business.slug)}/settings#${SETTINGS_ANCHOR}`;
-  let sent = 0;
+  const reached = new Set<string>();
+  const missed: string[] = [];
   for (const owner of owners) {
+    const theirs = [...claimed.fresh, ...claimed.retries.filter((r) => r.ownerIds.includes(owner.id)).map((r) => r.document)].sort(byKey);
+    if (theirs.length === 0) continue;
     try {
       await deps.mail.transport.send(
-        termsNoticeEmail({ to: owner.email, ownerName: owner.name, businessName: claimed.business.name, documents: claimed.documents, reviewLink }),
+        termsNoticeEmail({ to: owner.email, ownerName: owner.name, businessName: claimed.business.name, documents: theirs, reviewLink }),
       );
-      sent += 1;
+      reached.add(owner.id);
     } catch (err) {
+      missed.push(owner.id);
       // Never the address.
       deps.log.error(
-        { event: "orgs.business_terms_notice.email_failed", gymId, errName: err instanceof Error ? err.name : typeof err },
+        { event: "orgs.business_terms_notice.email_failed", gymId, userId: owner.id, errName: err instanceof Error ? err.name : typeof err },
         "an email about new Business Terms could not be sent",
       );
     }
   }
-  if (sent === 0) {
-    await repo.releaseNotices(deps.sql, gymId, claimed.claimedAt);
-    if (owners.length === 0) {
-      deps.log.info({ event: "orgs.business_terms_notice.nobody_to_email", gymId }, "a business has no owner who can be emailed about new Business Terms");
-    }
-    result.notSent += 1;
-    return;
+  let held = true;
+  if (claimed.fresh.length > 0) {
+    if (reached.size === 0) await repo.releaseNotices(deps.sql, gymId, claimed.claimedAt);
+    else held = (await repo.markNoticesSent(deps.sql, gymId, claimed.claimedAt, reached.size, missed)) > 0;
   }
-  if ((await repo.markNoticesSent(deps.sql, gymId, claimed.claimedAt, sent)) === 0) {
+  // An owner who is no longer one, or can no longer be emailed, is forgotten.
+  const current = new Set(owners.map((o) => o.id));
+  for (const retry of claimed.retries) {
+    const row = { document: BUSINESS_DOCUMENT_STORED[retry.document.key], version: retry.document.version };
+    const now = retry.ownerIds.filter((id) => reached.has(id)).length;
+    const still = retry.ownerIds.filter((id) => current.has(id) && !reached.has(id));
+    held = (await repo.setRetries(deps.sql, gymId, claimed.claimedAt, row, now, still)) && held;
+  }
+  if (!held) {
     // Another run took the claim over while this one sent.
     deps.log.info({ event: "orgs.business_terms_notice.sent_not_marked", gymId }, "an email about new Business Terms went under a claim no longer held");
     return;
   }
-  result.told += 1;
-  result.emails += sent;
+  if (reached.size > 0) result.told += 1;
+  result.emails += reached.size;
+  if (missed.length > 0) result.notSent += 1;
 }
 
 export async function sweepBusinessTermsNotices(
@@ -140,7 +197,7 @@ export async function sweepBusinessTermsNotices(
   opts: BusinessTermsNoticeOptions = {},
 ): Promise<BusinessTermsNoticeResult> {
   const documents = opts.documents ?? BUSINESS_DOCUMENTS;
-  const result: BusinessTermsNoticeResult = { due: 0, told: 0, emails: 0, notSent: 0, failed: 0 };
+  const result: BusinessTermsNoticeResult = { due: 0, told: 0, emails: 0, notSent: 0, noOwner: 0, failed: 0 };
   const current = BUSINESS_DOCUMENT_KEYS.map((key) => ({ document: BUSINESS_DOCUMENT_STORED[key], version: documents[key].version }));
   const due = await repo.dueBusinesses(deps.sql, current, opts.gymIds ?? null);
   result.due = due.length;

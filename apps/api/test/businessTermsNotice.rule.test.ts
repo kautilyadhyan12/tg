@@ -6,7 +6,7 @@
 // minutes so that every hour of the day is met.
 import { describe, expect, it } from "vitest";
 import { BUSINESS_DOCUMENTS, BUSINESS_DOCUMENT_STORED, type BusinessDocumentFacts, type BusinessDocumentKey } from "@app/shared";
-import { documentsToTell, takesEffectOn } from "../src/modules/orgs/businessTerms/notice.js";
+import { documentsToTell, stillInTime, takesEffectOn } from "../src/modules/orgs/businessTerms/notice.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -63,6 +63,42 @@ describe("the day a new version takes effect for a business", () => {
     }
     expect(early).toEqual([]);
     expect(late).toEqual([]);
+  });
+});
+
+describe("an owner the first email did not reach is emailed the same day only while it still gives them 30 days", () => {
+  // A later run's emails go within the hour after its claim: in time means the day starts more than 30 days and an hour
+  // after the claim, where the business is. The boundaries were worked out by hand: London is UTC in winter, India 5 h 30
+  // ahead, New York UTC-4 once its clocks go forward on 14 March 2027.
+  it.each([
+    ["London, a minute before the last moment", "2027-01-05", "2026-12-05T22:59:00Z", "Europe/London", true],
+    ["London, a second after it", "2027-01-05", "2026-12-05T23:00:01Z", "Europe/London", false],
+    ["India, a minute before", "2027-01-06", "2026-12-06T17:29:00Z", "Asia/Kolkata", true],
+    ["India, a minute after", "2027-01-06", "2026-12-06T17:31:00Z", "Asia/Kolkata", false],
+    ["New York, its clocks gone forward before the day, a minute before", "2027-03-24", "2027-02-22T02:59:00Z", "America/New_York", true],
+    ["New York, a minute after", "2027-03-24", "2027-02-22T03:01:00Z", "America/New_York", false],
+    ["a time zone the server does not know is read as UTC", "2027-01-05", "2026-12-05T23:00:01Z", "Mars/Olympus", false],
+    ["a version whose own date is far away", "2099-03-01", "2027-06-01T10:00:00Z", "Europe/London", true],
+  ])("%s", (_what, day, claim, timeZone, expected) => {
+    expect(stillInTime(day, new Date(claim), timeZone)).toBe(expected);
+  });
+
+  it("across nine zones and a year: in time exactly while the day starts more than 30 days and an hour after the claim, and always for the first 23 hours after the first claim", () => {
+    const zones = ["UTC", "Europe/London", "America/New_York", "America/St_Johns", "Asia/Kolkata", "Asia/Kathmandu", "Australia/Lord_Howe", "Pacific/Kiritimati", "Pacific/Pago_Pago"];
+    const wrong: string[] = [];
+    for (const zone of zones) {
+      for (let first = Date.parse("2027-01-01T00:17:00Z"); first < Date.parse("2028-01-01T00:00:00Z"); first += 3467 * 60 * 1000) {
+        const day = takesEffectOn("2000-01-01", new Date(first), zone);
+        const start = startOfDay(day, zone);
+        for (let at = first; at < first + 2 * DAY_MS; at += 193 * 60 * 1000) {
+          const inTime = stillInTime(day, new Date(at), zone);
+          if (inTime !== start - at > 30 * DAY_MS + 60 * 60 * 1000 || (at - first < 23 * 60 * 60 * 1000 && !inTime)) {
+            wrong.push(`${zone} first ${new Date(first).toISOString()} at ${new Date(at).toISOString()} ${day} ${String(inTime)}`);
+          }
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
   });
 });
 
