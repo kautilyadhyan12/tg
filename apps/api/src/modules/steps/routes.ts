@@ -5,7 +5,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
 import { stepDaysRequestSchema, type StepDaysResponse } from "@app/shared";
 import type { RedisLike } from "../../redis.js";
-import { knownZones } from "../appMinutes/repo.js";
+import { knownZones } from "../timeZones/repo.js";
 import { createDualRateLimit } from "../auth/rateLimit.js";
 import { parseOr400 } from "../orgs/posts/routes.js";
 import { saveStepDays } from "./repo.js";
