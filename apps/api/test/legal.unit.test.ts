@@ -588,6 +588,15 @@ describe("what the rewrite added is the code's own (15b)", () => {
     );
     expect(clauseText(privacyPolicy(), "13.1")).toContain("sign-in codes expire shortly after they are sent, can be used only once");
   });
+
+  it("the email to a business's owners about a new version keeps what 3.16 says, and never an address (15d)", () => {
+    const migration = repoText("apps/api/drizzle/0260_business_notices.sql");
+    const columns = [...(/CREATE TABLE "gym_business_notices" \(([\s\S]*?)\r?\n\);/.exec(migration)?.[1] ?? "").matchAll(/^\s+"([a-z_]+)"/gm)].map((m) => m[1]);
+    expect(columns).toEqual(["id", "gym_id", "document", "version", "claimed_at", "takes_effect_on", "sent_at", "recipients"]);
+    expect(clauseText(privacyPolicy(), "3.16")).toContain(
+      "When KWAZO publishes a new version of either document, we email the business's owners about it and keep, for that business, when they were emailed, how many owners the email went to, and the day the new version takes effect for it; we do not keep a copy of the email or the addresses it went to.",
+    );
+  });
 });
 
 describe("the three documents' clauses run in order, and every reference names a clause that exists (15b)", () => {

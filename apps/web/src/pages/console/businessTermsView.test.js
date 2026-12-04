@@ -1,4 +1,5 @@
-// The words of KWAZO's Business Terms on Overview and in Settings (ROADMAP Stage 4 item 15c), every case.
+// The words of KWAZO's Business Terms on Overview and in Settings (ROADMAP Stage 4 item 15c; what changes and the
+// business's own day, 15d), every case.
 import { describe, expect, it } from 'vitest';
 import { BUSINESS_DOCUMENTS, legalDayText } from '@app/shared';
 import { docStatusLine, docTag, docVersionLine, isAnOwner, readerSub, readerTitle, termsAsk, termsSideLine, todayIn } from './businessTermsView';
@@ -6,7 +7,8 @@ import { docStatusLine, docTag, docVersionLine, isAnOwner, readerSub, readerTitl
 const BT = BUSINESS_DOCUMENTS.businessTerms;
 const DPA = BUSINESS_DOCUMENTS.dataAgreement;
 const AT = '2026-12-04T10:00:00.000Z';
-const doc = (key, version, updatedOn, accepted) => ({ key, version, updatedOn, accepted });
+const doc = (key, version, updatedOn, accepted, more = {}) => ({ key, version, updatedOn, changes: null, accepted, takesEffectOn: null, ...more });
+const OLD = { version: '1', at: AT, by: 'Kd' };
 const terms = (documents, acceptedBefore) => ({
   documents,
   toAccept: documents.some((d) => d.accepted?.version !== d.version),
@@ -42,28 +44,58 @@ describe('what waits to be agreed to', () => {
     });
   });
 
-  it('both changed, and the new versions take effect later: both named, and the day said', () => {
-    const both = terms(
-      [doc('businessTerms', '2', '2027-01-10', { version: '1', at: AT, by: 'Kd' }), doc('dataAgreement', '2', '2027-01-03', { version: '1', at: AT, by: 'Kd' })],
+  it('one changed, its owners emailed: what changes, and the day the email named for this business', () => {
+    const one = terms(
+      [
+        doc('businessTerms', '1', '2026-12-03', OLD),
+        doc('dataAgreement', '2', '2027-01-03', OLD, { changes: "Cloudflare will also store your business's photos.", takesEffectOn: '2027-01-06' }),
+      ],
       true,
     );
-    expect(termsAsk(both, 'Iron House', '2026-12-10')).toEqual({
-      keys: ['businessTerms', 'dataAgreement'],
-      line: "KWAZO's Business Terms and Data Processing Agreement have changed since Iron House accepted them. Read each one to the end, then agree to it for Iron House. The new versions take effect on 10 January 2027.",
-      banner: "KWAZO's Business Terms and Data Processing Agreement have changed. The new versions take effect on 10 January 2027.",
+    expect(termsAsk(one, 'Iron House', '2026-12-10')).toEqual({
+      keys: ['dataAgreement'],
+      line: "KWAZO's Data Processing Agreement has changed since Iron House accepted it. Cloudflare will also store your business's photos. The new version takes effect for Iron House on 6 January 2027. Read the new version to the end, then agree to it for Iron House.",
+      banner: "KWAZO's Data Processing Agreement has changed. The new version takes effect for Iron House on 6 January 2027.",
     });
   });
 
-  it('one changed, already in effect: that one named, and no day', () => {
-    const one = terms(
-      [doc('businessTerms', '1', '2026-12-03', { version: '1', at: AT, by: 'Kd' }), doc('dataAgreement', '2', '2027-01-03', { version: '1', at: AT, by: 'Kd' })],
-      true,
-    );
-    expect(termsAsk(one, 'Iron House', '2027-01-03')).toEqual({
+  it("not emailed yet: no day, not even the document's own, which a business told late does not have", () => {
+    const waiting = terms([doc('businessTerms', '1', '2026-12-03', OLD), doc('dataAgreement', '2', '2027-01-03', OLD)], true);
+    expect(termsAsk(waiting, 'Iron House', '2026-12-10')).toEqual({
       keys: ['dataAgreement'],
       line: "KWAZO's Data Processing Agreement has changed since Iron House accepted it. Read the new version to the end, then agree to it for Iron House.",
       banner: "KWAZO's Data Processing Agreement has changed.",
     });
+  });
+
+  it('both changed, on one day: both named, each change said, the day said once', () => {
+    const both = terms(
+      [
+        doc('businessTerms', '2', '2027-01-10', OLD, { changes: 'Fees are billed on the first of the month.', takesEffectOn: '2027-01-10' }),
+        doc('dataAgreement', '2', '2027-01-10', OLD, { changes: "Cloudflare will also store your business's photos.", takesEffectOn: '2027-01-10' }),
+      ],
+      true,
+    );
+    expect(termsAsk(both, 'Iron House', '2026-12-10')).toEqual({
+      keys: ['businessTerms', 'dataAgreement'],
+      line: "KWAZO's Business Terms and Data Processing Agreement have changed since Iron House accepted them. Fees are billed on the first of the month. Cloudflare will also store your business's photos. The new versions take effect for Iron House on 10 January 2027. Read each one to the end, then agree to it for Iron House.",
+      banner: "KWAZO's Business Terms and Data Processing Agreement have changed. The new versions take effect for Iron House on 10 January 2027.",
+    });
+  });
+
+  it('both changed, on two days: the first one, as "from"', () => {
+    const both = terms(
+      [doc('businessTerms', '2', '2027-01-10', OLD, { takesEffectOn: '2027-01-10' }), doc('dataAgreement', '2', '2027-01-03', OLD, { takesEffectOn: '2027-01-05' })],
+      true,
+    );
+    expect(termsAsk(both, 'Iron House', '2026-12-10')?.banner).toBe(
+      "KWAZO's Business Terms and Data Processing Agreement have changed. The new versions take effect for Iron House from 5 January 2027.",
+    );
+  });
+
+  it('the day has come and nobody accepted: it applies, and is still asked', () => {
+    const one = terms([doc('businessTerms', '1', '2026-12-03', OLD), doc('dataAgreement', '2', '2027-01-03', OLD, { takesEffectOn: '2027-01-06' })], true);
+    expect(termsAsk(one, 'Iron House', '2027-01-06')?.banner).toBe("KWAZO's Data Processing Agreement has changed. The new version has applied to Iron House since 6 January 2027.");
   });
 });
 
@@ -75,6 +107,14 @@ describe("Settings' lines", () => {
     ['an earlier version', { version: '0', at: AT, by: 'Kd Baruah' }, 'Version 0 accepted by Kd Baruah on 4 December 2026. Version 1 is waiting to be accepted.'],
   ])('%s', (_case, accepted, line) => {
     expect(docStatusLine(doc('businessTerms', '1', '2026-12-03', accepted), 'Europe/London')).toBe(line);
+  });
+
+  it.each([
+    ['emailed, the day ahead', '2027-01-06', 'Version 0 accepted by Kd on 4 December 2026. Version 1 takes effect on 6 January 2027 and is waiting to be accepted.'],
+    ['emailed, the day come', '2026-12-10', 'Version 0 accepted by Kd on 4 December 2026. Version 1 has applied since 10 December 2026 and is waiting to be accepted.'],
+    ['not emailed yet', null, 'Version 0 accepted by Kd on 4 December 2026. Version 1 is waiting to be accepted.'],
+  ])('a new version: %s', (_case, takesEffectOn, line) => {
+    expect(docStatusLine(doc('businessTerms', '1', '2026-12-03', { version: '0', at: AT, by: 'Kd' }, { takesEffectOn }), 'Europe/London', '2026-12-10')).toBe(line);
   });
 
   it('the day is the business’s own', () => {

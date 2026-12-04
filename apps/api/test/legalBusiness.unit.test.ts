@@ -11,6 +11,7 @@ import {
   BACKUP_MOST_DAYS,
   BILLING_STAFF_WORDS,
   BUSINESS_DOCUMENTS,
+  BUSINESS_TERMS_NOTICE_DAYS,
   GYM_GONE_NOTICE_PRIVILEGES,
   GYM_TRIAL_DAYS,
   KWAZO_IS,
@@ -91,6 +92,10 @@ describe("the Business Terms and the Data Processing Agreement say only what KWA
     expect(backups).toMatch(new RegExp(`erased from all backup copies within ${days(BACKUP_MOST_DAYS)}`));
     expect(clause(dpa, "10.1")).toMatch(new RegExp(`erased from all backup copies within ${days(BACKUP_MOST_DAYS)}`));
     expect(text(dpa)).toContain(LEGAL_FACTS.hosting?.place ?? "(no place chosen)");
+    // A new version: the owners are emailed this many days before it takes effect (15d, `businessTerms/notice.ts`).
+    expect(clause(terms, "12.2")).toMatch(new RegExp(`at least ${days(BUSINESS_TERMS_NOTICE_DAYS)} before it takes effect, by email to the Account Owner`));
+    expect(clause(dpa, "5.2")).toMatch(new RegExp(`at least ${days(BUSINESS_TERMS_NOTICE_DAYS)} before the change takes effect`));
+    expect(clause(dpa, "5.2")).toContain("notifying the Account Owner by email");
   });
 
   it("the Billing Staff promised the inactive-business emails are the people the sweep emails, from one list of permissions", () => {
@@ -244,6 +249,13 @@ describe("all five documents say who KWAZO is in law, in the standard form, neve
 
   it("none calls KWAZO a health app", () => {
     expect(docs.filter((d) => /health app|medical app|health application/i.test(text(d))).map((d) => d.title)).toEqual([]);
+  });
+
+  it("a new version says what changes in one whole sentence, for the owners' email and the console; the first says nothing (15d)", () => {
+    for (const doc of Object.values(BUSINESS_DOCUMENTS)) {
+      if (doc.version === "1") expect(doc.changes).toBeNull();
+      else expect(doc.changes ?? "").toMatch(/^[A-Z].{10,240}\.$/);
+    }
   });
 
   it("each business document carries its own version and date", () => {

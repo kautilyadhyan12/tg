@@ -33,8 +33,8 @@ const answer = (bt, dpa = bt) => ({
   data: {
     businessTerms: {
       documents: [
-        { key: 'businessTerms', version: BT.version, updatedOn: BT.updatedOn, accepted: bt },
-        { key: 'dataAgreement', version: DPA.version, updatedOn: DPA.updatedOn, accepted: dpa },
+        { key: 'businessTerms', version: BT.version, updatedOn: BT.updatedOn, changes: BT.changes, accepted: bt, takesEffectOn: null },
+        { key: 'dataAgreement', version: DPA.version, updatedOn: DPA.updatedOn, changes: DPA.changes, accepted: dpa, takesEffectOn: null },
       ],
       toAccept: bt?.version !== BT.version || dpa?.version !== DPA.version,
       acceptedBefore: bt !== null || dpa !== null,
@@ -211,9 +211,10 @@ describe('the console: an owner, a co-owner included', () => {
     expect(await screen.findByTestId('business-terms-box')).toBeTruthy();
   });
 
-  it('one document changed: that one alone, and the day its new version takes effect', async () => {
+  it('one document changed: that one alone, what changes, and the day its new version takes effect for the business', async () => {
     const later = { ...answer(NOW, OLD) };
-    later.data.businessTerms.documents[1].updatedOn = '2099-01-10';
+    later.data.businessTerms.documents[1].changes = "Cloudflare will also store your business's photos.";
+    later.data.businessTerms.documents[1].takesEffectOn = '2099-01-10';
     orgService.getBusinessTerms.mockResolvedValue(later);
     inRouter(<BusinessTermsPopup org={ORG()} />);
     await screen.findByTestId('business-terms-box');
@@ -221,7 +222,7 @@ describe('the console: an owner, a co-owner included', () => {
     expect(within(screen.getByTestId('business-terms-box')).queryByText(/of 2/)).toBeNull();
     expect(
       within(screen.getByTestId('business-terms-box')).getByText(
-        "KWAZO's Data Processing Agreement has changed since Iron House accepted it. Read the new version to the end, then agree to it for Iron House. The new version takes effect on 10 January 2099.",
+        "KWAZO's Data Processing Agreement has changed since Iron House accepted it. Cloudflare will also store your business's photos. The new version takes effect for Iron House on 10 January 2099. Read the new version to the end, then agree to it for Iron House.",
       ),
     ).toBeTruthy();
     expect(within(screen.getByTestId('business-terms-box')).getByRole('button', { name: 'Agree' })).toBeTruthy();

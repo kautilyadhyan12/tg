@@ -1814,6 +1814,13 @@
       "when": 1790985600259,
       "tag": "0259_business_agreements",
       "breakpoints": true
+    },
+    {
+      "idx": 259,
+      "version": "7",
+      "when": 1790985600260,
+      "tag": "0260_business_notices",
+      "breakpoints": true
     }
   ]
 }
