@@ -421,6 +421,8 @@ describe("Me → Progress", () => {
     await waitFor(() => { expect(screen.queryAllByText("From Garmin Connect")).toHaveLength(0); });
     await waitFor(() => { expect(server.asked.filter((one) => one.path === CALENDAR_DAYS_READ).length).toBeGreaterThan(daysRead); });
     expect(await screen.findByLabelText("1 workout")).toBeTruthy();
+    // What Delete did, said in the day's own box.
+    expect(screen.getByText("Strength training was deleted.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Strength training, / })).toBeNull();
     expect(closes.length).toBeGreaterThan(0);
   });

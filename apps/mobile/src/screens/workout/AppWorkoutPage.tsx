@@ -29,8 +29,9 @@ type Read = { kind: "loading" } | { kind: "ok"; workout: AppWorkout } | { kind: 
 /** "Strength training · From Garmin Connect", or the app alone where the name is the kind's. */
 export const appWorkoutFrom = (w: Pick<AppWorkout, "name" | "kindName" | "fromApp">): string => (w.name === w.kindName ? `From ${w.fromApp}` : `${w.kindName} · From ${w.fromApp}`);
 
-/** `workoutId` null: closed. `onDeleted`: it was deleted, here or on another phone, and the page closes. */
-export function AppWorkoutPage({ workoutId, onClose, onDeleted }: { workoutId: string | null; onClose: () => void; onDeleted: () => void }) {
+/** `workoutId` null: closed. `onDeleted`: it was deleted, here or on another phone, and the page closes; the place it was
+ *  opened from says so, with its name. */
+export function AppWorkoutPage({ workoutId, onClose, onDeleted }: { workoutId: string | null; onClose: () => void; onDeleted: (name: string) => void }) {
   const { session } = useSession();
   const [read, setRead] = useState<Read>({ kind: "loading" });
   const [asked, setAsked] = useState(0);
@@ -65,7 +66,7 @@ export function AppWorkoutPage({ workoutId, onClose, onDeleted }: { workoutId: s
     // Deleted now, or already, on this phone or another: gone either way.
     if (answer.kind === "ok" || (answer.kind === "refused" && answer.status === 404)) {
       setDeleting(false);
-      onDeleted();
+      onDeleted(read.kind === "ok" ? read.workout.name : "The workout");
       onClose();
       return;
     }

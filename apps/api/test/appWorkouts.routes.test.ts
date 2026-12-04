@@ -310,6 +310,9 @@ d("gym workouts from a watch (real Postgres)", { timeout: 60_000 }, () => {
       expect(goal.statusCode, goal.body).toBeLessThan(300);
       const goals = JSON.parse((await inject({ method: "GET", url: "/v1/goals", cookies: asha.cookies })).body) as { goals: { kind: string; current: number | null }[] };
       expect(goals.goals.find((g) => g.kind === "training_days")?.current).toBe(1);
+      // Progress's Predictions read the same workouts: one, with no form score.
+      const predictions = JSON.parse((await inject({ method: "GET", url: "/v1/progress/predictions", cookies: asha.cookies })).body) as { workouts: number };
+      expect(predictions.workouts).toBe(1);
       const challenges = JSON.parse((await inject({ method: "GET", url: "/v1/gamification/challenges", cookies: asha.cookies })).body) as { challenges: { current: number }[]; xpThisWeek: number };
       expect(challenges.challenges.map((c) => c.current)).toEqual(challenges.challenges.map(() => 0));
       expect(challenges.xpThisWeek).toBe(0);

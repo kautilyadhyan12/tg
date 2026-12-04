@@ -390,6 +390,8 @@ describe("the Dashboard, with the person's own numbers", () => {
     await waitFor(() => { expect(server.asked.filter((one) => one.path === "/v1/training/app-workouts").length).toBeGreaterThan(before); });
     expect(server.asked.filter((one) => one.path === "/v1/gamification/me").length).toBeGreaterThan(meBefore);
     await waitFor(() => { expect(screen.queryByText("From Samsung Health")).toBeNull(); });
+    // What Delete did, said in Recent Activity, as for a run.
+    expect(within(screen.getByTestId("recent-activity")).getByText("Weightlifting was deleted.")).toBeTruthy();
   });
 
   it("Total Sessions, the hours, the calories and the week count runs with the workouts", async () => {

@@ -274,7 +274,7 @@ export function DashboardScreen() {
           />
         )}
       </KindTabsContext.Provider>
-      <Recent workouts={recent.read} appWorkouts={appWorkouts.read} runs={runs.read} meals={meals.read} units={units} onRun={(id) => { setRunDeleted(null); setOpenRun(id); }} onWorkout={setOpenWorkout} onAppWorkout={setOpenAppWorkout} said={runDeleted} />
+      <Recent workouts={recent.read} appWorkouts={appWorkouts.read} runs={runs.read} meals={meals.read} units={units} onRun={(id) => { setRunDeleted(null); setOpenRun(id); }} onWorkout={setOpenWorkout} onAppWorkout={(id) => { setRunDeleted(null); setOpenAppWorkout(id); }} said={runDeleted} />
       <PastWorkout
         workoutId={openWorkout}
         units={units}
@@ -287,7 +287,9 @@ export function DashboardScreen() {
         onClose={() => {
           setOpenAppWorkout(null);
         }}
-        onDeleted={() => {
+        onDeleted={(name) => {
+          // Recent Activity says so, as it does for a run, and the streak, the totals and the list read again.
+          setRunDeleted(`${name} was deleted.`);
           watchWorkoutSync?.changed();
         }}
       />

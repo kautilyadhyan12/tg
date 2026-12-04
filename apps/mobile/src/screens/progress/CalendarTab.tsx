@@ -250,7 +250,15 @@ function DayBox({ day, onPhone, sent }: { day: string; onPhone: number; sent: nu
   const [open, setOpen] = useState<string | null>(null);
   // A gym workout from a watch (40d) opens its own page; deleted there, the year and the day are read again.
   const [openApp, setOpenApp] = useState<string | null>(null);
+  /** What Delete did, said in the day's own box: "Evening flow was deleted." */
+  const [said, setSaid] = useState<string | null>(null);
   const { workouts: watchWorkouts } = useWatchWorkouts();
+  const deletedLine =
+    said === null ? null : (
+      <Txt kind="small" colour="goodText" style={styles.centre}>
+        {said}
+      </Txt>
+    );
   return (
     <ReadOr read={list.read} again={list.again} what="This day’s workouts">
       {(page) => {
@@ -259,6 +267,7 @@ function DayBox({ day, onPhone, sent }: { day: string; onPhone: number; sent: nu
           const hidden = page.limitedToDays !== null && beyondPlan(day, dayKeyOf(new Date()), page.limitedToDays);
           return (
             <View style={styles.dayNone}>
+              {deletedLine}
               <Txt kind="small" style={styles.centre}>
                 {hidden && page.limitedToDays !== null ? planWords(page.limitedToDays) : "No workout this day"}
               </Txt>
@@ -274,12 +283,14 @@ function DayBox({ day, onPhone, sent }: { day: string; onPhone: number; sent: nu
               {sum.kcal === null ? null : <DayStat value={sum.kcal} label="kcal" warm />}
             </View>
             {waits ? waitLine : null}
+            {deletedLine}
             {dayAllWorkouts(page.workouts, page.appWorkouts, named).map((w) => (
               <Pressable
                 key={w.id}
                 accessibilityRole="button"
                 accessibilityLabel={w.said}
                 onPress={() => {
+                  setSaid(null);
                   if (w.fromApp) setOpenApp(w.id);
                   else setOpen(w.id);
                 }}
@@ -321,7 +332,8 @@ function DayBox({ day, onPhone, sent }: { day: string; onPhone: number; sent: nu
               onClose={() => {
                 setOpenApp(null);
               }}
-              onDeleted={() => {
+              onDeleted={(name) => {
+                setSaid(`${name} was deleted.`);
                 watchWorkouts?.changed();
               }}
             />
