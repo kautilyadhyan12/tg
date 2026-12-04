@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "id": "standing_dumbbell_calf_raise",
+  "version": 1,
+  "movement": "calf-raise",
+  "research": "Kd's research file, \"Standing Dumbbell Calf Raise\" (his folder, 1 Dumbbells (fixed or adjustable) (continued)/Standing Dumbbell Calf Raise), its seven common mistakes; its reference video, the one members are shown, is Standing Dumbbell Calf Raise1, filmed from the front and a little turned (Kd, 2026-12-04).",
+  "cue": {
+    "words": "Dumbbells at your sides, legs straight. Rise onto your toes as high as you can, then lower slowly.",
+    "source": "Research file, \"Standing Dumbbell Calf Raise\", setup and execution: hold one in each hand at your sides; legs straight but not locked; lift your heels as high as you can, going all the way onto your toes; lower slowly."
+  },
+  "mistakes": [
+    {
+      "id": "short_range",
+      "name": "Short range of motion",
+      "source": "Research file: \"Short range of motion: Half reps limit growth. Use a full stretch and a full squeeze.\"",
+      "camera": "counting",
+      "rule": "depth"
+    },
+    {
+      "id": "bounce",
+      "name": "Bouncing out of the bottom",
+      "source": "Research file: \"Bouncing: Using momentum at the bottom takes tension off the muscle and loads the tendon. Pause and control the tempo.\"",
+      "camera": "not checked",
+      "why": "A bounce is how briefly the heels stay low and how fast they turn up again: the form judge reads where the body is, never how fast it moved, and no source names a time at the bottom that is a bounce."
+    },
+    {
+      "id": "knees_bend",
+      "name": "Bending the knees",
+      "source": "Research file: \"Bending the knees or swinging the hips: This turns the movement into a mini squat and reduces calf work.\"",
+      "camera": "counting",
+      "rule": "knees straight"
+    },
+    {
+      "id": "ankles_roll",
+      "name": "Rolling the ankles out or in",
+      "source": "Research file: \"Rolling the ankles outward or inward: Keep your weight over the big toe and second toe.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives each foot three points, the ankle, the heel and the toes, and an ankle rolling a few degrees outward or inward moves them less than the model's own wander near the floor (a heel and toes slide 4 to 5 cm together on a phone standing on the floor, spec §12.5)."
+    },
+    {
+      "id": "lean",
+      "name": "Leaning forward or backward",
+      "source": "Research file: \"Leaning forward or back: Stay tall and use a wall for light support if you tip over.\"",
+      "camera": "not checked",
+      "why": "The trunk leaning more than 20 degrees from upright makes a rep another movement, not counted and not told; a smaller lean is not marked: no source gives a calf raise's lean as a number, and the proper calf raises of the videos lean 0.5 to 7.4 degrees at the top (15 reps, measured 2026-12-04)."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Going too heavy: Choose a load you can control through the full range with a pause at the top.\"",
+      "camera": "cannot see",
+      "why": "The camera sees the body, not the weight."
+    },
+    {
+      "id": "rushing",
+      "name": "Rushing the reps",
+      "source": "Research file: \"Rushing: Calves are dense, endurance-oriented muscles that respond well to slow reps and time under tension.\" Its execution: lower slowly over 2 to 3 seconds.",
+      "camera": "not checked",
+      "why": "The file's tempo, 2 to 3 seconds down and 1 to 2 up, would mark every proper calf raise of the videos: each takes 0.76 to 3.7 s from half way up to back down (15 reps of six people, measured 2026-12-04), and the form judge reads where the body is, never how fast it moved."
+    }
+  ]
+}

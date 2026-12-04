@@ -1,0 +1,161 @@
+{
+  "format": 1,
+  "name": "calf-raise",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, the whole body in the picture, feet included.",
+  "startPosition": "held all through the rep",
+  "drive": {
+    "measure": "heels lift",
+    "toward": "higher"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atLeast": 160,
+      "from": "Standing tall: the knees within 20 degrees of straight (the usual definition; not fitted)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 20,
+      "from": "Standing tall: the trunk within 20 degrees of upright (the usual definition; not fitted)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "hips height"
+        ]
+      },
+      "atLeast": 0.6,
+      "from": "Standing: the hips more than half a leg above the floor (not fitted), as the front raise's."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 0.05,
+      "seen": "always",
+      "short": "Rise higher onto your toes to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from 7 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 149 reps: a quarter of the way back towards standing from the shallowest rep (0.05; standing 0), never under FOOT_LEAST (scripts/movementCheck.ts, 0.05: a rep starts above where the heel rests between reps)."
+    },
+    {
+      "name": "body rises",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "rise",
+        "measures": [
+          "hips up the picture"
+        ]
+      },
+      "atLeast": 0.04,
+      "seen": "or another movement",
+      "from": "Set by movement-check from 7 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 149 reps: beyond the furthest rep by half its distance from the middle rep (0.05; standing 0)."
+    },
+    {
+      "name": "body over the toes",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "rise",
+        "measures": [
+          "hips over toes"
+        ]
+      },
+      "atLeast": 0.02,
+      "seen": "or another movement",
+      "from": "Set by movement-check from 7 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 149 reps: beyond the furthest rep by half its distance from the middle rep (0.03; standing 0)."
+    },
+    {
+      "name": "knees straight",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atMost": 20,
+      "seen": "when-seen",
+      "standard": {
+        "at": 20,
+        "room": "none",
+        "source": "Not fitted: half the least a quarter squat bends the knees (the squat's research file: 110 to 140 degrees, 40 or more from straight), as the front raise's \"legs still\"; the calf raise's research files: legs straight with a very slight soft bend. Kd's calf raisers' knees move at most 11.8 degrees in a rep (2026-12-04)."
+      },
+      "from": "Set by movement-check from its standard, 20 (its source beside it), used as it is. The people's furthest rep reads 11.78."
+    },
+    {
+      "name": "trunk upright",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 20,
+      "seen": "always",
+      "standard": {
+        "at": 20,
+        "room": "none",
+        "source": "Not fitted: the start position's own 20 degrees from upright, since a calf raise is done standing tall all through (the research files: hips and torso upright and stacked over the feet). Kd's calf raisers lean at most 7.6 degrees at the top (2026-12-04)."
+      },
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from its standard, 20 (its source beside it), used as it is. The people's furthest rep reads 7.61."
+    },
+    {
+      "name": "hips stay low",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "rise",
+        "measures": [
+          "hips height"
+        ]
+      },
+      "atMost": 0.14,
+      "seen": "always",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from 7 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 149 reps: beyond the furthest rep by half its distance from the middle rep (0.12; standing 0)."
+    },
+    {
+      "name": "stance holds",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "feet apart"
+        ]
+      },
+      "atMost": 0.2,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.2,
+        "room": "none",
+        "source": "Not fitted: half way between the furthest proper calf raise, a man from behind whose far foot the model guesses (0.13 of a trunk), and a man turning round on the spot (his own floor-phone video, 0.35 to 0.40): 0.24, rounded down to 0.2. Of the others it is read on two, 0.002 and 0.049 as filmed, so a line set from the people would rest on him alone."
+      },
+      "from": "Set by movement-check from its standard, 0.2 (its source beside it), used as it is. The people's furthest rep reads 0.13."
+    }
+  ]
+}

@@ -149,6 +149,10 @@ describe("the rule, case by case", () => {
       "plate-overhead-press": "counts",
       "hip-thrust": "counts",
       "smith-hip-thrust": "counts",
+      // 54h: the three calf raises check nothing yet, so the camera counts them only.
+      "smith-calf-raise": "counts",
+      "calf-raise": "counts",
+      "dumbbell-calf-raise": "counts",
       "l-sit": "counts",
     });
     // The squat jump has a camera file now, its research file's every mistake marked, none checked yet.

@@ -3,7 +3,7 @@
 // changed in one way only (the phone tilted, the picture's shape, nearer, smaller, a foot lifted).
 import { describe, expect, it } from "vitest";
 import { KP, type Down } from "@app/shared";
-import { BODY_MEASURES, BodyMeasures, MEASURE_LIMITS, MEASURE_LIST, type MeasureName, type MeasuredBody, type Reading, type SteadyBody } from "../src/index.js";
+import { BODY_MEASURES, BodyMeasures, FOOT_MEASURES, MEASURE_LIMITS, MEASURE_LIST, type MeasureName, type MeasuredBody, type Reading, type SteadyBody } from "../src/index.js";
 
 type P = [number, number, number];
 
@@ -404,8 +404,9 @@ describe("both upper arms as one lean (54d): the arms the picture shows, flat an
   });
 
   it("is read from its sides, so the engine's own limits are set from the measures read from the body alone, the list before it", () => {
-    expect(MEASURE_LIST.map((m) => m.name).filter((n) => !BODY_MEASURES.some((b) => b.name === n))).toEqual(["upper arms lean", "both hips"]);
-    expect(BODY_MEASURES.length).toBe(MEASURE_LIST.length - 2);
+    const own = ["left heel lift", "right heel lift", "left hip over toes", "right hip over toes", "hips up the picture"];
+    expect(MEASURE_LIST.map((m) => m.name).filter((n) => !BODY_MEASURES.some((b) => b.name === n))).toEqual([...own, "upper arms lean", "both hips", "heels lift", "hips over toes"]);
+    expect(BODY_MEASURES.length).toBe(MEASURE_LIST.length - 9);
   });
 });
 
@@ -444,8 +445,10 @@ describe("both hips as one angle (54f): the hips the picture shows, flat and in 
 
 describe("the same body, seen differently, measures the same", () => {
   const base = once(seated());
+  // But the hips' place on the picture itself (54h), which is where the picture has them and nothing of the body: only how
+  // far it moves while the phone stands still means anything.
   const same = (other: MeasuredBody, which: "flat" | "world" | "both"): void => {
-    for (const { name } of MEASURE_LIST) {
+    for (const { name } of MEASURE_LIST.filter((m) => m.name !== "hips up the picture")) {
       const a = read(base, name);
       const b = read(other, name);
       // Within a ten-thousandth of a degree (or of a length): an angle near 0 or 180 is where
@@ -733,5 +736,59 @@ describe("the body's own leg and trunk do not change while it is followed (52a-i
     const child = m.next(frame(3100, standingSide().map((p): P => [p[0] * 0.6, p[1] * 0.6, p[2] * 0.6])));
     expect(child.leg).toBeCloseTo(0.84 * 0.6, 9);
     expect(child.trunk).toBeCloseTo(0.5 * 0.6, 9);
+  });
+});
+
+// 54h, the calf raise: a heel's lift over its own toes, a hip over its own foot's toes and the hips' place on the picture
+// itself, none of them over the floor. A heel hanging off a step lies under its toes and reads below 0; the floor, which
+// follows the lowest heel or toes, would have moved with it.
+describe("the heels' lift and the hips over the toes (54h): each read against the same foot's toes, never the floor", () => {
+  const LEG = 0.84;
+  /** The side-on standing body up on its toes: the heels `heel` metres up, everything above the feet `body` metres up
+   *  (about three quarters of the heel's rise, the ankle being nearer the toes), the toes where they stood. */
+  const raised = (heel: number, body: number): P[] => {
+    const b = standingSide();
+    const toes = new Set<number>([KP.left_foot_index, KP.right_foot_index]);
+    const heels = new Set<number>([KP.left_heel, KP.right_heel]);
+    return b.map((p, i): P => (toes.has(i) ? p : heels.has(i) ? [p[0], p[1] - heel, p[2]] : [p[0], p[1] - body, p[2]]));
+  };
+  const flat = (m: MeasuredBody, name: MeasureName): number => read(m, name).flat ?? Number.NaN;
+
+  it("standing flat the heel lies level with its toes; 8 cm up on the toes, 8 cm over them, on the picture and in 3D", () => {
+    const down = once(standingSide());
+    const up = once(raised(0.08, 0.06));
+    for (const name of ["left heel lift", "right heel lift", "heels lift"] as const) {
+      expect([name, flat(down, name)]).toEqual([name, expect.closeTo(0, 6)]);
+      expect([name, flat(up, name), read(up, name).world]).toEqual([name, expect.closeTo(0.08 / LEG, 6), expect.closeTo(0.08 / LEG, 6)]);
+    }
+  });
+
+  it("a heel hanging off a step, under its toes, reads below 0", () => {
+    expect(flat(once(raised(-0.04, 0)), "heels lift")).toBeCloseTo(-0.04 / LEG, 6);
+  });
+
+  it("the hips over the toes and the hips up the picture both rise as far as the body is carried up", () => {
+    const down = once(standingSide());
+    const up = once(raised(0.08, 0.06));
+    expect(flat(up, "hips over toes") - flat(down, "hips over toes")).toBeCloseTo(0.06 / LEG, 6);
+    expect(flat(up, "hips up the picture") - flat(down, "hips up the picture")).toBeCloseTo(0.06 / LEG, 6);
+  });
+
+  it("the hips up the picture is the picture's own place: the same body drawn lower on the picture reads lower, where the hips over the toes does not move", () => {
+    const here = once(standingSide());
+    const lower = once(standingSide(), { at: [0.6, 0.95] });
+    expect(flat(here, "hips up the picture") - flat(lower, "hips up the picture")).toBeCloseTo(0.05 / LEG, 6);
+    expect(flat(here, "hips over toes") - flat(lower, "hips over toes")).toBeCloseTo(0, 6);
+  });
+
+  it("a heel drawn higher than its 3D place (the phone above it, the heel further away) reads higher on the picture, the 3D reading not", () => {
+    const m = once(standingSide(), { raise: { points: [KP.left_heel, KP.right_heel], metres: 0.03 } });
+    expect(flat(m, "heels lift")).toBeCloseTo(0.03 / LEG, 6);
+    expect(read(m, "heels lift").world).toBeCloseTo(0, 6);
+  });
+
+  it("they are a foot's own measures (FOOT_MEASURES), read in legs, and set none of the engine's own limits", () => {
+    expect([...FOOT_MEASURES].sort()).toEqual(["heels lift", "hips over toes", "hips up the picture", "left heel lift", "left hip over toes", "right heel lift", "right hip over toes"]);
+    for (const name of FOOT_MEASURES) expect([name, MEASURE_LIST.find((m) => m.name === name)?.unit, BODY_MEASURES.some((m) => m.name === name)]).toEqual([name, "legs", false]);
   });
 });

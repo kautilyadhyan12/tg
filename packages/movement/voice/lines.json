@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 9,
+  "version": 10,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -13,6 +13,7 @@
     { "id": "raise_to_shoulders", "when": "rule", "wordings": ["Raise the plate to shoulder height.", "Lift the plate a little higher."] },
     { "id": "press_higher", "when": "rule", "wordings": ["Press all the way up.", "Press a little higher."] },
     { "id": "arms_straight", "when": "rule", "wordings": ["Straighten your arms overhead.", "Fully extend your arms overhead."] },
+    { "id": "rise_higher", "when": "rule", "wordings": ["Rise higher onto your toes to count.", "Lift your heels a little higher to count."] },
     { "id": "whole_body", "when": "rule", "wordings": ["Keep your whole body in view.", "Make sure the camera can see your whole body."] },
     { "id": "chest_up", "when": "rule", "wordings": ["Keep your chest up.", "Lift your chest.", "Chest up."] },
     { "id": "how_squat", "when": "rule", "wordings": ["Feet shoulder-width apart. Push your hips back and keep your chest up."] },
@@ -28,6 +29,9 @@
     { "id": "how_smith_squat", "when": "rule", "wordings": ["Feet a little in front of the bar. Sit down and back, chest up."] },
     { "id": "how_smith_hip_thrust", "when": "rule", "wordings": ["Upper back on the bench. Drive your hips up until your body is level."] },
     { "id": "how_smith_split_squat", "when": "rule", "wordings": ["Front foot forward, back heel up. Lower your hips straight down, chest up."] },
+    { "id": "how_smith_calf_raise", "when": "rule", "wordings": ["Balls of your feet on the step, heels hanging off. Rise as high as you can, then lower slowly."] },
+    { "id": "how_calf_raise", "when": "rule", "wordings": ["Hold a wall for balance if you need to. Rise onto your toes as high as you can, then lower slowly."] },
+    { "id": "how_dumbbell_calf_raise", "when": "rule", "wordings": ["Dumbbells at your sides, legs straight. Rise onto your toes as high as you can, then lower slowly."] },
     {
       "id": "knees_out",
       "when": "rule",

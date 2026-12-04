@@ -1,0 +1,97 @@
+{
+  "format": 1,
+  "id": "smith_machine_standing_calf_raise",
+  "version": 1,
+  "movement": "calf-raise",
+  "research": "Kd's research file, \"Smith-Machine Standing Calf Raise Guide\" (his folder, smith machines/Smith-Machine Standing Calf Raise), its twelve common mistakes; its reference video, the one members are shown, is Smith-Machine Standing Calf Raise2, filmed from behind and a little to his left (Kd, 2026-12-03 and 2026-12-04).",
+  "cue": {
+    "words": "Balls of your feet on the step, heels hanging off. Rise as high as you can, then lower slowly.",
+    "source": "Research file, \"Smith-Machine Standing Calf Raise Guide\", correct procedure: stand with the balls of your feet on the step and your heels hanging off; rise as high as you can, as if standing on tiptoe; lower under control."
+  },
+  "mistakes": [
+    {
+      "id": "bounce",
+      "name": "Bouncing out of the bottom",
+      "source": "Research file: \"Bouncing out of the bottom: This uses the Achilles tendon's elastic recoil instead of the muscle. Pause at the stretch.\"",
+      "camera": "not checked",
+      "why": "A bounce is how briefly the heels stay low and how fast they turn up again: the form judge reads where the body is, never how fast it moved, and no source names a time at the bottom that is a bounce."
+    },
+    {
+      "id": "short_range",
+      "name": "Short range of motion",
+      "source": "Research file: \"Short range of motion: Half reps limit growth. Go from a full stretch to a full tiptoe.\"",
+      "camera": "counting",
+      "rule": "depth"
+    },
+    {
+      "id": "knees_bend",
+      "name": "Bending the knees",
+      "source": "Research file: \"Bending the knees on each rep: This turns it into a partial squat and lets the quads take over. Keep your legs nearly straight.\"",
+      "camera": "counting",
+      "rule": "knees straight"
+    },
+    {
+      "id": "knees_lock",
+      "name": "Locking the knees hard at the top",
+      "source": "Research file: \"Locking the knees hard: This stresses the joint. Keep a soft bend.\"",
+      "camera": "cannot see",
+      "why": "A knee's angle reads 180 degrees at its straightest and never past it, and how hard a joint locks is a force, not a place the camera sees."
+    },
+    {
+      "id": "ankles_roll",
+      "name": "Rolling the ankles out or in",
+      "source": "Research file: \"Rolling the ankles outward or inward: This strains the ankle. Push through the big toe and keep your weight even.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives each foot three points, the ankle, the heel and the toes, and an ankle rolling a few degrees outward or inward moves them less than the model's own wander near the floor (a heel and toes slide 4 to 5 cm together on a phone standing on the floor, spec §12.5)."
+    },
+    {
+      "id": "lean",
+      "name": "Leaning forward or backward",
+      "source": "Research file: \"Leaning forward or backward: This shifts the load to your lower back. Stay upright.\"",
+      "camera": "not checked",
+      "why": "The trunk leaning more than 20 degrees from upright makes a rep another movement, not counted and not told; a smaller lean is not marked: no source gives a calf raise's lean as a number, and the proper calf raises of the videos lean 0.5 to 7.4 degrees at the top (15 reps, measured 2026-12-04). From behind, as the reference video is filmed, a lean forward or back points at the phone."
+    },
+    {
+      "id": "bar_on_neck",
+      "name": "Bar on the neck instead of the upper back",
+      "source": "Research file: \"Bar on the neck: This strains the cervical spine. Rest it on your upper traps and use a pad.\"",
+      "camera": "cannot see",
+      "why": "The bar is not among the body's points, and from behind, as the reference video is filmed, the neck and the upper back are one place on the picture."
+    },
+    {
+      "id": "step_unstable",
+      "name": "Step too high or unstable",
+      "source": "Research file: \"Step too high or unstable: This increases the risk of slipping. Use a stable step of 5 to 10 cm.\"",
+      "camera": "cannot see",
+      "why": "The step is not among the body's points: the camera sees the feet, not what they stand on."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Loading too heavy: A heavy weight shortens the range of motion and causes bouncing. Use a load you can control.\"",
+      "camera": "cannot see",
+      "why": "The camera sees the body, not the weight."
+    },
+    {
+      "id": "rushing",
+      "name": "Rushing the reps",
+      "source": "Research file: \"Rushing the reps: Calves respond to slow, controlled reps. Use a tempo of 2 to 3 seconds down and 1 to 2 seconds up.\"",
+      "camera": "not checked",
+      "why": "The file's tempo, 2 to 3 seconds down and 1 to 2 up, would mark every proper calf raise of the videos: each takes 0.76 to 3.7 s from half way up to back down (15 reps of six people, measured 2026-12-04), and the form judge reads where the body is, never how fast it moved."
+    },
+    {
+      "id": "breath_held",
+      "name": "Holding your breath for the whole rep",
+      "source": "Research file: \"Holding your breath: Breathe in on the way down and out on the way up.\"",
+      "camera": "cannot see",
+      "why": "Breathing is not a movement of the body's points."
+    },
+    {
+      "id": "rack_forgotten",
+      "name": "Forgetting to rack the bar",
+      "source": "Research file: \"Forgetting to rack the bar: Always rotate the hooks onto the catches before you step off.\"",
+      "camera": "cannot see",
+      "why": "The hooks and the bar are not among the body's points, and the wrists turning them move a few centimetres at the shoulders, where they hold the bar through the whole set."
+    }
+  ]
+}

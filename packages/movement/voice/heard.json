@@ -1,5 +1,5 @@
 {
-  "version": 9,
+  "version": 10,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -106,6 +106,22 @@
       "by": "ggml-base.en",
       "sha256": "706d6a9216190f4ba15a0ec26c30787297b49683b396d7dad7da8e454c434da1",
       "seconds": 2.3
+    },
+    {
+      "file": "rise_higher_1.m4a",
+      "words": "Rise higher onto your toes to count.",
+      "heard": "Rise higher onto your toes to count.",
+      "by": "ggml-base.en",
+      "sha256": "423f7349c4353329bfd669dfe0ba3c5d4aa07154d6b4650f7c9cd89c418360e3",
+      "seconds": 2.39
+    },
+    {
+      "file": "rise_higher_2.m4a",
+      "words": "Lift your heels a little higher to count.",
+      "heard": "Lift your heels a little higher to count.",
+      "by": "ggml-base.en",
+      "sha256": "06501421089ab56bb20f068d0e9a15b49e81752b9e35913569c3ec25b4b09394",
+      "seconds": 2.49
     },
     {
       "file": "whole_body_1.m4a",
@@ -250,6 +266,30 @@
       "by": "ggml-base.en",
       "sha256": "4a798f52862e23d13e2f5c04cc6b5888132a3458c5f231b933e1831273c55b0a",
       "seconds": 5.56
+    },
+    {
+      "file": "how_smith_calf_raise_1.m4a",
+      "words": "Balls of your feet on the step, heels hanging off. Rise as high as you can, then lower slowly.",
+      "heard": "Balls of your feet on the step, heels hanging off. Rise as high as you can, then lower slowly.",
+      "by": "ggml-base.en",
+      "sha256": "3c2412e79a2814936e045e04dd8f3f785261bfaecc9c2de0366ef8f0a907a9b4",
+      "seconds": 6.13
+    },
+    {
+      "file": "how_calf_raise_1.m4a",
+      "words": "Hold a wall for balance if you need to. Rise onto your toes as high as you can, then lower slowly.",
+      "heard": "Hold a wall for balance if you need to. Rise onto your toes as high as you can, then lower slowly.",
+      "by": "ggml-base.en",
+      "sha256": "73ccd1baccef284f6fda3757c2a80ad86fb4264e650852e9ef195b9385cf95a8",
+      "seconds": 6.25
+    },
+    {
+      "file": "how_dumbbell_calf_raise_1.m4a",
+      "words": "Dumbbells at your sides, legs straight. Rise onto your toes as high as you can, then lower slowly.",
+      "heard": "Dumbbells at your sides, legs straight. Rise onto your toes as high as you can, then lower slowly.",
+      "by": "ggml-base.en",
+      "sha256": "24054edf408348bb6f57afcda986e5ce0f927736eff635f40bffdb3e27da7f39",
+      "seconds": 6.5
     },
     {
       "file": "knees_out_1.m4a",

@@ -3380,6 +3380,71 @@ lock-check 210, 146, 106 s; turn-check 174, 117, 122 s; movement-check lunge 111
 212 s. Kept, the eight take 1,517 s against 2,595. A run with nothing kept pays about 38 ms a reading to key and keep it,
 which first runs after a change to the body-reading code pay.
 
+**As built, the calf raise (54h, 2026-12-04; `rulings/2026-12-04-54h.md`).** Kd's three calf raises, one movement
+(`movements/calf-raise.json`, new) with three exercises on it, each a camera file of its research file's mistakes (12, 6 and 7)
+and its how-to (voice lines version 10): the Smith Machine Standing Calf Raise, the Calf Raise and the Standing Dumbbell Calf
+Raise, with the references Kd named (Smith-Machine Standing Calf Raise2, from behind and a little to his left; calf raise1,
+side on; Standing Dumbbell Calf Raise1, from the front and a little turned). Nine people: seven judged by eye (2 to 4 calf
+raises each), two whose camera moves, reported. **What a calf raise is to the camera.** Every point it rests on is a foot's,
+the model's weakest: measured first, the hips' height over the floor fails on a step (the floor follows the heels hung
+below the toes, at once, when they stand still 0.3 s), the model's 3D foot barely moves (a woman's heel 5.1 cm over its toes
+on the picture, 1.9 in 3D), and the heel alone wanders 3 to 4 cm on a curl or a press. So three new measures, a foot's own
+(`FOOT_MEASURES`, kept out of the engine's own limits): **the heels' lift** over their own toes (the drive), **the hips over
+the toes**, and **the hips up the picture** (where the picture has them, the phone standing still); and two signs must agree:
+the heels rise 0.05 of a leg or more ("Rise higher onto your toes to count." from three quarters of it), while the hips rise
+up the picture 0.04 and over the toes 0.02 ("body rises", "body over the toes": unseen, another movement, silent), the knees
+straight (a change of 20 degrees at most, read where the picture shows the knee: from the front the 3D model bends straight
+legs to 135 to 145), the trunk within 20 of upright, the hips no higher than 0.14 over standing (a jump's rise 0.15 to 0.40)
+and the stance held (0.2 of a trunk; a man turning round reads 0.35 to 0.40). **A movement told by its drive alone**
+(`startPosition` "held all through the rep", in the movement's file): the knees stay straight from the heels' lowest to
+their highest, so standing tall says nothing of where the rep is: it neither ends a rep nor stops one beginning (without it
+the Smith reference counts 4 of its 2, each rise split at its top); after another movement or a rep the camera could not see,
+where the person stood is forgotten and the next rep waits for them to stand still again (a man's own floor squats: he stood
+up 5 cm higher on the picture, his foot points settled anew, and a rise measured from before the squat was a calf raise); and
+the person stands only with the hips still on the picture too (standing up slowly, his heels were still while his hips rose).
+**Facing the phone squarely** (within `FACING_HIDES_HEELS`, 30 degrees; 54h's review) each heel lies behind its own foot and
+shin and the model guesses it: a drive on the heels' lift is not read there, nothing is counted and no rep is called short,
+and the camera screen says "Turn a little to one side so the camera can see your heels." (`MatchFrame.heelsHidden`), as the
+squat jack's says to face the phone; no recorded line says it, so the coach is silent. Measured, the middle 80 of every 100
+frames: the dumbbell calf raise filmed straight from the front faces 18 to 20 degrees off, its reference, a little turned, 43
+to 45, side on 82 to 86, and from behind, where the heel is the nearest point of the foot and seen rising, 116 to 151; no
+video lies between 20 and 42, so a phone 30 to 40 degrees off is untried (54k-iv, a calf raise filmed about 35 degrees off
+if one is found). A rep lost because the person turned to face the phone squarely says nothing of itself; the turn line
+follows once it is over.
+**The tools:** the reps on a foot's own drive are found from half of `MEASURING_FOOT` (0.04 of a leg, against the squat's
+0.15), and the depth line is never under `FOOT_LEAST`, 0.05: while the straight-front video's hidden heels were read, a
+quarter back from the shallowest rep gave 0.03, at which a rep starts within the 0.022 of a leg the heel rests above where it
+first stood, and a barbell press rising 0.030 onto its toes was told to rise higher; read no longer, the people's shallowest
+gives 0.055, rounded the forgiving way to 0.05. A how-to, spoken and never shown, may run to 110 characters (`SPOKEN_MOST`;
+every other voice line and every sentence the screen shows stays within 80, `SHOWN_MOST`, since the screen shows the first
+wording of some): Kd's three are 94 to 99, 6.1 to 6.5 s as recorded, and the phone gives a clip 9 s before it frees the
+voice (`LONGEST_CLIP_MS`, 8 s before). The lock (0.95 m, 1.35) and the turn (50 degrees) do not
+move: the calf raise is held inside both and widens neither (its sets 0.11 m and 1.06 times at most; from straight behind at
+15 pictures a second its facing wobbles 46 degrees, which set from it would have made the turn 70). **Measured:** as filmed
+every judged calf raise counts by eye, the three references exactly, and the coach says only the count; under every replay
+that must hold and from a phone on the floor the references count exactly but one case, and every other movement Kd's
+folders hold counts 0 and is told nothing, with every person's numbers and with each left out, but one; the phone's own
+reading counts and says what the laptop does on all nine. **Written in plain sight, each on its video:** the Smith reference
+with pictures dropped unevenly counts 3 (its first picture already rises, which a live set never does; played from where his
+heels are first down, 2.75 or 3.5 s, it loses one of its two under other replays instead); the dumbbell calf raise filmed
+straight from the front counts 0 of 2, told only to turn a little (its heels, hidden behind its feet, read 0.042 to 0.048
+rising, under the line, until they were not read there), where its reference, a little turned, counts 4 of 4; under the
+overhead press, the Smith reference done twice as slowly, his hands at the bar at the top of the picture all through and his
+elbows guessed at its edge, reads as a press that reached overhead with bent arms and is told "Straighten your arms
+overhead." (`told`, under the press; never counted); the Smith calf raise from behind and to his
+left, done twice as slowly, 1 of 2; the one from straight behind, farther and with himself left out, 1 of 2; and a man turning
+round on his own video, done twice as slowly, rises 4 cm onto his toes and is told to rise higher (`told`, under the calf
+raise; never counted). **Tried and not kept, each measured:** the hips' height or their place on the picture as the drive (the
+floor, and the camera's drift); a stillness of 1 cm for the heels (the Smith reference counted 1); a standing kept whole within
+its shake (with the camera's drift the fit set the hips' rise at -0.16); the heels' resting place after each counted rep as the
+new start (the dumbbell reference's second calf raise read short). **What the camera does not check** (each on its page, with
+why in its file): bouncing and rushing (speeds: proper calf raises take 0.76 to 3.7 s, the files' tempo 3 to 5), the knees
+locked, the ankles rolling, a lean under 20 degrees (no source gives a line; proper ones lean 0.5 to 7.4), the bar on the neck,
+the step, the weight, the breath and racking. Short reps are the count's own rule and a bent knee another movement's, so the
+camera counts the three and coaches none yet. The Library's Standing Dumbbell Calf Raise opens its camera, and its page
+shows the camera file's seven mistakes, in its order (§13.3's one list; 54h's review); the other two are in Try the camera
+until the Library holds them.
+
 ### 12.6 The coach's voice (added to §11.8)
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say
@@ -3470,11 +3535,11 @@ measurement, never read from this table.
 |---|---|---|---|---|
 | made | Made in 54a to 54f | squat normal (3) · Prisoner Squat (4) · sumo squat (2) · Weight-Plate Goblet Squat (3) · Smith-Machine Squat (4) · Squat Jump (4) · squat jack (2) · Weight-Plate Forward Lunge (1) · Weight-Plate Overhead Press (4) · Weight-Plate Front Raise (3) · Smith-Machine Hip Thrust (2) · Weight-Plate Weighted Sit-Up (4) | 12 | 36 |
 | 54g | The lunge's, staying split between reps | Smith-Machine Split Squat (4) | 1 | 4 |
-| 54h | The calf raise, new | Smith-Machine Standing Calf Raise (4) | 1 | 4 |
+| 54h | The calf raise, new (the three calf raises together, Kd, 2026-12-04) | Smith-Machine Standing Calf Raise (4) · calf raise (2) · Standing Dumbbell Calf Raise (3) | 3 | 9 |
 | 54k-i | The squat's | Barbell Back Squat (4) · Barbell Front Squat (2) · Kettlebell Front Squat (4) · Kettlebell Goblet Squat (3) · Barbell Zercher Squat (3) · PVC Front Squat (4) · Barbell Overhead Squat (4) · pvc overhead squat (6) | 8 | 30 |
 | 54k-ii | The overhead press's | Barbell Overhead Press (2) · Barbell Strict Shoulder Press (5) · Kettlebell Overhead Press (3) · Dumbbell Shoulder Press standing (4) · Dumbbell Strict Shoulder Press (3) | 5 | 17 |
 | 54k-iii | The lunge's; the step-up new | Kettlebell Forward Lunge (3) · Barbell Forward Lunge (2) · Dumbbell Reverse Lunge (2) · Dumbbell Step-Up (2) | 4 | 9 |
-| 54k-iv | The hip thrust's, the sit-up's and 54h's calf raise | Barbell Hip Thrust (1) · dumbbell Hip Thrust (1) · decline sit up (2) · calf raise (2) · Standing Dumbbell Calf Raise (3) | 5 | 9 |
+| 54k-iv | The hip thrust's and the sit-up's (the calf raises made in 54h) | Barbell Hip Thrust (1) · dumbbell Hip Thrust (1) · decline sit up (2) | 3 | 4 |
 | 54l-i | The deadlift, new | Conventional Barbell Deadlift (2) · Sumo Barbell Deadlift (5) · Kettlebell Deadlift (3) · Barbell Rack Pull (2) · PVC Snatch-Grip Deadlift (2) | 5 | 14 |
 | 54l-ii | The hip hinge with the legs nearly straight, new | Barbell Romanian Deadlift (3) · Dumbbell Romanian Deadlift (4) · Barbell Good Morning (3) · 45-Degree Hip Extension (4) | 4 | 14 |
 | 54m-i | The curl, new: the elbow bends, the upper arm stays; tried as one movement standing, seated and at a preacher bench | Barbell Biceps Curl (2) · Standing EZ-Bar Biceps Curl (3) · Seated Dumbbell Biceps Curl (2) · Incline Dumbbell Biceps Curl (6) · EZ-Bar Preacher Curl (4) · Dumbbell Preacher Curl (2) · Dumbbell Hammer Preacher Curl (2) · Cable Preacher Curl (2) | 8 | 23 |

@@ -37,6 +37,7 @@ import { exerciseCameraSchema, type ExerciseCamera, type Movement, type Movement
 import {
   CAMERA_SETTINGS,
   CameraSet,
+  FOOT_MEASURES,
   FOOT_ROOM,
   MATCH_LIMITS,
   MEASURE_LIST,
@@ -66,9 +67,21 @@ export const MEASURING_DEPTH = 0.15;
  *  about what 0.075 of a leg moves the shoulders at the end of a trunk (0.6 of a leg long: 7.2 degrees). */
 export const MEASURING_ANGLE = 15;
 
+/** The same for a drive on a foot's own measure (54h: the heels' lift over the toes), legs: a rep starts at half of it,
+ *  2 cm, and a dip under three quarters of it, 2.6 cm, is no rep. Kd's nine calf raisers lift their heels 4.3 to 15 cm
+ *  over where they stood (2026-12-04); the shake of a still heel against its toes is under a centimetre. */
+export const MEASURING_FOOT = 0.04;
+/** The least a count line on a foot's own drive may be, legs (54h): a rep starts at half of it, 0.025, above the heel's
+ *  resting place, which moves up to 0.022 of a leg from where it first stood between two calf raises (a woman side on, as
+ *  filmed and under the phone chip's gap, measured 2026-12-04); and a rep that tried, three quarters of it, 0.0375, rises
+ *  more than another movement's heels do (a barbell press, its heels 0.030 up as the bar goes overhead), so that one is
+ *  never told "Rise higher". */
+export const FOOT_LEAST = 0.05;
+
 /** The measuring depth in the drive's own unit. */
 export function measuringDepthOf(movement: Movement): number {
-  return isAngleDrive(movement) ? MEASURING_ANGLE : MEASURING_DEPTH;
+  if (isAngleDrive(movement)) return MEASURING_ANGLE;
+  return FOOT_MEASURES.has(movement.drive.measure) ? MEASURING_FOOT : MEASURING_DEPTH;
 }
 
 /** Whether the movement's drive is an angle (degrees), not a height. */
@@ -303,7 +316,8 @@ function step(rule: MovementRule, movement: Movement): number {
       // a leg, were rounded to 0).
       return unit(rule.read.measure) === "degrees" ? 1 : 0.01;
     case "drop":
-      return isAngleDrive(movement) ? 1 : 0.01;
+      // A foot's own drive to a half hundredth of a leg (54h): its reps are a tenth of a squat's.
+      return isAngleDrive(movement) ? 1 : FOOT_MEASURES.has(movement.drive.measure) ? 0.005 : 0.01;
     case "change":
       // A change of an angle (the sit-up's thighs) to a whole degree, of a height or a width to a hundredth.
       return rule.read.measures.every((n) => unit(n) === "degrees") ? 1 : 0.01;
@@ -505,9 +519,11 @@ export function fitAfresh(movement: Movement, videos: readonly ProofVideo[], als
     // room already given (what kind of movement it was is strict): rounded outward, a kettlebell swing read 34.07 with
     // pictures skipped where "hips and knees together" was 34.24, and was counted (52a-ii-b-i).
     const bound = rounded(raw, step(rule, movement), rule.role === "count" ? !atLeast : atLeast);
+    // On a foot's own measure the drive's count line is never under `FOOT_LEAST`.
+    const footLeast = rule.role === "count" && rule.read.kind === "drop" && FOOT_MEASURES.has(movement.drive.measure) ? Math.max(bound, FOOT_LEAST) : bound;
     return {
       rule: rule.name,
-      bound: rule.read.kind === "lift" && !atLeast ? Math.min(bound, rounded(LIFT_CEILING, step(rule, movement), false)) : bound,
+      bound: rule.read.kind === "lift" && !atLeast ? Math.min(bound, rounded(LIFT_CEILING, step(rule, movement), false)) : footLeast,
       from: extreme,
       standing,
       reps: values.length,
