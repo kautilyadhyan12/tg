@@ -35,6 +35,7 @@ import { RunsPage } from "./RunsPage";
 import { runVoiceNative, speakState, type SpeakState } from "./runVoiceNative";
 import { HeartMonitorRow, HeartMonitorSheet } from "../../heart/HeartMonitor";
 import { useMonitor } from "../../heart/monitor";
+import { StepsBox } from "../../watch/StepsBox";
 import { WatchRunsRow, WatchRunsSheet, useWatchRuns, watchRunsChanged } from "../../watch/WatchRuns";
 
 /** The map's colours (37b-i): by the sun where the person is, as Google Maps and Waze switch, or fixed. */
@@ -307,6 +308,9 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
               {problemBox}
             </View>
           ) : null}
+          {/* Steps through Health Connect (40b), under the plan (Kd, 2026-12-04: on the Running page, not the Dashboard):
+              read again each time this page is shown. */}
+          <StepsBox focused={focused} />
           {lastRun === null && view.waiting.length === 0 && view.refused.length === 0 ? null : (
             <View style={styles.yours} testID="your-runs">
               <View style={styles.yoursHead}>

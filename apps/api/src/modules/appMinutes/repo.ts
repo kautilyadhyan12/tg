@@ -3,21 +3,11 @@
 import type { Sql } from "postgres";
 import { APP_MINUTES_KEEP_DAYS, type AppMinutesDay } from "@app/shared";
 
-let known: Promise<Set<string>> | null = null;
-const CLOCK_SLACK_MINUTES = 60;
+/** The time zones Postgres knows (its own module, shared with the steps): a day is kept only in a zone the admin
+ *  page can read it back in. */
+export { knownZones } from "../timeZones/repo.js";
 
-/** The time zones Postgres knows, read once: a day is kept only in a zone the admin page can read
- *  it back in. */
-export async function knownZones(sql: Sql): Promise<Set<string>> {
-  known ??= sql<{ name: string }[]>`SELECT name FROM pg_timezone_names`.then(
-    (rows) => new Set(rows.map((r) => r.name)),
-    (err: unknown) => {
-      known = null;
-      throw err;
-    },
-  );
-  return await known;
-}
+const CLOCK_SLACK_MINUTES = 60;
 
 /** Keeps each day sent, as the higher of the total held and the total sent; a day older than
  *  APP_MINUTES_KEEP_DAYS or after the phone's tomorrow, in its own zone, is not kept. A day is held

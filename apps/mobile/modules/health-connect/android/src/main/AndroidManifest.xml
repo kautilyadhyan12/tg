@@ -7,6 +7,9 @@
   <uses-permission android:name="android.permission.health.READ_DISTANCE" />
   <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
   <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
+  <!-- Steps (40b): each day's total, asked for on its own. On Android 14 and later Health Connect counts the phone's own
+       steps once an app may read them, and holds a watch's. -->
+  <uses-permission android:name="android.permission.health.READ_STEPS" />
 
   <queries>
     <!-- Health Connect itself, on Android 13 and older, where it is an app from Google Play. -->

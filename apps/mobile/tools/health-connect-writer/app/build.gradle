@@ -6,7 +6,10 @@ android {
   compileSdk 36
 
   defaultConfig {
-    applicationId "com.kwazo.tools.hcwriter"
+    // `-Psecond` builds a second writer, its own app to Health Connect, standing for a second watch's app (40b: steps
+    // two apps saw over the same minutes are counted once).
+    applicationId project.hasProperty("second") ? "com.kwazo.tools.hcwriter.two" : "com.kwazo.tools.hcwriter"
+    manifestPlaceholders = [writerName: project.hasProperty("second") ? "HC Test Writer 2" : "HC Test Writer"]
     // Health Connect's library asks for 26 at least; aimed at 36, as the phone app is.
     minSdk 26
     targetSdk 36

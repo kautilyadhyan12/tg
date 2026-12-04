@@ -265,6 +265,7 @@ d("DPDP Day-14 purge (real Postgres)", () => {
     await sql`INSERT INTO usage_limits (user_id, meal_scans_a_day) VALUES (${userId}, 15)`;
     await sql`INSERT INTO admin_passwords (user_id, password_hash, hash_algo) VALUES (${userId}, 'not-a-real-hash', 'argon2id')`;
     await sql`INSERT INTO app_minutes (user_id, day, minutes, zone) VALUES (${userId}, current_date, 12, 'Asia/Kolkata')`;
+    await sql`INSERT INTO step_days (user_id, day, steps, source, zone, read_at) VALUES (${userId}, current_date, 6240, 'health_connect', 'Asia/Kolkata', now())`;
     await sql`INSERT INTO metered_uses (user_id, feature) VALUES (${userId}, 'meal_scan')`;
     // A sign-in with its address and device, and an undo link (21b-i): gone with the account.
     await sql`INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at, revoked_at, ip, user_agent, client)

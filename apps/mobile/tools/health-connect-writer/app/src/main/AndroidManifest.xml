@@ -1,15 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-  <!-- Writes one made-up run into Health Connect: the session with its route, and its distance. Reads nothing. -->
+  <!-- Writes made-up runs into Health Connect (the session with its route, and its distance) and made-up steps. Reads nothing. -->
   <uses-permission android:name="android.permission.health.WRITE_EXERCISE" />
   <uses-permission android:name="android.permission.health.WRITE_EXERCISE_ROUTE" />
   <uses-permission android:name="android.permission.health.WRITE_DISTANCE" />
+  <!-- Made-up steps, as a watch's app writes them (40b). -->
+  <uses-permission android:name="android.permission.health.WRITE_STEPS" />
 
   <queries>
     <package android:name="com.google.android.apps.healthdata" />
   </queries>
 
-  <application android:label="HC Test Writer" android:allowBackup="false">
+  <application android:label="${writerName}" android:allowBackup="false">
     <activity android:name=".MainActivity" android:exported="true">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />

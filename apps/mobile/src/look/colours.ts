@@ -54,6 +54,8 @@ export const colours = {
   orangeDeep: "#F2710C",
   orangeFill: "rgba(255,138,31,0.10)",
   orangeLine: "rgba(255,138,31,0.28)",
+  /** A past day's bar on the Steps box (40b): today's is lit with `barGradient`, the days before it this. */
+  stepDay: "rgba(255,138,31,0.55)",
   good: "#22c55e",
   goodText: "#4ade80",
   goodFill: "rgba(34,197,94,0.12)",
@@ -235,6 +237,10 @@ export const raisedArtFadeAcross =
   "linear-gradient(90deg, rgba(40,39,39,1) 0%, rgba(40,39,39,0) 38%, rgba(40,39,39,0) 72%, rgba(40,39,39,1) 100%)";
 export const raisedArtFadeDown =
   "linear-gradient(to bottom, rgba(40,39,39,1) 0%, rgba(40,39,39,0) 26%, rgba(40,39,39,0) 68%, rgba(40,39,39,1) 100%)";
+
+/** Over a picture on a box's right whose left edge melts into the box (the Steps box, 40b): the box's own colour at
+ *  the picture's edge, clear from its middle. */
+export const artEdgeFade = "linear-gradient(90deg, rgba(18,17,16,1) 0%, rgba(18,17,16,0.55) 35%, rgba(18,17,16,0) 70%)";
 
 /** Over a picture, so the words on it can be read. */
 export const pictureShade =

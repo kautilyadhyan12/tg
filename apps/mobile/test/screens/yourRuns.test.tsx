@@ -377,7 +377,8 @@ describe("An indoor run in Your runs (37q-ii-a)", () => {
     await fireEvent.press(row);
     expect(await screen.findByText("Indoor · from the treadmill")).toBeTruthy();
     expect(screen.getByText("5,066")).toBeTruthy();
-    expect(screen.getByText("Steps")).toBeTruthy();
+    // Two: the run's own figure under 5,066, and the Steps box's title on the Running page under the run's page (40b).
+    expect(screen.getAllByText("Steps")).toHaveLength(2);
     expect(screen.queryByTestId("run-map")).toBeNull();
     expect(screen.queryByText("Route")).toBeNull();
     expect(screen.queryByText("Elevation gain")).toBeNull();

@@ -1,4 +1,4 @@
-// Runs from a watch through Health Connect (ROADMAP Stage 5 item 40a): this app's Android code in
+// Runs from a watch, and steps (ROADMAP Stage 5 items 40a and 40b), through Health Connect: this app's Android code in
 // `modules/health-connect`. There is none on an iPhone (Apple Health comes with the iPhone version), nor in the tests,
 // which hand in their own; a phone without it is a phone with nothing to connect.
 import { requireOptionalNativeModule } from "expo";
@@ -10,8 +10,11 @@ export interface HealthNative {
   ownApp(): string;
   /** The permissions allowed, of those the app asks for. */
   granted(): Promise<string[]>;
-  /** Health Connect's own box; the permissions allowed when it closes. */
+  /** Health Connect's own box for runs alone (Allow, where runs were left off); the permissions allowed when it closes. */
   ask(): Promise<string[]>;
+  /** Set up (40b): Android's own box, once, for everything KWAZO reads (runs, and steps on Android 14 and later), a
+   *  switch each; the permissions allowed when it closes. */
+  askAll(): Promise<string[]>;
   /** The sessions that began between two times (epoch ms), read through phoneAppSessionsSchema. */
   sessions(fromMs: number, toMs: number): Promise<unknown>;
   /** One session whole, read through phoneAppRunSchema; null where it is gone. */
@@ -21,12 +24,23 @@ export interface HealthNative {
   askRoute(id: string): Promise<unknown>;
   /** Takes back every permission the person gave the app. */
   disconnect(): Promise<boolean>;
+  /** Whether a Disconnect is waiting for the app to close (Android 14 and later take the permissions back only then):
+   *  until it closes, Set up would be undone. */
+  disconnectPending(): boolean;
   /** Health Connect's own page for this app. */
   openSettings(): boolean;
   /** Google Play's page for Health Connect. */
   openStore(): boolean;
   /** Where Health Connect's "Read privacy policy" link goes. */
   setPrivacyUrl(url: string): boolean;
+  /** Whether this phone can count steps (40b): "available" on Android 14 and later with Health Connect, "update" where
+   *  Health Connect is to be updated, "none" otherwise. */
+  stepsStatus(): string;
+  /** Android's own box asking for Steps alone (40b: Allow, where steps were left off); the permissions allowed when it
+   *  closes. */
+  askSteps(): Promise<string[]>;
+  /** The last `days` days' totals, read through phoneStepDaysSchema; null where steps may not be read. */
+  stepDays(days: number): Promise<unknown>;
 }
 
 export const healthNative: HealthNative | null = requireOptionalNativeModule<HealthNative>("HealthConnect");
