@@ -21,6 +21,7 @@ import { sendDueLeadEmails, type LeadSendRun } from "../src/modules/orgs/leads/s
 import { fillLeadEmailHmacs } from "../src/modules/orgs/leads/repo.js";
 import { RESEND_WEBHOOK_PATH } from "../src/modules/webhooks/resendRoutes.js";
 import { LEAD_SEND_TAG, leadsResponseSchema, type Lead } from "@app/shared";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -114,7 +115,7 @@ d("what comes back from a lead's follow-up (real Postgres)", () => {
 
   /** A gym on a plan, with its postal address, and "Send them for me" switched on. */
   const makeGym = async (cookies: Record<string, string>, name: string): Promise<string> => {
-    const res = await send("POST", "/v1/orgs", { trainsHere: true, name, city: "Leeds", country: "GB", timezone: ZONE }, cookies);
+    const res = await send("POST", "/v1/orgs", { ...AGREED_TERMS, trainsHere: true, name, city: "Leeds", country: "GB", timezone: ZONE }, cookies);
     expect(res.statusCode).toBe(201);
     const gymId = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await sql`

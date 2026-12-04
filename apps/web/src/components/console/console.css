@@ -1834,6 +1834,12 @@
 @media (min-width: 1024px) {
   .c-ask-wide:has(.c-ask-head) { width: min(1120px, calc(100vw - 48px)); }
 }
+/* A KWAZO document read in the box (15c): a reading width, never a page's, and a line under its title so the words
+   that scroll under it are kept apart from it. */
+.c-ask:has(.c-legal-doc) > .c-ask-head { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+@media (min-width: 768px) {
+  .c-ask-wide:has(.c-legal-doc) { width: min(760px, calc(100vw - 32px)); }
+}
 
 /* A question box a page draws (cancel, freeze, refund, void, waive): a raised box under what was
    pressed, or, inside the middle box (V2b-ii), the sheet itself, its question the box's title and
@@ -3846,6 +3852,12 @@ button.c-ov-money-who {
 .c-setdf-words { display: flex; flex: 1 1 240px; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .c-setdf-open { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; border-radius: 14px; border: 1px solid var(--line); overflow-wrap: anywhere; }
 .c-setdf-terms { max-height: min(320px, 40vh); overflow-y: auto; overscroll-behavior: contain; white-space: pre-wrap; }
+/* KWAZO's Business Terms (15c): each document a row, its name and version, then Read; the next under a line. */
+.c-bt-doc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-width: 0; padding: 16px 0; }
+.c-bt-doc + .c-bt-doc { border-top: 1px solid var(--line); }
+.c-bt-docs { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+/* A KWAZO document read in the console's box (15c): the public page's words in this look's own colours. */
+.c-legal-doc { --legal-ink: var(--t1); --legal-accent: var(--link); --legal-line: var(--line); --legal-head: var(--raise); --legal-muted: var(--t2); color: var(--t1); overflow-wrap: break-word; }
 /* Your account (V11-e; board `Account`): each business the person owns, its line and its own button under it;
    up to 100 (what the app sends) scroll in their own box, never taller than the window, Cancel under it. */
 .c-acct-owned { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0 4px 0 0; list-style: none; max-height: min(480px, 60vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }

@@ -30,6 +30,7 @@ import { readPreview } from "../src/modules/orgs/memberList/service.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { MEMBER_LIST_STATUS_CHIPS_MAX } from "@app/shared";
 import type { MemberListConfirmed, MemberListEntriesPage, MemberListPreview, MemberListView } from "@app/shared";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -196,7 +197,7 @@ d("member list: pressing confirm, and the list you keep (real Postgres)", () => 
   };
 
   const makeOrg = async (cookies: Record<string, string>, name: string): Promise<CreatedOrg> => {
-    const res = await post("/v1/orgs", { trainsHere: true, name, city: "Leeds", country: "GB", timezone: "Europe/London" }, cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: true, name, city: "Leeds", country: "GB", timezone: "Europe/London" }, cookies);
     expect(res.statusCode).toBe(201);
     const created = JSON.parse(res.body) as CreatedOrg;
     await subscribeGym(created.org.id);

@@ -33,6 +33,7 @@ import { sendOwedCardDisables } from "../src/modules/orgs/payments/cards.js";
 import { processSquareWork } from "../src/modules/orgs/payments/work.js";
 import { proveAddress } from "./proveAddress.js";
 import { BROKEN_ROW, breaksOnce, keptGuard, ready } from "./workRows.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -343,7 +344,7 @@ d("A member's card on file: saved on Square's own form, on the right person, wit
   };
   const makeGym = async (name: string, country = "GB"): Promise<Gym> => {
     const owner = await signedIn(`${name} Owner`);
-    const res = await send("POST", "/v1/orgs", owner.cookies, { trainsHere: false, name, city: "Leeds", country, timezone: "Europe/London" });
+    const res = await send("POST", "/v1/orgs", owner.cookies, { ...AGREED_TERMS, trainsHere: false, name, city: "Leeds", country, timezone: "Europe/London" });
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await sql`

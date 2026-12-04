@@ -37,6 +37,8 @@ export const SETTINGS_SECTION = {
   deletedForms: 'deleted-forms',
   referrals: 'refer-a-friend',
   payments: 'payments',
+  // KWAZO's Business Terms (15c): what the business accepted, for its owners.
+  businessTerms: 'kwazo-business-terms',
 };
 
 /** The sections of Settings that the gym's details box holds. */

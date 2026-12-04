@@ -15,6 +15,7 @@ import type { GymClassesResponse, GymMembershipTypesResponse } from "@app/shared
 import { proveAddress } from "./proveAddress.js";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -133,7 +134,7 @@ d("a gym's membership types: who may read and change them, and what is kept (rea
   const makeOrg = async (cookies: Cookies, name: string): Promise<CreatedOrg> => {
     const res = await post(
       "/v1/orgs",
-      { trainsHere: true, name, city: "Leeds", country: "GB", timezone: "Europe/London" },
+      { ...AGREED_TERMS, trainsHere: true, name, city: "Leeds", country: "GB", timezone: "Europe/London" },
       cookies,
     );
     expect(res.statusCode).toBe(201);

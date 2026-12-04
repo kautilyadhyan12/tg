@@ -11,6 +11,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -102,7 +103,7 @@ d("how members reach their gym (real Postgres)", () => {
   const makeGym = async (name: string, plan = true): Promise<Gym> => {
     const owner = await signedIn(`${name} Owner`);
     const res = await inject("POST", "/v1/orgs", owner.cookies, {
-      trainsHere: false,
+      ...AGREED_TERMS, trainsHere: false,
       name,
       city: "Jorhat",
       country: "IN",

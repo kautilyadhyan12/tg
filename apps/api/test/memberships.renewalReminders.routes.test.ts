@@ -13,6 +13,7 @@ import { loadConfig } from "../src/config.js";
 import type { InviteEmail } from "../src/email/resend.js";
 import { sendDueRenewalReminders } from "../src/modules/orgs/memberships/renewalReminders.js";
 import { proveAddress } from "./proveAddress.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -129,7 +130,7 @@ d("A reminder before a renewal or a minimum term's end (real Postgres)", { timeo
     expect(login.statusCode).toBe(200);
     const cookies = cookieMap(login);
     const name = `${label} ${uniq()}`;
-    const res = await send("POST", "/v1/orgs", cookies, { trainsHere: false, name, city: "Chicago", country: "US", timezone: "America/Chicago" });
+    const res = await send("POST", "/v1/orgs", cookies, { ...AGREED_TERMS, trainsHere: false, name, city: "Chicago", country: "US", timezone: "America/Chicago" });
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await sql`INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider) VALUES ('gym', ${id}, (SELECT id FROM plans WHERE code = ${LIVE_PLAN}), 'trialing', 'pilot')`;

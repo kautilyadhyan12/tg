@@ -31,6 +31,7 @@ import { processSquareWork } from "../src/modules/orgs/payments/work.js";
 import { account, fakeSquare, type Account, type CardBehaviour } from "./fakeSquareTerminal.js";
 import { recordingHub } from "./liveNewsRecorder.js";
 import { proveAddress } from "./proveAddress.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -171,7 +172,7 @@ d("M4: a bill or a fee is never changed while it is being paid (real Postgres)",
    *  member's next membership payment, 20% off the friend's first. */
   const makeGym = async (name: string): Promise<Gym> => {
     const owner = await signedIn(`${name} Owner`);
-    const created = ok(await send("POST", "/v1/orgs", owner.cookies, { trainsHere: false, name, city: "Austin", country: "US", timezone: "America/Chicago" }), 201) as { org: { id: string } };
+    const created = ok(await send("POST", "/v1/orgs", owner.cookies, { ...AGREED_TERMS, trainsHere: false, name, city: "Austin", country: "US", timezone: "America/Chicago" }), 201) as { org: { id: string } };
     const id = created.org.id;
     await sql`
       INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider)

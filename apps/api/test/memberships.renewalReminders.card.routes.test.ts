@@ -11,6 +11,7 @@ import type { InviteEmail } from "../src/email/resend.js";
 import { sendDueRenewalReminders } from "../src/modules/orgs/memberships/renewalReminders.js";
 import { account, fakeSquare } from "./fakeSquareTerminal.js";
 import { proveAddress } from "./proveAddress.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -102,7 +103,7 @@ d("A renewal reminder's card and its minimum term (real Postgres)", { timeout: T
     const owner = await send("POST", "/v1/auth/login", {}, { email, password: PASSWORD });
     const cookies = cookieMap(owner);
     const name = `Card Gym ${uniq()}`;
-    const made = await send("POST", "/v1/orgs", cookies, { trainsHere: false, name, city: "Chicago", country: "US", timezone: "America/Chicago" });
+    const made = await send("POST", "/v1/orgs", cookies, { ...AGREED_TERMS, trainsHere: false, name, city: "Chicago", country: "US", timezone: "America/Chicago" });
     const gymId = (JSON.parse(made.body) as { org: { id: string } }).org.id;
     gymIds.push(gymId);
     const ownerId = (await sql<{ id: string }[]>`SELECT owner_user_id AS id FROM gyms WHERE id = ${gymId}`)[0]?.id ?? "";

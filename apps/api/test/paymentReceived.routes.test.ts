@@ -36,6 +36,7 @@ import { claimPayment, duePayments, unclaimPayment } from "../src/modules/push/p
 import { sendPaymentNotifications } from "../src/modules/push/paymentsSweep.js";
 import { account, fakeSquare, type Account } from "./fakeSquareTerminal.js";
 import { recordingHub } from "./liveNewsRecorder.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -221,7 +222,7 @@ d("Payment received, told to the phone (real Postgres)", { timeout: T }, () => {
   };
   const makeGym = async (name: string): Promise<Gym> => {
     const owner = await browser();
-    const res = await request("POST", "/v1/orgs", { cookies: owner.cookies, payload: { trainsHere: false, name, city: "Austin", country: "US", timezone: "America/Chicago" } });
+    const res = await request("POST", "/v1/orgs", { cookies: owner.cookies, payload: { ...AGREED_TERMS, trainsHere: false, name, city: "Austin", country: "US", timezone: "America/Chicago" } });
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     gymIds.push(id);

@@ -16,6 +16,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import * as heldService from "../src/modules/orgs/memberships/heldService.js";
 import { OrgsError } from "../src/modules/orgs/service.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -147,7 +148,7 @@ d("a person's memberships: the gym's own day, who may read and change them, and 
   };
 
   const makeOrg = async (cookies: Cookies, name: string, timezone = "Europe/London"): Promise<CreatedOrg> => {
-    const res = await post("/v1/orgs", { trainsHere: true, name, city: "Leeds", country: "GB", timezone }, cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: true, name, city: "Leeds", country: "GB", timezone }, cookies);
     expect(res.statusCode, res.body).toBe(201);
     const created = JSON.parse(res.body) as CreatedOrg;
     await subscribeGym(created.org.id);

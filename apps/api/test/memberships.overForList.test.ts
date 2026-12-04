@@ -14,6 +14,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { inUseForList, overForList } from "../src/modules/orgs/memberships/heldRepo.js";
 import { heldOnListOf } from "../src/modules/orgs/memberships/onList.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -224,7 +225,7 @@ d("the stored row the Members list reads for somebody whose memberships are over
     const login = await post("/v1/auth/login", { email, password: PASSWORD });
     expect(login.statusCode).toBe(200);
     const cookies = Object.fromEntries(login.cookies.map((c) => [c.name, c.value]));
-    const made = await post("/v1/orgs", { trainsHere: false, name: `Ofl ${local} Gym`, city: "Leeds", country: "GB", timezone: "Europe/London" }, cookies);
+    const made = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: false, name: `Ofl ${local} Gym`, city: "Leeds", country: "GB", timezone: "Europe/London" }, cookies);
     expect(made.statusCode, made.body).toBe(201);
     const gymId = (JSON.parse(made.body) as { org: { id: string } }).org.id;
     await sql`

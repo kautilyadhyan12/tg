@@ -70,11 +70,11 @@ describe.each([
 });
 
 describe('who runs KWAZO, and the parts for each kind of person', () => {
-  it('the Privacy Policy names its owner and gives the support address (21a-ii)', () => {
+  it('the Privacy Policy names its owner under Contact Information, and gives the support address (21a-ii)', () => {
     open(LEGAL_PATHS.privacy);
-    const who = document.getElementById('who-we-are');
-    expect(who?.textContent).toContain(`KWAZO is provided by ${LEGAL_OWNER}, trading as KWAZO, based in India.`);
-    expect(who?.textContent).toContain('Our contact email address is support@getkwazo.com.');
+    expect(document.getElementById('contact')?.textContent).toContain(`KWAZO is provided by ${LEGAL_OWNER}, trading as KWAZO, based in India.`);
+    expect(document.getElementById('scope')?.textContent).toContain('Our contact email address is support@getkwazo.com.');
+    expect(document.body.textContent?.indexOf(LEGAL_OWNER)).toBeGreaterThan(document.body.textContent?.indexOf('16. Contact Information') ?? Infinity);
   });
 
   it('each kind of person has a part, and the list at the top opens it', () => {
@@ -141,5 +141,28 @@ describe('the two documents a business agrees to (15a)', () => {
   it('the documents everybody accepts carry no version line', () => {
     open(LEGAL_PATHS.privacy);
     expect(screen.queryByText(/^Version /)).toBeNull();
+  });
+});
+
+// Kd, 2026-12-04, reading the Data Processing Agreement in the agreement box: "some text are geting very compacted and
+// coming in two line". A table's headings, and a two-column table's names when all are short, keep to one line; the
+// Privacy Policy's retention table, whose names are long, wraps them, or it runs off the side (measured 1219 px over).
+describe("the documents' tables", () => {
+  const oneLine = (cell) => cell.className.split(' ').includes('sm:whitespace-nowrap');
+
+  it('the Data Processing Agreement: its headings and its short names on one line', () => {
+    open(LEGAL_PATHS.dataAgreement);
+    expect(oneLine(screen.getByText('Subject matter'))).toBe(true);
+    expect(oneLine(screen.getByText('Special categories'))).toBe(true);
+    expect(oneLine(screen.getByRole('columnheader', { name: 'Personal data received' }))).toBe(true);
+    expect(oneLine(screen.getByText('Amazon Web Services (AWS)'))).toBe(false);
+  });
+
+  it("the Privacy Policy's retention table: its long names wrap", () => {
+    open(LEGAL_PATHS.privacy);
+    const table = screen.getByRole('columnheader', { name: 'Category of Retained Information' }).closest('table');
+    const firsts = [...table.querySelectorAll('tbody tr')].map((row) => row.cells[0]);
+    expect(firsts.length).toBeGreaterThan(0);
+    expect(firsts.filter(oneLine)).toEqual([]);
   });
 });

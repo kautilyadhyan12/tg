@@ -26,6 +26,7 @@ import { createTokenBox } from "../src/modules/orgs/payments/tokenBox.js";
 import { sendOwedRevokes } from "../src/modules/orgs/payments/service.js";
 import { SQUARE_WORK, SquareWorkFailed, processSquareWork } from "../src/modules/orgs/payments/work.js";
 import { BROKEN_ROW, breaksOnce, keptGuard, ready } from "./workRows.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -277,7 +278,7 @@ d("A gym's own Square account: who connects it, to which gym, and letting it go 
   };
 
   const gym = async (owner: User, name: string, country = "GB"): Promise<string> => {
-    const res = await send("POST", "/v1/orgs", owner.cookies, { trainsHere: false, name, city: "Leeds", country, timezone: "Europe/London" });
+    const res = await send("POST", "/v1/orgs", owner.cookies, { ...AGREED_TERMS, trainsHere: false, name, city: "Leeds", country, timezone: "Europe/London" });
     expect(res.statusCode, res.body).toBe(201);
     const gymId = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await subscribe(gymId);

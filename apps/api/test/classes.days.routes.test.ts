@@ -14,6 +14,7 @@ import { loadConfig } from "../src/config.js";
 import { fillClassSessions, fillClassSessionsJob } from "../src/modules/orgs/classes/fill.js";
 import { readWeek } from "../src/modules/orgs/classes/repo.js";
 import type { GymClassSession, GymClassWeekResponse, GymClassesResponse } from "@app/shared";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -137,7 +138,7 @@ d("the week view and this day only (real Postgres)", () => {
   const makeOrg = async (cookies: Record<string, string>, name: string): Promise<CreatedOrg> => {
     const res = await post(
       "/v1/orgs",
-      { trainsHere: true, name, city: "Leeds", country: "GB", timezone: "Europe/London" },
+      { ...AGREED_TERMS, trainsHere: true, name, city: "Leeds", country: "GB", timezone: "Europe/London" },
       cookies,
     );
     expect(res.statusCode).toBe(201);

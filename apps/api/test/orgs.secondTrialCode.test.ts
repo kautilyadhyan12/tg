@@ -17,6 +17,7 @@ import {
   saveSecondTrialCode,
   showSecondTrialCode,
 } from "../src/modules/orgs/secondTrialCode.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -136,7 +137,7 @@ d("the second-trial code (real Postgres)", () => {
   let gymSeq = 0;
   const makeGym = async (owner: Account): Promise<string> => {
     const res = await send("POST", "/v1/orgs", owner.cookies, {
-      trainsHere: false,
+      ...AGREED_TERMS, trainsHere: false,
       name: `Second Trial Gym ${run} ${String(gymSeq++)}`,
       city: "Pune",
       country: "IN",

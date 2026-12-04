@@ -45,6 +45,7 @@ import { loadConfig } from "../src/config.js";
 // Called DIRECTLY by the tenancy block at the bottom of this file — see its
 // header for why a route test structurally cannot reach those predicates.
 import * as orgRepo from "../src/modules/orgs/repo.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -212,7 +213,7 @@ d("gym opening hours (real Postgres)", () => {
   ): Promise<CreatedOrg> => {
     const res = await post(
       "/v1/orgs",
-      { trainsHere: true, name, city: "Jorhat", country: "IN", timezone },
+      { ...AGREED_TERMS, trainsHere: true, name, city: "Jorhat", country: "IN", timezone },
       cookies,
     );
     expect(res.statusCode).toBe(201);

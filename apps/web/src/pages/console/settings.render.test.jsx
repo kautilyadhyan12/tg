@@ -70,6 +70,22 @@ vi.mock('../../api/orgsApi', async (importOriginal) => {
       getGymAgreement: vi.fn(() => Promise.resolve({ data: { agreement: null, inUse: false, signed: 0 } })),
       getDeletedForms: vi.fn(() => Promise.resolve({ data: { forms: [], total: 0, next: null, timezone: 'UTC' } })),
       getDeletedForm: vi.fn(),
+      // KWAZO's Business Terms (15c), for owners: a business that accepted the versions in force.
+      getBusinessTerms: vi.fn(() =>
+        Promise.resolve({
+          data: {
+            businessTerms: {
+              documents: [
+                { key: 'businessTerms', version: '1', updatedOn: '2026-12-03', accepted: { version: '1', at: '2026-12-04T10:00:00.000Z', by: 'Kd' } },
+                { key: 'dataAgreement', version: '1', updatedOn: '2026-12-03', accepted: { version: '1', at: '2026-12-04T10:00:00.000Z', by: 'Kd' } },
+              ],
+              toAccept: false,
+              acceptedBefore: true,
+            },
+          },
+        }),
+      ),
+      acceptBusinessTerms: vi.fn(),
       // Settings' Payments box (18d-i): a gym in a country Square serves, not connected.
       getGymPayments: vi.fn(() => Promise.resolve({ data: { payments: { availability: 'square', country: 'GB', canConnect: true, squareReady: true, square: null } } })),
       getCheckinRules: vi.fn(() => Promise.resolve({ data: { rules: { who: 'everyone', overdue: 'let_in', waiver: 'let_in' }, overdueAfterDays: 0 } })),
@@ -978,7 +994,8 @@ describe('the settings sections, one at a time beside the side list', () => {
     await screen.findByRole('button', { name: /^Gym details/ });
     const list = screen.getByRole('navigation', { name: 'Settings sections' });
     const buttons = within(list).getAllByRole('button');
-    expect(buttons.length).toBe(13);
+    // An owner's: KWAZO's Business Terms (15c) are the fourteenth.
+    expect(buttons.length).toBe(14);
     for (const button of buttons) expect(document.getElementById(button.getAttribute('aria-controls'))).not.toBeNull();
   });
 
@@ -1145,7 +1162,7 @@ describe('a link to one section of Settings', () => {
     const section = document.getElementById(id);
     expect(section.hidden).toBe(false);
     const others = [...document.querySelectorAll('.c-set-sec')].filter((el) => el !== section);
-    expect(others.length).toBe(12);
+    expect(others.length).toBe(13);
     expect(others.every((el) => el.hidden)).toBe(true);
     await waitFor(() => expect(into).toHaveBeenCalled());
     expect(into.mock.instances.every((el) => el === section)).toBe(true);

@@ -9,7 +9,7 @@
 //
 // It makes its own owner and gym (`poolcost-*`) and deletes them after.
 import postgres from "postgres";
-import { LEADS_MAX_PER_GYM } from "@app/shared";
+import { LEADS_MAX_PER_GYM, businessAgreedNow } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 
@@ -92,7 +92,7 @@ try {
   const login = await inject("POST", "/v1/auth/login", { email, password: "a-Perfectly-fine-pw-1" }, {}); // gitleaks:allow
   const cookies = Object.fromEntries(login.cookies.map((c) => [c.name, c.value]));
   const created = JSON.parse(
-    (await inject("POST", "/v1/orgs", { trainsHere: true, name: "Pool Cost Gym", city: "Leeds", country: "GB", timezone: "Europe/London" }, cookies)).body,
+    (await inject("POST", "/v1/orgs", { agreed: businessAgreedNow(), trainsHere: true, name: "Pool Cost Gym", city: "Leeds", country: "GB", timezone: "Europe/London" }, cookies)).body,
   ) as { org: { id: string } };
   const gymId = created.org.id;
   await sql`

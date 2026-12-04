@@ -152,6 +152,7 @@ export const STAFF_LINES: Readonly<Record<string, (s: Said) => string>> = {
   "org.day_closed": (s) => `Marked the ${s.words.it} closed${onDay(s, "day")}`,
   "org.day_reopened": (s) => `Marked the ${s.words.it} open again${onDay(s, "day")}`,
   "org.start_here_hidden": () => "Hid Start here",
+  "org.business_terms_accepted": () => "Accepted KWAZO's Business Terms and Data Processing Agreement",
   "org.start_here_shown": () => "Showed Start here again",
   // The gym's own Square account (18d-i).
   "org.payments_square_connected": (s) => `Connected Square${quoted(text(s, "business"))}`,

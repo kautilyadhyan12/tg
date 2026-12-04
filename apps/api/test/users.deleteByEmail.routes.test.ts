@@ -9,6 +9,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createMemoryRedis, type RedisLike } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 // Every code minted while `fixed.code` is set has those six digits, so only the address or the
 // purpose can refuse it, never the digits by chance.
@@ -219,7 +220,7 @@ d("the website's Delete your account page (real Postgres)", { timeout: T }, () =
 
   it("the code emailed to the address deletes its account: signed out everywhere, out of the gym, and the undo emailed", async () => {
     const owner = await signedIn("Gym Owner Delweb");
-    const gym = await post("/v1/orgs", { trainsHere: false, name: `Delweb Gym ${uniq()}`, city: "Leeds", country: "GB", timezone: "Europe/London" }, { cookies: owner.cookies });
+    const gym = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: false, name: `Delweb Gym ${uniq()}`, city: "Leeds", country: "GB", timezone: "Europe/London" }, { cookies: owner.cookies });
     expect(gym.statusCode, gym.body).toBe(201);
     const { org } = JSON.parse(gym.body) as { org: { id: string } };
     const mia = await signedIn("Mia Member");
@@ -261,7 +262,7 @@ d("the website's Delete your account page (real Postgres)", { timeout: T }, () =
 
     const owner = await signedIn("Owen Owner");
     const name = `Owen Gym ${uniq()}`;
-    const gym = await post("/v1/orgs", { trainsHere: false, name, city: "Leeds", country: "GB", timezone: "Europe/London" }, { cookies: owner.cookies });
+    const gym = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: false, name, city: "Leeds", country: "GB", timezone: "Europe/London" }, { cookies: owner.cookies });
     expect(gym.statusCode, gym.body).toBe(201);
     // A wrong code says nothing of the gym.
     const code = await codeFor(owner.email);

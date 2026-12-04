@@ -1,0 +1,115 @@
+// The words of KWAZO's Business Terms on Overview and in Settings (ROADMAP Stage 4 item 15c), every case.
+import { describe, expect, it } from 'vitest';
+import { BUSINESS_DOCUMENTS, legalDayText } from '@app/shared';
+import { docStatusLine, docTag, docVersionLine, isAnOwner, readerSub, readerTitle, termsAsk, termsSideLine, todayIn } from './businessTermsView';
+
+const BT = BUSINESS_DOCUMENTS.businessTerms;
+const DPA = BUSINESS_DOCUMENTS.dataAgreement;
+const AT = '2026-12-04T10:00:00.000Z';
+const doc = (key, version, updatedOn, accepted) => ({ key, version, updatedOn, accepted });
+const terms = (documents, acceptedBefore) => ({
+  documents,
+  toAccept: documents.some((d) => d.accepted?.version !== d.version),
+  acceptedBefore,
+});
+
+describe('who sees them: any owner, a co-owner included, and nobody else', () => {
+  it.each([
+    ['the owner', { staffRole: 'owner', coOwner: false }, true],
+    ['a co-owner', { staffRole: 'owner', coOwner: true }, true],
+    ['a manager', { staffRole: 'manager' }, false],
+    ['a trainer', { staffRole: 'trainer' }, false],
+    ['a member', { staffRole: null }, false],
+    ['nothing read yet', null, false],
+  ])('%s', (_who, org, may) => {
+    expect(isAnOwner(org)).toBe(may);
+  });
+});
+
+describe('what waits to be agreed to', () => {
+  it('asks nothing while every version is accepted, or before the read', () => {
+    expect(termsAsk(null, 'Iron House', '2026-12-04')).toBeNull();
+    const done = terms([doc('businessTerms', '1', '2026-12-03', { version: '1', at: AT, by: 'Kd' }), doc('dataAgreement', '1', '2026-12-03', { version: '1', at: AT, by: 'Kd' })], true);
+    expect(termsAsk(done, 'Iron House', '2026-12-04')).toBeNull();
+  });
+
+  it('a business that never accepted: both documents', () => {
+    const never = terms([doc('businessTerms', '1', '2026-12-03', null), doc('dataAgreement', '1', '2026-12-03', null)], false);
+    expect(termsAsk(never, 'Iron House', '2026-12-04')).toEqual({
+      keys: ['businessTerms', 'dataAgreement'],
+      line: "Iron House hasn't accepted KWAZO's Business Terms and Data Processing Agreement yet. Read each one to the end, then agree to it for Iron House.",
+      banner: "Iron House hasn't accepted KWAZO's Business Terms and Data Processing Agreement yet.",
+    });
+  });
+
+  it('both changed, and the new versions take effect later: both named, and the day said', () => {
+    const both = terms(
+      [doc('businessTerms', '2', '2027-01-10', { version: '1', at: AT, by: 'Kd' }), doc('dataAgreement', '2', '2027-01-03', { version: '1', at: AT, by: 'Kd' })],
+      true,
+    );
+    expect(termsAsk(both, 'Iron House', '2026-12-10')).toEqual({
+      keys: ['businessTerms', 'dataAgreement'],
+      line: "KWAZO's Business Terms and Data Processing Agreement have changed since Iron House accepted them. Read each one to the end, then agree to it for Iron House. The new versions take effect on 10 January 2027.",
+      banner: "KWAZO's Business Terms and Data Processing Agreement have changed. The new versions take effect on 10 January 2027.",
+    });
+  });
+
+  it('one changed, already in effect: that one named, and no day', () => {
+    const one = terms(
+      [doc('businessTerms', '1', '2026-12-03', { version: '1', at: AT, by: 'Kd' }), doc('dataAgreement', '2', '2027-01-03', { version: '1', at: AT, by: 'Kd' })],
+      true,
+    );
+    expect(termsAsk(one, 'Iron House', '2027-01-03')).toEqual({
+      keys: ['dataAgreement'],
+      line: "KWAZO's Data Processing Agreement has changed since Iron House accepted it. Read the new version to the end, then agree to it for Iron House.",
+      banner: "KWAZO's Data Processing Agreement has changed.",
+    });
+  });
+});
+
+describe("Settings' lines", () => {
+  it.each([
+    ['none accepted', null, 'Not accepted yet.'],
+    ['this version, by a person', { version: '1', at: AT, by: 'Kd Baruah' }, 'Accepted by Kd Baruah on 4 December 2026.'],
+    ['this version, by an account since deleted', { version: '1', at: AT, by: null }, 'Accepted by a deleted account on 4 December 2026.'],
+    ['an earlier version', { version: '0', at: AT, by: 'Kd Baruah' }, 'Version 0 accepted by Kd Baruah on 4 December 2026. Version 1 is waiting to be accepted.'],
+  ])('%s', (_case, accepted, line) => {
+    expect(docStatusLine(doc('businessTerms', '1', '2026-12-03', accepted), 'Europe/London')).toBe(line);
+  });
+
+  it('the day is the business’s own', () => {
+    // 23:30 on 3 December in London is already 4 December in Kolkata.
+    expect(docStatusLine(doc('businessTerms', '1', '2026-12-03', { version: '1', at: '2026-12-03T23:30:00.000Z', by: 'Kd' }), 'Asia/Kolkata')).toBe(
+      'Accepted by Kd on 4 December 2026.',
+    );
+  });
+
+  it.each([
+    ['none accepted', null, { label: 'Not accepted', tone: 'warn' }],
+    ['an earlier version', { version: '0', at: AT, by: 'Kd' }, { label: 'New version', tone: 'warn' }],
+    ['this version', { version: '1', at: AT, by: 'Kd' }, { label: 'Accepted', tone: 'good' }],
+  ])('its tag: %s', (_case, accepted, tag) => {
+    expect(docTag(doc('businessTerms', '1', '2026-12-03', accepted))).toEqual(tag);
+  });
+
+  it("the box's title and the line under it", () => {
+    expect(readerTitle('businessTerms')).toBe("KWAZO's Business Terms");
+    expect(readerTitle('dataAgreement')).toBe("KWAZO's Data Processing Agreement");
+    expect(readerSub('businessTerms', 1, 2)).toBe(`1 of 2 · Version ${BT.version} · Last updated ${legalDayText(BT.updatedOn)}`);
+    expect(readerSub('dataAgreement', 1, 1)).toBe(`Version ${DPA.version} · Last updated ${legalDayText(DPA.updatedOn)}`);
+  });
+
+  it("the side list's line, and each document's version line", () => {
+    expect(termsSideLine(null)).toBeUndefined();
+    expect(termsSideLine({ toAccept: true })).toBe('Waiting to be accepted');
+    expect(termsSideLine({ toAccept: false })).toBe('Accepted');
+    expect(docVersionLine('businessTerms')).toBe(`Version ${BT.version} · Last updated ${legalDayText(BT.updatedOn)}`);
+    expect(docVersionLine('dataAgreement')).toBe(`Version ${DPA.version} · Last updated ${legalDayText(DPA.updatedOn)}`);
+  });
+
+  it('today in the business’s own time zone', () => {
+    expect(todayIn('Asia/Kolkata', new Date('2026-12-03T20:00:00.000Z'))).toBe('2026-12-04');
+    expect(todayIn('America/Chicago', new Date('2026-12-04T03:00:00.000Z'))).toBe('2026-12-03');
+    expect(todayIn('Not/A_Zone', new Date('2026-12-04T03:00:00.000Z'))).toBe('2026-12-04');
+  });
+});

@@ -3,6 +3,7 @@
 // step 3); the repo enforces tenancy in every WHERE and the routes stay thin.
 import type { Sql } from "postgres";
 import {
+  BUSINESS_TERMS_CHANGED_MESSAGE,
   CO_OWNER_WORDS,
   OWNER_REQUEST_WORDS,
   GYM_COME_BACK_WAIT_DAYS,
@@ -23,6 +24,7 @@ import {
   normaliseIndianMobile,
   normaliseJoinCode,
   normaliseSecondTrialCode,
+  isBusinessAgreedCurrent,
   orgPrivilegeSchema,
   orgWords,
 } from "@app/shared";
@@ -279,6 +281,9 @@ export async function createOrg(
       `A throwaway email address can't open a ${orgWords(req.orgType).it}. Sign in with an email address you keep, or with Google.`,
     );
   }
+  // The tick above Create (15c): only the versions in force today are kept. A page left open across a change sent
+  // versions nobody can now read, so it is refused and nothing is made.
+  if (!isBusinessAgreedCurrent(req.agreed)) throw new OrgsError(409, "business_terms_changed", BUSINESS_TERMS_CHANGED_MESSAGE);
   const currencyDisplay = resolveCurrency(req.country);
   const billingMobile = billingMobileAt(normaliseCountry(req.country), req.billingMobile);
 
@@ -307,6 +312,7 @@ export async function createOrg(
         code: deps.joinCodes ? { code: codeFromBytes(deps.randomBytes(6)), label: FIRST_CODE_LABEL } : null,
         billingMobile,
         trainsHere: req.trainsHere,
+        agreed: req.agreed,
         createKey: req.createKey ?? null,
         // §4.0 step 1's owner row starts with the owner role's whole set. Same
         // source as an appointment's, so "what does an owner start with" has

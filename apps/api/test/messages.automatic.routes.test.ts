@@ -13,6 +13,7 @@ import { markDayDone, settingsStamp } from "../src/modules/orgs/messages/repo.js
 import { sendDueMessages } from "../src/modules/orgs/messages/send.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 /** A box's fields as these tests build them; `save` adds the version it read. */
 type SettingsBody = Omit<GymMessageSettingsRequest, "version">;
@@ -119,7 +120,7 @@ d("the automatic messages, the gym's settings and a member's switches (real Post
   }
   const makeGym = async (name: string, plan = true): Promise<Gym> => {
     const owner = await signedIn(`${name} Owner`);
-    const res = await inject("POST", "/v1/orgs", owner.cookies, { trainsHere: false, name, city: "Jorhat", country: "IN", timezone: "Asia/Kolkata" });
+    const res = await inject("POST", "/v1/orgs", owner.cookies, { ...AGREED_TERMS, trainsHere: false, name, city: "Jorhat", country: "IN", timezone: "Asia/Kolkata" });
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     if (plan) {

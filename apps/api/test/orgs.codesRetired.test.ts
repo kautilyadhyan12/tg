@@ -14,6 +14,7 @@ import { Queue } from "bullmq";
 import { Redis } from "ioredis";
 import { paidPlacesUsed } from "../src/modules/orgs/repo.js";
 import { ORGS_SWEEP_JOB, runJoinSweep, scheduleJoinSweep } from "../src/modules/orgs/joinSweepSchedule.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -102,7 +103,7 @@ d("join codes switched off (real Postgres)", () => {
       city: "Leeds",
       country: "GB",
       timezone: "Europe/London",
-      trainsHere: false,
+      ...AGREED_TERMS, trainsHere: false,
     });
     expect(res.statusCode, res.body).toBe(201);
     const body = JSON.parse(res.body) as { org: { id: string }; joinCode: { code: string } | null };

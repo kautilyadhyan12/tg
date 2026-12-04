@@ -30,6 +30,7 @@ import * as checkinService from "../src/modules/orgs/checkin/service.js";
 import * as heldService from "../src/modules/orgs/memberships/heldService.js";
 import { heldOnListOf } from "../src/modules/orgs/memberships/onList.js";
 import { proveAddress } from "./proveAddress.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -151,7 +152,7 @@ d("a check-in says what the person holds (real Postgres)", () => {
   };
 
   const makeGym = async (owner: Person, name: string, timezone = "Asia/Kolkata"): Promise<string> => {
-    const res = await post("/v1/orgs", { trainsHere: false, name, city: "Jorhat", country: "IN", timezone }, owner.cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: false, name, city: "Jorhat", country: "IN", timezone }, owner.cookies);
     expect(res.statusCode, res.body).toBe(201);
     const gymId = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await sql`

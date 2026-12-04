@@ -13,6 +13,7 @@ import { PRODUCTS_MAX, REGISTER_WORDS, SALES_SHOWN, sellPageResponseSchema, type
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createMemoryRedis } from "../src/redis.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -94,7 +95,7 @@ d("the register: products, sales and tax (real Postgres)", () => {
   };
 
   const makeGym = async (owner: Person, name: string, country = "US", timezone = "America/Chicago", plan = true): Promise<string> => {
-    const res = await post("/v1/orgs", { trainsHere: false, name, city: "Austin", country, timezone }, owner.cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: false, name, city: "Austin", country, timezone }, owner.cookies);
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await sql`DELETE FROM subscriptions WHERE owner_type = 'gym' AND owner_id = ${id}`;

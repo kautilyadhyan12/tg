@@ -22,6 +22,7 @@ import { hourlyTidyUp } from "../src/modules/orgs/hourlyTidyUp.js";
 import { forgetOldGroupMessages, sentMessagesKeptSince } from "../src/modules/orgs/messages/group.js";
 import { createIoRedis, createMemoryRedis } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -124,7 +125,7 @@ d("the list of sent messages: whose it is, who may read it, and how long it is k
   }
   const makeGym = async (name: string, plan = true): Promise<Gym> => {
     const owner = await signedIn(`${name} Owner`);
-    const res = await inject("POST", "/v1/orgs", owner.cookies, { trainsHere: false, name, city: "Jorhat", country: "IN", timezone: "Asia/Kolkata" });
+    const res = await inject("POST", "/v1/orgs", owner.cookies, { ...AGREED_TERMS, trainsHere: false, name, city: "Jorhat", country: "IN", timezone: "Asia/Kolkata" });
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     if (plan) {

@@ -12,6 +12,7 @@ import { checkinPassKey } from "../src/modules/orgs/checkin/routes.js";
 import * as checkin from "../src/modules/orgs/checkin/service.js";
 import { DESK_RULES_START, type DeskDevice } from "../src/modules/orgs/checkin/repo.js";
 import { proveAddress } from "./proveAddress.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -122,7 +123,7 @@ d("check-in, the two extra passes' fixes (real Postgres)", () => {
   };
 
   const makeGym = async (owner: Person, name: string): Promise<string> => {
-    const res = await post("/v1/orgs", { trainsHere: false, name, city: "Leeds", country: "GB", timezone: "Europe/London" }, owner.cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: false, name, city: "Leeds", country: "GB", timezone: "Europe/London" }, owner.cookies);
     expect(res.statusCode).toBe(201);
     const gymId = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await sql`

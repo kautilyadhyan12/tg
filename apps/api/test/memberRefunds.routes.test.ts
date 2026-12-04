@@ -18,6 +18,7 @@ import { createMemoryRedis } from "../src/redis.js";
 import * as listService from "../src/modules/orgs/memberList/service.js";
 import { openDueBills } from "../src/modules/orgs/memberships/billsRepo.js";
 import * as heldService from "../src/modules/orgs/memberships/heldService.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -125,7 +126,7 @@ d("a gym's notebook: a bill cancelled, a refund noted, and the list's Payment (r
   };
 
   const makeOrg = async (cookies: Cookies, name: string, timezone = "Europe/London"): Promise<CreatedOrg> => {
-    const res = await post("/v1/orgs", { trainsHere: true, name, city: "Leeds", country: "GB", timezone }, cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: true, name, city: "Leeds", country: "GB", timezone }, cookies);
     expect(res.statusCode, res.body).toBe(201);
     const created = JSON.parse(res.body) as CreatedOrg;
     await sql`

@@ -39,6 +39,7 @@ import {
   GYM_REMINDER_REPEAT_DAYS,
   sweepJoinApplications,
 } from "../src/modules/orgs/sweep.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -237,7 +238,7 @@ d("join-application sweep + nudge (real Postgres)", () => {
     const res = await post(
       "/v1/orgs",
       {
-        trainsHere: true, name: `Sweep Test ${String(orgSeq++)} ${String(Date.now() % 100000)}`,
+        ...AGREED_TERMS, trainsHere: true, name: `Sweep Test ${String(orgSeq++)} ${String(Date.now() % 100000)}`,
         city: "Austin",
         country: "IN",
         timezone: "Asia/Kolkata",

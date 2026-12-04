@@ -31,6 +31,7 @@ import {
   type GymWaiverResponse,
   type MemberListEntryDetail,
 } from "@app/shared";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -154,7 +155,7 @@ d("a waiver signed at the desk (real Postgres)", () => {
   let gymCount = 0;
   const makeGym = async (name: string, onPlan = true): Promise<Gym> => {
     const owner = await registerWithPassword(addr(`owner-${String(++gymCount)}`));
-    const res = await post("/v1/orgs", { trainsHere: false, name, city: "Leeds", country: "GB", timezone: "Europe/London" }, owner.cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: false, name, city: "Leeds", country: "GB", timezone: "Europe/London" }, owner.cookies);
     expect(res.statusCode, res.body).toBe(201);
     const { org } = JSON.parse(res.body) as { org: { id: string; name: string } };
     if (onPlan) {
