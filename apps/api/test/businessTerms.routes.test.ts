@@ -222,6 +222,58 @@ d("KWAZO's Business Terms: the tick on Create, and an owner asked again (real Po
       },
       TEST_TIMEOUT_MS,
     );
+
+    it(
+      "an owner made a manager at the instant they press Agree accepts nothing: the role is read again, and held, in the step that keeps it",
+      async () => {
+        const owner = await makeUser("race-owner");
+        const coOwner = await makeUser("race-co-owner");
+        const gymId = await makeGym(owner, "Bt Race Gym");
+        await addStaff(gymId, coOwner, "owner");
+        await sql`DELETE FROM gym_business_agreements WHERE gym_id = ${gymId}`;
+
+        // Another owner changes the co-owner's role in a step of their own, holding the staff row until it commits.
+        let release: () => void = () => undefined;
+        const released = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        let held: () => void = () => undefined;
+        const isHeld = new Promise<void>((resolve) => {
+          held = resolve;
+        });
+        const demotion = sql.begin(async (tx) => {
+          await tx`SELECT 1 FROM gym_staff WHERE gym_id = ${gymId} AND user_id = ${coOwner.userId} FOR NO KEY UPDATE`;
+          held();
+          await released;
+          await tx`UPDATE gym_staff SET role = 'manager' WHERE gym_id = ${gymId} AND user_id = ${coOwner.userId}`;
+        });
+        await isHeld;
+
+        // The Agree passes its first check (the co-owner is still an owner), then waits on the held row; without the
+        // second check it would not wait at all, and finish first.
+        const progress = { settled: false };
+        const agreeing = accept(gymId, coOwner).finally(() => {
+          progress.settled = true;
+        });
+        let waited = false;
+        for (let i = 0; i < 100 && !progress.settled && !waited; i += 1) {
+          const [row] = await sql<{ n: number }[]>`
+            SELECT count(*)::int AS n FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%FROM gym_staff%FOR SHARE%'`;
+          waited = (row?.n ?? 0) > 0;
+          if (!waited) await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        release();
+        await demotion;
+        const res = await agreeing;
+
+        expect(res.statusCode, res.body).toBe(403);
+        expect(waited).toBe(true);
+        expect(await agreementsOf(gymId)).toEqual([]);
+        expect((await sql`SELECT 1 FROM audit_log WHERE gym_id = ${gymId} AND action = 'org.business_terms_accepted'`).length).toBe(0);
+      },
+      TEST_TIMEOUT_MS,
+    );
   });
 
   describe("an owner is asked again", () => {

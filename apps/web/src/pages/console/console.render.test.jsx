@@ -15,6 +15,7 @@ import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-li
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { BUSINESS_DOCUMENTS, BUSINESS_TERMS_CHANGED_MESSAGE, businessAgreedNow, legalDayText, memberListEntryDetailSchema } from '@app/shared';
 import { WEEK_STARTS, attendanceDay, attendee, overview } from './__fixtures__/overview';
+import { mockScrollBox } from '../../components/console/__fixtures__/scrollBox';
 
 /** Create (15c): it opens KWAZO's Business Terms, then the Data Processing Agreement, each agreed to; the last Agree
  *  makes the business. Nothing opens while the form cannot be sent. */
@@ -755,6 +756,14 @@ describe('Create a gym', () => {
   });
 
   it("Create opens KWAZO's Business Terms, then the Data Processing Agreement, each agreed to once read to its end; the last Agree makes the business with the versions shown", async () => {
+    const scroll = mockScrollBox();
+    try {
+      await createReadsEachToItsEnd(scroll);
+    } finally {
+      scroll.restore();
+    }
+  });
+  async function createReadsEachToItsEnd(scroll) {
     orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG }, joinCode: null } });
     drawNew();
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
@@ -778,6 +787,11 @@ describe('Create a gym', () => {
 
     fireEvent.click(screen.getByText('Create'));
     box = screen.getByTestId('create-terms');
+    // Shut until the Business Terms are read to their end.
+    expect(within(box).getByRole('button', { name: 'Agree and continue' }).disabled).toBe(true);
+    fireEvent.click(within(box).getByRole('button', { name: 'Agree and continue' }));
+    expect(within(box).getByRole('heading', { name: "KWAZO's Business Terms" })).toBeTruthy();
+    scroll.scrollTo(1400);
     fireEvent.click(within(box).getByRole('button', { name: 'Agree and continue' }));
     expect(within(box).getByRole('heading', { name: "KWAZO's Data Processing Agreement" })).toBeTruthy();
     expect(within(screen.getByTestId('terms-text-dataAgreement')).getByText((text) => text.startsWith('This Data Processing Agreement ("DPA") forms part of the Business Terms'))).toBeTruthy();
@@ -786,9 +800,42 @@ describe('Create a gym', () => {
     expect(within(box).getByRole('heading', { name: "KWAZO's Business Terms" })).toBeTruthy();
     fireEvent.click(within(box).getByRole('button', { name: 'Agree and continue' }));
     expect(orgService.createOrg).not.toHaveBeenCalled();
+    // The Data Processing Agreement, shut until it is read to its end in its own right.
+    expect(within(box).getByRole('button', { name: 'Agree and create' }).disabled).toBe(true);
+    fireEvent.click(within(box).getByRole('button', { name: 'Agree and create' }));
+    expect(orgService.createOrg).not.toHaveBeenCalled();
+    scroll.scrollTo(1400);
     fireEvent.click(within(box).getByRole('button', { name: 'Agree and create' }));
     await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(1));
     expect(orgService.createOrg.mock.calls[0][0].agreed).toEqual(businessAgreedNow());
+  }
+
+  it('a Create that fails keeps what was read: pressed again, the box does not ask for both documents to be read again', async () => {
+    const scroll = mockScrollBox();
+    try {
+      orgService.createOrg.mockRejectedValueOnce(new Error('Network Error'));
+      orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG }, joinCode: null } });
+      drawNew();
+      fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
+      await chooseCountry('United States');
+      fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
+      fireEvent.click(screen.getByText('Create'));
+      const inBox = () => within(screen.getByTestId('create-terms'));
+      scroll.scrollTo(1400);
+      fireEvent.click(inBox().getByRole('button', { name: 'Agree and continue' }));
+      scroll.scrollTo(1400);
+      fireEvent.click(inBox().getByRole('button', { name: 'Agree and create' }));
+      await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(screen.getByText('Create').closest('button').disabled).toBe(false));
+      fireEvent.click(screen.getByText('Create'));
+      expect(inBox().getByRole('button', { name: 'Agree and continue' }).disabled).toBe(false);
+      fireEvent.click(inBox().getByRole('button', { name: 'Agree and continue' }));
+      expect(inBox().getByRole('button', { name: 'Agree and create' }).disabled).toBe(false);
+      fireEvent.click(inBox().getByRole('button', { name: 'Agree and create' }));
+      await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(2));
+    } finally {
+      scroll.restore();
+    }
   });
 
   it("says so beside Create, with Reload the page, when KWAZO's documents changed while the page was open", async () => {

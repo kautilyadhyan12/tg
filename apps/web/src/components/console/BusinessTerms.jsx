@@ -18,6 +18,8 @@ import {
   todayIn,
 } from '../../pages/console/businessTermsView';
 import { AskSheet } from './ConsoleBoxes';
+import { useShellBoxWaiting } from './shellBoxes';
+import { useReadDocs } from './useReadDocs';
 import { ConsoleFailed, ConsoleLoading } from './ConsoleStates';
 import { SettingsCard } from './SettingsSection';
 import { useSettingsState } from './settingsSectionState';
@@ -64,7 +66,8 @@ function ReaderPage({ which, line, problem, onRead }) {
 }
 
 /** The box: each of `keys` in turn, its words in the box, Agree once read to its end. `mode` 'read' shows one
- *  document with Close. The last Agree calls `onAgree`; Later or Cancel (`cancelLabel`), and the X, change nothing. */
+ *  document with Close. The last Agree calls `onAgree`; Later or Cancel (`cancelLabel`), and the X, change nothing.
+ *  `readBefore` and `onReadDoc` (`useReadDocs`) keep what was read for the next time the box opens. */
 export function TermsReader({
   keys,
   line = null,
@@ -77,11 +80,21 @@ export function TermsReader({
   problem = null,
   changed = false,
   testId = 'terms-reader',
+  readBefore = [],
+  onReadDoc = null,
 }) {
   const [step, setStep] = useState(0);
   // Every document read to its end, so one read before Back stays read.
-  const [readKeys, setReadKeys] = useState(() => new Set());
-  const onRead = useCallback((key) => setReadKeys((was) => (was.has(key) ? was : new Set(was).add(key))), []);
+  const [readKeys, setReadKeys] = useState(() => new Set(readBefore));
+  // Kept in a ref so `onRead` stays the same: a new one would send the document back to its top.
+  const tellRead = useRef(onReadDoc);
+  useEffect(() => {
+    tellRead.current = onReadDoc;
+  });
+  const onRead = useCallback((key) => {
+    setReadKeys((was) => (was.has(key) ? was : new Set(was).add(key)));
+    tellRead.current?.(key);
+  }, []);
   const hintId = useId();
   const which = keys[step];
   const last = step === keys.length - 1;
@@ -225,12 +238,15 @@ function TermsLine({ testId, icon, text, children }) {
   );
 }
 
-/** The console, for the business's owners while a version waits: the box when the console opens. Later closes it
- *  for this visit and leaves a line above the page with Review and accept; it opens again the next time the console
- *  is opened. Nothing for anybody else, and nothing when the read fails: Settings' own section says so. */
+/** The console, for the business's owners while a version waits: the box when the console opens, once the plan prompt
+ *  and the size question are not. Later closes it for this visit and leaves a line above the page with Review and
+ *  accept; it opens again the next time the console is opened. Nothing for anybody else, and nothing when the read
+ *  fails: Settings' own section says so. */
 export function BusinessTermsPopup({ org }) {
   const owner = isAnOwner(org);
   const state = useBusinessTerms(org?.id ?? null, owner);
+  const waiting = useShellBoxWaiting();
+  const readDocs = useReadDocs();
   const [later, setLater] = useState(false);
   const [open, setOpen] = useState(false);
   const [saidClosed, setSaidClosed] = useState(false);
@@ -256,11 +272,13 @@ export function BusinessTermsPopup({ org }) {
           </button>
         </TermsLine>
       ) : null}
-      {!later || open ? (
+      {/* One box at a time: none while the plan prompt or the size question is open. */}
+      {(!later || open) && !waiting ? (
         <TermsReader
           keys={ask.keys}
           line={ask.line}
           cancelLabel="Later"
+          {...readDocs}
           busy={state.busy}
           problem={state.problem}
           changed={state.changed}
@@ -281,6 +299,7 @@ export function BusinessTermsPopup({ org }) {
  *  version, who accepted it and when, Read, and Review and accept while a version waits. */
 export function BusinessTermsPanel({ org }) {
   const state = useBusinessTerms(org.id, true);
+  const readDocs = useReadDocs();
   const [reading, setReading] = useState(null);
   const [accepting, setAccepting] = useState(false);
   useSettingsState({ line: termsSideLine(state.terms), attention: state.failed !== null && state.terms === null });
@@ -348,6 +367,7 @@ export function BusinessTermsPanel({ org }) {
         <TermsReader
           keys={ask.keys}
           line={ask.line}
+          {...readDocs}
           busy={state.busy}
           problem={state.problem}
           changed={state.changed}

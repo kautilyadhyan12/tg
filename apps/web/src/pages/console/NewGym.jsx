@@ -6,6 +6,7 @@ import Select from '../../components/common/Select';
 import { ConsoleFailed } from '../../components/console/ConsoleStates';
 import { StepsPage } from '../../components/console/ConsoleBoxes';
 import { TermsReader } from '../../components/console/BusinessTerms';
+import { useReadDocs } from '../../components/console/useReadDocs';
 import { orgService, errorCode, errorText } from '../../api/orgsApi';
 import { refreshConsoleOrgs } from './consoleOrgs';
 import { useConsoleSignOut } from './consoleSignOut';
@@ -91,6 +92,8 @@ export default function NewGym() {
   // KWAZO's Business Terms and Data Processing Agreement (Stage 4 item 15c): Create opens them, each to be read to its
   // end and agreed to; the last Agree makes the business.
   const [reading, setReading] = useState(false);
+  // What was read stays read when the box opens again: after Cancel, or a Create that failed.
+  const readDocs = useReadDocs();
   // The documents changed while this page was open: the way on is to reload it and read the new ones.
   const [termsChanged, setTermsChanged] = useState(false);
 
@@ -395,6 +398,7 @@ export default function NewGym() {
           keys={BUSINESS_DOCUMENT_KEYS}
           line={`Before ${name.trim()} is created, read each one to the end and agree to it for your ${words.it}.`}
           finalLabel="Agree and create"
+          {...readDocs}
           onAgree={create}
           onClose={() => setReading(false)}
           testId="create-terms"

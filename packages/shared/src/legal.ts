@@ -435,7 +435,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "The version of the Application.",
             "The date and time of acknowledgment.",
           ),
-          p("When you accept KWAZO's Business Terms and Data Processing Agreement on behalf of a fitness business, as its owner, we keep a record of which business, the version of each document you accepted, and the date and time, as that business's record of its agreement with KWAZO."),
+          p("When you accept KWAZO's Business Terms and Data Processing Agreement on behalf of a fitness business, as its owner, we keep a record that you accepted them, for which business, the version of each document, and the date and time, as that business's record of its agreement with KWAZO. The business's other owners can see who accepted each version and when."),
           h3("3.17. Application Usage Information"),
           p("To operate the Services, we collect limited information about your use of the Application:"),
           list(
