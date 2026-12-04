@@ -1,5 +1,5 @@
 // Steps through Health Connect (ROADMAP Stage 5 item 40b), on the phone: the signed-in person's steps read whenever the
-// app comes back and each time the Dashboard is shown; the Steps box under This Week (today's steps, and the last seven
+// app comes back and each time the Running page is shown; the Steps box under the plan there (today's steps, and the last seven
 // days with today lit, as Kd's drawing of 2026-12-03); and its sheet, with each day's number and Disconnect.
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AppState, Image, Platform, Pressable, StyleSheet, View } from "react-native";
@@ -85,7 +85,7 @@ export function stepDayWords(day: string, today: string): string {
 /** "6,240 steps", "1 step". */
 export const stepsWords = (steps: number): string => `${count(steps)} ${steps === 1 ? "step" : "steps"}`;
 
-/** The Steps box on the Dashboard. `focused`: the Dashboard is what the person sees, so the steps are read again. */
+/** The Steps box on the Running page (Kd, 2026-12-04). `focused`: the page is what the person sees, so the steps are read again. */
 export function StepsBox({ focused }: { focused: boolean }) {
   const { steps, view } = useSteps();
   /** The sheet, and the step it opens on: the days, Set up (one box for runs and steps), or Disconnect. */
@@ -219,7 +219,7 @@ export function StepsBox({ focused }: { focused: boolean }) {
             <>
               <Txt kind="small" colour="badText" style={styles.narrow}>{`KWAZO isn't allowed to read your steps in ${HC}.`}</Txt>
               <View style={styles.actions}>
-                <Button label="Allow" small busy={busy} onPress={allow} />
+                <Button label="Allow" say="Allow steps" small busy={busy} onPress={allow} />
                 {refused ? (
                   <Button kind="link" label={`Open ${HC}`} onPress={openSettings} />
                 ) : (

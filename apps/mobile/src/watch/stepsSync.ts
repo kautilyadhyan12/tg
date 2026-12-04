@@ -1,5 +1,5 @@
 // Steps through Health Connect (ROADMAP Stage 5 item 40b): on Android 14 and later Health Connect counts the phone's own
-// steps, once an app may read them, and holds a watch's. The Dashboard's box shows each day's total as Health Connect
+// steps, once an app may read them, and holds a watch's. The Running page's box shows each day's total as Health Connect
 // gives it (`stepDays`, its own total, a step counted once whichever app saw it), and the days that changed since the
 // server last took them are sent, at most every few minutes, so steps outlast this phone.
 //
@@ -46,7 +46,7 @@ export interface StepsView {
 export type StepsSent = { kind: "sent" } | { kind: "later" };
 export type StepsSender = (body: StepDaysRequest) => Promise<StepsSent>;
 
-/** Reading again when the Dashboard is shown or the app comes back: at most this often. */
+/** Reading again when the Running page is shown or the app comes back: at most this often. */
 export const READ_AGAIN_MS = 60_000;
 /** Today's total changes with every walk: it is sent again at most this often. A past day that changed (a watch's steps
  *  arriving later) goes with the next read. */

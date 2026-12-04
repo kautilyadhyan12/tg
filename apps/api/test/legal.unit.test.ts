@@ -328,7 +328,7 @@ describe("the privacy policy against the code", () => {
     // steps, in each of the three places it is pressed.
     expect(policy).toContain("KWAZO reads only these daily totals, never the individual step records, and only while the Application is open.");
     expect(policy).toContain("Each day's total is sent to us and kept with your account, one number for each day");
-    expect(policy).toContain("with Disconnect on the Running page, in the Steps box on the Dashboard or in Settings");
+    expect(policy).toContain("with Disconnect on the Running page, in Runs from a watch or in the Steps box, or in Settings");
     expect(policy).toContain("Disconnect stops KWAZO reading both your runs and your steps.");
     expect(JSON.stringify(washingtonHealthDataPolicy())).toContain("the total number of steps for each day read from Google Health Connect");
   });

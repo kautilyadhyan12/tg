@@ -191,7 +191,7 @@ export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () =
           <Txt kind="body" colour="badText">
             {`KWAZO isn't allowed to read your runs in ${HC}.`}
           </Txt>
-          <Button label="Allow" wide busy={busy} onPress={allow} />
+          <Button label="Allow" say="Allow runs" wide busy={busy} onPress={allow} />
           {refused ? <Button kind="link" label={`Open ${HC}`} style={styles.centred} onPress={openSettings} /> : null}
           <Button kind="dangerLink" label="Disconnect" style={styles.centred} onPress={() => { setStep({ kind: "disconnect" }); }} />
         </View>

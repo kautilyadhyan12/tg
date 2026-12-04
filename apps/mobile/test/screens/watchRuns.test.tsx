@@ -273,7 +273,7 @@ describe("what stands in the way, with the button that clears it", () => {
     expect(await screen.findByText("KWAZO isn't allowed to read your runs in Google Health Connect.")).toBeTruthy();
     expect(s.sent).toEqual([]);
     health.allows = [READ_EXERCISE];
-    await fireEvent.press(screen.getByRole("button", { name: "Allow" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Allow runs" }));
     expect(await screen.findByText("1 run added.")).toBeTruthy();
     expect([health.allAsks, health.asked]).toEqual([1, 1]);
   });
@@ -335,7 +335,7 @@ describe("what stands in the way, with the button that clears it", () => {
     expect(await screen.findByText("Not allowed in Google Health Connect")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Manage runs from a watch" }));
     expect(await screen.findByText("KWAZO isn't allowed to read your runs in Google Health Connect.")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Allow" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Allow runs" }));
     expect(await screen.findByText("1 run added.")).toBeTruthy();
   });
 

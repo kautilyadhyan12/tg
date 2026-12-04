@@ -7,11 +7,11 @@ import { stepDayWords } from "../../src/watch/StepsBox";
 import { phoneDay } from "../../src/watch/stepsSync";
 import { RAVI, fakeServer, kept, memoryStore, profile, tokens, type Reply, type Route } from "../kit";
 
-// Steps through Health Connect (ROADMAP Stage 5 item 40b), on the phone's Dashboard.
+// Steps through Health Connect (ROADMAP Stage 5 item 40b), on the phone's Running page (Kd, 2026-12-04).
 // THE WORST THING THIS JOB COULD DO TO A REAL PERSON: another person's steps shown as yours on a phone two people share.
 // Android lets the APP read Health Connect, and the phone's steps are whoever carried it: somebody who signs in after
 // another must see none of them until they set it up themselves. That comes first.
-// Then the task in the person's own words: "I set up steps, and see today's steps and my week on the Dashboard."
+// Then the task in the person's own words: "I set up steps, and see today's steps and my week on the Running page."
 
 const extra = { copyName: "Feature 2", apiUrl: "http://localhost:3000", webUrl: "http://127.0.0.1:5174" };
 const ASHA = { ...RAVI, id: "2c9e7d41-5a3b-4f6e-8d2c-1b0a9f8e7d6c", email: "asha@example.com", displayName: "Asha" };
@@ -41,7 +41,7 @@ const dayAgo = (back: number): string => {
   return phoneDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - back, 12));
 };
 const TODAY = dayAgo(0);
-/** A week of steps as Health Connect totals it, today 6,240 (a number no other part of the Dashboard shows). */
+/** A week of steps as Health Connect totals it, today 6,240 (a number no other part of the app shows). */
 const WEEK: [string, number][] = [[dayAgo(6), 7812], [dayAgo(5), 10420], [dayAgo(4), 4105], [dayAgo(3), 8930], [dayAgo(2), 6577], [dayAgo(1), 9214], [TODAY, 6240]];
 
 let wasOS: typeof Platform.OS;
@@ -71,7 +71,8 @@ afterEach(() => {
 });
 
 const ok = (body: unknown) => (): Reply => ({ status: 200, body });
-/** The Dashboard's own reads, for somebody who has done nothing yet; and the steps sent, each read through the server's shape. */
+/** The Dashboard's and the Running page's own reads, for somebody who has done nothing yet; and the steps sent, each read
+ *  through the server's shape. */
 function stepsServer(user = RAVI) {
   const sent: StepDaysRequest[] = [];
   const routes: Record<string, Route> = {
@@ -82,6 +83,7 @@ function stepsServer(user = RAVI) {
     "/v1/progress/trend": ok({ points: [], runDays: [], limitedToDays: 90 }),
     "/v1/workouts": ok({ items: [], nextCursor: null, limitedToDays: 90, hasAnyWorkouts: false }),
     "/v1/geo/runs": ok({ items: [], nextCursor: null, months: [], total: { runs: 0, distanceM: 0 } }),
+    "/v1/geo/runs/records": (): Reply => ({ status: 503, body: { error: "unavailable" } }),
     "/v1/nutrition/meals": ok({ items: [], nextCursor: null }),
     "/v1/goals": ok({ goals: [], max: 30 }),
     "/v1/gamification/challenges": ok({
@@ -99,8 +101,11 @@ function stepsServer(user = RAVI) {
   return { ...fakeServer(routes), sent };
 }
 
-async function openDashboard(s: ReturnType<typeof stepsServer>, user = RAVI) {
+/** The Running page, where the Steps box is (Kd, 2026-12-04): the Workout tab, then Running. */
+async function openRunning(s: ReturnType<typeof stepsServer>, user = RAVI) {
   await render(<App extra={extra} store={memoryStore(kept(1, user))} ask={s.ask} />);
+  await fireEvent.press(await screen.findByRole("tab", { name: "Workout" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Running" }));
   expect(await screen.findByText("Steps")).toBeTruthy();
 }
 
@@ -127,7 +132,7 @@ describe("the worst thing: another person's steps shown as yours on a shared pho
     health.granted = [READ_STEPS];
     health.stepDays = WEEK;
     const s = stepsServer(ASHA);
-    await openDashboard(s, ASHA);
+    await openRunning(s, ASHA);
     expect(await screen.findByText("Track your daily steps from your phone and watch.")).toBeTruthy();
     await turn("active");
     await settle();
@@ -150,18 +155,18 @@ describe("the worst thing: another person's steps shown as yours on a shared pho
     await setUpFile(RAVI.id, {}, false);
     health.granted = [READ_STEPS];
     const s = stepsServer();
-    await openDashboard(s);
+    await openRunning(s);
     const setUp = await openSetUp();
     expect(setUp.getByRole("button", { name: "Set up" })).toBeTruthy();
     expect(screen.queryByText(/^Another account on this phone/)).toBeNull();
   });
 });
 
-describe("I set up steps, and see today's steps and my week on the Dashboard", () => {
+describe("I set up steps, and see today's steps and my week on the Running page", () => {
   it("before Set up the box is its title, one line and Set up; Set up opens one box, Android asks once for runs and steps; today's steps and seven bars, today last; the server has each day", async () => {
     health.stepDays = WEEK;
     const s = stepsServer();
-    await openDashboard(s);
+    await openRunning(s);
     expect(await screen.findByText("Track your daily steps from your phone and watch.")).toBeTruthy();
     expect(screen.queryByText(/Google Health Connect/)).toBeNull();
     const setUp = await openSetUp();
@@ -193,7 +198,7 @@ describe("I set up steps, and see today's steps and my week on the Dashboard", (
     health.granted = [READ_STEPS];
     health.stepDays = WEEK;
     const s = stepsServer();
-    await openDashboard(s);
+    await openRunning(s);
     await fireEvent.press(await screen.findByRole("button", { name: "Steps. 6,240 steps today." }));
     const rows = await screen.findAllByLabelText(/, [\d,]+ steps?$/);
     const row = (i: number) => {
@@ -219,7 +224,7 @@ describe("I set up steps, and see today's steps and my week on the Dashboard", (
     health.granted = [READ_STEPS, READ_EXERCISE];
     health.stepDays = WEEK;
     const s = stepsServer();
-    await openDashboard(s);
+    await openRunning(s);
     await fireEvent.press(await screen.findByRole("button", { name: "Steps. 6,240 steps today." }));
     await fireEvent.press(await screen.findByRole("button", { name: `Disconnect ${HC}` }));
     expect(await screen.findByText(`KWAZO will stop reading your runs and steps from ${HC}. Runs and steps already saved stay in your account.`)).toBeTruthy();
@@ -242,7 +247,7 @@ describe("I set up steps, and see today's steps and my week on the Dashboard", (
     health.granted = [READ_STEPS];
     health.stepDays = WEEK;
     const s = stepsServer();
-    await openDashboard(s);
+    await openRunning(s);
     await fireEvent.press(await screen.findByRole("button", { name: "Steps. 6,240 steps today." }));
     await fireEvent.press(await screen.findByRole("button", { name: `Disconnect ${HC}` }));
     expect(await screen.findByText(`KWAZO will stop reading ${HC} for every account on this phone. Runs and steps already saved stay in your account.`)).toBeTruthy();
@@ -251,7 +256,7 @@ describe("I set up steps, and see today's steps and my week on the Dashboard", (
   it("the first day: no steps yet in Health Connect, so 0 today and a line that counting starts now; no bars", async () => {
     health.stepDays = [];
     const s = stepsServer();
-    await openDashboard(s);
+    await openRunning(s);
     await fireEvent.press((await openSetUp()).getByRole("button", { name: "Set up" }));
     expect(await screen.findByRole("button", { name: "Steps. 0 steps today." })).toBeTruthy();
     expect(screen.getByText("Your steps are counted from now. Keep your phone with you.")).toBeTruthy();
@@ -265,7 +270,7 @@ describe("I set up steps, and see today's steps and my week on the Dashboard", (
     health.stepsAllows = [];
     health.stepDays = WEEK;
     const s = stepsServer();
-    await openDashboard(s);
+    await openRunning(s);
     const setUp = await openSetUp();
     await fireEvent.press(setUp.getByRole("button", { name: "Set up" }));
     expect(await setUp.findByText(`To set up, allow Exercise or Steps in ${HC}.`)).toBeTruthy();
@@ -283,13 +288,13 @@ describe("I set up steps, and see today's steps and my week on the Dashboard", (
     health.stepsAllows = [];
     health.stepDays = WEEK;
     const s = stepsServer();
-    await openDashboard(s);
+    await openRunning(s);
     await fireEvent.press((await openSetUp()).getByRole("button", { name: "Set up" }));
     expect(await screen.findByText(`KWAZO isn't allowed to read your steps in ${HC}.`)).toBeTruthy();
     expect(screen.queryByTestId("health-connect-set-up")).toBeNull();
     expect(health.granted).toContain(READ_EXERCISE);
     health.stepsAllows = [READ_STEPS];
-    await fireEvent.press(screen.getByRole("button", { name: "Allow" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Allow steps" }));
     expect(await screen.findByRole("button", { name: "Steps. 6,240 steps today." })).toBeTruthy();
     expect([health.allAsks, health.stepAsks]).toEqual([1, 1]);
   });
@@ -298,10 +303,10 @@ describe("I set up steps, and see today's steps and my week on the Dashboard", (
     await setUpFile(RAVI.id);
     health.stepDays = WEEK;
     const s = stepsServer();
-    await openDashboard(s);
+    await openRunning(s);
     expect(await screen.findByText(`KWAZO isn't allowed to read your steps in ${HC}.`)).toBeTruthy();
     expect(screen.getByRole("button", { name: `Disconnect ${HC}` })).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Allow" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Allow steps" }));
     expect(await screen.findByRole("button", { name: "Steps. 6,240 steps today." })).toBeTruthy();
   });
 
@@ -311,7 +316,7 @@ describe("I set up steps, and see today's steps and my week on the Dashboard", (
     health.stepsFail = true;
     health.stepDays = WEEK;
     const s = stepsServer();
-    await openDashboard(s);
+    await openRunning(s);
     expect(await screen.findByText("Your steps couldn't load.")).toBeTruthy();
     health.stepsFail = false;
     await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
@@ -321,7 +326,7 @@ describe("I set up steps, and see today's steps and my week on the Dashboard", (
   it("a phone on Android 13 or older says it needs Android 14; Health Connect to be updated says so, with Update", async () => {
     health.stepsStatus = "none";
     const s = stepsServer();
-    await openDashboard(s);
+    await openRunning(s);
     expect(await screen.findByText("Step counting needs Android 14 or later.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Set up steps" })).toBeNull();
   });
@@ -329,7 +334,7 @@ describe("I set up steps, and see today's steps and my week on the Dashboard", (
   it("Health Connect to be updated: the box says so, and Update opens Google Play", async () => {
     health.stepsStatus = "update";
     const s = stepsServer();
-    await openDashboard(s);
+    await openRunning(s);
     expect(await screen.findByText(`To count your steps, update ${HC}.`)).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Update" }));
     expect(health.opened).toContain("store");
