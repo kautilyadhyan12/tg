@@ -13,10 +13,12 @@ import androidx.health.connect.client.records.ExerciseRoute
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.health.connect.client.units.Length
+import androidx.health.connect.client.units.Mass
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -47,14 +49,15 @@ private val RUNS = listOf(
 private const val SECONDS = 1800
 private const val EVERY_S = 3
 
-/** A test tool for ROADMAP Stage 5 items 40a, 40a-ii and 40b: writes made-up runs and steps into Health Connect as a
- *  watch's app would. */
+/** A test tool for ROADMAP Stage 5 items 40a, 40a-ii, 40b and 40c: writes made-up runs and steps into Health Connect as a
+ *  watch's app would, and made-up weighings as a smart scale's app would. */
 class MainActivity : ComponentActivity() {
   private val needed = setOf(
     "android.permission.health.WRITE_EXERCISE",
     "android.permission.health.WRITE_EXERCISE_ROUTE",
     "android.permission.health.WRITE_DISTANCE",
     "android.permission.health.WRITE_STEPS",
+    "android.permission.health.WRITE_WEIGHT",
   )
   /** The second writer (`-Psecond`) stands for a second watch's app, with a number of its own for the same hour. */
   private val second get() = packageName.endsWith(".two")
@@ -74,7 +77,8 @@ class MainActivity : ComponentActivity() {
     root.addView(TextView(this).apply { text = "A test tool. It writes made-up runs into Health Connect."; textSize = 16f })
     for (run in RUNS) root.addView(Button(this).apply { text = "Put ${run.label} in"; setOnClickListener { write(run) } })
     root.addView(Button(this).apply { text = "Put steps in (${stepsLabel()})"; setOnClickListener { writeSteps() } })
-    root.addView(Button(this).apply { text = "Remove test runs and steps"; setOnClickListener { removeAll() } })
+    root.addView(Button(this).apply { text = "Put weighings in (${weighingsLabel()})"; setOnClickListener { writeWeighings() } })
+    root.addView(Button(this).apply { text = "Remove test runs, steps and weighings"; setOnClickListener { removeAll() } })
     status = TextView(this).apply { textSize = 16f; setPadding(0, 32, 0, 0) }
     root.addView(status)
     setContentView(root)
@@ -159,6 +163,41 @@ class MainActivity : ComponentActivity() {
     }
   }
 
+  private fun weighingsLabel(): String =
+    if (second) "82.55 kg yesterday 07:10, a copy of writer 1's" else "82.6 kg yesterday 07:10, 83.1 kg the day before, 4.2 kg today"
+
+  /** Made-up weighings as a smart scale's app writes them (40c): this writer 82.6 kg yesterday at 07:10 and 83.1 kg the day
+   *  before at 07:05, and 4.2 kg today at 08:00 (a bag on the scale, which KWAZO must never bring in); the second writer
+   *  the same weighing as yesterday's, four seconds later and 50 g lighter, as an app copying it would, which KWAZO must
+   *  keep once. */
+  private fun writeWeighings() {
+    lifecycleScope.launch {
+      try {
+        val hc = client() ?: return@launch
+        if (!hc.permissionController.getGrantedPermissions().containsAll(needed)) {
+          ask.launch(needed)
+          return@launch
+        }
+        val zone = ZoneId.systemDefault()
+        val scale = Device(Device.TYPE_SCALE, "KWAZO test", if (second) "Second test scale" else "Test scale")
+        fun weighing(daysAgo: Long, hour: Int, minute: Int, second: Long, kg: Double, key: String): WeightRecord {
+          val at = LocalDate.now(zone).minusDays(daysAgo).atTime(hour, minute).atZone(zone).toInstant().plusSeconds(second)
+          // The same key again replaces the weighing instead of adding a second one.
+          return WeightRecord(at, zone.rules.getOffset(at), Mass.kilograms(kg), Metadata.autoRecorded(scale, key, 1))
+        }
+        val records = if (second) {
+          listOf(weighing(1, 7, 10, 4, 82.55, "kwazo-test-weight-two-1"))
+        } else {
+          listOf(weighing(1, 7, 10, 0, 82.6, "kwazo-test-weight-1"), weighing(2, 7, 5, 0, 83.1, "kwazo-test-weight-2"), weighing(0, 8, 0, 0, 4.2, "kwazo-test-weight-bag"))
+        }
+        hc.insertRecords(records)
+        say("Written: weighings, ${weighingsLabel()}.")
+      } catch (e: Exception) {
+        say("Not written: ${e.message}")
+      }
+    }
+  }
+
   /** An ellipse around the park's middle, once round in 30 minutes, a place every 3 seconds. */
   private fun routeOf(run: TestRun, start: Instant): List<ExerciseRoute.Location> =
     (0 until SECONDS / EVERY_S).map { i ->
@@ -178,7 +217,8 @@ class MainActivity : ComponentActivity() {
         hc.deleteRecords(ExerciseSessionRecord::class, all)
         hc.deleteRecords(DistanceRecord::class, all)
         hc.deleteRecords(StepsRecord::class, all)
-        say("Removed every test run and step this app wrote.")
+        hc.deleteRecords(WeightRecord::class, all)
+        say("Removed every test run, step and weighing this app wrote.")
       } catch (e: Exception) {
         say("Not removed: ${e.message}")
       }

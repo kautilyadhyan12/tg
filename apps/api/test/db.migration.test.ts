@@ -1130,7 +1130,7 @@ d("0001_init on a real database", () => {
   /** MIGRATION `0027`: BODY WEIGHT HAS NO COPY. `users.weight_kg` is gone, the
    *  history's `source` has its CHECK, and an age under the app's floor is
    *  unanswered — all read back off the deployed catalogue. */
-  it("0027 dropped users.weight_kg and checks body_measurements.source", async () => {
+  it("0027 dropped users.weight_kg and checks body_measurements.source (0260 added 'health_connect')", async () => {
     const [col] = await sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM information_schema.columns
       WHERE table_name = 'users' AND column_name = 'weight_kg'`;
@@ -1141,7 +1141,7 @@ d("0001_init on a real database", () => {
       WHERE conrelid = 'body_measurements'::regclass AND conname = 'body_measurements_source_check'`;
     if (def === undefined) throw new Error("body_measurements_source_check is not on the table");
     const inCheck = [...def.def.matchAll(/'([^']*)'::text/g)].map((m) => m[1]).sort();
-    expect(inCheck).toEqual(["manual", "self_reported"]);
+    expect(inCheck).toEqual(["health_connect", "manual", "self_reported"]);
 
     const [u] = await sql<{ id: string }[]>`
       INSERT INTO users (email, display_name) VALUES ('zz-0027@example.com', 'zz 0027')
@@ -1154,6 +1154,23 @@ d("0001_init on a real database", () => {
       ).rejects.toMatchObject({ code: "23514" });
       await sql`INSERT INTO body_measurements (user_id, measured_at, weight_kg, source) VALUES (${u.id}, now(), 70, 'manual')`;
       await sql`INSERT INTO body_measurements (user_id, measured_at, weight_kg, source) VALUES (${u.id}, now(), 71, 'self_reported')`;
+      // 0260 (40c): a weigh-in from another app names its app, and only such a weigh-in does.
+      await expect(
+        sql`INSERT INTO body_measurements (user_id, measured_at, weight_kg, source) VALUES (${u.id}, now(), 72, 'health_connect')`,
+      ).rejects.toMatchObject({ code: "23514" });
+      await expect(
+        sql`INSERT INTO body_measurements (user_id, measured_at, weight_kg, source, from_app, from_package) VALUES (${u.id}, now(), 72, 'manual', 'Renpho', 'com.qingniu.renpho')`,
+      ).rejects.toMatchObject({ code: "23514" });
+      await sql`INSERT INTO body_measurements (user_id, measured_at, weight_kg, source, from_app, from_package) VALUES (${u.id}, now(), 72, 'health_connect', 'Renpho', 'com.qingniu.renpho')`;
+      // A removed weighing keeps both its time and its weight, or neither.
+      await expect(
+        sql`INSERT INTO body_measurement_removed_ids (id, user_id, measured_at) VALUES (gen_random_uuid(), ${u.id}, now())`,
+      ).rejects.toMatchObject({ code: "23514" });
+      await expect(
+        sql`INSERT INTO body_measurement_removed_ids (id, user_id, weight_kg) VALUES (gen_random_uuid(), ${u.id}, 72)`,
+      ).rejects.toMatchObject({ code: "23514" });
+      await sql`INSERT INTO body_measurement_removed_ids (id, user_id, measured_at, weight_kg) VALUES (gen_random_uuid(), ${u.id}, now(), 72)`;
+      await sql`INSERT INTO body_measurement_removed_ids (id, user_id) VALUES (gen_random_uuid(), ${u.id})`;
     } finally {
       await sql`DELETE FROM users WHERE id = ${u.id}`;
     }

@@ -6,7 +6,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
 import type { z } from "zod";
-import { MEAL_PHOTO_MAX_BYTES, MY_GYM_MEAL_PLANS_PATH, barcodeParamSchema, cleanPhoto, dailyAmountsFor, labelFoodParamSchema, labelFoodSaveSchema } from "@app/shared";
+import { MEAL_PHOTO_MAX_BYTES, MY_GYM_MEAL_PLANS_PATH, barcodeParamSchema, cleanPhoto, dailyAmountsFor, labelFoodParamSchema, labelFoodSaveSchema, weighInsFromAppRequestSchema } from "@app/shared";
 import type { AppConfig } from "../../config.js";
 import { REQUEST_TIMEOUT_MS } from "../../requestTimeout.js";
 import type { RedisLike } from "../../redis.js";
@@ -693,6 +693,28 @@ export function registerNutritionRoutes(
       // The newest weight may have been the one removed.
       await service.keepTodaysTargetsAfterChange(nutritionDeps, authedUserId(req));
       return reply.status(204).send();
+    },
+  );
+
+  // Weighings from a smart scale's app, through Google Health Connect (ROADMAP Stage 5 40c). Order (CLAUDE.md §4): signed
+  // in, then the rate limit, then the handler. The body names no person: each weighing is kept for the person signed in,
+  // and an id already somebody else's keeps nothing. A phone sends when it opens, a hundred at most at a time; never
+  // this often. By the person only: a gym's members share one address.
+  const weighInsLimit = createDualRateLimit({
+    name: "weigh_ins_from_app",
+    max: 30,
+    ipMax: null,
+    windowMs: 60 * 1000,
+    identifier: (req) => req.authUser?.id ?? null,
+    redis: deps.redis,
+  });
+  app.post(
+    "/v1/nutrition/body-measurements/from-app",
+    { preHandler: [app.authenticate, weighInsLimit], bodyLimit: 64 * 1024 },
+    async (req, reply) => {
+      const v = parse(weighInsFromAppRequestSchema, req.body, req, reply);
+      if (v === null) return;
+      return reply.status(200).send(await service.saveWeighInsFromApp(nutritionDeps, authedUserId(req), v.weighIns, new Date()));
     },
   );
 }

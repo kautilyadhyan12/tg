@@ -1,4 +1,4 @@
-import type { BodyMeasurement, WaitingBodyEntry } from "@app/shared";
+import { HEALTH_CONNECT, type BodyMeasurement, type WaitingBodyEntry } from "@app/shared";
 import { dateWords, entryDay } from "./otherRules";
 
 // Body's Log measurements, its chart and its list (ROADMAP Stage 5 35c-ii). Pure, so tested alone.
@@ -181,10 +181,20 @@ export function entryWords(m: BodyMeasurement, units: string, waiting: boolean):
   const others = Object.keys(m.metrics).length;
   return {
     date: dateWords(entryDay(m)),
-    how: waiting ? "Waiting to send" : m.source === "self_reported" ? "Typed by you" : "Logged",
+    how: waiting ? "Waiting to send" : m.source === "self_reported" ? "Typed by you" : m.source === "health_connect" ? `From ${appOf(m)}` : "Logged",
     weight: m.weightKg === null ? "No weight" : shownWithUnit(m.weightKg, "weight", units),
     more: others === 0 ? null : `${String(others)} ${others === 1 ? "measurement" : "measurements"}`,
   };
+}
+
+/** The app a weigh-in from Google Health Connect came from (40c): its name as the phone showed it. */
+export const appOf = (m: Pick<BodyMeasurement, "fromApp">): string => m.fromApp ?? HEALTH_CONNECT;
+
+/** Under the newest weight: when, and how it got here. */
+export function latestWords(m: Pick<BodyMeasurement, "source" | "fromApp">, day: string): string {
+  if (m.source === "self_reported") return `Logged ${day}, typed by you`;
+  if (m.source === "health_connect") return `Logged ${day}, from ${appOf(m)}`;
+  return `Logged ${day}`;
 }
 
 /** A refused entry's line: which entry it was, then why. */

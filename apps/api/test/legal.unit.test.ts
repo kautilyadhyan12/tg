@@ -29,6 +29,9 @@ import {
   adminDayResponseSchema,
   adminPeopleResponseSchema,
   adminPersonDaysResponseSchema,
+  WEIGH_IN_KG_LEAST,
+  WEIGH_IN_KG_MOST,
+  WEIGH_INS_BACK_DAYS,
 } from "@app/shared";
 import { z } from "zod";
 import { FIRST_NOTICE_DAYS, GONE_AFTER_MONTHS, LAST_NOTICE_DAYS } from "../src/modules/orgs/goneForGood/sweep.js";
@@ -346,6 +349,7 @@ describe("the privacy policy against the code", () => {
       HEART_RATE: "heart rate",
       ACTIVE_CALORIES_BURNED: "active calories",
       STEPS: "the total number of steps for each of the last 30 days",
+      WEIGHT: "the weighings that other apps, such as your smart scale's app, have saved there in the last 30 days",
     };
     const policy = JSON.stringify(privacyPolicy());
     expect(asked.length).toBeGreaterThan(0);
@@ -360,8 +364,15 @@ describe("the privacy policy against the code", () => {
     expect(policy).toContain("KWAZO reads only these daily totals, never the individual step records, and only while the Application is open.");
     expect(policy).toContain("Each day's total is sent to KWAZO and kept with your account, one value for each day");
     expect(policy).toContain("with Disconnect on the Running page, in Runs from a watch or in the Steps box, or in Settings");
-    expect(policy).toContain("Disconnect stops KWAZO from reading both your runs and your steps.");
+    // 40c: weighings kept with the body measurements, with their app; a removed one's time and weight kept so it stays out;
+    // one Disconnect for all three.
+    expect(policy).toContain("Each weighing is sent to KWAZO and kept with your body measurements in the same way as a weight you record yourself");
+    expect(policy).toContain(`A weighing is not kept if its weight is under ${String(WEIGH_IN_KG_LEAST)} kg or over ${String(WEIGH_IN_KG_MOST)} kg`);
+    expect(policy).toContain(`have saved there in the last ${String(WEIGH_INS_BACK_DAYS)} days`);
+    expect(policy).toContain("If you remove a weighing that came from another app, KWAZO keeps its time and weight until you delete your account");
+    expect(policy).toContain("Disconnect stops KWAZO from reading your runs, your steps, and your weight.");
     expect(JSON.stringify(washingtonHealthDataPolicy())).toContain("The total number of steps for each day read from Google Health Connect.");
+    expect(JSON.stringify(washingtonHealthDataPolicy())).toContain("the weighings brought in from it");
   });
 
   it("the three documents never call KWAZO a health app, and say it is a fitness and nutrition app", () => {

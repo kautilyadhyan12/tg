@@ -775,6 +775,8 @@ jest.mock("../../src/heart/heartNative", () => {
 // total Health Connect gives (`stepDays`, as `[day, total]`; `stepsFail` makes the read fail), and each ask (`stepAsks`).
 // One Set up (40b): Android's one box for runs and steps allows `allows` and, where the phone counts steps, `stepsAllows`;
 // each ask in `allAsks`. `pending` stands for a Disconnect Android finishes only when the app closes.
+// Weight (40c): what Weight's own box allows (`weightAllows`, also given by the one Set up box), the weighings held
+// (`weighIns`, as `[id, time, kilograms, package, name]`), and each ask (`weightAsks`).
 jest.mock("../../src/watch/healthNative", () => {
   const fresh = () => ({
     missing: true,
@@ -795,6 +797,9 @@ jest.mock("../../src/watch/healthNative", () => {
     stepDays: [],
     stepsFail: false,
     stepAsks: 0,
+    weightAllows: ["android.permission.health.READ_WEIGHT"],
+    weighIns: [],
+    weightAsks: 0,
     allAsks: 0,
     pending: false,
   });
@@ -816,7 +821,7 @@ jest.mock("../../src/watch/healthNative", () => {
     },
     askAll: () => {
       health.allAsks += 1;
-      const given = [...health.allows, ...(health.stepsStatus === "available" ? health.stepsAllows : [])];
+      const given = [...health.allows, ...(health.stepsStatus === "available" ? health.stepsAllows : []), ...health.weightAllows];
       health.granted = [...new Set([...health.granted, ...given])];
       return Promise.resolve(given);
     },
@@ -858,6 +863,13 @@ jest.mock("../../src/watch/healthNative", () => {
       if (health.stepsFail) return Promise.reject(new Error("Health Connect did not answer"));
       return Promise.resolve(health.granted.includes("android.permission.health.READ_STEPS") ? health.stepDays : null);
     },
+    askWeight: () => {
+      health.weightAsks += 1;
+      health.granted = [...new Set([...health.granted, ...health.weightAllows])];
+      return Promise.resolve(health.weightAllows);
+    },
+    weighIns: (fromMs, toMs) =>
+      Promise.resolve(health.granted.includes("android.permission.health.READ_WEIGHT") ? health.weighIns.filter(([, at]) => at >= fromMs && at <= toMs) : null),
   };
   return {
     health,
