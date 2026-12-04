@@ -2,6 +2,7 @@
 // `training_reminders`. Every statement names the person in its WHERE.
 import type { ReminderKind } from "@app/shared";
 import type { Sql, TransactionSql } from "postgres";
+import { shown as shownAppWorkout } from "../appWorkouts/repo.js";
 
 type SqlOrTx = Sql | TransactionSql;
 
@@ -152,8 +153,9 @@ export async function openedSince(sql: SqlOrTx, userId: string, since: Date): Pr
   return rows[0]?.yes === true;
 }
 
-/** Whether the person trained today on their clock: a workout begun today, or a visit to a place today
- *  (a visit keeps a streak, Kd 2026-09-01). `since`: a bound well before the day began, for the index. */
+/** Whether the person trained today on their clock: a workout begun today (a gym workout from a watch among them, 40d),
+ *  or a visit to a place today (a visit keeps a streak, Kd 2026-09-01). `since`: a bound well before the day began, for
+ *  the index. */
 export async function trainedOn(sql: SqlOrTx, userId: string, zone: string, day: string, since: Date): Promise<boolean> {
   const rows = await sql<{ yes: boolean }[]>`
     SELECT EXISTS (
@@ -162,6 +164,10 @@ export async function trainedOn(sql: SqlOrTx, userId: string, zone: string, day:
         AND (started_at AT TIME ZONE ${zone})::date = ${day}::date
     ) OR EXISTS (
       SELECT 1 FROM gym_attendance WHERE user_id = ${userId} AND day = ${day}::date
+    ) OR EXISTS (
+      SELECT 1 FROM app_workouts a
+      WHERE a.user_id = ${userId} AND a.started_at >= ${since}
+        AND (a.started_at AT TIME ZONE ${zone})::date = ${day}::date AND ${shownAppWorkout(sql)}
     ) AS yes`;
   return rows[0]?.yes === true;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { bestTimeSchema, bodyMeasurementSchema, historyWorkoutListedSchema, calorieForecastSchema, progressPredictionsSchema, weekGoalPredictionSchema, type BodyMeasurement, type SteadyPace } from "@app/shared";
+import { appWorkoutSchema, bestTimeSchema, bodyMeasurementSchema, historyWorkoutListedSchema, calorieForecastSchema, progressPredictionsSchema, weekGoalPredictionSchema, type BodyMeasurement, type SteadyPace } from "@app/shared";
 import { average, bestIndex, columnCentres, firstFigure, guides, monotoneControls, monotonePath, rangeWords, tagWords } from "../src/screens/progress/chartRules";
-import { activeDaysWords, clockWords, daySaid, daySum, dayTitle, dayWorkouts, level, monthCells, monthPickSaid, monthRange, monthsToPick, monthWords, nextMonth, pastWhen, squareSaid, waitingWords, windowWorkouts, workoutName, yearColumns, yearRange, beyondPlan } from "../src/screens/progress/calendarRules";
+import { activeDaysWords, clockWords, dayAllWorkouts, daySaid, daySum, dayTitle, dayWorkouts, level, monthCells, monthPickSaid, monthRange, monthsToPick, monthWords, nextMonth, pastWhen, squareSaid, waitingWords, windowWorkouts, workoutName, yearColumns, yearRange, beyondPlan } from "../src/screens/progress/calendarRules";
 import { namedFrom } from "../src/screens/workout/pastWords";
 import { realLibrary } from "./realLibrary";
 import { addDays } from "../src/screens/progress/progressRules";
@@ -393,6 +393,27 @@ describe("a day tapped on the calendar", () => {
   it("names a day's exercises by the server's Library name first, then the phone's copy, then the id word", () => {
     const w = item({ workoutId: "7c6b5a4d-3e2f-4a1b-9c8d-7e6f5a4b3c2e", startedAt: new Date(2026, 9, 26, 9, 0).toISOString(), durationMs: null, exercises: ["deadlift", "barbell_curl", "romanian_deadlift"], exerciseNames: ["Deadlift (Conventional)", null, null] });
     expect(dayWorkouts([w], named)[0]?.exercises).toBe("Deadlift (Conventional), Barbell Curl and Romanian deadlift");
+  });
+
+  // 40d: a gym workout from a watch, as the server lists it on its day, among KWAZO's own: in time order, saying its
+  // kind where its name is the watch's own, and the app it came from where KWAZO's says its exercises.
+  const fromWatch = (o: Record<string, unknown>) =>
+    appWorkoutSchema.parse({ kind: 70, kindName: "Strength training", name: "Strength training", endedAt: new Date(2026, 9, 26, 8, 0).toISOString(), movingS: 50 * 60, kcal: 310, heartAvg: 128, heartMax: 160, fromApp: "Garmin Connect", ...o });
+  const garmin = fromWatch({ id: "3c2b1a0f-9e8d-4c7b-8a6f-5e4d3c2b1a0f", startedAt: new Date(2026, 9, 26, 7, 10).toISOString() });
+  const yoga = fromWatch({ id: "4d3c2b1a-0f9e-4d8c-9b7a-6f5e4d3c2b1a", kind: 83, kindName: "Yoga", name: "Evening flow", startedAt: new Date(2026, 9, 26, 20, 0).toISOString(), movingS: 45 * 60, kcal: null, fromApp: "Samsung Health" });
+
+  it("a day's watch gym workouts sit among KWAZO's own in time order, with their kind and app, and are counted in its sums", () => {
+    expect(dayAllWorkouts([late, early], [yoga, garmin], named).map((w) => [w.name, w.when, w.exercises, w.kcal, w.fromApp])).toEqual([
+      ["Strength training", "7:10 am · 50 min", "From Garmin Connect", "310", true],
+      ["Workout", "6:30 pm · 40 min · 3 sets", "Deadlift", "21", false],
+      ["Push day", "6:31 pm · 35 min · 9 sets", "Barbell Curl, Squat and Plank", "238", false],
+      ["Evening flow", "8:00 pm · 45 min", "Yoga · From Samsung Health", null, true],
+    ]);
+    expect(dayAllWorkouts([], [garmin], named)[0]?.said).toBe("Strength training, 7:10 am · 50 min, From Garmin Connect, 310 kcal");
+    expect(daySum([late, early], [garmin, yoga])).toEqual({ workouts: "4", trained: "2h 50m", kcal: "569" });
+    // A day of watch workouts alone: its time and calories said, never left out as unknown.
+    expect(daySum([], [yoga])).toEqual({ workouts: "1", trained: "45 min", kcal: null });
+    expect(dayAllWorkouts([late], [], named).map((w) => w.id)).toEqual(dayWorkouts([late], named).map((w) => w.id));
   });
 
   // Found on the walk (64a-v): a plank held 18 s read "0 min".

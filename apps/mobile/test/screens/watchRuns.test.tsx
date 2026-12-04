@@ -153,7 +153,7 @@ describe("the worst thing, on a phone two people share", () => {
     const s = watchServer(ASHA);
     await openRunning(s, ASHA);
     await fireEvent.press(await screen.findByRole("button", { name: "Set up runs from a watch" }));
-    expect(await screen.findByText("Another account on this phone has connected Google Health Connect, so the runs, steps and weight in it may be theirs.")).toBeTruthy();
+    expect(await screen.findByText("Another account on this phone has connected Google Health Connect, so the runs, workouts, steps and weight in it may be theirs.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Set up" })).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Not now" }));
     expect(await screen.findByText("Not set up")).toBeTruthy();
@@ -179,7 +179,7 @@ describe("the worst thing, on a phone two people share", () => {
     await openRunning(s);
     await fireEvent.press(await screen.findByRole("button", { name: "Manage runs from a watch" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Disconnect" }));
-    expect(await screen.findByText("KWAZO will stop reading Google Health Connect for every account on this phone. Runs, steps and weight already saved stay in your account.")).toBeTruthy();
+    expect(await screen.findByText("KWAZO will stop reading Google Health Connect for every account on this phone. Runs, workouts, steps and weight already saved stay in your account.")).toBeTruthy();
   });
 });
 
@@ -193,7 +193,7 @@ describe("I run with only my watch, and the run is in my KWAZO runs", () => {
     // Kd, 2026-12-03: no watch's brand is named, on the row or in the box.
     expect(screen.queryByText(/Garmin|Samsung|Fitbit/)).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Set up runs from a watch" }));
-    expect(await screen.findByText("Add your runs, daily steps and weight to KWAZO from Google Health Connect, starting with the last 30 days. Using a watch or a smart scale? First turn on sharing in its app.")).toBeTruthy();
+    expect(await screen.findByText("Add your runs, workouts, daily steps and weight to KWAZO from Google Health Connect, starting with the last 30 days. Using a watch or a smart scale? First turn on sharing in its app.")).toBeTruthy();
     expect(screen.queryByText(/Garmin|Samsung|Fitbit/)).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Set up" }));
     expect(await screen.findByText("Connected. 1 run added.")).toBeTruthy();
@@ -285,7 +285,7 @@ describe("what stands in the way, with the button that clears it", () => {
     const s = watchServer();
     await openRunning(s);
     await fireEvent.press(await screen.findByRole("button", { name: "Set up runs from a watch" }));
-    expect(await screen.findByText("Add the runs from your watch and the weight from your smart scale to KWAZO, starting with the last 30 days. First, turn on sharing with Google Health Connect in their apps.")).toBeTruthy();
+    expect(await screen.findByText("Add the runs and workouts from your watch and the weight from your smart scale to KWAZO, starting with the last 30 days. First, turn on sharing with Google Health Connect in their apps.")).toBeTruthy();
   });
 
   it("set up for runs before one Set up: still connected, with no second press", async () => {
@@ -368,15 +368,15 @@ describe("Disconnect", () => {
     await openRunning(s);
     await fireEvent.press(await screen.findByRole("button", { name: "Manage runs from a watch" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Disconnect" }));
-    expect(await screen.findByText("KWAZO will stop reading your runs, steps and weight from Google Health Connect. Runs, steps and weight already saved stay in your account.")).toBeTruthy();
+    expect(await screen.findByText("KWAZO will stop reading your runs, workouts, steps and weight from Google Health Connect. Runs, workouts, steps and weight already saved stay in your account.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Keep connected" }));
     expect(await screen.findByRole("button", { name: "Check now" })).toBeTruthy();
     expect(health.disconnects).toBe(0);
     await fireEvent.press(screen.getByRole("button", { name: "Disconnect" }));
-    const box = await screen.findByText("KWAZO will stop reading your runs, steps and weight from Google Health Connect. Runs, steps and weight already saved stay in your account.");
+    const box = await screen.findByText("KWAZO will stop reading your runs, workouts, steps and weight from Google Health Connect. Runs, workouts, steps and weight already saved stay in your account.");
     expect(box).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Disconnect" }));
-    expect(await screen.findByText("Disconnected. Runs, steps and weight already saved stay in your account.")).toBeTruthy();
+    expect(await screen.findByText("Disconnected. Runs, workouts, steps and weight already saved stay in your account.")).toBeTruthy();
     expect(health.disconnects).toBe(1);
     expect(JSON.parse((await phoneRunFiles.read(`health-connect-${RAVI.id}.json`)) ?? "null")).toEqual({ version: 1, connected: false });
     await fireEvent.press(screen.getByRole("button", { name: "Done" }));

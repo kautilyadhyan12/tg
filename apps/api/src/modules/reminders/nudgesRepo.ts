@@ -1,6 +1,7 @@
 // THE STREAK REMINDER, BADGES AND THE SUNDAY SUMMARY (ROADMAP Stage 5 item 19e-ii): what their sender reads
 // and writes. Every statement names the person in its WHERE.
 import type { Sql, TransactionSql } from "postgres";
+import { shown as shownAppWorkout } from "../appWorkouts/repo.js";
 
 type SqlOrTx = Sql | TransactionSql;
 
@@ -211,7 +212,8 @@ export async function skipSummary(sql: SqlOrTx, userId: string, monday: string):
 }
 
 /** Whether the person did anything that keeps a streak today on their clock: a workout, a run that counts,
- *  or a visit (Kd 2026-09-01). `since`: a bound well before the day began, for the index. */
+ *  a visit (Kd 2026-09-01), or a gym workout from a watch (Kd 2026-12-04, 40d), as `getStreakDays` counts them.
+ *  `since`: a bound well before the day began, for the index. */
 export async function activeOn(sql: SqlOrTx, userId: string, zone: string, day: string, since: Date, runFromM: number): Promise<boolean> {
   const rows = await sql<{ yes: boolean }[]>`
     SELECT EXISTS (
@@ -223,6 +225,9 @@ export async function activeOn(sql: SqlOrTx, userId: string, zone: string, day: 
         AND (started_at AT TIME ZONE ${zone})::date = ${day}::date
     ) OR EXISTS (
       SELECT 1 FROM gym_attendance WHERE user_id = ${userId} AND day = ${day}::date
+    ) OR EXISTS (
+      SELECT 1 FROM app_workouts a WHERE a.user_id = ${userId} AND a.started_at >= ${since}
+        AND (a.started_at AT TIME ZONE ${zone})::date = ${day}::date AND ${shownAppWorkout(sql)}
     ) AS yes`;
   return rows[0]?.yes === true;
 }
@@ -233,8 +238,9 @@ export interface WeekCounts {
   visits: number;
 }
 
-/** Each person's workouts, counted runs and days they visited a place, in the week from `monday` and the
- *  week before it, on `zone`'s clock: one read for everybody whose summary is due in that zone. */
+/** Each person's workouts (a gym workout from a watch among them, 40d), counted runs and days they visited a place,
+ *  in the week from `monday` and the week before it, on `zone`'s clock: one read for everybody whose summary is due in
+ *  that zone. */
 export async function twoWeeksOf(
   sql: SqlOrTx,
   input: { userIds: readonly string[]; zone: string; monday: string; runFromM: number },
@@ -248,7 +254,10 @@ export async function twoWeeksOf(
     CROSS JOIN LATERAL (
       SELECT count(*) FILTER (WHERE x.d >= ${monday}::date)::int AS this_w, count(*) FILTER (WHERE x.d < ${monday}::date)::int AS last_w
       FROM (SELECT (started_at AT TIME ZONE ${zone})::date AS d FROM workouts
-            WHERE user_id = p.user_id AND started_at >= (${monday}::date - 8)::timestamp AT TIME ZONE 'UTC') x
+            WHERE user_id = p.user_id AND started_at >= (${monday}::date - 8)::timestamp AT TIME ZONE 'UTC'
+            UNION ALL
+            SELECT (a.started_at AT TIME ZONE ${zone})::date AS d FROM app_workouts a
+            WHERE a.user_id = p.user_id AND a.started_at >= (${monday}::date - 8)::timestamp AT TIME ZONE 'UTC' AND ${shownAppWorkout(sql)}) x
       WHERE x.d BETWEEN ${monday}::date - 7 AND ${monday}::date + 6
     ) w
     CROSS JOIN LATERAL (

@@ -2,6 +2,7 @@
 // a day's workouts, one workout set by set, and the records of one exercise. Records are worked out from
 // the sets when they are read and never stored. Every answer is the person's own.
 import { z } from "zod";
+import { appWorkoutSchema } from "../appWorkouts.js";
 import { exerciseIdSchema } from "./exerciseFile.js";
 import { mistakeIdSchema, WORKOUT_SAVE_LIMITS } from "./workoutSave.js";
 
@@ -76,6 +77,8 @@ export const historyDayOutSchema = z.object({
   workouts: z.array(historyWorkoutListedSchema),
   total: z.number().int(),
   limitedToDays: z.number().int().nullable(),
+  /** The day's gym workouts from a watch (40d), in the order they started; none from a server before them. */
+  appWorkouts: z.array(appWorkoutSchema).default([]),
 });
 export type HistoryDay = z.infer<typeof historyDayOutSchema>;
 

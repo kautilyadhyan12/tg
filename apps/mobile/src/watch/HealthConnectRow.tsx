@@ -23,9 +23,13 @@ import type { WeightPhase } from "./weightSync";
 type Kind = "runs" | "steps" | "weight";
 /** The kinds this phone reads, in the order said: steps only where the phone counts them. */
 const kindsHere = (phoneCounts: boolean): Kind[] => (phoneCounts ? ["runs", "steps", "weight"] : ["runs", "weight"]);
-/** "runs", "runs and steps", "runs, steps and weight". */
+/** "exercise", "exercise and steps", "exercise, steps and weight". */
 export const listed = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`);
 const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
+/** Each kind as a sentence names it where some are allowed and some are not: runs and gym workouts by the name of their one
+ *  switch in Android's box and Google Health Connect, "Exercise" (40d), so the person finds it there. */
+const NAMES: Record<Kind, string> = { runs: "exercise", steps: "steps", weight: "weight" };
+const named = (list: readonly Kind[]): string => listed(list.map((k) => NAMES[k]));
 
 /** What the person set up and Android does not allow, as the runs, the steps and the weight read it: a phase still being
  *  read is neither (it is said once it is read). */
@@ -40,8 +44,8 @@ export function setUpWords(runs: WatchPhase, steps: StepsPhase, weight: WeightPh
   const offKinds = here.filter((k) => off[k]);
   if (offKinds.length === here.length) return `Set up. KWAZO isn't allowed to read your ${kinds(phoneCounts)} in ${HC}.`;
   if (offKinds.length > 0) {
-    const verb = offKinds.length === 1 && offKinds[0] === "weight" ? "isn't" : "aren't";
-    return `Set up for ${listed(here.filter((k) => !off[k]))}. ${capital(listed(offKinds))} ${verb} allowed in ${HC}.`;
+    const verb = offKinds.length === 1 && offKinds[0] !== "steps" ? "isn't" : "aren't";
+    return `Set up for ${named(here.filter((k) => !off[k]))}. ${capital(named(offKinds))} ${verb} allowed in ${HC}.`;
   }
   const phases: Record<Kind, string> = { runs, steps, weight };
   if (here.some((k) => phases[k] !== "on")) return "Set up.";
@@ -97,8 +101,8 @@ export function HealthConnectRow() {
                 : nothing
                   ? `Not allowed in ${HC}`
                   : offAsked.length > 0
-                    ? `${capital(listed(offAsked))} not allowed in ${HC}`
-                    : `Connected for ${listed(here.filter((k) => !off[k]))}`;
+                    ? `${capital(named(offAsked))} not allowed in ${HC}`
+                    : `Connected for ${named(here.filter((k) => !off[k]))}`;
   const close = () => {
     setOpen(null);
   };

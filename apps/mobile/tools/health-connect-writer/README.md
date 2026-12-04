@@ -54,3 +54,20 @@ As with steps (40b), a writer given its permission from the laptop is not on Hea
 priority" list; for weighings that does not matter, since KWAZO reads each weighing, never a total.
 
 After the walk, press "Remove test runs, steps and weighings" in each.
+
+## Gym workouts (40d)
+
+"Put gym workouts in" writes made-up gym workouts as a watch's app would: Strength training yesterday from 07:30 for 50
+minutes, with its heart rate every 5 seconds (110 to 150) and 310 active calories; Yoga titled "Evening flow" the day
+before at 18:00 for 45 minutes, with neither; and a 40-minute walk yesterday at 12:00. The second writer writes the same
+strength training 20 seconds later and a minute shorter, standing for an app that copies it. KWAZO must show the strength
+training once, "From HC Test Writer", and the yoga, and never the walk.
+
+```
+adb shell pm grant com.kwazo.tools.hcwriter android.permission.health.WRITE_HEART_RATE
+adb shell pm grant com.kwazo.tools.hcwriter android.permission.health.WRITE_ACTIVE_CALORIES_BURNED
+adb shell pm grant com.kwazo.tools.hcwriter.two android.permission.health.WRITE_HEART_RATE
+adb shell pm grant com.kwazo.tools.hcwriter.two android.permission.health.WRITE_ACTIVE_CALORIES_BURNED
+```
+
+After the walk, press "Remove test runs, steps, weighings and workouts" in each.

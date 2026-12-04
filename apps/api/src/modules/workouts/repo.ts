@@ -6,6 +6,7 @@
 import type { JSONValue, Sql } from "postgres";
 import { type SetMode, setModeSchema } from "@app/shared";
 import { RUN_COUNTS_FROM_M } from "../gamification/xp.js";
+import { shown as shownAppWorkout } from "../appWorkouts/repo.js";
 import type { WorkoutSyncPayload } from "./schemas.js";
 
 /** calibration is z.record(z.unknown()) in the shared contract, so TS can't
@@ -357,10 +358,17 @@ export async function getOverviewAgg(
   const [r] = await sql<
     { n: string; kcal: string; dur: string; form: string | null }[]
   >`
-    SELECT count(*) AS n, coalesce(sum(kcal_point), 0) AS kcal,
-           coalesce(sum(duration_ms), 0) AS dur, avg(avg_form_score) AS form
-    FROM workouts
-    WHERE user_id = ${userId} AND (${since === null} OR started_at >= ${since})`;
+    SELECT count(*) AS n, coalesce(sum(kcal), 0) AS kcal, coalesce(sum(dur), 0) AS dur, avg(form) AS form
+    FROM (
+      SELECT kcal_point AS kcal, duration_ms AS dur, avg_form_score AS form
+      FROM workouts
+      WHERE user_id = ${userId} AND (${since === null} OR started_at >= ${since})
+      -- Gym workouts from a watch (40d) are workouts the person did, counted with these; they have no form score.
+      UNION ALL
+      SELECT a.kcal, a.moving_s * 1000, NULL
+      FROM app_workouts a
+      WHERE a.user_id = ${userId} AND (${since === null} OR a.started_at >= ${since}) AND ${shownAppWorkout(sql)}
+    ) w`;
   return {
     totalWorkouts: Number(r?.n ?? 0),
     totalKcal: Number(r?.kcal ?? 0),
@@ -381,8 +389,16 @@ export async function predictionWorkouts(
     SELECT to_char(started_at AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS day,
            extract(hour FROM started_at AT TIME ZONE ${timeZone})::int AS hour,
            kcal_point, duration_ms, avg_form_score
-    FROM workouts
-    WHERE user_id = ${userId} AND started_at >= ${since}
+    FROM (
+      SELECT started_at, kcal_point, duration_ms, avg_form_score
+      FROM workouts
+      WHERE user_id = ${userId} AND started_at >= ${since}
+      -- Gym workouts from a watch (40d) are workouts the person did: no form score, as one counted by hand has none.
+      UNION ALL
+      SELECT a.started_at, a.kcal, a.moving_s * 1000, NULL
+      FROM app_workouts a
+      WHERE a.user_id = ${userId} AND a.started_at >= ${since} AND ${shownAppWorkout(sql)}
+    ) w
     ORDER BY started_at ASC`;
   return rows.map((r) => ({ day: r.day, hour: r.hour, kcal: r.kcal_point, durationMs: r.duration_ms, formScore: r.avg_form_score }));
 }
@@ -391,7 +407,11 @@ export async function predictionWorkouts(
 export async function firstWorkoutDay(sql: Sql, userId: string, timeZone: string): Promise<string | null> {
   const [r] = await sql<{ day: string | null }[]>`
     SELECT to_char(min(started_at) AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS day
-    FROM workouts WHERE user_id = ${userId}`;
+    FROM (
+      SELECT started_at FROM workouts WHERE user_id = ${userId}
+      UNION ALL
+      SELECT a.started_at FROM app_workouts a WHERE a.user_id = ${userId} AND ${shownAppWorkout(sql)}
+    ) w`;
   return r?.day ?? null;
 }
 
@@ -403,9 +423,17 @@ export async function getDailyTrend(
 ): Promise<{ date: string; kcal: number; workouts: number; durationMs: number }[]> {
   const rows = await sql<{ day: string; kcal: string; n: string; dur: string }[]>`
     SELECT to_char(started_at AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS day,
-           coalesce(sum(kcal_point), 0) AS kcal, count(*) AS n, coalesce(sum(duration_ms), 0) AS dur
-    FROM workouts
-    WHERE user_id = ${userId} AND (${since === null} OR started_at >= ${since})
+           coalesce(sum(kcal), 0) AS kcal, count(*) AS n, coalesce(sum(dur), 0) AS dur
+    FROM (
+      SELECT started_at, kcal_point AS kcal, duration_ms AS dur
+      FROM workouts
+      WHERE user_id = ${userId} AND (${since === null} OR started_at >= ${since})
+      -- Gym workouts from a watch (40d), on the days they were done.
+      UNION ALL
+      SELECT a.started_at, a.kcal, a.moving_s * 1000
+      FROM app_workouts a
+      WHERE a.user_id = ${userId} AND (${since === null} OR a.started_at >= ${since}) AND ${shownAppWorkout(sql)}
+    ) w
     GROUP BY day ORDER BY day ASC`;
   return rows.map((r) => ({ date: r.day, kcal: Number(r.kcal), workouts: Number(r.n), durationMs: Number(r.dur) }));
 }
@@ -419,9 +447,17 @@ export async function getWeeklyTrend(
   const rows = await sql<{ iso_year: string; iso_week: string; n: string; kcal: string }[]>`
     SELECT extract(isoyear FROM started_at AT TIME ZONE ${timeZone}) AS iso_year,
            extract(week FROM started_at AT TIME ZONE ${timeZone}) AS iso_week,
-           count(*) AS n, coalesce(sum(kcal_point), 0) AS kcal
-    FROM workouts
-    WHERE user_id = ${userId} AND (${since === null} OR started_at >= ${since})
+           count(*) AS n, coalesce(sum(kcal), 0) AS kcal
+    FROM (
+      SELECT started_at, kcal_point AS kcal
+      FROM workouts
+      WHERE user_id = ${userId} AND (${since === null} OR started_at >= ${since})
+      -- Gym workouts from a watch (40d), in the weeks they were done.
+      UNION ALL
+      SELECT a.started_at, a.kcal
+      FROM app_workouts a
+      WHERE a.user_id = ${userId} AND (${since === null} OR a.started_at >= ${since}) AND ${shownAppWorkout(sql)}
+    ) w
     GROUP BY iso_year, iso_week ORDER BY iso_year ASC, iso_week ASC`;
   return rows.map((r) => ({
     isoYear: Number(r.iso_year),

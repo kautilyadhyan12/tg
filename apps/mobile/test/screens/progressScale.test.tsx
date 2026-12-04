@@ -128,7 +128,7 @@ describe("the worst thing: somebody else's weight taken as yours", () => {
     expect(s.sent).toEqual([]);
     expect(screen.queryByText(/From Renpho/)).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Set up weigh-ins from a smart scale" }));
-    expect(await screen.findByText("Another account on this phone has connected Google Health Connect, so the runs, steps and weight in it may be theirs.")).toBeTruthy();
+    expect(await screen.findByText("Another account on this phone has connected Google Health Connect, so the runs, workouts, steps and weight in it may be theirs.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Not now" }));
     expect(health.allAsks).toBe(0);
     expect(s.sent).toEqual([]);
@@ -188,7 +188,7 @@ describe("I step on my smart scale, and my weight in KWAZO is that weighing", ()
     expect(await screen.findByLabelText(/^Weight 83\.4 kg, /)).toBeTruthy();
     await fireEvent.press(await screen.findByRole("button", { name: "Set up weigh-ins from a smart scale" }));
     const setUp = within(await screen.findByTestId("health-connect-set-up"));
-    expect(setUp.getByText("Add your runs, daily steps and weight to KWAZO from Google Health Connect, starting with the last 30 days. Using a watch or a smart scale? First turn on sharing in its app.")).toBeTruthy();
+    expect(setUp.getByText("Add your runs, workouts, daily steps and weight to KWAZO from Google Health Connect, starting with the last 30 days. Using a watch or a smart scale? First turn on sharing in its app.")).toBeTruthy();
     await fireEvent.press(setUp.getByRole("button", { name: "Set up" }));
     expect(health.allAsks).toBe(1);
     expect(await screen.findByText("Weigh-ins from your smart scale now come in each time you open KWAZO.")).toBeTruthy();
