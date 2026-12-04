@@ -3355,6 +3355,31 @@ counts.** `corepack pnpm --filter @app/movement video-counts` writes
 `test/video-counts.json` from the video lists, and the tests read each size with `countOf`; how many reps count right
 stays written by hand.
 
+**As built, the proof keeps what it has read (54v, 2026-12-04; `rulings/2026-12-04-54v.md`).** Reading a video's body
+(the lock, the possible-body check, the steady points and the measures: `scripts/bodyReading.ts`, 190 ms a reading,
+measured on 140 readings of the proof videos as filmed and replayed; the job's handoff names the script)
+is most of a proof's time, and every proof file, every measuring command and every run read the same videos and replays
+again. Nothing about how a number is set changes, nor any engine file. **The numbers set once in a run:** `fit` remembers
+what it set for the very same movement and videos (each video named by its body-points file's SHA-256 and the part played,
+or by every number of its pictures), so a proof file that asks for the same folds again, as each `replayTable` call did,
+gets them at once; on GitHub too. **Each reading kept on the laptop:** `scripts/keptReadings.ts` keeps it, packed (0.70 MB a
+reading on average: 2,084 MB in 2,971 files after the commands below), under `packages/movement/node_modules/.cache/readings`, and uses it again only for the very same pictures (the
+SHA-256 of every number of them, written one fixed way: Node's own serializer wrote the same pictures two ways) under the
+very same body-reading code (every file `bodyReading.ts` loads, found by following its imports as TypeScript's own parser reads them, into @app/shared only to
+`pose.ts`, which defines what it takes; the keeping file itself; Node's version; the format's number). Read back it costs
+43 ms (8 to key it, 35 to read and unpack it, the same measure). Only the latest code's readings are kept, at most 4 GB (checked at a run's first write and every 500 after); 2.1 GB after the commands below. GitHub keeps nothing
+(`CI` set); `MOVEMENT_KEEP=off` keeps nothing on the laptop; deleting the folder empties it. `test/keptReadings.test.ts`
+holds the worst it could do: a kept reading refused once one number of one picture, the replay, its seed, the reps a
+passer-by is placed at or one character of the code changes; every engine file the reading loads when it runs in the key;
+and every proof video as filmed and every replay of the floor man's squat set read back number for number. **Measured on
+the laptop** (`master` before; after, the first run, then again straight after; each passed as before, and lock-check,
+turn-check and movement-check print every line as before): the split squat's proof 233 s, 163 s with nothing kept, 93 s;
+the lunge's replays 448 s, 728 s with nothing kept, 281 s (`master` 568 s with the other folder's tests running, as they
+were during that 728); the weight plates' proof 676, 480, 440 s; the walk-back with one person's proof 326, 245, 180 s;
+lock-check 210, 146, 106 s; turn-check 174, 117, 122 s; movement-check lunge 111, 88, 83 s; movementKinds 417, 291,
+212 s. Kept, the eight take 1,517 s against 2,595. A run with nothing kept pays about 38 ms a reading to key and keep it,
+which first runs after a change to the body-reading code pay.
+
 ### 12.6 The coach's voice (added to §11.8)
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say

@@ -15,43 +15,24 @@
 //     stays in place (its 1st to its 99th hundredth), raised to the next 5 in 100. A bigger change
 //     is the body moving nearer or further, and the floor is set afresh.
 import type { MovementFrame } from "@app/shared";
-import {
-  BodyMeasures,
-  MEASURE_LIMITS,
-  BODY_MEASURES,
-  MEASURE_LIST,
-  type CheckedBody,
-  type MeasureLimits,
-  type MeasureName,
-  type MeasuredBody,
-  type SteadyBody,
-  type Unit,
-} from "../src/index.js";
-import { runChecks, runSteady, type PictureFrame, type Video } from "./bodyCheck.js";
+import { MEASURE_LIMITS, BODY_MEASURES, MEASURE_LIST, type MeasureLimits, type MeasureName, type MeasuredBody, type Unit } from "../src/index.js";
+import type { PictureFrame, Video } from "./bodyCheck.js";
+import { runMeasures, type Run } from "./bodyReading.js";
+import { readingOf } from "./keptReadings.js";
+
+export { runMeasures, type Run } from "./bodyReading.js";
 
 export type Kind = "angle" | "length";
 export const kindOf = (unit: Unit): Kind => (unit === "degrees" ? "angle" : "length");
 
-export function runMeasures(steady: readonly SteadyBody[], limits: MeasureLimits = MEASURE_LIMITS): MeasuredBody[] {
-  const measures = new BodyMeasures(limits);
-  return steady.map((s) => measures.next(s));
-}
-
-export interface Run {
-  readonly checked: readonly CheckedBody[];
-  readonly steady: readonly SteadyBody[];
-  readonly measured: readonly MeasuredBody[];
-}
-
 /** Runs are cached: the tests ask for the same ones again. */
-/** Kept by the video's own frames, never its name: two files can share a name (round one). */
+/** Kept by the video's own frames, never its name: two files can share a name (round one). On the laptop a reading is
+ *  also kept on the disk, by what the pictures hold, and used again in the next run (keptReadings.ts). */
 const runs = new WeakMap<readonly MovementFrame[], Run>();
 export function runOf(video: Video): Run {
   const known = runs.get(video.frames);
   if (known !== undefined) return known;
-  const checked = runChecks(video.frames);
-  const steady = runSteady(checked);
-  const fresh = { checked, steady, measured: runMeasures(steady) };
+  const fresh = readingOf(video.frames);
   runs.set(video.frames, fresh);
   return fresh;
 }
