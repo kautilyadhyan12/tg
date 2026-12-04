@@ -5,7 +5,7 @@ import { cameraRun, countedTimes, proofVideos, readMovement, seedOf, withLeadIn,
 import { REPLAYS } from "../../../packages/movement/scripts/replays";
 import { MOVEMENT_VIDEOS } from "../../../packages/movement/scripts/movementVideos";
 import { CAMERA_EXERCISES, type CameraExercise } from "../src/camera/cameraExercises";
-import { FACE_MS, FACE_WORDS, FLASH_MS, HAD_MS, LINE_MS, LiveSet, LOST_MS, LOST_WORDS, SETTLE_MS, SETTLE_WORDS, STILL_WORDS, TURN_BACK_WORDS, WAIT_WORDS, WALK_BACK_MS, waitsForStill, waitsToFace, type LiveView, type SetNow } from "../src/camera/liveSet";
+import { ASIDE_MS, ASIDE_WORDS, FACE_MS, FACE_WORDS, FLASH_MS, HAD_MS, LINE_MS, LiveSet, LOST_MS, LOST_WORDS, SETTLE_MS, SETTLE_WORDS, STILL_WORDS, TURN_BACK_WORDS, WAIT_WORDS, WALK_BACK_MS, waitsForStill, waitsToFace, waitsToTurnAside, type LiveView, type SetNow } from "../src/camera/liveSet";
 import { furtherBack, middleOf, placed } from "../../../packages/movement/test/helpers/people";
 import { MATCH_LIMITS, PERSON_LIMITS, type MatchFrame } from "@app/movement";
 import type { PoseEvent } from "../src/camera/poseFrame";
@@ -61,6 +61,7 @@ const FILES = [
   "movement-points/calf_raise_smith_2",
   "movement-points/calf_raise",
   "movement-points/fresh_calf_raise_dumbbell_1",
+  "movement-points/fresh_calf_raise_dumbbell_2",
   "movement-points/hip_thrust_dumbbell",
   "movement-points/l_sit_bars_1",
   "movement-points/deadlift_barbell",
@@ -723,7 +724,7 @@ describe("the set's end", () => {
 // think it is a fault". A wait the camera makes before it can count is said on the screen and aloud, and the short "go" sound
 // says when it can count.
 describe("the camera waiting for the person to hold still (54a)", () => {
-  const frame = (over: Partial<MatchFrame>): MatchFrame => ({ t: 0, state: "ready", count: 0, progress: null, seen: true, rep: null, turned: null, poised: true, sideOn: false, ...over });
+  const frame = (over: Partial<MatchFrame>): MatchFrame => ({ t: 0, state: "ready", count: 0, progress: null, seen: true, rep: null, turned: null, poised: true, sideOn: false, heelsHidden: false, ...over });
   it.each([
     ["setting up, in the start position, not yet ready: waits", "setUp", frame({ state: "waiting" }), true, false, true],
     ["setting up, out of the start position (bent over, crouched): no, the set-up's words stay (round one, H2)", "setUp", frame({ state: "waiting", poised: false }), true, false, false],
@@ -836,7 +837,7 @@ describe("a squat jack set up side on: told to turn to face the phone (the revie
     }));
     return { side, step, frames: [...side, ...real.map((f) => ({ ...f, t: f.t + side.length * step }))] };
   };
-  const frame = (over: Partial<MatchFrame>): MatchFrame => ({ t: 0, state: "waiting", count: 0, progress: null, seen: true, rep: null, turned: null, poised: false, sideOn: true, ...over });
+  const frame = (over: Partial<MatchFrame>): MatchFrame => ({ t: 0, state: "waiting", count: 0, progress: null, seen: true, rep: null, turned: null, poised: false, sideOn: true, heelsHidden: false, ...over });
   it.each([
     ["in the start position, side on, the phone standing: waits for them to turn", frame({}), true, false, true],
     ["facing the phone: no", frame({ sideOn: false, poised: true }), true, false, false],
@@ -886,6 +887,44 @@ describe("a squat jack set up side on: told to turn to face the phone (the revie
       heardFace("squat-jump", withLeadIn(video("squat_jump_1").video).frames),
       heardFace("squat", sideOnFirst(video("prisoner_squat_1")).frames),
     ]).toEqual([0, 0, 0, 0]);
+  });
+});
+
+describe("a calf raise faced straight on: told on the screen to turn a little to one side (54h's review, H3)", () => {
+  const frame = (over: Partial<MatchFrame>): MatchFrame => ({ t: 0, state: "waiting", count: 0, progress: null, seen: false, rep: null, turned: null, poised: false, sideOn: false, heelsHidden: true, ...over });
+  it.each([
+    ["in the start position, facing the phone squarely, the phone standing: waits for them to turn a little", frame({}), true, false, true],
+    ["turned a little, the heels read: no", frame({ heelsHidden: false, poised: true, seen: true }), true, false, false],
+    ["nobody taken: no", frame({}), false, false, false],
+    ["the phone moving (its own line says so): no", frame({}), true, true, false],
+    ["between reps, counting: waits", frame({ state: "ready", count: 2 }), true, false, true],
+    ["in a rep: no", frame({ state: "rep" }), true, false, false],
+    ["a hold (no rep's frame): no", null, true, false, false],
+  ] as const)("%s", (_name, match, seen, moving, waits) => {
+    expect(waitsToTurnAside(match, seen, moving)).toBe(waits);
+  });
+
+  it("the dumbbell calf raise filmed straight from the front: from a second in, the set-up's words are the turn; nothing counted, no rep called short, and the coach silent, no recorded line saying it", () => {
+    const e = exercise("dumbbell-calf-raise");
+    const live = new LiveSet(e.counts, e.camera, LATER);
+    const views = withLeadIn(video("fresh_calf_raise_dumbbell_2").video).frames.map((f) => ({ t: f.t, w: live.next(eventOf(f), { byHand: 0, target: null }) }));
+    const aside = views.flatMap((x, k) => (x.w.aside ? [k] : []));
+    expect(aside.length).toBeGreaterThan(0);
+    const from = aside[0] ?? 0;
+    expect(views[from]?.t ?? 0).toBeGreaterThanOrEqual(ASIDE_MS);
+    expect(views[from]?.w.stage).toBe("setUp");
+    expect(ASIDE_WORDS).toBe("Turn a little to one side so the camera can see your heels.");
+    expect(ASIDE_WORDS.length).toBeLessThanOrEqual(80);
+    expect(views.flatMap((x) => (x.w.say === null ? [] : [x.w.say.words]))).toEqual([]);
+    expect(views.flatMap((x) => (x.w.line === null || x.w.line.words === ASIDE_WORDS ? [] : [x.w.line.words]))).toEqual([]);
+    expect(views[views.length - 1]?.w.reps).toBe(0);
+  });
+
+  it("her dumbbell calf raises from the reference's place, a little turned, are never told to turn, and all four count", () => {
+    const e = exercise("dumbbell-calf-raise");
+    const live = new LiveSet(e.counts, e.camera, LATER);
+    const views = withLeadIn(video("fresh_calf_raise_dumbbell_1").video).frames.map((f) => live.next(eventOf(f), { byHand: 0, target: null }));
+    expect([views.some((w) => w.aside || w.line?.words === ASIDE_WORDS), views[views.length - 1]?.reps]).toEqual([false, 4]);
   });
 });
 

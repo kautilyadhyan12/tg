@@ -114,7 +114,7 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "smith-hip-thrust", name: "Smith Machine Hip Thrust", ...smithHipThrustWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "smith-calf-raise", name: "Smith Machine Standing Calf Raise", ...smithCalfRaiseWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "calf-raise", name: "Calf Raise", ...calfRaiseWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
-  { key: "dumbbell-calf-raise", name: "Standing Dumbbell Calf Raise", ...dumbbellCalfRaiseWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "dumbbell-calf-raise", name: "Standing Dumbbell Calf Raise", ...dumbbellCalfRaiseWithCamera, libraryId: "standing_dumbbell_calf_raise", picture: null, measuredIn: "reps", target: 10 },
   { key: "l-sit", name: "L-sit", counts: counted(lSit), camera: null, libraryId: null, picture: null, measuredIn: "time", target: 20 },
 ];
 

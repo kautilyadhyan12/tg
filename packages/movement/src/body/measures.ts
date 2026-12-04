@@ -599,7 +599,13 @@ export const MEASURE_LIST: readonly { readonly name: MeasureName; readonly unit:
  *  picture, never over the floor. A calf raise moves them a tenth of what a squat moves the hips, so the tool that sets a
  * movement's numbers looks for reps on them with a smaller measuring step and never sets its line under a floor
  *  (scripts/movementCheck.ts `MEASURING_FOOT`, `FOOT_LEAST`). */
-export const FOOT_MEASURES: ReadonlySet<string> = new Set<string>([...FOOT_DEFS.map((m) => m.name), "heels lift", "hips over toes"]);
+const FOOT_NAMES: ReadonlySet<string> = new Set<string>(FOOT_DEFS.map((m) => m.name));
+export const FOOT_MEASURES: ReadonlySet<string> = new Set<string>([...FOOT_NAMES, ...BOTH_SIDES.filter((b) => b.sides.every((side) => FOOT_NAMES.has(side))).map((b) => b.name)]);
+
+/** The heels' lift, each heel's and both together (54h): read on the picture as a heel's height over its own toes, which
+ *  facing the phone lie one behind the other, the heel hidden behind its foot and shin. The camera does not read a drive on
+ *  them from there (matcher.ts `FACING_HIDES_HEELS`). */
+export const HEEL_MEASURES: ReadonlySet<string> = new Set<string>(["left heel lift", "right heel lift", ...BOTH_SIDES.filter((b) => b.sides.every((side) => side.endsWith(" heel lift"))).map((b) => b.name)]);
 
 /** The measures read from the body's own points, in the list's order: the list less those of both sides (`BOTH_SIDES`),
  *  which repeat their sides, and the heels' lift (`FOOT_DEFS`, 54h). The engine's own limits are set from these alone

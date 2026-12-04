@@ -16,7 +16,7 @@
 //   - a rep whose drive is not seen for longer than a moment, or that lasts longer than any rep, decides nothing.
 import type { CheckedMistake, ExerciseCamera, Movement, MovementRead, MovementReady, MovementRule } from "@app/shared";
 import { KP } from "@app/shared";
-import { MEASURE_LIST, type MeasureName, type MeasuredBody, type Reading } from "../body/measures.js";
+import { HEEL_MEASURES, MEASURE_LIST, type MeasureName, type MeasuredBody, type Reading } from "../body/measures.js";
 import { facingMiddle, facingOf, turnBetween } from "../body/facing.js";
 import type { SteadyBody } from "../body/steady.js";
 import { SIDE_ON, checkExercise, checkedOf, formOf, mistakeReading, turnOf, type FormCheck } from "./form.js";
@@ -80,7 +80,6 @@ export interface MatchLimits {
   readonly still: number;
   /** The same, degrees, for a drive on an angle (the sit-up's trunk lean). */
   readonly stillAngle: number;
-
   readonly stillFor: number;
   /** A rep begins when the drive has fallen this share of the movement's depth, and is back once it has come within
    *  `endShare` of standing: of the movement's depth, or of the rep's own deepest, whichever is more. */
@@ -230,6 +229,10 @@ export interface MatchFrame {
    *  feet's width (`statOf`'s side-on gate), until they face it past `SIDE_ON` or a rep counts (its re-check, Low 1): a
    *  man who stands half turned and opens to the phone at the bottom, as Kd's second does, is never told. */
   readonly sideOn: boolean;
+  /** Whether this frame holds every condition of the start position, but the person faces the phone too squarely for a
+   *  movement driven by their heels' lift (`FACING_HIDES_HEELS`): the drive is not read there, so they are not read
+   *  standing, and the camera screen tells them to turn a little to one side (54h's review, H3). Never in a rep. */
+  readonly heelsHidden: boolean;
 }
 
 /** Whether the camera must see a rule for the rep to be judged: "always" (unseen, the rep decides nothing) or "or another
@@ -306,6 +309,15 @@ function feetMoved(feet: readonly Spot[], standing: { readonly size: number; rea
  *  was never read at 8 pictures a second. Not lower: turned further, the feet's width points at the phone, and feet that
  *  stand apart read as together on the picture. */
 const STANDING_TURN = 0.5;
+
+/** Facing the phone this close to straight on, degrees (`facing.ts`), a heel lies behind its own foot and shin on the
+ *  picture: the model guesses where it is, and a movement driven by the heels' lift (`HEEL_MEASURES`) is not read (54h's
+ *  review, H3). Measured 2026-12-04 on Kd's calf raise videos, the middle 80 of every 100 frames: the standing dumbbell calf
+ *  raise filmed straight from the front faces 18 to 20 degrees off, and its heels read rising 0.042 to 0.048 of a leg where
+ *  they rose about 5 cm, under the line; its reference, a little turned, 43 to 45, every rep counted; side on 82 to 86; from
+ *  behind 116 to 151, where the heel is the nearest point of the foot and seen rising. Half way between 20 and 43, rounded
+ *  down. */
+export const FACING_HIDES_HEELS = 30;
 
 /** How far apart the two feet stand across the picture, picture heights: each foot's middle, its heel and toes, the two
  *  middles' distance across "down" (`down`, a unit vector on the picture). Null side on: where the picture shows `least`
@@ -602,6 +614,10 @@ export class MovementMatcher {
   private poisedNow = false;
   /** This frame's `MatchFrame.sideOn`. */
   private sideOnNow = false;
+  /** The heels lie hidden this frame (`FACING_HIDES_HEELS`): the drive is not read. */
+  private hiddenNow = false;
+  /** This frame's `MatchFrame.heelsHidden`. */
+  private heelsHiddenNow = false;
   /** The last rep judged was another movement only because its bottom faced the phone too little to read the feet's width,
    *  and the person has not faced it past `SIDE_ON` since (`MatchFrame.sideOn`). */
   private bottomSideOn = false;
@@ -650,6 +666,8 @@ export class MovementMatcher {
   /** The movement's start position holds all through its rep (`Movement.startPosition`): its drive alone says where a
    *  rep is (`standsTall`, `judgedAs`). */
   private readonly drivesAlone: boolean;
+  /** The drive is the heels' lift (`HEEL_MEASURES`), which facing the phone squarely is not read (`FACING_HIDES_HEELS`). */
+  private readonly heelDrive: boolean;
   /** Whether the drive is a height: only then does standing ready wait for the feet on the floor line (the floor under
    *  a height). An angle stands on no floor: a lying trunk's lean is read wherever the feet are. */
   private readonly driveIsHeight: boolean;
@@ -678,11 +696,13 @@ export class MovementMatcher {
     this.stillBy = this.driveIsHeight ? limits.still : limits.stillAngle;
     this.facingOnly = movement.rules.some((r) => (r.read.kind === "spread" || r.read.kind === "outward") && r.atLeast !== undefined);
     this.drivesAlone = movement.startPosition === "held all through the rep";
+    this.heelDrive = HEEL_MEASURES.has(movement.drive.measure);
   }
 
   /** The drive's reading this frame, turned the way the rep goes (`sign`): on the picture, or with `either`, on the
    *  picture where it gives it, else in 3D. Null when not read. */
   private driveOf(measured: MeasuredBody, which: "flat" | "either"): number | null {
+    if (this.hiddenNow) return null;
     const r = readingOf(measured, this.movement.drive.measure);
     const v = which === "flat" ? (r?.flat ?? null) : either(r);
     return v === null ? null : this.sign * v;
@@ -697,11 +717,12 @@ export class MovementMatcher {
     this.lastT = t;
     this.frameTimes = [...this.frameTimes.slice(-9), t];
     const L = this.limits;
+    const facing = facingOf(body);
+    this.hiddenNow = this.heelDrive && facing !== null && Math.abs(facing) < FACING_HIDES_HEELS;
     const drive = this.driveOf(measured, "flat");
     if (drive !== null) this.lastDrive = t;
     this.seenNow = drive !== null;
     this.turnedNow = null;
-    const facing = facingOf(body);
     const heights = new Map<string, number>();
     for (const name of this.watched) {
       const h = readingOf(measured, name)?.flat ?? null;
@@ -732,6 +753,7 @@ export class MovementMatcher {
     const ready = inPosition && faces;
     if (turn > SIDE_ON) this.bottomSideOn = false;
     this.sideOnNow = inPosition && drive !== null && (!faces || this.bottomSideOn);
+    this.heelsHiddenNow = inPosition && this.hiddenNow;
     // Told to face the phone, never to hold still as well.
     this.poisedNow = ready && drive !== null && !this.sideOnNow;
     this.recent.push({ t, drive, ready, heights, feet, size: body.size, measured, facing });
@@ -785,7 +807,7 @@ export class MovementMatcher {
         // (round one: a 20 cm jump on a man's floor video was counted so).
         judged = this.judgedAs(this.judge(rep));
         // Forgotten as another movement (`drivesAlone`): no next rep until the person stands still again.
-        if (this.standing === null) {
+        if (this.drivesAlone && this.standing === null) {
           this.rep = null;
           return this.frame(t, null, judged);
         }
@@ -966,7 +988,7 @@ export class MovementMatcher {
   /** A frame that decides nothing. */
   private still(t: number): MatchFrame {
     const state: MatchState = this.rep !== null ? "rep" : this.standing !== null ? "ready" : "waiting";
-    return { t, state, count: this.count, progress: null, rep: null, seen: false, turned: null, poised: this.poisedNow, sideOn: this.sideOnNow && this.rep === null };
+    return { t, state, count: this.count, progress: null, rep: null, seen: false, turned: null, poised: this.poisedNow, sideOn: this.sideOnNow && this.rep === null, heelsHidden: this.heelsHiddenNow && this.rep === null };
   }
 
   private deepest(rep: Rep): number {
@@ -1017,6 +1039,8 @@ export class MovementMatcher {
     this.turnedNow = null;
     this.poisedNow = false;
     this.sideOnNow = false;
+    this.hiddenNow = false;
+    this.heelsHiddenNow = false;
     this.bottomSideOn = false;
   }
 
@@ -1049,7 +1073,7 @@ export class MovementMatcher {
   private frame(t: number, drop: number | null, rep: RepResult | null): MatchFrame {
     if (rep?.verdict === "counted") this.count++;
     const state: MatchState = this.rep !== null ? "rep" : this.standing !== null ? "ready" : "waiting";
-    return { t, state, count: this.count, progress: this.rep !== null && drop !== null ? drop / this.depth : null, rep, seen: this.seenNow, turned: this.turnedNow, poised: this.poisedNow, sideOn: this.sideOnNow && this.rep === null };
+    return { t, state, count: this.count, progress: this.rep !== null && drop !== null ? drop / this.depth : null, rep, seen: this.seenNow, turned: this.turnedNow, poised: this.poisedNow, sideOn: this.sideOnNow && this.rep === null, heelsHidden: this.heelsHiddenNow && this.rep === null };
   }
 
   /** Whether the person has stood ready, the drive seen and still, for the whole of the last `lower`. */

@@ -3402,11 +3402,20 @@ the Smith reference counts 4 of its 2, each rise split at its top); after anothe
 where the person stood is forgotten and the next rep waits for them to stand still again (a man's own floor squats: he stood
 up 5 cm higher on the picture, his foot points settled anew, and a rise measured from before the squat was a calf raise); and
 the person stands only with the hips still on the picture too (standing up slowly, his heels were still while his hips rose).
+**Facing the phone squarely** (within `FACING_HIDES_HEELS`, 30 degrees; 54h's review) each heel lies behind its own foot and
+shin and the model guesses it: a drive on the heels' lift is not read there, nothing is counted and no rep is called short,
+and the camera screen says "Turn a little to one side so the camera can see your heels." (`MatchFrame.heelsHidden`), as the
+squat jack's says to face the phone; no recorded line says it, so the coach is silent. Measured, the middle 80 of every 100
+frames: the dumbbell calf raise filmed straight from the front faces 18 to 20 degrees off, its reference, a little turned, 43
+to 45, side on 82 to 86, and from behind, where the heel is the nearest point of the foot and seen rising, 116 to 151.
 **The tools:** the reps on a foot's own drive are found from half of `MEASURING_FOOT` (0.04 of a leg, against the squat's
-0.15), and the depth line is never under `FOOT_LEAST`, 0.05: a quarter back from the shallowest rep gave 0.03, at which a
-rep starts within the 0.022 of a leg the heel rests above where it first stood, and a barbell press rising 0.030 onto its toes
-was told to rise higher. A how-to, spoken and never shown, may run to 110 characters (`SPOKEN_MOST`; the screen's sentences
-stay within 80): Kd's three are 94 to 99, 6.1 to 6.5 s as recorded. The lock (0.95 m, 1.35) and the turn (50 degrees) do not
+0.15), and the depth line is never under `FOOT_LEAST`, 0.05: while the straight-front video's hidden heels were read, a
+quarter back from the shallowest rep gave 0.03, at which a rep starts within the 0.022 of a leg the heel rests above where it
+first stood, and a barbell press rising 0.030 onto its toes was told to rise higher; read no longer, the people's shallowest
+gives 0.055, rounded the forgiving way to 0.05. A how-to, spoken and never shown, may run to 110 characters (`SPOKEN_MOST`;
+every other voice line and every sentence the screen shows stays within 80, `SHOWN_MOST`, since the screen shows the first
+wording of some): Kd's three are 94 to 99, 6.1 to 6.5 s as recorded, and the phone gives a clip 9 s before it frees the
+voice (`LONGEST_CLIP_MS`, 8 s before). The lock (0.95 m, 1.35) and the turn (50 degrees) do not
 move: the calf raise is held inside both and widens neither (its sets 0.11 m and 1.06 times at most; from straight behind at
 15 pictures a second its facing wobbles 46 degrees, which set from it would have made the turn 70). **Measured:** as filmed
 every judged calf raise counts by eye, the three references exactly, and the coach says only the count; under every replay
@@ -3415,8 +3424,11 @@ folders hold counts 0 and is told nothing, with every person's numbers and with 
 reading counts and says what the laptop does on all nine. **Written in plain sight, each on its video:** the Smith reference
 with pictures dropped unevenly counts 3 (its first picture already rises, which a live set never does; played from where his
 heels are first down, 2.75 or 3.5 s, it loses one of its two under other replays instead); the dumbbell calf raise filmed
-straight from the front counts 0 of 2 and is told "Rise higher onto your toes to count." once (its heels, hidden behind its
-feet, read 0.042 to 0.048), where its reference, a little turned, counts 4 of 4; the Smith calf raise from behind and to his
+straight from the front counts 0 of 2, told only to turn a little (its heels, hidden behind its feet, read 0.042 to 0.048
+rising, under the line, until they were not read there), where its reference, a little turned, counts 4 of 4; under the
+overhead press, the Smith reference done twice as slowly, his hands at the bar at the top of the picture all through and his
+elbows guessed at its edge, reads as a press that reached overhead with bent arms and is told "Straighten your arms
+overhead." (`told`, under the press; never counted); the Smith calf raise from behind and to his
 left, done twice as slowly, 1 of 2; the one from straight behind, farther and with himself left out, 1 of 2; and a man turning
 round on his own video, done twice as slowly, rises 4 cm onto his toes and is told to rise higher (`told`, under the calf
 raise; never counted). **Tried and not kept, each measured:** the hips' height or their place on the picture as the drive (the
@@ -3426,7 +3438,9 @@ new start (the dumbbell reference's second calf raise read short). **What the ca
 why in its file): bouncing and rushing (speeds: proper calf raises take 0.76 to 3.7 s, the files' tempo 3 to 5), the knees
 locked, the ankles rolling, a lean under 20 degrees (no source gives a line; proper ones lean 0.5 to 7.4), the bar on the neck,
 the step, the weight, the breath and racking. Short reps are the count's own rule and a bent knee another movement's, so the
-camera counts the three and coaches none yet.
+camera counts the three and coaches none yet. The Library's Standing Dumbbell Calf Raise opens its camera, and its page
+shows the camera file's seven mistakes, in its order (§13.3's one list; 54h's review); the other two are in Try the camera
+until the Library holds them.
 
 ### 12.6 The coach's voice (added to §11.8)
 

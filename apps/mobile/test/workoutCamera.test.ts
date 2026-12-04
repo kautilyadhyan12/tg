@@ -483,6 +483,7 @@ describe("which exercises the camera counts in a workout", () => {
     ["sumo_squat", "reps", "sumo-squat"],
     ["squat_jump", "reps", "squat-jump"],
     ["squat_jack", "reps", "squat-jack"],
+    ["standing_dumbbell_calf_raise", "reps", "dumbbell-calf-raise"],
     ["squat", "time", null],
     ["barbell_curl", "reps", null],
     ["plank", "time", null],

@@ -27,6 +27,7 @@ export {
   MEASURE_LIST,
   BODY_MEASURES,
   FOOT_MEASURES,
+  HEEL_MEASURES,
   type MeasureLimits,
   type MeasureName,
   type MeasuredBody,
@@ -35,6 +36,7 @@ export {
 } from "./body/measures.js";
 export {
   MATCH_LIMITS,
+  FACING_HIDES_HEELS,
   MovementMatcher,
   checkMovement,
   PROMISED_JUMP,

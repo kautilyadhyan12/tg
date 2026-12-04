@@ -64,11 +64,14 @@ export const movementReadSchema = z.discriminatedUnion("kind", [
 /** Where a number came from, in a line: which videos and which rule, or which source. */
 const from = z.string().min(1).max(400);
 
+/** The most a line the screen shows may hold, characters: one short whole sentence. */
+export const SHOWN_MOST = 80;
+
 /** Words for the screen: one short whole sentence that says what to do ("Go lower to count."). */
 const words = z
   .string()
   .min(2)
-  .max(80)
+  .max(SHOWN_MOST)
   .regex(/^[A-Z][^\n]*[.!]$/);
 
 /** How to do an exercise, as the coach says it (`cue`): one or two short whole sentences, spoken and never shown on the

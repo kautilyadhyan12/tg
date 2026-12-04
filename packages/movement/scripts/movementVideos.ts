@@ -1085,6 +1085,10 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
             "none while the video is played whole: his heels are already rising in its first picture, which a live set, begun with the heels down, never is. With pictures dropped unevenly that half rise, from his first standing, carries his hips 0.042 of a leg up the picture (the line 0.04) and counts as a third; played from where his heels are first down (2.75 or 3.5 s) the camera has not yet learned his body there and loses one of his two under other replays.",
         },
       },
+      "overhead-press": {
+        told:
+          "54h's review: his hands hold the Smith machine's bar at the top of the picture all through, his elbows bent and his upper arms raised, his head above the picture; done twice as slowly, as he rises onto his toes the model's guess of his elbows at the picture's edge swings, and his upper arms read 30 to 125 degrees, a press that reached overhead with its arms bent to 112, told \"Straighten your arms overhead.\"; never counted, and as filmed told nothing.",
+      },
     },
   },
   {
@@ -1174,7 +1178,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     under: {
       "calf-raise": {
         open:
-          "54k-iv, with more dumbbell calf raise videos: filmed straight from the front her heels are hidden behind her feet, and the model reads them rising 0.042 to 0.048 of a leg, under the line (0.05): her first calf raise is told \"Rise higher onto your toes to count.\", and after her second her heels read 0.02 of a leg above where she stood, so it never comes back down. From the dumbbell calf raise's reference place, a little turned (fresh_calf_raise_dumbbell_1), every one counts.",
+          "54h's review (H3): filmed straight from the front, her heels hidden behind her feet, the model reads them rising 0.042 to 0.048 of a leg, under the line (0.05), where they rose about 5 cm: so facing the phone within FACING_HIDES_HEELS (she faces it 18 to 20 degrees off) the camera reads no drive on her heels, counts nothing, says nothing of her calf raises and tells her on the screen to turn a little to one side. From the dumbbell calf raise's reference place, a little turned (fresh_calf_raise_dumbbell_1, 43 to 45 degrees), every one counts.",
       },
     },
   },

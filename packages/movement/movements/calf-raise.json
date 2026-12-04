@@ -53,7 +53,7 @@
       "seen": "always",
       "short": "Rise higher onto your toes to count.",
       "unseen": "Keep your whole body in view.",
-      "from": "Set by movement-check from 7 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 160 reps: a quarter of the way back towards standing from the shallowest rep (0.04; standing 0), never under FOOT_LEAST (scripts/movementCheck.ts, 0.05: a rep starts above where the heel rests between reps)."
+      "from": "Set by movement-check from 7 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 149 reps: a quarter of the way back towards standing from the shallowest rep (0.05; standing 0), never under FOOT_LEAST (scripts/movementCheck.ts, 0.05: a rep starts above where the heel rests between reps)."
     },
     {
       "name": "body rises",
@@ -67,7 +67,7 @@
       },
       "atLeast": 0.04,
       "seen": "or another movement",
-      "from": "Set by movement-check from 7 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 160 reps: beyond the furthest rep by half its distance from the middle rep (0.05; standing 0)."
+      "from": "Set by movement-check from 7 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 149 reps: beyond the furthest rep by half its distance from the middle rep (0.05; standing 0)."
     },
     {
       "name": "body over the toes",
@@ -81,7 +81,7 @@
       },
       "atLeast": 0.02,
       "seen": "or another movement",
-      "from": "Set by movement-check from 7 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 160 reps: beyond the furthest rep by half its distance from the middle rep (0.03; standing 0)."
+      "from": "Set by movement-check from 7 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 149 reps: beyond the furthest rep by half its distance from the middle rep (0.03; standing 0)."
     },
     {
       "name": "knees straight",
@@ -136,7 +136,7 @@
       "atMost": 0.14,
       "seen": "always",
       "unseen": "Keep your whole body in view.",
-      "from": "Set by movement-check from 7 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 160 reps: beyond the furthest rep by half its distance from the middle rep (0.12; standing 0)."
+      "from": "Set by movement-check from 7 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 149 reps: beyond the furthest rep by half its distance from the middle rep (0.12; standing 0)."
     },
     {
       "name": "stance holds",
