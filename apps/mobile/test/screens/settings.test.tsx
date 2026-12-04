@@ -449,14 +449,14 @@ describe("Google Health Connect", () => {
     expect([health.allAsks, health.stepAsks]).toEqual([1, 0]);
   });
 
-  it("Steps left off: the line says so, and Allow asks for Steps alone", async () => {
+  it("Steps left off: the line says so, with Disconnect; its Allow is the Steps box's own (Kd: Allow in its own place only)", async () => {
     await phoneRunFiles.write(`health-connect-${RAVI.id}.json`, JSON.stringify({ version: 1, connected: true }));
     health.granted = ["android.permission.health.READ_EXERCISE"];
     await openSettings(fakeServer(routes()).ask);
     expect(await screen.findByText(`Steps not allowed in ${HC}`)).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Allow steps" }));
-    expect(await screen.findByText("Connected")).toBeTruthy();
-    expect([health.allAsks, health.stepAsks]).toEqual([0, 1]);
+    expect(screen.getByRole("button", { name: `Disconnect ${HC}` })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Allow steps" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Allow/ })).toBeNull();
   });
 
   it("Set up with Steps left off in Android's box: it says set up for runs only, never that it adds steps, and the line says Steps not allowed", async () => {
