@@ -4,11 +4,13 @@
 // out of their own account, with their workouts in it, once every stored password is wiped. So the
 // first test makes an account by the old password sign-up, never confirms it, gives it a workout,
 // wipes its password exactly as migration 0263 does, and signs in with an emailed code: the SAME
-// account, workout and name, and the old password opens nothing.
+// account, workout and name, and the old password opens nothing. 0263 also ends a sign-in still open
+// on an address never proved (only a password began it) and keeps one on a proved address.
 //
-// Against real Postgres (DATABASE_URL-gated). The migration runs on a TEMPORARY copy of the
-// person's row, which shadows `users` for this connection only, and its result is written back to
-// that one row: the shipped file never runs on the shared table other test files use.
+// Against real Postgres (DATABASE_URL-gated). The migration runs on TEMPORARY copies of the person's
+// rows in the three tables it changes, which shadow the real ones for this connection only, and its
+// result is written back to those rows: the shipped file never runs on the shared tables other test
+// files use.
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import postgres from "postgres";
@@ -40,10 +42,15 @@ const nextIp = () => `10.63.${String(Math.floor(ipCounter / 250))}.${String((ipC
 const cookieMap = (res: { cookies: { name: string; value: string }[] }): Cookies =>
   Object.fromEntries(res.cookies.map((c) => [c.name, c.value]));
 
-/** The migration's statements, read out of the shipped file. */
+/** The tables 0263 reads or changes: each is shadowed by a temporary copy while it runs. */
+const MIGRATION_TABLES = ["one_time_tokens", "refresh_tokens", "users"];
+
+/** The migration's statements, read out of the shipped file; refused if it names a table not shadowed. */
 async function wipeMigration(): Promise<string> {
   const text = await readFile(new URL("../drizzle/0263_old_passwords_wiped.sql", import.meta.url), "utf8");
   if (!/^UPDATE "users" SET "password_hash" = NULL, "hash_algo" = NULL/m.test(text)) throw new Error("0263 no longer holds its UPDATE");
+  const named = [...new Set([...text.matchAll(/(?:UPDATE|FROM|JOIN|INTO)\s+"(\w+)"/g)].map((m) => m[1]))].sort();
+  if (JSON.stringify(named) !== JSON.stringify(MIGRATION_TABLES)) throw new Error(`0263 names ${named.join(", ")}: shadow each`);
   return text.replaceAll("--> statement-breakpoint", "");
 }
 
@@ -145,20 +152,31 @@ d("the old password sign-in, closed: nobody is locked out (real Postgres)", () =
     return workoutId;
   };
 
-  /** Migration 0263 run on a temporary copy of this one person's row, and its result put on the row. */
+  /** Migration 0263 run on temporary copies of this one person's rows, and its result put on those rows. */
   const wipeAsTheMigrationDoes = async (userId: string): Promise<void> => {
     const migration = await wipeMigration();
     const after = await sql.begin(async (tx) => {
-      await tx`CREATE TEMP TABLE users (LIKE public.users INCLUDING DEFAULTS INCLUDING CONSTRAINTS) ON COMMIT DROP`;
-      await tx`INSERT INTO pg_temp.users SELECT * FROM public.users WHERE id = ${userId}`;
+      for (const table of MIGRATION_TABLES) {
+        await tx.unsafe(`CREATE TEMP TABLE "${table}" (LIKE public."${table}" INCLUDING DEFAULTS INCLUDING CONSTRAINTS) ON COMMIT DROP`);
+        await tx.unsafe(`INSERT INTO pg_temp."${table}" SELECT * FROM public."${table}" WHERE ${table === "users" ? "id" : "user_id"} = $1`, [userId]);
+      }
       await tx.unsafe(migration);
-      return await tx<{ password_hash: string | null; hash_algo: string | null }[]>`
-        SELECT password_hash, hash_algo FROM pg_temp.users WHERE id = ${userId}`;
+      return {
+        user: await tx<{ password_hash: string | null; hash_algo: string | null }[]>`
+          SELECT password_hash, hash_algo FROM pg_temp.users WHERE id = ${userId}`,
+        sessions: await tx<{ id: string; revoked_at: Date | null }[]>`SELECT id, revoked_at FROM pg_temp.refresh_tokens`,
+      };
     });
-    const row = after[0];
+    const row = after.user[0];
     if (row === undefined) throw new Error("the copy lost the row");
     await sql`UPDATE public.users SET password_hash = ${row.password_hash}, hash_algo = ${row.hash_algo} WHERE id = ${userId}`;
+    for (const session of after.sessions) {
+      await sql`UPDATE public.refresh_tokens SET revoked_at = ${session.revoked_at} WHERE id = ${session.id} AND user_id = ${userId}`;
+    }
   };
+
+  /** A refresh with the sign-in's own refresh cookie: 204 while the sign-in is open, 401 once it has ended. */
+  const refresh = async (cookies: Cookies) => (await call("POST", "/v1/auth/refresh", undefined, { refreshToken: cookies["refreshToken"] ?? "" })).statusCode;
 
   const signInWithCode = async (email: string) => {
     expect((await call("POST", "/v1/auth/code/send", { email })).statusCode).toBe(200);
@@ -217,6 +235,23 @@ d("the old password sign-in, closed: nobody is locked out (real Postgres)", () =
     expect(body.user.id).toBe(before.userId);
     expect(body.user.displayName).toBe("Ravi Kumar");
     expect(await workoutIds(cookieMap(res))).toEqual([workoutId]);
+  });
+
+  it("a sign-in begun with the password on an address never proved ends with the wipe; one on a proved address stays", async () => {
+    const unproved = await oldAccount(`${PREFIX}session-unproved@example.com`, "Unproved");
+    const provedEmail = `${PREFIX}session-proved@example.com`;
+    const reg = await call("POST", "/v1/auth/register", { email: provedEmail, password: PASSWORD, displayName: "Proved" });
+    expect(reg.statusCode, reg.body).toBe(201);
+    const provedId = reg.json<{ userId: string }>().userId;
+    await proveAddress(sql, provedEmail);
+    const login = await call("POST", "/v1/auth/login", { email: provedEmail, password: PASSWORD });
+    expect(login.statusCode, login.body).toBe(200);
+    const proved = cookieMap(login);
+
+    await wipeAsTheMigrationDoes(unproved.userId);
+    await wipeAsTheMigrationDoes(provedId);
+    expect(await refresh(unproved.cookies)).toBe(401);
+    expect(await refresh(proved)).toBe(204);
   });
 
   it("the same, with the address typed in other capitals than at sign-up", async () => {

@@ -132,7 +132,7 @@ export interface BuildAppOverrides {
   /** THE OLD PASSWORD SIGN-IN, FOR TESTS AND LOCAL WALKS ONLY (Kd, 2026-12-04;
    *  rulings/2026-12-04-old-password-sign-in.md). The real server has no password doors:
    *  sign up, sign in, forgot, reset and change password, and the old verification link
-   *  answer "not found". The tests (`test/setup/oldPasswordSignIn.ts`) and the local walks'
+   *  answer "not found". The tests (`test/openOldPasswordSignIn.ts`) and the local walks'
    *  api (`tools/local-api.ts`) still make their people with them, so they pass this;
    *  `src/index.ts` never does, and a production build refuses it. */
   oldPasswordSignIn?: true;

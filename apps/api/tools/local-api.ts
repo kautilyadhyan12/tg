@@ -10,7 +10,7 @@ import { loadConfig } from "../src/config.js";
 import { assertMemberFileDecoders } from "../src/modules/orgs/memberList/decodeText.js";
 
 const config = loadConfig(process.env);
-const host = new URL(config.DATABASE_URL).hostname;
+const host = new URL(config.DATABASE_URL).hostname.toLowerCase();
 if (host !== "localhost" && host !== "127.0.0.1" && host !== "[::1]") {
   throw new Error("tools/local-api.ts runs only on a database on this computer (localhost).");
 }
