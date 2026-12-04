@@ -30,6 +30,7 @@
 // Each number is rounded to a whole degree, a hundredth of a leg or a metre, or a twentieth of a second: a count rule
 // the forgiving way, a match rule towards the reps. A person's videos are left out together: the numbers are set from all the people but one and tried on that
 // one, in turn.
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { exerciseCameraSchema, type ExerciseCamera, type Movement, type MovementFrame, type MovementRule } from "@app/shared";
@@ -49,6 +50,7 @@ import {
   type RepResult,
 } from "../src/index.js";
 import { lockAgrees, readKept, videoOf, type Video } from "./bodyCheck.js";
+import { framesKey } from "./keptReadings.js";
 import { runOf } from "./measureCheck.js";
 import { median } from "./middle.js";
 import { MOVEMENT_VIDEOS, forMovement, framesOf, isOther, labelOf, type MovementVideo } from "./movementVideos.js";
@@ -111,10 +113,24 @@ export function proofVideos(entries: readonly MovementVideo[] = MOVEMENT_VIDEOS)
   return entries.map((entry) => {
     const whole = readKept(new Uint8Array(readFileSync(join(TEST, `${entry.file}.bodypoints`))));
     const file = { ...whole, frames: framesOf(entry, whole.frames) };
+    named.set(file.frames, `${whole.sha256} ${JSON.stringify(entry.cut ?? null)}`);
     const label = file.header.label;
     const seen = entry.sets && entry.sha256 !== undefined ? { [label]: { sets: true, sha256: entry.sha256, seen: entry.seen } } : {};
     return { entry, video: { ...videoOf(file, seen), label: labelOf(entry, label) } };
   });
+}
+
+/** A name for what a video's pictures hold (54v), so that the numbers set from the very same pictures are set once in a
+ *  run (`fit`), whichever read of the proof list they came from: for a video read from its file, the file's own check
+ *  number and the part of it played; for any other pictures (a replay, a drawn mistake), the key of every number in them
+ *  (keptReadings.ts `framesKey`). Two names may stand for the same pictures (it is then set twice); one name never stands for two. */
+const named = new WeakMap<readonly MovementFrame[], string>();
+function nameOf(frames: readonly MovementFrame[]): string {
+  const known = named.get(frames);
+  if (known !== undefined) return known;
+  const made = framesKey(frames);
+  named.set(frames, made);
+  return made;
 }
 
 /** The videos as a movement reads them: each entry's known cases kept only for the movement they are about. */
@@ -427,6 +443,22 @@ function keptOut(movement: Movement, rule: MovementRule, bounds: ReadonlyMap<str
  *  their dips read by this movement. `all`: every proof video, for the other movements' reps a match rule must keep out
  *  (`keptOut`); null sets the lines from the movement's own reps alone. */
 export function fit(movement: Movement, videos: readonly ProofVideo[], also: Also | null = null, all: readonly ProofVideo[] | null = null): Fitted[] {
+  // Set once in a run for the very same movement and videos (54v): every proof file asks for the same folds again, and
+  // each `replayTable` call read the proof list afresh, so its folds were set from cold every time.
+  const one = (v: ProofVideo): unknown => [v.entry, v.video.label, v.video.sets, nameOf(v.video.frames)];
+  const key = createHash("sha256")
+    .update(JSON.stringify([movement, videos.map(one), also === null ? null : [also.movement, also.videos.map(one)], all === null ? null : all.map(one)], (_k, v: unknown) => (typeof v === "number" && !Number.isFinite(v) ? String(v) : v)))
+    .digest("hex");
+  const known = fits.get(key);
+  if (known !== undefined) return [...known];
+  const fresh = fitAfresh(movement, videos, also, all);
+  fits.set(key, fresh);
+  return [...fresh];
+}
+const fits = new Map<string, readonly Fitted[]>();
+
+/** `fit` as it was before 54v, never remembered: for its test. */
+export function fitAfresh(movement: Movement, videos: readonly ProofVideo[], also: Also | null, all: readonly ProofVideo[] | null): Fitted[] {
   const ownReps = repsOf(movement, videos.flatMap((v) => [v, ...asReplayed(v)]));
   const alsoReps = also === null ? [] : repsOf(movement, also.videos.flatMap((v) => [v, ...asReplayed(v)]));
   // Each person's own reps, for the middle rep: each person counts once there, as each is left out once (52a-ii-b-i).
