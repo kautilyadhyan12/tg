@@ -938,7 +938,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54f. [x] **The Smith machine squat and hip thrust** — merged 2026-12-03 (PR #725).
     - 54i. [x] **The exercises sorted into families of movement** — merged 2026-12-03 (PR #727).
     - 54j. [x] **The line's two tools** — merged 2026-12-03 (PR #729).
-    - 54g. [ ] **The Smith machine split squat** (after 54j), exact from its reference video's place.
+    - 54g. [x] **The Smith machine split squat** — merged 2026-12-04 (PR #733).
     - 54h. [ ] **The Smith machine standing calf raise** (after 54g), exact from its reference video's place.
     - **After 54h, one movement a job, with all its exercises, in this order** (54i, 2026-12-03, `rulings/2026-12-03-54i.md`; spec Part 2 §12.8 "The families" names every folder and its videos):
     - 54k. **On movements the camera already counts:**
