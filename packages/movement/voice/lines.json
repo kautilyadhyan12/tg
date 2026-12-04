@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 8,
+  "version": 9,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -27,6 +27,7 @@
     { "id": "how_plate_overhead_press", "when": "rule", "wordings": ["Press the plate straight up from your chest until your arms are straight."] },
     { "id": "how_smith_squat", "when": "rule", "wordings": ["Feet a little in front of the bar. Sit down and back, chest up."] },
     { "id": "how_smith_hip_thrust", "when": "rule", "wordings": ["Upper back on the bench. Drive your hips up until your body is level."] },
+    { "id": "how_smith_split_squat", "when": "rule", "wordings": ["Front foot forward, back heel up. Lower your hips straight down, chest up."] },
     {
       "id": "knees_out",
       "when": "rule",

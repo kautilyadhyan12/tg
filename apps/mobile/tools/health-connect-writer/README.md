@@ -21,3 +21,19 @@ adb shell pm grant com.kwazo.tools.hcwriter android.permission.health.WRITE_DIST
 Then open "HC Test Writer" and press "Put run 1 (Hyde Park, yesterday 07:00) in" and "Put run 2 (Regent's Park,
 yesterday 18:00) in". After the walk: "Remove test runs" (Health Connect keeps an
 app's records after the app is gone), then `adb uninstall com.kwazo.tools.hcwriter`.
+
+## Steps (40b)
+
+"Put steps in" writes made-up steps as a watch's app would: yesterday from 06:00 to 07:00, 3,000 steps, and 1,234 the day
+before. A second writer, built with `-Psecond` (its own app to Health Connect, "HC Test Writer 2"), writes 2,400 over the
+same hour yesterday, standing for a second watch's app. Health Connect counts a step once, so KWAZO's Steps box must
+show yesterday's hour as one app's number (as Health Connect's Data sources and priority orders them), never 5,400.
+
+```
+& "$env:GRADLE_USER_HOME\wrapper\dists\gradle-9.3.1-bin\23ovyewtku6u96viwx3xl3oks\gradle-9.3.1\bin\gradle.bat" --offline assembleDebug -Psecond
+adb install -r app\build\outputs\apk\debug\app-debug.apk
+adb shell pm grant com.kwazo.tools.hcwriter.two android.permission.health.WRITE_STEPS
+adb shell pm grant com.kwazo.tools.hcwriter android.permission.health.WRITE_STEPS
+```
+
+After the walk, press "Remove test runs and steps" in each, then `adb uninstall com.kwazo.tools.hcwriter.two` as well.

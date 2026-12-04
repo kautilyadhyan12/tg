@@ -1,5 +1,5 @@
 // A business's acceptance of KWAZO's Business Terms and Data Processing Agreement (ROADMAP Stage 4 item 15c). Mirrors
-// `0258_business_agreements.sql`.
+// `0259_business_agreements.sql`.
 //
 // One row for each document and version a business accepted, with the owner who accepted it and when. The first
 // acceptance of a version is the business's; the unique key keeps it.

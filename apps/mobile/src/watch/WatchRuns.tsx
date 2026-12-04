@@ -15,6 +15,7 @@ import { runName, runWhen } from "../screens/running/runWords";
 import { CopyContext } from "../screens/ThisCopy";
 import { phoneTimeZone } from "../session/phoneTimeZone";
 import { useSession } from "../session/SessionProvider";
+import { DisconnectStep, SetUpStep, useHealthLink } from "./HealthConnectSetUp";
 import { healthNative } from "./healthNative";
 import { appRunSender, createWatchRuns, mapSender, type WatchRuns, type WatchView } from "./watchSync";
 
@@ -25,10 +26,11 @@ export function WatchRunsProvider({ store = watchFile, children }: { store?: (us
   const { session, state } = useSession();
   const me = state.kind === "in" ? state.user.id : null;
   const webUrl = useContext(CopyContext).extra?.webUrl;
+  const { link } = useHealthLink();
   const [watch, setWatch] = useState<WatchRuns | null>(null);
 
   useEffect(() => {
-    if (me === null) return undefined;
+    if (me === null || link === null) return undefined;
     const made = createWatchRuns({
       userId: me,
       native: healthNative,
@@ -37,6 +39,7 @@ export function WatchRunsProvider({ store = watchFile, children }: { store?: (us
       sendMap: mapSender(session, me),
       nameByHour: runName,
       timeZone: () => runTimeZone(phoneTimeZone()),
+      link,
       othersHere: () => othersWatchedHere(me),
     });
     setWatch(made);
@@ -50,7 +53,7 @@ export function WatchRunsProvider({ store = watchFile, children }: { store?: (us
       heard.remove();
       setWatch((was) => (was === made ? null : was));
     };
-  }, [me, session, store]);
+  }, [me, session, store, link]);
 
   // Health Connect's "Read privacy policy" link opens this copy's Privacy Policy.
   useEffect(() => {
@@ -88,7 +91,7 @@ function rowWords(view: WatchView): string {
     case "update":
       return `Needs ${HC}`;
     case "off":
-      return "Not connected";
+      return "Not set up";
     case "blocked":
       return `Not allowed in ${HC}`;
     case "on":
@@ -109,17 +112,18 @@ export function WatchRunsRow({ onOpen }: { onOpen: () => void }) {
         </Txt>
       </View>
       {view.phase === "none" || view.phase === "loading" ? null : (
-        <Button kind="link" label={connected ? "Manage" : "Connect"} say={connected ? "Manage runs from a watch" : "Connect a watch"} onPress={onOpen} />
+        <Button kind="link" label={connected ? "Manage" : "Set up"} say={connected ? "Manage runs from a watch" : "Set up runs from a watch"} onPress={onOpen} />
       )}
     </>
   );
 }
 
-type Step = { kind: "main" } | { kind: "disconnect" } | { kind: "disconnected" };
+type Step = { kind: "main" } | { kind: "disconnect" };
 
-/** The box: connect, see what came in and what did not, check now, or disconnect. */
+/** The box: set up (one Set up for runs and steps), see what came in and what did not, check now, or disconnect. */
 export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { watch, view } = useWatchRuns();
+  const { link } = useHealthLink();
   const [step, setStep] = useState<Step>({ kind: "main" });
   /** What the last press came to, said where it was pressed. */
   const [said, setSaid] = useState<string | null>(null);
@@ -134,19 +138,26 @@ export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () =
     setRefused(false);
   }, [open]);
 
-  const connect = () => {
+  /** Set up, from this box: Android's one box for runs and steps; set up with runs allowed, what came in is said here. */
+  const setUp = async (): Promise<"on" | "blocked" | "refused"> => {
+    if (watch === null) return "refused";
+    setSaid(null);
+    const answer = await watch.connect();
+    if (answer === "on") {
+      const last = watch.view().last;
+      setSaid(watch.view().stopped ? "Connected. Some runs couldn't be added yet. KWAZO will try again next time you open the app." : `Connected. ${addedWords(last?.added ?? 0)}`);
+    }
+    return answer;
+  };
+  /** Allow, where runs were left off: Android's box for runs alone. */
+  const allow = () => {
     if (watch === null) return;
     setBusy(true);
     setSaid(null);
-    void watch.connect().then((answer) => {
+    void watch.allow().then((answer) => {
       setBusy(false);
-      if (answer === "refused") {
-        setRefused(true);
-        return;
-      }
-      setRefused(false);
-      const last = watch.view().last;
-      setSaid(watch.view().stopped ? "Connected. Some runs couldn't be added yet. KWAZO will try again next time you open the app." : `Connected. ${addedWords(last?.added ?? 0)}`);
+      setRefused(answer === "refused");
+      if (answer === "on") setSaid(addedWords(watch.view().last?.added ?? 0));
     });
   };
   const checkNow = () => {
@@ -164,33 +175,7 @@ export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () =
   return (
     <Sheet open={open} title="Runs from a watch" onClose={onClose}>
       {step.kind === "disconnect" ? (
-        <View style={styles.step}>
-          <Txt kind="body">
-            {view.othersHere
-              ? `KWAZO will stop adding runs from ${HC} for every account on this phone. Runs already added stay in Your runs.`
-              : `KWAZO will stop adding runs from ${HC}. Runs already added stay in Your runs.`}
-          </Txt>
-          <Button
-            kind="danger"
-            label="Disconnect"
-            wide
-            busy={busy}
-            onPress={() => {
-              if (watch === null) return;
-              setBusy(true);
-              void watch.disconnect().then(() => {
-                setBusy(false);
-                setStep({ kind: "disconnected" });
-              });
-            }}
-          />
-          <Button kind="link" label="Keep connected" style={styles.centred} onPress={() => { setStep({ kind: "main" }); }} />
-        </View>
-      ) : step.kind === "disconnected" ? (
-        <View style={styles.step}>
-          <Txt kind="body">Disconnected. Runs already added stay in Your runs.</Txt>
-          <Button kind="link" label="Done" style={styles.centred} onPress={onClose} />
-        </View>
+        <DisconnectStep othersHere={view.othersHere} onKeep={() => { setStep({ kind: "main" }); }} onDone={onClose} />
       ) : view.phase === "loading" ? (
         <Txt kind="small">Loading…</Txt>
       ) : view.phase === "none" ? (
@@ -201,28 +186,18 @@ export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () =
           <Button label={`Get ${HC}`} wide onPress={() => { healthNative?.openStore(); }} />
         </View>
       ) : view.phase === "off" ? (
-        <View style={styles.step}>
-          <Txt kind="body">{`Add the runs from your watch to KWAZO, starting with the last 30 days. First, turn on sharing with ${HC} in your watch's app.`}</Txt>
-          {view.othersHere ? (
-            <Txt kind="small" colour="orange">
-              {`Another account on this phone has connected ${HC}, so the runs in it may be theirs.`}
-            </Txt>
-          ) : null}
-          {refused ? (
-            <Txt kind="small" colour="badText">
-              To add your runs, allow Exercise in Google Health Connect.
-            </Txt>
-          ) : null}
-          {/* Google asks apps never to offer "Connect" to Health Connect itself, and to say "Set up". */}
-          <Button label={refused ? "Try again" : "Set up"} wide busy={busy} onPress={connect} />
-          {refused ? <Button kind="link" label={`Open ${HC}`} style={styles.centred} onPress={openSettings} /> : null}
-        </View>
+        <SetUpStep othersHere={view.othersHere} onSetUp={setUp} onNotNow={onClose} />
       ) : view.phase === "blocked" ? (
         <View style={styles.step}>
           <Txt kind="body" colour="badText">
             {`KWAZO isn't allowed to read your runs in ${HC}.`}
           </Txt>
-          <Button label="Allow" wide busy={busy} onPress={connect} />
+          {/* A Disconnect waits for KWAZO to close (Android takes the permissions back then): Allow would be undone. */}
+          {link?.needsRestart() === true ? (
+            <Txt kind="body">To allow runs, close KWAZO and open it again.</Txt>
+          ) : (
+            <Button label="Allow" say="Allow runs" wide busy={busy} onPress={allow} />
+          )}
           {refused ? <Button kind="link" label={`Open ${HC}`} style={styles.centred} onPress={openSettings} /> : null}
           <Button kind="dangerLink" label="Disconnect" style={styles.centred} onPress={() => { setStep({ kind: "disconnect" }); }} />
         </View>

@@ -7,7 +7,8 @@ import { STORE, configFor, copyFor, storeConfig } from "../app.config";
 // Runs from a watch through Health Connect (ROADMAP Stage 5 item 40a): what the app's Android code asks of the phone.
 // GitHub never builds the app, so what would reach people if it slipped is held here: the app reads, and only a run's
 // own numbers (never sleep, heart rate variability, or writing anything: ROADMAP item 40, Kd 2026-11-12), never in the
-// background, with Google's library pinned, and every build lets that library in.
+// background, with Google's library pinned, and every build lets that library in. Steps (40b) are read as Health Connect's
+// own total for each day, asked for on their own, never as the apps' records added up here.
 
 const mobile = join(__dirname, "..");
 const MODULE = join(mobile, "modules", "health-connect", "android");
@@ -23,7 +24,7 @@ interface Manifest {
 const plugin = require(join(mobile, "plugins", "healthConnect.js")) as { withLibraryLetIn: (m: Manifest) => Manifest };
 
 describe("what the app may read from Health Connect", () => {
-  it("asks for a run's session, route, distance, heart rate and active calories, and nothing else", () => {
+  it("asks for a run's session, route, distance, heart rate and active calories, and steps, and nothing else", () => {
     const asked = [...manifest.matchAll(/uses-permission android:name="([^"]+)"/g)].map((m) => m[1]);
     expect(asked).toEqual([
       "android.permission.health.READ_EXERCISE",
@@ -31,6 +32,7 @@ describe("what the app may read from Health Connect", () => {
       "android.permission.health.READ_DISTANCE",
       "android.permission.health.READ_HEART_RATE",
       "android.permission.health.READ_ACTIVE_CALORIES_BURNED",
+      "android.permission.health.READ_STEPS",
     ]);
   });
 
@@ -41,8 +43,36 @@ describe("what the app may read from Health Connect", () => {
     }
   });
 
-  it("the Android code asks for the same five the manifest names", () => {
+  it("the Android code asks for the same five the manifest names for runs; Set up asks for them and Steps in one box, Steps only where the phone counts them; Allow asks for each alone", () => {
     expect(kotlin).toContain("val PERMISSIONS = setOf(READ_EXERCISE, READ_EXERCISE_ROUTES, READ_DISTANCE, READ_HEART_RATE, READ_ACTIVE_CALORIES)");
+    expect(kotlin).toContain("private val READ_STEPS = HealthPermission.getReadPermission(StepsRecord::class)");
+    expect(kotlin).toContain("val STEPS = setOf(READ_STEPS)");
+    expect(kotlin).toContain(
+      'AsyncFunction("askAll") { promise: Promise -> ask(promise, if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) PERMISSIONS + STEPS else PERMISSIONS, ALL_KEY) }.runOnQueue(Queues.MAIN)',
+    );
+    expect(kotlin).toContain('AsyncFunction("askSteps") { promise: Promise -> ask(promise, STEPS, STEPS_KEY) }.runOnQueue(Queues.MAIN)');
+    // Each box its own key in the screen's registry: two boxes never answer each other.
+    const keys = [...kotlin.matchAll(/private const val (\w+_KEY) = "([^"]+)"/g)].map((m) => m[2]);
+    expect(keys).toHaveLength(4);
+    expect(new Set(keys).size).toBe(4);
+  });
+
+  // The job's worst thing on the phone: a walk the phone and a watch both saw, counted twice. Health Connect's own total
+  // counts each step once, in the order the person gave the apps there; adding up the apps' steps records would not.
+  it("Disconnect takes back everything, and says while Health Connect waits for the app to close to do it, for the whole process", () => {
+    expect(kotlin).toContain("controller.revokeAllPermissions()");
+    expect(kotlin).toContain("revokePending = controller.getGrantedPermissions().any { it in PERMISSIONS || it in STEPS }");
+    expect(kotlin).toContain('Function("disconnectPending") { revokePending }');
+    expect(kotlin).toMatch(/companion object \{[^}]*@Volatile private var revokePending = false/);
+  });
+
+  it("a day's steps are Health Connect's own total, day by day in the phone's days; the steps records are never read", () => {
+    expect(kotlin).toContain("client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(metrics = setOf(StepsRecord.COUNT_TOTAL), timeRangeFilter = range, timeRangeSlicer = Period.ofDays(1)))");
+    expect(kotlin).toContain("TimeRangeFilter.between(today.minusDays((count - 1).toLong()).atStartOfDay(), today.plusDays(1).atStartOfDay())");
+    expect(kotlin).not.toMatch(/ReadRecordsRequest\(\s*StepsRecord|ReadRecordsRequest<StepsRecord>|readRecords\(\s*ReadRecordsRequest\(StepsRecord/);
+    expect(kotlin).not.toMatch(/StepsRecord::class,/);
+    // Steps on Android 14 and later only: older phones do not count their own steps in Health Connect.
+    expect(kotlin).toContain('Function("stepsStatus") { if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) "none" else status(context) }');
   });
 
   it("Health Connect's privacy policy link is answered (Android never shows its box without it)", () => {
@@ -55,8 +85,8 @@ describe("what the app may read from Health Connect", () => {
   // Android 9 to 13 can open ("START_INTENT_NOT_RESOLVED" in the phone's log); from Android 14 the permissions are
   // Android's own and are asked through the screen's result registry, which serves both.
   it("asks through the screen's own result registry, on the main thread, never with an intent started on its own", () => {
-    expect(kotlin).toContain("activity.activityResultRegistry.register(ASK_KEY, PermissionController.createRequestPermissionResultContract())");
-    expect(kotlin).toContain('AsyncFunction("ask") { promise: Promise -> ask(promise) }.runOnQueue(Queues.MAIN)');
+    expect(kotlin).toContain("activity.activityResultRegistry.register(key, PermissionController.createRequestPermissionResultContract())");
+    expect(kotlin).toContain('AsyncFunction("ask") { promise: Promise -> ask(promise, PERMISSIONS, ASK_KEY) }.runOnQueue(Queues.MAIN)');
     expect(kotlin).not.toMatch(/startActivityForResult|createRequestPermissionResultContract\(\)\.createIntent/);
   });
 

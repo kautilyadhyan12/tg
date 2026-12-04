@@ -2607,12 +2607,14 @@ set's turn read 39 degrees where his facing had moved 74). Between reps, a stand
 the way the highest standing was taken has turned: it replaces it at once, higher or lower, and the highest standing, the
 stillness held below it, where the feet were last seen at a top and every standing read on the move are forgotten, as at the
 start of a set, the count going on. Until such a standing is found the old one stays (`MatchFrame.turned` says how far the
-person faces from it, the middle of the last 0.2 s). **The number**, 45 degrees, is set by `turn-check` (`scripts/turnCheck.ts`) as the lock's are: on every
+person faces from it, the middle of the last 0.2 s). **The number**, 50 degrees since 54g (45 until then), is set by `turn-check` (`scripts/turnCheck.ts`) as the lock's are: on every
 proof set of a movement counted by reps, of its own videos and its twins', as filmed and under each replay that must hold (715),
 with no turn replacing anything, from the first counted rep to the last rep told, the furthest a person faced between reps from
-their standing's way: the furthest set 30.2 degrees (a kettlebell lunger, whose trunk turns as she steps), the middle set 4.5;
+their standing's way: the furthest set 30.2 degrees (a kettlebell lunger, whose trunk turns as she steps), the middle set 4.5
+(since 54g 31.2, the same lunger's set shaken now counted whole, the middle 3.4: 45.1, so 50);
 beyond the furthest by half its distance from the middle, rounded up to 5 (`onePersonProof.test.ts` holds it to the rule). Between
-his sets he turns 22 to 143 degrees (from each set's middle way): all but the 22, which lost no squat, past 45. **Measured:** played whole, his raised set counts 10 of 10 (8 with the turn taken out),
+his sets he turns 22 to 143 degrees (from each set's middle way): all but the 22, which lost no squat, past 45; at 50 (54g) his
+sets played whole count the same, 10, 3 and 8 (`turnAndStep.test.ts`). **Measured:** played whole, his raised set counts 10 of 10 (8 with the turn taken out),
 his dull-floor set 3 of 3, and his shiny-floor set 8 of 9, as before, each told nothing. **Open, in plain sight:** on his shiny
 floor his first squat after turning from side on to half turned is still lost: he stands still 0.2 s after the turn, the camera
 takes his standing, and 0.15 s later the model reads his hips 0.09 of a leg lower, so a rep begins while he stands, his feet
@@ -3114,7 +3116,7 @@ phone's): the camera reads his standing again 0.1 to 0.3 s after he stands still
 refuses him; the 3 s on the phone was most likely the lock's own 3 s in the place (52d-i), whose line the screen showed
 silently. Now, on the camera screen (`LiveSet`, `waitsForStill`): while the person sets up in their start position (every
 condition of it held, the drive read: `MatchFrame.poised`) and not yet ready for a second (`SETTLE_MS`), and once
-counting, between reps, in it and turned past 45 degrees from the way their standing was read for a second, the screen says "Hold still so the camera can find you." (the set-up's words, or the line
+counting, between reps, in it and turned past 50 degrees (45 until 54g) from the way their standing was read for a second, the screen says "Hold still so the camera can find you." (the set-up's words, or the line
 at the foot) and the coach says it once, not again within 10 s; their place holding them after a Pause, "Stand still where
 you started." is said aloud as well as shown; and the short "go" sound plays the answer the camera can count, the first
 ready included. A hold has no such wait. Played whole through the screen, his two turn videos, as filmed and twice as
@@ -3162,6 +3164,40 @@ camera sees all of you, head to feet." in place of "like the picture". **Its re-
 turned (past 0.5) whose jacks never turned past side on (0.57) at the bottom still got no word; now, once a jack is another
 movement only because its width went unread at a side-on bottom, they are told the same as they stand, until they face the
 phone past 0.57 or a jack counts. Kd's second man, standing at 0.56 and opening to 0.65 to 0.73 at the bottom, never is.
+
+**As built, the Smith machine split squat (54g, 2026-12-04; `rulings/2026-12-03-54g.md`).** The Smith Machine Split Squat of
+Kd's Smith machines folder, on the lunge's movement ("the lunge's, staying split between reps", §12.8), a camera file of its
+research file's 17 mistakes (three of them two each, as the Smith machine squat splits them: 20 in the camera's list), with
+its how-to (voice lines version 9). Its reference video, the clip members are shown, is filmed facing the phone and half
+turned (a man, 3 split squats on his right leg) and must be exact there (Kd, 2026-12-03). **The start position:** the lunge
+stood ready on the mean of both knees within 20 degrees of straight, and the reference never did: between reps his back knee
+stays bent, 123 to 132 degrees at each top, so it counted 0. A position may now read "most", the largest of the measures it
+names, and the lunge stands ready on its straighter knee at the same 160 (the usual line, not fitted): standing tall, or in a
+split stance. Its first top reads 164. **The numbers**, set from 9 people since the three split squats judged by eye set them
+too: depth 0.26 and chest up 57 unchanged, knees bent 119 (was 120), legs split 26 (was 27: the side-on split squat man's
+shins read 38.8 apart at the least as filmed, 36.6 under a replay that sets numbers, where the lunges' least was 44.7).
+**Kept out:** the usual room put "legs split" at 17, and Kd's floor-phone squat, whose only rule against it is that one,
+reads its shins 14.2 apart as filmed and 16.8 under the replays: a match rule now never sits nearer another movement's rep,
+as filmed, that only it keeps out than its own furthest rep, half way between the two (`keptOut` in
+`scripts/movementCheck.ts`; 26, and 26 or 30 with one person left out). No other movement's line moves. **Found on the way:**
+Kd's plate lunge reference holds 4 lunges, the first begun in its first picture with soft knees (the front one 158), before
+the camera has seen him stand: as filmed it counts 3, played 1.5 or 2 times as slowly or from a phone on the floor 4, the
+step's landing standing still past 160. It is tested from 3.1 s, where he first stands tall, as a live set begins (Kd,
+2026-12-04). **Measured:** each split squat judged by eye counts every rep with nothing marked and nothing said, as filmed,
+under every replay that must hold and from a phone on the floor, with its person left out of the numbers too: the reference 3
+of 3, the side-on man 3 of 3, the woman from behind 1 of 1, which a passer-by walking past hides, silently. The phone's own
+reading counts, marks and says what the laptop's does on all three; Split Squat3, whose camera moves and hides his far leg,
+is an open case under the lunge (0 of 2, on the laptop and the phone) and counts 0 under every other movement. Every lunge
+counts as before under every replay that must hold (the kettlebell lunger slowed 2 of 3, as on master), and every other
+movement 0. The lock's numbers do not move; the turn's, by its rule, goes from 45 to 50 (the kettlebell lunger's shaken set,
+now counted whole, turns 31.2 between lunges), and the man who turns between his squat sets still counts 10, 3 and 8. **What
+the camera checks:** the lunge's lean side on (47, the plate lunge's line, silent); none of the three split squat videos
+stands side on enough at the bottom (the hips show 0.64 to 0.89 of their width), the reference among them, so there the
+camera counts only. **What it does not check** (each on its page, with why in its file): the front foot under the bar, the
+stance's length, a tightrope stance, weight on the back leg, pushing off the back foot, the front heel, the front knee caving
+in (one split squat filmed from behind: no line from one person), the hips rising first, an arched back, the back knee
+slamming, the safety stops and hooks, weight, rushing (the file's 2 to 3 seconds is a tempo: the whole of each proper rep
+takes 1.2 to 2.1 s), a bounce, locked knees, breath, and switching legs without racking.
 
 **As built, the Smith machine squat and hip thrust (54f, 2026-12-03; `rulings/2026-12-03-54f.md`).** Two of Kd's Smith
 machines folder: the Smith Machine Squat on the squat's movement and the Smith Machine Hip Thrust on the hip thrust's, each a
@@ -3451,8 +3487,8 @@ one they moved at most 0.026 of the trunk's length, while the smallest rise in a
 on twelve squat-family videos was 0.110 of the leg's length, under the old rules (job 52a
 measures both again with the new engine).
 
-The turn limit (45 degrees) and the lock's two numbers (0.95 m, 1.35 times) are set from every person's sets together,
-the left-out person's too; the furthest set reads 30.2 degrees. So the runs with one person left out of the numbers use
+The turn limit (50 degrees since 54g) and the lock's two numbers (0.95 m, 1.35 times) are set from every person's sets together,
+the left-out person's too; the furthest set reads 31.2 degrees. So the runs with one person left out of the numbers use
 them as they are, never set without that person (52e).
 
 ## 13. The Exercise Library and the Workout section, made fresh (Kd, 2026-11-16; `rulings/2026-11-16-exercise-library.md`)

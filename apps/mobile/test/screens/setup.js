@@ -771,6 +771,10 @@ jest.mock("../../src/heart/heartNative", () => {
 // and reads each press (`asked`, `opened`, `disconnects`). A session's route (40a-ii) is in `routes` by its id: read
 // with it where its `route` is "data"; asked for in Android's own box where it is "consent", which allows it while
 // `routeAllowed`, and never answers while `routeHold` (Android closed the app meanwhile); each ask is in `routeAsks`.
+// Steps (40b): `stepsStatus` ("available" on Android 14 and later), what Steps' own box allows (`stepsAllows`), each day's
+// total Health Connect gives (`stepDays`, as `[day, total]`; `stepsFail` makes the read fail), and each ask (`stepAsks`).
+// One Set up (40b): Android's one box for runs and steps allows `allows` and, where the phone counts steps, `stepsAllows`;
+// each ask in `allAsks`. `pending` stands for a Disconnect Android finishes only when the app closes.
 jest.mock("../../src/watch/healthNative", () => {
   const fresh = () => ({
     missing: true,
@@ -786,6 +790,13 @@ jest.mock("../../src/watch/healthNative", () => {
     routeAllowed: true,
     routeHold: false,
     routeAsks: [],
+    stepsStatus: "available",
+    stepsAllows: ["android.permission.health.READ_STEPS"],
+    stepDays: [],
+    stepsFail: false,
+    stepAsks: 0,
+    allAsks: 0,
+    pending: false,
   });
   const health = fresh();
   health.whole = (s) => ({ ...s, points: s.route === "data" ? (health.routes[s.id] ?? []) : [], segments: [], heart: [], distance: [[s.startMs, s.endMs, 5000]], kcal: [[s.startMs, s.endMs, 320]] });
@@ -803,6 +814,12 @@ jest.mock("../../src/watch/healthNative", () => {
       health.granted = [...health.allows];
       return Promise.resolve(health.granted);
     },
+    askAll: () => {
+      health.allAsks += 1;
+      const given = [...health.allows, ...(health.stepsStatus === "available" ? health.stepsAllows : [])];
+      health.granted = [...new Set([...health.granted, ...given])];
+      return Promise.resolve(given);
+    },
     sessions: (fromMs, toMs) => Promise.resolve(health.held.filter((s) => s.startMs >= fromMs && s.startMs <= toMs)),
     session: (id) => {
       const s = health.held.find((h) => h.id === id);
@@ -818,6 +835,7 @@ jest.mock("../../src/watch/healthNative", () => {
       health.granted = [];
       return Promise.resolve(true);
     },
+    disconnectPending: () => health.pending,
     openSettings: () => {
       health.opened.push("settings");
       return true;
@@ -829,6 +847,16 @@ jest.mock("../../src/watch/healthNative", () => {
     setPrivacyUrl: (url) => {
       health.privacyUrl = url;
       return true;
+    },
+    stepsStatus: () => health.stepsStatus,
+    askSteps: () => {
+      health.stepAsks += 1;
+      health.granted = [...new Set([...health.granted, ...health.stepsAllows])];
+      return Promise.resolve(health.stepsAllows);
+    },
+    stepDays: () => {
+      if (health.stepsFail) return Promise.reject(new Error("Health Connect did not answer"));
+      return Promise.resolve(health.granted.includes("android.permission.health.READ_STEPS") ? health.stepDays : null);
     },
   };
   return {

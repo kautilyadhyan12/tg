@@ -140,6 +140,8 @@ describe("the rule, case by case", () => {
       lunge: "counts",
       // 54c: the plate lunge checks its lean side on, as its reference video is filmed; the weighted sit-up nothing yet.
       "plate-lunge": "coaches",
+      // 54g: the Smith machine split squat checks the lunge's lean side on.
+      "smith-split-squat": "coaches",
       "sit-up": "counts",
       "weighted-sit-up": "counts",
       // 54d: the plate front raise and overhead press check nothing yet, so the camera counts them only.

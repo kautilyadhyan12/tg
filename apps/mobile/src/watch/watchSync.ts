@@ -2,9 +2,10 @@
 // the run into Health Connect, and each time KWAZO opens, the runs not brought in yet are read and sent to the server,
 // which keeps each once (`mostlyOverlaps` there: a run told twice, by two apps or by KWAZO and a watch, is kept once).
 //
-// Connected is the person's, never the phone's: Android lets the APP read Health Connect, and somebody else who signs in
-// on the same phone would otherwise be handed the first person's runs. So each person presses Connect themselves, and
-// their own file on the phone says so (`watch-runs-<id>.json`), with the runs already answered, so none is read twice.
+// Set up is the person's, never the phone's: Android lets the APP read Health Connect, and somebody else who signs in on
+// the same phone would otherwise be handed the first person's runs. So each person sets it up themselves (one Set up for
+// runs and steps since 40b, `healthLink.ts`), and their own file on the phone keeps the runs already answered
+// (`watch-runs-<id>.json`), so none is read twice.
 // A run's id is worked out from the person and Health Connect's own id: sent again, from this phone or another, the
 // server keeps one.
 //
@@ -43,14 +44,15 @@ import {
 import type { Answer, Shape } from "../session/calls";
 import type { Session } from "../session/session";
 import type { TextStore } from "../screens/food/outbox";
+import type { HealthLink } from "./healthLink";
 import type { HealthNative } from "./healthNative";
 
 /** Reading a run's sessions: the one permission without which nothing comes in. */
 export const READ_EXERCISE = "android.permission.health.READ_EXERCISE";
 
 /** How the phone stands with Health Connect for this person: it cannot ("none"); Health Connect is to be installed or
- *  updated ("update"); not connected ("off"); connected, but Android no longer lets KWAZO read their runs ("blocked");
- *  connected ("on"). "loading" until the person's file is read. */
+ *  updated ("update"); not set up ("off"); set up, but Android does not let KWAZO read their runs ("blocked": the switch
+ *  left off in Android's box, or turned off since); set up ("on"). "loading" until the person's files are read. */
 export type WatchPhase = "loading" | "none" | "update" | "off" | "blocked" | "on";
 
 /** A run not brought in, and why, as the box says it. */
@@ -73,8 +75,8 @@ export interface WatchView {
   notBrought: NotBrought[];
   /** The last look stopped before its end (no connection, the server busy): said once, tried again on the next open. */
   stopped: boolean;
-  /** Another account has connected in this app on this phone: the phone's Health Connect may hold their runs, and the
-   *  box says so before this person sets it up (round one, H3). */
+  /** Another account has set up Health Connect in this app on this phone: the phone's Health Connect may hold their
+   *  runs, and the box says so before this person sets it up (round one, H3). */
   othersHere: boolean;
   /** Bumped each time a run's map reached the server (40a-ii): its page reads the run again. */
   mapped: number;
@@ -114,7 +116,7 @@ export const LOOK_AGAIN_MS = 5 * 60_000;
 /** An answered run is remembered this long past its start: Health Connect lets the app read 30 days back, no further. */
 const REMEMBER_MS = (APP_RUNS_BACK_DAYS + 10) * 86_400_000;
 type WatchFile = WatchRunsFile;
-const EMPTY_FILE: WatchFile = { version: 1, connected: false, done: [], notBrought: [], last: null, maps: [], noRoute: null, allowing: null };
+const EMPTY_FILE: WatchFile = { version: 1, done: [], notBrought: [], last: null, maps: [], noRoute: null, allowing: null };
 const DAY_MS = 86_400_000;
 
 /** The run's id: from the person and Health Connect's own id, as a UUID (RFC 9562's version 8, made by its own rule),
@@ -131,12 +133,16 @@ export interface WatchRuns {
   start: () => Promise<void>;
   view: () => WatchView;
   subscribe: (listener: () => void) => () => void;
-  /** Health Connect's own box; then, allowed, the last 30 days of runs come in. What Android allowed. */
-  connect: () => Promise<"on" | "refused">;
+  /** Set up, from the runs' box: Android's one box for runs and steps (`HealthLink.setUp`); then, runs allowed, the last
+   *  30 days of runs come in. "blocked": set up, with runs left off in Android's box; "refused": nothing allowed. */
+  connect: () => Promise<"on" | "blocked" | "refused">;
+  /** Allow: Android's box for runs alone, where the person is set up and runs are not allowed. What came of it. */
+  allow: () => Promise<"on" | "refused">;
   /** Reads and sends the runs not brought in yet: when the app opens or comes back (`force` false, at most each
    *  LOOK_AGAIN_MS), or on "Check now". How many were added; null where nothing was looked at. */
   bring: (force: boolean) => Promise<number | null>;
-  /** KWAZO stops reading this person's runs. Runs already brought in stay. */
+  /** KWAZO stops reading Health Connect for this person, runs and steps alike (`HealthLink.disconnect`). Runs already
+   *  brought in stay. */
   disconnect: () => Promise<void>;
   /** Where Health Connect stands again, as the person comes back from Google Play or Health Connect's settings. */
   recheck: () => Promise<void>;
@@ -168,14 +174,21 @@ export function createWatchRuns(opts: {
   /** "Morning Run", for a run its app gave no name: the phone's own time. */
   nameByHour: (at: Date) => string;
   timeZone: () => string | null;
-  /** Whether another account has connected in this app on this phone (`othersWatchedHere`). */
+  /** Whether this person set up Health Connect on this phone: one Set up for runs and steps (`healthLink.ts`). */
+  link: HealthLink;
+  /** Whether another account has set up Health Connect in this app on this phone (`othersWatchedHere`). */
   othersHere?: () => boolean;
 }): WatchRuns {
   const { userId, native, store, send } = opts;
   const now = opts.now ?? Date.now;
   let file: WatchFile = EMPTY_FILE;
   let view: WatchView = { phase: "loading", bringing: false, added: 0, last: null, notBrought: [], stopped: false, othersHere: false, mapped: 0, maps: [] };
+  const { link } = opts;
   let stopped = false;
+  /** This box's own Set up is under way: it brings the runs in itself, so the link's word of it is not acted on twice. */
+  let connecting = false;
+  /** Started: what the person's set up says when this starts is read by `start` itself; only a later change is acted on. */
+  let ready = false;
   /** Read afresh after each wait: the person may have left meanwhile. */
   const left = (): boolean => stopped;
   /** A look under way: a second asked meanwhile looks at nothing. */
@@ -206,9 +219,9 @@ export function createWatchRuns(opts: {
     const status = native.status();
     if (status === "none") return "none";
     if (status !== "available") return "update";
-    if (!file.connected) return "off";
-    const granted = await native.granted().catch((): string[] => []);
-    return granted.includes(READ_EXERCISE) ? "on" : "blocked";
+    if (link.view().connected !== true) return "off";
+    const granted: unknown = await native.granted().catch((): string[] => []);
+    return Array.isArray(granted) && granted.includes(READ_EXERCISE) ? "on" : "blocked";
   };
 
   // ── A watch run's map (40a-ii) ──
@@ -404,6 +417,15 @@ export function createWatchRuns(opts: {
     return added;
   };
 
+  // Set up or disconnected from the Steps box or Settings: where runs stand now, and, set up, the runs come in.
+  const unlink = link.subscribe(() => {
+    if (connecting || stopped || !ready) return;
+    void (async () => {
+      change({ phase: await phaseNow().catch((): WatchPhase => "none") });
+      await bring(true);
+    })();
+  });
+
   return {
     start: async () => {
       try {
@@ -411,8 +433,7 @@ export function createWatchRuns(opts: {
         const kept = text === null ? null : watchRunsFileSchema.safeParse(JSON.parse(text));
         if (kept?.success === true) file = kept.data;
       } catch {
-        // A file that cannot be read is a person not connected on this phone: they press Connect again, and no run is
-        // kept twice.
+        // A file that cannot be read: its runs are read again, and the server keeps each once.
       }
       let othersHere = false;
       try {
@@ -420,7 +441,9 @@ export function createWatchRuns(opts: {
       } catch {
         // Never a reason to stop: the box says nothing about other accounts.
       }
+      await link.start();
       if (left()) return;
+      ready = true;
       change({ phase: await phaseNow(), last: file.last, notBrought: file.notBrought, othersHere, maps: file.maps.map((m) => m.runId) });
     },
     view: () => view,
@@ -431,27 +454,35 @@ export function createWatchRuns(opts: {
       };
     },
     connect: async () => {
-      if (native === null) return "refused";
-      const allowed = await native.ask().catch((): string[] => []);
-      if (!allowed.includes(READ_EXERCISE)) {
-        change({ phase: await phaseNow() });
-        return "refused";
-      }
-      file = { ...file, connected: true };
-      await write();
-      change({ phase: "on" });
+      if (native === null || stopped) return "refused";
+      connecting = true;
+      const answer = await link.setUp().finally(() => {
+        connecting = false;
+      });
+      const phase = await phaseNow().catch((): WatchPhase => "none");
+      change({ phase });
+      if (answer === "refused") return "refused";
+      if (phase !== "on") return "blocked";
+      await bring(true);
+      return "on";
+    },
+    allow: async () => {
+      // A Disconnect waiting for KWAZO to close: Android would answer with what it is about to take back.
+      if (native === null || stopped || link.needsRestart()) return "refused";
+      const allowed: unknown = await native.ask().catch((): string[] => []);
+      const phase = await phaseNow().catch((): WatchPhase => "none");
+      change({ phase });
+      if (!Array.isArray(allowed) || !allowed.includes(READ_EXERCISE) || phase !== "on") return "refused";
       await bring(true);
       return "on";
     },
     bring,
     disconnect: async () => {
-      if (native !== null) await native.disconnect().catch(() => false);
-      file = { ...file, connected: false };
-      await write();
-      change({ phase: await phaseNow() });
+      await link.disconnect();
+      change({ phase: await phaseNow().catch((): WatchPhase => "none") });
     },
     recheck: async () => {
-      change({ phase: await phaseNow() });
+      change({ phase: await phaseNow().catch((): WatchPhase => "none") });
     },
     mapState,
     showMap,
@@ -464,6 +495,7 @@ export function createWatchRuns(opts: {
     stop: () => {
       stopped = true;
       listeners.clear();
+      unlink();
     },
   };
 }

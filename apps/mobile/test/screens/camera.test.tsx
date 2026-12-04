@@ -675,6 +675,7 @@ describe("who is offered it", () => {
       ["Squat Jack", "10 reps"],
       ["Lunge", "10 reps"],
       ["Plate Forward Lunge", "10 reps"],
+      ["Smith Machine Split Squat", "10 reps"],
       ["Sit-up", "10 reps"],
       ["Weighted Sit-up", "10 reps"],
       ["Plate Front Raise", "10 reps"],

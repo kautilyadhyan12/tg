@@ -25,7 +25,9 @@ describe("a proper set of a movement: its own, judged by eye, with no known wron
     ["a twin listed under the squat's name (the chair squat)", entry("body-points/chair_squat_reference"), "squat", "other", true],
     ["another movement's video", entry("movement-points/lunge_forward_barbell"), "squat", "other", false],
     ["a squat video only reported, never counted by eye", entry("movement-points/sumo_squat_1"), "squat", "other", false],
-    ["a lunge twin whose count under the lunge is a known wrong one (open)", entry("movement-points/split_squat_smith"), "lunge", "other", false],
+    // The Smith machine split squats were the lunge's known wrong counts until 54g; none is left, so one is made here.
+    ["a lunge video whose count under the lunge is a known wrong one (open)", { ...entry("movement-points/split_squat_smith"), under: { lunge: { open: "a test" } } }, "lunge", "other", false],
+    ["a Smith machine split squat, judged on the lunge since 54g", entry("movement-points/split_squat_smith"), "lunge", "other", true],
     ["an L-sit held by eye", entry("movement-points/l_sit_bars_1"), "l-sit", "hold", true],
     ["an L-sit with no time held by eye", notHeld(entry("movement-points/l_sit_bars_1")), "l-sit", "hold", false],
   ] as const)("%s", (_what, e, name, counting, proper) => {
