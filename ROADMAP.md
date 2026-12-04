@@ -939,7 +939,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54i. [x] **The exercises sorted into families of movement** — merged 2026-12-03 (PR #727).
     - 54j. [x] **The line's two tools** — merged 2026-12-03 (PR #729).
     - 54g. [x] **The Smith machine split squat** — merged 2026-12-04 (PR #733).
-    - 54v. [ ] **The proof keeps what it has read** (before 54h; Kd, 2026-12-04): the numbers set once in a run, and each video's body reading kept on the laptop's disk until the video or the body-reading code changes; GitHub keeps nothing.
+    - 54v. [x] **The proof keeps what it has read** — merged 2026-12-04 (PR #736).
     - 54h. [ ] **The Smith machine standing calf raise** (after 54g), exact from its reference video's place.
     - **After 54h, one movement a job, with all its exercises, in this order** (54i, 2026-12-03, `rulings/2026-12-03-54i.md`; spec Part 2 §12.8 "The families" names every folder and its videos):
     - 54k. **On movements the camera already counts:**
