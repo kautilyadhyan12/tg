@@ -287,8 +287,8 @@ d("KWAZO's Business Terms: the tick on Create, and an owner asked again (real Po
         const asked = terms(await get(`/v1/orgs/${gymId}/business-terms`, owner.cookies));
         expect(asked).toEqual({
           documents: [
-            { key: "businessTerms", version: BUSINESS_DOCUMENTS.businessTerms.version, updatedOn: BUSINESS_DOCUMENTS.businessTerms.updatedOn, accepted: null },
-            { key: "dataAgreement", version: BUSINESS_DOCUMENTS.dataAgreement.version, updatedOn: BUSINESS_DOCUMENTS.dataAgreement.updatedOn, accepted: null },
+            { key: "businessTerms", version: BUSINESS_DOCUMENTS.businessTerms.version, updatedOn: BUSINESS_DOCUMENTS.businessTerms.updatedOn, changes: BUSINESS_DOCUMENTS.businessTerms.changes, accepted: null, takesEffectOn: null },
+            { key: "dataAgreement", version: BUSINESS_DOCUMENTS.dataAgreement.version, updatedOn: BUSINESS_DOCUMENTS.dataAgreement.updatedOn, changes: BUSINESS_DOCUMENTS.dataAgreement.changes, accepted: null, takesEffectOn: null },
           ],
           toAccept: true,
           acceptedBefore: false,

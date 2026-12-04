@@ -2,7 +2,8 @@
 // Anthropic it is very professional, not only the wording"). Every member email uses it (ROADMAP Stage 2 item 25): the
 // gym's name at the top with its first letter in a circle, a heading, the words in a white card, how to reach the gym,
 // and a small footer saying who sent it and why. Tables and inline styles, as email programs need; a plain-text twin
-// with the same words. Every piece of text is escaped here.
+// with the same words. Every piece of text is escaped here. KWAZO writes in the same look to a business's owners
+// (`kwazoEmail`, 15d), with its own name at the top.
 import type { EmailMessage } from "./resend.js";
 
 /** The app's name as members read it. */
@@ -131,17 +132,74 @@ ${b.rows
   }
 }
 
+/** The parts every letter has, whoever sends it: the sender's name at the top beside its first letter, the heading, the
+ *  card, "Thank you," and the signature, then the footer saying who sent it and why. */
+interface Letter {
+  to: string;
+  subject: string;
+  preheader: string;
+  heading: string;
+  greeting: string | null;
+  body: readonly EmailBlock[];
+  contact: string | null;
+  /** The name at the top. */
+  sender: string;
+  /** Under "Thank you,". */
+  signature: string;
+  /** The footer's first sentence: who sent it. */
+  footer: string;
+  why: string;
+  /** The Stop-emails line and its link, or null. */
+  unsubscribe: { stop: string; href: string } | null;
+}
+
 export function memberEmail(w: MemberEmailWords): EmailMessage {
   const postal = w.postalAddress ?? null;
   const unsubscribe = w.unsubscribeHref ?? null;
-  const footer = `Sent by ${BRAND} on behalf of ${w.gymName}${postal === null || postal === "" ? "" : `, ${postal}`}.`;
-  const stop = `To stop emails from ${w.gymName} through ${BRAND},`;
+  return letter({
+    to: w.to,
+    subject: w.subject,
+    preheader: w.preheader,
+    heading: w.heading,
+    greeting: w.greeting,
+    body: w.body,
+    contact: w.contact,
+    sender: w.gymName,
+    signature: w.gymName,
+    footer: `Sent by ${BRAND} on behalf of ${w.gymName}${postal === null || postal === "" ? "" : `, ${postal}`}.`,
+    why: w.why,
+    unsubscribe: unsubscribe === null ? null : { stop: `To stop emails from ${w.gymName} through ${BRAND},`, href: unsubscribe },
+  });
+}
+
+/** An email KWAZO itself sends to the people who run a business (15d: its owners, before a new version of KWAZO's
+ *  Business Terms): the member emails' look, with KWAZO at the top and as the signature, and no Stop-emails line. */
+export interface KwazoEmailWords {
+  to: string;
+  subject: string;
+  preheader: string;
+  heading: string;
+  greeting: string | null;
+  body: readonly EmailBlock[];
+  /** Who it went to: "Sent by KWAZO to the owners of Iron Gym." */
+  footer: string;
+  why: string;
+}
+
+export function kwazoEmail(w: KwazoEmailWords): EmailMessage {
+  return letter({ ...w, contact: null, sender: BRAND, signature: BRAND, unsubscribe: null });
+}
+
+function letter(w: Letter): EmailMessage {
+  const footer = w.footer;
+  const unsubscribe = w.unsubscribe?.href ?? null;
+  const stop = w.unsubscribe?.stop ?? "";
   const text = [
     ...(w.greeting === null ? [] : [w.greeting]),
     ...w.body.map(blockText),
     ...(w.contact === null ? [] : [w.contact]),
     "Thank you,",
-    w.gymName,
+    w.signature,
     "—",
     `${footer} ${w.why}${unsubscribe === null ? "" : `\n${stop} unsubscribe here: ${unsubscribe}`}`,
   ].join("\n\n");
@@ -154,8 +212,8 @@ export function memberEmail(w: MemberEmailWords): EmailMessage {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
 <tr><td style="padding:0 4px 20px">
 <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-<td style="width:40px;height:40px;border-radius:20px;background:${ACCENT};color:#ffffff;font-size:18px;font-weight:700;text-align:center;line-height:40px">${escapeHtml(initialOf(w.gymName))}</td>
-<td style="padding-left:12px;font-size:17px;font-weight:700;color:#18181b">${escapeHtml(w.gymName)}</td>
+<td style="width:40px;height:40px;border-radius:20px;background:${ACCENT};color:#ffffff;font-size:18px;font-weight:700;text-align:center;line-height:40px">${escapeHtml(initialOf(w.sender))}</td>
+<td style="padding-left:12px;font-size:17px;font-weight:700;color:#18181b">${escapeHtml(w.sender)}</td>
 </tr></table>
 </td></tr>
 <tr><td style="background:#ffffff;border-radius:14px;border:1px solid #e4e4e7;padding:32px 32px 16px">
@@ -164,7 +222,7 @@ ${w.greeting === null ? "" : p(w.greeting)}
 ${w.body.map(blockHtml).join("\n")}
 ${w.contact === null ? "" : p(w.contact, "font-size:14px;line-height:21px;color:#52525b")}
 ${p("Thank you,", "margin-bottom:4px")}
-${p(w.gymName, "font-weight:600;color:#18181b")}
+${p(w.signature, "font-weight:600;color:#18181b")}
 </td></tr>
 <tr><td style="padding:20px 8px 0;font-size:12px;line-height:18px;color:#71717a;text-align:center">${escapeHtml(footer)}<br>${escapeHtml(w.why)}${
     unsubscribe === null

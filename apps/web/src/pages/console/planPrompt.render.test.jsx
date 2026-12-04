@@ -35,13 +35,11 @@ import { render, screen, waitFor, cleanup, fireEvent, within, configure } from '
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { attendanceDay, overview } from './__fixtures__/overview';
 
-/** Create (15c): it opens KWAZO's Business Terms, then the Data Processing Agreement, each agreed to; the last Agree
- *  makes the business. Nothing opens while the form cannot be sent. */
+/** Create (15c): its one tick for KWAZO's Business Terms and Data Processing Agreement, then Create. */
 const pressCreate = () => {
+  const tick = within(screen.getByTestId('terms-tick')).getByRole('checkbox');
+  if (!tick.checked) fireEvent.click(tick);
   fireEvent.click(screen.getByText('Create'));
-  if (screen.queryByTestId('create-terms') === null) return;
-  fireEvent.click(within(screen.getByTestId('create-terms')).getByRole('button', { name: 'Agree and continue' }));
-  fireEvent.click(within(screen.getByTestId('create-terms')).getByRole('button', { name: 'Agree and create' }));
 };
 
 // Under a whole run's load the prompt has taken 1.9 s to draw (master, 2026-10-23): wait as long
