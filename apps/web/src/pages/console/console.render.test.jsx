@@ -13,17 +13,14 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { BUSINESS_DOCUMENTS, BUSINESS_TERMS_CHANGED_MESSAGE, businessAgreedNow, legalDayText, memberListEntryDetailSchema } from '@app/shared';
+import { BUSINESS_TERMS_CHANGED_MESSAGE, businessAgreedNow, memberListEntryDetailSchema } from '@app/shared';
 import { WEEK_STARTS, attendanceDay, attendee, overview } from './__fixtures__/overview';
-import { mockScrollBox } from '../../components/console/__fixtures__/scrollBox';
 
-/** Create (15c): it opens KWAZO's Business Terms, then the Data Processing Agreement, each agreed to; the last Agree
- *  makes the business. Nothing opens while the form cannot be sent. */
+/** Create (15c): its one tick for KWAZO's Business Terms and Data Processing Agreement, then Create. */
 const pressCreate = () => {
+  const tick = within(screen.getByTestId('terms-tick')).getByRole('checkbox');
+  if (!tick.checked) fireEvent.click(tick);
   fireEvent.click(screen.getByText('Create'));
-  if (screen.queryByTestId('create-terms') === null) return;
-  fireEvent.click(within(screen.getByTestId('create-terms')).getByRole('button', { name: 'Agree and continue' }));
-  fireEvent.click(within(screen.getByTestId('create-terms')).getByRole('button', { name: 'Agree and create' }));
 };
 
 // The person's Memberships box (17a-ii) has its own tests in `memberMemberships.render.test.jsx`.
@@ -755,87 +752,43 @@ describe('Create a gym', () => {
     expect(second).toBe(first);
   });
 
-  it("Create opens KWAZO's Business Terms, then the Data Processing Agreement, each agreed to once read to its end; the last Agree makes the business with the versions shown", async () => {
-    const scroll = mockScrollBox();
-    try {
-      await createReadsEachToItsEnd(scroll);
-    } finally {
-      scroll.restore();
-    }
-  });
-  async function createReadsEachToItsEnd(scroll) {
+  it("Create waits for the tick, never ticked for them; a document's name opens it to read and never ticks; the business is made with the versions shown", async () => {
     orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG }, joinCode: null } });
     drawNew();
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
     await chooseCountry('United States');
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
+    const tick = screen.getByTestId('terms-tick');
+    expect(tick.textContent).toBe("I agree to KWAZO's Business Terms and Data Processing Agreement for Iron House.");
+    expect(within(tick).getByRole('checkbox').checked).toBe(false);
+    expect(screen.getByText('Create').closest('button').disabled).toBe(true);
     fireEvent.click(screen.getByText('Create'));
     expect(orgService.createOrg).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
 
-    // One document at a time, its words in the box.
-    let box = screen.getByTestId('create-terms');
-    expect(within(box).getByRole('heading', { name: "KWAZO's Business Terms" })).toBeTruthy();
-    expect(within(box).getByText(`1 of 2 · Version ${BUSINESS_DOCUMENTS.businessTerms.version} · Last updated ${legalDayText(BUSINESS_DOCUMENTS.businessTerms.updatedOn)}`)).toBeTruthy();
-    expect(within(box).getByText("Before Iron House is created, read each one to the end and agree to it for your gym.")).toBeTruthy();
+    // Each name opens its document to read, over the form, which keeps what was typed.
+    fireEvent.click(within(tick).getByRole('button', { name: 'Business Terms' }));
+    const reading = screen.getByTestId('terms-tick-read');
     expect(within(screen.getByTestId('terms-text-businessTerms')).getByText("1. KWAZO's Commitments")).toBeTruthy();
-
-    // Cancel leaves the form as it was, and sends nothing.
-    fireEvent.click(within(box).getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByTestId('create-terms')).toBeNull();
-    expect(screen.getByLabelText('Gym name').value).toBe('Iron House');
-    expect(orgService.createOrg).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByText('Create'));
-    box = screen.getByTestId('create-terms');
-    // Shut until the Business Terms are read to their end.
-    expect(within(box).getByRole('button', { name: 'Agree and continue' }).disabled).toBe(true);
-    fireEvent.click(within(box).getByRole('button', { name: 'Agree and continue' }));
-    expect(within(box).getByRole('heading', { name: "KWAZO's Business Terms" })).toBeTruthy();
-    scroll.scrollTo(1400);
-    fireEvent.click(within(box).getByRole('button', { name: 'Agree and continue' }));
-    expect(within(box).getByRole('heading', { name: "KWAZO's Data Processing Agreement" })).toBeTruthy();
+    fireEvent.click(within(reading).getAllByRole('button', { name: 'Close' }).at(-1));
+    fireEvent.click(within(tick).getByRole('button', { name: 'Data Processing Agreement' }));
     expect(within(screen.getByTestId('terms-text-dataAgreement')).getByText((text) => text.startsWith('This Data Processing Agreement ("DPA") forms part of the Business Terms'))).toBeTruthy();
-    // Back is the Business Terms again; nothing is sent until the last Agree.
-    fireEvent.click(within(box).getByRole('button', { name: 'Back' }));
-    expect(within(box).getByRole('heading', { name: "KWAZO's Business Terms" })).toBeTruthy();
-    fireEvent.click(within(box).getByRole('button', { name: 'Agree and continue' }));
-    expect(orgService.createOrg).not.toHaveBeenCalled();
-    // The Data Processing Agreement, shut until it is read to its end in its own right.
-    expect(within(box).getByRole('button', { name: 'Agree and create' }).disabled).toBe(true);
-    fireEvent.click(within(box).getByRole('button', { name: 'Agree and create' }));
-    expect(orgService.createOrg).not.toHaveBeenCalled();
-    scroll.scrollTo(1400);
-    fireEvent.click(within(box).getByRole('button', { name: 'Agree and create' }));
+    fireEvent.click(within(screen.getByTestId('terms-tick-read')).getAllByRole('button', { name: 'Close' }).at(-1));
+    expect(within(tick).getByRole('checkbox').checked).toBe(false);
+    expect(screen.getByLabelText('Gym name').value).toBe('Iron House');
+    expect(screen.getByText('Create').closest('button').disabled).toBe(true);
+
+    fireEvent.click(within(tick).getByRole('checkbox'));
+    fireEvent.click(screen.getByText('Create'));
     await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(1));
     expect(orgService.createOrg.mock.calls[0][0].agreed).toEqual(businessAgreedNow());
-  }
+  });
 
-  it('a Create that fails keeps what was read: pressed again, the box does not ask for both documents to be read again', async () => {
-    const scroll = mockScrollBox();
-    try {
-      orgService.createOrg.mockRejectedValueOnce(new Error('Network Error'));
-      orgService.createOrg.mockResolvedValue({ data: { org: { ...ORG }, joinCode: null } });
-      drawNew();
-      fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
-      await chooseCountry('United States');
-      fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
-      fireEvent.click(screen.getByText('Create'));
-      const inBox = () => within(screen.getByTestId('create-terms'));
-      scroll.scrollTo(1400);
-      fireEvent.click(inBox().getByRole('button', { name: 'Agree and continue' }));
-      scroll.scrollTo(1400);
-      fireEvent.click(inBox().getByRole('button', { name: 'Agree and create' }));
-      await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(1));
-      await waitFor(() => expect(screen.getByText('Create').closest('button').disabled).toBe(false));
-      fireEvent.click(screen.getByText('Create'));
-      expect(inBox().getByRole('button', { name: 'Agree and continue' }).disabled).toBe(false);
-      fireEvent.click(inBox().getByRole('button', { name: 'Agree and continue' }));
-      expect(inBox().getByRole('button', { name: 'Agree and create' }).disabled).toBe(false);
-      fireEvent.click(inBox().getByRole('button', { name: 'Agree and create' }));
-      await waitFor(() => expect(orgService.createOrg).toHaveBeenCalledTimes(2));
-    } finally {
-      scroll.restore();
-    }
+  it('the tick names the business once it is typed, and the page’s own word before', async () => {
+    drawNew();
+    expect(screen.getByTestId('terms-tick').textContent).toBe("I agree to KWAZO's Business Terms and Data Processing Agreement for your gym.");
+    fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: '  Iron House  ' } });
+    expect(screen.getByTestId('terms-tick').textContent).toBe("I agree to KWAZO's Business Terms and Data Processing Agreement for Iron House.");
   });
 
   it("says so beside Create, with Reload the page, when KWAZO's documents changed while the page was open", async () => {

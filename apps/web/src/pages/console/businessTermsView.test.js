@@ -2,7 +2,7 @@
 // business's own day, 15d), every case.
 import { describe, expect, it } from 'vitest';
 import { BUSINESS_DOCUMENTS, legalDayText } from '@app/shared';
-import { docStatusLine, docTag, docVersionLine, isAnOwner, readerSub, readerTitle, termsAsk, termsSideLine, todayIn } from './businessTermsView';
+import { docStatusLine, docTag, docVersionLine, isAnOwner, readerTitle, termsAsk, termsSideLine, tickWords, todayIn } from './businessTermsView';
 
 const BT = BUSINESS_DOCUMENTS.businessTerms;
 const DPA = BUSINESS_DOCUMENTS.dataAgreement;
@@ -39,7 +39,8 @@ describe('what waits to be agreed to', () => {
     const never = terms([doc('businessTerms', '1', '2026-12-03', null), doc('dataAgreement', '1', '2026-12-03', null)], false);
     expect(termsAsk(never, 'Iron House', '2026-12-04')).toEqual({
       keys: ['businessTerms', 'dataAgreement'],
-      line: "Iron House hasn't accepted KWAZO's Business Terms and Data Processing Agreement yet. Read each one to the end, then agree to it for Iron House.",
+      renewed: false,
+      line: "Iron House hasn't accepted KWAZO's Business Terms and Data Processing Agreement yet.",
       banner: "Iron House hasn't accepted KWAZO's Business Terms and Data Processing Agreement yet.",
     });
   });
@@ -54,7 +55,8 @@ describe('what waits to be agreed to', () => {
     );
     expect(termsAsk(one, 'Iron House', '2026-12-10')).toEqual({
       keys: ['dataAgreement'],
-      line: "KWAZO's Data Processing Agreement has changed since Iron House accepted it. Cloudflare will also store your business's photos. The new version takes effect for Iron House on 6 January 2027. Read the new version to the end, then agree to it for Iron House.",
+      renewed: true,
+      line: "KWAZO's Data Processing Agreement has changed since Iron House accepted it. Cloudflare will also store your business's photos. The new version takes effect for Iron House on 6 January 2027.",
       banner: "KWAZO's Data Processing Agreement has changed. The new version takes effect for Iron House on 6 January 2027.",
     });
   });
@@ -63,7 +65,8 @@ describe('what waits to be agreed to', () => {
     const waiting = terms([doc('businessTerms', '1', '2026-12-03', OLD), doc('dataAgreement', '2', '2027-01-03', OLD)], true);
     expect(termsAsk(waiting, 'Iron House', '2026-12-10')).toEqual({
       keys: ['dataAgreement'],
-      line: "KWAZO's Data Processing Agreement has changed since Iron House accepted it. Read the new version to the end, then agree to it for Iron House.",
+      renewed: true,
+      line: "KWAZO's Data Processing Agreement has changed since Iron House accepted it.",
       banner: "KWAZO's Data Processing Agreement has changed.",
     });
   });
@@ -78,7 +81,8 @@ describe('what waits to be agreed to', () => {
     );
     expect(termsAsk(both, 'Iron House', '2026-12-10')).toEqual({
       keys: ['businessTerms', 'dataAgreement'],
-      line: "KWAZO's Business Terms and Data Processing Agreement have changed since Iron House accepted them. Fees are billed on the first of the month. Cloudflare will also store your business's photos. The new versions take effect for Iron House on 10 January 2027. Read each one to the end, then agree to it for Iron House.",
+      renewed: true,
+      line: "KWAZO's Business Terms and Data Processing Agreement have changed since Iron House accepted them. Fees are billed on the first of the month. Cloudflare will also store your business's photos. The new versions take effect for Iron House on 10 January 2027.",
       banner: "KWAZO's Business Terms and Data Processing Agreement have changed. The new versions take effect for Iron House on 10 January 2027.",
     });
   });
@@ -132,11 +136,18 @@ describe("Settings' lines", () => {
     expect(docTag(doc('businessTerms', '1', '2026-12-03', accepted))).toEqual(tag);
   });
 
-  it("the box's title and the line under it", () => {
+  it("the reading box's title", () => {
     expect(readerTitle('businessTerms')).toBe("KWAZO's Business Terms");
     expect(readerTitle('dataAgreement')).toBe("KWAZO's Data Processing Agreement");
-    expect(readerSub('businessTerms', 1, 2)).toBe(`1 of 2 · Version ${BT.version} · Last updated ${legalDayText(BT.updatedOn)}`);
-    expect(readerSub('dataAgreement', 1, 1)).toBe(`Version ${DPA.version} · Last updated ${legalDayText(DPA.updatedOn)}`);
+  });
+
+  it.each([
+    ['sign-up, both', 2, false, 'Iron House', { before: "I agree to KWAZO's", after: ' for Iron House.' }],
+    ['sign-up, no name typed yet', 2, false, 'your gym', { before: "I agree to KWAZO's", after: ' for your gym.' }],
+    ['one new version', 1, true, 'Iron House', { before: "I agree to the new version of KWAZO's", after: ' for Iron House.' }],
+    ['two new versions', 2, true, 'Iron House', { before: "I agree to the new versions of KWAZO's", after: ' for Iron House.' }],
+  ])("the tick's words: %s", (_case, count, renewed, forName, words) => {
+    expect(tickWords(count, renewed, forName)).toEqual(words);
   });
 
   it("the side list's line, and each document's version line", () => {
