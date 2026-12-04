@@ -18,16 +18,32 @@ import {
   type LegalDocument,
   type LegalFacts,
 } from "./legal.js";
-import { BUSINESS_DOCUMENT_KEYS, type BusinessAgreed } from "./businessAgreements.js";
+import { BUSINESS_DOCUMENT_KEYS, type BusinessAgreed, type BusinessDocumentKey } from "./businessAgreements.js";
 import { GYM_TRIAL_DAYS } from "./orgs.js";
 import { GYM_GONE_AFTER_MONTHS, GYM_GONE_FIRST_NOTICE_DAYS, GYM_GONE_LAST_NOTICE_DAYS, GYM_GONE_NOTICE_PRIVILEGES } from "./privacy.js";
 
-/** Each business document's version and the day it took effect. Moving a version asks every business's owner to
- *  agree again (15c); a wording fix that changes no right or duty keeps it. */
-export const BUSINESS_DOCUMENTS = {
-  businessTerms: { version: "1", updatedOn: "2026-12-04" },
-  dataAgreement: { version: "1", updatedOn: "2026-12-04" },
-} as const;
+/** One business document's version: its number, the day it takes effect (the date the document itself shows), and what
+ *  changes from the version before, in one whole sentence the owners' email and the console show (15d); null for
+ *  version 1. */
+export interface BusinessDocumentFacts {
+  version: string;
+  updatedOn: string;
+  changes: string | null;
+}
+
+/** How many days before a new version takes effect for a business its owners are told, by email and in the console
+ *  (Business Terms 12.2, Data Processing Agreement 5.2; 15d). */
+export const BUSINESS_TERMS_NOTICE_DAYS = 30;
+
+/** Each business document's version. Moving a version asks every business's owner to agree again (15c) and emails
+ *  the owners of every business that accepted an earlier one (15d); a wording fix that changes no right or duty keeps
+ *  it. A new version's `updatedOn` is at least 33 days after it is published: a business is told within the hour, and
+ *  its own day is never fewer than 31 whole days after that (`businessTerms/notice.ts`), so the document's date holds
+ *  for everybody told on time. */
+export const BUSINESS_DOCUMENTS: Readonly<Record<BusinessDocumentKey, BusinessDocumentFacts>> = {
+  businessTerms: { version: "1", updatedOn: "2026-12-04", changes: null },
+  dataAgreement: { version: "1", updatedOn: "2026-12-04", changes: null },
+};
 
 /** The versions a business accepts today, as Create and Accept send them (15c). */
 export function businessAgreedNow(): BusinessAgreed {
@@ -225,7 +241,7 @@ export function businessTerms(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         heading: "12. Changes to These Terms",
         blocks: [
           p("12.1. KWAZO may update these Terms or the Data Processing Agreement from time to time, for example to reflect new features, legal requirements, or changes to its subprocessors. Each version is numbered and dated."),
-          p(`12.2. KWAZO will notify Customer of a material change at least ${inWords(30)} days before it takes effect, by email to the Account Owner and in the KWAZO console, and will ask the Account Owner to review and accept the new version. If the new version has not been accepted by its effective date, Customer's continued use of the Services after that date constitutes acceptance. Changes required by Applicable Laws or to protect the security of the Services may take effect sooner.`),
+          p(`12.2. KWAZO will notify Customer of a material change at least ${inWords(BUSINESS_TERMS_NOTICE_DAYS)} days before it takes effect, by email to the Account Owner and in the KWAZO console, and will ask the Account Owner to review and accept the new version. If the new version has not been accepted by its effective date, Customer's continued use of the Services after that date constitutes acceptance. Changes required by Applicable Laws or to protect the security of the Services may take effect sooner.`),
           p("12.3. If Customer does not agree to a material change, it may terminate these Terms by notice to KWAZO before the change takes effect, and KWAZO will refund prepaid Fees in accordance with Section 8.5."),
         ],
       },
@@ -352,7 +368,7 @@ export function dataProcessingAgreement(facts: LegalFacts = LEGAL_FACTS): LegalD
         heading: "5. Subprocessors",
         blocks: [
           p("5.1. Customer authorises KWAZO to engage the subprocessors listed below. KWAZO will ensure that each subprocessor is bound by written terms that require it to protect personal data to a standard consistent with this DPA and to use it only to provide its services, and KWAZO remains responsible for each subprocessor's performance of those obligations."),
-          p(`5.2. KWAZO will notify Customer of any intended addition or replacement of a subprocessor at least ${inWords(30)} days before the change takes effect, by publishing a new version of this DPA and notifying the Account Owner by email and in the KWAZO console. Customer may object on reasonable data protection grounds during that notice period, and the parties will work together in good faith to resolve the objection. If they cannot resolve it, Customer may stop using the affected features or terminate the Business Terms before the change takes effect, and KWAZO will refund prepaid Fees in accordance with Section 8.5 of the Business Terms.`),
+          p(`5.2. KWAZO will notify Customer of any intended addition or replacement of a subprocessor at least ${inWords(BUSINESS_TERMS_NOTICE_DAYS)} days before the change takes effect, by publishing a new version of this DPA and notifying the Account Owner by email and in the KWAZO console. Customer may object on reasonable data protection grounds during that notice period, and the parties will work together in good faith to resolve the objection. If they cannot resolve it, Customer may stop using the affected features or terminate the Business Terms before the change takes effect, and KWAZO will refund prepaid Fees in accordance with Section 8.5 of the Business Terms.`),
           p("5.3. Square processes Member payments under Customer's own agreement with Square. KWAZO's responsibility under Section 5.1 covers the details that KWAZO sends to Square to take and record each payment that Customer or its Members initiate."),
           p("5.4. In the table below, \"the user\" means the Member, prospective Member, or member of Staff concerned."),
           {

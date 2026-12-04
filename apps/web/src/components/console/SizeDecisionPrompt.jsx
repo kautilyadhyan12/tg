@@ -6,7 +6,6 @@ import { applyPaidPlan, refreshConsoleOrgsAfterChange } from '../../pages/consol
 import { sizeDecision } from '../../pages/console/billingView';
 import { usePaddleSubscribe } from './usePaddleSubscribe';
 import { AskSheet } from './ConsoleBoxes';
-import { useShellBoxOpen } from './shellBoxes';
 
 // THE LAST DAYS' QUESTION (ROADMAP Stage 3 item 1c-iii; Kd, RULINGS 2026-09-25). In the 3 days
 // before a smaller size is decided, billing staff of a gym with more members than it holds are
@@ -46,7 +45,6 @@ export default function SizeDecisionPrompt({ org }) {
   const [error, setError] = useState(null);
   const { paying, payError, paid, subscribe } = usePaddleSubscribe(org?.id ?? null, org?.name ?? '');
   const open = decision !== null && !closed && paid === null;
-  useShellBoxOpen('size', open);
 
   if (!open) return null;
 

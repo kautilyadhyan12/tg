@@ -1,4 +1,4 @@
-// Gym workouts from a watch through Google Health Connect (migration 0261, ROADMAP Stage 5 item 40d). Apart from
+// Gym workouts from a watch through Google Health Connect (migration 0262, ROADMAP Stage 5 item 40d). Apart from
 // `workouts`, which holds the workouts recorded in KWAZO set by set and which XP, records and badges read: nothing that
 // reads those ever counts one of these by mistake. The streak, Progress's Calendar and Today read these on purpose.
 import { sql } from "drizzle-orm";

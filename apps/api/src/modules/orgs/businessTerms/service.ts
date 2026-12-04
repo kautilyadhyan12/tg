@@ -3,7 +3,8 @@
 // Only an owner of the business, a co-owner included, reads or accepts them (Business Terms 15.1, "Account Owner"):
 // anybody else on the staff is refused, and a stranger gets the same 404 as for a business that does not exist. One
 // owner's Accept is the business's. Nobody is ever blocked: the Terms say continued use after a version's date is
-// acceptance (12.2), so the console only asks.
+// acceptance (12.2), so the console only asks. Once a business's owners were emailed about a new version (15d,
+// `sweep.ts`), the console shows the day it takes effect for that business, the one the email named.
 import type { Sql } from "postgres";
 import {
   BUSINESS_DOCUMENTS,
@@ -38,18 +39,28 @@ function versionOrder(a: string, b: string): number {
   return aMajor - bMajor || aMinor - bMinor;
 }
 
-export function toResponse(rows: readonly repo.AcceptanceRow[]): BusinessTermsResponse {
+export function toResponse(
+  rows: readonly repo.AcceptanceRow[],
+  notices: readonly { document: string; version: string; takesEffectOn: string }[] = [],
+): BusinessTermsResponse {
   const documents = BUSINESS_DOCUMENT_KEYS.map((key) => {
     const current = BUSINESS_DOCUMENTS[key];
     const mine = rows
       .filter((r) => r.document === BUSINESS_DOCUMENT_STORED[key])
       .sort((a, b) => versionOrder(b.version, a.version) || b.acceptedAt.getTime() - a.acceptedAt.getTime());
     const newest = mine[0];
+    // The day the email named, only while the business has an earlier version and not this one.
+    const told =
+      newest === undefined || newest.version === current.version
+        ? undefined
+        : notices.find((n) => n.document === BUSINESS_DOCUMENT_STORED[key] && n.version === current.version);
     return {
       key,
       version: current.version,
       updatedOn: current.updatedOn,
+      changes: current.changes,
       accepted: newest === undefined ? null : { version: newest.version, at: newest.acceptedAt.toISOString(), by: newest.acceptedBy },
+      takesEffectOn: told?.takesEffectOn ?? null,
     };
   });
   return businessTermsResponseSchema.parse({
@@ -63,7 +74,7 @@ export function toResponse(rows: readonly repo.AcceptanceRow[]): BusinessTermsRe
 
 export async function getBusinessTerms(deps: BusinessTermsDeps, userId: string, gymId: string): Promise<BusinessTermsResponse> {
   await requireOwner(deps, gymId, userId);
-  return toResponse(await repo.readAcceptances(deps.sql, gymId));
+  return toResponse(await repo.readAcceptances(deps.sql, gymId), await repo.readSentNotices(deps.sql, gymId));
 }
 
 /** An owner accepts the versions they were shown, which must be today's. The same versions again record nothing new. */
@@ -90,7 +101,7 @@ export async function acceptBusinessTerms(
         meta: { businessTerms: agreed.businessTerms, dataAgreement: agreed.dataAgreement },
       });
     }
-    return await repo.readAcceptances(tx, gymId);
+    return { rows: await repo.readAcceptances(tx, gymId), notices: await repo.readSentNotices(tx, gymId) };
   });
-  return toResponse(rows);
+  return toResponse(rows.rows, rows.notices);
 }
