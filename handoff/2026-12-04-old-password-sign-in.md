@@ -31,6 +31,8 @@
   address never proved outlived the wipe and renewed itself: first High, made Low by Kd (no real users yet); 0263 now ends it,
   with a test that goes red without it (204, not 401), shown. L1 a comment's path, L2 the walks' api's host check in lower case.
   Fixed in 6bf523dcb; no re-check (no Critical or High). The tests run 0263 on temporary copies of all three tables it names.
+- **Merged** 2026-12-05 on Kd's "merge" (PR #742). The two extra passes over sign-in are owed before anybody uses it: the
+  terminal's call, once over this job, the shared computer and owner alerts together, after the last of them.
 - **Open:** moving the tests off the doors and deleting the password code (a tidy-up nobody sees). Next in this folder:
   `reviews/shared-computer-PLAN.md`, then `reviews/owner-alerts-PLAN.md` (both change sign-in).
 
