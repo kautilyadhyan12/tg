@@ -15,8 +15,8 @@
 // an hour old with nothing marked is taken again (a second email over none). Claims are stamped by the database's clock,
 // and the day is worked out from that stamp. A send whose answer never came (a timeout) counts as not sent, though it may
 // have gone: with one owner, the next run may email again naming a later day, which is the day that applies and the one
-// the console shows. A business with no owner who can be emailed is left alone, nothing written, and counted in the
-// run's last line. One business's fault never stops the others; the worker fails the run so it is seen and retried.
+// the console shows. A business with no owner who can be emailed gets no claim, forgets any owner an earlier email
+// missed, and is counted in the run's last line. One business's fault never stops the others; the worker fails the run so it is seen and retried.
 //
 // The worker runs it hourly (`worker.ts`), from the invitations' sender, never the sign-in codes'.
 import type { Sql } from "postgres";
@@ -138,6 +138,8 @@ async function tellBusiness(
 ): Promise<void> {
   const owners = await repo.ownersToTell(deps.sql, gymId);
   if (owners.length === 0) {
+    // Owners an earlier email missed are no longer owners, or can no longer be emailed: forgotten, as below.
+    await repo.forgetRetries(deps.sql, gymId, CLAIM_STALE_MS);
     result.noOwner += 1;
     return;
   }

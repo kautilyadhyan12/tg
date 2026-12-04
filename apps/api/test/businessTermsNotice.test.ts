@@ -418,6 +418,31 @@ d("owners emailed before a new version of KWAZO's Business Terms (real Postgres)
     );
 
     it(
+      "a business whose owners all leave after an email missed one of them forgets who was missed, and is not listed again",
+      async () => {
+        const gone = await business("Btn Gone Gym");
+        const missed = await person("co-owner-gone");
+        await staff(gone, missed, "owner");
+        await sweep(mailbox((to) => to === missed.email).transport, [gone.gymId]);
+        expect((await notices(gone.gymId)).map((r) => r.retry_owner_ids)).toEqual([[missed.id], [missed.id]]);
+
+        await sql`DELETE FROM gym_staff WHERE gym_id = ${gone.gymId}`;
+        // Within the hour the first run's claim stands: kept.
+        expect(await sweep(mailbox().transport, [gone.gymId])).toMatchObject({ noOwner: 1, emails: 0 });
+        expect((await notices(gone.gymId)).map((r) => r.retry_owner_ids)).toEqual([[missed.id], [missed.id]]);
+
+        await sql`UPDATE gym_business_notices SET claimed_at = claimed_at - interval '61 minutes' WHERE gym_id = ${gone.gymId}`;
+        expect(await sweep(mailbox().transport, [gone.gymId])).toMatchObject({ due: 1, noOwner: 1, emails: 0 });
+        expect((await notices(gone.gymId)).map((r) => [r.recipients, r.retry_owner_ids])).toEqual([
+          [1, []],
+          [1, []],
+        ]);
+        expect(await sweep(mailbox().transport, [gone.gymId])).toMatchObject({ due: 0 });
+      },
+      TIMEOUT,
+    );
+
+    it(
       "a run whose claim was taken over while it sent marks nothing and gives nothing back: the run that took it over marks it, with the day its email named",
       async () => {
         for (const ok of [true, false]) {

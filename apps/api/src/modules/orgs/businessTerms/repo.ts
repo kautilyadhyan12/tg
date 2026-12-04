@@ -190,6 +190,15 @@ export async function releaseNotices(sql: SqlOrTx, gymId: string, claimedAt: Dat
   await sql`DELETE FROM gym_business_notices WHERE gym_id = ${gymId} AND claimed_at = ${claimedAt} AND sent_at IS NULL`;
 }
 
+/** Forgets the owners an earlier email missed, for a business with no owner left who can be emailed: none of them is
+ *  one now. Not while a run holds the claim, as `claimRetries`. */
+export async function forgetRetries(sql: SqlOrTx, gymId: string, staleMs: number): Promise<void> {
+  await sql`
+    UPDATE gym_business_notices SET retry_owner_ids = '{}'
+    WHERE gym_id = ${gymId} AND sent_at IS NOT NULL AND cardinality(retry_owner_ids) > 0
+      AND claimed_at <= clock_timestamp() - ${staleMs} * INTERVAL '1 millisecond'`;
+}
+
 /** The emails that went to this business's owners, for the console: which version, and the day it named. */
 export async function readSentNotices(sql: SqlOrTx, gymId: string): Promise<{ document: string; version: string; takesEffectOn: string }[]> {
   const rows = await sql<{ document: string; version: string; takes_effect_on: string }[]>`
