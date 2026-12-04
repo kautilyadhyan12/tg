@@ -75,7 +75,7 @@ import { LeaderboardPage, type LeaderboardPlace } from "./gym/Leaderboard";
 import { rankWords } from "./gym/leaderboardView";
 import { useGymRank } from "./gym/useGymRank";
 import { AchievementsPage } from "./achievements/AchievementsPage";
-import type { TabKey as AchievementsTab } from "./achievements/achievementsRules";
+import { WORLDWIDE_SHOWN, type TabKey as AchievementsTab } from "./achievements/achievementsRules";
 import { greetingAt } from "./greeting";
 import { COMING_SOON } from "./Soon";
 import { Shown, SoftBar } from "../look/Waiting";
@@ -148,7 +148,8 @@ export function DashboardScreen() {
   // Recommended For You's kind: Food or Running (37d-iii-a).
   const [kind, setKind] = useState<RecommendedKind>("food");
   const units = (state.kind === "in" ? accountUnits(state.user.units) : null) ?? "metric";
-  // Your Rank is the person's first gym's board; somebody using the app alone has a board of their own to come (item 38).
+  // Your Rank is the person's first gym's board; somebody using the app alone has none while the worldwide board (item 38)
+  // waits for users (WORLDWIDE_SHOWN).
   const places = useRead(PLACES_READ, myOrgsResponseSchema);
   const firstGym = places.read.kind === "ok" ? (places.read.data.orgs.find((org) => org.isMember) ?? null) : null;
   const rank = useGymRank(firstGym?.id ?? null);
@@ -242,7 +243,7 @@ export function DashboardScreen() {
         {firstGym !== null ? (
           <GymRank key={firstGym.id} place={{ id: firstGym.id, name: firstGym.name, clockFormat: firstGym.clockFormat }} read={rank.read} onClosed={rank.again} />
         ) : places.read.kind === "ok" ? (
-          <RankBox big={null} />
+          WORLDWIDE_SHOWN ? <RankBox big={null} /> : null
         ) : (
           <RankBox big={null} waiting failed={places.read.kind === "failed"} />
         )}
