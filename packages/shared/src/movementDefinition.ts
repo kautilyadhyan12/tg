@@ -24,6 +24,9 @@ export const movementReadSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("drop") }).strict(),
   /** The mean of the measures read (on the picture where the picture gives it, else in 3D). */
   z.object({ kind: z.literal("value"), measures }).strict(),
+  /** The largest of the measures read, each as "value" reads it: a split stance's front knee, the straighter of the two,
+   *  where the back knee stays bent (a split squat between reps, 54g). */
+  z.object({ kind: z.literal("most"), measures }).strict(),
   /** Pair by pair, `from` less `less` (the first of each with the first of the other), the mean of the pairs read. */
   z
     .object({ kind: z.literal("gap"), from: measures, less: measures })
@@ -123,7 +126,7 @@ export const movementReadySchema = z
     from,
   })
   .strict()
-  .refine((r) => r.read.kind === "value" || r.read.kind === "gap" || r.read.kind === "apart", { message: "standing ready reads a body measure" })
+  .refine((r) => r.read.kind === "value" || r.read.kind === "most" || r.read.kind === "gap" || r.read.kind === "apart", { message: "standing ready reads a body measure" })
   .refine((r) => (r.atLeast === undefined) !== (r.atMost === undefined), { message: "a condition has exactly one bound" });
 
 /** The kinds of counting by reps (spec §12.3; ROADMAP 52c-i and 52c-ii):

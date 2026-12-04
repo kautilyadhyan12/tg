@@ -110,12 +110,6 @@ export function forMovement(entry: MovementVideo, movement: string): MovementVid
   return { ...read, ...(entry.under?.[movement] ?? {}) };
 }
 
-/** The split squat in the Smith machine, a twin of the lunge (52c-i): known, until the split squat is made. */
-const SPLIT_SQUAT_STAYS_SPLIT =
-  "54, where the split squat is made on the lunge: it stays in its split stance between reps, the back knee bent, so it is seldom " +
-  "standing tall (both knees within 20 degrees of straight), and a rep is begun only from a standing; side on, the far leg is hidden " +
-  "at the bottom in most pictures, so its legs' split goes unread. The four videos count 4 of 10 by eye (fresh_split_squat_smith_0, standing tall between his, 3 of 3).";
-
 /** Whether the video shows another movement than this one: it must count 0 and say nothing under it. */
 export const isOther = (entry: MovementVideo, movement: string): boolean => entry.movement !== movement;
 
@@ -515,6 +509,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   },
   {
     file: "movement-points/fresh_lunge_forward_plate",
+    cut: [3.1, 15.1],
     movement: "lunge",
     person: "man, blue top, black gym",
     view: "side",
@@ -522,7 +517,9 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sides: ["left", "right", "left"],
     sets: true,
     sha256: "2e162d1c8a62b94b9f7ad9cf53776ad38163ff0f29d1857b3e4a044808a46158",
-    seen: "2026-11-23 (52c-i): the same man as the kettlebell lunges (the same gym), a plate at his chest, facing left. He is already stepping into his first lunge in the first picture (right leg in front: not a rep), then three, the legs taking turns: left, right, left.",
+    seen:
+      "2026-11-23 (52c-i): the same man as the kettlebell lunges (the same gym), a plate at his chest, facing left. He is already stepping into his first lunge in the first picture (right leg in front: not a rep), then three, the legs taking turns: left, right, left. " +
+      "Played from 3.1 s since 54g, where he stands tall before his first whole lunge (seen at 3.1, 3.4 and 3.8 s): in the first picture he stands with soft knees as he lifts his right foot to step (seen picture by picture to 0.53 s), his front knee 158 degrees by the model, and done 1.5 or 2 times as slowly his step's landing stood still past the split stance's line (160) and that lunge was counted. A live set begins with the person in view before the first rep.",
   },
   {
     file: "movement-points/lunge_forward_barbell",
@@ -530,22 +527,12 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     person: "man, barbell, white gym",
     view: "side",
     reps: 2,
-    under: {
-      lunge: {
-        leftOutOpen: {
-          count: 0,
-          fewer: true,
-          why:
-            "54, once more lunge videos come: side on, the bar's plate over him, his shins read 46 to 57 degrees apart at the bottom, the " +
-            "narrowest of the six lunge people (the others 60 or more), so with his own videos left out \"legs split\" is set at 52 (49 until 52e) and " +
-            "both his lunges read as another movement (45.9 and 50.5). With every person's numbers (27) he counts 2 of 2, and every squat counts 0.",
-        },
-      },
-    },
     sides: ["right", "right"],
     sets: true,
     sha256: "c9b9b67569294fa3bc24dc0da063da898bb85f8fe39e40f3b12284a7c5a3cfbf",
-    seen: "2026-11-23 (52c-i): the one man, facing right and a little away, the bar's plate over his back. Two forward lunges, each with his right leg in front (the near leg, its foot lower on the picture).",
+    seen:
+      "2026-11-23 (52c-i): the one man, facing right and a little away, the bar's plate over his back. Two forward lunges, each with his right leg in front (the near leg, its foot lower on the picture). " +
+      "His shins read 46 to 57 degrees apart at the bottom, the narrowest of the first six lunge people: with his own videos left out \"legs split\" was set at 52 and he counted 0, until 54g's split squats, narrower still, set it at 29 at the most without him.",
     checked: {
       kinds: ["camera"],
       why:
@@ -615,11 +602,13 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     under: {
       lunge: {
         replayOpen: {
-          replays: ["shaky", "slower", "twice as slow"],
+          replays: ["slower", "twice as slow"],
           why:
-            "53, where a live set begins with the person standing: her first lunge begins 0.2 s after the video's first picture, from a " +
-            "stance at the very edge of standing tall (her knees 156 and 169 degrees, the line 160), so shaken, or slowed, the camera has not " +
-            "taken her standing before she goes down, and that lunge is not measured. Her other two count under every replay.",
+            "53: played 1.5 or 2 times as slowly, her step into her third lunge lowers her hips 0.14 of a leg, a rep begins there and " +
+            "ends as another movement (her shins 9 to 11 degrees apart), and the lunge that follows is not measured, with no word. Her " +
+            "first lunge, begun 0.2 s after the video's first picture from a stance at the edge of standing tall (her knees 156 and " +
+            "169 degrees), was lost shaken until 54g, where a rep may start from the straighter knee: it counts now. Her other lunges " +
+            "count under every replay.",
         },
       },
     },
@@ -1027,8 +1016,21 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   other("movement-points/good_morning_barbell", "barbell good morning", "side", "A barbell good morning."),
   other("movement-points/swing_kettlebell", "kettlebell swing", "side", "A two-handed kettlebell swing."),
   other("movement-points/row_barbell", "barbell row", "side", "A bent-over barbell row."),
-  { file: "movement-points/split_squat_smith", movement: "lunge", person: "Smith machine split squat", view: "side", reps: 2, sets: false, under: { lunge: { open: SPLIT_SQUAT_STAYS_SPLIT } },
-    seen: "2026-11-23 (52c-i), counted by eye from pictures at 2 and 4 a second, a twin of the lunge never setting a number. From behind and to the side: she starts low, then two split squats (the bottoms at 2.5 and 5.2 s), and is going down again as it ends." },
+  {
+    file: "movement-points/split_squat_smith",
+    floor: true,
+    movement: "lunge",
+    person: "woman, Smith machine split squat, from behind",
+    view: "side",
+    reps: 1,
+    sides: ["left"],
+    sets: true,
+    sha256: "f03a38e003658e7684d725f19350aa864ed812609d0e3ade0b1b892b02210f37",
+    seen:
+      "2026-12-03 (54g; Kd's smith machines/Smith-Machine Split Squat1), 16 frames drawn with the model's points: the one woman in each, filmed from behind and a little to her right by a phone low on the floor (the floor fills most of the picture), the Smith machine's bar on her upper back. " +
+      "She starts at the bottom (not a rep, begun low), stands, then one split squat with her left leg in front (the bottom at 2.3 to 3.2 s; the legs drawn left and right at 1.2, 2.8 and 4.3 s), stands again at 4.1 to 4.6 s, and is half way up from her second as it ends at 6.83 s (her knees 110 degrees): a rep counts once back up, so it is a set of one. " +
+      "Until 54g its entry said two, going down again as it ends: the pictures at 6.4 and 6.8 s show her rising. The video check finds it clean.",
+  },
   other("movement-points/step_up_dumbbell", "dumbbell step-up", "side", "Dumbbell step-ups onto a box."),
   other("movement-points/calf_raise", "calf raise", "side", "Calf raises."),
   other("movement-points/calf_raise_dumbbell", "dumbbell calf raise", "side", "Standing dumbbell calf raises."),
@@ -1066,12 +1068,56 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   other("movement-points/fresh_calf_raise_2", "fresh: Calf raises at a wall, 2", "side", "Fresh: Calf raises at a wall."),
   other("movement-points/fresh_calf_raise_dumbbell_1", "fresh: Standing dumbbell calf raises, 1", "front", "Fresh: Standing dumbbell calf raises."),
   other("movement-points/fresh_calf_raise_dumbbell_2", "fresh: Standing dumbbell calf raises, 2", "front", "Fresh: Standing dumbbell calf raises."),
-  { file: "movement-points/fresh_split_squat_smith_0", movement: "lunge", person: "fresh: Smith machine split squats, 0", view: "side", reps: 3, sides: ["right", "right", "right"], sets: false,
-    seen: "2026-11-23 (52c-i), counted by eye from pictures at 2 and 4 a second, a twin of the lunge never setting a number. Side on: he steps into his split stance, then three split squats (the bottoms at 2.0, 4.8 and 7.3 s), each with his right leg in front (drawn with the model's points at those three times; facing right, his back half to the phone); a card from 8.5 s." },
-  { file: "movement-points/fresh_split_squat_smith_2", movement: "lunge", person: "fresh: Smith machine split squats, 2", view: "between", reps: 3, sets: false, under: { lunge: { open: SPLIT_SQUAT_STAYS_SPLIT } },
-    seen: "2026-11-23 (52c-i), counted by eye from pictures at 2 and 4 a second, a twin of the lunge never setting a number. Facing the phone: three split squats (the bottoms at 2.1, 4.3 and 6.6 s), never standing tall between them." },
-  { file: "movement-points/fresh_split_squat_smith_3", movement: "lunge", person: "fresh: Smith machine split squats, 3", view: "side", reps: 2, sets: false, under: { lunge: { open: SPLIT_SQUAT_STAYS_SPLIT } },
-    seen: "2026-11-23 (52c-i), counted by eye from pictures at 2 and 4 a second, a twin of the lunge never setting a number. Side on, his back half to the phone: he sets up until 3.5 s, steps back, then two split squats (the bottoms at 4.3 and 6.8 s)." },
+  {
+    file: "movement-points/fresh_split_squat_smith_0",
+    cut: [0, 8.63],
+    movement: "lunge",
+    person: "man, Smith machine split squat, Legend rack",
+    view: "side",
+    reps: 3,
+    sides: ["right", "right", "right"],
+    sets: true,
+    sha256: "00ca6b5fffc0bb03c654701734f08b907bc9bbfa5e53cd70f558655a60b422d7",
+    seen:
+      "2026-12-03 (54g; Kd's smith machines/Smith-Machine Split Squat, first measured 2026-11-23 in 52c-i), 16 frames drawn with the model's points: the one man in each, side on facing the picture's right, his back half to the phone, the bar on his upper back; a mirror behind holds his reflection, never followed, and a caption lies over his feet from 2.4 s. " +
+      "He stands in his split stance, then three split squats with his right leg in front (the bottoms at 2.1 to 2.5, 4.7 to 5.1 and 7.3 to 7.7 s; the legs drawn left and right at 2.4, 5.0 and 7.5 s), standing nearly tall between them. " +
+      "The video check finds another take at 8.67 s, a white card with nobody: the set ends at 8.63 s, its clean part.",
+  },
+  {
+    file: "movement-points/fresh_split_squat_smith_2",
+    movement: "lunge",
+    person: "man, Smith machine split squat, red top",
+    view: "between",
+    reps: 3,
+    sides: ["right", "right", "right"],
+    sets: true,
+    sha256: "c1d79f3c44d5fbadf00039557ea689196caeab8f4c28a195d228281126a81015",
+    seen:
+      "2026-12-03 (54g; Kd's smith machines/Smith-Machine Split Squat2, the reference video members are shown: Kd, 2026-12-03), 16 frames drawn with the model's points: the one man in each, facing the phone and a little to its left, the bar on his upper back; a play button over him in the first 0.6 s. " +
+      "He stands in his split stance, then three split squats with his right leg in front (the bottoms at 2.5 to 2.9, 4.9 to 5.1 and 6.9 to 7.1 s; the legs drawn left and right at 0.3, 2.8, 3.8, 5.0 and 7.0 s), never standing tall between them: his back knee stays bent (123 to 132 degrees at every top), as it does to the end at 8.1 s. " +
+      "The model guesses his back knee at the bottom (read 38 to 45 degrees where it is near 90): the count never reads it alone. The video check finds it clean.",
+  },
+  {
+    file: "movement-points/fresh_split_squat_smith_3",
+    movement: "lunge",
+    person: "man, Smith machine split squat, moving camera",
+    view: "side",
+    reps: null,
+    sets: false,
+    under: {
+      lunge: {
+        phoneOpen: {
+          why:
+            "None: a video reported, never judged. As the camera moves, his far leg hidden in most pictures, the laptop reads his first split " +
+            "squat's shins 18.9 degrees apart at the bottom, just past \"legs split\" (17), and counts it; on the phone's points no rep begins.",
+          differences: ["the laptop counts 1, the phone 0", "the phone does not say 4.2 s counted"],
+        },
+      },
+    },
+    seen:
+      "2026-11-23 (52c-i; Kd's smith machines/Smith-Machine Split Squat3), counted by eye from pictures at 2 and 4 a second. Side on, his back half to the phone: he sets up until 3.5 s, steps back, then two split squats (the bottoms at 4.3 and 6.8 s). " +
+      "Reported, never judged, since 54g: the video check finds the camera moving, sliding up to 10 cm a second until 2.73 s and drifting 8 cm after, the room too plain to read from 6.2 s (a member's phone stands still). Side on, his far leg is hidden in most pictures, and both his dips read as another movement.",
+  },
   other("movement-points/fresh_curl_barbell", "fresh: barbell biceps curl, one", "front", "Fresh: a barbell biceps curl."),
   other("movement-points/fresh_rack_pull_barbell", "fresh: barbell rack pull, one", "between", "Fresh: a barbell rack pull."),
   other("movement-points/fresh_curl_ez_bar_1", "fresh: standing EZ-bar curl, 1", "front", "Fresh: a standing EZ-bar curl."),

@@ -278,8 +278,9 @@ function step(rule: MovementRule, movement: Movement): number {
     case "time":
       return 0.05;
     case "value":
+    case "most":
     case "gap":
-      return [...(rule.read.kind === "value" ? rule.read.measures : [...rule.read.from, ...rule.read.less])].every((n) => unit(n) === "degrees") ? 1 : 0.01;
+      return [...(rule.read.kind === "gap" ? [...rule.read.from, ...rule.read.less] : rule.read.measures)].every((n) => unit(n) === "degrees") ? 1 : 0.01;
     case "apart":
       // An angle to a whole degree; a height or a width to a hundredth (54d: the hands' heights, left against right, 0.12 of
       // a leg, were rounded to 0).
