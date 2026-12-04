@@ -129,6 +129,13 @@ export interface BuildAppOverrides {
   /** Tests hold a password check open to race it against an address's first proof;
    *  unset is argon2id. */
   passwordHasher?: PasswordHasher;
+  /** THE OLD PASSWORD SIGN-IN, FOR TESTS AND LOCAL WALKS ONLY (Kd, 2026-12-04;
+   *  rulings/2026-12-04-old-password-sign-in.md). The real server has no password doors:
+   *  sign up, sign in, forgot, reset and change password, and the old verification link
+   *  answer "not found". The tests (`test/setup/oldPasswordSignIn.ts`) and the local walks'
+   *  api (`tools/local-api.ts`) still make their people with them, so they pass this;
+   *  `src/index.ts` never does, and a production build refuses it. */
+  oldPasswordSignIn?: true;
   /** Tests shorten a live line's heartbeat and its longest life (ROADMAP Stage 4 item 18). */
   live?: { heartbeatMs?: number; maxLineMs?: number; hub?: LiveHub };
 }
@@ -147,6 +154,9 @@ export async function buildApp(
   overrides: BuildAppOverrides = {},
   serves: AppServes = "everything",
 ): Promise<FastifyInstance> {
+  if (overrides.oldPasswordSignIn === true && config.NODE_ENV === "production") {
+    throw new Error("The old password sign-in is for tests and local walks only: the real server never opens it.");
+  }
   if (config.SENTRY_DSN !== undefined) {
     Sentry.init(sentryOptions(config.SENTRY_DSN, config.NODE_ENV, overrides.sentryTransport));
   }
@@ -402,6 +412,7 @@ export async function buildApp(
     googlePhoneVerifier: overrides.googlePhoneVerifier === undefined ? createGooglePhoneVerifier(config) : overrides.googlePhoneVerifier,
     emailSender,
     ...(overrides.passwordHasher === undefined ? {} : { hasher: overrides.passwordHasher }),
+    oldPasswordSignIn: overrides.oldPasswordSignIn === true,
   });
   registerWorkoutRoutes(app, { sql, redis, news });
   // Deleting an account ends things at its gyms, so it reads the gyms' clock.

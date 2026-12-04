@@ -37,7 +37,7 @@ async function main(): Promise<void> {
   };
   await clean();
   const env = { NODE_ENV: "test", DATABASE_URL: url, WEB_ORIGIN: "http://localhost:5173", JWT_SECRET: "recent-cost-secret-0123456789abcdef-32", LOG_LEVEL: "error" }; // gitleaks:allow
-  const app = await buildApp(loadConfig(env), { redis: createMemoryRedis(), nutrition: { foodSearchProvider: { search: () => Promise.resolve([]) } } });
+  const app = await buildApp(loadConfig(env), { redis: createMemoryRedis(), oldPasswordSignIn: true, nutrition: { foodSearchProvider: { search: () => Promise.resolve([]) } } });
   await app.inject({ method: "POST", url: "/v1/auth/register", payload: { email: EMAIL, password: PASSWORD, displayName: "Recent cost" } });
   const login = await app.inject({ method: "POST", url: "/v1/auth/login", payload: { email: EMAIL, password: PASSWORD } });
   const access = login.cookies.find((c) => c.name === "accessToken")?.value ?? "";

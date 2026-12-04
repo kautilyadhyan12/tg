@@ -36,6 +36,8 @@ const hasDb = process.env["DATABASE_URL"] !== undefined && process.env["DATABASE
 
 export default defineConfig({
   test: {
+    // Every test app keeps the old password sign-in; the real server has none (the file says why).
+    setupFiles: ["./test/openOldPasswordSignIn.ts"],
     ...(hasDb
       ? { poolOptions: { threads: { maxThreads: 4, minThreads: 1 } } }
       : {}),

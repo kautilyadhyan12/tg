@@ -1835,6 +1835,13 @@
       "when": 1790985600262,
       "tag": "0262_app_workouts",
       "breakpoints": true
+    },
+    {
+      "idx": 262,
+      "version": "7",
+      "when": 1790985600263,
+      "tag": "0263_old_passwords_wiped",
+      "breakpoints": true
     }
   ]
 }
