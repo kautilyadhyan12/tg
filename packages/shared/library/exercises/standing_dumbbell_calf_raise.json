@@ -48,20 +48,32 @@
       ],
       "mistakes": [
         {
-          "id": "bouncing_reps",
-          "says": "Reps are fast and bouncy. Lower your heels slowly and pause briefly at the bottom before you rise again."
+          "id": "short_range",
+          "says": "Heels lift only a little. Rise as high as you can onto the balls of your feet on every rep."
         },
         {
-          "id": "heels_barely_lift",
-          "says": "Heels lift only a little. Rise as high as you can onto the balls of your feet on every rep."
+          "id": "bounce",
+          "says": "Bouncing at the bottom. Pause briefly with your heels down before you rise again."
         },
         {
           "id": "knees_bend",
           "says": "Knees bend as you rise. Keep your knees straight so that your calves do the work."
         },
         {
+          "id": "ankles_roll",
+          "says": "Ankles roll out or in. Keep your weight over your big toe and second toe as you rise."
+        },
+        {
+          "id": "lean",
+          "says": "Leaning forward or back. Stand tall with your hips and shoulders over your feet."
+        },
+        {
           "id": "too_heavy",
           "says": "Dumbbells are too heavy to control. Choose a weight that lets you rise and lower slowly on every rep."
+        },
+        {
+          "id": "rushing",
+          "says": "Rushing the reps. Lower your heels slowly, taking two to three seconds."
         }
       ],
       "cautions": [

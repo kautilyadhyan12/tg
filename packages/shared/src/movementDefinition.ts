@@ -64,11 +64,24 @@ export const movementReadSchema = z.discriminatedUnion("kind", [
 /** Where a number came from, in a line: which videos and which rule, or which source. */
 const from = z.string().min(1).max(400);
 
+/** The most a line the screen shows may hold, characters: one short whole sentence. */
+export const SHOWN_MOST = 80;
+
 /** Words for the screen: one short whole sentence that says what to do ("Go lower to count."). */
 const words = z
   .string()
   .min(2)
-  .max(80)
+  .max(SHOWN_MOST)
+  .regex(/^[A-Z][^\n]*[.!]$/);
+
+/** How to do an exercise, as the coach says it (`cue`): one or two short whole sentences, spoken and never shown on the
+ *  screen, so the screen's line of 80 does not bind them (54h: "Balls of your feet on the step, heels hanging off. Rise as
+ *  high as you can, then lower slowly.", 94 characters, 6.1 s as Kd recorded it). */
+export const SPOKEN_MOST = 110;
+const spokenWords = z
+  .string()
+  .min(2)
+  .max(SPOKEN_MOST)
   .regex(/^[A-Z][^\n]*[.!]$/);
 
 export const movementRuleSchema = z
@@ -161,6 +174,11 @@ export const movementSchema = z
      *  the set ends is judged then, on what was seen of it. Without it such a rep is not judged: a squat whose set ends
      *  low did not stand up. */
     lastRep: z.literal("may end at the far end").optional(),
+    /** The start position holds all through the rep (54h, a calf raise: the knees straight and the trunk upright from the
+     *  heels' lowest to their highest), so standing tall tells nothing of where the rep is: it neither ends a rep nor
+     *  stops one beginning (the matcher's `standsTall`, 52b-i), and the drive alone does. Without it, standing tall again
+     *  is back up: a squat's start position is left at its bottom. */
+    startPosition: z.literal("held all through the rep").optional(),
     /** The measure whose move from the start position is the rep, read on the picture: a height (the squat's hips fall,
      *  the hip thrust's rise) or an angle (the sit-up's trunk lean falls as the trunk comes up from lying), `toward` the
      *  way the rep goes. Every rule that reads the drive ("drop") reads how far it went that way. */
@@ -329,7 +347,7 @@ export const exerciseCameraSchema = z
     /** How to do it, as the coach says it once while the exercise's first set is set up (54a, Kd: "the coach should advice
      *  the user how to do the exercises any way that is what a human coach would do"): its research file's own procedure
      *  in one or two short sentences, never a correction, with where it comes from. */
-    cue: z.object({ words, source: from }).strict().optional(),
+    cue: z.object({ words: spokenWords, source: from }).strict().optional(),
     mistakes: z.array(exerciseMistakeSchema).min(1).max(24),
   })
   .strict()

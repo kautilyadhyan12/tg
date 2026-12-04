@@ -70,4 +70,10 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     };
     expect(["prisoner_squat", "sumo_squat", "squat_jump", "squat_jack"].map(level)).toEqual(["coaches", "coaches", "counts", "counts"]);
   });
+
+  it("the Library's Standing Dumbbell Calf Raise opens its camera, which counts (54h's review, H2): never only in Try the camera", () => {
+    const e = cameraFor("standing_dumbbell_calf_raise", "reps");
+    expect([e?.key, e === null ? "hand" : coaches(e) ? "coaches" : "counts"]).toEqual(["dumbbell-calf-raise", "counts"]);
+    expect(LIBRARY.find((l) => l.id === "standing_dumbbell_calf_raise")?.text.en.mistakes.map((m) => m.id)).toEqual(e?.camera?.mistakes.map((m) => m.id));
+  });
 });

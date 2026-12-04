@@ -16,6 +16,22 @@
    "kept": "6ae8925d551043f612c2a21cb1262abe8568e41b7caa904de31d733e86510ff1",
    "pictures": "4c6cb83137a22ff4a8be390c63fa6892ff3a0f273cc7cad63b360292715b4a0b"
   },
+  "calf_raise_smith_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "2e8efe55b8bc2a84d1c454887cabbfef6f26aebf03d27e257761fbb23ebee8ae",
+   "pictures": "a5c47499f7f1622c0cba5d92ea897408f8ca56d54e89e468817d2cb1ba6f2d51"
+  },
+  "calf_raise_smith_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "68f559e6a7e8bc46376941fbb83797d00d902adf923c11ef892361a0af4fd86c",
+   "pictures": "3213ebd6c4f1c76c5c7cb54fa3d8f46ea79ebc7c8c93d35fe9237fd84e7a4870"
+  },
+  "calf_raise_smith_3.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "479021e60b7b9bb023657f2d7ff1f29d8f01abfa6252bb7294f3a47fe0615265",
+   "pictures": "6c44cbf428a83de9a22598b1b72f9bd0ae520a940ec9a957858277aa18feec94"
+  },
+  "calf_raise_smith_4.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "0a04d9f1f2418ef8124a6ce0671ba79ef0614d31f4c60982f1f317289e6a8b36",
+   "pictures": "17faaae147de3a71f68e4953356db094a1ac00105309d344e3bffc6df9cfd071"
+  },
   "calf_raise.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "726f469969474560c0ff9d0d3a1fd2ae766f976eb2984aab70251cab53149fb2",
    "pictures": "1c1a3bc9543210e7a49d5a7132816d471d2377b5d6e1b29fcb258470fee71b5c"
