@@ -8,20 +8,30 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  BACKUP_MOST_DAYS,
   KEPT_AFTER_DELETION,
   KWAZO_IS,
   LEGAL_FACTS,
+  OPENAI_ABUSE_KEEP_DAYS,
   OUTSIDE_SERVICES,
+  SERVER_LOG_MOST_MEGABYTES,
+  WEBSITE_COOKIES,
   privacyPolicy,
   termsOfUse,
   washingtonHealthDataPolicy,
   type KeptAfterDeletionId,
   type LegalDocument,
   type OutsideServiceId,
+  type WebsiteCookieId,
   GYM_CAN_SEE,
   GYM_NEVER_SEES,
   GYM_SEES_IF_YOU_ALLOW,
+  adminDayResponseSchema,
+  adminPeopleResponseSchema,
+  adminPersonDaysResponseSchema,
 } from "@app/shared";
+import { z } from "zod";
+import { FIRST_NOTICE_DAYS, GONE_AFTER_MONTHS, LAST_NOTICE_DAYS } from "../src/modules/orgs/goneForGood/sweep.js";
 import { USER_LINKED_NOT_PURGED_TABLES } from "../src/modules/privacy/tables.js";
 
 const src = new URL("../src/", import.meta.url);
@@ -286,6 +296,26 @@ describe("the privacy policy against the code", () => {
     expect(Object.values(SAID_AS).filter((line) => !members.includes(line))).toEqual([]);
   });
 
+  it("Washington's page names every line of the Join screen that is consumer health data, as shared or shared with permission", () => {
+    // Null: the name and email address are not consumer health data.
+    const WASHINGTON_SAYS: Record<string, readonly string[] | null> = {
+      "Your name and email address": null,
+      "Your workouts: dates, exercises, sets, reps, hold times and duration": ["Workout information."],
+      "Your form scores and form faults": ["Exercise form scores."],
+      "Your streaks and challenges": ["Training streaks and participation in challenges."],
+      "Your meals and nutrition": ["Meals and nutritional information."],
+      "Your weight and body measurements": ["Body weight.", "Body measurements."],
+    };
+    const lists = washingtonHealthDataPolicy()
+      .sections.flatMap((s) => s.blocks)
+      .flatMap((b) => (b.kind === "list" ? [b.items] : []));
+    const shared = lists.find((items) => items.includes("Workout information.")) ?? [];
+    const withPermission = lists.find((items) => items.includes("Meals and nutritional information.")) ?? [];
+    expect([...GYM_CAN_SEE, ...GYM_SEES_IF_YOU_ALLOW].filter((line) => !Object.hasOwn(WASHINGTON_SAYS, line))).toEqual([]);
+    expect(GYM_CAN_SEE.flatMap((line) => WASHINGTON_SAYS[line] ?? []).filter((w) => !shared.includes(w))).toEqual([]);
+    expect(GYM_SEES_IF_YOU_ALLOW.flatMap((line) => WASHINGTON_SAYS[line] ?? []).filter((w) => !withPermission.includes(w))).toEqual([]);
+  });
+
   it("every table the purge keeps is covered by a line of How long we keep it", () => {
     const uncovered = USER_LINKED_NOT_PURGED_TABLES.filter(
       (t) => !Object.hasOwn(KEPT_TABLES, t) && !Object.hasOwn(NOT_ABOUT_THE_PERSON, t),
@@ -320,9 +350,9 @@ describe("the privacy policy against the code", () => {
     expect(asked.length).toBeGreaterThan(0);
     expect(asked.filter((kind) => !policy.includes(SAID_AS[kind] ?? `(no words for ${kind})`))).toEqual([]);
     expect(policy).toContain("passes over every one that is not a run without keeping or sending it");
-    expect(policy).toContain("If its calories cannot be right, they are worked out from its pace instead.");
+    expect(policy).toContain("If its calories cannot be correct, they are calculated from its pace instead.");
     // 40a-ii: a route asked for on a run's page, of a run of any age, is read and sent too.
-    expect(policy).toContain("On that run's page you can allow routes for KWAZO in Google Health Connect, or ask your device for that one run's route.");
+    expect(policy).toContain("On that run's page you can allow KWAZO to read routes in Google Health Connect, or ask your device for that run's route alone.");
     expect(policy).toContain("The route of any other run is read only when you press Show map on its page.");
     // 40b: steps are read as each day's total, sent and kept for each day; one Set up and one Disconnect for runs and
     // steps, in each of the three places it is pressed.
@@ -339,5 +369,273 @@ describe("the privacy policy against the code", () => {
     expect(docs.filter((d) => /health app|medical app|health application/i.test(text(d)))).toEqual([]);
     // KWAZO first, then who owns it (Kd, 2026-11-08), in all three.
     for (const d of docs) expect(d.lead.join(" ")).toContain(KWAZO_IS);
+  });
+});
+
+// 15b: what the rewrite added to the three documents, each held to the file that makes it true.
+const repoText = (rel: string): string => readFileSync(new URL(`../../../${rel}`, import.meta.url), "utf8");
+const sourceFiles = (rel: string, ext: RegExp): string[] => {
+  const walk = (dir: string): string[] =>
+    readdirSync(dir).flatMap((f) => {
+      const path = join(dir, f);
+      if (statSync(path).isDirectory()) return f === "node_modules" ? [] : walk(path);
+      return ext.test(f) && !f.includes(".test.") ? [path] : [];
+    });
+  return walk(new URL(`../../../${rel}`, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
+};
+/** The words of numbered clause `n` ("12.3"), from the paragraph or heading that starts with it to the next numbered one. */
+const clauseText = (d: LegalDocument, n: string): string => {
+  const numbered = (b: LegalDocument["sections"][number]["blocks"][number]): boolean =>
+    (b.kind === "p" || b.kind === "h3") && /^\d+\.\d+\. /.test(b.text);
+  for (const s of d.sections) {
+    const at = s.blocks.findIndex((b) => (b.kind === "p" || b.kind === "h3") && b.text.startsWith(`${n}. `));
+    if (at === -1) continue;
+    const next = s.blocks.findIndex((b, i) => i > at && numbered(b));
+    return JSON.stringify(s.blocks.slice(at, next === -1 ? undefined : next));
+  }
+  throw new Error(`no clause ${n} in ${d.title}`);
+};
+
+describe("what the rewrite added is the code's own (15b)", () => {
+  it("the server's logs: every service of the test server keeps at most five files of 20 megabytes, the 100 the policy gives", () => {
+    const compose = repoText("infra/docker-compose.selfhost.yml");
+    const limit = /^x-logs: &logs\r?\n {2}logging:\r?\n {4}driver: local\r?\n {4}options:\r?\n {6}max-size: "(\d+)m"\r?\n {6}max-file: "(\d+)"/m.exec(compose);
+    expect(Number(limit?.[1]) * Number(limit?.[2])).toBe(SERVER_LOG_MOST_MEGABYTES);
+    expect(compose).toMatch(/^x-data: &data\r?\n {2}<<: \*logs\r?$/m);
+    const services = (compose.split(/^services:\r?\n/m)[1] ?? "").split(/^volumes:/m)[0] ?? "";
+    const blocks = services.split(/^ {2}(?=[a-z]+:\r?$)/m).filter((b) => b.trim() !== "");
+    const named = blocks.map((b) => b.split(":")[0] ?? "");
+    expect(blocks.filter((b) => !/^ {4}<<: \*(?:logs|data)\r?$/m.test(b)).map((b) => b.split(":")[0])).toEqual([]);
+    // Every service of the base file runs on the test server with the limit: none is left out of the list above.
+    const base = repoText("infra/docker-compose.yml").split(/^services:\r?\n/m)[1] ?? "";
+    const baseNames = [...base.matchAll(/^ {2}([a-z]+):\r?$/gm)].map((m) => m[1] ?? "");
+    expect(baseNames.length).toBeGreaterThan(3);
+    expect(baseNames.filter((n) => !named.includes(n))).toEqual([]);
+    expect(named).toEqual(expect.arrayContaining(["postgres", "redis"]));
+    // Caddy writes its request logs to the container's own output, which the limit above holds, never to a file of its own.
+    for (const file of ["infra/Caddyfile", "infra/Caddyfile.selfhost"]) {
+      const outputs = [...repoText(file).matchAll(/^\s*output\s+(\S+)/gm)].map((m) => m[1]);
+      expect(outputs.filter((o) => o !== "stdout" && o !== "stderr"), file).toEqual([]);
+    }
+    // The local driver compresses the files it rotates, so the limit is on what is stored, not on the entries in it.
+    expect(clauseText(privacyPolicy(), "3.2")).toContain(`no more than ${String(SERVER_LOG_MOST_MEGABYTES)} megabytes of stored log files`);
+  });
+
+  it("OpenAI: KWAZO asks it not to store a meal photo, and both pages say how long OpenAI may keep one", () => {
+    const adapter = repoText("apps/api/src/modules/nutrition/vision.adapter.ts");
+    expect(adapter).toMatch(/^\s+store: false,\r?$/m);
+    expect(adapter).toMatch(new RegExp(`abuse-monitoring\\s+\\*\\s+copy \\(up to ${String(OPENAI_ABUSE_KEEP_DAYS)} days\\)`));
+    const said = `up to ${String(OPENAI_ABUSE_KEEP_DAYS)} days to monitor for abuse and does not use`;
+    expect(clauseText(privacyPolicy(), "3.8")).toContain(said);
+    expect(JSON.stringify(washingtonHealthDataPolicy().sections.find((s) => s.id === "shared"))).toContain(said);
+  });
+
+  it("an inactive business: the Privacy Policy gives the sweep's own months and notices", () => {
+    const said = clauseText(privacyPolicy(), "8.4");
+    expect(said).toContain(`for ${String(GONE_AFTER_MONTHS)} consecutive months`);
+    expect(said).toContain(`at least ${String(FIRST_NOTICE_DAYS)} days, and again at least ${String(LAST_NOTICE_DAYS)} days, before the deletion date`);
+    expect(said).toContain("if KWAZO holds no verified email address for any of them, no deletion takes place");
+  });
+
+  it("Washington's page gives the backups' own longest stay", () => {
+    // Counted from the database's deletion, which for an account comes after its days to undo.
+    expect(clauseText(washingtonHealthDataPolicy(), "5.3")).toContain(
+      `removed from backup copies within ${String(BACKUP_MOST_DAYS)} days of its removal from KWAZO's database`,
+    );
+  });
+
+  it("every cookie the server sets is one the policy names for what it does, and the website writes none of its own", () => {
+    const COOKIE_IS: Record<string, WebsiteCookieId> = {
+      ACCESS_COOKIE: "sign_in",
+      REFRESH_COOKIE: "sign_in",
+      OAUTH_STATE_COOKIE: "sign_in_guard",
+      DOOR_COOKIE: "sign_in_guard",
+      CHECKIN_DEVICE_COOKIE: "checkin_device",
+      TRIAL_DEVICE_COOKIE: "trial_device",
+    };
+    const api = sourceFiles("apps/api/src", /\.ts$/).map((f) => readFileSync(f, "utf8"));
+    // Whatever the first argument is: a name written as a string or a template is not one of the constants, and fails.
+    const set = new Set(api.flatMap((t) => [...t.matchAll(/\.setCookie\(\s*([^,)]+?)\s*[,)]/g)].map((m) => m[1] ?? "")));
+    expect([...set].filter((n) => !Object.hasOwn(COOKIE_IS, n))).toEqual([]);
+    expect(Object.keys(COOKIE_IS).filter((n) => !set.has(n))).toEqual([]);
+    expect(api.filter((t) => /header\(\s*["']set-cookie["']/i.test(t))).toEqual([]);
+    expect(WEBSITE_COOKIES.map((c) => c.id).filter((id) => !Object.values(COOKIE_IS).includes(id))).toEqual([]);
+    const web = sourceFiles("apps/web/src", /\.jsx?$/).filter((f) => /document\.cookie\s*=/.test(readFileSync(f, "utf8")));
+    expect(web).toEqual([]);
+    const said = clauseText(privacyPolicy(), "14.4");
+    for (const c of WEBSITE_COOKIES) expect(said).toContain(c.what);
+    expect(said).toContain("a workout you are building or doing, changes waiting to reach our servers");
+  });
+
+  it("the administrator's day counts: the policy names each kind the admin page counts, and the page reads only who, which kind and when", () => {
+    const saved = /function savedBetween[\s\S]*?\r?\n}\r?\n/.exec(repoText("apps/api/src/modules/admin/repo.ts"))?.[0] ?? "";
+    const tables = [...saved.matchAll(/ FROM ([a-z_]+) [a-z]+\r?$/gm)].map((m) => m[1] ?? "");
+    expect([...tables].sort()).toEqual(["body_measurements", "meal_logs", "member_label_foods", "runs", "workouts"]);
+    const columns = new Set([...saved.matchAll(/SELECT (.*?) FROM/g)].flatMap((m) => [...(m[1] ?? "").matchAll(/\b[a-z]+\.([a-z_]+)/g)].map((c) => c[1])));
+    expect([...columns].sort()).toEqual(["created_at", "origin", "user_id"]);
+    const WORDS: Record<string, string> = {
+      meal_logs: "meals",
+      member_label_foods: "food labels",
+      runs: "runs",
+      workouts: "workouts",
+      body_measurements: "body measurements",
+    };
+    const said = clauseText(privacyPolicy(), "8.5");
+    for (const t of tables) expect(said, t).toContain(WORDS[t] ?? `(no words for ${t})`);
+    expect(said).toContain("saved each day, without their contents");
+  });
+
+  it("everything the admin page's three people routes send about a person is a line of 8.5's list", () => {
+    const fields = (s: unknown, at: string): string[] => {
+      if (s instanceof z.ZodObject) return Object.entries(s.shape).flatMap(([k, v]) => [`${at}${k}`, ...fields(v, `${at}${k}.`)]);
+      if (s instanceof z.ZodArray) return fields(s.element, at);
+      if (s instanceof z.ZodNullable || s instanceof z.ZodOptional) return fields(s.unwrap(), at);
+      return [];
+    };
+    const sent = [adminPeopleResponseSchema, adminPersonDaysResponseSchema, adminDayResponseSchema].flatMap((s) => fields(s, ""));
+    const usage = "Meal-scanning and route-planning usage, and the daily limits that apply to them.";
+    const saved = "The number of meals, food labels, runs, workouts, and body measurements saved each day, without their contents.";
+    // Each field, and the line of 8.5 that names it; null for what says nothing about a person (lists, pages, a day's totals).
+    const LINE: Record<string, string | null> = {
+      people: null, next: null, day: null, today: null, days: null, "days.day": null, person: null, totals: null,
+      "totals.people": null, "totals.minutes": null, "totals.mealScans": null, "totals.routePlans": null, "totals.costMicro": null,
+      id: null, "person.id": null, "people.id": null,
+      name: "Name.", "person.name": "Name.", "people.name": "Name.",
+      email: "Email address.", "person.email": "Email address.", "people.email": "Email address.",
+      signedUpAt: "Account registration or sign-up date.", "people.signedUpAt": "Account registration or sign-up date.",
+      lastSeenAt: "Most recent visit or activity.", "people.lastSeenAt": "Most recent visit or activity.",
+      "people.ownPlan": "Subscription or plan information.",
+      "people.gyms": "The businesses they belong to.",
+      zone: "Their device's time zone.", zoneFromPhone: "Their device's time zone.",
+      "days.minutes": "Time spent using the Application.", "people.minutes": "Time spent using the Application.",
+      "days.costMicro": "The cost to KWAZO of each user's meal scans and route plans.",
+      "people.costMicro": "The cost to KWAZO of each user's meal scans and route plans.",
+    };
+    const lineOf = (field: string): string | null | undefined => {
+      if (Object.hasOwn(LINE, field)) return LINE[field];
+      if (/^(?:days|people)\.(?:mealScans|routePlans)(?:\.(?:window|limit|yours))?$/.test(field)) return usage;
+      if (/^(?:days|people)\.used(?:\.[a-zA-Z]+)?$/.test(field)) return saved;
+      return undefined;
+    };
+    expect(sent.filter((f) => lineOf(f) === undefined)).toEqual([]);
+    const said = clauseText(privacyPolicy(), "8.5");
+    expect([...new Set(sent.map(lineOf))].filter((l): l is string => typeof l === "string" && !said.includes(l))).toEqual([]);
+  });
+
+  it("notifications: each kind starts on and has its own switch on the phone, and reminders to train start off, as 4.5 says", () => {
+    const kinds = [...repoText("apps/api/src/db/schema/identity.ts").matchAll(/^\s+(push[A-Z]\w*): boolean\("push_[a-z_]+"\)\.notNull\(\)\.default\((true|false)\),/gm)];
+    expect(kinds.length).toBeGreaterThan(5);
+    expect(kinds.filter((k) => k[2] !== "true").map((k) => k[1])).toEqual([]);
+    const switches = /export type PushSwitch = ([^;]+);/.exec(repoText("apps/mobile/src/screens/Settings.tsx"))?.[1] ?? "";
+    expect([...switches.matchAll(/"(push[A-Za-z]+)"/g)].map((m) => m[1]).sort()).toEqual(kinds.map((k) => k[1]).sort());
+    expect(repoText("apps/api/src/db/schema/reminders.ts")).toMatch(/isOn: boolean\("is_on"\)\.notNull\(\)\.default\(false\),/);
+    const said = clauseText(privacyPolicy(), "4.5");
+    expect(said).toContain("Notifications, which you can switch off for each kind in the Application's settings or in your device's settings.");
+    // One table, starting off, holds the workout reminder and the three meal reminders.
+    expect(repoText("apps/api/src/db/schema/reminders.ts")).toMatch(/kind\} IN \('workout','breakfast','lunch','dinner'\)/);
+    expect(said).toContain("Reminders to train or to log a meal, which are sent only if you switch them on.");
+  });
+
+  it("an owner of an open business cannot delete their account, in the app or on the website, until someone else is the owner", () => {
+    const service = repoText("apps/api/src/modules/users/service.ts");
+    const deleters = [...service.matchAll(/^export async function ((?:request)?[dD]elete\w*)\([\s\S]*?\r?\n\}\r?\n/gm)];
+    expect(deleters.map((d) => d[1]).sort()).toEqual(["deleteAccount", "deleteAccountByEmail", "requestDeleteCode", "requestDeleteCodeByEmail"]);
+    // The website's code goes to any address, so that nobody learns whether it owns a business; its Delete refuses an owner.
+    for (const d of deleters.filter((x) => x[1] !== "requestDeleteCodeByEmail")) expect(d[0], d[1]).toMatch(/await refuseOwner\(deps, /);
+    expect(repoText("apps/api/src/modules/users/repo.ts")).toMatch(/WHERE owner_user_id = \$\{userId\} AND status = 'active'/);
+    expect(clauseText(privacyPolicy(), "11.3")).toContain("first makes someone else the owner of each business they own, and can then delete their account");
+    expect(clauseText(termsOfUse(), "10.1")).toContain("If you own a business that uses KWAZO, you first make someone else the owner of each business you own.");
+  });
+
+  it("members under 18: a business keeps their records and a parent or guardian signs their agreement, as the policy says", () => {
+    const service = repoText("apps/api/src/modules/orgs/agreement/service.ts");
+    expect(service).toMatch(/body\.signer === "person" && minor === true\) throw/);
+    expect(clauseText(privacyPolicy(), "12.3")).toContain("an agreement signed by their parent or guardian");
+    expect(clauseText(privacyPolicy(), "12.2")).toContain("through the Application");
+  });
+
+  it("a yes to the health question plans no calorie deficit, and until a professional's clearance run plans, goals and challenges wait, as 3.4 says", () => {
+    expect(repoText("apps/api/src/modules/plan/maths.ts")).toMatch(/if \(input\.health\?\.hasCondition\) reasons\.push\("health_answer"\);/);
+    expect(repoText("apps/api/src/modules/geo/service.ts")).toMatch(/if \(safeMode\) return \{[^}]*plan: \{ kind: "none", why: "safe_mode" \}/);
+    expect(repoText("apps/api/src/modules/goals/measure.ts")).toMatch(/if \(rules\.safeMode && \(family === "energy" \|\| family === "strength"\)\) return \{ code: "safe_mode" \}/);
+    expect(repoText("apps/api/src/modules/gamification/challenges.ts")).toMatch(/held: held \? \{ code: "safe_mode" \} : null/);
+    expect(clauseText(privacyPolicy(), "3.4")).toContain("it does not plan a calorie deficit for you, and, until you tell us that a qualified professional has cleared you, it pauses run plans and training goals and challenges");
+  });
+
+  it("the daily minutes in the app limit nothing: only the admin page, the download and the deletion read them, as 3.17 says", () => {
+    const readers = sourceFiles("apps/api/src", /\.ts$/)
+      .filter((f) => /app_minutes|appMinutes/.test(readFileSync(f, "utf8")))
+      .map((f) => f.split(/[\\/]src[\\/]/)[1]?.replace(/\\/g, "/"))
+      .sort();
+    expect(readers).toEqual([
+      "app.ts",
+      "db/schema/metering.ts",
+      "modules/admin/repo.ts",
+      "modules/admin/routes.ts",
+      "modules/appMinutes/repo.ts",
+      "modules/appMinutes/routes.ts",
+      "modules/privacy/exportRepo.ts",
+      "modules/privacy/repo.ts",
+      "modules/privacy/tables.ts",
+    ]);
+    expect(clauseText(privacyPolicy(), "3.17")).toContain("The number of minutes is used to understand how the Application is used and to administer the Services.");
+  });
+
+  it("a sign-in code is used once and expires, as the policy's security section says", () => {
+    expect(repoText("apps/api/src/modules/auth/repo.ts")).toMatch(
+      /UPDATE sign_in_codes SET used_at = now\(\)\r?\n\s+WHERE id = \$\{id\} AND used_at IS NULL AND expires_at > now\(\)/,
+    );
+    expect(clauseText(privacyPolicy(), "13.1")).toContain("sign-in codes expire shortly after they are sent, can be used only once");
+  });
+});
+
+describe("the three documents' clauses run in order, and every reference names a clause that exists (15b)", () => {
+  type Numbered = { defined: Set<string>; heads: string[] };
+  const numbered = (d: LegalDocument): Numbered => {
+    const defined = new Set<string>();
+    const heads: string[] = [];
+    for (const s of d.sections) {
+      const head = /^(\d+)\. /.exec(s.heading)?.[1];
+      if (head === undefined) continue;
+      defined.add(head);
+      heads.push(head);
+      const clauses = s.blocks
+        .flatMap((b) => (b.kind === "p" || b.kind === "h3" ? [/^(\d+\.\d+(?:\.\d+)?)\. /.exec(b.text)?.[1]] : []))
+        .filter((n): n is string => n !== undefined);
+      expect(clauses, `${d.title} section ${head}`).toEqual(clauses.map((_, i) => `${head}.${String(i + 1)}`));
+      for (const c of clauses) defined.add(c);
+    }
+    return { defined, heads };
+  };
+  const words = (d: LegalDocument): string =>
+    [
+      ...d.lead,
+      ...d.sections.flatMap((s) => [
+        s.heading,
+        ...s.blocks.flatMap((b) =>
+          b.kind === "list" ? [...b.items] : b.kind === "table" ? b.rows.flat() : b.kind === "links" ? b.items.map((i) => i.label) : [b.text],
+        ),
+      ]),
+    ].join("\n");
+  const docs = { "Privacy Policy": privacyPolicy(), "Terms of Use": termsOfUse(), "Washington": washingtonHealthDataPolicy() };
+  const index = Object.fromEntries(Object.entries(docs).map(([k, d]) => [k, numbered(d)])) as Record<keyof typeof docs, Numbered>;
+
+  it("sections run 1, 2, 3 … and each section's clauses run N.1, N.2 …", () => {
+    for (const { heads } of Object.values(index)) expect(heads).toEqual(heads.map((_, i) => String(i + 1)));
+  });
+
+  it("each 'Section x.y' points to a clause of the document it names", () => {
+    const missing: string[] = [];
+    for (const [name, d] of Object.entries(docs) as [keyof typeof docs, LegalDocument][]) {
+      for (const m of words(d).matchAll(/Sections? (\d+(?:\.\d+)?(?:(?:,| and|, and) \d+(?:\.\d+)?)*)(?: of the (?:KWAZO )?(Privacy Policy|Terms of Use))?/g)) {
+        const target = m[2] === undefined ? index[name] : index[m[2] as "Privacy Policy" | "Terms of Use"];
+        for (const n of (m[1] ?? "").split(/,? and |, /)) if (!target.defined.has(n)) missing.push(`${name}: ${m[0]} (${n})`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("none promises an audit, a certificate or insurance KWAZO does not have", () => {
+    for (const d of Object.values(docs)) expect(JSON.stringify(d)).not.toMatch(/SOC ?2|ISO ?27001|ISO\/IEC|independent (third[- ]party )?audit|certified|insur|uptime of|99\.\d/i);
   });
 });
