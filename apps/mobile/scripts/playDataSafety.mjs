@@ -196,12 +196,15 @@ export const POLICY_PARTS = {
   "3.8. Meal and Food Label Images": ["Photos"],
   "3.9. Body Measurements": ["Health info"],
   "3.10. Running and Location Information": ["Precise location", "Approximate location", "Fitness info"],
-  "3.10.1. Heart Rate From a Heart Rate Monitor": ["Fitness info"],
-  "3.11. Business Page and Community Information": ["Photos", "Other user-generated content", "Other actions"],
-  "3.12. Notification Information": ["Device or other IDs"],
-  "3.13. Records of Acknowledgments and Agreements": ["Other actions"],
-  "3.14. Application Usage Information": ["App interactions"],
-  "3.15. Communications": { none: "Emails the person sends KWAZO's support address, outside the app." },
+  "3.11. Heart Rate From a Heart Rate Monitor": ["Fitness info"],
+  "3.12. Google Health Connect": ["Fitness info", "Precise location"],
+  "3.13. Run Plans": ["Fitness info"],
+  "3.14. Business Page and Community Information": ["Photos", "Other user-generated content", "Other actions"],
+  "3.15. Notification Information": ["Device or other IDs"],
+  "3.16. Records of Acknowledgments and Agreements": ["Other actions"],
+  "3.17. Application Usage Information": ["App interactions"],
+  "3.18. Communications": { none: "Emails the person sends KWAZO's support address, outside the app." },
+  "3.19. Payments to Fitness Businesses": ["User payment info", "Purchase history"],
 };
 
 const NOTHING_LEAVES = "Works on the phone itself; nothing it reaches leaves the phone.";
