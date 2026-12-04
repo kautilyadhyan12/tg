@@ -30,6 +30,8 @@ const config = loadConfig(env);
 const sql = postgres(url, { prepare: false, max: 2 });
 const app = await buildApp(config, {
   emailSender: { sendVerificationEmail: () => Promise.resolve(), sendPasswordResetEmail: () => Promise.resolve(), sendSignInCodeEmail: () => Promise.resolve() },
+  // Its people are made with the old password sign-in, which only tests and local tools open.
+  oldPasswordSignIn: true,
 });
 await app.ready();
 

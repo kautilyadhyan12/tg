@@ -147,6 +147,8 @@ export function registerAuthRoutes(
     robotCheck: RobotCheck;
     /** Tests only: a hasher that can hold a password check open; unset is argon2id. */
     hasher?: service.PasswordHasher;
+    /** The old password sign-in's doors, for tests and local walks only (below). */
+    oldPasswordSignIn: boolean;
   },
 ): void {
   const googleVerifier = deps.googleVerifier ?? null;
@@ -159,35 +161,6 @@ export function registerAuthRoutes(
     log: app.log,
   };
 
-  // R3.7: strict per-route limits on register/login/forgot, per-IP AND
-  // per-identifier. Numbers ported from rateLimiter.js:5-6 (20/hr auth) and
-  // :17-18 (5/hr reset). Custom dual-bucket limiter — @fastify/rate-limit
-  // cannot run after the global limiter (rateLimit.ts explains; PROVE-run fix).
-  const HOUR_MS = 60 * 60 * 1000;
-  const authLimit = createDualRateLimit({
-    name: "auth",
-    max: 20,
-    windowMs: HOUR_MS,
-    identifier: identifierFrom,
-    redis: deps.redis,
-  });
-  const resetLimit = createDualRateLimit({
-    name: "reset",
-    max: 5,
-    windowMs: HOUR_MS,
-    identifier: identifierFrom,
-    redis: deps.redis,
-  });
-  // Each call runs argon2 twice and ends every session: by account, as login's limit
-  // counts by address, with a front desk's shared address well above it.
-  const changePasswordLimit = createDualRateLimit({
-    name: "change_password",
-    max: 10,
-    ipMax: 100,
-    windowMs: HOUR_MS,
-    identifier: (req) => req.authUser?.id ?? null,
-    redis: deps.redis,
-  });
   // GOOGLE IN THE BROWSER (R3.7). A callback drives a token exchange with Google and maybe a user
   // INSERT. A whole gym signs in on one wi-fi (ROADMAP Stage 4 item 10), so the address
   // is charged only for what one person there could not do for free: an answer Google
@@ -243,24 +216,6 @@ export function registerAuthRoutes(
     return reply.status(200).send({ user, isNewAccount });
   });
 
-  app.post("/v1/auth/register", { preHandler: [authLimit] }, async (req, reply) => {
-    const input = parseBody(registerRequestSchema, req, reply);
-    if (input === null) return;
-    const { userId } = await service.register(authDeps, input);
-    return reply.status(201).send({
-      userId,
-      message: "Registration successful! Please check your email to verify your account.",
-    });
-  });
-
-  app.post("/v1/auth/login", { preHandler: [authLimit] }, async (req, reply) => {
-    const input = parseBody(loginRequestSchema, req, reply);
-    if (input === null) return;
-    const { user, tokens } = await service.login(authDeps, input, requestMeta(req));
-    setSessionCookies(reply, deps.config, tokens);
-    return reply.status(200).send({ user });
-  });
-
   app.post("/v1/auth/refresh", async (req, reply) => {
     const phone = phoneTokenIn(req, reply);
     if (phone === undefined) return;
@@ -293,46 +248,102 @@ export function registerAuthRoutes(
     return reply.status(200).send({ message: "Logged out successfully" });
   });
 
-  app.post("/v1/auth/verify-email", { preHandler: [authLimit] }, async (req, reply) => {
-    const input = parseBody(verifyEmailRequestSchema, req, reply);
-    if (input === null) return;
-    const { user, tokens } = await service.verifyEmail(authDeps, input.token, requestMeta(req));
-    setSessionCookies(reply, deps.config, tokens);
-    return reply.status(200).send({ user });
-  });
-
-  app.post("/v1/auth/forgot-password", { preHandler: [resetLimit] }, async (req, reply) => {
-    const input = parseBody(forgotPasswordRequestSchema, req, reply);
-    if (input === null) return;
-    await service.forgotPassword(authDeps, input.email);
-    // One fixed body for known AND unknown emails (authController.js:200-223).
-    return reply.status(200).send({
-      message: "If an account exists with this email, a reset link has been sent.",
+  // ── the old password sign-in: tests and local walks only ────────────────
+  // Closed on the real server (Kd, 2026-12-04; rulings/2026-12-04-old-password-sign-in.md):
+  // businesses and members sign in with an emailed code or Google, and no account keeps a
+  // password. The tests and the local walks' api still make their people with these doors,
+  // so they exist only when `buildApp` is told `oldPasswordSignIn` (app.ts), which the real
+  // server's entry never is. Without it each answers "not found".
+  if (deps.oldPasswordSignIn) {
+    // R3.7: strict per-route limits on register/login/forgot, per-IP AND
+    // per-identifier. Numbers ported from rateLimiter.js:5-6 (20/hr auth) and
+    // :17-18 (5/hr reset). Custom dual-bucket limiter — @fastify/rate-limit
+    // cannot run after the global limiter (rateLimit.ts explains; PROVE-run fix).
+    const HOUR_MS = 60 * 60 * 1000;
+    const authLimit = createDualRateLimit({
+      name: "auth",
+      max: 20,
+      windowMs: HOUR_MS,
+      identifier: identifierFrom,
+      redis: deps.redis,
     });
-  });
-
-  app.post("/v1/auth/reset-password", { preHandler: [resetLimit] }, async (req, reply) => {
-    const input = parseBody(resetPasswordRequestSchema, req, reply);
-    if (input === null) return;
-    await service.resetPassword(authDeps, input);
-    return reply.status(200).send({
-      message: "Password reset successful. You can now log in.",
+    const resetLimit = createDualRateLimit({
+      name: "reset",
+      max: 5,
+      windowMs: HOUR_MS,
+      identifier: identifierFrom,
+      redis: deps.redis,
     });
-  });
+    // Each call runs argon2 twice and ends every session: by account, as login's limit
+    // counts by address, with a front desk's shared address well above it.
+    const changePasswordLimit = createDualRateLimit({
+      name: "change_password",
+      max: 10,
+      ipMax: 100,
+      windowMs: HOUR_MS,
+      identifier: (req) => req.authUser?.id ?? null,
+      redis: deps.redis,
+    });
 
-  app.post(
-    "/v1/auth/change-password",
-    { preHandler: [app.authenticate, changePasswordLimit] },
-    async (req, reply) => {
-      const input = parseBody(changePasswordRequestSchema, req, reply);
+    app.post("/v1/auth/register", { preHandler: [authLimit] }, async (req, reply) => {
+      const input = parseBody(registerRequestSchema, req, reply);
       if (input === null) return;
-      const userId = req.authUser?.id;
-      if (userId === undefined) throw new Error("authenticate preHandler did not run");
-      const tokens = await service.changePassword(authDeps, userId, input, requestMeta(req));
+      const { userId } = await service.register(authDeps, input);
+      return reply.status(201).send({
+        userId,
+        message: "Registration successful! Please check your email to verify your account.",
+      });
+    });
+
+    app.post("/v1/auth/login", { preHandler: [authLimit] }, async (req, reply) => {
+      const input = parseBody(loginRequestSchema, req, reply);
+      if (input === null) return;
+      const { user, tokens } = await service.login(authDeps, input, requestMeta(req));
       setSessionCookies(reply, deps.config, tokens);
-      return reply.status(200).send({ message: "Password changed successfully" });
-    },
-  );
+      return reply.status(200).send({ user });
+    });
+
+    app.post("/v1/auth/verify-email", { preHandler: [authLimit] }, async (req, reply) => {
+      const input = parseBody(verifyEmailRequestSchema, req, reply);
+      if (input === null) return;
+      const { user, tokens } = await service.verifyEmail(authDeps, input.token, requestMeta(req));
+      setSessionCookies(reply, deps.config, tokens);
+      return reply.status(200).send({ user });
+    });
+
+    app.post("/v1/auth/forgot-password", { preHandler: [resetLimit] }, async (req, reply) => {
+      const input = parseBody(forgotPasswordRequestSchema, req, reply);
+      if (input === null) return;
+      await service.forgotPassword(authDeps, input.email);
+      // One fixed body for known AND unknown emails (authController.js:200-223).
+      return reply.status(200).send({
+        message: "If an account exists with this email, a reset link has been sent.",
+      });
+    });
+
+    app.post("/v1/auth/reset-password", { preHandler: [resetLimit] }, async (req, reply) => {
+      const input = parseBody(resetPasswordRequestSchema, req, reply);
+      if (input === null) return;
+      await service.resetPassword(authDeps, input);
+      return reply.status(200).send({
+        message: "Password reset successful. You can now log in.",
+      });
+    });
+
+    app.post(
+      "/v1/auth/change-password",
+      { preHandler: [app.authenticate, changePasswordLimit] },
+      async (req, reply) => {
+        const input = parseBody(changePasswordRequestSchema, req, reply);
+        if (input === null) return;
+        const userId = req.authUser?.id;
+        if (userId === undefined) throw new Error("authenticate preHandler did not run");
+        const tokens = await service.changePassword(authDeps, userId, input, requestMeta(req));
+        setSessionCookies(reply, deps.config, tokens);
+        return reply.status(200).send({ message: "Password changed successfully" });
+      },
+    );
+  }
 
   app.get("/v1/auth/me", { preHandler: [app.authenticate] }, async (req, reply) => {
     const userId = req.authUser?.id;

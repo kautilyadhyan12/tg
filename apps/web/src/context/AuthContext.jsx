@@ -20,8 +20,8 @@ const adoptSession = (user) => {
 };
 
 // Card 6: the onboarding gate flag lives on the users module, not the auth view
-// (authUserSchema omits it by design — v1 §6.1:442), so /v1/auth/me and login
-// never carry it. Fetch it from /v1/users/me so ProtectedRoute/PublicRoute/Login
+// (authUserSchema omits it by design — v1 §6.1:442), so /v1/auth/me and a
+// sign-in never carry it. Fetch it from /v1/users/me so ProtectedRoute/PublicRoute/Login
 // can enforce onboarding again (a Card-1 regression: with the field absent the
 // `=== false` gates saw undefined and enforced it for nobody). Fails OPEN
 // (undefined) on any error — a profile-read blip must never trap a logged-in
@@ -108,26 +108,6 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false));
   }, []);
 
-  // ── Login ─────────────────────────────────────────────────────────────────
-  // The server sets the httpOnly access + refresh cookies and returns { user }
-  // only — no tokens in the body (DECISIONS 2026-07-11; shared authUserSchema).
-  const login = async (email, password) => {
-    const res = await authService.login({ email, password });
-    const authUser = res.data.user;
-    adoptSession(authUser);
-    // Enrich with the onboarding gate flag so Login.jsx can route to the wizard
-    // vs the dashboard, and ProtectedRoute sees it immediately (login returns
-    // authUserSchema, which omits it — same reason as session restore above).
-    const { onboardingCompleted, signUpDisclaimerAgreed, timezone } = await fetchProfileFacts();
-    const user = { ...authUser, onboardingCompleted, signUpDisclaimerAgreed };
-    setUser(user);
-    // Login is the FIRST session a new account gets, so it is where a timezone
-    // is usually captured for the first time. Fire-and-forget: the login
-    // resolves on its own timing regardless (best-effort, as above).
-    void syncTimezone(timezone);
-    return { ...res.data, user };
-  };
-
   // ── Sign-in by email code (Kd 2026-09-07) ─────────────────────────────────
   // Step 1 sends the code; the server's reply carries the countdown the screen
   // shows (resendAfterSeconds), so the screen never invents a number.
@@ -136,10 +116,11 @@ export function AuthProvider({ children }) {
     return res.data;
   };
 
-  // Step 2: a proved code is a session exactly like login above — same
-  // adoptSession, same profile read for the onboarding gate, same timezone
-  // capture. A brand-new account has no profile row, so the gate reads false
-  // and the wizard is where it lands.
+  // Step 2: a proved code is a session: adoptSession, the profile read for the
+  // onboarding gate (the sign-in's reply omits it, as session restore above
+  // says), and the timezone, captured here the first time for a new account.
+  // A brand-new account has no profile row, so the gate reads false and the
+  // wizard is where it lands.
   const verifyCode = async (email, code) => {
     const res = await authService.verifyCode(email, code);
     const authUser = res.data.user;
@@ -149,14 +130,6 @@ export function AuthProvider({ children }) {
     setUser(user);
     void syncTimezone(timezone);
     return { ...res.data, user };
-  };
-
-  // ── Register ──────────────────────────────────────────────────────────────
-  // New API field is `displayName` (shared registerRequestSchema); the form
-  // still collects `fullName`, so map it here.
-  const register = async (fullName, email, password) => {
-    const res = await authService.register({ email, password, displayName: fullName });
-    return res.data;
   };
 
   // ── Logout ────────────────────────────────────────────────────────────────
@@ -197,32 +170,16 @@ export function AuthProvider({ children }) {
     setUser((prev) => ({ ...prev, ...data }));
   };
 
-  // ── Forgot password ───────────────────────────────────────────────────────
-  const forgotPassword = async (email) => {
-    const res = await authService.forgotPassword({ email });
-    return res.data;
-  };
-
-  // ── Reset password ────────────────────────────────────────────────────────
-  const resetPassword = async (token, password) => {
-    const res = await authService.resetPassword({ token, password });
-    return res.data;
-  };
-
   const value = {
     user,
     // setUser is deliberately NOT exported: a raw setUser bypasses adoptSession
     // (the shared-browser queue hazard Card 2 closed). Change the user only via
-    // login / updateUser, which route through adoptSession. (web-repoint Google half.)
+    // verifyCode / updateUser, which route through adoptSession. (web-repoint Google half.)
     loading,
     sendCode,
     verifyCode,
-    login,
     logout,
-    register,
     updateUser,
-    forgotPassword,
-    resetPassword,
     isAuthenticated: !!user,
   };
 

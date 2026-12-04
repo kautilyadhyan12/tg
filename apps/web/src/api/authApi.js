@@ -12,12 +12,11 @@ const authApi = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
-// The login / refresh calls must never recurse through the refresh interceptor.
+// The sign-in and refresh calls must never recurse through the refresh interceptor.
 function isAuthEndpoint(url) {
   return (
     typeof url === 'string' &&
-    (url.includes('/v1/auth/login') ||
-      url.includes('/v1/auth/refresh') ||
+    (url.includes('/v1/auth/refresh') ||
       url.includes('/v1/auth/code/'))
   );
 }
@@ -131,15 +130,8 @@ export const authService = {
   // The undo link in the deletion email lands on /restore-account with this
   // token; no session exists (the account is deleted), so it is a bare call.
   restoreAccount:  (token)            => authApi.post('/v1/users/me/restore', { token }),
-  // Password sign-in is SWITCHED OFF on the screens (Kd 2026-09-07) — the
-  // calls stay so nothing that still imports them breaks.
-  register:        (data)             => authApi.post('/v1/auth/register', data),
-  login:           (data)             => authApi.post('/v1/auth/login', data),
+  // There is no password sign-in: the server closed it (Kd, 2026-12-04).
   logout:          ()                 => authApi.post('/v1/auth/logout', null, { timeout: LOGOUT_TIMEOUT_MS }),
-  verifyEmail:     (token)            => authApi.post('/v1/auth/verify-email', { token }),
-  forgotPassword:  (email)            => authApi.post('/v1/auth/forgot-password', { email }),
-  resetPassword:   (token, password)  => authApi.post('/v1/auth/reset-password', { token, password }),
-  changePassword:  (data)             => authApi.post('/v1/auth/change-password', data),
   getMe:           ()                 => authApi.get('/v1/auth/me'),
 };
 

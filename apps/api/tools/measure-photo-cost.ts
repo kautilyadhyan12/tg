@@ -29,6 +29,8 @@ const app = await buildApp(
   loadConfig({ NODE_ENV: "test", DATABASE_URL: url, WEB_ORIGIN: "http://localhost:5173", JWT_SECRET: "photo-cost-secret-0123456789abcdefgh", LOG_LEVEL: "error" }), // dummy local value, gitleaks:allow
   {
     emailSender: { sendVerificationEmail: () => Promise.resolve(), sendPasswordResetEmail: () => Promise.resolve(), sendSignInCodeEmail: () => Promise.resolve() },
+    // Its people are made with the old password sign-in, which only tests and local tools open.
+    oldPasswordSignIn: true,
     photoStore: createDiskPhotoStore(folder),
   },
 );

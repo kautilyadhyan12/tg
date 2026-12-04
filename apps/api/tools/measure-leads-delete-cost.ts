@@ -24,6 +24,8 @@ const env = { NODE_ENV: "test", DATABASE_URL: url, WEB_ORIGIN: "http://localhost
 const sql = postgres(url, { prepare: false, max: 4 });
 const app = await buildApp(loadConfig(env), {
   emailSender: { sendVerificationEmail: () => Promise.resolve(), sendPasswordResetEmail: () => Promise.resolve(), sendSignInCodeEmail: () => Promise.resolve() },
+  // Its people are made with the old password sign-in, which only tests and local tools open.
+  oldPasswordSignIn: true,
 });
 await app.ready();
 

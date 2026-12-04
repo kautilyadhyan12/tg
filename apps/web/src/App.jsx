@@ -103,9 +103,8 @@ export default function App() {
           <Routes>
             {/* ── Public routes ─────────────────────────────────────────── */}
             {/* ONE "Get started" screen (Kd 2026-09-07): email code or Google,
-                sign-up and sign-in together. The password-era pages
-                (Register, ForgotPassword) are SWITCHED OFF, not deleted — their
-                files stay, their addresses fold into the one door. */}
+                sign-up and sign-in together. There is no password sign-in (Kd,
+                2026-12-04): the old addresses still open the one door. */}
             <Route path="/login" element={
               <PublicRoute><Login /></PublicRoute>
             } />
