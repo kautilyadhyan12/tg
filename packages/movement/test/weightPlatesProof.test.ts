@@ -14,7 +14,7 @@ import { LEAD_IN, proofVideos, readExercise, readMovement, replayTable, runMovem
 import { REPLAYS } from "../scripts/replays.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
 import { phoneTable } from "../scripts/phoneCounts.js";
-import { MOVEMENT_VIDEOS, forMovement } from "../scripts/movementVideos.js";
+import { MOVEMENT_VIDEOS, forMovement, labelOf } from "../scripts/movementVideos.js";
 import { countOf } from "../scripts/videoCounts.js";
 
 const VIDEOS = proofVideos();
@@ -22,7 +22,8 @@ const LUNGE = readMovement("lunge");
 const LUNGE_FILE = readExercise("weight_plate_forward_lunge", LUNGE);
 const REFERENCES = [
   { label: "fresh_goblet_squat_plate", id: "weight_plate_goblet_squat", reps: 4 },
-  { label: "fresh_lunge_forward_plate", id: "weight_plate_forward_lunge", reps: 3 },
+  // From 3.1 s, where he stands tall before his next lunge, as a live set begins (Kd, 2026-12-04; the entry says why).
+  { label: "fresh_lunge_forward_plate 3.1-15.1 s", id: "weight_plate_forward_lunge", reps: 3 },
   { label: "sit_up_plate_1", id: "weight_plate_sit_up", reps: 2 },
 ] as const;
 
@@ -56,7 +57,7 @@ describe("each reference video, where members stand the phone: exact under every
   it.each(REFERENCES.map((r) => [r.label, r.id] as const))("%s under %s: the phone's own reading counts, marks and says what the laptop does", (label, id) => {
     const file = readExercise(id);
     const movement = readMovement(file.movement);
-    const entry = MOVEMENT_VIDEOS.find((e) => e.file.endsWith(`/${label}`));
+    const entry = MOVEMENT_VIDEOS.find((e) => labelOf(e, e.file.split("/").pop() ?? "") === label);
     if (entry === undefined) throw new Error(`no entry ${label}`);
     const [row] = phoneTable(movement, [forMovement(entry, movement.name)], undefined, file);
     expect([row?.verdict, row?.why]).toEqual(["same", []]);

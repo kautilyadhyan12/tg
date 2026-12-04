@@ -44,7 +44,8 @@ const goodOf = (movement: string, only?: readonly string[]) =>
 describe("the worst thing: a proper rep of each is never miscounted, nor told to change its form", () => {
   it.each([
     ["weight_plate_goblet_squat", SQUAT, goodOf("squat", ["fresh_goblet_squat_plate", "goblet_squat_plate_1", "goblet_squat_plate_2"]), 3],
-    ["weight_plate_forward_lunge", LUNGE, goodOf("lunge"), 10],
+    // 12 since 54g: the Smith machine split squats judged on the lunge join them.
+    ["weight_plate_forward_lunge", LUNGE, goodOf("lunge"), 12],
     ["weight_plate_sit_up", SIT_UP, goodOf("sit-up"), 7],
   ] as const)("%s: each of its videos counts every rep counted by eye, no mistake is marked, and the coach says nothing", (id, movement, videos, n) => {
     expect(videos.length).toBe(n);
@@ -91,7 +92,7 @@ describe("what each one checks, and why the rest is not checked", () => {
   });
 
   it("the lunge checks its lean side on, as its reference video is filmed, its line no nearer than the squat's range (45 degrees), and past the lunge's own chest rule says \"Keep your chest up.\"", () => {
-    expect(exercisesOf(LUNGE).map((f) => f.id)).toEqual(["weight_plate_forward_lunge"]);
+    expect(exercisesOf(LUNGE).map((f) => f.id)).toEqual(["smith_machine_split_squat", "weight_plate_forward_lunge"]);
     const [lean, ...rest] = checkedOf(fileOf("weight_plate_forward_lunge"));
     expect(rest).toEqual([]);
     expect([lean?.id, lean?.view, lean?.at, lean?.atMost, lean?.standard?.at, lean?.refused]).toEqual(["lean_forward", "side", "bottom", 47, 45, { rule: "chest up", words: "Keep your chest up." }]);
@@ -176,7 +177,7 @@ describe("each camera file's version, which a saved set names, is raised wheneve
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
     ["weight_plate_goblet_squat", "squat", 1, "52007ffc845ebc663872b35453cc24d2e27ad1009c1e5bd3f6d4bc5ee4093107"],
-    ["weight_plate_forward_lunge", "lunge", 1, "f2d90a6014ff728830bd56fc4932b9809f47c7279b5b53d056e333ab8ea2f088"],
+    ["weight_plate_forward_lunge", "lunge", 2, "83a02706de732659632884617414e3f6f2e1fb8247bdee244718f837e090b127"],
     ["weight_plate_sit_up", "sit-up", 1, "d11bd2c79712f8e54e8170f6491312a9cb211ea3b21f821a58f9fa8230f1c888"],
   ] as const)("%s, on the %s: its file and its movement's are what version %i was made from: change either and raise it here", (id, movement, version, sha) => {
     const made = createHash("sha256").update(text(`exercises/${id}.json`)).update(text(`movements/${movement}.json`)).digest("hex");

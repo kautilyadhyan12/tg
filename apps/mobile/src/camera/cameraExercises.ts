@@ -1,6 +1,7 @@
 import { checkedOf, parseExercise, parseMovementFile, type CameraCounts } from "@app/movement";
 import prisonerSquatCamera from "@app/movement/exercises/prisoner_squat.json";
 import smithHipThrustCamera from "@app/movement/exercises/smith_machine_hip_thrust.json";
+import smithSplitSquatCamera from "@app/movement/exercises/smith_machine_split_squat.json";
 import smithSquatCamera from "@app/movement/exercises/smith_machine_squat.json";
 import squatJackCamera from "@app/movement/exercises/squat_jack.json";
 import squatJumpCamera from "@app/movement/exercises/squat_jump.json";
@@ -78,6 +79,9 @@ const plateOverheadPressWithCamera = withCamera(overheadPress, plateOverheadPres
 // squat checks; the hip thrust, counted by its hips opening since 54f, checks nothing yet, so the camera counts it only.
 const smithSquatWithCamera = withCamera(squat, smithSquatCamera);
 const smithHipThrustWithCamera = withCamera(hipThrust, smithHipThrustCamera);
+// The split squat (54g) is the lunge, staying split between reps: a rep starts from the split stance too, the front leg
+// nearly straight. It checks the lunge's lean side on.
+const smithSplitSquatWithCamera = withCamera(lunge, smithSplitSquatCamera);
 
 export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "squat", name: "Squat", ...squatWithCamera, libraryId: "squat", picture: "squat", measuredIn: "reps", target: 10 },
@@ -91,6 +95,7 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "squat-jack", name: "Squat Jack", ...squatJackWithCamera, libraryId: "squat_jack", picture: null, measuredIn: "reps", target: 10 },
   { key: "lunge", name: "Lunge", counts: counted(lunge), camera: null, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "plate-lunge", name: "Plate Forward Lunge", ...plateLungeWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "smith-split-squat", name: "Smith Machine Split Squat", ...smithSplitSquatWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "sit-up", name: "Sit-up", counts: counted(sitUp), camera: null, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "weighted-sit-up", name: "Weighted Sit-up", ...plateSitUpWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "plate-front-raise", name: "Plate Front Raise", ...plateFrontRaiseWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },

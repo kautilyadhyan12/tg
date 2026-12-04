@@ -1,0 +1,174 @@
+{
+  "format": 1,
+  "id": "smith_machine_split_squat",
+  "version": 1,
+  "movement": "lunge",
+  "research": "Kd's research file, \"Smith-Machine Split Squat\" (his folder, smith machines/Smith-Machine Split Squat), its seventeen common mistakes, three of them two each in the camera's list; its reference video, the one members are shown, is filmed facing the phone and half turned (Kd, 2026-12-03, \"Smith-Machine Split Squat2\").",
+  "cue": {
+    "words": "Front foot forward, back heel up. Lower your hips straight down, chest up.",
+    "source": "Research file, \"Smith-Machine Split Squat\", correct technique: take a long step forward with one foot (1); rise onto the ball of your back foot, with your heel up (5); bend both knees and lower your hips straight down, keeping your torso upright (6)."
+  },
+  "mistakes": [
+    {
+      "id": "front_foot_under_bar",
+      "name": "Front foot directly under the bar",
+      "source": "Research file: \"Front foot directly under the bar: Pushes the front knee far forward and strains the knee.\" Its key angles: the front foot 30 to 60 cm ahead of the bar line.",
+      "camera": "not checked",
+      "why": "Where the front foot stands against the bar is where the front ankle stands against the shoulders, which carry it. The file gives it in centimetres, never in the body's own lengths, and its reference video is filmed half turned, where the picture shortens it: no line can be set yet (54g)."
+    },
+    {
+      "id": "stance_too_long",
+      "name": "Stance too long",
+      "source": "Research file: \"Stance too long: Overloads the hip and lower back and shifts weight onto the back leg.\" Its bottom position: your front shin vertical or leaning slightly forward.",
+      "camera": "not checked",
+      "why": "The file's own measure is the front shin at the bottom. The form judge reads a measure of both legs together, and a split squat's two shins are meant to differ (the back one lies near flat), so the front shin alone is not read yet (54, with a reading of the rep's own front leg)."
+    },
+    {
+      "id": "stance_too_short",
+      "name": "Stance too short",
+      "source": "Research file: \"Stance too short: Cramps the front knee and puts it under heavy stress.\" Its bottom position: your front shin vertical or leaning slightly forward.",
+      "camera": "not checked",
+      "why": "Read where the stance too long would be, the front shin at the bottom: the form judge reads both legs together, and a split squat's two shins are meant to differ, so the front shin alone is not read yet (54, with a reading of the rep's own front leg)."
+    },
+    {
+      "id": "feet_in_line",
+      "name": "Feet on a tightrope",
+      "source": "Research file: \"Feet on a tightrope (one directly behind the other): You lose stability and fight the fixed track.\" Its stance: hip-width side to side, like train tracks.",
+      "camera": "not checked",
+      "why": "Half turned, as the reference video is filmed, the feet's distance across the picture mixes the step's length with the width between their two lines. Filmed from behind it would read the width, but one split squat is filmed so (Split Squat1), and a line is set from all people but one: none can be set from one (54g)."
+    },
+    {
+      "id": "weight_on_back_leg",
+      "name": "Weight shifting onto the back leg",
+      "source": "Research file: \"Weight shifting onto the back leg: Cuts the load on the front leg and the glute work.\" Its technique: your weight about 70 to 80 percent on the front leg.",
+      "camera": "cannot see",
+      "why": "How the weight is shared between the feet is a force through them; the pose model gives where the body is, not what it presses on."
+    },
+    {
+      "id": "back_foot_push",
+      "name": "Pushing off the back foot",
+      "source": "Research file: \"Pushing hard off the back foot: Turns it into a two-legged squat, and the front leg does less.\"",
+      "camera": "cannot see",
+      "why": "Which leg does the work is a force through the feet; the pose model gives where the body is, not what pushes it, and the back foot moves the same way either way."
+    },
+    {
+      "id": "front_heel_lifts",
+      "name": "Front heel lifting",
+      "source": "Research file: \"Front heel lifting: Loads the knee and reduces stability.\" Its technique: your front foot flat on the floor.",
+      "camera": "cannot see",
+      "why": "On proper squats the heel point alone reads up to 5.1 cm above where it stood from hip height and 11.5 cm from a phone on the floor (measured 2026-11-22, 72 feet of 43 reps): a heel lifted less than that cannot be told from the pose model's own wander, and in a split squat the back heel is up by design."
+    },
+    {
+      "id": "knees_cave_in",
+      "name": "Front knee caving inward",
+      "source": "Research file: \"Front knee caving inward: Stresses the knee ligaments and weakens the drive.\" Its bottom position: your front knee tracking over your toes.",
+      "camera": "not checked",
+      "why": "The squat's check reads the knees' width facing the phone, or with the back to it: from the reference video, half turned, the picture gives his knees' width at none of his three bottoms. One split squat is filmed from behind (Split Squat1), and a line is set from all people but one: none can be set from one (measured 2026-12-04)."
+    },
+    {
+      "id": "lean_forward",
+      "name": "Leaning too far forward",
+      "source": "Research file: \"Leaning too far forward or letting the hips shoot up first: Turns the exercise into a good-morning and strains the back.\" Its key angles: the torso upright, or leaning 10 to 20 degrees forward for the glutes.",
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "at": "bottom",
+      "view": "side",
+      "against": "nothing",
+      "atMost": 47,
+      "standard": {
+        "at": 45,
+        "source": "The squat's research file, key angles: torso lean about 30 to 45 degrees from vertical; a split squat stands as upright or more, so that is the furthest it may lean. This file's 10 to 20 degrees is how the glute version leans, not where too far starts: the lunge's people lean properly up to 28, which a line at 20 would mark."
+      },
+      "refused": {
+        "rule": "chest up",
+        "words": "Keep your chest up."
+      },
+      "coach": {
+        "silent": "The research file names the lean as a mistake but gives no line for it, only the glute version's 10 to 20 degrees, and no published source names a split squat's lean as a mistake; the line is the squat's range, which a split squat should not pass. Spoken once Kd rules it or a proper source gives one (54)."
+      },
+      "from": "The lunge's line (exercises/weight_plate_forward_lunge.json), set by form-check from the lunge's people. Read side on only: at the bottom the three split squat videos, the reference among them, show the hips 0.64 to 0.89 of their width (side on is 0.57 or less), so the camera says nothing of the lean in any (measured 2026-12-04)."
+    },
+    {
+      "id": "hips_rise_first",
+      "name": "Hips rising before the chest",
+      "source": "Research file: \"Leaning too far forward or letting the hips shoot up first: Turns the exercise into a good-morning and strains the back.\" Its key angles: the torso upright, or leaning 10 to 20 degrees forward for the glutes.",
+      "camera": "not checked",
+      "why": "Read as the squat would read it, the chest further forward half way up than at the bottom: the squat's own line is not set yet (a man's proper floor squats read 3.1 to 4.2 degrees, exercises/smith_machine_squat.json), and no split squat video stands side on enough to read the lean at all (54g)."
+    },
+    {
+      "id": "back_arches",
+      "name": "Over-arching the lower back at the bottom",
+      "source": "Research file: \"Over-arching the lower back at the bottom: Compresses the lumbar spine, especially as the back leg stretches the hip flexors.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "knee_slams",
+      "name": "Slamming the back knee into the floor",
+      "source": "Research file: \"Back knee slamming into the floor: Jars the knee joint and breaks control.\" Its bottom position: your back knee hovers a few centimetres above the ground.",
+      "camera": "cannot see",
+      "why": "A knee stopped a few centimetres above the floor and one touching it differ by less than the pose model's own wander at the floor (up to 5.1 cm from hip height, 11.5 from a phone on the floor, measured 2026-11-22), and the impact itself is not in the body's points."
+    },
+    {
+      "id": "safety_stops",
+      "name": "Not setting the safety stops",
+      "source": "Research file: \"Safety stops not set or hooks not locked: The bar can trap you if you fail a rep.\"",
+      "camera": "cannot see",
+      "why": "The safety stops are part of the machine: the camera sees only the body's own points."
+    },
+    {
+      "id": "hooks_not_turned",
+      "name": "Not turning the hooks to unlock or lock the bar",
+      "source": "Research file: \"Safety stops not set or hooks not locked: The bar can trap you if you fail a rep.\"",
+      "camera": "cannot see",
+      "why": "The hooks and the bar are not among the body's points, and the wrists turning them move a few centimetres at the shoulders, where they hold the bar through the whole set."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Weights too heavy: The form breaks down and the fixed track hides it.\"",
+      "camera": "cannot see",
+      "why": "The camera sees the body, not the weight on the bar. What a weight too heavy does to the body, the chest falling forward, is checked under its own name."
+    },
+    {
+      "id": "rushing",
+      "name": "Rushing the reps",
+      "source": "Research file: \"Rushing the reps or bouncing out of the bottom: Momentum replaces strength and jars the joints.\" Its technique: lower your hips for 2 to 3 seconds.",
+      "camera": "not checked",
+      "why": "The file's 2 to 3 seconds is a tempo, not where rushing starts: in the three split squat videos the whole of each proper rep, down and back up, takes 1.2 to 2.1 s as counted (7 reps), so a line at 2 seconds of lowering would mark every one (measured 2026-12-04)."
+    },
+    {
+      "id": "bounce",
+      "name": "Bouncing out of the bottom",
+      "source": "Research file: \"Rushing the reps or bouncing out of the bottom: Momentum replaces strength and jars the joints.\" Its technique: lower your hips for 2 to 3 seconds.",
+      "camera": "cannot see",
+      "why": "Proper squats in the videos stay at the bottom for as little as 0.10 s (0.17 s in 5 of 100), three pictures at 30 a second: a bounce is as short, and the muscles let go are not in the body's points, so it cannot be told from a brisk proper rep (measured 2026-11-22, 43 reps)."
+    },
+    {
+      "id": "knees_lock",
+      "name": "Locking the knees hard at the top",
+      "source": "Research file: \"Locking the knees hard at the top: Releases tension and jerks the joints.\"",
+      "camera": "cannot see",
+      "why": "A knee's angle reads 180 degrees at its straightest and never past it, and how hard a joint locks is a force, not a place the camera sees."
+    },
+    {
+      "id": "breath_held",
+      "name": "Holding your breath for the whole rep",
+      "source": "Research file: \"Holding your breath for too long: Raises pressure in the head and neck.\"",
+      "camera": "cannot see",
+      "why": "Breathing is not a movement of the body's points."
+    },
+    {
+      "id": "switch_legs_mid_set",
+      "name": "Switching legs mid-set without racking",
+      "source": "Research file: \"Switching legs mid-set without racking: Risky with the bar on your back.\" Its technique: finish all reps on one leg, then lock the bar onto the hooks and switch legs.",
+      "camera": "cannot see",
+      "why": "The camera sees which leg is in front each rep, but not the bar or its hooks: a person who racked the bar to change legs and one who did not change legs alike."
+    }
+  ]
+}
