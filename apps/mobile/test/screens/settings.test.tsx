@@ -405,6 +405,8 @@ describe("Google Health Connect", () => {
 
   it("Set up here asks Android once for runs and steps, and the line says Connected; Disconnect asks first and stops both", async () => {
     await openSettings(fakeServer(routes()).ask);
+    // The Me page's Settings line names it, where it sits on the Settings page.
+    expect(screen.getByText("Name, units, heart rate monitor, Google Health Connect, notifications, privacy and account")).toBeTruthy();
     expect(await screen.findByText(HC)).toBeTruthy();
     expect(screen.getByText("Runs and steps")).toBeTruthy();
     expect(await screen.findByText("Not set up")).toBeTruthy();
