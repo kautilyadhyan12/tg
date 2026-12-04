@@ -70,11 +70,11 @@ describe.each([
 });
 
 describe('who runs KWAZO, and the parts for each kind of person', () => {
-  it('the Privacy Policy names its owner and gives the support address (21a-ii)', () => {
+  it('the Privacy Policy names its owner under Contact Information, and gives the support address (21a-ii)', () => {
     open(LEGAL_PATHS.privacy);
-    const who = document.getElementById('who-we-are');
-    expect(who?.textContent).toContain(`KWAZO is provided by ${LEGAL_OWNER}, trading as KWAZO, based in India.`);
-    expect(who?.textContent).toContain('Our contact email address is support@getkwazo.com.');
+    expect(document.getElementById('contact')?.textContent).toContain(`KWAZO is provided by ${LEGAL_OWNER}, trading as KWAZO, based in India.`);
+    expect(document.getElementById('scope')?.textContent).toContain('Our contact email address is support@getkwazo.com.');
+    expect(document.body.textContent?.indexOf(LEGAL_OWNER)).toBeGreaterThan(document.body.textContent?.indexOf('16. Contact Information') ?? Infinity);
   });
 
   it('each kind of person has a part, and the list at the top opens it', () => {
