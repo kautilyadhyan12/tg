@@ -56,6 +56,7 @@ import { rollUpGymDays } from "./modules/orgs/rollup.js";
 import { ORGS_SWEEP_JOB, runJoinSweep, scheduleJoinSweep } from "./modules/orgs/joinSweepSchedule.js";
 import { expireLapsedGymTrials } from "./modules/orgs/trialSweep.js";
 import { sweepGoneForGood } from "./modules/orgs/goneForGood/sweep.js";
+import { sweepBusinessTermsNotices } from "./modules/orgs/businessTerms/sweep.js";
 import { clearOldRemovedLabels } from "./modules/nutrition/labelRepo.js";
 import { updatePackagedFoods } from "./modules/nutrition/packagedSync.js";
 import { runScannerCheck } from "./modules/nutrition/scannerCheck.js";
@@ -112,6 +113,7 @@ export const ORGS_CLASS_FILL_JOB = "orgs.class_fill";
 export const ORGS_CLASS_NO_SHOWS_JOB = "orgs.class_no_shows";
 export const ORGS_MEMBER_LIST_ANALYSE_JOB = "orgs.member_list_analyse";
 export const ORGS_GONE_FOR_GOOD_JOB = "orgs.gone_for_good";
+export const ORGS_BUSINESS_TERMS_NOTICES_JOB = "orgs.business_terms_notices";
 export const NUTRITION_PACKAGED_UPDATE_JOB = "nutrition.packaged_update";
 export const NUTRITION_SCANNER_CHECK_JOB = "nutrition.scanner_check";
 export const ACCOUNT_EMAIL_CHANGED_NOTES_JOB = "account.email_changed_notes";
@@ -237,25 +239,52 @@ try {
 // with no such sender every send fails, so no gym is told and none is emptied. Elsewhere the
 // email is written to the log (its subject and link, never the address) so a local run can
 // be watched.
-const goneForGoodMail = {
-  transport:
-    config.RESEND_API_KEY !== undefined && config.INVITE_EMAIL_FROM !== undefined
-      ? createResendTransport({ apiKey: config.RESEND_API_KEY, from: config.INVITE_EMAIL_FROM })
-      : config.NODE_ENV === "production"
-        ? {
-            send(): Promise<void> {
-              return Promise.reject(new Error("INVITE_EMAIL_FROM is not set, so gone-for-good emails cannot be sent"));
+function businessNoticeMail(what: string, devEvent: string) {
+  return {
+    transport:
+      config.RESEND_API_KEY !== undefined && config.INVITE_EMAIL_FROM !== undefined
+        ? createResendTransport({ apiKey: config.RESEND_API_KEY, from: config.INVITE_EMAIL_FROM })
+        : config.NODE_ENV === "production"
+          ? {
+              send(): Promise<void> {
+                return Promise.reject(new Error(`INVITE_EMAIL_FROM is not set, so ${what} emails cannot be sent`));
+              },
+            }
+          : {
+              send(message: { subject: string; text: string }): Promise<void> {
+                const links = message.text.match(/https?:\/\/\S+/g) ?? [];
+                log.info({ event: devEvent, subject: message.subject, links }, `DEV ONLY — ${what} email (no email service configured)`);
+                return Promise.resolve();
+              },
             },
-          }
-        : {
-            send(message: { subject: string; text: string }): Promise<void> {
-              const links = message.text.match(/https?:\/\/\S+/g) ?? [];
-              log.info({ event: "email.gone_for_good.dev", subject: message.subject, links }, "DEV ONLY — gone-for-good email (no email service configured)");
-              return Promise.resolve();
-            },
-          },
-  webOrigin: config.WEB_ORIGIN,
-};
+    webOrigin: config.WEB_ORIGIN,
+  };
+}
+const goneForGoodMail = businessNoticeMail("gone-for-good", "email.gone_for_good.dev");
+
+// OWNERS EMAILED BEFORE A NEW VERSION of KWAZO's Business Terms or Data Processing Agreement (ROADMAP Stage 4 item
+// 15d): hourly at minute 25, a minute no other schedule on this queue uses. The day each email names is at least 30
+// days on, so an hour's wait changes nothing anybody is promised; a run with no new version reads one grouped list and
+// sends nothing. Its emails go from the invitations' sender, as the gone-for-good ones.
+try {
+  await queue.upsertJobScheduler(
+    ORGS_BUSINESS_TERMS_NOTICES_JOB,
+    { pattern: "25 * * * *" },
+    {
+      name: ORGS_BUSINESS_TERMS_NOTICES_JOB,
+      opts: {
+        attempts: 3,
+        backoff: { type: "exponential", delay: 60_000 },
+        removeOnComplete: { count: 50 },
+        removeOnFail: { count: 200 },
+      },
+    },
+  );
+} catch (err) {
+  log.fatal({ err }, "failed to register the business terms notices schedule");
+  process.exit(1);
+}
+const businessTermsMail = businessNoticeMail("business terms notice", "email.business_terms_notice.dev");
 
 // A FILE NOBODY SAID YES TO (Part 3 §9.6). Hourly at minute 45, clear of every
 // other schedule on this queue, for the reason the blocks above give: one worker
@@ -1045,6 +1074,7 @@ const worker = new Worker(
       job.name !== ORGS_MEMBER_BILLS_JOB &&
       job.name !== ORGS_MEMBER_LIST_ANALYSE_JOB &&
       job.name !== ORGS_GONE_FOR_GOOD_JOB &&
+      job.name !== ORGS_BUSINESS_TERMS_NOTICES_JOB &&
       job.name !== NUTRITION_PACKAGED_UPDATE_JOB &&
       job.name !== NUTRITION_SCANNER_CHECK_JOB &&
       job.name !== ACCOUNT_EMAIL_CHANGED_NOTES_JOB &&
@@ -1101,6 +1131,15 @@ const worker = new Worker(
       const gone = await sweepGoneForGood({ sql, log, mail: goneForGoodMail });
       log.info({ ...gone, durationMs: Date.now() - startedAt, event: "job.finished", job: job.name }, "job finished");
       if (gone.failed > 0) throw new Error(`gone-for-good: ${String(gone.failed)} gym(s) could not be decided`);
+      return;
+    }
+
+    // Each business is its own claim; one that raised is counted, and the run fails so it is seen and retried (a claim
+    // already sent is never sent again).
+    if (job.name === ORGS_BUSINESS_TERMS_NOTICES_JOB) {
+      const told = await sweepBusinessTermsNotices({ sql, log, mail: businessTermsMail });
+      log.info({ ...told, durationMs: Date.now() - startedAt, event: "job.finished", job: job.name }, "job finished");
+      if (told.failed > 0) throw new Error(`business terms notices: ${String(told.failed)} business(es) could not be told`);
       return;
     }
 

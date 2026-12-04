@@ -6,6 +6,7 @@ import type { Sql, TransactionSql } from "postgres";
 import type { StreakState } from "./streak.js";
 import { EMPTY_STREAK } from "./streak.js";
 import { RUN_COUNTS_FROM_M } from "./xp.js";
+import { shown as shownAppWorkout } from "../appWorkouts/repo.js";
 
 // A pooled handle OR a transaction context — safe for plain reads. The FOR
 // UPDATE lock below is typed TransactionSql (NOT this), because on a pooled
@@ -182,7 +183,14 @@ export async function getActivityDays(
  *
  *  The 🔥 badges become reachable by attendance as a direct consequence
  *  (`badges.ts` fires `streak_3/7/30/100` off `current_streak`). That IS the
- *  ruling, not a leak. */
+ *  ruling, not a leak.
+ *
+ *  **A GYM WORKOUT FROM A WATCH KEEPS IT TOO, ON THE SAME FOOTING** (Kd, 2026-12-04,
+ *  ROADMAP 40d): a day trained with the watch recording keeps the streak and its
+ *  badges, as a gym visit does, and pays no XP of its own (it is not in
+ *  `getActivityDays` or the XP counts). Only one the screens show counts
+ *  (`shownAppWorkout`): a watch's copy of a workout recorded in KWAZO, or of a run, is
+ *  the same day once already. */
 /** Whether the stored streak has reached `day`: false for a gym visit whose day the
  *  streak was never recomputed for. */
 export async function streakHasDay(sql: Sql, userId: string, day: string): Promise<boolean> {
@@ -204,6 +212,9 @@ export async function getStreakDays(
     UNION
     SELECT day::text AS day
     FROM gym_attendance WHERE user_id = ${userId}
+    UNION
+    SELECT to_char(a.started_at AT TIME ZONE ${timeZone}, 'YYYY-MM-DD') AS day
+    FROM app_workouts a WHERE a.user_id = ${userId} AND ${shownAppWorkout(tx)}
     ORDER BY day ASC`;
   return rows.map((r) => r.day);
 }

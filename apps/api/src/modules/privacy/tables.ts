@@ -67,6 +67,10 @@ export const DIRECT_DELETE_TABLES = [
   // The person's steps each day, as Google Health Connect totalled them on their phone (migration 0258, ROADMAP Stage 5
   // 40b): their own, deleted and exported.
   "step_days",
+  // Gym workouts from a watch, as Google Health Connect held them on their phone, and the ids of those they deleted with
+  // their times (migration 0262, ROADMAP Stage 5 40d): their own, deleted and exported.
+  "app_workouts",
+  "app_workout_removed_ids",
   // Each sign-in kept with its internet address and device, and the one-time links (password, undo):
   // revoked at Day 0, deleted here (ROADMAP Stage 5 21b-i: the privacy policy says they go with the account).
   "refresh_tokens",

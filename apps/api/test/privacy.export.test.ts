@@ -218,6 +218,9 @@ d("DPDP data export (real Postgres)", () => {
     await sql`INSERT INTO admin_passwords (user_id, password_hash, hash_algo) VALUES (${userId}, 'not-a-real-hash', 'argon2id')`;
     await sql`INSERT INTO app_minutes (user_id, day, minutes, zone) VALUES (${userId}, current_date, 12, 'Asia/Kolkata')`;
     await sql`INSERT INTO step_days (user_id, day, steps, source, zone, read_at) VALUES (${userId}, current_date, 6240, 'health_connect', 'Asia/Kolkata', now())`;
+    await sql`INSERT INTO app_workouts (id, user_id, kind, name, started_at, ended_at, moving_s, from_app, from_package)
+              VALUES (gen_random_uuid(), ${userId}, 70, 'Strength training', now() - interval '1 hour', now(), 3600, 'Garmin Connect', 'com.garmin.android.apps.connectmobile')`;
+    await sql`INSERT INTO app_workout_removed_ids (id, user_id, started_at, ended_at) VALUES (gen_random_uuid(), ${userId}, now() - interval '1 day', now() - interval '23 hours')`;
     await sql`INSERT INTO metered_uses (user_id, feature) VALUES (${userId}, 'meal_scan')`;
     await sql`INSERT INTO member_label_foods (id, user_id, name, unit, kcal, protein_g, carbs_g, fat_g) VALUES (${randomUUID()}, ${userId}, ${`Label ${label}`}, 'g', 100, 1, 1, 1)`;
     await sql`INSERT INTO user_dishware (user_id, label, container_class, volume_ml)

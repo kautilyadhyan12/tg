@@ -628,8 +628,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 15a. [x] **Our Business Terms and Data Processing Agreement** — merged 2026-12-04 (PR #730).
     - 15b. [x] **The Terms of Use, the Privacy Policy and Washington's page rewritten** — merged 2026-12-04 (PR #732).
     - 15c. [x] **The tick on Create** — merged 2026-12-04 (PR #735).
-    - 15d. [ ] **Owners emailed before a new version**: 30 days before KWAZO's Business Terms or Data Processing Agreement change,
-      each business's owners get an email naming what changes and the day (Business Terms 12.2, DPA 5.2). Overview already asks.
+    - 15d. [x] **Owners emailed before a new version** — merged 2026-12-04 (PR #738).
 
 16. [x] **S1 · The server's ready-made parts updated** · merged 2026-10-22 · PR #333
 
@@ -874,8 +873,9 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 40a. [x] **Runs from a watch through Health Connect** — merged 2026-12-03 (PR #722).
       - 40a-ii. [x] **A watch run's map** — merged 2026-12-03 (PR #728).
       - 40b. [x] **Steps through Health Connect** — merged 2026-12-04 (PR #731).
-      - 40c. [ ] **Weight from a smart scale through Health Connect**.
-      - 40d. [ ] **Other workouts, and walks, through Health Connect**: walks apart from runs, as Strava keeps them.
+      - 40c. [x] **Weight from a smart scale through Health Connect** — merged 2026-12-04 (PR #737).
+      - 40d. [x] **Gym workouts from a watch through Health Connect** — merged 2026-12-04 (PR #740).
+      - 40e. [ ] **Walks, outdoor rides, swims and sports through Health Connect**: walks apart from runs, as Strava keeps them (Kd, 2026-12-04: gym workouts first, `rulings/2026-12-04-40d.md`).
 39. [ ] **Share with your photo** (Kd, 2026-10-18; spec Part 2 §11.8): after a workout, a meal photo or a run, the person takes or picks a photo and the stats are drawn on it, made on the phone and sent through the phone's own share menu. A run's map drawn on it hides its start and end near the person's home, as Strava's does (37a's plan, 2026-11-05). Built once for all three, after items 33 and 37 and exercise folder 2's 64; it brings Part 7 §5's share cards forward from After launch.
 
 **Exercise folder 1 — `D:\Projects\ai-home-gym-ex1`: the camera and the form rules** (spec Part 2 §12, which wins over §11 where they differ). **Re-planned 2026-11-16** (Kd; `rulings/2026-11-16-movement-engine.md`): the counting and the form check are made fresh, beside the old engine, which only the web's old workout pages keep. Each job is built in a fresh terminal.

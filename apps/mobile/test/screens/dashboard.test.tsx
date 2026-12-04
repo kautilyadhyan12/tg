@@ -356,6 +356,44 @@ describe("the Dashboard, with the person's own numbers", () => {
     expect(server.asked.filter((one) => one.path === `/v1/training/workouts/${id}`)).toHaveLength(1);
   });
 
+  // 40d: a gym workout from a watch is in Recent Activity with the app it came from, opens its own page, and Delete takes
+  // it off Today (the streak and the list read again).
+  it("a watch's gym workout in Recent Activity says its app, opens its own page, and Delete takes it off Today", async () => {
+    const id = "3c2b1a0f-9e8d-4c7b-8a6f-5e4d3c2b1a0f";
+    const at = hoursAgo(0.5);
+    const fromWatch = { id, kind: 81, kindName: "Weightlifting", name: "Weightlifting", startedAt: at, endedAt: at, movingS: 45 * 60, kcal: 290, heartAvg: null, heartMax: null, fromApp: "Samsung Health" };
+    // The page's route answers by the method of the last call: the kit's fake reads only the path.
+    const holder: { asked: { method: string; path: string }[] } = { asked: [] };
+    const server = await openApp({
+      ...trained,
+      "/v1/training/app-workouts": ok({ items: [fromWatch] }),
+      [`/v1/training/app-workouts/${id}`]: () => {
+        if (holder.asked.at(-1)?.method === "DELETE") return { status: 204, body: null };
+        return { status: 200, body: fromWatch };
+      },
+    });
+    holder.asked = server.asked;
+    const recentBox = within(await screen.findByTestId("recent-activity"));
+    expect(await recentBox.findByText("Weightlifting")).toBeTruthy();
+    expect(recentBox.getByText(`${dayWords(at) ?? ""} · 45 min · From Samsung Health`)).toBeTruthy();
+    expect(recentBox.getByText("290 kcal")).toBeTruthy();
+    await fireEvent.press(recentBox.getByRole("button", { name: /^Weightlifting/ }));
+    expect(await screen.findByLabelText("Time, 45:00")).toBeTruthy();
+    expect(screen.getByText("From Samsung Health")).toBeTruthy();
+    // No heart rate from the watch: no line saying one.
+    expect(screen.queryByText(/^Heart rate/)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Delete workout" }));
+    const before = server.asked.filter((one) => one.path === "/v1/training/app-workouts").length;
+    const meBefore = server.asked.filter((one) => one.path === "/v1/gamification/me").length;
+    await fireEvent.press(within(screen.getAllByTestId("sheet").at(-1) as never).getByRole("button", { name: "Delete workout" }));
+    await waitFor(() => { expect(server.asked.some((one) => one.method === "DELETE" && one.path === `/v1/training/app-workouts/${id}`)).toBe(true); });
+    await waitFor(() => { expect(server.asked.filter((one) => one.path === "/v1/training/app-workouts").length).toBeGreaterThan(before); });
+    expect(server.asked.filter((one) => one.path === "/v1/gamification/me").length).toBeGreaterThan(meBefore);
+    await waitFor(() => { expect(screen.queryByText("From Samsung Health")).toBeNull(); });
+    // What Delete did, said in Recent Activity, as for a run.
+    expect(within(screen.getByTestId("recent-activity")).getByText("Weightlifting was deleted.")).toBeTruthy();
+  });
+
   it("Total Sessions, the hours, the calories and the week count runs with the workouts", async () => {
     const otherDay = weekOf(new Date()).find((day) => !day.today)?.key ?? "";
     await openApp({

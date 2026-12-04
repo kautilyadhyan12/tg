@@ -1,5 +1,5 @@
 import { BADGE_NAMES } from "@app/shared";
-import type { Meal, MealType, RunSummary, Units, WeeklyChallenge, WorkoutListItem } from "@app/shared";
+import type { AppWorkout, Meal, MealType, RunSummary, Units, WeeklyChallenge, WorkoutListItem } from "@app/shared";
 import { distance as runDistance, unitWord } from "../running/runWords";
 
 // What the Dashboard says about the numbers the server sends (ROADMAP Stage 5 item 31a). The server
@@ -108,6 +108,8 @@ export interface ActivityRow {
   runId?: string;
   /** A workout's id: its row opens the workout set by set (64a-v). */
   workoutId?: string;
+  /** A gym workout from a watch (40d): its row opens its own page. */
+  appWorkoutId?: string;
 }
 
 const MEAL_TYPES: Record<MealType, string> = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack" };
@@ -130,6 +132,19 @@ export function workoutRow(w: WorkoutListItem): ActivityRow {
     facts: joined([dayWords(w.startedAt), minutesWords(w.durationMs === null ? null : w.durationMs / 60_000), w.avgFormScore === null ? null : `${count(w.avgFormScore)} form`]),
     value: w.kcalPoint === null ? null : `${count(w.kcalPoint)} kcal`,
     workoutId: w.id,
+  };
+}
+
+/** A gym workout from a watch (40d), as its page names it, with the app it came from where KWAZO's says its form. */
+export function appWorkoutRow(w: AppWorkout): ActivityRow {
+  return {
+    key: `app-workout-${w.id}`,
+    kind: "workout",
+    at: w.startedAt,
+    name: w.name,
+    facts: joined([dayWords(w.startedAt), minutesWords(w.movingS / 60), `From ${w.fromApp}`]),
+    value: w.kcal === null ? null : `${count(w.kcal)} kcal`,
+    appWorkoutId: w.id,
   };
 }
 
@@ -159,11 +174,11 @@ export function mealRow(m: Meal): ActivityRow {
 
 /** The newest few of everything done, whatever kind; a time the phone cannot read goes last. */
 export function recentActivity(
-  lists: { workouts: readonly WorkoutListItem[]; runs: readonly RunSummary[]; meals: readonly Meal[] },
+  lists: { workouts: readonly WorkoutListItem[]; runs: readonly RunSummary[]; meals: readonly Meal[]; appWorkouts?: readonly AppWorkout[] },
   most = 3,
   units: Units = "metric",
 ): ActivityRow[] {
-  const rows = [...lists.workouts.map(workoutRow), ...lists.runs.map((r) => runRow(r, units)), ...lists.meals.map(mealRow)];
+  const rows = [...lists.workouts.map(workoutRow), ...(lists.appWorkouts ?? []).map(appWorkoutRow), ...lists.runs.map((r) => runRow(r, units)), ...lists.meals.map(mealRow)];
   const when = (row: ActivityRow) => {
     const t = Date.parse(row.at);
     return Number.isNaN(t) ? -Infinity : t;

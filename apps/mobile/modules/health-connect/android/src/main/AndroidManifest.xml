@@ -10,6 +10,8 @@
   <!-- Steps (40b): each day's total, asked for on its own. On Android 14 and later Health Connect counts the phone's own
        steps once an app may read them, and holds a watch's. -->
   <uses-permission android:name="android.permission.health.READ_STEPS" />
+  <!-- Weight (40c): the weighings a smart scale's app saved, asked for with runs and steps at Set up. -->
+  <uses-permission android:name="android.permission.health.READ_WEIGHT" />
 
   <queries>
     <!-- Health Connect itself, on Android 13 and older, where it is an app from Google Play. -->

@@ -3,7 +3,7 @@ import { orgWords } from '@app/shared';
 import { NavLink, Link, useLocation, useParams } from 'react-router-dom';
 import { Bell, Search, Building2, ChevronDown, ChevronsUpDown, CircleCheck, Ellipsis, LogOut, Plus, UserRound } from 'lucide-react';
 import ConsoleBanner from './ConsoleBanner';
-import { BusinessTermsPopup } from './BusinessTerms';
+import { BusinessTermsLine } from './BusinessTerms';
 import ConsolePageGuard from './ConsolePageGuard';
 import PlanModal from './PlanModal';
 import SizeDecisionPrompt from './SizeDecisionPrompt';
@@ -492,9 +492,9 @@ export default function ConsoleLayout({ children }) {
             V1-c's click-through). Keyed on the gym because this shell is not remounted between
             gyms, and a dismissal must not outlive the gym it was for. */}
         <ConsoleBanner key={org?.id ?? 'no-gym'} org={org} />
-        {/* KWAZO's Business Terms (Stage 4 item 15c): for an owner, the box when the console opens while a version
-            waits to be accepted; after Later, a line here with Review and accept. */}
-        <BusinessTermsPopup key={`terms-${org?.id ?? 'no-gym'}`} org={org} />
+        {/* KWAZO's Business Terms (Stage 4 items 15c and 15d): for an owner, while a version waits to be accepted, a
+            line here with Review and accept, which opens Settings' section. */}
+        <BusinessTermsLine key={`terms-${org?.id ?? 'no-gym'}`} org={org} />
 
         {/* The bar across the top, on a computer: Search for everybody, New for whoever may add
             something, and the bell. */}

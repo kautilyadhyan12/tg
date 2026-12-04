@@ -164,6 +164,9 @@ d("record a run (real Postgres)", () => {
         // The admin page (14a-iii) counts each person's saved runs for the app's owner: a count, never a
         // route, a place or a gym.
         "modules/admin/repo.ts",
+        // A gym workout from a watch (40d) is the same session as the person's own run over the same time: their run's
+        // times, distance and whether it counts, never a route, a place or a gym.
+        "modules/appWorkouts/repo.ts",
         "modules/gamification/repo.ts",
         "modules/geo/repo.ts",
         "modules/privacy/exportRepo.ts",

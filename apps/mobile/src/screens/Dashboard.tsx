@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { AppState, Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useIsFocused, useNavigation, type NavigationProp, type ParamListBase } from "@react-navigation/native";
 import {
+  appWorkoutsListSchema,
   gamificationMeSchema,
   goalsResponseSchema,
   mealPageEachSchema,
@@ -12,6 +13,7 @@ import {
   runPageSchema,
   weeklyChallengesSchema,
   workoutPageSchema,
+  type AppWorkoutsList,
   type GamificationMe,
   type LeaderboardResponse,
   type MealPage,
@@ -45,6 +47,7 @@ import {
   noActivityWords,
   recentActivity,
   type ActivityKind,
+  type ActivityRow,
   weekOf,
   weekTrained,
   windowWords,
@@ -60,7 +63,9 @@ import { useRunOutbox } from "./running/RunOutbox";
 import { useWatchRuns, watchRunsChanged } from "../watch/WatchRuns";
 import { RunPage } from "./running/RunPage";
 import { RunRecommended } from "./running/RunRecommended";
+import { AppWorkoutPage } from "./workout/AppWorkoutPage";
 import { PastWorkout } from "./workout/PastWorkout";
+import { useWatchWorkouts } from "../watch/WatchWorkouts";
 import { useSentCount } from "./workout/WorkoutLayer";
 import { openRunning } from "./tabs";
 import { KindTabs, KindTabsContext, type RecommendedKind } from "./dashboard/KindTabs";
@@ -85,6 +90,8 @@ export const DASHBOARD_READS = {
   week: "/v1/progress/trend?period=7d",
   challenges: "/v1/gamification/challenges",
   recent: "/v1/workouts?limit=3",
+  /** Gym workouts from a watch (40d), as many as Recent Activity shows. */
+  appWorkouts: "/v1/training/app-workouts?limit=3",
   runs: "/v1/geo/runs?limit=3",
   meals: "/v1/nutrition/meals?limit=3",
   goals: GOALS_READ,
@@ -112,12 +119,17 @@ export function DashboardScreen() {
   const watchRuns = watchRunsChanged(watchView);
   // So does a workout (64a-v): the number of them the server has taken since the app opened.
   const workoutsSent = useSentCount();
-  const fresh = zoneSaved + runsSent.sent + watchRuns + workoutsSent;
+  // And a gym workout from a watch (40d), brought in or deleted: the streak and Recent Activity read again.
+  const { view: watchWorkouts, workouts: watchWorkoutSync } = useWatchWorkouts();
+  const fresh = zoneSaved + runsSent.sent + watchRuns + workoutsSent + watchWorkouts.changed;
   const overview = useRead(DASHBOARD_READS.overview, progressOverviewSchema, fresh);
   const me = useRead(DASHBOARD_READS.me, gamificationMeSchema, fresh);
   const week = useRead(DASHBOARD_READS.week, progressTrendSchema, fresh);
   const challenges = useRead(DASHBOARD_READS.challenges, weeklyChallengesSchema);
   const recent = useRead(DASHBOARD_READS.recent, workoutPageSchema, workoutsSent);
+  // Read again whenever a workout or a run reaches the server too (`fresh`): one recorded in KWAZO, or a run, takes a
+  // watch's copy's place there, and the copy must leave Recent Activity with it (40d round one, H2).
+  const appWorkouts = useRead(DASHBOARD_READS.appWorkouts, appWorkoutsListSchema, fresh);
   const runs = useRead(DASHBOARD_READS.runs, runPageSchema, runsSent.sent + watchRuns);
   // A meal logged from the Recommended box shows in Recent Activity once the server has it.
   const { view: mealsSent } = useMealOutbox();
@@ -131,6 +143,8 @@ export function DashboardScreen() {
   const [runDeleted, setRunDeleted] = useState<string | null>(null);
   // A workout of Recent Activity opened set by set (64a-v).
   const [openWorkout, setOpenWorkout] = useState<string | null>(null);
+  // A gym workout from a watch opened on its own page (40d).
+  const [openAppWorkout, setOpenAppWorkout] = useState<string | null>(null);
   // Recommended For You's kind: Food or Running (37d-iii-a).
   const [kind, setKind] = useState<RecommendedKind>("food");
   const units = (state.kind === "in" ? accountUnits(state.user.units) : null) ?? "metric";
@@ -149,7 +163,7 @@ export function DashboardScreen() {
       heard.remove();
     };
   }, []);
-  const reads = [overview, me, week, challenges, recent, runs, meals, goals, places, rank];
+  const reads = [overview, me, week, challenges, recent, appWorkouts, runs, meals, goals, places, rank];
   const failed = reads.some((one) => one.read.kind === "failed");
   const now = new Date();
   // The workout and the Library are the exercise folders' (items 53, 63, 64); their tab says so.
@@ -262,12 +276,23 @@ export function DashboardScreen() {
           />
         )}
       </KindTabsContext.Provider>
-      <Recent workouts={recent.read} runs={runs.read} meals={meals.read} units={units} onRun={(id) => { setRunDeleted(null); setOpenRun(id); }} onWorkout={setOpenWorkout} said={runDeleted} />
+      <Recent workouts={recent.read} appWorkouts={appWorkouts.read} runs={runs.read} meals={meals.read} units={units} onRun={(id) => { setRunDeleted(null); setOpenRun(id); }} onWorkout={setOpenWorkout} onAppWorkout={(id) => { setRunDeleted(null); setOpenAppWorkout(id); }} said={runDeleted} />
       <PastWorkout
         workoutId={openWorkout}
         units={units}
         onClose={() => {
           setOpenWorkout(null);
+        }}
+      />
+      <AppWorkoutPage
+        workoutId={openAppWorkout}
+        onClose={() => {
+          setOpenAppWorkout(null);
+        }}
+        onDeleted={(name) => {
+          // Recent Activity says so, as it does for a run, and the streak, the totals and the list read again.
+          setRunDeleted(`${name} was deleted.`);
+          watchWorkoutSync?.changed();
         }}
       />
       <Ready onPress={toWorkout} />
@@ -648,18 +673,40 @@ function Badges({ me, onPress }: { me: Read<GamificationMe>; onPress: () => void
 }
 
 const ACTIVITY_ICONS: Record<ActivityKind, IconName> = { workout: "dumbbell", run: "pin", meal: "utensils" };
+/** A row that opens its own page: a run, a workout, a watch's gym workout. */
+const opens = (row: ActivityRow): boolean => row.runId !== undefined || row.workoutId !== undefined || row.appWorkoutId !== undefined;
 const ACTIVITY_LOOK = {
   workout: { ink: "orange", fill: "orangeFill", line: "orangeLine" },
   run: { ink: "goodText", fill: "goodFill", line: "goodLine" },
   meal: { ink: "gold", fill: "goldFill", line: "goldLine" },
 } as const;
 
-/** Everything done lately, of any kind. Shown only when all three lists are read: a list missing
+/** Everything done lately, of any kind. Shown only when all four lists are read: a list missing
  *  would leave out what may be the newest thing. */
-function Recent({ workouts, runs, meals, units, onRun, onWorkout, said }: { workouts: Read<WorkoutPage>; runs: Read<RunPageRead>; meals: Read<MealPage>; units: Units; onRun: (id: string) => void; onWorkout: (id: string) => void; said: string | null }) {
+function Recent({
+  workouts,
+  appWorkouts,
+  runs,
+  meals,
+  units,
+  onRun,
+  onWorkout,
+  onAppWorkout,
+  said,
+}: {
+  workouts: Read<WorkoutPage>;
+  appWorkouts: Read<AppWorkoutsList>;
+  runs: Read<RunPageRead>;
+  meals: Read<MealPage>;
+  units: Units;
+  onRun: (id: string) => void;
+  onWorkout: (id: string) => void;
+  onAppWorkout: (id: string) => void;
+  said: string | null;
+}) {
   const rows =
-    workouts.kind === "ok" && runs.kind === "ok" && meals.kind === "ok"
-      ? recentActivity({ workouts: workouts.data.items, runs: runs.data.items, meals: meals.data.items }, 3, units)
+    workouts.kind === "ok" && appWorkouts.kind === "ok" && runs.kind === "ok" && meals.kind === "ok"
+      ? recentActivity({ workouts: workouts.data.items, appWorkouts: appWorkouts.data.items, runs: runs.data.items, meals: meals.data.items }, 3, units)
       : null;
   return (
     <Card raised style={styles.recent} testID="recent-activity">
@@ -678,7 +725,7 @@ function Recent({ workouts, runs, meals, units, onRun, onWorkout, said }: { work
         </Txt>
       )}
       {rows === null || workouts.kind !== "ok" ? (
-        <SoftBar width="80%" failed={workouts.kind === "failed" || runs.kind === "failed" || meals.kind === "failed"} />
+        <SoftBar width="80%" failed={workouts.kind === "failed" || appWorkouts.kind === "failed" || runs.kind === "failed" || meals.kind === "failed"} />
       ) : rows.length === 0 ? (
         <Txt kind="small">{noActivityWords(workouts.data.hasAnyWorkouts, workouts.data.limitedToDays)}</Txt>
       ) : (
@@ -687,11 +734,12 @@ function Recent({ workouts, runs, meals, units, onRun, onWorkout, said }: { work
           {rows.map((row) => (
             <Pressable
               key={row.key}
-              accessibilityRole={row.runId === undefined && row.workoutId === undefined ? undefined : "button"}
-              disabled={row.runId === undefined && row.workoutId === undefined}
+              accessibilityRole={opens(row) ? "button" : undefined}
+              disabled={!opens(row)}
               onPress={() => {
                 if (row.runId !== undefined) onRun(row.runId);
                 else if (row.workoutId !== undefined) onWorkout(row.workoutId);
+                else if (row.appWorkoutId !== undefined) onAppWorkout(row.appWorkoutId);
               }}
               style={styles.moment}
             >
@@ -715,8 +763,8 @@ function Recent({ workouts, runs, meals, units, onRun, onWorkout, said }: { work
                   )}
                 </View>
               </View>
-              {/* A row that opens a page says so (64a-v): a run, a workout. */}
-              {row.runId === undefined && row.workoutId === undefined ? null : <Icon name="go" size={16} colour="textFaint" />}
+              {/* A row that opens a page says so (64a-v): a run, a workout, a watch's gym workout (40d). */}
+              {opens(row) ? <Icon name="go" size={16} colour="textFaint" /> : null}
             </Pressable>
           ))}
         </View>

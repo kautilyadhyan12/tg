@@ -6,6 +6,11 @@
   <uses-permission android:name="android.permission.health.WRITE_DISTANCE" />
   <!-- Made-up steps, as a watch's app writes them (40b). -->
   <uses-permission android:name="android.permission.health.WRITE_STEPS" />
+  <!-- Made-up weighings, as a smart scale's app writes them (40c). -->
+  <uses-permission android:name="android.permission.health.WRITE_WEIGHT" />
+  <!-- Made-up gym workouts with their heart rate and active calories, as a watch's app writes them (40d). -->
+  <uses-permission android:name="android.permission.health.WRITE_HEART_RATE" />
+  <uses-permission android:name="android.permission.health.WRITE_ACTIVE_CALORIES_BURNED" />
 
   <queries>
     <package android:name="com.google.android.apps.healthdata" />

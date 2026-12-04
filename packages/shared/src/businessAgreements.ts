@@ -3,6 +3,8 @@
 // The person who presses Create ticks one box for both documents, and becomes the business's owner. When a document's
 // version moves (`BUSINESS_DOCUMENTS` in legalBusiness.ts), or for a business made before 15c, its owners are asked on
 // Overview; one owner's Accept is the business's. Only an owner, a co-owner included, may accept (Business Terms 15.1).
+// A business that accepted an earlier version also has its owners emailed, and the new version takes effect for it at
+// least 30 days after that email (15d).
 //
 // The request carries the versions the person was shown: the server keeps them only when they are the current ones, so
 // a page left open across a change can never record a version nobody read.
@@ -51,8 +53,14 @@ export const businessTermsResponseSchema = z.object({
         /** The current version and the day it took effect. */
         version: businessDocumentVersionSchema,
         updatedOn: z.iso.date(),
+        /** What the current version changes, in one sentence; null for the first version (15d). */
+        changes: z.string().max(300).nullable(),
         /** The newest version this business accepted (the current one, or an earlier one), or null for none. */
         accepted: businessAcceptanceSchema.nullable(),
+        /** The day the current version takes effect for THIS business, once its owners were emailed about it (15d): at
+         *  least 30 days after the email, never before `updatedOn`. Null when the business accepted it, never accepted
+         *  any version, or has not been told yet. */
+        takesEffectOn: z.iso.date().nullable(),
       }),
     ),
     /** A current version is not accepted yet: Overview asks the owners. */

@@ -92,6 +92,8 @@ function phone(held: Held[] = []) {
       if (s === undefined || state.gone.has(id)) return Promise.resolve(null);
       return Promise.resolve(state.unreadable.has(id) ? { ...whole(s), points: "not a list" } : whole(s, s.route === "data" ? (state.routes.get(id) ?? []) : []));
     },
+    askWeight: () => Promise.resolve([]),
+    weighIns: () => Promise.resolve(null),
     askRoute: (id) => {
       state.routeAsks.push(id);
       if (state.routeHold) return new Promise<unknown>(() => undefined);

@@ -399,7 +399,7 @@ describe("Google Health Connect", () => {
     Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
     health.reset();
     health.missing = false;
-    for (const who of [RAVI.id, OTHER]) for (const kind of ["health-connect", "watch-runs", "steps"]) phoneRunFiles.remove(`${kind}-${who}.json`);
+    for (const who of [RAVI.id, OTHER]) for (const kind of ["health-connect", "watch-runs", "steps", "weight"]) phoneRunFiles.remove(`${kind}-${who}.json`);
   });
   afterEach(() => {
     Object.defineProperty(Platform, "OS", { value: wasOS, configurable: true });
@@ -410,26 +410,26 @@ describe("Google Health Connect", () => {
     // The Me page's Settings line names it, where it sits on the Settings page.
     expect(screen.getByText("Name, units, heart rate monitor, Google Health Connect, notifications, privacy and account")).toBeTruthy();
     expect(await screen.findByText(HC)).toBeTruthy();
-    expect(screen.getByText("Runs and steps")).toBeTruthy();
+    expect(screen.getByText("Runs, workouts, steps and weight")).toBeTruthy();
     expect(await screen.findByText("Not set up")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: `Set up ${HC}` }));
     const setUp = within(await screen.findByTestId("health-connect-set-up"));
     expect(setUp.queryByText(/^Another account on this phone/)).toBeNull();
     await fireEvent.press(setUp.getByRole("button", { name: "Set up" }));
-    expect(await screen.findByText("Set up. KWAZO adds your runs and steps each time you open it.")).toBeTruthy();
+    expect(await screen.findByText("Set up. KWAZO adds your runs, workouts, steps and weight each time you open it.")).toBeTruthy();
     expect(health.allAsks).toBe(1);
-    expect(await linkOf(RAVI.id)).toEqual({ version: 1, connected: true });
+    expect(await linkOf(RAVI.id)).toEqual({ version: 1, connected: true, weightAsked: true, weightAllowed: true });
     await fireEvent.press(screen.getByRole("button", { name: "Done" }));
     expect(await screen.findByText("Connected")).toBeTruthy();
 
     await fireEvent.press(screen.getByRole("button", { name: `Disconnect ${HC}` }));
-    expect(await screen.findByText(`KWAZO will stop reading your runs and steps from ${HC}. Runs and steps already saved stay in your account.`)).toBeTruthy();
+    expect(await screen.findByText(`KWAZO will stop reading your runs, workouts, steps and weight from ${HC}. Runs, workouts, steps and weight already saved stay in your account.`)).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Keep connected" }));
     expect(await screen.findByText("Connected")).toBeTruthy();
     expect(health.disconnects).toBe(0);
     await fireEvent.press(screen.getByRole("button", { name: `Disconnect ${HC}` }));
     await fireEvent.press(await screen.findByRole("button", { name: "Disconnect" }));
-    expect(await screen.findByText("Disconnected. Runs and steps already saved stay in your account.")).toBeTruthy();
+    expect(await screen.findByText("Disconnected. Runs, workouts, steps and weight already saved stay in your account.")).toBeTruthy();
     expect(health.disconnects).toBe(1);
     expect(health.granted).toEqual([]);
     expect(await linkOf(RAVI.id)).toEqual({ version: 1, connected: false });
@@ -437,14 +437,20 @@ describe("Google Health Connect", () => {
     expect(await screen.findByText("Not set up")).toBeTruthy();
   });
 
-  it("set up, and Android now allows nothing (switched off in Google Health Connect, or another account's Disconnect): the line says Not allowed, as the Steps box and the runs do; Allow asks once for both", async () => {
+  it("set up, and Android now allows nothing (switched off in Google Health Connect, or another account's Disconnect): the line says Not allowed, as the Steps box and the runs do; Allow opens the one Set up box, which asks once for all three", async () => {
     await phoneRunFiles.write(`health-connect-${RAVI.id}.json`, JSON.stringify({ version: 1, connected: true }));
     health.granted = [];
     await openSettings(fakeServer(routes()).ask);
     expect(await screen.findByText(`Not allowed in ${HC}`)).toBeTruthy();
     expect(screen.queryByText("Connected")).toBeNull();
     expect(screen.getByRole("button", { name: `Disconnect ${HC}` })).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Allow runs and steps" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Allow runs, workouts, steps and weight" }));
+    // Round one, L1: the same box as Set up, which says first where another account has set it up; Android only when pressed.
+    const setUp = within(await screen.findByTestId("health-connect-set-up"));
+    expect(health.allAsks).toBe(0);
+    await fireEvent.press(setUp.getByRole("button", { name: "Set up" }));
+    expect(await screen.findByText("Set up. KWAZO adds your runs, workouts, steps and weight each time you open it.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
     expect(await screen.findByText("Connected")).toBeTruthy();
     expect([health.allAsks, health.stepAsks]).toEqual([1, 0]);
   });
@@ -465,8 +471,8 @@ describe("Google Health Connect", () => {
     await fireEvent.press(await screen.findByRole("button", { name: `Set up ${HC}` }));
     const setUp = within(await screen.findByTestId("health-connect-set-up"));
     await fireEvent.press(setUp.getByRole("button", { name: "Set up" }));
-    expect(await screen.findByText(`Set up for runs. Steps aren't allowed in ${HC}.`)).toBeTruthy();
-    expect(screen.queryByText(/KWAZO adds your runs and steps/)).toBeNull();
+    expect(await screen.findByText(`Set up for exercise and weight. Steps aren't allowed in ${HC}.`)).toBeTruthy();
+    expect(screen.queryByText(/KWAZO adds your runs, workouts, steps and weight/)).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Done" }));
     expect(await screen.findByText(`Steps not allowed in ${HC}`)).toBeTruthy();
   });
@@ -476,7 +482,7 @@ describe("Google Health Connect", () => {
     await openSettings(fakeServer(routes()).ask);
     await fireEvent.press(await screen.findByRole("button", { name: `Disconnect ${HC}` }));
     await fireEvent.press(await screen.findByRole("button", { name: "Disconnect" }));
-    expect(await screen.findByText("Disconnected. Runs and steps already saved stay in your account.")).toBeTruthy();
+    expect(await screen.findByText("Disconnected. Runs, workouts, steps and weight already saved stay in your account.")).toBeTruthy();
     // Android 14 and later take the permissions back only when KWAZO closes.
     health.pending = true;
     await fireEvent.press(screen.getByRole("button", { name: "Done" }));
@@ -496,16 +502,16 @@ describe("Google Health Connect", () => {
     await openSettings(fakeServer(routes()).ask);
     expect(await screen.findByText("Not set up")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: `Set up ${HC}` }));
-    expect(await screen.findByText(`Another account on this phone has connected ${HC}, so the runs and steps in it may be theirs.`)).toBeTruthy();
+    expect(await screen.findByText(`Another account on this phone has connected ${HC}, so the runs, workouts, steps and weight in it may be theirs.`)).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Not now" }));
     expect(health.allAsks).toBe(0);
     expect(await linkOf(RAVI.id)).toBeNull();
   });
 
-  it("a phone that cannot count steps says Runs; one without Google Health Connect says so, with nothing to press", async () => {
+  it("a phone that cannot count steps says Runs, workouts and weight; one without Google Health Connect says so, with nothing to press", async () => {
     health.stepsStatus = "none";
     await openSettings(fakeServer(routes()).ask);
-    expect(await screen.findByText("Runs")).toBeTruthy();
+    expect(await screen.findByText("Runs, workouts and weight")).toBeTruthy();
     health.missing = true;
     await screen.unmount();
     await openSettings(fakeServer(routes()).ask);

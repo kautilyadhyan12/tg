@@ -88,6 +88,7 @@ d("the streak reminder, badges and the Sunday summary (real Postgres)", () => {
     await sql`DELETE FROM gyms WHERE id IN (${gyms})`;
     await sql`DELETE FROM workouts WHERE user_id IN (${mine})`;
     await sql`DELETE FROM runs WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM app_workouts WHERE user_id IN (${mine})`;
     await sql`DELETE FROM training_reminders WHERE user_id IN (${mine})`;
     await sql`DELETE FROM user_achievements WHERE user_id IN (${mine})`;
     await sql`DELETE FROM streaks WHERE user_id IN (${mine})`;
@@ -140,6 +141,10 @@ d("the streak reminder, badges and the Sunday summary (real Postgres)", () => {
     INSERT INTO user_achievements (user_id, code, earned_at) VALUES (${who.userId}, ${code}, ${at})`;
   const workout = (who: Phone, at: Date) => sql`
     INSERT INTO workouts (id, user_id, started_at, platform, engine_version) VALUES (${randomUUID()}, ${who.userId}, ${at}, 'android', 'test')`;
+  /** A gym workout from a watch through Google Health Connect (40d), an hour long. */
+  const watchWorkout = (who: Phone, at: Date) => sql`
+    INSERT INTO app_workouts (id, user_id, kind, name, started_at, ended_at, moving_s, time_zone, from_app, from_package)
+    VALUES (${randomUUID()}, ${who.userId}, 70, 'Strength training', ${at}, ${new Date(at.getTime() + 3_600_000)}, 3600, 'Asia/Kolkata', 'Garmin Connect', 'com.garmin.android.apps.connectmobile')`;
   const safeMode = (who: Phone) => sql`
     INSERT INTO user_health_screenings (user_id, has_condition, check_first) VALUES (${who.userId}, true, 'not_yet')`;
 
@@ -385,6 +390,23 @@ d("the streak reminder, badges and the Sunday summary (real Postgres)", () => {
     expect(sentTo(quiet.token)).toEqual([]);
     const rows = await sql<{ summary_week: string | null }[]>`SELECT summary_week::text FROM users WHERE id IN ${sql([idle.userId, quiet.userId])}`;
     expect(rows.map((r) => r.summary_week)).toEqual([dayText(0), dayText(0)]);
+  }, TIMEOUT_MS);
+
+  // 40d round one, H1: a gym workout from a watch keeps the streak (Kd, 2026-12-04), so the reminders that ask whether the
+  // person trained today, and Sunday's week, count it as the streak does.
+  it("a gym workout from a watch keeps the streak: no 7 pm reminder after one, and Sunday's week counts it", async () => {
+    const watcher = await phone("watcher", india(9, 0, TUE));
+    await streak(watcher, 5, 0);
+    await watchWorkout(watcher, india(7, 0, TUE));
+    sent.length = 0;
+    await sweep(india(19, 0, TUE));
+    expect(sentTo(watcher.token)).toEqual([]);
+    const week = await phone("watchweek", india(9, 0, SUN));
+    for (const day of [0, 2]) await watchWorkout(week, india(7, 0, day));
+    await streak(week, 1, SUN - 1);
+    sent.length = 0;
+    await sweep(india(18, 0, SUN));
+    expect(sentTo(week.token).map((m) => m.body)).toEqual(["This week: 2 workouts."]);
   }, TIMEOUT_MS);
 
   // ── Round one's findings ──

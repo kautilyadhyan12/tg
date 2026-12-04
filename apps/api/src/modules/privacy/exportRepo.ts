@@ -81,6 +81,8 @@ export const EXPORT_READERS: Record<ExportedTable, (sql: Sql, userId: string) =>
   app_minutes: (sql, u) => sql<Row[]>`SELECT day::text AS day, minutes, zone FROM app_minutes WHERE user_id = ${u} ORDER BY day`,
   metered_uses: (sql, u) => sql<Row[]>`SELECT feature, at FROM metered_uses WHERE user_id = ${u} ORDER BY at, id`,
   step_days: (sql, u) => sql<Row[]>`SELECT day::text AS day, steps, source, zone, read_at FROM step_days WHERE user_id = ${u} ORDER BY day`,
+  app_workouts: (sql, u) => sql<Row[]>`SELECT * FROM app_workouts WHERE user_id = ${u} ORDER BY started_at, id`,
+  app_workout_removed_ids: (sql, u) => sql<Row[]>`SELECT * FROM app_workout_removed_ids WHERE user_id = ${u} ORDER BY removed_at, id`,
 
   saved_routes: (sql, u) =>
     sql<Row[]>`SELECT * FROM saved_routes WHERE user_id = ${u} ORDER BY created_at, id`,

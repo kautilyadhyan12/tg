@@ -1,6 +1,6 @@
 // One Set up for Google Health Connect (ROADMAP Stage 5 item 40b; Kd, 2026-12-04, `rulings/2026-12-03-40b.md`): Android's
-// own box asks once for everything KWAZO reads (runs, and steps where the phone counts them), a switch each, and runs and
-// steps both read whether THIS person set it up. Android takes back every one of the app's Health Connect permissions at
+// own box asks once for everything KWAZO reads (runs, steps where the phone counts them, and weight since 40c), a switch
+// each, and runs, steps and weight all read whether THIS person set it up. Android takes back every one of the app's Health Connect permissions at
 // once (and only when the app's process ends), so Disconnect stops them all, wherever it is pressed.
 //
 // Set up is the person's, never the phone's: Android lets the APP read Health Connect. Each person's own file on the
@@ -10,11 +10,19 @@ import { healthConnectFileSchema, type HealthConnectFile } from "@app/shared";
 import type { TextStore } from "../screens/food/outbox";
 import type { HealthNative } from "./healthNative";
 
+/** Reading the person's weighings (40c): the one permission weight needs. */
+export const READ_WEIGHT = "android.permission.health.READ_WEIGHT";
+
 export interface HealthLinkView {
   /** Whether this person set up Health Connect on this phone; null until their file is read. */
   connected: boolean | null;
   /** False where they set up runs before one Set up covered steps (40a) and were never asked about Steps since. */
   stepsAsked: boolean;
+  /** False where they set up before Set up covered weight (40c) and were never asked about Weight since: Body asks them. */
+  weightAsked: boolean;
+  /** Whether their own last answer about Weight allowed it (round one H1): Android gives Weight to the APP, so once anybody
+   *  on this phone allows it, Android allows it for everybody; only this person's own yes lets their weighings in. */
+  weightAllowed: boolean;
 }
 
 export interface HealthLink {
@@ -32,6 +40,8 @@ export interface HealthLink {
   disconnect: () => Promise<void>;
   /** The person has now been asked about Steps (Allow, in the Steps box or Settings). */
   askedSteps: () => Promise<void>;
+  /** The person has now been asked about Weight (Allow, on Body), and answered `allowed`. */
+  askedWeight: (allowed: boolean) => Promise<void>;
   /** Whether a Disconnect on this phone is waiting for KWAZO to close: Android takes the permissions back only then, so a
    *  Set up before it would show no box and be undone. */
   needsRestart: () => boolean;
@@ -48,7 +58,7 @@ export function createHealthLink(opts: {
   before?: () => Promise<boolean>;
 }): HealthLink {
   const { native, store } = opts;
-  let view: HealthLinkView = { connected: null, stepsAsked: true };
+  let view: HealthLinkView = { connected: null, stepsAsked: true, weightAsked: true, weightAllowed: false };
   let stopped = false;
   /** Read after a wait: the person may have signed out meanwhile. */
   const left = () => stopped;
@@ -64,10 +74,26 @@ export function createHealthLink(opts: {
   const listeners = new Set<() => void>();
   /** `always`: told even where it was so already: Android's box has just changed what the app may read. */
   const change = (next: HealthLinkView, always = false) => {
-    if (stopped || (view.connected === next.connected && view.stepsAsked === next.stepsAsked && !always)) return;
+    if (
+      stopped ||
+      (view.connected === next.connected && view.stepsAsked === next.stepsAsked && view.weightAsked === next.weightAsked && view.weightAllowed === next.weightAllowed && !always)
+    ) {
+      return;
+    }
     view = next;
     for (const listener of listeners) listener();
   };
+  /** The person's file as `next` says: a flag only where they are set up, and only as it differs from a file before it. */
+  const fileOf = (next: HealthLinkView): HealthConnectFile =>
+    next.connected !== true
+      ? { version: 1, connected: false }
+      : {
+          version: 1,
+          connected: true,
+          ...(next.stepsAsked ? {} : { stepsAsked: false }),
+          ...(next.weightAsked ? { weightAsked: true } : {}),
+          ...(next.weightAllowed ? { weightAllowed: true } : {}),
+        };
   const write = async (file: HealthConnectFile) => {
     if (stopped) return;
     try {
@@ -80,6 +106,8 @@ export function createHealthLink(opts: {
   const read = async () => {
     let connected = false;
     let stepsAsked = true;
+    let weightAsked = true;
+    let weightAllowed = false;
     let found = false;
     try {
       const text = await store.read();
@@ -88,6 +116,9 @@ export function createHealthLink(opts: {
         const kept = healthConnectFileSchema.safeParse(JSON.parse(text));
         connected = kept.success && kept.data.connected;
         stepsAsked = !kept.success || kept.data.stepsAsked !== false;
+        // A file written before Set up covered weight says nothing of it: they were never asked.
+        weightAsked = !kept.success || !kept.data.connected || kept.data.weightAsked === true;
+        weightAllowed = kept.success && kept.data.connected && kept.data.weightAllowed === true;
       }
     } catch {
       // A file that cannot be read is a person not set up on this phone: they press Set up again.
@@ -95,13 +126,14 @@ export function createHealthLink(opts: {
     }
     if (!found && opts.before !== undefined) {
       connected = await opts.before().catch(() => false);
-      // Set up for runs only: Android never asked them about Steps.
+      // Set up for runs only: Android never asked them about Steps, or Weight.
       if (connected) {
         stepsAsked = false;
-        await write({ version: 1, connected: true, stepsAsked: false });
+        weightAsked = false;
+        await write(fileOf({ connected: true, stepsAsked, weightAsked, weightAllowed }));
       }
     }
-    change({ connected, stepsAsked });
+    change({ connected, stepsAsked, weightAsked, weightAllowed });
   };
 
   return {
@@ -126,20 +158,30 @@ export function createHealthLink(opts: {
         .catch((): string[] => []);
       // Signed out while Android's box was up: nothing is kept for them.
       if (!Array.isArray(allowed) || allowed.length === 0 || left()) return "refused";
-      await write({ version: 1, connected: true });
-      change({ connected: true, stepsAsked: true }, true);
+      // Their own answer about Weight, never the phone's: Android may allow the app through somebody else's yes.
+      const now: HealthLinkView = { connected: true, stepsAsked: true, weightAsked: true, weightAllowed: allowed.includes(READ_WEIGHT) };
+      await write(fileOf(now));
+      change(now, true);
       return "on";
     },
     disconnect: async () => {
       if (stopped) return;
       if (native !== null) await native.disconnect().catch(() => false);
-      await write({ version: 1, connected: false });
-      change({ connected: false, stepsAsked: true });
+      const now: HealthLinkView = { connected: false, stepsAsked: true, weightAsked: true, weightAllowed: false };
+      await write(fileOf(now));
+      change(now);
     },
     askedSteps: async () => {
       if (stopped || view.stepsAsked || view.connected !== true) return;
-      await write({ version: 1, connected: true });
-      change({ connected: true, stepsAsked: true });
+      const now: HealthLinkView = { ...view, stepsAsked: true };
+      await write(fileOf(now));
+      change(now);
+    },
+    askedWeight: async (allowed) => {
+      if (stopped || view.connected !== true || (view.weightAsked && view.weightAllowed === allowed)) return;
+      const now: HealthLinkView = { ...view, weightAsked: true, weightAllowed: allowed };
+      await write(fileOf(now));
+      change(now);
     },
     needsRestart: pending,
     stop: () => {

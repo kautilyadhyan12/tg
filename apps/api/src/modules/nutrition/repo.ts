@@ -6,12 +6,14 @@
 // Reformatted to house style at T3 (behavior unchanged; this is the file
 // where the tenancy WHEREs live — it must be reviewable at a glance).
 import type { Sql, TransactionSql } from "postgres";
-import { mealItemSchema, type FoodDayTargets, type MealItem, type MoreNutrients } from "@app/shared";
+import { SAME_WEIGHING_MS, mealItemSchema, type FoodDayTargets, type MealItem, type MoreNutrients, type WeighInFromApp, type WeighInStatus } from "@app/shared";
 import { z } from "zod";
+import { shown as shownAppWorkout } from "../appWorkouts/repo.js";
 import { dayInTz } from "../gamification/streak.js";
 import type { DayTotals } from "./foodWeek.js";
 import { itemsVersion } from "./mealEdit.js";
 import type { UsdaPortion } from "./measures.js";
+import { decideWeighIns, keptKg } from "./weighInsFromApp.js";
 import { stem } from "./foods.js";
 import { USDA_TIE_KCAL } from "./scanMatch.js";
 import { usdaWords } from "./usdaWords.js";
@@ -44,6 +46,8 @@ export interface MeasurementRow {
   weightKg: number | null;
   metrics: Record<string, number>;
   source: string;
+  /** Only for a weigh-in from another app (40c): an older phone's list knows no such key. */
+  fromApp?: string;
   createdAt: Date;
 }
 
@@ -278,13 +282,19 @@ export async function dayEaten(
 }
 
 /** Whether a workout of the person's own ended at or after `since` (and not after `now`):
- *  its end, else its start and length, else its start. */
+ *  its end, else its start and length, else its start. A gym workout from a watch is one (40d round one, L3). */
 export async function workoutEndedSince(sql: Sql, userId: string, since: Date, now: Date): Promise<boolean> {
   const rows = await sql`
     SELECT 1 FROM workouts
     WHERE user_id = ${userId}
       AND started_at >= ${since}::timestamptz - interval '1 day' AND started_at <= ${now}
       AND coalesce(ended_at, started_at + coalesce(duration_ms, 0) * interval '1 millisecond') BETWEEN ${since} AND ${now}
+    UNION ALL
+    SELECT 1 FROM app_workouts a
+    WHERE a.user_id = ${userId}
+      AND a.started_at >= ${since}::timestamptz - interval '1 day' AND a.started_at <= ${now}
+      AND a.ended_at BETWEEN ${since} AND ${now}
+      AND ${shownAppWorkout(sql)}
     LIMIT 1`;
   return rows.length > 0;
 }
@@ -713,6 +723,7 @@ interface MeasurementDbRow {
   weight_kg: string | null;
   metrics: unknown;
   source: string;
+  from_app: string | null;
   created_at: Date;
 }
 
@@ -722,6 +733,7 @@ const toMeasurement = (r: MeasurementDbRow): MeasurementRow => ({
   weightKg: r.weight_kg === null ? null : Number(r.weight_kg),
   metrics: metricsSchema.parse(r.metrics),
   source: r.source,
+  ...(r.from_app === null ? {} : { fromApp: r.from_app }),
   createdAt: r.created_at,
 });
 
@@ -851,7 +863,7 @@ export async function listMeasurements(
   cursor: { at: Date; id: string } | null,
 ): Promise<MeasurementRow[]> {
   const rows = await sql<MeasurementDbRow[]>`
-    SELECT id, measured_at, weight_kg, metrics, source, created_at FROM body_measurements
+    SELECT id, measured_at, weight_kg, metrics, source, from_app, created_at FROM body_measurements
     WHERE user_id = ${userId}
       AND (${cursor === null} OR (measured_at, id) < (${cursor?.at ?? null}, ${cursor?.id ?? null}))
     ORDER BY measured_at DESC, id DESC
@@ -885,12 +897,12 @@ export async function createMeasurement(
       INSERT INTO body_measurements (id, user_id, measured_at, weight_kg, metrics, source)
       VALUES (COALESCE(${id}::uuid, gen_random_uuid()), ${userId}, ${new Date(v.measuredAt)}, ${v.weightKg ?? null}, ${tx.json(v.metrics)}, ${v.source})
       ON CONFLICT (id) DO NOTHING
-      RETURNING id, measured_at, weight_kg, metrics, source, created_at`;
+      RETURNING id, measured_at, weight_kg, metrics, source, from_app, created_at`;
     const r = rows[0];
     if (r !== undefined) return toMeasurement(r);
     if (id === null) throw new Error("measurement insert returned no row");
     const kept = await tx<MeasurementDbRow[]>`
-      SELECT id, measured_at, weight_kg, metrics, source, created_at FROM body_measurements
+      SELECT id, measured_at, weight_kg, metrics, source, from_app, created_at FROM body_measurements
       WHERE id = ${id} AND user_id = ${userId}`;
     return kept[0] === undefined ? null : toMeasurement(kept[0]);
   });
@@ -912,7 +924,7 @@ export async function updateMeasurement(
         weight_kg = CASE WHEN ${v.weightKg !== undefined} THEN ${v.weightKg ?? null} ELSE weight_kg END,
         metrics = coalesce(${v.metrics === undefined ? null : tx.json(v.metrics)}, metrics)
       WHERE id = ${id} AND user_id = ${userId}
-      RETURNING id, measured_at, weight_kg, metrics, source, created_at`;
+      RETURNING id, measured_at, weight_kg, metrics, source, from_app, created_at`;
     const r = rows[0];
     return r === undefined ? null : toMeasurement(r);
   });
@@ -924,11 +936,81 @@ export async function deleteMeasurement(sql: Sql, userId: string, id: string): P
   return await sql.begin(async (tx) => {
     await lockOwner(tx, userId);
     await lockMeasurementId(tx, id);
-    const rows = await tx<{ id: string }[]>`
-      DELETE FROM body_measurements WHERE id = ${id} AND user_id = ${userId} RETURNING id`;
-    if (rows.length === 0) return false;
-    await tx`INSERT INTO body_measurement_removed_ids (id, user_id) VALUES (${id}, ${userId}) ON CONFLICT (id) DO NOTHING`;
+    const rows = await tx<{ id: string; source: string; measured_at: Date; weight_kg: string | null }[]>`
+      DELETE FROM body_measurements WHERE id = ${id} AND user_id = ${userId} RETURNING id, source, measured_at, weight_kg`;
+    const gone = rows[0];
+    if (gone === undefined) return false;
+    // A weigh-in from another app (40c): the same weighing, saved by a second app, never comes back either.
+    const weighing = gone.source === FROM_APP_SOURCE && gone.weight_kg !== null;
+    await tx`
+      INSERT INTO body_measurement_removed_ids (id, user_id, measured_at, weight_kg)
+      VALUES (${id}, ${userId}, ${weighing ? gone.measured_at : null}, ${weighing ? gone.weight_kg : null})
+      ON CONFLICT (id) DO NOTHING`;
     return true;
+  });
+}
+
+/** The `source` of a weigh-in brought in from another app through Google Health Connect (ROADMAP 40c). */
+export const FROM_APP_SOURCE = "health_connect";
+
+/** Weighings from another app (ROADMAP 40c), each kept once (`decideWeighIns`): under the person's own lock, so two sends
+ *  at once, or a send and a removal, are decided one after the other. Throws AccountNotActiveError for an account that is
+ *  not active. What became of each, by id. */
+export async function saveWeighInsFromApp(
+  sql: Sql,
+  userId: string,
+  list: readonly WeighInFromApp[],
+  now: Date,
+): Promise<Map<string, WeighInStatus>> {
+  return await sql.begin(async (tx) => {
+    await lockOwner(tx, userId);
+    const ids = list.map((w) => w.id);
+    const incoming = list.map((w) => ({ id: w.id, atMs: Date.parse(w.measuredAt), kg: w.weightKg }));
+    const times = incoming.map((w) => w.atMs);
+    const lo = new Date(Math.min(...times) - SAME_WEIGHING_MS);
+    const hi = new Date(Math.max(...times) + SAME_WEIGHING_MS);
+    const known = await tx<{ id: string; mine: boolean }[]>`
+      SELECT id, user_id = ${userId} AS mine FROM body_measurements WHERE id = ANY(${ids}::uuid[])`;
+    const removed = await tx<{ id: string; mine: boolean }[]>`
+      SELECT id, user_id = ${userId} AS mine FROM body_measurement_removed_ids WHERE id = ANY(${ids}::uuid[])`;
+    const near = await tx<{ measured_at: Date; weight_kg: string }[]>`
+      SELECT measured_at, weight_kg FROM body_measurements
+      WHERE user_id = ${userId} AND weight_kg IS NOT NULL AND measured_at BETWEEN ${lo} AND ${hi}`;
+    const nearRemoved = await tx<{ measured_at: Date; weight_kg: string }[]>`
+      SELECT measured_at, weight_kg FROM body_measurement_removed_ids
+      WHERE user_id = ${userId} AND weight_kg IS NOT NULL AND measured_at BETWEEN ${lo} AND ${hi}`;
+    const weighing = (r: { measured_at: Date; weight_kg: string }) => ({ atMs: r.measured_at.getTime(), kg: Number(r.weight_kg) });
+    const decided = decideWeighIns(
+      incoming,
+      {
+        // An id somebody else removed is theirs: answered as their live one is, and never added for this person.
+        kept: new Map([...known.map((r): [string, "mine" | "other"] => [r.id, r.mine ? "mine" : "other"]), ...removed.filter((r) => !r.mine).map((r): [string, "other"] => [r.id, "other"])]),
+        removedIds: new Set(removed.filter((r) => r.mine).map((r) => r.id)),
+        weighings: near.map(weighing),
+        removedWeighings: nearRemoved.map(weighing),
+      },
+      now.getTime(),
+    );
+    const adding = list.filter((w) => decided.get(w.id) === "added");
+    if (adding.length === 0) return decided;
+    const inserted = await tx<{ id: string }[]>`
+      INSERT INTO body_measurements ${tx(
+        adding.map((w) => ({
+          id: w.id,
+          user_id: userId,
+          measured_at: new Date(w.measuredAt),
+          weight_kg: keptKg(w.weightKg),
+          source: FROM_APP_SOURCE,
+          from_app: w.appName,
+          from_package: w.app,
+        })),
+      )}
+      ON CONFLICT (id) DO NOTHING
+      RETURNING id`;
+    // Somebody else's id, written since it was read: never this person's to add.
+    const wrote = new Set(inserted.map((r) => r.id));
+    for (const w of adding) if (!wrote.has(w.id)) decided.set(w.id, "refused");
+    return decided;
   });
 }
 

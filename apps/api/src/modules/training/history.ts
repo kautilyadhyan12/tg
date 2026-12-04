@@ -18,6 +18,8 @@ import {
 import { z } from "zod";
 import type { RedisLike } from "../../redis.js";
 import { historyGate } from "../workouts/service.js";
+import { appWorkoutDays, appWorkoutsOfDay } from "../appWorkouts/repo.js";
+import { asAppWorkout } from "../appWorkouts/service.js";
 import * as repo from "./historyRepo.js";
 import { exerciseRecords, namedWorkouts, newRecordsIn, recentBests, unitAndDone, type LiftedWorkout, type SetFact } from "./records.js";
 
@@ -26,22 +28,44 @@ export interface HistoryDeps {
   redis: RedisLike;
 }
 
+/** Each day's count of KWAZO's own workouts and the gym workouts from a watch (40d) added together, in day order. */
+function withAppWorkouts(own: readonly { day: string; n: number }[], fromApps: readonly { day: string; n: number }[]): { day: string; workouts: number }[] {
+  const days = new Map<string, number>();
+  for (const d of [...own, ...fromApps]) days.set(d.day, (days.get(d.day) ?? 0) + d.n);
+  return [...days].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([day, workouts]) => ({ day, workouts }));
+}
+
+/** The month's last day, "YYYY-MM-DD". */
+const lastDayOf = (month: string): string => {
+  const [y = 0, m = 1] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+};
+
 export async function historyMonth(deps: HistoryDeps, userId: string, month: string): Promise<HistoryMonth> {
   const gate = await historyGate(deps, userId);
-  const days = await repo.monthDays(deps.sql, userId, month, gate.timeZone, gate.floor);
-  return { month, days: days.map((d) => ({ day: d.day, workouts: d.n })), limitedToDays: gate.limitedToDays };
+  const [days, fromApps] = await Promise.all([
+    repo.monthDays(deps.sql, userId, month, gate.timeZone, gate.floor),
+    appWorkoutDays(deps.sql, userId, `${month}-01`, lastDayOf(month), gate.timeZone, gate.floor),
+  ]);
+  return { month, days: withAppWorkouts(days, fromApps), limitedToDays: gate.limitedToDays };
 }
 
 /** The days from `from` to `to` the person worked out on (64a-v): the calendar's year, months and days by one rule. */
 export async function historyRange(deps: HistoryDeps, userId: string, from: string, to: string): Promise<HistoryRange> {
   const gate = await historyGate(deps, userId);
-  const days = await repo.rangeDays(deps.sql, userId, from, to, gate.timeZone, gate.floor);
-  return { from, to, days: days.map((d) => ({ day: d.day, workouts: d.n })), limitedToDays: gate.limitedToDays };
+  const [days, fromApps] = await Promise.all([
+    repo.rangeDays(deps.sql, userId, from, to, gate.timeZone, gate.floor),
+    appWorkoutDays(deps.sql, userId, from, to, gate.timeZone, gate.floor),
+  ]);
+  return { from, to, days: withAppWorkouts(days, fromApps), limitedToDays: gate.limitedToDays };
 }
 
 export async function historyDay(deps: HistoryDeps, userId: string, day: string): Promise<HistoryDay> {
   const gate = await historyGate(deps, userId);
-  const rows = await repo.dayWorkouts(deps.sql, userId, day, gate.timeZone, gate.floor, HISTORY_DAY_WORKOUTS_MOST);
+  const [rows, fromApps] = await Promise.all([
+    repo.dayWorkouts(deps.sql, userId, day, gate.timeZone, gate.floor, HISTORY_DAY_WORKOUTS_MOST),
+    appWorkoutsOfDay(deps.sql, userId, day, gate.timeZone, gate.floor, HISTORY_DAY_WORKOUTS_MOST),
+  ]);
   return {
     day,
     workouts: rows.map((r) => ({
@@ -57,6 +81,7 @@ export async function historyDay(deps: HistoryDeps, userId: string, day: string)
     })),
     total: rows[0]?.total ?? 0,
     limitedToDays: gate.limitedToDays,
+    appWorkouts: fromApps.map(asAppWorkout),
   };
 }
 

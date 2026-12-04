@@ -38,6 +38,18 @@ export function stepsFile(userId: string): TextStore {
   return keptFile(userId, `steps-${userId}.json`, `steps-${userId}.unread.json`);
 }
 
+/** The weighings from a smart scale's app a person has already sent (ROADMAP Stage 5 40c), kept as their meals are: one
+ *  file a person, so nobody is handed another's weighings. */
+export function weightFile(userId: string): TextStore {
+  return keptFile(userId, `weight-${userId}.json`, `weight-${userId}.unread.json`);
+}
+
+/** The gym workouts from Health Connect a person already has answered (ROADMAP Stage 5 40d), kept as their meals are: one
+ *  file a person, so nobody is handed another's workouts. */
+export function watchWorkoutsFile(userId: string): TextStore {
+  return keptFile(userId, `watch-workouts-${userId}.json`, `watch-workouts-${userId}.unread.json`);
+}
+
 /** Whether a person's runs file from before one Set up (40a) says they connected Health Connect on this phone, read once
  *  as their set up: a file that cannot be read says no. */
 export async function connectedIn(store: TextStore): Promise<boolean> {
@@ -57,7 +69,7 @@ export async function connectedIn(store: TextStore): Promise<boolean> {
 export function othersWatchedHere(userId: string): boolean {
   try {
     return Paths.document.list().some((one) => {
-      const found = /^(?:health-connect|watch-runs|steps)-([0-9a-f-]{36})(\.unread)?\.json$/i.exec(one.name);
+      const found = /^(?:health-connect|watch-runs|steps|weight)-([0-9a-f-]{36})(\.unread)?\.json$/i.exec(one.name);
       return found !== null && found[1] !== userId;
     });
   } catch {

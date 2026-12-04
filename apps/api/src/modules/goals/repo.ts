@@ -1,6 +1,7 @@
 // The only file that touches `user_goals`, with the reads over a person's own workouts,
 // meals and visits that measure a goal. Every query is keyed by the person's id.
 import type { Sql, TransactionSql } from "postgres";
+import { shown as shownAppWorkout } from "../appWorkouts/repo.js";
 import type { MealDay, WorkoutDay } from "./measure.js";
 
 type SqlOrTx = Sql | TransactionSql;
@@ -176,6 +177,14 @@ export async function workoutDays(
       WHERE user_id = ${userId}
         AND started_at >= (${from}::date - 1)::timestamp AT TIME ZONE 'UTC'
         AND started_at < (${to}::date + 2)::timestamp AT TIME ZONE 'UTC'
+      -- Gym workouts from a watch (40d) count toward the person's own goals: a goal pays no XP.
+      UNION ALL
+      SELECT (a.started_at AT TIME ZONE ${timeZone})::date AS d, a.kcal, a.moving_s * 1000
+      FROM app_workouts a
+      WHERE a.user_id = ${userId}
+        AND a.started_at >= (${from}::date - 1)::timestamp AT TIME ZONE 'UTC'
+        AND a.started_at < (${to}::date + 2)::timestamp AT TIME ZONE 'UTC'
+        AND ${shownAppWorkout(sql)}
     ) w
     WHERE d BETWEEN ${from}::date AND ${to}::date
     GROUP BY d ORDER BY d`;

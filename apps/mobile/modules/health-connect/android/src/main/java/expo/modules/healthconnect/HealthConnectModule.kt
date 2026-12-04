@@ -20,6 +20,7 @@ import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
@@ -53,6 +54,11 @@ import kotlin.reflect.KClass
 // it, in the order the person gave the apps there); the steps records are never read and added up here, which would count
 // a walk twice when the phone and a watch both saw it. Steps are asked for with runs at Set up (`askAll`), and on their
 // own (`askSteps`) where they were left off.
+//
+// Weight (40c): the weighings a smart scale's app (Withings, Renpho, Eufy, Fitbit, ...) saved in Health Connect, each with
+// its time, its weight in kilograms and the app that saved it. Which are brought in, and which are one weighing told
+// twice, is decided by the app's own code and the server (packages/shared/src/weighIns.ts). Asked for with runs and steps
+// at Set up (`askAll`), and on its own (`askWeight`) on Body, where it was left off or never asked.
 class HealthConnectModule : Module() {
   private val context: Context?
     get() = appContext.reactContext?.applicationContext
@@ -80,7 +86,7 @@ class HealthConnectModule : Module() {
     /** The permissions the person has allowed, of those this app asks for (runs' and steps'). */
     AsyncFunction("granted") Coroutine { ->
       val client = client() ?: return@Coroutine emptyList<String>()
-      client.permissionController.getGrantedPermissions().filter { it in PERMISSIONS || it in STEPS }.toList()
+      client.permissionController.getGrantedPermissions().filter { it in PERMISSIONS || it in STEPS || it in WEIGHT }.toList()
     }
 
     /** Whether this phone can count steps through Health Connect (40b): "available" on Android 14 and later with Health
@@ -92,9 +98,18 @@ class HealthConnectModule : Module() {
      *  when it closes. */
     AsyncFunction("askSteps") { promise: Promise -> ask(promise, STEPS, STEPS_KEY) }.runOnQueue(Queues.MAIN)
 
-    /** Set up (40b; Kd, 2026-12-04: one Set up for runs and steps): Android's own box, once, for everything KWAZO reads,
-     *  a switch each; steps only where the phone counts them (Android 14 and later). Answered with what was allowed. */
-    AsyncFunction("askAll") { promise: Promise -> ask(promise, if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) PERMISSIONS + STEPS else PERMISSIONS, ALL_KEY) }.runOnQueue(Queues.MAIN)
+    /** Set up (40b; Kd, 2026-12-04: one Set up for runs and steps; 40c: and weight): Android's own box, once, for
+     *  everything KWAZO reads, a switch each; steps only where the phone counts them (Android 14 and later). Answered
+     *  with what was allowed. */
+    AsyncFunction("askAll") { promise: Promise -> ask(promise, if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) PERMISSIONS + STEPS + WEIGHT else PERMISSIONS + WEIGHT, ALL_KEY) }.runOnQueue(Queues.MAIN)
+
+    /** Android's own box asking for Weight alone (40c: Allow on Body, where weight was left off or never asked);
+     *  answered with what was allowed when it closes. */
+    AsyncFunction("askWeight") { promise: Promise -> ask(promise, WEIGHT, WEIGHT_KEY) }.runOnQueue(Queues.MAIN)
+
+    /** The weighings saved between two times (epoch ms), oldest first, as `phoneWeighInsSchema`: `[id, time (ms),
+     *  kilograms, the app's package, the app's name or null]`. Null where weight may not be read. */
+    AsyncFunction("weighIns") Coroutine { fromMs: Double, toMs: Double -> weighIns(fromMs, toMs) }
 
     /** Each of the last `days` days' total steps (today the last), as `phoneStepDaysSchema`: `[day, total]`, the day as
      *  the phone names it ("2026-12-03"), a day no app has steps for left out. Null where steps may not be read. */
@@ -122,7 +137,7 @@ class HealthConnectModule : Module() {
     AsyncFunction("disconnect") Coroutine { ->
       val controller = client()?.permissionController ?: return@Coroutine true
       controller.revokeAllPermissions()
-      revokePending = controller.getGrantedPermissions().any { it in PERMISSIONS || it in STEPS }
+      revokePending = controller.getGrantedPermissions().any { it in PERMISSIONS || it in STEPS || it in WEIGHT }
       true
     }
 
@@ -231,12 +246,12 @@ class HealthConnectModule : Module() {
     waiting.resolve(route?.route?.map { listOf(it.time.toEpochMilli().toDouble(), it.latitude, it.longitude, it.horizontalAccuracy?.inMeters) })
   }
 
-  /** Every page of a read, up to `most` records. */
-  private suspend fun <T : Record> readAll(client: HealthConnectClient, type: KClass<T>, range: TimeRangeFilter, origin: Set<DataOrigin>, most: Int): List<T> {
+  /** Every page of a read, up to `most` records; oldest first, or newest first where `ascending` is false. */
+  private suspend fun <T : Record> readAll(client: HealthConnectClient, type: KClass<T>, range: TimeRangeFilter, origin: Set<DataOrigin>, most: Int, ascending: Boolean = true): List<T> {
     val out = mutableListOf<T>()
     var token: String? = null
     do {
-      val page = client.readRecords(ReadRecordsRequest(type, range, dataOriginFilter = origin, pageToken = token))
+      val page = client.readRecords(ReadRecordsRequest(type, range, dataOriginFilter = origin, ascendingOrder = ascending, pageToken = token))
       out.addAll(page.records)
       token = page.pageToken
     } while (token != null && out.size < most)
@@ -329,6 +344,25 @@ class HealthConnectModule : Module() {
     }
   }
 
+  // Every weighing in the time asked, from every app but this one (KWAZO writes nothing, but a copy of KWAZO that did would
+  // never be read back as a scale). Kilograms as Health Connect keeps them, never a unit the scale's app showed.
+  private suspend fun weighIns(fromMs: Double, toMs: Double): List<List<Any?>>? {
+    val client = client() ?: return null
+    if (READ_WEIGHT !in client.permissionController.getGrantedPermissions()) return null
+    val range = TimeRangeFilter.between(Instant.ofEpochMilli(fromMs.toLong()), Instant.ofEpochMilli(toMs.toLong()))
+    val own = context?.packageName
+    val names = mutableMapOf<String, String?>()
+    // Newest first, so that past the most it is the oldest that is left out, never today's weighing (round one L5).
+    return readAll(client, WeightRecord::class, range, emptySet(), MOST_WEIGHINGS, ascending = false)
+      .filter { it.metadata.dataOrigin.packageName != own }
+      .take(MOST_WEIGHINGS)
+      .sortedBy { it.time }
+      .map {
+        val pkg = it.metadata.dataOrigin.packageName
+        listOf(it.metadata.id, it.time.toEpochMilli().toDouble(), it.weight.inKilograms, pkg, names.getOrPut(pkg) { appName(pkg) })
+      }
+  }
+
   // A page the phone has not got, or will not open for this app, is answered with false and never thrown: a press on
   // the box must never close the app.
   private fun start(intent: Intent): Boolean {
@@ -368,6 +402,9 @@ class HealthConnectModule : Module() {
     private const val ROUTE_KEY = "kwazo.health_connect.route"
     private const val STEPS_KEY = "kwazo.health_connect.steps"
     private const val ALL_KEY = "kwazo.health_connect.all"
+    private const val WEIGHT_KEY = "kwazo.health_connect.weight"
+    /** As `WEIGH_INS_READ_MOST` in packages/shared/src/weighIns.ts: several a day for 30 days, with room. */
+    private const val MOST_WEIGHINGS = 2000
     private const val MOST_STEP_DAYS = 31
     private const val PROVIDER = "com.google.android.apps.healthdata"
     private const val MOST_SESSIONS = 5000
@@ -389,5 +426,9 @@ class HealthConnectModule : Module() {
     /** Steps (40b): asked for with runs at Set up (`askAll`), and on their own where they were left off. */
     private val READ_STEPS = HealthPermission.getReadPermission(StepsRecord::class)
     val STEPS = setOf(READ_STEPS)
+
+    /** Weight (40c): asked for with runs and steps at Set up (`askAll`), and on its own on Body. */
+    private val READ_WEIGHT = HealthPermission.getReadPermission(WeightRecord::class)
+    val WEIGHT = setOf(READ_WEIGHT)
   }
 }

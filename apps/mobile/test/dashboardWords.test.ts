@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { Meal, RunSummary, WorkoutListItem } from "@app/shared";
+import { appWorkoutSchema, type Meal, type RunSummary, type WorkoutListItem } from "@app/shared";
 import {
   BADGE_NAMES,
   activeDaysWords,
+  appWorkoutRow,
   barShare,
   clockDateWords,
   clockWords,
@@ -164,6 +165,27 @@ describe("Recent Activity: everything done lately, whatever kind", () => {
     // A workout says the name the person gave it, as History does, and opens set by set (64a-v); one never named is a Workout.
     expect(workoutRow(workout({ name: "Push day" }))).toMatchObject({ name: "Push day", workoutId: workout({}).id });
     expect(workoutRow(workout({ name: "  " })).name).toBe("Workout");
+  });
+
+  // 40d: a gym workout from a watch, named as its page names it, with the app it came from, opening its own page.
+  it("a gym workout from a watch: its name, its day, its time without pauses, its app and its calories", () => {
+    const w = appWorkoutSchema.parse({
+      id: "3c2b1a0f-9e8d-4c7b-8a6f-5e4d3c2b1a0f",
+      kind: 70,
+      kindName: "Strength training",
+      name: "Strength training",
+      startedAt: "2026-10-26T07:10:00.000Z",
+      endedAt: "2026-10-26T08:10:00.000Z",
+      movingS: 50 * 60,
+      kcal: 310,
+      heartAvg: null,
+      heartMax: null,
+      fromApp: "Garmin Connect",
+    });
+    expect(appWorkoutRow(w)).toEqual({ key: `app-workout-${w.id}`, kind: "workout", at: w.startedAt, name: "Strength training", facts: "Mon 26 Oct · 50 min · From Garmin Connect", value: "310 kcal", appWorkoutId: w.id });
+    expect(appWorkoutRow({ ...w, kcal: null }).value).toBeNull();
+    const rows = recentActivity({ workouts: [workout({ startedAt: "2026-10-25T05:00:00.000Z" })], appWorkouts: [w], runs: [], meals: [] });
+    expect(rows.map((row) => row.key)).toEqual([`app-workout-${w.id}`, `workout-${workout({}).id}`]);
   });
 
   it("what the server does not have is left out, never shown as 0", () => {

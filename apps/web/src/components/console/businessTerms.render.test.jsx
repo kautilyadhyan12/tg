@@ -1,13 +1,15 @@
-// KWAZO's Business Terms in the console (ROADMAP Stage 4 item 15c): the box that shows each document to be read to
-// its end and agreed to, opened for an owner when the console opens, and Settings' section.
+// KWAZO's Business Terms in the console (ROADMAP Stage 4 items 15c and 15d), as business software asks for them: the
+// tick, each document's name a link to read it; the line above the console's pages while a version waits, never a box
+// that opens by itself; and Settings' section, where an owner ticks and presses Accept.
 //
-// The worst thing these could do: let somebody who is not an owner agree for the business, or record a version
-// nobody was shown. So for anybody but an owner nothing is drawn and the server is never asked; Agree stays shut until
-// the document has been read to its end; and Agree sends the versions the box shows.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+// The worst thing these could do: let somebody who is not an owner accept for the business, or record a version
+// nobody agreed to. So for anybody but an owner nothing is drawn and the server is never asked; the tick is never
+// ticked for them, and reading a document never ticks it; Accept stays shut until the tick; and Accept sends the
+// versions shown.
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { BUSINESS_DOCUMENTS, BUSINESS_TERMS_CHANGED_MESSAGE, businessAgreedNow, legalDayText } from '@app/shared';
+import { BUSINESS_DOCUMENTS, BUSINESS_TERMS_CHANGED_MESSAGE, legalDayText } from '@app/shared';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -15,16 +17,22 @@ vi.mock('../../api/orgsApi', async (importOriginal) => {
 });
 
 const { orgService } = await import('../../api/orgsApi');
-const { BusinessTermsPanel, BusinessTermsPopup, TermsReader } = await import('./BusinessTerms');
+const { AgreeTick, BusinessTermsLine, BusinessTermsPanel } = await import('./BusinessTerms');
 const { SettingsSectionContext } = await import('./settingsSectionState');
-const { useShellBoxOpen } = await import('./shellBoxes');
-const { mockScrollBox } = await import('./__fixtures__/scrollBox');
 
 // Each test its own business: the console and Settings share one answer per business, kept between draws.
 let n = 0;
 const ORG = () => {
   n += 1;
-  return { id: `11111111-1111-4111-8111-${String(n).padStart(12, '0')}`, name: 'Iron House', orgType: 'gym', timezone: 'Europe/London', staffRole: 'owner', coOwner: false };
+  return {
+    id: `11111111-1111-4111-8111-${String(n).padStart(12, '0')}`,
+    slug: `iron-house-${String(n)}`,
+    name: 'Iron House',
+    orgType: 'gym',
+    timezone: 'Europe/London',
+    staffRole: 'owner',
+    coOwner: false,
+  };
 };
 const AT = '2026-12-04T10:00:00.000Z';
 const BT = BUSINESS_DOCUMENTS.businessTerms;
@@ -33,8 +41,8 @@ const answer = (bt, dpa = bt) => ({
   data: {
     businessTerms: {
       documents: [
-        { key: 'businessTerms', version: BT.version, updatedOn: BT.updatedOn, accepted: bt },
-        { key: 'dataAgreement', version: DPA.version, updatedOn: DPA.updatedOn, accepted: dpa },
+        { key: 'businessTerms', version: BT.version, updatedOn: BT.updatedOn, changes: BT.changes, accepted: bt, takesEffectOn: null },
+        { key: 'dataAgreement', version: DPA.version, updatedOn: DPA.updatedOn, changes: DPA.changes, accepted: dpa, takesEffectOn: null },
       ],
       toAccept: bt?.version !== BT.version || dpa?.version !== DPA.version,
       acceptedBefore: bt !== null || dpa !== null,
@@ -54,53 +62,33 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('the box: Agree once the document has been read to its end', () => {
-  let box = null;
-  beforeEach(() => {
-    box = mockScrollBox();
-  });
-  const scrollTo = (at) => box.scrollTo(at);
+describe('the tick', () => {
+  it('starts unticked; a document’s name opens it to read and never ticks; the tick says so', () => {
+    const onChange = vi.fn();
+    inRouter(<AgreeTick keys={['businessTerms', 'dataAgreement']} forName="Iron House" checked={false} onChange={onChange} />);
+    const tick = screen.getByTestId('terms-tick');
+    expect(tick.textContent).toBe("I agree to KWAZO's Business Terms and Data Processing Agreement for Iron House.");
+    expect(within(tick).getByRole('checkbox').checked).toBe(false);
 
-  it('stays shut, and says why, until the end; then each document in turn, from its top', () => {
-    const onAgree = vi.fn();
-    inRouter(<TermsReader keys={['businessTerms', 'dataAgreement']} line="Read each one." finalLabel="Agree" onAgree={onAgree} onClose={() => {}} />);
-    const reader = screen.getByTestId('terms-reader');
-    const next = within(reader).getByRole('button', { name: 'Agree and continue' });
-    expect(next.disabled).toBe(true);
-    expect(within(reader).getByText('Scroll to the end to agree.')).toBeTruthy();
-    scrollTo(900);
-    expect(next.disabled).toBe(true);
-    scrollTo(1400);
-    expect(next.disabled).toBe(false);
-    expect(within(reader).queryByText('Scroll to the end to agree.')).toBeNull();
+    fireEvent.click(within(tick).getByRole('button', { name: 'Data Processing Agreement' }));
+    const reading = screen.getByTestId('terms-tick-read');
+    expect(within(reading).getByRole('heading', { name: "KWAZO's Data Processing Agreement" })).toBeTruthy();
+    expect(within(reading).getByText(`Version ${DPA.version} · Last updated ${legalDayText(DPA.updatedOn)}`)).toBeTruthy();
+    expect(within(reading).queryByRole('button', { name: /^Agree|^Accept/ })).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(within(reading).getAllByRole('button', { name: 'Close' }).at(-1));
+    expect(screen.queryByTestId('terms-tick-read')).toBeNull();
 
-    fireEvent.click(next);
-    // The second document starts at its top, and is read to its end in its own right.
-    expect(box.top()).toBe(0);
-    expect(within(reader).getByRole('heading', { name: "KWAZO's Data Processing Agreement" })).toBeTruthy();
-    expect(within(reader).getByText(`2 of 2 · Version ${DPA.version} · Last updated ${legalDayText(DPA.updatedOn)}`)).toBeTruthy();
-    const agree = within(reader).getByRole('button', { name: 'Agree' });
-    expect(agree.disabled).toBe(true);
-    fireEvent.click(agree);
-    expect(onAgree).not.toHaveBeenCalled();
-    scrollTo(1400);
-    fireEvent.click(agree);
-    expect(onAgree).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(tick).getByRole('checkbox'));
+    expect(onChange).toHaveBeenCalledWith(true);
   });
 
-  it('a document read before Back is still read; Cancel changes nothing', () => {
-    const onAgree = vi.fn();
-    const onClose = vi.fn();
-    inRouter(<TermsReader keys={['businessTerms', 'dataAgreement']} onAgree={onAgree} onClose={onClose} />);
-    const reader = screen.getByTestId('terms-reader');
-    scrollTo(1400);
-    fireEvent.click(within(reader).getByRole('button', { name: 'Agree and continue' }));
-    fireEvent.click(within(reader).getByRole('button', { name: 'Back' }));
-    expect(within(reader).getByRole('heading', { name: "KWAZO's Business Terms" })).toBeTruthy();
-    expect(within(reader).getByRole('button', { name: 'Agree and continue' }).disabled).toBe(false);
-    fireEvent.click(within(reader).getByRole('button', { name: 'Cancel' }));
-    expect(onClose).toHaveBeenCalledTimes(1);
-    expect(onAgree).not.toHaveBeenCalled();
+  it.each([
+    ['one new version', ['dataAgreement'], "I agree to the new version of KWAZO's Data Processing Agreement for Iron House."],
+    ['both new versions', ['businessTerms', 'dataAgreement'], "I agree to the new versions of KWAZO's Business Terms and Data Processing Agreement for Iron House."],
+  ])('%s', (_case, keys, words) => {
+    inRouter(<AgreeTick keys={keys} renewed forName="Iron House" checked={false} onChange={() => {}} />);
+    expect(screen.getByTestId('terms-tick').textContent).toBe(words);
   });
 });
 
@@ -110,10 +98,10 @@ describe('the console: anybody but an owner', () => {
     ['a trainer', 'trainer'],
     ['a member', null],
   ])('%s sees nothing, and the server is never asked', async (_who, staffRole) => {
-    inRouter(<BusinessTermsPopup org={{ ...ORG(), staffRole }} />);
+    inRouter(<BusinessTermsLine org={{ ...ORG(), staffRole }} />);
     await Promise.resolve();
     expect(orgService.getBusinessTerms).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('business-terms-box')).toBeNull();
+    expect(screen.queryByTestId('business-terms-line')).toBeNull();
   });
 });
 
@@ -121,139 +109,50 @@ describe('the console: an owner, a co-owner included', () => {
   it('nothing while the business has accepted the versions in force', async () => {
     orgService.getBusinessTerms.mockResolvedValue(DONE);
     const org = ORG();
-    inRouter(<BusinessTermsPopup org={org} />);
+    inRouter(<BusinessTermsLine org={org} />);
     await waitFor(() => expect(orgService.getBusinessTerms).toHaveBeenCalledWith(org.id));
-    expect(screen.queryByTestId('business-terms-box')).toBeNull();
-    expect(screen.queryByTestId('business-terms-later')).toBeNull();
+    expect(screen.queryByTestId('business-terms-line')).toBeNull();
   });
 
   it.each([
     ['the owner', false],
     ['a co-owner', true],
-  ])('%s: the box opens, each document is agreed to, and Agree sends the versions shown', async (_who, coOwner) => {
+  ])('%s: a line above the page, no box, and Review and accept opens Settings’ section', async (_who, coOwner) => {
     orgService.getBusinessTerms.mockResolvedValue(NEVER);
-    orgService.acceptBusinessTerms.mockResolvedValue(DONE);
     const org = { ...ORG(), coOwner };
-    inRouter(<BusinessTermsPopup org={org} />);
-    const scroll = mockScrollBox();
-    await screen.findByTestId('business-terms-box');
-    const inBox = () => within(screen.getByTestId('business-terms-box'));
-    expect(inBox().getByText("Iron House hasn't accepted KWAZO's Business Terms and Data Processing Agreement yet. Read each one to the end, then agree to it for Iron House.")).toBeTruthy();
-    expect(inBox().getByText(`1 of 2 · Version ${BT.version} · Last updated ${legalDayText(BT.updatedOn)}`)).toBeTruthy();
-    // Shut until each document is read to its end.
-    expect(inBox().getByRole('button', { name: 'Agree and continue' }).disabled).toBe(true);
-    scroll.scrollTo(1400);
-    fireEvent.click(inBox().getByRole('button', { name: 'Agree and continue' }));
-    expect(orgService.acceptBusinessTerms).not.toHaveBeenCalled();
-    expect(inBox().getByRole('button', { name: 'Agree' }).disabled).toBe(true);
-    fireEvent.click(inBox().getByRole('button', { name: 'Agree' }));
-    expect(orgService.acceptBusinessTerms).not.toHaveBeenCalled();
-    scroll.scrollTo(1400);
-    fireEvent.click(inBox().getByRole('button', { name: 'Agree' }));
-    await waitFor(() => expect(orgService.acceptBusinessTerms).toHaveBeenCalledTimes(1));
-    expect(orgService.acceptBusinessTerms).toHaveBeenCalledWith(org.id, businessAgreedNow());
-    expect((await screen.findByTestId('business-terms-done')).textContent).toBe("You accepted KWAZO's Business Terms and Data Processing Agreement for Iron House.");
-    expect(screen.queryByTestId('business-terms-box')).toBeNull();
-  });
-
-  it('Later closes it and leaves a line above the page; Review and accept opens it again', async () => {
-    orgService.getBusinessTerms.mockResolvedValue(NEVER);
-    inRouter(<BusinessTermsPopup org={ORG()} />);
-    await screen.findByTestId('business-terms-box');
-    fireEvent.click(within(screen.getByTestId('business-terms-box')).getByRole('button', { name: 'Later' }));
-    expect(screen.queryByTestId('business-terms-box')).toBeNull();
-    const line = screen.getByTestId('business-terms-later');
+    inRouter(<BusinessTermsLine org={org} />);
+    const line = await screen.findByTestId('business-terms-line');
     expect(line.textContent).toContain("Iron House hasn't accepted KWAZO's Business Terms and Data Processing Agreement yet.");
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(within(line).getByRole('link', { name: 'Review and accept' }).getAttribute('href')).toBe(`/console/${org.slug}/settings#kwazo-business-terms`);
     expect(orgService.acceptBusinessTerms).not.toHaveBeenCalled();
-    fireEvent.click(within(line).getByRole('button', { name: 'Review and accept' }));
-    expect(screen.getByTestId('business-terms-box')).toBeTruthy();
   });
 
-  it('what was read before Later stays read when the box opens again', async () => {
-    orgService.getBusinessTerms.mockResolvedValue(NEVER);
-    const scroll = mockScrollBox();
-    inRouter(<BusinessTermsPopup org={ORG()} />);
-    await screen.findByTestId('business-terms-box');
-    const inBox = () => within(screen.getByTestId('business-terms-box'));
-    scroll.scrollTo(1400);
-    fireEvent.click(inBox().getByRole('button', { name: 'Agree and continue' }));
-    fireEvent.click(inBox().getByRole('button', { name: 'Back' }));
-    fireEvent.click(inBox().getByRole('button', { name: 'Later' }));
-    fireEvent.click(within(screen.getByTestId('business-terms-later')).getByRole('button', { name: 'Review and accept' }));
-    expect(inBox().getByRole('button', { name: 'Agree and continue' }).disabled).toBe(false);
-    fireEvent.click(inBox().getByRole('button', { name: 'Agree and continue' }));
-    // The Data Processing Agreement was never read: still shut.
-    expect(inBox().getByRole('button', { name: 'Agree' }).disabled).toBe(true);
-  });
-
-  it('one box at a time: none while the plan prompt or the size question is open, and it opens once that one closes', async () => {
-    orgService.getBusinessTerms.mockResolvedValue(NEVER);
-    function OtherBox({ open }) {
-      useShellBoxOpen('plan', open);
-      return null;
-    }
-    const org = ORG();
-    const view = inRouter(
-      <>
-        <OtherBox open />
-        <BusinessTermsPopup org={org} />
-      </>,
-    );
-    await waitFor(() => expect(orgService.getBusinessTerms).toHaveBeenCalledWith(org.id));
-    await Promise.resolve();
-    expect(screen.queryByTestId('business-terms-box')).toBeNull();
-    view.rerender(
-      <MemoryRouter>
-        <OtherBox open={false} />
-        <BusinessTermsPopup org={org} />
-      </MemoryRouter>,
-    );
-    expect(await screen.findByTestId('business-terms-box')).toBeTruthy();
-  });
-
-  it('one document changed: that one alone, and the day its new version takes effect', async () => {
-    const later = { ...answer(NOW, OLD) };
-    later.data.businessTerms.documents[1].updatedOn = '2099-01-10';
+  it('one document changed, its owners emailed: what changed and the day it takes effect for the business', async () => {
+    const later = answer(NOW, OLD);
+    later.data.businessTerms.documents[1].takesEffectOn = '2099-01-10';
     orgService.getBusinessTerms.mockResolvedValue(later);
-    inRouter(<BusinessTermsPopup org={ORG()} />);
-    await screen.findByTestId('business-terms-box');
-    expect(within(screen.getByTestId('business-terms-box')).getByRole('heading', { name: "KWAZO's Data Processing Agreement" })).toBeTruthy();
-    expect(within(screen.getByTestId('business-terms-box')).queryByText(/of 2/)).toBeNull();
-    expect(
-      within(screen.getByTestId('business-terms-box')).getByText(
-        "KWAZO's Data Processing Agreement has changed since Iron House accepted it. Read the new version to the end, then agree to it for Iron House. The new version takes effect on 10 January 2099.",
-      ),
-    ).toBeTruthy();
-    expect(within(screen.getByTestId('business-terms-box')).getByRole('button', { name: 'Agree' })).toBeTruthy();
-  });
-
-  it('documents changed while the page was open: the server’s sentence, and Reload the page', async () => {
-    orgService.getBusinessTerms.mockResolvedValue(NEVER);
-    orgService.acceptBusinessTerms.mockRejectedValue({ response: { status: 409, data: { error: 'business_terms_changed', message: BUSINESS_TERMS_CHANGED_MESSAGE } } });
-    inRouter(<BusinessTermsPopup org={ORG()} />);
-    await screen.findByTestId('business-terms-box');
-    fireEvent.click(within(screen.getByTestId('business-terms-box')).getByRole('button', { name: 'Agree and continue' }));
-    fireEvent.click(within(screen.getByTestId('business-terms-box')).getByRole('button', { name: 'Agree' }));
-    expect((await within(screen.getByTestId('business-terms-box')).findByRole('alert')).textContent).toBe(BUSINESS_TERMS_CHANGED_MESSAGE);
-    expect(within(screen.getByTestId('business-terms-box')).getByRole('button', { name: 'Reload the page' })).toBeTruthy();
+    inRouter(<BusinessTermsLine org={ORG()} />);
+    expect((await screen.findByTestId('business-terms-line')).textContent).toContain(
+      "KWAZO's Data Processing Agreement has changed. The new version takes effect for Iron House on 10 January 2099.",
+    );
   });
 
   it('a read that fails draws nothing', async () => {
     orgService.getBusinessTerms.mockRejectedValue({ response: { status: 500, data: { message: 'Something went wrong.' } } });
-    inRouter(<BusinessTermsPopup org={ORG()} />);
+    inRouter(<BusinessTermsLine org={ORG()} />);
     await waitFor(() => expect(orgService.getBusinessTerms).toHaveBeenCalled());
-    expect(screen.queryByTestId('business-terms-box')).toBeNull();
-    expect(screen.queryByTestId('business-terms-later')).toBeNull();
+    expect(screen.queryByTestId('business-terms-line')).toBeNull();
   });
 });
 
 describe("Settings' section", () => {
-  const inSettings = (org, report) =>
-    inRouter(
-      <SettingsSectionContext.Provider value={{ id: 'kwazo-business-terms', report, shown: true }}>
-        <BusinessTermsPanel org={org} />
-      </SettingsSectionContext.Provider>,
-    );
+  const section = (org, report) => (
+    <SettingsSectionContext.Provider value={{ id: 'kwazo-business-terms', report, shown: true }}>
+      <BusinessTermsPanel org={org} />
+    </SettingsSectionContext.Provider>
+  );
+  const inSettings = (org, report) => inRouter(section(org, report));
 
   it('each document: its version, who accepted it and when, its tag, and Read', async () => {
     orgService.getBusinessTerms.mockResolvedValue(DONE);
@@ -263,41 +162,88 @@ describe("Settings' section", () => {
     expect(within(lines).getAllByText('Accepted by Kd Baruah on 4 December 2026.')).toHaveLength(2);
     expect(within(lines).getAllByText('Accepted')).toHaveLength(2);
     expect(within(lines).getAllByText(`Version ${BT.version} · Last updated ${legalDayText(BT.updatedOn)}`).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: 'Review and accept' })).toBeNull();
+    expect(screen.queryByTestId('business-terms-accept')).toBeNull();
     await waitFor(() => expect(report).toHaveBeenLastCalledWith('kwazo-business-terms', 'main', { line: 'Accepted', attention: false, unsaved: false }));
 
-    // Read opens the document in the box, with Close and no Agree.
+    // Read opens the document in a box, with Close and nothing to agree to.
     fireEvent.click(within(lines).getByRole('button', { name: 'Read the Data Processing Agreement' }));
     await screen.findByTestId('business-terms-read');
     expect(within(screen.getByTestId('business-terms-read')).getByRole('heading', { name: "KWAZO's Data Processing Agreement" })).toBeTruthy();
-    expect(within(screen.getByTestId('business-terms-read')).queryByRole('button', { name: /^Agree/ })).toBeNull();
+    expect(within(screen.getByTestId('business-terms-read')).queryByRole('button', { name: /^Agree|^Accept/ })).toBeNull();
     fireEvent.click(within(screen.getByTestId('business-terms-read')).getAllByRole('button', { name: 'Close' }).at(-1));
     expect(screen.queryByTestId('business-terms-read')).toBeNull();
   });
 
-  it('while a version waits: its tag, Review and accept, and the sentence once agreed', async () => {
+  it.each([
+    ['the owner', false],
+    ['a co-owner', true],
+  ])('while a version waits, %s: what changed, the tick, Accept shut until ticked, the versions shown sent', async (_who, coOwner) => {
     orgService.getBusinessTerms.mockResolvedValue(answer(OLD));
     orgService.acceptBusinessTerms.mockResolvedValue(DONE);
     const report = vi.fn();
-    const org = ORG();
+    const org = { ...ORG(), coOwner };
     inSettings(org, report);
     const lines = await screen.findByTestId('business-terms-lines');
     expect(within(lines).getAllByText('New version')).toHaveLength(2);
     expect(lines.textContent).toContain('Version 0 accepted by Kd Baruah on 4 December 2026. Version 1 is waiting to be accepted.');
     await waitFor(() => expect(report).toHaveBeenLastCalledWith('kwazo-business-terms', 'main', { line: 'Waiting to be accepted', attention: false, unsaved: false }));
-    const scroll = mockScrollBox();
-    fireEvent.click(screen.getByRole('button', { name: 'Review and accept' }));
-    const inBox = () => within(screen.getByTestId('business-terms-accept'));
-    expect(inBox().getByRole('button', { name: 'Agree and continue' }).disabled).toBe(true);
-    scroll.scrollTo(1400);
-    fireEvent.click(inBox().getByRole('button', { name: 'Agree and continue' }));
-    expect(inBox().getByRole('button', { name: 'Agree' }).disabled).toBe(true);
-    scroll.scrollTo(1400);
-    fireEvent.click(inBox().getByRole('button', { name: 'Agree' }));
-    expect(await screen.findByTestId('business-terms-settings-done')).toBeTruthy();
-    expect(orgService.acceptBusinessTerms).toHaveBeenCalledWith(org.id, businessAgreedNow());
+
+    const box = within(screen.getByTestId('business-terms-accept'));
+    expect(box.getByText("KWAZO's Business Terms and Data Processing Agreement have changed since Iron House accepted them.")).toBeTruthy();
+    expect(screen.getByTestId('terms-tick').textContent).toBe(
+      "I agree to the new versions of KWAZO's Business Terms and Data Processing Agreement for Iron House.",
+    );
+    const accept = box.getByRole('button', { name: 'Accept' });
+    expect(accept.disabled).toBe(true);
+    fireEvent.click(accept);
+    // Reading a document never ticks.
+    fireEvent.click(within(screen.getByTestId('terms-tick')).getByRole('button', { name: 'Business Terms' }));
+    fireEvent.click(within(screen.getByTestId('terms-tick-read')).getAllByRole('button', { name: 'Close' }).at(-1));
+    expect(accept.disabled).toBe(true);
+    expect(orgService.acceptBusinessTerms).not.toHaveBeenCalled();
+
+    fireEvent.click(box.getByRole('checkbox'));
+    fireEvent.click(box.getByRole('button', { name: 'Accept' }));
+    await waitFor(() => expect(orgService.acceptBusinessTerms).toHaveBeenCalledTimes(1));
+    // The versions sent are the ones the section showed.
+    const shown = (key) =>
+      /^Version (\S+) · Last updated /.exec(within(screen.getByTestId(`business-doc-${key}`)).getByText(/^Version \S+ · Last updated /).textContent)?.[1];
+    expect(orgService.acceptBusinessTerms).toHaveBeenCalledWith(org.id, { businessTerms: shown('businessTerms'), dataAgreement: shown('dataAgreement') });
+    expect(shown('businessTerms')).toBe(BUSINESS_DOCUMENTS.businessTerms.version);
+    expect((await screen.findByTestId('business-terms-settings-done')).textContent).toBe(
+      "You accepted KWAZO's Business Terms and Data Processing Agreement for Iron House.",
+    );
     expect(screen.queryByTestId('business-terms-accept')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Review and accept' })).toBeNull();
+  });
+
+  it('an Accept in Settings takes the line above the page away', async () => {
+    orgService.getBusinessTerms.mockResolvedValue(NEVER);
+    orgService.acceptBusinessTerms.mockResolvedValue(DONE);
+    const org = ORG();
+    inRouter(
+      <>
+        <BusinessTermsLine org={org} />
+        {section(org, vi.fn())}
+      </>,
+    );
+    await screen.findByTestId('business-terms-line');
+    const box = within(await screen.findByTestId('business-terms-accept'));
+    fireEvent.click(box.getByRole('checkbox'));
+    fireEvent.click(box.getByRole('button', { name: 'Accept' }));
+    await screen.findByTestId('business-terms-settings-done');
+    expect(screen.queryByTestId('business-terms-line')).toBeNull();
+  });
+
+  it('documents changed while the page was open: the server’s sentence, and Reload the page', async () => {
+    orgService.getBusinessTerms.mockResolvedValue(NEVER);
+    orgService.acceptBusinessTerms.mockRejectedValue({ response: { status: 409, data: { error: 'business_terms_changed', message: BUSINESS_TERMS_CHANGED_MESSAGE } } });
+    inSettings(ORG(), vi.fn());
+    const box = within(await screen.findByTestId('business-terms-accept'));
+    fireEvent.click(box.getByRole('checkbox'));
+    fireEvent.click(box.getByRole('button', { name: 'Accept' }));
+    expect((await box.findByRole('alert')).textContent).toBe(BUSINESS_TERMS_CHANGED_MESSAGE);
+    expect(box.getByRole('button', { name: 'Reload the page' })).toBeTruthy();
+    expect(screen.queryByTestId('business-terms-settings-done')).toBeNull();
   });
 
   it('a read that fails says so, with Try again, and marks the side list', async () => {
