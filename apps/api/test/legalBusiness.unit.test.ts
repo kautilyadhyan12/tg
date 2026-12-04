@@ -138,6 +138,12 @@ describe("the Business Terms and the Data Processing Agreement say only what KWA
     ];
     expect(EVIDENCE.filter((e) => !said.includes(e.claim))).toEqual([]);
     expect(EVIDENCE.filter((e) => !e.shows.test(repoFile(e.file))).map((e) => e.file)).toEqual([]);
+    // The Privacy Policy's security section (15b) names the measures that protect a person's own information: each is one
+    // of the claims above, with the same evidence.
+    const privacy = JSON.stringify(section(privacyPolicy(), "security"));
+    const PRIVACY_CLAIMS = ["HTTPS", "encrypted disk", "separate storage location", "firewalls restrict access", "verified against that business", "cryptographic key", "stored only in hashed form", "httpOnly cookies", "secure storage", "removed from error reports before they are sent"];
+    expect(PRIVACY_CLAIMS.filter((c) => !EVIDENCE.some((e) => e.claim === c))).toEqual([]);
+    expect(PRIVACY_CLAIMS.filter((c) => !privacy.includes(c))).toEqual([]);
   });
 
   it("neither promises an audit, a certificate or insurance KWAZO does not have", () => {
