@@ -21,5 +21,6 @@ What was done: `handoff/2026-12-04-old-password-sign-in.md`.
   in `apps/api/.cost`, tell it; `src/index.ts`, the real server's entry, never does, and a production build refuses it.
   `tools/local-api.ts` refuses a database not on this computer. Moving the tests off the doors and deleting the password
   code is a later tidy-up job nobody sees.
-- 2026-12-04 · **The wipe** (migration 0263) clears every account's password, deleted accounts' too; sessions already
-  signed in stay signed in, and the first code sign-in of an address never proved ends any it had, as before.
+- 2026-12-04 · **The wipe** (migration 0263) clears every account's password, deleted accounts' too. A sign-in still open
+  on an address proved stays open; one on an address never proved ends with it, since only a password could have begun it
+  (round one's H1, made Low by Kd: *"BUT THERE IS NO REAL USERS"*, fixed with the rest).

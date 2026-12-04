@@ -12,20 +12,25 @@
   (`test/openOldPasswordSignIn.ts`), the seven cost tools pass it, the local walks use `tools/local-api.ts` (the same server,
   doors open, refusing a database not on this computer). 0263 wipes every account's password; `admin_passwords` untouched.
   The website's Register and Forgot password pages and its six unused calls deleted; `/register` and `/forgot-password` still
-  open Get started. No first-proof defence deleted: the test servers use them, and the first code sign-in of an address still
+  open Get started. 0263 also ends a sign-in still open on an address never proved. No first-proof defence deleted: the test servers use them, and the first code sign-in of an address still
   ends any session begun with a password before. The privacy policy names no account password: unchanged.
 - **Verified:** api tsc 0, eslint 0 on every changed file; web eslint on the changed files shows only AuthContext.jsx's 5
-  `react-refresh` errors, the same on master (CI does not lint the web). Tests one file at a time: the worst thing 3/3, the
+  `react-refresh` errors, the same on master (CI does not lint the web). Tests one file at a time: the worst thing 4/4, the
   closed doors 5/5, 0263 on fixture rows 1/1, the old doors on a test build (`auth.routes`) 23/23; web: the sign-in files 70/70,
   the files that read the routes 60/60. Four deliberate breaks of "never on the real server", each red and put back: the routes
   ignore the switch, the builder always on (both: register 500, not 404), `src/index.ts` passing it (the source scan), no
-  production refusal. Local database: 595 of 3,234 accounts held a password, 0 after 0263.
+  production refusal. Local database: 595 of 3,234 accounts held a password, 0 after 0263; 462 sign-ins open on addresses never proved, 0.
 - **Walked:** the real entry on the local database: the six doors 404, the code door 200. Headless Edge at 1366×768
   (`apps/api/.cost/old-password/walk.mjs`, untracked): `/register` and `/forgot-password` open Get started, no password field; an
   old account wiped by 0263 signs in with a code into the same account, its workout there. `tools/local-api.ts`: register 201,
   login 200; a database elsewhere refused.
-- **Cost:** 0263 is one UPDATE, run once when the database takes it: 83 ms for 4,000 accounts (launch shape), 3.6 s for 100,000,
-  each with a password (temporary copies on this laptop's Postgres). Only a sign-in of an account it is changing waits on it.
+- **Cost:** 0263 is two UPDATEs, run once when the database takes it. On temporary copies with every index, on this laptop's
+  Postgres, each account with a password and three open sign-ins: 146 + 40 ms for 4,000 accounts (launch shape), 7.2 + 14.3 s
+  for 100,000. Only a sign-in of an account it is changing waits on it.
+- **Round one** (`reviews/old-password-sign-in-2-findings.md`): no Critical or High. H1, a sign-in begun with a password on an
+  address never proved outlived the wipe and renewed itself: first High, made Low by Kd (no real users yet); 0263 now ends it,
+  with a test that goes red without it (204, not 401), shown. L1 a comment's path, L2 the walks' api's host check in lower case.
+  Fixed in 6bf523dcb; no re-check (no Critical or High). The tests run 0263 on temporary copies of all three tables it names.
 - **Open:** moving the tests off the doors and deleting the password code (a tidy-up nobody sees). Next in this folder:
   `reviews/shared-computer-PLAN.md`, then `reviews/owner-alerts-PLAN.md` (both change sign-in).
 
