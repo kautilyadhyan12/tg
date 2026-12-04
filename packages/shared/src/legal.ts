@@ -476,7 +476,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "Sign-in codes, which are necessary to provide the Services.",
             "Messages from participating businesses, which KWAZO sends on the business's behalf.",
             "Notifications, which you can switch off for each kind in the Application's settings or in your device's settings.",
-            "Reminders to train, which are sent only if you switch them on.",
+            "Reminders to train or to log a meal, which are sent only if you switch them on.",
           ),
           h3("4.6. Automated Processing"),
           p("Your profile, screening answer, and activity are used automatically to tailor the guidance the Application shows you, for example by applying additional caution. KWAZO does not make decisions based solely on automated processing that produce legal or similarly significant effects for you."),

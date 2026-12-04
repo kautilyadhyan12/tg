@@ -523,7 +523,9 @@ describe("what the rewrite added is the code's own (15b)", () => {
     expect(repoText("apps/api/src/db/schema/reminders.ts")).toMatch(/isOn: boolean\("is_on"\)\.notNull\(\)\.default\(false\),/);
     const said = clauseText(privacyPolicy(), "4.5");
     expect(said).toContain("Notifications, which you can switch off for each kind in the Application's settings or in your device's settings.");
-    expect(said).toContain("Reminders to train, which are sent only if you switch them on.");
+    // One table, starting off, holds the workout reminder and the three meal reminders.
+    expect(repoText("apps/api/src/db/schema/reminders.ts")).toMatch(/kind\} IN \('workout','breakfast','lunch','dinner'\)/);
+    expect(said).toContain("Reminders to train or to log a meal, which are sent only if you switch them on.");
   });
 
   it("an owner of an open business cannot delete their account, in the app or on the website, until someone else is the owner", () => {
