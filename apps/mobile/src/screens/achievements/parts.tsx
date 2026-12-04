@@ -9,7 +9,7 @@ import { pictureTopHeight } from "../../look/sizing";
 import { fonts, Txt } from "../../look/Txt";
 import { Button } from "../../look/Button";
 import { SoftBar } from "../../look/Waiting";
-import { TABS, type TabKey } from "./achievementsRules";
+import type { TABS, TabKey } from "./achievementsRules";
 
 // Achievements' own pieces (ROADMAP Stage 5 35c-iii; Kd's drawing, reviews/35c-iii-achievements-mock-4.png): the goddess
 // over the level and the three tabs, a box with a painting on its right, the laurel branch whose leaves turn gold, and
@@ -19,7 +19,7 @@ const count = (n: number) => n.toLocaleString("en-US");
 
 /** The goddess, big and glowing; the title, the level and its XP, and the three tabs over her. */
 /** `failed`: the level could not be read; its line says so, with Try again (`again`). */
-export function Hero({ xp, failed = false, again, badges, tab, onTab }: { xp: XpView | null; failed?: boolean; again?: () => void; badges: string | null; tab: TabKey; onTab: (t: TabKey) => void }) {
+export function Hero({ xp, failed = false, again, badges, tabs, tab, onTab }: { xp: XpView | null; failed?: boolean; again?: () => void; badges: string | null; tabs: readonly (typeof TABS)[number][]; tab: TabKey; onTab: (t: TabKey) => void }) {
   const { width, height } = useWindowDimensions();
   const tall = pictureTopHeight(width, height, 0.95);
   const breathe = useLoop(3200);
@@ -70,7 +70,7 @@ export function Hero({ xp, failed = false, again, badges, tab, onTab }: { xp: Xp
           </View>
         </View>
         <View style={styles.tabs} accessibilityRole="tablist">
-          {TABS.map((t) => (
+          {tabs.map((t) => (
             <Pressable
               key={t.key}
               accessibilityRole="tab"

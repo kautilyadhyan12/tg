@@ -4,13 +4,14 @@
   and not shown (`rulings/2026-12-04-global-board-later.md`). **Screen job** (no review), Opus 5.5 xhigh, Kd's "go".
   Worst thing: hiding a gym member's own rank with the Coming soon; that test was written first.
 - **Built:** `WORLDWIDE_SHOWN = false` in `apps/mobile/src/screens/achievements/achievementsRules.ts`. The Leaderboard tab
-  (`BoardTab.tsx`) hides "Worldwide · Coming soon"; with no gym it says "You haven’t joined a gym or studio yet." (the
-  Gym tab's words); a failed read of the person's gyms says "The leaderboard couldn’t load." with Try again. The
-  Dashboard shows no Your Rank box for somebody with no gym. Nothing deleted: true brings both back as they were.
+  (`BoardTab.tsx`) hides "Worldwide · Coming soon"; a failed read of the person's gyms says "The leaderboard couldn’t
+  load." with Try again. The Dashboard shows no Your Rank box, and Achievements no Leaderboard tab (`tabsShown`, Kd at
+  the click-through), for somebody with no gym. Nothing deleted: true brings them back.
 - **Verified:** mobile tsc and eslint (remembering), and jest on `leaderboard`, `achievements`, `dashboard` and `app`
-  tests: 89 of 89; the four new or changed no-gym tests were red on the old code first.
-- **Open:** Kd's click-through on the phone. Item 38b (a person's profile with their stats, for a member with no gym
-  too) is planned when it is reached.
+  tests: 90 of 90; each new no-gym test was red on the code before it. Walked on Kd's phone (Feature 2): a member
+  (Zed) keeps Your Rank and the gym's board, no Worldwide; no gym (Omar), no Your Rank; the failed read's Try again.
+- **Open:** item 38b (a person's profile with their stats, for a member with no gym too), planned when it is reached.
+- (38a) **Kd's click-through passed**; he then ruled no Leaderboard tab without a gym. Built, tests 90 of 90.
 - **Next in feature folder 2:** 40e (walks, rides, swims and sports through Health Connect) or 36 (the weekly plan), in
   the order Kd gives.
 

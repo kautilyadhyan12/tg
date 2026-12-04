@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { leaderboardResponseSchema } from "@app/shared";
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
@@ -91,6 +91,9 @@ function server(over: Record<string, Route> = {}) {
   return { ...kit, ask };
 }
 
+/** A little time for replies already answered to be drawn. */
+const settle = (ms = 30) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+
 async function openAchievements(ask: Ask) {
   await render(<App extra={extra} store={memoryStore(kept(1))} ask={ask} />);
   await fireEvent.press(await screen.findByRole("tab", { name: "Me" }));
@@ -111,7 +114,9 @@ describe("Me → Achievements", () => {
     expect(screen.getByText("1,240 XP · 1 of 5 badges")).toBeTruthy();
     expect(screen.getByText("160 XP to Level 5")).toBeTruthy();
     expect(screen.getByLabelText("Level 4")).toBeTruthy();
-    for (const name of ["Badges", "Challenges", "Leaderboard"]) expect(screen.getByRole("tab", { name })).toBeTruthy();
+    for (const name of ["Badges", "Challenges"]) expect(screen.getByRole("tab", { name })).toBeTruthy();
+    // Ravi is in no gym: no Leaderboard tab while the worldwide board waits.
+    expect(screen.queryByRole("tab", { name: "Leaderboard" })).toBeNull();
     expect(screen.getByRole("tab", { name: "Badges" }).props.accessibilityState).toEqual({ selected: true });
   });
 
@@ -183,13 +188,25 @@ describe("Me → Achievements", () => {
     expect(screen.queryByText(/to go this week/)).toBeNull();
   });
 
-  it("Leaderboard with no gym: no Worldwide while it waits; the tab says they haven't joined a gym or studio", async () => {
-    await openAchievements(server().ask);
-    await fireEvent.press(await screen.findByRole("tab", { name: "Leaderboard" }));
-    expect(await screen.findByText("You haven’t joined a gym or studio yet.")).toBeTruthy();
+  it("somebody with no gym has no Leaderboard tab while the worldwide board waits: Badges and Challenges only", async () => {
+    const s = server();
+    await openAchievements(s.ask);
+    await waitFor(() => {
+      expect(s.asked.some((one) => one.path === ACHIEVEMENTS_READS.places)).toBe(true);
+    });
+    await settle();
+    expect(screen.getAllByRole("tab").map((one) => one.props.accessibilityLabel as string)).toEqual(expect.arrayContaining(["Badges", "Challenges"]));
+    expect(screen.queryByRole("tab", { name: "Leaderboard" })).toBeNull();
     expect(screen.queryByText("Worldwide")).toBeNull();
     expect(screen.queryByText("Coming soon")).toBeNull();
-    expect(screen.queryByText("See the full board")).toBeNull();
+  });
+
+  it("the worst thing: a member of a gym keeps the Leaderboard tab beside Badges and Challenges", async () => {
+    const s = server({ "/v1/orgs/mine": ok({ orgs: [org(IRON)], formerOrgs: [] }), [`/v1/orgs/${IRON.id}/leaderboard?board=gym_days&period=this_week`]: ok(BOARD) });
+    await openAchievements(s.ask);
+    expect(await screen.findByRole("tab", { name: "Leaderboard" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Badges" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Challenges" })).toBeTruthy();
   });
 
   it("Leaderboard whose gyms could not be read says so, never that they haven't joined, and Try again shows the board", async () => {

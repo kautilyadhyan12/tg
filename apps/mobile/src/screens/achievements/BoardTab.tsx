@@ -1,6 +1,6 @@
 import { memo, useState } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
-import { ORG_TYPES_PHRASE, type LeaderboardResponse, type LeaderboardRow, type MyOrgsResponse } from "@app/shared";
+import type { LeaderboardResponse, LeaderboardRow, MyOrgsResponse } from "@app/shared";
 import { Button } from "../../look/Button";
 import { Chip } from "../../look/Chip";
 import { colours, medal, medalShades, shadows } from "../../look/colours";
@@ -51,8 +51,6 @@ export const BoardTab = memo(function BoardTab({ places, again }: { places: Read
           <Button label="Try again" kind="link" onPress={again} />
         </View>
       ) : null}
-      {/* The Gym tab's own words for somebody in no gym: one name for one thing. */}
-      {places.kind === "ok" && place === null && !WORLDWIDE_SHOWN ? <Txt kind="small">You haven’t joined a {ORG_TYPES_PHRASE} yet.</Txt> : null}
       {place === null ? null : <GymBoard key={place.id} place={place} />}
     </View>
   );

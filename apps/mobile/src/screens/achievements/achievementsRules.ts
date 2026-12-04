@@ -18,6 +18,10 @@ export type TabKey = (typeof TABS)[number]["key"];
  *  true shows both again as they were. */
 export const WORLDWIDE_SHOWN: boolean = false;
 
+/** Achievements' tabs: the Leaderboard only where there is a board to show, a gym's or (once shown) the worldwide one
+ *  (Kd, 2026-12-04: somebody with no gym sees no leaderboard until they join one). */
+export const tabsShown = (board: boolean): readonly (typeof TABS)[number][] => (board ? TABS : TABS.filter((t) => t.key !== "leaderboard"));
+
 /** What a badge counts, for its words: "8 of 10 workouts". */
 type Unit = "workouts" | "days" | "kcal" | "form" | "kinds" | "meals" | "photos";
 

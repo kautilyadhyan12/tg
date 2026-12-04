@@ -5,7 +5,7 @@ import { CoverPage } from "../../look/CoverPage";
 import { useMotion } from "../../look/Motion";
 import { useRead } from "../dashboard/useRead";
 import { useZoneSaved } from "../../session/TimeZoneSync";
-import { badgeCountWords, type TabKey } from "./achievementsRules";
+import { WORLDWIDE_SHOWN, badgeCountWords, tabsShown, type TabKey } from "./achievementsRules";
 import { BadgesTab } from "./BadgesTab";
 import { BoardTab } from "./BoardTab";
 import { ChallengesTab } from "./ChallengesTab";
@@ -13,8 +13,9 @@ import { Hero } from "./parts";
 import { RECORDS_PATH } from "../running/runRecords";
 
 // Me → Achievements (ROADMAP Stage 5 35c-iii; Kd's drawing of 2026-11-05, reviews/35c-iii-achievements-mock-4.png): the
-// browser's Achievements page in three tabs under the goddess: Badges, Challenges and the Leaderboard. Every tab is
-// built and read as the page opens, so a tab opens at once (Kd's click-through of Progress: going between tabs lagged).
+// browser's Achievements page in three tabs under the goddess: Badges, Challenges and the Leaderboard, the last only for
+// somebody in a gym while the worldwide board waits (Kd, 2026-12-04). Every tab is built and read as the page opens, so a
+// tab opens at once (Kd's click-through of Progress: going between tabs lagged).
 
 export const ACHIEVEMENTS_READS = {
   me: "/v1/gamification/me",
@@ -31,17 +32,23 @@ export function AchievementsPage({ open, start = "badges", onClose }: { open: bo
   const [tab, setTab] = useState<TabKey>(start);
   // "4 of 19 badges" over the goddess, from the Badges tab's own read.
   const [count, setCount] = useState<string | null>(null);
+  // Whether the Leaderboard tab is shown, from the Leaderboard's own read of the person's gyms: null until the first
+  // answer, and the last answer kept between openings, so a member's tab never goes and comes back.
+  const [board, setBoard] = useState<boolean | null>(null);
   useEffect(() => {
     if (open) setTab(start);
   }, [open, start]);
+  useEffect(() => {
+    if (board === false && tab === "leaderboard") setTab("badges");
+  }, [board, tab]);
   return (
-    <CoverPage open={open} title="Achievements" onClose={onClose} hero={open ? <Top tab={tab} onTab={setTab} badges={count} /> : <View />}>
-      {open ? <Tabs tab={tab} onCount={setCount} /> : null}
+    <CoverPage open={open} title="Achievements" onClose={onClose} hero={open ? <Top tab={tab} onTab={setTab} badges={count} board={board === true} /> : <View />}>
+      {open ? <Tabs tab={tab} onCount={setCount} onBoard={setBoard} /> : null}
     </CoverPage>
   );
 }
 
-function Top({ tab, onTab, badges }: { tab: TabKey; onTab: (t: TabKey) => void; badges: string | null }) {
+function Top({ tab, onTab, badges, board }: { tab: TabKey; onTab: (t: TabKey) => void; badges: string | null; board: boolean }) {
   const zoneSaved = useZoneSaved();
   const me = useRead(ACHIEVEMENTS_READS.me, gamificationMeSchema, zoneSaved);
   // The badges' read awards a badge already reached, and its XP with it: the level is read again once they are in.
@@ -49,10 +56,10 @@ function Top({ tab, onTab, badges }: { tab: TabKey; onTab: (t: TabKey) => void; 
   useEffect(() => {
     if (badges !== null) again();
   }, [badges, again]);
-  return <Hero xp={me.read.kind === "ok" ? me.read.data.xp : null} failed={me.read.kind === "failed"} again={again} badges={badges} tab={tab} onTab={onTab} />;
+  return <Hero xp={me.read.kind === "ok" ? me.read.data.xp : null} failed={me.read.kind === "failed"} again={again} badges={badges} tabs={tabsShown(board)} tab={tab} onTab={onTab} />;
 }
 
-function Tabs({ tab, onCount }: { tab: TabKey; onCount: (words: string | null) => void }) {
+function Tabs({ tab, onCount, onBoard }: { tab: TabKey; onCount: (words: string | null) => void; onBoard: (shown: boolean) => void }) {
   const zoneSaved = useZoneSaved();
   const badges = useRead(ACHIEVEMENTS_READS.badges, badgeListSchema, zoneSaved);
   const countWords = badges.read.kind === "ok" ? badgeCountWords(badges.read.data.badges) : null;
@@ -61,6 +68,11 @@ function Tabs({ tab, onCount }: { tab: TabKey; onCount: (words: string | null) =
   }, [countWords, onCount]);
   const challenges = useRead(ACHIEVEMENTS_READS.challenges, weeklyChallengesSchema);
   const places = useRead(ACHIEVEMENTS_READS.places, myOrgsResponseSchema);
+  // A read that failed keeps the tab, so its Try again is there; no gym hides it until the worldwide board is shown.
+  const boardShown = places.read.kind === "loading" ? null : places.read.kind === "failed" || WORLDWIDE_SHOWN || places.read.data.orgs.some((o) => o.isMember);
+  useEffect(() => {
+    if (boardShown !== null) onBoard(boardShown);
+  }, [boardShown, onBoard]);
   const records = useRead(ACHIEVEMENTS_READS.records, runRecordsSchema);
   const motion = useMotion();
   const shown = useRef(new Animated.Value(1)).current;
