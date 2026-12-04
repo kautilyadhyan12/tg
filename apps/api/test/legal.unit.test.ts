@@ -32,12 +32,31 @@ import {
   WEIGH_IN_KG_LEAST,
   WEIGH_IN_KG_MOST,
   WEIGH_INS_BACK_DAYS,
+  APP_GYM_KINDS,
 } from "@app/shared";
 import { z } from "zod";
 import { FIRST_NOTICE_DAYS, GONE_AFTER_MONTHS, LAST_NOTICE_DAYS } from "../src/modules/orgs/goneForGood/sweep.js";
 import { USER_LINKED_NOT_PURGED_TABLES } from "../src/modules/privacy/tables.js";
 
 const src = new URL("../src/", import.meta.url);
+
+/** How the Privacy Policy names each gym kind KWAZO brings in from Google Health Connect (40d). */
+const GYM_KIND_SAID_AS: Record<string, string> = {
+  Workout: "workouts saved without a type",
+  "Indoor cycling": "an exercise bike",
+  "Boot camp": "boot camp",
+  Calisthenics: "calisthenics",
+  Elliptical: "an elliptical",
+  "Exercise class": "exercise classes",
+  HIIT: "high-intensity interval training",
+  Pilates: "Pilates",
+  "Rowing machine": "a rowing machine",
+  "Stair climber": "a stair climber",
+  "Strength training": "strength training",
+  Stretching: "stretching",
+  Weightlifting: "weightlifting",
+  Yoga: "yoga",
+};
 const configText = readFileSync(new URL("config.ts", src), "utf8");
 const settings = [...(configText.match(/const envSchema = z\.object\(\{([\s\S]*?)\n\}\)/)?.[1] ?? "").matchAll(/^ {2}([A-Z][A-Z0-9_]*):/gm)].map(
   (m) => m[1] ?? "",
@@ -354,7 +373,7 @@ describe("the privacy policy against the code", () => {
     const policy = JSON.stringify(privacyPolicy());
     expect(asked.length).toBeGreaterThan(0);
     expect(asked.filter((kind) => !policy.includes(SAID_AS[kind] ?? `(no words for ${kind})`))).toEqual([]);
-    expect(policy).toContain("passes over every one that is not a run without keeping or sending it");
+    expect(policy).toContain("passes over every one that is neither a run nor a gym workout without keeping or sending it");
     expect(policy).toContain("If its calories cannot be correct, they are calculated from its pace instead.");
     // 40a-ii: a route asked for on a run's page, of a run of any age, is read and sent too.
     expect(policy).toContain("On that run's page you can allow KWAZO to read routes in Google Health Connect, or ask your device for that run's route alone.");
@@ -370,7 +389,16 @@ describe("the privacy policy against the code", () => {
     expect(policy).toContain(`A weighing is not kept if its weight is under ${String(WEIGH_IN_KG_LEAST)} kg or over ${String(WEIGH_IN_KG_MOST)} kg`);
     expect(policy).toContain(`have saved there in the last ${String(WEIGH_INS_BACK_DAYS)} days`);
     expect(policy).toContain("If you remove a weighing that came from another app, KWAZO keeps its time and weight until you delete your account");
-    expect(policy).toContain("Disconnect stops KWAZO from reading your runs, your steps, and your weight.");
+    expect(policy).toContain("Disconnect stops KWAZO from reading your runs, your gym workouts, your steps, and your weight.");
+    // 40d: gym workouts kept with their app, a deleted one's times kept so it stays out, and what each kind is.
+    expect(policy).toContain("Each gym workout is sent to KWAZO and kept with your account");
+    expect(policy).toContain("If you delete a gym workout that came from another app, KWAZO keeps its start and end time until you delete your account");
+    expect(policy).toContain("it keeps your training streak, as a gym visit does; it earns no experience points of its own");
+    for (const name of Object.values(APP_GYM_KINDS)) {
+      const said = GYM_KIND_SAID_AS[name];
+      expect(said === undefined ? `(no words for ${name})` : policy.includes(said) ? said : `missing: ${said}`, name).toBe(said);
+    }
+    expect(JSON.stringify(washingtonHealthDataPolicy())).toContain("Gym workouts brought in from Google Health Connect");
     expect(JSON.stringify(washingtonHealthDataPolicy())).toContain("The total number of steps for each day read from Google Health Connect.");
     expect(JSON.stringify(washingtonHealthDataPolicy())).toContain("the weighings brought in from it");
   });

@@ -44,6 +44,12 @@ export function weightFile(userId: string): TextStore {
   return keptFile(userId, `weight-${userId}.json`, `weight-${userId}.unread.json`);
 }
 
+/** The gym workouts from Health Connect a person already has answered (ROADMAP Stage 5 40d), kept as their meals are: one
+ *  file a person, so nobody is handed another's workouts. */
+export function watchWorkoutsFile(userId: string): TextStore {
+  return keptFile(userId, `watch-workouts-${userId}.json`, `watch-workouts-${userId}.unread.json`);
+}
+
 /** Whether a person's runs file from before one Set up (40a) says they connected Health Connect on this phone, read once
  *  as their set up: a file that cannot be read says no. */
 export async function connectedIn(store: TextStore): Promise<boolean> {

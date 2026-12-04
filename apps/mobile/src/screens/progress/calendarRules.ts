@@ -1,4 +1,4 @@
-import type { HistoryWorkoutListed } from "@app/shared";
+import type { AppWorkout, HistoryWorkoutListed } from "@app/shared";
 import { count, hoursWords } from "../dashboard/words";
 import { exercisesLine, serverFirst, type Named } from "../workout/pastWords";
 import { addDays, dayKeyOf } from "./progressRules";
@@ -186,6 +186,8 @@ export const pastWhen = (at: Date, today: string): string => `${dayTitle(dayKeyO
 
 export interface DayWorkout {
   id: string;
+  /** A gym workout from a watch (40d): its row opens its own page, never a workout's set by set. */
+  fromApp: boolean;
   /** Its name, or "Workout" for one with none. */
   name: string;
   /** "6:30 pm · 40 min · 9 sets". */
@@ -216,18 +218,43 @@ export function dayWorkouts(items: readonly HistoryWorkoutListed[], named: Named
       const when = [clockWords(new Date(w.startedAt)), w.durationMs === null ? null : trainedWords(w.durationMs), many(w.setsCount, "set", "sets")].filter((x) => x !== null).join(" · ");
       const exercises = exercisesLine(w.exercises, serverFirst(named, new Map(w.exercises.map((id, i) => [id, w.exerciseNames[i] ?? null]))));
       const kcal = w.kcalPoint === null ? null : count(w.kcalPoint);
-      return { id: w.workoutId, name, when, exercises, first: w.exercises[0] ?? null, kcal, said: [name, when, exercises, kcal === null ? null : `${kcal} kcal`].filter((x) => x !== null && x !== "").join(", ") };
+      return { id: w.workoutId, fromApp: false, name, when, exercises, first: w.exercises[0] ?? null, kcal, said: [name, when, exercises, kcal === null ? null : `${kcal} kcal`].filter((x) => x !== null && x !== "").join(", ") };
     });
 }
 
-/** The day's three numbers above its workouts: how many, the time trained, the calories. */
-export function daySum(items: readonly HistoryWorkoutListed[]): { workouts: string; trained: string | null; kcal: string | null } {
-  const ms = items.reduce((n, w) => n + (w.durationMs ?? 0), 0);
-  const withKcal = items.filter((w) => w.kcalPoint !== null);
+/** "Strength training · From Garmin Connect", or the app alone where the name is the kind's. */
+const fromWords = (w: Pick<AppWorkout, "name" | "kindName" | "fromApp">): string => (w.name === w.kindName ? `From ${w.fromApp}` : `${w.kindName} · From ${w.fromApp}`);
+
+/** A day's KWAZO workouts and its gym workouts from a watch (40d) in one list, earliest first, in the words of the day box:
+ *  a watch's says its kind and the app it came from where KWAZO's says its exercises. */
+export function dayAllWorkouts(items: readonly HistoryWorkoutListed[], fromApps: readonly AppWorkout[], named: Named): DayWorkout[] {
+  const starts = new Map(items.map((w) => [w.workoutId, w.startedAt]));
+  const timeOf = (at: string | undefined): number => {
+    const t = Date.parse(at ?? "");
+    return Number.isNaN(t) ? Infinity : t;
+  };
+  const own = dayWorkouts(items, named).map((row) => ({ row, at: timeOf(starts.get(row.id)) }));
+  const watch = fromApps.map((w): { row: DayWorkout; at: number } => {
+    const when = [clockWords(new Date(w.startedAt)), trainedWords(w.movingS * 1000)].join(" · ");
+    const exercises = fromWords(w);
+    const kcal = w.kcal === null ? null : count(w.kcal);
+    return {
+      at: timeOf(w.startedAt),
+      row: { id: w.id, fromApp: true, name: w.name, when, exercises, first: null, kcal, said: [w.name, when, exercises, kcal === null ? null : `${kcal} kcal`].filter((x) => x !== null).join(", ") },
+    };
+  });
+  return [...own, ...watch].sort((a, b) => (a.at === b.at ? 0 : a.at < b.at ? -1 : 1)).map((x) => x.row);
+}
+
+/** The day's three numbers above its workouts: how many, the time trained, the calories; a watch's gym workouts (40d)
+ *  counted with KWAZO's own, its time without pauses. */
+export function daySum(items: readonly HistoryWorkoutListed[], fromApps: readonly AppWorkout[] = []): { workouts: string; trained: string | null; kcal: string | null } {
+  const ms = items.reduce((n, w) => n + (w.durationMs ?? 0), 0) + fromApps.reduce((n, w) => n + w.movingS * 1000, 0);
+  const kcals = [...items.map((w) => w.kcalPoint), ...fromApps.map((w) => w.kcal)].filter((k): k is number => k !== null);
   return {
-    workouts: count(items.length),
-    trained: items.some((w) => w.durationMs !== null) ? trainedWords(ms) : null,
-    kcal: withKcal.length === 0 ? null : count(withKcal.reduce((n, w) => n + (w.kcalPoint ?? 0), 0)),
+    workouts: count(items.length + fromApps.length),
+    trained: items.some((w) => w.durationMs !== null) || fromApps.length > 0 ? trainedWords(ms) : null,
+    kcal: kcals.length === 0 ? null : count(kcals.reduce((n, k) => n + k, 0)),
   };
 }
 

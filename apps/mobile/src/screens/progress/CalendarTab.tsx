@@ -12,7 +12,9 @@ import { useSession } from "../../session/SessionProvider";
 import { useZoneSaved } from "../../session/TimeZoneSync";
 import { useNamed } from "../library/useLibrary";
 import { accountUnits } from "../setup/Setup";
+import { AppWorkoutPage } from "../workout/AppWorkoutPage";
 import { PastWorkout } from "../workout/PastWorkout";
+import { useWatchWorkouts } from "../../watch/WatchWorkouts";
 import { useSentCount, useWorkoutLayer } from "../workout/WorkoutLayer";
 import { useRead } from "../dashboard/useRead";
 import { count } from "../dashboard/words";
@@ -22,7 +24,7 @@ import {
   dayTitle,
   daySaid,
   daySum,
-  dayWorkouts,
+  dayAllWorkouts,
   level,
   monthCells,
   monthOf,
@@ -58,7 +60,7 @@ export function CalendarTab() {
   const { from, to } = yearRange(today, YEAR_DAYS);
   const layer = useWorkoutLayer();
   // A workout the server has just taken shows at once: the year, and a day open, are read again each time one reaches it.
-  const sent = useSentCount();
+  const sent = useSentCount() + useWatchWorkouts().view.changed;
   const days = useRead(`${CALENDAR_DAYS_READ}?from=${from}&to=${to}`, historyRangeOutSchema, useZoneSaved() + sent);
   const onPhone = layer?.waiting.waiting.length ?? 0;
   return (
@@ -246,10 +248,13 @@ function DayBox({ day, onPhone, sent }: { day: string; onPhone: number; sent: nu
   );
   const named = useNamed();
   const [open, setOpen] = useState<string | null>(null);
+  // A gym workout from a watch (40d) opens its own page; deleted there, the year and the day are read again.
+  const [openApp, setOpenApp] = useState<string | null>(null);
+  const { workouts: watchWorkouts } = useWatchWorkouts();
   return (
     <ReadOr read={list.read} again={list.again} what="This day’s workouts">
       {(page) => {
-        if (page.workouts.length === 0) {
+        if (page.workouts.length === 0 && page.appWorkouts.length === 0) {
           if (waits) return waitLine;
           const hidden = page.limitedToDays !== null && beyondPlan(day, dayKeyOf(new Date()), page.limitedToDays);
           return (
@@ -260,22 +265,23 @@ function DayBox({ day, onPhone, sent }: { day: string; onPhone: number; sent: nu
             </View>
           );
         }
-        const sum = daySum(page.workouts);
+        const sum = daySum(page.workouts, page.appWorkouts);
         return (
           <View style={styles.dayBox}>
             <View style={styles.daySum}>
-              <DayStat value={sum.workouts} label={page.workouts.length === 1 ? "workout" : "workouts"} />
+              <DayStat value={sum.workouts} label={page.workouts.length + page.appWorkouts.length === 1 ? "workout" : "workouts"} />
               {sum.trained === null ? null : <DayStat value={sum.trained} label="trained" />}
               {sum.kcal === null ? null : <DayStat value={sum.kcal} label="kcal" warm />}
             </View>
             {waits ? waitLine : null}
-            {dayWorkouts(page.workouts, named).map((w) => (
+            {dayAllWorkouts(page.workouts, page.appWorkouts, named).map((w) => (
               <Pressable
                 key={w.id}
                 accessibilityRole="button"
                 accessibilityLabel={w.said}
                 onPress={() => {
-                  setOpen(w.id);
+                  if (w.fromApp) setOpenApp(w.id);
+                  else setOpen(w.id);
                 }}
                 style={({ pressed }) => [styles.dayWorkout, pressed ? styles.pressed : null]}
               >
@@ -308,6 +314,15 @@ function DayBox({ day, onPhone, sent }: { day: string; onPhone: number; sent: nu
               units={units}
               onClose={() => {
                 setOpen(null);
+              }}
+            />
+            <AppWorkoutPage
+              workoutId={openApp}
+              onClose={() => {
+                setOpenApp(null);
+              }}
+              onDeleted={() => {
+                watchWorkouts?.changed();
               }}
             />
           </View>
