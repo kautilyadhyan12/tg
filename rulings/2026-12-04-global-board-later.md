@@ -1,0 +1,14 @@
+# Rulings · 2026-12-04 · 38a, the global board waits for users (feature folder 2)
+
+What was done: `handoff/2026-12-04-global-board-later.md`.
+
+## Product direction
+
+- 2026-12-04 · **The global board and the global rank wait until the app has users: kept, not deleted, and not shown.** Kd: *"i have decided to not build the rank and leaderboard one the global one for now and have decided to build it later when users come not deleting it but will not be shown"*. Stage 5 item 38 leaves feature folder 2's list for the list after launch. This replaces the line of 2026-11-01 (`rulings/2026-11-01-17c-ii-a.md`) that built it last before launch.
+- 2026-12-04 · **Follow waits with it.** Asked whether Follow (a Follow button, Followers and Following counts, follow requests; `rulings/2026-11-01-17c-ii-b.md`) waits too, or becomes a job of its own now, Kd: *"A (I recommend this): Follow waits too"*.
+- 2026-12-04 · **A person's profile with their stats is still to be built, for a member with no gym too.** Kd: *"a user profile with their stats will be there even or indivisual memebr will build ot, so only do the remove work"*. Read by the terminal as: the profile stays on the list as its own job (38b), planned when it is reached; this job only hides.
+- 2026-12-04 · **Go.** Kd: *"go"*, at Opus 5.5 xhigh (high recommended and said).
+
+## The phone app
+
+- 2026-12-04 · *The terminal's own, his to overrule:* one switch, `WORLDWIDE_SHOWN` (`apps/mobile/src/screens/achievements/achievementsRules.ts`), hides the Leaderboard tab's "Worldwide · Coming soon" and the Dashboard's Your Rank box for somebody with no gym (Challenges and Latest Badges stay in that row). The Leaderboard tab with no gym says "You haven’t joined a gym or studio yet.", the Gym tab's own words; one whose gyms could not be read says "The leaderboard couldn’t load." with Try again, where before it showed only Worldwide.

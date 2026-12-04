@@ -183,11 +183,29 @@ describe("Me → Achievements", () => {
     expect(screen.queryByText(/to go this week/)).toBeNull();
   });
 
-  it("Leaderboard with no gym: only Worldwide, coming soon", async () => {
+  it("Leaderboard with no gym: no Worldwide while it waits; the tab says they haven't joined a gym or studio", async () => {
     await openAchievements(server().ask);
     await fireEvent.press(await screen.findByRole("tab", { name: "Leaderboard" }));
-    expect(await screen.findByLabelText("Worldwide: Coming soon")).toBeTruthy();
+    expect(await screen.findByText("You haven’t joined a gym or studio yet.")).toBeTruthy();
+    expect(screen.queryByText("Worldwide")).toBeNull();
+    expect(screen.queryByText("Coming soon")).toBeNull();
     expect(screen.queryByText("See the full board")).toBeNull();
+  });
+
+  it("Leaderboard whose gyms could not be read says so, never that they haven't joined, and Try again shows the board", async () => {
+    let up = false;
+    const s = server({
+      "/v1/orgs/mine": () => (up ? { status: 200, body: { orgs: [org(IRON)], formerOrgs: [] } } : refusal(503, "unavailable", "Down")),
+      [`/v1/orgs/${IRON.id}/leaderboard?board=gym_days&period=this_week`]: ok(BOARD),
+    });
+    await openAchievements(s.ask);
+    await fireEvent.press(await screen.findByRole("tab", { name: "Leaderboard" }));
+    expect(await screen.findByText("The leaderboard couldn’t load.")).toBeTruthy();
+    expect(screen.queryByText("You haven’t joined a gym or studio yet.")).toBeNull();
+    up = true;
+    await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByLabelText("1st, Priya S., 5 visits. See their profile")).toBeTruthy();
+    expect(screen.queryByText("The leaderboard couldn’t load.")).toBeNull();
   });
 
   it("Leaderboard at a gym: the same board as Your Rank, a lane each, the person's own as You", async () => {
@@ -202,6 +220,7 @@ describe("Me → Achievements", () => {
     expect(screen.getByText("Your place · 2 visits")).toBeTruthy();
     expect(screen.getByText("3 more visits to reach 1st")).toBeTruthy();
     expect(screen.getByRole("button", { name: "See the full board" })).toBeTruthy();
+    expect(screen.queryByText("Worldwide")).toBeNull();
   });
 });
 

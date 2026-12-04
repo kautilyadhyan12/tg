@@ -1,6 +1,6 @@
 import { memo, useState } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
-import type { LeaderboardResponse, LeaderboardRow, MyOrgsResponse } from "@app/shared";
+import { ORG_TYPES_PHRASE, type LeaderboardResponse, type LeaderboardRow, type MyOrgsResponse } from "@app/shared";
 import { Button } from "../../look/Button";
 import { Chip } from "../../look/Chip";
 import { colours, medal, medalShades, shadows } from "../../look/colours";
@@ -13,33 +13,46 @@ import { BOARD_TABS, NOT_RANKED, hiddenText, nextPlaceText, ordinal, rankWords, 
 import { PersonProfile, type ProfilePerson } from "../gym/PersonProfile";
 import { useGymRank } from "../gym/useGymRank";
 import { COMING_SOON } from "../Soon";
-import { laneShare, laneUnit } from "./achievementsRules";
+import { WORLDWIDE_SHOWN, laneShare, laneUnit } from "./achievementsRules";
 import { PaintBox, Torch } from "./parts";
 
 // Leaderboard: the person's gym's board, the same read as the Dashboard's Your Rank (this week, from Visits, moving on
 // where the gym gives way to another board), as a list of race lanes over the Egyptian painting (Kd's drawing): each
-// person's torch as far along their lane as their number goes against the leader's. Worldwide is item 38's.
+// person's torch as far along their lane as their number goes against the leader's. Worldwide is item 38's, switched
+// off until the app has users (WORLDWIDE_SHOWN).
 
 const METALS = ["gold", "silver", "bronze"] as const;
 const PLACE_COINS = ["place_1", "place_2", "place_3"] as const;
 
-export const BoardTab = memo(function BoardTab({ places }: { places: Read<MyOrgsResponse> }) {
+export const BoardTab = memo(function BoardTab({ places, again }: { places: Read<MyOrgsResponse>; again: () => void }) {
   const gyms = places.kind === "ok" ? places.data.orgs.filter((o) => o.isMember) : [];
   const [picked, setPicked] = useState<string | null>(null);
   const gym = gyms.find((g) => g.id === picked) ?? gyms[0] ?? null;
   const place: LeaderboardPlace | null = gym === null ? null : { id: gym.id, name: gym.name, clockFormat: gym.clockFormat };
   return (
     <View style={styles.list}>
-      <View style={styles.chips}>
-        {gyms.map((g) => (
-          <Chip key={g.id} label={g.name} on={g.id === gym?.id} onPress={() => { setPicked(g.id); }} />
-        ))}
-        <View style={styles.soon} accessible accessibilityLabel={`Worldwide: ${COMING_SOON}`}>
-          <Txt kind="small" colour="textSoft">Worldwide</Txt>
-          <Txt kind="tiny">{COMING_SOON}</Txt>
+      {gyms.length === 0 && !WORLDWIDE_SHOWN ? null : (
+        <View style={styles.chips}>
+          {gyms.map((g) => (
+            <Chip key={g.id} label={g.name} on={g.id === gym?.id} onPress={() => { setPicked(g.id); }} />
+          ))}
+          {WORLDWIDE_SHOWN ? (
+            <View style={styles.soon} accessible accessibilityLabel={`Worldwide: ${COMING_SOON}`}>
+              <Txt kind="small" colour="textSoft">Worldwide</Txt>
+              <Txt kind="tiny">{COMING_SOON}</Txt>
+            </View>
+          ) : null}
         </View>
-      </View>
+      )}
       {places.kind === "loading" ? <SoftBar width="60%" /> : null}
+      {places.kind === "failed" ? (
+        <View style={styles.chips}>
+          <Txt kind="small">The leaderboard couldn’t load.</Txt>
+          <Button label="Try again" kind="link" onPress={again} />
+        </View>
+      ) : null}
+      {/* The Gym tab's own words for somebody in no gym: one name for one thing. */}
+      {places.kind === "ok" && place === null && !WORLDWIDE_SHOWN ? <Txt kind="small">You haven’t joined a {ORG_TYPES_PHRASE} yet.</Txt> : null}
       {place === null ? null : <GymBoard key={place.id} place={place} />}
     </View>
   );

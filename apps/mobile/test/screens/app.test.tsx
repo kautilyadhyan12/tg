@@ -78,14 +78,14 @@ describe("the five tabs", () => {
     await render(<App extra={extra} store={signedIn()} ask={answers(true)} />);
     for (const tab of TABS) {
       await open(tab.name);
-      // What is not built yet says so in two words: the tab's own row.
+      // Dashboard, its button over the picture; nothing to come says Coming soon on any tab.
       // Gym, for somebody in no gym yet, has nothing to come: it says how an invitation reaches them.
       // Food has nothing to come since its photo log was built (33b-i); Me since Achievements was (35c-iii);
       // Workout since its Exercise Library was (63a).
       const first =
-        tab.name === "Gym" ? "Check for an invitation" : tab.name === "Food" ? "Scan food" : tab.name === "Me" ? "Achievements" : tab.name === "Workout" ? "Exercise Library" : "Coming soon";
+        tab.name === "Gym" ? "Check for an invitation" : tab.name === "Food" ? "Scan food" : tab.name === "Me" ? "Achievements" : tab.name === "Workout" ? "Exercise Library" : "Start Training";
       expect(await screen.findAllByText(first)).toBeTruthy();
-      expect(screen.queryAllByText("Coming soon")).toHaveLength(tab.name === "Dashboard" ? 1 : 0);
+      expect(screen.queryAllByText("Coming soon")).toHaveLength(0);
       // The Dashboard's calendar shows this week's dates and its clock the phone's time; Food's plates of the
       // week (32c-i) this week's dates too, and its month; their numbers did not load here, so none shows.
       const dates =

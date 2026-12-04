@@ -198,7 +198,9 @@ describe("Your Rank's read", () => {
     await waitFor(() => {
       expect(screen.queryByText("Some of your numbers couldn’t load.")).toBeNull();
     });
-    expect(screen.getByText("Coming soon")).toBeTruthy();
+    // No gym, and the worldwide board waits: no Your Rank box at all.
+    expect(screen.queryByText("Your Rank")).toBeNull();
+    expect(screen.queryByText("Coming soon")).toBeNull();
   });
 });
 
@@ -308,9 +310,9 @@ describe("the Dashboard, with the person's own numbers", () => {
     // Badges, newest first; the rank is not on the phone yet and says so.
     expect(screen.getByText("7-Day Streak")).toBeTruthy();
     expect(screen.getByText("First Workout")).toBeTruthy();
-    expect(screen.getByText("Your Rank")).toBeTruthy();
-    // Somebody with no gym: Your Rank waits for their own board.
-    expect(screen.getAllByText("Coming soon")).toHaveLength(1);
+    // Somebody with no gym: no Your Rank box while the worldwide board waits.
+    expect(screen.queryByText("Your Rank")).toBeNull();
+    expect(screen.queryByText("Coming soon")).toBeNull();
     // Recent Activity: the workout, the meal and the run, newest first, each named by its day.
     expect(screen.getByText("Recent Activity")).toBeTruthy();
     const names = ["Workout", "Lunch", "Evening run"];

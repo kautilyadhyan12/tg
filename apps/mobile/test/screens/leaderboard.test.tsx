@@ -584,11 +584,20 @@ describe("Your Rank on the Dashboard", () => {
     return server;
   };
 
-  it("somebody using the app alone keeps Coming soon: no gym board is theirs, and nothing opens", async () => {
+  it("the worst thing: switching the worldwide board off never hides a member's own place", async () => {
+    await openDash({ "/v1/orgs/mine": mine(IRON) });
+    const box = await screen.findByLabelText("Your Rank at Iron House");
+    expect(await within(box).findByText("2nd")).toBeTruthy();
+    expect(within(box).getByText("of 3")).toBeTruthy();
+    expect(screen.queryByText("Coming soon")).toBeNull();
+  });
+
+  it("somebody using the app alone has no Your Rank box while the worldwide board waits, and no board is asked for", async () => {
     const server = await openDash({ "/v1/orgs/mine": ok({ orgs: [], formerOrgs: [] }) });
-    expect(await screen.findByText("Your Rank")).toBeTruthy();
-    expect(await screen.findByText("Coming soon")).toBeTruthy();
-    expect(screen.queryByLabelText(/^Your Rank at/)).toBeNull();
+    expect(await screen.findByText("Latest Badges")).toBeTruthy();
+    await settle();
+    expect(screen.queryByText("Your Rank")).toBeNull();
+    expect(screen.queryByText("Coming soon")).toBeNull();
     expect(server.paths().some((p) => p.includes("/leaderboard"))).toBe(false);
   });
 

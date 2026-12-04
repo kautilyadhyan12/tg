@@ -13,6 +13,11 @@ export const TABS = [
 ] as const;
 export type TabKey = (typeof TABS)[number]["key"];
 
+/** The worldwide board (ROADMAP Stage 5 item 38): its place on the Leaderboard tab, and Your Rank for somebody with no
+ *  gym. Switched off, not deleted, until the app has users (Kd, 2026-12-04, `rulings/2026-12-04-global-board-later.md`);
+ *  true shows both again as they were. */
+export const WORLDWIDE_SHOWN: boolean = false;
+
 /** What a badge counts, for its words: "8 of 10 workouts". */
 type Unit = "workouts" | "days" | "kcal" | "form" | "kinds" | "meals" | "photos";
 

@@ -93,7 +93,7 @@ function Tabs({ tab, onCount }: { tab: TabKey; onCount: (words: string | null) =
     <View>
       <Animated.View style={page("badges")}>{built("badges") ? <BadgesTab read={badges.read} again={badges.again} records={records.read} recordsAgain={records.again} /> : null}</Animated.View>
       <Animated.View style={page("challenges")}>{built("challenges") ? <ChallengesTab read={challenges.read} again={challenges.again} /> : null}</Animated.View>
-      <Animated.View style={page("leaderboard")}>{built("leaderboard") ? <BoardTab places={places.read} /> : null}</Animated.View>
+      <Animated.View style={page("leaderboard")}>{built("leaderboard") ? <BoardTab places={places.read} again={places.again} /> : null}</Animated.View>
     </View>
   );
 }
