@@ -128,6 +128,7 @@ d("meal ideas route (real Postgres)", () => {
 
   const clear = async () => {
     await sql`DELETE FROM workouts WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'ideas-%@example.com')`;
+    await sql`DELETE FROM app_workouts WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'ideas-%@example.com')`;
     await sql`DELETE FROM meal_logs WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'ideas-%@example.com')`;
     await sql`DELETE FROM users WHERE email LIKE 'ideas-%@example.com'`;
   };
@@ -246,6 +247,12 @@ d("meal ideas route (real Postgres)", () => {
     const other = await eater("otherworkout", "vegetarian");
     const otherId = await idOf("otherworkout");
     await expectRule(other, { ...numbers(false), seed: ideasSeed(otherId, 0), day, protein: { weightKg: 70, dayTargetG: target, eatenG: 0 } }, hour);
+    // 40d round one, L3: a gym workout from a watch that ended half an hour ago is a workout too.
+    const watch = await eater("watchworkout", "vegetarian");
+    const watchId = await idOf("watchworkout");
+    await sql`INSERT INTO app_workouts (id, user_id, kind, name, started_at, ended_at, moving_s, from_app, from_package)
+      VALUES (gen_random_uuid(), ${watchId}, 70, 'Strength training', ${new Date(recent.getTime() - 45 * 60 * 1000)}, ${recent}, 2700, 'Garmin Connect', 'com.garmin.android.apps.connectmobile')`;
+    await expectRule(watch, { ...numbers(true), seed: ideasSeed(watchId, 0), day, protein: { weightKg: 70, dayTargetG: await proteinTarget(watch), eatenG: 0 } }, hour);
   });
 
   it("a meal of another day is not counted, and nothing is suggested once the day is eaten", { timeout: 60_000 }, async () => {

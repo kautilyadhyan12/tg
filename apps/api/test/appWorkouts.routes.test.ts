@@ -144,13 +144,15 @@ d("gym workouts from a watch (real Postgres)", { timeout: 60_000 }, () => {
               VALUES (${id}, ${userId}, ${new Date(startMs)}, ${new Date(startMs + lengthMs)}, ${lengthMs}, 'android', 'test', 'UTC')`;
     return id;
   };
-  /** A run recorded in KWAZO, as its save keeps it. */
-  const kwazoRun = async (userId: string, startMs: number, lengthMs: number): Promise<string> => {
+  /** A run recorded in KWAZO, as its save keeps it: `movingMs` of its `lengthMs` moving (the rest paused), `distanceM`. */
+  const kwazoRun = async (userId: string, startMs: number, lengthMs: number, more: { movingMs?: number; distanceM?: number } = {}): Promise<string> => {
     const id = randomUUID();
     await sql`INSERT INTO runs (id, user_id, started_at, duration_s, elapsed_s, distance_m, run_calc_version, time_zone)
-              VALUES (${id}, ${userId}, ${new Date(startMs)}, ${lengthMs / 1000}, ${lengthMs / 1000}, 5000, 1, 'UTC')`;
+              VALUES (${id}, ${userId}, ${new Date(startMs)}, ${(more.movingMs ?? lengthMs) / 1000}, ${lengthMs / 1000}, ${more.distanceM ?? 5000}, 1, 'UTC')`;
     return id;
   };
+  /** How many of the day's new workouts the person has used (the limit's own count). */
+  const dayUsed = async (userId: string): Promise<number> => Number((await redis.get(`rl:app_workout_day:id:${userId}`)) ?? 0);
   const xpOf = async (userId: string): Promise<number> => (await sql<{ total_xp: number }[]>`SELECT total_xp FROM user_xp WHERE user_id = ${userId}`)[0]?.total_xp ?? 0;
   const streakOf = async (userId: string): Promise<number> => (await sql<{ current: number }[]>`SELECT current FROM streaks WHERE user_id = ${userId}`)[0]?.current ?? 0;
   const keptOf = async (userId: string) => (await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM app_workouts WHERE user_id = ${userId}`)[0]?.n ?? 0;
@@ -242,16 +244,46 @@ d("gym workouts from a watch (real Postgres)", { timeout: 60_000 }, () => {
       expect(await calendar(asha.cookies, dayOf(start))).toEqual({ count: 2, own: [own], fromApps: [stretch.workoutId] });
     });
 
-    it("two apps' copies sent at the same instant to two servers: one is kept", async () => {
+    // Round one's test note 2: a race the two requests may not meet in, so eight pairs, each at its own hour.
+    it("two apps' copies sent at the same instant to two servers, eight times: one of each is kept", async () => {
+      const asha = await makeUser();
+      for (let i = 0; i < 8; i++) {
+        const start = yesterday10() - i * 2 * HOUR;
+        const answers = await Promise.all([
+          send(asha.cookies, workout(start, 50 * MIN), "one"),
+          send(asha.cookies, workout(start + 10_000, 50 * MIN, { app: SAMSUNG }), "other"),
+        ]);
+        expect([...answers].sort()).toEqual(["added", "same"]);
+      }
+      expect(await keptOf(asha.id)).toBe(8);
+      expect((await today(asha.cookies)).length).toBe(8);
+    });
+
+    // Round one's test note 1: the 12-hour bound that lets the person's index answer is reached.
+    it("a 3-hour KWAZO workout begun 90 minutes before a 3-hour watch workout is the same workout", async () => {
       const asha = await makeUser();
       const start = yesterday10();
-      const answers = await Promise.all([
-        send(asha.cookies, workout(start, 50 * MIN), "one"),
-        send(asha.cookies, workout(start + 10_000, 50 * MIN, { app: SAMSUNG }), "other"),
-      ]);
-      expect([...answers].sort()).toEqual(["added", "same"]);
-      expect(await keptOf(asha.id)).toBe(1);
-      expect((await today(asha.cookies)).length).toBe(1);
+      await kwazoWorkout(asha.id, start - 90 * MIN, 3 * HOUR);
+      expect(await send(asha.cookies, workout(start, 3 * HOUR))).toBe("same");
+    });
+
+    // Round one's test note 3: a run's length is its longer time (paused runs keep their pauses).
+    it("a run paused for most of an hour is the same hour as the watch's workout over it", async () => {
+      const asha = await makeUser();
+      const start = yesterday10();
+      await kwazoRun(asha.id, start, HOUR, { movingMs: 20 * MIN });
+      expect(await send(asha.cookies, workout(start, HOUR, { kind: 0, name: "Workout" }))).toBe("same");
+    });
+
+    // Round one, L1: a run that counts nowhere (under 200 m) never takes a gym workout's place, or the day is lost.
+    it("a run of 50 m over the hour does not take the watch's hour of strength training away", async () => {
+      const asha = await makeUser();
+      const start = Date.now() - 3 * HOUR;
+      await kwazoRun(asha.id, start, 45 * MIN, { distanceM: 50 });
+      const gym = workout(start, HOUR);
+      expect(await send(asha.cookies, gym)).toBe("added");
+      expect((await today(asha.cookies)).map((w) => w.id)).toEqual([gym.workoutId]);
+      expect(await streakOf(asha.id)).toBe(1);
     });
   });
 
@@ -406,6 +438,25 @@ d("gym workouts from a watch (real Postgres)", { timeout: 60_000 }, () => {
       for (const [i, [kind]] of kinds.entries()) expect(await send(asha.cookies, workout(base + i * 2 * HOUR, 30 * MIN, { kind, name: "Gym" }))).toBe("added");
       const kept = (await today(asha.cookies)).map((w) => [w.kind, w.kindName]);
       expect(kept.sort((a, b) => Number(a[0]) - Number(b[0]))).toEqual(kinds);
+    });
+
+    // Round one, L4: the key is read as the body's id is, in lower case.
+    it("an Idempotency-Key in capitals is the workout's own", async () => {
+      const asha = await makeUser();
+      const one = workout(yesterday10(), 30 * MIN);
+      const res = await post(asha.cookies, one, "one", one.workoutId.toUpperCase());
+      expect(res.statusCode, res.body).toBe(201);
+    });
+
+    // Round one, L2: the day's 100 counts the workouts kept, never a copy, a deleted one, or one refused.
+    it("the day's limit counts only what was kept", async () => {
+      const asha = await makeUser();
+      const start = yesterday10();
+      expect(await send(asha.cookies, workout(start, 50 * MIN))).toBe("added");
+      expect(await send(asha.cookies, workout(start + 20_000, 49 * MIN, { app: STRAVA }))).toBe("same");
+      expect(await send(asha.cookies, workout(start + 30_000, 49 * MIN, { app: SAMSUNG }))).toBe("same");
+      expect((await post(asha.cookies, workout(Date.now() + 25 * HOUR, HOUR))).statusCode).toBe(422);
+      expect(await dayUsed(asha.id)).toBe(1);
     });
 
     it("an Idempotency-Key that is not the workout's: 400", async () => {

@@ -52,10 +52,11 @@ export function useHealthLink(): { link: HealthLink | null; view: HealthLinkView
 
 /** Whether this phone counts steps through Health Connect (Android 14 and later): what Set up and Disconnect name. */
 export const phoneSteps = (): boolean => healthNative?.stepsStatus() === "available";
-/** "runs, gym workouts, steps and weight", or "runs, gym workouts and weight" on a phone that cannot count steps (weight
- *  since 40c, gym workouts since 40d: they come in with runs, under Android's one Exercise switch). */
-export const kinds = (steps: boolean): string => (steps ? "runs, gym workouts, steps and weight" : "runs, gym workouts and weight");
-export const Kinds = (steps: boolean): string => (steps ? "Runs, gym workouts, steps and weight" : "Runs, gym workouts and weight");
+/** "runs, workouts, steps and weight", or "runs, workouts and weight" on a phone that cannot count steps (weight since 40c,
+ *  workouts since 40d: they come in with runs, under Android's one Exercise switch). "Workouts", never "gym workouts":
+ *  KWAZO is for every kind of fitness business, and a yoga studio's member never reads "gym" (round one's CI). */
+export const kinds = (steps: boolean): string => (steps ? "runs, workouts, steps and weight" : "runs, workouts and weight");
+export const Kinds = (steps: boolean): string => (steps ? "Runs, workouts, steps and weight" : "Runs, workouts and weight");
 
 /** The Set up step: what KWAZO will read, the watch's own sharing, another account's set up on this phone, and Set up,
  *  which opens Android's one box for everything (`onSetUp`: the Steps box's, the runs' or the link's own). "Not now"
@@ -79,8 +80,8 @@ export function SetUpStep({ othersHere, onSetUp, onNotNow }: { othersHere: boole
     <View style={styles.step} testID="health-connect-set-up">
       <Txt kind="body">
         {steps
-          ? `Add your runs, gym workouts, daily steps and weight to KWAZO from ${HC}, starting with the last 30 days. Using a watch or a smart scale? First turn on sharing in its app.`
-          : `Add the runs and gym workouts from your watch and the weight from your smart scale to KWAZO, starting with the last 30 days. First, turn on sharing with ${HC} in their apps.`}
+          ? `Add your runs, workouts, daily steps and weight to KWAZO from ${HC}, starting with the last 30 days. Using a watch or a smart scale? First turn on sharing in its app.`
+          : `Add the runs and workouts from your watch and the weight from your smart scale to KWAZO, starting with the last 30 days. First, turn on sharing with ${HC} in their apps.`}
       </Txt>
       {othersHere ? (
         <Txt kind="small" colour="orange">{`Another account on this phone has connected ${HC}, so the ${kinds(steps)} in it may be theirs.`}</Txt>

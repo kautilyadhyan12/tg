@@ -8,6 +8,7 @@
 import type { Sql, TransactionSql } from "postgres";
 import { SAME_WEIGHING_MS, mealItemSchema, type FoodDayTargets, type MealItem, type MoreNutrients, type WeighInFromApp, type WeighInStatus } from "@app/shared";
 import { z } from "zod";
+import { shown as shownAppWorkout } from "../appWorkouts/repo.js";
 import { dayInTz } from "../gamification/streak.js";
 import type { DayTotals } from "./foodWeek.js";
 import { itemsVersion } from "./mealEdit.js";
@@ -281,13 +282,19 @@ export async function dayEaten(
 }
 
 /** Whether a workout of the person's own ended at or after `since` (and not after `now`):
- *  its end, else its start and length, else its start. */
+ *  its end, else its start and length, else its start. A gym workout from a watch is one (40d round one, L3). */
 export async function workoutEndedSince(sql: Sql, userId: string, since: Date, now: Date): Promise<boolean> {
   const rows = await sql`
     SELECT 1 FROM workouts
     WHERE user_id = ${userId}
       AND started_at >= ${since}::timestamptz - interval '1 day' AND started_at <= ${now}
       AND coalesce(ended_at, started_at + coalesce(duration_ms, 0) * interval '1 millisecond') BETWEEN ${since} AND ${now}
+    UNION ALL
+    SELECT 1 FROM app_workouts a
+    WHERE a.user_id = ${userId}
+      AND a.started_at >= ${since}::timestamptz - interval '1 day' AND a.started_at <= ${now}
+      AND a.ended_at BETWEEN ${since} AND ${now}
+      AND ${shownAppWorkout(sql)}
     LIMIT 1`;
   return rows.length > 0;
 }

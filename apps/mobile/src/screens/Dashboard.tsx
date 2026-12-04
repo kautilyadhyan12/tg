@@ -127,7 +127,9 @@ export function DashboardScreen() {
   const week = useRead(DASHBOARD_READS.week, progressTrendSchema, fresh);
   const challenges = useRead(DASHBOARD_READS.challenges, weeklyChallengesSchema);
   const recent = useRead(DASHBOARD_READS.recent, workoutPageSchema, workoutsSent);
-  const appWorkouts = useRead(DASHBOARD_READS.appWorkouts, appWorkoutsListSchema, watchWorkouts.changed);
+  // Read again whenever a workout or a run reaches the server too (`fresh`): one recorded in KWAZO, or a run, takes a
+  // watch's copy's place there, and the copy must leave Recent Activity with it (40d round one, H2).
+  const appWorkouts = useRead(DASHBOARD_READS.appWorkouts, appWorkoutsListSchema, fresh);
   const runs = useRead(DASHBOARD_READS.runs, runPageSchema, runsSent.sent + watchRuns);
   // A meal logged from the Recommended box shows in Recent Activity once the server has it.
   const { view: mealsSent } = useMealOutbox();

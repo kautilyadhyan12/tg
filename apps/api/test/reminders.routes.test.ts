@@ -90,6 +90,7 @@ d("the workout and meal reminders (real Postgres)", () => {
     await sql`DELETE FROM audit_log WHERE gym_id IN (${gyms})`;
     await sql`DELETE FROM gyms WHERE id IN (${gyms})`;
     await sql`DELETE FROM workouts WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM app_workouts WHERE user_id IN (${mine})`;
     await sql`DELETE FROM meal_logs WHERE user_id IN (${mine})`;
     await sql`DELETE FROM training_reminders WHERE user_id IN (${mine})`;
     await sql`DELETE FROM user_health_screenings WHERE user_id IN (${mine})`;
@@ -332,6 +333,18 @@ d("the workout and meal reminders (real Postgres)", () => {
     expect(sentTo(ate.token)).toEqual([]);
     expect(sentTo(lunchNoKind.token)).toEqual([]);
     expect(sentTo(yesterday.token)).toHaveLength(1);
+  }, TIMEOUT_MS);
+
+  // 40d round one, H1: a gym workout from a watch is a workout done today, as it is in the streak.
+  it("is skipped on a day with a gym workout from a watch", async () => {
+    const watcher = await phone("watcher");
+    await set(watcher, "workout", "18:30");
+    await sql`
+      INSERT INTO app_workouts (id, user_id, kind, name, started_at, ended_at, moving_s, time_zone, from_app, from_package)
+      VALUES (${randomUUID()}, ${watcher.userId}, 70, 'Strength training', ${india(7, 0)}, ${india(8, 0)}, 3600, 'Asia/Kolkata', 'Garmin Connect', 'com.garmin.android.apps.connectmobile')`;
+    sent.length = 0;
+    await sweep(india(18, 30));
+    expect(sentTo(watcher.token)).toEqual([]);
   }, TIMEOUT_MS);
 
   it("two due within the hour arrive as one, and the second is not sent again at its own time", async () => {

@@ -10,7 +10,7 @@ import {
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
 import type { RedisLike } from "../../redis.js";
-import { createDualRateLimit } from "../auth/rateLimit.js";
+import { createDualRateLimit, giveBackRateLimit } from "../auth/rateLimit.js";
 import { parseOr400 } from "../orgs/posts/routes.js";
 import * as repo from "./repo.js";
 import { asAppWorkout, deleteAppWorkout, FutureWorkoutError, saveAppWorkout } from "./service.js";
@@ -45,15 +45,19 @@ export function registerAppWorkoutRoutes(app: FastifyInstance, deps: AppWorkoutR
     identifier: (req) => req.authUser?.id ?? null,
     redis: deps.redis,
   });
-  const dayLimit = createDualRateLimit({
+  // Counts only the workouts kept: a send that keeps nothing (another app's copy, one deleted, one refused) gives its
+  // turn back, so a person whose watch's app and Strava both write to Health Connect is not stopped at fifty (round
+  // one, L2).
+  const dayLimitOptions = {
     name: "app_workout_day",
     max: APP_WORKOUTS_A_DAY_MOST,
     ipMax: null,
     windowMs: 24 * 60 * 60 * 1000,
-    identifier: (req) => req.authUser?.id ?? null,
+    identifier: (req: FastifyRequest) => req.authUser?.id ?? null,
     redis: deps.redis,
     message: `You have brought in ${String(APP_WORKOUTS_A_DAY_MOST)} workouts from other apps today. The rest come in tomorrow.`,
-  });
+  };
+  const dayLimit = createDualRateLimit(dayLimitOptions);
   const readLimit = createDualRateLimit({
     name: "app_workout_read",
     max: 120,
@@ -74,20 +78,28 @@ export function registerAppWorkoutRoutes(app: FastifyInstance, deps: AppWorkoutR
   app.post("/v1/training/app-workouts", { onRequest: [app.authenticate, saveLimit], bodyLimit: 1024 * 1024 }, async (req, reply) => {
     const input = parseOr400(saveAppWorkoutRequestSchema, req.body, req, reply);
     if (input === null) return reply;
-    if (req.headers["idempotency-key"] !== input.workoutId) {
+    // The body's id is read in lower case (`saveAppWorkoutRequestSchema`): the key is compared the same way (round one, L4).
+    const key = req.headers["idempotency-key"];
+    if (typeof key !== "string" || key.toLowerCase() !== input.workoutId) {
       return reply.status(400).send({ error: "idempotency_key_mismatch", message: "Idempotency-Key header must equal body workoutId", requestId: req.id });
     }
     const userId = authedUserId(req);
     // Sent again: answered from its row, and not counted against the day.
-    if (!(await repo.answeredBefore(deps.sql, userId, input.workoutId))) {
+    const counted = !(await repo.answeredBefore(deps.sql, userId, input.workoutId));
+    if (counted) {
       await dayLimit(req, reply);
       if (reply.sent) return reply;
     }
+    const giveBack = async (): Promise<void> => {
+      if (counted) await giveBackRateLimit(dayLimitOptions, req);
+    };
     try {
       const saved = await saveAppWorkout({ sql: deps.sql, now, log: req.log }, userId, input);
+      if (saved?.status !== "added") await giveBack();
       if (saved === null) return await notFound(req, reply);
       return await reply.status(saved.status === "added" ? 201 : 200).send(saved);
     } catch (err) {
+      await giveBack();
       if (err instanceof FutureWorkoutError) {
         return reply.status(422).send({ error: "not_kept", message: "This workout begins more than a day from now.", requestId: req.id });
       }

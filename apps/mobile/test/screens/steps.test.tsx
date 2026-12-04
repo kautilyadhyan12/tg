@@ -144,7 +144,7 @@ describe("the worst thing: another person's steps shown as yours on a shared pho
     expect(s.paths()).not.toContain("/v1/me/step-days");
     // Set up says, before she sets it up, that the phone's Health Connect may hold another account's; Not now asks nothing.
     const setUp = await openSetUp();
-    expect(setUp.getByText(`Another account on this phone has connected ${HC}, so the runs, gym workouts, steps and weight in it may be theirs.`)).toBeTruthy();
+    expect(setUp.getByText(`Another account on this phone has connected ${HC}, so the runs, workouts, steps and weight in it may be theirs.`)).toBeTruthy();
     await fireEvent.press(setUp.getByRole("button", { name: "Not now" }));
     await settle();
     expect([health.allAsks, health.stepAsks]).toEqual([0, 0]);
@@ -212,7 +212,7 @@ describe("I set up steps, and see today's steps and my week on the Running page"
     expect(await screen.findByText("Track your daily steps from your phone and watch.")).toBeTruthy();
     expect(screen.queryByText(/Google Health Connect/)).toBeNull();
     const setUp = await openSetUp();
-    expect(setUp.getByText(`Add your runs, gym workouts, daily steps and weight to KWAZO from ${HC}, starting with the last 30 days. Using a watch or a smart scale? First turn on sharing in its app.`)).toBeTruthy();
+    expect(setUp.getByText(`Add your runs, workouts, daily steps and weight to KWAZO from ${HC}, starting with the last 30 days. Using a watch or a smart scale? First turn on sharing in its app.`)).toBeTruthy();
     expect(setUp.queryByText(/^Another account on this phone/)).toBeNull();
     await fireEvent.press(setUp.getByRole("button", { name: "Set up" }));
     expect(await screen.findByRole("button", { name: "Steps. 6,240 steps today." })).toBeTruthy();
@@ -269,12 +269,12 @@ describe("I set up steps, and see today's steps and my week on the Running page"
     await openRunning(s);
     await fireEvent.press(await screen.findByRole("button", { name: "Steps. 6,240 steps today." }));
     await fireEvent.press(await screen.findByRole("button", { name: `Disconnect ${HC}` }));
-    expect(await screen.findByText(`KWAZO will stop reading your runs, gym workouts, steps and weight from ${HC}. Runs, gym workouts, steps and weight already saved stay in your account.`)).toBeTruthy();
+    expect(await screen.findByText(`KWAZO will stop reading your runs, workouts, steps and weight from ${HC}. Runs, workouts, steps and weight already saved stay in your account.`)).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Keep connected" }));
     expect(await screen.findByLabelText("Today, 6,240 steps")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: `Disconnect ${HC}` }));
     await fireEvent.press(await screen.findByRole("button", { name: "Disconnect" }));
-    expect(await screen.findByText("Disconnected. Runs, gym workouts, steps and weight already saved stay in your account.")).toBeTruthy();
+    expect(await screen.findByText("Disconnected. Runs, workouts, steps and weight already saved stay in your account.")).toBeTruthy();
     expect(health.disconnects).toBe(1);
     expect(health.granted).toEqual([]);
     expect(await linkFile(RAVI.id)).toEqual({ version: 1, connected: false });
@@ -292,7 +292,7 @@ describe("I set up steps, and see today's steps and my week on the Running page"
     await openRunning(s);
     await fireEvent.press(await screen.findByRole("button", { name: "Steps. 6,240 steps today." }));
     await fireEvent.press(await screen.findByRole("button", { name: `Disconnect ${HC}` }));
-    expect(await screen.findByText(`KWAZO will stop reading ${HC} for every account on this phone. Runs, gym workouts, steps and weight already saved stay in your account.`)).toBeTruthy();
+    expect(await screen.findByText(`KWAZO will stop reading ${HC} for every account on this phone. Runs, workouts, steps and weight already saved stay in your account.`)).toBeTruthy();
   });
 
   it("the first day: no steps yet in Health Connect, so 0 today and a line that counting starts now; no bars", async () => {

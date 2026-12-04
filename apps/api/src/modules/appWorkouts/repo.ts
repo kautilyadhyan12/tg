@@ -8,6 +8,7 @@
 // (`shown`): one recorded in KWAZO, or a run, saved AFTER the watch's copy takes its place, since KWAZO's own is the one
 // with its sets.
 import type { Sql, TransactionSql } from "postgres";
+import { RUN_COUNTS_FROM_M } from "../gamification/xp.js";
 
 type Db = Sql | TransactionSql;
 
@@ -60,7 +61,9 @@ const BEFORE = "12 hours";
 
 /** SQL, for the row `a` of `app_workouts`: no workout recorded in KWAZO and no run of the person's is the same session
  *  (`mostlyOverlaps`: their shared time is more than none and at least half of the longer one's). A KWAZO workout ends at
- *  `ended_at`, or its start and its length where it kept no end; a run at its start and its longer time. */
+ *  `ended_at`, or its start and its length where it kept no end; a run at its start and its longer time. Only a run that
+ *  counts (as the streak counts it: `RUN_COUNTS_FROM_M` and worked out) takes a gym workout's place: a run that counts
+ *  nowhere would take the day out of the streak and the totals with it (round one, L1). */
 export const shown = (sql: Db) => sql`
   NOT EXISTS (
     SELECT 1 FROM (
@@ -71,6 +74,7 @@ export const shown = (sql: Db) => sql`
       SELECT r.started_at AS s, r.started_at + coalesce(greatest(r.elapsed_s, r.duration_s), r.duration_s) * interval '1 second' AS e
       FROM runs r
       WHERE r.user_id = a.user_id AND r.started_at > a.started_at - ${BEFORE}::interval AND r.started_at < a.ended_at
+        AND r.distance_m >= ${RUN_COUNTS_FROM_M} AND r.run_calc_version IS NOT NULL
     ) o
     WHERE least(o.e, a.ended_at) > greatest(o.s, a.started_at)
       AND 2 * (least(o.e, a.ended_at) - greatest(o.s, a.started_at)) >= greatest(o.e - o.s, a.ended_at - a.started_at)
@@ -131,6 +135,7 @@ export async function saveAppWorkout(sql: Sql, userId: string, w: NewAppWorkout)
         UNION ALL
         SELECT started_at AS s, started_at + coalesce(greatest(elapsed_s, duration_s), duration_s) * interval '1 second' AS e FROM runs
         WHERE user_id = ${userId} AND started_at > ${from} AND started_at < ${w.endedAt}
+          AND distance_m >= ${RUN_COUNTS_FROM_M} AND run_calc_version IS NOT NULL
       ) o
       WHERE ${sameAs(tx, w.startedAt, w.endedAt)} LIMIT 1`;
     if (same.length > 0) return { status: "same" as const };
