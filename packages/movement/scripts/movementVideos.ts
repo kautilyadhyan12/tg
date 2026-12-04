@@ -518,7 +518,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sets: true,
     sha256: "2e162d1c8a62b94b9f7ad9cf53776ad38163ff0f29d1857b3e4a044808a46158",
     seen:
-      "2026-11-23 (52c-i): the same man as the kettlebell lunges (the same gym), a plate at his chest, facing left. He is already stepping into his first lunge in the first picture (right leg in front: not a rep), then three, the legs taking turns: left, right, left. " +
+      "2026-11-23 (52c-i): the same man as the kettlebell lunges (the same gym), a plate at his chest, facing left. Counted by eye then from the lunge after his first: three, the legs taking turns: left, right, left. " +
       "Played from 3.1 s since 54g (Kd, 2026-12-04, rulings/2026-12-03-54g.md), where he stands tall before his next lunge (seen at 3.1, 3.4 and 3.8 s): the video holds 4 lunges, the first begun in its first picture, where he stands with soft knees (his front knee 158 degrees by the model) and lifts his right foot to step (seen at 0, 0.5, 1, 1.5, 2 and 2.5 s: landing, the bottom, standing again). As filmed the camera never sees him stand before that first lunge and counts 3; played 1.5 or 2 times as slowly or from a phone on the floor, his step's landing stands still past the split stance's line (160) and it counts all 4. A live set begins with the person standing in view.",
   },
   {

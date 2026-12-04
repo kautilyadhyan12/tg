@@ -377,21 +377,25 @@ export function alsoOf(movement: Movement, all: readonly ProofVideo[] = proofVid
 const sharedWith = (also: Also | null, rule: MovementRule): boolean =>
   rule.role === "match" && also !== null && also.movement.rules.some((r) => r.name === rule.name && r.role === "match" && JSON.stringify(r.read) === JSON.stringify(rule.read));
 
-/** Sets every rule's number from the reps of the videos given, as filmed and as each replay that sets numbers, by the
- *  rules above; a "match" rule the movement shares with `also` (`Movement.alsoFrom`) from that movement's people as well,
- *  their dips read by this movement. */
 /** Every rep of every other movement's video as filmed (no known open case under this movement), read with no line on any
  *  rule but the measuring depth, as the movement's own reps are (`repsOf`): kept for each movement read, since the lines do
  *  not change what the reps read. */
-const otherReps = new WeakMap<Movement, readonly RepResult[]>();
-function otherRepsOf(movement: Movement, all: readonly ProofVideo[]): readonly RepResult[] {
-  const known = otherReps.get(movement);
+type Readings = RepResult["readings"];
+const otherReps = new WeakMap<Movement, Map<string, readonly Readings[]>>();
+function otherRepsOf(movement: Movement, all: readonly ProofVideo[]): readonly Readings[] {
+  // Kept by the movement and by which videos were given (each read of the proof list is a new list of the same videos).
+  const byList = otherReps.get(movement) ?? new Map<string, readonly Readings[]>();
+  otherReps.set(movement, byList);
+  const key = all.map((v) => v.video.label).join("|");
+  const known = byList.get(key);
   if (known !== undefined) return known;
   const measuring = measuringMovement(movement);
   const made = asRead(all, movement)
     .filter((v) => isOther(v.entry, movement.name) && v.entry.open === undefined)
-    .flatMap((v) => runMovement(measuring, v.video).reps.filter((r) => r.verdict !== "unseen"));
-  otherReps.set(movement, made);
+    // Played from a copy of its pictures, so that the runs kept by the video (`withLeadIn`, `runOf`) are not kept for every
+    // other video at once, and only each rep's readings are kept: the plate lunge's proof ran out of memory otherwise.
+    .flatMap((v) => runMovement(measuring, { ...v.video, frames: [...v.video.frames] }).reps.flatMap((r) => (r.verdict === "unseen" ? [] : [r.readings])));
+  byList.set(key, made);
   return made;
 }
 
@@ -402,13 +406,13 @@ const passes = (rule: MovementRule, bound: number, value: number): boolean => (r
  *  through, so that only this rule keeps it out (null when none). Kd's floor-phone squat reads its shins 14.2 degrees apart
  *  as filmed, the lunge's "legs split" its only rule against it, and 54g's split squats read 36.6 at the least: the usual
  *  room put the line at 17, and played faster or with a passer-by the squat read 16.8. */
-function keptOut(movement: Movement, rule: MovementRule, bounds: ReadonlyMap<string, number>, reps: readonly RepResult[]): number | null {
-  const near = reps.flatMap((r) => {
-    const v = r.readings[rule.name] ?? null;
+function keptOut(movement: Movement, rule: MovementRule, bounds: ReadonlyMap<string, number>, reps: readonly Readings[]): number | null {
+  const near = reps.flatMap((readings) => {
+    const v = readings[rule.name] ?? null;
     if (v === null) return [];
     const others = movement.rules.filter((o) => o.name !== rule.name);
     const through = others.every((o) => {
-      const x = r.readings[o.name] ?? null;
+      const x = readings[o.name] ?? null;
       const b = bounds.get(o.name);
       return x !== null && b !== undefined && passes(o, b, x);
     });
@@ -418,8 +422,10 @@ function keptOut(movement: Movement, rule: MovementRule, bounds: ReadonlyMap<str
   return rule.atLeast !== undefined ? Math.max(...near) : Math.min(...near);
 }
 
-/** `all`: every proof video, for the other movements' reps a match rule must keep out (`keptOut`); null sets the lines
- *  from the movement's own reps alone. */
+/** Sets every rule's number from the reps of the videos given, as filmed and as each replay that sets numbers, by the
+ *  rules above; a "match" rule the movement shares with `also` (`Movement.alsoFrom`) from that movement's people as well,
+ *  their dips read by this movement. `all`: every proof video, for the other movements' reps a match rule must keep out
+ *  (`keptOut`); null sets the lines from the movement's own reps alone. */
 export function fit(movement: Movement, videos: readonly ProofVideo[], also: Also | null = null, all: readonly ProofVideo[] | null = null): Fitted[] {
   const ownReps = repsOf(movement, videos.flatMap((v) => [v, ...asReplayed(v)]));
   const alsoReps = also === null ? [] : repsOf(movement, also.videos.flatMap((v) => [v, ...asReplayed(v)]));
