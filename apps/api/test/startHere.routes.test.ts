@@ -13,6 +13,7 @@ import { START_HERE_STEPS, START_HERE_TICK_STEPS, startHereResponseSchema } from
 import type { GymClassesResponse, GymMembershipTypesResponse, StartHere, StartHereStep } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -122,7 +123,7 @@ d("Overview's Start here list: whose ticks, who sees which step, and who hides i
 
   /** A gym made today by its owner: nothing set up, on a live plan. */
   const makeGym = async (owner: User, name: string): Promise<string> => {
-    const res = await post("/v1/orgs", { trainsHere: false, name, city: "Leeds", country: "GB", timezone: "Europe/London" }, owner.cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: false, name, city: "Leeds", country: "GB", timezone: "Europe/London" }, owner.cookies);
     expect(res.statusCode, res.body).toBe(201);
     const gymId = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await subscribeGym(gymId);

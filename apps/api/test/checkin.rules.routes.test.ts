@@ -30,6 +30,7 @@ import { loadConfig } from "../src/config.js";
 import { createMemoryRedis } from "../src/redis.js";
 import * as checkinService from "../src/modules/orgs/checkin/service.js";
 import { proveAddress } from "./proveAddress.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -160,7 +161,7 @@ d("who the front desk lets in (real Postgres)", () => {
   };
 
   const makeGym = async (owner: Person, name: string, plan = true): Promise<string> => {
-    const res = await post("/v1/orgs", { trainsHere: false, name, city: "Leeds", country: "GB", timezone: ZONE }, owner.cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: false, name, city: "Leeds", country: "GB", timezone: ZONE }, owner.cookies);
     expect(res.statusCode, res.body).toBe(201);
     const gymId = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     if (plan) {

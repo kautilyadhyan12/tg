@@ -26,6 +26,7 @@ import { TERMINAL_PAYMENT } from "../src/modules/orgs/payments/terminalPayments.
 import { processSquareWork } from "../src/modules/orgs/payments/work.js";
 import { account, fakeSquare, type Account, type Behaviour } from "./fakeSquareTerminal.js";
 import { proveAddress } from "./proveAddress.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -130,7 +131,7 @@ d("Take payment on Terminal at Sell: one sale for the money taken, at this gym a
   };
   const makeGym = async (name: string, country = "US"): Promise<Gym> => {
     const owner = await signedIn(`${name} Owner`);
-    const res = await send("POST", "/v1/orgs", owner.cookies, { trainsHere: false, name, city: "Austin", country, timezone: country === "IN" ? "Asia/Kolkata" : "America/Chicago" });
+    const res = await send("POST", "/v1/orgs", owner.cookies, { ...AGREED_TERMS, trainsHere: false, name, city: "Austin", country, timezone: country === "IN" ? "Asia/Kolkata" : "America/Chicago" });
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await sql`

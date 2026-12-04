@@ -39,6 +39,7 @@ import { restoreUser, softDeleteUser } from "../src/modules/users/repo.js";
 import * as geoRepo from "../src/modules/geo/repo.js";
 import * as nutritionRepo from "../src/modules/nutrition/repo.js";
 import { confirmOwnerOf } from "./confirmOwner.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -310,7 +311,7 @@ d("orgs routes (real Postgres)", () => {
     const { plan, ...body } = extra;
     const res = await post(
       "/v1/orgs",
-      { trainsHere: true, name, city: "Austin", country: "IN", timezone: "Asia/Kolkata", ...body },
+      { ...AGREED_TERMS, trainsHere: true, name, city: "Austin", country: "IN", timezone: "Asia/Kolkata", ...body },
       { cookies },
     );
     expect(res.statusCode).toBe(201);
@@ -457,7 +458,7 @@ d("orgs routes (real Postgres)", () => {
   });
 
   it("every route requires authentication", { timeout: 30_000 }, async () => {
-    expect((await post("/v1/orgs", { trainsHere: true, name: "X", country: "US", timezone: "UTC" })).statusCode).toBe(401);
+    expect((await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: true, name: "X", country: "US", timezone: "UTC" })).statusCode).toBe(401);
     expect((await get("/v1/orgs/mine")).statusCode).toBe(401);
     expect((await post("/v1/orgs/join", { code: "AAAAAA" })).statusCode).toBe(401);
     expect(
@@ -563,10 +564,10 @@ d("orgs routes (real Postgres)", () => {
     const { cookies } = await makeUser("badbody");
     expect((await post("/v1/orgs", {}, { cookies })).statusCode).toBe(400);
     expect(
-      (await post("/v1/orgs", { trainsHere: true, name: "", country: "US", timezone: "UTC" }, { cookies })).statusCode,
+      (await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: true, name: "", country: "US", timezone: "UTC" }, { cookies })).statusCode,
     ).toBe(400);
     expect(
-      (await post("/v1/orgs", { trainsHere: true, name: "Orgs Test Bad", country: "US", timezone: "UTC", seatCap: 9999 }, { cookies }))
+      (await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: true, name: "Orgs Test Bad", country: "US", timezone: "UTC", seatCap: 9999 }, { cookies }))
         .statusCode,
     ).toBe(400);
     // A gym must not be able to declare its own currency (Kd ruling
@@ -574,28 +575,28 @@ d("orgs routes (real Postgres)", () => {
     expect(
       (await post(
         "/v1/orgs",
-        { trainsHere: true, name: "Orgs Test Bad", country: "IN", timezone: "UTC", currencyDisplay: "USD" },
+        { ...AGREED_TERMS, trainsHere: true, name: "Orgs Test Bad", country: "IN", timezone: "UTC", currencyDisplay: "USD" },
         { cookies },
       )).statusCode,
     ).toBe(400);
     // Country is required — without it there is nothing for the currency to
     // follow, and a default is exactly what Kd ruled out.
     expect(
-      (await post("/v1/orgs", { trainsHere: true, name: "Orgs Test Bad", timezone: "UTC" }, { cookies })).statusCode,
+      (await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: true, name: "Orgs Test Bad", timezone: "UTC" }, { cookies })).statusCode,
     ).toBe(400);
     // T3 round 1 L-3: the timezone is the ONLY source of an org's day
     // boundaries, so a string that names no real zone is refused at the door
     // rather than written permanently into a row nothing can later interpret.
     for (const timezone of ["Mars/Olympus", "Asia/Kolkatta", "not a zone", "UTC+5"]) {
       expect(
-        (await post("/v1/orgs", { trainsHere: true, name: "Orgs Test Bad", country: "IN", timezone }, { cookies }))
+        (await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: true, name: "Orgs Test Bad", country: "IN", timezone }, { cookies }))
           .statusCode,
       ).toBe(400);
     }
     expect(
       (await post(
         "/v1/orgs",
-        { trainsHere: true, name: "Orgs Test Bad", country: "IN", timezone: "Asia/Kolkata", locale: "en_US!!" },
+        { ...AGREED_TERMS, trainsHere: true, name: "Orgs Test Bad", country: "IN", timezone: "Asia/Kolkata", locale: "en_US!!" },
         { cookies },
       )).statusCode,
     ).toBe(400);
@@ -650,7 +651,7 @@ d("orgs routes (real Postgres)", () => {
     for (const country of ["DE", "IT", "NL", "PL", "CH", "ZZ"]) {
       const res = await post(
         "/v1/orgs",
-        { trainsHere: true, name: "Orgs Test Money No", country, timezone: "UTC" },
+        { ...AGREED_TERMS, trainsHere: true, name: "Orgs Test Money No", country, timezone: "UTC" },
         { cookies },
       );
       expect(res.statusCode).toBe(400);
@@ -1387,7 +1388,7 @@ d("orgs routes (real Postgres)", () => {
     const owner = await makeUser("rm-owner");
     const member = await makeUser("rm-member");
     // The owner doesn't train here, so the one place is the member's (§10.4).
-    const org = await makeOrg(owner.cookies, "Orgs Test Remove", { trainsHere: false });
+    const org = await makeOrg(owner.cookies, "Orgs Test Remove", { ...AGREED_TERMS, trainsHere: false });
     await subscribeGym(org.org.id, CAP1_PLAN); // exactly one place
     await joinAsMember(member.cookies, org, owner.cookies);
 
@@ -1773,7 +1774,7 @@ d("orgs routes (real Postgres)", () => {
     const owner = await makeUser("cap-words-owner");
     const first = await makeUser("cap-words-first");
     const second = await makeUser("cap-words-second");
-    const studio = await makeOrg(owner.cookies, "Orgs Test Cap Studio", { orgType: "studio", trainsHere: false });
+    const studio = await makeOrg(owner.cookies, "Orgs Test Cap Studio", { orgType: "studio", ...AGREED_TERMS, trainsHere: false });
     await subscribeGym(studio.org.id, CAP1_PLAN);
     await joinAsMember(first.cookies, studio, owner.cookies);
     const waiting = await applyWithCode(second.cookies, studio.joinCode.code);
@@ -1821,7 +1822,7 @@ d("orgs routes (real Postgres)", () => {
     const { cookies } = await makeUser("no-clinic");
     const res = await post(
       "/v1/orgs",
-      { trainsHere: true, name: "Orgs Test No Clinic", country: "US", timezone: "America/New_York", orgType: "clinic" },
+      { ...AGREED_TERMS, trainsHere: true, name: "Orgs Test No Clinic", country: "US", timezone: "America/New_York", orgType: "clinic" },
       { cookies },
     );
     expect(res.statusCode).toBe(400);
@@ -1856,7 +1857,7 @@ d("orgs routes (real Postgres)", () => {
     // Nobody can open a new one.
     const refused = await post(
       "/v1/orgs",
-      { trainsHere: true, name: "Orgs Test New PT", country: "US", timezone: "America/New_York", orgType: "personal_trainer" },
+      { ...AGREED_TERMS, trainsHere: true, name: "Orgs Test New PT", country: "US", timezone: "America/New_York", orgType: "personal_trainer" },
       { cookies: owner.cookies },
     );
     expect(refused.statusCode).toBe(400);
@@ -1951,7 +1952,7 @@ d("orgs routes (real Postgres)", () => {
     const second = await makeUser("cap-second");
     // The owner doesn't train here; an owner who does takes a place like anyone
     // (§10.4), which `orgs.seats.test.ts` drives.
-    const org = await makeOrg(owner.cookies, "Orgs Test Cap", { trainsHere: false });
+    const org = await makeOrg(owner.cookies, "Orgs Test Cap", { ...AGREED_TERMS, trainsHere: false });
     await subscribeGym(org.org.id, CAP1_PLAN); // seat_cap = 1
 
     await joinAsMember(first.cookies, org, owner.cookies);
@@ -2068,7 +2069,7 @@ d("orgs routes (real Postgres)", () => {
     // rather than a property of the design being remembered.
     const owner = await makeUser("guard-owner");
     const waiting = await makeUser("guard-waiting");
-    const org = await makeOrg(owner.cookies, "Orgs Test Guard", { trainsHere: false });
+    const org = await makeOrg(owner.cookies, "Orgs Test Guard", { ...AGREED_TERMS, trainsHere: false });
     await subscribeGym(org.org.id, "org_b1_in_m"); // a gym whose plan grants the member block
     await applyWithCode(waiting.cookies, org.joinCode.code);
 
@@ -3339,7 +3340,7 @@ d("orgs routes (real Postgres)", () => {
     const owner = await makeUser("race-owner");
     const a = await makeUser("race-a");
     const b = await makeUser("race-b");
-    const org = await makeOrg(owner.cookies, "Orgs Test Race", { trainsHere: false });
+    const org = await makeOrg(owner.cookies, "Orgs Test Race", { ...AGREED_TERMS, trainsHere: false });
     await subscribeGym(org.org.id, CAP1_PLAN); // seat_cap = 1, nobody in it yet
 
     // Two SEPARATE clients: the app's own pool is max:1 and would serialise
@@ -3642,7 +3643,7 @@ d("orgs routes (real Postgres)", () => {
     const owner = await makeUser("staff-seat-owner");
     const hire = await makeUser("staff-seat-hire");
     const walkIn = await makeUser("staff-seat-walkin");
-    const org = await makeOrg(owner.cookies, "Orgs Test Staff Seat Cap", { trainsHere: false });
+    const org = await makeOrg(owner.cookies, "Orgs Test Staff Seat Cap", { ...AGREED_TERMS, trainsHere: false });
     await subscribeGym(org.org.id, CAP1_PLAN); // one place
     await joinAsMember(hire.cookies, org, owner.cookies);
 
@@ -3677,7 +3678,7 @@ d("orgs routes (real Postgres)", () => {
     const owner = await makeUser("seat-both-owner");
     const payer = await makeUser("seat-both-payer");
     const walkIn = await makeUser("seat-both-walkin");
-    const org = await makeOrg(owner.cookies, "Orgs Test Seat Both Ends", { trainsHere: false });
+    const org = await makeOrg(owner.cookies, "Orgs Test Seat Both Ends", { ...AGREED_TERMS, trainsHere: false });
     await subscribeGym(org.org.id, CAP1_PLAN); // one paid seat
 
     interface RosterRow {
@@ -3771,7 +3772,7 @@ d("orgs routes (real Postgres)", () => {
     const owner = await makeUser("staff-numbers-owner");
     const hire = await makeUser("staff-numbers-hire");
     const later = await makeUser("staff-numbers-later");
-    const org = await makeOrg(owner.cookies, "Orgs Test Staff Numbers", { trainsHere: false });
+    const org = await makeOrg(owner.cookies, "Orgs Test Staff Numbers", { ...AGREED_TERMS, trainsHere: false });
     await joinAsMember(hire.cookies, org, owner.cookies);
 
     // Limit the code to the one person who has used it, so the gate is armed.
@@ -4176,7 +4177,7 @@ d("orgs routes (real Postgres)", () => {
     const dual = await makeUser("xg-seat-dual");
     const walkIn = await makeUser("xg-seat-walkin");
     const gymA = await makeOrg(ownerA.cookies, "Orgs Test Cross Seat A");
-    const gymB = await makeOrg(ownerB.cookies, "Orgs Test Cross Seat B", { trainsHere: false });
+    const gymB = await makeOrg(ownerB.cookies, "Orgs Test Cross Seat B", { ...AGREED_TERMS, trainsHere: false });
     await subscribeGym(gymB.org.id, CAP1_PLAN); // gym B has ONE paid seat
 
     // The same person trains at B and works the desk at A.
@@ -4314,7 +4315,7 @@ d("orgs routes (real Postgres)", () => {
     const owner = await makeUser("staff-comp-owner");
     const comped = await makeUser("staff-comp-comped");
     const walkIn = await makeUser("staff-comp-walkin");
-    const org = await makeOrg(owner.cookies, "Orgs Test Comped Seat", { trainsHere: false });
+    const org = await makeOrg(owner.cookies, "Orgs Test Comped Seat", { ...AGREED_TERMS, trainsHere: false });
     await subscribeGym(org.org.id, CAP1_PLAN); // one place
     await joinAsMember(comped.cookies, org, owner.cookies);
     await sql`UPDATE gym_members SET complimentary = true
@@ -5948,7 +5949,7 @@ d("orgs routes (real Postgres)", () => {
    *  through the front desk's Confirm. */
   it("a trial confirms the 100th member and refuses the 101st", { timeout: 60_000 }, async () => {
     const owner = await makeUser("trial-fill");
-    const org = await makeOrg(owner.cookies, "Orgs Test Trial Fill", { country: "US", plan: null, trainsHere: false });
+    const org = await makeOrg(owner.cookies, "Orgs Test Trial Fill", { country: "US", plan: null, ...AGREED_TERMS, trainsHere: false });
     await confirmOwnerOf(sql, org.org.id);
     const started = await post(`/v1/orgs/${org.org.id}/trial`, {}, { cookies: owner.cookies });
     expect(started.statusCode).toBe(200);
@@ -6070,7 +6071,7 @@ d("orgs routes (real Postgres)", () => {
    *  applicant is refused BY THE CAP. */
   it("starting the trial makes the seat cap bite", { timeout: 60_000 }, async () => {
     const owner = await makeUser("trial-cap");
-    const org = await makeOrg(owner.cookies, "Orgs Test Trial Cap", { country: "CA", plan: null, trainsHere: false });
+    const org = await makeOrg(owner.cookies, "Orgs Test Trial Cap", { country: "CA", plan: null, ...AGREED_TERMS, trainsHere: false });
 
     // THE CURRENCY IS SET DIRECTLY, AND IT HAS TO BE SINCE 2026-08-28. Creating
     // the gym in Canada used to leave it on CAD, which is the currency the
@@ -6293,7 +6294,7 @@ d("orgs routes (real Postgres)", () => {
     // gym: since Kd's read-only ruling (2026-08-29) the roster below can only be
     // built while a plan is live, so the two halves of this test now want two
     // different gyms rather than one gym at two moments.
-    const bare = await makeOrg(owner.cookies, "Orgs Test Mine Bare", { country: "US", plan: null, trainsHere: false });
+    const bare = await makeOrg(owner.cookies, "Orgs Test Mine Bare", { country: "US", plan: null, ...AGREED_TERMS, trainsHere: false });
     const empty = await mineRow(owner.cookies, bare.org.id);
     // Null and not an invented shape: a gym on nothing has no status, no end
     // date and no cap, and the console draws no banner and no meter for it.
@@ -6305,7 +6306,7 @@ d("orgs routes (real Postgres)", () => {
     // POSITIVE CONTROL, so "0" is not simply what this reader always says — and
     // it is measured on a gym that has LAPSED, which is the state this test is
     // named for: the count survives the plan going away.
-    const org = await makeOrg(owner.cookies, "Orgs Test Mine NoPlan", { country: "US", trainsHere: false });
+    const org = await makeOrg(owner.cookies, "Orgs Test Mine NoPlan", { country: "US", ...AGREED_TERMS, trainsHere: false });
     await joinAsMember(guest.cookies, org, owner.cookies);
     await lapseGym(org.org.id);
     const lapsed = await mineRow(owner.cookies, org.org.id);
@@ -6374,7 +6375,7 @@ d("orgs routes (real Postgres)", () => {
     const owner = await makeUser("mine-anchor-o");
     const first = await makeUser("mine-anchor-1");
     const second = await makeUser("mine-anchor-2");
-    const org = await makeOrg(owner.cookies, "Orgs Test Mine Anchor", { country: "US", trainsHere: false });
+    const org = await makeOrg(owner.cookies, "Orgs Test Mine Anchor", { country: "US", ...AGREED_TERMS, trainsHere: false });
     await subscribeGym(org.org.id, CAP1_PLAN); // seat_cap = 1
 
     /** ANOTHER GYM ENTIRELY, WITH A MEMBER THIS COUNT MUST NOT SEE — and it is
@@ -6401,7 +6402,7 @@ d("orgs routes (real Postgres)", () => {
      *  the row this count is looking for. */
     const otherOwner = await makeUser("mine-anchor-xo");
     const otherMember = await makeUser("mine-anchor-xm");
-    const otherOrg = await makeOrg(otherOwner.cookies, "Orgs Test Mine Anchor Other", { country: "US", trainsHere: false });
+    const otherOrg = await makeOrg(otherOwner.cookies, "Orgs Test Mine Anchor Other", { country: "US", ...AGREED_TERMS, trainsHere: false });
     await joinAsMember(otherMember.cookies, otherOrg, otherOwner.cookies);
     // The control on the control: that gym really does have somebody in it, so a
     // count that reached across would have something to reach for.

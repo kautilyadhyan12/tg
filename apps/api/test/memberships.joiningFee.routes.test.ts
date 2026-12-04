@@ -23,6 +23,7 @@ import { loadConfig } from "../src/config.js";
 import { openDueBills } from "../src/modules/orgs/memberships/billsRepo.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -131,7 +132,7 @@ d("a joining fee on a membership type (real Postgres)", () => {
   };
   const makeGym = async (owner: Person, name: string): Promise<CreatedOrg> => {
     // Training here gives the gym its join code, which staff join by.
-    const res = await post("/v1/orgs", { trainsHere: true, name, city: "Austin", country: "US", timezone: "America/Chicago" }, owner.cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: true, name, city: "Austin", country: "US", timezone: "America/Chicago" }, owner.cookies);
     expect(res.statusCode, res.body).toBe(201);
     const created = JSON.parse(res.body) as CreatedOrg;
     await sql`DELETE FROM subscriptions WHERE owner_type = 'gym' AND owner_id = ${created.org.id}`;

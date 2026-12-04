@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -96,7 +97,7 @@ d("the member's tap switched off (real Postgres)", () => {
       city: "Leeds",
       country: "GB",
       timezone: "Europe/London",
-      trainsHere: false,
+      ...AGREED_TERMS, trainsHere: false,
     });
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;

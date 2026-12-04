@@ -27,6 +27,7 @@ import { endConnectionsForHandOver } from "../src/modules/orgs/payments/repo.js"
 import { squareSettings } from "../src/modules/orgs/payments/settings.js";
 import { SQUARE_SCOPES, type SquareApi, type SquareResult } from "../src/modules/orgs/payments/square.js";
 import { addSimulatedTerminal } from "../src/modules/orgs/payments/terminals.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -274,7 +275,7 @@ d("A gym's Square Terminals: whose they are, pairing with Square's code, and rem
   };
   const gym = async (owner: User, name: string, country = "US"): Promise<string> => {
     const timezone = country === "US" ? "America/Chicago" : "Europe/London";
-    const res = await send("POST", "/v1/orgs", owner.cookies, { trainsHere: false, name, city: "Austin", country, timezone });
+    const res = await send("POST", "/v1/orgs", owner.cookies, { ...AGREED_TERMS, trainsHere: false, name, city: "Austin", country, timezone });
     expect(res.statusCode, res.body).toBe(201);
     const gymId = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await subscribe(gymId);

@@ -22,6 +22,7 @@ import {
   sendOwnerRequestResponseSchema,
   type OrgRole,
 } from "@app/shared";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -127,7 +128,7 @@ d("the owner hands the gym to a co-owner (real Postgres)", () => {
   /** A gym on a plan nobody pays for (`pilot`), unless `plan` says otherwise. */
   const makeGym = async (ownerName: string, owner?: User, plan: "pilot" | "none" = "pilot"): Promise<Gym> => {
     const who = owner ?? (await person(ownerName));
-    const res = await send("POST", "/v1/orgs", who, { trainsHere: false, name: `${ownerName}'s Gym ${String(++count)}`, city: "Pune", country: "IN", timezone: "Asia/Kolkata" });
+    const res = await send("POST", "/v1/orgs", who, { ...AGREED_TERMS, trainsHere: false, name: `${ownerName}'s Gym ${String(++count)}`, city: "Pune", country: "IN", timezone: "Asia/Kolkata" });
     expect(res.statusCode, res.body).toBe(201);
     const { org } = JSON.parse(res.body) as { org: { id: string; slug: string } };
     if (plan === "pilot") {

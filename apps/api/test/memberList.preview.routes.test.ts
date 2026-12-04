@@ -32,6 +32,7 @@ import { archiveLapsedGyms } from "../src/modules/orgs/archiveSweep.js";
 import { expireStagedMemberListUploads } from "../src/modules/orgs/memberList/expiry.js";
 import { memberListRowsPageSchema, type MemberListPreview } from "@app/shared";
 import { identityKey } from "../src/modules/orgs/memberList/fields.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 /** A record as the list has held one since 5e-i: with a member number, keyed with it, so an
  *  import that matches it has no number to give (5e-ii). */
@@ -216,7 +217,7 @@ d("member list: upload and preview (real Postgres)", () => {
   const makeOrg = async (cookies: Record<string, string>, name: string, trainsHere = false): Promise<CreatedOrg> => {
     const res = await post(
       "/v1/orgs",
-      { trainsHere, name, city: "Leeds", country: "GB", timezone: "Europe/London" },
+      { ...AGREED_TERMS, trainsHere, name, city: "Leeds", country: "GB", timezone: "Europe/London" },
       cookies,
     );
     expect(res.statusCode).toBe(201);

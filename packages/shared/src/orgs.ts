@@ -4,6 +4,7 @@
 // visibility boundary), §3.3 (route surface), §4.0 (onboarding wizard fields);
 // Part 4 §3.2 (DDL), §4.2 (seat-safe join).
 import { z } from "zod";
+import { businessAgreedSchema } from "./businessAgreements.js";
 import { GYM_CONTACT_EMAIL_MAX_CHARS, GYM_CONTACT_PHONE_MAX_CHARS } from "./gymContact.js";
 import { GYM_POSTAL_ADDRESS_MAX_CHARS } from "./memberInvites.js";
 import { confirmPtSessionsField } from "./ptSessionsEnding.js";
@@ -282,6 +283,9 @@ export const createOrgRequestSchema = z
      *  on one of the gym's places, no gives them the console only. Asked, never
      *  defaulted. */
     trainsHere: z.boolean(),
+    /** The one tick above Create (Stage 4 item 15c): the versions of the Business Terms and the Data Processing
+     *  Agreement the person was shown and agreed to for the business. Required: no business is made without it. */
+    agreed: businessAgreedSchema,
     /** Made by the form when it opens: a second press with it, after an answer that never
      *  arrived, answers the gym the first press made instead of making another. */
     createKey: z.uuid().optional(),

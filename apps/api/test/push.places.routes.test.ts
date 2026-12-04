@@ -16,6 +16,7 @@ import { createMemoryRedis } from "../src/redis.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import type { PushMessage, PushResult, PushSender } from "../src/modules/push/fcm.adapter.js";
 import { sendPlaceNotifications } from "../src/modules/push/placesSweep.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -145,7 +146,7 @@ d("a place in a class or an event, told to the phone (real Postgres)", () => {
     const owner = await browser();
     const res = await request("POST", "/v1/orgs", {
       cookies: owner.cookies,
-      payload: { trainsHere: false, name, city: "Jorhat", country: "IN", timezone: "Asia/Kolkata" },
+      payload: { ...AGREED_TERMS, trainsHere: false, name, city: "Jorhat", country: "IN", timezone: "Asia/Kolkata" },
     });
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;

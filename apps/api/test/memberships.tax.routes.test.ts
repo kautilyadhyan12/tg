@@ -18,6 +18,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { openDueBills } from "../src/modules/orgs/memberships/billsRepo.js";
 import { createMemoryRedis } from "../src/redis.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -120,7 +121,7 @@ d("tax on memberships (real Postgres)", () => {
   };
   const makeGym = async (owner: Person, name: string, country = "US"): Promise<string> => {
     const timezone = country === "GB" ? "Europe/London" : "America/Chicago";
-    const res = await post("/v1/orgs", { trainsHere: false, name, city: "Austin", country, timezone }, owner.cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: false, name, city: "Austin", country, timezone }, owner.cookies);
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await sql`DELETE FROM subscriptions WHERE owner_type = 'gym' AND owner_id = ${id}`;

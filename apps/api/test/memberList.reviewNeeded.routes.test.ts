@@ -19,6 +19,7 @@ import {
   myOrgsResponseSchema,
   type MemberListPreview,
 } from "@app/shared";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -141,7 +142,7 @@ d("member list: review needed (real Postgres)", () => {
   };
 
   const makeOrg = async (owner: User, name: string): Promise<CreatedOrg> => {
-    const res = await post("/v1/orgs", { trainsHere: true, name, city: "Pune", country: "IN", timezone: "Asia/Kolkata" }, owner.cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: true, name, city: "Pune", country: "IN", timezone: "Asia/Kolkata" }, owner.cookies);
     expect(res.statusCode).toBe(201);
     const created = JSON.parse(res.body) as CreatedOrg;
     await sql`DELETE FROM subscriptions WHERE owner_type = 'gym' AND owner_id = ${created.org.id}`;

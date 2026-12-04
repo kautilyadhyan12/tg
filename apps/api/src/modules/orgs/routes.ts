@@ -70,6 +70,7 @@ import { registerStaffInviteRoutes } from "./staffInvites/routes.js";
 import type { InviteSettings } from "./invites/settings.js";
 import { registerMemberListRoutes } from "./memberList/routes.js";
 import { registerStartHereRoutes } from "./startHere/routes.js";
+import { registerBusinessTermsRoutes } from "./businessTerms/routes.js";
 import { registerReportsRoutes } from "./reports/routes.js";
 import { registerAtRiskRoutes } from "./atRisk/routes.js";
 import { registerStaffActivityRoutes } from "./staffActivity/routes.js";
@@ -276,6 +277,7 @@ export function registerOrgRoutes(
   registerCoOwnerRoutes(app, { sql: deps.sql, redis: deps.redis, email: deps.coOwnerEmail, addressKey: deps.invites?.hmacKey ?? null, billing: deps.billing ?? null, webOrigin: deps.webOrigin, now: overrides.now ?? (() => new Date()) });
 
   // Overview's "Start here" list: what the gym has set up (ROADMAP 23b).
+  registerBusinessTermsRoutes(app, { sql: deps.sql, redis: deps.redis });
   registerStartHereRoutes(app, { sql: deps.sql, redis: deps.redis, now: overrides.now ?? (() => new Date()), paymentsEnvironment: deps.config.SQUARE_ENV });
   registerReportsRoutes(app, { sql: deps.sql, redis: deps.redis, now: overrides.now ?? (() => new Date()) });
   registerAtRiskRoutes(app, { sql: deps.sql, redis: deps.redis, now: overrides.now ?? (() => new Date()) });

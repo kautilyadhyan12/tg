@@ -157,5 +157,6 @@ export * from "./steps.js";
 export * from "./admin.js";
 export * from "./legal.js";
 export * from "./legalBusiness.js";
+export * from "./businessAgreements.js";
 export * from "./deleteAccountPage.js";
 export * from "./consoleSearch.js";

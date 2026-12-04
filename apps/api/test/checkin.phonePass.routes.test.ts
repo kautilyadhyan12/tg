@@ -20,6 +20,7 @@ import { loadConfig } from "../src/config.js";
 import { createIoRedis, createMemoryRedis, type RedisLike } from "../src/redis.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import { WINDOWS_A_DAY, makePass, makePhonePass, passDay, passWindow, windowEndsAt } from "../src/modules/orgs/checkin/pass.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -178,7 +179,7 @@ d("a pass the phone makes with no signal (real Postgres)", () => {
     const owner = await browserSignIn(email("owner"));
     const made = await request("POST", "/v1/orgs", {
       cookies: owner,
-      payload: { trainsHere: true, name, city: "Jorhat", country: "IN", timezone: "Asia/Kolkata" },
+      payload: { ...AGREED_TERMS, trainsHere: true, name, city: "Jorhat", country: "IN", timezone: "Asia/Kolkata" },
     });
     expect(made.statusCode).toBe(201);
     const gymId = (JSON.parse(made.body) as { org: { id: string } }).org.id;

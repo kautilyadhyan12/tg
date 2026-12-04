@@ -44,6 +44,7 @@ import {
   closeGymDayResponseSchema,
   confirmApplicationResponseSchema,
   createOrgResponseSchema,
+  businessTermsResponseSchema,
   declineInvitationResponseSchema,
   joinLeadResponseSchema,
   leadMatchResponseSchema,
@@ -584,6 +585,13 @@ export const orgService = {
    *  opens; 300 an hour a person. */
   getStartHere: (gymId) =>
     readThrough(startHereResponseSchema, 'your Getting started list', knownSteps(authApi.get(`/v1/orgs/${encodeURIComponent(gymId)}/start-here`))),
+  /** KWAZO's Business Terms and Data Processing Agreement for this business (15c): the current versions and what
+   *  it accepted. Owners only. */
+  getBusinessTerms: (gymId) =>
+    readThrough(businessTermsResponseSchema, "KWAZO's Business Terms", authApi.get(`/v1/orgs/${encodeURIComponent(gymId)}/business-terms`)),
+  /** An owner accepts the versions they were shown, for the business. */
+  acceptBusinessTerms: (gymId, agreed) =>
+    readThrough(businessTermsResponseSchema, "KWAZO's Business Terms", authApi.post(`/v1/orgs/${encodeURIComponent(gymId)}/business-terms`, { agreed })),
   /** Hide the list for the whole gym, or show it again (`org.manage`). */
   setStartHereHidden: (gymId, hidden) =>
     readThrough(startHereResponseSchema, 'your Getting started list', knownSteps(authApi.put(`/v1/orgs/${encodeURIComponent(gymId)}/start-here`, { hidden }))),

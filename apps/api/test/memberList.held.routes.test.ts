@@ -34,6 +34,7 @@ import { loadConfig } from "../src/config.js";
 import { createMemoryRedis } from "../src/redis.js";
 import * as listService from "../src/modules/orgs/memberList/service.js";
 import * as heldService from "../src/modules/orgs/memberships/heldService.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -139,7 +140,7 @@ d("the Members list says what each person holds (real Postgres)", () => {
   /** Each gym's join code, for the one test that makes a trainer. */
   const joinCodes = new Map<string, string>();
   const makeGym = async (owner: User, name: string, timezone = "Europe/London"): Promise<string> => {
-    const res = await post("/v1/orgs", { trainsHere: false, name, city: "Leeds", country: "GB", timezone }, owner.cookies);
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: false, name, city: "Leeds", country: "GB", timezone }, owner.cookies);
     expect(res.statusCode, res.body).toBe(201);
     const made = JSON.parse(res.body) as { org: { id: string }; joinCode: { code: string } };
     joinCodes.set(made.org.id, made.joinCode.code);

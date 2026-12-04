@@ -19,6 +19,7 @@ import { listMembers as listMembersForList, membersAgainstList } from "../src/mo
 import { seatsUsed } from "../src/modules/billing/repo.js";
 import { getCandidates } from "../src/modules/entitlements/repo.js";
 import { ROLE_PRIVILEGES, memberListUnlistedResponseSchema, myOrgsResponseSchema, orgMemberPageSchema } from "@app/shared";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -117,7 +118,7 @@ d("a seat is a person using the member app (real Postgres)", () => {
   const makeGym = async (name: string, trainsHere: boolean, cap = 100000): Promise<Gym> => {
     const probe = ++gymCount;
     const owner = await signIn(`owner-${String(probe)}`);
-    const res = await post("/v1/orgs", { name, city: "Leeds", country: "GB", timezone: "Europe/London", trainsHere }, owner.cookies);
+    const res = await post("/v1/orgs", { name, city: "Leeds", country: "GB", timezone: "Europe/London", trainsHere, ...AGREED_TERMS }, owner.cookies);
     expect(res.statusCode, res.body).toBe(201);
     const { org } = JSON.parse(res.body) as { org: { id: string } };
     const plan = `${PLAN_PREFIX}${String(probe)}`;
@@ -301,7 +302,7 @@ d("a seat is a person using the member app (real Postgres)", () => {
     "creating an organisation asks, never assumes: no answer is refused, no is the console only, yes is an ordinary seat",
     async () => {
       const owner = await signIn("asker");
-      const body = { name: "Asked Gym", city: "Leeds", country: "GB", timezone: "Europe/London" };
+      const body = { ...AGREED_TERMS, name: "Asked Gym", city: "Leeds", country: "GB", timezone: "Europe/London" };
       expect((await post("/v1/orgs", body, owner.cookies)).statusCode).toBe(400);
       expect((await post("/v1/orgs", { ...body, trainsHere: "yes" }, owner.cookies)).statusCode).toBe(400);
 

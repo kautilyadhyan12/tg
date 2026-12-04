@@ -10,27 +10,34 @@
 import {
   BACKUP_KEEP_DAYS,
   BACKUP_MOST_DAYS,
+  KWAZO_PARTY,
   LEGAL_FACTS,
-  LEGAL_OWNER,
   LEGAL_PATHS,
   OUTSIDE_SERVICES,
   type LegalBlock,
   type LegalDocument,
   type LegalFacts,
 } from "./legal.js";
+import { BUSINESS_DOCUMENT_KEYS, type BusinessAgreed } from "./businessAgreements.js";
 import { GYM_TRIAL_DAYS } from "./orgs.js";
 import { GYM_GONE_AFTER_MONTHS, GYM_GONE_FIRST_NOTICE_DAYS, GYM_GONE_LAST_NOTICE_DAYS, GYM_GONE_NOTICE_PRIVILEGES } from "./privacy.js";
 
 /** Each business document's version and the day it took effect. Moving a version asks every business's owner to
  *  agree again (15c); a wording fix that changes no right or duty keeps it. */
 export const BUSINESS_DOCUMENTS = {
-  businessTerms: { version: "1", updatedOn: "2026-12-03" },
-  dataAgreement: { version: "1", updatedOn: "2026-12-03" },
+  businessTerms: { version: "1", updatedOn: "2026-12-04" },
+  dataAgreement: { version: "1", updatedOn: "2026-12-04" },
 } as const;
 
-/** The party a business contracts with: the person, in the standard "trading as" form (Kd, 2026-12-03). A contract
- *  names a legal person as its party; the documents everybody accepts open with KWAZO_IS instead. */
-export const KWAZO_PARTY = `${LEGAL_OWNER}, trading as KWAZO, based in India ("KWAZO")`;
+/** The versions a business accepts today, as Create and Accept send them (15c). */
+export function businessAgreedNow(): BusinessAgreed {
+  return { businessTerms: BUSINESS_DOCUMENTS.businessTerms.version, dataAgreement: BUSINESS_DOCUMENTS.dataAgreement.version };
+}
+
+/** Whether the versions a person was shown are the current ones; anything else is refused, never kept. */
+export function isBusinessAgreedCurrent(agreed: BusinessAgreed): boolean {
+  return BUSINESS_DOCUMENT_KEYS.every((key) => agreed[key] === BUSINESS_DOCUMENTS[key].version);
+}
 
 /** Where each subprocessor that can receive a business's data has its headquarters. The test requires an entry for
  *  every service the Data Processing Agreement lists. */
@@ -81,7 +88,7 @@ export function businessTerms(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
     version: BUSINESS_DOCUMENTS.businessTerms.version,
     updatedOn: BUSINESS_DOCUMENTS.businessTerms.updatedOn,
     lead: [
-      `These Business Terms ("Terms") form a binding agreement between ${KWAZO_PARTY}, and the gym, fitness studio, or other fitness business that creates a business account on KWAZO or uses its business features ("Customer").`,
+      `These Business Terms ("Terms") form a binding agreement between KWAZO and the gym, fitness studio, or other fitness business that creates a business account on KWAZO or uses its business features ("Customer").`,
       "KWAZO is a software platform that helps fitness businesses manage their members and memberships, classes and bookings, check-ins, payments, and communication with members, together with the KWAZO member app. These Terms set out what KWAZO commits to provide, how fees and payments work, and the responsibilities of each party.",
       "The Data Processing Agreement forms part of these Terms and governs how KWAZO processes personal data on Customer's behalf. The individual who accepts these Terms for a business confirms that they are authorised to do so on its behalf. Capitalised terms have the meanings given in Section 15.",
     ],
@@ -256,9 +263,10 @@ export function businessTerms(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p(`15.3. "Billing Staff" means the Account Owner and the Staff whom Customer permits ${billingStaffMay()}.`),
           p("15.4. \"Customer Data\" means the data, information, and materials submitted to the Services by or on behalf of Customer or its Staff, including Customer's member list, membership, attendance, booking, and payment records, notes, and documents."),
           p("15.5. \"Fees\" means the amounts payable for Customer's KWAZO plan."),
-          p("15.6. \"Members\" means Customer's members, former members, and prospective members, whether or not they use the KWAZO app."),
-          p("15.7. \"Services\" means the KWAZO console, the KWAZO member app, and the related features that KWAZO makes available to Customer."),
-          p("15.8. \"Staff\" means the individuals whom Customer authorises to use the Services on its behalf, including owners, managers, front-desk staff, and trainers."),
+          p(`15.6. "KWAZO" means ${KWAZO_PARTY}.`),
+          p("15.7. \"Members\" means Customer's members, former members, and prospective members, whether or not they use the KWAZO app."),
+          p("15.8. \"Services\" means the KWAZO console, the KWAZO member app, and the related features that KWAZO makes available to Customer."),
+          p("15.9. \"Staff\" means the individuals whom Customer authorises to use the Services on its behalf, including owners, managers, front-desk staff, and trainers."),
         ],
       },
       {
@@ -281,7 +289,7 @@ export function dataProcessingAgreement(facts: LegalFacts = LEGAL_FACTS): LegalD
     version: BUSINESS_DOCUMENTS.dataAgreement.version,
     updatedOn: BUSINESS_DOCUMENTS.dataAgreement.updatedOn,
     lead: [
-      `This Data Processing Agreement ("DPA") forms part of the Business Terms between ${KWAZO_PARTY}, and the fitness business that has accepted those Terms ("Customer").`,
+      `This Data Processing Agreement ("DPA") forms part of the Business Terms between KWAZO and the fitness business that has accepted those Terms ("Customer").`,
       "It sets out how KWAZO processes personal data on Customer's behalf when Customer uses KWAZO to manage its members, prospective members, and staff, and the commitments KWAZO makes to protect that data. The parties will process Customer Personal Data in accordance with Applicable Data Protection Laws. This DPA sets out the terms required by Article 28(3) of the GDPR and of the UK GDPR, and constitutes the contract required by section 8(2) of India's Digital Personal Data Protection Act, 2023.",
     ],
     sections: [
@@ -456,7 +464,8 @@ export function dataProcessingAgreement(facts: LegalFacts = LEGAL_FACTS): LegalD
           p("14.2. \"Customer Personal Data\" means the personal data that Customer or its Staff provide to the Services, or that the Services collect on Customer's behalf, and that is processed under this DPA."),
           p("14.3. \"Security Incident\" means a breach of security leading to the accidental or unlawful destruction, loss, alteration, unauthorised disclosure of, or access to, Customer Personal Data."),
           p("14.4. \"EEA Standard Contractual Clauses\" means the clauses annexed to European Commission Implementing Decision (EU) 2021/914 of 4 June 2021, and \"UK Addendum\" means the International Data Transfer Addendum to those clauses issued by the UK Information Commissioner under section 119A(1) of the Data Protection Act 2018."),
-          p("14.5. \"GDPR\" means Regulation (EU) 2016/679, and \"UK GDPR\" means that Regulation as it forms part of the law of the United Kingdom. Other capitalised terms have the meanings given in the Business Terms."),
+          p(`14.5. "KWAZO" means ${KWAZO_PARTY}.`),
+          p("14.6. \"GDPR\" means Regulation (EU) 2016/679, and \"UK GDPR\" means that Regulation as it forms part of the law of the United Kingdom. Other capitalised terms have the meanings given in the Business Terms."),
         ],
       },
       {

@@ -31,6 +31,7 @@ import type { NewTerminalAction, SquareApi, SquareResult } from "../src/modules/
 import { TERMINAL_SAVE } from "../src/modules/orgs/payments/terminalCards.js";
 import { processSquareWork } from "../src/modules/orgs/payments/work.js";
 import { proveAddress } from "./proveAddress.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -415,7 +416,7 @@ d("Save card on Terminal: the person's own I agree, then their card, on them alo
   const makeGym = async (name: string, country = "US"): Promise<Gym> => {
     const owner = await signedIn(`${name} Owner`);
     const timezone = country === "US" ? "America/Chicago" : "Europe/London";
-    const res = await send("POST", "/v1/orgs", owner.cookies, { trainsHere: false, name, city: "Austin", country, timezone });
+    const res = await send("POST", "/v1/orgs", owner.cookies, { ...AGREED_TERMS, trainsHere: false, name, city: "Austin", country, timezone });
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await sql`
