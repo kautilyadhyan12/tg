@@ -11,7 +11,9 @@
   tests: 90 of 90; each new no-gym test was red on the code before it. Walked on Kd's phone (Feature 2): a member
   (Zed) keeps Your Rank and the gym's board, no Worldwide; no gym (Omar), no Your Rank; the failed read's Try again.
 - **Open:** item 38b (a person's profile with their stats, for a member with no gym too), planned when it is reached.
-- (38a) **Kd's click-through passed**; he then ruled no Leaderboard tab without a gym. Built, tests 90 of 90.
+- (38a) **Kd's click-through passed**; he then ruled no Leaderboard tab without a gym. Built, tests 90 of 90, walked
+  on his phone (Omar: Badges and Challenges only; Zed: all three), and his second click-through passed. Master taken in
+  (54h, the calf raises); merged on his "merge", PR #741.
 - **Next in feature folder 2:** 40e (walks, rides, swims and sports through Health Connect) or 36 (the weekly plan), in
   the order Kd gives.
 
