@@ -110,14 +110,16 @@ export function LegalBlock({ block, newTab = false }) {
   }
   // On a phone each row is a block of its own, every column under its name, so a wide table
   // never runs off the side of the screen. A two-column table needs no names: its first column is the title.
+  // Wider, the headings keep to one line, and so do a two-column table's names when all are short.
   const named = block.head.length > 2;
+  const shortNames = !named && block.rows.every((row) => row[0].length <= 24);
   return (
     <div className="sm:overflow-x-auto rounded-xl" style={{ border: `1px solid ${C_LINE}` }}>
       <table className="w-full text-left text-[14px] leading-6 max-sm:block">
         <thead className="max-sm:sr-only" style={{ background: 'var(--legal-head, #F1EFEA)' }}>
           <tr>
             {block.head.map((h) => (
-              <th key={h} scope="col" className="px-3 py-2 font-semibold align-top">
+              <th key={h} scope="col" className="px-3 py-2 font-semibold align-top sm:whitespace-nowrap">
                 {h}
               </th>
             ))}
@@ -130,7 +132,7 @@ export function LegalBlock({ block, newTab = false }) {
                 <td
                   key={i}
                   data-label={named && i > 0 ? block.head[i] : undefined}
-                  className={`px-3 py-2 align-top max-sm:block max-sm:py-1 ${i === 0 ? 'font-semibold' : 'max-sm:before:block max-sm:before:font-semibold max-sm:before:text-[color:var(--legal-muted,#5E5A52)] max-sm:before:content-[attr(data-label)]'}`}
+                  className={`px-3 py-2 align-top max-sm:block max-sm:py-1 ${i === 0 ? `font-semibold${shortNames ? ' sm:whitespace-nowrap' : ''}` : 'max-sm:before:block max-sm:before:font-semibold max-sm:before:text-[color:var(--legal-muted,#5E5A52)] max-sm:before:content-[attr(data-label)]'}`}
                 >
                   {cell}
                 </td>

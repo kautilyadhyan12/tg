@@ -3857,7 +3857,7 @@ button.c-ov-money-who {
 .c-bt-doc + .c-bt-doc { border-top: 1px solid var(--line); }
 .c-bt-docs { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 /* A KWAZO document read in the console's box (15c): the public page's words in this look's own colours. */
-.c-legal-doc { --legal-ink: var(--t1); --legal-accent: var(--link); --legal-line: var(--line); --legal-head: var(--raise); --legal-muted: var(--t2); color: var(--t1); overflow-wrap: anywhere; }
+.c-legal-doc { --legal-ink: var(--t1); --legal-accent: var(--link); --legal-line: var(--line); --legal-head: var(--raise); --legal-muted: var(--t2); color: var(--t1); overflow-wrap: break-word; }
 /* Your account (V11-e; board `Account`): each business the person owns, its line and its own button under it;
    up to 100 (what the app sends) scroll in their own box, never taller than the window, Cancel under it. */
 .c-acct-owned { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0 4px 0 0; list-style: none; max-height: min(480px, 60vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--raise-line) transparent; }

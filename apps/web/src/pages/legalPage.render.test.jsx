@@ -143,3 +143,26 @@ describe('the two documents a business agrees to (15a)', () => {
     expect(screen.queryByText(/^Version /)).toBeNull();
   });
 });
+
+// Kd, 2026-12-04, reading the Data Processing Agreement in the agreement box: "some text are geting very compacted and
+// coming in two line". A table's headings, and a two-column table's names when all are short, keep to one line; the
+// Privacy Policy's retention table, whose names are long, wraps them, or it runs off the side (measured 1219 px over).
+describe("the documents' tables", () => {
+  const oneLine = (cell) => cell.className.split(' ').includes('sm:whitespace-nowrap');
+
+  it('the Data Processing Agreement: its headings and its short names on one line', () => {
+    open(LEGAL_PATHS.dataAgreement);
+    expect(oneLine(screen.getByText('Subject matter'))).toBe(true);
+    expect(oneLine(screen.getByText('Special categories'))).toBe(true);
+    expect(oneLine(screen.getByRole('columnheader', { name: 'Personal data received' }))).toBe(true);
+    expect(oneLine(screen.getByText('Amazon Web Services (AWS)'))).toBe(false);
+  });
+
+  it("the Privacy Policy's retention table: its long names wrap", () => {
+    open(LEGAL_PATHS.privacy);
+    const table = screen.getByRole('columnheader', { name: 'Category of Retained Information' }).closest('table');
+    const firsts = [...table.querySelectorAll('tbody tr')].map((row) => row.cells[0]);
+    expect(firsts.length).toBeGreaterThan(0);
+    expect(firsts.filter(oneLine)).toEqual([]);
+  });
+});
