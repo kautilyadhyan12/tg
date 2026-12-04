@@ -312,7 +312,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "The Internet Protocol (IP) address used to sign in.",
             "Information identifying the browser or mobile device used to sign in.",
           ),
-          p(`KWAZO's servers also record the IP address of each request in server logs, to keep the Services secure. These logs are kept on a rolling basis: each part of KWAZO's server software keeps no more than its most recent ${String(SERVER_LOG_MOST_MEGABYTES)} megabytes of log entries, and older entries are deleted automatically.`),
+          p(`KWAZO's servers also record the IP address of each request in server logs, to keep the Services secure. These logs are kept on a rolling basis: each part of KWAZO's server software keeps no more than ${String(SERVER_LOG_MOST_MEGABYTES)} megabytes of stored log files, and older entries are deleted automatically.`),
           h3("3.3. Fitness Profile and Onboarding Information"),
           p("During account setup, we collect information used to personalize fitness and nutrition features:"),
           list(
@@ -475,7 +475,8 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           list(
             "Sign-in codes, which are necessary to provide the Services.",
             "Messages from participating businesses, which KWAZO sends on the business's behalf.",
-            "Notifications and reminders, which are sent only if you switch them on.",
+            "Notifications, which you can switch off for each kind in the Application's settings or in your device's settings.",
+            "Reminders to train, which are sent only if you switch them on.",
           ),
           h3("4.6. Automated Processing"),
           p("Your profile, screening answer, and activity are used automatically to tailor the guidance the Application shows you, for example by applying additional caution. KWAZO does not make decisions based solely on automated processing that produce legal or similarly significant effects for you."),
@@ -486,7 +487,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         heading: "5. Service Providers and Other Disclosures",
         blocks: [
           h3("5.1. Service Providers"),
-          p("KWAZO engages service providers to help operate, deliver, and maintain the Services. Each service provider receives only the information required to perform its function, and KWAZO requires each of them to protect that information and to use it only to provide its services to KWAZO."),
+          p("KWAZO engages service providers to help operate, deliver, and maintain the Services. Each service provider receives only the information required to perform its function, as shown below, and handles it under its own terms and privacy policy."),
           p("KWAZO uses the following service providers:"),
           {
             kind: "table",
@@ -581,6 +582,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "Subscription or plan information.",
             "Time spent using the Application.",
             "Meal-scanning and route-planning usage, and the daily limits that apply to them.",
+            "The cost to KWAZO of each user's meal scans and route plans.",
             "The number of meals, food labels, runs, workouts, and body measurements saved each day, without their contents.",
             "The businesses they belong to.",
             "Their device's time zone.",
@@ -667,7 +669,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           h3("11.3. Deletion"),
           p("You may delete your KWAZO account through:"),
           strong("Me → Settings → Delete account"),
-          p("Individuals who own a business that uses KWAZO delete their accounts on the KWAZO website, where the business's account is managed."),
+          p("An individual who owns a business that uses KWAZO first makes someone else the owner of each business they own, and can then delete their account."),
           h3("11.4. Objection, Restriction, and Withdrawal of Consent"),
           p("You may contact KWAZO to:"),
           list(
@@ -708,7 +710,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "Separation of business records: each request for a business's records is verified against that business and the role of the signed-in person, so that no business can access another business's records.",
             "Payment cards: card details are collected and held by Square. Full payment card numbers are not received or stored by KWAZO.",
             "Error reports: personal information is removed from error reports before they are sent to KWAZO's error-monitoring provider.",
-            "Personnel: access to KWAZO's production systems is restricted to the individuals who operate KWAZO, each of whom is bound by confidentiality obligations and accesses personal information only where necessary to operate, secure, or support the Services.",
+            "Personnel: access to KWAZO's production systems is restricted to those who operate KWAZO, who access personal information only where necessary to operate, secure, or support the Services.",
           ),
           p("13.2. If a security breach affects your personal information, KWAZO will notify you and the relevant authorities as applicable laws require."),
           p("13.3. KWAZO reviews these measures as the Services evolve and will not materially reduce the overall level of protection they provide."),
@@ -891,7 +893,7 @@ export function termsOfUse(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         id: "ending",
         heading: "10. Account Deletion, Suspension, and Termination",
         blocks: [
-          p("10.1. You may delete your account at any time, in the Application through Me → Settings → Delete account, or on the KWAZO website. Your information is then handled as Section 10 of the Privacy Policy describes."),
+          p("10.1. You may delete your account at any time, in the Application through Me → Settings → Delete account, or on the KWAZO website. If you own a business that uses KWAZO, you first make someone else the owner of each business you own. Your information is then handled as Section 10 of the Privacy Policy describes."),
           p("10.2. KWAZO may suspend or terminate an account that materially violates these Terms, or where applicable law requires it."),
           p("10.3. Where an account is suspended or terminated for a violation, KWAZO will provide the affected user with an explanation of the reason for that action, except where applicable law prohibits it."),
           p("10.4. Sections 3, 8.1, 9.3, 12, 13, and 14 survive the deletion or termination of an account."),
@@ -1028,7 +1030,7 @@ export function washingtonHealthDataPolicy(facts: LegalFacts = LEGAL_FACTS): Leg
             facts.hosting === null
               ? "Hosting Infrastructure Provider: the company that hosts KWAZO's servers and supports the operation of the Application."
               : `Hosting Infrastructure Provider: ${facts.hosting.company}, responsible for hosting KWAZO's servers and supporting the operation of the Application.`,
-            `OpenAI: processes submitted meal photographs to identify food. OpenAI may retain them for up to ${String(OPENAI_ABUSE_KEEP_DAYS)} days to monitor for abuse and does not use them to train its models.`,
+            `OpenAI: processes submitted meal and food-label photographs, and the foods identified from them, to identify food. OpenAI may retain them for up to ${String(OPENAI_ABUSE_KEEP_DAYS)} days to monitor for abuse and does not use them to train its models.`,
             "Google Firebase: delivers the Application's notifications, which may contain information about your workouts, training, meals, or payments you make in the Application.",
             "OpenFreeMap: provides the maps in the mobile Application, including while a run is recorded, and receives your IP address and the map area around you.",
             "OpenStreetMap and LocationIQ: provide maps and place search on the running pages of the KWAZO website, and receive your IP address, the map area displayed, and the places you search for.",
@@ -1036,7 +1038,7 @@ export function washingtonHealthDataPolicy(facts: LegalFacts = LEGAL_FACTS): Leg
           p("The other service providers named in the KWAZO Privacy Policy do not receive consumer health data."),
           h3("4.3. Participating Fitness Businesses"),
           p("Where you are a member of a gym, fitness studio, or other fitness business that uses KWAZO, the following consumer health data is shared with that business once you choose to join it, after the Application has shown you what the business will be able to see:"),
-          list("Workout information.", "Exercise form scores."),
+          list("Workout information.", "Exercise form scores.", "Training streaks and participation in challenges."),
           p("The following is shared with the business only with your permission:"),
           list("Meals and nutritional information.", "Body weight.", "Body measurements."),
           p("Other members of the business can see your name, your position, and your counts of gym days, workout days, and streaks on its leaderboards, unless you hide yourself through Me → Settings → Hide me."),
@@ -1055,7 +1057,7 @@ export function washingtonHealthDataPolicy(facts: LegalFacts = LEGAL_FACTS): Leg
           h3("5.3. Right to Deletion"),
           p("You may request the deletion of your consumer health data, or delete your account in the Application through:"),
           strong("Me → Settings → Delete account"),
-          p(`Deleted data is removed as Section 10 of the KWAZO Privacy Policy describes, and is removed from backup copies within ${String(BACKUP_MOST_DAYS)} days.`),
+          p(`Deleted data is removed as Section 10 of the KWAZO Privacy Policy describes, and is removed from backup copies within ${String(BACKUP_MOST_DAYS)} days of its removal from KWAZO's database.`),
           h3("5.4. Right to Withdraw Consent"),
           p("You may withdraw consent you have given to the collection, use, or sharing of your consumer health data."),
           h3("5.5. Making a Request"),
