@@ -478,7 +478,8 @@ d("history and records for each exercise (real Postgres)", () => {
       const oldDay = dayIn(new Date(daysAgo(4).getTime() + 2 * 3600_000), zone);
       expect(kolkataDay).not.toBe(oldDay);
 
-      const months = [...new Set([kolkataDay.slice(0, 7), oldDay.slice(0, 7)])];
+      // In calendar order: on the 4th of a month the two days fall in different months.
+      const months = [...new Set([kolkataDay.slice(0, 7), oldDay.slice(0, 7)])].sort();
       const days = (await Promise.all(months.map(async (m) => historyMonthOutSchema.parse((await get(a, `/v1/training/month?month=${m}`)).json()).days))).flat();
       expect(days).toEqual([{ day: oldDay, workouts: 1 }, { day: kolkataDay, workouts: 1 }]);
       const listed = historyDayOutSchema.parse((await get(a, `/v1/training/days/${kolkataDay}`)).json());
