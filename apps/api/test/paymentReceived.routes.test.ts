@@ -37,6 +37,7 @@ import { sendPaymentNotifications } from "../src/modules/push/paymentsSweep.js";
 import { account, fakeSquare, type Account } from "./fakeSquareTerminal.js";
 import { recordingHub } from "./liveNewsRecorder.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+import { freshen } from "./freshCodeFixture.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -230,9 +231,11 @@ d("Payment received, told to the phone (real Postgres)", { timeout: T }, () => {
       INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider)
       VALUES ('gym', ${id}, (SELECT id FROM plans WHERE code = ${LIVE_PLAN}), 'trialing', 'pilot')`;
     const acct = account(`PRX${uniq().slice(-7)}`);
+    await freshen(sql, owner.cookies);
     const start = await request("POST", `/v1/orgs/${id}/payments/square/connect`, { cookies: owner.cookies });
     expect(start.statusCode, start.body).toBe(200);
     const state = new URL(squareConnectResponseSchema.parse(JSON.parse(start.body)).url).searchParams.get("state") ?? "";
+    await freshen(sql, owner.cookies);
     const done = await request("POST", "/v1/payments/square/finish", { cookies: owner.cookies, payload: { state, code: square.allow(acct) } });
     expect(squareFinishResponseSchema.parse(JSON.parse(done.body)).outcome).toBe("connected");
     const type = await request("POST", `/v1/orgs/${id}/membership-types`, { cookies: owner.cookies, payload: gold });

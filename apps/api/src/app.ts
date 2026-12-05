@@ -13,12 +13,17 @@ import sensible from "@fastify/sensible";
 import * as Sentry from "@sentry/node";
 import postgres from "postgres";
 import { createAnalytics, type Analytics } from "./analytics.js";
-import { createResendTransport } from "./email/resend.js";
+import { createResendTransport, type EmailTransport } from "./email/resend.js";
 import { createDevEmailSender, createResendEmailSender, type EmailSender } from "./modules/auth/email.js";
 import { fromOurWebsite } from "./modules/auth/fromOurWebsite.js";
 import { accessClaimsOf, registerAuthenticate } from "./modules/auth/plugin.js";
 import { AuthError, type PasswordHasher } from "./modules/auth/service.js";
 import { registerAuthRoutes } from "./modules/auth/routes.js";
+import type { CodeSender } from "./modules/auth/codes.js";
+import { confirmCodeSenderFor } from "./modules/auth/fresh.js";
+import { registerOwnerAlertRoutes } from "./modules/orgs/ownerAlerts/routes.js";
+import { alertsWrittenBy, withAlertList } from "./modules/orgs/ownerAlerts/scope.js";
+import { alertsAfterReply } from "./modules/orgs/ownerAlerts/send.js";
 import { createGooglePhoneVerifier, createGoogleVerifier, type GooglePhoneVerifier, type GoogleVerifier } from "./modules/auth/google.js";
 import { registerWorkoutRoutes } from "./modules/workouts/routes.js";
 import {
@@ -136,6 +141,10 @@ export interface BuildAppOverrides {
    *  api (`tools/local-api.ts`) still make their people with them, so they pass this;
    *  `src/index.ts` never does, and a production build refuses it. */
   oldPasswordSignIn?: true;
+  /** "Confirm it's you" codes (owner alerts): tests keep them; unset, Resend or the laptop's log. */
+  confirmCodeSender?: CodeSender;
+  /** The email to every owner about a change (owner alerts): tests record it; unset, Resend or the laptop's log. */
+  ownerAlertTransport?: EmailTransport;
   /** Tests shorten a live line's heartbeat and its longest life (ROADMAP Stage 4 item 18). */
   live?: { heartbeatMs?: number; maxLineMs?: number; hub?: LiveHub };
 }
@@ -413,7 +422,23 @@ export async function buildApp(
     emailSender,
     ...(overrides.passwordHasher === undefined ? {} : { hasher: overrides.passwordHasher }),
     oldPasswordSignIn: overrides.oldPasswordSignIn === true,
+    confirmCodeSender: overrides.confirmCodeSender ?? confirmCodeSenderFor(config, transport, app.log),
   });
+  // OWNER ALERTS (Kd, 2026-12-04; rulings/2026-12-05-owner-alerts.md): a change every owner is told of is written with
+  // its alert; the request that wrote it emails the owners once its reply has gone, naming the browser it was made in,
+  // and the worker sends whatever it did not. Each request keeps its own list from its handler on (after its body is
+  // read), so two requests by one person at once never send each other's. The page the email's button opens reads and
+  // stops it.
+  const ownerAlerts = { sql, transport: overrides.ownerAlertTransport ?? transport, log: app.log, config };
+  const ownerAlertsAfterReply = alertsAfterReply(ownerAlerts);
+  app.addHook("preHandler", (req, _reply, done) => {
+    withAlertList(req, done);
+  });
+  app.addHook("onResponse", async (req) => {
+    const ids = alertsWrittenBy(req);
+    if (ids.length > 0) await ownerAlertsAfterReply(req, ids);
+  });
+  registerOwnerAlertRoutes(app, { sql, redis });
   registerWorkoutRoutes(app, { sql, redis, news });
   // Deleting an account ends things at its gyms, so it reads the gyms' clock.
   registerUserRoutes(app, { sql, config, redis, emailSender: usersEmailSender, changeEmailSender, robotCheck, news,...(overrides.orgs?.now === undefined ? {} : { now: overrides.orgs.now }) });

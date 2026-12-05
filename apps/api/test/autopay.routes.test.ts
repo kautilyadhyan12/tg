@@ -30,6 +30,7 @@ import { account, fakeSquare, type Account } from "./fakeSquareTerminal.js";
 import { recordingHub } from "./liveNewsRecorder.js";
 import { proveAddress } from "./proveAddress.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+import { freshen } from "./freshCodeFixture.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -167,9 +168,11 @@ d("Pause automatic payments (real Postgres)", { timeout: T }, () => {
     return { userId, cookies: cookieMap(login) };
   };
   const connect = async (gym: { id: string; owner: Person }, acct: Account, outcome = "connected") => {
+    await freshen(sql, gym.owner.cookies);
     const start = await send("POST", `/v1/orgs/${gym.id}/payments/square/connect`, gym.owner.cookies);
     expect(start.statusCode, start.body).toBe(200);
     const state = new URL(squareConnectResponseSchema.parse(JSON.parse(start.body)).url).searchParams.get("state") ?? "";
+    await freshen(sql, gym.owner.cookies);
     const done = await send("POST", "/v1/payments/square/finish", gym.owner.cookies, { state, code: square.allow(acct) });
     expect(done.statusCode, done.body).toBe(200);
     expect(squareFinishResponseSchema.parse(JSON.parse(done.body)).outcome).toBe(outcome);

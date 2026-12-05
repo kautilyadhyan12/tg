@@ -18,8 +18,10 @@ import { createDualRateLimit } from "./rateLimit.js";
 import { createCodeDoor } from "./codeDoor.js";
 import type { RobotCheck } from "../orgs/gymPage/robotCheck.js";
 import {
+  confirmCodeCheckRequestSchema,
   googlePhoneSignInRequestSchema,
   phoneRefreshRequestSchema,
+  type ConfirmCodeSentResponse,
 } from "@app/shared";
 import {
   changePasswordRequestSchema,
@@ -34,7 +36,8 @@ import {
 import * as service from "./service.js";
 import { argon2idHasher } from "./service.js";
 import { createLogOnlyEmailSender } from "./email.js";
-import { RobotCheckNeeded } from "./codes.js";
+import { RobotCheckNeeded, type CodeSender } from "./codes.js";
+import { checkConfirmCode, requestConfirmCode } from "./fresh.js";
 // `cookieOptions` (GAP-2: sameSite 'none' + secure in production) lives in tokens.ts, so the
 // session cookies and the trial mark are set by one rule (round one of 2c, L4).
 import {
@@ -171,6 +174,8 @@ export function registerAuthRoutes(
     hasher?: service.PasswordHasher;
     /** The old password sign-in's doors, for tests and local walks only (below). */
     oldPasswordSignIn: boolean;
+    /** How the "Confirm it's you" code reaches the person (fresh.ts). */
+    confirmCodeSender: CodeSender;
   },
 ): void {
   const googleVerifier = deps.googleVerifier ?? null;
@@ -269,6 +274,32 @@ export function registerAuthRoutes(
     if (who === undefined) throw new Error("authenticate preHandler did not run");
     await service.sharedComputerInUse(deps.sql, who.id, who.familyId);
     return reply.status(204).send();
+  });
+
+  // ── confirm it's you (owner alerts, Kd 2026-12-04) ─────────────────────────
+  // A code to the person's own address, typed by this sign-in, makes it fresh for FRESH_CODE_MINUTES: the box the
+  // console opens before the business's Square account changes (fresh.ts). Signed in only, and the address is the
+  // account's own, never one typed. The day's three unused codes are this purpose's own; a desk's staff share one
+  // internet address, hence the explicit ipMax.
+  const CONFIRM_HOUR_MS = 60 * 60 * 1000;
+  const byPerson = (req: FastifyRequest): string | null => req.authUser?.id ?? null;
+  const confirmSendLimit = createDualRateLimit({ name: "confirm_code_send", max: 10, ipMax: 300, windowMs: CONFIRM_HOUR_MS, identifier: byPerson, redis: deps.redis });
+  const confirmCheckLimit = createDualRateLimit({ name: "confirm_code_check", max: 30, ipMax: 600, windowMs: CONFIRM_HOUR_MS, identifier: byPerson, redis: deps.redis });
+  const confirmDeps = { sql: deps.sql, config: deps.config, log: app.log };
+
+  app.post("/v1/auth/confirm-code", { preHandler: [app.authenticate, confirmSendLimit] }, async (req, reply) => {
+    const who = req.authUser;
+    if (who === undefined) throw new Error("authenticate preHandler did not run");
+    const sent: ConfirmCodeSentResponse = await requestConfirmCode(confirmDeps, who.id, deps.confirmCodeSender);
+    return reply.status(200).header("cache-control", "no-store").send(sent);
+  });
+
+  app.post("/v1/auth/confirm-code/check", { preHandler: [app.authenticate, confirmCheckLimit] }, async (req, reply) => {
+    const input = parseBody(confirmCodeCheckRequestSchema, req, reply);
+    if (input === null) return;
+    const who = req.authUser;
+    if (who === undefined) throw new Error("authenticate preHandler did not run");
+    return reply.status(200).header("cache-control", "no-store").send(await checkConfirmCode(confirmDeps, who.id, who.familyId, input.code));
   });
 
   app.post("/v1/auth/logout", async (req, reply) => {

@@ -65,6 +65,7 @@ import { workOutWaitingClimbs } from "./modules/geo/service.js";
 import { purgeDueUsers, purgeShortfall } from "./modules/privacy/purge.js";
 import { changeEmailSenderFor } from "./modules/users/changeEmailSender.js";
 import { sendDueEmailChangedNotes } from "./modules/users/emailChangedNotes.js";
+import { sendDueOwnerAlerts } from "./modules/orgs/ownerAlerts/send.js";
 import { createDiskPhotoStore } from "./modules/orgs/gymPage/photoStore.js";
 import { processPaddleEvents, processRazorpayEvents } from "./modules/billing/events.js";
 import { paddleSettings, razorpaySettings } from "./modules/billing/settings.js";
@@ -117,6 +118,7 @@ export const ORGS_BUSINESS_TERMS_NOTICES_JOB = "orgs.business_terms_notices";
 export const NUTRITION_PACKAGED_UPDATE_JOB = "nutrition.packaged_update";
 export const NUTRITION_SCANNER_CHECK_JOB = "nutrition.scanner_check";
 export const ACCOUNT_EMAIL_CHANGED_NOTES_JOB = "account.email_changed_notes";
+export const ORGS_OWNER_ALERTS_JOB = "orgs.owner_alerts";
 export const GEO_CLIMB_SWEEP_JOB = "geo.climb_sweep";
 
 const connection = new Redis(redisUrl, { maxRetriesPerRequest: null });
@@ -494,6 +496,25 @@ try {
   );
 } catch (err) {
   log.fatal({ err }, "failed to register the email-changed notes schedule");
+  process.exit(1);
+}
+
+// THE EMAIL TO EVERY OWNER ABOUT A CHANGE IN THE CONSOLE (owner alerts, 2026-12-05): every five minutes, on minutes
+// 4, 9, 14 …, off the other schedules' minutes. The request that made the change sends it at once; this sends what
+// it did not, tries again after a failure, and deletes alerts past their 30 days.
+try {
+  await queue.upsertJobScheduler(
+    ORGS_OWNER_ALERTS_JOB,
+    { pattern: "4-59/5 * * * *" },
+    {
+      name: ORGS_OWNER_ALERTS_JOB,
+      // Each alert is taken, with its next try set further off, before it is sent: a retry or a second run at once
+      // sends none of them twice.
+      opts: { attempts: 1, removeOnComplete: { count: 50 }, removeOnFail: { count: 200 } },
+    },
+  );
+} catch (err) {
+  log.fatal({ err }, "failed to register the owner alerts schedule");
   process.exit(1);
 }
 
@@ -1078,6 +1099,7 @@ const worker = new Worker(
       job.name !== NUTRITION_PACKAGED_UPDATE_JOB &&
       job.name !== NUTRITION_SCANNER_CHECK_JOB &&
       job.name !== ACCOUNT_EMAIL_CHANGED_NOTES_JOB &&
+      job.name !== ORGS_OWNER_ALERTS_JOB &&
       job.name !== GEO_CLIMB_SWEEP_JOB
     ) {
       throw new Error(`unknown job on ${ROLLUPS_QUEUE}: ${job.name}`);
@@ -1227,6 +1249,17 @@ const worker = new Worker(
           : null;
       const notes = await sendDueEmailChangedNotes({ sql, sender: changeEmailSenderFor(config, transport, log), log, config });
       log.info({ ...notes, durationMs: Date.now() - startedAt, event: "job.finished", job: job.name }, "job finished");
+      return;
+    }
+
+    // Each alert is sent on its own; an owner the provider refuses waits for its next try.
+    if (job.name === ORGS_OWNER_ALERTS_JOB) {
+      const transport =
+        config.RESEND_API_KEY !== undefined && config.EMAIL_FROM !== undefined
+          ? createResendTransport({ apiKey: config.RESEND_API_KEY, from: config.EMAIL_FROM })
+          : null;
+      const alerts = await sendDueOwnerAlerts({ sql, transport, log, config });
+      log.info({ ...alerts, durationMs: Date.now() - startedAt, event: "job.finished", job: job.name }, "job finished");
       return;
     }
 

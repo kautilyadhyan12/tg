@@ -28,6 +28,7 @@ import { recordingHub } from "./liveNewsRecorder.js";
 import { proveAddress } from "./proveAddress.js";
 import { BROKEN_ROW, breaksOnce, keptGuard, ready } from "./workRows.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+import { freshen } from "./freshCodeFixture.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -165,9 +166,11 @@ d("Take payment on Terminal: charged once, on this bill alone (real Postgres)", 
     await sql`INSERT INTO gym_staff (gym_id, user_id, role, privileges) VALUES (${gym.id}, ${who.userId}, ${role}, ${[...ROLE_PRIVILEGES[role]]})`;
   };
   const connect = async (gym: Gym, acct: Account) => {
+    await freshen(sql, gym.owner.cookies);
     const start = await send("POST", `/v1/orgs/${gym.id}/payments/square/connect`, gym.owner.cookies);
     expect(start.statusCode, start.body).toBe(200);
     const state = new URL(squareConnectResponseSchema.parse(JSON.parse(start.body)).url).searchParams.get("state") ?? "";
+    await freshen(sql, gym.owner.cookies);
     const done = await send("POST", "/v1/payments/square/finish", gym.owner.cookies, { state, code: square.allow(acct) });
     expect(done.statusCode, done.body).toBe(200);
     expect(squareFinishResponseSchema.parse(JSON.parse(done.body)).outcome).toBe("connected");
@@ -359,6 +362,7 @@ d("Take payment on Terminal: charged once, on this bill alone (real Postgres)", 
     }
     expect(checkoutsOn(deskA.deviceId)[0]?.status).toBe("PENDING");
     // Disconnect Square waits for it: the amount would stay on the Terminal with nothing to record it.
+    await freshen(sql, gymA.owner.cookies);
     const off = await send("DELETE", `/v1/orgs/${gymA.id}/payments/square`, gymA.owner.cookies);
     expect(off.statusCode, off.body).toBe(409);
     expect(errorOf(off)).toBe("terminal_payment_waiting");
@@ -953,6 +957,7 @@ d("Take payment on Terminal: charged once, on this bill alone (real Postgres)", 
     expect(await sql`SELECT 1 FROM audit_log WHERE gym_id = ${gym.id} AND action = 'org.terminal_payment_unchecked'`).toHaveLength(cases.length);
     expect((await paymentsOf(gym.id)).map((p) => p.method)).toEqual(cases.map(() => "cash"));
     // Disconnect Square waits for nothing any more.
+    await freshen(sql, gym.owner.cookies);
     const off = await send("DELETE", `/v1/orgs/${gym.id}/payments/square`, gym.owner.cookies);
     expect(off.statusCode, off.body).toBe(200);
   });

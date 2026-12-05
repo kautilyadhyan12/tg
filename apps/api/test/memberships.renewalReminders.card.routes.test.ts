@@ -12,6 +12,7 @@ import { sendDueRenewalReminders } from "../src/modules/orgs/memberships/renewal
 import { account, fakeSquare } from "./fakeSquareTerminal.js";
 import { proveAddress } from "./proveAddress.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+import { freshen } from "./freshCodeFixture.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -109,8 +110,10 @@ d("A renewal reminder's card and its minimum term (real Postgres)", { timeout: T
     const ownerId = (await sql<{ id: string }[]>`SELECT owner_user_id AS id FROM gyms WHERE id = ${gymId}`)[0]?.id ?? "";
     await sql`INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider) VALUES ('gym', ${gymId}, (SELECT id FROM plans WHERE code = ${LIVE_PLAN}), 'trialing', 'pilot')`;
     const acct = account(`MRC${uniq()}`);
+    await freshen(sql, cookies);
     const start = await send("POST", `/v1/orgs/${gymId}/payments/square/connect`, cookies);
     const state = new URL(squareConnectResponseSchema.parse(JSON.parse(start.body)).url).searchParams.get("state") ?? "";
+    await freshen(sql, cookies);
     const done = await send("POST", "/v1/payments/square/finish", cookies, { state, code: square.allow(acct) });
     expect(squareFinishResponseSchema.parse(JSON.parse(done.body)).outcome).toBe("connected");
 

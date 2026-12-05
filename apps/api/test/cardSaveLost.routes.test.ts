@@ -27,6 +27,7 @@ import { processSquareWork } from "../src/modules/orgs/payments/work.js";
 import { account, fakeSquare, type Account } from "./fakeSquareTerminal.js";
 import { proveAddress } from "./proveAddress.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+import { freshen } from "./freshCodeFixture.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -132,9 +133,11 @@ d("Saving a card when Square's answer is lost, and saving a card's three small f
     return { userId, cookies: cookieMap(login) };
   };
   const connect = async (gymId: string, owner: Person, acct: Account) => {
+    await freshen(sql, owner.cookies);
     const start = await send("POST", `/v1/orgs/${gymId}/payments/square/connect`, owner.cookies);
     expect(start.statusCode, start.body).toBe(200);
     const state = new URL(squareConnectResponseSchema.parse(JSON.parse(start.body)).url).searchParams.get("state") ?? "";
+    await freshen(sql, owner.cookies);
     const done = await send("POST", "/v1/payments/square/finish", owner.cookies, { state, code: square.allow(acct) });
     expect(squareFinishResponseSchema.parse(JSON.parse(done.body)).outcome).toBe("connected");
   };
@@ -536,6 +539,7 @@ d("Saving a card when Square's answer is lost, and saving a card's three small f
     const fay = await person(gym, "Fay Moved");
     const body = press(gym, "1212");
     await lostPress(gym, fay, body);
+    await freshen(sql, gym.owner.cookies);
     expect((await send("DELETE", `/v1/orgs/${gym.id}/payments/square`, gym.owner.cookies)).statusCode).toBe(200);
     await connect(gym.id, gym.owner, account(`CSLNEW${uniq()}`));
     const asked = square.state.cardLists.length;

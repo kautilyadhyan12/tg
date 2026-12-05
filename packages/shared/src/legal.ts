@@ -13,6 +13,7 @@
 // KWAZO is a fitness and nutrition app, never called a health app (Kd, 2026-11-08).
 import { ACCOUNT_UNDO_DAYS, GYM_GONE_AFTER_MONTHS, GYM_GONE_FIRST_NOTICE_DAYS, GYM_GONE_LAST_NOTICE_DAYS } from "./privacy.js";
 import { SHARED_COMPUTER_RULES } from "./auth.js";
+import { OWNER_ALERT_KEEP_DAYS } from "./ownerAlerts.js";
 
 export const LEGAL_PATHS = {
   privacy: "/privacy",
@@ -250,6 +251,11 @@ export const KEPT_AFTER_DELETION = [
     howLong: "Retained for service security and dispute-resolution purposes. Following account deletion, the individual's identity is displayed as a deleted user.",
   },
   {
+    id: "security_emails",
+    what: "Security emails sent to a business's owners about a change made in the business's account, including the name of the individual who made the change and the browser used",
+    howLong: `Deleted ${String(OWNER_ALERT_KEEP_DAYS)} days after the change.`,
+  },
+  {
     id: "totals",
     what: "Aggregated information without personal names, including daily business statistics, KWAZO's operating costs, and leaderboards with names removed",
     howLong: "Retained in a form that does not identify the individual and is therefore no longer associated with that person's identity.",
@@ -316,6 +322,8 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "The Internet Protocol (IP) address used to sign in.",
             "Information identifying the browser or mobile device used to sign in.",
             `Whether you selected "Shared computer" when signing in on the website and, if you did, when that sign-in was last used, so that it can end after ${String(SHARED_COMPUTER_RULES.idleMinutes)} minutes without use.`,
+            "When you enter a code sent to your email to confirm your identity before changing a business's payment account, the time the code was entered and the sign-in in which it was entered.",
+            `When a business's payment account, owners, staff or staff permissions are changed, or its member list is downloaded, the name of the browser and type of device used (for example, "Chrome on Windows"). This is included, with the name of the person who made the change and the time of the change, in a security email sent to each owner of the business, so that an owner can sign that person out if the change was not expected. It is deleted ${String(OWNER_ALERT_KEEP_DAYS)} days after the change.`,
           ),
           p(`KWAZO's servers also record the IP address of each request in server logs, to keep the Services secure. These logs are kept on a rolling basis: each part of KWAZO's server software keeps no more than ${String(SERVER_LOG_MOST_MEGABYTES)} megabytes of stored log files, and older entries are deleted automatically.`),
           h3("3.3. Fitness Profile and Onboarding Information"),
@@ -658,7 +666,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             rows: KEPT_AFTER_DELETION.map((k) => [k.what, k.howLong]),
           },
           h3("10.4. Sign-In Codes"),
-          p("Sign-in codes stop working shortly after they are sent, and are deleted once they are more than two days old, when the next code is requested."),
+          p("Sign-in codes, and codes sent to confirm your identity, stop working shortly after they are sent, and are deleted once they are more than two days old, when the next code is requested."),
           h3("10.5. Backup Copies"),
           p(
             `To protect against data loss, KWAZO makes a copy of its database and stored files each night and keeps it with the same hosting provider, in a separate storage location. Each copy is deleted automatically about ${String(BACKUP_KEEP_DAYS)} days after it is made, and any earlier version of a copy about ${String(BACKUP_KEEP_DAYS)} days after that. Information deleted from KWAZO may therefore remain in these copies for up to ${String(BACKUP_MOST_DAYS)} days. The copies are used only to restore the Services after a failure.`,

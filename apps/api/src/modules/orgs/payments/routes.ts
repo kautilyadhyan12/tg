@@ -174,6 +174,13 @@ function callerId(req: FastifyRequest): string {
   return user.id;
 }
 
+/** The person and the sign-in asking: the Square account's changes need THAT sign-in's fresh code. */
+function caller(req: FastifyRequest): service.Caller {
+  const user = req.authUser;
+  if (user === undefined) throw new Error("authenticate preHandler did not run");
+  return { id: user.id, familyId: user.familyId };
+}
+
 export function registerPaymentRoutes(app: FastifyInstance, deps: Omit<service.PaymentsDeps, "log"> & { redis: RedisLike; news: LiveNewsSender }): void {
   const paymentsDeps: service.PaymentsDeps = { sql: deps.sql, square: deps.square, now: deps.now, log: app.log, ...(deps.agreementCopy === undefined ? {} : { agreementCopy: deps.agreementCopy }) };
   const byPerson = (req: FastifyRequest): string | null => req.authUser?.id ?? null;
@@ -193,7 +200,7 @@ export function registerPaymentRoutes(app: FastifyInstance, deps: Omit<service.P
   app.post("/v1/orgs/:gymId/payments/square/connect", { preHandler: [app.authenticate, connectLimit] }, async (req, reply) => {
     const params = parseOr400(orgParamsSchema, req.params, req, reply);
     if (params === null) return;
-    return reply.status(200).send(await service.startSquareConnect(paymentsDeps, callerId(req), params.gymId));
+    return reply.status(200).send(await service.startSquareConnect(paymentsDeps, caller(req), params.gymId));
   });
 
   app.put("/v1/orgs/:gymId/payments/square/location", { preHandler: [app.authenticate, changeLimit] }, async (req, reply) => {
@@ -201,19 +208,19 @@ export function registerPaymentRoutes(app: FastifyInstance, deps: Omit<service.P
     if (params === null) return;
     const body = parseOr400(squareLocationRequestSchema, req.body, req, reply);
     if (body === null) return;
-    return reply.status(200).send(await service.chooseSquareLocation(paymentsDeps, callerId(req), params.gymId, body.locationId));
+    return reply.status(200).send(await service.chooseSquareLocation(paymentsDeps, caller(req), params.gymId, body.locationId));
   });
 
   app.delete("/v1/orgs/:gymId/payments/square", { preHandler: [app.authenticate, changeLimit] }, async (req, reply) => {
     const params = parseOr400(orgParamsSchema, req.params, req, reply);
     if (params === null) return;
-    return reply.status(200).send(await service.disconnectSquare(paymentsDeps, callerId(req), params.gymId));
+    return reply.status(200).send(await service.disconnectSquare(paymentsDeps, caller(req), params.gymId));
   });
 
   app.post("/v1/payments/square/finish", { preHandler: [app.authenticate, finishLimit] }, async (req, reply) => {
     const body = parseOr400(squareFinishRequestSchema, req.body, req, reply);
     if (body === null) return;
-    return reply.status(200).send(await service.finishSquareConnect(paymentsDeps, callerId(req), body));
+    return reply.status(200).send(await service.finishSquareConnect(paymentsDeps, caller(req), body));
   });
 
   // An owner pairs a Terminal a few times; each press is a code made at Square. The console asks

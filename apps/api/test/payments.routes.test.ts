@@ -27,6 +27,7 @@ import { sendOwedRevokes } from "../src/modules/orgs/payments/service.js";
 import { SQUARE_WORK, SquareWorkFailed, processSquareWork } from "../src/modules/orgs/payments/work.js";
 import { BROKEN_ROW, breaksOnce, keptGuard, ready } from "./workRows.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+import { freshen } from "./freshCodeFixture.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -297,13 +298,19 @@ d("A gym's own Square account: who connects it, to which gym, and letting it go 
     ...over,
   });
 
-  const connectPress = (gymId: string, who: User) => send("POST", `/v1/orgs/${gymId}/payments/square/connect`, who.cookies);
+  const connectPress = async (gymId: string, who: User) => {
+    await freshen(sql, who.cookies);
+    return await send("POST", `/v1/orgs/${gymId}/payments/square/connect`, who.cookies);
+  };
   const startConnect = async (gymId: string, who: User): Promise<string> => {
     const res = await connectPress(gymId, who);
     expect(res.statusCode, res.body).toBe(200);
     return stateOf(squareConnectResponseSchema.parse(JSON.parse(res.body)).url);
   };
-  const finishPress = (who: User, body: unknown) => send("POST", "/v1/payments/square/finish", who.cookies, body);
+  const finishPress = async (who: User, body: unknown) => {
+    await freshen(sql, who.cookies);
+    return await send("POST", "/v1/payments/square/finish", who.cookies, body);
+  };
   const finish = async (who: User, body: unknown): Promise<SquareFinishResponse> => {
     const res = await finishPress(who, body);
     expect(res.statusCode, res.body).toBe(200);
@@ -407,6 +414,7 @@ d("A gym's own Square account: who connects it, to which gym, and letting it go 
       expect((await rowOf(gymA))?.account_id).toBe("MLWORSTA");
 
       // Ten minutes is all a press lasts.
+      await freshen(sql, ownerA.cookies);
       await send("DELETE", `/v1/orgs/${gymA}/payments/square`, ownerA.cookies);
       const late = await startConnect(gymA, ownerA);
       clock = new Date(clock.getTime() + 10 * 60_000 + 1000);
@@ -520,7 +528,10 @@ d("A gym's own Square account: who connects it, to which gym, and letting it go 
       const startHere = startHereResponseSchema.parse(JSON.parse((await send("GET", `/v1/orgs/${gymId}/start-here`, owner.cookies)).body)).startHere;
       expect(startHere.steps.find((s) => s.step === "payments")).toEqual({ step: "payments", done: false });
 
-      const pick = (who: User, locationId: string) => send("PUT", `/v1/orgs/${gymId}/payments/square/location`, who.cookies, { locationId });
+      const pick = async (who: User, locationId: string) => {
+        await freshen(sql, who.cookies);
+        return await send("PUT", `/v1/orgs/${gymId}/payments/square/location`, who.cookies, { locationId });
+      };
       expect((await pick(manager, "LLEEDS")).statusCode).toBe(403);
       expect((await pick(owner, "LSHUT")).statusCode).toBe(409);
       expect((await pick(owner, "LSOMEWHERE")).statusCode).toBe(409);
@@ -554,7 +565,10 @@ d("A gym's own Square account: who connects it, to which gym, and letting it go 
       await connect(gymTwo, owner, { ...shared, locations: [cardLocation("LONE", "One")] });
       expect(square.liveTokensOf("MLSHARED")).toBe(2);
 
-      const off = (gymId: string, who: User) => send("DELETE", `/v1/orgs/${gymId}/payments/square`, who.cookies);
+      const off = async (gymId: string, who: User) => {
+        await freshen(sql, who.cookies);
+        return await send("DELETE", `/v1/orgs/${gymId}/payments/square`, who.cookies);
+      };
       expect((await off(gymOne, manager)).statusCode).toBe(403);
       expect((await off(gymOne, stranger)).statusCode).toBe(404);
       expect(await rowOf(gymOne)).not.toBeNull();
@@ -596,6 +610,7 @@ d("A gym's own Square account: who connects it, to which gym, and letting it go 
       try {
         // Disconnect while Square is down: the gym is disconnected here at once, and Square's
         // stop is owed.
+        await freshen(sql, owner.cookies);
         expect((await send("DELETE", `/v1/orgs/${gymId}/payments/square`, owner.cookies)).statusCode).toBe(200);
         expect(await rowOf(gymId)).toBeNull();
         expect(await owedOf(gymId)).toEqual([{ whole_account: true }]);
@@ -819,6 +834,7 @@ d("A gym's own Square account: who connects it, to which gym, and letting it go 
         await connect(gymId, owner, account(`MLROW${label}`));
         square.state.down = true;
         try {
+          await freshen(sql, owner.cookies);
           expect((await send("DELETE", `/v1/orgs/${gymId}/payments/square`, owner.cookies)).statusCode).toBe(200);
         } finally {
           square.state.down = false;
@@ -857,6 +873,7 @@ d("A gym's own Square account: who connects it, to which gym, and letting it go 
       await connect(gymId, owner, acct);
       square.state.down = true;
       try {
+        await freshen(sql, owner.cookies);
         expect((await send("DELETE", `/v1/orgs/${gymId}/payments/square`, owner.cookies)).statusCode).toBe(200);
       } finally {
         square.state.down = false;
@@ -878,6 +895,7 @@ d("A gym's own Square account: who connects it, to which gym, and letting it go 
       await connect(other, owner, acct);
       square.state.down = true;
       try {
+        await freshen(sql, owner.cookies);
         await send("DELETE", `/v1/orgs/${other}/payments/square`, owner.cookies);
       } finally {
         square.state.down = false;
@@ -957,6 +975,7 @@ d("A gym's own Square account: who connects it, to which gym, and letting it go 
       expect((await sql<{ country: string }[]>`SELECT country FROM gyms WHERE id = ${gymId}`)[0]?.country).toBe("GB");
       // The same country again changes nothing and is not refused.
       expect((await patch("GB")).statusCode).toBe(200);
+      await freshen(sql, owner.cookies);
       await send("DELETE", `/v1/orgs/${gymId}/payments/square`, owner.cookies);
       expect((await patch("IE")).statusCode).toBe(200);
     },
@@ -972,6 +991,7 @@ d("A gym's own Square account: who connects it, to which gym, and letting it go 
       await connect(gymId, owner, account("MLLONE"));
       square.state.secretRefused = true;
       try {
+        await freshen(sql, owner.cookies);
         await send("DELETE", `/v1/orgs/${gymId}/payments/square`, owner.cookies);
         expect(await owedOf(gymId)).toHaveLength(1);
         clock = new Date(clock.getTime() + 2 * 60_000);
@@ -1057,6 +1077,7 @@ d("A gym's own Square account: who connects it, to which gym, and letting it go 
       await connect(gymId, owner, account("MLLATEA"));
       const env = "sandbox";
       const old = (await sql<{ connected_at: Date }[]>`SELECT connected_at FROM gym_payment_connections WHERE gym_id = ${gymId}`)[0]?.connected_at ?? new Date(0);
+      await freshen(sql, owner.cookies);
       await send("DELETE", `/v1/orgs/${gymId}/payments/square`, owner.cookies);
       clock = new Date(clock.getTime() + 1000);
       await connect(gymId, owner, account("MLLATEB"));
@@ -1094,6 +1115,7 @@ d("A gym's own Square account: who connects it, to which gym, and letting it go 
       await processSquareWork(workDeps(), [], await mine());
       expect((await sql<{ access_token: string }[]>`SELECT access_token FROM gym_payment_connections WHERE gym_id = ${gymId}`)[0]?.access_token).toBe("v1.a.b.c");
       // The sandbox gym holding MLENV is the last holder here: its Disconnect stops the whole account.
+      await freshen(sql, owner.cookies);
       await send("DELETE", `/v1/orgs/${other}/payments/square`, owner.cookies);
       expect(square.revokes[square.revokes.length - 1]?.wholeAccount).toBe(true);
       await sql`DELETE FROM gym_payment_connections WHERE gym_id = ${gymId}`;
@@ -1114,6 +1136,7 @@ d("A gym's own Square account: who connects it, to which gym, and letting it go 
           access_expires_at = NULL, refresh_due_at = NULL
         WHERE gym_id = ${removedGym}`;
       await connect(liveGym, owner, account("MLHELD"));
+      await freshen(sql, owner.cookies);
       await send("DELETE", `/v1/orgs/${liveGym}/payments/square`, owner.cookies);
       expect(square.revokes[square.revokes.length - 1]?.wholeAccount).toBe(true);
     },
@@ -1131,6 +1154,7 @@ d("A gym's own Square account: who connects it, to which gym, and letting it go 
       try {
         await holder`SELECT pg_advisory_lock(hashtextextended(${"square:sandbox:MLLOCK"}, 0))`;
         let done = false;
+        await freshen(sql, owner.cookies);
         const pending = send("DELETE", `/v1/orgs/${gymId}/payments/square`, owner.cookies).then((r) => {
           done = true;
           return r;
