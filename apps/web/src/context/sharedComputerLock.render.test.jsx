@@ -42,6 +42,8 @@ async function signedIn(sharedComputer, at = '/console') {
     </MemoryRouter>,
   );
   await screen.findByText(at === '/console' ? 'THE CONSOLE' : 'THE MEMBER APP');
+  // The page settled: what it does after drawing (the box's listeners) has run, as on a computer left open.
+  await pass(0);
 }
 
 const pass = async (ms) => {
@@ -121,6 +123,18 @@ describe('a shared computer nobody uses', () => {
     expect(readSignedOutUnused()).toBe(false);
   });
 
+  it('a computer woken from sleep after the 30 minutes: the first move of the mouse signs out, it does not start them again', async () => {
+    await signedIn(true);
+    authService.stillHere.mockClear();
+    // Asleep for two hours: the clock moves on and the page's ticks never run.
+    vi.setSystemTime(Date.now() + 120 * MIN);
+    fireEvent.pointerMove(window);
+    expect(authService.logout).toHaveBeenCalledTimes(1);
+    expect(readSignedOutUnused()).toBe(true);
+    expect(await screen.findByText('SIGN IN: SIGNED OUT UNUSED')).toBeTruthy();
+    expect(authService.stillHere).not.toHaveBeenCalled();
+  });
+
   it('while the box is open, a mouse knocked in passing does not keep it open', async () => {
     await signedIn(true);
     await pass(29 * MIN + 1_000);
@@ -138,8 +152,11 @@ describe('somebody using it', () => {
     await signedIn(true);
     await pass(10 * MIN);
     authService.stillHere.mockClear();
+    const usedAt = Date.now();
     for (let i = 0; i < 20; i += 1) fireEvent.pointerMove(window);
     fireEvent.keyDown(window, { key: 'a' });
+    // Written where every other tab of the browser reads it.
+    expect(Number(window.localStorage.getItem('aihg.sharedComputer.lastUse'))).toBeGreaterThanOrEqual(usedAt);
     await pass(2_000);
     expect(authService.stillHere).toHaveBeenCalledTimes(1);
     await pass(5_000);
@@ -164,6 +181,124 @@ describe('somebody using it', () => {
     expect(box()).toBeNull();
     await pass(10 * MIN);
     expect(authService.logout).not.toHaveBeenCalled();
+  });
+});
+
+// Another tab of the same browser shares its cookies: a sign-out or a sign-in there is one here too (round one's H1).
+describe('another tab of this browser signs out, or signs in as somebody else', () => {
+  let realLocation;
+  const replace = vi.fn();
+  const reload = vi.fn();
+  beforeEach(() => {
+    realLocation = window.location;
+    replace.mockClear();
+    reload.mockClear();
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...realLocation, pathname: '/console/iron-house', replace, reload } });
+  });
+  afterEach(() => {
+    Object.defineProperty(window, 'location', { configurable: true, value: realLocation });
+  });
+  /** What another tab writes, as the browser tells this one. */
+  const otherTab = (mark) =>
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'aihg.signIn', newValue: mark === null ? null : JSON.stringify(mark) }));
+    });
+
+  it('Switch person or Sign out there: this tab opens the sign-in page at once, with no word about the 30 minutes', async () => {
+    await signedIn(true);
+    await otherTab({ who: null, unused: false, at: 1 });
+    expect(replace).toHaveBeenCalledWith('/login');
+    expect(readSignedOutUnused()).toBe(false);
+    // The other tab has already signed out with the server.
+    expect(authService.logout).not.toHaveBeenCalled();
+    // From the console: the next person's sign-in brings this tab back to the console.
+    expect(readDoor()).toBe(GYM_DOOR);
+  });
+
+  it('signed out there while this tab is in the member app: its door is left as it was', async () => {
+    window.location.pathname = '/dashboard';
+    await signedIn(true);
+    await otherTab({ who: null, unused: false, at: 8 });
+    expect(replace).toHaveBeenCalledWith('/login');
+    expect(readDoor()).toBeNull();
+  });
+
+  it('the next person signed in there: this tab opens again where it was, as them, never as the last person', async () => {
+    await signedIn(true);
+    await otherTab({ who: 'u2', unused: false, at: 2 });
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('the same person signed in again there: this tab stays as it is', async () => {
+    await signedIn(true);
+    await otherTab({ who: 'u1', unused: false, at: 3 });
+    await otherTab({ who: 'u1', unused: false, at: 4 });
+    expect(replace).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('the 30 minutes ran out there: this tab says why too', async () => {
+    await signedIn(true);
+    await otherTab({ who: null, unused: true, at: 5 });
+    expect(replace).toHaveBeenCalledWith('/login');
+    expect(readSignedOutUnused()).toBe(true);
+  });
+
+  it('on a computer not ticked too: a sign-out in one tab is a sign-out in every tab', async () => {
+    await signedIn(false);
+    await otherTab({ who: null, unused: false, at: 6 });
+    expect(replace).toHaveBeenCalledWith('/login');
+  });
+
+  it('anything else written there, or a mark cleared, changes nothing', async () => {
+    await signedIn(true);
+    await otherTab(null);
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'aihg.signIn', newValue: 'not a mark' }));
+      window.dispatchEvent(new StorageEvent('storage', { key: 'something.else', newValue: JSON.stringify({ who: null }) }));
+    });
+    expect(replace).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('this tab tells the others: who signed in, a sign-out, and the 30 minutes running out', async () => {
+    const mark = () => JSON.parse(window.localStorage.getItem('aihg.signIn'));
+    await signedIn(true);
+    expect(mark().who).toBe('u1');
+    await pass(29 * MIN + 1_000);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    await screen.findByText('SIGN IN');
+    expect(mark()).toMatchObject({ who: null, unused: false });
+    cleanup();
+    window.localStorage.removeItem('aihg.signIn');
+    await signedIn(true);
+    // The reason goes to the other tabs before the server is even asked.
+    let marked = null;
+    authService.logout.mockImplementation(async () => {
+      marked = mark();
+      return {};
+    });
+    await pass(30 * MIN);
+    await screen.findByText('SIGN IN: SIGNED OUT UNUSED');
+    expect(marked).toMatchObject({ who: null, unused: true });
+    expect(mark()).toMatchObject({ who: null, unused: true });
+  });
+
+  it('a page that could not reach the server tells the other tabs nothing', async () => {
+    window.localStorage.setItem('aihg.signIn', JSON.stringify({ who: 'u1', unused: false, at: 7 }));
+    authService.getMe.mockRejectedValue(new Error('offline'));
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <AuthProvider>
+          <Routes>
+            <Route path="/login" element={<SignInPage />} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    await screen.findByText('SIGN IN');
+    expect(JSON.parse(window.localStorage.getItem('aihg.signIn')).who).toBe('u1');
   });
 });
 

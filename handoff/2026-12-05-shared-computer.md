@@ -29,6 +29,10 @@
 - **Cost:** on a copy of `refresh_tokens` grown to 1,000,000 rows, this laptop: 0264's four statements 234, 9, 343 and 798 ms;
   the last scans the table but blocks no sign-in. The check on every signed-in request reads the same index, 4 buffers,
   0.051 ms before and 0.052 ms after.
-- **Open:** the live updates line (`/v1/orgs/:gymId/live`) can stay open up to its 15 minutes after a lock; it carries only
-  "read again" and every read is refused. The two extra passes over sign-in run later, with the owner alerts job.
+- **Round one** (`reviews/shared-computer-2-findings.md`): two Highs, two Lows, four weak tests, all fixed. A sign-out or
+  sign-in in one tab now reaches the browser's other tabs (a mark in the browser's store): signed out there, the sign-in page,
+  saying why only for the 30 minutes; somebody else signed in there, the page opens again as them. A computer woken after the
+  30 minutes signs out at the first mouse move. A shared computer's live updates line ends at its next heartbeat once the 30
+  minutes run. Walked in two tabs of headless Edge (`two-tabs.mjs`, untracked).
+- **Open:** the two extra passes over sign-in run later, with the owner alerts job.
 - **Next in this folder:** the review round, then Kd's click-through; then the job Kd names.

@@ -17,7 +17,7 @@ async function endSignIn(ending, latest, unused) {
   ending.current = true;
   if (unused) noteSignedOutUnused();
   const fromConsole = latest.current.pathname.startsWith('/console');
-  await latest.current.logout();
+  await latest.current.logout(unused ? { unused: true } : undefined);
   if (fromConsole) rememberDoor(GYM_DOOR);
   latest.current.navigate('/login', { replace: true });
 }
@@ -63,8 +63,13 @@ export default function SharedComputerLock({ active, logout }) {
     let noted = start;
 
     const used = () => {
-      if (warning.current) return;
+      if (warning.current || ending.current) return;
       const now = Date.now();
+      // A computer woken from sleep after the 30 minutes: its first touch signs out, before any tick has run.
+      if (lockPhase(now, lastUse(own.current.use, store)).phase === 'out') {
+        void endSignIn(ending, latest, true);
+        return;
+      }
       own.current.use = now;
       if (now - noted >= 1000) {
         noteUse(now, store);

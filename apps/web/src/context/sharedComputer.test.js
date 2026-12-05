@@ -5,10 +5,13 @@ import {
   SIGNED_OUT_UNUSED,
   forgetSignedOutUnused,
   forgetUse,
+  heardFromAnotherTab,
   lastReport,
   lastUse,
   lockLine,
   lockPhase,
+  markSignedIn,
+  markSignedOut,
   noteReport,
   noteSignedOutUnused,
   noteUse,
@@ -127,6 +130,35 @@ describe('why the sign-in page opened', () => {
     expect(() => noteSignedOutUnused(refusingStore)).not.toThrow();
     expect(readSignedOutUnused(refusingStore)).toBe(false);
     expect(readSignedOutUnused(null)).toBe(false);
+  });
+});
+
+describe('a sign-in or sign-out in another tab of the browser', () => {
+  const KEY = 'aihg.signIn';
+  const mark = (m) => JSON.stringify(m);
+  it.each([
+    ['signed out there, this tab shows somebody', KEY, mark({ who: null, unused: false, at: 1 }), 'u1', { signedOut: true, unused: false }],
+    ['the 30 minutes ran out there', KEY, mark({ who: null, unused: true, at: 1 }), 'u1', { signedOut: true, unused: true }],
+    ['somebody else signed in there', KEY, mark({ who: 'u2', unused: false, at: 1 }), 'u1', { signedOut: false, unused: false }],
+    ['somebody signed in there, this tab on the sign-in page', KEY, mark({ who: 'u2', unused: false, at: 1 }), null, { signedOut: false, unused: false }],
+    ['a reason never rides on a sign-in', KEY, mark({ who: 'u2', unused: true, at: 1 }), 'u1', { signedOut: false, unused: false }],
+    ['the same person signed in again there', KEY, mark({ who: 'u1', unused: false, at: 2 }), 'u1', null],
+    ['signed out there, nobody here either', KEY, mark({ who: null, unused: true, at: 2 }), null, null],
+    ['another key of the store', 'aihg.sharedComputer.lastUse', mark({ who: null }), 'u1', null],
+    ['the mark cleared', KEY, null, 'u1', null],
+    ['not a mark', KEY, 'soon', 'u1', null],
+    ['a mark of another shape', KEY, mark({ who: 7 }), 'u1', null],
+    ['a mark that is no object', KEY, mark('u2'), 'u1', null],
+  ])('%s', (_label, key, raw, shownId, expected) => {
+    expect(heardFromAnotherTab(key, raw, shownId)).toEqual(expected);
+  });
+  it('what this tab writes, the others read', () => {
+    const store = memoryStore();
+    markSignedIn('u2', store, 5);
+    expect(heardFromAnotherTab(KEY, store.getItem(KEY), 'u1')).toEqual({ signedOut: false, unused: false });
+    markSignedOut(true, store, 6);
+    expect(heardFromAnotherTab(KEY, store.getItem(KEY), 'u2')).toEqual({ signedOut: true, unused: true });
+    expect(() => markSignedOut(false, refusingStore)).not.toThrow();
   });
 });
 

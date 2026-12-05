@@ -12,6 +12,7 @@ import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import type { GoogleIdentity, GoogleVerifier } from "../src/modules/auth/google.js";
 import { ACCESS_COOKIE, OAUTH_STATE_COOKIE, REFRESH_COOKIE, sha256Hex } from "../src/modules/auth/tokens.js";
+import { activeUserInSession, sessionLive } from "../src/modules/auth/repo.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -187,6 +188,29 @@ d("shared computer: the server's own 30 minutes (real Postgres)", () => {
     await sql`UPDATE refresh_tokens SET last_used_at = now() WHERE user_id = (SELECT id FROM users WHERE email = ${email})`;
     expect((await me(desk)).statusCode).toBe(401);
     expect((await refresh(desk)).statusCode).toBe(401);
+  });
+
+  it("both of the server's checks that a sign-in is still live hold the 30 minutes, each on its own", { timeout: 60_000 }, async () => {
+    // Change email and Delete account ask the second check again after the first: each is tested alone, so that a
+    // route asking only one of them still locks a desk nobody used.
+    const email = "shared-desk-checks@example.com";
+    const desk = await signIn(email, { sharedComputer: true });
+    const family = await familyOf(desk);
+    const [row] = await sql<{ user_id: string }[]>`SELECT user_id FROM refresh_tokens WHERE family_id = ${family} LIMIT 1`;
+    const userId = row?.user_id ?? "";
+    await browserUnusedFor(desk, "29 minutes 50 seconds");
+    expect(await sessionLive(sql, userId, family)).toBe(true);
+    expect(await activeUserInSession(sql, userId, family)).toBe(userId);
+    await browserUnusedFor(desk, "30 minutes 1 second");
+    expect(await sessionLive(sql, userId, family)).toBe(false);
+    expect(await activeUserInSession(sql, userId, family)).toBeNull();
+
+    // An unticked computer's sign-in keeps no last use, and both checks let it in however long it sat.
+    const laptop = await signIn("shared-laptop-checks@example.com");
+    const laptopFamily = await familyOf(laptop);
+    const [own] = await sql<{ user_id: string }[]>`SELECT user_id FROM refresh_tokens WHERE family_id = ${laptopFamily} LIMIT 1`;
+    await sql`UPDATE refresh_tokens SET created_at = now() - interval '6 hours' WHERE family_id = ${laptopFamily}`;
+    expect(await sessionLive(sql, own?.user_id ?? "", laptopFamily)).toBe(true);
   });
 
   it("an unticked computer stays signed in as today, and keeps its sign-in after the browser closes", { timeout: 60_000 }, async () => {

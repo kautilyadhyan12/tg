@@ -137,5 +137,38 @@ export function forgetSignedOutUnused(store = tabStore()) {
   write(store, UNUSED_NOTICE_KEY, null);
 }
 
+// SIGNED IN OR OUT IN EVERY TAB. A browser's tabs share its cookies, so a sign-out or a sign-in in one is one in all:
+// each writes this mark, and every other tab hears it where the mark no longer names who that tab shows. Signed out
+// there: this tab opens the sign-in page. Somebody else signed in there: this tab opens again where it was, as them.
+// Without it a tab left behind Switch person kept the last person's pages and name on screen.
+const SIGN_IN_MARK_KEY = 'aihg.signIn';
+
+/** Somebody signed in, in this tab. `now` makes every mark new, so the other tabs always hear it. */
+export function markSignedIn(userId, store = deviceStore(), now = Date.now()) {
+  write(store, SIGN_IN_MARK_KEY, JSON.stringify({ who: userId, unused: false, at: now }));
+}
+
+/** This tab signed out; `unused`: because the 30 minutes ran. */
+export function markSignedOut(unused, store = deviceStore(), now = Date.now()) {
+  write(store, SIGN_IN_MARK_KEY, JSON.stringify({ who: null, unused: unused === true, at: now }));
+}
+
+/** What a change another tab made to the browser's store asks of this tab, which shows `shownId` (null: nobody):
+ *  null, nothing; `signedOut`, open the sign-in page, saying why if `unused`; otherwise open again as the new person. */
+export function heardFromAnotherTab(key, raw, shownId) {
+  if (key !== SIGN_IN_MARK_KEY || typeof raw !== 'string') return null;
+  let mark;
+  try {
+    mark = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (mark === null || typeof mark !== 'object') return null;
+  const who = mark.who;
+  if (who !== null && typeof who !== 'string') return null;
+  if (who === shownId) return null;
+  return { signedOut: who === null, unused: who === null && mark.unused === true };
+}
+
 /** What the sign-in page says to whoever finds this computer signed out by its 30 minutes. */
 export const SIGNED_OUT_UNUSED = `You were signed out because nobody used KWAZO for ${String(SHARED_COMPUTER_RULES.idleMinutes)} minutes.`;
