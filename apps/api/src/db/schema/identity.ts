@@ -178,10 +178,18 @@ export const refreshTokens = pgTable(
     // 0105 (spec Part 3 §10.5): where the sign-in was made, and why it was ended.
     client: text("client").notNull().default("web"),
     revokedReason: text("revoked_reason"),
+    // 0264 (Kd, 2026-12-04): a browser sign-in made on a shared computer, and when it was last used; the server
+    // refuses it once nobody has used it for SHARED_COMPUTER_RULES.idleMinutes.
+    sharedComputer: boolean("shared_computer").notNull().default(false),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
   },
   (t) => [
     index("refresh_tokens_user_family_idx").on(t.userId, t.familyId),
     check("refresh_tokens_client_check", sql`${t.client} IN ('web','phone')`),
+    check(
+      "refresh_tokens_shared_check",
+      sql`NOT ${t.sharedComputer} OR (${t.client} = 'web' AND ${t.lastUsedAt} IS NOT NULL)`,
+    ),
     check(
       "refresh_tokens_revoked_reason_check",
       sql`${t.revokedReason} IS NULL OR (${t.revokedAt} IS NOT NULL AND ${t.revokedReason} IN ('signed_in_elsewhere'))`,
