@@ -4,7 +4,7 @@
 // keeps it open. Minutes are literal time.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, cleanup, fireEvent } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 const authService = { getMe: vi.fn(), logout: vi.fn(), stillHere: vi.fn() };
 vi.mock('../api/authApi', () => ({ authService }));
@@ -17,28 +17,31 @@ vi.mock('../utils/storage', () => ({ setCurrentUserId: vi.fn() }));
 vi.mock('../sync/syncClient', () => ({ flushSyncQueue: vi.fn(async () => {}) }));
 
 const { AuthProvider } = await import('./AuthContext');
+const { readSignedOutUnused } = await import('./sharedComputer');
+const { GYM_DOOR, MEMBER_DOOR, readDoor, rememberDoor } = await import('../pages/landingRoute');
 
 const MIN = 60_000;
 
+/** The sign-in page as the real one reads it: from the tab, where a reload keeps it. */
 function SignInPage() {
-  const { state } = useLocation();
-  return <p>{state?.signedOutUnused ? 'SIGN IN: SIGNED OUT UNUSED' : 'SIGN IN'}</p>;
+  return <p>{readSignedOutUnused() ? 'SIGN IN: SIGNED OUT UNUSED' : 'SIGN IN'}</p>;
 }
 
-/** Signed in, on a page of the console; `sharedComputer`: what the server says of this sign-in. */
-async function signedIn(sharedComputer) {
+/** Signed in, on `at` (a page of the console unless said); `sharedComputer`: what the server says of this sign-in. */
+async function signedIn(sharedComputer, at = '/console') {
   authService.getMe.mockResolvedValue({ data: { user: { id: 'u1', email: 'sam@example.com' }, sharedComputer } });
   render(
-    <MemoryRouter initialEntries={['/console']}>
+    <MemoryRouter initialEntries={[at]}>
       <AuthProvider>
         <Routes>
           <Route path="/console" element={<p>THE CONSOLE</p>} />
+          <Route path="/dashboard" element={<p>THE MEMBER APP</p>} />
           <Route path="/login" element={<SignInPage />} />
         </Routes>
       </AuthProvider>
     </MemoryRouter>,
   );
-  await screen.findByText('THE CONSOLE');
+  await screen.findByText(at === '/console' ? 'THE CONSOLE' : 'THE MEMBER APP');
 }
 
 const pass = async (ms) => {
@@ -75,6 +78,26 @@ describe('a shared computer nobody uses', () => {
     expect(authService.logout).toHaveBeenCalledTimes(1);
     expect(await screen.findByText('SIGN IN: SIGNED OUT UNUSED')).toBeTruthy();
     expect(box()).toBeNull();
+    // The next person at this business's computer finds its door chosen.
+    expect(readDoor()).toBe(GYM_DOOR);
+  });
+
+  it('the reason is kept before the sign-out starts, so a page reloaded on the way still says it', async () => {
+    let signingOut;
+    authService.logout.mockReturnValue(new Promise((resolve) => (signingOut = resolve)));
+    await signedIn(true);
+    await pass(30 * MIN);
+    expect(authService.logout).toHaveBeenCalledTimes(1);
+    expect(readSignedOutUnused()).toBe(true);
+    signingOut({});
+  });
+
+  it('from the member app, the door is left to the next person', async () => {
+    rememberDoor(MEMBER_DOOR);
+    await signedIn(true, '/dashboard');
+    await pass(30 * MIN);
+    expect(await screen.findByText('SIGN IN: SIGNED OUT UNUSED')).toBeTruthy();
+    expect(readDoor()).toBeNull();
   });
 
   it('Stay signed in keeps the person signed in, and tells the server', async () => {
@@ -95,6 +118,7 @@ describe('a shared computer nobody uses', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(await screen.findByText('SIGN IN')).toBeTruthy();
     expect(authService.logout).toHaveBeenCalledTimes(1);
+    expect(readSignedOutUnused()).toBe(false);
   });
 
   it('while the box is open, a mouse knocked in passing does not keep it open', async () => {

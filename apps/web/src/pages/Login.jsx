@@ -8,7 +8,7 @@ import { LEGAL_PATHS, SIGN_IN_CODE_RULES, SIGN_IN_ROBOT_WORDS } from '@app/share
 import { GYM_DOOR, MEMBER_DOOR, landingRoute, readDoor, rememberDoor, returnForDoor } from './landingRoute';
 import { useRobotCheck } from './useRobotCheck';
 import { consoleLook } from './console/consoleMenu';
-import { SIGNED_OUT_UNUSED, readSharedTick, rememberSharedTick } from '../context/sharedComputer';
+import { SIGNED_OUT_UNUSED, forgetSignedOutUnused, readSharedTick, readSignedOutUnused, rememberSharedTick } from '../context/sharedComputer';
 
 // ONE "GET STARTED" SCREEN (Kd, 2026-09-07). Sign-up and sign-in are the same
 // act: type your email, type the 6-digit code we send, you are in — a new
@@ -92,8 +92,11 @@ export default function Login() {
     // Kept the moment it is pressed, as the door is: Continue with Google leaves the site at once.
     rememberSharedTick(next);
   };
-  // Opened by the shared computer's own sign-out, after 30 minutes nobody used it.
-  const signedOutUnused = location.state?.signedOutUnused === true;
+  // Opened by the shared computer's own sign-out, after 30 minutes nobody used it: said once, on this visit.
+  const [signedOutUnused] = useState(() => readSignedOutUnused());
+  useEffect(() => {
+    forgetSignedOutUnused();
+  }, []);
 
   // Two steps: the address, then the code.
   const [step,     setStep]     = useState('email');
@@ -331,7 +334,7 @@ export default function Login() {
               />
               Shared computer
             </label>
-            <p id="shared-computer-line" className="c-s14 c-t2 c-door-p">
+            <p id="shared-computer-line" className="c-s14 c-t2 c-door-p pl-7">
               Tick this on a computer other people use. KWAZO signs you out when you stop using it.
             </p>
           </div>

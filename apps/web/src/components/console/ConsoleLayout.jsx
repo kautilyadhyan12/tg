@@ -132,9 +132,9 @@ function RailGroup({ group, folded, onToggle, dot }) {
  *  the next one, with Shared computer ticked. */
 function SwitchPersonButton({ onPress, busy, className }) {
   return (
-    <button type="button" className={className} onClick={onPress} disabled={busy} data-testid="switch-person">
+    <button type="button" className={className} onClick={onPress} disabled={busy} title="Switch person" data-testid="switch-person">
       <UsersRound size={18} aria-hidden="true" />
-      Switch person
+      <span className="c-switch-person-words">Switch person</span>
     </button>
   );
 }
@@ -501,7 +501,7 @@ export default function ConsoleLayout({ children }) {
             </>
           ) : (
             <>
-              <span className="c-s15 c-w6 c-ell" style={{ color: 'var(--rail-t2)' }}>
+              <span className="c-s15 c-w6 c-ell c-topbar-name" style={{ color: 'var(--rail-t2)' }}>
                 {consoleName}
               </span>
               <span className="c-topbar-end">
@@ -524,16 +524,19 @@ export default function ConsoleLayout({ children }) {
         <BusinessTermsLine key={`terms-${org?.id ?? 'no-gym'}`} org={org} />
 
         {/* The bar across the top, on a computer: Search for everybody, New for whoever may add
-            something, and the bell. */}
-        {menu ? (
-          <div className="c-pagebar" data-testid="console-bar">
-            <SearchField key={`bar:${visit}`} inputRef={barInput} orgSlug={orgSlug} people={people} catalogue={catalogue} placeholder={placeholder} keys={searchKeysLabel(typeof navigator === 'undefined' ? '' : navigator.platform)} />
-            {showNew ? <NewButton offer={offer} /> : null}
-            {showBell ? <BellButton lines={lines} onOpen={reloadAttention} /> : null}
-            <SignedInAs name={name} role={role} />
-            <SwitchPersonButton className="c-btn c-btn-s" onPress={switchPerson} busy={signingOut} />
-          </div>
-        ) : null}
+            something, the bell, and who is signed in with Switch person. Before a business is chosen
+            (your organisations, create), only who is signed in and Switch person. */}
+        <div className="c-pagebar" data-testid="console-bar">
+          {menu ? (
+            <>
+              <SearchField key={`bar:${visit}`} inputRef={barInput} orgSlug={orgSlug} people={people} catalogue={catalogue} placeholder={placeholder} keys={searchKeysLabel(typeof navigator === 'undefined' ? '' : navigator.platform)} />
+              {showNew ? <NewButton offer={offer} /> : null}
+              {showBell ? <BellButton lines={lines} onOpen={reloadAttention} /> : null}
+            </>
+          ) : null}
+          <SignedInAs name={name} role={role} />
+          <SwitchPersonButton className="c-btn c-btn-s c-switch-person" onPress={switchPerson} busy={signingOut} />
+        </div>
 
         {/* Keyed on the slug so every screen starts fresh on another gym, and never shows
             the last gym's answers under the new gym's name (Kd, 2026-08-28). `screen:` keeps

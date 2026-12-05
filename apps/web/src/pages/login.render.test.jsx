@@ -38,7 +38,7 @@ const toast = (await import('react-hot-toast')).default;
 const Login = (await import('./Login')).default;
 const { PublicRoute } = await import('../components/common/ProtectedRoute');
 const { GYM_DOOR, MEMBER_DOOR, readDoor } = await import('./landingRoute');
-const { readSharedTick, rememberSharedTick } = await import('../context/sharedComputer');
+const { noteSignedOutUnused, readSharedTick, rememberSharedTick } = await import('../context/sharedComputer');
 
 /** A refusal shaped the way axios hands it back — the server's words are the
  *  thing the screen must show. */
@@ -575,15 +575,14 @@ describe('Shared computer, on the sign-in page', () => {
     }
   });
 
-  it('opened by the 30 minutes running out, it says why the person was signed out', () => {
-    render(
-      <MemoryRouter initialEntries={[{ pathname: '/login', state: { signedOutUnused: true } }]}>
-        <Routes>
-          <Route path="/login" element={<Login />} />
-        </Routes>
-      </MemoryRouter>,
-    );
+  it('opened by the 30 minutes running out, it says why the person was signed out, once, even if the page reloaded', () => {
+    // Kept in the tab: a console read refused on its way back reloads the sign-in page from scratch.
+    noteSignedOutUnused();
+    drawLogin();
     expect(screen.getByTestId('signed-out-unused').textContent).toBe('You were signed out because nobody used KWAZO for 30 minutes.');
+    cleanup();
+    drawLogin();
+    expect(screen.queryByTestId('signed-out-unused')).toBeNull();
   });
 
   it('says nothing of the kind on an ordinary visit', () => {

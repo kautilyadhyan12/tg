@@ -18,11 +18,24 @@ const TICK_KEY = 'aihg.sharedComputer';
 /** When somebody last used KWAZO in any tab of this browser, and when the server was last told. */
 const LAST_USE_KEY = 'aihg.sharedComputer.lastUse';
 const LAST_REPORT_KEY = 'aihg.sharedComputer.lastReport';
+/** In this tab only: the 30 minutes ran and signed the person out, for the sign-in page to say so. Kept in the tab, not
+ *  in the page, because a read refused on its way back reloads the sign-in page; a closed browser forgets it. */
+const UNUSED_NOTICE_KEY = 'aihg.sharedComputer.signedOutUnused';
 
 /** The browser's own store, or null where it has none or refuses it (a private window, node tests). */
 export function deviceStore() {
   try {
     const store = globalThis.localStorage;
+    return store != null && typeof store.getItem === 'function' ? store : null;
+  } catch {
+    return null;
+  }
+}
+
+/** This tab's own store, or null where there is none. */
+export function tabStore() {
+  try {
+    const store = globalThis.sessionStorage;
     return store != null && typeof store.getItem === 'function' ? store : null;
   } catch {
     return null;
@@ -108,6 +121,20 @@ export function reportDue(now, used, reported) {
 export function lockLine(secondsLeft) {
   const s = Math.max(1, secondsLeft);
   return `This is a shared computer. KWAZO signs you out in ${String(s)} ${s === 1 ? 'second' : 'seconds'}.`;
+}
+
+/** The 30 minutes have run: the sign-in page this tab opens next says why. */
+export function noteSignedOutUnused(store = tabStore()) {
+  write(store, UNUSED_NOTICE_KEY, '1');
+}
+
+/** Whether the sign-in page should say why, and once it has: forget it. */
+export function readSignedOutUnused(store = tabStore()) {
+  return read(store, UNUSED_NOTICE_KEY) === '1';
+}
+
+export function forgetSignedOutUnused(store = tabStore()) {
+  write(store, UNUSED_NOTICE_KEY, null);
 }
 
 /** What the sign-in page says to whoever finds this computer signed out by its 30 minutes. */

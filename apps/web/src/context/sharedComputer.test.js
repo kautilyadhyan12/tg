@@ -3,14 +3,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   SIGNED_OUT_UNUSED,
+  forgetSignedOutUnused,
   forgetUse,
   lastReport,
   lastUse,
   lockLine,
   lockPhase,
   noteReport,
+  noteSignedOutUnused,
   noteUse,
   readSharedTick,
+  readSignedOutUnused,
   rememberSharedTick,
   reportDue,
 } from './sharedComputer';
@@ -108,6 +111,22 @@ describe('the tick, kept on this computer', () => {
     expect(() => rememberSharedTick(true, refusingStore)).not.toThrow();
     expect(readSharedTick(refusingStore)).toBe(false);
     expect(readSharedTick(null)).toBe(false);
+  });
+});
+
+describe('why the sign-in page opened', () => {
+  it('kept until the sign-in page has said it', () => {
+    const tab = memoryStore();
+    expect(readSignedOutUnused(tab)).toBe(false);
+    noteSignedOutUnused(tab);
+    expect(readSignedOutUnused(tab)).toBe(true);
+    forgetSignedOutUnused(tab);
+    expect(readSignedOutUnused(tab)).toBe(false);
+  });
+  it('a browser that keeps nothing says nothing, and never throws', () => {
+    expect(() => noteSignedOutUnused(refusingStore)).not.toThrow();
+    expect(readSignedOutUnused(refusingStore)).toBe(false);
+    expect(readSignedOutUnused(null)).toBe(false);
   });
 });
 

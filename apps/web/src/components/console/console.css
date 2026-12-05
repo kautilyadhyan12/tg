@@ -581,15 +581,37 @@
 }
 
 /* Who is signed in, beside Switch person in the bar across the top (Kd, 2026-12-04): on a screen wide enough to
-   hold it beside Search. On a narrower one the menu's foot says who it is, always on screen. */
+   hold it whole beside Search (at 1100 pixels it was cut to "Sa..."). On a narrower one the menu's foot says who it is, always on screen. */
 .c-who { display: none; }
-@media (min-width: 1100px) {
-  .c-who { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 240px; }
+@media (min-width: 1280px) {
+  .c-who { display: flex; flex: none; align-items: center; gap: 10px; max-width: 240px; }
+}
+/* Below 1024 pixels Switch person in that bar is its picture alone, so Search keeps its room; its name stays for a
+   screen reader, and shows when the mouse is over it. */
+.c-switch-person,
+.c-switch-person svg { flex: none; }
+/* Search gives way in that bar, its words cut short, rather than sliding under the menu. */
+.c-pagebar .c-findbar { min-width: 0; }
+@media (max-width: 1023px) {
+  .c-btn.c-switch-person { width: 44px; padding: 0; justify-content: center; }
+  .c-switch-person .c-switch-person-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 .c-who-av { width: 36px; height: 36px; font-size: 14px; }
 .c-who-text { display: flex; flex-direction: column; min-width: 0; }
-/* Switch person and Sign out in a phone's top bar, where there is no business yet. */
+/* Switch person and Sign out in a phone's top bar, where there is no business yet. On a narrow phone they take the
+   bar, and the page's own heading says where this is: the console's name cut to "Gym ..." would say nothing. */
 .c-topbar-btn { height: 44px; padding: 0 10px; color: var(--rail-t2); }
+@media (max-width: 479px) {
+  .c-topbar-name { display: none; }
+  .c-topbar-name + .c-topbar-end { margin-left: auto; }
+}
 
 /* A window under 600 px tall (a phone turned sideways, a laptop zoomed in, a short screen):
    the list would show only a few lines above the foot, so the whole menu scrolls as one, and

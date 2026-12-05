@@ -293,6 +293,21 @@ describe('Switch person', () => {
     expect(within(openYou()).getByRole('button', { name: 'Switch person' })).toBeTruthy();
   });
 
+  it('on Your organisations, before a business is chosen: the name and Switch person at the top too', async () => {
+    orgService.getMine.mockResolvedValue({ data: { orgs: [gym('trainer', [...ROLE_PRIVILEGES.trainer])] } });
+    render(
+      <MemoryRouter initialEntries={['/console']}>
+        <Routes>
+          <Route path="/console" element={<ConsoleLayout><p>YOUR ORGANISATIONS</p></ConsoleLayout>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByText('YOUR ORGANISATIONS');
+    const bar = screen.getByTestId('console-bar');
+    expect(within(bar).getByTestId('signed-in-as').textContent).toBe('Signed in as JHJordan Hayes');
+    expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Switch person']);
+  });
+
   it('on a phone: in More, above Sign out', async () => {
     await openMore('trainer', [...ROLE_PRIVILEGES.trainer]);
     const you = screen.getByTestId('console-more-you');
