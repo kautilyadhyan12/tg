@@ -250,6 +250,16 @@ export async function signedNamesOf(sql: SqlOrTx, gymId: string, membershipIds: 
 }
 
 /** A record's date of birth, for the under-18 check; undefined where it is not on the list today. */
+/** The one live app account holding this record; null for none, or for more than one, as nobody's own date of birth is
+ *  then the record's (14e-i-b). */
+export async function appHolderOf(sql: SqlOrTx, gymId: string, entryId: string): Promise<string | null> {
+  const rows = await sql<{ user_id: string }[]>`
+    SELECT o.user_id FROM gym_members o JOIN users u ON u.id = o.user_id AND u.status = 'active'
+    WHERE o.gym_id = ${gymId} AND o.entry_id = ${entryId} AND o.removed_at IS NULL
+    LIMIT 2`;
+  return rows.length === 1 ? (rows[0]?.user_id ?? null) : null;
+}
+
 export async function dateOfBirthOf(sql: SqlOrTx, gymId: string, entryId: string): Promise<string | null | undefined> {
   const rows = await sql<{ date_of_birth: string | null }[]>`
     SELECT date_of_birth::text AS date_of_birth FROM gym_member_list_entries WHERE gym_id = ${gymId} AND id = ${entryId} AND former_at IS NULL`;

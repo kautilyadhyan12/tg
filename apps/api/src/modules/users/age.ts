@@ -7,7 +7,7 @@
 // hold a zone Node takes and Postgres refuses, and AT TIME ZONE would fail every read of it. A business's
 // list is read on the business's own day, as the leaderboards always read it.
 import type { Sql, TransactionSql } from "postgres";
-import { ADULT_AGE, ageOn, under18On } from "@app/shared";
+import { ADULT_AGE, ageOn, isUnder18, under18On } from "@app/shared";
 import { dayInTz, safeTimeZone } from "../gamification/streak.js";
 import { knownTimeZone } from "../geo/repo.js";
 
@@ -51,4 +51,14 @@ export async function ageFacts(
   const age = ageOn(row.dateOfBirth, today);
   const ownUnder18 = under18On(row.dateOfBirth, today);
   return { age, ownUnder18, under18: ownUnder18 || row.listUnder18 || (age !== null && age < ADULT_AGE) };
+}
+
+/** Whether a parent or guardian signs a business's agreement for a person in the app (14e-i-b): under 18 when the
+ *  person's one answer (`ageFacts`) says so, or the date of birth on the record the agreement is for does, on the
+ *  business's day `today`; the younger wins. False where a date of birth is known and none says under 18; null where
+ *  neither the person nor the record has one (they choose who signs). `person` null: an account not known. */
+export function signerUnder18(person: { dateOfBirth: string | null; under18: boolean } | null, recordDateOfBirth: string | null, today: string): boolean | null {
+  const record = isUnder18(recordDateOfBirth, today);
+  if (record === true || person?.under18 === true) return true;
+  return record === false || (person !== null && person.dateOfBirth !== null) ? false : null;
 }

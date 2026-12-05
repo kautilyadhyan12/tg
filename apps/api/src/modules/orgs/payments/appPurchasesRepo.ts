@@ -16,7 +16,6 @@ import {
   forSaleWorked,
   giveHeldMembership,
   heldMembershipView,
-  isUnder18,
   paymentOverdue,
   promoFits,
   promoRefusalWords,
@@ -42,6 +41,7 @@ import { waitingGiftFor } from "../referrals/memberGiftRepo.js";
 import { discountByCode, heldUses, usedByMember, type DiscountRow } from "../register/discountsRepo.js";
 import { taxIncludedOf } from "../register/taxRepo.js";
 import { insertAudit } from "../repo.js";
+import { signsUnder18 } from "../../users/repo.js";
 import { cardCheckIn, passHash, type OwnCard } from "./appCardPurchasesRepo.js";
 import { detailsRecordOf, homeOf } from "./appPurchaseHome.js";
 import { insertAgreement } from "./cardsRepo.js";
@@ -261,7 +261,8 @@ async function purchasableIn(tx: TransactionSql, s: Buying): Promise<Purchasable
   if ((asked === null) !== (s.agreement === null)) return { kind: "agreement_changed" };
   if (asked !== null && s.agreement !== null) {
     if (asked.id !== s.agreement.agreementId) return { kind: "agreement_changed" };
-    const minor = isUnder18(person.dateOfBirth, s.today);
+    // Under 18 by their own date of birth or a business's list, or by this record's (14e-i-b): a parent or guardian signs.
+    const minor = await signsUnder18(tx, s.userId, person.dateOfBirth, s.today, s.now);
     if (s.agreement.signer === "person" && minor === true) return { kind: "guardian_needed" };
     if (s.agreement.signer === "guardian" && minor === false) return { kind: "person_signs" };
   }
@@ -584,9 +585,11 @@ export async function recordBought(sql: Sql, p: Bought): Promise<{ outcome: "pai
     const entryId = home?.entryId ?? row.entryId;
     const bought = boughtOf(row);
     let why: string = p.refuse ?? (home === null ? "entry_not_found" : !home.theirs ? "record_not_theirs" : bought === null ? "bought_unreadable" : "");
-    // Who signed must still fit the record it lands on: a parent or guardian for somebody under 18 (round one H1).
+    // Who signed must still fit the record it lands on and the person who bought: a parent or guardian for somebody under
+    // 18 (round one H1; their own date of birth too, 14e-i-b, read at the press, when who signs was chosen, so an 18th
+    // birthday before Square answers refuses nothing).
     if (why === "" && home !== null && bought !== null && bought.sign !== null) {
-      const minor = isUnder18((await personOf(tx, row.gymId, home.entryId))?.dateOfBirth ?? null, p.today);
+      const minor = await signsUnder18(tx, row.openedBy, (await personOf(tx, row.gymId, home.entryId))?.dateOfBirth ?? null, p.today, row.openedAt);
       if ((bought.sign.signer === "person" && minor === true) || (bought.sign.signer === "guardian" && minor === false)) why = "signer_changed";
     }
     if (why === "" && home !== null && bought !== null && bought.totalMinor === row.amountMinor) {

@@ -11,7 +11,7 @@ import type { Sql, TransactionSql } from "postgres";
 import { DPDP_RETENTION_DAYS } from "../../retention.js";
 import { currentWeightKg, recordTypedWeight } from "../nutrition/repo.js";
 import { CURRENT_DISCLAIMER_VERSION, CURRENT_PARENT_VERSION, PRIVACY_VERSION, TERMS_VERSION } from "./schemas.js";
-import { ageFacts, listUnder18Sql } from "./age.js";
+import { ageFacts, listUnder18Sql, signerUnder18 } from "./age.js";
 import type { PatchOnboardingRequest, UpdateProfileRequest } from "./schemas.js";
 
 /** Reads that run both standalone and inside a tx. postgres.js's Sql and
@@ -304,19 +304,27 @@ export async function getFitnessProfile(
   return rows[0] === undefined ? null : toFitnessProfile(rows[0]);
 }
 
-/** The person's date of birth, their age on their own day now, and the one under-18 answer
- *  (users/age.ts). Keyed on userId; no status filter, as `getOnboarding` has none. */
+/** The person's date of birth, their age on their own day now (or at `at`), and the one under-18
+ *  answer (users/age.ts). Keyed on userId; no status filter, as `getOnboarding` has none. */
 export async function personAge(
   sql: SqlOrTx,
   userId: string,
+  at: Date | null = null,
 ): Promise<{ dateOfBirth: string | null; age: number | null; under18: boolean }> {
   const rows = await sql<{ date_of_birth: string | null; timezone: string | null; list_under_18: boolean }[]>`
-    SELECT u.date_of_birth::text AS date_of_birth, u.timezone, ${listUnder18Sql(sql, null)} AS list_under_18
+    SELECT u.date_of_birth::text AS date_of_birth, u.timezone, ${listUnder18Sql(sql, at === null ? null : at.toISOString())} AS list_under_18
     FROM users u WHERE u.id = ${userId}`;
   const row = rows[0];
   if (row === undefined) return { dateOfBirth: null, age: null, under18: false };
-  const facts = await ageFacts(sql, { dateOfBirth: row.date_of_birth, timezone: row.timezone, listUnder18: row.list_under_18 }, new Date());
+  const facts = await ageFacts(sql, { dateOfBirth: row.date_of_birth, timezone: row.timezone, listUnder18: row.list_under_18 }, at ?? new Date());
   return { dateOfBirth: row.date_of_birth, age: facts.age, under18: facts.under18 };
+}
+
+/** Whether a parent or guardian signs a business's agreement for this person in the app (users/age.ts
+ *  `signerUnder18`): their own answer at `at`, and the date of birth on the record it is for, on the
+ *  business's day `today`. `userId` null: the record's alone. */
+export async function signsUnder18(sql: SqlOrTx, userId: string | null, recordDateOfBirth: string | null, today: string, at: Date): Promise<boolean | null> {
+  return signerUnder18(userId === null ? null : await personAge(sql, userId, at), recordDateOfBirth, today);
 }
 
 /** Somebody turned away (14e-i): the ticks they made before, on older words, go too. The consent log

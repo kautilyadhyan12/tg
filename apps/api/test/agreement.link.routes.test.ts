@@ -459,6 +459,36 @@ d("signing a membership agreement from an emailed link (real Postgres)", () => {
   );
 
   it(
+    "14e-i-b: the one app account holding the record is 16 or 17 by its own date of birth: a parent or guardian signs from the link, whatever the list says",
+    async () => {
+      clock = start;
+      const { gymId, owner, typeId } = await makeBusiness("Link Own Age Gym");
+      // Kim's record says she is an adult; the date of birth she gave at Before you start says 17.
+      const kim = await makeUser("own-age-kim");
+      await sql`UPDATE users SET date_of_birth = '2009-06-01' WHERE id = ${kim.userId}`;
+      const record = await addPerson(gymId, owner.cookies, "Kim Young", "agrlink-p-own-age@example.com", "1990-01-01");
+      await sql`INSERT INTO gym_members (gym_id, user_id, entry_id) VALUES (${gymId}, ${kim.userId}, ${record})`;
+      const yearly = await give(gymId, record, owner.cookies, typeId);
+      const token = await linkFor(gymId, record, yearly, owner.cookies);
+      const open = await openPage(token);
+      expect(open.minor).toBe(true);
+      const alone = await signLink(token, { agreementId: open.agreement.id, factsKey: open.factsKey, signer: "person", name: "Kim Young" });
+      expect([alone.statusCode, errorOf(alone).error]).toEqual([409, "guardian_needed"]);
+      expect(await signatures(gymId)).toEqual([]);
+      // A second account on the record: neither one's own date of birth is the record's, so the list's alone is read.
+      const lee = await makeUser("own-age-lee");
+      await sql`INSERT INTO gym_members (gym_id, user_id, entry_id) VALUES (${gymId}, ${lee.userId}, ${record})`;
+      expect((await openPage(token)).minor).toBe(false);
+      await sql`DELETE FROM gym_members WHERE gym_id = ${gymId} AND user_id = ${lee.userId}`;
+      // Kim's alone again: her parent signs.
+      const parent = await signLink(token, { agreementId: open.agreement.id, factsKey: open.factsKey, signer: "guardian", name: "Ann Young" });
+      expect(parent.statusCode, parent.body).toBe(200);
+      expect((await signatures(gymId)).map((s) => s.signed_name)).toEqual(["Ann Young"]);
+    },
+    T,
+  );
+
+  it(
     "sending: only this business's staff with the tick, nowhere to send, a failed email, two presses at once",
     async () => {
       clock = start;

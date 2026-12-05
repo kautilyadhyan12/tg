@@ -5,7 +5,6 @@ import {
   MY_AGREEMENTS_TO_SIGN_MAX,
   agreementSignable,
   heldMembershipView,
-  isUnder18,
   type AtDeskWhy,
   type MyAgreementToSign,
   type MyMembershipAgreement,
@@ -16,6 +15,7 @@ import { unsignedAgreementHeld } from "../memberships/heldRepo.js";
 import { readerOf } from "../myMembership/repo.js";
 import { payerOf } from "../payers/repo.js";
 import { getOrgById, type OrgRow } from "../repo.js";
+import { signsUnder18 } from "../../users/repo.js";
 import * as repo from "./repo.js";
 
 export interface Own {
@@ -24,7 +24,7 @@ export interface Own {
   today: string;
   /** Why it is signed at the front desk; null where the member signs in the app. */
   atDesk: AtDeskWhy | null;
-  /** The date of birth that decision read: the signature is written only while the record still has it. */
+  /** The record's date of birth that decision read: the signature is written only while the record still has it. */
   dateOfBirth: string | null;
 }
 
@@ -35,7 +35,8 @@ export async function ownRecord(sql: Sql, gymId: string, userId: string, now: Da
   const [org, payer, dateOfBirth] = await Promise.all([getOrgById(sql, gymId), payerOf(sql, gymId, reader.entryId), repo.dateOfBirthOf(sql, gymId, reader.entryId)]);
   if (org === null || org.status !== "active" || dateOfBirth === undefined) return null;
   const today = dayInTz(now, org.timezone);
-  const atDesk: AtDeskWhy | null = payer !== null ? "paid_by_other" : isUnder18(dateOfBirth, today) === true ? "minor" : null;
+  // Under 18 by their own date of birth or a business's list, or by this record's (14e-i-b): a parent or guardian signs.
+  const atDesk: AtDeskWhy | null = payer !== null ? "paid_by_other" : (await signsUnder18(sql, userId, dateOfBirth, today, now)) === true ? "minor" : null;
   return { org, entryId: reader.entryId, today, atDesk, dateOfBirth };
 }
 
@@ -81,8 +82,11 @@ export async function myMembershipAgreements(
 }
 
 /** Why the reader's own record signs at the front desk (My membership), worked out as `ownRecord` does. */
-export async function atDeskOf(sql: Sql, gymId: string, entryId: string, today: string, paidByOther: boolean): Promise<AtDeskWhy | null> {
-  if (paidByOther) return "paid_by_other";
-  const dateOfBirth = await repo.dateOfBirthOf(sql, gymId, entryId);
-  return dateOfBirth !== undefined && isUnder18(dateOfBirth, today) === true ? "minor" : null;
+export async function atDeskOf(
+  sql: Sql,
+  s: { gymId: string; userId: string; entryId: string; today: string; now: Date; paidByOther: boolean },
+): Promise<AtDeskWhy | null> {
+  if (s.paidByOther) return "paid_by_other";
+  const dateOfBirth = await repo.dateOfBirthOf(sql, s.gymId, s.entryId);
+  return dateOfBirth !== undefined && (await signsUnder18(sql, s.userId, dateOfBirth, s.today, s.now)) === true ? "minor" : null;
 }

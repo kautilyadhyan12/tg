@@ -25,7 +25,7 @@ export const LEGAL_PATHS = {
 } as const;
 
 /** The day the words below last changed, `YYYY-MM-DD`. */
-export const LEGAL_UPDATED_ON = "2026-12-05";
+export const LEGAL_UPDATED_ON = "2026-12-06";
 
 /** Who provides KWAZO (Kd, 2026-11-08: his full name; RULINGS 2026-09-15). The documents name him in the standard
  *  form, "trading as KWAZO" (Kd, 2026-12-03, rulings/2026-12-03-15a.md). */
@@ -717,7 +717,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         blocks: [
           p("12.1. KWAZO is intended for individuals aged 16 or older. In India, and in any other country whose law requires a person to be older to use KWAZO without a parent's verified consent, or whose law KWAZO has not yet reviewed, you must be 18 or older. KWAZO is never offered to anyone under 13."),
           p("12.2. When you first open the Application, KWAZO asks for your date of birth. If you are under the age that applies where you are, your account is deleted at once and KWAZO keeps none of your information. If KWAZO otherwise learns that an account belongs to someone under that age, the account and its information are deleted."),
-          p("12.3. If you are 16 or 17, a parent or guardian must agree to these Terms of Use and this Privacy Policy, and you should check with them, and with a doctor, before you start. While you are under 18: KWAZO never sets a calorie deficit or a weight-loss target for you; you are not shown on a business's leaderboards unless you choose to be; you cannot add photos to the posts on a business's page; KWAZO does not send you marketing messages, and does not sell your information or use it for advertising; and a parent or guardian signs a business's waiver for you. You are treated as under 18 if your date of birth, or the date of birth on the member list of a business you belong to, says so."),
+          p("12.3. If you are 16 or 17, a parent or guardian must agree to these Terms of Use and this Privacy Policy, and you should check with them, and with a doctor, before you start. While you are under 18: KWAZO never sets a calorie deficit or a weight-loss target for you; you are not shown on a business's leaderboards unless you choose to be; you cannot add photos to the posts on a business's page; KWAZO does not send you marketing messages, and does not sell your information or use it for advertising; and a parent or guardian signs a business's waiver and membership agreement for you. You are treated as under 18 if your date of birth, or the date of birth on the member list of a business you belong to, says so."),
           p(
             facts.supportEmail === null
               ? "12.4. A parent or guardian who believes that a child under the age that applies has a KWAZO account, or who wants their child's account deleted, can write to KWAZO, and KWAZO will delete the account."
