@@ -1,8 +1,10 @@
 // THE WORST THING THE OWNER ALERTS JOB COULD DO TO A REAL PERSON (rulings/2026-12-05-owner-alerts.md): the business's
-// Square account is changed with no fresh code, and its members' card payments go to somebody else. So the server
-// refuses to start, finish or undo a Square connection, or choose its location, unless THAT sign-in typed a code emailed
-// to the account in the last 10 minutes: the code it signed in with, or one asked for since in the box. A Google
-// sign-in, an older code, and another sign-in's code do not count. Through the real routes on real Postgres
+// Square account is changed with no fresh code, and its members' card payments go to somebody else. So, once a business
+// has had a Square account, the server refuses to start, finish or undo a Square connection, or choose its location,
+// unless THAT sign-in typed a code emailed to the account in the last 10 minutes: the code it signed in with, or one
+// asked for since in the box. A Google sign-in, an older code, and another sign-in's code do not count. Its very first
+// Square account and that account's location ask for no code (Kd, 2026-12-05: "first time free"), each business on its
+// own; a Disconnect never forgets that it had one. Through the real routes on real Postgres
 // (DATABASE_URL-gated), with Square answered by the fake in `fakeSquareTerminal.ts`; every claim is read from the tables.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
@@ -156,13 +158,20 @@ d("A fresh code before the Square account changes (real Postgres)", { timeout: 1
     await sql`UPDATE sign_in_codes SET used_at = used_at - make_interval(mins => ${minutes}), created_at = created_at - make_interval(mins => ${minutes}) WHERE email = ${email}`;
     await sql`UPDATE refresh_tokens SET created_at = created_at - make_interval(mins => ${minutes}) WHERE user_id = (SELECT id FROM users WHERE email = ${email})`;
   };
-  const makeGym = async (cookies: Cookies): Promise<string> => {
+  /** A business of this owner, on a plan. `hadSquare`: it connected a Square account before, a month ago (its kept
+   *  note), so even its next first-looking connection is a change. */
+  const makeGym = async (cookies: Cookies, hadSquare = true): Promise<string> => {
     const res = await send("POST", "/v1/orgs", cookies, { ...AGREED_TERMS, trainsHere: false, name: `Fresh ${uniq()}`, city: "Chicago", country: "US", timezone: "America/Chicago" });
     expect(res.statusCode, res.body).toBe(201);
     const gymId = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await sql`
       INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider)
       VALUES ('gym', ${gymId}, (SELECT id FROM plans WHERE code = ${LIVE_PLAN}), 'trialing', 'pilot')`;
+    if (hadSquare) {
+      await sql`
+        INSERT INTO audit_log (actor_user_id, gym_id, action, target_type, target_id, meta, at)
+        VALUES (NULL, ${gymId}, 'org.payments_square_connected', 'gym', ${gymId}, '{}'::jsonb, now() - interval '30 days')`;
+    }
     return gymId;
   };
   const refused = (res: { statusCode: number; body: string }) => {
@@ -248,6 +257,57 @@ d("A fresh code before the Square account changes (real Postgres)", { timeout: 1
     const chose = await send("PUT", `/v1/orgs/${gymId}/payments/square/location`, owner, { locationId: `L2${acct.merchantId}` });
     expect(chose.statusCode, chose.body).toBe(200);
     expect((await connection(gymId))?.location_id).toBe(`L2${acct.merchantId}`);
+  });
+
+  it("first time free: a business's first Square account and its location need no code; every change after does, a Disconnect included, and each branch has its own first time", async () => {
+    const email = `${PREFIX}${uniq()}@example.com`;
+    // A Google sign-in: never fresh by itself.
+    const owner = await googleSignIn(email, "Fia First");
+    const gymId = await makeGym(owner, false);
+    const branch = await makeGym(owner, false);
+
+    const state = await press(gymId, owner);
+    const acct = account(`FRSQ${uniq()}`);
+    acct.locations.push({ id: `L2${acct.merchantId}`, name: "Second St", status: "ACTIVE", country: "US", currency: "USD", capabilities: ["CREDIT_CARD_PROCESSING"] });
+    const done = await send("POST", "/v1/payments/square/finish", owner, { state, code: square.allow(acct) });
+    expect(done.statusCode, done.body).toBe(200);
+    expect(squareFinishResponseSchema.parse(JSON.parse(done.body)).outcome).toBe("choose_location");
+    const chose = await send("PUT", `/v1/orgs/${gymId}/payments/square/location`, owner, { locationId: `L2${acct.merchantId}` });
+    expect(chose.statusCode, chose.body).toBe(200);
+    expect((await connection(gymId))?.location_id).toBe(`L2${acct.merchantId}`);
+
+    // A change after the first time: Disconnect asks, and nothing changes until the code.
+    refused(await send("DELETE", `/v1/orgs/${gymId}/payments/square`, owner));
+    expect((await connection(gymId))?.account_id).toBe(acct.merchantId);
+    await confirm(email, owner);
+    const off = await send("DELETE", `/v1/orgs/${gymId}/payments/square`, owner);
+    expect(off.statusCode, off.body).toBe(200);
+    expect(await connection(gymId)).toBeNull();
+
+    // Disconnected, it is not new again: connecting asks, past the code's 10 minutes.
+    await age(email, FRESH_CODE_MINUTES + 1);
+    refused(await send("POST", `/v1/orgs/${gymId}/payments/square/connect`, owner));
+    expect(await presses(gymId)).toBe(0);
+
+    // The other branch never had Square: its own first time is free, with the same stale sign-in.
+    await press(branch, owner);
+    expect(await presses(branch)).toBe(1);
+  });
+
+  it("first time free covers one connection only: a second press finishing after the first connected asks, and that press is kept", async () => {
+    const email = `${PREFIX}${uniq()}@example.com`;
+    const owner = await googleSignIn(email, "Sol Second");
+    const gymId = await makeGym(owner, false);
+    // Two presses before either finishes, both free.
+    const first = await press(gymId, owner);
+    const second = await press(gymId, owner);
+    const acct = account(`FRSQ${uniq()}`);
+    const done = await send("POST", "/v1/payments/square/finish", owner, { state: first, code: square.allow(acct) });
+    expect(squareFinishResponseSchema.parse(JSON.parse(done.body)).outcome).toBe("connected");
+    // The business has a Square account now: the other press asks, and is still there.
+    refused(await send("POST", "/v1/payments/square/finish", owner, { state: second, code: square.allow(account(`FRSQ${uniq()}`)) }));
+    expect(await presses(gymId)).toBe(1);
+    expect((await connection(gymId))?.account_id).toBe(acct.merchantId);
   });
 
   it("a code that signed somebody in is theirs alone: a staff member's fresh sign-in at the same gym changes nothing, and is never the owner's", async () => {

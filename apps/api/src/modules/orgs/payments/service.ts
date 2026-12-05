@@ -106,6 +106,16 @@ async function requireFreshCode(deps: PaymentsDeps, who: Caller): Promise<void> 
   if (!(await freshCode(deps.sql, who.id, who.familyId))) throw new OrgsError(403, FRESH_CODE_ERROR, FRESH_CODE_WORDS.needed);
 }
 
+/** A business's first Square account, and its location, are connected with no code (Kd, 2026-12-05: "first time free",
+ *  rulings/2026-12-05-owner-alerts.md); every change after, a reconnect and a Disconnect ask for one. Each business on
+ *  its own: a branch is a business of its own. `step` is where in the first connection the press is: before it is made
+ *  ("connect") or choosing its location ("location"). */
+async function requireFreshCodeAfterFirst(deps: PaymentsDeps, who: Caller, gymId: string, step: "connect" | "location"): Promise<void> {
+  const past = await repo.squarePast(deps.sql, gymId);
+  const first = step === "connect" ? past.connections === 0 && !past.held : past.connections <= 1;
+  if (!first) await requireFreshCode(deps, who);
+}
+
 /** The gym's own owner, or 404 for anybody not on its staff and 403 for staff. */
 export async function requireGymOwner(deps: PaymentsDeps, gymId: string, userId: string, words: string = GYM_PAYMENTS_WORDS.owner_only) {
   const { org } = await requireStaff(deps, gymId, userId);
@@ -203,7 +213,7 @@ export async function startSquareConnect(deps: PaymentsDeps, who: Caller, gymId:
   const userId = who.id;
   const { org, gym } = await requireGymOwner(deps, gymId, userId);
   await requireWritableGym(deps, org);
-  await requireFreshCode(deps, who);
+  await requireFreshCodeAfterFirst(deps, who, gymId, "connect");
   const square = squareOrThrow(deps);
   if (gymPaymentsAvailability(gym.country) !== "square") throw new OrgsError(409, "square_not_offered", GYM_PAYMENTS_WORDS.not_offered);
   const existing = await repo.readConnection(deps.sql, gymId, square.environment);
@@ -309,7 +319,8 @@ export async function finishSquareConnect(deps: PaymentsDeps, who: Caller, body:
   const userId = who.id;
   const square = squareOrThrow(deps);
   // Before the press is taken: confirmed again, the same press still finishes.
-  await requireFreshCode(deps, who);
+  const pressedFor = await repo.startGym(deps.sql, hashConnectState(body.state), userId, square.environment, deps.now());
+  if (pressedFor !== null) await requireFreshCodeAfterFirst(deps, who, pressedFor, "connect");
   const gymId = await repo.takeStart(deps.sql, hashConnectState(body.state), userId, square.environment, deps.now());
   if (gymId === null) throw new OrgsError(404, "square_connect_expired", GYM_PAYMENTS_WORDS.connect_expired);
   // Still this gym's owner, and the gym still open to changes, ten minutes on.
@@ -452,7 +463,7 @@ export async function chooseSquareLocation(deps: PaymentsDeps, who: Caller, gymI
   const userId = who.id;
   const { org } = await requireGymOwner(deps, gymId, userId);
   await requireWritableGym(deps, org);
-  await requireFreshCode(deps, who);
+  await requireFreshCodeAfterFirst(deps, who, gymId, "location");
   const square = squareOrThrow(deps);
   await deps.sql.begin(async (tx) => {
     await lockOrgRow(tx, gymId);
