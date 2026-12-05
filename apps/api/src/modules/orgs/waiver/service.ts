@@ -29,6 +29,7 @@ import { dayInTz } from "../../gamification/streak.js";
 import { getOrgById, insertAudit, isLiveMember, lockOrgRow } from "../repo.js";
 import { OrgsError, requirePrivilege, requireWritablePrivilege } from "../service.js";
 import * as repo from "./repo.js";
+import { personAge } from "../../users/repo.js";
 
 export interface WaiverDeps {
   sql: Sql;
@@ -113,6 +114,7 @@ export async function getMyWaiver(deps: WaiverDeps, userId: string, gymId: strin
     timezone: org.timezone,
     waiver: waiver === null ? null : toRead(waiver),
     signed: signed === undefined ? null : { name: signed.name, at: signed.at.toISOString() },
+    minor: (await personAge(deps.sql, userId)).under18,
   });
 }
 
@@ -122,6 +124,8 @@ export async function signMyWaiver(deps: WaiverDeps, userId: string, gymId: stri
   const org = await getOrgById(deps.sql, gymId);
   if (org === null || !(await isLiveMember(deps.sql, gymId, userId))) throw notFound();
   if (!(await limit())) return null;
+  // Under 18 (14e-i): a parent or guardian signs at the front desk, as the desk itself asks; nothing is written.
+  if ((await personAge(deps.sql, userId)).under18) throw new OrgsError(409, "guardian_needed", WAIVER_WORDS.guardian_signs(org.name));
   const at = deps.now();
   await deps.sql.begin(async (tx) => {
     if (!(await repo.signAsMember(tx, { gymId, waiverId: body.waiverId, userId, name: body.name, at }))) return;

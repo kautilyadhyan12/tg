@@ -31,6 +31,7 @@ import { toRead } from "../waiver/service.js";
 import { emailHmac } from "./address.js";
 import { underAgeAt } from "./age.js";
 import * as repo from "./repo.js";
+import { personAge } from "../../users/repo.js";
 import type { InviteSettings } from "./settings.js";
 
 export interface JoinDeps {
@@ -101,7 +102,7 @@ export async function myInvitations(deps: JoinDeps, caller: Caller): Promise<MyI
 type AcceptOutcome =
   | { kind: "none" }
   | { kind: "joined" | "already_member"; org: OrgRow; featuresOn: boolean }
-  | { kind: "full" | "not_taking" | "under_age" | "waiver_needed" | "waiver_changed"; org: OrgRow };
+  | { kind: "full" | "not_taking" | "under_age" | "under_18" | "waiver_needed" | "waiver_changed"; org: OrgRow };
 
 /** Join: the ONE tap, on "What {gym} can see". Everything that decides it is checked
  *  again under the gym's lock at the moment of the tap. Where the gym asks for a waiver,
@@ -137,6 +138,8 @@ export async function acceptInvitation(
     // The worker's rule, at the moment that admits: an email may have gone before a date
     // of birth was corrected, or been passed on by hand.
     if (holders.every((holder) => underAgeAt(holder.dateOfBirth, at, org.timezone))) return { kind: "under_age", org };
+    // The one under-18 answer (14e-i): the person's own date of birth, or any business's list, the younger winning.
+    if ((await personAge(tx, caller.id)).under18) return { kind: "under_18", org };
     if (!(await gymHasLivePlan(tx, gymId))) return { kind: "not_taking", org };
     // A family sharing one address has several records; which of them this person is,
     // the list cannot say, so the membership is linked to none of them.
@@ -180,6 +183,8 @@ export async function acceptInvitation(
       throw new OrgsError(409, "gym_not_taking_members", INVITATION_WORDS.gym_not_taking_members(outcome.org.name, outcome.org.orgType));
     case "under_age":
       throw new OrgsError(409, "under_age", INVITATION_WORDS.under_age(outcome.org.name));
+    case "under_18":
+      throw new OrgsError(409, "under_age", INVITATION_WORDS.under_18(outcome.org.name));
     case "waiver_needed":
       throw new OrgsError(409, "waiver_needed", WAIVER_WORDS.waiver_needed(outcome.org.name));
     case "waiver_changed":

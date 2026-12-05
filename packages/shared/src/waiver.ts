@@ -91,6 +91,9 @@ export const myWaiverResponseSchema = z
     waiver: waiverToReadSchema.nullable(),
     /** The person's own signature of THAT wording, or null. */
     signed: waiverSignedSchema.nullable(),
+    /** Under 18 by their own date of birth or a business's list (14e-i): a parent or guardian signs for them at
+     *  the front desk, never they alone in the app. */
+    minor: z.boolean().optional(),
   })
   .strict();
 export type MyWaiverResponse = z.infer<typeof myWaiverResponseSchema>;
@@ -115,6 +118,8 @@ export const WAIVER_WORDS = {
   waiver_changed: (gymName: string): string => `${gymName} has changed its waiver. Read the new one below, then agree to it.`,
   /** The gym stopped using its waiver after the person's screen loaded. */
   waiver_not_in_use: (gymName: string): string => `${gymName} is not asking for a waiver right now. There is nothing to sign.`,
+  /** Somebody under 18 in the app (14e-i): their parent or guardian signs at the desk. */
+  guardian_signs: (gymName: string): string => `As you're under 18, a parent or guardian signs ${gymName}'s waiver for you at the front desk.`,
   not_found: "We couldn't find that.",
   /** Stop, where the gym has no waiver in use. */
   nothing_to_stop: "You have no waiver in use.",

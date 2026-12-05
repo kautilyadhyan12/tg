@@ -127,6 +127,14 @@ describe("a member's own gym", () => {
     await waitFor(() => expect(container.textContent).toBe(''));
   });
 
+  it('under 18 (14e-i): says a parent or guardian signs at the front desk, with nothing to sign here', async () => {
+    orgService.getMyWaiver.mockResolvedValue({ data: { gymName: 'Iron House', waiver: V1, signed: null, minor: true } });
+    draw();
+    expect(await screen.findByText("As you're under 18, a parent or guardian signs Iron House's waiver for you at the front desk.")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Read and sign' })).toBeNull();
+    expect(screen.queryByText('Iron House asks you to read and sign its waiver.')).toBeNull();
+  });
+
   it('asks somebody who has not signed, opens the waiver under the button, and Sign waits for a name and the tick', async () => {
     mine(V1);
     draw();

@@ -322,8 +322,14 @@ export async function personAge(
 /** Somebody turned away (14e-i): the ticks they made before, on older words, go too. The consent log
  *  is kept after an adult's purge as proof of what they agreed to; for a person under the app's age
  *  nothing at all is kept. Only that person's rows, by id. */
-export async function forgetConsents(sql: Sql, userId: string): Promise<void> {
-  await sql`DELETE FROM consent_log WHERE user_id = ${userId}`;
+export async function forgetTurnedAway(sql: Sql, userId: string): Promise<void> {
+  await sql.begin(async (tx) => {
+    await tx`DELETE FROM consent_log WHERE user_id = ${userId}`;
+    // A business's waiver signed alone by somebody under the app's age is no signature, and the purge would
+    // otherwise keep it six years with the typed name.
+    await tx`DELETE FROM gym_waiver_signatures WHERE user_id = ${userId}`;
+    await tx`UPDATE users SET password_hash = NULL, hash_algo = NULL WHERE id = ${userId}`;
+  });
 }
 
 /** Before you start, kept (14e-i): the date of birth, once, and a consent row for each tick, in one
@@ -335,6 +341,9 @@ export async function keepStart(
   userId: string,
   input: {
     dateOfBirth: string;
+    /** The phone's zone, as the database knows it: kept where the account has none, so the day the app
+     *  reads the age on afterwards is the day Before you start read it on. */
+    timezone: string | null;
     consents: readonly { purpose: string; wordingVersion: string; wording: string; appVersion: string }[];
   },
 ): Promise<"kept" | "date_differs" | null> {
@@ -346,6 +355,7 @@ export async function keepStart(
     if (row === undefined) return null;
     if (row.date_of_birth !== null && row.date_of_birth !== input.dateOfBirth) return "date_differs";
     if (row.date_of_birth === null) await tx`UPDATE users SET date_of_birth = ${input.dateOfBirth} WHERE id = ${userId}`;
+    if (input.timezone !== null) await tx`UPDATE users SET timezone = ${input.timezone} WHERE id = ${userId} AND timezone IS NULL`;
     for (const c of input.consents) {
       await tx`
         INSERT INTO consent_log (user_id, purpose, wording_version, wording, app_version)

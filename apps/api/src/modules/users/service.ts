@@ -29,6 +29,7 @@ import { missingPlanInputs, noDeficitReasons, resolvePlan } from "../plan/maths.
 import type { UsersEmailSender } from "./email.js";
 import { knownTimeZone } from "../geo/repo.js";
 import * as repo from "./repo.js";
+import { personToday } from "./age.js";
 import {
   ADULT_AGE,
   AGREEMENT_WORDING,
@@ -622,6 +623,8 @@ export async function recordConsent(
   if (wording === undefined) {
     throw new UsersError(400, "unknown_wording", "That wording version is not one this app has shown.");
   }
+  // Since 14e-i the fitness notice is kept only with the date of birth, by Before you start (`startPerson`).
+  if (body.purpose === "sign_up") throw new UsersError(409, "update_needed", START_REFUSALS.updateApp);
   const row = await repo.insertConsent(deps.sql, userId, {
     purpose: body.purpose,
     wordingVersion: body.wordingVersion,
@@ -665,6 +668,8 @@ export const START_REFUSALS = {
   wordsChanged: "These words have just been updated. Close the app, open it again and read them once more.",
   dateSet: "Your date of birth is already saved, so it can't be changed here. If it is wrong, write to us.",
   parentNeeded: "You're under 18, so a parent or guardian needs to agree too. Tick the box for them to continue.",
+  /** The fitness notice sent alone, as the app before 14e-i sent it: nothing is kept before the age is known. */
+  updateApp: "Update KWAZO from Google Play to continue.",
 } as const;
 
 /** Continue on Before you start: the date of birth and every tick in one request, so nothing is kept
@@ -693,7 +698,8 @@ export async function startPerson(deps: UsersDeps, userId: string, body: StartRe
   }
   const phoneZone =
     body.timeZone !== null && safeTimeZone(body.timeZone) === body.timeZone ? await knownTimeZone(deps.sql, body.timeZone) : null;
-  const today = dayInTz(deps.now?.() ?? new Date(), phoneZone ?? safeTimeZone(row.timezone));
+  const now = deps.now?.() ?? new Date();
+  const today = dayInTz(now, phoneZone ?? safeTimeZone(row.timezone));
   const age = ageOn(body.dateOfBirth, today);
   if (age === null) throw new UsersError(400, "not_a_date", START_WORDS.notADate);
   // THE CORE RULE: under the app's age for every country the phone places the person in, gone.
@@ -701,10 +707,14 @@ export async function startPerson(deps: UsersDeps, userId: string, body: StartRe
     await turnAway(deps, userId, row.email);
     return { result: "turned_away" };
   }
-  const minor = age < ADULT_AGE;
+  // Under 18 on the phone's day or on the account's, the day every later read takes (users/age.ts): a parent
+  // agrees either way, so the two can never disagree on an 18th birthday.
+  const accountAge = ageOn(body.dateOfBirth, await personToday(deps.sql, row.timezone ?? phoneZone, now));
+  const minor = age < ADULT_AGE || (accountAge !== null && accountAge < ADULT_AGE);
   if (minor && agreed.parent === undefined) throw new UsersError(409, "parent_needed", START_REFUSALS.parentNeeded);
   const kept = await repo.keepStart(deps.sql, userId, {
     dateOfBirth: body.dateOfBirth,
+    timezone: phoneZone,
     consents: [
       { purpose: "sign_up", wordingVersion: agreed.note, wording: note, appVersion: body.appVersion },
       { purpose: "terms", wordingVersion: TERMS_VERSION, wording: AGREEMENT_WORDING, appVersion: body.appVersion },
@@ -741,7 +751,7 @@ async function turnAway(deps: UsersDeps, userId: string, email: string | null): 
   await revokeAllSessions(deps.sql, userId);
   await bustEntitlements(deps.redis, userId);
   await purgeNow({ sql: deps.sql, log: deps.log, photos: deps.photos }, userId, at);
-  await repo.forgetConsents(deps.sql, userId);
+  await repo.forgetTurnedAway(deps.sql, userId);
 }
 
 /** Refused before a code is sent or spent: an owner is told at the first press. */

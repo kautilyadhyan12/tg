@@ -82,6 +82,8 @@ d("Before you start: the date of birth and the agreement (real Postgres)", { tim
   const cleanup = async () => {
     const mine = sql`SELECT id FROM gyms WHERE owner_user_id = ANY(${everyone})`;
     await sql`DELETE FROM subscriptions WHERE owner_type = 'gym' AND owner_id IN (${mine})`;
+    await sql`DELETE FROM gym_waiver_signatures WHERE gym_id IN (${mine})`;
+    await sql`DELETE FROM gym_waivers WHERE gym_id IN (${mine})`;
     await sql`DELETE FROM gym_members WHERE gym_id IN (${mine})`;
     await sql`DELETE FROM gym_staff WHERE gym_id IN (${mine})`;
     await sql`DELETE FROM audit_log WHERE gym_id IN (${mine})`;
@@ -132,8 +134,9 @@ d("Before you start: the date of birth and the agreement (real Postgres)", { tim
       SELECT purpose, wording_version FROM consent_log WHERE user_id = ${who.userId} ORDER BY purpose`).map((r) => `${r.purpose} ${r.wording_version}`);
   /** Everything a turned-away person could have left behind. */
   const leftBehind = async (who: Person) => {
-    const [user] = await sql<{ status: string; email: string | null; display_name: string; date_of_birth: string | null }[]>`
-      SELECT status, email, display_name, date_of_birth::text AS date_of_birth FROM users WHERE id = ${who.userId}`;
+    const [user] = await sql<{ status: string; email: string | null; display_name: string; date_of_birth: string | null; password: boolean }[]>`
+      SELECT status, email, display_name, date_of_birth::text AS date_of_birth, (password_hash IS NOT NULL OR hash_algo IS NOT NULL) AS password
+      FROM users WHERE id = ${who.userId}`;
     const count = async (table: string, column = "user_id") =>
       (await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM ${sql(table)} WHERE ${sql(column)} = ${who.userId}`)[0]?.n;
     return {
@@ -141,16 +144,24 @@ d("Before you start: the date of birth and the agreement (real Postgres)", { tim
       consents: await count("consent_log"),
       signIns: await count("refresh_tokens"),
       profile: await count("user_fitness_profiles"),
+      weighIns: await count("body_measurements"),
+      health: await count("user_health_screenings"),
+      tokens: await count("one_time_tokens"),
+      waivers: await count("gym_waiver_signatures"),
       memberships: (await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM gym_members WHERE user_id = ${who.userId} AND removed_at IS NULL`)[0]?.n,
       codes: (await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM sign_in_codes WHERE email = ${who.email}`)[0]?.n,
       purged: (await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM audit_log WHERE action = 'user.purged' AND target_id = ${who.userId}`)[0]?.n,
     };
   };
   const NOTHING_KEPT = {
-    user: { status: "deleted", email: null, display_name: "Deleted user", date_of_birth: null },
+    user: { status: "deleted", email: null, display_name: "Deleted user", date_of_birth: null, password: false },
     consents: 0,
     signIns: 0,
     profile: 0,
+    weighIns: 0,
+    health: 0,
+    tokens: 0,
+    waivers: 0,
     memberships: 0,
     codes: 0,
     purged: 1,
@@ -182,10 +193,17 @@ d("Before you start: the date of birth and the agreement (real Postgres)", { tim
       ];
       for (const [who, dob, zone, locale] of cases) {
         const person = await signedIn(who);
-        // A fitness profile already saved, and a tick on the old note, as somebody already in the app has.
+        // What somebody already in the app has: a fitness profile, a tick on the old note, a weigh-in, a health answer,
+        // a sign-in code not yet used and a link from an email, with the password their account was made with.
         await sql`INSERT INTO user_fitness_profiles (user_id, gender) VALUES (${person.userId}, 'female')`;
         await sql`INSERT INTO consent_log (user_id, purpose, wording_version, wording, app_version)
                   VALUES (${person.userId}, 'sign_up', 'v4', 'You must be 18 or older to use this app.', 'test')`;
+        await sql`INSERT INTO body_measurements (user_id, measured_at, weight_kg) VALUES (${person.userId}, now(), 61)`;
+        await sql`INSERT INTO user_health_screenings (user_id, has_condition) VALUES (${person.userId}, false)`;
+        await sql`INSERT INTO sign_in_codes (email, purpose, code_hash, expires_at) VALUES (${person.email}, 'sign_in', ${randomUUID()}, now() + interval '10 minutes')`;
+        await sql`INSERT INTO one_time_tokens (user_id, purpose, token_hash, expires_at) VALUES (${person.userId}, 'password_reset', ${randomUUID()}, now() + interval '1 hour')`;
+        const before = await leftBehind(person);
+        expect([before.profile, before.weighIns, before.health, before.codes, (before.tokens ?? 0) > 0, before.user?.password], who).toEqual([1, 1, 1, 1, true, true]);
         expect(await startedAs(person, startBody(dob, zone, locale, true)), who).toBe("turned_away");
         expect(await leftBehind(person), who).toEqual(NOTHING_KEPT);
         // Their sign-in is over: the app shows them nothing more.
@@ -237,6 +255,44 @@ d("Before you start: the date of birth and the agreement (real Postgres)", { tim
     expect((await profileOf(leo)).dateOfBirth).toBe(bornAgo(17, NEW_YORK, -10));
   });
 
+  it("two presses at once keep one date and one of each agreement", async () => {
+    const zoe = await signedIn("Zoe Twice At Once");
+    const body = startBody(bornAgo(30, KOLKATA), KOLKATA, "en-IN");
+    const results = await Promise.all([start(zoe, body), start(zoe, body), start(zoe, body)]);
+    expect(results.map((r) => r.statusCode)).toEqual([200, 200, 200]);
+    expect(await consentsOf(zoe)).toEqual([`privacy ${PRIVACY_VERSION}`, `sign_up ${CURRENT_DISCLAIMER_VERSION.sign_up}`, `terms ${TERMS_VERSION}`]);
+    expect((await profileOf(zoe)).dateOfBirth).toBe(bornAgo(30, KOLKATA));
+  });
+
+  it("keeps the phone's zone for an account with none, so later reads take the same day; one already set stays", async () => {
+    const nia = await signedIn("Nia Zone");
+    expect(await startedAs(nia, startBody(bornAgo(30, KOLKATA), KOLKATA, "en-IN"))).toBe("started");
+    const [kept] = await sql<{ timezone: string | null }[]>`SELECT timezone FROM users WHERE id = ${nia.userId}`;
+    expect(kept?.timezone).toBe(KOLKATA);
+    const ola = await signedIn("Ola Zone");
+    await sql`UPDATE users SET timezone = 'Europe/London' WHERE id = ${ola.userId}`;
+    expect(await startedAs(ola, startBody(bornAgo(30, KOLKATA), KOLKATA, "en-IN"))).toBe("started");
+    const [stayed] = await sql<{ timezone: string | null }[]>`SELECT timezone FROM users WHERE id = ${ola.userId}`;
+    expect(stayed?.timezone).toBe("Europe/London");
+  });
+
+  it("an 18th birthday where the phone's day and the account's differ: a parent agrees, and the gate opens", async () => {
+    // 18 today in Kolkata, still 17 in Honolulu, the account's own zone: the parent's agreement is asked and kept.
+    const kai = await signedIn("Kai Birthday");
+    await sql`UPDATE users SET timezone = 'Pacific/Honolulu' WHERE id = ${kai.userId}`;
+    const dob = bornAgo(18, KOLKATA);
+    if (todayIn(KOLKATA) !== todayIn("Pacific/Honolulu")) {
+      const without = await start(kai, startBody(dob, KOLKATA, "en-IN"));
+      expect(without.statusCode, without.body).toBe(409);
+      expect(JSON.parse(without.body)).toMatchObject({ error: "parent_needed" });
+      expect(await startedAs(kai, startBody(dob, KOLKATA, "en-IN", true))).toBe("started");
+      expect((await consentsOf(kai)).some((row) => row.startsWith("parent"))).toBe(true);
+    } else {
+      expect(await startedAs(kai, startBody(dob, KOLKATA, "en-IN"))).toBe("started");
+    }
+    expect((await profileOf(kai)).signUpDisclaimerAgreed).toBe(true);
+  });
+
   it("refuses words that are not today's, a date that is not one, and anything but the request's own fields", async () => {
     const ana = await signedIn("Ana Words");
     const today = startBody(bornAgo(30, NEW_YORK), NEW_YORK, "en-US");
@@ -262,6 +318,10 @@ d("Before you start: the date of birth and the agreement (real Postgres)", { tim
     const mia = await signedIn("Mia Member");
     const kim = await signedIn("Kim Member");
     await sql`INSERT INTO gym_members (gym_id, user_id) VALUES (${gymId}, ${mia.userId}), (${gymId}, ${kim.userId})`;
+    // Both signed the business's waiver before: Mia's, signed alone at 14, is no signature and goes with her; Kim's stays.
+    const [waiver] = await sql<{ id: string }[]>`INSERT INTO gym_waivers (gym_id, version, body) VALUES (${gymId}, 1, 'Train at your own risk.') RETURNING id`;
+    await sql`INSERT INTO gym_waiver_signatures (gym_id, waiver_id, user_id, signed_name)
+              VALUES (${gymId}, ${waiver?.id ?? randomUUID()}, ${mia.userId}, 'Mia Member'), (${gymId}, ${waiver?.id ?? randomUUID()}, ${kim.userId}, 'Kim Member')`;
     expect(await startedAs(kim, startBody(bornAgo(25, "Europe/London"), "Europe/London", "en-GB"))).toBe("started");
     expect(await startedAs(mia, startBody(bornAgo(14, "Europe/London"), "Europe/London", "en-GB", true))).toBe("turned_away");
     expect(await leftBehind(mia)).toEqual(NOTHING_KEPT);
@@ -269,6 +329,7 @@ d("Before you start: the date of birth and the agreement (real Postgres)", { tim
     expect([kimNow.signUpDisclaimerAgreed, kimNow.dateOfBirth]).toEqual([true, bornAgo(25, "Europe/London")]);
     const [kept] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM gym_members WHERE gym_id = ${gymId} AND user_id = ${kim.userId} AND removed_at IS NULL`;
     expect(kept?.n).toBe(1);
+    expect((await leftBehind(kim)).waivers).toBe(1);
     // A business's owner is never deleted by a date typed here: refused as Delete account refuses, nothing kept.
     const refused = await start(owner, startBody(bornAgo(14, "Europe/London"), "Europe/London", "en-GB", true));
     expect(refused.statusCode, refused.body).toBe(409);

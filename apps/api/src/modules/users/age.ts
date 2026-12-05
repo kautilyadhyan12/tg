@@ -33,10 +33,10 @@ export function listUnder18Sql(sql: SqlOrTx, at: string | null) {
 }
 
 /** THE under-18 answer for a list of people read in one statement (a leaderboard): the person's own date of
- *  birth on the UTC day, which can be a few hours off the person's own on an 18th birthday only, or a
- *  business's list. Reads the alias `u`. */
+ *  birth on the day before the UTC day, so on an 18th birthday the hours where the person's own day and UTC's
+ *  differ fall on the hidden side, never the shown; or a business's list. Reads the alias `u`. */
 export function boardUnder18Sql(sql: SqlOrTx, at: string) {
-  return sql`(coalesce(u.date_of_birth > ((${at}::timestamptz AT TIME ZONE 'UTC')::date - interval '18 years')::date, false)
+  return sql`(coalesce(u.date_of_birth > ((${at}::timestamptz AT TIME ZONE 'UTC')::date - interval '1 day' - interval '18 years')::date, false)
               OR ${listUnder18Sql(sql, at)})`;
 }
 

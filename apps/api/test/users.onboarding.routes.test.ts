@@ -615,6 +615,12 @@ d("onboarding v2 routes (real Postgres)", () => {
     // Only the date depends on "today", and it is a real day 70 days out.
     expect(String(body.plan?.["finishDate"])).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(direct.plan?.finishDate).toBe("2026-03-12"); // 2026-01-01 + 70
+    // The same adult, under 18 on a business's list (14e-i): the one under-18 answer reaches the calculator, and the
+    // cut it was given is refused.
+    expect(direct.plan?.dailyChangeKcal ?? 0).toBeLessThan(0);
+    const listed = resolvePlan(planAnswersFor({ answers: { ...answers, under18: true }, health: null, today: "2026-01-01" }));
+    expect(listed.plan?.flags.map((f) => f.code)).toContain("no_deficit");
+    expect(listed.plan?.dailyChangeKcal ?? 0).toBeGreaterThanOrEqual(0);
   });
 
   it("refuses every out-of-range answer and every stray field, and writes nothing", { timeout: 60_000 }, async () => {

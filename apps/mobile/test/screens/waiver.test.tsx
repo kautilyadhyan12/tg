@@ -98,6 +98,21 @@ describe("the worst thing: a waiver said to be signed that was not, or words sig
     expect(screen.queryByLabelText("Sign Lotus Yoga's waiver")).toBeNull();
   });
 
+  it("under 18 (14e-i): the page shows the words and that a parent or guardian signs at the front desk, with no name box and no Sign", async () => {
+    const server = fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      "/v1/orgs/mine": ok({ orgs: [org(IRON, "to_sign")], formerOrgs: [] }),
+      [readPath(IRON)]: ok({ ...mineOf(IRON, IRON_V1), minor: true }),
+    });
+    await openGym(server.ask);
+    await fireEvent.press(await screen.findByTestId(`waiver-ask-${IRON.id}`));
+    expect(await screen.findByText(IRON_V1.text)).toBeTruthy();
+    expect(screen.getByText(WAIVER_WORDS.guardian_signs("Iron House"))).toBeTruthy();
+    expect(screen.queryByLabelText("Full name")).toBeNull();
+    expect(screen.queryByLabelText("Sign Iron House's waiver")).toBeNull();
+    expect(server.asked.filter((one) => one.method === "POST" && one.path.includes("/waiver/"))).toEqual([]);
+  });
+
   it("an answer that names another business is never shown, or signed, under this one", async () => {
     const server = fakeServer({
       "/v1/auth/refresh": ok({ tokens: tokens(2) }),
