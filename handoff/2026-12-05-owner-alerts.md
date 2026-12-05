@@ -1,0 +1,33 @@
+# 2026-12-05 · Owners told of risky changes, and a code before the Square account changes (the web folder; branch `owner-alerts`)
+
+- **Why:** a profile somebody else is using can change where a business's money goes or who runs it. Plan
+  `reviews/owner-alerts-PLAN.md`, Kd: *"go"* (`rulings/2026-12-05-owner-alerts.md`). **Risky** (sign-in, other people's data,
+  sends data out). One migration (`0265_owner_alerts`), no package, no money.
+- **Worst thing, first test** (`apps/api/test/freshCode.square.test.ts`, committed before the code in 40625955c): the server
+  refuses to start, finish, choose a location for or disconnect a Square connection unless THAT sign-in typed an emailed code
+  in the last 10 minutes; Google and another sign-in's code never count.
+- **Built:** server: `sign_in_codes.family_id` and the `confirm` purpose; `auth/fresh.ts` (one rule, the database's clock; the
+  admin door keeps its half); `POST /v1/auth/confirm-code` and `/check`; the four Square routes refuse with
+  `fresh_code_needed`. `owner_alerts` and `owner_alert_emails`, written with the kept note in one transaction; the request
+  sends once its reply has gone, with the browser; the worker (`orgs.owner_alerts`, every 5 minutes) sends the rest, tries 10
+  times, deletes after 30 days; `/v1/owner-alert/read` and `/stop` (the link's own HMAC token, its hash kept). Website: the
+  "Confirm it's you" box under Connect, Reconnect, Use this location and Disconnect, and on the page Square returns to;
+  `/owner-alert`, in the third look. Privacy policy 3.2, 10.4 and what is kept after deletion.
+- **Verified:** api and shared tsc 0, eslint 0; web eslint 0 on the changed files. api, one file at a time: freshCode.square 4,
+  ownerAlerts 8, ownerAlerts.unit 25 (real browsers' names), payments.routes 22, squareTerminals 9, admin.routes 38, legal.unit
+  30, legalFactsKept 3, privacy.purge 37; the other older Square files gain `freshCodeFixture.ts` and run on GitHub. web:
+  freshCode 7, ownerAlert 11, paymentsPanel 41, squareReturn 4, deleteAccountPage 8, legalPage 22, authApi 12, consolePlaces 45,
+  consoleCss 198. Three deliberate breaks, each red and put back: any sign-in's confirm code (test 1), 20 minutes (tests 2
+  and 3), no check in finish (test 3).
+- **Walked** (`apps/api/.cost/owner-alerts/walk.mjs`, untracked; headless Edge, 3000 with Square's test keys, 5183): a business
+  made on Create, trial started; Connect Square asks in a box under the button; Cancel changes nothing; the code, then
+  Square's page; Sam removed from the staff; Ben and Priya emailed at once, Sam never; Ben opens the link signed out:
+  nothing done by opening it; Sign Priya Shah out; she has no live sign-in; Open the Staff tab, sign in, lands on the Staff
+  tab; the link again says who and when; a phone at 390. It found and this job fixed: the done page's tick on a line of its
+  own, and "You'll be asked to sign in first" for somebody already signed in. The email shown as pictures, both versions.
+- **Cost** (`apps/api/.cost/owner-alerts/cost.ts`, 20 businesses of three owners, one of ten, an email service answering at
+  once): a press and its emails, thread busy 15.6 ms (10 owners 22.9), longest block 5.0 ms (7.4); a worker run of 50 alerts,
+  150 emails, 1.9 s, busy 422 ms in the worker's own process, longest block 14.0 ms; the day's delete of 840 of 13,753, 18.8 ms.
+- **Open:** round one; then the two extra passes over sign-in (this job and shared computer). A later job emails on a sign-in
+  from a new browser.
+- **Next in this folder:** the job Kd names.
