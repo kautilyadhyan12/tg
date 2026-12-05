@@ -7,7 +7,7 @@ import { resetInvitations } from '../components/gym/invitationsStore';
 import { setCurrentUserId } from '../utils/storage';
 import { flushSyncQueue } from '../sync/syncClient';
 import SharedComputerLock from './SharedComputerLock';
-import { forgetUse, heardFromAnotherTab, markSignedIn, markSignedOut, noteSignedOutUnused } from './sharedComputer';
+import { forgetUse, heardFromAnotherTab, markOpenedAs, markSignedIn, markSignedOut, noteSignedOutUnused } from './sharedComputer';
 
 const AuthContext = createContext(null);
 
@@ -85,8 +85,8 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   // Signed in with "Shared computer" ticked: the page signs out by itself when nobody uses it (Kd, 2026-12-04).
   const [sharedComputer, setSharedComputer] = useState(false);
-  // Who this tab shows, for the mark another tab writes when it signs in or out (sharedComputer.js). Kept at the
-  // moment the person changes, never a render later, so a mark arriving in between is read against the right person.
+  // Who this tab is signed in as, for the mark another tab writes when it signs in or out (sharedComputer.js). Kept at
+  // the moment the server says, never a render later, so a mark arriving in between is read against the right person.
   const shownId = useRef(null);
   const showUser = (next) => {
     shownId.current = next?.id ?? null;
@@ -119,7 +119,9 @@ export function AuthProvider({ children }) {
       .then(async (res) => {
         const authUser = res.data.user;
         adoptSession(authUser);                     // flush timing UNCHANGED (bound to getMe)
-        markSignedIn(authUser.id);
+        // Known from here: another tab's mark naming this person, while the profile is read, changes nothing.
+        shownId.current = authUser.id;
+        markOpenedAs(authUser.id);
         setSharedComputer(res.data.sharedComputer === true);
         // Enrich with the gate flag BEFORE loading clears, so ProtectedRoute
         // never renders once with onboardingCompleted===undefined (gate open)

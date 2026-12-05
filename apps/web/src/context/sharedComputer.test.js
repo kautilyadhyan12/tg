@@ -10,6 +10,7 @@ import {
   lastUse,
   lockLine,
   lockPhase,
+  markOpenedAs,
   markSignedIn,
   markSignedOut,
   noteReport,
@@ -151,6 +152,21 @@ describe('a sign-in or sign-out in another tab of the browser', () => {
     ['a mark that is no object', KEY, mark('u2'), 'u1', null],
   ])('%s', (_label, key, raw, shownId, expected) => {
     expect(heardFromAnotherTab(key, raw, shownId)).toEqual(expected);
+  });
+  it.each([
+    ['the browser already names this person: nothing new', JSON.stringify({ who: 'u1', unused: false, at: 7 }), 7],
+    ['the browser names nobody', JSON.stringify({ who: null, unused: false, at: 7 }), 9],
+    ['the browser names somebody else', JSON.stringify({ who: 'u2', unused: false, at: 7 }), 9],
+    ['no mark yet', null, 9],
+    ['not a mark', 'soon', 9],
+  ])('a page opened as u1, %s', (_label, before, at) => {
+    const store = memoryStore();
+    if (before !== null) store.setItem(KEY, before);
+    markOpenedAs('u1', store, 9);
+    expect(JSON.parse(store.getItem(KEY))).toMatchObject({ who: 'u1', at });
+  });
+  it('a page opened in a browser that keeps nothing does not fail', () => {
+    expect(() => markOpenedAs('u1', refusingStore)).not.toThrow();
   });
   it('what this tab writes, the others read', () => {
     const store = memoryStore();

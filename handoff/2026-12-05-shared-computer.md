@@ -34,5 +34,7 @@
   saying why only for the 30 minutes; somebody else signed in there, the page opens again as them. A computer woken after the
   30 minutes signs out at the first mouse move. A shared computer's live updates line ends at its next heartbeat once the 30
   minutes run. Walked in two tabs of headless Edge (`two-tabs.mjs`, untracked).
+- **Re-check** (`reviews/shared-computer-4-verdict.md`): all closed, nothing Critical or High. Its one new Low, tabs of one
+  person opening together reloading each other (4, 2, 4 and 1 loads), fixed: one load each, measured with its four-tab walk.
 - **Open:** the two extra passes over sign-in run later, with the owner alerts job.
 - **Next in this folder:** the review round, then Kd's click-through; then the job Kd names.

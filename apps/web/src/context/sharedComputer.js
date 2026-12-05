@@ -148,6 +148,13 @@ export function markSignedIn(userId, store = deviceStore(), now = Date.now()) {
   write(store, SIGN_IN_MARK_KEY, JSON.stringify({ who: userId, unused: false, at: now }));
 }
 
+/** A page opened as `userId`, the sign-in its cookies already hold: the other tabs hear of it only when the browser's
+ *  mark names somebody else, so tabs opening together never reload each other. */
+export function markOpenedAs(userId, store = deviceStore(), now = Date.now()) {
+  if (parseMark(read(store, SIGN_IN_MARK_KEY))?.who === userId) return;
+  markSignedIn(userId, store, now);
+}
+
 /** This tab signed out; `unused`: because the 30 minutes ran. */
 export function markSignedOut(unused, store = deviceStore(), now = Date.now()) {
   write(store, SIGN_IN_MARK_KEY, JSON.stringify({ who: null, unused: unused === true, at: now }));
@@ -156,7 +163,15 @@ export function markSignedOut(unused, store = deviceStore(), now = Date.now()) {
 /** What a change another tab made to the browser's store asks of this tab, which shows `shownId` (null: nobody):
  *  null, nothing; `signedOut`, open the sign-in page, saying why if `unused`; otherwise open again as the new person. */
 export function heardFromAnotherTab(key, raw, shownId) {
-  if (key !== SIGN_IN_MARK_KEY || typeof raw !== 'string') return null;
+  if (key !== SIGN_IN_MARK_KEY) return null;
+  const mark = parseMark(raw);
+  if (mark === null || mark.who === shownId) return null;
+  return { signedOut: mark.who === null, unused: mark.who === null && mark.unused };
+}
+
+/** The mark as written above, or null for anything else. */
+function parseMark(raw) {
+  if (typeof raw !== 'string') return null;
   let mark;
   try {
     mark = JSON.parse(raw);
@@ -166,8 +181,7 @@ export function heardFromAnotherTab(key, raw, shownId) {
   if (mark === null || typeof mark !== 'object') return null;
   const who = mark.who;
   if (who !== null && typeof who !== 'string') return null;
-  if (who === shownId) return null;
-  return { signedOut: who === null, unused: who === null && mark.unused === true };
+  return { who, unused: mark.unused === true };
 }
 
 /** What the sign-in page says to whoever finds this computer signed out by its 30 minutes. */

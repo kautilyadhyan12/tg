@@ -18,6 +18,7 @@ vi.mock('../sync/syncClient', () => ({ flushSyncQueue: vi.fn(async () => {}) }))
 
 const { AuthProvider } = await import('./AuthContext');
 const { readSignedOutUnused } = await import('./sharedComputer');
+const { userService } = await import('../api/userApi');
 const { GYM_DOOR, MEMBER_DOOR, readDoor, rememberDoor } = await import('../pages/landingRoute');
 
 const MIN = 60_000;
@@ -236,6 +237,42 @@ describe('another tab of this browser signs out, or signs in as somebody else', 
     await otherTab({ who: 'u1', unused: false, at: 4 });
     expect(replace).not.toHaveBeenCalled();
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('tabs of one person opening together: none writes a new mark the browser already holds, none reloads another', async () => {
+    window.localStorage.setItem('aihg.signIn', JSON.stringify({ who: 'u1', unused: false, at: 7 }));
+    await signedIn(true);
+    expect(JSON.parse(window.localStorage.getItem('aihg.signIn')).at).toBe(7);
+  });
+
+  it('a mark naming this tab’s person while its profile is still being read changes nothing', async () => {
+    let profileRead;
+    userService.getProfile.mockImplementationOnce(
+      () => new Promise((resolve) => {
+        profileRead = () => resolve({ data: { user: { onboardingCompleted: true, timezone: 'UTC' } } });
+      }),
+    );
+    authService.getMe.mockResolvedValue({ data: { user: { id: 'u1', email: 'sam@example.com' }, sharedComputer: true } });
+    render(
+      <MemoryRouter initialEntries={['/console']}>
+        <AuthProvider>
+          <Routes>
+            <Route path="/console" element={<p>THE CONSOLE</p>} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    await pass(0);
+    expect(profileRead).toBeTypeOf('function');
+    await otherTab({ who: 'u1', unused: false, at: 9 });
+    expect(reload).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+    // Somebody else signing in there, at that same moment, still reloads it.
+    await otherTab({ who: 'u2', unused: false, at: 10 });
+    expect(reload).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      profileRead();
+    });
   });
 
   it('the 30 minutes ran out there: this tab says why too', async () => {
