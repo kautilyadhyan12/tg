@@ -86,7 +86,7 @@ The password goes into the address as it is, so it is made of letters, digits, `
 (base64url, as the first one was); a new one is made the same way, never with `/`, `+`, `@` or `#`.
 
 ```
-ssh -i ~/.ssh/kwazo_oracle -f -N -L 15432:127.0.0.1:5432 ubuntu@13.237.195.91
+ssh -i ~/.ssh/kwazo_oracle -f -N -o ServerAliveInterval=30 -L 15432:127.0.0.1:5432 ubuntu@13.237.195.91
 PW=$(ssh -i ~/.ssh/kwazo_oracle ubuntu@13.237.195.91 "grep ^POSTGRES_PASSWORD= /srv/kwazo/app/infra/db.env | cut -d= -f2-")
 DATABASE_URL="postgres://kwazo:${PW}@localhost:15432/kwazo" corepack pnpm run migrate
 DATABASE_URL="postgres://kwazo:${PW}@localhost:15432/kwazo" corepack pnpm run seed

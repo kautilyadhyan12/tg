@@ -16,7 +16,7 @@ where they live, never by value: the reviewers' pair is `~/.kwazo/review.txt` on
 
 ## Sending an update
 
-1. Build it on the laptop: `corepack pnpm --filter mobile store-version` (about 40 minutes; refuses uncommitted changes; the
+1. Build it on the laptop with no other folder testing or building (its bundler and Gradle each took up to 2.2 GB on 2026-12-05, and another folder's tests took free memory under 1 GB): `corepack pnpm --filter mobile store-version` (about 40 minutes; refuses uncommitted changes; the
    files land in `apps/mobile/store-builds/<build number>/`). Its check (`scripts/storeCheck.mjs`) stops a build with the wrong
    id, below Android 16, built-in settings other than the online server, plain http, debugging, another key, a library not on
    16 KB pages, or **a permission the Data safety answers do not cover**.
@@ -33,6 +33,7 @@ Verify: the release reads "Available to testers" on the Alpha track, and a teste
 |---|---|
 | a permission | `storeCheck` stops the build: answer it in `playDataSafety.mjs` (its test says what is missing), then Play Console → **App content** → **Data safety** to match |
 | a kind of data, an outside company, a longer keep | the privacy policy (`packages/shared/src/legal.ts`, CLAUDE.md §4), `playDataSafety.mjs`, then Data safety in Play Console |
+| a Health Connect permission | `storeCheck` and `playDataSafety.mjs` as for any permission; then the release page's **Go to declaration** → **Health apps** → **Health data permissions**: a description of its use, as the privacy policy's 3.12 says; then **Save** the release again, or it is not in Publishing overview |
 | a new foreground service type | **App content** → **Foreground service permissions**: the task and a video of the steps (the map and any personal notification blurred) |
 | workouts, the camera's form check, any feature named nowhere yet | `listing.md` and new pictures; Play Console's store listing; real screens are not AI-labelled, AI-made art is |
 | purchases through Google Play (21e) | the content rating's "purchase digital goods" answer becomes Yes; Data safety's Purchase history stays |

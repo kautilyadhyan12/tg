@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { OUTSIDE_SERVICES, privacyPolicy } from "@app/shared";
 import {
@@ -105,6 +107,14 @@ const BUILD_480294 = [
   "me.everything.badger.permission.BADGE_COUNT_WRITE",
 ];
 
+// What the Health Connect module (40a to 40c) asks Android for, read from its own manifest, so that a kind of data added
+// there later stops here before a store build does.
+const HEALTH_CONNECT = [
+  ...readFileSync(join(__dirname, "..", "modules", "health-connect", "android", "src", "main", "AndroidManifest.xml"), "utf8").matchAll(
+    /<uses-permission android:name="([^"]+)"/g,
+  ),
+].map((m) => String(m[1]));
+
 /** The headings of the privacy policy's "Personal Information We Collect", as the published page shows them. */
 function policyParts(): string[] {
   const section = privacyPolicy().sections.find((s) => s.id === "what-we-collect");
@@ -127,6 +137,34 @@ describe("Google's page never tells people something false about their data", ()
     expect(dataSafetyFaults({ ...today(), permissions: BUILD_480294 })).toEqual([]);
   });
 
+  it("Health Connect's kinds of data are all answered, in the answers each one really leads to", () => {
+    expect(HEALTH_CONNECT).toHaveLength(7);
+    expect(dataSafetyFaults({ ...today(), permissions: [...BUILD_480294, ...HEALTH_CONNECT] })).toEqual([]);
+    expect(Object.fromEntries(HEALTH_CONNECT.map((p) => [p.replace("android.permission.health.", ""), PERMISSIONS[p]]))).toEqual({
+      READ_EXERCISE: ["Fitness info"],
+      READ_EXERCISE_ROUTES: ["Fitness info", "Precise location"],
+      READ_DISTANCE: ["Fitness info"],
+      READ_HEART_RATE: ["Fitness info"],
+      READ_ACTIVE_CALORIES_BURNED: ["Fitness info"],
+      READ_STEPS: ["Fitness info"],
+      READ_WEIGHT: ["Health info"],
+    });
+  });
+
+  it("a scale's weighings from Health Connect (40c) are body weight, Health info, as the privacy policy's 3.9 and 3.12 say", () => {
+    expect(POLICY_PARTS["3.12. Google Health Connect"]).toEqual(["Fitness info", "Precise location", "Health info"]);
+    const withHealthConnect = { ...today(), permissions: [...BUILD_480294, ...HEALTH_CONNECT] };
+    expect(dataSafetyFaults(withHealthConnect, without("Health info"))).toEqual(
+      expect.arrayContaining([
+        "android.permission.health.READ_WEIGHT leads to Health info, which the answers say is not collected.",
+        `The privacy policy's "3.12. Google Health Connect" leads to Health info, which the answers say is not collected.`,
+      ]),
+    );
+    expect(dataSafetyFaults(withHealthConnect, without("Precise location"))).toContain(
+      "android.permission.health.READ_EXERCISE_ROUTES leads to Precise location, which the answers say is not collected.",
+    );
+  });
+
   // From Android's own permission list, none of them in the app today: each one a door to data the answers never declared.
   it.each([
     "android.permission.ACCESS_BACKGROUND_LOCATION",
@@ -134,9 +172,9 @@ describe("Google's page never tells people something false about their data", ()
     "android.permission.RECORD_AUDIO",
     "android.permission.READ_MEDIA_VIDEO",
     "android.permission.READ_CALENDAR",
-    "android.permission.health.READ_STEPS",
+    "android.permission.health.READ_SLEEP",
     "android.permission.BODY_SENSORS",
-    "android.permission.health.READ_HEART_RATE",
+    "android.permission.health.READ_BLOOD_PRESSURE",
     "com.google.android.gms.permission.AD_ID",
   ])("a build that asks for %s is stopped until it is answered", (permission) => {
     expect(dataSafetyFaults({ ...today(), permissions: [...BUILD_458835, permission] })).toEqual([

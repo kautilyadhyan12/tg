@@ -112,14 +112,14 @@ export const COLLECTED = [
     required: true,
     ephemeral: false,
     purposes: ["App functionality"],
-    what: "The yes-or-no health question in setup; body weight and measurements; the meals and nutrition logged.",
+    what: "The yes-or-no health question in setup; body weight and measurements, a smart scale's weighings from Health Connect among them; the meals and nutrition logged.",
   },
   {
     type: "Fitness info",
     required: true,
     ephemeral: false,
     purposes: ["App functionality", "Personalization"],
-    what: "Setup's fitness answers, workouts and form scores, runs (an indoor run's steps among them) and a heart rate monitor's readings, streaks, badges, challenges.",
+    what: "Setup's fitness answers, workouts and form scores, runs (an indoor run's steps among them) and a heart rate monitor's readings, runs, gym workouts and each day's steps from Health Connect, streaks, badges, challenges.",
   },
   {
     type: "Photos",
@@ -197,7 +197,7 @@ export const POLICY_PARTS = {
   "3.9. Body Measurements": ["Health info"],
   "3.10. Running and Location Information": ["Precise location", "Approximate location", "Fitness info"],
   "3.11. Heart Rate From a Heart Rate Monitor": ["Fitness info"],
-  "3.12. Google Health Connect": ["Fitness info", "Precise location"],
+  "3.12. Google Health Connect": ["Fitness info", "Precise location", "Health info"],
   "3.13. Run Plans": ["Fitness info"],
   "3.14. Business Page and Community Information": ["Photos", "Other user-generated content", "Other actions"],
   "3.15. Notification Information": ["Device or other IDs"],
@@ -226,6 +226,16 @@ export const PERMISSIONS = {
   // An indoor run kept going with the screen locked (37q-ii-b): the run's own service, of Android's "health" kind; what it
   // keeps recording is the run's steps and heart rate.
   "android.permission.FOREGROUND_SERVICE_HEALTH": ["Fitness info"],
+  // Google Health Connect (40a to 40d, the privacy policy's 3.12): what a watch's or a scale's app saved there, read while
+  // the app is open and sent to KWAZO. A run, its distance, heart rate and calories, a gym workout and each day's steps are
+  // fitness; a run's route is a location; a scale's weighing is body weight, kept with the person's measurements (3.9).
+  "android.permission.health.READ_EXERCISE": ["Fitness info"],
+  "android.permission.health.READ_EXERCISE_ROUTES": ["Fitness info", "Precise location"],
+  "android.permission.health.READ_DISTANCE": ["Fitness info"],
+  "android.permission.health.READ_HEART_RATE": ["Fitness info"],
+  "android.permission.health.READ_ACTIVE_CALORIES_BURNED": ["Fitness info"],
+  "android.permission.health.READ_STEPS": ["Fitness info"],
+  "android.permission.health.READ_WEIGHT": ["Health info"],
   "com.google.android.c2dm.permission.RECEIVE": ["Device or other IDs"],
   "android.permission.FOREGROUND_SERVICE": { none: "Keeps a run recording with the screen locked; what it records is under Precise location and Fitness info." },
   "android.permission.HIGH_SAMPLING_RATE_SENSORS": { none: "Lets an indoor run's service start for a run without steps; no sensor is read faster, and nothing leaves the phone." },
