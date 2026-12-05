@@ -1,7 +1,7 @@
 // The page an owner alert email's button opens (owner alerts, rulings/2026-12-05-owner-alerts.md). The worst thing it
-// could do is sign somebody out by being opened (a mail program opens links by itself), or say "signed out" when
-// nobody was. So opening it only reads; its one button signs that person out; and every other state says plainly
-// that nothing was done, with the way to sign in.
+// could do is sign somebody out by being opened (a mail program opens links by itself) or by Yes, or say "signed out"
+// when nobody was. So opening it only reads; Yes changes nothing; only No signs that person out; and every other state
+// says plainly that nothing was done, with the way to sign in. Times are the reader's own (the tests run in India's).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -43,52 +43,70 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-describe('the worst thing: only the button signs anybody out, and the page says what happened', () => {
-  it('opened: says who did what, when and where, signs nobody out, and takes the token out of the address bar', async () => {
+describe('the worst thing: only No signs anybody out, and the page says what happened', () => {
+  it('opened by another owner: the activity, who, the business, the time in the reader\'s own zone, the browser; nothing done, the token gone from the address bar', async () => {
     ownerAlertService.read.mockResolvedValue({ state: 'open', ...FACTS });
     open();
-    expect(await screen.findByRole('heading', { name: W.pageTitleOther('Ana Test') })).toBeTruthy();
-    expect(screen.getByText('Ana Test removed Mia Test from the staff at Iron House.')).toBeTruthy();
-    expect(screen.getByText('5 Dec 2026, 2:04 pm')).toBeTruthy();
-    expect(screen.getByText('Chrome on Windows')).toBeTruthy();
-    expect(screen.getByText(W.otherExplain('Ana Test'))).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: W.pageTitleOther })).toBeTruthy();
+    expect(screen.getByText(W.noticedOther('Iron House'))).toBeTruthy();
+    for (const fact of ['Ana Test', 'Removed Mia Test from the staff', 'Iron House', '6 Dec 2026 at 1:34 am', 'Chrome on Windows']) {
+      expect(screen.getByText(fact)).toBeTruthy();
+    }
+    expect(screen.getByRole('button', { name: W.yesOther })).toBeTruthy();
+    expect(screen.getByRole('button', { name: W.noOther('Ana Test') })).toBeTruthy();
+    expect(screen.getByText(W.noExplainOther('Ana Test'))).toBeTruthy();
     expect(ownerAlertService.read).toHaveBeenCalledWith(TOKEN);
     expect(ownerAlertService.stop).not.toHaveBeenCalled();
     expect(window.location.hash).toBe('');
   });
 
-  it('the button signs that person out, then says so and where to put the change right', async () => {
+  it('Yes says there is nothing to do, and signs nobody out', async () => {
+    ownerAlertService.read.mockResolvedValue({ state: 'open', ...FACTS });
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: W.yesOther }));
+    expect(await screen.findByText(W.confirmed)).toBeTruthy();
+    expect(ownerAlertService.stop).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('No signs that person out, then says so and what to do next', async () => {
     ownerAlertService.read.mockResolvedValue({ state: 'open', ...FACTS });
     ownerAlertService.stop.mockResolvedValue({ state: 'done', ...FACTS, stoppedBy: null, stoppedAt: '2026-12-05T20:10:00.000Z', justNow: true });
     open();
-    fireEvent.click(await screen.findByRole('button', { name: W.otherPress('Ana Test') }));
+    fireEvent.click(await screen.findByRole('button', { name: W.noOther('Ana Test') }));
     expect(await screen.findByText(W.doneOther('Ana Test'))).toBeTruthy();
     expect(ownerAlertService.stop).toHaveBeenCalledWith(TOKEN);
+    expect(screen.getByRole('heading', { name: W.nextTitle })).toBeTruthy();
     expect(screen.getByText(W.putRight.staff)).toBeTruthy();
     expect(screen.getByRole('link', { name: W.putRightButton.staff }).getAttribute('href')).toBe('/console/iron-house/members?view=staff');
   });
 
-  it('a failed press says so, and the button is still there', async () => {
+  it('a failed No says so, and both answers are still there', async () => {
     ownerAlertService.read.mockResolvedValue({ state: 'open', ...FACTS });
     ownerAlertService.stop.mockRejectedValue({ response: { status: 503, data: {} } });
     open();
-    fireEvent.click(await screen.findByRole('button', { name: W.otherPress('Ana Test') }));
+    fireEvent.click(await screen.findByRole('button', { name: W.noOther('Ana Test') }));
     expect(await screen.findByText(W.stopFailed)).toBeTruthy();
-    expect(screen.getByRole('button', { name: W.otherPress('Ana Test') })).toBeTruthy();
+    expect(screen.getByRole('button', { name: W.noOther('Ana Test') })).toBeTruthy();
+    expect(screen.getByRole('button', { name: W.yesOther })).toBeTruthy();
   });
 
-  it('the email to the person who made the change asks about their own profile', async () => {
+  it('the person who made the change is asked Was this you?, with no Who row', async () => {
     ownerAlertService.read.mockResolvedValue({ state: 'open', ...FACTS, isYou: true, putBack: 'payments', line: 'Disconnected Square' });
     open();
     expect(await screen.findByRole('heading', { name: W.pageTitleYou })).toBeTruthy();
-    expect(screen.getByText('You disconnected Square at Iron House.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: W.youPress })).toBeTruthy();
+    expect(screen.getByText(W.noticedYou)).toBeTruthy();
+    expect(screen.getByText('Disconnected Square')).toBeTruthy();
+    expect(screen.queryByText(W.who)).toBeNull();
+    expect(screen.getByRole('button', { name: W.yesYou })).toBeTruthy();
+    expect(screen.getByRole('button', { name: W.noYou })).toBeTruthy();
+    expect(screen.getByText(W.noExplainYou)).toBeTruthy();
   });
 
   it.each([
-    ['another owner did it', { stoppedBy: 'Ben Test', isYou: false }, 'Ben Test signed Ana Test out of KWAZO everywhere on 5 Dec 2026, 2:10 pm.'],
-    ['you did it, earlier', { stoppedBy: null, isYou: false }, 'You signed Ana Test out of KWAZO everywhere on 5 Dec 2026, 2:10 pm.'],
-    ['another owner signed you out', { stoppedBy: 'Ben Test', isYou: true }, 'Ben Test signed you out of KWAZO everywhere on 5 Dec 2026, 2:10 pm.'],
+    ['another owner did it', { stoppedBy: 'Ben Test', isYou: false }, 'Ben Test signed Ana Test out of all devices on 6 Dec 2026 at 1:40 am.'],
+    ['you did it, earlier', { stoppedBy: null, isYou: false }, 'You signed Ana Test out of all devices on 6 Dec 2026 at 1:40 am.'],
+    ['another owner signed you out', { stoppedBy: 'Ben Test', isYou: true }, 'Ben Test signed you out of all devices on 6 Dec 2026 at 1:40 am.'],
   ])('already done (%s): says who and when, and has no button to press again', async (_case, over, line) => {
     ownerAlertService.read.mockResolvedValue({ state: 'done', ...FACTS, ...over, stoppedAt: '2026-12-05T20:10:00.000Z', justNow: false });
     open();
@@ -123,6 +141,6 @@ describe('the worst thing: only the button signs anybody out, and the page says 
     open();
     expect(await screen.findByText(W.loadFailed)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: W.tryAgain }));
-    expect(await screen.findByRole('heading', { name: W.pageTitleOther('Ana Test') })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: W.pageTitleOther })).toBeTruthy();
   });
 });

@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { CheckCircle2, Dumbbell, Loader2, ShieldAlert } from 'lucide-react';
-import { OWNER_ALERT_WORDS as W, ownerAlertHappened } from '@app/shared';
+import { OWNER_ALERT_WORDS as W } from '@app/shared';
 import { ownerAlertService } from '../api/ownerAlertApi';
 import { errorStatus } from '../api/orgsApi';
 import { consoleLook } from './console/consoleMenu';
-import { doneLine, openWords, ownerAlertTokenFromHash, putRightTo, whenText } from './ownerAlertView';
+import { doneLine, factRows, openWords, ownerAlertTokenFromHash, putRightTo } from './ownerAlertView';
 
 // THE PAGE AN OWNER ALERT EMAIL'S BUTTON OPENS, `/owner-alert#<token>` (owner alerts, Kd 2026-12-04;
 // rulings/2026-12-05-owner-alerts.md). Every owner of a business is emailed when its Square account, owners,
-// staff or staff permissions change or its member list is downloaded; this page says what was done, by whom,
-// when and in which browser, and its one button signs that person out of KWAZO everywhere. Public: the token is
+// staff or staff permissions change or its member list is downloaded; this page asks "Was this you?" (or, to the
+// other owners, "Do you recognise this activity?") over what was done, by whom, when (in the reader's own time) and
+// in which browser, as security alerts do. Yes changes nothing; No signs that person out of KWAZO on all devices.
+// Public: the token is
 // the proof, after "#" so no server sees it in an address, kept in memory and taken out of the address bar at
 // once. Opening the page changes nothing, so a mail program that opens links cannot sign anybody out. Once it is
 // done, the page says where the change is put right. Drawn in the console's third look.
@@ -27,6 +29,8 @@ export default function OwnerAlert() {
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(null);
+  // Yes, it was me / Yes, I recognise it: nothing to do, said on the page; the server is not asked.
+  const [confirmed, setConfirmed] = useState(false);
 
   useEffect(() => {
     if (token === null) return undefined;
@@ -80,6 +84,13 @@ export default function OwnerAlert() {
         </button>
       </>
     );
+  } else if (page.state === 'open' && confirmed) {
+    card = (
+      <p className="c-strip c-strip-good c-s15 c-w6" role="status">
+        <CheckCircle2 aria-hidden="true" className="w-5 h-5 flex-none" style={{ color: 'var(--good)' }} />
+        <span className="c-strip-words">{W.confirmed}</span>
+      </p>
+    );
   } else if (page.state === 'open') {
     const words = openWords(page);
     card = (
@@ -89,29 +100,31 @@ export default function OwnerAlert() {
         </span>
         <div className="c-stack-xs">
           <h1 className="c-h1">{words.title}</h1>
-          <p className="c-s15 c-t1">{words.happened}</p>
+          <p className="c-s15 c-t1">{words.noticed}</p>
         </div>
         <dl className="c-setpay-facts">
-          <div className="c-setpay-fact">
-            <dt>{W.when}</dt>
-            <dd>{whenText(page.at, page.timeZone)}</dd>
-          </div>
-          <div className="c-setpay-fact">
-            <dt>{W.browser}</dt>
-            <dd>{page.browser ?? W.noBrowser}</dd>
-          </div>
+          {factRows(page).map((row) => (
+            <div key={row.label} className="c-setpay-fact">
+              <dt>{row.label}</dt>
+              <dd>{row.value}</dd>
+            </div>
+          ))}
         </dl>
-        <p className="c-s14 c-t2">{words.explain}</p>
         {problem !== null ? (
           <p role="alert" className="c-err">
             {problem}
           </p>
         ) : null}
-        <button type="button" onClick={() => void stop()} disabled={busy} className="c-btn c-btn-lg c-btn-ds c-door-wide">
-          {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : null}
-          {words.press}
-        </button>
-        <p className="c-s14 c-t2">{W.closeIfKnown}</p>
+        <div className="c-stack-s">
+          <button type="button" onClick={() => setConfirmed(true)} disabled={busy} className="c-btn c-btn-lg c-btn-s c-door-wide">
+            {words.yes}
+          </button>
+          <button type="button" onClick={() => void stop()} disabled={busy} className="c-btn c-btn-lg c-btn-ds c-door-wide">
+            {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : null}
+            {words.no}
+          </button>
+        </div>
+        <p className="c-s14 c-t2">{words.explain}</p>
       </>
     );
   } else if (page.state === 'done') {
@@ -121,9 +134,8 @@ export default function OwnerAlert() {
           <CheckCircle2 aria-hidden="true" className="w-5 h-5 flex-none" style={{ color: 'var(--good)' }} />
           <span className="c-strip-words">{doneLine(page)}</span>
         </p>
-        <p className="c-s14 c-t2">{page.isYou ? W.happenedYou(page.line, page.business) : ownerAlertHappened(page.actor, page.line, page.business)}</p>
         <div className="c-stack-xs">
-          <h2 className="c-h2">{W.putRightTitle}</h2>
+          <h2 className="c-h2">{W.nextTitle}</h2>
           <p className="c-s15 c-t1">{W.putRight[page.putBack]}</p>
         </div>
         <Link to={putRightTo(page)} className="c-btn c-btn-lg c-btn-p c-door-wide">

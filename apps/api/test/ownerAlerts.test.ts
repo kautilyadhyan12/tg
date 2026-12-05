@@ -184,12 +184,13 @@ d("Owner alerts (real Postgres)", { timeout: 120_000 }, () => {
     await waitFor(() => emailsTo(ana).length === 1 && emailsTo(ben).length === 1);
 
     const toBen = emailsTo(ben)[0];
-    expect(toBen?.subject).toMatch(/: Ana Test removed Mia Test from the staff$/);
+    expect(toBen?.subject).toMatch(/^Security alert for /);
+    expect(toBen?.text).toContain("Removed Mia Test from the staff");
     expect(toBen?.text).toContain("Chrome on Windows");
-    expect(toBen?.text).toContain(OWNER_ALERT_WORDS.otherButton("Ana Test"));
+    expect(toBen?.text).toContain(OWNER_ALERT_WORDS.askOther("Ana Test"));
     const toAna = emailsTo(ana)[0];
-    expect(toAna?.subject).toMatch(/: you removed Mia Test from the staff$/);
-    expect(toAna?.text).toContain(OWNER_ALERT_WORDS.youButton);
+    expect(toAna?.text).toContain("Removed Mia Test from the staff");
+    expect(toAna?.text).toContain(OWNER_ALERT_WORDS.askYou);
     expect(tokenIn(toAna)).not.toBe(tokenIn(toBen));
     // Never the manager, an owner whose address may be anybody's, or another business's owner.
     expect(emailsTo(mia)).toEqual([]);
@@ -304,9 +305,9 @@ d("Owner alerts (real Postgres)", { timeout: 120_000 }, () => {
       SELECT id, ${gymId}, ${mia.userId}, now() - interval '1 second', now() + interval '7 days' FROM note`;
     await sendDueOwnerAlerts({ sql, transport, log: api().log, config: config() });
     const toBen = emailsTo(ben)[0];
-    expect(toBen?.subject).toContain("Mia Test");
+    expect(toBen?.text).toContain("Mia Test");
     expect(toBen?.text).toContain(OWNER_ALERT_WORDS.noBrowser);
-    expect(toBen?.text).toContain(OWNER_ALERT_WORDS.otherButton("Mia Test"));
+    expect(toBen?.text).toContain(OWNER_ALERT_WORDS.askOther("Mia Test"));
     expect(emailsTo(ana).length).toBe(1);
     expect(emailsTo(mia)).toEqual([]);
   });

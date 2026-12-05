@@ -34,6 +34,11 @@
 - **Cost** (`apps/api/.cost/owner-alerts/cost.ts`, 20 businesses of three owners, one of ten, an email service answering at
   once): a press and its emails, thread busy 15.6 ms (10 owners 22.9), longest block 5.0 ms (7.4); a worker run of 50 alerts,
   150 emails, 1.9 s, busy 422 ms in the worker's own process, longest block 14.0 ms; the day's delete of 840 of 13,753, 18.8 ms.
+- **Kd's click-through** found the page and email not worded as professional sites word them, and the time shown in the
+  business's zone unnamed (5:45 am, his 5:15 pm). Rewritten as security alerts are (`rulings/2026-12-05-owner-alerts.md`):
+  "Security alert", the facts, Yes and No on the page; the email's time names its zone, the page's is the reader's own.
+  Walked again (13 steps) and both emails' pictures looked at; page test 12, email unit 26, ownerAlerts 8 (its clean-up hook
+  timed out once with Kd's servers up and 3.5 GB free).
 - **Open:** round one; then the two extra passes over sign-in (this job and shared computer). A later job emails on a sign-in
   from a new browser.
 - **Next in this folder:** the job Kd names.

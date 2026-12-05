@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { OWNER_ALERT_WORDS } from "@app/shared";
 import { browserName } from "../src/modules/orgs/ownerAlerts/browser.js";
 import { ownerAlertEmail } from "../src/modules/orgs/ownerAlerts/email.js";
+import { whenText } from "../src/modules/orgs/ownerAlerts/send.js";
 
 describe("the browser an owner alert names", () => {
   const cases: readonly [string, string | null][] = [
@@ -49,21 +50,30 @@ describe("the owner alert email", () => {
     actorName: "Ana Test",
     isYou: false,
     line: "Disconnected Square",
-    when: "5 Dec 2026, 2:04 pm",
+    when: "5 Dec 2026 at 2:04 pm (Central Standard Time)",
     browser: "Chrome on Windows",
     link: "http://localhost:5183/owner-alert#" + "a".repeat(64),
   };
 
-  it("says who, what, when and the browser, and the button names the person it signs out", () => {
+  it("is a security alert: who, what, the business, when with its time zone, the browser, and Review activity", () => {
+    const W = OWNER_ALERT_WORDS;
     const m = ownerAlertEmail(base);
-    expect(m.subject).toBe("Iron House: Ana Test disconnected Square");
-    for (const said of ["Ana Test", "Disconnected Square", "5 Dec 2026, 2:04 pm", "Chrome on Windows", OWNER_ALERT_WORDS.otherButton("Ana Test"), base.link]) {
+    expect(m.subject).toBe("Security alert for Iron House");
+    expect(m.html).toContain(W.heading);
+    for (const said of [W.noticedOther("Iron House"), "Ana Test", "Disconnected Square", "5 Dec 2026 at 2:04 pm (Central Standard Time)", "Chrome on Windows", W.knownOther, W.askOther("Ana Test"), W.button, base.link]) {
       expect(m.text).toContain(said);
     }
     const mine = ownerAlertEmail({ ...base, isYou: true, browser: null });
-    expect(mine.subject).toBe("Iron House: you disconnected Square");
-    expect(mine.text).toContain(OWNER_ALERT_WORDS.youButton);
-    expect(mine.text).toContain(OWNER_ALERT_WORDS.noBrowser);
+    expect(mine.subject).toBe("Security alert for Iron House");
+    for (const said of [W.noticedYou, W.knownYou, W.askYou, W.button, W.noBrowser]) expect(mine.text).toContain(said);
+    expect(mine.text).not.toContain("Ana Test");
+  });
+
+  it("names the time zone of the time it gives, in the business's own clock", () => {
+    const at = new Date("2026-12-05T11:45:00Z");
+    expect(whenText(at, "America/Chicago", "12h")).toBe("5 Dec 2026 at 5:45 am (Central Standard Time)");
+    expect(whenText(at, "Asia/Kolkata", "24h")).toBe("5 Dec 2026 at 17:15 (India Standard Time)");
+    expect(whenText(at, "Europe/London", "12h")).toBe("5 Dec 2026 at 11:45 am (Greenwich Mean Time)");
   });
 
   it("a typed name never breaks the subject line or reaches the page as markup", () => {

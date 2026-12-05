@@ -48,10 +48,13 @@ export function ownerAlertLink(config: Pick<AppConfig, "JWT_SECRET" | "WEB_ORIGI
   return `${config.WEB_ORIGIN}/owner-alert#${ownerAlertToken(config, alertId, ownerUserId)}`;
 }
 
-/** "5 Dec 2026, 2:04 pm", in the business's own time and clock. */
+/** "5 Dec 2026 at 2:04 pm (Central Standard Time)", in the business's own time and clock, its time zone named. */
 export function whenText(at: Date, timeZone: string, clock: "12h" | "24h"): string {
   try {
-    return new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: clock === "12h" }).format(at);
+    const date = new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "short", year: "numeric" }).format(at);
+    const time = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "numeric", minute: "2-digit", hour12: clock === "12h" }).format(at);
+    const zone = new Intl.DateTimeFormat("en-GB", { timeZone, timeZoneName: "long" }).formatToParts(at).find((p) => p.type === "timeZoneName")?.value;
+    return `${date} at ${time}${zone === undefined ? "" : ` (${zone})`}`;
   } catch {
     return at.toISOString().replace("T", " ").slice(0, 16) + " UTC";
   }

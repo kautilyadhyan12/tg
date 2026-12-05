@@ -22,6 +22,12 @@ What was done: `handoff/2026-12-05-owner-alerts.md`. The plan Kd was shown: `rev
   *"a owner has to have a mind of donkey if they alow that to happen"*; then, of the three ways offered: *"first time free:
   no code the first time a business connects Square, whenever that is. A code for every change, reconnect or disconnect
   after that."*
+- 2026-12-05 · **The email and its page are written as security alerts are** (Kd at the click-through, of the page's words and its
+  time: *"emaikl is not written kike these non of the professional site does"*). The terminal's words, as Google's and
+  Microsoft's security alerts: the subject "Security alert for {business}", the heading "Security alert", "We noticed this
+  activity…", Who, What, Business, When and Browser, "If this was you, you don't need to do anything", one button Review
+  activity; the page asks "Was this you?" (the other owners: "Do you recognise this activity?") with Yes and No, No signing
+  that person out of KWAZO on all devices. The email's time names its time zone (the business's); the page's is the reader's own.
 - 2026-12-05 · **Branches** (Kd asked what happens to a business with many branches): each branch is a business of its own
   in KWAZO, so each has its own first time, and its alerts go to that branch's owners.
 
@@ -29,8 +35,8 @@ What was done: `handoff/2026-12-05-owner-alerts.md`. The plan Kd was shown: `rev
 
 - 2026-12-05 · **The email's button opens a page; only the page's button signs anybody out.** A mail program that opens links
   by itself to check them can never sign anybody out. The page says who did what, when and in which browser.
-- 2026-12-05 · **The button's words:** to the person who made the change, "This wasn't me" (signs their own profile out); to
-  the other owners, "Sign {name} out". The link works for 7 days, once; a second press says who did it and when.
+- 2026-12-05 · **The link works for 7 days**; No works once, and a second press says who did it and when. Yes changes nothing
+  and asks the server nothing.
 - 2026-12-05 · **Staff joining by invitation is told to the owners too,** as adding staff is: the same change by another door.
 - 2026-12-05 · **The person who made the change is emailed too**, as Google and Microsoft email the account that made a
   change: someone else in their profile is then found by them.
