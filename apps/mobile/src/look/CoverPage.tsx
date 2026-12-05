@@ -4,8 +4,8 @@ import { Modal } from "./Modal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colours, sizes } from "./colours";
 import { Icon } from "./Icon";
-import type { PictureName } from "./pictures";
-import { PictureTop } from "./PictureTop";
+import type { PictureName, WholeTopName } from "./pictures";
+import { PictureTop, WholePictureTop } from "./PictureTop";
 import { Txt } from "./Txt";
 
 interface CoverPageProps {
@@ -22,6 +22,10 @@ interface CoverPageProps {
   picture?: PictureName;
   /** The picture's height for the phone's width: a band, unless its figures need more. */
   tall?: number;
+  /** In place of `picture`, a picture shown whole on every phone (31j), the title over its foot and the ✕ on it. */
+  whole?: WholeTopName;
+  /** How the page's picture is darkened under its title and the phone's clock (PictureTop's `fade`). */
+  fade?: "words" | "light" | "lightWords";
   /** A page's own top drawn by the page, edge to edge, in place of the bar; the ✕ lies on it. */
   hero?: ReactNode;
   /** Scrolled near its foot: a long list reads its next part (Your runs, 37c-i). */
@@ -34,9 +38,9 @@ interface CoverPageProps {
 const NEAR_END = 600;
 
 /** A page that opens over the tab for one task, closed by its ✕, its action held at the bottom. */
-export function CoverPage({ open, title, onClose, children, foot, action, picture, tall = 0.62, hero, onNearEnd, onSeenHeight }: CoverPageProps) {
+export function CoverPage({ open, title, onClose, children, foot, action, picture, tall = 0.62, whole, fade, hero, onNearEnd, onSeenHeight }: CoverPageProps) {
   const insets = useSafeAreaInsets();
-  const top = hero !== undefined || picture !== undefined;
+  const top = hero !== undefined || picture !== undefined || whole !== undefined;
   return (
     <Modal visible={open} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <KeyboardAvoidingView accessibilityViewIsModal behavior="padding" style={styles.page}>
@@ -70,9 +74,13 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
         >
           {hero !== undefined ? (
             <View style={styles.bleed}>{hero}</View>
+          ) : whole !== undefined ? (
+            <View style={styles.bleed}>
+              <WholePictureTop picture={whole} title={title} fade={fade} />
+            </View>
           ) : picture === undefined ? null : (
             <View style={styles.bleed}>
-              <PictureTop picture={picture} tall={tall} title={title} />
+              <PictureTop picture={picture} tall={tall} title={title} fade={fade} />
             </View>
           )}
           {children}

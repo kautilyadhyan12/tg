@@ -12,10 +12,13 @@ import { SoftBar } from "../../look/Waiting";
 import type { TABS, TabKey } from "./achievementsRules";
 
 // Achievements' own pieces (ROADMAP Stage 5 35c-iii; Kd's drawing, reviews/35c-iii-achievements-mock-4.png): the goddess
-// over the level and the three tabs, a box with a painting on its right, the laurel branch whose leaves turn gold, and
+// (since 31j Kd's laurel-crowned woman, whole) over the level and the three tabs, a box with a painting on its right, the laurel branch whose leaves turn gold, and
 // the torch on a lane.
 
 const count = (n: number) => n.toLocaleString("en-US");
+
+/** The laurel-crowned woman's shape (31j), cut round her. */
+const LAUREL = { width: 830, height: 900 } as const;
 
 /** The goddess, big and glowing; the title, the level and its XP, and the three tabs over her. */
 /** `failed`: the level could not be read; its line says so, with Try again (`again`). */
@@ -40,7 +43,7 @@ export function Hero({ xp, failed = false, again, badges, tabs, tab, onTab }: { 
             <Circle cx="68%" cy="40%" r="60%" fill="url(#goddessGlow)" />
           </Svg>
         </Animated.View>
-        <Image source={pictures.goddess} resizeMode="contain" accessible={false} style={[styles.goddess, { height: tall * 0.86, width: tall * 0.86 * (659 / 720) }]} />
+        <Image source={pictures.laurel} resizeMode="contain" accessible={false} style={[styles.goddess, { height: tall * 0.86, width: tall * 0.86 * (LAUREL.width / LAUREL.height) }]} />
       </View>
       <View style={[StyleSheet.absoluteFill, styles.fade]} />
       <View style={styles.words}>
@@ -253,7 +256,8 @@ export function Torch({ colour }: { colour: string }) {
 const styles = StyleSheet.create({
   failedRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", columnGap: 10 },
   clip: { overflow: "hidden" },
-  goddess: { position: "absolute", right: -10, top: "6%" },
+  // Her raised elbow is the picture's right edge: kept off the screen's edge, so all of her shows.
+  goddess: { position: "absolute", right: 6, top: "6%" },
   fade: { experimental_backgroundImage: pictureFadeUnderWords },
   words: { position: "absolute", left: sizes.edge, right: sizes.edge, bottom: 14, gap: 8 },
   level: { flexDirection: "row", alignItems: "center", gap: 14 },

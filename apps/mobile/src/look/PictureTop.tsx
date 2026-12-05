@@ -1,33 +1,36 @@
 import type { ReactNode } from "react";
 import { Image, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { pictureFadeLight, pictureFadeUnderWords, sizes } from "./colours";
-import { pictures, type PictureName } from "./pictures";
-import { pictureTopHeight } from "./sizing";
+import { pictureFadeLight, pictureFadeUnderWords, pictureShadeUnderWords, sizes } from "./colours";
+import { pictures, wholeTops, type PictureName, type WholeTopName } from "./pictures";
+import { pictureTopHeight, wholeTopFit } from "./sizing";
 import { Txt } from "./Txt";
 
-interface PictureTopProps {
+interface TopWords {
+  /** Over its top, under the phone's clock: who the page greets. */
+  above?: ReactNode;
+  eyebrow?: string | undefined;
+  title?: string | undefined;
+  /** At its foot, under the title's place: the page's one thing to do. */
+  foot?: ReactNode;
+  /** "light": darkened only at its very foot and top, for a picture whose own light is the point; "lightWords": the same,
+   *  with a shade behind the words at its foot on the left only, so the rest of its foot shows (31j). */
+  fade?: "words" | "light" | "lightWords" | undefined;
+}
+
+interface PictureTopProps extends TopWords {
   picture: PictureName;
   /** Its height for the phone's width: 0.6 is a band, 0.9 nearly a square. */
   tall: number;
   /** A band shorter than the picture, for the width, that keeps the picture's top: the page's words come
    *  up under a figure at the top of the picture (Running, Kd 2026-11-11). Without it the foot is kept. */
   band?: number;
-  /** Over its top, under the phone's clock: who the page greets. */
-  above?: ReactNode;
-  eyebrow?: string;
-  title?: string;
-  /** At its foot, under the title's place: the page's one thing to do. */
-  foot?: ReactNode;
-  /** "light": darkened only at its very foot and top, for a picture whose own light is the point. */
-  fade?: "words" | "light";
 }
 
 /** A page's own picture: edge to edge from the top of the phone, running into the page under it.
  *  Never a box of its own. The page's first words lie over it. On a wide screen it takes part of the
  *  screen's height and keeps its foot, where its figures and words are. */
 export function PictureTop({ picture, tall, band, above, eyebrow, title, foot, fade = "words" }: PictureTopProps) {
-  const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const full = Math.round(width * tall);
   return (
@@ -36,7 +39,44 @@ export function PictureTop({ picture, tall, band, above, eyebrow, title, foot, f
       <View style={[StyleSheet.absoluteFill, styles.clip]}>
         <Image source={pictures[picture]} resizeMode="cover" style={[styles.photo, band === undefined ? styles.keepFoot : styles.keepTop, { height: full }]} accessible={false} />
       </View>
-      <View style={[StyleSheet.absoluteFill, fade === "light" ? styles.fadeLight : styles.fade]} />
+      <Over above={above} eyebrow={eyebrow} title={title} foot={foot} fade={fade} />
+    </View>
+  );
+}
+
+/** How far a whole picture's sides melt into the colour round it. */
+const SOFT_SIDE = 18;
+
+/** A page's own picture shown whole on every phone, never cut (31j): its own shape for the phone's width, but never more
+ *  than its share of the screen; where that leaves room at its sides (an opened folding phone, a short phone), the picture's
+ *  own ground colour fills it and the picture's sides melt into it, so it still runs edge to edge. */
+export function WholePictureTop({ picture, above, eyebrow, title, foot, fade = "words" }: TopWords & { picture: WholeTopName }) {
+  const { width, height } = useWindowDimensions();
+  const shape = wholeTops[picture];
+  const fit = wholeTopFit(width, height, shape);
+  const clear = `${shape.ground}00`;
+  return (
+    <View testID="whole-top" style={[styles.clip, { height: fit.height, backgroundColor: shape.ground }]}>
+      {/* Told its exact size and place: an Image laid out by its four edges alone keeps its own size on Android. */}
+      <Image testID="whole-top-picture" source={pictures[picture]} resizeMode="contain" style={[styles.whole, { left: fit.side, width: width - fit.side * 2, height: fit.height }]} accessible={false} />
+      {fit.side < 1 ? null : (
+        <>
+          <View testID="whole-top-side" style={[styles.side, { left: fit.side, experimental_backgroundImage: `linear-gradient(to right, ${shape.ground}, ${clear})` }]} />
+          <View testID="whole-top-side" style={[styles.side, { right: fit.side, experimental_backgroundImage: `linear-gradient(to left, ${shape.ground}, ${clear})` }]} />
+        </>
+      )}
+      <Over above={above} eyebrow={eyebrow} title={title} foot={foot} fade={fade} />
+    </View>
+  );
+}
+
+/** The fade over a top picture, and the words and the button that lie on it. */
+function Over({ above, eyebrow, title, foot, fade }: TopWords) {
+  const insets = useSafeAreaInsets();
+  return (
+    <>
+      <View style={[StyleSheet.absoluteFill, fade === "words" || fade === undefined ? styles.fade : styles.fadeLight]} />
+      {fade === "lightWords" ? <View style={[StyleSheet.absoluteFill, styles.shadeWords]} /> : null}
       {above === undefined ? null : <View style={[styles.above, { top: insets.top + 12 }]}>{above}</View>}
       {eyebrow === undefined && title === undefined && foot === undefined ? null : (
         <View style={styles.words}>
@@ -45,7 +85,7 @@ export function PictureTop({ picture, tall, band, above, eyebrow, title, foot, f
           {foot}
         </View>
       )}
-    </View>
+    </>
   );
 }
 
@@ -56,8 +96,11 @@ const styles = StyleSheet.create({
   photo: { position: "absolute", left: 0, right: 0, width: "100%" },
   keepFoot: { bottom: 0 },
   keepTop: { top: 0 },
+  whole: { position: "absolute", top: 0 },
+  side: { position: "absolute", top: 0, bottom: 0, width: SOFT_SIDE },
   fade: { experimental_backgroundImage: pictureFadeUnderWords },
   fadeLight: { experimental_backgroundImage: pictureFadeLight },
+  shadeWords: { experimental_backgroundImage: pictureShadeUnderWords },
   above: { position: "absolute", left: sizes.edge, right: sizes.edge },
   words: { position: "absolute", left: sizes.edge, right: sizes.edge, bottom: 6, gap: 8 },
 });

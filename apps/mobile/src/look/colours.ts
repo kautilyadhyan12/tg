@@ -38,6 +38,14 @@ export const colours = {
   scrim: "rgba(0,0,0,0.66)",
   /** Behind words that lie on a bright picture. */
   wordShadow: "rgba(0,0,0,0.8)",
+  /** Round a whole top picture on a light ground (31j), where the phone is wider or shorter than it: Kd's runner poster's
+   *  cream and his flow diagram's paper, measured at their edges. */
+  creamGround: "#FCF5E7",
+  paperGround: "#F0EAE7",
+  /** Words that lie on a light picture (31j, the Dashboard's greeting on Kd's runner poster): dark ink, about 6 to 9 to 1
+   *  on the poster's cream where white was 2 to 3, with a soft light glow where they cross its darker lines. */
+  inkOnPicture: "#17130E",
+  glowOnPicture: "rgba(252,245,231,0.9)",
   grab: "rgba(255,255,255,0.18)",
   track: "rgba(255,255,255,0.08)",
   line: "rgba(255,255,255,0.06)",
@@ -282,6 +290,10 @@ export const dockShade = "linear-gradient(to bottom, rgba(10,9,8,0) 0%, rgba(10,
 /** The same, kept off the picture's lower part, where its own light is the point (the Dashboard's fire). */
 export const pictureFadeLight =
   "linear-gradient(to top, rgba(10,9,8,1) 0%, rgba(10,9,8,0.45) 7%, rgba(10,9,8,0) 13%, rgba(10,9,8,0) 72%, rgba(10,9,8,0.55) 100%)";
+
+/** Behind a page's first words at a whole picture's foot, on its left only (31j, the Exercise Library): the rest of the
+ *  picture's foot, where its figures and things are, stays clear. */
+export const pictureShadeUnderWords = "radial-gradient(circle at 0% 100%, rgba(10,9,8,0.92) 0%, rgba(10,9,8,0.7) 28%, rgba(10,9,8,0) 62%)";
 
 /** The glow of what is pressed, the ring round a box being typed in, and the lift of a box from the bottom. */
 export const shadows = {

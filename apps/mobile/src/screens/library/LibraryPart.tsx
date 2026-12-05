@@ -8,7 +8,7 @@ import { colours, sizes, stageGlow } from "../../look/colours";
 import { Field } from "../../look/Field";
 import { Icon } from "../../look/Icon";
 import { Page } from "../../look/Page";
-import { PictureTop } from "../../look/PictureTop";
+import { WholePictureTop } from "../../look/PictureTop";
 import { fonts, Txt } from "../../look/Txt";
 import type { Lit, Sex } from "../../library/figure";
 import { PoseCameraView } from "../../camera/poseCameraNative";
@@ -109,9 +109,9 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
   };
 
   const top = (
-    <PictureTop
-      picture="exhero"
-      tall={0.62}
+    <WholePictureTop
+      picture="elder"
+      fade="lightWords"
       eyebrow="Exercise Library"
       foot={
         <Txt kind="hero" numberOfLines={1}>
