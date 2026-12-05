@@ -532,6 +532,9 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     // V11-f: the last of the old look: Share the invitation, the page after Connect Square, Overview's join codes.
     '../../pages/console/ShareInvite.jsx',
     '../../pages/console/SquareReturn.jsx',
+    // Confirm it's you and the page an owner alert email opens (owner alerts).
+    './FreshCode.jsx',
+    '../../pages/OwnerAlert.jsx',
     './JoinCodeCard.jsx',
     './JoinCodesPanel.jsx',
   ];

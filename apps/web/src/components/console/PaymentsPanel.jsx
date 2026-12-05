@@ -26,6 +26,8 @@ import PlaceLink from './PlaceLink';
 import SquareTerminals from './SquareTerminals';
 import { ConsoleFailed, ConsoleLoading } from './ConsoleStates';
 import { OpenUnder } from './ConsoleBoxes';
+import FreshCodeBox, { FreshCodeForm } from './FreshCode';
+import { needsFreshCode } from './freshCodeView';
 import { SettingsCard } from './SettingsSection';
 import { useSettingsShown, useSettingsState } from './settingsSectionState';
 
@@ -34,7 +36,9 @@ import { useSettingsShown, useSettingsState } from './settingsSectionState';
 // the location and disconnects; everybody else who opens Settings reads it, with a line saying who
 // can. Connect Square opens Square's own page in this tab, and Square sends the person back to
 // `/connect/square`, which brings them here with what happened (`outcome`). Connected in the US,
-// Canada or Australia, the section lists the gym's Square Terminals (18d-ii-b-i).
+// Canada or Australia, the section lists the gym's Square Terminals (18d-ii-b-i). Connecting, choosing the
+// location and disconnecting ask the owner to confirm it's them with an emailed code when the server
+// says so (owner alerts): the box opens under the button pressed, and then does what was pressed.
 
 const CONNECTED_LINE = 'Square is connected.';
 
@@ -62,6 +66,10 @@ export default function PaymentsPanel({ org, readOnly, outcome = null, countryTo
   const [asking, setAsking] = useState(false);
   const [picked, setPicked] = useState(null);
   const disconnectButton = useRef(null);
+  const locationButton = useRef(null);
+  // The button whose press needs Confirm it's you, and what it does: { kind, what }.
+  const pressed = useRef(null);
+  const [confirming, setConfirming] = useState(null);
   const onScreen = useSettingsShown();
 
   const fetchPayments = useCallback(
@@ -93,7 +101,9 @@ export default function PaymentsPanel({ org, readOnly, outcome = null, countryTo
     void fetchPayments();
   };
 
-  const connect = async () => {
+  // `event`: the press, whose button the code box opens under; `what` ends "Enter it to …".
+  const connect = async (event = null, what = 'connect Square') => {
+    if (event?.currentTarget) pressed.current = event.currentTarget;
     setBusy('connect');
     setActionError(null);
     setDoneLine(null);
@@ -103,14 +113,15 @@ export default function PaymentsPanel({ org, readOnly, outcome = null, countryTo
       // Square's own page, in this tab; Square sends the person back to /connect/square.
       openSquare(res.data.url);
     } catch (err) {
-      setActionError(errorText(err, "We couldn't open Square. Try again in a minute."));
+      if (needsFreshCode(err)) setConfirming({ kind: 'connect', what });
+      else setActionError(errorText(err, "We couldn't open Square. Try again in a minute."));
       setBusy(null);
     }
   };
 
-  const chooseLocation = async (event) => {
-    event.preventDefault();
+  const saveLocation = async () => {
     if (picked === null) return;
+    pressed.current = locationButton.current;
     setBusy('location');
     setActionError(null);
     try {
@@ -120,10 +131,16 @@ export default function PaymentsPanel({ org, readOnly, outcome = null, countryTo
       setPicked(null);
       setDoneLine(`${res.data.payments.square?.locationName ?? 'That location'} is set as ${org.name}'s Square location.`);
     } catch (err) {
-      setActionError(errorText(err, "We couldn't save the location."));
+      if (needsFreshCode(err)) setConfirming({ kind: 'location', what: 'save the location' });
+      else setActionError(errorText(err, "We couldn't save the location."));
     } finally {
       setBusy(null);
     }
+  };
+
+  const chooseLocation = (event) => {
+    event.preventDefault();
+    void saveLocation();
   };
 
   const disconnect = async () => {
@@ -136,15 +153,27 @@ export default function PaymentsPanel({ org, readOnly, outcome = null, countryTo
       setAsking(false);
       setDoneLine('Square is disconnected.');
     } catch (err) {
-      setActionError(errorText(err, "We couldn't disconnect Square."));
+      if (needsFreshCode(err)) setConfirming({ kind: 'disconnect', what: 'disconnect Square' });
+      else setActionError(errorText(err, "We couldn't disconnect Square."));
     } finally {
       setBusy(null);
     }
   };
 
+  // The code is right: what was pressed is done now.
+  const confirmed = () => {
+    const kind = confirming?.kind;
+    const what = confirming?.what;
+    setConfirming(null);
+    if (kind === 'connect') void connect(null, what);
+    else if (kind === 'location') void saveLocation();
+    else if (kind === 'disconnect') void disconnect();
+  };
+
   const closeAsk = () => {
     if (busy !== null) return;
     setAsking(false);
+    setConfirming(null);
     setActionError(null);
   };
 
@@ -153,7 +182,7 @@ export default function PaymentsPanel({ org, readOnly, outcome = null, countryTo
   const timeZone = org.timezone;
 
   const connectButton = (label = 'Connect Square') => (
-    <button type="button" onClick={() => void connect()} disabled={busy !== null || readOnly} className="c-btn c-btn-p self-start">
+    <button type="button" onClick={(event) => void connect(event, label === 'Connect Square' ? 'connect Square' : 'connect Square again')} disabled={busy !== null || readOnly} className="c-btn c-btn-p self-start" aria-expanded={confirming?.kind === 'connect'}>
       {busy === 'connect' ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
       {busy === 'connect' ? 'Opening Square…' : label}
     </button>
@@ -196,7 +225,12 @@ export default function PaymentsPanel({ org, readOnly, outcome = null, countryTo
         ) : (
           <p className="c-s14 c-t2">Only the owner of {org.name} can disconnect Square.</p>
         )}
-        {owner && asking && onScreen ? (
+        {owner && asking && onScreen && confirming?.kind === 'disconnect' ? (
+          // Confirm it's you, in the same box as the question it follows.
+          <OpenUnder anchorRef={disconnectButton} label={words.question} onClose={closeAsk}>
+            <FreshCodeForm what="disconnect Square" onConfirmed={confirmed} onCancel={closeAsk} />
+          </OpenUnder>
+        ) : owner && asking && onScreen ? (
           <OpenUnder anchorRef={disconnectButton} label={words.question} onClose={closeAsk}>
             <h2 className="c-h2">{words.question}</h2>
             <div className="c-stack-xs">
@@ -253,7 +287,7 @@ export default function PaymentsPanel({ org, readOnly, outcome = null, countryTo
               </fieldset>
               {chooseDone}
               <div className="c-box-foot c-set-foot">
-                <button type="submit" disabled={picked === null || busy !== null || readOnly} className="c-btn c-btn-p">
+                <button ref={locationButton} type="submit" disabled={picked === null || busy !== null || readOnly} className="c-btn c-btn-p" aria-expanded={confirming?.kind === 'location'}>
                   {busy === 'location' ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
                   Use this location
                 </button>
@@ -297,7 +331,7 @@ export default function PaymentsPanel({ org, readOnly, outcome = null, countryTo
                     <span className="c-s14 c-w6 c-t1">{reconnectWords(data.allowFor).line}</span>
                     <span className="c-s14 c-t2">{reconnectWords(data.allowFor).hint}</span>
                   </span>
-                  <button type="button" onClick={() => void connect()} disabled={busy !== null || readOnly} className="c-btn c-btn-s c-btn-sm">
+                  <button type="button" onClick={(event) => void connect(event, 'reconnect Square')} disabled={busy !== null || readOnly} className="c-btn c-btn-s c-btn-sm" aria-expanded={confirming?.kind === 'connect'}>
                     {busy === 'connect' ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
                     {busy === 'connect' ? 'Opening Square…' : 'Reconnect Square'}
                   </button>
@@ -315,7 +349,7 @@ export default function PaymentsPanel({ org, readOnly, outcome = null, countryTo
               readOnly={readOnly}
               onPayments={setData}
               onReload={() => void fetchPayments()}
-              onConnectAgain={() => void connect()}
+              onConnectAgain={(event) => void connect(event, 'reconnect Square')}
               connecting={busy === 'connect'}
             />
           ) : null}
@@ -390,6 +424,9 @@ export default function PaymentsPanel({ org, readOnly, outcome = null, countryTo
       <div className="c-stack" style={{ paddingBottom: 16 }}>
         {readOnly && owner && (square === null || square.state !== 'connected') ? <p className="c-s14 c-t2">{readOnlyNote(org.orgType)}</p> : null}
         {loadError !== null ? <ConsoleFailed message={loadError} onRetry={retry} newLook /> : data === null ? <ConsoleLoading label="Loading…" newLook /> : body}
+        {confirming !== null && confirming.kind !== 'disconnect' && onScreen ? (
+          <FreshCodeBox anchorRef={pressed} what={confirming.what} onConfirmed={confirmed} onClose={() => setConfirming(null)} />
+        ) : null}
       </div>
     </SettingsCard>
   );

@@ -119,10 +119,14 @@ export const signInCodes = pgTable(
     createdAt: createdAt(),
     // A change-email code is the account's as well as the address's (0206); the others are the address's alone.
     userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    // The sign-in that typed a confirm code (0265): only that sign-in is fresh with it.
+    familyId: uuid("family_id"),
   },
   (t) => [
-    check("sign_in_codes_purpose_check", sql`${t.purpose} IN ('sign_in','delete_account','delete_account_web','change_email')`),
-    check("sign_in_codes_user_check", sql`(${t.purpose} IN ('change_email','delete_account')) = (${t.userId} IS NOT NULL)`),
+    check("sign_in_codes_purpose_check", sql`${t.purpose} IN ('sign_in','delete_account','delete_account_web','change_email','confirm')`),
+    check("sign_in_codes_user_check", sql`(${t.purpose} IN ('change_email','delete_account','confirm')) = (${t.userId} IS NOT NULL)`),
+    check("sign_in_codes_family_check", sql`${t.familyId} IS NULL OR (${t.purpose} = 'confirm' AND ${t.usedAt} IS NOT NULL)`),
+    index("sign_in_codes_confirmed_idx").on(t.userId, t.usedAt).where(sql`${t.familyId} IS NOT NULL`),
     check("sign_in_codes_attempts_check", sql`${t.attempts} >= 0`),
     index("sign_in_codes_email_purpose_created_idx").on(t.email, t.purpose, t.createdAt.desc()),
     index("sign_in_codes_created_idx").on(t.createdAt),

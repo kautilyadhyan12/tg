@@ -6,6 +6,7 @@ import { z } from "zod";
 import { meteredWindowSchema } from "./entitlements.js";
 import { timeZoneNameSchema } from "./appMinutes.js";
 import { calendarDaySchema } from "./plan.js";
+import { FRESH_CODE_MINUTES } from "./auth.js";
 
 /** The most Kd can set a day, either feature: a guard against a typing slip, not a plan. */
 export const ADMIN_LIMIT_MAX = 100;
@@ -76,8 +77,8 @@ export type AdminSetLimitsResponse = z.infer<typeof adminSetLimitsResponseSchema
 /** The admin door (Kd, 2026-11-08): a fresh sign-in code, then his own password; open 12 hours. */
 export const ADMIN_PASSWORD_MIN = 12;
 export const ADMIN_DOOR_HOURS = 12;
-/** How long after a sign-in its code still counts as fresh at the door. */
-export const ADMIN_FRESH_MINUTES = 10;
+/** How long after a sign-in its code still counts as fresh at the door: the one fresh-code rule. */
+export const ADMIN_FRESH_MINUTES = FRESH_CODE_MINUTES;
 
 export const adminPasswordRequestSchema = z.object({ password: z.string().min(ADMIN_PASSWORD_MIN).max(200) }).strict();
 export type AdminPasswordRequest = z.infer<typeof adminPasswordRequestSchema>;

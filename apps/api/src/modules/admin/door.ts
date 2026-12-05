@@ -7,9 +7,10 @@ import { timingSafeEqual } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
 import { z } from "zod";
-import { ADMIN_DOOR_HOURS, ADMIN_FRESH_MINUTES, type AdminDoorState } from "@app/shared";
+import { ADMIN_DOOR_HOURS, type AdminDoorState } from "@app/shared";
 import type { AppConfig } from "../../config.js";
 import type { RedisLike } from "../../redis.js";
+import { signedInFreshByCode } from "../auth/fresh.js";
 import type { PasswordHasher } from "../auth/service.js";
 import { cookieOptions, mintOpaqueToken, sha256Hex } from "../auth/tokens.js";
 import * as repo from "./repo.js";
@@ -60,10 +61,9 @@ async function openUntil(deps: DoorDeps, req: FastifyRequest, who: Who): Promise
   return until > deps.now() ? until : null;
 }
 
-/** A sign-in made with an emailed code in the last few minutes (Kd: "the fresh code"). */
+/** A sign-in made with an emailed code in the last few minutes (Kd: "the fresh code"): the one rule, auth/fresh.ts. */
 async function fresh(deps: DoorDeps, who: Who): Promise<boolean> {
-  const session = await repo.sessionBegan(deps.sql, who.userId, who.familyId);
-  return session !== null && session.byCode && deps.now().getTime() - session.began.getTime() <= ADMIN_FRESH_MINUTES * 60 * 1000;
+  return await signedInFreshByCode(deps.sql, who.userId, who.familyId);
 }
 
 export async function doorState(deps: DoorDeps, req: FastifyRequest, who: Who): Promise<AdminDoorState> {

@@ -21,6 +21,7 @@ import { loadConfig } from "../src/config.js";
 import { account, fakeSquare, type Account } from "./fakeSquareTerminal.js";
 import { proveAddress } from "./proveAddress.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+import { freshen } from "./freshCodeFixture.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -143,9 +144,11 @@ d("Remove card in the member's app: only while nothing can be charged to it (rea
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await sql`INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider) VALUES ('gym', ${id}, (SELECT id FROM plans WHERE code = ${LIVE_PLAN}), 'trialing', 'pilot')`;
     const acct = account(`MCR${uniq()}`);
+    await freshen(sql, owner.cookies);
     const start = await send("POST", `/v1/orgs/${id}/payments/square/connect`, owner.cookies);
     expect(start.statusCode, start.body).toBe(200);
     const state = new URL(squareConnectResponseSchema.parse(JSON.parse(start.body)).url).searchParams.get("state") ?? "";
+    await freshen(sql, owner.cookies);
     const done = await send("POST", "/v1/payments/square/finish", owner.cookies, { state, code: square.allow(acct) });
     expect(squareFinishResponseSchema.parse(JSON.parse(done.body)).outcome).toBe("connected");
     return { id, name, owner, acct };

@@ -15,6 +15,7 @@ import {
   memberListWarningSchema,
   memberListWarningWords,
   orgTypeSchema,
+  ownerAlertDoneBefore,
   ptNotOnListWords,
   type LeadFileWarning,
   type MemberListWarning,
@@ -60,6 +61,8 @@ for (const [name, value] of Object.entries(shared)) {
   if (name.endsWith("_WORDS") && !A_GYMS_OWN.has(name)) sentencesOf(value, name, sentences);
 }
 sentences.push(["safe mode", CHECK_FIRST_OPTIONS.not_yet.detail]);
+// The owner alert's sentence of three parts, read whole (owner alerts).
+sentences.push(["owner alert done before", ownerAlertDoneBefore("Ben Test", "Sam Lee", "5 Dec 2026 at 2:10 pm")]);
 for (const kind of orgTypeSchema.options) sentences.push([`personal training, ${kind}`, ptNotOnListWords(kind)]);
 for (const p of memberListReviewProblemSchema.options) {
   sentences.push([`review ${p}`, memberListReviewWords(p, "email")], [`review ${p}`, memberListReviewWords(p, "phone")], [`review ${p}`, memberListReviewShortWords(p)]);
