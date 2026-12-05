@@ -26,3 +26,12 @@ export const phoneWaitingStore: KeyStore = {
     SecureStore.setItemAsync("sign-in-waiting", value, { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY }),
   clear: () => SecureStore.deleteItemAsync("sign-in-waiting"),
 };
+
+/** Until when this phone shows only Before you start's sorry (14e-i): an instant, and nothing about the
+ *  person who was turned away. Under its own key, so no sign-in or sign-out writes over it. */
+export const phoneTurnedAwayStore: KeyStore = {
+  read: () => SecureStore.getItemAsync("turned-away"),
+  write: (value) =>
+    SecureStore.setItemAsync("turned-away", value, { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY }),
+  clear: () => SecureStore.deleteItemAsync("turned-away"),
+};

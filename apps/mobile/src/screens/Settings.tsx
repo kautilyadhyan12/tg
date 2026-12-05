@@ -4,6 +4,7 @@ import {
   ACCOUNT_UNDO_DAYS,
   authEmailSchema,
   changeEmailResponseSchema,
+  dateOfBirthText,
   deleteAccountResponseSchema,
   displayNameSchema,
   dpdpExportSchema,
@@ -12,6 +13,8 @@ import {
   GYM_MESSAGES_CHANNEL,
   GYM_PLACES_CHANNEL,
   HEALTH_CONNECT,
+  LEGAL_FACTS,
+  START_WORDS,
   TRAINING_PROGRESS_CHANNEL,
   TRAINING_REMINDERS_CHANNEL,
   myOrgsResponseSchema,
@@ -121,6 +124,8 @@ type Place = MyOrgsResponse["orgs"][number];
 function SettingsBody({ onClose }: { onClose: () => void }) {
   const { session } = useSession();
   const [since, setSince] = useState<string | null>(null);
+  /** The date of birth given on Before you start (14e-i), as the server holds it. */
+  const [born, setBorn] = useState<string | null>(null);
   // Each name, units or switch press counts here, so a read begun before it never puts the old answer back.
   const saves = useRef(0);
   const [push, setPush] = useState<Push>({ kind: "loading" });
@@ -137,6 +142,7 @@ function SettingsBody({ onClose }: { onClose: () => void }) {
           return;
         }
         setSince(memberSinceText(answer.data.user.createdAt));
+        setBorn(answer.data.user.dateOfBirth);
         if (saves.current !== at) return;
         setPush({ kind: "ok", now: pushOf(answer.data.user) });
         // What the server holds now, as another device may have changed it since this phone last heard.
@@ -186,7 +192,7 @@ function SettingsBody({ onClose }: { onClose: () => void }) {
       <NotificationsPart push={push} setPush={setPush} saves={saves} places={memberOf} onAgain={() => { setPush({ kind: "loading" }); setPushTries((n) => n + 1); }} />
       <BoardsPart belongs={memberOf.kind === "ok" && memberOf.orgs.length > 0} />
       <PlacesPart places={memberOf} onAgain={() => { setTries((n) => n + 1); }} />
-      <AccountPart onClose={onClose} saves={saves} />
+      <AccountPart onClose={onClose} saves={saves} born={born} />
       <DataPart places={places} onStale={() => { setTries((n) => n + 1); }} />
       <LegalPart />
     </View>
@@ -565,6 +571,31 @@ function EmailLine({ saves }: { saves: RefObject<number> }) {
   );
 }
 
+/** The date of birth (14e-i): shown, never changed in the app, so nobody types an older year to get past the
+ *  under-18 limits; a wrong one is put right by writing to KWAZO. */
+function BornLine({ born }: { born: string }) {
+  const support = LEGAL_FACTS.supportEmail;
+  return (
+    <>
+      <View style={styles.rule} />
+      <View style={styles.between}>
+        <Txt kind="small">{START_WORDS.settingsLabel}</Txt>
+        <Txt kind="strong" style={styles.value}>
+          {dateOfBirthText(born)}
+        </Txt>
+      </View>
+      {support === null ? null : (
+        <Txt kind="small">
+          {START_WORDS.settingsWrongBefore}
+          <Txt kind="small" colour="orange" onPress={() => { Linking.openURL(`mailto:${support}`).catch(() => undefined); }}>
+            {support}
+          </Txt>
+        </Txt>
+      )}
+    </>
+  );
+}
+
 /** Said under the address once the account has moved. */
 export function changedEmailLine(email: string): string {
   return `Your email is now ${email}. Sign in with it from now on.`;
@@ -721,7 +752,7 @@ function ChangeEmail({ open, saves, onClose, onChanged }: { open: boolean; saves
   );
 }
 
-function AccountPart({ onClose, saves }: { onClose: () => void; saves: RefObject<number> }) {
+function AccountPart({ onClose, saves, born }: { onClose: () => void; saves: RefObject<number>; born: string | null }) {
   const { session } = useSession();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -751,6 +782,7 @@ function AccountPart({ onClose, saves }: { onClose: () => void; saves: RefObject
           Email code or Google
         </Txt>
       </View>
+      {born === null ? null : <BornLine born={born} />}
       <View style={styles.rule} />
       <Button label="Start setup again" kind="link" icon="sliders" style={styles.start} onPress={() => { setSaid(null); setAsking(true); }} />
       <Sheet open={asking} title="Start setup again?" onClose={() => { setAsking(false); }}>

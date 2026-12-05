@@ -1,8 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import {
-  ADULT_AGE,
-  AGE_REST,
   CHECK_FIRST_HEADING,
   CHECK_FIRST_OPTIONS,
   CHECK_FIRST_PICK,
@@ -26,11 +24,10 @@ import {
   PLANK_REST,
   PUSH_UPS_REST,
   SESSION_MINUTES,
+  START_WORDS,
   TRAINING_DAYS,
-  UNDER_AGE_LINE,
   WEIGHT_GOALS,
   WEIGHT_REST,
-  ageList,
   answerRows,
   clampTarget,
   cleanEquipment,
@@ -161,24 +158,16 @@ function UnitSwitch({ units, onChange }: { units: Units; onChange: (units: Units
 
 // ── The measures ────────────────────────────────────────────────────────────
 
-function AgeScale({ age, save }: { age: number | null; save: Save }) {
-  const rows = ageList(age);
+/** The age, from the date of birth given on Before you start (14e-i): a line to read, never a scale to move. */
+function AgeLine({ age }: { age: number | null }) {
+  if (age === null) return null;
   return (
-    <View style={styles.measure}>
-      <Ruler
-        label="Age"
-        rows={rows}
-        index={Math.max(0, rows.indexOf(age ?? AGE_REST))}
-        isSet={age !== null}
-        shown={(v) => `${String(v)} years`}
-        major={(v) => (v % 10 === 0 ? String(v) : null)}
-        mid={(v) => v % 5 === 0}
-        onPick={(i) => {
-          const v = at(rows, i, age ?? AGE_REST);
-          if (v !== age && takes({ age: v })) save({ age: v });
-        }}
-      />
-      <Problem>{age !== null && age < ADULT_AGE ? UNDER_AGE_LINE : null}</Problem>
+    <View style={styles.measure} accessible accessibilityLabel={`Age, ${String(age)} years, ${START_WORDS.setupAgeNote.toLowerCase()}`}>
+      <View style={styles.ageHead}>
+        <Txt style={styles.ageLabel}>Age</Txt>
+        <Txt kind="strong">{`${String(age)} years`}</Txt>
+      </View>
+      <Txt kind="small">{START_WORDS.setupAgeNote}</Txt>
     </View>
   );
 }
@@ -365,7 +354,7 @@ export function AboutScreen({ answers, save, units, setUnits, name }: ScreenProp
         />
       </Section>
       <UnitSwitch units={units} onChange={setUnits} />
-      <AgeScale age={answers.age ?? null} save={save} />
+      <AgeLine age={answers.age ?? null} />
       <HeightScale cm={answers.heightCm ?? null} units={units} save={save} />
       <WeightScale weightKg={answers.weightKg ?? null} units={units} save={save} />
     </View>
@@ -805,6 +794,8 @@ const styles = StyleSheet.create({
   unitRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   unitSwitch: { width: 170 },
   measure: { gap: 8 },
+  ageHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  ageLabel: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 18, color: colours.textSoft },
   warn: { flexDirection: "row", gap: 8, alignItems: "flex-start" },
   box: { gap: 10, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: colours.line, backgroundColor: colours.overWords },
   item: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
