@@ -82,23 +82,23 @@ const signInByCode = async () => {
 };
 
 const note = () => screen.findByRole('heading', { name: 'Before you start' });
-const AGREE = `${START_WORDS.agreeBefore}${START_WORDS.terms}${START_WORDS.agreeMiddle}${START_WORDS.privacy}`;
-const continueButton = () => screen.getByRole('button', { name: 'Continue' });
+const continueButton = () => screen.getByRole('button', { name: START_WORDS.agreeButton });
+/** The words a person reads, without the numbers inside the date's lists. */
+const shownWords = () => {
+  const copy = document.body.cloneNode(true);
+  copy.querySelectorAll('select').forEach((list) => list.remove());
+  return copy.textContent;
+};
 
-/** The date of birth, typed as a person types it; `year` decides the age. */
+/** The date of birth, picked from the three lists; `year` decides the age. */
 const typeDate = (day, month, year) => {
   fireEvent.change(screen.getByLabelText('Day'), { target: { value: day } });
   fireEvent.change(screen.getByLabelText('Month'), { target: { value: month } });
   fireEvent.change(screen.getByLabelText('Year'), { target: { value: year } });
 };
-const tickBoth = () => {
-  fireEvent.click(screen.getByRole('checkbox', { name: START_WORDS.noteTick }));
-  fireEvent.click(screen.getByRole('checkbox', { name: AGREE }));
-};
-/** An adult's date and both ticks, then Continue: the one request goes. */
+/** An adult's date, then Agree and continue: the one request goes. */
 const giveItAll = async () => {
   typeDate('21', '4', '1994');
-  tickBoth();
   fireEvent.click(continueButton());
 };
 const THIS_YEAR = new Date().getFullYear();
@@ -116,7 +116,7 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('the sign-up note', () => {
-  it('comes straight after the email code, before setup, and nothing shows until the date and both ticks are given; the date shows written out', async () => {
+  it('comes straight after the email code, before setup, with no tick to make, and nothing shows until the date is picked and Agree and continue pressed', async () => {
     profileSays({ onboardingCompleted: false, signUpDisclaimerAgreed: false });
     draw('/login');
     await signInByCode();
@@ -125,14 +125,13 @@ describe('the sign-up note', () => {
     expect(screen.getByText(WORDS)).toBeTruthy();
     expect(screen.queryByText('SET UP YOUR PROFILE')).toBeNull();
     // No age is named before the date is given.
-    expect(document.body.textContent).not.toMatch(/\b1[3-9]\b|\b2[01]\b/);
+    expect(shownWords()).not.toMatch(/\b1[3-9]\b|\b2[01]\b/);
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
 
     expect(screen.getByText(START_WORDS.stillToDo)).toBeTruthy();
     expect(continueButton().disabled).toBe(true);
     typeDate('21', '4', '1994');
-    // Written out as typed, so a slip is seen before Continue.
-    expect(screen.getByText('21 April 1994')).toBeTruthy();
-    tickBoth();
+    expect(screen.queryByText(START_WORDS.stillToDo)).toBeNull();
     expect(screen.queryByText(START_WORDS.parentTitle)).toBeNull();
     expect(http.post).not.toHaveBeenCalled();
     fireEvent.click(continueButton());
@@ -150,6 +149,19 @@ describe('the sign-up note', () => {
     expect(screen.queryByRole('heading', { name: 'Before you start' })).toBeNull();
   });
 
+  it('a day past the month\'s end moves back to its last day, and a list starts on its own name', async () => {
+    signedIn();
+    profileSays({ onboardingCompleted: false, signUpDisclaimerAgreed: false });
+    draw('/dashboard');
+
+    await note();
+    expect(screen.getByLabelText('Day').value).toBe('');
+    expect(continueButton().disabled).toBe(true);
+    typeDate('31', '2', '1994');
+    expect(screen.getByLabelText('Day').value).toBe('28');
+    expect(continueButton().disabled).toBe(false);
+  });
+
   it('THE WORST THING: somebody the server turns away is signed out, and this browser shows only the sorry', async () => {
     signedIn();
     profileSays({ onboardingCompleted: false, signUpDisclaimerAgreed: false });
@@ -158,7 +170,6 @@ describe('the sign-up note', () => {
 
     await note();
     typeDate('1', '1', String(THIS_YEAR - 14));
-    tickBoth();
     // Under 18 on this computer's day: the parent's box first.
     expect(screen.getByText(START_WORDS.parentTitle)).toBeTruthy();
     expect(continueButton().disabled).toBe(true);

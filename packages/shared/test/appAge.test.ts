@@ -19,7 +19,10 @@ import {
   dateOfBirthText,
   startRequestSchema,
   typedDateOfBirth,
-  dateBoxWhole,
+  daysInMonth,
+  birthYears,
+  MONTH_SHORT,
+  AGREEMENT_WORDING,
   under18On,
 } from "../src/index.js";
 
@@ -155,21 +158,33 @@ describe("Before you start's request and words", () => {
     expect(startRequestSchema.safeParse({ ...body, agreed: { ...body.agreed, terms: "v1" } }).success).toBe(false);
   });
 
-  it("a date box hands over to the next once no digit could follow: every class of case", () => {
-    const cases: ["day" | "month" | "year", string, boolean][] = [
-      ["day", "", false], ["day", "0", false], ["day", "1", false], ["day", "3", false], ["day", "4", true], ["day", "9", true],
-      ["day", "03", true], ["day", "31", true],
-      ["month", "", false], ["month", "0", false], ["month", "1", false], ["month", "2", true], ["month", "9", true],
-      ["month", "04", true], ["month", "12", true],
-      ["year", "199", false], ["year", "1994", true], ["year", "2", false],
-    ];
-    for (const [which, digits, whole] of cases) expect(dateBoxWhole(which, digits), `${which} "${digits}"`).toBe(whole);
+  it("a month's days and the years a person can be born in: every class of case", () => {
+    expect(daysInMonth(null, null)).toBe(31);
+    expect(daysInMonth(1, 1994)).toBe(31);
+    expect(daysInMonth(4, 1994)).toBe(30);
+    expect(daysInMonth(2, 1994)).toBe(28);
+    expect(daysInMonth(2, 2008)).toBe(29);
+    expect(daysInMonth(2, 1900)).toBe(28);
+    expect(daysInMonth(2, 2000)).toBe(29);
+    expect(daysInMonth(2, null)).toBe(28);
+    const years = birthYears(2026);
+    expect(years[0]).toBe(2026);
+    expect(years.at(-1)).toBe(1900);
+    expect(years).toHaveLength(127);
+    expect(MONTH_SHORT).toEqual(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]);
+  });
+
+  it("the agreement kept on the record is the sentence the person reads above the button", () => {
+    expect(AGREEMENT_WORDING).toBe(
+      "By pressing Agree and continue, you agree to the Terms of Use and the Privacy Policy, and confirm you've read the note above.",
+    );
   });
 
   it("names no age anywhere a person reads before the date is given", () => {
     const before = [
       START_WORDS.heading, START_WORDS.dateLabel, START_WORDS.day, START_WORDS.month, START_WORDS.year,
-      START_WORDS.noteTick, START_WORDS.agreeBefore, START_WORDS.terms, START_WORDS.agreeMiddle, START_WORDS.privacy,
+      START_WORDS.done, START_WORDS.agreeBefore, START_WORDS.terms, START_WORDS.agreeMiddle, START_WORDS.privacy,
+      START_WORDS.agreeAfter, START_WORDS.agreeButton, START_WORDS.parentStillToDo,
       START_WORDS.stillToDo, START_WORDS.notADate,
       START_WORDS.turnedAwayTitle, START_WORDS.turnedAwayText,
     ];

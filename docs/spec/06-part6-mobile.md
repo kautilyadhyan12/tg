@@ -598,10 +598,13 @@ The terminal's own choices, each a job's to better with a reason.
   sign-in, so a person who ticked opens with no internet. No answer, a late one or a refusal
   is never a tick. A signed-in request (`session.signedIn`) is only ever sent, or sent again
   after a refresh, as the person who made it. **Built in 14e-i** (Kd, 2026-12-05; `rulings/2026-12-05-14e-i.md`): Before you start asks
-  a date of birth once (day, month and year typed on the number pad, each box handing over to the
-  next, the month first where the phone's region is the US, the date shown written out under them), the fitness notice in v5 (no age named anywhere before the date is given)
-  with its tick, and "I agree to the Terms of Use and the Privacy Policy"; under 18 on the phone's
-  own day, a parent's box and tick. Continue sends the date, every tick, the phone's time zone and language tag in one request
+  a date of birth once, picked on three wheels in a box from the bottom with no typing (each wheel
+  starts on its own name, Done waits for all three, a day past the month's end moves back; the
+  month first where the phone's region is the US; the website's three lists do the same), the
+  fitness notice in v5 (no age named anywhere before the date is given) and one button, "Agree and
+  continue", under the line "By pressing Agree and continue, you agree to the Terms of Use and the
+  Privacy Policy, and confirm you've read the note above." (Kd, 2026-12-05: no ticks); under 18 on
+  the phone's own day, a parent's box and tick. Agree and continue sends the date, every agreement, the phone's time zone and language tag in one request
   (`POST /v1/users/me/start`). The server works the app's age out from the two (`appAge.ts`: 16
   where the law was read, 18 in India and anywhere unread, the higher winning); under it the
   account goes as Delete account takes it and the Day-14 purge runs for it at once, and the phone

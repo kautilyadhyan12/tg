@@ -1,18 +1,20 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Keyboard, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   CURRENT_DISCLAIMER_VERSION,
   CURRENT_PARENT_VERSION,
   DISCLAIMER_WORDINGS,
+  MONTH_SHORT,
   PRIVACY_VERSION,
   START_VERSION,
   START_WORDS,
   TERMS_VERSION,
   TURNED_AWAY_HOURS,
+  birthYears,
   dateBoxOrder,
-  dateBoxWhole,
   dateOfBirthText,
+  daysInMonth,
   startResponseSchema,
   typedDateOfBirth,
   under18On,
@@ -22,18 +24,21 @@ import { appVersion } from "../appExtra";
 import { CopyContext } from "./ThisCopy";
 import { Button } from "../look/Button";
 import { Card, Logo } from "../look/Card";
-import { colours, orangeGradient, sizes } from "../look/colours";
+import { colours, sizes } from "../look/colours";
 import { Icon } from "../look/Icon";
+import { Sheet } from "../look/Sheet";
 import { Tick } from "../look/Tick";
 import { fonts, Txt } from "../look/Txt";
+import { Wheel, Wheels } from "../look/Wheel";
 import { phoneLanguageTag, phoneTimeZone } from "../session/phoneTimeZone";
 import { useSession } from "../session/SessionProvider";
 import type { KeyStore } from "../session/session";
 import { legalUrl, type LegalPage } from "./legalLinks";
 import { NO_ANSWER } from "./SignIn";
 
-// "Before you start" (RULINGS 2026-09-14; ROADMAP Stage 5 items 12c and 14e-i): the date of birth, the
-// fitness notice and "I agree", the first screen after sign-in. Nothing of the app is shown until the
+// "Before you start" (RULINGS 2026-09-14; ROADMAP Stage 5 items 12c and 14e-i): the date of birth, picked on
+// three wheels with no typing, the fitness notice and one "Agree and continue" (Kd, 2026-12-05), the first
+// screen after sign-in. Nothing of the app is shown until the
 // server holds all of it in today's words; once it has said so, the mark is kept with the sign-in on the
 // phone, so the app opens with no internet. The date and the ticks go to the server together on Continue,
 // so nothing is kept before the server knows the age, and somebody under
@@ -101,6 +106,8 @@ function phoneToday(): string {
   return `${String(now.getFullYear())}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
+type Part = "day" | "month" | "year";
+
 function BeforeYouStart({
   problemAtStart,
   turnedAway,
@@ -113,13 +120,13 @@ function BeforeYouStart({
   const { session } = useSession();
   const insets = useSafeAreaInsets();
   const webUrl = useContext(CopyContext).extra?.webUrl;
-  const [day, setDay] = useState("");
-  const [month, setMonth] = useState("");
-  const [year, setYear] = useState("");
   const order = dateBoxOrder(phoneLanguageTag());
-  const boxRefs = useRef<Partial<Record<"day" | "month" | "year", TextInput | null>>>({});
-  const [noteTicked, setNoteTicked] = useState(false);
-  const [agreed, setAgreed] = useState(false);
+  const [years] = useState(() => birthYears(Number(phoneToday().slice(0, 4))));
+  /** The date as picked; null until Done. */
+  const [picked, setPicked] = useState<{ day: number; month: number; year: number } | null>(null);
+  /** The wheels while the box is open: 0 is the wheel's own name, nothing chosen yet. */
+  const [at, setAt] = useState<Record<Part, number>>({ day: 0, month: 0, year: 0 });
+  const [picking, setPicking] = useState(false);
   const [parentAgreed, setParentAgreed] = useState(false);
   /** The server said under 18 where the phone's own day did not (a birthday across time zones). */
   const [parentAsked, setParentAsked] = useState(false);
@@ -136,18 +143,18 @@ function BeforeYouStart({
     setProblem(problemAtStart);
   }, [problemAtStart]);
 
-  const dateOfBirth = typedDateOfBirth(day, month, year);
-  const filled = day.trim() !== "" && month.trim() !== "" && year.trim().length === 4;
-  const notADate = filled && (dateOfBirth === null || dateOfBirth > phoneToday());
+  const dateOfBirth = picked === null ? null : typedDateOfBirth(String(picked.day), String(picked.month), String(picked.year));
+  const notADate = picked !== null && (dateOfBirth === null || dateOfBirth > phoneToday());
   const minor = parentAsked || (dateOfBirth !== null && under18On(dateOfBirth, phoneToday()));
-  const ready = dateOfBirth !== null && !notADate && noteTicked && agreed && (!minor || parentAgreed);
+  const ready = dateOfBirth !== null && !notADate && (!minor || parentAgreed);
+  const stillToDo = dateOfBirth === null || notADate ? START_WORDS.stillToDo : minor && !parentAgreed ? START_WORDS.parentStillToDo : "";
 
   const openLegal = (page: LegalPage) => {
     const url = legalUrl(webUrl, page);
     if (url !== null) Linking.openURL(url).catch(() => undefined);
   };
 
-  /** The date and every tick, together, on Continue. */
+  /** The date and every agreement, together, on Agree and continue. */
   const send = async () => {
     if (dateOfBirth === null) return;
     setBusy(true);
@@ -188,44 +195,37 @@ function BeforeYouStart({
     setProblem(answer.kind === "refused" ? answer.message : NO_ANSWER);
   };
 
-  const valueOf = { day, month, year };
-  const setterOf = { day: setDay, month: setMonth, year: setYear };
-  const labelOf = { day: START_WORDS.day, month: START_WORDS.month, year: START_WORDS.year };
-
-  /** Typed on the number pad; a whole box hands over to the next, and the last one puts the keyboard away. */
-  const box = (which: "day" | "month" | "year", at: number) => {
-    const length = which === "year" ? 4 : 2;
-    return (
-      <TextInput
-        key={which}
-        ref={(input) => {
-          boxRefs.current[which] = input;
-        }}
-        accessibilityLabel={labelOf[which]}
-        placeholder={labelOf[which]}
-        placeholderTextColor={colours.textFaint}
-        value={valueOf[which]}
-        onChangeText={(text) => {
-          const digits = text.replace(/\D/g, "").slice(0, length);
-          setterOf[which](digits);
-          if (digits.length > valueOf[which].length && dateBoxWhole(which, digits)) {
-            const next = order[at + 1];
-            if (next === undefined) Keyboard.dismiss();
-            else boxRefs.current[next]?.focus();
-          }
-        }}
-        onKeyPress={({ nativeEvent }) => {
-          // Backspace in an empty box goes back to the one before.
-          const before = order[at - 1];
-          if (nativeEvent.key === "Backspace" && valueOf[which] === "" && before !== undefined) boxRefs.current[before]?.focus();
-        }}
-        keyboardType="number-pad"
-        maxLength={length}
-        returnKeyType={at === order.length - 1 ? "done" : "next"}
-        style={[styles.box, which === "year" ? styles.yearBox : styles.dayBox, styles.boxWords]}
-      />
-    );
+  // The wheels: each starts on its own name, so nothing is chosen until the person turns it.
+  const monthAt = at.month === 0 ? null : at.month;
+  const yearAt = at.year === 0 ? null : (years[at.year - 1] ?? null);
+  const days = daysInMonth(monthAt, yearAt);
+  const rowsOf: Record<Part, string[]> = {
+    day: [START_WORDS.day, ...Array.from({ length: days }, (_, i) => String(i + 1))],
+    month: [START_WORDS.month, ...MONTH_SHORT],
+    year: [START_WORDS.year, ...years.map(String)],
   };
+  const labelOf: Record<Part, string> = { day: START_WORDS.day, month: START_WORDS.month, year: START_WORDS.year };
+  const growOf: Record<Part, number> = { day: 2, month: 3, year: 3 };
+  const turn = (part: Part, index: number) => {
+    setAt((now) => {
+      const next = { ...now, [part]: index };
+      // A day past the month's end (31 April) moves back to its last day.
+      const lastDay = daysInMonth(next.month === 0 ? null : next.month, next.year === 0 ? null : (years[next.year - 1] ?? null));
+      return next.day > lastDay ? { ...next, day: lastDay } : next;
+    });
+  };
+  const allTurned = at.day !== 0 && at.month !== 0 && at.year !== 0;
+  const open = () => {
+    setAt(
+      picked === null
+        ? { day: 0, month: 0, year: 0 }
+        : { day: picked.day, month: picked.month, year: Math.max(0, years.indexOf(picked.year) + 1) },
+    );
+    setPicking(true);
+  };
+  /** The one box: the parts in the phone's own order until a date is picked, then the date in words. */
+  const shown = dateOfBirth === null ? null : dateOfBirthText(dateOfBirth);
+  const emptyWords = order.map((part) => labelOf[part]).join(" / ");
 
   return (
     <ScrollView
@@ -244,44 +244,25 @@ function BeforeYouStart({
 
       <Card style={styles.card}>
         <Txt kind="eyebrow">{START_WORDS.dateLabel}</Txt>
-        <View style={styles.boxes}>{order.map(box)}</View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={shown === null ? START_WORDS.dateLabel : `${START_WORDS.dateLabel}, ${shown}`}
+          onPress={open}
+          style={[styles.box, picking ? styles.boxOn : null]}
+          testID="date-of-birth-box"
+        >
+          <Txt numberOfLines={1} style={[styles.boxWords, shown === null ? styles.boxEmpty : null]}>
+            {shown ?? emptyWords}
+          </Txt>
+          <Icon name="down" size={14} colour="textFaint" />
+        </Pressable>
         {notADate ? <Txt colour="badText">{START_WORDS.notADate}</Txt> : null}
-        {dateOfBirth !== null && !notADate ? <Txt colour="textSoft">{dateOfBirthText(dateOfBirth)}</Txt> : null}
       </Card>
 
       <Card style={styles.card}>
         <Txt colour="text" style={styles.words}>
           {NOTE_WORDS}
         </Txt>
-        <Tick
-          label={START_WORDS.noteTick}
-          ticked={noteTicked}
-          onPress={() => {
-            setNoteTicked((now) => !now);
-          }}
-          testID="note-tick-box"
-        />
-        <Pressable
-          accessibilityRole="checkbox"
-          accessibilityLabel={`${START_WORDS.agreeBefore}${START_WORDS.terms}${START_WORDS.agreeMiddle}${START_WORDS.privacy}`}
-          accessibilityState={{ checked: agreed }}
-          onPress={() => {
-            setAgreed((now) => !now);
-          }}
-          style={styles.tickRow}
-        >
-          <View style={[styles.tickBox, agreed ? styles.tickOn : null]}>{agreed ? <Icon name="check" size={13} colour="onOrange" /> : null}</View>
-          <Txt colour={agreed ? "text" : "textSoft"} style={styles.tickWords}>
-            {START_WORDS.agreeBefore}
-            <Txt colour="orange" style={styles.tickWords} onPress={() => { openLegal("terms"); }}>
-              {START_WORDS.terms}
-            </Txt>
-            {START_WORDS.agreeMiddle}
-            <Txt colour="orange" style={styles.tickWords} onPress={() => { openLegal("privacy"); }}>
-              {START_WORDS.privacy}
-            </Txt>
-          </Txt>
-        </Pressable>
         {minor ? (
           <View style={styles.parent}>
             <Txt kind="strong">{START_WORDS.parentTitle}</Txt>
@@ -295,18 +276,25 @@ function BeforeYouStart({
             />
           </View>
         ) : null}
-        {ready ? null : <Txt kind="tiny">{START_WORDS.stillToDo}</Txt>}
       </Card>
 
       {problem === "" ? null : <Txt colour="badText">{problem}</Txt>}
 
-      <Button
-        label="Continue"
-        wide
-        disabled={!ready}
-        busy={busy}
-        onPress={() => void send()}
-      />
+      <View style={styles.agree}>
+        {stillToDo === "" ? null : <Txt colour="textSoft">{stillToDo}</Txt>}
+        <Txt colour="textSoft" style={styles.agreeWords}>
+          {START_WORDS.agreeBefore}
+          <Txt colour="orange" style={styles.agreeWords} onPress={() => { openLegal("terms"); }}>
+            {START_WORDS.terms}
+          </Txt>
+          {START_WORDS.agreeMiddle}
+          <Txt colour="orange" style={styles.agreeWords} onPress={() => { openLegal("privacy"); }}>
+            {START_WORDS.privacy}
+          </Txt>
+          {START_WORDS.agreeAfter}
+        </Txt>
+        <Button label={START_WORDS.agreeButton} wide disabled={!ready} busy={busy} onPress={() => void send()} />
+      </View>
       <Button
         label="Sign out"
         kind="quiet"
@@ -316,6 +304,38 @@ function BeforeYouStart({
         onPress={() => void session.signOut()}
       />
 
+      <Sheet
+        open={picking}
+        title={START_WORDS.dateLabel}
+        onClose={() => {
+          setPicking(false);
+        }}
+      >
+        <Wheels wide>
+          {order.map((part) => (
+            <Wheel
+              key={part}
+              label={labelOf[part]}
+              rows={rowsOf[part]}
+              index={Math.min(at[part], rowsOf[part].length - 1)}
+              onPick={(index) => {
+                turn(part, index);
+              }}
+              grow={growOf[part]}
+            />
+          ))}
+        </Wheels>
+        <Button
+          label={START_WORDS.done}
+          wide
+          disabled={!allTurned}
+          onPress={() => {
+            const year = years[at.year - 1];
+            if (year !== undefined) setPicked({ day: at.day, month: at.month, year });
+            setPicking(false);
+          }}
+        />
+      </Sheet>
     </ScrollView>
   );
 }
@@ -328,7 +348,6 @@ const styles = StyleSheet.create({
   card: { padding: 18, gap: 14 },
   words: { fontSize: 14, lineHeight: 22 },
   middle: { alignSelf: "center" },
-  boxes: { flexDirection: "row", gap: 10 },
   box: {
     minHeight: sizes.button,
     borderRadius: 16,
@@ -336,23 +355,16 @@ const styles = StyleSheet.create({
     borderColor: colours.fieldLine,
     backgroundColor: colours.field,
     paddingHorizontal: 14,
-    color: colours.text,
-  },
-  dayBox: { flex: 2 },
-  yearBox: { flex: 3 },
-  boxWords: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20, color: colours.text },
-  tickRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: sizes.press },
-  tickBox: {
-    width: 22,
-    height: 22,
-    borderRadius: 7,
-    borderWidth: 2,
-    borderColor: colours.textFaint,
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    justifyContent: "space-between",
+    gap: 8,
   },
-  tickOn: { borderColor: colours.orange, backgroundColor: colours.orange, experimental_backgroundImage: orangeGradient },
-  tickWords: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20 },
+  boxOn: { borderColor: colours.fieldOnLine, backgroundColor: colours.fieldOn },
+  boxWords: { flexShrink: 1, fontFamily: fonts.medium, fontSize: 15, lineHeight: 20, color: colours.text },
+  boxEmpty: { color: colours.textFaint },
+  agree: { gap: 12 },
+  agreeWords: { fontSize: 14, lineHeight: 20 },
   parent: {
     gap: 6,
     padding: 14,

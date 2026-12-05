@@ -1,11 +1,11 @@
-// "Before you start" (RULINGS 2026-09-07 and 2026-09-14; ROADMAP 4d and Stage 5 14e-i): the date of birth, the
-// fitness notice and "I agree to the Terms of Use and the Privacy Policy", the first screen after sign-in, the same
-// as the phone's. `ProtectedRoute` draws it IN PLACE of whatever a signed-in person asked for, setup or the member
-// pages, through either door; the console's routes opt out. Nothing is kept until Continue: the date and every
-// tick go to the server together, so nothing is kept before the server knows the age. Somebody
+// "Before you start" (RULINGS 2026-09-07 and 2026-09-14; ROADMAP 4d and Stage 5 14e-i): the date of birth, picked
+// from three lists with no typing, the fitness notice and one "Agree and continue" (Kd, 2026-12-05), the first
+// screen after sign-in, the same as the phone's. `ProtectedRoute` draws it IN PLACE of whatever a signed-in person asked for, setup or the member
+// pages, through either door; the console's routes opt out. Nothing is kept until Agree and continue: the date and
+// every agreement go to the server together, so nothing is kept before the server knows the age. Somebody
 // under the app's age is turned away there: the account is gone, and this browser shows only the sorry for a day.
 // No line names the app's age before a date is given (Google Play's neutral age screen).
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, Check, LogOut } from 'lucide-react';
@@ -14,12 +14,13 @@ import {
   CURRENT_PARENT_VERSION,
   DISCLAIMER_WORDINGS,
   LEGAL_PATHS,
+  MONTH_NAMES,
   PRIVACY_VERSION,
   START_WORDS,
   TERMS_VERSION,
+  birthYears,
   dateBoxOrder,
-  dateBoxWhole,
-  dateOfBirthText,
+  daysInMonth,
   startResponseSchema,
   typedDateOfBirth,
   under18On,
@@ -80,8 +81,6 @@ export default function SignUpNote() {
   const [day, setDay] = useState('');
   const [month, setMonth] = useState('');
   const [year, setYear] = useState('');
-  const [noteTicked, setNoteTicked] = useState(false);
-  const [agreed, setAgreed] = useState(false);
   const [parentAgreed, setParentAgreed] = useState(false);
   const [parentAsked, setParentAsked] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -89,12 +88,14 @@ export default function SignUpNote() {
   const [signingOut, setSigningOut] = useState(false);
 
   const order = dateBoxOrder(browserTag());
-  const boxRefs = useRef({});
+  const [years] = useState(() => birthYears(Number(localToday().slice(0, 4))));
   const dateOfBirth = typedDateOfBirth(day, month, year);
-  const filled = day.trim() !== '' && month.trim() !== '' && year.trim().length === 4;
+  const filled = day !== '' && month !== '' && year !== '';
   const notADate = filled && (dateOfBirth === null || dateOfBirth > localToday());
   const minor = parentAsked || (dateOfBirth !== null && under18On(dateOfBirth, localToday()));
-  const ready = dateOfBirth !== null && !notADate && noteTicked && agreed && (!minor || parentAgreed);
+  const ready = dateOfBirth !== null && !notADate && (!minor || parentAgreed);
+  const stillToDo = dateOfBirth === null || notADate ? START_WORDS.stillToDo : minor && !parentAgreed ? START_WORDS.parentStillToDo : '';
+  const days = daysInMonth(month === '' ? null : Number(month), year === '' ? null : Number(year));
 
   // The one way past this screen without giving it all: it ends the session, so the gate is untouched.
   const handleSignOut = async () => {
@@ -137,38 +138,36 @@ export default function SignUpNote() {
     }
   };
 
-  const valueOf = { day, month, year };
-  const setterOf = { day: setDay, month: setMonth, year: setYear };
-  const labelOf = { day: START_WORDS.day, month: START_WORDS.month, year: START_WORDS.year };
-
-  // Typed as numbers; a whole box hands over to the next, as the phone's do.
-  const box = (which, at) => {
-    const length = which === 'year' ? 4 : 2;
-    return (
-      <input
-        key={which}
-        ref={(input) => { boxRefs.current[which] = input; }}
-        aria-label={labelOf[which]}
-        placeholder={labelOf[which]}
-        inputMode="numeric"
-        maxLength={length}
-        value={valueOf[which]}
-        onChange={(e) => {
-          const digits = e.target.value.replace(/\D/g, '').slice(0, length);
-          setterOf[which](digits);
-          const next = order[at + 1];
-          if (digits.length > valueOf[which].length && dateBoxWhole(which, digits) && next) boxRefs.current[next]?.focus();
-        }}
-        onKeyDown={(e) => {
-          // Backspace in an empty box goes back to the one before.
-          const before = order[at - 1];
-          if (e.key === 'Backspace' && valueOf[which] === '' && before) boxRefs.current[before]?.focus();
-        }}
-        className={`h-11 ${which === 'year' ? 'w-24' : 'w-20'} rounded-xl px-3 text-sm`}
-        style={boxStyle}
-      />
-    );
+  // A day past the month's end (31 April) moves back to its last day, as the phone's wheels do.
+  const choose = (part, value) => {
+    const next = { day, month, year, [part]: value };
+    const last = daysInMonth(next.month === '' ? null : Number(next.month), next.year === '' ? null : Number(next.year));
+    setDay(next.day !== '' && Number(next.day) > last ? String(last) : next.day);
+    setMonth(next.month);
+    setYear(next.year);
   };
+  const choices = {
+    day: Array.from({ length: days }, (_, i) => ({ value: String(i + 1), words: String(i + 1) })),
+    month: MONTH_NAMES.map((name, i) => ({ value: String(i + 1), words: name })),
+    year: years.map((y) => ({ value: String(y), words: String(y) })),
+  };
+  const valueOf = { day, month, year };
+  const labelOf = { day: START_WORDS.day, month: START_WORDS.month, year: START_WORDS.year };
+  const box = (part) => (
+    <select
+      key={part}
+      aria-label={labelOf[part]}
+      value={valueOf[part]}
+      onChange={(e) => choose(part, e.target.value)}
+      className={`h-11 ${part === 'month' ? 'flex-1' : part === 'year' ? 'w-28' : 'w-20'} rounded-xl px-3 text-sm`}
+      style={{ ...boxStyle, color: valueOf[part] === '' ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.95)' }}
+    >
+      <option value="">{labelOf[part]}</option>
+      {choices[part].map((c) => (
+        <option key={c.value} value={c.value}>{c.words}</option>
+      ))}
+    </select>
+  );
 
   return (
     <div className="min-h-screen flex items-center justify-center p-8 relative" style={{ background: '#0A0908' }}>
@@ -199,28 +198,11 @@ export default function SignUpNote() {
           </p>
           <div className="flex gap-2">{order.map(box)}</div>
           {notADate && <p role="alert" className="text-sm mt-2" style={{ color: '#f87171' }}>{START_WORDS.notADate}</p>}
-          {dateOfBirth !== null && !notADate && (
-            <p className="text-sm mt-2" style={{ color: 'rgba(255,255,255,0.75)' }}>{dateOfBirthText(dateOfBirth)}</p>
-          )}
+
         </div>
 
         <div className="card-glass space-y-3">
           <p className="text-sm leading-relaxed" style={{ color: 'rgba(255,255,255,0.85)' }}>{NOTE_WORDS}</p>
-          <TickRow ticked={noteTicked} onToggle={() => setNoteTicked((v) => !v)} label={START_WORDS.noteTick} />
-          <TickRow
-            ticked={agreed}
-            onToggle={() => setAgreed((v) => !v)}
-            label={`${START_WORDS.agreeBefore}${START_WORDS.terms}${START_WORDS.agreeMiddle}${START_WORDS.privacy}`}
-          >
-            {START_WORDS.agreeBefore}
-            <a href={LEGAL_PATHS.terms} target="_blank" rel="noreferrer" className="text-primary-400" onClick={(e) => e.stopPropagation()}>
-              {START_WORDS.terms}
-            </a>
-            {START_WORDS.agreeMiddle}
-            <a href={LEGAL_PATHS.privacy} target="_blank" rel="noreferrer" className="text-primary-400" onClick={(e) => e.stopPropagation()}>
-              {START_WORDS.privacy}
-            </a>
-          </TickRow>
           {minor && (
             <div className="rounded-xl p-3 space-y-1" style={{ background: 'rgba(255,138,31,0.10)', border: '1px solid rgba(255,138,31,0.28)' }}>
               <p className="text-sm font-semibold text-white">{START_WORDS.parentTitle}</p>
@@ -228,10 +210,18 @@ export default function SignUpNote() {
               <TickRow ticked={parentAgreed} onToggle={() => setParentAgreed((v) => !v)} label={START_WORDS.parentTick} />
             </div>
           )}
-          {!ready && <p className="text-sm" style={{ color: 'rgba(255,255,255,0.55)' }}>{START_WORDS.stillToDo}</p>}
         </div>
 
         {problem !== '' && <p role="alert" className="text-sm mt-3" style={{ color: '#f87171' }}>{problem}</p>}
+
+        {stillToDo !== '' && <p className="text-sm mt-4" style={{ color: 'rgba(255,255,255,0.62)' }}>{stillToDo}</p>}
+        <p className="text-sm mt-3 leading-relaxed" style={{ color: 'rgba(255,255,255,0.62)' }}>
+          {START_WORDS.agreeBefore}
+          <a href={LEGAL_PATHS.terms} target="_blank" rel="noreferrer" className="text-primary-400">{START_WORDS.terms}</a>
+          {START_WORDS.agreeMiddle}
+          <a href={LEGAL_PATHS.privacy} target="_blank" rel="noreferrer" className="text-primary-400">{START_WORDS.privacy}</a>
+          {START_WORDS.agreeAfter}
+        </p>
 
           <motion.button
             type="button"
@@ -239,14 +229,14 @@ export default function SignUpNote() {
             disabled={!ready || signingOut || busy}
             whileHover={ready ? { scale: 1.01 } : undefined}
             whileTap={ready ? { scale: 0.99 } : undefined}
-            className="w-full py-3.5 mt-6 rounded-2xl font-semibold text-sm text-white flex items-center justify-center gap-2 transition-all duration-200 disabled:cursor-not-allowed"
+            className="w-full py-3.5 mt-4 rounded-2xl font-semibold text-sm text-white flex items-center justify-center gap-2 transition-all duration-200 disabled:cursor-not-allowed"
             style={{
               background: ready ? 'linear-gradient(135deg, #FF8A1F, #FFB347)' : 'rgba(255,138,31,0.25)',
               boxShadow: ready ? '0 4px 20px rgba(255,138,31,0.35)' : 'none',
               color: ready ? '#fff' : 'rgba(255,255,255,0.55)',
             }}
           >
-            {busy ? 'Saving…' : 'Continue'}
+            {busy ? 'Saving…' : START_WORDS.agreeButton}
             <ArrowRight className="w-4 h-4" />
           </motion.button>
 

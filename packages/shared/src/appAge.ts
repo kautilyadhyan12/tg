@@ -173,9 +173,6 @@ export const CURRENT_PARENT_VERSION = "v1";
 export const TERMS_VERSION = LEGAL_UPDATED_ON;
 export const PRIVACY_VERSION = LEGAL_UPDATED_ON;
 
-/** The words on the agreement's tick, kept on its rows; the documents' version is their date. */
-export const AGREEMENT_WORDING = "I agree to the Terms of Use and the Privacy Policy";
-
 /** Everything Before you start asks, as one mark a phone keeps once the server has said the person
  *  gave it: a new version of any of its words asks again (Kd, 2026-12-05). */
 export const START_VERSION = `${CURRENT_DISCLAIMER_VERSION.sign_up}|${TERMS_VERSION}|${PRIVACY_VERSION}|${CURRENT_PARENT_VERSION}`;
@@ -232,15 +229,24 @@ export function dateBoxOrder(tag: string | null): readonly ["day" | "month" | "y
   return countryOfLocale(tag) === "US" ? ["month", "day", "year"] : ["day", "month", "year"];
 }
 
-/** Whether a date box is whole as typed, so the next box takes over: two digits for a day or a month (one for a day
- *  from 4 or a month from 2, which no second digit could follow), four for a year. */
-export function dateBoxWhole(which: "day" | "month" | "year", digits: string): boolean {
-  if (which === "year") return digits.length === 4;
-  if (digits.length === 2) return true;
-  return digits.length === 1 && Number(digits) > (which === "day" ? 3 : 1);
+/** The days a month has: 29 in February of a leap year, and 31 while the month is not chosen. */
+export function daysInMonth(month: number | null, year: number | null): number {
+  if (month === null) return 31;
+  if (month === 2) return year !== null && year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28;
+  return [4, 6, 9, 11].includes(month) ? 30 : 31;
 }
 
-/** The day, month and year boxes as typed (numbers, on the number pad), made a date, or null while they are not one. */
+/** The years a person can be born in, newest first: this year back to 1900, the first the server takes. */
+export function birthYears(thisYear: number): number[] {
+  const years: number[] = [];
+  for (let year = thisYear; year >= 1900; year -= 1) years.push(year);
+  return years;
+}
+
+/** A month's first three letters, for a wheel: "Sep". */
+export const MONTH_SHORT = MONTH_NAMES.map((name) => name.slice(0, 3));
+
+/** The day, month and year as picked, made a date, or null while they are not one. */
 export function typedDateOfBirth(day: string, month: string, year: string): string | null {
   if (!/^\d{1,2}$/.test(day.trim()) || !/^\d{1,2}$/.test(month.trim()) || !/^\d{4}$/.test(year.trim())) return null;
   const value = `${year.trim()}-${month.trim().padStart(2, "0")}-${day.trim().padStart(2, "0")}`;
@@ -255,16 +261,19 @@ export const START_WORDS = {
   day: "Day",
   month: "Month",
   year: "Year",
+  done: "Done",
   notADate: "Enter a real date of birth.",
-  noteTick: "I have read and understood this",
-  agreeBefore: "I agree to the ",
+  agreeBefore: "By pressing Agree and continue, you agree to the ",
   terms: "Terms of Use",
   agreeMiddle: " and the ",
   privacy: "Privacy Policy",
+  agreeAfter: ", and confirm you've read the note above.",
+  agreeButton: "Agree and continue",
   parentTitle: "You're under 18",
   parentText: "A parent or guardian needs to agree to the Terms of Use and the Privacy Policy too. Check with them, and with a doctor, before you start.",
   parentTick: "My parent or guardian agrees",
-  stillToDo: "Enter your date of birth and tick each box to continue.",
+  stillToDo: "Choose your date of birth to continue.",
+  parentStillToDo: "Tick the box for your parent or guardian to continue.",
   turnedAwayTitle: "Sorry, you can't use KWAZO yet",
   turnedAwayText: "We've deleted your account and haven't kept any of your details.",
   setupAgeNote: "From your date of birth",
@@ -272,3 +281,7 @@ export const START_WORDS = {
   settingsWrongBefore: "If this is wrong, write to us at",
   noPhotos: "You can add photos to posts once you're 18.",
 } as const;
+
+/** The agreement's words as the person reads them above Agree and continue, kept on its rows; the documents'
+ *  version is their date. */
+export const AGREEMENT_WORDING = `${START_WORDS.agreeBefore}${START_WORDS.terms}${START_WORDS.agreeMiddle}${START_WORDS.privacy}${START_WORDS.agreeAfter}`;
