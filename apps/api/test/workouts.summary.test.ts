@@ -24,6 +24,7 @@ import { loadConfig } from "../src/config.js";
 import { seed } from "../src/db/seed.js";
 import { DIET_LABEL_CAUTION, amountWords, dietAllows, workoutSummarySchema, type Diet, type WorkoutSummary } from "@app/shared";
 import { CURATED_FOODS } from "../src/modules/nutrition/foods.js";
+import { ageFirst } from "./setAge.js";
 
 const DIET_OF = new Map(CURATED_FOODS.map((f) => [f.canonical, f.diet]));
 
@@ -409,7 +410,7 @@ d("GET /v1/workouts/:id/summary (real Postgres)", () => {
       weightGoal: "maintain", age: 30, gender: "female", heightCm: 165, weightKg: 70, dayActivity: "sitting",
       trainingDays: 3, sessionMinutes: 45, diet: "non_vegetarian", mealsPerDay: 3,
     };
-    expect((await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: answers, access: carol.access })).statusCode).toBe(200);
+    expect((await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: await ageFirst(sql, carol.userId, answers), access: carol.access })).statusCode).toBe(200);
     const today = crypto.randomUUID();
     const earlier = crypto.randomUUID();
     await sync(today, new Date(Date.now() - 60_000).toISOString(), [engineSet(1)], carol.access);

@@ -12,6 +12,7 @@ import type { EmailSender } from "../src/modules/auth/email.js";
 import { getWeeklyChallenges, onWorkoutSynced } from "../src/modules/gamification/service.js";
 import { dayInTz } from "../src/modules/gamification/streak.js";
 import { pickChallenges, weekOf } from "../src/modules/gamification/challenges.js";
+import { ageFirstByEmail } from "./setAge.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -71,7 +72,7 @@ d("weekly challenges (real Postgres)", () => {
     const login = await inject({ method: "POST", url: "/v1/auth/login", body: { email, password: PASSWORD } });
     expect(login.statusCode).toBe(200);
     const cookies = cookieMap(login);
-    expect((await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: PLAN_ANSWERS, cookies })).statusCode).toBe(200);
+    expect((await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: await ageFirstByEmail(sql, email, PLAN_ANSWERS), cookies })).statusCode).toBe(200);
     expect((await inject({ method: "PUT", url: "/v1/users/me/health-screening", body: health, cookies })).statusCode).toBe(200);
     const rows = await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${email}`;
     const id = rows[0]?.id;

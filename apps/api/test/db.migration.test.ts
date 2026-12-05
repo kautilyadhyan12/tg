@@ -1201,6 +1201,8 @@ d("0001_init on a real database", () => {
     await sql
       .begin(async (tx) => {
         await tx`ALTER TABLE users ADD COLUMN weight_kg numeric(5,2)`;
+        // 0265 (14e-i) dropped the typed age for the date of birth: put back for 0027's run, rolled back with it.
+        await tx`ALTER TABLE user_fitness_profiles ADD COLUMN age integer`;
         const user = async (name: string, weight: number | null, status = "active") => {
           const [u] = await tx<{ id: string }[]>`
             INSERT INTO users (display_name, weight_kg, status) VALUES (${name}, ${weight}, ${status}) RETURNING id`;

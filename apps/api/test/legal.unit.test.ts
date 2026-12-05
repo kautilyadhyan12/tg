@@ -590,8 +590,16 @@ describe("what the rewrite added is the code's own (15b)", () => {
   it("members under 18: a business keeps their records and a parent or guardian signs their agreement, as the policy says", () => {
     const service = repoText("apps/api/src/modules/orgs/agreement/service.ts");
     expect(service).toMatch(/body\.signer === "person" && minor === true\) throw/);
-    expect(clauseText(privacyPolicy(), "12.3")).toContain("an agreement signed by their parent or guardian");
-    expect(clauseText(privacyPolicy(), "12.2")).toContain("through the Application");
+    expect(clauseText(privacyPolicy(), "12.5")).toContain("an agreement signed by their parent or guardian");
+  });
+
+  it("somebody under the app's age is deleted at once and nothing kept, and an under-18 is held to the limits 12.3 names, as the code does (14e-i)", () => {
+    expect(repoText("apps/api/src/modules/users/service.ts")).toMatch(/if \(age < appAgeFor\(\[countryOfTimeZone\(body\.timeZone\), countryOfLocale\(body\.locale\)\]\)\) \{\s+await turnAway/);
+    expect(repoText("apps/api/src/modules/privacy/repo.ts")).toMatch(/date_of_birth = NULL/);
+    expect(repoText("apps/api/src/modules/orgs/posts/service.ts")).toMatch(/shape\.photos > 0 && \(await personAge\(deps\.sql, userId\)\)\.under18\) throw/);
+    expect(repoText("apps/api/src/modules/plan/maths.ts")).toMatch(/input\.age < ADULT_AGE \|\| input\.under18 === true\) reasons\.push\("under_18"\)/);
+    expect(clauseText(privacyPolicy(), "12.2")).toContain("your account is deleted at once and KWAZO keeps none of your information");
+    expect(clauseText(privacyPolicy(), "12.3")).toContain("you cannot add photos to the posts on a business's page");
   });
 
   it("a yes to the health question plans no calorie deficit, and until a professional's clearance run plans, goals and challenges wait, as 3.4 says", () => {

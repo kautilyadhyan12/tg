@@ -23,6 +23,7 @@ import { loadConfig } from "../src/config.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+import { setAge } from "./setAge.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -299,7 +300,7 @@ d("a gym's challenges (real Postgres)", () => {
       const hema = await member(gym, "Hema Hidden");
       await sql`UPDATE users SET leaderboard_opt_out = true WHERE id = ${hema.userId}`;
       const young = await account("Yuvi Young");
-      await sql`INSERT INTO user_fitness_profiles (user_id, age) VALUES (${young.userId}, 16)`;
+      await setAge(sql, young.userId, 16);
       const youngByRecord = await account("Rhea Record");
       const takenOff = await account("Tariq Taken");
       const nameless = await account("x", "nameless");

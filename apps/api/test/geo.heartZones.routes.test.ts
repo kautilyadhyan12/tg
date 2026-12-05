@@ -12,6 +12,7 @@ import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import type { HeightMap } from "../src/modules/geo/heights.adapter.js";
 import { buildUserExport } from "../src/modules/privacy/export.js";
+import { setAge } from "./setAge.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -101,7 +102,7 @@ d("the heart rate chart and zones (real Postgres)", () => {
     expect(login.statusCode).toBe(200);
     const id = (await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${email}`)[0]?.id;
     if (id === undefined) throw new Error(`no fixture ${name}`);
-    if (age !== null) await sql`INSERT INTO user_fitness_profiles (user_id, age) VALUES (${id}, ${age})`;
+    if (age !== null) await setAge(sql, id, age);
     return { cookies: cookieMap(login), id };
   };
 

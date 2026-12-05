@@ -11,6 +11,7 @@ import { REFUSAL_REPORT_SECONDS, RETAKE_TTL_SECONDS, SCANNER_PAUSE_SECONDS } fro
 import { VisionProviderError, type VisionProvider, type VisionResult } from "../src/modules/nutrition/vision.adapter.js";
 import { labelMore, servingOf, type FoodSearchProvider } from "../src/modules/nutrition/openfoodfacts.adapter.js";
 import { MEAL_PHOTO, MEAL_PHOTO_BYTES } from "./fixtures/mealPhoto.js";
+import { ageFirst, setAge } from "./setAge.js";
 
 // Sentry is only ever called, never reached: a test that sets SENTRY_DSN reads what the app
 // handed it. What the real SDK would send is test/sentry.test.ts's.
@@ -666,7 +667,7 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
     // "your day", so the rings name exactly those two, however complete the
     // rest is. The weight lives in the weigh-in history, so this read spans
     // both tables.
-    expect((await inject("PUT","/v1/users/me/fitness-profile",t.access,{age:30,gender:"female",heightCm:165,exerciseFrequency:3,sessionDurationMin:45,fitnessGoals:["flexibility"]})).statusCode).toBe(200);
+    expect((await inject("PUT","/v1/users/me/fitness-profile",t.access,(await setAge(sql,t.userId,30),{gender:"female",heightCm:165,exerciseFrequency:3,sessionDurationMin:45,fitnessGoals:["flexibility"]}))).statusCode).toBe(200);
     // The old form finished setup before today's questions existed. The route
     // refuses that finish now (4b-ii), so the row is stamped the way it left it.
     await sql`UPDATE user_fitness_profiles SET onboarding_completed = true WHERE user_id = ${t.userId}`;
@@ -695,7 +696,7 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
     // THEIR plan and neither leaks into the other. Their body is heavy (120 kg
     // at 175 cm), so their protein is counted on the BMI-30 weight, 91.88 kg.
     const u=await session("p26a-targets2@example.com");
-    expect((await inject("PATCH","/v1/users/me/onboarding",u.access,{weightGoal:"lose",age:35,gender:"male",heightCm:175,weightKg:120,targetWeightKg:90,pace:"steady",dayActivity:"sitting",trainingDays:3,sessionMinutes:45})).statusCode).toBe(200);
+    expect((await inject("PATCH","/v1/users/me/onboarding",u.access,await ageFirst(sql,u.userId,{weightGoal:"lose",age:35,gender:"male",heightCm:175,weightKg:120,targetWeightKg:90,pace:"steady",dayActivity:"sitting",trainingDays:3,sessionMinutes:45}))).statusCode).toBe(200);
     const theirs=await inject("GET","/v1/nutrition/targets",u.access);
     const theirRings={bmr:2124,tdee:2742,kcal:2192,proteinG:184,carbsG:227,fatG:61,noCalorieCut:false};
     expect(theirs.json()).toEqual({targets:theirRings,appTargets:theirRings,missing:[],targetWrongSide:false,...noPick});
@@ -728,7 +729,7 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
     expect((await sql<{n:string}[]>`SELECT count(*) AS n FROM user_nutrition_targets WHERE user_id=${t.userId}`)[0]?.n).toBe("0");
 
     // The golden person of the plan tests: burn 1817, the plan's own 1267.
-    expect((await call("PATCH","/v1/users/me/onboarding",t.access,{weightGoal:"lose",age:30,gender:"female",heightCm:165,weightKg:70,targetWeightKg:65,pace:"steady",dayActivity:"sitting",trainingDays:3,sessionMinutes:45})).statusCode).toBe(200);
+    expect((await call("PATCH","/v1/users/me/onboarding",t.access,await ageFirst(sql,t.userId,{weightGoal:"lose",age:30,gender:"female",heightCm:165,weightKg:70,targetWeightKg:65,pace:"steady",dayActivity:"sitting",trainingDays:3,sessionMinutes:45}))).statusCode).toBe(200);
     const plan={bmr:1420,tdee:1817,kcal:1267,proteinG:140,carbsG:98,fatG:35,noCalorieCut:false};
     expect((await get(t.access)).json()).toEqual({targets:plan,missing:[],targetWrongSide:false,source:"app",appTargets:plan,own:null,ownHeld:null});
 
@@ -802,9 +803,9 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
     // all — and may still not type one. Read off the flag this passes; read off
     // the reasons, as the server does, it is refused at the same figure.
     const teen=await person("p26a-own3@example.com");
-    expect((await call("PATCH","/v1/users/me/onboarding",teen.access,{weightGoal:"maintain",age:40,gender:"female",heightCm:165,weightKg:60,dayActivity:"sitting",trainingDays:3,sessionMinutes:45})).statusCode).toBe(200);
-    // No route saves an age under 18 since the app became 18+ (RULINGS 2026-09-15); the floor stays for a row from before.
-    await sql`UPDATE user_fitness_profiles SET age = 17 WHERE user_id = ${teen.userId}`;
+    expect((await call("PATCH","/v1/users/me/onboarding",teen.access,await ageFirst(sql,teen.userId,{weightGoal:"maintain",age:40,gender:"female",heightCm:165,weightKg:60,dayActivity:"sitting",trainingDays:3,sessionMinutes:45}))).statusCode).toBe(200);
+    // A 17-year-old's date of birth (14e-i).
+    await setAge(sql, teen.userId, 17);
     const teenRings=(await get(teen.access)).json<{targets:{tdee:number;kcal:number;noCalorieCut:boolean}}>().targets;
     expect(teenRings.kcal,"eating what they burn").toBe(teenRings.tdee);
     expect(teenRings.noCalorieCut,"no cut was asked for, so none was held back").toBe(false);
@@ -819,7 +820,7 @@ d("nutrition + body routes (real Postgres, fake providers)",()=>{
     // person's numbers are their own and neither set reaches the other. Their
     // body is heavy (120 kg at 175 cm), the plan tests' second golden.
     const u=await person("p26a-own2@example.com");
-    expect((await call("PATCH","/v1/users/me/onboarding",u.access,{weightGoal:"lose",age:35,gender:"male",heightCm:175,weightKg:120,targetWeightKg:90,pace:"steady",dayActivity:"sitting",trainingDays:3,sessionMinutes:45})).statusCode).toBe(200);
+    expect((await call("PATCH","/v1/users/me/onboarding",u.access,await ageFirst(sql,u.userId,{weightGoal:"lose",age:35,gender:"male",heightCm:175,weightKg:120,targetWeightKg:90,pace:"steady",dayActivity:"sitting",trainingDays:3,sessionMinutes:45}))).statusCode).toBe(200);
     expect((await get(u.access)).json()).toMatchObject({source:"app",own:null,ownHeld:null,targets:{kcal:2192}});
     expect((await put(u.access,{source:"own",kcal:2400,proteinG:190,carbsG:230,fatG:70})).json()).toMatchObject({source:"own",targets:{kcal:2400,bmr:2124,tdee:2742}});
     expect((await get(t.access)).json<{own:{kcal:number}}>().own.kcal).toBe(1817);

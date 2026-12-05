@@ -8,11 +8,21 @@ import { randomUUID } from "node:crypto";
 import type { ReadableStreamReadResult } from "node:stream/web";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
+import { CURRENT_DISCLAIMER_VERSION, PRIVACY_VERSION, TERMS_VERSION } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+
+/** Before you start for an adult (14e-i): the date of birth decides who the boards show. */
+const ADULT_START = {
+  dateOfBirth: "1990-04-21",
+  timeZone: "Europe/London",
+  locale: "en-GB",
+  agreed: { note: CURRENT_DISCLAIMER_VERSION.sign_up, terms: TERMS_VERSION, privacy: PRIVACY_VERSION },
+  appVersion: "test",
+};
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -534,7 +544,7 @@ d("live updates: the check-in log and the Leaderboard (real Postgres)", () => {
   );
 
   it(
-    "a member saving their profile is news only when what a gym shows changed: a new name or a new age, never the same again or their units",
+    "a member saving their profile is news only when what a gym shows changed: a new name or their date of birth, never the same again or their units",
     async () => {
       const gym = await makeBusiness("Live People Saves");
       const gus = await makeUser("gus");
@@ -549,23 +559,21 @@ d("live updates: the check-in log and the Leaderboard (real Postgres)", () => {
       expect((await body({ heightCm: 180 })).statusCode).toBe(200);
       await settle();
       expect(heard(line)).toEqual([]);
-      // A new name, then a new age: each told once; the same age again is not.
+      // A new name, then Before you start's date of birth (under 18 or not decides the boards): each told once.
       expect((await me({ displayName: "Gus Renamed" })).statusCode).toBe(200);
       await until(() => heard(line).length >= 1);
-      expect((await body({ age: 30 })).statusCode).toBe(200);
+      expect((await send("POST", "/v1/users/me/start", gus.cookies, ADULT_START)).statusCode).toBe(200);
       await until(() => heard(line).length >= 2);
-      expect((await body({ age: 30 })).statusCode).toBe(200);
+      // A fitness profile save is never news: the age is not on it since 14e-i.
+      expect((await body({ heightCm: 181 })).statusCode).toBe(200);
       await settle();
       expect(heard(line)).toEqual([PEOPLE, PEOPLE]);
-      // A save that leaves the age out takes it away: that is a change too.
-      expect((await body({ heightCm: 181 })).statusCode).toBe(200);
-      await until(() => heard(line).length >= 3);
       // Hide me through the profile: the board is told; the same again is not.
       expect((await me({ leaderboardOptOut: true })).statusCode).toBe(200);
-      await until(() => heard(line).length >= 4);
+      await until(() => heard(line).length >= 3);
       expect((await me({ leaderboardOptOut: true })).statusCode).toBe(200);
       await settle();
-      expect(heard(line)).toEqual([PEOPLE, PEOPLE, PEOPLE, BOARD]);
+      expect(heard(line)).toEqual([PEOPLE, PEOPLE, BOARD]);
       line.close();
     },
     T,
@@ -590,20 +598,20 @@ d("live updates: the check-in log and the Leaderboard (real Postgres)", () => {
       // The 30th change is taken and told.
       expect((await me({ displayName: "Hal One" })).statusCode).toBe(200);
       await until(() => heard(line).length >= 1);
-      // Past it: a new name, Hide me and a new age are refused, in words, and nothing is told.
-      for (const refused of [await me({ displayName: "Hal Two" }), await me({ leaderboardOptOut: true }), await body({ age: 40 })]) {
+      // Past it: a new name and Hide me are refused, in words, and nothing is told.
+      for (const refused of [await me({ displayName: "Hal Two" }), await me({ leaderboardOptOut: true })]) {
         expect([refused.statusCode, (JSON.parse(refused.body) as { message: string }).message]).toEqual([
           429,
           "You've changed your name or profile many times in the last hour. Please try again later.",
         ]);
       }
-      // A save that sends nothing a gym shows is not stopped, nor a height with the age as saved.
+      // A save that sends nothing a gym shows is not stopped, nor a height.
       expect((await me({ units: "imperial" })).statusCode).toBe(200);
       expect((await body({ heightCm: 176 })).statusCode).toBe(200);
       await settle();
       expect(heard(line)).toEqual([PEOPLE]);
-      // 30, and the 3 refused: the height took none.
-      expect(await appRedis.get(key)).toBe("33");
+      // 30, and the 2 refused: the height took none.
+      expect(await appRedis.get(key)).toBe("32");
       const [row] = await sql<{ display_name: string; leaderboard_opt_out: boolean }[]>`SELECT display_name, leaderboard_opt_out FROM users WHERE id = ${hal.userId}`;
       expect(row).toEqual({ display_name: "Hal One", leaderboard_opt_out: false });
       line.close();
