@@ -108,7 +108,7 @@ export const OWNER_ALERT_WORDS = {
     staff: "Open the Staff tab",
     activity: "Open Staff activity",
   } satisfies Record<OwnerAlertPutBack, string>,
-  signInFirst: "You'll be asked to sign in first.",
+  signInFirst: "You'll be asked to sign in if you aren't already.",
   expiredTitle: "This link has expired",
   expired: `The button in these emails works for ${String(OWNER_ALERT_LINK_DAYS)} days. To check your business, sign in to KWAZO.`,
   notOwnerTitle: "This link no longer works",

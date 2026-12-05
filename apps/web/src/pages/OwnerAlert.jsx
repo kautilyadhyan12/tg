@@ -119,7 +119,7 @@ export default function OwnerAlert() {
       <>
         <p className="c-strip c-strip-good c-s15 c-w6" role="status">
           <CheckCircle2 aria-hidden="true" className="w-5 h-5 flex-none" style={{ color: 'var(--good)' }} />
-          {doneLine(page)}
+          <span className="c-strip-words">{doneLine(page)}</span>
         </p>
         <p className="c-s14 c-t2">{page.isYou ? W.happenedYou(page.line, page.business) : W.happened(page.actor, page.line, page.business)}</p>
         <div className="c-stack-xs">
