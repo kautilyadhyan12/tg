@@ -1,0 +1,168 @@
+// SENDING AN OWNER ALERT (Kd, 2026-12-04; rulings/2026-12-05-owner-alerts.md). The alert is written in the same step as
+// the change (`recordAlerts`, from insertAudit). The request that made the change takes it with the browser it was made
+// in once its reply has gone (`alertsAfterReply`) and emails every owner at once; the worker sends, from a minute on,
+// whatever that request did not (`sendDueOwnerAlerts`), with no browser named.
+//
+// Who: everybody holding the owner role at the business, co-owners included, with an active account and a proved
+// address, read when it is sent (`ownersToTell`, as the email before new Business Terms reads them); never a manager or
+// a trainer, never a former owner, never another business's owner.
+//
+// Once: an alert is taken with its next try set further off before anything is sent (one statement), so two runs never
+// hold it together; each owner's email is marked when the provider takes it, and a later try emails only the owners not
+// reached yet. An email whose answer never came (a timeout) counts as not sent, though it may have gone: that owner may
+// get it twice. Given up after ten tries, about a day.
+import { createHmac } from "node:crypto";
+import type { FastifyBaseLogger, FastifyReply, FastifyRequest } from "fastify";
+import type { Sql } from "postgres";
+import type { AppConfig } from "../../../config.js";
+import type { EmailTransport } from "../../../email/resend.js";
+import { sha256Hex } from "../../auth/tokens.js";
+import { ownersToTell } from "../businessTerms/repo.js";
+import { getOrgById } from "../repo.js";
+import { noteLine } from "../staffActivity/service.js";
+import { browserName } from "./browser.js";
+import { ownerAlertEmail } from "./email.js";
+import * as repo from "./repo.js";
+
+/** Tries before an alert is given up on. */
+export const OWNER_ALERT_TRIES = 10;
+/** Alerts a worker run takes. */
+const PER_RUN = 50;
+
+export interface OwnerAlertDeps {
+  sql: Sql;
+  /** Null on a laptop with no email service: the alert is written to the log instead. */
+  transport: EmailTransport | null;
+  log: FastifyBaseLogger;
+  config: Pick<AppConfig, "JWT_SECRET" | "WEB_ORIGIN" | "NODE_ENV">;
+}
+
+/** An owner's own link token: worked out from the alert, the owner and the server's secret, so a later try sends the
+ *  same link while only its SHA-256 is stored. 64 hex characters. */
+export function ownerAlertToken(config: Pick<AppConfig, "JWT_SECRET">, alertId: string, ownerUserId: string): string {
+  return createHmac("sha256", config.JWT_SECRET).update(`owner-alert:${alertId}:${ownerUserId}`).digest("hex");
+}
+
+/** The page the button opens; the token after "#" never reaches a server's log. */
+export function ownerAlertLink(config: Pick<AppConfig, "JWT_SECRET" | "WEB_ORIGIN">, alertId: string, ownerUserId: string): string {
+  return `${config.WEB_ORIGIN}/owner-alert#${ownerAlertToken(config, alertId, ownerUserId)}`;
+}
+
+/** "5 Dec 2026, 2:04 pm", in the business's own time and clock. */
+export function whenText(at: Date, timeZone: string, clock: "12h" | "24h"): string {
+  try {
+    return new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: clock === "12h" }).format(at);
+  } catch {
+    return at.toISOString().replace("T", " ").slice(0, 16) + " UTC";
+  }
+}
+
+const errName = (err: unknown): string => (err instanceof Error ? err.name : typeof err);
+
+export type SendResult = "sent" | "partly" | "none" | "no_owner" | "gone";
+
+/** One alert, to every owner its email has not reached yet. Marked done once all are reached, or there is nobody. */
+export async function sendAlert(deps: OwnerAlertDeps, alertId: string, tries: number): Promise<SendResult> {
+  const alert = await repo.readAlert(deps.sql, alertId);
+  const org = alert === null ? null : await getOrgById(deps.sql, alert.gymId);
+  if (alert === null || org === null) {
+    await repo.alertDone(deps.sql, alertId);
+    return "gone";
+  }
+  const owners = await ownersToTell(deps.sql, alert.gymId);
+  if (owners.length === 0) {
+    await repo.alertDone(deps.sql, alertId);
+    deps.log.warn({ event: "orgs.owner_alert.no_owner", gymId: alert.gymId, alertId }, "an owner alert had no owner who can be emailed");
+    return "no_owner";
+  }
+  await repo.addRecipients(
+    deps.sql,
+    alertId,
+    owners.map((o) => ({ ownerUserId: o.id, tokenHash: sha256Hex(ownerAlertToken(deps.config, alertId, o.id)) })),
+  );
+  const reached = await repo.reachedOwners(deps.sql, alertId);
+  const line = await noteLine(deps.sql, org, alert);
+  const when = whenText(alert.at, org.timezone, org.clockFormat);
+  let sent = 0;
+  let missed = 0;
+  for (const owner of owners) {
+    if (reached.has(owner.id)) continue;
+    const message = ownerAlertEmail({
+      to: owner.email,
+      ownerName: owner.name,
+      businessName: org.name,
+      actorName: alert.actorName,
+      isYou: owner.id === alert.actorUserId,
+      line,
+      when,
+      browser: alert.browser,
+      link: ownerAlertLink(deps.config, alertId, owner.id),
+    });
+    try {
+      if (deps.transport === null) {
+        if (deps.config.NODE_ENV === "production") throw new Error("no email transport");
+        deps.log.info({ event: "email.owner_alert.dev", to: owner.email, subject: message.subject, link: ownerAlertLink(deps.config, alertId, owner.id) }, "DEV ONLY — owner alert (no RESEND_API_KEY set)");
+      } else {
+        await deps.transport.send(message);
+      }
+      await repo.markSent(deps.sql, alertId, owner.id);
+      sent += 1;
+    } catch (err) {
+      missed += 1;
+      // Never the address.
+      deps.log.warn({ event: "orgs.owner_alert.email_failed", gymId: alert.gymId, alertId, userId: owner.id, tries, errName: errName(err) }, "an owner alert email could not be sent");
+    }
+  }
+  if (missed === 0) {
+    await repo.alertDone(deps.sql, alertId);
+    return "sent";
+  }
+  if (tries >= OWNER_ALERT_TRIES) {
+    await repo.alertDone(deps.sql, alertId);
+    deps.log.error({ event: "orgs.owner_alert.gave_up", gymId: alert.gymId, alertId, tries }, "an owner alert was given up on");
+  }
+  return sent > 0 ? "partly" : "none";
+}
+
+/** The request's own first try, once its reply has gone: the alerts this person's request just wrote, with the
+ *  browser it was made in. Nothing here can fail the request; the worker sends what this does not. */
+export function alertsAfterReply(deps: OwnerAlertDeps) {
+  return async (req: FastifyRequest, _reply: FastifyReply): Promise<void> => {
+    const who = req.authUser;
+    if (who === undefined) return;
+    try {
+      const ids = await repo.takeForRequest(deps.sql, who.id, browserName(req.headers["user-agent"]));
+      for (const id of ids) await sendAlert(deps, id, 1);
+    } catch (err) {
+      deps.log.warn({ event: "orgs.owner_alert.request_failed", errName: errName(err) }, "owner alerts were left for the worker");
+    }
+  };
+}
+
+export interface OwnerAlertsRun {
+  sent: number;
+  partly: number;
+  none: number;
+  noOwner: number;
+  /** Alerts past their days, deleted. */
+  dropped: number;
+}
+
+/** The worker's run: alerts no request sent, and tries again after a failure; then the old ones deleted. */
+export async function sendDueOwnerAlerts(deps: OwnerAlertDeps): Promise<OwnerAlertsRun> {
+  const run: OwnerAlertsRun = { sent: 0, partly: 0, none: 0, noOwner: 0, dropped: 0 };
+  for (const due of await repo.takeDue(deps.sql, PER_RUN)) {
+    try {
+      const result = await sendAlert(deps, due.id, due.tries);
+      if (result === "sent") run.sent += 1;
+      else if (result === "partly") run.partly += 1;
+      else if (result === "none") run.none += 1;
+      else if (result === "no_owner") run.noOwner += 1;
+    } catch (err) {
+      run.none += 1;
+      deps.log.error({ event: "orgs.owner_alert.failed", alertId: due.id, errName: errName(err) }, "an owner alert raised; tried again later");
+    }
+  }
+  run.dropped = await repo.dropOld(deps.sql);
+  return run;
+}

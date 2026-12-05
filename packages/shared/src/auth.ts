@@ -112,6 +112,41 @@ export type SessionClient = (typeof SESSION_CLIENTS)[number];
  *  tells the server it is in use at most once every `reportEverySeconds` while somebody is using it. */
 export const SHARED_COMPUTER_RULES = { idleMinutes: 30, warnSeconds: 60, reportEverySeconds: 60 } as const;
 
+/** A FRESH CODE (the admin door, 2026-11-08; the Square account, 2026-12-05): a code emailed to the account and typed
+ *  by THIS sign-in in the last `FRESH_CODE_MINUTES` — the code it signed in with, or one asked for since to confirm it's
+ *  them. A Google sign-in is never fresh by itself. */
+export const FRESH_CODE_MINUTES = 10;
+/** The refusal a fresh code is needed for; the console answers it with the box that asks for one. */
+export const FRESH_CODE_ERROR = "fresh_code_needed";
+
+/** Confirm it's you: the code typed into the box. */
+export const confirmCodeCheckRequestSchema = z.object({ code: signInCodeSchema }).strict();
+export type ConfirmCodeCheckRequest = z.infer<typeof confirmCodeCheckRequestSchema>;
+
+/** A code was emailed to the person's own address, named so the box can say where to look. */
+export const confirmCodeSentResponseSchema = z
+  .object({ email: z.string().min(3).max(254), resendAfterSeconds: z.number().int().positive(), expiresInSeconds: z.number().int().positive() })
+  .strict();
+export type ConfirmCodeSentResponse = z.infer<typeof confirmCodeSentResponseSchema>;
+
+/** The code was right: this sign-in is fresh until `freshUntil`. */
+export const confirmCodeCheckResponseSchema = z.object({ freshUntil: z.iso.datetime() }).strict();
+export type ConfirmCodeCheckResponse = z.infer<typeof confirmCodeCheckResponseSchema>;
+
+/** The box's words and the server's refusal, one set for both. */
+export const FRESH_CODE_WORDS = {
+  needed: "To continue, confirm it's you with a code sent to your email.",
+  title: "Confirm it's you",
+  sending: "Sending a code to your email…",
+  sent: (email: string, what: string): string => `We sent a 6-digit code to ${email}. Enter it to ${what}.`,
+  label: "6-digit code",
+  confirm: "Confirm",
+  cancel: "Cancel",
+  resend: "Send a new code",
+  resent: "We sent a new code.",
+  sendFailed: "We couldn't send a code. Try again in a minute.",
+} as const;
+
 /** `client`: sent by the phone app only. A browser leaves it out. `sharedComputer`: the browser's
  *  "Shared computer" tick; never the phone's. */
 export const verifyCodeRequestSchema = z

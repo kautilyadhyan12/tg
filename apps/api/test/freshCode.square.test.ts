@@ -4,7 +4,6 @@
 // to the account in the last 10 minutes: the code it signed in with, or one asked for since in the box. A Google
 // sign-in, an older code, and another sign-in's code do not count. Through the real routes on real Postgres
 // (DATABASE_URL-gated), with Square answered by the fake in `fakeSquareTerminal.ts`; every claim is read from the tables.
-import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { FRESH_CODE_ERROR, FRESH_CODE_MINUTES, confirmCodeSentResponseSchema, squareConnectResponseSchema, squareFinishResponseSchema } from "@app/shared";
@@ -20,6 +19,7 @@ const d = describe.skipIf(url === undefined || url === "");
 
 const LOCK_KEY = Buffer.alloc(32, 9).toString("base64"); // dummy test key, gitleaks:allow
 const PREFIX = "freshsq-t-";
+const LIVE_PLAN = "freshsq_t_live";
 
 const baseEnv = {
   NODE_ENV: "test",
@@ -77,10 +77,16 @@ d("A fresh code before the Square account changes (real Postgres)", { timeout: 1
     await sql`DELETE FROM gyms WHERE id IN (${myGyms})`;
     await sql`DELETE FROM sign_in_codes WHERE email LIKE ${`${PREFIX}%@example.com`}`;
     await sql`DELETE FROM users WHERE email LIKE ${`${PREFIX}%@example.com`}`;
+    await sql`DELETE FROM plans WHERE code = ${LIVE_PLAN}`;
   };
 
   beforeAll(async () => {
     await cleanup();
+    await sql`
+      INSERT INTO plans (code, audience, name_key, price_minor, currency, interval,
+                         seat_cap, trial_days, rank, entitlements, member_entitlements)
+      VALUES (${LIVE_PLAN}, 'org', ${"plan." + LIVE_PLAN}, 0, 'USD', 'month', 100000, 0, 10, '{}'::jsonb, '{}'::jsonb)
+      ON CONFLICT (code) DO UPDATE SET active = true`;
     app = await buildApp(loadConfig(baseEnv), {
       squareApi: square.api,
       googleVerifier: google,
@@ -96,7 +102,7 @@ d("A fresh code before the Square account changes (real Postgres)", { timeout: 1
         confirmCodes.set(email, code);
         return Promise.resolve();
       },
-      ownerAlertTransport: { send: () => Promise.resolve({ id: randomUUID() }) },
+      ownerAlertTransport: { send: () => Promise.resolve() },
     });
   });
 
@@ -153,7 +159,11 @@ d("A fresh code before the Square account changes (real Postgres)", { timeout: 1
   const makeGym = async (cookies: Cookies): Promise<string> => {
     const res = await send("POST", "/v1/orgs", cookies, { ...AGREED_TERMS, trainsHere: false, name: `Fresh ${uniq()}`, city: "Chicago", country: "US", timezone: "America/Chicago" });
     expect(res.statusCode, res.body).toBe(201);
-    return (JSON.parse(res.body) as { org: { id: string } }).org.id;
+    const gymId = (JSON.parse(res.body) as { org: { id: string } }).org.id;
+    await sql`
+      INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider)
+      VALUES ('gym', ${gymId}, (SELECT id FROM plans WHERE code = ${LIVE_PLAN}), 'trialing', 'pilot')`;
+    return gymId;
   };
   const refused = (res: { statusCode: number; body: string }) => {
     expect(res.statusCode, res.body).toBe(403);

@@ -24,8 +24,11 @@ export async function requireReader(deps: StaffActivityDeps, userId: string, gym
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** The parts of a kept note its sentence is made from. */
+type NoteFacts = Pick<repo.NoteRow, "action" | "targetType" | "targetId" | "meta">;
+
 /** What a note is about, and where its name is kept. */
-function subjectOf(note: repo.NoteRow): { kind: repo.SubjectKind; id: string } | null {
+function subjectOf(note: NoteFacts): { kind: repo.SubjectKind; id: string } | null {
   const entryId = note.meta["entryId"];
   const byEntry = typeof entryId === "string" ? ({ kind: "entry", id: entryId } as const) : null;
   const id = note.targetId;
@@ -76,7 +79,7 @@ function subjectOf(note: repo.NoteRow): { kind: repo.SubjectKind; id: string } |
 }
 
 /** The payer's record a note names (18i): who paid a payment, who was set to pay, or who stopped. */
-function payerOf(note: repo.NoteRow): string | null {
+function payerOf(note: NoteFacts): string | null {
   const key = note.action === "org.member_payer_removed" ? "previousPayerEntryId" : note.action === "org.member_payer_set" ? "payerEntryId" : "paidByEntryId";
   const id = note.meta[key];
   return typeof id === "string" ? id : null;
@@ -103,6 +106,26 @@ function todayAt(timezone: string, now: Date): string {
   } catch {
     return now.toISOString().slice(0, 10);
   }
+}
+
+/** ONE kept note's sentence, as Staff activity says it (owner alerts' email and page say the same: owner alerts,
+ *  2026-12-05). A person the note is about who has left the staff since is still named: the note is this gym's own. */
+export async function noteLine(sql: Sql, org: Pick<OrgRow, "id" | "orgType" | "country" | "currencyDisplay">, note: NoteFacts): Promise<string> {
+  const subject = subjectOf(note);
+  const second = subject === null ? null : alsoAsked(subject);
+  const payer = payerOf(note);
+  const ids = new Map<repo.SubjectKind, string[]>();
+  for (const s of [subject, second, payer === null ? null : ({ kind: "entry", id: payer } as const)]) {
+    if (s === null || !UUID.test(s.id)) continue;
+    ids.set(s.kind, [...(ids.get(s.kind) ?? []), s.id]);
+  }
+  const formerStaff = subject?.kind === "user" && UUID.test(subject.id) ? [subject.id] : [];
+  const names = ids.size === 0 ? new Map<string, string>() : await repo.readNames(sql, org.id, ids, formerStaff);
+  const about = subject === null ? null : (names.get(`${subject.kind}:${subject.id}`) ?? (second === null ? null : (names.get(`${second.kind}:${second.id}`) ?? null)));
+  const say = STAFF_LINES[note.action];
+  const memberCurrency = memberCurrencyForCountry(org.country) ?? org.currencyDisplay;
+  const payerName = payer === null ? null : (names.get(`entry:${payer}`) ?? null);
+  return say === undefined ? "Made a change" : say({ meta: note.meta, about, words: orgWords(org.orgType), currency: memberCurrency, payer: payerName });
 }
 
 export async function getStaffActivity(deps: StaffActivityDeps, org: OrgRow, query: StaffActivityQuery): Promise<StaffActivityResponse> {
