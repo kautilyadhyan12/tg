@@ -111,6 +111,7 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
   const top = (
     <WholePictureTop
       picture="elder"
+      fade="lightWords"
       eyebrow="Exercise Library"
       foot={
         <Txt kind="hero" numberOfLines={1}>

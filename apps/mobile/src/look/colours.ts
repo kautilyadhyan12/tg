@@ -287,6 +287,10 @@ export const dockShade = "linear-gradient(to bottom, rgba(10,9,8,0) 0%, rgba(10,
 export const pictureFadeLight =
   "linear-gradient(to top, rgba(10,9,8,1) 0%, rgba(10,9,8,0.45) 7%, rgba(10,9,8,0) 13%, rgba(10,9,8,0) 72%, rgba(10,9,8,0.55) 100%)";
 
+/** Behind a page's first words at a whole picture's foot, on its left only (31j, the Exercise Library): the rest of the
+ *  picture's foot, where its figures and things are, stays clear. */
+export const pictureShadeUnderWords = "radial-gradient(circle at 0% 100%, rgba(10,9,8,0.92) 0%, rgba(10,9,8,0.7) 28%, rgba(10,9,8,0) 62%)";
+
 /** The glow of what is pressed, the ring round a box being typed in, and the lift of a box from the bottom. */
 export const shadows = {
   /** A strip lifted off the picture under it (an exercise's facts, 63a). */

@@ -25,7 +25,7 @@ interface CoverPageProps {
   /** In place of `picture`, a picture shown whole on every phone (31j), the title over its foot and the ✕ on it. */
   whole?: WholeTopName;
   /** How the page's picture is darkened under its title and the phone's clock (PictureTop's `fade`). */
-  fade?: "words" | "light";
+  fade?: "words" | "light" | "lightWords";
   /** A page's own top drawn by the page, edge to edge, in place of the bar; the ✕ lies on it. */
   hero?: ReactNode;
   /** Scrolled near its foot: a long list reads its next part (Your runs, 37c-i). */

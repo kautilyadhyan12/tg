@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Image, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { pictureFadeLight, pictureFadeUnderWords, sizes } from "./colours";
+import { pictureFadeLight, pictureFadeUnderWords, pictureShadeUnderWords, sizes } from "./colours";
 import { pictures, wholeTops, type PictureName, type WholeTopName } from "./pictures";
 import { pictureTopHeight, wholeTopFit } from "./sizing";
 import { Txt } from "./Txt";
@@ -13,8 +13,9 @@ interface TopWords {
   title?: string | undefined;
   /** At its foot, under the title's place: the page's one thing to do. */
   foot?: ReactNode;
-  /** "light": darkened only at its very foot and top, for a picture whose own light is the point. */
-  fade?: "words" | "light" | undefined;
+  /** "light": darkened only at its very foot and top, for a picture whose own light is the point; "lightWords": the same,
+   *  with a shade behind the words at its foot on the left only, so the rest of its foot shows (31j). */
+  fade?: "words" | "light" | "lightWords" | undefined;
 }
 
 interface PictureTopProps extends TopWords {
@@ -55,8 +56,9 @@ export function WholePictureTop({ picture, above, eyebrow, title, foot, fade = "
   const fit = wholeTopFit(width, height, shape);
   const clear = `${shape.ground}00`;
   return (
-    <View style={{ height: fit.height, backgroundColor: shape.ground }}>
-      <Image source={pictures[picture]} resizeMode="contain" style={StyleSheet.absoluteFill} accessible={false} />
+    <View style={[styles.clip, { height: fit.height, backgroundColor: shape.ground }]}>
+      {/* Told its exact size and place: an Image laid out by its four edges alone keeps its own size on Android. */}
+      <Image source={pictures[picture]} resizeMode="contain" style={[styles.whole, { left: fit.side, width: width - fit.side * 2, height: fit.height }]} accessible={false} />
       {fit.side < 1 ? null : (
         <>
           <View style={[styles.side, { left: fit.side, experimental_backgroundImage: `linear-gradient(to right, ${shape.ground}, ${clear})` }]} />
@@ -73,7 +75,8 @@ function Over({ above, eyebrow, title, foot, fade }: TopWords) {
   const insets = useSafeAreaInsets();
   return (
     <>
-      <View style={[StyleSheet.absoluteFill, fade === "light" ? styles.fadeLight : styles.fade]} />
+      <View style={[StyleSheet.absoluteFill, fade === "words" || fade === undefined ? styles.fade : styles.fadeLight]} />
+      {fade === "lightWords" ? <View style={[StyleSheet.absoluteFill, styles.shadeWords]} /> : null}
       {above === undefined ? null : <View style={[styles.above, { top: insets.top + 12 }]}>{above}</View>}
       {eyebrow === undefined && title === undefined && foot === undefined ? null : (
         <View style={styles.words}>
@@ -93,9 +96,11 @@ const styles = StyleSheet.create({
   photo: { position: "absolute", left: 0, right: 0, width: "100%" },
   keepFoot: { bottom: 0 },
   keepTop: { top: 0 },
+  whole: { position: "absolute", top: 0 },
   side: { position: "absolute", top: 0, bottom: 0, width: SOFT_SIDE },
   fade: { experimental_backgroundImage: pictureFadeUnderWords },
   fadeLight: { experimental_backgroundImage: pictureFadeLight },
+  shadeWords: { experimental_backgroundImage: pictureShadeUnderWords },
   above: { position: "absolute", left: sizes.edge, right: sizes.edge },
   words: { position: "absolute", left: sizes.edge, right: sizes.edge, bottom: 6, gap: 8 },
 });
