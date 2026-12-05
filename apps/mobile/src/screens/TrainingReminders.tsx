@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AppState, Linking, PixelRatio, Pressable, ScrollView, StyleSheet, Switch, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { AppState, Linking, Pressable, StyleSheet, Switch, View } from "react-native";
 import {
   REMINDER_KINDS,
   remindersResponseSchema,
@@ -9,6 +9,7 @@ import {
 import { Button } from "../look/Button";
 import { colours, orangeGradient, shadows, sizes } from "../look/colours";
 import { Sheet } from "../look/Sheet";
+import { Wheel, Wheels } from "../look/Wheel";
 import { fonts, Txt } from "../look/Txt";
 import { useSession } from "../session/SessionProvider";
 import { DONE_LINE, MINUTES, PAUSED_LINE, SAFE_MODE_LINE, clockWords, reminderLine, timeWheels, wheelTime } from "./remindersView";
@@ -238,74 +239,18 @@ function TimeBox({ reminder, onClose, onSave, busy }: { reminder: Reminder | nul
   return (
     <Sheet open={reminder !== null} title={reminder === null ? "" : LABEL[reminder.kind]} onClose={onClose}>
       {reminder === null ? null : (
-        <View style={styles.wheels}>
-          <View pointerEvents="none" style={[styles.band, { top: wheelRow() * 2, height: wheelRow() }]} />
+        <Wheels>
           <Wheel label="Hour" rows={HOURS.map(String)} index={hour} onPick={setHour} />
           <Wheel label="Minute" rows={MINUTES.map((m) => String(m).padStart(2, "0"))} index={minute} onPick={setMinute} />
           <Wheel label="AM or PM" rows={[...HALVES]} index={half} onPick={setHalf} />
-        </View>
+        </Wheels>
       )}
       <Button label="Save" busy={busy} disabled={busy} style={styles.save} onPress={() => void onSave(wheelTime(hour, minute, half))} />
     </Sheet>
   );
 }
 
-const SHOWN_ROWS = 5;
-/** A wheel's row grows with the phone's text size, so a large word is never cut. */
-const wheelRow = () => Math.round(40 * Math.min(PixelRatio.getFontScale(), 1.6));
 const DAY_SLOP = { top: 4, bottom: 4, left: 0, right: 0 };
-
-/** A wheel of choices to spin, as a phone's own alarm clock has; the middle row is the pick. A screen
- *  reader moves it a row at a time. */
-function Wheel({ label, rows, index, onPick }: { label: string; rows: readonly string[]; index: number; onPick: (index: number) => void }) {
-  const row = wheelRow();
-  const list = useRef<ScrollView>(null);
-  const last = rows.length - 1;
-  const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const at = Math.max(0, Math.min(last, Math.round(e.nativeEvent.contentOffset.y / row)));
-    if (at !== index) onPick(at);
-  };
-  useEffect(() => {
-    list.current?.scrollTo({ y: index * row, animated: false });
-  }, [index, row]);
-  const pick = rows[index] ?? "";
-  return (
-    <View
-      style={[styles.wheel, { height: row * SHOWN_ROWS }]}
-      accessible
-      accessibilityRole="adjustable"
-      accessibilityLabel={label}
-      accessibilityValue={{ text: pick }}
-      accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
-      onAccessibilityAction={(e) => {
-        if (e.nativeEvent.actionName === "increment") onPick(Math.min(last, index + 1));
-        if (e.nativeEvent.actionName === "decrement") onPick(Math.max(0, index - 1));
-      }}
-      testID={`wheel-${label}`}
-    >
-      <ScrollView
-        ref={list}
-        showsVerticalScrollIndicator={false}
-        snapToInterval={row}
-        decelerationRate="fast"
-        contentContainerStyle={{ paddingVertical: row * 2 }}
-        contentOffset={{ x: 0, y: index * row }}
-        onMomentumScrollEnd={settle}
-        onScrollEndDrag={(e) => {
-          if (e.nativeEvent.velocity === undefined || Math.abs(e.nativeEvent.velocity.y) < 0.05) settle(e);
-        }}
-      >
-        {rows.map((words, i) => (
-          <View key={words} style={[styles.wheelRow, { height: row }]}>
-            <Txt colour={i === index ? "text" : "textFaint"} style={i === index ? styles.wheelPick : styles.wheelWords}>
-              {words}
-            </Txt>
-          </View>
-        ))}
-      </ScrollView>
-    </View>
-  );
-}
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
@@ -348,19 +293,5 @@ const styles = StyleSheet.create({
     backgroundColor: colours.goldFill,
   },
   foot: { marginTop: 4 },
-  wheels: { flexDirection: "row", justifyContent: "center", gap: 18, marginVertical: 12 },
   save: { alignSelf: "stretch" },
-  wheel: { width: 72, overflow: "hidden" },
-  band: {
-    position: "absolute",
-    left: 24,
-    right: 24,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colours.orangeLine,
-    backgroundColor: colours.orangeFill,
-  },
-  wheelRow: { alignItems: "center", justifyContent: "center" },
-  wheelWords: { fontFamily: fonts.regular, fontSize: 20, lineHeight: 26 },
-  wheelPick: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 30 },
 });

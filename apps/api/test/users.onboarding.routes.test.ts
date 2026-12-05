@@ -32,6 +32,7 @@ import {
 } from "../src/modules/nutrition/repo.js";
 import { planAnswersFor } from "../src/modules/plan/answers.js";
 import { resolvePlan } from "../src/modules/plan/maths.js";
+import { ageFirst, setAge } from "./setAge.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -180,8 +181,15 @@ d("onboarding v2 routes (real Postgres)", () => {
   };
   const patch = (cookies: Record<string, string>, body: unknown, timeZone?: string) =>
     inject({ method: "PATCH", url: path(timeZone), body, cookies });
+  /** A screen's save. An `age` among the answers is the person's date of birth since 14e-i (Before you start gives
+   *  it): set on the account, and the rest sent. */
   const patchOk = async (cookies: Record<string, string>, body: unknown, timeZone?: string) => {
-    const res = await patch(cookies, body, timeZone);
+    let sent = body;
+    if (typeof body === "object" && body !== null && "age" in body) {
+      const me = (JSON.parse((await inject({ method: "GET", url: "/v1/users/me", cookies })).body) as { user: { id: string } }).user.id;
+      sent = await ageFirst(sql, me, { ...body });
+    }
+    const res = await patch(cookies, sent, timeZone);
     expect(res.statusCode, `PATCH ${JSON.stringify(body)} → ${res.body}`).toBe(200);
     return JSON.parse(res.body) as PlanBody;
   };
@@ -267,7 +275,6 @@ d("onboarding v2 routes (real Postgres)", () => {
       method: "PUT",
       url: "/v1/users/me/fitness-profile",
       body: {
-        age: p["age"],
         gender: p["gender"],
         heightCm: p["heightCm"],
         targetWeightKg: p["targetWeightKg"],
@@ -535,24 +542,23 @@ d("onboarding v2 routes (real Postgres)", () => {
     expect((await get(cookies)).plan).toMatchObject(GOLDEN_LOSE);
   });
 
-  it("THE WORST THING: a 17-year-old's age is refused and nothing is saved; 18 is taken", { timeout: 30_000 }, async () => {
+  it("setup never takes an age: it is the date of birth's (14e-i), and a save with one writes nothing", { timeout: 30_000 }, async () => {
     const { cookies } = await makeUser("ob-age@example.com");
     await completeScreens(cookies);
     const before = (await get(cookies)).answers;
-    for (const age of [17, 16]) {
+    for (const age of [17, 30]) {
       const res = await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: { age }, cookies });
       expect(res.statusCode, String(age)).toBe(400);
     }
     expect((await get(cookies)).answers).toEqual(before);
-    expect((await patchOk(cookies, { age: 18 })).answers).toMatchObject({ age: 18 });
+    expect(before).toMatchObject({ age: 30, under18: false });
   });
 
   it("never cuts calories under 18, with no health answer at all", { timeout: 30_000 }, async () => {
     const { userId, cookies } = await makeUser("ob-teen@example.com");
     await completeScreens(cookies);
-    // No route saves an age under 18 since the app became 18+ (RULINGS 2026-09-15);
-    // the floor stays for a row from before.
-    await sql`UPDATE user_fitness_profiles SET age = 17 WHERE user_id = ${userId}`;
+    // A 17-year-old's date of birth (14e-i).
+    await setAge(sql, userId, 17);
     const teen = await get(cookies);
     // resting 10·70 + 6.25·165 − 5·17 − 161 = 1485.25; burn 1485.25·1.2 + 112.5 = 1894.8
     expect(teen.plan).toMatchObject({
@@ -564,7 +570,9 @@ d("onboarding v2 routes (real Postgres)", () => {
       dailyChangeKcalByPace: { gentle: 0, steady: 0, brisk: 0 },
       flags: [{ code: "no_deficit", reasons: ["under_18"] }],
     });
-    expect((await patchOk(cookies, { age: 18 })).plan).toMatchObject({ dailyChangeKcal: -550 });
+    // The 18th birthday opens the cut by itself.
+    await setAge(sql, userId, 18);
+    expect((await get(cookies)).plan).toMatchObject({ dailyChangeKcal: -550 });
   });
 
   it("takes the day from the DEVICE's zone and the server clock — never from the body", { timeout: 60_000 }, async () => {
@@ -607,6 +615,12 @@ d("onboarding v2 routes (real Postgres)", () => {
     // Only the date depends on "today", and it is a real day 70 days out.
     expect(String(body.plan?.["finishDate"])).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(direct.plan?.finishDate).toBe("2026-03-12"); // 2026-01-01 + 70
+    // The same adult, under 18 on a business's list (14e-i): the one under-18 answer reaches the calculator, and the
+    // cut it was given is refused.
+    expect(direct.plan?.dailyChangeKcal ?? 0).toBeLessThan(0);
+    const listed = resolvePlan(planAnswersFor({ answers: { ...answers, under18: true }, health: null, today: "2026-01-01" }));
+    expect(listed.plan?.flags.map((f) => f.code)).toContain("no_deficit");
+    expect(listed.plan?.dailyChangeKcal ?? 0).toBeGreaterThanOrEqual(0);
   });
 
   it("refuses every out-of-range answer and every stray field, and writes nothing", { timeout: 60_000 }, async () => {
@@ -618,8 +632,7 @@ d("onboarding v2 routes (real Postgres)", () => {
       { fitnessGoals: ["weight_loss"] }, // a weight choice now, never a goal beside one
       { fitnessGoals: ["posture", "posture"] }, // a set, not a list
       { fitnessGoals: ["get_ripped"] },
-      { age: 17 }, // the app is for 18 and over
-      { age: 121 },
+      { age: 30 }, // the age is the date of birth's since 14e-i: no screen sends one
       { gender: "yes" },
       { heightCm: 49 },
       { heightCm: 175.555 }, // two decimals, as the column stores
@@ -781,12 +794,14 @@ d("onboarding v2 routes (real Postgres)", () => {
     expect(reset.statusCode, reset.body).toBe(200);
     const body = JSON.parse(reset.body) as PlanBody;
     expect(body.plan).toBeNull();
-    expect([...body.missing].sort()).toEqual(CORE_EIGHT.filter((k) => k !== "weightKg").sort());
+    // The weight is the weigh-ins' and the age the date of birth's (14e-i): a reset keeps both.
+    expect([...body.missing].sort()).toEqual(CORE_EIGHT.filter((k) => k !== "weightKg" && k !== "age").sort());
     expect(body.answers).toEqual({
       displayName: "Kd",
       weightGoal: null,
       fitnessGoals: [],
-      age: null,
+      age: 30,
+      under18: false,
       gender: null,
       heightCm: null,
       weightKg: 70,
@@ -873,7 +888,6 @@ d("onboarding v2 routes (real Postgres)", () => {
       method: "PUT",
       url: "/v1/users/me/fitness-profile",
       body: {
-        age: 41,
         gender: "male",
         weightGoal: "lose",
         fitnessGoals: ["endurance"],
@@ -897,7 +911,7 @@ d("onboarding v2 routes (real Postgres)", () => {
     expect(after.answers).toMatchObject({
       weightGoal: "lose",
       fitnessGoals: ["endurance"],
-      age: 41,
+      age: 30, // the date of birth's: the PUT carries none
       gender: "male",
       trainingDays: 5,
       sessionMinutes: 60,
@@ -949,7 +963,8 @@ d("onboarding v2 routes (real Postgres)", () => {
     // B's reset clears B's answers and nobody else's.
     expect((await inject({ method: "DELETE", url: path(), cookies: b.cookies })).statusCode).toBe(200);
     expect((await get(a.cookies)).answers).toMatchObject({ weightGoal: "lose", age: 30, pace: "steady", trainingDays: 3 });
-    expect((await get(b.cookies)).answers).toMatchObject({ weightGoal: null, fitnessGoals: [], age: null, displayName: "Stranger" });
+    // The age is B's date of birth (14e-i): a reset keeps it.
+    expect((await get(b.cookies)).answers).toMatchObject({ weightGoal: null, fitnessGoals: [], age: 55, displayName: "Stranger" });
   });
 
   it("a soft-deleted person is refused before any write, and their answers stop changing", { timeout: 60_000 }, async () => {
@@ -1088,12 +1103,6 @@ d("onboarding v2 routes (real Postgres)", () => {
 
     // Answered on its own route, and the finish is taken.
     await answerHealth(cookies, { hasCondition: false });
-    // …but not with an age under 18 kept from before the app became 18+
-    // (RULINGS 2026-09-15): no route saves one now, so it is written here.
-    await sql`UPDATE user_fitness_profiles SET age = 17 WHERE user_id = ${userId}`;
-    await refused({ onboardingCompleted: true }, ["age"]);
-    expect(await completed()).toBe(false);
-    await patchOk(cookies, { age: SCREENS.aboutYou.age });
     const done = await patchOk(cookies, { onboardingCompleted: true });
     expect(done.answers["onboardingCompleted"]).toBe(true);
     expect(done.plan).toMatchObject(GOLDEN_LOSE);
@@ -1628,7 +1637,7 @@ d("onboarding v2 routes (real Postgres)", () => {
     const { userId, cookies } = await makeUser("ob-put-lock-order@example.com");
     await completeScreens(cookies); // the profile row exists, so an update needs no FK check
     const write = {
-      age: 31, gender: "female", heightCm: 165, targetWeightKg: 65, fitnessLevel: "beginner", fitnessGoals: [],
+      gender: "female", heightCm: 165, targetWeightKg: 65, fitnessLevel: "beginner", fitnessGoals: [],
       weightGoal: "lose", exerciseFrequency: 3, availableEquipment: ["dumbbells"], trainingPlaces: [], sessionDurationMin: 45,
       preferredWorkoutTime: null, diet: "vegan", mealsPerDay: 3, onboardingCompleted: false,
     };
@@ -1640,7 +1649,7 @@ d("onboarding v2 routes (real Postgres)", () => {
     });
     expect(out.firstError).toBeNull();
     expect(out.secondError).toBeNull();
-    expect((await get(cookies)).answers).toMatchObject({ age: 31, diet: "vegan" });
+    expect((await get(cookies)).answers).toMatchObject({ age: 30, diet: "vegan" });
   });
 
   it("a profile PUT that finishes setup behind a reset is checked on the reset's empty answers, never waved through", { timeout: 60_000 }, async () => {
@@ -1655,7 +1664,7 @@ d("onboarding v2 routes (real Postgres)", () => {
     expect((await patchOk(cookies, { onboardingCompleted: true })).answers["onboardingCompleted"]).toBe(true);
 
     const settingsSave = {
-      age: 30, gender: "female", heightCm: 165, targetWeightKg: 65, fitnessLevel: "beginner", fitnessGoals: [],
+      gender: "female", heightCm: 165, targetWeightKg: 65, fitnessLevel: "beginner", fitnessGoals: [],
       weightGoal: "lose", exerciseFrequency: 3, availableEquipment: ["dumbbells"], trainingPlaces: [], sessionDurationMin: 45,
       preferredWorkoutTime: null, diet: "non_vegetarian", mealsPerDay: 3, onboardingCompleted: true,
     };

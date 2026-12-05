@@ -32,6 +32,7 @@ import { maskedAddress } from "../../email/templates.js";
 import type { AppConfig } from "../../config.js";
 import type { RedisLike } from "../../redis.js";
 import type { RobotCheck } from "../orgs/gymPage/robotCheck.js";
+import type { PhotoStore } from "../orgs/gymPage/photoStore.js";
 import { DPDP_RETENTION_DAYS } from "../../retention.js";
 import { onHealthAnswered } from "../gamification/service.js";
 import { keepTodaysTargetsAfterChange } from "../nutrition/service.js";
@@ -43,6 +44,8 @@ import {
   deleteAccountRequestSchema,
   patchOnboardingRequestSchema,
   putFitnessProfileRequestSchema,
+  startRequestSchema,
+  startResponseSchema,
   putHealthScreeningRequestSchema,
   recordConsentRequestSchema,
   restoreAccountRequestSchema,
@@ -103,6 +106,7 @@ export function registerUserRoutes(
     changeEmailSender?: ChangeEmailSender;
     robotCheck: RobotCheck;
     news: LiveNewsSender;
+    photos: PhotoStore;
     now?: () => Date;
   },
 ): void {
@@ -112,6 +116,7 @@ export function registerUserRoutes(
     redis: deps.redis,
     emailSender: deps.emailSender ?? createLogOnlyUsersEmailSender(app.log),
     log: app.log,
+    photos: deps.photos,
     ...(deps.now === undefined ? {} : { now: deps.now }),
   };
   const changeEmailDeps: ChangeEmailDeps = {
@@ -132,7 +137,7 @@ export function registerUserRoutes(
     return reply.status(200).send({ user });
   });
 
-  // A change a gym shows (a name, Hide me, an age) makes every staff window of the person's gyms
+  // A change a gym shows (a name, Hide me) makes every staff window of the person's gyms
   // read again, so a person may make 30 of them an hour. A save that changes none of them, or is
   // refused, is given back. The address is not counted: a gym's members share its wi-fi.
   const shownChangesOpts: DualRateLimitOptions = {
@@ -155,14 +160,6 @@ export function registerUserRoutes(
     typeof body === "object" && body !== null && ("displayName" in body || "leaderboardOptOut" in body);
   const profileLimit = async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
     if (sendsShown(req.body)) await takeShown(req, reply);
-  };
-  // The fitness profile is counted only when its age differs from the one saved (left out, it
-  // becomes none): a member past the limit still saves their weight, height and goals.
-  const ageLimit = async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
-    const body = req.body;
-    const sent = typeof body === "object" && body !== null && "age" in body ? (body.age ?? null) : null;
-    const saved = (await service.getFitnessProfile(usersDeps, authedUserId(req))).age;
-    if (sent !== saved) await takeShown(req, reply);
   };
 
   app.patch("/v1/users/me", { preHandler: [app.authenticate, profileLimit] }, async (req, reply) => {
@@ -203,26 +200,35 @@ export function registerUserRoutes(
   // body twice yields the same row, so no Idempotency-Key is needed (R3.5).
   // A body that FINISHES setup while an answer is still open is refused with
   // the onboarding PATCH's own 409 and its list (service `putFitnessProfile`).
-  app.put("/v1/users/me/fitness-profile", { preHandler: [app.authenticate, ageLimit] }, async (req, reply) => {
-    const counted = { changed: false };
-    try {
-      const body = parseBody(putFitnessProfileRequestSchema, req, reply);
-      if (body === null) return;
-      // The whole profile is replaced, so an age left out becomes none: the age is compared every
-      // time, with the age read under the save's own lock.
-      const seen: { ageBefore: number | null } = { ageBefore: null };
-      const fitnessProfile = await service.putFitnessProfile(usersDeps, authedUserId(req), body, (age) => {
-        seen.ageBefore = age;
-      });
-      await keepTodaysTargetsAfterChange({ sql: deps.sql, log: app.log }, authedUserId(req));
-      // An age changed: whether the leaderboards may show them can change with it. Nothing else here
-      // is shown to a gym.
-      counted.changed = fitnessProfile.age !== seen.ageBefore;
-      if (counted.changed) tellMembersGyms(deps.sql, deps.news, app.log, authedUserId(req), { what: "people" });
-      return await reply.status(200).send({ fitnessProfile });
-    } finally {
-      if (!counted.changed && tookShown.has(req)) await giveBackRateLimit(shownChangesOpts, req);
-    }
+  // Nothing here is shown to a gym: the age is the date of birth's since 14e-i, given on Before you start.
+  app.put("/v1/users/me/fitness-profile", { preHandler: [app.authenticate] }, async (req, reply) => {
+    const body = parseBody(putFitnessProfileRequestSchema, req, reply);
+    if (body === null) return;
+    const fitnessProfile = await service.putFitnessProfile(usersDeps, authedUserId(req), body);
+    await keepTodaysTargetsAfterChange({ sql: deps.sql, log: app.log }, authedUserId(req));
+    return reply.status(200).send({ fitnessProfile });
+  });
+
+  // Before you start's Continue (14e-i): the date of birth and the ticks together. Each press may delete
+  // an account at once, so it has a ceiling of its own: 20 an hour for the person, far beyond honest
+  // use (one press, perhaps a second after a lost answer), and the gym-floor figure for an address a
+  // whole building shares, as the consent log's below.
+  const startLimit = createDualRateLimit({
+    name: "users_start",
+    max: 20,
+    ipMax: 3000,
+    windowMs: 60 * 60 * 1000,
+    identifier: (req) => req.authUser?.id ?? null,
+    redis: deps.redis,
+  });
+  app.post("/v1/users/me/start", { preHandler: [app.authenticate, startLimit] }, async (req, reply) => {
+    const body = parseBody(startRequestSchema, req, reply);
+    if (body === null) return;
+    const userId = authedUserId(req);
+    const answer = await service.startPerson(usersDeps, userId, body);
+    // Under 18 or not decides who the leaderboards show: the person's gyms read again.
+    if (answer.result === "started") tellMembersGyms(deps.sql, deps.news, app.log, userId, { what: "people" });
+    return reply.status(200).send(startResponseSchema.parse(answer));
   });
 
   // Onboarding v2 (ROADMAP 4a): the answers so far and the plan they make.

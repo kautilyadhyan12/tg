@@ -66,8 +66,8 @@ export function convertWeight(value, toUnit) {
  *  `edits` = a partial of the same. undefined edits are ignored (they keep the
  *  current value); an explicit null clears that field. Pure + unit-tested. */
 export function mergeFitnessProfile(current, edits) {
+  // No age: it is the date of birth's since 14e-i, given on Before you start, and no save sends one.
   const base = {
-    age: current?.age ?? null,
     gender: current?.gender ?? null,
     heightCm: current?.heightCm ?? null,
     targetWeightKg: current?.targetWeightKg ?? null,

@@ -180,9 +180,10 @@ export function macrosFor(kcal: number, proteinWeightKg: number, proteinPerKg: n
 }
 
 /** The reasons a cut is refused, in the order the flag lists them. */
-export function noDeficitReasons(input: Pick<PlanInputs, "age" | "health">): NoDeficitReason[] {
+export function noDeficitReasons(input: Pick<PlanInputs, "age" | "health" | "under18">): NoDeficitReason[] {
   const reasons: NoDeficitReason[] = [];
-  if (input.age < ADULT_AGE) reasons.push("under_18");
+  // Under 18 by the age, or by a business's list where the date of birth says older (14e-i).
+  if (input.age < ADULT_AGE || input.under18 === true) reasons.push("under_18");
   // One general question (Kd, 2026-09-09): any yes refuses the cut, cleared or
   // not, because the app never learns what the yes is. Safe mode is a yes plus
   // "not yet", listed as well so the screen can say both.
@@ -355,7 +356,8 @@ function planAt(input: PlanInputs): Omit<PlanNumbers, "dailyChangeKcalByPace"> {
  *  sent), `health` (an unanswered health screen applies no condition rule yet)
  *  and `buildMuscle` (a goal left unticked is an answer, not a gap). */
 export const CALCULATOR_INPUTS: readonly string[] = Object.keys(planInputsSchema.shape).filter(
-  (k) => k !== "today" && k !== "health" && k !== "buildMuscle",
+  // Under 18 by a business's list (14e-i) is a fact the server knows, never an answer a person gives.
+  (k) => k !== "today" && k !== "health" && k !== "buildMuscle" && k !== "under18",
 );
 
 /** Which answers are still needed. The target and pace are asked only once the
@@ -418,6 +420,7 @@ function resolvePlanUnchecked(answers: PlanAnswers): PlanResponse {
       health: answers.health ?? null,
       // Nothing ticked is an answer too: no Build muscle, no raise.
       buildMuscle: answers.buildMuscle ?? false,
+      ...(answers.under18 === true ? { under18: true } : {}),
       today: answers.today,
     }),
     missing,

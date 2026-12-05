@@ -37,7 +37,7 @@ const PRIVACY: readonly Fact[] = [
   ["sign-in IP address", /Internet Protocol \(IP\) address/i],
   ["the browser or device used to sign in", /browser or (?:mobile )?device/i],
   ["the server's logs record each request's IP address", /logs[^.]*IP address of each request|IP address of each request[^.]*logs/i],
-  ["age and sex", /age and sex/i],
+  ["sex, and the age from the date of birth", /Sex\. Your age is worked out from your date of birth/],
   ["height", /\bheight\b/i],
   ["target body weight", /target body weight/i],
   ["fitness level and goals", /fitness level and (?:fitness )?goals/i],
@@ -77,7 +77,7 @@ const PRIVACY: readonly Fact[] = [
   ["Bluetooth is not used to work out where you are", /Bluetooth is not used to (?:work out|determine) (?:where you are|your location)/i],
   ["a run keeps average and highest heart rate, up to 150 places, five zones", /average and highest heart rate[\s\S]*150[\s\S]*five heart rate zones/i],
   ["heart rate readings are not kept after saving", /readings themselves are not kept/i],
-  ["maximum heart rate is 220 less your age, or your own", /220 (?:less|minus) the age/i],
+  ["maximum heart rate is 220 less your age, or your own", /220 less your age, worked out from your date of birth/i],
   ["the connected monitor is remembered on the device only", /(?:Which monitor you connected|monitor you connect(?:ed)?)[^.]*(?:kept|stored) on your device only/i],
   ["the run voice is spoken by the device and nothing it says is sent", /spoken by your device/i],
   ["Health Connect: only the last 30 days, only while the app is open", /last 30 days/i],
@@ -139,7 +139,12 @@ const PRIVACY: readonly Fact[] = [
   ["an answer within one month", /within one month/i],
   ["a complaint to the privacy authority", /data protection or privacy authority/i],
   // Age, security, laws, changes.
-  ["18 or older only, and an under-18's information is deleted", /under the age of 18[^.]*deleted/i],
+  // 14e-i (Kd, 2026-12-05): 16 and over, 18 in India and where a law says so or is unread; under the age, deleted at once.
+  ["16 or older, and 18 in India and where the law is unread", /aged 16 or older[\s\S]*India[\s\S]*not yet reviewed[^.]*18 or older/i],
+  ["somebody under the age that applies: account deleted at once, nothing kept", /under the age that applies[^.]*deleted at once[^.]*keeps none/i],
+  ["16 or 17: a parent or guardian agrees, and the limits are named", /16 or 17, a parent or guardian must agree[\s\S]*calorie deficit[\s\S]*leaderboards[\s\S]*photos[\s\S]*marketing/i],
+  ["a parent can write to have a child's account deleted", /parent or guardian who believes[\s\S]*can write to[\s\S]*will delete the account/i],
+  ["the date of birth is kept, and the agreement with its version", /date of birth[\s\S]*which version you agreed to and when/i],
   ["codes are kept only hashed", /non-reversible/i],
   ["no full card numbers", /[Ff]ull payment card numbers are not received or stored/],
   ["the phone keeps the sign-in in its secure storage", /secure storage/i],
@@ -151,7 +156,7 @@ const PRIVACY: readonly Fact[] = [
 ];
 
 const TERMS: readonly Fact[] = [
-  ["18 or older", /at least 18 years of age/i],
+  ["16 or older, 18 where the Privacy Policy says; under 18 a parent agrees", /at least 16 years of age[^.]*at least 18[\s\S]*parent or guardian has read and agreed/i],
   ["one person per account; you keep your sign-in safe", /single person|one person/i],
   ["accurate information", /accurate/i],
   ["not a substitute for professional medical advice, diagnosis, or treatment", /substitute for professional medical advice, diagnosis, or treatment/i],

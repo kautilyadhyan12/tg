@@ -873,6 +873,9 @@ describe("plan maths — the sanity rules", () => {
     expect(noDeficitReasons({ age: 17, health: { hasCondition: true, safeMode: false } })).toEqual(["under_18", "health_answer"]);
     expect(noDeficitReasons({ age: 40, health: { hasCondition: false, safeMode: false } })).toEqual([]);
     expect(noDeficitReasons({ age: 40, health: null })).toEqual([]);
+    // Under 18 on a business's list while the date of birth says 40 (14e-i): the younger wins.
+    expect(noDeficitReasons({ age: 40, health: null, under18: true })).toEqual(["under_18"]);
+    expect(noDeficitReasons({ age: 40, health: null, under18: false })).toEqual([]);
   });
 
   it("the contract refuses Safe mode without a yes — the two facts cannot contradict", () => {
@@ -1068,6 +1071,8 @@ describe("plan maths — missing answers", () => {
     expect(CALCULATOR_INPUTS).not.toContain("health");
     // A goal left unticked is an answer, never a gap in the plan.
     expect(CALCULATOR_INPUTS).not.toContain("buildMuscle");
+    // Under 18 by a business's list is the server's own fact, never an answer to ask for (14e-i).
+    expect(CALCULATOR_INPUTS).not.toContain("under18");
   });
 });
 

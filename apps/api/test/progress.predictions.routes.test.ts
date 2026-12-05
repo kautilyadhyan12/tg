@@ -11,6 +11,7 @@ import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import { dayInTz } from "../src/modules/gamification/streak.js";
 import { addDays } from "../src/modules/workouts/predictions.js";
+import { ageFirstByEmail } from "./setAge.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -75,7 +76,7 @@ d("progress's predictions (real Postgres)", () => {
     expect(login.statusCode).toBe(200);
     const cookies = cookieMap(login);
     if (answers !== null) {
-      expect((await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: answers, cookies })).statusCode).toBe(200);
+      expect((await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: await ageFirstByEmail(sql, email, answers), cookies })).statusCode).toBe(200);
       expect((await inject({ method: "PUT", url: "/v1/users/me/health-screening", body: { hasCondition: false }, cookies })).statusCode).toBe(200);
       expect((await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: FINISH, cookies })).statusCode).toBe(200);
     }

@@ -20,6 +20,7 @@ import type { FoodSearchProvider } from "../src/modules/nutrition/openfoodfacts.
 import { createMemoryRedis } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+import { ageFirst } from "./setAge.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -112,7 +113,7 @@ d("the gym's meal plan on the phone (real Postgres)", () => {
     expect(login.statusCode, login.body).toBe(200);
     await proveAddress(sql, email);
     const cookies = cookieMap(login);
-    const setup = await send("PATCH", "/v1/users/me/onboarding", cookies, answers);
+    const setup = await send("PATCH", "/v1/users/me/onboarding", cookies, await ageFirst(sql, userId, answers));
     expect(setup.statusCode, setup.body).toBe(200);
     return { userId, email, cookies };
   };

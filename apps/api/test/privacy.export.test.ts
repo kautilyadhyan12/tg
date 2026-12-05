@@ -96,17 +96,17 @@ d("DPDP data export (real Postgres)", () => {
   async function makeUser(label: string): Promise<{ userId: string; name: string }> {
     const name = `Export Fixture ${label}`;
     const rows = await sql<{ id: string }[]>`
-      INSERT INTO users (email, display_name, password_hash, hash_algo)
+      INSERT INTO users (email, display_name, password_hash, hash_algo, date_of_birth)
       VALUES (${`dpdp-exp-${label}-${uniq()}@example.com`}, ${name},
-              ${"$2a$10$fixtureHashNotARealPassword000000000000000000000000000"}, 'bcrypt')
+              ${"$2a$10$fixtureHashNotARealPassword000000000000000000000000000"}, 'bcrypt', '1994-04-21')
       RETURNING id`;
     const userId = rows[0]?.id ?? "";
     madeUsers.push(userId);
 
     await sql`INSERT INTO auth_identities (user_id, provider, subject)
               VALUES (${userId}, 'google', ${"sub-" + userId})`;
-    await sql`INSERT INTO user_fitness_profiles (user_id, age, gender, height_cm, preferred_workout_time)
-              VALUES (${userId}, 31, 'female', 165, 'morning')`;
+    await sql`INSERT INTO user_fitness_profiles (user_id, gender, height_cm, preferred_workout_time)
+              VALUES (${userId}, 'female', 165, 'morning')`;
     await sql`INSERT INTO user_health_screenings (user_id, has_condition, check_first)
               VALUES (${userId}, true, 'cleared')`;
     // The rings' own numbers (7a-iv-e): the person's own daily targets.
@@ -253,6 +253,8 @@ d("DPDP data export (real Postgres)", () => {
       expect({ t, n: out.data[t]?.length ?? -1 }).toEqual({ t, n: 1 });
     }
     expect(out.user["display_name"]).toBe(u.name);
+    // The date of birth given on Before you start (14e-i) is the person's own, and comes with the rest.
+    expect(out.user["date_of_birth"]).toBe("1994-04-21");
     // The notification switches they set in Settings (19d).
     expect(out.user).toMatchObject({ push_gym_messages: true, push_places: true, push_comments: true });
     // The consent log rides beside the PII tables (kept after a purge, still

@@ -168,7 +168,7 @@ const monthLate = (sql: Sql, first: string, timeZone: string) => sql`((${first}:
 let zoneNames: Promise<Map<string, string>> | null = null;
 /** `zone` as Postgres names it, in its own letters; null for a name it does not know, or none (37o, round one L2: the
  *  list was read at every save, about 30 ms of a database connection). */
-export async function knownTimeZone(sql: Sql, zone: string | null): Promise<string | null> {
+export async function knownTimeZone(sql: Sql | TransactionSql, zone: string | null): Promise<string | null> {
   if (zone === null || zone === "") return null;
   zoneNames ??= sql<{ name: string }[]>`SELECT name FROM pg_timezone_names`.then(
     (rows) => new Map(rows.map((r) => [r.name.toLowerCase(), r.name])),
@@ -950,14 +950,12 @@ export interface OwnRunPlanRow {
   daysSavedAt: Date | null;
 }
 
-/** The person's own maximum heart rate (37f-ii-a) and their age, by their own id only; null for each
- *  they have not given. */
-export async function getHeartMax(sql: Sql, userId: string): Promise<{ own: number | null; age: number | null }> {
-  const rows = await sql<{ own: number | null; age: number | null }[]>`
-    SELECT (SELECT bpm FROM user_heart_max WHERE user_id = ${userId}) AS own,
-           (SELECT age FROM user_fitness_profiles WHERE user_id = ${userId}) AS age`;
-  const row = rows[0];
-  return { own: row?.own ?? null, age: row?.age ?? null };
+/** The person's own maximum heart rate (37f-ii-a), by their own id only; null while they have not given one. The
+ *  age it is worked from otherwise is the date of birth's (users/repo.ts `personAge`, 14e-i). */
+export async function getHeartMax(sql: Sql, userId: string): Promise<{ own: number | null }> {
+  const rows = await sql<{ own: number | null }[]>`
+    SELECT (SELECT bpm FROM user_heart_max WHERE user_id = ${userId}) AS own`;
+  return { own: rows[0]?.own ?? null };
 }
 
 /** The person's own maximum heart rate, one statement; none deletes it. The same sent twice leaves the

@@ -16,6 +16,7 @@ import type { EmailSender } from "../src/modules/auth/email.js";
 import type { FoodSearchProvider } from "../src/modules/nutrition/openfoodfacts.adapter.js";
 import { foodOf, tableLowest } from "./foodDietByTable.js";
 import { planDay, slotProtein, swapMeal } from "../src/modules/nutrition/dietPlan.js";
+import { ageFirstByEmail } from "./setAge.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -93,7 +94,7 @@ d("diet plan routes (real Postgres)", () => {
     expect(login.statusCode).toBe(200);
     const cookies = cookieMap(login);
     if (answers !== null) {
-      expect((await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: answers, cookies })).statusCode).toBe(200);
+      expect((await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: await ageFirstByEmail(sql, email, answers), cookies })).statusCode).toBe(200);
     }
     return cookies;
   };
@@ -212,9 +213,8 @@ d("diet plan routes (real Postgres)", () => {
       ];
       const kcals: number[] = [];
       for (const { name, answers } of TEENS) {
-        // No route saves an age under 18 since the app became 18+; the rules still hold a row from before.
-        const cookies = await makeUser(name, { ...answers, age: 40 });
-        await sql`UPDATE user_fitness_profiles SET age = ${answers.age} WHERE user_id = ${await idOf(name)}`;
+        // The age is the teen's date of birth (14e-i).
+        const cookies = await makeUser(name, answers);
         const rings = await ringsOf(cookies);
         if (name === "teen") expect(rings?.kcal).toBe(rings?.tdee);
         const kcal = rings?.kcal ?? Infinity;

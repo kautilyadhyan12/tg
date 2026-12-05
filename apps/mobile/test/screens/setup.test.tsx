@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { AppState } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { CHECK_FIRST_PICK, CURRENT_DISCLAIMER_VERSION, DISCLAIMER_WORDINGS, deriveHealthFlags, missingPlanInputSchema, type OnboardingAnswers } from "@app/shared";
+import { CHECK_FIRST_PICK, DISCLAIMER_WORDINGS, START_VERSION, deriveHealthFlags, missingPlanInputSchema, type OnboardingAnswers } from "@app/shared";
 import { App } from "../../src/App";
 import { SessionProvider, useSession } from "../../src/session/SessionProvider";
 import { Setup } from "../../src/screens/setup/Setup";
@@ -10,7 +10,8 @@ import { LOAD_FAILED, SAVE_FAILED } from "../../src/screens/setup/useSetupAnswer
 import { RAVI, fakeServer, kept, lost, memoryStore, profile, refusal, tokens, type Reply } from "../kit";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
-const NOTE_VERSION_SIGN_UP = CURRENT_DISCLAIMER_VERSION.sign_up;
+/** Before you start, given (14e-i): the mark the phone keeps once the server has said so. */
+const NOTE_VERSION_SIGN_UP = START_VERSION;
 const noWait = () => Promise.resolve();
 const noGoogle = () => Promise.resolve({ kind: "failed" as const });
 /** The distance between two ticks of a scale. */
@@ -21,6 +22,7 @@ const EMPTY: OnboardingAnswers = {
   weightGoal: null,
   fitnessGoals: [],
   age: null,
+  under18: false,
   gender: null,
   heightCm: null,
   weightKg: null,
@@ -293,20 +295,32 @@ describe("the worst thing: nobody's plan is built on an age, height or weight th
   it("About you opens with every scale Not set, and opening it saves nothing", async () => {
     const { saves } = await openSetup({ weightGoal: "maintain" });
     expect(await screen.findByRole("header", { name: "About you" })).toBeTruthy();
-    expect(screen.getAllByText("Not set")).toHaveLength(3);
+    // The age is the date of birth's (14e-i): no scale for it, and with none known no line either.
+    expect(screen.getAllByText("Not set")).toHaveLength(2);
+    expect(screen.queryByTestId("Age scale")).toBeNull();
+    expect(saves()).toEqual([]);
+  });
+
+  it("About you shows the age from the date of birth as a line, never a scale", async () => {
+    const { saves } = await openSetup({ weightGoal: "maintain", age: 17 });
+    await screen.findByRole("header", { name: "About you" });
+    expect(screen.getByText("17 years")).toBeTruthy();
+    expect(screen.getByText("From your date of birth")).toBeTruthy();
+    expect(screen.queryByTestId("Age scale")).toBeNull();
+    expect(screen.queryByText(/18 or older/)).toBeNull();
     expect(saves()).toEqual([]);
   });
 
   it("a scale moving itself to a row picks nothing: a settle with no slide of the person's before it", async () => {
     const { saves } = await openSetup({ weightGoal: "maintain" });
     await screen.findByRole("header", { name: "About you" });
-    for (const scale of ["Age", "Height", "Weight"]) {
+    for (const scale of ["Height", "Weight"]) {
       await fireEvent(screen.getByTestId(`${scale} scale`), "momentumScrollEnd", {
         nativeEvent: { contentOffset: { x: 40 * TICK, y: 0 } },
       });
     }
     expect(saves()).toEqual([]);
-    expect(screen.getAllByText("Not set")).toHaveLength(3);
+    expect(screen.getAllByText("Not set")).toHaveLength(2);
   });
 
   it("a units switch moves the scales and saves nothing", async () => {
@@ -320,11 +334,11 @@ describe("the worst thing: nobody's plan is built on an age, height or weight th
   it("only the person's own slide saves, the row it was let go on", async () => {
     const { saves } = await openSetup({ weightGoal: "maintain" });
     await screen.findByRole("header", { name: "About you" });
-    await slide("Age", 22);
+    await slide("Height", 72);
     await waitFor(() => {
-      expect(saves()).toEqual([{ age: 40 }]);
+      expect(saves()).toEqual([{ heightCm: 172 }]);
     });
-    expect(screen.getByText("40 years")).toBeTruthy();
+    expect(screen.getByText("172 cm")).toBeTruthy();
   });
 
   it("a scale let go slowly, with no flick after it, saves the row it stopped on", async () => {

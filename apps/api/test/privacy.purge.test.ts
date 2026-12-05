@@ -138,8 +138,8 @@ d("DPDP Day-14 purge (real Postgres)", () => {
     const deletedAt = deletedDaysAgo === null ? null : new Date(Date.now() - deletedDaysAgo * DAY_MS);
     const status = deletedDaysAgo === null ? "active" : "deleted";
     const rows = await sql<{ id: string }[]>`
-      INSERT INTO users (email, display_name, status, deleted_at)
-      VALUES (${email}, 'Fixture Person', ${status}, ${deletedAt})
+      INSERT INTO users (email, display_name, status, deleted_at, date_of_birth)
+      VALUES (${email}, 'Fixture Person', ${status}, ${deletedAt}, '1994-04-21')
       RETURNING id`;
     const userId = rows[0]?.id ?? "";
     madeUsers.push(userId);
@@ -151,8 +151,8 @@ d("DPDP Day-14 purge (real Postgres)", () => {
               VALUES (${email}, 'sign_in', ${"h-" + userId}, now() + interval '10 minutes')`;
     await sql`INSERT INTO auth_identities (user_id, provider, subject)
               VALUES (${userId}, 'google', ${"sub-" + userId})`;
-    await sql`INSERT INTO user_fitness_profiles (user_id, age, gender, height_cm, preferred_workout_time)
-              VALUES (${userId}, 31, 'female', 165, 'morning')`;
+    await sql`INSERT INTO user_fitness_profiles (user_id, gender, height_cm, preferred_workout_time)
+              VALUES (${userId}, 'female', 165, 'morning')`;
     await sql`INSERT INTO user_health_screenings (user_id, has_condition, check_first)
               VALUES (${userId}, true, 'not_yet')`;
     // The rings' own numbers (7a-iv-e): deleted at Day 14 like the profile.
@@ -507,13 +507,15 @@ d("DPDP Day-14 purge (real Postgres)", () => {
     await run();
     const row = (
       await sql<
-        { email: string | null; display_name: string; status: string }[]
-      >`SELECT email, display_name, status FROM users WHERE id = ${u.userId}`
+        { email: string | null; display_name: string; status: string; date_of_birth: string | null }[]
+      >`SELECT email, display_name, status, date_of_birth::text AS date_of_birth FROM users WHERE id = ${u.userId}`
     )[0];
+    // The date of birth goes with the address and the name (14e-i).
     expect(row).toEqual({
       email: null,
       display_name: "Deleted user",
       status: "deleted",
+      date_of_birth: null,
     });
     // The spec's "weight->null" is the history's job now: body weight has no
     // users column (migration 0027) and the purge deleted every weigh-in.

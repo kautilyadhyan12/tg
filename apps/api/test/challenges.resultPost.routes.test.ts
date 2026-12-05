@@ -23,6 +23,7 @@ import { postChallengeResults } from "../src/modules/orgs/challenges/resultPosts
 import { createMemoryRedis } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+import { setAge } from "./setAge.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -283,7 +284,7 @@ d("a challenge's result posted to Updates (real Postgres)", () => {
       const hema = await member(gym, "Hema Hidden");
       await sql`UPDATE users SET leaderboard_opt_out = true WHERE id = ${hema.userId}`;
       const young = await quiet(gym, "Yuvi Young");
-      await sql`INSERT INTO user_fitness_profiles (user_id, age) VALUES (${young.userId}, 16)`;
+      await setAge(sql, young.userId, 16);
       const youngByRecord = await account("Rhea Record");
       await inGym(gym.id, youngByRecord.userId, await record(gym.id, "Rhea Record", "2010-03-01"));
       const takenOff = await quiet(gym, "Tariq Taken");

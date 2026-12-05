@@ -35,29 +35,11 @@ afterEach(() => {
   svc.putFitnessProfile.mockClear();
 });
 
-describe('Settings → Fitness with an age under 18 kept from before (RULINGS 2026-09-15)', () => {
-  it('says why it cannot save, sends nothing, and Change your age opens Profile', async () => {
-    const onChangeAge = vi.fn();
-    render(
-      <FitnessTab
-        profile={{ fitnessGoals: [], weightGoal: null, availableEquipment: [], onboardingCompleted: true, age: 17 }}
-        onSaved={vi.fn()}
-        onChangeAge={onChangeAge}
-      />,
-    );
-    const why = 'You must be 18 or older to use this app.';
-    expect(screen.getByText(why)).toBeTruthy();
-    fireEvent.click(chip(/save changes/i));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(why));
-    expect(svc.putFitnessProfile).not.toHaveBeenCalled();
-    fireEvent.click(chip('Change your age'));
-    expect(onChangeAge).toHaveBeenCalledTimes(1);
-  });
-
-  it('at 18 says nothing and saves', async () => {
-    draw({ age: 18 });
-    expect(screen.queryByText('You must be 18 or older to use this app.')).toBeNull();
-    expect((await save()).age).toBe(18);
+describe("Settings → Fitness and the age (14e-i: the date of birth's, never sent)", () => {
+  it('a person of 17 saves as anyone does, and no save carries an age', async () => {
+    draw({ age: 17 });
+    expect(screen.queryByText(/18 or older/)).toBeNull();
+    expect(await save()).not.toHaveProperty('age');
   });
 });
 

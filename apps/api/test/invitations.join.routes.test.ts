@@ -375,6 +375,27 @@ d("join by invitation (real Postgres)", () => {
   );
 
   it(
+    "Join refuses somebody under 18 by their own date of birth, though the business's record says 30 (14e-i: the one under-18 answer, the younger winning)",
+    async () => {
+      const gym = await makeGym("Grown Club");
+      await addInvited(gym, { fullName: "Lena Park", email: addr("lena-own-dob") });
+      const lena = await signIn(addr("lena-own-dob"));
+      await sql`UPDATE gym_member_list_entries SET date_of_birth = ((now() AT TIME ZONE 'UTC')::date - interval '30 years')::date WHERE gym_id = ${gym.id} AND email = ${addr("lena-own-dob")}`;
+      await sql`UPDATE users SET date_of_birth = ((now() AT TIME ZONE 'UTC')::date - interval '17 years')::date WHERE id = ${lena.userId}`;
+      const refused = await accept(lena, await inviteIdOf(gym, addr("lena-own-dob")));
+      expect(refused.statusCode, refused.body).toBe(409);
+      expect(errorOf(refused)).toEqual(expect.objectContaining({ error: "under_age", message: INVITATION_WORDS.under_18("Grown Club") }));
+      expect(await membershipsOf(gym, lena)).toEqual([]);
+      expect((await inviteStateOf(gym, addr("lena-own-dob")))?.state).toBe("pending");
+      // 18 by her own date of birth: she joins.
+      await sql`UPDATE users SET date_of_birth = ((now() AT TIME ZONE 'UTC')::date - interval '18 years' - interval '2 days')::date WHERE id = ${lena.userId}`;
+      const joined = await accept(lena, await inviteIdOf(gym, addr("lena-own-dob")));
+      expect(joined.statusCode, joined.body).toBe(200);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
     "Join refuses an address every record of which the list says is under 18 — an email that went before the date was corrected, or a link passed on by hand (RULINGS 2026-09-24)",
     async () => {
       const gym = await makeGym("Family Club");

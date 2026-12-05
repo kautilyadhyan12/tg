@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { launchImageLibraryAsync } from "expo-image-picker";
-import { GYM_POST_DRAFT_MOST, GYM_POST_MAX_PHOTOS, GYM_POST_PHONE_PHOTO_SIDE, addedGymPostResponseSchema, type GymPost } from "@app/shared";
+import { GYM_POST_DRAFT_MOST, GYM_POST_MAX_PHOTOS, GYM_POST_PHONE_PHOTO_SIDE, START_WORDS, addedGymPostResponseSchema, userProfileResponseSchema, type GymPost } from "@app/shared";
 import { Button } from "../../look/Button";
 import { colours, sizes } from "../../look/colours";
 import { Field } from "../../look/Field";
@@ -203,6 +203,19 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
   const [refused, setRefused] = useState<string | null>(null);
   const [discarding, setDiscarding] = useState(false);
   const pressed = useRef(false);
+  /** Under 18 by the app's one answer (14e-i): words, and no photos. Null until the server has said; the
+   *  photo buttons wait for it, and the server refuses a photo from somebody under 18 whatever this shows. */
+  const [minor, setMinor] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!open || !mayPost) return;
+    let live = true;
+    void session.signedIn({ method: "GET", path: "/v1/users/me" }, userProfileResponseSchema).then((answer) => {
+      if (live) setMinor(answer.kind === "ok" ? answer.data.user.under18 : null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [open, mayPost, session]);
 
   // Cleared as it closes: what happens while it is closed is still said when it opens.
   useEffect(() => {
@@ -359,7 +372,13 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
               ))}
             </View>
           )}
-          {mayPost ? (
+          {mayPost && minor === true ? (
+            <View style={styles.lockRow}>
+              <Icon name="lock" size={14} colour="textSoft" />
+              <Txt style={styles.noPhotos}>{START_WORDS.noPhotos}</Txt>
+            </View>
+          ) : null}
+          {mayPost && minor !== true ? (
             <View style={styles.adds}>
               <Button label={adding ? "Adding…" : "Add photos"} kind="quiet" icon="image" disabled={adding || sending || room <= 0} onPress={() => void fromGallery()} />
               <Button label="Take a photo" kind="quiet" icon="camera" disabled={adding || sending || room <= 0} onPress={() => {
@@ -451,5 +470,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   adds: { flexDirection: "row", flexWrap: "wrap", columnGap: 16 },
+  lockRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: sizes.press },
+  noPhotos: { flex: 1 },
   buttons: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignItems: "center", columnGap: 20, rowGap: 8 },
 });

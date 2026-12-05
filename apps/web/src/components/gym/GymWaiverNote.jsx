@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { FileSignature, Loader2 } from 'lucide-react';
 import { errorCode, errorText, orgService } from '../../api/orgsApi';
 import { noteDay } from '../../pages/console/memberListPeople';
-import { waiverReadyToSign } from '@app/shared';
+import { WAIVER_WORDS, waiverReadyToSign } from '@app/shared';
 import WaiverSign from './WaiverSign';
 
 // A member's own gym asks them to sign its waiver (ROADMAP 3e-i): somebody who joined
@@ -112,6 +112,18 @@ export default function GymWaiverNote({ gym }) {
             {waiver.text}
           </div>
         ) : null}
+      </div>
+    );
+  }
+
+  // Under 18 (14e-i): a parent or guardian signs at the front desk, so no Sign here.
+  if (data.minor === true) {
+    return (
+      <div className="mt-3 rounded-xl p-4 flex items-start gap-3" style={{ background: 'rgba(255,138,31,0.06)', border: '1px solid rgba(255,138,31,0.25)' }}>
+        <FileSignature aria-hidden="true" className="w-5 h-5 flex-shrink-0 mt-0.5" style={{ color: '#FF8A1F' }} />
+        <p className="text-sm m-0" style={strong}>
+          {WAIVER_WORDS.guardian_signs(gym.name)}
+        </p>
       </div>
     );
   }

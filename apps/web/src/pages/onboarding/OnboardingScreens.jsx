@@ -5,12 +5,11 @@
 import { useState } from 'react';
 import { AlertTriangle, Check, ChevronRight, Dumbbell, ShieldCheck } from 'lucide-react';
 import {
-  ADULT_AGE,
   CHECK_FIRST_OPTIONS,
   CURRENT_DISCLAIMER_VERSION,
   DISCLAIMER_WORDINGS,
   ORG_TYPES_PHRASE,
-  UNDER_AGE_LINE,
+  START_WORDS,
   patchOnboardingRequestSchema,
 } from '@app/shared';
 import DisclaimerTick from '../../components/common/DisclaimerTick';
@@ -20,7 +19,6 @@ import HealthQuestion from './HealthQuestion';
 import NumberWheel from './NumberWheel';
 import { DIET_ICONS, EQUIPMENT_ICONS, GOAL_ICONS, LEVEL_ICONS, PLACE_ICONS, STEP_ICONS, WEIGHT_GOAL_ICONS } from './onboardingIcons';
 import {
-  AGE_REST,
   CLEARED_LINE,
   FINISH_HINT,
   DAYS,
@@ -41,7 +39,6 @@ import {
   TRAINING_DAYS,
   WEIGHT_GOALS,
   WEIGHT_REST,
-  ageList,
   answerRows,
   clampTarget,
   cleanEquipment,
@@ -172,25 +169,16 @@ function UnitSwitch({ units, onChange }) {
 
 // ── The wheels ──────────────────────────────────────────────────────────────
 
-function AgeWheel({ age, save }) {
-  const list = ageList(age);
-  const at = age ?? AGE_REST;
-  const pick = (v) => {
-    if (v !== age && takes({ age: v })) save({ age: v });
-  };
+// The age is the date of birth's, given on Before you start (14e-i): a line to read, never a wheel.
+function AgeLine({ age }) {
+  if (age === null) return null;
   return (
     <div>
-      <NumberWheel
-        id="ob-age"
-        question="Age"
-        shown={age === null ? 'Not set' : `${age} years`}
-        isSet={age !== null}
-        unit="years"
-        stepLabel="Age"
-        onStep={(by) => pick(stepIn(list, at, by))}
-        columns={[{ label: 'Age', values: list, index: list.indexOf(at), format: String, onPick: (i) => pick(list[i]) }]}
-      />
-      <FieldError>{age !== null && age < ADULT_AGE ? UNDER_AGE_LINE : null}</FieldError>
+      <div className="flex items-baseline justify-between gap-3 mb-1">
+        <p className="text-sm font-semibold text-white">Age</p>
+        <p className="text-sm tabular-nums whitespace-nowrap text-white">{`${age} years`}</p>
+      </div>
+      <p className="text-sm" style={{ color: 'rgba(255,255,255,0.62)' }}>{START_WORDS.setupAgeNote}</p>
     </div>
   );
 }
@@ -447,7 +435,7 @@ export function AboutScreen({ answers, save, units, setUnits, name }) {
         <FieldError>{name.error}</FieldError>
       </div>
       <UnitSwitch units={units} onChange={setUnits} />
-      <AgeWheel age={answers.age ?? null} save={save} />
+      <AgeLine age={answers.age ?? null} />
       <div>
         <Question>Gender</Question>
         <p className="text-gray-500 text-xs -mt-2 mb-3">Used to estimate how much energy your body burns.</p>

@@ -260,7 +260,8 @@ describe('what the front page says', () => {
 
   it("shows the app's own legal notice, word for word", () => {
     const notice = DISCLAIMER_WORDINGS.sign_up[CURRENT_DISCLAIMER_VERSION.sign_up];
-    expect(notice).toMatch(/^You must be 18 or older/);
+    // Since 14e-i the notice names no age (16 and over, 18 in some countries: the Terms say so).
+    expect(notice).not.toMatch(/\d/);
     expect(text).toContain(notice);
   });
 

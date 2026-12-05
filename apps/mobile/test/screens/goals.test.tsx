@@ -434,6 +434,7 @@ describe("a goal whose number is setup's opens setup on that answer", () => {
     weightGoal: "gain",
     fitnessGoals: [],
     age: null,
+    under18: false,
     gender: null,
     heightCm: null,
     weightKg: 70,

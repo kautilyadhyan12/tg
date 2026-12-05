@@ -4,9 +4,10 @@ import { useAuth } from '../context/AuthContext';
 import { useTransition } from '../context/TransitionContext';
 import { Dumbbell, ArrowRight, Loader2, Zap, Mail } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { LEGAL_PATHS, SIGN_IN_CODE_RULES, SIGN_IN_ROBOT_WORDS } from '@app/shared';
+import { LEGAL_PATHS, SIGN_IN_CODE_RULES, SIGN_IN_ROBOT_WORDS, START_WORDS } from '@app/shared';
 import { GYM_DOOR, MEMBER_DOOR, landingRoute, readDoor, rememberDoor, returnForDoor } from './landingRoute';
 import { useRobotCheck } from './useRobotCheck';
+import { turnedAwayNow } from './turnedAway';
 import { consoleLook } from './console/consoleMenu';
 import { SHARED_TICK_LABEL, SHARED_TICK_LINE, SIGNED_OUT_UNUSED, forgetSignedOutUnused, readSharedTick, readSignedOutUnused, rememberSharedTick } from '../context/sharedComputer';
 
@@ -57,7 +58,40 @@ const TOO_SOON = {
 };
 const TOO_SOON_WORDS = `You asked for a code ${TOO_SOON.when} ${TOO_SOON.next}`;
 
+/** Somebody Before you start turned away (14e-i): for a day this browser shows the sorry in place of the
+ *  member door's sign-in. A business's own sign-in stays one press away, since a front desk's computer is
+ *  shared. */
 export default function Login() {
+  const [business, setBusiness] = useState(false);
+  if (!business && turnedAwayNow()) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-8" style={{ background: '#0A0908' }}>
+        <div className="w-full max-w-md space-y-4">
+          <h1 className="text-3xl font-bold tracking-tight" style={{ color: 'rgba(255,255,255,0.95)' }}>
+            {START_WORDS.turnedAwayTitle}
+          </h1>
+          <p className="text-sm" style={{ color: 'rgba(255,255,255,0.72)' }}>{START_WORDS.turnedAwayText}</p>
+          <a href={LEGAL_PATHS.privacy} className="text-sm text-primary-400">Privacy Policy</a>
+          <div>
+            <button
+              type="button"
+              onClick={() => {
+                rememberDoor(GYM_DOOR);
+                setBusiness(true);
+              }}
+              className="text-sm text-gray-400 hover:text-gray-200 underline"
+            >
+              Sign in to manage a business
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  return <LoginForm />;
+}
+
+function LoginForm() {
   const { sendCode, verifyCode } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();

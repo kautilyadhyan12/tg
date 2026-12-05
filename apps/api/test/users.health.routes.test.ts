@@ -9,7 +9,7 @@
 // this log, so its tests live here too.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
-import { CURRENT_DISCLAIMER_VERSION, DISCLAIMER_WORDINGS } from "@app/shared";
+import { CURRENT_DISCLAIMER_VERSION, CURRENT_PARENT_VERSION, DISCLAIMER_WORDINGS, PRIVACY_VERSION, TERMS_VERSION } from "@app/shared";
 import type { ConsentPurpose } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
@@ -17,6 +17,7 @@ import type { EmailSender } from "../src/modules/auth/email.js";
 import type { UsersEmailSender } from "../src/modules/users/email.js";
 import { insertConsent, upsertHealthScreening } from "../src/modules/users/repo.js";
 import { CONSENT_LIST_LIMIT, getPlanHealth } from "../src/modules/users/service.js";
+import { ageFirst, setAge } from "./setAge.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -277,8 +278,8 @@ d("health screening + consent routes (real Postgres)", () => {
   });
 
   it("the macro rings' number stops cutting calories for a yes — the live screen honours the rule today", { timeout: 30_000 }, async () => {
-    const { cookies } = await makeUser("hs-targets@example.com");
-    expect((await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: LOSING_ANSWERS, cookies })).statusCode).toBe(200);
+    const { userId, cookies } = await makeUser("hs-targets@example.com");
+    expect((await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: await ageFirst(sql, userId, LOSING_ANSWERS), cookies })).statusCode).toBe(200);
     const targets = async () => {
       const res = await inject({ method: "GET", url: "/v1/nutrition/targets", cookies });
       expect(res.statusCode).toBe(200);
@@ -300,11 +301,10 @@ d("health screening + consent routes (real Postgres)", () => {
   it("the macro rings' number never cuts calories under 18, with a NO on the health screen (RULINGS 2026-09-07)", { timeout: 30_000 }, async () => {
     const { userId, cookies } = await makeUser("hs-teen@example.com");
     expect((await putScreening(cookies, { hasCondition: false })).statusCode).toBe(200);
-    expect((await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: LOSING_ANSWERS, cookies })).statusCode).toBe(200);
-    // No route saves an age under 18 since the app became 18+ (RULINGS 2026-09-15);
-    // the floor stays for a row from before, so the age is written here.
+    expect((await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: await ageFirst(sql, userId, LOSING_ANSWERS), cookies })).statusCode).toBe(200);
+    // The age is the date of birth's since 14e-i.
     const targetsAt = async (age: number) => {
-      await sql`UPDATE user_fitness_profiles SET age = ${age} WHERE user_id = ${userId}`;
+      await setAge(sql, userId, age);
       const res = await inject({ method: "GET", url: "/v1/nutrition/targets", cookies });
       expect(res.statusCode).toBe(200);
       return (JSON.parse(res.body) as { targets: { tdee: number; kcal: number; noCalorieCut: boolean } }).targets;
@@ -354,26 +354,30 @@ d("health screening + consent routes (real Postgres)", () => {
     const { userId, cookies } = await makeUser("hs-consent@example.com");
     const post = (purpose: string, appVersion = "web-0.0.1") =>
       inject({ method: "POST", url: "/v1/users/me/consents", body: { purpose, wordingVersion: "v1", appVersion }, cookies });
-    const first = await post("sign_up");
+    const first = await post("health_step");
     expect(first.statusCode).toBe(201);
     const c1 = (JSON.parse(first.body) as { consent: Record<string, unknown> }).consent;
     expect(c1).toMatchObject({
-      purpose: "sign_up",
+      purpose: "health_step",
       wordingVersion: "v1",
-      wording: DISCLAIMER_WORDINGS.sign_up["v1"],
+      wording: DISCLAIMER_WORDINGS.health_step["v1"],
       appVersion: "web-0.0.1",
     });
     expect(typeof c1["id"]).toBe("string");
     expect(typeof c1["recordedAt"]).toBe("string");
 
-    expect((await post("health_step")).statusCode).toBe(201);
+    // The fitness notice is kept only by Before you start, with the date of birth (14e-i): the old app's lone tap is
+    // refused, with the words that app shows, and nothing is kept.
+    const lone = await post("sign_up");
+    expect(lone.statusCode).toBe(409);
+    expect(JSON.parse(lone.body)).toMatchObject({ error: "update_needed", message: "Update KWAZO from Google Play to continue." });
     expect((await post("plan_screen", "android-12")).statusCode).toBe(201);
 
     const list = await inject({ method: "GET", url: "/v1/users/me/consents", cookies });
     expect(list.statusCode).toBe(200);
     const { consents, total } = JSON.parse(list.body) as { consents: Record<string, unknown>[]; total: number };
-    expect(total).toBe(3);
-    expect(consents.map((c) => c["purpose"])).toEqual(["plan_screen", "health_step", "sign_up"]);
+    expect(total).toBe(2);
+    expect(consents.map((c) => c["purpose"])).toEqual(["plan_screen", "health_step"]);
     expect(consents[0]).toMatchObject({ wording: DISCLAIMER_WORDINGS.plan_screen["v1"], appVersion: "android-12" });
 
     // The row holds the words, not a pointer to them.
@@ -442,7 +446,8 @@ d("health screening + consent routes (real Postgres)", () => {
     for (let i = 0; i < 11; i += 1) people.push(await makeUser(`hs-consent-nat-${String(i)}@example.com`));
     const codes: number[] = [];
     for (const person of people) {
-      for (const purpose of ["sign_up", "health_step", "plan_screen"]) {
+      // The fitness notice is kept by Before you start since 14e-i; the health step's tap twice keeps the count at 33.
+      for (const purpose of ["health_step", "plan_screen", "health_step"]) {
         const res = await inject({
           method: "POST",
           url: "/v1/users/me/consents",
@@ -460,7 +465,7 @@ d("health screening + consent routes (real Postgres)", () => {
     const a = await makeUser("hs-consent-a@example.com");
     const b = await makeUser("hs-consent-b@example.com");
     expect(
-      (await inject({ method: "POST", url: "/v1/users/me/consents", body: { purpose: "sign_up", wordingVersion: "v1", appVersion: "web" }, cookies: a.cookies })).statusCode,
+      (await inject({ method: "POST", url: "/v1/users/me/consents", body: { purpose: "health_step", wordingVersion: "v1", appVersion: "web" }, cookies: a.cookies })).statusCode,
     ).toBe(201);
     const bList = await inject({ method: "GET", url: "/v1/users/me/consents", cookies: b.cookies });
     expect((JSON.parse(bList.body) as { consents: unknown[] }).consents).toEqual([]);
@@ -483,12 +488,32 @@ d("health screening + consent routes (real Postgres)", () => {
   };
   const tap = (cookies: Record<string, string>, purpose: ConsentPurpose, wordingVersion: string) =>
     inject({ method: "POST", url: "/v1/users/me/consents", body: { purpose, wordingVersion, appVersion: "web-test" }, cookies });
+  /** A consent row put straight into the log, as Before you start keeps it. */
+  const keep = async (userId: string, purpose: string, version: string) => {
+    await sql`INSERT INTO consent_log (user_id, purpose, wording_version, wording, app_version) VALUES (${userId}, ${purpose}, ${version}, 'kept words', 'web-test')`;
+  };
+  /** Before you start for an adult in London (14e-i): the date of birth and today's agreements, together. */
+  const start = (cookies: Record<string, string>) =>
+    inject({
+      method: "POST",
+      url: "/v1/users/me/start",
+      cookies,
+      body: {
+        dateOfBirth: "1994-04-21",
+        timeZone: "Europe/London",
+        locale: "en-GB",
+        agreed: { note: CURRENT_DISCLAIMER_VERSION.sign_up, terms: TERMS_VERSION, privacy: PRIVACY_VERSION },
+        appVersion: "web-test",
+      },
+    });
 
-  it("a new account has not ticked the sign-up note; a tap on today's words turns it on, in the PATCH reply too", { timeout: 30_000 }, async () => {
+  it("a new account has not given Before you start; a tap on the note alone no longer opens it, the start does, in the PATCH reply too (14e-i)", { timeout: 30_000 }, async () => {
     const { cookies } = await makeUser("hs-note-new@example.com");
     expect(await agreedFlag(cookies)).toBe(false);
 
-    expect((await tap(cookies, "sign_up", CURRENT_DISCLAIMER_VERSION.sign_up)).statusCode).toBe(201);
+    expect((await tap(cookies, "sign_up", CURRENT_DISCLAIMER_VERSION.sign_up)).statusCode).toBe(409);
+    expect(await agreedFlag(cookies)).toBe(false);
+    expect((await start(cookies)).statusCode).toBe(200);
     expect(await agreedFlag(cookies)).toBe(true);
 
     const patched = await inject({ method: "PATCH", url: "/v1/users/me", body: { displayName: "Note Ticked" }, cookies });
@@ -506,7 +531,7 @@ d("health screening + consent routes (real Postgres)", () => {
     // Words the note no longer shows: new words are asked for once more.
     const older = Object.keys(DISCLAIMER_WORDINGS.sign_up).filter((v) => v !== CURRENT_DISCLAIMER_VERSION.sign_up);
     expect(older.length).toBeGreaterThan(0);
-    for (const version of older) expect((await tap(a.cookies, "sign_up", version)).statusCode).toBe(201);
+    for (const version of older) await keep(a.userId, "sign_up", version);
     expect(await agreedFlag(a.cookies)).toBe(false);
 
     // The health step's and the plan's notes, in today's words.
@@ -524,8 +549,25 @@ d("health screening + consent routes (real Postgres)", () => {
     }
     expect(await agreedFlag(a.cookies)).toBe(false);
 
-    // A stranger's tap on the right note, in the right words.
-    expect((await tap(b.cookies, "sign_up", CURRENT_DISCLAIMER_VERSION.sign_up)).statusCode).toBe(201);
+    // A date of birth alone, with no agreement to today's Terms and Privacy Policy, is not enough either.
+    await sql`UPDATE users SET date_of_birth = '1994-04-21' WHERE id = ${a.userId}`;
+    await keep(a.userId, "sign_up", CURRENT_DISCLAIMER_VERSION.sign_up);
+    expect(await agreedFlag(a.cookies)).toBe(false);
+
+    // Under 18 by the date of birth, with the notice and both documents in today's words but no parent's agreement:
+    // still not through; the parent's agreement in today's words opens it.
+    await keep(a.userId, "terms", TERMS_VERSION);
+    await keep(a.userId, "privacy", PRIVACY_VERSION);
+    expect(await agreedFlag(a.cookies)).toBe(true);
+    await sql`UPDATE users SET date_of_birth = ((now() AT TIME ZONE 'UTC')::date - interval '17 years')::date WHERE id = ${a.userId}`;
+    expect(await agreedFlag(a.cookies)).toBe(false);
+    await keep(a.userId, "parent", CURRENT_PARENT_VERSION);
+    expect(await agreedFlag(a.cookies)).toBe(true);
+    await sql`DELETE FROM consent_log WHERE user_id = ${a.userId} AND purpose IN ('terms', 'privacy', 'parent')`;
+    expect(await agreedFlag(a.cookies)).toBe(false);
+
+    // A stranger's whole start, in today's words, opens it for the stranger only.
+    expect((await start(b.cookies)).statusCode).toBe(200);
     expect(await agreedFlag(b.cookies)).toBe(true);
     expect(await agreedFlag(a.cookies)).toBe(false);
   });

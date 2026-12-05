@@ -40,6 +40,10 @@ $C logs --tail 100 api
 
 ## Putting a new version on it
 
+**The server and the app go out together** (Kd, 2026-12-05, `rulings/2026-12-05-14e-i.md`): new code goes on this machine
+only with a store version built from the same commit, sent to Google Play the same day. A phone still on the older app
+talks to a server that no longer understands it (14e-i: the old app's setup cannot finish and it never asks a date of birth).
+
 From the repository on the laptop, at the commit to send:
 
 ```

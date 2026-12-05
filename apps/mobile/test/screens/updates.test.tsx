@@ -1001,6 +1001,28 @@ const write = async (words: string) => {
 };
 const pressPost = () => fireEvent.press(screen.getByRole("button", { name: "Post" }));
 
+describe("under 18: words on Updates, and no photos (14e-i)", () => {
+  it("the box offers no photo, says why in one line, and a post of words still goes up", async () => {
+    const young = profile(true);
+    const server = serverOf({
+      [postsOf(IRON)]: on(IRON),
+      [minePath(IRON)]: () => ({ status: 201, body: { post: SENT, firstKept: true } }),
+      "/v1/users/me": () => ({ status: 200, body: { user: { ...young.user, under18: true } } }),
+    });
+    await openUpdates(server.ask, IRON);
+    await fireEvent.press(await page().findByRole("button", { name: "Write a post" }));
+    expect(await screen.findByText("You can add photos to posts once you're 18.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add photos" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Take a photo" })).toBeNull();
+    await fireEvent.changeText(await screen.findByLabelText("Your post"), "Leg day done");
+    await pressPost();
+    await waitFor(() => {
+      expect(sendsTo(server, IRON)).toHaveLength(1);
+    });
+    expect((sendsTo(server, IRON)[0]?.body as { photos: string[] }).photos).toEqual([]);
+  });
+});
+
 describe("the worst thing for posting: a photo never goes up saying where it was taken, and nobody else's post is sent", () => {
   it("what reaches the server from a real phone photo holds none of its position", async () => {
     const original = realPhoto("pixel7-meta.jpg");

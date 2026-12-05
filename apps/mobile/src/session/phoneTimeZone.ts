@@ -10,3 +10,14 @@ export function phoneTimeZone(): string | null {
     return null;
   }
 }
+
+/** The phone's language tag ("en-IN"): its region says where the phone is set, beside its time zone (14e-i).
+ *  Null when the phone does not say. */
+export function phoneLanguageTag(): string | null {
+  try {
+    const tag = Intl.DateTimeFormat().resolvedOptions().locale;
+    return typeof tag === "string" && tag !== "" ? tag : null;
+  } catch {
+    return null;
+  }
+}

@@ -346,16 +346,13 @@ describe("screen 1's goals: any number, and no tap unticks another (RULINGS 2026
 });
 
 describe('the wheels (Kd, 2026-09-10: nothing typed, nothing pre-filled)', () => {
-  it('offer ages from 18 to 120, every one an age the server takes, and nothing younger', () => {
-    const ages = m.ageList(null);
-    expect([ages[0], ages[ages.length - 1]]).toEqual([18, 120]);
-    for (const age of ages) expect(accepts({ age }), String(age)).toBe(true);
-    expect(accepts({ age: 17 })).toBe(false);
-    // An age under 18 kept from before is shown, and "About you" is not answered with it.
-    expect(m.ageList(17)[0]).toBe(17);
+  it("ask no age: it is the date of birth's since 14e-i, and About you is answered on it, 16 and 17 included", () => {
+    expect(m.ageList).toBeUndefined();
+    expect(accepts({ age: 30 })).toBe(false);
     const about = { ...ALL, displayName: 'Kd' };
-    expect(m.screenAnswered('about', { ...about, age: 17 })).toBe(false);
-    expect(m.screenAnswered('about', { ...about, age: 18 })).toBe(true);
+    expect(m.screenAnswered('about', { ...about, age: 16 })).toBe(true);
+    expect(m.screenAnswered('about', { ...about, age: 30 })).toBe(true);
+    expect(m.screenAnswered('about', { ...about, age: null })).toBe(false);
   });
 
   it('weight: every pair of rows, in both units, is a weight the server takes and reads back as itself', () => {
@@ -413,10 +410,10 @@ describe('the wheels (Kd, 2026-09-10: nothing typed, nothing pre-filled)', () =>
   });
 
   it('− and + move one row and stop at the ends; an inch carries into the feet', () => {
-    const ages = m.ageList(null);
-    expect(m.stepIn(ages, 30, 1)).toBe(31);
-    expect(m.stepIn(ages, 18, -1)).toBe(18);
-    expect(m.stepIn(ages, 120, 1)).toBe(120);
+    const heights = m.heightCmList(null);
+    expect(m.stepIn(heights, 170, 1)).toBe(171);
+    expect(m.stepIn(heights, 100, -1)).toBe(100);
+    expect(m.stepIn(heights, 250, 1)).toBe(250);
     expect(m.stepIn(m.plankList(null), 30, 1)).toBe(35);
     expect(m.stepInches({ ft: 5, inch: 11 }, 1)).toEqual({ ft: 6, inch: 0 });
     expect(m.stepInches({ ft: 6, inch: 0 }, -1)).toEqual({ ft: 5, inch: 11 });

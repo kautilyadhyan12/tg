@@ -298,9 +298,18 @@ describe("Account", () => {
     expect(page.getByText("Email code or Google")).toBeTruthy();
   });
 
+  it("shows the date of birth given on Before you start, and where to write if it is wrong; nothing changes it here", async () => {
+    await openSettings(fakeServer(routes()).ask);
+    const page = within(await screen.findByTestId("settings-page"));
+    expect(await page.findByText("Date of birth")).toBeTruthy();
+    expect(page.getByText("21 April 1994")).toBeTruthy();
+    expect(page.getByText("support@getkwazo.com")).toBeTruthy();
+    expect(page.queryByRole("button", { name: /date of birth/i })).toBeNull();
+  });
+
   it("Start setup again asks first: Cancel sends nothing; Start again clears setup and opens it, in the units chosen", async () => {
     const missing = [...missingPlanInputSchema.options];
-    const cleared = { answers: { displayName: "Ravi", weightGoal: null, fitnessGoals: [], age: null, gender: null, heightCm: null, weightKg: null, targetWeightKg: null, pace: null, dayActivity: null, fitnessLevel: null, pushUpsMax: null, plankHoldSeconds: null, trainingDays: null, sessionMinutes: null, availableEquipment: [], trainingPlaces: [], diet: null, mealsPerDay: null, onboardingCompleted: false, updatedAt: null }, plan: null, missing };
+    const cleared = { answers: { displayName: "Ravi", weightGoal: null, fitnessGoals: [], age: null, under18: false, gender: null, heightCm: null, weightKg: null, targetWeightKg: null, pace: null, dayActivity: null, fitnessLevel: null, pushUpsMax: null, plankHoldSeconds: null, trainingDays: null, sessionMinutes: null, availableEquipment: [], trainingPlaces: [], diet: null, mealsPerDay: null, onboardingCompleted: false, updatedAt: null }, plan: null, missing };
     const held = structuredClone(cleared);
     const acct = account();
     acct.held.units = "imperial";

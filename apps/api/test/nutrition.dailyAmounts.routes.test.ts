@@ -8,6 +8,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import type { FoodSearchProvider } from "../src/modules/nutrition/openfoodfacts.adapter.js";
+import { ageFirst } from "./setAge.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -60,7 +61,9 @@ d("GET /v1/nutrition/daily-amounts", () => {
   };
   const read = (cookies: Record<string, string>) => app.inject({ method: "GET", url: "/v1/nutrition/daily-amounts", cookies });
   const answer = async (cookies: Record<string, string>, body: Record<string, unknown>) => {
-    const res = await app.inject({ method: "PATCH", url: "/v1/users/me/onboarding", cookies, payload: body });
+    // The age is the date of birth's since 14e-i: set on the account, the rest sent as setup sends it.
+    const me = (JSON.parse((await app.inject({ method: "GET", url: "/v1/users/me", cookies })).body) as { user: { id: string } }).user.id;
+    const res = await app.inject({ method: "PATCH", url: "/v1/users/me/onboarding", cookies, payload: await ageFirst(sql, me, body) });
     expect(res.statusCode, res.body).toBe(200);
   };
 

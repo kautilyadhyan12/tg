@@ -47,6 +47,8 @@ export const users = pgTable(
     locale: text("locale").notNull().default("en"),
     units: text("units").notNull().default("metric"),
     timezone: text("timezone"), // recaps only; quotas stay UTC (v1)
+    // 0266 (14e-i): given once on Before you start, never changed in the app; the age is worked out from it.
+    dateOfBirth: date("date_of_birth"),
     // Body weight is NOT here: it lives only in body_measurements (RULINGS
     // 2026-09-10; the cache column was dropped by migration 0027).
     status: text("status").notNull().default("active"),
@@ -61,6 +63,7 @@ export const users = pgTable(
     check("users_hash_algo_check", sql`${t.hashAlgo} IN ('bcrypt','argon2id')`),
     check("users_status_check", sql`${t.status} IN ('active','deleted')`),
     check("users_recent_pushes_check", sql`cardinality(${t.recentPushes}) <= 3`),
+    check("users_date_of_birth_check", sql`${t.dateOfBirth} IS NULL OR ${t.dateOfBirth} >= DATE '1900-01-01'`),
     index("users_trial_person_key_idx").on(t.trialPersonKey).where(sql`${t.trialPersonKey} IS NOT NULL`),
   ],
 );
@@ -216,8 +219,8 @@ export const refreshTokens = pgTable(
 // §5.2 ANONYMIZES the users row to a tombstone rather than deleting it, so this
 // cascade never fires on account deletion. This table MUST be added to the
 // §5.2 Day-14 explicit DELETE list and to the JSON-export list — both owned by
-// the queued Day-14/export worker card (DECISIONS 2026-07-11). It holds age,
-// gender and height, which are health data, sensitive under DPDP. It no longer
+// the queued Day-14/export worker card (DECISIONS 2026-07-11). It holds
+// gender and height (the age is the date of birth's since 0266), which are health data, sensitive under DPDP. It no longer
 // holds free-text medical notes: `medical_conditions` was dropped with
 // everything typed in it by migration 0029 (RULINGS 2026-09-09 — the app asks
 // ONE yes-or-no health question and stores nothing else, `user_health_screenings`).
@@ -231,7 +234,6 @@ export const userFitnessProfiles = pgTable(
     userId: uuid("user_id")
       .primaryKey()
       .references(() => users.id, { onDelete: "cascade" }),
-    age: integer("age"),
     gender: text("gender"),
     heightCm: numeric("height_cm", { precision: 5, scale: 2 }),
     targetWeightKg: numeric("target_weight_kg", { precision: 5, scale: 2 }),
@@ -391,7 +393,7 @@ export const consentLog = pgTable(
     recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    check("consent_log_purpose_check", sql`${t.purpose} IN ('sign_up','health_step','plan_screen')`),
+    check("consent_log_purpose_check", sql`${t.purpose} IN ('sign_up','health_step','plan_screen','terms','privacy','parent')`),
     index("consent_log_user_recorded_idx").on(t.userId, t.recordedAt.desc()),
   ],
 );

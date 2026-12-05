@@ -98,7 +98,9 @@ function Body({ place, onClose, onSigned }: { place: WaiverPlace; onClose: () =>
   }, [load]);
 
   const view = held.kind === "ok" ? held.view : null;
-  const toSign = view !== null && view.waiver !== null && view.signed === null ? view.waiver : null;
+  // Under 18 (14e-i): a parent or guardian signs at the front desk; the screen says so in place of the name and Sign.
+  const minor = view?.minor === true;
+  const toSign = view !== null && view.waiver !== null && view.signed === null && !minor ? view.waiver : null;
   const ready = waiverReadyToSign(name, agreed);
 
   const sign = async () => {
@@ -210,6 +212,12 @@ function Body({ place, onClose, onSigned }: { place: WaiverPlace; onClose: () =>
           <Txt colour="text" style={styles.words}>
             {held.view.waiver.text}
           </Txt>
+          {held.view.signed === null && minor ? (
+            <>
+              <View style={styles.line} />
+              <Txt colour="text">{WAIVER_WORDS.guardian_signs(place.name)}</Txt>
+            </>
+          ) : null}
           {toSign === null ? null : (
             <>
               <View style={styles.line} />

@@ -36,6 +36,7 @@ const EMPTY: OnboardingAnswers = {
   weightGoal: null,
   fitnessGoals: [],
   age: null,
+  under18: false,
   gender: null,
   heightCm: null,
   weightKg: null,

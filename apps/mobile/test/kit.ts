@@ -1,4 +1,4 @@
-import { CURRENT_DISCLAIMER_VERSION, FOOD_ALLERGY_CAUTION, OPENFREEMAP } from "@app/shared";
+import { FOOD_ALLERGY_CAUTION, OPENFREEMAP, START_VERSION } from "@app/shared";
 import type { Ask, AskInit } from "../src/session/calls";
 import type { KeyStore } from "../src/session/session";
 
@@ -18,7 +18,7 @@ export const RAVI = {
 export const tokens = (n: number) => ({ accessToken: `access-${String(n)}`, refreshToken: `refresh-${String(n)}` });
 /** A sign-in the phone kept, with the person's tick on today's "Before you start" unless told `null`,
  *  and setup finished unless told `false`. */
-export const kept = (n: number, user = RAVI, signUpNote: string | null = CURRENT_DISCLAIMER_VERSION.sign_up, setupDone = true) =>
+export const kept = (n: number, user = RAVI, signUpNote: string | null = START_VERSION, setupDone = true) =>
   JSON.stringify({
     refreshToken: `refresh-${String(n)}`,
     user,
@@ -43,6 +43,8 @@ export const profile = (agreed: boolean, user = RAVI, setupDone = true) => ({
     pushSummary: true,
     onboardingCompleted: setupDone,
     signUpDisclaimerAgreed: agreed,
+    dateOfBirth: agreed ? "1994-04-21" : null,
+    under18: false,
     createdAt: "2026-10-14T09:00:00.000Z",
   },
 });
