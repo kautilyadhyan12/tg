@@ -38,7 +38,8 @@
   business's zone unnamed (5:45 am, his 5:15 pm). Rewritten as security alerts are (`rulings/2026-12-05-owner-alerts.md`):
   "Security alert", the facts, Yes and No on the page; the email's time names its zone, the page's is the reader's own.
   Walked again (13 steps) and both emails' pictures looked at; page test 12, email unit 26, ownerAlerts 8 (its clean-up hook
-  timed out once with Kd's servers up and 3.5 GB free).
+  timed out once with Kd's servers up and 3.5 GB free). Then "Browser" became "Device", and the long address under the
+  email's button went (the plain-text email keeps it).
 - **Open:** round one; then the two extra passes over sign-in (this job and shared computer). A later job emails on a sign-in
   from a new browser.
 - **Next in this folder:** the job Kd names.

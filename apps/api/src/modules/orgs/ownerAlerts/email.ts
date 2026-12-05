@@ -47,7 +47,7 @@ export function ownerAlertEmail(w: OwnerAlertEmailWords): EmailMessage {
     },
     { kind: "paragraph", text: w.isYou ? W.knownYou : W.knownOther },
     { kind: "paragraph", text: w.isYou ? W.askYou : W.askOther(actor) },
-    { kind: "button", label: W.button, href: w.link, showLink: true },
+    { kind: "button", label: W.button, href: w.link, showLink: false },
     { kind: "paragraph", text: W.linkDays },
   ];
   return kwazoEmail({

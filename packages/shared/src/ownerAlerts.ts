@@ -75,7 +75,7 @@ export const OWNER_ALERT_WORDS = {
   what: "What",
   business: "Business",
   when: "When",
-  browser: "Browser",
+  browser: "Device",
   noBrowser: "Not recorded",
   you: "You",
   knownYou: "If this was you, you don't need to do anything.",

@@ -25,8 +25,8 @@ What was done: `handoff/2026-12-05-owner-alerts.md`. The plan Kd was shown: `rev
 - 2026-12-05 · **The email and its page are written as security alerts are** (Kd at the click-through, of the page's words and its
   time: *"emaikl is not written kike these non of the professional site does"*). The terminal's words, as Google's and
   Microsoft's security alerts: the subject "Security alert for {business}", the heading "Security alert", "We noticed this
-  activity…", Who, What, Business, When and Browser, "If this was you, you don't need to do anything", one button Review
-  activity; the page asks "Was this you?" (the other owners: "Do you recognise this activity?") with Yes and No, No signing
+  activity…", Who, What, Business, When and Device (Kd: *"Browser … is it vague like should we say device"*), "If this was
+  you, you don't need to do anything", one button Review activity and no long address printed under it; the page asks "Was this you?" (the other owners: "Do you recognise this activity?") with Yes and No, No signing
   that person out of KWAZO on all devices. The email's time names its time zone (the business's); the page's is the reader's own.
 - 2026-12-05 · **Branches** (Kd asked what happens to a business with many branches): each branch is a business of its own
   in KWAZO, so each has its own first time, and its alerts go to that branch's owners.
@@ -47,6 +47,6 @@ What was done: `handoff/2026-12-05-owner-alerts.md`. The plan Kd was shown: `rev
 - 2026-12-05 · **What "first time" means:** the business has never had a Square account connected, read from its kept notes,
   so a Disconnect never makes it new again; two presses made before the first finishes, only the first is free.
 - 2026-12-05 · **The words:** "Confirm it's you", "We sent a 6-digit code to {email}. Enter it to connect Square.", "Send a new
-  code"; the email "A change at {business}", its subject "{business}: {name} {what they did}".
+  code"; the email's, as security alerts are (Kd's line above).
 - 2026-12-05 · **Kept 30 days, then deleted** with who was emailed; the privacy policy says so (3.2, 10.4, what is kept after
   an account is deleted).
