@@ -1,0 +1,137 @@
+{
+  "id": "smith_machine_standing_calf_raise",
+  "status": "live",
+  "kind": "strength",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "calves"
+    ],
+    "also": [
+      "soleus"
+    ],
+    "steady": [
+      "peroneals",
+      "abs",
+      "obliques",
+      "lower_back",
+      "upper_traps",
+      "glute_max"
+    ]
+  },
+  "equipment": [
+    "smith_machine",
+    "step"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 12
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Smith Machine Standing Calf Raise",
+      "otherNames": [
+        "Smith calf raise"
+      ],
+      "about": "A calf exercise with the bar on your upper back and the balls of your feet on a step, in the fixed track of a Smith machine. With your knees straight it works mainly the large calf muscle, and the machine keeps you balanced so you can focus on a full stretch and a hard squeeze.",
+      "steps": [
+        "Place a stable step about 5 to 10 cm high under the bar, and set the bar at about upper-chest height.",
+        "Step under the bar and rest it on the muscles of your upper back, not on your neck, with your hands just outside your shoulders.",
+        "Stand with the balls of your feet on the step and your heels hanging off, feet hip-width apart.",
+        "Stand tall to lift the bar, turn it to unhook it, and keep your knees straight but not locked.",
+        "Breathe in and lower your heels slowly, for 2 to 3 seconds, below the step until you feel a deep stretch in your calves.",
+        "Pause for a second at the bottom without bouncing.",
+        "Breathe out and rise as high as you can on the balls of your feet, pressing through your big toes.",
+        "Squeeze your calves at the top for 1 to 2 seconds, then lower under control.",
+        "After your last rep, turn the hooks to rack the bar before you step off."
+      ],
+      "mistakes": [
+        {
+          "id": "bounce",
+          "says": "Bouncing out of the bottom. Pause for a second with your heels down before you rise again."
+        },
+        {
+          "id": "short_range",
+          "says": "Heels move only a little. Go from a full stretch at the bottom to as high on your toes as you can."
+        },
+        {
+          "id": "knees_bend",
+          "says": "Knees bend on each rep. Keep your legs nearly straight so that your calves do the work."
+        },
+        {
+          "id": "knees_lock",
+          "says": "Locking your knees hard. Keep a slight, soft bend in them."
+        },
+        {
+          "id": "ankles_roll",
+          "says": "Ankles roll out or in. Push through your big toe and keep your weight even across your feet."
+        },
+        {
+          "id": "lean",
+          "says": "Leaning forward or back. Stay upright with your hips over your feet."
+        },
+        {
+          "id": "bar_on_neck",
+          "says": "Bar resting on your neck. Rest it on the muscles of your upper back, with a pad if you need one."
+        },
+        {
+          "id": "step_unstable",
+          "says": "Step too high or unsteady. Use a stable step about 5 to 10 cm high that cannot slide."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Weight too heavy, so the reps get short and bouncy. Use a load you can control through the full range."
+        },
+        {
+          "id": "rushing",
+          "says": "Rushing the reps. Take 2 to 3 seconds to lower and 1 to 2 seconds to rise."
+        },
+        {
+          "id": "breath_held",
+          "says": "Holding your breath. Breathe in on the way down and out on the way up."
+        },
+        {
+          "id": "rack_forgotten",
+          "says": "Forgetting to rack the bar. Turn the hooks onto the catches before you step off."
+        }
+      ],
+      "cautions": [
+        "If you have Achilles tendon, ankle, knee or lower-back problems, check with a doctor or physiotherapist first.",
+        "If you feel sharp pain in your Achilles tendon or ankle, not muscle burn, stop and rest."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Smith Standing Leg Calf Raise",
+      "url": "https://exrx.net/WeightExercises/Gastrocnemius/SMStandingCalfRaise"
+    },
+    {
+      "name": "National Academy of Sports Medicine (NASM), Calf Training: How to Program This Stubborn Muscle Group",
+      "url": "https://www.nasm.org/resource-center/blog/training/calf-training-how-to-program-this-stubborn-muscle-group-for-clients"
+    }
+  ],
+  "clip": {
+    "file": "880bfb42388c6900f4baa8ab4be8d68e32ce012b0a252f16dbe7a4b28ead3e9e.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 162233,
+    "seconds": 4,
+    "mark": "left"
+  },
+  "picture": {
+    "file": "22cf82a555f21c6c606261a5b23ee3abd494566aacc00da19761cc69d372e5c1.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 56014,
+    "ground": "#222728"
+  }
+}

@@ -1,0 +1,177 @@
+{
+  "id": "smith_machine_split_squat",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "glute_max"
+    ],
+    "also": [
+      "adductor_magnus",
+      "biceps_femoris",
+      "inner_hamstrings",
+      "calves",
+      "soleus"
+    ],
+    "steady": [
+      "glute_med",
+      "lower_back",
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "upper_traps",
+      "rhomboids",
+      "hip_flexors"
+    ]
+  },
+  "equipment": [
+    "smith_machine"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": true,
+    "start": {
+      "sets": 3,
+      "reps": 10
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Smith Machine Split Squat",
+      "otherNames": [
+        "Smith split squat"
+      ],
+      "about": "A split squat with the bar on your upper back, running in the fixed track of a Smith machine. One foot is forward and your back heel is up, and you lower your hips straight down. Each leg works on its own, mostly the front leg's thigh and glutes.",
+      "steps": [
+        "Set the bar at about mid-chest height and the safety stops where the bar sits when your back knee is a few centimetres above the floor.",
+        "Step under the bar, rest it on the muscles of your upper back and hold it slightly wider than your shoulders.",
+        "Take a long step forward with one foot, about 30 to 60 cm ahead of the bar's line, feet hip-width apart side to side.",
+        "Stand up to lift the bar off the hooks, then turn your wrists back to unhook it.",
+        "Rise onto the ball of your back foot, heel up, with most of your weight on your front leg.",
+        "Bend both knees and lower your hips straight down for 2 to 3 seconds, torso upright and front foot flat.",
+        "Lower until your front thigh is about parallel to the floor and your back knee is a few centimetres above it.",
+        "Breathe out and push through your whole front foot to straighten both legs in one smooth line.",
+        "Finish all your reps on one leg, lock the bar on the hooks, then switch legs."
+      ],
+      "mistakes": [
+        {
+          "id": "front_foot_under_bar",
+          "says": "Front foot directly under the bar. Place it about 30 to 60 cm ahead of the bar's line."
+        },
+        {
+          "id": "stance_too_long",
+          "says": "Stance too long, so your weight shifts back. Bring your feet closer until your front shin is about vertical at the bottom."
+        },
+        {
+          "id": "stance_too_short",
+          "says": "Stance too short, so your front knee is cramped. Step your front foot further forward."
+        },
+        {
+          "id": "feet_in_line",
+          "says": "Feet on a tightrope, one directly behind the other. Keep them hip-width apart side to side, like train tracks."
+        },
+        {
+          "id": "weight_on_back_leg",
+          "says": "Weight shifting onto your back leg. Keep most of your weight, about 70 to 80 percent, on your front leg."
+        },
+        {
+          "id": "back_foot_push",
+          "says": "Pushing hard off your back foot. Drive up through your front foot and use the back foot only for balance."
+        },
+        {
+          "id": "front_heel_lifts",
+          "says": "Front heel lifts off the floor. Keep your front foot flat and push through its mid-foot and heel."
+        },
+        {
+          "id": "knees_cave_in",
+          "says": "Front knee falls inward. Keep it in line with your toes."
+        },
+        {
+          "id": "lean_forward",
+          "says": "Leaning too far forward. Keep your torso upright or leaning only slightly forward."
+        },
+        {
+          "id": "hips_rise_first",
+          "says": "Hips shoot up before your chest. Straighten both legs in one smooth line."
+        },
+        {
+          "id": "back_arches",
+          "says": "Lower back arches at the bottom. Brace your core and keep your ribs down."
+        },
+        {
+          "id": "knee_slams",
+          "says": "Back knee hits the floor. Stop with it a few centimetres above the ground."
+        },
+        {
+          "id": "safety_stops",
+          "says": "Not setting the safety stops. Set them where the bar sits when your back knee is a few centimetres above the floor."
+        },
+        {
+          "id": "hooks_not_turned",
+          "says": "Not turning the hooks to unlock or lock the bar. Turn your wrists back to unhook the bar, and forward to lock it before you let go."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Weight too heavy to keep good form. Use much less than for a squat on two legs."
+        },
+        {
+          "id": "rushing",
+          "says": "Rushing the reps. Lower for 2 to 3 seconds and stand up in one smooth line."
+        },
+        {
+          "id": "bounce",
+          "says": "Bouncing out of the bottom. Lower under control and drive up without a bounce."
+        },
+        {
+          "id": "knees_lock",
+          "says": "Locking your knees hard at the top. Stand tall and stop just short of a hard lockout."
+        },
+        {
+          "id": "breath_held",
+          "says": "Holding your breath for the whole rep. Breathe in on the way down and out on the way up."
+        },
+        {
+          "id": "switch_legs_mid_set",
+          "says": "Switching legs with the bar on your back. Finish all your reps on one leg, rack the bar, then switch."
+        }
+      ],
+      "cautions": [
+        "If you have knee, hip or lower-back problems, tight hip flexors or balance problems, use a light load or check with a coach or physiotherapist first.",
+        "Stop if you feel sharp knee pain, pinching at the front of your hip or any pain in your lower back."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Barbell Split Squat",
+      "url": "https://exrx.net/WeightExercises/GluteusMaximus/BBSplitSquat"
+    },
+    {
+      "name": "National Academy of Sports Medicine (NASM), Exercise Library: Bulgarian Split Squat",
+      "url": "https://www.nasm.org/resource-center/exercise-library/bulgarian-split-squat"
+    }
+  ],
+  "clip": {
+    "file": "1260d2ad55c51a8f7ed7f81e8ebce78f0bc83fb42c24e824dcc65a52d4589b61.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 258599,
+    "seconds": 4,
+    "mark": "left"
+  },
+  "picture": {
+    "file": "3636c0923398745cc0fd897c872ce64cc88102fa06a8d2bf150c79d69a350aef.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 74892,
+    "ground": "#D8D5D8"
+  }
+}

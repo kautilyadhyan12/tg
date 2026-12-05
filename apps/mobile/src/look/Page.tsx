@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode, type RefObject } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomRoom } from "./BottomRoom";
 import { colours, shadows, sizes } from "./colours";
@@ -14,7 +14,12 @@ import { colours, shadows, sizes } from "./colours";
  *  the page's own colour, takes its place. Never React Native's sticky header: it only moves its header on the screen, so
  *  a finger that moves a little while pressing was judged against the header's old place and every press was lost (Kd's
  *  click-through). The bar is drawn twice, `bar(shown)` for each copy, so a copy can put itself where the other was when
- *  it comes into view. `onCovered` says, as the page scrolls, how far down the boxes the fixed bar's foot reaches. */
+ *  it comes into view. `onCovered` says, as the page scrolls, how far down the boxes the fixed bar's foot reaches.
+ *  Its look and who may press it follow one state, always together: shown by the phone alone (65b's first fix) it was seen
+ *  in one place while presses went to another for as long as the app was busy (round one's review). The page checks again
+ *  where it is when a scroll comes to rest, and a screen must not keep the app busy as the page crosses the line (the
+ *  Library's cards were all drawn again there, which left the bar over its picture for about a second: Kd's "the bar is
+ *  like stuck", 65b). */
 export function Page({
   top,
   bar,
@@ -51,13 +56,15 @@ export function Page({
     onScrolled?.(y);
     if (bar === undefined || barAt.current === null) return;
     const from = barAt.current - (keptTop - flowTop);
-    // Within a point of the line counts as there: the two bars lie on each other, and Android rounds where it stops.
-    const now = y > from - LINE_SLACK;
+    const now = y > keptFrom(barAt.current, keptTop, flowTop);
     if (now !== stuckNow.current) {
       stuckNow.current = now;
       setStuck(now);
     }
     onCovered?.(Math.max(0, y - from));
+  };
+  const settled = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    scrolled(e.nativeEvent.contentOffset.y);
   };
   const page = (
     <ScrollView
@@ -70,7 +77,9 @@ export function Page({
       onLayout={bar === undefined ? undefined : (e) => { setViewHeight(e.nativeEvent.layout.height); }}
       onScrollBeginDrag={onDrag}
       scrollEventThrottle={bar !== undefined ? 16 : onScrolled !== undefined ? 32 : undefined}
-      onScroll={bar !== undefined || onScrolled !== undefined ? (e) => { scrolled(e.nativeEvent.contentOffset.y); } : undefined}
+      onScroll={bar !== undefined || onScrolled !== undefined ? settled : undefined}
+      onScrollEndDrag={bar === undefined ? undefined : settled}
+      onMomentumScrollEnd={bar === undefined ? undefined : settled}
     >
       {top}
       {bar === undefined ? null : (
@@ -114,6 +123,13 @@ export function Page({
       </View>
     </View>
   );
+}
+
+/** Where the page, scrolled past it, has the fixed bar take over: where the bar in the page reaches the fixed one's place,
+ *  less `LINE_SLACK`, since within a point of the line counts as there (the two bars lie on each other, and Android rounds
+ *  where it stops). */
+export function keptFrom(barY: number, keptTop: number, flowTop: number): number {
+  return barY - (keptTop - flowTop) - LINE_SLACK;
 }
 
 /** The bar's own room under its last line: with the boxes' own, a box's gap from the bar is the page's gap. */
