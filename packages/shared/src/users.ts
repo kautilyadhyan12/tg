@@ -33,13 +33,17 @@ export const userProfileSchema = z.object({
    *  absent from the auth view). Stored on user_fitness_profiles; false when
    *  the user has no profile row yet (onboarding-storage card). */
   onboardingCompleted: z.boolean(),
-  /** The sign-up note's gate (RULINGS 2026-09-07; ROADMAP 4d): true once this
-   *  account has a tap on the sign-up disclaimer in the wording the screens
-   *  show TODAY (`CURRENT_DISCLAIMER_VERSION.sign_up`). Read from the consent
-   *  log on the server, never stored and never writable, so a tap on older
-   *  words, or on another screen's note, leaves it false: new words are asked
-   *  for once more. */
+  /** Before you start's gate (RULINGS 2026-09-07; ROADMAP 4d, 14e-i): true once this account
+   *  has a date of birth and, in the consent log, a tick on the fitness notice in the words the
+   *  screens show TODAY and an agreement to TODAY's Terms of Use and Privacy Policy, with a
+   *  parent's agreement while the person is under 18. Read on the server, never stored and never
+   *  writable, so new words or a new version of either document ask once more. */
   signUpDisclaimerAgreed: z.boolean(),
+  /** 'YYYY-MM-DD', given once on Before you start and never changed in the app (14e-i). */
+  dateOfBirth: z.string().nullable(),
+  /** Under 18 on the person's own day, by their date of birth or by the date of birth on the
+   *  list of any business they are a member of: the younger wins (Kd, 2026-12-05). */
+  under18: z.boolean(),
   createdAt: z.string(), // ISO timestamptz
 });
 export type UserProfile = z.infer<typeof userProfileSchema>;
@@ -293,18 +297,10 @@ export const equipmentArraySchema = uniqueArray(equipmentSchema, equipmentSchema
   { message: "'none' cannot be combined with equipment" },
 );
 
-/** The app is for 18 and over (RULINGS 2026-09-15), and under it there is
- *  never a calorie-cutting target (RULINGS 2026-09-07); shared so screen 3 can leave its building-muscle
- *  mark off before the plan exists to say what each pace eats. */
+/** Adult: under it there is never a calorie-cutting target (RULINGS 2026-09-07), and the limits
+ *  of 14e-i hold (appAge.ts). The app itself is for 16 and over, 18 in some countries (Kd,
+ *  2026-12-05, replacing RULINGS 2026-09-15's 18 and over). */
 export const ADULT_AGE = 18;
-
-/** No age under ADULT_AGE is saved (RULINGS 2026-09-15, set by Gemini's terms; kept by Kd
- *  on 2026-10-28 when the scanner left Gemini, rulings/2026-10-28-33a.md). Both
- *  places that save an age read this one rail. The plan's own rails keep 16
- *  (plan.ts), so its under-18 rules stay as a floor: a typed age cannot be checked. */
-export const ageSchema = z.number().int().min(ADULT_AGE).max(120);
-/** What a screen says beside an age under ADULT_AGE. */
-export const UNDER_AGE_LINE = "You must be 18 or older to use this app.";
 
 /** The stored profile. EVERY field is nullable: the wizard may be partial, and
  *  fitness_level is NULL until answered — unanswered is not 'beginner'
@@ -314,6 +310,8 @@ export const UNDER_AGE_LINE = "You must be 18 or older to use this app.";
  *  Lengths/units mirror the 0006 DDL: height/target weight are metric, the
  *  INVENTORY.md:45 XFORM convention. */
 export const fitnessProfileSchema = z.object({
+  /** Worked out by the server from the date of birth on the person's own day (14e-i); never
+   *  written by a client. */
   age: z.number().int().nullable(),
   gender: genderSchema.nullable(),
   heightCm: z.number().nullable(),
@@ -360,7 +358,6 @@ export type FitnessProfileResponse = z.infer<typeof fitnessProfileResponseSchema
  *  field rather than quietly dropping it. */
 export const putFitnessProfileRequestSchema = z
   .object({
-    age: ageSchema.nullable().optional(),
     gender: genderSchema.nullable().optional(),
     heightCm: z.number().min(50).max(300).multipleOf(0.01).nullable().optional(),
     targetWeightKg: z.number().positive().lt(1000).multipleOf(0.01).nullable().optional(),

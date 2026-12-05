@@ -57,7 +57,9 @@ import {
   type StoppedGymPostersResponse,
   DISGUISED_WORDS,
   GYM_POST_PHOTO_SEND_SIDE,
+  START_WORDS,
 } from "@app/shared";
+import { personAge } from "../../users/repo.js";
 import { getOrgById, gymHasLivePlan, insertAudit } from "../repo.js";
 import { OrgsError, holdsPrivilege, requirePrivilege, requireWritablePrivilege } from "../service.js";
 import { resultsForPosts } from "../challenges/service.js";
@@ -563,6 +565,9 @@ export async function addMemberPost(deps: PostsDeps, userId: string, gymId: stri
   // A full day is refused before any photo is cleaned or written; the count that decides
   // is made again below, with the person's membership held.
   const shape = { photos: body.photos.length, words: body.body.trim() !== "" };
+  // Under 18, words and no photos (Kd, 2026-12-05, 14e-i): nobody outside the business's staff sees a
+  // photo of theirs. The app's one answer, the date of birth or a business's list.
+  if (shape.photos > 0 && (await personAge(deps.sql, userId)).under18) throw new OrgsError(403, "post_photos_under_18", START_WORDS.noPhotos);
   await refuseFullDay(deps.sql, gymId, userId, deps.now(), shape);
   const post = await keepPost(deps, gymId, userId, body, true, async (tx, at) => {
     if (!(await repo.lockMember(tx, gymId, userId, true))) throw notFound();

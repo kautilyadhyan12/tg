@@ -307,7 +307,14 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("KWAZO collects the following categories of personal information, depending on the features you use."),
           h3("3.1. Account and Registration Information"),
           p("We collect the information needed to create and administer your account:"),
-          list("Your name and email address.", "Your device's time zone.", "Your preferred measurement units."),
+          list(
+            "Your name and email address.",
+            "Your date of birth, which you give when you first open the Application. KWAZO uses it to work out your age, and it cannot be changed in the Application. It is not shown to any business.",
+            "Your agreement to these Terms of Use and this Privacy Policy, and to the fitness notice shown when you first open the Application: which version you agreed to and when. If you are under 18, your parent's or guardian's agreement in the same way.",
+            "Your device's time zone.",
+            "Your preferred measurement units.",
+          ),
+          p("When you give your date of birth, KWAZO also reads your device's time zone and its language and region setting, to work out which minimum age applies where you are (Section 12). The language and region setting is not kept."),
           p("If you choose to sign in with Google, Google provides KWAZO with your Google account identifier, email address, and name."),
           h3("3.2. Authentication and Sign-In Information"),
           p("To keep your account secure and prevent unauthorized access, we collect:"),
@@ -321,7 +328,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           h3("3.3. Fitness Profile and Onboarding Information"),
           p("During account setup, we collect information used to personalize fitness and nutrition features:"),
           list(
-            "Age and sex.",
+            "Sex. Your age is worked out from your date of birth (Section 3.1) and is not asked again.",
             "Height.",
             "Target body weight.",
             "Fitness level and fitness goals.",
@@ -407,7 +414,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("If you connect a heart rate monitor, such as a chest strap or a watch that broadcasts heart rate, KWAZO uses your device's Bluetooth to find nearby monitors and to connect to the one you choose. Bluetooth is not used to determine your location."),
           p("While you record a run, the monitor's readings are kept on your device and are sent with the run when you save it. For each run, KWAZO keeps your average and highest heart rate, your heart rate along the route (one value for each of up to 150 points along it, for the heart rate chart), and the time spent in each of five heart rate zones."),
           p("While you do a workout, the readings are handled in the same way, and KWAZO keeps the workout's average and highest heart rate. The readings themselves are not kept after a run or workout is saved."),
-          p("Your heart rate zones are calculated from a maximum heart rate: 220 less the age you provided, or a maximum heart rate you enter yourself, which is kept until you remove it or delete your account."),
+          p("Your heart rate zones are calculated from a maximum heart rate: 220 less your age, worked out from your date of birth, or a maximum heart rate you enter yourself, which is kept until you remove it or delete your account."),
           p("The monitor you connect is stored on your device only. If its Bluetooth address changes from time to time, as a watch's may, KWAZO asks your device to pair with it so that the device can find it again. The pairing is kept in your device's Bluetooth settings until you remove it there."),
           p("When voice updates are switched on for your runs, your heart rate is announced after each kilometre or mile. The announcements are spoken by your device, and nothing they say is sent to KWAZO."),
           h3("3.12. Google Health Connect"),
@@ -700,9 +707,15 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         id: "age",
         heading: "12. Age Requirements",
         blocks: [
-          p("12.1. KWAZO accounts are intended only for individuals who are at least 18 years of age."),
-          p("12.2. KWAZO does not knowingly create accounts for, or collect personal information through the Application from, individuals under 18 years of age. If KWAZO becomes aware that personal information has been collected through the Application from an individual under the age of 18, that information will be deleted."),
-          p("12.3. A participating business may keep records of members under 18 who do not use the Application, such as a junior member and an agreement signed by their parent or guardian. The business is responsible for those records and for obtaining any consent that applicable laws require."),
+          p("12.1. KWAZO is intended for individuals aged 16 or older. In India, and in any other country whose law requires a person to be older to use KWAZO without a parent's verified consent, or whose law KWAZO has not yet reviewed, you must be 18 or older. KWAZO is never offered to anyone under 13."),
+          p("12.2. When you first open the Application, KWAZO asks for your date of birth. If you are under the age that applies where you are, your account is deleted at once and KWAZO keeps none of your information. If KWAZO otherwise learns that an account belongs to someone under that age, the account and its information are deleted."),
+          p("12.3. If you are 16 or 17, a parent or guardian must agree to these Terms of Use and this Privacy Policy, and you should check with them, and with a doctor, before you start. While you are under 18: KWAZO never sets a calorie deficit or a weight-loss target for you; you are not shown on a business's leaderboards unless you choose to be; you cannot add photos to the posts on a business's page; KWAZO does not send you marketing messages, and does not sell your information or use it for advertising; and a parent or guardian signs a business's membership agreement and waiver for you. You are treated as under 18 if your date of birth, or the date of birth on the member list of a business you belong to, says so."),
+          p(
+            facts.supportEmail === null
+              ? "12.4. A parent or guardian who believes that a child under the age that applies has a KWAZO account, or who wants their child's account deleted, can write to KWAZO, and KWAZO will delete the account."
+              : `12.4. A parent or guardian who believes that a child under the age that applies has a KWAZO account, or who wants their child's account deleted, can write to ${facts.supportEmail}, and KWAZO will delete the account.`,
+          ),
+          p("12.5. A participating business may keep records of members who do not use the Application, such as a junior member under 16 and an agreement signed by their parent or guardian. The business is responsible for those records and for obtaining any consent that applicable laws require."),
         ],
       },
       {
@@ -802,7 +815,7 @@ export function termsOfUse(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         id: "eligibility",
         heading: "2. Eligibility and Accounts",
         blocks: [
-          p("2.1. You must be at least 18 years of age to create an account or use KWAZO."),
+          p("2.1. You must be at least 16 years of age to create an account or use KWAZO, or at least 18 where the Privacy Policy, Section 12, says so. If you are under 18, you confirm that your parent or guardian has read and agreed to these Terms on your behalf."),
           p("2.2. Each account is for use by a single person. You are responsible for keeping access to your account secure, including access to the email account and device you use to sign in, and for all activities conducted through your account."),
           p("2.3. You agree to provide accurate, truthful, and complete information when registering for and using KWAZO. Accurate information is necessary for the Application to generate recommendations, calculations, and other results appropriate to your circumstances."),
         ],
@@ -811,7 +824,7 @@ export function termsOfUse(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         id: "health-disclaimer",
         heading: "3. Health and Medical Disclaimer",
         blocks: [
-          p("3.1. KWAZO is intended exclusively for individuals aged 18 years or older and provides fitness, workout, exercise, and nutrition-related guidance designed to support users in achieving their health and fitness objectives."),
+          p("3.1. KWAZO is intended for individuals aged 16 years or older (18 or older where the Privacy Policy, Section 12, says so) and provides fitness, workout, exercise, and nutrition-related guidance designed to support users in achieving their health and fitness objectives. If you are under 18, check with a parent or guardian, and with a doctor, before you start."),
           p("3.2. All information, recommendations, and guidance provided through KWAZO are intended for general fitness and informational purposes only and must not be considered a substitute for professional medical advice, diagnosis, or treatment."),
           p("3.3. If you have an existing medical condition, physical injury, are pregnant, take any medication, or have any specific health-related concerns, you should consult a qualified healthcare professional before making significant modifications to your exercise routine, physical activity, or dietary habits. You should follow the advice and recommendations provided by such professionals."),
           p("3.4. KWAZO is not a medical device and is not intended to diagnose, treat, or prevent any medical condition or disease."),

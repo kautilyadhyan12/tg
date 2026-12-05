@@ -416,7 +416,10 @@ export async function buildApp(
   });
   registerWorkoutRoutes(app, { sql, redis, news });
   // Deleting an account ends things at its gyms, so it reads the gyms' clock.
-  registerUserRoutes(app, { sql, config, redis, emailSender: usersEmailSender, changeEmailSender, robotCheck, news,...(overrides.orgs?.now === undefined ? {} : { now: overrides.orgs.now }) });
+  // The server's own disk until Cloudflare R2 is connected at deploy (Stage 4 item 1): a business's pages and posts,
+  // and the purge of somebody Before you start turns away (14e-i).
+  const photos = overrides.photoStore ?? createDiskPhotoStore(config.PHOTO_DIR ?? join(tmpdir(), "aihg-gym-photos"));
+  registerUserRoutes(app, { sql, config, redis, emailSender: usersEmailSender, changeEmailSender, robotCheck, news, photos, ...(overrides.orgs?.now === undefined ? {} : { now: overrides.orgs.now }) });
   // Part 4 §5.2's export right. Serves /v1/users/me/export but lives in the
   // privacy module, next to the Day-14 delete list it must stay in step with.
   registerPrivacyRoutes(app, { sql, redis });
@@ -456,8 +459,7 @@ export async function buildApp(
       invites,
       onlinePayments: { paddle: paddle !== null, razorpay: razorpay !== null },
       robotCheck,
-      // The server's own disk until Cloudflare R2 is connected at deploy (Stage 4 item 1).
-      photos: overrides.photoStore ?? createDiskPhotoStore(config.PHOTO_DIR ?? join(tmpdir(), "aihg-gym-photos")),
+      photos,
       supportEmail: config.SUPPORT_EMAIL ?? null,
       billing,
       coOwnerEmail:

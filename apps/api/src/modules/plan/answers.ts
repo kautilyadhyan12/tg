@@ -49,6 +49,8 @@ export function planAnswersFor(input: PlanAnswerInput): PlanAnswers {
     // The one "also work on" goal the maths reads, and only for protein:
     // building muscle is not gaining weight (RULINGS 2026-09-11).
     buildMuscle: a.fitnessGoals.includes("muscle_gain"),
+    // The one under-18 answer (14e-i): a business's list may say so where the date of birth does not.
+    under18: a.under18,
     health: input.health ?? undefined,
     today: input.today,
   });

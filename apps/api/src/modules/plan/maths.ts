@@ -180,9 +180,10 @@ export function macrosFor(kcal: number, proteinWeightKg: number, proteinPerKg: n
 }
 
 /** The reasons a cut is refused, in the order the flag lists them. */
-export function noDeficitReasons(input: Pick<PlanInputs, "age" | "health">): NoDeficitReason[] {
+export function noDeficitReasons(input: Pick<PlanInputs, "age" | "health" | "under18">): NoDeficitReason[] {
   const reasons: NoDeficitReason[] = [];
-  if (input.age < ADULT_AGE) reasons.push("under_18");
+  // Under 18 by the age, or by a business's list where the date of birth says older (14e-i).
+  if (input.age < ADULT_AGE || input.under18 === true) reasons.push("under_18");
   // One general question (Kd, 2026-09-09): any yes refuses the cut, cleared or
   // not, because the app never learns what the yes is. Safe mode is a yes plus
   // "not yet", listed as well so the screen can say both.
@@ -418,6 +419,7 @@ function resolvePlanUnchecked(answers: PlanAnswers): PlanResponse {
       health: answers.health ?? null,
       // Nothing ticked is an answer too: no Build muscle, no raise.
       buildMuscle: answers.buildMuscle ?? false,
+      ...(answers.under18 === true ? { under18: true } : {}),
       today: answers.today,
     }),
     missing,

@@ -18,7 +18,6 @@ import {
   healthScreeningSchema,
   putHealthScreeningRequestSchema,
   recordConsentRequestSchema,
-  UNDER_AGE_LINE,
 } from "../src/index.js";
 
 describe("health screening contract", () => {
@@ -186,7 +185,7 @@ describe("consent contract", () => {
     for (const purpose of consentPurposeSchema.options) {
       // v2 is what the health step and the plan show today (the sign-up note
       // has moved on to Kd's own words, v3: the next test)…
-      expect(CURRENT_DISCLAIMER_VERSION[purpose]).toBe(purpose === "sign_up" ? "v4" : "v2");
+      expect(CURRENT_DISCLAIMER_VERSION[purpose]).toBe(purpose === "sign_up" ? "v5" : "v2");
       const v1 = DISCLAIMER_WORDINGS[purpose]["v1"] ?? "";
       const v2 = DISCLAIMER_WORDINGS[purpose]["v2"] ?? "";
       expect(v1, purpose).not.toBe("");
@@ -215,10 +214,12 @@ describe("consent contract", () => {
       expect(HEALTH_QUESTION, asked).toContain(asked);
       expect(v3, asked).toContain(asked);
     }
-    // The note today is v3 with the app's age in front, and nothing else changed
-    // (RULINGS 2026-09-15: 18 and over).
-    expect(CURRENT_DISCLAIMER_VERSION.sign_up).toBe("v4");
-    expect(DISCLAIMER_WORDINGS.sign_up["v4"]).toBe(`${UNDER_AGE_LINE} ${v3}`);
+    // The note today is v3 word for word: v4's age sentence is gone, since Before you start names
+    // no age before the date of birth is given (14e-i). v4 stays for the rows that carry it.
+    expect(CURRENT_DISCLAIMER_VERSION.sign_up).toBe("v5");
+    expect(DISCLAIMER_WORDINGS.sign_up["v5"]).toBe(v3);
+    expect(DISCLAIMER_WORDINGS.sign_up["v5"]).not.toMatch(/\d/);
+    expect(DISCLAIMER_WORDINGS.sign_up["v4"]).toBe(`You must be 18 or older to use this app. ${v3}`);
     // The words people ticked before stay, for the rows that carry them.
     expect(DISCLAIMER_WORDINGS.sign_up["v2"]).toContain("Talk to a doctor or another qualified professional before you start");
   });

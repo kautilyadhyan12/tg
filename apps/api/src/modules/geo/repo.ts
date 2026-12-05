@@ -8,6 +8,7 @@
 // would violate R7.1).
 import { mostlyOverlaps, stepBasisOf, type HeartZones, type OwnWeek, type RunBests, type RunClimb, type RunPick, type RunPlanAnswers, type RunRecordKind, type StepLesson } from "@app/shared";
 import type { PendingQuery, Row, Sql, TransactionSql } from "postgres";
+import { ageSql } from "../users/age.js";
 import { ORS_ROUTE_COST_MICRO } from "./cost.js";
 
 export interface RunRow {
@@ -950,12 +951,12 @@ export interface OwnRunPlanRow {
   daysSavedAt: Date | null;
 }
 
-/** The person's own maximum heart rate (37f-ii-a) and their age, by their own id only; null for each
- *  they have not given. */
+/** The person's own maximum heart rate (37f-ii-a) and their age (from the date of birth, 14e-i), by their own id
+ *  only; null for each they have not given. */
 export async function getHeartMax(sql: Sql, userId: string): Promise<{ own: number | null; age: number | null }> {
   const rows = await sql<{ own: number | null; age: number | null }[]>`
     SELECT (SELECT bpm FROM user_heart_max WHERE user_id = ${userId}) AS own,
-           (SELECT age FROM user_fitness_profiles WHERE user_id = ${userId}) AS age`;
+           (SELECT ${ageSql(sql, null)} FROM users u WHERE u.id = ${userId}) AS age`;
   const row = rows[0];
   return { own: row?.own ?? null, age: row?.age ?? null };
 }

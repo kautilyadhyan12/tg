@@ -18,7 +18,6 @@
 import { z } from "zod";
 import { dayActivitySchema, missingPlanInputSchema, planNumbersSchema, planPaceSchema } from "./plan.js";
 import {
-  ageSchema,
   dietSchema,
   displayNameSchema,
   equipmentArraySchema,
@@ -60,7 +59,10 @@ export const onboardingAnswersSchema = z
     /** Screen 1: the weight choice, and the goals to work on beside it. */
     weightGoal: weightGoalSchema.nullable(),
     fitnessGoals: z.array(fitnessGoalSchema),
+    /** From the date of birth on the person's own day (14e-i): never sent by a screen. */
     age: z.number().int().nullable(),
+    /** The one answer for under 18: the date of birth, or a business's list; the younger wins. */
+    under18: z.boolean(),
     gender: genderSchema.nullable(),
     heightCm: z.number().nullable(),
     weightKg: z.number().nullable(),
@@ -108,7 +110,6 @@ export const patchOnboardingRequestSchema = z
     weightGoal: weightGoalSchema.nullable().optional(),
     /** The whole list as it now stands: a tap sends all of it. */
     fitnessGoals: fitnessGoalsArraySchema.optional(),
-    age: ageSchema.nullable().optional(),
     gender: genderSchema.nullable().optional(),
     heightCm: z.number().min(50).max(300).multipleOf(0.01).nullable().optional(),
     weightKg: z.number().positive().lt(1000).multipleOf(0.01).nullable().optional(),

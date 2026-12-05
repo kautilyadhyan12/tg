@@ -100,8 +100,9 @@ export const planStartDaySchema = calendarDaySchema.refine(
 /** Everything the calculator can act on. Every field is required here; the
  *  answers-so-far shape below is the one the screens send. Bounds are the same
  *  rails the fitness profile already uses (two decimals, as the columns store);
- *  age is 16 and over here, under the 18 a profile can save (users.ts `ageSchema`),
- *  so the under-18 rules below stay as a floor. */
+ *  age is 16 and over, the app's own lowest age (appAge.ts), worked out from the date of
+ *  birth. `under18` is the business's list saying so where the date of birth does not
+ *  (14e-i: the younger wins), and closes the calorie cut as the age does. */
 export const planInputsSchema = z
   .object({
     goal: planGoalSchema,
@@ -122,6 +123,7 @@ export const planInputsSchema = z
      *  the only goal on that list the maths reads (RULINGS 2026-09-11:
      *  building muscle is not gaining weight). */
     buildMuscle: z.boolean(),
+    under18: z.boolean().optional(),
     today: planStartDaySchema,
   })
   .strict();

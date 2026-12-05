@@ -10,7 +10,8 @@
 import type { Sql, TransactionSql } from "postgres";
 import { DPDP_RETENTION_DAYS } from "../../retention.js";
 import { currentWeightKg, recordTypedWeight } from "../nutrition/repo.js";
-import { CURRENT_DISCLAIMER_VERSION } from "./schemas.js";
+import { CURRENT_DISCLAIMER_VERSION, CURRENT_PARENT_VERSION, PRIVACY_VERSION, TERMS_VERSION } from "./schemas.js";
+import { ageSql, ownUnder18Sql, under18Sql } from "./age.js";
 import type { PatchOnboardingRequest, UpdateProfileRequest } from "./schemas.js";
 
 /** Reads that run both standalone and inside a tx. postgres.js's Sql and
@@ -37,6 +38,8 @@ export interface ProfileRow {
   pushSummary: boolean;
   onboardingCompleted: boolean;
   signUpDisclaimerAgreed: boolean;
+  dateOfBirth: string | null;
+  under18: boolean;
   createdAt: Date;
 }
 
@@ -57,6 +60,8 @@ interface ProfileDbRow {
   push_summary: boolean;
   onboarding_completed: boolean;
   sign_up_disclaimer_agreed: boolean;
+  date_of_birth: string | null;
+  under_18: boolean;
   created_at: Date;
 }
 
@@ -78,6 +83,8 @@ const toProfile = (r: ProfileDbRow, weightKg: number | null): ProfileRow => ({
   pushSummary: r.push_summary,
   onboardingCompleted: r.onboarding_completed,
   signUpDisclaimerAgreed: r.sign_up_disclaimer_agreed,
+  dateOfBirth: r.date_of_birth,
+  under18: r.under_18,
   createdAt: r.created_at,
 });
 
@@ -85,18 +92,27 @@ const toProfile = (r: ProfileDbRow, weightKg: number | null): ProfileRow => ({
  *  (onboarding-storage card), so it arrives by LEFT JOIN and COALESCEs to false
  *  for a user who has not started onboarding — no row is the common case. The
  *  weight is the history's newest weight-bearing row, read fresh every time.
- *  The sign-up note's gate is read from the consent log the same way: a tap by
- *  THIS person, on the sign-up note, in the words shown today. */
+ *  Before you start's gate is read the same way (14e-i): a date of birth, and in the consent log,
+ *  by THIS person, a tick on the fitness notice in today's words and an agreement to today's
+ *  Terms of Use and Privacy Policy, with a parent's agreement in today's words while their own
+ *  date of birth makes them under 18. */
+/** A consent row by the person of the query's `u`, for this purpose and version. */
+function agreed(sql: SqlOrTx, purpose: string, version: string) {
+  return sql`EXISTS (SELECT 1 FROM consent_log c WHERE c.user_id = u.id AND c.purpose = ${purpose} AND c.wording_version = ${version})`;
+}
+
 async function selectProfile(sql: SqlOrTx, userId: string): Promise<ProfileRow | null> {
   const rows = await sql<ProfileDbRow[]>`
     SELECT u.id, u.email, u.display_name, u.locale, u.units, u.timezone,
            u.leaderboard_opt_out, u.push_gym_messages, u.push_places, u.push_comments, u.push_payments, u.push_streak, u.push_badges, u.push_summary, u.created_at,
            COALESCE(f.onboarding_completed, false) AS onboarding_completed,
-           EXISTS (
-             SELECT 1 FROM consent_log c
-             WHERE c.user_id = u.id
-               AND c.purpose = 'sign_up'
-               AND c.wording_version = ${CURRENT_DISCLAIMER_VERSION.sign_up}
+           u.date_of_birth::text AS date_of_birth,
+           ${under18Sql(sql, null)} AS under_18,
+           (u.date_of_birth IS NOT NULL
+             AND ${agreed(sql, "sign_up", CURRENT_DISCLAIMER_VERSION.sign_up)}
+             AND ${agreed(sql, "terms", TERMS_VERSION)}
+             AND ${agreed(sql, "privacy", PRIVACY_VERSION)}
+             AND (NOT ${ownUnder18Sql(sql, null)} OR ${agreed(sql, "parent", CURRENT_PARENT_VERSION)})
            ) AS sign_up_disclaimer_agreed
     FROM users u
     LEFT JOIN user_fitness_profiles f ON f.user_id = u.id
@@ -179,7 +195,6 @@ export async function updateProfile(
 // ── onboarding / fitness profile (onboarding-storage card) ──────────────────
 
 export interface FitnessProfileRow {
-  age: number | null;
   gender: string | null;
   heightCm: number | null;
   targetWeightKg: number | null;
@@ -203,7 +218,6 @@ export interface FitnessProfileRow {
 }
 
 interface FitnessProfileDbRow {
-  age: number | null;
   gender: string | null;
   height_cm: string | null; // numeric arrives as string
   target_weight_kg: string | null;
@@ -226,7 +240,6 @@ interface FitnessProfileDbRow {
 }
 
 const toFitnessProfile = (r: FitnessProfileDbRow): FitnessProfileRow => ({
-  age: r.age,
   gender: r.gender,
   heightCm: r.height_cm === null ? null : Number(r.height_cm),
   targetWeightKg: r.target_weight_kg === null ? null : Number(r.target_weight_kg),
@@ -252,7 +265,6 @@ const toFitnessProfile = (r: FitnessProfileDbRow): FitnessProfileRow => ({
  *  a column added to the row type cannot be silently missing from one of them
  *  (it would arrive `undefined` and map to `undefined`, not null). */
 const FITNESS_PROFILE_COLUMNS = [
-  "age",
   "gender",
   "height_cm",
   "target_weight_kg",
@@ -287,6 +299,52 @@ export async function getFitnessProfile(
   return rows[0] === undefined ? null : toFitnessProfile(rows[0]);
 }
 
+/** The person's date of birth, their age on their own day now, and the one under-18 answer
+ *  (users/age.ts). Keyed on userId; no status filter, as `getOnboarding` has none. */
+export async function personAge(
+  sql: SqlOrTx,
+  userId: string,
+): Promise<{ dateOfBirth: string | null; age: number | null; under18: boolean }> {
+  const rows = await sql<{ date_of_birth: string | null; age: number | null; under_18: boolean }[]>`
+    SELECT u.date_of_birth::text AS date_of_birth, ${ageSql(sql, null)} AS age, ${under18Sql(sql, null)} AS under_18
+    FROM users u WHERE u.id = ${userId}`;
+  const row = rows[0];
+  return { dateOfBirth: row?.date_of_birth ?? null, age: row?.age ?? null, under18: row?.under_18 ?? false };
+}
+
+/** Before you start, kept (14e-i): the date of birth, once, and a consent row for each tick, in one
+ *  transaction with the users row held, so two presses at once keep one of each and a deletion waits.
+ *  A date already kept is never changed: "date_differs" for another one. A consent already kept for
+ *  that purpose and version is not kept twice. Null = not active. */
+export async function keepStart(
+  sql: Sql,
+  userId: string,
+  input: {
+    dateOfBirth: string;
+    consents: readonly { purpose: string; wordingVersion: string; wording: string; appVersion: string }[];
+  },
+): Promise<"kept" | "date_differs" | null> {
+  return await sql.begin(async (tx) => {
+    const rows = await tx<{ date_of_birth: string | null }[]>`
+      SELECT date_of_birth::text AS date_of_birth FROM users
+      WHERE id = ${userId} AND status = 'active' FOR NO KEY UPDATE`;
+    const row = rows[0];
+    if (row === undefined) return null;
+    if (row.date_of_birth !== null && row.date_of_birth !== input.dateOfBirth) return "date_differs";
+    if (row.date_of_birth === null) await tx`UPDATE users SET date_of_birth = ${input.dateOfBirth} WHERE id = ${userId}`;
+    for (const c of input.consents) {
+      await tx`
+        INSERT INTO consent_log (user_id, purpose, wording_version, wording, app_version)
+        SELECT ${userId}, ${c.purpose}, ${c.wordingVersion}, ${c.wording}, ${c.appVersion}
+        WHERE NOT EXISTS (
+          SELECT 1 FROM consent_log
+          WHERE user_id = ${userId} AND purpose = ${c.purpose} AND wording_version = ${c.wordingVersion}
+        )`;
+    }
+    return "kept";
+  });
+}
+
 /** Full-document upsert (PUT semantics): an absent field is written as NULL, so
  *  the same body twice yields the same row — idempotent by construction (R3.5),
  *  which is why no Idempotency-Key is needed here.
@@ -315,24 +373,21 @@ export async function upsertFitnessProfile(
   userId: string,
   input: FitnessProfileWrite,
   verify?: (saved: OnboardingRow, tx: SqlOrTx, wasCompleted: boolean) => Promise<void> | void,
-  /** The age before this save, read under its lock (see `ShownBefore`). */
-  onAgeBefore?: (age: number | null) => void,
 ): Promise<FitnessProfileRow | null> {
   return await sql.begin(async (tx) => {
     const active = await tx<{ id: string }[]>`
       SELECT id FROM users WHERE id = ${userId} AND status = 'active' FOR NO KEY UPDATE`;
     if (active[0] === undefined) return null;
-    const before = await tx<{ onboarding_completed: boolean; age: number | null }[]>`
-      SELECT onboarding_completed, age FROM user_fitness_profiles WHERE user_id = ${userId}`;
-    onAgeBefore?.(before[0]?.age ?? null);
+    const before = await tx<{ onboarding_completed: boolean }[]>`
+      SELECT onboarding_completed FROM user_fitness_profiles WHERE user_id = ${userId}`;
 
     const rows = await tx<FitnessProfileDbRow[]>`
       INSERT INTO user_fitness_profiles
-        (user_id, age, gender, height_cm, target_weight_kg, fitness_level,
+        (user_id, gender, height_cm, target_weight_kg, fitness_level,
          fitness_goals, weight_goal, exercise_frequency, available_equipment, training_places,
          session_duration_min, preferred_workout_time, diet, meals_per_day,
          onboarding_completed, updated_at)
-      SELECT u.id, ${input.age}, ${input.gender}, ${input.heightCm},
+      SELECT u.id, ${input.gender}, ${input.heightCm},
              ${input.targetWeightKg}, ${input.fitnessLevel}, ${input.fitnessGoals},
              ${input.weightGoal}, ${input.exerciseFrequency}, ${input.availableEquipment}, ${input.trainingPlaces},
              ${input.sessionDurationMin}, ${input.preferredWorkoutTime},
@@ -340,7 +395,6 @@ export async function upsertFitnessProfile(
              ${input.onboardingCompleted}, now()
       FROM users u WHERE u.id = ${userId} AND u.status = 'active'
       ON CONFLICT (user_id) DO UPDATE SET
-        age = EXCLUDED.age,
         gender = EXCLUDED.gender,
         height_cm = EXCLUDED.height_cm,
         target_weight_kg = EXCLUDED.target_weight_kg,
@@ -368,7 +422,6 @@ export async function upsertFitnessProfile(
 /** The write shape the repo accepts: every field resolved to a value or NULL by
  *  the service, so the repo never re-implements PUT's absent→NULL rule. */
 export interface FitnessProfileWrite {
-  age: number | null;
   gender: string | null;
   heightCm: number | null;
   targetWeightKg: number | null;
@@ -400,6 +453,10 @@ export interface OnboardingRow {
   timezone: string | null;
   /** users.display_name — what the app calls the person; screen 2 asks it. */
   displayName: string;
+  /** From the date of birth on the person's own day (users/age.ts). */
+  age: number | null;
+  /** The one under-18 answer: the date of birth, or a business's list. */
+  under18: boolean;
 }
 
 /** Reads the answers. Keyed on userId; no status filter for the same reason
@@ -411,11 +468,14 @@ export async function getOnboarding(sql: SqlOrTx, userId: string): Promise<Onboa
     SELECT timezone, display_name FROM users WHERE id = ${userId}`;
   const account = rows[0];
   if (account === undefined) throw new Error("getOnboarding: no users row for an authenticated caller");
+  const person = await personAge(sql, userId);
   return {
     profile,
     weightKg: await currentWeightKg(sql, userId),
     timezone: account.timezone,
     displayName: account.display_name,
+    age: person.age,
+    under18: person.under18,
   };
 }
 
@@ -478,7 +538,6 @@ export async function patchOnboarding(
     const cols: Record<string, string | number | boolean | null | string[]> = {};
     if (patch.weightGoal !== undefined) cols["weight_goal"] = patch.weightGoal;
     if (patch.fitnessGoals !== undefined) cols["fitness_goals"] = patch.fitnessGoals;
-    if (patch.age !== undefined) cols["age"] = patch.age;
     if (patch.gender !== undefined) cols["gender"] = patch.gender;
     if (patch.heightCm !== undefined) cols["height_cm"] = patch.heightCm;
     if (patch.targetWeightKg !== undefined) cols["target_weight_kg"] = patch.targetWeightKg;

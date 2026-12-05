@@ -190,7 +190,8 @@ export function screenAnswered(id: SetupScreenId, a: SetupAnswers): boolean {
     case "goal":
       return answered(a.weightGoal);
     case "about":
-      return answered(a.age) && a.age >= ADULT_AGE && answered(a.gender) && answered(a.heightCm) && answered(a.weightKg);
+      // The age is the date of birth's, given on Before you start (14e-i): nothing here asks it.
+      return answered(a.age) && answered(a.gender) && answered(a.heightCm) && answered(a.weightKg);
     case "target":
       return (
         !asksTarget(a.weightGoal) ||
@@ -390,9 +391,6 @@ export function stepIn(list: readonly number[], current: number, by: number): nu
   return list[Math.max(0, Math.min(list.length - 1, (i === -1 ? 0 : i) + by))] ?? current;
 }
 
-export const AGE_REST = 30;
-/** 18 to 120: the server's rails. An age kept from before is still shown. */
-export const ageList = (age: number | null | undefined): number[] => stretched(ADULT_AGE, 120, age);
 
 export interface WeightParts {
   whole: number;
@@ -848,7 +846,7 @@ export function paceNote(
   if (MUSCLE_GAIN_PACE === null || pace !== MUSCLE_GAIN_PACE) return null;
   const marked = MUSCLE_GAIN_PACE;
   const buildsMuscle = Array.isArray(a.fitnessGoals) && a.fitnessGoals.includes("muscle_gain");
-  const canCut = answered(a.age) && a.age >= ADULT_AGE && a.health?.hasCondition !== true;
+  const canCut = answered(a.age) && a.age >= ADULT_AGE && a.under18 !== true && a.health?.hasCondition !== true;
   const byPace = plan?.dailyChangeKcalByPace ?? null;
   const cut = (p: PlanPace): number => (byPace === null ? 0 : Math.max(0, -byPace[p]));
   const anotherCutsMore = byPace === null || PACES.some((p) => cut(p.value) > cut(marked));

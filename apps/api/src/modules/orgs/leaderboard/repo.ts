@@ -2,6 +2,7 @@
 // worked out from the visits and workouts each time it opens.
 import type { PendingQuery, Row, Sql, TransactionSql } from "postgres";
 import { LEADERBOARD_BOARDS, LEADERBOARD_CHECKIN_DAYS, type LeaderboardBoard, type LeaderboardWorkoutNotCounted } from "@app/shared";
+import { under18Sql } from "../../users/age.js";
 import { membersAgainstList } from "../memberList/repo.js";
 import { countedDays, gymWeeks, removedVisitsWithOwner, streaks, visitsWithOwner } from "./visits.js";
 import { countedWorkoutDays, memberWorkouts } from "./workouts.js";
@@ -65,7 +66,7 @@ export interface MemberFacts {
   isStaff: boolean;
   takenOff: boolean;
   hideMe: boolean;
-  /** Under 18 by the age they gave or the record's date of birth, and not chosen Show me. */
+  /** Under 18 by their date of birth or the record's, and not chosen Show me. */
   under18: boolean;
 }
 
@@ -93,22 +94,12 @@ const toFacts = (r: RawFacts): MemberFacts => ({
   under18: r.under_18,
 });
 
-/** UNDER 18, ONE RULE for every board and for the Hide me switch, so the two cannot differ:
- *  the age the person gave, or a date of birth on the record of ANY gym they are a live
- *  member of (each in that gym's own date), until they choose Show me. Reads the aliases
- *  `u` (users) and `fp` (user_fitness_profiles) of the query it sits in. */
+/** UNDER 18, ONE RULE for every board and for the Hide me switch, so the two cannot differ: the
+ *  app's one answer (users/age.ts: the person's date of birth, or a date of birth on the record of
+ *  ANY business they are a live member of), until they choose Show me. Reads the alias `u` (users)
+ *  of the query it sits in. */
 function under18(sql: SqlOrTx, at: string) {
-  return sql`
-    (u.leaderboard_shown_at IS NULL AND (
-       coalesce(fp.age < 18, false)
-       OR EXISTS (
-         SELECT 1 FROM gym_members bm
-         JOIN gyms bg ON bg.id = bm.gym_id
-         JOIN gym_member_list_entries be ON be.gym_id = bm.gym_id AND be.id = bm.entry_id
-         WHERE bm.user_id = u.id AND bm.removed_at IS NULL
-           AND be.date_of_birth > ((${at}::timestamptz AT TIME ZONE bg.timezone)::date - interval '18 years')::date
-       )
-    ))`;
+  return sql`(u.leaderboard_shown_at IS NULL AND ${under18Sql(sql, at)})`;
 }
 
 /** The live app members of the gym, at the instant `at`. */
@@ -123,7 +114,6 @@ function members(sql: SqlOrTx, gymId: string, at: string) {
            ${under18(sql, at)} AS under_18
     FROM gym_members m
     JOIN users u ON u.id = m.user_id AND u.status = 'active'
-    LEFT JOIN user_fitness_profiles fp ON fp.user_id = m.user_id
     LEFT JOIN gym_member_list_entries e ON e.gym_id = m.gym_id AND e.id = m.entry_id
     WHERE m.gym_id = ${gymId} AND m.removed_at IS NULL`;
 }
@@ -412,7 +402,7 @@ export async function getVisibility(
 ): Promise<{ hideMe: boolean; under18: boolean } | null> {
   const rows = await sql<{ hide_me: boolean; under_18: boolean }[]>`
     SELECT u.leaderboard_opt_out AS hide_me, ${under18(sql, now.toISOString())} AS under_18
-    FROM users u LEFT JOIN user_fitness_profiles fp ON fp.user_id = u.id
+    FROM users u
     WHERE u.id = ${userId} AND u.status = 'active'`;
   const row = rows[0];
   return row === undefined ? null : { hideMe: row.hide_me, under18: row.under_18 };

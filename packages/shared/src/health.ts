@@ -190,13 +190,19 @@ export type ConsentPurpose = z.infer<typeof consentPurposeSchema>;
  *  screening does since ACSM 2015 (Riebe and colleagues), rather than everyone.
  *
  *  v4 is v3 with one sentence in front of it, the app's age (RULINGS 2026-09-15:
- *  18 and over; ROADMAP Stage 4 item 9). The rest is v3 word for word. */
+ *  18 and over; ROADMAP Stage 4 item 9). The rest is v3 word for word.
+ *
+ *  v5 is v3 word for word again (14e-i, 2026-12-05): the app is 16 and over, 18 in some
+ *  countries, and Before you start names no age before the date of birth is given, as
+ *  Google Play's neutral age screen asks. Somebody under 18 is told to check with a parent
+ *  and a doctor in the parent's box under it (`PARENT_WORDINGS`). */
 export const DISCLAIMER_WORDINGS: Readonly<Record<ConsentPurpose, Readonly<Record<string, string>>>> = {
   sign_up: {
     v1: "This app gives general fitness and eating information. It is not medical advice and does not diagnose anything. Talk to a doctor or another qualified professional before you start, and follow their advice over anything this app says.",
     v2: "This app gives general fitness and eating information. It is not medical advice and does not diagnose anything. Talk to a doctor or another qualified professional before you start, and follow their advice.",
     v3: "This app provides fitness, workout, and nutrition guidance intended to support your health and fitness goals. The recommendations are not a substitute for professional medical advice, diagnosis, or treatment. If you have a medical condition or an injury, are pregnant, take any medicine, or have a specific health concern, consult a qualified healthcare professional before making significant changes to your exercise or diet, and follow their advice.",
     v4: "You must be 18 or older to use this app. This app provides fitness, workout, and nutrition guidance intended to support your health and fitness goals. The recommendations are not a substitute for professional medical advice, diagnosis, or treatment. If you have a medical condition or an injury, are pregnant, take any medicine, or have a specific health concern, consult a qualified healthcare professional before making significant changes to your exercise or diet, and follow their advice.",
+    v5: "This app provides fitness, workout, and nutrition guidance intended to support your health and fitness goals. The recommendations are not a substitute for professional medical advice, diagnosis, or treatment. If you have a medical condition or an injury, are pregnant, take any medicine, or have a specific health concern, consult a qualified healthcare professional before making significant changes to your exercise or diet, and follow their advice.",
   },
   health_step: {
     v1: "Your answer here only makes the app more careful. It is not a diagnosis and not medical advice. If you have a medical condition, an injury, or are pregnant, ask a professional before you train or change how you eat, and follow their advice over the app's.",
@@ -210,7 +216,7 @@ export const DISCLAIMER_WORDINGS: Readonly<Record<ConsentPurpose, Readonly<Recor
 
 /** The version a screen shows today, per purpose — the newest entry. */
 export const CURRENT_DISCLAIMER_VERSION: Readonly<Record<ConsentPurpose, string>> = {
-  sign_up: "v4",
+  sign_up: "v5",
   health_step: "v2",
   plan_screen: "v2",
 };
@@ -225,10 +231,16 @@ export const recordConsentRequestSchema = z
   .strict();
 export type RecordConsentRequest = z.infer<typeof recordConsentRequestSchema>;
 
+/** Every purpose a consent row may carry: the three notes above, which a screen records on
+ *  its own, and Before you start's agreement to each document and a parent's agreement, which
+ *  only Before you start's one request writes (appAge.ts). */
+export const consentLogPurposeSchema = z.enum([...consentPurposeSchema.options, "terms", "privacy", "parent"]);
+export type ConsentLogPurpose = z.infer<typeof consentLogPurposeSchema>;
+
 export const consentRecordSchema = z
   .object({
     id: z.uuid(),
-    purpose: consentPurposeSchema,
+    purpose: consentLogPurposeSchema,
     wordingVersion: z.string(),
     wording: z.string().min(1),
     appVersion: z.string(),

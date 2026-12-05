@@ -204,13 +204,19 @@ export const SIGNED_IN_ELSEWHERE = {
 } as const;
 
 /** What the phone app keeps in the phone's own key store between openings: its refresh
- *  token and whose it is, so the app opens signed in with no internet. `signUpNote`: the
- *  version of "Before you start" the server has this account's tick on, once it said so,
- *  so a person who ticked it is not stopped there when the phone has no internet. */
+ *  token and whose it is, so the app opens signed in with no internet. `signUpNote`: what of
+ *  "Before you start" the server has said this account gave, once it said so, so a person who
+ *  gave it is not stopped there when the phone has no internet. */
 export const phoneKeptSessionSchema = z.object({
   refreshToken: oneTimeTokenSchema,
   user: authUserSchema,
-  signUpNote: z.string().regex(/^v\d{1,4}$/).optional(),
+  // The note's version alone, as phones kept it before 14e-i, or Before you start's whole mark
+  // (`START_VERSION`: "v5|2026-12-05|2026-12-05|v1"). A mark the phone cannot read signs nobody out:
+  // the shape stays loose enough to take both, and the gate asks the server whenever it differs.
+  signUpNote: z
+    .string()
+    .regex(/^v\d{1,4}(\|\d{4}-\d{2}-\d{2}\|\d{4}-\d{2}-\d{2}\|v\d{1,4})?$/)
+    .optional(),
   /** The server has said this person finished setup, so the tabs open with no internet. */
   setupDone: z.boolean().optional(),
   /** This sign-in's keys for passes with no signal, today's and tomorrow's (`checkinPhoneKeyResponseSchema`). */
