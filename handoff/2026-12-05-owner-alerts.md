@@ -5,7 +5,8 @@
   sends data out). One migration (`0265_owner_alerts`), no package, no money.
 - **Worst thing, first test** (`apps/api/test/freshCode.square.test.ts`, committed before the code in 40625955c): the server
   refuses to start, finish, choose a location for or disconnect a Square connection unless THAT sign-in typed an emailed code
-  in the last 10 minutes; Google and another sign-in's code never count.
+  in the last 10 minutes; Google and another sign-in's code never count. Since Kd's "first time free": once the business
+  has had a Square account; its first account and that account's location ask for no code, each business on its own.
 - **Built:** server: `sign_in_codes.family_id` and the `confirm` purpose; `auth/fresh.ts` (one rule, the database's clock; the
   admin door keeps its half); `POST /v1/auth/confirm-code` and `/check`; the four Square routes refuse with
   `fresh_code_needed`. `owner_alerts` and `owner_alert_emails`, written with the kept note in one transaction; the request
@@ -13,14 +14,19 @@
   times, deletes after 30 days; `/v1/owner-alert/read` and `/stop` (the link's own HMAC token, its hash kept). Website: the
   "Confirm it's you" box under Connect, Reconnect, Use this location and Disconnect, and on the page Square returns to;
   `/owner-alert`, in the third look. Privacy policy 3.2, 10.4 and what is kept after deletion.
-- **Verified:** api and shared tsc 0, eslint 0; web eslint 0 on the changed files. api, one file at a time: freshCode.square 4,
+- **Verified:** api and shared tsc 0, eslint 0; web eslint 0 on the changed files. api, one file at a time: freshCode.square 6,
   ownerAlerts 8, ownerAlerts.unit 25 (real browsers' names), payments.routes 22, squareTerminals 9, admin.routes 38, legal.unit
   30, legalFactsKept 3, privacy.purge 37; the other older Square files gain `freshCodeFixture.ts` and run on GitHub. web:
   freshCode 7, ownerAlert 11, paymentsPanel 41, squareReturn 4, deleteAccountPage 8, legalPage 22, authApi 12, consolePlaces 45,
   consoleCss 198. Three deliberate breaks, each red and put back: any sign-in's confirm code (test 1), 20 minutes (tests 2
-  and 3), no check in finish (test 3).
+  and 3), no check in finish (test 3). After "first time free", three more: the past read from the connection held now, so a
+  Disconnect forgets it (5 tests red); every location free (test 3); the finish never asking (tests 3 and 5).
+- **GitHub's first run** found two things the laptop's did not: the sweep of every word set (`kindFreeSentences`) calls a
+  set's functions with two words, so the three-part sentences read "undefined" (now functions of their own, swept whole);
+  and `db.migration.test` listed the sign-in codes' three rules (now four, and what the new one refuses). Fixed in 81274cb62.
 - **Walked** (`apps/api/.cost/owner-alerts/walk.mjs`, untracked; headless Edge, 3000 with Square's test keys, 5183): a business
-  made on Create, trial started; Connect Square asks in a box under the button; Cancel changes nothing; the code, then
+  made on Create, trial started; its first Connect Square goes straight to Square's page with no code; as a business that had
+  Square before, Connect Square asks in a box under the button; Cancel changes nothing; the code, then
   Square's page; Sam removed from the staff; Ben and Priya emailed at once, Sam never; Ben opens the link signed out:
   nothing done by opening it; Sign Priya Shah out; she has no live sign-in; Open the Staff tab, sign in, lands on the Staff
   tab; the link again says who and when; a phone at 390. It found and this job fixed: the done page's tick on a line of its
