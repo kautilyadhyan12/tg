@@ -1230,7 +1230,8 @@ change; the workout save is safe to send twice.
    the steps and counting by hand, and the Library says so.
 3. Kd gives one or two good-form links. The terminal looks for a coach's "common
    mistakes" clip of the same exercise. A free-to-use clip is used first where one exists.
-4. The videos stay on his laptop and never go to git. Tools 1 to 3 measure them.
+4. The videos stay on his laptop and never go to git. Tools 1 to 3 measure them. For the iPhone's proof alone
+   (ROADMAP Stage 5 41h) they may be uploaded to a place of their own that the checks read (Kd, 2026-12-05, `rulings/2026-12-05-iphone-plan.md`).
 5. The terminal reads proper sources on the form (NSCA, ACSM, ACE, published studies;
    never a random article) and lists EVERY common mistake. Each is either checked by the
    camera or marked "the camera cannot see this from here".
@@ -1311,7 +1312,7 @@ clip, so a rule's number sits between right and wrong), `pose_landmarker_heavy.t
 material: squat, chair squat, bicep curl, bicycle crunch, barbell bench press, dumbbell
 bench press.
 
-A terminal reads that folder and never changes it unasked. A video never goes to git. A
+A terminal reads that folder and never changes it unasked. A video never goes to git (but item 4 above, 41h). A
 trace is body points only (§7.1) and may; so may a definition and a tool.
 
 The web's camera page reads this same engine. Until Kd says the web's five workout pages
