@@ -49,6 +49,31 @@ export function topColour(rgb: Uint8Array, width: number, height: number): strin
   return `#${[0, 1, 2].map((c) => median(c).toString(16).padStart(2, "0").toUpperCase()).join("")}`;
 }
 
+/** The colour round all four edges of a picture or a clip's frame (65b): the median of each of red, green and blue over its
+ *  outer 2 % on every side (at least one pixel), from its pixels as red, green and blue bytes in rows. For a file made
+ *  with `--one-colour`, whose edges show a machine standing in a room (Kd's Smith machine pictures: its frame crosses
+ *  their top and sides, and their floors meet the frame, not a wall, 1013 to 1161 rows of 1280 down at the two sides),
+ *  where the phone runs this one colour all round and the file's edges melt into it. Each side's own wall shading,
+ *  read 7 % in, was mocked on those four and laid stripes of the frame's black down the screen beside them. */
+export function borderColour(rgb: Uint8Array, width: number, height: number): string {
+  if (rgb.length !== width * height * 3) throw new Error(`borderColour: ${String(rgb.length)} bytes is not ${String(width)}×${String(height)} pixels`);
+  const across = Math.max(1, Math.round(width * 0.02));
+  const down = Math.max(1, Math.round(height * 0.02));
+  const values: [number[], number[], number[]] = [[], [], []];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (x >= across && x < width - across && y >= down && y < height - down) continue;
+      const at = (y * width + x) * 3;
+      for (let c = 0; c < 3; c++) values[c]?.push(rgb[at + c] ?? 0);
+    }
+  }
+  const median = (c: number) => {
+    const v = (values[c] ?? []).sort((a, b) => a - b);
+    return v[Math.floor(v.length / 2)] ?? 0;
+  };
+  return hex([median(0), median(1), median(2)]);
+}
+
 /** The least step, in shades, between a wall and a floor at a picture's sides for a floor line to be read: Kd's five squat
  *  pictures and clips step 56 to 81 (measured 2026-12-02); a plain backdrop's own unevenness is a few. */
 export const FLOOR_STEP_LEAST = 20;

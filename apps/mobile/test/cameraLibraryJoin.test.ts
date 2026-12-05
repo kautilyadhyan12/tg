@@ -38,7 +38,21 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
 
   it("a joined exercise with camera data shows its camera file's mistakes, the same ids in the same order, never a list of its own (spec §13.3)", () => {
     const joined = CAMERA_EXERCISES.filter((e) => e.libraryId !== null && e.camera !== null);
-    expect(joined.map((e) => e.libraryId)).toEqual(expect.arrayContaining(["squat", "prisoner_squat", "sumo_squat", "squat_jump", "squat_jack"]));
+    expect(joined.map((e) => e.libraryId)).toEqual(
+      expect.arrayContaining([
+        "squat",
+        "prisoner_squat",
+        "sumo_squat",
+        "squat_jump",
+        "squat_jack",
+        "smith_machine_squat",
+        "smith_machine_hip_thrust",
+        "smith_machine_split_squat",
+        "smith_machine_standing_calf_raise",
+        "calf_raise",
+        "standing_dumbbell_calf_raise",
+      ]),
+    );
     for (const e of joined) {
       const page = LIBRARY.find((l) => l.id === e.libraryId)?.text.en.mistakes.map((m) => m.id);
       expect(page, String(e.libraryId)).toEqual(e.camera?.mistakes.map((m) => m.id));
@@ -69,6 +83,41 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
       return e === null ? "hand" : coaches(e) ? "coaches" : "counts";
     };
     expect(["prisoner_squat", "sumo_squat", "squat_jump", "squat_jack"].map(level)).toEqual(["coaches", "coaches", "counts", "counts"]);
+  });
+
+  it("65b, the worst thing: each Smith machine exercise and each of the three calf raises opens its own camera file, never a twin's", () => {
+    const pairs = [
+      ["smith_machine_squat", "smith-squat"],
+      ["smith_machine_hip_thrust", "smith-hip-thrust"],
+      ["smith_machine_split_squat", "smith-split-squat"],
+      ["smith_machine_standing_calf_raise", "smith-calf-raise"],
+      ["calf_raise", "calf-raise"],
+      ["standing_dumbbell_calf_raise", "dumbbell-calf-raise"],
+    ] as const;
+    for (const [libraryId, key] of pairs) {
+      expect(LIBRARY.find((l) => l.id === libraryId)?.id, `${libraryId} is in the Library`).toBe(libraryId);
+      expect([cameraFor(libraryId, "reps")?.key, cameraFor(libraryId, "reps")?.camera?.id, cameraFileOf(libraryId)?.id], libraryId).toEqual([key, libraryId, libraryId]);
+    }
+  });
+
+  it("65b: the Smith machine squat and split squat are coached, the hip thrust and the three calf raises only counted, as their camera files say", () => {
+    const level = (id: string) => {
+      const e = cameraFor(id, "reps");
+      return e === null ? "hand" : coaches(e) ? "coaches" : "counts";
+    };
+    const ids = ["smith_machine_squat", "smith_machine_split_squat", "smith_machine_hip_thrust", "smith_machine_standing_calf_raise", "calf_raise", "standing_dumbbell_calf_raise"];
+    expect(ids.map(level)).toEqual(["coaches", "coaches", "counts", "counts", "counts", "counts"]);
+  });
+
+  it("65b: each new page shows its own clip and picture, and no two calf raises share a name, an other name, a clip or a picture", () => {
+    const ids = ["smith_machine_squat", "smith_machine_hip_thrust", "smith_machine_split_squat", "smith_machine_standing_calf_raise", "calf_raise"];
+    for (const id of ids) {
+      const e = LIBRARY.find((l) => l.id === id);
+      expect([typeof e?.clip?.file, typeof e?.picture?.file], id).toEqual(["string", "string"]);
+    }
+    const calves = ["smith_machine_standing_calf_raise", "calf_raise", "standing_dumbbell_calf_raise"].map((id) => LIBRARY.find((l) => l.id === id));
+    const names = calves.flatMap((e) => [e?.text.en.name, ...(e?.text.en.otherNames ?? [])].map((n) => n?.toLowerCase()));
+    expect(new Set(names).size).toBe(names.length);
   });
 
   it("the Library's Standing Dumbbell Calf Raise opens its camera, which counts (54h's review, H2): never only in Try the camera", () => {

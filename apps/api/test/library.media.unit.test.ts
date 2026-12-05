@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { exerciseFileSchema } from "@app/shared";
 import {
+  borderColour,
   EDGE_MELT_FOOT,
   EDGE_MELT_SIDE,
   EDGE_MELT_TOP,
@@ -128,6 +129,38 @@ describe("the colour of a picture's top", () => {
 
   it("refuses bytes that are not that many pixels", () => {
     expect(() => topColour(new Uint8Array(10), 4, 4)).toThrow("is not 4×4 pixels");
+  });
+});
+
+// The one colour of a file made with --one-colour (65b): Kd's Smith machine pictures, the machine's frame across their top
+// and down their sides, their floors meeting the frame and not a wall.
+describe("the colour round all four edges of a picture whose edges show a machine", () => {
+  /** A room of `wall` colour, a black upright `upright` pixels wide down its left edge and across its top, a floor of
+   *  `floor` colour from `floorAt` down, and a person (dark hair) in the middle from `head` down. */
+  const room = (w: number, h: number, wall: number, floor: number, floorAt: number, upright: number, head: number) => {
+    const rgb = new Uint8Array(w * h * 3);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const person = y >= head && x > w * 0.4 && x < w * 0.6;
+        const machine = x < upright || y < upright;
+        const v = person ? 40 : machine ? 0 : y >= floorAt ? floor : wall;
+        rgb.set([v, v + 2, v + 4], (y * w + x) * 3);
+      }
+    }
+    return rgb;
+  };
+
+  it("is the room's colour round the edges, never the machine's black crossing them or the person's", () => {
+    // The upright and the crossbar take 1 % of the width and height: a part of the edges' outer 2 %, never the most of it.
+    expect(borderColour(room(720, 1280, 66, 120, 1100, 7, 100), 720, 1280)).toBe("#424446");
+  });
+
+  it("where the floor is most of an edge, as at the foot, the wall is still most of all four together", () => {
+    expect(borderColour(room(720, 1280, 66, 120, 900, 0, 1280), 720, 1280)).toBe("#424446");
+  });
+
+  it("refuses bytes that are not that many pixels", () => {
+    expect(() => borderColour(new Uint8Array(10), 4, 4)).toThrow("is not 4×4 pixels");
   });
 });
 
