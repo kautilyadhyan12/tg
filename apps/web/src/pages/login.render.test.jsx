@@ -534,12 +534,12 @@ describe('the robot check, once the server asks for it', () => {
 // ── Shared computer (Kd, 2026-12-04) ────────────────────────────────────────
 
 describe('Shared computer, on the sign-in page', () => {
-  const tick = () => screen.getByRole('checkbox', { name: 'Shared computer' });
+  const tick = () => screen.getByRole('checkbox', { name: 'This is a shared computer' });
 
   it('starts unticked on a computer where nobody ticked it, with its line, and an unticked sign-in sends no tick', async () => {
     drawLogin();
     expect(tick().checked).toBe(false);
-    expect(screen.getByText('Tick this on a computer other people use. KWAZO signs you out when you stop using it.')).toBeTruthy();
+    expect(screen.getByText('Tick this if other people use this computer, such as the front desk. KWAZO signs you out after 30 minutes without use.')).toBeTruthy();
     await signIn();
     await waitFor(() => expect(authState.verifyCode).toHaveBeenCalledWith('kd@example.com', '123456', false));
   });

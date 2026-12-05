@@ -8,7 +8,7 @@ import { LEGAL_PATHS, SIGN_IN_CODE_RULES, SIGN_IN_ROBOT_WORDS } from '@app/share
 import { GYM_DOOR, MEMBER_DOOR, landingRoute, readDoor, rememberDoor, returnForDoor } from './landingRoute';
 import { useRobotCheck } from './useRobotCheck';
 import { consoleLook } from './console/consoleMenu';
-import { SIGNED_OUT_UNUSED, forgetSignedOutUnused, readSharedTick, readSignedOutUnused, rememberSharedTick } from '../context/sharedComputer';
+import { SHARED_TICK_LABEL, SHARED_TICK_LINE, SIGNED_OUT_UNUSED, forgetSignedOutUnused, readSharedTick, readSignedOutUnused, rememberSharedTick } from '../context/sharedComputer';
 
 // ONE "GET STARTED" SCREEN (Kd, 2026-09-07). Sign-up and sign-in are the same
 // act: type your email, type the 6-digit code we send, you are in — a new
@@ -332,10 +332,10 @@ export default function Login() {
                 onChange={(event) => chooseShared(event.target.checked)}
                 aria-describedby="shared-computer-line"
               />
-              Shared computer
+              {SHARED_TICK_LABEL}
             </label>
             <p id="shared-computer-line" className="c-s14 c-t2 c-door-p pl-7">
-              Tick this on a computer other people use. KWAZO signs you out when you stop using it.
+              {SHARED_TICK_LINE}
             </p>
           </div>
 

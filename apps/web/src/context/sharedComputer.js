@@ -184,5 +184,9 @@ function parseMark(raw) {
   return { who, unused: mark.unused === true };
 }
 
+/** The sign-in page's tick, worded as Microsoft's and 1Password's own sign-in pages word theirs, with the time said. */
+export const SHARED_TICK_LABEL = 'This is a shared computer';
+export const SHARED_TICK_LINE = `Tick this if other people use this computer, such as the front desk. KWAZO signs you out after ${String(SHARED_COMPUTER_RULES.idleMinutes)} minutes without use.`;
+
 /** What the sign-in page says to whoever finds this computer signed out by its 30 minutes. */
 export const SIGNED_OUT_UNUSED = `You were signed out because nobody used KWAZO for ${String(SHARED_COMPUTER_RULES.idleMinutes)} minutes.`;
