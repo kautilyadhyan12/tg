@@ -77,7 +77,7 @@ export function memberSinceText(createdAt: string): string | null {
 
 export function SettingsPage({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
-    <CoverPage open={open} title="Settings" picture="setting" tall={0.86} onClose={onClose}>
+    <CoverPage open={open} title="Settings" whole="fitnessflow" fade="light" onClose={onClose}>
       {open ? <SettingsBody onClose={onClose} /> : null}
     </CoverPage>
   );

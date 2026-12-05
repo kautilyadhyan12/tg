@@ -20,6 +20,15 @@ export function pictureTopHeight(width: number, screenHeight: number, tall: numb
   return Math.round(Math.min(width * tall, screenHeight * PICTURE_TOP_MOST));
 }
 
+/** How a page's own top picture is fitted whole (31j): its box is its own shape for the phone's width, but never more than a
+ *  page picture's share of the screen; the picture is drawn whole inside it, and `side` is the room left at each side, where
+ *  the box is shorter than the picture's shape for the width. */
+export function wholeTopFit(width: number, screenHeight: number, shape: { width: number; height: number }): { height: number; side: number } {
+  const height = pictureTopHeight(width, screenHeight, shape.height / shape.width);
+  const drawn = Math.min(width, (height * shape.width) / shape.height);
+  return { height, side: Math.max(0, Math.round((width - drawn) / 2)) };
+}
+
 /** The least height a whole picture is drawn at, however little room is left: a wide screen still shows the person. */
 export const WHOLE_PICTURE_LEAST = 160;
 
