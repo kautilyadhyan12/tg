@@ -180,6 +180,36 @@ describe("giving the date and agreeing", () => {
     expect(JSON.parse(store.value ?? "")).toEqual(JSON.parse(kept(2, RAVI, START_VERSION)));
   });
 
+  it("new words in the Terms or the Privacy Policy (14e-i-b): a date already given is a line, never asked again, and sent with the agreement", async () => {
+    const before = profile(false);
+    const givenBefore: Route = () => ({ status: 200, body: { ...before, user: { ...before.user, dateOfBirth: "1994-04-21" } } });
+    const { server } = await openApp({ "/v1/users/me": givenBefore, "/v1/users/me/start": started });
+    await screen.findByRole("header", { name: START_WORDS.heading });
+    expect(screen.getByText("21 April 1994")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: START_WORDS.dateLabel })).toBeNull();
+    expect(screen.queryByText(START_WORDS.stillToDo)).toBeNull();
+    agreeIs("on");
+    await press(START_WORDS.agreeButton);
+    expect(await screen.findByRole("tab", { name: "Dashboard" })).toBeTruthy();
+    const body = server.asked.find((one) => one.path === "/v1/users/me/start")?.body as Record<string, unknown>;
+    expect(body).toMatchObject({ dateOfBirth: "1994-04-21", agreed: { terms: TERMS_VERSION, privacy: PRIVACY_VERSION } });
+  });
+
+  it("a date already given that says under 18 still asks the parent's tick (14e-i-b)", async () => {
+    const before = profile(false);
+    const born = `${String(bornYear(17))}-01-01`;
+    const givenBefore: Route = () => ({ status: 200, body: { ...before, user: { ...before.user, dateOfBirth: born } } });
+    const { server } = await openApp({ "/v1/users/me": givenBefore, "/v1/users/me/start": started });
+    await screen.findByRole("header", { name: START_WORDS.heading });
+    expect(screen.getByText(START_WORDS.parentTitle)).toBeTruthy();
+    agreeIs("off");
+    await tick(START_WORDS.parentTick);
+    await press(START_WORDS.agreeButton);
+    expect(await screen.findByRole("tab", { name: "Dashboard" })).toBeTruthy();
+    const body = server.asked.find((one) => one.path === "/v1/users/me/start")?.body as Record<string, unknown>;
+    expect(body).toMatchObject({ dateOfBirth: born, agreed: { parent: CURRENT_PARENT_VERSION } });
+  });
+
   it("closing the wheels without Done keeps nothing, and opening them again starts where the date is", async () => {
     await openApp({ "/v1/users/me": notTicked });
     await screen.findByRole("header", { name: START_WORDS.heading });

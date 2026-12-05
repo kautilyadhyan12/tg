@@ -60,6 +60,9 @@ export function SignUpNoteGate({ turnedAway, children }: { turnedAway: KeyStore;
   const { session } = useSession();
   const [phase, setPhase] = useState<Phase>(() => (session.signUpNote() === START_VERSION ? "through" : "checking"));
   const [offline, setOffline] = useState(false);
+  /** The date of birth the server already holds (14e-i keeps it once): a new version of the Terms or the Privacy Policy
+   *  then asks only for Agree and continue, never the date again (14e-i-b). Null while not known. */
+  const [kept, setKept] = useState<string | null>(null);
   // Asked once, when this person's app opens; its answer counts even after the screen is shown.
   const [checkServer] = useState(phase === "checking");
 
@@ -79,6 +82,7 @@ export function SignUpNoteGate({ turnedAway, children }: { turnedAway: KeyStore;
         return;
       }
       setOffline(answer.kind !== "ok");
+      if (answer.kind === "ok") setKept(answer.data.user.dateOfBirth);
       setPhase((now) => (now === "through" ? now : "ask"));
     })();
     return () => {
@@ -91,6 +95,7 @@ export function SignUpNoteGate({ turnedAway, children }: { turnedAway: KeyStore;
   if (phase === "checking") return <View style={styles.page} />;
   return (
     <BeforeYouStart
+      kept={kept}
       problemAtStart={offline ? NO_ANSWER : ""}
       turnedAway={turnedAway}
       onThrough={() => {
@@ -109,10 +114,12 @@ function phoneToday(): string {
 type Part = "day" | "month" | "year";
 
 function BeforeYouStart({
+  kept,
   problemAtStart,
   turnedAway,
   onThrough,
 }: {
+  kept: string | null;
   problemAtStart: string;
   turnedAway: KeyStore;
   onThrough: () => void;
@@ -143,8 +150,8 @@ function BeforeYouStart({
     setProblem(problemAtStart);
   }, [problemAtStart]);
 
-  const dateOfBirth = picked === null ? null : typedDateOfBirth(String(picked.day), String(picked.month), String(picked.year));
-  const notADate = picked !== null && (dateOfBirth === null || dateOfBirth > phoneToday());
+  const dateOfBirth = kept ?? (picked === null ? null : typedDateOfBirth(String(picked.day), String(picked.month), String(picked.year)));
+  const notADate = kept === null && picked !== null && (dateOfBirth === null || dateOfBirth > phoneToday());
   const minor = parentAsked || (dateOfBirth !== null && under18On(dateOfBirth, phoneToday()));
   const ready = dateOfBirth !== null && !notADate && (!minor || parentAgreed);
   const stillToDo = dateOfBirth === null || notADate ? START_WORDS.stillToDo : minor && !parentAgreed ? START_WORDS.parentStillToDo : "";
@@ -244,6 +251,12 @@ function BeforeYouStart({
 
       <Card style={styles.card}>
         <Txt kind="eyebrow">{START_WORDS.dateLabel}</Txt>
+        {kept !== null ? (
+          // Already given: a plain line, never a box that looks pressable and cannot change.
+          <Txt colour="text" style={styles.keptWords}>
+            {dateOfBirthText(kept)}
+          </Txt>
+        ) : (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={shown === null ? START_WORDS.dateLabel : `${START_WORDS.dateLabel}, ${shown}`}
@@ -256,6 +269,7 @@ function BeforeYouStart({
           </Txt>
           <Icon name="down" size={14} colour="textFaint" />
         </Pressable>
+        )}
         {notADate ? <Txt colour="badText">{START_WORDS.notADate}</Txt> : null}
       </Card>
 
@@ -363,6 +377,7 @@ const styles = StyleSheet.create({
   boxOn: { borderColor: colours.fieldOnLine, backgroundColor: colours.fieldOn },
   boxWords: { flexShrink: 1, fontFamily: fonts.medium, fontSize: 15, lineHeight: 20, color: colours.text },
   boxEmpty: { color: colours.textFaint },
+  keptWords: { fontFamily: fonts.medium, fontSize: 17, lineHeight: 24, color: colours.text },
   agree: { gap: 12 },
   agreeWords: { fontSize: 14, lineHeight: 20 },
   parent: {
