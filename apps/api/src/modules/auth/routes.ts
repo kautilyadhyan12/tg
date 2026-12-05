@@ -18,6 +18,7 @@ import { createDualRateLimit } from "./rateLimit.js";
 import { createCodeDoor } from "./codeDoor.js";
 import type { RobotCheck } from "../orgs/gymPage/robotCheck.js";
 import {
+  KNOWN_BROWSER_KEEP_DAYS,
   confirmCodeCheckRequestSchema,
   googlePhoneSignInRequestSchema,
   phoneRefreshRequestSchema,
@@ -42,6 +43,7 @@ import { checkConfirmCode, requestConfirmCode } from "./fresh.js";
 // session cookies and the trial mark are set by one rule (round one of 2c, L4).
 import {
   ACCESS_COOKIE,
+  BROWSER_COOKIE,
   OAUTH_STATE_COOKIE,
   REFRESH_COOKIE,
   cookieOptions,
@@ -73,6 +75,19 @@ function setSessionCookies(
     tokens.refreshToken,
     cookieOptions(config, config.REFRESH_TTL_DAYS * 24 * 60 * 60, REFRESH_PATH),
   );
+}
+
+/** The browser's own key (new sign-in alerts, Kd 2026-12-06): the one its cookie holds, or a new one for a browser that
+ *  holds none, or one that is not ours. */
+const BROWSER_KEY = /^[0-9a-f]{64}$/;
+function browserKeyOf(req: FastifyRequest): string {
+  const kept = req.cookies[BROWSER_COOKIE];
+  return kept !== undefined && BROWSER_KEY.test(kept) ? kept : mintOpaqueToken();
+}
+
+/** Kept by the browser for another KNOWN_BROWSER_KEEP_DAYS from each sign-in and refresh, through sign-outs. */
+function keepBrowserKey(reply: FastifyReply, config: AppConfig, key: string): void {
+  reply.setCookie(BROWSER_COOKIE, key, cookieOptions(config, KNOWN_BROWSER_KEEP_DAYS * 24 * 60 * 60, REFRESH_PATH));
 }
 
 function clearSessionCookies(reply: FastifyReply, config: AppConfig): void {
@@ -176,8 +191,21 @@ export function registerAuthRoutes(
     oldPasswordSignIn: boolean;
     /** How the "Confirm it's you" code reaches the person (fresh.ts). */
     confirmCodeSender: CodeSender;
+    /** A new sign-in alert's first send, once the sign-in's reply has gone (signInAlerts/send.ts). Unset: the worker
+     *  sends it, from a minute on. */
+    signInAlertAfterReply?: (alertId: string) => Promise<void>;
   },
 ): void {
+  // NEW SIGN-IN ALERTS (Kd, 2026-12-06): a sign-in on a browser or phone the account has never used writes its alert in
+  // the sign-in's own transaction; the request emails it once its reply has gone.
+  const alertWritten = new WeakMap<FastifyRequest, string>();
+  const noteAlert = (req: FastifyRequest, alertId: string | null): void => {
+    if (alertId !== null) alertWritten.set(req, alertId);
+  };
+  const sendAlertAfterReply = async (req: FastifyRequest): Promise<void> => {
+    const alertId = alertWritten.get(req);
+    if (alertId !== undefined && deps.signInAlertAfterReply !== undefined) await deps.signInAlertAfterReply(alertId);
+  };
   const googleVerifier = deps.googleVerifier ?? null;
   const googlePhoneVerifier = deps.googlePhoneVerifier ?? null;
   const authDeps: service.AuthDeps = {
@@ -224,23 +252,26 @@ export function registerAuthRoutes(
       .send({ message: "We emailed you a 6-digit code.", resendAfterSeconds: sent.resendAfterSeconds, expiresInSeconds: sent.expiresInSeconds });
   });
 
-  app.post("/v1/auth/code/verify", { preHandler: [door.guessRoom] }, async (req, reply) => {
+  app.post("/v1/auth/code/verify", { preHandler: [door.guessRoom], onResponse: sendAlertAfterReply }, async (req, reply) => {
     const input = parseBody(verifyCodeRequestSchema, req, reply);
     if (input === null) return;
     if (input.client === "phone" && refusedFromABrowser(req, reply)) return;
+    const browserKey = input.client === "phone" ? null : browserKeyOf(req);
     let signedIn: Awaited<ReturnType<typeof service.signInWithCode>>;
     try {
-      signedIn = await service.signInWithCode(authDeps, input, requestMeta(req));
+      signedIn = await service.signInWithCode(authDeps, input, requestMeta(req), browserKey);
     } catch (err) {
       if (err instanceof WrongGuessError) await door.countWrongGuess(req);
       throw err;
     }
     const { user, tokens, isNewAccount } = signedIn;
-    if (input.client === "phone") {
+    noteAlert(req, signedIn.alertId);
+    if (input.client === "phone" || browserKey === null) {
       return reply.header("cache-control", "no-store").status(200).send({ user, isNewAccount, tokens });
     }
     const sharedComputer = input.sharedComputer === true;
     setSessionCookies(reply, deps.config, tokens, sharedComputer);
+    keepBrowserKey(reply, deps.config, browserKey);
     return reply.status(200).send({ user, isNewAccount, sharedComputer });
   });
 
@@ -259,8 +290,13 @@ export function registerAuthRoutes(
         requestId: req.id,
       });
     }
-    const { tokens, sharedComputer } = await service.refresh(authDeps, raw, requestMeta(req));
+    const { tokens, userId, sharedComputer } = await service.refresh(authDeps, raw, requestMeta(req));
     setSessionCookies(reply, deps.config, tokens, sharedComputer);
+    // A browser signed in already is this account's: one signed in before new sign-in alerts were built is learned here,
+    // quietly, so its next sign-in is not taken for a new browser.
+    const browserKey = browserKeyOf(req);
+    await service.learnBrowser(deps.sql, userId, browserKey);
+    keepBrowserKey(reply, deps.config, browserKey);
     return reply.status(204).send();
   });
 
@@ -436,7 +472,7 @@ export function registerAuthRoutes(
   });
 
   // Step 2: Google redirects back with `code` + `state`.
-  app.get("/v1/auth/google/callback", async (req, reply) => {
+  app.get("/v1/auth/google/callback", { onResponse: sendAlertAfterReply }, async (req, reply) => {
     if (googleVerifier === null) return loginRedirect(reply, "google_not_configured");
     const parsed = googleCallbackQuerySchema.safeParse(req.query);
     const cookieState = req.cookies[OAUTH_STATE_COOKIE];
@@ -457,10 +493,13 @@ export function registerAuthRoutes(
       return loginRedirect(reply, "google_busy");
     }
     const sharedComputer = state.endsWith(SHARED_STATE_MARK);
+    const browserKey = browserKeyOf(req);
     let tokens: service.SessionTokens;
     try {
       const identity = await googleVerifier.exchange(code);
-      ({ tokens } = await service.googleSignIn(authDeps, identity, requestMeta(req), "web", sharedComputer));
+      const signedIn = await service.googleSignIn(authDeps, identity, requestMeta(req), "web", sharedComputer, browserKey);
+      tokens = signedIn.tokens;
+      noteAlert(req, signedIn.alertId);
     } catch (err) {
       // Exchange failure / unavailable account → clean login redirect, never a
       // 500 or a leaked reason (R8.1). R3.10: log a SAFE summary, never the raw
@@ -471,6 +510,7 @@ export function registerAuthRoutes(
       return loginRedirect(reply, "google_failed");
     }
     setSessionCookies(reply, deps.config, tokens, sharedComputer);
+    keepBrowserKey(reply, deps.config, browserKey);
     return reply.redirect(`${deps.config.WEB_ORIGIN}/auth/google/success`);
   });
 
@@ -499,7 +539,7 @@ export function registerAuthRoutes(
     return reply.header("cache-control", "no-store").status(200).send({ nonce, clientId: googlePhoneVerifier.clientId });
   });
 
-  app.post("/v1/auth/google/phone", async (req, reply) => {
+  app.post("/v1/auth/google/phone", { onResponse: sendAlertAfterReply }, async (req, reply) => {
     if (refusedFromABrowser(req, reply)) return;
     const input = parseBody(googlePhoneSignInRequestSchema, req, reply);
     if (input === null) return;
@@ -521,7 +561,8 @@ export function registerAuthRoutes(
     const uses = await deps.redis.incrWithTtl(googleWordUsedKey(identity.nonce), left);
     if (uses === null) return googlePhoneRefusal(req, reply, 503, "google_down");
     if (uses !== 1) return refused("word_used");
-    const { user, tokens, isNewAccount } = await service.googleSignIn(authDeps, identity, requestMeta(req), "phone");
+    const { user, tokens, isNewAccount, alertId } = await service.googleSignIn(authDeps, identity, requestMeta(req), "phone");
+    noteAlert(req, alertId);
     return reply.header("cache-control", "no-store").status(200).send({ user, isNewAccount, tokens });
   });
 }
