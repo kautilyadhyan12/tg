@@ -1,5 +1,6 @@
 // Workout → Exercises: the Exercise Library on the phone (ROADMAP Stage 5 63a). The worst thing it could do to
-// a person is open an exercise without its caution, so that is tested first, on every tab of the page. The
+// a person is open an exercise without saying it has cautions, so that is tested first, on every tab of the page (since
+// 65b they drop down from one Safety row, Kd's drawing, which shows the warning sign and how many on every tab). The
 // exercises are the real files, sent as the server publishes them.
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
@@ -21,6 +22,7 @@ import { heartNative } from "../../src/heart/heartNative";
 import { loadMonitor, resetHeart, saveMonitor } from "../../src/heart/monitor";
 import { startRun } from "../../src/library/workoutRun";
 import { LIBRARY_PATH } from "../../src/library/store";
+import { KEPT_FADE, keptFrom } from "../../src/look/Page";
 import type { Ask } from "../../src/session/calls";
 import { dayKey, fakeServer, kept, lost, memoryStore, RAVI, refusal, tokens, type Reply } from "../kit";
 
@@ -824,23 +826,39 @@ describe("53h: kept pictures and clips cleaned up, and fetched two at a time", (
   });
 });
 
-describe("an exercise's page never hides its caution", () => {
-  it("the plank's caution is shown above the tabs, on Muscles, Instructions and Mistakes alike", async () => {
+describe("an exercise's page never hides that it has cautions (since 65b they drop down from one Safety row)", () => {
+  it("the plank's Safety row shows its warning count above the tabs on Muscles, Instructions and Mistakes alike, and opens to its caution whole", async () => {
     await openLibrary(libraryServer().ask);
     await openExercise(/^Plank,/);
     for (const tab of ["Muscles", "Instructions", "Mistakes"]) {
       await fireEvent.press(screen.getByRole("button", { name: tab }));
-      const alert = await screen.findByRole("alert");
-      expect(alert.props.accessibilityLabel).toBe(`Caution: ${PLANK_CAUTION}`);
-      expect(within(alert).getByText(PLANK_CAUTION)).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Safety, 1 warning" }).props.accessibilityState).toMatchObject({ expanded: false });
     }
+    expect(screen.queryByLabelText(`Caution: ${PLANK_CAUTION}`)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Safety, 1 warning" }));
+    const line = await screen.findByLabelText(`Caution: ${PLANK_CAUTION}`);
+    expect(within(line).getByText(PLANK_CAUTION)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Safety, 1 warning" }).props.accessibilityState).toMatchObject({ expanded: true });
+    await fireEvent.press(screen.getByRole("button", { name: "Safety, 1 warning" }));
+    expect(screen.queryByLabelText(`Caution: ${PLANK_CAUTION}`)).toBeNull();
   });
 
-  it("an exercise with no caution shows no warning box", async () => {
+  it("an exercise with four cautions has one Safety row saying four, which opens to all four, whole and in their order (Kd, 65b: one warning sign, never one for each)", async () => {
+    const cautions = (JSON.parse(readFileSync(`${FOLDER}squat_jump.json`, "utf8")) as { text: { en: { cautions: string[] } } }).text.en.cautions;
+    expect(cautions).toHaveLength(4);
+    await openLibrary(libraryServer({ library: () => ({ status: 200, body: download([], "a".repeat(64), [...TESTED, "squat_jump.json"]) }) }).ask);
+    await openExercise(/^Squat Jump,/);
+    expect(screen.getAllByRole("button", { name: /^Safety,/ })).toHaveLength(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Safety, 4 warnings" }));
+    const lines = await screen.findAllByLabelText(/^Caution: /);
+    expect(lines.map((l) => String(l.props.accessibilityLabel))).toEqual(cautions.map((c) => `Caution: ${c}`));
+  });
+
+  it("an exercise with no caution shows no Safety row", async () => {
     await openLibrary(libraryServer().ask);
     await openExercise(/^Squat,/);
     expect(await screen.findByLabelText("To start, 3 sets of 12 reps")).toBeTruthy();
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Safety,/ })).toBeNull();
   });
 });
 
@@ -1351,7 +1369,7 @@ describe("your records, calories and My Workout on an exercise's page (63c)", ()
     await fireEvent.press(await screen.findByRole("button", { name: /^Plank, .*Set up its sets$/ }));
     await fireEvent.press(await screen.findByRole("button", { name: "About Plank" }));
     expect(await screen.findByRole("button", { name: "Added to workout. Press to take it out" })).toBeTruthy();
-    expect(screen.getByRole("alert").props.accessibilityLabel).toBe(`Caution: ${PLANK_CAUTION}`);
+    expect(screen.getByRole("button", { name: "Safety, 1 warning" })).toBeTruthy();
   });
 });
 
@@ -2981,8 +2999,20 @@ describe("the Library's bar stays, and an empty workout says what to do (63f)", 
     return false;
   };
   const style = (node: Node) => StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>);
-  const shown = (node: Node) => (node.props as { "aria-hidden"?: boolean })["aria-hidden"] !== true && style(node).opacity !== 0;
+  // Shown as the app has it: read by a screen reader. Since 65b the fixed bar's look is the phone's own, from where the
+  // page is scrolled, on the same line (`keptFrom`, tested below), which no test renderer moves; the bar in the page has
+  // no look of its own to change.
+  const shown = (node: Node) => (node.props as { "aria-hidden"?: boolean })["aria-hidden"] !== true && (node === kept() || style(node).opacity !== 0);
   const touchable = (node: Node) => (node.props as { pointerEvents?: string }).pointerEvents;
+
+  it("the fixed bar's look and who may press it change over on one line (65b: its look is the phone's own, so a flick back to the top never leaves it over the picture while the app is busy)", () => {
+    // The bar in the page at 300, under a picture (the page's top 14, the fixed bar's 14 with no phone top bar): the fixed
+    // bar comes in from 299, within a point of the line, all of it by 299.5.
+    expect(keptFrom(300, 14, 14)).toBe(299);
+    // Under the phone's own top bar (24), that much sooner.
+    expect(keptFrom(300, 14 + 24, 14)).toBe(275);
+    expect(KEPT_FADE).toBe(0.5);
+  });
 
   it("the worst thing: the bar that stays is never moved by the scroller, so a finger pressing it is never judged against an old place", async () => {
     await openLibrary(libraryServer({ gender: "male" }).ask);

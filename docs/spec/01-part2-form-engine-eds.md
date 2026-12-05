@@ -3872,6 +3872,14 @@ next exercise folder 1 made (54f, 54g, 54h).
   barefoot man; the split squat's shows a tattoo, the hip thrust's another bench, both more lifelike than their pictures.
 - **Measured** (the command, 2026-12-05): five clips 10.2 MB → 1.0 MB (127 to 298 KB), five pictures 8.5 MB → 0.28 MB (28 to
   82 KB), 1.29 MB in all.
+- **The cautions drop down** (Kd's drawing, 2026-12-05; it replaces 63a's one alert each): above the tabs, one Safety row,
+  folded as the page opens, showing the warning sign and how many there are, on every tab; pressed, they open under it, each
+  whole and in its file's order, a red dot before each; pressed again they fold. An exercise with none has no row.
+- **The Library's fixed bar is shown and hidden by the phone itself** (`look/Page.tsx`, Kd's click-through): moved by the
+  app's own code, it stayed over the Library's picture for about a second after a thumb's flick back to the top (recorded on
+  his phone, 2026-12-05: the page was back at the top, the bar still over the picture) while the app redrew every card.
+  Its look now follows where the page is scrolled through React Native's native driver, on the line the app uses for who may
+  press it (`keptFrom`); recorded again with the same flicks, the picture shows whole in every frame of the return.
 
 ### 13.5 What a workout keeps (job 61)
 

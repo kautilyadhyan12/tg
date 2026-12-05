@@ -217,14 +217,7 @@ export function ExercisePage({
         </View>
       )}
       <Strip entry={entry} over={own === null} yours={yours} />
-      {en.cautions.map((c, i) => (
-        <View key={`${String(i)}-${c}`} style={styles.caution} accessible accessibilityRole="alert" accessibilityLabel={`Caution: ${c}`}>
-          <Icon name="warn" size={16} colour="badText" />
-          <Txt kind="small" colour="text" style={styles.grow}>
-            {c}
-          </Txt>
-        </View>
-      ))}
+      <Safety cautions={en.cautions} />
       {entry.met === null || weightKg === undefined ? null : (
         <KcalLine met={entry.met} weightKg={weightKg} units={units} onWeight={() => { setWeighing(true); }} />
       )}
@@ -292,6 +285,52 @@ export function ExercisePage({
         }}
       />
     </CoverPage>
+  );
+}
+
+/** An exercise's cautions in one Safety box that drops down (65b, Kd's drawing of 2026-12-05: *"make it drop down kind of
+ *  thing"*; a red box and a triangle for each read as many triangles). Folded as the page opens, its row still shows the
+ *  warning sign and how many there are, on every tab, so none is hidden without a word; pressed, they open under it, each
+ *  whole and as strong as its source says it (CLAUDE.md §4), and pressed again they fold away. None, no box. */
+function Safety({ cautions }: { cautions: readonly string[] }) {
+  const [open, setOpen] = useState(false);
+  if (cautions.length === 0) return null;
+  const count = cautions.length;
+  return (
+    <View style={styles.safety}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`Safety, ${String(count)} ${count === 1 ? "warning" : "warnings"}`}
+        onPress={() => {
+          setOpen((was) => !was);
+        }}
+        style={styles.safetyHead}
+      >
+        <Icon name="warn" size={16} colour="badText" />
+        <Txt kind="h3" style={styles.grow}>
+          Safety
+        </Txt>
+        <View style={styles.safetyCount}>
+          <Txt kind="small" colour="badText" style={styles.safetyCountWords}>
+            {String(count)}
+          </Txt>
+        </View>
+        <Icon name={open ? "up" : "down"} size={18} colour="textSoft" />
+      </Pressable>
+      {open ? (
+        <View style={styles.safetyLines}>
+          {cautions.map((c, i) => (
+            <View key={`${String(i)}-${c}`} style={[styles.safetyLine, i === 0 ? null : styles.safetyRule]} accessible accessibilityLabel={`Caution: ${c}`}>
+              <View style={styles.safetyDot} />
+              <Txt kind="body" colour="text" style={styles.grow}>
+                {c}
+              </Txt>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -641,7 +680,14 @@ const styles = StyleSheet.create({
   factLine: { borderLeftWidth: 1, borderLeftColor: colours.line },
   factBig: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 26, color: colours.text },
   factArt: { minHeight: 26, alignItems: "center", justifyContent: "center" },
-  caution: { flexDirection: "row", gap: 10, alignItems: "flex-start", paddingVertical: 11, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: colours.badLine, backgroundColor: colours.badFill },
+  safety: { borderRadius: sizes.boxRadius, borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.box, overflow: "hidden" },
+  safetyHead: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingVertical: 12, paddingHorizontal: 16 },
+  safetyCount: { minWidth: 26, paddingHorizontal: 8, paddingVertical: 1, borderRadius: sizes.round, borderWidth: 1, borderColor: colours.badLine, backgroundColor: colours.badFill, alignItems: "center" },
+  safetyCountWords: { fontFamily: fonts.semibold },
+  safetyLines: { paddingHorizontal: 16, paddingBottom: 6, borderTopWidth: 1, borderTopColor: colours.line },
+  safetyLine: { flexDirection: "row", gap: 12, alignItems: "flex-start", paddingVertical: 10 },
+  safetyRule: { borderTopWidth: 1, borderTopColor: colours.line },
+  safetyDot: { width: 6, height: 6, borderRadius: 3, marginTop: 7, backgroundColor: colours.badText },
   stage: { borderRadius: 24, borderWidth: 1, borderColor: colours.line, backgroundColor: colours.box, experimental_backgroundImage: stageGlow, paddingBottom: 10 },
   stageHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, paddingHorizontal: 14, paddingTop: 12 },
   sourcesLink: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", minHeight: sizes.press },
