@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { orgWords } from '@app/shared';
 import { NavLink, Link, useLocation, useParams } from 'react-router-dom';
-import { Bell, Search, Building2, ChevronDown, ChevronsUpDown, CircleCheck, Ellipsis, LogOut, Plus, UserRound } from 'lucide-react';
+import { Bell, Search, Building2, ChevronDown, ChevronsUpDown, CircleCheck, Ellipsis, LogOut, Plus, UserRound, UsersRound } from 'lucide-react';
 import ConsoleBanner from './ConsoleBanner';
 import { BusinessTermsLine } from './BusinessTerms';
 import ConsolePageGuard from './ConsolePageGuard';
@@ -128,9 +128,37 @@ function RailGroup({ group, folded, onToggle, dot }) {
   );
 }
 
+/** Switch person (Kd, 2026-12-04): signs this person out of this computer only and opens the sign-in page for
+ *  the next one, with Shared computer ticked. */
+function SwitchPersonButton({ onPress, busy, className }) {
+  return (
+    <button type="button" className={className} onClick={onPress} disabled={busy} data-testid="switch-person">
+      <UsersRound size={18} aria-hidden="true" />
+      Switch person
+    </button>
+  );
+}
+
+/** Who is signed in, at the top of every page on a wide computer screen: their name and role. */
+function SignedInAs({ name, role }) {
+  if (!name) return null;
+  return (
+    <span className="c-who" data-testid="signed-in-as">
+      <span className="sr-only">Signed in as </span>
+      <span className="c-avatar c-who-av" aria-hidden="true">
+        {initialsOf(name)}
+      </span>
+      <span className="c-who-text">
+        <span className="c-s15 c-w6 c-t1 c-ell">{name}</span>
+        {role ? <span className="c-s14 c-t2 c-ell">{role}</span> : null}
+      </span>
+    </span>
+  );
+}
+
 /** You, at the foot of the menu: your name and role. Pressing it opens Your account and Your
- *  organisations (on a business's pages) and Sign out. */
-function YouMenu({ name, role, accountTo, onAccount, withOrganisations, signOut, signingOut }) {
+ *  organisations (on a business's pages), Switch person and Sign out. */
+function YouMenu({ name, role, accountTo, onAccount, withOrganisations, signOut, switchPerson, signingOut }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef(null);
   const close = () => setOpen(false);
@@ -175,6 +203,7 @@ function YouMenu({ name, role, accountTo, onAccount, withOrganisations, signOut,
                 Your organisations
               </Link>
             ) : null}
+            <SwitchPersonButton className="c-menu-row" onPress={switchPerson} busy={signingOut} />
             <button type="button" className="c-menu-row" onClick={signOut} disabled={signingOut}>
               <LogOut size={18} aria-hidden="true" />
               {signingOut ? 'Signing out…' : 'Sign out'}
@@ -302,7 +331,7 @@ export default function ConsoleLayout({ children }) {
   // Nothing is asked on `/console` and `/console/new`, which have no gym. A failed read is
   // the screen's to show; here it only means no role yet.
   const { org } = useConsoleOrg(orgSlug);
-  const { signingOut, signOut } = useConsoleSignOut();
+  const { signingOut, signOut, switchPerson } = useConsoleSignOut();
 
   const words = orgWords(org?.orgType);
   const consoleName = `${words.itCap} console`;
@@ -440,6 +469,7 @@ export default function ConsoleLayout({ children }) {
             onAccount={menu !== null && pathname === `/console/${orgSlug}/account`}
             withOrganisations={menu !== null}
             signOut={signOut}
+            switchPerson={switchPerson}
             signingOut={signingOut}
           />
         </div>
@@ -471,19 +501,16 @@ export default function ConsoleLayout({ children }) {
             </>
           ) : (
             <>
-              <span className="c-s15 c-w6" style={{ color: 'var(--rail-t2)' }}>
+              <span className="c-s15 c-w6 c-ell" style={{ color: 'var(--rail-t2)' }}>
                 {consoleName}
               </span>
-              <button
-                type="button"
-                onClick={signOut}
-                disabled={signingOut}
-                className="c-btn"
-                style={{ height: 44, color: 'var(--rail-t2)' }}
-              >
-                <LogOut size={18} />
-                {signOutWords}
-              </button>
+              <span className="c-topbar-end">
+                <SwitchPersonButton className="c-btn c-topbar-btn" onPress={switchPerson} busy={signingOut} />
+                <button type="button" onClick={signOut} disabled={signingOut} className="c-btn c-topbar-btn">
+                  <LogOut size={18} />
+                  {signOutWords}
+                </button>
+              </span>
             </>
           )}
         </header>
@@ -503,6 +530,8 @@ export default function ConsoleLayout({ children }) {
             <SearchField key={`bar:${visit}`} inputRef={barInput} orgSlug={orgSlug} people={people} catalogue={catalogue} placeholder={placeholder} keys={searchKeysLabel(typeof navigator === 'undefined' ? '' : navigator.platform)} />
             {showNew ? <NewButton offer={offer} /> : null}
             {showBell ? <BellButton lines={lines} onOpen={reloadAttention} /> : null}
+            <SignedInAs name={name} role={role} />
+            <SwitchPersonButton className="c-btn c-btn-s" onPress={switchPerson} busy={signingOut} />
           </div>
         ) : null}
 

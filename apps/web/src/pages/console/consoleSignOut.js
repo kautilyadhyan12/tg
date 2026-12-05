@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { rememberSharedTick } from '../../context/sharedComputer';
 import { leaveOr } from '../../components/console/leaveGuard';
+import { GYM_DOOR, rememberDoor } from '../landingRoute';
 
 /** SIGNING OUT OF THE CONSOLE — one implementation, two callers.
  *
@@ -34,5 +36,16 @@ export function useConsoleSignOut() {
       navigate('/login');
     });
 
-  return { signingOut, signOut };
+  // SWITCH PERSON (Kd, 2026-12-04): the same sign-out, of this computer only, and the sign-in page opens for the
+  // next person with Shared computer ticked and the business's door chosen.
+  const switchPerson = () =>
+    leaveOr(async () => {
+      setSigningOut(true);
+      await logout();
+      rememberSharedTick(true);
+      rememberDoor(GYM_DOOR);
+      navigate('/login');
+    });
+
+  return { signingOut, signOut, switchPerson };
 }

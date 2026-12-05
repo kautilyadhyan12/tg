@@ -6,6 +6,8 @@ import { forgetUnsavedScan } from '../components/nutrition/unsavedScan';
 import { resetInvitations } from '../components/gym/invitationsStore';
 import { setCurrentUserId } from '../utils/storage';
 import { flushSyncQueue } from '../sync/syncClient';
+import SharedComputerLock from './SharedComputerLock';
+import { forgetUse } from './sharedComputer';
 
 const AuthContext = createContext(null);
 
@@ -81,6 +83,8 @@ export const removeUserData = (userId, key) => {
 export function AuthProvider({ children }) {
   const [user,    setUser]    = useState(null);
   const [loading, setLoading] = useState(true);
+  // Signed in with "Shared computer" ticked: the page signs out by itself when nobody uses it (Kd, 2026-12-04).
+  const [sharedComputer, setSharedComputer] = useState(false);
 
   // ── Restore session on mount ──────────────────────────────────────────────
   // Cookies are httpOnly (v1 §6.1) — JS can't inspect them, so we always ask
@@ -92,6 +96,7 @@ export function AuthProvider({ children }) {
       .then(async (res) => {
         const authUser = res.data.user;
         adoptSession(authUser);                     // flush timing UNCHANGED (bound to getMe)
+        setSharedComputer(res.data.sharedComputer === true);
         // Enrich with the gate flag BEFORE loading clears, so ProtectedRoute
         // never renders once with onboardingCompleted===undefined (gate open)
         // and then redirects — the `finally` below awaits this.
@@ -121,10 +126,13 @@ export function AuthProvider({ children }) {
   // says), and the timezone, captured here the first time for a new account.
   // A brand-new account has no profile row, so the gate reads false and the
   // wizard is where it lands.
-  const verifyCode = async (email, code) => {
-    const res = await authService.verifyCode(email, code);
+  const verifyCode = async (email, code, onSharedComputer = false) => {
+    const res = await authService.verifyCode(email, code, onSharedComputer);
     const authUser = res.data.user;
     adoptSession(authUser);
+    // The last person's times on this computer are not this one's.
+    forgetUse();
+    setSharedComputer(res.data.sharedComputer === true);
     const { onboardingCompleted, signUpDisclaimerAgreed, timezone } = await fetchProfileFacts();
     const user = { ...authUser, onboardingCompleted, signUpDisclaimerAgreed };
     setUser(user);
@@ -145,6 +153,8 @@ export function AuthProvider({ children }) {
       // from reading it (or flushing this user's queued workouts).
       adoptSession(null);
       setUser(null);
+      setSharedComputer(false);
+      forgetUse();
       // The next account on this browser must get its OWN timezone written
       // (T3 F1): without this the second user of a shared laptop stays
       // UTC-bucketed for the rest of the page load.
@@ -181,6 +191,7 @@ export function AuthProvider({ children }) {
     logout,
     updateUser,
     isAuthenticated: !!user,
+    sharedComputer,
   };
 
   // ── Loading screen ────────────────────────────────────────────────────────
@@ -228,6 +239,7 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider value={value}>
       {children}
+      <SharedComputerLock active={!!user && sharedComputer} logout={logout} />
     </AuthContext.Provider>
   );
 }

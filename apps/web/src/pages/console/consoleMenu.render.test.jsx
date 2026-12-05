@@ -20,8 +20,9 @@ vi.mock('../../api/orgsApi', async (importOriginal) => {
   return { ...actual, orgService: { getMine: vi.fn() } };
 });
 
+const { logout } = vi.hoisted(() => ({ logout: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({
-  useAuth: () => ({ user: { id: 'u1', displayName: 'Jordan Hayes', email: 'jordan@example.com' }, logout: vi.fn() }),
+  useAuth: () => ({ user: { id: 'u1', displayName: 'Jordan Hayes', email: 'jordan@example.com' }, logout }),
 }));
 
 const { orgService } = await import('../../api/orgsApi');
@@ -29,6 +30,8 @@ const { resetConsoleOrgs } = await import('./consoleOrgs');
 const ConsoleLayout = (await import('../../components/console/ConsoleLayout')).default;
 const More = (await import('./More')).default;
 const Overview = (await import('./Overview')).default;
+const { readSharedTick } = await import('../../context/sharedComputer');
+const { GYM_DOOR, readDoor } = await import('../landingRoute');
 
 const GATES = ['members.confirm', 'attendance.read', 'schedule.manage', 'staff.manage', 'org.manage', 'leaderboard.manage', 'memberships.manage', 'posts.manage', 'reports.read'];
 const BASE = '/console/iron-house';
@@ -262,6 +265,56 @@ describe('the way out is always there', () => {
     expect(within(screen.getByTestId('console-topbar')).getByRole('link', { name: /Iron House/ }).getAttribute('href')).toBe(
       '/console',
     );
+  });
+});
+
+// Switch person (Kd, 2026-12-04): a business's computer is shared, and the next person signs in as themselves.
+describe('Switch person', () => {
+  /** More inside the shell, with the sign-in page beside it. */
+  async function openWithSignIn() {
+    orgService.getMine.mockResolvedValue({ data: { orgs: [gym('trainer', [...ROLE_PRIVILEGES.trainer])] } });
+    render(
+      <MemoryRouter initialEntries={[`${BASE}/more`]}>
+        <Routes>
+          <Route path="/console/:orgSlug/more" element={<ConsoleLayout><More /></ConsoleLayout>} />
+          <Route path="/login" element={<p>THE SIGN-IN PAGE</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await within(screen.getByTestId('console-rail')).findByText('Iron House');
+  }
+
+  it('on a computer: at the top, beside your name and role, and under your name in the menu', async () => {
+    await openMore('trainer', [...ROLE_PRIVILEGES.trainer]);
+    const bar = screen.getByTestId('console-bar');
+    expect(within(bar).getByTestId('signed-in-as').textContent).toBe('Signed in as JHJordan HayesTrainer');
+    const button = within(bar).getByRole('button', { name: 'Switch person' });
+    expect(within(bar).getByTestId('signed-in-as').compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(openYou()).getByRole('button', { name: 'Switch person' })).toBeTruthy();
+  });
+
+  it('on a phone: in More, above Sign out', async () => {
+    await openMore('trainer', [...ROLE_PRIVILEGES.trainer]);
+    const you = screen.getByTestId('console-more-you');
+    expect(within(you).getAllByRole('button').map((b) => b.textContent)).toEqual(['Switch person', 'Sign out']);
+  });
+
+  it('signs out of this computer and opens the sign-in page, Shared computer ticked and the business door chosen', async () => {
+    window.sessionStorage.clear();
+    await openWithSignIn();
+    expect(readSharedTick()).toBe(false);
+    fireEvent.click(within(screen.getByTestId('console-bar')).getByRole('button', { name: 'Switch person' }));
+    expect(await screen.findByText('THE SIGN-IN PAGE')).toBeTruthy();
+    expect(logout).toHaveBeenCalledTimes(1);
+    expect(readSharedTick()).toBe(true);
+    expect(readDoor()).toBe(GYM_DOOR);
+  });
+
+  it('Sign out leaves the tick as it was', async () => {
+    await openWithSignIn();
+    fireEvent.click(within(screen.getByTestId('console-more-you')).getByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByText('THE SIGN-IN PAGE')).toBeTruthy();
+    expect(readSharedTick()).toBe(false);
   });
 });
 
