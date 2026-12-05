@@ -49,4 +49,5 @@
   probe, 10 rounds of two browsers at once, 0 wrong devices (round one: 9 of 10).
 - **Open:** the two extra passes over sign-in (this job and shared computer). A later job emails on a sign-in
   from a new browser.
+- **Merged** 2026-12-05, PR #748, on Kd's "merge". ROADMAP's line as it stood: **Owners told of risky changes, and a code before the Square account changes** (Kd, 2026-12-05, `rulings/2026-12-05-owner-alerts.md`): every owner emailed when Square, owners, staff or what staff may do change or the member list is downloaded, with a button that signs that person out everywhere; a new emailed code before Square is changed, reconnected or disconnected (a business's first connection asks none). The web folder. Risky.
 - **Next in this folder:** the job Kd names.

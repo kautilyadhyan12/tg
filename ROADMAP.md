@@ -646,7 +646,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 23. [ ] **Every other route's body, read before sign-in** (item 33's security pass, 2026-11-01): the photo routes settle who is asking first; the others read up to Fastify's limit first. Measure at full size. And a lost reply to a photo scan costs a use (its data pass, L11): plan it.
 24. [x] **The old password sign-in closed on the server** — merged 2026-12-05 (PR #742).
 25. [x] **Shared computer and Switch person** — merged 2026-12-05 (PR #745).
-26. [ ] **Owners told of risky changes, and a code before the Square account changes** (Kd, 2026-12-05, `rulings/2026-12-05-owner-alerts.md`): every owner emailed when Square, owners, staff or what staff may do change or the member list is downloaded, with a button that signs that person out everywhere; a new emailed code before Square is changed, reconnected or disconnected (a business's first connection asks none). The web folder. Risky.
+26. [x] **Owners told of risky changes, and a code before the Square account changes** — merged 2026-12-05 (PR #748).
 
 ## Stage 5 — The phone app
 
