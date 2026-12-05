@@ -62,5 +62,13 @@ What was done: `handoff/2026-12-05-iphone-plan.md`.
   tested for each of those exercises ?"*; told no). An exercise is data and the counting is one code for both phones; what
   differs is the piece that turns the picture into body points, proved once (41h). The live camera, its turn, its mirror and
   its speed, is proved on the borrowed iPhone. Kd does no exercise there either.
-- 2026-12-05 · *The terminal's own:* Kd's videos never leave his laptop and the repository is public, so 41h's clips are ones
-  that may be public; his own are read on the borrowed iPhone at the sitting.
+- 2026-12-05 · **The exercise videos may be uploaded for the iPhone's proof** (the plan had said they never leave his laptop,
+  so 41h would use other clips; Kd: *"WE CAN UPLOAD THEM"*). Told once: most are clips found on the web, other people's
+  and showing their faces; in a public place they are published, their owner can have GitHub take them down and switch the
+  repository off, and what was public is not taken back. Kd: *"no body is watching our github , it is under a seuodo name
+  and tehre is lirterally zero visiotr and any way before publishing we will make it private , so we can use them men"*.
+  Amends "the videos ... never go to git" (CLAUDE.md §4 Exercises; spec Part 2 §11.7), for 41h alone.
+- 2026-12-05 · *The terminal's own, Kd's to overrule:* the videos go to a place of their own, never into the code's
+  repository, where every folder and every check would download them for good; that place is private, which costs nothing
+  and changes nothing he asked for. 41h's builder measures the folder first (GitHub refuses a file over 100 MB) and uploads
+  only what the proof reads.

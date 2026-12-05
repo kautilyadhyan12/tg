@@ -27,8 +27,9 @@ Kd's decisions and the terminal's own: `rulings/2026-12-05-iphone-plan.md`. No c
 - **What a builder must not miss:**
   - The repository is public: a check's log is public. 41a to 41h need no secret. From 41i Apple's key lives with Expo or in
     GitHub's secrets, never reaches a pull request from a fork, and only test accounts sign in there.
-  - Kd's videos never leave his laptop: 41h's clips are ones that may be public (the website's eight are in git already,
-    `apps/web/src/home/img/w1-clip.mp4` to `w8`; whether each shows a whole person is unread). His own are read at the sitting.
+  - 41h reads Kd's own exercise videos: he ruled they may be uploaded for it. They go to a place of their own, private,
+    never into this repository; the check reads it with a key that no pull request from a fork is given. Measure the folder
+    first, upload only what the proof reads, and compare with Android's kept readings (`packages/movement/test/phone-points`).
   - 41h reads videos on the iPhone, which is `phone-test`'s work: only its video reader is needed, not its heat and battery runs.
   - An iPhone keeps what the key store holds after the app is deleted: 41k checks "one phone at a time" and sign-out there.
   - Apple's review: Sign in with Apple because Google's is offered; the person's own plan through Apple's purchase; what a
@@ -37,7 +38,7 @@ Kd's decisions and the terminal's own: `rulings/2026-12-05-iphone-plan.md`. No c
   - Every phone job in every folder is built for iPhone by 41a's check from then on: a red one is told to that job's terminal.
   - Each job changes its own part of the spec and, where it collects something new, `packages/shared/src/legal.ts` (41f).
 - **The sitting with a borrowed iPhone, once, after 41l, from this list:** the camera opens, turned and mirrored rightly,
-  and reads Kd's videos sent from the laptop · a run with the screen locked, outdoors and indoors · the heart strap, the
+  and reads a person in front of it · a run with the screen locked, outdoors and indoors · the heart strap, the
   laptop playing the strap (`fake-heart-strap.ps1`) · a notification arriving with the app closed · Sign in with Apple and
   with Google · a test purchase and Restore · Apple Health asked and read · the pass, a meal photo and the scan. Kd does no
   exercise and stands no phone. Each fault is a job named then.

@@ -905,7 +905,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 41e. [ ] **The heart strap on iPhone** (`heart-rate`), kept through a locked screen. Ordinary.
     - 41f. [ ] **Apple Health** (`health-connect`'s twin): what item 40 brings from a watch by then, read from Apple Health; the privacy policy names it. Risky.
     - 41g. [ ] **The camera on iPhone** (`pose-camera`): the same model file, the selfie camera, the same body points handed to the same counting. Ordinary. Exercise folder 1 owns the Android piece: which folder builds 41g and 41h is Kd's word when they are reached.
-    - 41h. [ ] **The iPhone's reading matches Android's**: clips that may be public, read in the simulator and on Android, agree in body points and counts within a stated limit: the proof for every exercise, each being data. Kd's own videos, never off his laptop, are read at the sitting. Ordinary.
+    - 41h. [ ] **The iPhone's reading matches Android's**: Kd's exercise videos, uploaded to a place of their own that the check reads (Kd, 2026-12-05), are read in the simulator, and the body points and counts must agree with Android's kept readings within a stated limit: the proof for every exercise, each being data. Ordinary.
     - 41i. [ ] **KWAZO on TestFlight** (after the Apple account): the app's id at Apple, its signing kept by Expo, the store build for iPhone, Apple's forms for a test; testers with iPhones install it. Ordinary.
     - 41j. [ ] **Notifications on iPhone**: Apple's key, and the server sends to iPhones as it does to Android. Risky.
     - 41k. [ ] **Sign in with Apple and with Google on iPhone**, the server's half with it; deleting an account tells Apple. Risky; a new package.
