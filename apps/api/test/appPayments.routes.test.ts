@@ -40,6 +40,7 @@ import { recordingHub } from "./liveNewsRecorder.js";
 import { proveAddress } from "./proveAddress.js";
 import { BROKEN_ROW, breaksOnce, keptGuard, ready } from "./workRows.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+import { freshen } from "./freshCodeFixture.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -192,9 +193,11 @@ d("Pay what they owe in the app: charged once, on this bill alone (real Postgres
     await sql`INSERT INTO gym_staff (gym_id, user_id, role, privileges) VALUES (${gym.id}, ${who.userId}, ${role}, ${[...ROLE_PRIVILEGES[role]]})`;
   };
   const connect = async (gym: Gym, acct: Account) => {
+    await freshen(sql, gym.owner.cookies);
     const start = await send("POST", `/v1/orgs/${gym.id}/payments/square/connect`, gym.owner.cookies);
     expect(start.statusCode, start.body).toBe(200);
     const state = new URL(squareConnectResponseSchema.parse(JSON.parse(start.body)).url).searchParams.get("state") ?? "";
+    await freshen(sql, gym.owner.cookies);
     const done = await send("POST", "/v1/payments/square/finish", gym.owner.cookies, { state, code: square.allow(acct) });
     expect(done.statusCode, done.body).toBe(200);
     expect(squareFinishResponseSchema.parse(JSON.parse(done.body)).outcome).toBe("connected");
@@ -374,6 +377,7 @@ d("Pay what they owe in the app: charged once, on this bill alone (real Postgres
       expect(errorOf(res), what).toBe("app_payment_open");
     }
     // Nor does Disconnect Square: the page could be paid with nothing here to record it.
+    await freshen(sql, gymA.owner.cookies);
     const off = await send("DELETE", `/v1/orgs/${gymA.id}/payments/square`, gymA.owner.cookies);
     expect(off.statusCode, off.body).toBe(409);
     expect(errorOf(off)).toBe("app_payment_open");
@@ -568,6 +572,7 @@ d("Pay what they owe in the app: charged once, on this bill alone (real Postgres
     const typeId = await typeOf(gym);
     const { holder: dana, app: danaApp } = await member(gym, typeId, "Dana Cruz");
     const disconnect = async () => {
+      await freshen(sql, gym.owner.cookies);
       const off = await send("DELETE", `/v1/orgs/${gym.id}/payments/square`, gym.owner.cookies);
       expect(off.statusCode, off.body).toBe(200);
     };
@@ -674,6 +679,7 @@ d("Pay what they owe in the app: charged once, on this bill alone (real Postgres
       await writeReleased;
     });
     await writeLocked;
+    await freshen(sql, gym.owner.cookies);
     const pressing = send("DELETE", `/v1/orgs/${gym.id}/payments/square`, gym.owner.cookies);
     let answered = false;
     void pressing.then(() => {

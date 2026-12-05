@@ -158,6 +158,7 @@ export * from "./appMinutes.js";
 export * from "./steps.js";
 export * from "./weighIns.js";
 export * from "./admin.js";
+export * from "./ownerAlerts.js";
 export * from "./legal.js";
 export * from "./legalBusiness.js";
 export * from "./businessAgreements.js";

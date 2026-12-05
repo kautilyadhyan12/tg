@@ -115,6 +115,8 @@ export function pressedGym() {
 }
 
 export const NOT_FROM_SQUARE = 'This page opens when you come back from Square. Nothing was connected.';
+/** Square refused its own sign-in after the owner confirmed it's them: its code lasts minutes, so it ran out. */
+export const SQUARE_SIGN_IN_RAN_OUT = 'This Square sign-in has run out. Press Connect Square again.';
 
 /** What Square put on the address: a code after Allow, an error after Deny, or neither. */
 export function squareAnswer(params) {

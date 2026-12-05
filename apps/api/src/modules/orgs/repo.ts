@@ -22,6 +22,8 @@ import { endTrainersSessions, endedAuditMeta, requireSessionsConfirmed } from ".
 import { streaks, visitsWithOwner } from "./leaderboard/visits.js";
 import { comeBackTooSoon } from "./atRisk/repo.js";
 import { decideTrialCheck, type TrialCheck } from "./trialFirstPeople.js";
+import { isOwnerAlertAction } from "./ownerAlerts/actions.js";
+import { recordAlerts } from "./ownerAlerts/repo.js";
 import {
   ATTENDANCE_PAGE_LIMIT,
   ATTENDANCE_SUMMARY_LIMIT,
@@ -4415,10 +4417,16 @@ export async function insertAudit(
     meta: Record<string, string | readonly string[] | null>;
   },
 ): Promise<void> {
-  await tx`
+  const rows = await tx<{ id: string }[]>`
     INSERT INTO audit_log (actor_user_id, gym_id, action, target_type, target_id, meta)
     VALUES (${entry.actorUserId}, ${entry.gymId}, ${entry.action},
-            ${entry.targetType}, ${entry.targetId}, ${tx.json(entry.meta)})`;
+            ${entry.targetType}, ${entry.targetId}, ${tx.json(entry.meta)})
+    RETURNING id::text AS id`;
+  // A change every owner is told of (owner alerts, 2026-12-05): its alert is written in this same step.
+  const id = rows[0]?.id;
+  if (id !== undefined && entry.actorUserId !== null && isOwnerAlertAction(entry.action)) {
+    await recordAlerts(tx, [{ auditId: id, gymId: entry.gymId, actorUserId: entry.actorUserId }]);
+  }
 }
 
 /** Several notes in ONE statement, for a write that changes many rows at once (the hourly
@@ -4426,10 +4434,15 @@ export async function insertAudit(
 export async function insertAudits(tx: TransactionSql, entries: readonly Parameters<typeof insertAudit>[1][]): Promise<void> {
   if (entries.length === 0) return;
   const payload = entries.map((e) => ({ actor: e.actorUserId, gym: e.gymId, action: e.action, type: e.targetType, id: e.targetId, meta: e.meta }));
-  await tx`
+  const rows = await tx<{ id: string; gym_id: string; actor_user_id: string | null; action: string }[]>`
     INSERT INTO audit_log (actor_user_id, gym_id, action, target_type, target_id, meta)
     SELECT r.actor, r.gym, r.action, r.type, r.id, r.meta
-    FROM jsonb_to_recordset(${tx.json(payload)}) AS r(actor uuid, gym uuid, action text, type text, id text, meta jsonb)`;
+    FROM jsonb_to_recordset(${tx.json(payload)}) AS r(actor uuid, gym uuid, action text, type text, id text, meta jsonb)
+    RETURNING id::text AS id, gym_id, actor_user_id, action`;
+  await recordAlerts(
+    tx,
+    rows.flatMap((r) => (r.actor_user_id !== null && isOwnerAlertAction(r.action) ? [{ auditId: r.id, gymId: r.gym_id, actorUserId: r.actor_user_id }] : [])),
+  );
 }
 
 // ---------------------------------------------------------------------------

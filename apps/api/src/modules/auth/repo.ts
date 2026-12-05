@@ -919,7 +919,9 @@ export async function consumeOneTimeToken(
 // WHERE, so a code asked for by one address can never be found through another
 // (R3.2 in the shape this table has — the address is the tenant).
 
-export type CodePurpose = "sign_in" | "delete_account" | "delete_account_web" | "change_email";
+/** `confirm`: a signed-in person's code to confirm it's them (owner alerts, 2026-12-05), bound to the account and kept
+ *  with the sign-in that typed it (`family_id`): THAT sign-in is fresh for FRESH_CODE_MINUTES (`freshCodes`). */
+export type CodePurpose = "sign_in" | "delete_account" | "delete_account_web" | "change_email" | "confirm";
 
 export interface SignInCodeRow {
   id: string;
@@ -1089,13 +1091,38 @@ export async function findProvedCodeHashes(sql: Sql, email: string, purpose: Cod
   return rows.map((r) => r.code_hash);
 }
 
-/** Single use, one UPDATE — a code presented twice at once is consumed once. */
-export async function consumeCode(sql: Sql, id: string): Promise<boolean> {
+/** Single use, one UPDATE — a code presented twice at once is consumed once. `familyId`: the sign-in that typed a
+ *  confirm code, written in the same UPDATE. */
+export async function consumeCode(sql: Sql, id: string, familyId: string | null = null): Promise<boolean> {
   const rows = await sql<{ id: string }[]>`
-    UPDATE sign_in_codes SET used_at = now()
+    UPDATE sign_in_codes SET used_at = now(), family_id = ${familyId}::uuid
     WHERE id = ${id} AND used_at IS NULL AND expires_at > now()
     RETURNING id`;
   return rows.length > 0;
+}
+
+/** THE FRESH CODE (FRESH_CODE_MINUTES), by the database's clock: whether THIS sign-in typed a code emailed to the
+ *  account in the last `minutes`. `signedIn`: the code it signed in with — a sign-in code was used up to two seconds
+ *  before the sign-in began, and no other sign-in of the account began between (a Google sign-in has none).
+ *  `confirmed`: a confirm code this sign-in typed since. */
+export async function freshCodes(sql: Sql, userId: string, familyId: string, minutes: number): Promise<{ signedIn: boolean; confirmed: boolean }> {
+  const rows = await sql<{ signed_in: boolean | null; confirmed: boolean }[]>`
+    WITH fams AS (
+      SELECT family_id, min(created_at) AS began FROM refresh_tokens WHERE user_id = ${userId} GROUP BY family_id
+    ), mine AS (SELECT began FROM fams WHERE family_id = ${familyId})
+    SELECT
+      (SELECT mine.began >= now() - make_interval(mins => ${minutes}) AND EXISTS (
+         SELECT 1 FROM sign_in_codes c JOIN users u ON u.email = c.email
+         WHERE u.id = ${userId} AND c.purpose = 'sign_in' AND c.used_at IS NOT NULL
+           AND c.used_at BETWEEN mine.began - interval '2 seconds' AND mine.began
+           AND NOT EXISTS (SELECT 1 FROM fams WHERE fams.family_id <> ${familyId} AND fams.began BETWEEN c.used_at AND mine.began))
+       FROM mine) AS signed_in,
+      EXISTS (
+        SELECT 1 FROM sign_in_codes
+        WHERE user_id = ${userId} AND family_id = ${familyId} AND purpose = 'confirm'
+          AND used_at >= now() - make_interval(mins => ${minutes})) AS confirmed`;
+  const row = rows[0];
+  return { signedIn: row?.signed_in === true, confirmed: row?.confirmed === true };
 }
 
 /** emailVerified is DERIVED from a consumed verify_email token — users has no

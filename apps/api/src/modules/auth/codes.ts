@@ -15,10 +15,11 @@
 //     with a code that never changes and is emailed nothing; the rules above
 //     still hold there (ROADMAP Stage 5 21c-i, `reviewersCode`)
 //
-// The same mechanism serves four purposes: the sign-in door, the code
+// The same mechanism serves five purposes: the sign-in door, the code
 // Settings asks for before deleting an account (bound to the account), the one the website's Delete
-// your account page sends to the address typed, and the code sent to a NEW
-// address before the account moves to it. They are counted separately
+// your account page sends to the address typed, the code sent to a NEW
+// address before the account moves to it, and the one a signed-in person types to confirm it's
+// them before the business's Square account changes (`confirm`, bound to the account; fresh.ts). They are counted separately
 // (purpose is in every key), so asking to delete never spends a sign-in.
 // A code may be bound to an account (`boundTo`, change email's): it is kept,
 // counted, ended and found as that account's, and the account's id is in its
@@ -227,10 +228,11 @@ export const WRONG_CODE_WORDS = "That code didn’t work. Check it and try again
 const invalidCode = () => new AuthError(400, "invalid_code", WRONG_CODE_WORDS);
 
 /** Prove a code. Wrong, expired, used, or no code at all → the same 400. Right → the
- *  code is consumed, single use, and the caller may act for the address. */
+ *  code is consumed, single use, and the caller may act for the address. `familyId`: the
+ *  sign-in typing a confirm code, kept with it as it is consumed. */
 export async function redeemCode(
   deps: CodeDeps,
-  input: { email: string; purpose: CodePurpose; code: string; boundTo?: string },
+  input: { email: string; purpose: CodePurpose; code: string; boundTo?: string; familyId?: string },
 ): Promise<void> {
   const live = await repo.findLiveCode(deps.sql, input.email, input.purpose, input.boundTo ?? null);
   if (live === null) throw invalidCode();
@@ -251,5 +253,5 @@ export async function redeemCode(
     throw new WrongGuessError(400, "invalid_code", WRONG_CODE_WORDS);
   }
   // Two presentations of the right code at once: exactly one wins.
-  if (!(await repo.consumeCode(deps.sql, live.id))) throw invalidCode();
+  if (!(await repo.consumeCode(deps.sql, live.id, input.familyId ?? null))) throw invalidCode();
 }

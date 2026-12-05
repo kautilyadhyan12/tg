@@ -647,7 +647,7 @@ d("0001_init on a real database", () => {
       WHERE conrelid = 'sign_in_codes'::regclass AND contype = 'c'
       ORDER BY conname`;
     const byName = new Map(rows.map((r) => [r.name, r.def.replace(/\s+/g, " ")]));
-    expect([...byName.keys()].sort()).toEqual(["sign_in_codes_attempts_check", "sign_in_codes_purpose_check", "sign_in_codes_user_check"]);
+    expect([...byName.keys()].sort()).toEqual(["sign_in_codes_attempts_check", "sign_in_codes_family_check", "sign_in_codes_purpose_check", "sign_in_codes_user_check"]);
     expect(byName.get("sign_in_codes_purpose_check")).toContain("'sign_in'");
     expect(byName.get("sign_in_codes_purpose_check")).toContain("'delete_account'");
     expect(byName.get("sign_in_codes_purpose_check")).toContain("'delete_account_web'");
@@ -673,6 +673,16 @@ d("0001_init on a real database", () => {
     await refused(sql`
       INSERT INTO sign_in_codes (email, purpose, code_hash, expires_at, user_id)
       VALUES ('zz-0023@example.com', 'sign_in', repeat('0', 64), now(), (SELECT id FROM users LIMIT 1))`);
+    // 0265: a confirm code is an account's, and only a used confirm code names the sign-in that typed it.
+    await refused(sql`
+      INSERT INTO sign_in_codes (email, purpose, code_hash, expires_at)
+      VALUES ('zz-0023@example.com', 'confirm', repeat('0', 64), now())`);
+    await refused(sql`
+      INSERT INTO sign_in_codes (email, purpose, code_hash, expires_at, used_at, family_id)
+      VALUES ('zz-0023@example.com', 'sign_in', repeat('0', 64), now(), now(), gen_random_uuid())`);
+    await refused(sql`
+      INSERT INTO sign_in_codes (email, purpose, code_hash, expires_at, user_id, family_id)
+      VALUES ('zz-0023@example.com', 'confirm', repeat('0', 64), now(), (SELECT id FROM users LIMIT 1), gen_random_uuid())`);
     // Positive control, rolled back: a legitimate row is accepted.
     let accepted = false;
     try {
@@ -739,7 +749,7 @@ d("0001_init on a real database", () => {
         SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint
         WHERE conrelid = 'consent_log'::regclass AND conname = 'consent_log_purpose_check'`;
       const inCheck = [...(defRow?.def ?? "").matchAll(/'([^']*)'::text/g)].map((m) => m[1]).sort();
-      // Every purpose a row may carry: the three notes, and Before you start's agreements (0265, 14e-i).
+      // Every purpose a row may carry: the three notes, and Before you start's agreements (0266, 14e-i).
       expect(inCheck).toEqual([...consentLogPurposeSchema.options].sort());
 
       const fk = await sql<{ confdeltype: string }[]>`
@@ -1202,7 +1212,7 @@ d("0001_init on a real database", () => {
     await sql
       .begin(async (tx) => {
         await tx`ALTER TABLE users ADD COLUMN weight_kg numeric(5,2)`;
-        // 0265 (14e-i) dropped the typed age for the date of birth: put back for 0027's run, rolled back with it.
+        // 0266 (14e-i) dropped the typed age for the date of birth: put back for 0027's run, rolled back with it.
         await tx`ALTER TABLE user_fitness_profiles ADD COLUMN age integer`;
         const user = async (name: string, weight: number | null, status = "active") => {
           const [u] = await tx<{ id: string }[]>`

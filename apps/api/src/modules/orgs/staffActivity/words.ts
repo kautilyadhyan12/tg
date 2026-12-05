@@ -134,6 +134,8 @@ export const STAFF_LINES: Readonly<Record<string, (s: Said) => string>> = {
     return to === null ? `Changed ${whose(s, "role")}` : `Changed ${whose(s, "role")} to ${to}`;
   },
   "org.staff_privileges_changed": (s) => `Changed what ${person(s)} can do`,
+  // An owner pressed the button in an owner alert's email (owner alerts, 2026-12-05).
+  "org.owner_alert_signed_out": (s) => `Signed ${s.about ?? "a person no longer on your staff"} out of KWAZO everywhere from a security email`,
   "org.co_owner_requested": (s) => `Asked ${person(s)} to be a co-owner`,
   "org.co_owner_request_cancelled": (s) => `Cancelled the request to ${person(s)} to be a co-owner`,
   "org.co_owner_accepted": () => "Became a co-owner",

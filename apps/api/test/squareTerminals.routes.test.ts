@@ -28,6 +28,7 @@ import { squareSettings } from "../src/modules/orgs/payments/settings.js";
 import { SQUARE_SCOPES, type SquareApi, type SquareResult } from "../src/modules/orgs/payments/square.js";
 import { addSimulatedTerminal } from "../src/modules/orgs/payments/terminals.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+import { freshen } from "./freshCodeFixture.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -293,16 +294,19 @@ d("A gym's Square Terminals: whose they are, pairing with Square's code, and rem
   });
 
   const finish = async (owner: User, body: unknown): Promise<SquareFinishResponse> => {
+    await freshen(sql, owner.cookies);
     const res = await send("POST", "/v1/payments/square/finish", owner.cookies, body);
     expect(res.statusCode, res.body).toBe(200);
     return squareFinishResponseSchema.parse(JSON.parse(res.body));
   };
   const connect = async (gymId: string, owner: User, acct: Account): Promise<SquareFinishResponse> => {
+    await freshen(sql, owner.cookies);
     const press = await send("POST", `/v1/orgs/${gymId}/payments/square/connect`, owner.cookies);
     expect(press.statusCode, press.body).toBe(200);
     return finish(owner, { state: stateOf(squareConnectResponseSchema.parse(JSON.parse(press.body)).url), code: square.allow(acct) });
   };
   const disconnect = async (gymId: string, owner: User) => {
+    await freshen(sql, owner.cookies);
     expect((await send("DELETE", `/v1/orgs/${gymId}/payments/square`, owner.cookies)).statusCode).toBe(200);
   };
   const read = async (gymId: string, who: User): Promise<GymPayments> => {
@@ -702,6 +706,7 @@ d("A gym's Square Terminals: whose they are, pairing with Square's code, and rem
       await pairTerminal(gymId, owner);
 
       // Everything allowed: nothing to connect again for.
+      await freshen(sql, owner.cookies);
       const twice = await send("POST", `/v1/orgs/${gymId}/payments/square/connect`, owner.cookies);
       expect(twice.statusCode).toBe(409);
     },
@@ -722,6 +727,7 @@ d("A gym's Square Terminals: whose they are, pairing with Square's code, and rem
       expect(answer.terminals?.needsAllow, "the Terminals need nothing more").toBe(false);
       // The box offers Reconnect Square for it, and the press is taken (round one, High 1).
       expect(answer.needsAllow).toBe(true);
+      await freshen(sql, owner.cookies);
       expect((await send("POST", `/v1/orgs/${gymId}/payments/square/connect`, owner.cookies)).statusCode).toBe(200);
       await pairTerminal(gymId, owner);
     },

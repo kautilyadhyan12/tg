@@ -32,6 +32,7 @@ import { account, fakeSquare, type Account, type CardBehaviour } from "./fakeSqu
 import { recordingHub } from "./liveNewsRecorder.js";
 import { proveAddress } from "./proveAddress.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+import { freshen } from "./freshCodeFixture.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -178,8 +179,10 @@ d("M4: a bill or a fee is never changed while it is being paid (real Postgres)",
       INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider)
       VALUES ('gym', ${id}, (SELECT id FROM plans WHERE code = ${LIVE_PLAN}), 'trialing', 'pilot')`;
     const acct = account(`M4${uniq().slice(-8)}`);
+    await freshen(sql, owner.cookies);
     const start = ok(await send("POST", `/v1/orgs/${id}/payments/square/connect`, owner.cookies));
     const state = new URL(squareConnectResponseSchema.parse(start).url).searchParams.get("state") ?? "";
+    await freshen(sql, owner.cookies);
     const done = ok(await send("POST", "/v1/payments/square/finish", owner.cookies, { state, code: square.allow(acct) }));
     expect(squareFinishResponseSchema.parse(done).outcome).toBe("connected");
     const settings = ok(await send("GET", `/v1/orgs/${id}/referral-settings`, owner.cookies)) as { settings: { version: string } };

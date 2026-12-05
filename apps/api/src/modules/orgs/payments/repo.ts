@@ -120,6 +120,26 @@ export async function insertStart(
 
 /** Use a press once: the gym it was made at, when it is this person's, in this environment
  *  and not past its time. Taken in one statement, so two answers with it cannot both pass. */
+/** The business's Square past, for the fresh code's first-time rule (Kd, 2026-12-05): how many times a Square account
+ *  was connected to it (the kept notes, never deleted; a Disconnect deletes the connection itself), and whether a
+ *  connection is held now, in any state. */
+export async function squarePast(sql: SqlOrTx, gymId: string): Promise<{ connections: number; held: boolean }> {
+  const rows = await sql<{ connections: number; held: boolean }[]>`
+    SELECT
+      (SELECT count(*)::int FROM audit_log WHERE gym_id = ${gymId} AND action = 'org.payments_square_connected') AS connections,
+      EXISTS (SELECT 1 FROM gym_payment_connections WHERE gym_id = ${gymId}) AS held`;
+  return rows[0] ?? { connections: 0, held: false };
+}
+
+/** The gym a live press is for, without taking it: the finish's fresh code is asked before the press is used. */
+export async function startGym(sql: SqlOrTx, stateHash: string, userId: string, environment: SquareEnvironment, now: Date): Promise<string | null> {
+  const rows = await sql<{ gym_id: string }[]>`
+    SELECT gym_id FROM gym_payment_connect_starts
+    WHERE state_hash = ${stateHash} AND user_id = ${userId} AND provider = 'square'
+      AND environment = ${environment} AND expires_at > ${now}`;
+  return rows[0]?.gym_id ?? null;
+}
+
 export async function takeStart(sql: SqlOrTx, stateHash: string, userId: string, environment: SquareEnvironment, now: Date): Promise<string | null> {
   const rows = await sql<{ gym_id: string }[]>`
     DELETE FROM gym_payment_connect_starts

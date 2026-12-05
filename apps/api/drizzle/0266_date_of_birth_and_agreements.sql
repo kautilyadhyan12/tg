@@ -1,6 +1,7 @@
 -- The app for 16 and over, and "I agree" at the start (ROADMAP Stage 5 14e-i; Kd, 2026-12-05,
 -- rulings/2026-12-05-14e-plan.md and rulings/2026-12-05-14e-i.md). Hand-written, as `0016` onwards
--- are; its journal entry is part of this commit.
+-- are; its journal entry is part of this commit. Written as 0265 and renumbered 0266 when the owner alerts job
+-- merged its own 0265 first (CLAUDE.md §8).
 --
 -- A person gives a date of birth once, on Before you start, in place of the age typed as a number in
 -- setup: a number never grows, so a person of 17 would keep the under-18 limits for good. The server

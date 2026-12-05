@@ -30,6 +30,7 @@ import { account, fakeSquare, type Account } from "./fakeSquareTerminal.js";
 import { recordingHub } from "./liveNewsRecorder.js";
 import { proveAddress } from "./proveAddress.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+import { freshen } from "./freshCodeFixture.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -161,9 +162,11 @@ d("Buy in the app: given once, on their own record, only for what Square took (r
       INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider)
       VALUES ('gym', ${id}, (SELECT id FROM plans WHERE code = ${LIVE_PLAN}), 'trialing', 'pilot')`;
     const gym = { id, name, owner };
+    await freshen(sql, owner.cookies);
     const start = await send("POST", `/v1/orgs/${id}/payments/square/connect`, owner.cookies);
     expect(start.statusCode, start.body).toBe(200);
     const state = new URL(squareConnectResponseSchema.parse(JSON.parse(start.body)).url).searchParams.get("state") ?? "";
+    await freshen(sql, owner.cookies);
     const done = await send("POST", "/v1/payments/square/finish", owner.cookies, { state, code: square.allow(acct) });
     expect(done.statusCode, done.body).toBe(200);
     expect(squareFinishResponseSchema.parse(JSON.parse(done.body)).outcome).toBe("connected");
@@ -422,6 +425,7 @@ d("Buy in the app: given once, on their own record, only for what Square took (r
     const ivy = await member(gym, "Ivy Chen");
     const shown = await lineOf(gym, ivy.app, pack);
     square.linkState.afterLinkMade = async () => {
+      await freshen(sql, gym.owner.cookies);
       const off = await send("DELETE", `/v1/orgs/${gym.id}/payments/square`, gym.owner.cookies);
       expect(off.statusCode, off.body).toBe(200);
     };
