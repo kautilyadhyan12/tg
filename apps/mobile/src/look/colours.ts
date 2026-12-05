@@ -38,6 +38,10 @@ export const colours = {
   scrim: "rgba(0,0,0,0.66)",
   /** Behind words that lie on a bright picture. */
   wordShadow: "rgba(0,0,0,0.8)",
+  /** Round a whole top picture on a light ground (31j), where the phone is wider or shorter than it: Kd's runner poster's
+   *  cream and his flow diagram's paper, measured at their edges. */
+  creamGround: "#FCF5E7",
+  paperGround: "#F0EAE7",
   grab: "rgba(255,255,255,0.18)",
   track: "rgba(255,255,255,0.08)",
   line: "rgba(255,255,255,0.06)",

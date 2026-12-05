@@ -1,7 +1,10 @@
 // The member web's own pictures, made small (spec Part 6 §16.3a): 900 pixels on the
 // long side, WebP. Made by docs/design/phone/compact.py; never the web's full-size files.
 // `cave` is Kd's "prehistoric-cave-brightened" (2026-10-28), its fire made to glow: a person's page in a gym.
-// `studio` is Kd's "Pilates reformer feet-in-straps exercise" (2026-11-19), whole, for the Dashboard's top.
+// The tops shown whole on every phone (31j, 2026-12-05): `greenrunner` is Kd's "Translucent Runner Fitness Poster" for the
+// Dashboard, `fitnessflow` his "Connected Fitness Flow Diagram" for Settings, `elder` his "Completing the Elder's Balanced
+// Dumbbell" for the Exercise Library, and `laurel` his "Laurel-Crowned Woman in Classical Style" for Achievements, lifted off
+// her white as the goddess was (reviews/31j/make.py).
 // `motivation` is Kd's "Glowing spear ring and lone warrior" (2026-10-28), darkened for the clock.
 // `goals` and `goalsbox` are Kd's own drawing (2026-10-27), made dark by reviews/pics31b.py.
 // `signin` is Kd's "Neon Fitness Crew Sticker Poster" (12e, 2026-11-08), made tall for a phone by ChatGPT; its plain
@@ -19,6 +22,7 @@
 // Food (32c-i, 2026-11-14): `foodfloat` is Kd's "Floating bowl ingredient scan" cut from its background and turned
 // to face left; the meal pictures and the plate's chicken, quinoa and avocado are cut from his bright food posters,
 // without their words or numbers.
+import { colours } from "./colours";
 import anatomy from "../../assets/pictures/anatomy.webp";
 import balance from "../../assets/pictures/balance.webp";
 import benchpress from "../../assets/pictures/benchpress.webp";
@@ -30,9 +34,11 @@ import currentlevel from "../../assets/pictures/currentlevel.webp";
 import cyclingcrunch from "../../assets/pictures/cyclingcrunch.webp";
 import dailymotivation from "../../assets/pictures/dailymotivation.webp";
 import egyptpush from "../../assets/pictures/egyptpush.webp";
+import elder from "../../assets/pictures/elder.webp";
 import etch from "../../assets/pictures/etch.webp";
 import exhero from "../../assets/pictures/exhero.webp";
 import experiencepoints from "../../assets/pictures/experiencepoints.webp";
+import fitnessflow from "../../assets/pictures/fitnessflow.webp";
 import food from "../../assets/pictures/food.webp";
 import foodbg from "../../assets/pictures/foodbg.webp";
 import foodbowl from "../../assets/pictures/foodbowl.webp";
@@ -42,11 +48,13 @@ import goalsbox from "../../assets/pictures/goalsbox.webp";
 import goddess from "../../assets/pictures/goddess.webp";
 import greekrun from "../../assets/pictures/greekrun.webp";
 import greekyoga from "../../assets/pictures/greekyoga.webp";
+import greenrunner from "../../assets/pictures/greenrunner.webp";
 import hero from "../../assets/pictures/hero.webp";
 import highfive from "../../assets/pictures/highfive.webp";
 import hourstrained from "../../assets/pictures/hourstrained.webp";
 import jumpsquat from "../../assets/pictures/jumpsquat.webp";
 import latestbadges from "../../assets/pictures/latestbadges.webp";
+import laurel from "../../assets/pictures/laurel.webp";
 import mealbreakfast from "../../assets/pictures/mealbreakfast.webp";
 import mealdinner from "../../assets/pictures/mealdinner.webp";
 import meallunch from "../../assets/pictures/meallunch.webp";
@@ -70,7 +78,6 @@ import setup from "../../assets/pictures/setup.webp";
 import signin from "../../assets/pictures/signin.webp";
 import squat from "../../assets/pictures/squat.webp";
 import steps from "../../assets/pictures/steps.webp";
-import studio from "../../assets/pictures/studio.webp";
 import texcarbs from "../../assets/pictures/texcarbs.webp";
 import texfat from "../../assets/pictures/texfat.webp";
 import texprotein from "../../assets/pictures/texprotein.webp";
@@ -95,9 +102,11 @@ export const pictures = {
   cyclingcrunch,
   dailymotivation,
   egyptpush,
+  elder,
   etch,
   exhero,
   experiencepoints,
+  fitnessflow,
   food,
   foodbg,
   foodbowl,
@@ -107,11 +116,13 @@ export const pictures = {
   goddess,
   greekrun,
   greekyoga,
+  greenrunner,
   hero,
   highfive,
   hourstrained,
   jumpsquat,
   latestbadges,
+  laurel,
   mealbreakfast,
   mealdinner,
   meallunch,
@@ -135,7 +146,6 @@ export const pictures = {
   signin,
   squat,
   steps,
-  studio,
   texcarbs,
   texfat,
   texprotein,
@@ -150,3 +160,14 @@ export const pictures = {
 } as const;
 
 export type PictureName = keyof typeof pictures;
+
+/** A page's own top picture shown whole on every phone, never cut (31j; Kd, 2026-12-05: "the pictures should not be cut
+ *  and should come fully"): its shape, and the colour round it where the phone is wider or shorter than the picture. A
+ *  picture whose edges are not one colour has the page's black round it. */
+export const wholeTops = {
+  greenrunner: { width: 600, height: 900, ground: colours.creamGround },
+  fitnessflow: { width: 600, height: 900, ground: colours.paperGround },
+  elder: { width: 900, height: 600, ground: colours.page },
+} as const;
+
+export type WholeTopName = keyof typeof wholeTops;

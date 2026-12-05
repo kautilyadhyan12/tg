@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { floorLineIn, pictureTopHeight, modalHeight, wholePictureHeight, WHOLE_PICTURE_LEAST, workoutPictureHeight } from "../src/look/sizing";
+import { floorLineIn, pictureTopHeight, modalHeight, wholePictureHeight, WHOLE_PICTURE_LEAST, wholeTopFit, workoutPictureHeight } from "../src/look/sizing";
 
 // Screen shapes in the phone's own points (dp), width by height: shapes, not any one model's measured size.
 describe("a page over the app", () => {
@@ -30,6 +30,35 @@ describe("a page's own picture on phones of every size", () => {
     ["a tablet", 800, 1280, 704],
   ])("%s: at most 55 % of the screen's height", (_name, width, height, drawn) => {
     expect(pictureTopHeight(width, height, 1)).toBe(drawn);
+  });
+});
+
+// A page's own top picture shown whole (31j; Kd, 2026-12-05: "the pictures should not be cut and should come fully"): Kd's
+// runner poster and flow diagram are tall (600 × 900), the dumbbell painting wide (900 × 600).
+describe("a page's own top picture, whole on every phone (31j)", () => {
+  const tall = { width: 600, height: 900 };
+  const wide = { width: 900, height: 600 };
+  const cases: [string, number, number, { width: number; height: number }, number, number][] = [
+    ["a tall picture, a phone like Kd's", 412, 915, tall, 503, 38],
+    ["a tall picture, a small phone", 360, 760, tall, 418, 41],
+    ["a tall picture, a folding phone opened", 690, 830, tall, 457, 193],
+    ["a tall picture, a tablet", 800, 1280, tall, 704, 165],
+    ["a wide picture, a phone like Kd's: its own shape, edge to edge", 412, 915, wide, 275, 0],
+    ["a wide picture, a small phone: its own shape, edge to edge", 360, 760, wide, 240, 0],
+    ["a wide picture, a folding phone opened", 690, 830, wide, 457, 2],
+    ["a wide picture, a phone on its side", 915, 412, wide, 227, 287],
+  ];
+  it.each(cases)("%s: never more than 55 %% of the screen, the room left at its sides", (_name, width, height, picture, box, side) => {
+    expect(wholeTopFit(width, height, picture)).toEqual({ height: box, side });
+  });
+
+  it.each(cases)("%s: none of the picture is cut", (_name, width, height, picture) => {
+    const fit = wholeTopFit(width, height, picture);
+    const drawnWidth = width - fit.side * 2;
+    // Drawn at the width left between its sides, the picture's height fits in the box (a point of rounding allowed).
+    expect((drawnWidth * picture.height) / picture.width).toBeLessThanOrEqual(fit.height + 1);
+    expect(drawnWidth).toBeLessThanOrEqual(width);
+    expect(fit.height).toBeLessThanOrEqual(Math.round(height * 0.55));
   });
 });
 

@@ -30,7 +30,7 @@ import { boxShade, colours, orangeGradient, pictureShade, sizes } from "../look/
 import { Icon, type IconName } from "../look/Icon";
 import { Page } from "../look/Page";
 import { pictures, type PictureName } from "../look/pictures";
-import { PictureTop } from "../look/PictureTop";
+import { WholePictureTop } from "../look/PictureTop";
 import { Steps } from "../look/Progress";
 import { StatTile } from "../look/StatTile";
 import { fonts, Txt } from "../look/Txt";
@@ -100,8 +100,6 @@ export const DASHBOARD_READS = {
   /** The Recommended box's gyms and the plans they gave (31g). */
   gymPlans: MY_GYM_MEAL_PLANS_PATH,
 } as const;
-/** The top picture's shape: 700 wide, 900 tall. */
-const TOP_TALL = 900 / 700;
 /** Your Rank's: which gym. The Gym tab reads the same. */
 const PLACES_READ = "/v1/orgs/mine";
 
@@ -180,10 +178,9 @@ export function DashboardScreen() {
   return (
     <Page
       top={
-        <PictureTop
-          picture="studio"
-          // The picture's own shape, so none of it is cut; its light is not dimmed.
-          tall={TOP_TALL}
+        <WholePictureTop
+          picture="greenrunner"
+          // Whole on every phone (31j); its light is not dimmed.
           fade="light"
           above={
             <View style={styles.hello}>
