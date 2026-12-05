@@ -46,5 +46,6 @@ Kd's decisions and the terminal's own: `rulings/2026-12-05-iphone-plan.md`. No c
   machine-minutes on run 47533156189; 1,625 runs in the 30 days to 2026-12-05, most of them small) and bring him the cost
   and the ways to cut it. A Mac minute is $0.062 there, so the iPhone check is the first to trim.
 - **Open, not this plan's:** Kd's sign-up at Apple, once 41a is green.
+- **Merged 2026-12-05, PR #751** on Kd's "merge". A planning job: no review round was due. His ruling on the videos (41h) came after the pull request was opened and rides on it.
 - ROADMAP's line as first written: 21e-vi ended "The iPhone version with Apple sign-in after it."; Stage 5's header said
   "the iPhone version, with Apple sign-in, when Kd has the Apple developer account ($99 a year) and an iPhone".
