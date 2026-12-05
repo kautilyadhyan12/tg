@@ -56,8 +56,9 @@ const { DIETS } = await import('./onboarding/onboardingModel');
 const Onboarding = (await import('./Onboarding')).default;
 const { ProtectedRoute } = await import('../components/common/ProtectedRoute');
 
+// The age is the date of birth's, given on Before you start before setup opens (14e-i): the server always has it here.
 const EMPTY = {
-  displayName: 'kd.test', weightGoal: null, fitnessGoals: [], age: null, gender: null, heightCm: null, weightKg: null,
+  displayName: 'kd.test', weightGoal: null, fitnessGoals: [], age: 30, under18: false, gender: null, heightCm: null, weightKg: null,
   targetWeightKg: null, pace: null, dayActivity: null, fitnessLevel: null, pushUpsMax: null, plankHoldSeconds: null,
   trainingDays: null, sessionMinutes: null, availableEquipment: [], trainingPlaces: [], diet: null, mealsPerDay: null,
   onboardingCompleted: false, updatedAt: null,
@@ -202,6 +203,8 @@ const tap = (name) => fireEvent.click(button(name));
 const pressed = (name) => button(name).getAttribute('aria-pressed');
 const panel = () => screen.getByRole('region', { name: 'Your plan' });
 const spin = (name) => screen.getByRole('spinbutton', { name });
+/** The wheel the gesture tests turn: the age has none since 14e-i (the date of birth's). */
+const CM = 'Height in centimetres';
 /** Taps a number on a wheel, as a finger would. */
 const tapRow = (wheel, text) => fireEvent.click(within(spin(wheel)).getByText(text));
 const nameBox = () => screen.getByLabelText('What should we call you?');
@@ -278,7 +281,6 @@ const agreeOnHealth = async () => {
 /** Screen 2 in kilograms and centimetres, each answer a tap on its wheel. */
 const aboutYou = async () => {
   tap(/kg · cm/);
-  tapRow('Age', '30');
   tap(/^Female$/);
   tapRow('Height in centimetres', '165');
   tapRow('Weight in whole kilograms', '70');
@@ -398,16 +400,15 @@ describe('onboarding screens 1–7', () => {
     await heading('Your target');
   });
 
-  it('an age under 18 kept from before says why, and "About you" cannot be left with it', async () => {
-    serve({ weightGoal: 'maintain', age: 17, gender: 'female', heightCm: 165, weightKg: 70 });
+  it('"About you" shows the age from the date of birth as a line, never a wheel, and 17 is an answer (14e-i)', async () => {
+    serve({ weightGoal: 'maintain', age: 17, under18: true });
     draw();
     await heading('About you');
-    expect(screen.getByText('You must be 18 or older to use this app.')).toBeTruthy();
-    expect(button(/continue/i).disabled).toBe(true);
-    tap('Age: one more');
-    await saved({ age: 18 });
-    await waitFor(() => expect(screen.queryByText('You must be 18 or older to use this app.')).toBeNull());
-    expect(button(/continue/i).disabled).toBe(false);
+    expect(screen.getByText('17 years')).toBeTruthy();
+    expect(screen.getByText('From your date of birth')).toBeTruthy();
+    expect(screen.queryByText(/18 or older/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Age: one more' })).toBeNull();
+    expect(screen.queryByRole('spinbutton', { name: 'Age' })).toBeNull();
   });
 
   it('keeps the plan number on every screen once it exists', async () => {
@@ -453,46 +454,45 @@ describe('onboarding screens 1–7', () => {
     draw();
     await heading('About you');
     tap(/kg · cm/);
-    for (const wheel of ['Age', 'Height in centimetres', 'Weight in whole kilograms', 'Weight, tenths of a kilogram']) {
+    for (const wheel of ['Height in centimetres', 'Weight in whole kilograms', 'Weight, tenths of a kilogram']) {
       expect(spin(wheel).getAttribute('aria-valuetext'), wheel).toBe('Not set');
     }
     await settleWheels();
     expect(svc.patch).not.toHaveBeenCalled();
-    // Nobody under 18 can be picked: the wheel starts there (RULINGS 2026-09-15).
-    expect(within(spin('Age')).queryByText('17')).toBeNull();
-    expect(within(spin('Age')).getByText('18')).toBeTruthy();
-    // The first touch saves: + moves one row on from the resting 30.
-    tap('Age: one more');
-    await saved({ age: 31 });
-    expect(spin('Age').getAttribute('aria-valuetext')).toBe('31');
+    // The first touch saves: + moves one row on from the resting 170.
+    tap('Height: one more');
+    await saved({ heightCm: 171 });
+    expect(spin(CM).getAttribute('aria-valuetext')).toBe('171');
   });
 
   it('a flick saves the number the wheel settles on; a scroll the person did not make saves nothing', async () => {
     serve({ weightGoal: 'maintain' });
     draw();
     await heading('About you');
-    const age = spin('Age');
+    tap(/kg · cm/);
+    const age = spin(CM);
     age.scrollTop = 40 * 18;
     fireEvent.scroll(age);
     await settleWheels();
     expect(svc.patch).not.toHaveBeenCalled();
-    expect(age.scrollTop).toBe(40 * 12); // back on its resting row, 30
-    // A flick on a wheel the person has touched: row 18 of 18…120 is 36.
+    expect(age.scrollTop).toBe(40 * 70); // back on its resting row, 170
+    // A flick on a wheel the person has touched: row 18 of 100…250 is 118.
     fireEvent.focus(age);
     fireEvent.wheel(age);
     age.scrollTop = 40 * 18;
     fireEvent.scroll(age);
-    await saved({ age: 36 });
+    await saved({ heightCm: 118 });
   });
 
   it('an untouched wheel lets the page scroll past it, so scrolling the page never sets an answer', async () => {
     // Screen 2 is taller than a laptop or a phone and its wheels are full
-    // width: a wheel that took every scroll over it would set the age, or
+    // width: a wheel that took every scroll over it would set the height, or
     // write a weigh-in, while the person was only scrolling down the page.
     serve({ weightGoal: 'maintain' });
     draw();
     await heading('About you');
-    const age = spin('Age');
+    tap(/kg · cm/);
+    const age = spin(CM);
     expect(age.className).toContain('overflow-y-hidden');
     // The test browser cannot scroll for real, so the worst case is acted
     // out: a mouse wheel and a thumb over the untouched wheel, and the wheel
@@ -505,14 +505,14 @@ describe('onboarding screens 1–7', () => {
     fireEvent.touchEnd(age);
     await settleWheels();
     expect(svc.patch).not.toHaveBeenCalled();
-    expect(age.scrollTop).toBe(40 * 12);
+    expect(age.scrollTop).toBe(40 * 70);
     expect(age.getAttribute('aria-valuetext')).toBe('Not set');
     // Tapped or focused, it turns under the person's flick…
     fireEvent.focus(age);
     expect(age.className).toContain('overflow-y-scroll');
     // …and a press anywhere else lets it go again.
     fireEvent.pointerDown(screen.getByRole('heading', { name: 'About you' }));
-    expect(spin('Age').className).toContain('overflow-y-hidden');
+    expect(spin(CM).className).toContain('overflow-y-hidden');
   });
 
   // Each way a gesture on a touched wheel can end without scrolling. Each must
@@ -540,7 +540,8 @@ describe('onboarding screens 1–7', () => {
     serve({ weightGoal: 'maintain' });
     draw();
     await heading('About you');
-    const age = spin('Age');
+    tap(/kg · cm/);
+    const age = spin(CM);
     fireEvent.focus(age);
     gesture(age);
     await settleWheels();
@@ -548,14 +549,15 @@ describe('onboarding screens 1–7', () => {
     fireEvent.scroll(age);
     await settleWheels();
     expect(svc.patch).not.toHaveBeenCalled();
-    expect(age.scrollTop).toBe(40 * 12); // back on its resting row, 30
+    expect(age.scrollTop).toBe(40 * 70); // back on its resting row, 170
   });
 
   it('Tab away lets a wheel go, so a mouse wheel over it afterwards moves nothing', async () => {
     serve({ weightGoal: 'maintain' });
     draw();
     await heading('About you');
-    const age = spin('Age');
+    tap(/kg · cm/);
+    const age = spin(CM);
     fireEvent.focus(age);
     expect(age.className).toContain('overflow-y-scroll');
     fireEvent.blur(age); // Tab moves the focus on
@@ -565,29 +567,30 @@ describe('onboarding screens 1–7', () => {
     fireEvent.scroll(age);
     await settleWheels();
     expect(svc.patch).not.toHaveBeenCalled();
-    expect(age.scrollTop).toBe(40 * 12);
+    expect(age.scrollTop).toBe(40 * 70);
   });
 
   it('a slow drag that rests and goes on saves where the finger lifts, not where it rested', async () => {
     serve({ weightGoal: 'maintain' });
     draw();
     await heading('About you');
-    const age = spin('Age');
+    tap(/kg · cm/);
+    const age = spin(CM);
     fireEvent.focus(age);
     // A finger on a phone: the browser takes the drag over to scroll, which
     // cancels the pointer at once, while the touch runs on to the lift.
     fireEvent.pointerDown(age);
     fireEvent.touchStart(age);
     fireEvent.pointerCancel(age);
-    age.scrollTop = 40 * 18; // resting on 36…
+    age.scrollTop = 40 * 18; // resting on 118…
     fireEvent.scroll(age);
     await settleWheels(); // …for longer than a wheel takes to settle
     expect(svc.patch).not.toHaveBeenCalled();
     expect(age.scrollTop).toBe(40 * 18); // still under the finger
-    age.scrollTop = 40 * 27; // on to 45, then the finger lifts
+    age.scrollTop = 40 * 27; // on to 127, then the finger lifts
     fireEvent.scroll(age);
     fireEvent.touchEnd(age);
-    await saved({ age: 45 });
+    await saved({ heightCm: 127 });
     expect(svc.patch).toHaveBeenCalledTimes(1);
   });
 

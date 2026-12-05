@@ -5,7 +5,6 @@
 // things in the same words, and the plan screen's words with them since item
 // 14c; this file passes them on. Every NUMBER of the plan is the server's.
 export {
-  AGE_REST,
   CLEARED_LINE,
   FINISH_HINT,
   NOT_ANSWERED,
@@ -40,7 +39,6 @@ export {
   WEIGHT_GOALS,
   WEIGHT_REST,
   WORKING_NOTE,
-  ageList,
   asksTarget,
   belowHealthyText,
   changeLine,

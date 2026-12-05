@@ -100,15 +100,15 @@ describe('Settings → Profile', () => {
   it("keeps screen 9's diet and meals when the Profile tab saves, though it never shows them", async () => {
     // The route is a full-document PUT, so what this tab does not show still
     // has to go back with every save, or the diet the person gave setup is
-    // cleared by a change of age. The Fitness tab passes both explicitly; this
+    // cleared by a change of height. The Fitness tab passes both explicitly; this
     // tab relies on the merge carrying them, which is what is pinned here.
     serve({ fitness: { diet: 'vegan', mealsPerDay: 5 } });
     render(<Settings />);
     await loaded();
-    type('30', '31');
+    type('165', '166');
     save();
     await waitFor(() => expect(svc.putFitnessProfile).toHaveBeenCalledTimes(1));
-    expect(svc.putFitnessProfile.mock.calls[0][0]).toMatchObject({ age: 31, diet: 'vegan', mealsPerDay: 5 });
+    expect(svc.putFitnessProfile.mock.calls[0][0]).toMatchObject({ heightCm: 166, diet: 'vegan', mealsPerDay: 5 });
   });
 
   it('shows the name on the Account tab', async () => {
@@ -119,24 +119,16 @@ describe('Settings → Profile', () => {
     await waitFor(() => expect(screen.getAllByText('Kd')).toHaveLength(2)); // the header and the Name row
   });
 
-  it('refuses an age under 18 under the box and in the message, sends nothing, and takes 18', async () => {
+  it('shows the age from the date of birth as a line, with no box to change it, and no save sends one (14e-i)', async () => {
     serve();
     render(<Settings />);
     await loaded();
-    const why = 'You must be 18 or older to use this app.';
-    expect(screen.queryByText(why)).toBeNull();
-    type('30', '17');
-    expect(screen.getByText(why)).toBeTruthy();
-    // The page says it in its own words: the box has no minimum for the browser to say it first.
-    expect(screen.getByDisplayValue('17').min).toBe('');
+    expect(screen.getByText('30 years')).toBeTruthy();
+    expect(screen.getByText('From your date of birth')).toBeTruthy();
+    expect(screen.queryByDisplayValue('30')).toBeNull();
     save();
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(why));
-    expect(svc.putFitnessProfile).not.toHaveBeenCalled();
-    expect(svc.updateProfile).not.toHaveBeenCalled();
-    type('17', '18');
-    expect(screen.queryByText(why)).toBeNull();
-    save();
-    await waitFor(() => expect(svc.putFitnessProfile).toHaveBeenCalledWith(expect.objectContaining({ age: 18 })));
+    await waitFor(() => expect(svc.putFitnessProfile).toHaveBeenCalledTimes(1));
+    expect(svc.putFitnessProfile.mock.calls[0][0]).not.toHaveProperty('age');
   });
 
   it("refuses a target typed on the wrong side of the weight, in screen 3's words, and sends nothing", async () => {
@@ -169,25 +161,28 @@ describe('Settings → Profile', () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it('holds that target to the age and height typed beside it', async () => {
+  it('holds that target to the height typed beside it, at the adult line', async () => {
     serve();
     render(<Settings />);
     await loaded();
     type('65', '49');
     expect(screen.getByText(/below the lowest healthy weight for your height, 50\.4 kg\./)).toBeTruthy();
-    type('30', '16'); // a girl of 16 at 165 cm: 48.8 kg (Cole and colleagues, 2007)
+  });
+
+  it("holds that target to a teen's line from the date of birth's age, and to the height typed beside it", async () => {
+    serve({ fitness: { age: 16 } }); // a girl of 16 at 165 cm: 48.8 kg (Cole and colleagues, 2007)
+    render(<Settings />);
+    await loaded();
+    type('65', '49');
     expect(screen.queryByText(/lowest healthy weight/)).toBeNull();
     type('165', '175'); // and at 175 cm, 54.8 kg
     expect(screen.getByText(/below the lowest healthy weight for your height and age, 54\.8 kg\./)).toBeTruthy();
-    type('16', '13'); // an age the server refuses has no healthy weight to name
-    expect(screen.queryByText(/lowest healthy weight/)).toBeNull();
   });
 
   it('holds that target to the gender picked beside it', async () => {
-    serve();
+    serve({ fitness: { age: 16 } });
     render(<Settings />);
     await loaded();
-    type('30', '16');
     type('65', '47');
     // At 16 and 165 cm, a girl's lowest healthy weight is 48.8 kg and a boy's 47.8 kg (Cole and colleagues, 2007).
     expect(screen.getByText(/for your height and age, 48\.8 kg\./)).toBeTruthy();
