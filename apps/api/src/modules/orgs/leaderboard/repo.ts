@@ -2,7 +2,7 @@
 // worked out from the visits and workouts each time it opens.
 import type { PendingQuery, Row, Sql, TransactionSql } from "postgres";
 import { LEADERBOARD_BOARDS, LEADERBOARD_CHECKIN_DAYS, type LeaderboardBoard, type LeaderboardWorkoutNotCounted } from "@app/shared";
-import { under18Sql } from "../../users/age.js";
+import { boardUnder18Sql } from "../../users/age.js";
 import { membersAgainstList } from "../memberList/repo.js";
 import { countedDays, gymWeeks, removedVisitsWithOwner, streaks, visitsWithOwner } from "./visits.js";
 import { countedWorkoutDays, memberWorkouts } from "./workouts.js";
@@ -99,7 +99,7 @@ const toFacts = (r: RawFacts): MemberFacts => ({
  *  ANY business they are a live member of), until they choose Show me. Reads the alias `u` (users)
  *  of the query it sits in. */
 function under18(sql: SqlOrTx, at: string) {
-  return sql`(u.leaderboard_shown_at IS NULL AND ${under18Sql(sql, at)})`;
+  return sql`(u.leaderboard_shown_at IS NULL AND ${boardUnder18Sql(sql, at)})`;
 }
 
 /** The live app members of the gym, at the instant `at`. */

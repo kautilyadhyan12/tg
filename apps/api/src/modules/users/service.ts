@@ -741,6 +741,7 @@ async function turnAway(deps: UsersDeps, userId: string, email: string | null): 
   await revokeAllSessions(deps.sql, userId);
   await bustEntitlements(deps.redis, userId);
   await purgeNow({ sql: deps.sql, log: deps.log, photos: deps.photos }, userId, at);
+  await repo.forgetConsents(deps.sql, userId);
 }
 
 /** Refused before a code is sent or spent: an owner is told at the first press. */

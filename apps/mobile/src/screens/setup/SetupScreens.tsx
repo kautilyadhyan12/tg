@@ -792,7 +792,7 @@ const styles = StyleSheet.create({
   hint: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colours.textFaint },
   problem: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: colours.badText, marginTop: 4 },
   unitRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  unitSwitch: { width: 170 },
+  unitSwitch: { minWidth: 170 },
   measure: { gap: 8 },
   ageHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   ageLabel: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 18, color: colours.textSoft },

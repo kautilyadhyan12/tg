@@ -95,6 +95,7 @@ d("members post, Report and the staff list (real Postgres, real disk)", () => {
     await sql`DELETE FROM gym_posts WHERE gym_id IN (${mine})`;
     await sql`DELETE FROM gym_post_stops WHERE gym_id IN (${mine})`;
     await sql`DELETE FROM gym_members WHERE gym_id IN (${mine})`;
+    await sql`DELETE FROM gym_member_list_entries WHERE gym_id IN (${mine})`;
     await sql`DELETE FROM gym_staff WHERE gym_id IN (${mine})`;
     await sql`DELETE FROM audit_log WHERE gym_id IN (${mine})`;
     await sql`DELETE FROM gyms WHERE id IN (${mine})`;
@@ -314,6 +315,30 @@ d("members post, Report and the staff list (real Postgres, real disk)", () => {
     expect(res.statusCode).toBe(400);
     expect(JSON.parse(res.body)).toMatchObject({ error: "photo_too_big", message: "Photo 1: This photo is bigger than 1 MB. Choose a smaller one." });
     expect(await filesOf(gym.id)).toEqual([]);
+  }, T);
+
+  it("under 18, words and no photos (14e-i): by their own date of birth or by the business's list, the younger winning; nothing is kept of a refused photo", async () => {
+    const gym = await makeGym("Junior House");
+    const teen = await member(gym, "Tara Teen");
+    await sql`UPDATE users SET date_of_birth = ((now() AT TIME ZONE 'UTC')::date - interval '17 years' - interval '30 days')::date WHERE id = ${teen.userId}`;
+    const refused = await inject("POST", `${posts(gym.id)}/mine`, teen.cookies, { postKey: randomUUID(), body: "Leg day", photos: [PHONE_PHOTO] });
+    expect(refused.statusCode).toBe(403);
+    expect(JSON.parse(refused.body)).toMatchObject({ error: "post_photos_under_18", message: "You can add photos to posts once you're 18." });
+    expect(await filesOf(gym.id)).toEqual([]);
+    expect((await add(gym, teen, "Leg day")).photos).toEqual([]);
+    // An adult by their own date of birth, 17 on the business's list: under 18 all the same.
+    const listed = await member(gym, "Liam Listed");
+    await sql`UPDATE users SET date_of_birth = '1994-04-21' WHERE id = ${listed.userId}`;
+    const [entry] = await sql<{ id: string }[]>`
+      INSERT INTO gym_member_list_entries (gym_id, full_name, email, date_of_birth, identity_key, source)
+      VALUES (${gym.id}, 'Liam Listed', ${`postsm-t-listed-${uniq()}@example.com`}, ((now() AT TIME ZONE 'UTC')::date - interval '17 years' - interval '30 days')::date, encode(sha256(${randomUUID()}::bytea), 'hex'), 'typed')
+      RETURNING id`;
+    await sql`UPDATE gym_members SET entry_id = ${entry?.id ?? null} WHERE gym_id = ${gym.id} AND user_id = ${listed.userId}`;
+    expect((await inject("POST", `${posts(gym.id)}/mine`, listed.cookies, { postKey: randomUUID(), body: "Rower", photos: [PHONE_PHOTO] })).statusCode).toBe(403);
+    // An adult by both: the photo goes up.
+    const adult = await member(gym, "Ada Adult");
+    await sql`UPDATE users SET date_of_birth = '1990-01-01' WHERE id = ${adult.userId}`;
+    expect((await add(gym, adult, "Bench", [PHONE_PHOTO])).photos).toHaveLength(1);
   }, T);
 
   it(

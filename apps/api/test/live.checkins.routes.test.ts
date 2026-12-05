@@ -147,6 +147,8 @@ d("live updates: the check-in log and the Leaderboard (real Postgres)", () => {
     await sql`DELETE FROM workout_sets WHERE workout_id IN (SELECT id FROM workouts WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'livec-t-%@example.com'))`;
     await sql`DELETE FROM workouts WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'livec-t-%@example.com')`;
     await sql`DELETE FROM sign_in_codes WHERE email LIKE 'livec-t-%@example.com'`;
+    // Before you start's agreements (14e-i) point at the people.
+    await sql`DELETE FROM consent_log WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'livec-t-%@example.com')`;
     await sql`DELETE FROM users WHERE email LIKE 'livec-t-%@example.com'`;
     await sql`DELETE FROM plans WHERE code = ${PLAN}`;
   };

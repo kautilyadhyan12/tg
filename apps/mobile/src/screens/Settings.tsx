@@ -585,12 +585,13 @@ function BornLine({ born }: { born: string }) {
         </Txt>
       </View>
       {support === null ? null : (
-        <Txt kind="small">
-          {START_WORDS.settingsWrongBefore}
+        // The address on a line of its own, so the largest text never breaks it in two.
+        <View>
+          <Txt kind="small">{START_WORDS.settingsWrongBefore}</Txt>
           <Txt kind="small" colour="orange" onPress={() => { Linking.openURL(`mailto:${support}`).catch(() => undefined); }}>
             {support}
           </Txt>
-        </Txt>
+        </View>
       )}
     </>
   );

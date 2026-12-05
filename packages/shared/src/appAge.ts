@@ -265,6 +265,6 @@ export const START_WORDS = {
   turnedAwayText: "We've deleted your account and haven't kept any of your details.",
   setupAgeNote: "From your date of birth",
   settingsLabel: "Date of birth",
-  settingsWrongBefore: "If this is wrong, write to ",
+  settingsWrongBefore: "If this is wrong, write to us at",
   noPhotos: "You can add photos to posts once you're 18.",
 } as const;

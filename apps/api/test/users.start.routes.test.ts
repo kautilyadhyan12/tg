@@ -182,8 +182,10 @@ d("Before you start: the date of birth and the agreement (real Postgres)", { tim
       ];
       for (const [who, dob, zone, locale] of cases) {
         const person = await signedIn(who);
-        // A fitness profile already saved, as somebody already in the app has.
+        // A fitness profile already saved, and a tick on the old note, as somebody already in the app has.
         await sql`INSERT INTO user_fitness_profiles (user_id, gender) VALUES (${person.userId}, 'female')`;
+        await sql`INSERT INTO consent_log (user_id, purpose, wording_version, wording, app_version)
+                  VALUES (${person.userId}, 'sign_up', 'v4', 'You must be 18 or older to use this app.', 'test')`;
         expect(await startedAs(person, startBody(dob, zone, locale, true)), who).toBe("turned_away");
         expect(await leftBehind(person), who).toEqual(NOTHING_KEPT);
         // Their sign-in is over: the app shows them nothing more.

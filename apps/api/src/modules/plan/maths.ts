@@ -356,7 +356,8 @@ function planAt(input: PlanInputs): Omit<PlanNumbers, "dailyChangeKcalByPace"> {
  *  sent), `health` (an unanswered health screen applies no condition rule yet)
  *  and `buildMuscle` (a goal left unticked is an answer, not a gap). */
 export const CALCULATOR_INPUTS: readonly string[] = Object.keys(planInputsSchema.shape).filter(
-  (k) => k !== "today" && k !== "health" && k !== "buildMuscle",
+  // Under 18 by a business's list (14e-i) is a fact the server knows, never an answer a person gives.
+  (k) => k !== "today" && k !== "health" && k !== "buildMuscle" && k !== "under18",
 );
 
 /** Which answers are still needed. The target and pace are asked only once the

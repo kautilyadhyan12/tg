@@ -371,7 +371,8 @@ d("your week in food (real Postgres)", { timeout: 60_000 }, () => {
     ["the profile's time zone", async (cookies) => await inject({ method: "PATCH", url: "/v1/users/me", cookies, body: { timezone: "Europe/London" } })],
     ["the fitness profile", async (cookies) => {
       const read = JSON.parse((await inject({ method: "GET", url: "/v1/users/me/fitness-profile", cookies })).body) as { fitnessProfile: Record<string, unknown> };
-      const profile = Object.fromEntries(Object.entries(read.fitnessProfile).filter(([key]) => key !== "updatedAt"));
+      // The age is the date of birth's (14e-i): read here, never sent back.
+      const profile = Object.fromEntries(Object.entries(read.fitnessProfile).filter(([key]) => key !== "updatedAt" && key !== "age"));
       return await inject({ method: "PUT", url: "/v1/users/me/fitness-profile", cookies, body: { ...profile, sessionDurationMin: 60 } });
     }],
     ["a weigh-in removed", async (cookies) => {

@@ -11,7 +11,7 @@ import type { Sql, TransactionSql } from "postgres";
 import { DPDP_RETENTION_DAYS } from "../../retention.js";
 import { currentWeightKg, recordTypedWeight } from "../nutrition/repo.js";
 import { CURRENT_DISCLAIMER_VERSION, CURRENT_PARENT_VERSION, PRIVACY_VERSION, TERMS_VERSION } from "./schemas.js";
-import { ageSql, ownUnder18Sql, under18Sql } from "./age.js";
+import { ageFacts, listUnder18Sql } from "./age.js";
 import type { PatchOnboardingRequest, UpdateProfileRequest } from "./schemas.js";
 
 /** Reads that run both standalone and inside a tx. postgres.js's Sql and
@@ -44,6 +44,11 @@ export interface ProfileRow {
 }
 
 interface ProfileDbRow {
+  has_note: boolean;
+  has_terms: boolean;
+  has_privacy: boolean;
+  has_parent: boolean;
+  list_under_18: boolean;
   id: string;
   email: string | null;
   display_name: string;
@@ -59,13 +64,11 @@ interface ProfileDbRow {
   push_badges: boolean;
   push_summary: boolean;
   onboarding_completed: boolean;
-  sign_up_disclaimer_agreed: boolean;
   date_of_birth: string | null;
-  under_18: boolean;
   created_at: Date;
 }
 
-const toProfile = (r: ProfileDbRow, weightKg: number | null): ProfileRow => ({
+const toProfile = (r: ProfileDbRow, weightKg: number | null, start: { agreed: boolean; under18: boolean }): ProfileRow => ({
   id: r.id,
   email: r.email,
   displayName: r.display_name,
@@ -82,9 +85,9 @@ const toProfile = (r: ProfileDbRow, weightKg: number | null): ProfileRow => ({
   pushBadges: r.push_badges,
   pushSummary: r.push_summary,
   onboardingCompleted: r.onboarding_completed,
-  signUpDisclaimerAgreed: r.sign_up_disclaimer_agreed,
+  signUpDisclaimerAgreed: start.agreed,
   dateOfBirth: r.date_of_birth,
-  under18: r.under_18,
+  under18: start.under18,
   createdAt: r.created_at,
 });
 
@@ -107,18 +110,20 @@ async function selectProfile(sql: SqlOrTx, userId: string): Promise<ProfileRow |
            u.leaderboard_opt_out, u.push_gym_messages, u.push_places, u.push_comments, u.push_payments, u.push_streak, u.push_badges, u.push_summary, u.created_at,
            COALESCE(f.onboarding_completed, false) AS onboarding_completed,
            u.date_of_birth::text AS date_of_birth,
-           ${under18Sql(sql, null)} AS under_18,
-           (u.date_of_birth IS NOT NULL
-             AND ${agreed(sql, "sign_up", CURRENT_DISCLAIMER_VERSION.sign_up)}
-             AND ${agreed(sql, "terms", TERMS_VERSION)}
-             AND ${agreed(sql, "privacy", PRIVACY_VERSION)}
-             AND (NOT ${ownUnder18Sql(sql, null)} OR ${agreed(sql, "parent", CURRENT_PARENT_VERSION)})
-           ) AS sign_up_disclaimer_agreed
+           ${listUnder18Sql(sql, null)} AS list_under_18,
+           ${agreed(sql, "sign_up", CURRENT_DISCLAIMER_VERSION.sign_up)} AS has_note,
+           ${agreed(sql, "terms", TERMS_VERSION)} AS has_terms,
+           ${agreed(sql, "privacy", PRIVACY_VERSION)} AS has_privacy,
+           ${agreed(sql, "parent", CURRENT_PARENT_VERSION)} AS has_parent
     FROM users u
     LEFT JOIN user_fitness_profiles f ON f.user_id = u.id
     WHERE u.id = ${userId} AND u.status = 'active'`;
   const row = rows[0];
-  return row === undefined ? null : toProfile(row, await currentWeightKg(sql, userId));
+  if (row === undefined) return null;
+  const facts = await ageFacts(sql, { dateOfBirth: row.date_of_birth, timezone: row.timezone, listUnder18: row.list_under_18 }, new Date());
+  const agreedNow =
+    row.date_of_birth !== null && row.has_note && row.has_terms && row.has_privacy && (!facts.ownUnder18 || row.has_parent);
+  return toProfile(row, await currentWeightKg(sql, userId), { agreed: agreedNow, under18: facts.under18 });
 }
 
 export async function getProfile(sql: Sql, userId: string): Promise<ProfileRow | null> {
@@ -305,11 +310,20 @@ export async function personAge(
   sql: SqlOrTx,
   userId: string,
 ): Promise<{ dateOfBirth: string | null; age: number | null; under18: boolean }> {
-  const rows = await sql<{ date_of_birth: string | null; age: number | null; under_18: boolean }[]>`
-    SELECT u.date_of_birth::text AS date_of_birth, ${ageSql(sql, null)} AS age, ${under18Sql(sql, null)} AS under_18
+  const rows = await sql<{ date_of_birth: string | null; timezone: string | null; list_under_18: boolean }[]>`
+    SELECT u.date_of_birth::text AS date_of_birth, u.timezone, ${listUnder18Sql(sql, null)} AS list_under_18
     FROM users u WHERE u.id = ${userId}`;
   const row = rows[0];
-  return { dateOfBirth: row?.date_of_birth ?? null, age: row?.age ?? null, under18: row?.under_18 ?? false };
+  if (row === undefined) return { dateOfBirth: null, age: null, under18: false };
+  const facts = await ageFacts(sql, { dateOfBirth: row.date_of_birth, timezone: row.timezone, listUnder18: row.list_under_18 }, new Date());
+  return { dateOfBirth: row.date_of_birth, age: facts.age, under18: facts.under18 };
+}
+
+/** Somebody turned away (14e-i): the ticks they made before, on older words, go too. The consent log
+ *  is kept after an adult's purge as proof of what they agreed to; for a person under the app's age
+ *  nothing at all is kept. Only that person's rows, by id. */
+export async function forgetConsents(sql: Sql, userId: string): Promise<void> {
+  await sql`DELETE FROM consent_log WHERE user_id = ${userId}`;
 }
 
 /** Before you start, kept (14e-i): the date of birth, once, and a consent row for each tick, in one

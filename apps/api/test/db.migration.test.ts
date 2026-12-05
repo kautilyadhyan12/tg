@@ -12,7 +12,7 @@ import {
   GYM_CHEER_PRESETS,
   GYM_NUDGE_PRESETS,
   ORG_PRIVILEGES,
-  consentPurposeSchema,
+  consentLogPurposeSchema,
   dietSchema,
   equipmentSchema,
   fitnessGoalSchema,
@@ -739,7 +739,8 @@ d("0001_init on a real database", () => {
         SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint
         WHERE conrelid = 'consent_log'::regclass AND conname = 'consent_log_purpose_check'`;
       const inCheck = [...(defRow?.def ?? "").matchAll(/'([^']*)'::text/g)].map((m) => m[1]).sort();
-      expect(inCheck).toEqual([...consentPurposeSchema.options].sort());
+      // Every purpose a row may carry: the three notes, and Before you start's agreements (0265, 14e-i).
+      expect(inCheck).toEqual([...consentLogPurposeSchema.options].sort());
 
       const fk = await sql<{ confdeltype: string }[]>`
         SELECT confdeltype FROM pg_constraint WHERE conrelid = 'consent_log'::regclass AND contype = 'f'`;
