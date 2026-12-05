@@ -1,0 +1,108 @@
+{
+  "id": "calf_raise",
+  "status": "live",
+  "kind": "strength",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "calves",
+      "soleus"
+    ],
+    "also": [],
+    "steady": [
+      "peroneals",
+      "abs",
+      "glute_max"
+    ]
+  },
+  "equipment": [],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "may",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 15
+    }
+  },
+  "energy": {
+    "compendium": "02056"
+  },
+  "text": {
+    "en": {
+      "name": "Calf Raise",
+      "otherNames": [
+        "Standing calf raise",
+        "Heel raise",
+        "Bodyweight calf raise"
+      ],
+      "about": "A standing calf exercise: you rise onto the balls of your feet, your hands resting on a table or wall for balance, then lower your heels with control. Your body weight is enough to start, and a weight can be added once it gets easy. With straight knees, the large calf muscle works hardest.",
+      "steps": [
+        "Stand facing a sturdy table or a wall, with your feet hip-width apart and pointing forward.",
+        "Rest your hands on the table or wall for balance, and stand tall with your knees straight but not locked.",
+        "Breathe out and lift your heels slowly, rising as high as you can onto the balls of your feet without turning your feet in or out.",
+        "Hold the top briefly and squeeze your calves.",
+        "Breathe in and lower your heels slowly back to the floor, taking two to three seconds.",
+        "Pause briefly with your heels down before the next rep, so that you do not bounce."
+      ],
+      "mistakes": [
+        {
+          "id": "short_range",
+          "says": "Heels lift only a little. Rise as high as you can onto the balls of your feet on every rep."
+        },
+        {
+          "id": "bounce",
+          "says": "Bouncing at the bottom. Pause briefly with your heels down before you rise again."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Adding more weight than you can control. Use a load that lets you rise and lower slowly on every rep."
+        },
+        {
+          "id": "knees_bend",
+          "says": "Knees bend or hips swing as you rise. Keep your knees straight so that your calves do the work."
+        },
+        {
+          "id": "ankles_roll",
+          "says": "Ankles roll out or in. Keep your weight over your big toe and second toe as you rise."
+        },
+        {
+          "id": "rushing",
+          "says": "Rushing the reps. Lower your heels slowly, taking two to three seconds."
+        }
+      ],
+      "cautions": [
+        "If you have Achilles tendon pain, plantar fasciitis or any ankle injury, check with a coach or physiotherapist before you load calf raises heavily."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "American Council on Exercise (ACE), Exercise Library: Standing Calf Raises - Wall",
+      "url": "https://www.acefitness.org/resources/everyone/exercise-library/73/standing-calf-raises-wall/"
+    },
+    {
+      "name": "ExRx.net, Exercise Directory: Standing Calf Raise",
+      "url": "https://exrx.net/WeightExercises/Gastrocnemius/BWStandingCalfRaise"
+    },
+    {
+      "name": "National Academy of Sports Medicine (NASM), Calf Training: How to Program This Stubborn Muscle Group",
+      "url": "https://www.nasm.org/resource-center/blog/training/calf-training-how-to-program-this-stubborn-muscle-group-for-clients"
+    }
+  ],
+  "clip": {
+    "file": "10324505207434d9d52fd704a33125dd7b3aa92dd60caef462fec48040eb08e4.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 130039,
+    "seconds": 4,
+    "mark": "left"
+  },
+  "picture": {
+    "file": "d6057dbda2de05936913f4fe2b8d38a9321e009f976d0efce250b3319f59ecb3.webp",
+    "width": 612,
+    "height": 1088,
+    "bytes": 28852,
+    "ground": "#E2E1E5"
+  }
+}

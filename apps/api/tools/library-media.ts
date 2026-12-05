@@ -4,9 +4,11 @@
 // bottom-left corner (62b); --mark-right puts it bottom-right, for a clip whose person reaches the bottom-left corner.
 // The sides, foot and top of both melt into what the phone runs round them (65a): the colour of the picture's top above it,
 // each side's wall colours down that side to its floor line and its floor's below, so the fill round them is never a box;
-// the top only short of the person's highest row.
+// the top only short of the person's highest row. --one-colour (65b) is for a picture whose edges show a machine, not a
+// plain wall (Kd's Smith machine pictures): the phone runs one colour, the median round all four edges, round both, and
+// their sides, foot and whole top melt into it; the terminal looks at the sheet to see the person's head stays below it.
 //
-//   corepack pnpm --filter api exec tsx tools/library-media.ts "<Kd's exercise folder, or its final folder>" <exercise id> [--mark-right] [--write]
+//   corepack pnpm --filter api exec tsx tools/library-media.ts "<Kd's exercise folder, or its final folder>" <exercise id> [--mark-right] [--one-colour] [--write]
 //
 // Look at the sheet (frames of the clip beside the picture) before --write: an automatic check of the two against each
 // other was measured and does not work (62a's plan), and a real person filmed in a real gym must never be published.
@@ -20,6 +22,8 @@ import { z } from "zod";
 import { exerciseIdSchema, type ExerciseClip, type ExerciseFloor, type ExercisePicture } from "@app/shared";
 import { MEDIA_FOLDER } from "../src/modules/library/media.js";
 import {
+  borderColour,
+  EDGE_MELT_TOP,
   EDGE_OFF_MOST,
   edgeOff,
   type Fill,
@@ -55,8 +59,9 @@ if (createHash("sha256").update(readFileSync(MARK)).digest("hex") !== MARK_SHA25
 const args = process.argv.slice(2);
 const write = args.includes("--write");
 const corner = args.includes("--mark-right") ? "right" : "left";
-const [given, rawId] = args.filter((a) => a !== "--write" && a !== "--mark-right");
-if (given === undefined || rawId === undefined) throw new Error('usage: library-media.ts "<exercise folder>" <exercise id> [--mark-right] [--write]');
+const oneColour = args.includes("--one-colour");
+const [given, rawId] = args.filter((a) => a !== "--write" && a !== "--mark-right" && a !== "--one-colour");
+if (given === undefined || rawId === undefined) throw new Error('usage: library-media.ts "<exercise folder>" <exercise id> [--mark-right] [--one-colour] [--write]');
 const id = exerciseIdSchema.parse(rawId);
 const exerciseFile = join(EXERCISES, `${id}.json`);
 if (!existsSync(exerciseFile)) throw new Error(`no exercise file ${id}.json: write the exercise's page first`);
@@ -112,13 +117,19 @@ const clipSize = madeSize(clipShape.width, clipShape.height);
 // What the phone runs round the picture (65a): the colour of its top (its ground) above it, each side's wall colours down
 // that side to its floor line, and its floor's colour below; all at the size it is made. The sides, foot and top of both
 // files melt into these rows, so the phone's fill round them never reads as a box, whatever stands behind the person.
+// With --one-colour, the one colour round all four edges, no wall and no floor, and the whole top melted, the sheet looked at
+// to see the person's head stays below it or melts unseen into the colour. The person cannot be found by colour where a
+// machine stands: in Kd's four Smith machine files every rule tried took a piece of it for the person (the frame's outline
+// from row 2, a brace's highlight from row 13, a bolt at row 16, measured 2026-12-05) and melted the top too little or not
+// at all, leaving the frame cut off along it; the one head near the top, the calf raise's dark hair from about row 30 on its
+// near-black colour, is unchanged by the melt (looked at, 2026-12-05).
 const pictureRgb = new Uint8Array(pixels(pictureIn));
-const ground = topColour(pictureRgb, pictureSize.width, pictureSize.height);
-const pictureFloor = floorOf(pictureRgb, pictureSize.width, pictureSize.height);
-const pictureWall = wallOf(pictureRgb, pictureSize.width, pictureSize.height, ground, pictureFloor?.at ?? null);
+const ground = (oneColour ? borderColour : topColour)(pictureRgb, pictureSize.width, pictureSize.height);
+const pictureFloor = oneColour ? null : floorOf(pictureRgb, pictureSize.width, pictureSize.height);
+const pictureWall = oneColour ? null : wallOf(pictureRgb, pictureSize.width, pictureSize.height, ground, pictureFloor?.at ?? null);
 const pictureFill = groundRows(ground, pictureWall, pictureFloor, pictureSize.height);
 // Its top melts only short of the person: the prisoner squat's hair reaches row 11.
-const pictureTop = topMelt(personTop(pictureRgb, pictureSize.width, pictureSize.height, pictureFill), pictureSize.height);
+const pictureTop = oneColour ? Math.round(EDGE_MELT_TOP * pictureSize.height) : topMelt(personTop(pictureRgb, pictureSize.width, pictureSize.height, pictureFill), pictureSize.height);
 
 /** The fill as a picture of its own, for ffmpeg to lay the file over: a file of its own, gone when the command ends. */
 const fills: string[] = [];
@@ -160,25 +171,29 @@ if (Math.abs(pictureOut.width - pictureSize.width) > 2 || Math.abs(pictureOut.he
 
 // The clip's own grey at its top, the mean of five frames a second, at the size it is made, moved to meet the ground; its
 // own floor line and colour (a clip's floor is not where its picture's is), seen in every one of those frames; and its own
-// wall down each side, moved with its grey, its first colour the ground.
+// wall down each side, moved with its grey, its first colour the ground. With --one-colour the clip keeps its own colours
+// and only its edges melt into the picture's one colour (65b): Kd's Smith machine squat clip stands in another room than
+// its picture, 25 shades lighter round its edges, and he ruled his clips published as he made them.
 const CLIP_FRAMES_A_SECOND = 5;
 const clipFrames = framesOf(pixels(clipIn, CLIP_FRAMES_A_SECOND), clipSize);
-const clipGrey = meanColour(clipFrames.map((f) => topColour(f, clipSize.width, clipSize.height)));
-const shift = greyShift(clipGrey, ground);
-const clipFloors = clipFrames.map((f) => floorOf(f, clipSize.width, clipSize.height));
+const clipGrey = meanColour(clipFrames.map((f) => (oneColour ? borderColour : topColour)(f, clipSize.width, clipSize.height)));
+const shift = oneColour ? { r: 0, g: 0, b: 0 } : greyShift(clipGrey, ground);
+const clipFloors = oneColour ? [] : clipFrames.map((f) => floorOf(f, clipSize.width, clipSize.height));
 const seenFloors = clipFloors.filter((f): f is ExerciseFloor => f !== null);
 if (seenFloors.length !== 0 && seenFloors.length !== clipFloors.length) throw new Error("the clip's floor is not seen in every frame: look at the clip");
 if ((pictureFloor === null) !== (seenFloors.length === 0)) throw new Error(`the ${pictureFloor === null ? "clip" : "picture"} has a floor and the other has none: are they from one final folder?`);
 const ats = seenFloors.map((f) => f.at).sort((a, b) => a - b);
 const clipFloor: ExerciseFloor | null = seenFloors.length === 0 ? null : { at: ats[Math.floor(ats.length / 2)] ?? 0, colour: shifted(meanColour(seenFloors.map((f) => f.colour)), shift) };
-const frameWalls = clipFrames.map((f) => wallOf(f, clipSize.width, clipSize.height, topColour(f, clipSize.width, clipSize.height), clipFloor?.at ?? null));
+const frameWalls = oneColour ? [] : clipFrames.map((f) => wallOf(f, clipSize.width, clipSize.height, topColour(f, clipSize.width, clipSize.height), clipFloor?.at ?? null));
 const sideOf = (side: "left" | "right", grey: string, move: (c: string) => string) =>
   Array.from({ length: WALL_STOPS }, (_, k) => (k === 0 ? grey : move(meanColour(frameWalls.map((w) => w[side][k] ?? grey)))));
-const clipWall = { left: sideOf("left", ground, (c) => shifted(c, shift)), right: sideOf("right", ground, (c) => shifted(c, shift)) };
+const clipWall = oneColour ? null : { left: sideOf("left", ground, (c) => shifted(c, shift)), right: sideOf("right", ground, (c) => shifted(c, shift)) };
 const clipFill = groundRows(ground, clipWall, clipFloor, clipSize.height);
 // Its top melts short of the person's highest row in any of those frames, read against its own fill before the grey move.
-const clipOwnFill = groundRows(clipGrey, { left: sideOf("left", clipGrey, (c) => c), right: sideOf("right", clipGrey, (c) => c) }, clipFloor === null ? null : { at: clipFloor.at, colour: meanColour(seenFloors.map((f) => f.colour)) }, clipSize.height);
-const clipTop = topMelt(Math.min(...clipFrames.map((f) => personTop(f, clipSize.width, clipSize.height, clipOwnFill))), clipSize.height);
+const clipOwnFill = oneColour
+  ? groundRows(clipGrey, null, null, clipSize.height)
+  : groundRows(clipGrey, { left: sideOf("left", clipGrey, (c) => c), right: sideOf("right", clipGrey, (c) => c) }, clipFloor === null ? null : { at: clipFloor.at, colour: meanColour(seenFloors.map((f) => f.colour)) }, clipSize.height);
+const clipTop = oneColour ? Math.round(EDGE_MELT_TOP * clipSize.height) : topMelt(Math.min(...clipFrames.map((f) => personTop(f, clipSize.width, clipSize.height, clipOwnFill))), clipSize.height);
 
 // The clip: H.264 main, no sound, nothing of the original's own details (who made it, where, when), playable as it arrives,
 // its grey moved to meet its picture's, its edges melted into its own fill, with KWAZO in its corner (last, so the
@@ -203,8 +218,8 @@ const offs = [
 const off = Math.max(...offs);
 if (off > EDGE_OFF_MOST) throw new Error(`a made file's edge is ${off.toFixed(1)} shades off what the phone runs round it: the phone would show it as a box`);
 
-const picture: ExercisePicture = { file: pictureMade.file, width: pictureOut.width, height: pictureOut.height, bytes: pictureMade.bytes, ground, wall: pictureWall, ...(pictureFloor === null ? {} : { floor: pictureFloor }) };
-const clip: ExerciseClip = { file: clipMade.file, width: clipOut.width, height: clipOut.height, bytes: clipMade.bytes, seconds: Math.round(clipOut.seconds * 100) / 100, mark: corner, wall: clipWall, ...(clipFloor === null ? {} : { floor: clipFloor }) };
+const picture: ExercisePicture = { file: pictureMade.file, width: pictureOut.width, height: pictureOut.height, bytes: pictureMade.bytes, ground, ...(pictureWall === null ? {} : { wall: pictureWall }), ...(pictureFloor === null ? {} : { floor: pictureFloor }) };
+const clip: ExerciseClip = { file: clipMade.file, width: clipOut.width, height: clipOut.height, bytes: clipMade.bytes, seconds: Math.round(clipOut.seconds * 100) / 100, mark: corner, ...(clipWall === null ? {} : { wall: clipWall }), ...(clipFloor === null ? {} : { floor: clipFloor }) };
 
 // The sheet: the picture, then one frame of the clip a second, side by side, to be looked at before --write.
 mkdirSync(SHEETS, { recursive: true });
@@ -216,9 +231,9 @@ execFileSync("ffmpeg", [
 
 const kb = (file: string) => `${String(Math.round(statSync(file).size / 1024))} KB`;
 console.log(id);
-console.log(`  clip     ${kb(clipIn)} → ${String(Math.round(clip.bytes / 1024))} KB  ${String(clip.width)}×${String(clip.height)}  ${String(clip.seconds)} s  KWAZO bottom-${corner}  grey ${clipGrey} moved to ${ground}  ${clip.file}`);
+console.log(`  clip     ${kb(clipIn)} → ${String(Math.round(clip.bytes / 1024))} KB  ${String(clip.width)}×${String(clip.height)}  ${String(clip.seconds)} s  KWAZO bottom-${corner}  ${oneColour ? `its own colours kept (edges ${clipGrey}, melted into ${ground})` : `grey ${clipGrey} moved to ${ground}`}  ${clip.file}`);
 const floorWords = (f: ExerciseFloor | null) => (f === null ? "no floor" : `floor ${f.colour} from row ${String(f.at)}`);
-const wallWords = (w: { left: readonly string[]; right: readonly string[] }) => `wall left ${w.left.join(" ")}, right ${w.right.join(" ")}`;
+const wallWords = (w: { left: readonly string[]; right: readonly string[] } | null) => (w === null ? `one colour ${ground} all round` : `wall left ${w.left.join(" ")}, right ${w.right.join(" ")}`);
 console.log(`  edges    the picture's ${wallWords(pictureWall)}, ${floorWords(pictureFloor)}, its top ${String(pictureTop)} rows melted`);
 console.log(`           the clip's    ${wallWords(clipWall)}, ${floorWords(clipFloor)}, its top ${String(clipTop)} rows melted; at most ${off.toFixed(1)} shades off`);
 console.log(`  picture  ${kb(pictureIn)} → ${String(Math.round(picture.bytes / 1024))} KB  ${String(picture.width)}×${String(picture.height)}  edge ${picture.ground}  ${picture.file}`);

@@ -3844,6 +3844,46 @@ the seed after the old rows. The download is `GET /v1/library` (`libraryDownload
   48 KB); the same encoding without the mark and the grey move, against Kd's own clips at the same size, SSIM 0.991 to 0.994. The Sumo Squat's KWAZO is bottom-right: her left toes reach
   the bottom-left corner.
 
+**As built in 65b (2026-12-05; `rulings/2026-12-05-65b.md`).** The Smith machine's four exercises and the plain Calf Raise, the
+next exercise folder 1 made (54f, 54g, 54h).
+- **Five pages** (Smith Machine Squat, Smith Machine Hip Thrust, Smith Machine Split Squat, Smith Machine Standing Calf Raise,
+  Calf Raise), from Kd's research files, checked against ExRx's, ACE's and NASM's pages named in each file (neither ACE nor NASM
+  has a page for a Smith machine lift: ExRx's Smith squat and Smith calf raise, its barbell split squat and hip thrust, ACE's and
+  NASM's pages for the same movement); each joined to its camera file, its mistakes the camera file's in its order (the split
+  squat's 20, a page's most). The Standing Dumbbell Calf Raise's other names are its own ("Dumbbell calf raise", "Dumbbell heel
+  raise"): "Calf raise" and "Standing calf raise" are the plain Calf Raise's, and the page shows its other names under its name.
+- **A picture whose edges show a machine** (`--one-colour`). Kd's four Smith machine pictures have the frame across their top and
+  down their sides, and their floors meet the frame, not a wall, 1013 to 1161 rows of 1280 down at the two sides, so 65a's floor
+  line refused all four. Made with `--one-colour`, the phone runs one colour round the picture and its clip, the median of the
+  outer 2 % of the picture's four edges (`borderColour`), with no wall and no floor (as a file made before 65a), and their sides
+  (7 %), foot (4 %) and whole top (4 %) melt into it, so each stands softly on that colour. 65a's room, each side's colours read
+  7 % in, was mocked on the four first and laid stripes of the frame's black down the screen beside them. The clip keeps its own
+  colours, its edges melting into the picture's colour (the squat's clip stands in another room, 25 shades lighter round its
+  edges). The person's highest row cannot be read by colour where a machine stands (the frame's outline, a brace's highlight and
+  a bolt were each taken for the person, measured 2026-12-05), so the top always melts and the sheet shows the head clear of it.
+  The Calf Raise's desk crosses its left edge in both its files, so it is made the same way.
+- **The Calf Raise's `final` folder** is made from Kd's two files (his choice, 2026-12-05), in `media/staging/calf raise/final/`
+  (git ignores it): his `Supported Calf Raise Starting Position.png` (1672×941) cut tall round her at her place and size in the
+  clip's first frame (her hair's top 9.4 % down and its middle 59.2 % across; the plain wall's top row carried up 85 rows and the
+  floor's foot row down 62, then cut 612×1088), and his `calf_raise_final.mp4` (360×640) sharpened as his other finals are
+  (Lanczos to 1080×1920, unsharp 5:5:0.8:3:3:0.3, CRF 17). The clip's desk is not the picture's table.
+- **Published as Kd made them** (2026-12-05): the Smith squat's clip bends the knees to 104 degrees where its reference video
+  bends to 55, and the hips to 121 where it bends to 87 (Kd's `motion_check.py`), in a lifelike room with trainers on the
+  barefoot man; the split squat's shows a tattoo, the hip thrust's another bench, both more lifelike than their pictures.
+- **Measured** (the command, 2026-12-05): five clips 10.2 MB → 1.0 MB (127 to 298 KB), five pictures 8.5 MB → 0.28 MB (28 to
+  82 KB), 1.29 MB in all.
+- **The cautions drop down** (Kd's drawing, 2026-12-05; it replaces 63a's one alert each): above the tabs, one Safety row,
+  folded as the page opens, showing the warning sign and how many there are, on every tab; pressed, they open under it, each
+  whole and in its file's order, a red dot before each; pressed again they fold. An exercise with none has no row.
+- **The Library's fixed bar lets go at once** (Kd's click-through): after a thumb's flick back to the top it stayed over the
+  Library's picture for about a second (recorded on his phone, 2026-12-05: nine frames at eight a second, the page back at
+  the top), because every card and its muscle figure was drawn again as the bar changed while the page passed Find by
+  muscle. The cards are now drawn again only when what they show changes (`Cards`, `LibraryPart.tsx`), and the page checks
+  where it is when a scroll comes to rest; recorded again, the bar lets go within one frame. Its look and who may press it
+  follow one state, as before: a first fix that had the phone show and hide it alone let it be seen in one place while
+  presses went to another (round one's review). A press made 0.3 s after a flick down lands on the fixed bar's chip, and one
+  after a flick up on the bar in the page (recorded).
+
 ### 13.5 What a workout keeps (job 61)
 
 - **The save** is one whole workout under the id the phone made. Sent twice it is one

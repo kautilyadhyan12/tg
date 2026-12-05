@@ -1,0 +1,145 @@
+{
+  "id": "smith_machine_hip_thrust",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "glute_max"
+    ],
+    "also": [
+      "biceps_femoris",
+      "inner_hamstrings",
+      "adductor_magnus"
+    ],
+    "steady": [
+      "glute_med",
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "abs",
+      "obliques",
+      "lower_back",
+      "calves"
+    ]
+  },
+  "equipment": [
+    "smith_machine",
+    "bench"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 10
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Smith Machine Hip Thrust",
+      "otherNames": [
+        "Smith hip thrust"
+      ],
+      "about": "A glute exercise done with your upper back on a bench and a padded bar across your hips, running in the fixed track of a Smith machine. You drive your hips up until your body is level, and the machine keeps the bar steady and easy to rack.",
+      "steps": [
+        "Set a bench about 40 to 45 cm high just in front of the bar's path, against something stable so it cannot slide.",
+        "Sit on the floor with your lower shoulder blades against the edge of the bench.",
+        "Slide your legs under the bar and set it in the crease of your hips, with a thick pad or towel under it.",
+        "Place your feet flat, about shoulder-width apart, toes forward or turned slightly out.",
+        "Tuck your chin, keep your ribs down and brace your core, then drive your hips up and turn the bar to unhook it.",
+        "Breathe in and lower your hips under control until they are just above the floor.",
+        "Breathe out and push through your whole foot, mainly your heels, to drive your hips up until your body is level from shoulders to knees.",
+        "Squeeze your glutes at the top for 1 to 2 seconds, with your shins vertical and your knees at about 90 degrees.",
+        "After your last rep, turn the hooks to rack the bar before you take your back off the bench."
+      ],
+      "mistakes": [
+        {
+          "id": "back_arch",
+          "says": "Arching your lower back at the top. Keep your ribs down and finish the lift with your glutes, not your back."
+        },
+        {
+          "id": "feet_close",
+          "says": "Feet too close to your hips. Move them out until your shins are vertical at the top."
+        },
+        {
+          "id": "feet_far",
+          "says": "Feet too far away, so your shins lean forward at the top. Move your feet closer until your shins are vertical."
+        },
+        {
+          "id": "neck_crank",
+          "says": "Looking up at the ceiling. Keep your chin tucked and your eyes toward your knees."
+        },
+        {
+          "id": "no_pad",
+          "says": "No pad on the bar. Always use a thick pad or towel where the bar rests on your hips."
+        },
+        {
+          "id": "heels_lift",
+          "says": "Heels lift or you push through your toes. Keep your heels down and push through your whole foot."
+        },
+        {
+          "id": "knees_cave_in",
+          "says": "Knees fall inward. Push your knees out so they stay in line with your toes."
+        },
+        {
+          "id": "bench_height",
+          "says": "Bench too high or too low. Use a bench about 40 to 45 cm high, set against something stable so it cannot slide."
+        },
+        {
+          "id": "lockout_short",
+          "says": "Stopping before your hips are fully up. Drive your hips up until your body is level from shoulders to knees."
+        },
+        {
+          "id": "momentum",
+          "says": "Bouncing or using momentum. Lift and lower under control, especially on the way down."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Weight too heavy to finish each rep well. Choose a load you can lock out with your glutes on every rep."
+        },
+        {
+          "id": "rack_forgotten",
+          "says": "Forgetting to rack the bar. Turn the hooks onto the catches before you take your back off the bench."
+        }
+      ],
+      "cautions": [
+        "If you have lower-back, hip or knee problems, check with a doctor or physiotherapist first.",
+        "If you feel sharp pain in your lower back or joints, not muscle burn, stop and rest."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Barbell Hip Thrust",
+      "url": "https://exrx.net/WeightExercises/GluteusMaximus/BBHipThrust"
+    },
+    {
+      "name": "American Council on Exercise (ACE), Understanding the Barbell Hip Thrust",
+      "url": "https://www.acefitness.org/continuing-education/certified/november-2019/7403/understanding-the-barbell-hip-thrust/"
+    },
+    {
+      "name": "American Council on Exercise (ACE), Exercise Library: Elevated Glute Bridge",
+      "url": "https://www.acefitness.org/resources/everyone/exercise-library/367/elevated-glute-bridge/"
+    }
+  ],
+  "clip": {
+    "file": "d993a9f07bd3a4e624fe20cdbac2f5052d6abf52f4c651c256de0b199fde6f7e.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 198541,
+    "seconds": 4,
+    "mark": "left"
+  },
+  "picture": {
+    "file": "dde0834e4d0e07549a695fd720364777d412c2e44a3af742f4d43f58080cba4d.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 51166,
+    "ground": "#A3A1A4"
+  }
+}

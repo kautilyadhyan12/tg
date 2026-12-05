@@ -1,5 +1,5 @@
 import { EXERCISE_KINDS, type PhoneLibraryEntry } from "@app/shared";
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AppState, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { Button } from "../../look/Button";
 import { Card } from "../../look/Card";
@@ -65,6 +65,9 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
     };
   }, [ownStore]);
   const [full, setFull] = useState(false);
+  const openFull = useCallback(() => {
+    setFull(true);
+  }, []);
   // The Library asked for from outside (the workout's New workout): its list, never the page a workout was started from.
   const [askedSeen, setAskedSeen] = useState(asked);
   // Find by muscle's card under the bar (63f): where its foot is in the boxes, how far the bar covers them, and so whether
@@ -244,7 +247,7 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
               <Txt kind="small" colour="textFaint">
                 {`${String(shown.length)} ${shown.length === 1 ? "exercise" : "exercises"}${searching ? "" : " · A to Z"}`}
               </Txt>
-              <Grid entries={shown} sex={sex} mine={mine} own={ownSets?.view.byExercise ?? null} onOpen={setOpen} onFull={() => { setFull(true); }} />
+              <Cards entries={shown} sex={sex} mine={mine} own={ownSets?.view.byExercise ?? null} onOpen={setOpen} onFull={openFull} />
             </>
           )}
         </>
@@ -386,6 +389,11 @@ function BodyButton({ sex, library, onOpen }: { sex: Sex; library: readonly Phon
     </Pressable>
   );
 }
+
+/** The cards, drawn again only when what they show changes (65b): every card and its muscle figure was drawn again each
+ *  time the bar changed as the page scrolled past Find by muscle, and that kept the app busy long enough to leave the
+ *  fixed bar over the Library's picture after a flick back to the top (Kd's "the bar is like stuck"). */
+const Cards = memo(Grid);
 
 /** Two cards a row; an odd last one keeps its half. Each card's plus adds it to My Workout, or takes it out, with the
  *  person's own numbers for it copied as they are now (63g); a full My Workout takes no more and says so (`onFull`). */
