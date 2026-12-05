@@ -107,10 +107,25 @@ export type SendCodeResponse = z.infer<typeof sendCodeResponseSchema>;
 export const SESSION_CLIENTS = ["web", "phone"] as const;
 export type SessionClient = (typeof SESSION_CLIENTS)[number];
 
-/** `client`: sent by the phone app only. A browser leaves it out. */
+/** SHARED COMPUTER (Kd, 2026-12-04): a browser sign-in made with "Shared computer" ticked ends once nobody has used
+ *  it for `idleMinutes`, and the server refuses it by itself. The page asks "Still there?" `warnSeconds` before, and
+ *  tells the server it is in use at most once every `reportEverySeconds` while somebody is using it. */
+export const SHARED_COMPUTER_RULES = { idleMinutes: 30, warnSeconds: 60, reportEverySeconds: 60 } as const;
+
+/** `client`: sent by the phone app only. A browser leaves it out. `sharedComputer`: the browser's
+ *  "Shared computer" tick; never the phone's. */
 export const verifyCodeRequestSchema = z
-  .object({ email: authEmailSchema, code: signInCodeSchema, client: z.literal("phone").optional() })
-  .strict();
+  .object({
+    email: authEmailSchema,
+    code: signInCodeSchema,
+    client: z.literal("phone").optional(),
+    sharedComputer: z.boolean().optional(),
+  })
+  .strict()
+  .refine((v) => !(v.client === "phone" && v.sharedComputer === true), {
+    message: "a phone is never a shared computer",
+    path: ["sharedComputer"],
+  });
 export type VerifyCodeRequest = z.infer<typeof verifyCodeRequestSchema>;
 
 export const changePasswordRequestSchema = z
@@ -136,12 +151,19 @@ export type AuthUser = z.infer<typeof authUserSchema>;
 export const authSessionResponseSchema = z.object({ user: authUserSchema });
 export type AuthSessionResponse = z.infer<typeof authSessionResponseSchema>;
 
+/** Who is signed in, and whether this sign-in was made on a shared computer (the page then signs
+ *  out by itself when nobody uses it: SHARED_COMPUTER_RULES). */
+export const meResponseSchema = z.object({ user: authUserSchema, sharedComputer: z.boolean() });
+export type MeResponse = z.infer<typeof meResponseSchema>;
+
 /** A verified code signs you in AND creates the account if the address is new
  *  — the Get started screen greets a new account differently ("your account
- *  is ready") from a returning one, and nothing else reads it. */
+ *  is ready") from a returning one, and nothing else reads it. `sharedComputer`: a browser's
+ *  sign-in only, as in `meResponseSchema`. */
 export const verifyCodeResponseSchema = z.object({
   user: authUserSchema,
   isNewAccount: z.boolean(),
+  sharedComputer: z.boolean().optional(),
 });
 export type VerifyCodeResponse = z.infer<typeof verifyCodeResponseSchema>;
 

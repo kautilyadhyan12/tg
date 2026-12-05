@@ -12,6 +12,7 @@
 // (Kd, 2026-11-08, rulings/2026-11-08-21b-i.md), and they are read again whole before publishing.
 // KWAZO is a fitness and nutrition app, never called a health app (Kd, 2026-11-08).
 import { ACCOUNT_UNDO_DAYS, GYM_GONE_AFTER_MONTHS, GYM_GONE_FIRST_NOTICE_DAYS, GYM_GONE_LAST_NOTICE_DAYS } from "./privacy.js";
+import { SHARED_COMPUTER_RULES } from "./auth.js";
 
 export const LEGAL_PATHS = {
   privacy: "/privacy",
@@ -23,7 +24,7 @@ export const LEGAL_PATHS = {
 } as const;
 
 /** The day the words below last changed, `YYYY-MM-DD`. */
-export const LEGAL_UPDATED_ON = "2026-12-04";
+export const LEGAL_UPDATED_ON = "2026-12-05";
 
 /** Who provides KWAZO (Kd, 2026-11-08: his full name; RULINGS 2026-09-15). The documents name him in the standard
  *  form, "trading as KWAZO" (Kd, 2026-12-03, rulings/2026-12-03-15a.md). */
@@ -314,6 +315,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "The date and time of each sign-in.",
             "The Internet Protocol (IP) address used to sign in.",
             "Information identifying the browser or mobile device used to sign in.",
+            `Whether you selected "Shared computer" when signing in on the website and, if you did, when that sign-in was last used, so that it can end after ${String(SHARED_COMPUTER_RULES.idleMinutes)} minutes without use.`,
           ),
           p(`KWAZO's servers also record the IP address of each request in server logs, to keep the Services secure. These logs are kept on a rolling basis: each part of KWAZO's server software keeps no more than ${String(SERVER_LOG_MOST_MEGABYTES)} megabytes of stored log files, and older entries are deleted automatically.`),
           h3("3.3. Fitness Profile and Onboarding Information"),
@@ -714,7 +716,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "Backups: copies are made each night and kept in a separate storage location, as described in Section 10.5.",
             "Network security: firewalls restrict access to KWAZO's servers to the connections required to provide the Services, and administrative access requires authentication with a cryptographic key.",
             "Sign-in: sign-in codes expire shortly after they are sent, can be used only once, and are stored only in hashed form, a non-reversible form from which the original code cannot be read back; sign-in attempts are rate-limited.",
-            "Sessions: on the website, your sign-in is kept in httpOnly cookies; in the Application, your device's secure storage keeps your sign-in information.",
+            `Sessions: on the website, your sign-in is kept in httpOnly cookies, and a sign-in made with "Shared computer" selected ends after ${String(SHARED_COMPUTER_RULES.idleMinutes)} minutes without use; in the Application, your device's secure storage keeps your sign-in information.`,
             "Separation of business records: each request for a business's records is verified against that business and the role of the signed-in person, so that no business can access another business's records.",
             "Payment cards: card details are collected and held by Square. Full payment card numbers are not received or stored by KWAZO.",
             "Error reports: personal information is removed from error reports before they are sent to KWAZO's error-monitoring provider.",

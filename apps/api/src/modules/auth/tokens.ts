@@ -25,13 +25,18 @@ const accessClaimsSchema = z.object({
  *  The session cookies (`auth/routes.ts`) and the browser's free-trial mark (orgs
  *  routes, Stage 3 item 2c) are both set with these. httpOnly: no page script reads them. */
 export function cookieOptions(config: Pick<AppConfig, "NODE_ENV">, maxAgeSeconds: number, path: string) {
+  return { ...untilClosedCookieOptions(config, path), maxAge: maxAgeSeconds };
+}
+
+/** The same cookie with no lifetime of its own: the browser forgets it when it is closed. A sign-in on a
+ *  shared computer is kept this way (Kd, 2026-12-04). */
+export function untilClosedCookieOptions(config: Pick<AppConfig, "NODE_ENV">, path: string) {
   const prod = config.NODE_ENV === "production";
   return {
     httpOnly: true,
     secure: prod,
     sameSite: prod ? ("none" as const) : ("lax" as const),
     path,
-    maxAge: maxAgeSeconds,
   };
 }
 

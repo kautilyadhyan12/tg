@@ -38,6 +38,7 @@ const toast = (await import('react-hot-toast')).default;
 const Login = (await import('./Login')).default;
 const { PublicRoute } = await import('../components/common/ProtectedRoute');
 const { GYM_DOOR, MEMBER_DOOR, readDoor } = await import('./landingRoute');
+const { noteSignedOutUnused, readSharedTick, rememberSharedTick } = await import('../context/sharedComputer');
 
 /** A refusal shaped the way axios hands it back — the server's words are the
  *  thing the screen must show. */
@@ -103,6 +104,7 @@ const signIn = async () => {
 beforeEach(() => {
   vi.clearAllMocks();
   window.sessionStorage.clear();
+  window.localStorage.clear();
   authState.user = null;
   authState.loading = false;
   authState.sendCode = vi.fn().mockResolvedValue({ resendAfterSeconds: 60, expiresInSeconds: 600 });
@@ -128,7 +130,7 @@ describe('the code is always for the address on screen (V5-d)', () => {
     typeCode('482913');
     fireEvent.click(screen.getByText('Continue'));
     await waitFor(() => expect(authState.verifyCode).toHaveBeenCalledTimes(1));
-    expect(authState.verifyCode).toHaveBeenCalledWith('second@example.com', '482913');
+    expect(authState.verifyCode).toHaveBeenCalledWith('second@example.com', '482913', false);
   });
 
   it('the six boxes show exactly the digits typed, in order, and nothing else', async () => {
@@ -346,7 +348,7 @@ describe('the door decides where a proved code ends up', () => {
   it('sends the typed address and code to the server', async () => {
     drawLogin();
     await signIn();
-    await waitFor(() => expect(authState.verifyCode).toHaveBeenCalledWith('kd@example.com', '123456'));
+    await waitFor(() => expect(authState.verifyCode).toHaveBeenCalledWith('kd@example.com', '123456', false));
   });
 
   it('takes the Manage door to the console', async () => {
@@ -526,5 +528,65 @@ describe('the robot check, once the server asks for it', () => {
     pass('tok-9');
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('New code sent.'));
     expect(authState.sendCode).toHaveBeenLastCalledWith('kd@example.com', 'tok-9');
+  });
+});
+
+// ── Shared computer (Kd, 2026-12-04) ────────────────────────────────────────
+
+describe('Shared computer, on the sign-in page', () => {
+  const tick = () => screen.getByRole('checkbox', { name: 'This is a shared computer' });
+
+  it('starts unticked on a computer where nobody ticked it, with its line, and an unticked sign-in sends no tick', async () => {
+    drawLogin();
+    expect(tick().checked).toBe(false);
+    expect(screen.getByText('Tick this if other people use this computer, such as the front desk. KWAZO signs you out after 30 minutes without use.')).toBeTruthy();
+    await signIn();
+    await waitFor(() => expect(authState.verifyCode).toHaveBeenCalledWith('kd@example.com', '123456', false));
+  });
+
+  it('ticked, the code sign-in carries it, and this computer keeps it for the next person', async () => {
+    drawLogin();
+    fireEvent.click(tick());
+    expect(readSharedTick()).toBe(true);
+    await signIn();
+    await waitFor(() => expect(authState.verifyCode).toHaveBeenCalledWith('kd@example.com', '123456', true));
+  });
+
+  it('starts ticked where the last person left it ticked, and unticking it is kept too', () => {
+    rememberSharedTick(true);
+    drawLogin();
+    expect(tick().checked).toBe(true);
+    fireEvent.click(tick());
+    expect(readSharedTick()).toBe(false);
+  });
+
+  it('Continue with Google carries the tick to the server', () => {
+    const real = window.location;
+    Object.defineProperty(window, 'location', { configurable: true, value: { href: '' } });
+    try {
+      drawLogin();
+      fireEvent.click(screen.getByText('Continue with Google'));
+      expect(window.location.href.endsWith('/v1/auth/google')).toBe(true);
+      fireEvent.click(tick());
+      fireEvent.click(screen.getByText('Continue with Google'));
+      expect(window.location.href.endsWith('/v1/auth/google?sharedComputer=1')).toBe(true);
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: real });
+    }
+  });
+
+  it('opened by the 30 minutes running out, it says why the person was signed out, once, even if the page reloaded', () => {
+    // Kept in the tab: a console read refused on its way back reloads the sign-in page from scratch.
+    noteSignedOutUnused();
+    drawLogin();
+    expect(screen.getByTestId('signed-out-unused').textContent).toBe('You were signed out because nobody used KWAZO for 30 minutes.');
+    cleanup();
+    drawLogin();
+    expect(screen.queryByTestId('signed-out-unused')).toBeNull();
+  });
+
+  it('says nothing of the kind on an ordinary visit', () => {
+    drawLogin();
+    expect(screen.queryByTestId('signed-out-unused')).toBeNull();
   });
 });
