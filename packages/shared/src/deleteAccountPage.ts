@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { authEmailSchema, signInCodeSchema } from "./auth.js";
 import type { KeptAfterDeletionId } from "./legal.js";
+import { OWNER_ALERT_KEEP_DAYS } from "./ownerAlerts.js";
 import { ACCOUNT_UNDO_DAYS } from "./privacy.js";
 
 /** The page's Delete: the address typed and the code emailed to it. */
@@ -43,6 +44,10 @@ export const DELETE_PAGE_KEPT: Record<KeptAfterDeletionId, readonly [what: strin
   change_log: [
     "Application change logs recording the identity of the individual making a change, the change performed, and the time of the change",
     "Retained for service security and dispute-resolution purposes. Following account deletion, the individual's identity is displayed as a deleted user.",
+  ],
+  security_emails: [
+    "Security emails sent to a business's owners about a change made in the business's account, including the name of the individual who made the change and the browser used",
+    `Deleted ${String(OWNER_ALERT_KEEP_DAYS)} days after the change.`,
   ],
   totals: [
     "Aggregated information without personal names, including daily business statistics, KWAZO's operating costs, and leaderboards with names removed",

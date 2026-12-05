@@ -34,6 +34,7 @@ import { processSquareWork } from "../src/modules/orgs/payments/work.js";
 import { proveAddress } from "./proveAddress.js";
 import { BROKEN_ROW, breaksOnce, keptGuard, ready } from "./workRows.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+import { freshen } from "./freshCodeFixture.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -368,14 +369,17 @@ d("A member's card on file: saved on Square's own form, on the right person, wit
     await sql`INSERT INTO gym_members (gym_id, user_id, entry_id) VALUES (${gym.id}, ${who.userId}, ${entryId})`;
   };
   const connect = async (gym: Gym, acct: Account) => {
+    await freshen(sql, gym.owner.cookies);
     const start = await send("POST", `/v1/orgs/${gym.id}/payments/square/connect`, gym.owner.cookies);
     expect(start.statusCode, start.body).toBe(200);
     const state = new URL(squareConnectResponseSchema.parse(JSON.parse(start.body)).url).searchParams.get("state") ?? "";
+    await freshen(sql, gym.owner.cookies);
     const done = await send("POST", "/v1/payments/square/finish", gym.owner.cookies, { state, code: square.allow(acct) });
     expect(done.statusCode, done.body).toBe(200);
     expect(squareFinishResponseSchema.parse(JSON.parse(done.body)).outcome).toBe("connected");
   };
   const disconnect = async (gym: Gym) => {
+    await freshen(sql, gym.owner.cookies);
     const res = await send("DELETE", `/v1/orgs/${gym.id}/payments/square`, gym.owner.cookies);
     expect(res.statusCode, res.body).toBe(200);
   };
@@ -979,6 +983,7 @@ d("A member's card on file: saved on Square's own form, on the right person, wit
     expect(squareCardsOf(acct.merchantId).every((c) => !c.enabled)).toBe(true);
     // The gym's Square disconnected meanwhile: nothing kept, and Square is no longer ours to ask.
     const zed = await record(gym, "Zed Midway");
+    await freshen(sql, gym.owner.cookies);
     const res3 = await whileSaving(() => send("DELETE", `/v1/orgs/${gym.id}/payments/square`, gym.owner.cookies), zed);
     expect(res3.statusCode, res3.body).toBe(409);
     expect((JSON.parse(res3.body) as { error: string }).error).toBe("card_not_ready");

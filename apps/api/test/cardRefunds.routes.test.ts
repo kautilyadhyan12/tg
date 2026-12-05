@@ -36,6 +36,7 @@ import { proveAddress } from "./proveAddress.js";
 import { expectAttentionMatchesPages } from "./attentionMatches.js";
 import { BROKEN_ROW, breaksOnce, keptGuard, ready } from "./workRows.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+import { freshen } from "./freshCodeFixture.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -169,9 +170,11 @@ d("Refund to card (real Postgres)", { timeout: T }, () => {
     return { userId, cookies: cookieMap(login) };
   };
   const connect = async (gym: { id: string; owner: Person }, acct: Account) => {
+    await freshen(sql, gym.owner.cookies);
     const start = await send("POST", `/v1/orgs/${gym.id}/payments/square/connect`, gym.owner.cookies);
     expect(start.statusCode, start.body).toBe(200);
     const state = new URL(squareConnectResponseSchema.parse(JSON.parse(start.body)).url).searchParams.get("state") ?? "";
+    await freshen(sql, gym.owner.cookies);
     const done = await send("POST", "/v1/payments/square/finish", gym.owner.cookies, { state, code: square.allow(acct) });
     expect(done.statusCode, done.body).toBe(200);
     expect(squareFinishResponseSchema.parse(JSON.parse(done.body)).outcome).toBe("connected");
@@ -1008,6 +1011,7 @@ d("Refund to card (real Postgres)", { timeout: T }, () => {
       square.state.refundDown = true;
       await press(maya, 500);
       square.state.refundDown = false;
+      await freshen(sql, other.owner.cookies);
       expect((await send("DELETE", `/v1/orgs/${other.id}/payments/square`, other.owner.cookies)).statusCode).toBe(200);
       await connect(other, account(`MERCHMOVED${uniq()}`));
       clock = new Date(clock.getTime() + CARD_REFUND.idleMs + 1000);
@@ -1581,6 +1585,7 @@ d("Refund to card (real Postgres)", { timeout: T }, () => {
     it("a payment taken in the Square account the gym used before", async () => {
       const other = await makeGym(`Moved Account ${uniq()}`, `MERCH${uniq()}`);
       const maya = await paidByCard(other, "Old Account");
+      await freshen(sql, other.owner.cookies);
       expect((await send("DELETE", `/v1/orgs/${other.id}/payments/square`, other.owner.cookies)).statusCode).toBe(200);
       await connect(other, account(`MERCHNEW${uniq()}`));
       const res = await send("GET", refundUrl(maya), other.owner.cookies);

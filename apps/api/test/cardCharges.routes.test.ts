@@ -32,6 +32,7 @@ import { account, fakeSquare, type Account, type CardBehaviour } from "./fakeSqu
 import { recordingHub } from "./liveNewsRecorder.js";
 import { proveAddress } from "./proveAddress.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+import { freshen } from "./freshCodeFixture.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -182,9 +183,11 @@ d("Card on file charged on the bill's date (real Postgres)", { timeout: T }, () 
       VALUES ('gym', ${id}, (SELECT id FROM plans WHERE code = ${LIVE_PLAN}), 'trialing', 'pilot')`;
     const acct = account(merchantId);
     const gym = { id, name, owner, acct };
+    await freshen(sql, owner.cookies);
     const start = await send("POST", `/v1/orgs/${id}/payments/square/connect`, owner.cookies);
     expect(start.statusCode, start.body).toBe(200);
     const state = new URL(squareConnectResponseSchema.parse(JSON.parse(start.body)).url).searchParams.get("state") ?? "";
+    await freshen(sql, owner.cookies);
     const done = await send("POST", "/v1/payments/square/finish", owner.cookies, { state, code: square.allow(acct) });
     expect(done.statusCode, done.body).toBe(200);
     expect(squareFinishResponseSchema.parse(JSON.parse(done.body)).outcome).toBe("connected");

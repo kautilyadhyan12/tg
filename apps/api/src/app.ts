@@ -429,8 +429,8 @@ export async function buildApp(
   // made in, and the worker sends whatever it did not. The page the email's button opens reads and stops it.
   const ownerAlerts = { sql, transport: overrides.ownerAlertTransport ?? transport, log: app.log, config };
   const ownerAlertsAfterReply = alertsAfterReply(ownerAlerts);
-  app.addHook("onResponse", async (req, reply) => {
-    if (OWNER_ALERT_ROUTES.has(`${req.method} ${req.routeOptions.url ?? ""}`)) await ownerAlertsAfterReply(req, reply);
+  app.addHook("onResponse", async (req) => {
+    if (OWNER_ALERT_ROUTES.has(`${req.method} ${req.routeOptions.url ?? ""}`)) await ownerAlertsAfterReply(req);
   });
   registerOwnerAlertRoutes(app, { sql, redis });
   registerWorkoutRoutes(app, { sql, redis, news });

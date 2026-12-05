@@ -214,6 +214,8 @@ const KEPT_TABLES: Record<string, KeptAfterDeletionId> = {
   billing_plan_changes: "money_records",
   audit_log: "change_log",
   gym_business_agreements: "change_log",
+  owner_alerts: "security_emails",
+  owner_alert_emails: "security_emails",
   org_daily_stats: "totals",
   leaderboard_snapshots: "totals",
   api_cost_events: "totals",
@@ -623,7 +625,7 @@ describe("what the rewrite added is the code's own (15b)", () => {
 
   it("a sign-in code is used once and expires, as the policy's security section says", () => {
     expect(repoText("apps/api/src/modules/auth/repo.ts")).toMatch(
-      /UPDATE sign_in_codes SET used_at = now\(\)\r?\n\s+WHERE id = \$\{id\} AND used_at IS NULL AND expires_at > now\(\)/,
+      /UPDATE sign_in_codes SET used_at = now\(\)(?:, family_id = \$\{familyId\}::uuid)?\r?\n\s+WHERE id = \$\{id\} AND used_at IS NULL AND expires_at > now\(\)/,
     );
     expect(clauseText(privacyPolicy(), "13.1")).toContain("sign-in codes expire shortly after they are sent, can be used only once");
   });

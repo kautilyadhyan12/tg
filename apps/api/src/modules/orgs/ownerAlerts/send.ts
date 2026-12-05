@@ -12,7 +12,7 @@
 // reached yet. An email whose answer never came (a timeout) counts as not sent, though it may have gone: that owner may
 // get it twice. Given up after ten tries, about a day.
 import { createHmac } from "node:crypto";
-import type { FastifyBaseLogger, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyBaseLogger, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
 import type { AppConfig } from "../../../config.js";
 import type { EmailTransport } from "../../../email/resend.js";
@@ -127,7 +127,7 @@ export async function sendAlert(deps: OwnerAlertDeps, alertId: string, tries: nu
 /** The request's own first try, once its reply has gone: the alerts this person's request just wrote, with the
  *  browser it was made in. Nothing here can fail the request; the worker sends what this does not. */
 export function alertsAfterReply(deps: OwnerAlertDeps) {
-  return async (req: FastifyRequest, _reply: FastifyReply): Promise<void> => {
+  return async (req: FastifyRequest): Promise<void> => {
     const who = req.authUser;
     if (who === undefined) return;
     try {

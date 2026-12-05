@@ -488,6 +488,12 @@ export const USER_LINKED_NOT_PURGED_TABLES = [
   // business's record of its contract with KWAZO, not the person's own data; deleted with the business. After an
   // erasure the link points at a tombstone and the console shows a deleted account.
   "gym_business_agreements",
+  // owner_alerts.actor_user_id and stopped_by, owner_alert_emails.owner_user_id — the security email to every owner
+  // about a change in the console (owner alerts, `0265`): who made it, in which browser, which owners it went to and
+  // which one signed that person out. On audit_log's footing, as the business's own security record, and short-lived:
+  // the worker deletes each alert, with its emails, 30 days after the change (OWNER_ALERT_KEEP_DAYS).
+  "owner_alerts",
+  "owner_alert_emails",
   // billing_checkouts.created_by — which member of staff pressed Subscribe for a gym
   // (migration `0041`). Kept on audit_log's footing: it is the gym's record of a
   // payment it made, not the person's own data; `ON DELETE set null` if the row goes.

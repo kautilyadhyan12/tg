@@ -35,6 +35,7 @@ import { recordingHub } from "./liveNewsRecorder.js";
 import { proveAddress } from "./proveAddress.js";
 import { expectAttentionMatchesPages } from "./attentionMatches.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+import { freshen } from "./freshCodeFixture.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -186,8 +187,10 @@ d("M5: every ending of a Square payment is said on its bill (real Postgres)", { 
       INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider)
       VALUES ('gym', ${id}, (SELECT id FROM plans WHERE code = ${LIVE_PLAN}), 'trialing', 'pilot')`;
     const acct = account(`M5${uniq().slice(-8)}`);
+    await freshen(sql, owner.cookies);
     const start = ok(await send("POST", `/v1/orgs/${id}/payments/square/connect`, owner.cookies));
     const state = new URL(squareConnectResponseSchema.parse(start).url).searchParams.get("state") ?? "";
+    await freshen(sql, owner.cookies);
     const done = ok(await send("POST", "/v1/payments/square/finish", owner.cookies, { state, code: square.allow(acct) }));
     expect(squareFinishResponseSchema.parse(done).outcome).toBe("connected");
     await sql`UPDATE gyms SET class_no_show_fee_minor = 1000 WHERE id = ${id}`;
