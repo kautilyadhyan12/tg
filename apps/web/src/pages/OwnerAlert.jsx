@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { CheckCircle2, Dumbbell, Loader2, ShieldAlert } from 'lucide-react';
-import { OWNER_ALERT_WORDS as W } from '@app/shared';
+import { OWNER_ALERT_WORDS as W, ownerAlertHappened } from '@app/shared';
 import { ownerAlertService } from '../api/ownerAlertApi';
 import { errorStatus } from '../api/orgsApi';
 import { consoleLook } from './console/consoleMenu';
@@ -121,7 +121,7 @@ export default function OwnerAlert() {
           <CheckCircle2 aria-hidden="true" className="w-5 h-5 flex-none" style={{ color: 'var(--good)' }} />
           <span className="c-strip-words">{doneLine(page)}</span>
         </p>
-        <p className="c-s14 c-t2">{page.isYou ? W.happenedYou(page.line, page.business) : W.happened(page.actor, page.line, page.business)}</p>
+        <p className="c-s14 c-t2">{page.isYou ? W.happenedYou(page.line, page.business) : ownerAlertHappened(page.actor, page.line, page.business)}</p>
         <div className="c-stack-xs">
           <h2 className="c-h2">{W.putRightTitle}</h2>
           <p className="c-s15 c-t1">{W.putRight[page.putBack]}</p>

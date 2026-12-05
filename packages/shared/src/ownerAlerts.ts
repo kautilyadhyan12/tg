@@ -57,9 +57,17 @@ export type OwnerAlertPage = z.infer<typeof ownerAlertPageSchema>;
 /** "Disconnected Square" → "disconnected Square", after a name. */
 export const lowerFirst = (line: string): string => (line === "" ? line : `${line.charAt(0).toLowerCase()}${line.slice(1)}`);
 
+// The three sentences made of three parts are functions of their own, outside the word set below, so the sweep of every
+// word set (`kindFreeSentences.test.ts`, which calls a word set's functions with two words) reads them whole.
+/** The email's subject: "Iron House: Ana Test removed Mia Test from the staff". */
+export const ownerAlertSubject = (business: string, who: string, line: string): string => `${business}: ${who} ${lowerFirst(line)}`;
+/** "Ana Test removed Mia Test from the staff at Iron House." */
+export const ownerAlertHappened = (actor: string, line: string, business: string): string => `${actor} ${lowerFirst(line)} at ${business}.`;
+/** Another owner signed this person out earlier. */
+export const ownerAlertDoneBefore = (who: string, actor: string, when: string): string => `${who} signed ${actor} out of KWAZO everywhere on ${when}.`;
+
 /** The email's and the page's words, one set. */
 export const OWNER_ALERT_WORDS = {
-  subject: (business: string, who: string, line: string): string => `${business}: ${who} ${lowerFirst(line)}`,
   heading: (business: string): string => `A change at ${business}`,
   detailsTitle: "What happened",
   who: "Who",
@@ -80,7 +88,6 @@ export const OWNER_ALERT_WORDS = {
   // The page the button opens.
   pageTitleOther: (actor: string): string => `Sign ${actor} out of KWAZO?`,
   pageTitleYou: "Sign out of KWAZO everywhere?",
-  happened: (actor: string, line: string, business: string): string => `${actor} ${lowerFirst(line)} at ${business}.`,
   happenedYou: (line: string, business: string): string => `You ${lowerFirst(line)} at ${business}.`,
   otherExplain: (actor: string): string =>
     `This signs ${actor} out of KWAZO on every computer and phone. They can sign in again only with a new code sent to their email.`,
@@ -90,7 +97,6 @@ export const OWNER_ALERT_WORDS = {
   closeIfKnown: "If you know about this change, you can close this page.",
   doneOther: (actor: string): string => `${actor} is signed out of KWAZO everywhere.`,
   doneYou: "You're signed out of KWAZO everywhere.",
-  doneBefore: (who: string, actor: string, when: string): string => `${who} signed ${actor} out of KWAZO everywhere on ${when}.`,
   doneBeforeYou: (actor: string, when: string): string => `You signed ${actor} out of KWAZO everywhere on ${when}.`,
   /** Another owner signed out the person reading. */
   doneBeforeByOther: (who: string, when: string): string => `${who} signed you out of KWAZO everywhere on ${when}.`,

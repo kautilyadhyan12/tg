@@ -1,7 +1,7 @@
 // The email to a business's owners about a change made in the console (Kd, 2026-12-04; rulings/2026-12-05-owner-alerts.md):
 // who, what, when and the browser, then one button to KWAZO's own page, where that person is signed out everywhere.
 // KWAZO's own letter (`kwazoEmail`), as the email before new Business Terms is.
-import { OWNER_ALERT_WORDS, lowerFirst } from "@app/shared";
+import { OWNER_ALERT_WORDS, lowerFirst, ownerAlertSubject } from "@app/shared";
 import type { EmailMessage } from "../../../email/resend.js";
 import { BRAND, kwazoEmail, type EmailBlock } from "../../../email/layout.js";
 
@@ -49,7 +49,7 @@ export function ownerAlertEmail(w: OwnerAlertEmailWords): EmailMessage {
   ];
   return kwazoEmail({
     to: w.to,
-    subject: W.subject(business, w.isYou ? "you" : actor, line),
+    subject: ownerAlertSubject(business, w.isYou ? "you" : actor, line),
     preheader: `${who} ${lowerFirst(line)}.`,
     heading: W.heading(business),
     greeting: firstName === "" ? null : `Hi ${firstName},`,
