@@ -429,6 +429,32 @@ d("live updates: the console's open line (real Postgres)", () => {
   );
 
   it(
+    "a line on a shared computer ends at its next heartbeat once nobody used that computer for 30 minutes; a laptop's goes on",
+    async () => {
+      // Kd, 2026-12-04 (rulings/2026-12-05-shared-computer.md): the 30 minutes hold on this line too.
+      const desk = await makeBusiness("Live Shared Desk Gym");
+      const laptop = await makeBusiness("Live Own Laptop Gym");
+      // The desk owner's sign-in, made with Shared computer ticked, just used.
+      await sql`UPDATE refresh_tokens SET shared_computer = true, last_used_at = now()
+                WHERE user_id = ${desk.owner.userId} AND revoked_at IS NULL`;
+      const atDesk = await openLine(base, desk.gymId, desk.owner.cookies);
+      const atLaptop = await openLine(base, laptop.gymId, laptop.owner.cookies);
+      expect([atDesk.status, atLaptop.status]).toEqual([200, 200]);
+      await pause(800);
+      expect([atDesk.ended, atLaptop.ended]).toEqual([false, false]);
+
+      // 31 minutes since anybody used the desk: its line ends within a heartbeat, the laptop's does not.
+      await sql`UPDATE refresh_tokens SET last_used_at = now() - interval '31 minutes'
+                WHERE user_id = ${desk.owner.userId} AND revoked_at IS NULL`;
+      await until(() => atDesk.ended, 3_000);
+      await pause(800);
+      expect(atLaptop.ended).toBe(false);
+      atLaptop.close();
+    },
+    T,
+  );
+
+  it(
     "a quiet line says it is still there, and ends by itself after its longest life",
     async () => {
       const a = await makeBusiness("Live Quiet Gym");

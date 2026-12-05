@@ -122,7 +122,11 @@ export const authService = {
   // sets the same httpOnly cookies as every other sign-in.
   // `robotToken`: the robot check's answer, once the server has asked for it.
   sendCode:        (email, robotToken) => authApi.post('/v1/auth/code/send', robotToken ? { email, robotToken } : { email }),
-  verifyCode:      (email, code)      => authApi.post('/v1/auth/code/verify', { email, code }),
+  // `sharedComputer`: the sign-in page's "Shared computer" tick (Kd, 2026-12-04).
+  verifyCode:      (email, code, sharedComputer = false) =>
+    authApi.post('/v1/auth/code/verify', sharedComputer ? { email, code, sharedComputer: true } : { email, code }),
+  // Somebody is using this shared computer: its 30 minutes start again (context/sharedComputer.js).
+  stillHere:       ()                 => authApi.post('/v1/auth/still-here'),
   // Deleting the account is confirmed with a code emailed to the account's
   // own address (there is no password to ask for).
   requestDeleteCode: ()               => authApi.post('/v1/users/me/delete-code'),

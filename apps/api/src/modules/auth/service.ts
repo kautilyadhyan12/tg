@@ -102,6 +102,13 @@ export interface SessionTokens {
   refreshToken: string; // raw opaque — cookie-bound by the route, never stored raw
 }
 
+/** A refreshed sign-in: its new tokens, and whether it was made on a shared computer, whose cookies the browser
+ *  forgets when it is closed. */
+export interface RefreshedSession {
+  tokens: SessionTokens;
+  sharedComputer: boolean;
+}
+
 const refreshExpiry = (deps: AuthDeps): Date => new Date(Date.now() + deps.config.REFRESH_TTL_DAYS * 24 * 60 * 60 * 1000);
 
 /** A new sign-in session on the account, begun only while it still holds `address`, the address the
@@ -114,6 +121,8 @@ async function issueSession(
   address: string | null,
   meta: RequestMeta,
   client: SessionClient = "web",
+  /** The sign-in page's "Shared computer" tick; a browser's only. */
+  sharedComputer = false,
 ): Promise<SessionTokens | null> {
   const familyId = newFamilyId();
   const refreshToken = mintOpaqueToken();
@@ -126,7 +135,8 @@ async function issueSession(
     ip: meta.ip,
     userAgent: meta.userAgent,
   };
-  const begun = client === "phone" ? await repo.startPhoneSession(deps.sql, row) : await repo.insertRefreshToken(deps.sql, row);
+  const begun =
+    client === "phone" ? await repo.startPhoneSession(deps.sql, row) : await repo.insertRefreshToken(deps.sql, { ...row, sharedComputer });
   return begun ? { accessToken: signAccessToken(userId, deps.config, familyId), refreshToken } : null;
 }
 
@@ -283,6 +293,8 @@ export async function googleSignIn(
   identity: { subject: string; email: string; name: string | null },
   meta: RequestMeta,
   client: SessionClient = "web",
+  /** The sign-in page's "Shared computer" tick, carried through Google (routes.ts). */
+  sharedComputer = false,
 ): Promise<{ user: AuthUser; tokens: SessionTokens; isNewAccount: boolean }> {
   // The account found is linked and signed in only if it still holds the address it was found by, under
   // its row's lock: a Change email or an Undo this change that commits between the read and the write
@@ -297,7 +309,7 @@ export async function googleSignIn(
       // A link saved before 12d's fix could lack its proof: Google still vouches for this
       // address, so it is proved now (once; a no-op when it already is).
       if (user.email?.toLowerCase() === identity.email.toLowerCase() && !(await ensureEmailVerified(deps, user.id, identity.email))) continue;
-      const tokens = await issueSession(deps, user.id, user.email, meta, client);
+      const tokens = await issueSession(deps, user.id, user.email, meta, client, sharedComputer);
       if (tokens === null) continue;
       return { user: await toAuthUser(deps.sql, user), tokens, isNewAccount: false };
     }
@@ -309,7 +321,7 @@ export async function googleSignIn(
     if (byEmail !== null) {
       if (byEmail.status !== "active") throw googleUnavailable();
       if (!(await ensureEmailVerified(deps, byEmail.id, identity.email, identity.subject))) continue;
-      const tokens = await issueSession(deps, byEmail.id, identity.email, meta, client);
+      const tokens = await issueSession(deps, byEmail.id, identity.email, meta, client, sharedComputer);
       if (tokens === null) continue;
       return { user: await toAuthUser(deps.sql, byEmail), tokens, isNewAccount: false };
     }
@@ -324,7 +336,7 @@ export async function googleSignIn(
     if (!(await ensureEmailVerified(deps, newUserId, identity.email, identity.subject))) continue;
     const created = await repo.findUserById(deps.sql, newUserId);
     if (created === null) throw new Error("created Google user could not be re-read");
-    const tokens = await issueSession(deps, newUserId, identity.email, meta, client);
+    const tokens = await issueSession(deps, newUserId, identity.email, meta, client, sharedComputer);
     if (tokens === null) continue;
     return { user: await toAuthUser(deps.sql, created), tokens, isNewAccount: true };
   }
@@ -362,7 +374,7 @@ export async function requestSignInCode(
  *  address is new. Returns a session exactly like password or Google login. */
 export async function signInWithCode(
   deps: AuthDeps,
-  input: { email: string; code: string; client?: "phone" | undefined },
+  input: { email: string; code: string; client?: "phone" | undefined; sharedComputer?: boolean | undefined },
   meta: RequestMeta,
 ): Promise<{ user: AuthUser; tokens: SessionTokens; isNewAccount: boolean }> {
   await codes.redeemCode(codeDeps(deps), { email: input.email, purpose: "sign_in", code: input.code });
@@ -395,7 +407,7 @@ export async function signInWithCode(
       );
     }
     if (!(await ensureEmailVerified(deps, user.id, input.email))) continue;
-    const tokens = await issueSession(deps, user.id, input.email, meta, input.client ?? "web");
+    const tokens = await issueSession(deps, user.id, input.email, meta, input.client ?? "web", input.sharedComputer === true);
     if (tokens === null) continue;
     return { user: await toAuthUser(deps.sql, user), tokens, isNewAccount };
   }
@@ -484,6 +496,17 @@ export async function sessionStillLive(sql: Sql, userId: string, familyId: strin
   return familyId !== null && (await repo.sessionLive(sql, userId, familyId));
 }
 
+/** Whether the sign-in an access token was issued under was made on a shared computer. */
+export async function onSharedComputer(sql: Sql, userId: string, familyId: string | null): Promise<boolean> {
+  return familyId !== null && (await repo.sessionOnSharedComputer(sql, userId, familyId));
+}
+
+/** The page says a person is using this shared computer's sign-in: its 30 minutes start again. Nothing for a
+ *  sign-in not made on one. */
+export async function sharedComputerInUse(sql: Sql, userId: string, familyId: string | null): Promise<void> {
+  if (familyId !== null) await repo.markSharedComputerUsed(sql, userId, familyId);
+}
+
 // ── refresh (rotation + reuse detection) ────────────────────────────────────
 
 const invalidRefresh = () => new AuthError(401, "invalid_refresh", "Invalid refresh token");
@@ -498,7 +521,7 @@ export async function refresh(
   rawRefreshToken: string,
   meta: RequestMeta,
   from: SessionClient = "web",
-): Promise<SessionTokens> {
+): Promise<RefreshedSession> {
   const tokenHash = sha256Hex(rawRefreshToken);
   const row = await repo.findRefreshTokenByHash(deps.sql, tokenHash);
   if (row === null || row.client !== from) throw invalidRefresh();
@@ -526,9 +549,10 @@ export async function refresh(
       ? { accessToken: signAccessToken(row.userId, deps.config, row.familyId), refreshToken: again }
       : null;
   };
+  const refreshed = (tokens: SessionTokens): RefreshedSession => ({ tokens, sharedComputer: row.sharedComputer });
   if (row.revokedAt !== null) {
     const tokens = await afterLostReply();
-    if (tokens !== null) return tokens;
+    if (tokens !== null) return refreshed(tokens);
     if (row.client === "phone" && (await repo.successorSignedInElsewhere(deps.sql, { tokenId: row.id, userId: row.userId }))) {
       throw signedInElsewhere();
     }
@@ -538,6 +562,11 @@ export async function refresh(
     throw invalidRefresh();
   }
   if (row.expiresAt.getTime() <= Date.now()) {
+    throw invalidRefresh();
+  }
+  // A shared computer nobody has used for 30 minutes: the sign-in ends here, for good.
+  if (row.unusedTooLong) {
+    await repo.revokeFamily(deps.sql, row.userId, row.familyId);
     throw invalidRefresh();
   }
   const user = await repo.findUserById(deps.sql, row.userId);
@@ -564,7 +593,7 @@ export async function refresh(
       if (now?.revokedReason === "signed_in_elsewhere") throw signedInElsewhere();
       // The phone's own second try, sent while its first was still being answered.
       const tokens = await afterLostReply();
-      if (tokens !== null) return tokens;
+      if (tokens !== null) return refreshed(tokens);
       // A concurrent presentation of the same token beat us: that IS reuse —
       // kill the family, including the winner's freshly minted successor
       // (T3 2026-07-11; Part 4 §3.1 "reuse kills the family").
@@ -573,7 +602,7 @@ export async function refresh(
     }
     throw err;
   }
-  return { accessToken: signAccessToken(row.userId, deps.config, row.familyId), refreshToken };
+  return refreshed({ accessToken: signAccessToken(row.userId, deps.config, row.familyId), refreshToken });
 }
 
 // ── logout ──────────────────────────────────────────────────────────────────

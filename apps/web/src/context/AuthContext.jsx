@@ -1,11 +1,13 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { authService } from '../api/authApi';
 import { resetTimezoneSync, syncTimezone, userService } from '../api/userApi';
-import { forgetDoor, forgetJoinCode, noteSignedOut } from '../pages/landingRoute';
+import { GYM_DOOR, forgetDoor, forgetJoinCode, noteSignedOut, rememberDoor } from '../pages/landingRoute';
 import { forgetUnsavedScan } from '../components/nutrition/unsavedScan';
 import { resetInvitations } from '../components/gym/invitationsStore';
 import { setCurrentUserId } from '../utils/storage';
 import { flushSyncQueue } from '../sync/syncClient';
+import SharedComputerLock from './SharedComputerLock';
+import { forgetUse, heardFromAnotherTab, markOpenedAs, markSignedIn, markSignedOut, noteSignedOutUnused } from './sharedComputer';
 
 const AuthContext = createContext(null);
 
@@ -81,6 +83,31 @@ export const removeUserData = (userId, key) => {
 export function AuthProvider({ children }) {
   const [user,    setUser]    = useState(null);
   const [loading, setLoading] = useState(true);
+  // Signed in with "Shared computer" ticked: the page signs out by itself when nobody uses it (Kd, 2026-12-04).
+  const [sharedComputer, setSharedComputer] = useState(false);
+  // Who this tab is signed in as, for the mark another tab writes when it signs in or out (sharedComputer.js). Kept at
+  // the moment the server says, never a render later, so a mark arriving in between is read against the right person.
+  const shownId = useRef(null);
+  const showUser = (next) => {
+    shownId.current = next?.id ?? null;
+    setUser(next);
+  };
+  useEffect(() => {
+    const onStorage = (event) => {
+      const heard = heardFromAnotherTab(event.key, event.newValue, shownId.current);
+      if (heard === null) return;
+      if (heard.unused) noteSignedOutUnused();
+      // A new page: nothing of the last person's stays in this tab, and it opens as the browser now is. Signed out
+      // from a page of the console, it opens at the business's door, as Switch person does, so the next person's
+      // sign-in brings it back to the console.
+      if (heard.signedOut) {
+        if (window.location.pathname.startsWith('/console')) rememberDoor(GYM_DOOR);
+        window.location.replace('/login');
+      } else window.location.reload();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   // ── Restore session on mount ──────────────────────────────────────────────
   // Cookies are httpOnly (v1 §6.1) — JS can't inspect them, so we always ask
@@ -92,18 +119,22 @@ export function AuthProvider({ children }) {
       .then(async (res) => {
         const authUser = res.data.user;
         adoptSession(authUser);                     // flush timing UNCHANGED (bound to getMe)
+        // Known from here: another tab's mark naming this person, while the profile is read, changes nothing.
+        shownId.current = authUser.id;
+        markOpenedAs(authUser.id);
+        setSharedComputer(res.data.sharedComputer === true);
         // Enrich with the gate flag BEFORE loading clears, so ProtectedRoute
         // never renders once with onboardingCompleted===undefined (gate open)
         // and then redirects — the `finally` below awaits this.
         const { onboardingCompleted, signUpDisclaimerAgreed, timezone } = await fetchProfileFacts();
-        setUser({ ...authUser, onboardingCompleted, signUpDisclaimerAgreed });
+        showUser({ ...authUser, onboardingCompleted, signUpDisclaimerAgreed });
         // Fire-and-forget AFTER the gate flag has landed: a best-effort write
         // must never delay rendering or hold the loading spinner open.
         void syncTimezone(timezone);
       })
       .catch(() => {
         adoptSession(null);
-        setUser(null);
+        showUser(null);
       })
       .finally(() => setLoading(false));
   }, []);
@@ -121,19 +152,28 @@ export function AuthProvider({ children }) {
   // says), and the timezone, captured here the first time for a new account.
   // A brand-new account has no profile row, so the gate reads false and the
   // wizard is where it lands.
-  const verifyCode = async (email, code) => {
-    const res = await authService.verifyCode(email, code);
+  const verifyCode = async (email, code, onSharedComputer = false) => {
+    const res = await authService.verifyCode(email, code, onSharedComputer);
     const authUser = res.data.user;
     adoptSession(authUser);
+    markSignedIn(authUser.id);
+    // The last person's times on this computer are not this one's.
+    forgetUse();
+    setSharedComputer(res.data.sharedComputer === true);
     const { onboardingCompleted, signUpDisclaimerAgreed, timezone } = await fetchProfileFacts();
     const user = { ...authUser, onboardingCompleted, signUpDisclaimerAgreed };
-    setUser(user);
+    showUser(user);
     void syncTimezone(timezone);
     return { ...res.data, user };
   };
 
   // ── Logout ────────────────────────────────────────────────────────────────
-  const logout = async () => {
+  // `options.unused`: the shared computer's 30 minutes ran, and the other tabs say so too.
+  const logout = async (options) => {
+    const unused = options?.unused === true;
+    // The 30 minutes: the server already refuses this sign-in, so every other tab leaves at once, saying why, and
+    // never first meets a refused read that would open the sign-in page without the reason.
+    if (unused) markSignedOut(true);
     try {
       await authService.logout(); // server clears the httpOnly cookies
     } catch (err) {
@@ -144,7 +184,11 @@ export function AuthProvider({ children }) {
       // the id back to 'guest' is what stops the next account on this browser
       // from reading it (or flushing this user's queued workouts).
       adoptSession(null);
-      setUser(null);
+      showUser(null);
+      setSharedComputer(false);
+      forgetUse();
+      // Every other tab of this browser shares the cookies just cleared: they open the sign-in page too.
+      markSignedOut(unused);
       // The next account on this browser must get its OWN timezone written
       // (T3 F1): without this the second user of a shared laptop stays
       // UTC-bucketed for the rest of the page load.
@@ -181,6 +225,7 @@ export function AuthProvider({ children }) {
     logout,
     updateUser,
     isAuthenticated: !!user,
+    sharedComputer,
   };
 
   // ── Loading screen ────────────────────────────────────────────────────────
@@ -228,6 +273,7 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider value={value}>
       {children}
+      <SharedComputerLock active={!!user && sharedComputer} logout={logout} />
     </AuthContext.Provider>
   );
 }

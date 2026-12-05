@@ -37,17 +37,33 @@ import { createLogOnlyEmailSender } from "./email.js";
 import { RobotCheckNeeded } from "./codes.js";
 // `cookieOptions` (GAP-2: sameSite 'none' + secure in production) lives in tokens.ts, so the
 // session cookies and the trial mark are set by one rule (round one of 2c, L4).
-import { ACCESS_COOKIE, OAUTH_STATE_COOKIE, REFRESH_COOKIE, cookieOptions, mintOpaqueToken, sha256Hex } from "./tokens.js";
+import {
+  ACCESS_COOKIE,
+  OAUTH_STATE_COOKIE,
+  REFRESH_COOKIE,
+  cookieOptions,
+  mintOpaqueToken,
+  sha256Hex,
+  untilClosedCookieOptions,
+} from "./tokens.js";
 
 // The long-lived refresh token travels ONLY to the auth endpoints, not on
 // every API request (T3 2026-07-11; DECISIONS).
 const REFRESH_PATH = "/v1/auth";
 
+/** `sharedComputer`: a sign-in made with "Shared computer" ticked (Kd, 2026-12-04). Its cookies have no lifetime
+ *  of their own, so closing the browser signs it out; the server's own 30 minutes hold either way. */
 function setSessionCookies(
   reply: FastifyReply,
   config: AppConfig,
   tokens: service.SessionTokens,
+  sharedComputer: boolean,
 ): void {
+  if (sharedComputer) {
+    reply.setCookie(ACCESS_COOKIE, tokens.accessToken, untilClosedCookieOptions(config, "/"));
+    reply.setCookie(REFRESH_COOKIE, tokens.refreshToken, untilClosedCookieOptions(config, REFRESH_PATH));
+    return;
+  }
   reply.setCookie(ACCESS_COOKIE, tokens.accessToken, cookieOptions(config, config.ACCESS_TTL_MIN * 60, "/"));
   reply.setCookie(
     REFRESH_COOKIE,
@@ -80,6 +96,12 @@ const googleCallbackQuerySchema = z.object({
   code: z.string().min(1).optional(),
   state: z.string().min(1).optional(),
 });
+
+/** The sign-in page's "Shared computer" tick, on its way to Google. Anything else is no tick. */
+const googleStartQuerySchema = z.object({ sharedComputer: z.literal("1").optional() });
+/** The tick rides on the state itself, which the callback must match to the state cookie, so it cannot be
+ *  added or taken away on the way back. */
+const SHARED_STATE_MARK = ".shared";
 
 /** A BROWSER NEVER HOLDS A TOKEN A SCRIPT CAN READ (CLAUDE.md §4). A browser puts an
  *  `Origin` on every one of these POSTs and the phone app sends none, so the phone's
@@ -212,15 +234,16 @@ export function registerAuthRoutes(
     if (input.client === "phone") {
       return reply.header("cache-control", "no-store").status(200).send({ user, isNewAccount, tokens });
     }
-    setSessionCookies(reply, deps.config, tokens);
-    return reply.status(200).send({ user, isNewAccount });
+    const sharedComputer = input.sharedComputer === true;
+    setSessionCookies(reply, deps.config, tokens, sharedComputer);
+    return reply.status(200).send({ user, isNewAccount, sharedComputer });
   });
 
   app.post("/v1/auth/refresh", async (req, reply) => {
     const phone = phoneTokenIn(req, reply);
     if (phone === undefined) return;
     if (phone !== null) {
-      const tokens = await service.refresh(authDeps, phone, requestMeta(req), "phone");
+      const { tokens } = await service.refresh(authDeps, phone, requestMeta(req), "phone");
       return reply.header("cache-control", "no-store").status(200).send({ tokens });
     }
     const raw = req.cookies[REFRESH_COOKIE];
@@ -231,8 +254,20 @@ export function registerAuthRoutes(
         requestId: req.id,
       });
     }
-    const tokens = await service.refresh(authDeps, raw, requestMeta(req));
-    setSessionCookies(reply, deps.config, tokens);
+    const { tokens, sharedComputer } = await service.refresh(authDeps, raw, requestMeta(req));
+    setSessionCookies(reply, deps.config, tokens, sharedComputer);
+    return reply.status(204).send();
+  });
+
+  // ── a shared computer in use (Kd, 2026-12-04) ──────────────────────────────
+  // The page says somebody is using it (a key, a click, the mouse), at most once a minute
+  // (SHARED_COMPUTER_RULES.reportEverySeconds), and Stay signed in says so too: the sign-in's 30 minutes start
+  // again. Nothing else moves them, so a page left open, reading in the background, still signs out. Only the
+  // caller's own sign-in, never another's; a sign-in not made on a shared computer is left as it is.
+  app.post("/v1/auth/still-here", { preHandler: [app.authenticate] }, async (req, reply) => {
+    const who = req.authUser;
+    if (who === undefined) throw new Error("authenticate preHandler did not run");
+    await service.sharedComputerInUse(deps.sql, who.id, who.familyId);
     return reply.status(204).send();
   });
 
@@ -299,7 +334,7 @@ export function registerAuthRoutes(
       const input = parseBody(loginRequestSchema, req, reply);
       if (input === null) return;
       const { user, tokens } = await service.login(authDeps, input, requestMeta(req));
-      setSessionCookies(reply, deps.config, tokens);
+      setSessionCookies(reply, deps.config, tokens, false);
       return reply.status(200).send({ user });
     });
 
@@ -307,7 +342,7 @@ export function registerAuthRoutes(
       const input = parseBody(verifyEmailRequestSchema, req, reply);
       if (input === null) return;
       const { user, tokens } = await service.verifyEmail(authDeps, input.token, requestMeta(req));
-      setSessionCookies(reply, deps.config, tokens);
+      setSessionCookies(reply, deps.config, tokens, false);
       return reply.status(200).send({ user });
     });
 
@@ -339,17 +374,18 @@ export function registerAuthRoutes(
         const userId = req.authUser?.id;
         if (userId === undefined) throw new Error("authenticate preHandler did not run");
         const tokens = await service.changePassword(authDeps, userId, input, requestMeta(req));
-        setSessionCookies(reply, deps.config, tokens);
+        setSessionCookies(reply, deps.config, tokens, false);
         return reply.status(200).send({ message: "Password changed successfully" });
       },
     );
   }
 
   app.get("/v1/auth/me", { preHandler: [app.authenticate] }, async (req, reply) => {
-    const userId = req.authUser?.id;
-    if (userId === undefined) throw new Error("authenticate preHandler did not run");
-    const user = await service.getMe(authDeps, userId);
-    return reply.status(200).send({ user });
+    const who = req.authUser;
+    if (who === undefined) throw new Error("authenticate preHandler did not run");
+    const user = await service.getMe(authDeps, who.id);
+    const sharedComputer = await service.onSharedComputer(deps.sql, who.id, who.familyId);
+    return reply.status(200).send({ user, sharedComputer });
   });
 
   // ── Google OAuth (google-login card; v1 §6.1) ─────────────────────────────
@@ -360,9 +396,10 @@ export function registerAuthRoutes(
     reply.redirect(`${deps.config.WEB_ORIGIN}/login?error=${errorCode}`);
 
   // Step 1: send the browser to Google (with a CSRF `state` cookie).
-  app.get("/v1/auth/google", async (_req, reply) => {
+  app.get("/v1/auth/google", async (req, reply) => {
     if (googleVerifier === null) return loginRedirect(reply, "google_not_configured");
-    const state = mintOpaqueToken();
+    const shared = googleStartQuerySchema.safeParse(req.query).data?.sharedComputer === "1";
+    const state = `${mintOpaqueToken()}${shared ? SHARED_STATE_MARK : ""}`;
     reply.setCookie(OAUTH_STATE_COOKIE, state, stateCookieOptions(deps.config, OAUTH_STATE_TTL_S));
     return reply.redirect(googleVerifier.authUrl(state));
   });
@@ -388,10 +425,11 @@ export function registerAuthRoutes(
     if (Number((await deps.redis.get(googleRefusedKey(req))) ?? "0") >= GOOGLE_REFUSED_MAX) {
       return loginRedirect(reply, "google_busy");
     }
+    const sharedComputer = state.endsWith(SHARED_STATE_MARK);
     let tokens: service.SessionTokens;
     try {
       const identity = await googleVerifier.exchange(code);
-      ({ tokens } = await service.googleSignIn(authDeps, identity, requestMeta(req)));
+      ({ tokens } = await service.googleSignIn(authDeps, identity, requestMeta(req), "web", sharedComputer));
     } catch (err) {
       // Exchange failure / unavailable account → clean login redirect, never a
       // 500 or a leaked reason (R8.1). R3.10: log a SAFE summary, never the raw
@@ -401,7 +439,7 @@ export function registerAuthRoutes(
       await deps.redis.incrWithTtl(googleRefusedKey(req), GOOGLE_REFUSED_WINDOW_S);
       return loginRedirect(reply, "google_failed");
     }
-    setSessionCookies(reply, deps.config, tokens);
+    setSessionCookies(reply, deps.config, tokens, sharedComputer);
     return reply.redirect(`${deps.config.WEB_ORIGIN}/auth/google/success`);
   });
 

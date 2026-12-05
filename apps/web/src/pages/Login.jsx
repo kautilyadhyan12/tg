@@ -8,6 +8,7 @@ import { LEGAL_PATHS, SIGN_IN_CODE_RULES, SIGN_IN_ROBOT_WORDS } from '@app/share
 import { GYM_DOOR, MEMBER_DOOR, landingRoute, readDoor, rememberDoor, returnForDoor } from './landingRoute';
 import { useRobotCheck } from './useRobotCheck';
 import { consoleLook } from './console/consoleMenu';
+import { SHARED_TICK_LABEL, SHARED_TICK_LINE, SIGNED_OUT_UNUSED, forgetSignedOutUnused, readSharedTick, readSignedOutUnused, rememberSharedTick } from '../context/sharedComputer';
 
 // ONE "GET STARTED" SCREEN (Kd, 2026-09-07). Sign-up and sign-in are the same
 // act: type your email, type the 6-digit code we send, you are in — a new
@@ -28,6 +29,8 @@ const DOORS = [
 // /v1/auth/google — it redirects to Google, and the callback sets the same
 // httpOnly cookies as the code sign-in (no token in the URL, none in JS).
 const GOOGLE_LOGIN_URL = `${import.meta.env.VITE_API_URL}/v1/auth/google`;
+/** Google's way in carries the Shared computer tick to the server, which keeps it with the sign-in. */
+const googleLoginUrl = (shared) => (shared ? `${GOOGLE_LOGIN_URL}?sharedComputer=1` : GOOGLE_LOGIN_URL);
 // The callback sends failures back to /login?error=… — surfaced below.
 const GOOGLE_ERROR_MESSAGES = {
   google_failed: 'Google sign-in failed. Please try again.',
@@ -80,6 +83,20 @@ export default function Login() {
     // lost for exactly the people who never press Continue.
     rememberDoor(next);
   };
+
+  // SHARED COMPUTER (Kd, 2026-12-04): ticked, KWAZO signs this sign-in out when nobody uses it for 30 minutes.
+  // This computer keeps the tick as the last person left it, and Switch person leaves it ticked.
+  const [shared, setShared] = useState(() => readSharedTick());
+  const chooseShared = (next) => {
+    setShared(next);
+    // Kept the moment it is pressed, as the door is: Continue with Google leaves the site at once.
+    rememberSharedTick(next);
+  };
+  // Opened by the shared computer's own sign-out, after 30 minutes nobody used it: said once, on this visit.
+  const [signedOutUnused] = useState(() => readSignedOutUnused());
+  useEffect(() => {
+    forgetSignedOutUnused();
+  }, []);
 
   // Two steps: the address, then the code.
   const [step,     setStep]     = useState('email');
@@ -225,7 +242,7 @@ export default function Login() {
     setBusy(true);
     setProblem('');
     try {
-      const res = await verifyCode(email.trim(), code);
+      const res = await verifyCode(email.trim(), code, shared);
       // A proved code for a NEW address made the account on the spot — say so,
       // because nothing else on the way in does.
       if (res.isNewAccount) toast.success('Welcome! Your account is ready.');
@@ -263,6 +280,12 @@ export default function Login() {
             <span className="c-s16 c-w7 c-t1">KWAZO</span>
           </div>
 
+          {signedOutUnused && (
+            <p role="status" className="c-s15 c-w6 c-t1 c-door-p" data-testid="signed-out-unused">
+              {SIGNED_OUT_UNUSED}
+            </p>
+          )}
+
           <div className="c-stack-xs">
             <h1 className="c-h1">Get started.</h1>
             <p className="c-sub">
@@ -296,6 +319,24 @@ export default function Login() {
                 );
               })}
             </div>
+          </div>
+
+          {/* ── Shared computer: for email and Google alike ─────────────────── */}
+          <div className="c-stack-xs">
+            <label className="flex items-start gap-2.5 c-s15 c-w6 c-t1" data-testid="shared-computer-tick">
+              <input
+                type="checkbox"
+                className="mt-0.5 w-[18px] h-[18px] flex-shrink-0"
+                style={{ accentColor: 'var(--accent)' }}
+                checked={shared}
+                onChange={(event) => chooseShared(event.target.checked)}
+                aria-describedby="shared-computer-line"
+              />
+              {SHARED_TICK_LABEL}
+            </label>
+            <p id="shared-computer-line" className="c-s14 c-t2 c-door-p pl-7">
+              {SHARED_TICK_LINE}
+            </p>
           </div>
 
           {step === 'email' ? (
@@ -454,7 +495,7 @@ export default function Login() {
           <button
             type="button"
             onClick={() => {
-              window.location.href = GOOGLE_LOGIN_URL;
+              window.location.href = googleLoginUrl(shared);
             }}
             className="c-btn c-btn-lg c-btn-s c-door-wide"
           >

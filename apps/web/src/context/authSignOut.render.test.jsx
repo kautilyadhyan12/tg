@@ -1,9 +1,10 @@
 // Signing out forgets what this tab kept for ONE sign-in: the door pressed, a
 // poster's join code and an unsaved meal scan. The next person at a shared browser must not land at the
 // last person's door, nor find a gym's code filled in one tap from asking to
-// join. The real provider, with its network calls stood in.
+// join. The real provider, with its network calls stood in, inside a router as App.jsx draws it.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 const authService = { getMe: vi.fn(), logout: vi.fn() };
 vi.mock('../api/authApi', () => ({ authService }));
@@ -41,9 +42,11 @@ afterEach(() => cleanup());
 describe('signing out', () => {
   it('forgets the kept join code and the door', async () => {
     render(
-      <AuthProvider>
-        <SignOut />
-      </AuthProvider>,
+      <MemoryRouter>
+        <AuthProvider>
+          <SignOut />
+        </AuthProvider>
+      </MemoryRouter>,
     );
     await screen.findByText('Sign out');
     rememberJoinCode('k7qm2x');
@@ -59,9 +62,11 @@ describe('signing out', () => {
 
   it('forgets an unsaved meal scan: its photo and foods are that person’s alone', async () => {
     render(
-      <AuthProvider>
-        <SignOut />
-      </AuthProvider>,
+      <MemoryRouter>
+        <AuthProvider>
+          <SignOut />
+        </AuthProvider>
+      </MemoryRouter>,
     );
     await screen.findByText('Sign out');
     const now = Date.now();
@@ -77,9 +82,11 @@ describe('signing out', () => {
     authService.logout.mockRejectedValue(new Error('Network Error'));
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
     render(
-      <AuthProvider>
-        <SignOut />
-      </AuthProvider>,
+      <MemoryRouter>
+        <AuthProvider>
+          <SignOut />
+        </AuthProvider>
+      </MemoryRouter>,
     );
     await screen.findByText('Sign out');
     rememberJoinCode('k7qm2x');

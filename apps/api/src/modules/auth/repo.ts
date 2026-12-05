@@ -3,7 +3,7 @@
 // the owning identity or an unguessable token hash — no fetch-by-id-alone of
 // tenant data leaves this file unscoped (R3.2).
 import type { Sql, TransactionSql } from "postgres";
-import type { SessionClient } from "@app/shared";
+import { SHARED_COMPUTER_RULES, type SessionClient } from "@app/shared";
 import { DPDP_RETENTION_DAYS } from "../../retention.js";
 
 /** The password-hash algorithms users.hash_algo may hold (identity.ts §3.1
@@ -30,7 +30,17 @@ export interface RefreshTokenRow {
   client: SessionClient;
   /** Set only where a newer phone sign-in ended this one (spec Part 3 §10.5). */
   revokedReason: "signed_in_elsewhere" | null;
+  /** Made with "Shared computer" ticked (Kd, 2026-12-04). */
+  sharedComputer: boolean;
+  /** A shared computer's sign-in nobody has used for SHARED_COMPUTER_RULES.idleMinutes, by the database's clock. */
+  unusedTooLong: boolean;
 }
+
+/** THE SHARED COMPUTER'S 30 MINUTES (Kd, 2026-12-04). A sign-in made with "Shared computer" ticked is live only
+ *  while somebody used it in the last SHARED_COMPUTER_RULES.idleMinutes: every check that a sign-in is live reads
+ *  this. Only the page's report that a person is using it moves `last_used_at` (markSharedComputerUsed): a page
+ *  reading in the background, a refresh or a page left open never does. */
+const SHARED_IDLE_MINUTES: number = SHARED_COMPUTER_RULES.idleMinutes;
 
 // 'restore_account' added by migration 0004 (P2.2 CORRECTION 1; Part 4 §5.2 undo flow).
 export type OneTimePurpose = "verify_email" | "password_reset" | "restore_account";
@@ -308,7 +318,8 @@ export async function activeUserInSession(sql: Sql, userId: string, familyId: st
     WHERE u.id = ${userId} AND u.status = 'active'
       AND EXISTS (
         SELECT 1 FROM refresh_tokens r
-        WHERE r.user_id = u.id AND r.family_id = ${familyId} AND r.revoked_at IS NULL AND r.expires_at > now())`;
+        WHERE r.user_id = u.id AND r.family_id = ${familyId} AND r.revoked_at IS NULL AND r.expires_at > now()
+          AND (NOT r.shared_computer OR r.last_used_at > now() - make_interval(mins => ${SHARED_IDLE_MINUTES})))`;
   return rows[0]?.id ?? null;
 }
 
@@ -318,7 +329,29 @@ export async function sessionLive(sql: Sql, userId: string, familyId: string): P
   const rows = await sql<{ one: number }[]>`
     SELECT 1 AS one FROM refresh_tokens
     WHERE user_id = ${userId} AND family_id = ${familyId} AND revoked_at IS NULL AND expires_at > now()
+      AND (NOT shared_computer OR last_used_at > now() - make_interval(mins => ${SHARED_IDLE_MINUTES}))
     LIMIT 1`;
+  return rows.length > 0;
+}
+
+/** Whether this sign-in session was made on a shared computer. */
+export async function sessionOnSharedComputer(sql: Sql, userId: string, familyId: string): Promise<boolean> {
+  const rows = await sql<{ one: number }[]>`
+    SELECT 1 AS one FROM refresh_tokens
+    WHERE user_id = ${userId} AND family_id = ${familyId} AND revoked_at IS NULL AND shared_computer
+    LIMIT 1`;
+  return rows.length > 0;
+}
+
+/** Somebody is using this shared computer's sign-in now: its 30 minutes start again. Only while it is still live,
+ *  so a sign-in already past its minutes is never brought back. false where nothing was moved: a sign-in not made
+ *  on a shared computer, or no longer live. */
+export async function markSharedComputerUsed(sql: Sql, userId: string, familyId: string): Promise<boolean> {
+  const rows = await sql<{ id: string }[]>`
+    UPDATE refresh_tokens SET last_used_at = now()
+    WHERE user_id = ${userId} AND family_id = ${familyId} AND revoked_at IS NULL AND expires_at > now()
+      AND shared_computer AND last_used_at > now() - make_interval(mins => ${SHARED_IDLE_MINUTES})
+    RETURNING id`;
   return rows.length > 0;
 }
 
@@ -590,14 +623,16 @@ export async function insertRefreshToken(
     expiresAt: Date;
     ip: string | null;
     userAgent: string | null;
+    /** The sign-in page's "Shared computer" tick: its 30 minutes start now. */
+    sharedComputer: boolean;
   },
 ): Promise<boolean> {
   return await sql.begin(async (tx) => {
     if (!(await holdsAddress(tx, input.userId, input.address))) return false;
     await tx`
-      INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at, ip, user_agent)
+      INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at, ip, user_agent, shared_computer, last_used_at)
       VALUES (${input.userId}, ${input.familyId}, ${input.tokenHash}, ${input.expiresAt},
-              ${input.ip}, ${input.userAgent})`;
+              ${input.ip}, ${input.userAgent}, ${input.sharedComputer}, CASE WHEN ${input.sharedComputer} THEN now() END)`;
     await markUsed(tx, input.userId);
     return true;
   });
@@ -650,8 +685,11 @@ export async function findRefreshTokenByHash(
       revoked_at: Date | null;
       client: string;
       revoked_reason: string | null;
+      shared_computer: boolean;
+      unused_too_long: boolean;
     }[]
-  >`SELECT id, user_id, family_id, expires_at, revoked_at, client, revoked_reason
+  >`SELECT id, user_id, family_id, expires_at, revoked_at, client, revoked_reason, shared_computer,
+           (shared_computer AND last_used_at <= now() - make_interval(mins => ${SHARED_IDLE_MINUTES})) AS unused_too_long
     FROM refresh_tokens WHERE token_hash = ${tokenHash}`;
   const r = rows[0];
   if (r === undefined) return null;
@@ -663,6 +701,8 @@ export async function findRefreshTokenByHash(
     revokedAt: r.revoked_at,
     client: r.client === "phone" ? "phone" : "web",
     revokedReason: r.revoked_reason === "signed_in_elsewhere" ? "signed_in_elsewhere" : null,
+    sharedComputer: r.shared_computer,
+    unusedTooLong: r.unused_too_long,
   };
 }
 
@@ -698,10 +738,15 @@ export async function rotateRefreshToken(
   await sql.begin(async (tx) => {
     // The users row first, the order a re-issue and a phone sign-in take it in.
     await waitOutRotations(tx, input.userId);
+    // A shared computer's sign-in stays one, and a refresh is not a use: the new row keeps the old one's
+    // last use. A report of use that lands on the old row while this runs is lost to the new one, which can
+    // only bring the lock nearer, by the page's next report at most.
     const rows = await tx<{ id: string }[]>`
-      INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at, ip, user_agent, client)
+      INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at, ip, user_agent, client, shared_computer, last_used_at)
       VALUES (${input.userId}, ${input.familyId}, ${input.newTokenHash}, ${input.expiresAt},
-              ${input.ip}, ${input.userAgent}, ${input.client})
+              ${input.ip}, ${input.userAgent}, ${input.client},
+              COALESCE((SELECT shared_computer FROM refresh_tokens WHERE id = ${input.oldId} AND user_id = ${input.userId}), false),
+              (SELECT last_used_at FROM refresh_tokens WHERE id = ${input.oldId} AND user_id = ${input.userId}))
       RETURNING id`;
     const newId = rows[0]?.id;
     if (newId === undefined) throw new Error("refresh token rotation insert returned no row");

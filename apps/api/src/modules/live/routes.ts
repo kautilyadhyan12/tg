@@ -10,7 +10,9 @@
 //
 // A line ends when the sign-in it was opened with runs out, and at most 15 minutes after it
 // opened: the browser opens a new one through these same checks, so somebody removed from a
-// gym's staff, or signed out, stops hearing its news by then.
+// gym's staff, or signed out, stops hearing its news by then. A line opened on a shared computer
+// (Kd, 2026-12-04) also asks at each heartbeat whether its sign-in is still live, and ends once
+// nobody has used that computer for its 30 minutes.
 //
 // Only the console's own website opens a line: in production the sign-in cookie goes with
 // another site's request too, and a line takes one of the account's ten places. A line the
@@ -23,6 +25,7 @@ import { LIVE_WORDS, type LiveMessage } from "@app/shared";
 import type { AppConfig } from "../../config.js";
 import type { RedisLike } from "../../redis.js";
 import { accessClaimsOf } from "../auth/plugin.js";
+import { activeUserInSession, sessionOnSharedComputer } from "../auth/repo.js";
 import { createDualRateLimit } from "../auth/rateLimit.js";
 import { orgParamsSchema } from "../orgs/schemas.js";
 import { ORG_NOT_FOUND_MESSAGE, OrgsError, requireStaff } from "../orgs/service.js";
@@ -85,7 +88,10 @@ export function registerLiveRoutes(app: FastifyInstance, deps: LiveRouteDeps): v
     const userId = req.authUser?.id;
     if (userId === undefined) throw new Error("authenticate preHandler did not run");
 
-    const runsOut = accessClaimsOf(req, deps.config)?.expiresAtSeconds ?? null;
+    const claims = accessClaimsOf(req, deps.config);
+    const familyId = claims?.familyId ?? null;
+    const onSharedComputer = familyId !== null && (await sessionOnSharedComputer(deps.sql, userId, familyId));
+    const runsOut = claims?.expiresAtSeconds ?? null;
     const left = runsOut === null ? maxLineMs : runsOut * 1000 - Date.now();
     const endsIn = Math.max(1_000, Math.min(maxLineMs, left));
 
@@ -134,8 +140,22 @@ export function registerLiveRoutes(app: FastifyInstance, deps: LiveRouteDeps): v
         .header("retry-after", "30")
         .send({ error: opened, message: LIVE_WORDS[opened], requestId: req.id });
     }
-    timers.heartbeat = setInterval(() => {
+    const stillHere = (): void => {
       write(": still here\n\n");
+    };
+    timers.heartbeat = setInterval(() => {
+      if (!onSharedComputer) {
+        stillHere();
+        return;
+      }
+      activeUserInSession(deps.sql, userId, familyId).then(
+        (live) => {
+          if (live === null) finish();
+          else stillHere();
+        },
+        // The database not answering for a moment is no reason to cut a line: the next heartbeat asks again.
+        stillHere,
+      );
     }, heartbeatMs);
     timers.end = setTimeout(finish, endsIn);
     // The browser closed the tab, went off screen or lost its connection. A connection gone
