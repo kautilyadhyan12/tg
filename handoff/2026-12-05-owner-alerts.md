@@ -45,6 +45,8 @@
   list (`ownerAlerts/scope.ts`, from its handler on), which also ends the hand-kept list of routes. H2, a dated line for an
   owner who secured their own account earlier. A used link closes when expired or its owner is not one; a Square refusal
   after the Confirm box says its sign-in ran out; the 10 minutes tested to the second; a manager with every permission.
-- **Open:** the re-check; then the two extra passes over sign-in (this job and shared computer). A later job emails on a sign-in
+- **Re-check** (`reviews/owner-alerts-4-verdict.md`): every finding closed, nothing Critical or High open; the reviewer's own
+  probe, 10 rounds of two browsers at once, 0 wrong devices (round one: 9 of 10).
+- **Open:** the two extra passes over sign-in (this job and shared computer). A later job emails on a sign-in
   from a new browser.
 - **Next in this folder:** the job Kd names.
