@@ -37,4 +37,6 @@
 - **Re-check** (`reviews/shared-computer-4-verdict.md`): all closed, nothing Critical or High. Its one new Low, tabs of one
   person opening together reloading each other (4, 2, 4 and 1 loads), fixed: one load each, measured with its four-tab walk.
 - **Open:** the two extra passes over sign-in run later, with the owner alerts job.
-- **Next in this folder:** the review round, then Kd's click-through; then the job Kd names.
+- **Click-through** passed (Kd, 2026-12-05): Sam ticked, Switch person, the other tab followed, Priya. It changed the tick's
+  words to "This is a shared computer" and the 30 minutes said.
+- **Next in this folder:** the job Kd names.

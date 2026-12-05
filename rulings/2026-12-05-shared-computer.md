@@ -15,6 +15,10 @@ What was done: `handoff/2026-12-05-shared-computer.md`. The plan Kd was shown: `
   without use, a minute's "Still there?", then signed out; closing the browser signs out; every console page names who is
   signed in, with Switch person; the server refuses a shared sign-in unused for 30 minutes; nothing changes for an unticked
   computer, a phone or the member app; the same with the code and with Google. Risky, Opus xhigh.
+- 2026-12-05 · **At the click-through, both kept** (Kd: *"yes"*): the tick unticked at first, then as the computer was left,
+  and the 30 minutes. Shown first: Outlook on the web's shared computer, 15 minutes; ClubRight's front-desk example, 10;
+  Hapana, 5 to 60 as the gym picks; OWASP, 15 to 30 for low-risk apps. A member scanning a pass never counts as use: the
+  check-in desk never runs in a browser somebody is signed in to.
 
 ## The terminal's own, Kd's to overrule
 
@@ -30,7 +34,9 @@ What was done: `handoff/2026-12-05-shared-computer.md`. The plan Kd was shown: `
 - 2026-12-05 · **Where the name and Switch person sit:** at the top of every console page on a computer, Your organisations
   included; the name from 1280 pixels wide (narrower, the menu's foot names the person); under 1024 Switch person is its
   picture alone; on a phone, in More above Sign out, and in the top bar where there is no business yet. Also in the You menu.
-- 2026-12-05 · **The words:** "Shared computer", "Switch person" (Square and Windows say "Switch user"; KWAZO's word for
+- 2026-12-05 · **The words:** the tick "This is a shared computer", its line "Tick this if other people use this computer,
+  such as the front desk. KWAZO signs you out after 30 minutes without use." (as Microsoft's and 1Password's sign-in pages
+  word theirs; Kd asked at the click-through whether they were standard), "Switch person" (Square and Windows say "Switch user"; KWAZO's word for
   someone is person), "Still there?", "Stay signed in", "This is a shared computer. KWAZO signs you out in N seconds."
 - 2026-12-05 · **The privacy policy** says that a sign-in keeps whether Shared computer was ticked and when it was last used,
   and that such a sign-in ends after 30 minutes without use (3.2 and 13.1; its date moved to 2026-12-05).
