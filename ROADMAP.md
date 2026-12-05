@@ -645,6 +645,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 22. [ ] **A daily ceiling on what the scanner spends** (before publishing, not the closed test: Kd 2026-11-09, each tester's own scan limit on the admin page caps the test) (item 33's security pass, 2026-11-01): past Kd's amount scanning turns off and Sentry is told; refuse a photo over about 2,000 px.
 23. [ ] **Every other route's body, read before sign-in** (item 33's security pass, 2026-11-01): the photo routes settle who is asking first; the others read up to Fastify's limit first. Measure at full size. And a lost reply to a photo scan costs a use (its data pass, L11): plan it.
 24. [x] **The old password sign-in closed on the server** — merged 2026-12-05 (PR #742).
+25. [ ] **Shared computer and Switch person** (Kd, 2026-12-04, `rulings/2026-12-05-shared-computer.md`): a Shared computer tick on the sign-in page signs out after 30 minutes nobody used it, the server refusing it too; every console page names who is signed in, with Switch person. The web folder, built now because Kd asked. Risky.
 
 ## Stage 5 — The phone app
 
