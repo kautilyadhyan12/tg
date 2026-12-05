@@ -45,10 +45,10 @@ const continueIs = (state: "off" | "on") => {
   expect(screen.getByRole("button", { name: "Continue" }).props.accessibilityState).toMatchObject({ disabled: state === "off" });
 };
 
+/** The three boxes, typed on the number pad as numbers. */
 async function typeDate(day: string, month: string, year: string) {
   await fireEvent.changeText(screen.getByLabelText(START_WORDS.day), day);
-  await press(START_WORDS.month);
-  await press(month);
+  await fireEvent.changeText(screen.getByLabelText(START_WORDS.month), month);
   await fireEvent.changeText(screen.getByLabelText(START_WORDS.year), year);
 }
 async function tickBoth() {
@@ -61,14 +61,13 @@ describe("the worst thing: nobody too young gets in, and nothing of theirs is ke
     const turnedAway = memoryStore();
     const { server, store } = await openApp({ "/v1/users/me": notTicked, "/v1/users/me/start": turnedAwayReply }, null, turnedAway);
     await screen.findByRole("header", { name: START_WORDS.heading });
-    await typeDate("1", "January", bornYear(14));
+    await typeDate("1", "1", bornYear(14));
     await tickBoth();
     // Under 18 on the phone's own day: the parent's box, then Continue.
     expect(screen.getByText(START_WORDS.parentTitle)).toBeTruthy();
     continueIs("off");
     await tick(START_WORDS.parentTick);
     await press("Continue");
-    await press(START_WORDS.confirmYes);
     expect(await screen.findByRole("header", { name: START_WORDS.turnedAwayTitle })).toBeTruthy();
     expect(screen.getByText(START_WORDS.turnedAwayText)).toBeTruthy();
     noTabs();
@@ -108,7 +107,7 @@ describe("the worst thing: nobody too young gets in, and nothing of theirs is ke
   it("a date that is not one is said so, and Continue stays off", async () => {
     await openApp({ "/v1/users/me": notTicked });
     await screen.findByRole("header", { name: START_WORDS.heading });
-    await typeDate("31", "February", "1994");
+    await typeDate("31", "2", "1994");
     await tickBoth();
     expect(screen.getByText(START_WORDS.notADate)).toBeTruthy();
     continueIs("off");
@@ -142,19 +141,16 @@ describe("the worst thing: nobody too young gets in, and nothing of theirs is ke
 });
 
 describe("giving the date and agreeing", () => {
-  it("an adult: Continue asks once whether the date is right, then sends it with every tick, and the tabs open", async () => {
+  it("an adult: the date shows written out under the boxes, Continue sends it with every tick at once, and the tabs open", async () => {
     const { server, store } = await openApp({ "/v1/users/me": notTicked, "/v1/users/me/start": started });
     await screen.findByRole("header", { name: START_WORDS.heading });
-    await typeDate("21", "April", "1994");
+    await typeDate("21", "4", "1994");
+    // Written out as it was typed, so a slip in the year or a day and month the wrong way round is seen before Continue.
+    expect(screen.getByText("21 April 1994")).toBeTruthy();
     await tickBoth();
     expect(screen.queryByText(START_WORDS.parentTitle)).toBeNull();
-    await press("Continue");
-    // Nothing is sent until the person says the date is right.
     expect(server.paths()).not.toContain("/v1/users/me/start");
-    expect(screen.getByText(START_WORDS.confirmTitle)).toBeTruthy();
-    expect(screen.getByText("21 April 1994")).toBeTruthy();
-    expect(screen.getByText(START_WORDS.confirmNote)).toBeTruthy();
-    await press(START_WORDS.confirmYes);
+    await press("Continue");
     expect(await screen.findByRole("tab", { name: "Dashboard" })).toBeTruthy();
     const sent = server.asked.find((one) => one.path === "/v1/users/me/start");
     const body = sent?.body as Record<string, unknown>;
@@ -168,30 +164,29 @@ describe("giving the date and agreeing", () => {
     expect(JSON.parse(store.value ?? "")).toEqual(JSON.parse(kept(2, RAVI, START_VERSION)));
   });
 
-  it("Change it closes the box and sends nothing", async () => {
-    const { server } = await openApp({ "/v1/users/me": notTicked, "/v1/users/me/start": started });
+  it("the written-out date shows only for a real date, and follows each box as it changes", async () => {
+    await openApp({ "/v1/users/me": notTicked });
     await screen.findByRole("header", { name: START_WORDS.heading });
-    await typeDate("21", "April", "1994");
-    await tickBoth();
-    await press("Continue");
-    await press(START_WORDS.confirmChange);
-    await waitFor(() => {
-      expect(screen.queryByText(START_WORDS.confirmTitle)).toBeNull();
-    });
-    expect(server.paths()).not.toContain("/v1/users/me/start");
-    noTabs();
+    await typeDate("3", "13", "1994");
+    expect(screen.queryByText(/1994$/)).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText(START_WORDS.month), "12");
+    expect(screen.getByText("3 December 1994")).toBeTruthy();
+    // Letters pasted into a box are dropped: only digits are kept.
+    await fireEvent.changeText(screen.getByLabelText(START_WORDS.year), "19a9b4");
+    expect(screen.getByText("3 December 1994")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText(START_WORDS.year), "199");
+    expect(screen.queryByText(/December/)).toBeNull();
   });
 
   it("under 18: the parent's tick is needed, and sent", async () => {
     const { server } = await openApp({ "/v1/users/me": notTicked, "/v1/users/me/start": started });
     await screen.findByRole("header", { name: START_WORDS.heading });
-    await typeDate("1", "January", bornYear(17));
+    await typeDate("1", "1", bornYear(17));
     await tickBoth();
     expect(screen.getByText(START_WORDS.parentText)).toBeTruthy();
     continueIs("off");
     await tick(START_WORDS.parentTick);
     await press("Continue");
-    await press(START_WORDS.confirmYes);
     expect(await screen.findByRole("tab", { name: "Dashboard" })).toBeTruthy();
     const body = server.asked.find((one) => one.path === "/v1/users/me/start")?.body as { agreed: Record<string, string> };
     expect(body.agreed["parent"]).toBe(CURRENT_PARENT_VERSION);
@@ -203,10 +198,9 @@ describe("giving the date and agreeing", () => {
       "/v1/users/me/start": () => refusal(409, "parent_needed", "You're under 18, so a parent or guardian needs to agree too. Tick the box for them to continue."),
     });
     await screen.findByRole("header", { name: START_WORDS.heading });
-    await typeDate("21", "April", "1994");
+    await typeDate("21", "4", "1994");
     await tickBoth();
     await press("Continue");
-    await press(START_WORDS.confirmYes);
     expect(await screen.findByText(START_WORDS.parentTitle)).toBeTruthy();
     expect(screen.getAllByText("You're under 18, so a parent or guardian needs to agree too. Tick the box for them to continue.").length).toBeGreaterThan(0);
     noTabs();
@@ -215,10 +209,9 @@ describe("giving the date and agreeing", () => {
   it("no answer from the server keeps the person on the screen, with the sentence", async () => {
     await openApp({ "/v1/users/me": notTicked, "/v1/users/me/start": lost });
     await screen.findByRole("header", { name: START_WORDS.heading });
-    await typeDate("21", "April", "1994");
+    await typeDate("21", "4", "1994");
     await tickBoth();
     await press("Continue");
-    await press(START_WORDS.confirmYes);
     expect((await screen.findAllByText("Can’t connect. Check your internet and try again.")).length).toBeGreaterThan(0);
     noTabs();
   });

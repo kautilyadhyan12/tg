@@ -8,7 +8,7 @@
 // forgot to carry, or a guard that stopped reading it, turns them red — not
 // just that the screen draws.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, cleanup, fireEvent, configure } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, configure } from '@testing-library/react';
 import { MemoryRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { CURRENT_DISCLAIMER_VERSION, CURRENT_PARENT_VERSION, DISCLAIMER_WORDINGS, PRIVACY_VERSION, START_WORDS, TERMS_VERSION } from '@app/shared';
 
@@ -35,7 +35,7 @@ vi.mock('react-hot-toast', () => {
   return { default: plain };
 });
 
-const toast = (await import('react-hot-toast')).default;
+await import('react-hot-toast');
 const { AuthProvider } = await import('../context/AuthContext');
 const { ProtectedRoute, PublicRoute } = await import('../components/common/ProtectedRoute');
 const Login = (await import('./Login')).default;
@@ -95,12 +95,11 @@ const tickBoth = () => {
   fireEvent.click(screen.getByRole('checkbox', { name: START_WORDS.noteTick }));
   fireEvent.click(screen.getByRole('checkbox', { name: AGREE }));
 };
-/** An adult's date and both ticks, the date said to be right: the one request goes. */
+/** An adult's date and both ticks, then Continue: the one request goes. */
 const giveItAll = async () => {
   typeDate('21', '4', '1994');
   tickBoth();
   fireEvent.click(continueButton());
-  fireEvent.click(await screen.findByRole('button', { name: START_WORDS.confirmYes }));
 };
 const THIS_YEAR = new Date().getFullYear();
 
@@ -117,7 +116,7 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('the sign-up note', () => {
-  it('comes straight after the email code, before setup, and nothing shows until the date and both ticks are given and the date is said right', async () => {
+  it('comes straight after the email code, before setup, and nothing shows until the date and both ticks are given; the date shows written out', async () => {
     profileSays({ onboardingCompleted: false, signUpDisclaimerAgreed: false });
     draw('/login');
     await signInByCode();
@@ -131,13 +130,12 @@ describe('the sign-up note', () => {
     expect(screen.getByText(START_WORDS.stillToDo)).toBeTruthy();
     expect(continueButton().disabled).toBe(true);
     typeDate('21', '4', '1994');
+    // Written out as typed, so a slip is seen before Continue.
+    expect(screen.getByText('21 April 1994')).toBeTruthy();
     tickBoth();
     expect(screen.queryByText(START_WORDS.parentTitle)).toBeNull();
-    fireEvent.click(continueButton());
-    // Nothing is sent until the date is said to be right.
-    expect(await screen.findByText('21 April 1994')).toBeTruthy();
     expect(http.post).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: START_WORDS.confirmYes }));
+    fireEvent.click(continueButton());
 
     expect(await screen.findByText('SET UP YOUR PROFILE')).toBeTruthy();
     expect(http.post).toHaveBeenCalledTimes(1);
@@ -166,7 +164,6 @@ describe('the sign-up note', () => {
     expect(continueButton().disabled).toBe(true);
     fireEvent.click(screen.getByRole('checkbox', { name: START_WORDS.parentTick }));
     fireEvent.click(continueButton());
-    fireEvent.click(await screen.findByRole('button', { name: START_WORDS.confirmYes }));
 
     expect(await screen.findByRole('heading', { name: START_WORDS.turnedAwayTitle })).toBeTruthy();
     expect(screen.getByText(START_WORDS.turnedAwayText)).toBeTruthy();
@@ -281,7 +278,6 @@ describe('the sign-up note', () => {
     http.post.mockReset();
     http.post.mockResolvedValue({ data: { result: 'started' } });
     fireEvent.click(continueButton());
-    fireEvent.click(await screen.findByRole('button', { name: START_WORDS.confirmYes }));
     expect(await screen.findByText('MEMBER APP')).toBeTruthy();
   });
 

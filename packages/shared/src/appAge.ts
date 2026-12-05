@@ -232,10 +232,18 @@ export function dateBoxOrder(tag: string | null): readonly ["day" | "month" | "y
   return countryOfLocale(tag) === "US" ? ["month", "day", "year"] : ["day", "month", "year"];
 }
 
-/** The day, month and year boxes as typed, made a date, or null while they are not one. */
-export function typedDateOfBirth(day: string, month: number | null, year: string): string | null {
-  if (!/^\d{1,2}$/.test(day.trim()) || month === null || !/^\d{4}$/.test(year.trim())) return null;
-  const value = `${year.trim()}-${String(month).padStart(2, "0")}-${day.trim().padStart(2, "0")}`;
+/** Whether a date box is whole as typed, so the next box takes over: two digits for a day or a month (one for a day
+ *  from 4 or a month from 2, which no second digit could follow), four for a year. */
+export function dateBoxWhole(which: "day" | "month" | "year", digits: string): boolean {
+  if (which === "year") return digits.length === 4;
+  if (digits.length === 2) return true;
+  return digits.length === 1 && Number(digits) > (which === "day" ? 3 : 1);
+}
+
+/** The day, month and year boxes as typed (numbers, on the number pad), made a date, or null while they are not one. */
+export function typedDateOfBirth(day: string, month: string, year: string): string | null {
+  if (!/^\d{1,2}$/.test(day.trim()) || !/^\d{1,2}$/.test(month.trim()) || !/^\d{4}$/.test(year.trim())) return null;
+  const value = `${year.trim()}-${month.trim().padStart(2, "0")}-${day.trim().padStart(2, "0")}`;
   return dateOfBirthSchema.safeParse(value).success ? value : null;
 }
 
@@ -257,10 +265,6 @@ export const START_WORDS = {
   parentText: "A parent or guardian needs to agree to the Terms of Use and the Privacy Policy too. Check with them, and with a doctor, before you start.",
   parentTick: "My parent or guardian agrees",
   stillToDo: "Enter your date of birth and tick each box to continue.",
-  confirmTitle: "Is your date of birth right?",
-  confirmNote: "You can't change it in the app later.",
-  confirmYes: "Yes, continue",
-  confirmChange: "Change it",
   turnedAwayTitle: "Sorry, you can't use KWAZO yet",
   turnedAwayText: "We've deleted your account and haven't kept any of your details.",
   setupAgeNote: "From your date of birth",

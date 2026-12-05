@@ -19,6 +19,7 @@ import {
   dateOfBirthText,
   startRequestSchema,
   typedDateOfBirth,
+  dateBoxWhole,
   under18On,
 } from "../src/index.js";
 
@@ -123,12 +124,15 @@ describe("the age from a date of birth", () => {
   });
 
   it("makes the three boxes a date only when they are one", () => {
-    expect(typedDateOfBirth("3", 3, "2009")).toBe("2009-03-03");
-    expect(typedDateOfBirth(" 03 ", 3, "2009")).toBe("2009-03-03");
-    expect(typedDateOfBirth("31", 2, "2009")).toBeNull();
-    expect(typedDateOfBirth("", 3, "2009")).toBeNull();
-    expect(typedDateOfBirth("3", null, "2009")).toBeNull();
-    expect(typedDateOfBirth("3", 3, "09")).toBeNull();
+    expect(typedDateOfBirth("3", "3", "2009")).toBe("2009-03-03");
+    expect(typedDateOfBirth(" 03 ", "03", "2009")).toBe("2009-03-03");
+    expect(typedDateOfBirth("21", "4", "1994")).toBe("1994-04-21");
+    expect(typedDateOfBirth("31", "2", "2009")).toBeNull();
+    expect(typedDateOfBirth("3", "13", "2009")).toBeNull();
+    expect(typedDateOfBirth("3", "0", "2009")).toBeNull();
+    expect(typedDateOfBirth("", "3", "2009")).toBeNull();
+    expect(typedDateOfBirth("3", "", "2009")).toBeNull();
+    expect(typedDateOfBirth("3", "3", "09")).toBeNull();
     expect(dateOfBirthText("2009-03-03")).toBe("3 March 2009");
     expect(dateBoxOrder("en-US")).toEqual(["month", "day", "year"]);
     expect(dateBoxOrder("en-GB")).toEqual(["day", "month", "year"]);
@@ -151,11 +155,22 @@ describe("Before you start's request and words", () => {
     expect(startRequestSchema.safeParse({ ...body, agreed: { ...body.agreed, terms: "v1" } }).success).toBe(false);
   });
 
+  it("a date box hands over to the next once no digit could follow: every class of case", () => {
+    const cases: ["day" | "month" | "year", string, boolean][] = [
+      ["day", "", false], ["day", "0", false], ["day", "1", false], ["day", "3", false], ["day", "4", true], ["day", "9", true],
+      ["day", "03", true], ["day", "31", true],
+      ["month", "", false], ["month", "0", false], ["month", "1", false], ["month", "2", true], ["month", "9", true],
+      ["month", "04", true], ["month", "12", true],
+      ["year", "199", false], ["year", "1994", true], ["year", "2", false],
+    ];
+    for (const [which, digits, whole] of cases) expect(dateBoxWhole(which, digits), `${which} "${digits}"`).toBe(whole);
+  });
+
   it("names no age anywhere a person reads before the date is given", () => {
     const before = [
       START_WORDS.heading, START_WORDS.dateLabel, START_WORDS.day, START_WORDS.month, START_WORDS.year,
       START_WORDS.noteTick, START_WORDS.agreeBefore, START_WORDS.terms, START_WORDS.agreeMiddle, START_WORDS.privacy,
-      START_WORDS.stillToDo, START_WORDS.notADate, START_WORDS.confirmTitle, START_WORDS.confirmNote,
+      START_WORDS.stillToDo, START_WORDS.notADate,
       START_WORDS.turnedAwayTitle, START_WORDS.turnedAwayText,
     ];
     for (const line of before) expect(line, line).not.toMatch(/\d/);

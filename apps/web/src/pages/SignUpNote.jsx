@@ -1,11 +1,11 @@
 // "Before you start" (RULINGS 2026-09-07 and 2026-09-14; ROADMAP 4d and Stage 5 14e-i): the date of birth, the
 // fitness notice and "I agree to the Terms of Use and the Privacy Policy", the first screen after sign-in, the same
 // as the phone's. `ProtectedRoute` draws it IN PLACE of whatever a signed-in person asked for, setup or the member
-// pages, through either door; the console's routes opt out. Nothing is kept until the person says the date is right:
-// the date and every tick go to the server together, so nothing is kept before the server knows the age. Somebody
+// pages, through either door; the console's routes opt out. Nothing is kept until Continue: the date and every
+// tick go to the server together, so nothing is kept before the server knows the age. Somebody
 // under the app's age is turned away there: the account is gone, and this browser shows only the sorry for a day.
 // No line names the app's age before a date is given (Google Play's neutral age screen).
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, Check, LogOut } from 'lucide-react';
@@ -14,11 +14,11 @@ import {
   CURRENT_PARENT_VERSION,
   DISCLAIMER_WORDINGS,
   LEGAL_PATHS,
-  MONTH_NAMES,
   PRIVACY_VERSION,
   START_WORDS,
   TERMS_VERSION,
   dateBoxOrder,
+  dateBoxWhole,
   dateOfBirthText,
   startResponseSchema,
   typedDateOfBirth,
@@ -84,14 +84,14 @@ export default function SignUpNote() {
   const [agreed, setAgreed] = useState(false);
   const [parentAgreed, setParentAgreed] = useState(false);
   const [parentAsked, setParentAsked] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [signingOut, setSigningOut] = useState(false);
 
-  const monthNumber = month === '' ? null : Number(month);
-  const dateOfBirth = typedDateOfBirth(day, monthNumber, year);
-  const filled = day.trim() !== '' && monthNumber !== null && year.trim().length === 4;
+  const order = dateBoxOrder(browserTag());
+  const boxRefs = useRef({});
+  const dateOfBirth = typedDateOfBirth(day, month, year);
+  const filled = day.trim() !== '' && month.trim() !== '' && year.trim().length === 4;
   const notADate = filled && (dateOfBirth === null || dateOfBirth > localToday());
   const minor = parentAsked || (dateOfBirth !== null && under18On(dateOfBirth, localToday()));
   const ready = dateOfBirth !== null && !notADate && noteTicked && agreed && (!minor || parentAgreed);
@@ -132,54 +132,42 @@ export default function SignUpNote() {
     } catch (err) {
       if (err?.response?.data?.error === 'parent_needed') setParentAsked(true);
       setProblem(errorText(err, "Couldn't save that just now. Please try again."));
-      setConfirming(false);
     } finally {
       setBusy(false);
     }
   };
 
-  const boxes = {
-    day: (
+  const valueOf = { day, month, year };
+  const setterOf = { day: setDay, month: setMonth, year: setYear };
+  const labelOf = { day: START_WORDS.day, month: START_WORDS.month, year: START_WORDS.year };
+
+  // Typed as numbers; a whole box hands over to the next, as the phone's do.
+  const box = (which, at) => {
+    const length = which === 'year' ? 4 : 2;
+    return (
       <input
-        key="day"
-        aria-label={START_WORDS.day}
-        placeholder={START_WORDS.day}
+        key={which}
+        ref={(input) => { boxRefs.current[which] = input; }}
+        aria-label={labelOf[which]}
+        placeholder={labelOf[which]}
         inputMode="numeric"
-        maxLength={2}
-        value={day}
-        onChange={(e) => setDay(e.target.value.replace(/\D/g, '').slice(0, 2))}
-        className="h-11 w-20 rounded-xl px-3 text-sm"
+        maxLength={length}
+        value={valueOf[which]}
+        onChange={(e) => {
+          const digits = e.target.value.replace(/\D/g, '').slice(0, length);
+          setterOf[which](digits);
+          const next = order[at + 1];
+          if (digits.length > valueOf[which].length && dateBoxWhole(which, digits) && next) boxRefs.current[next]?.focus();
+        }}
+        onKeyDown={(e) => {
+          // Backspace in an empty box goes back to the one before.
+          const before = order[at - 1];
+          if (e.key === 'Backspace' && valueOf[which] === '' && before) boxRefs.current[before]?.focus();
+        }}
+        className={`h-11 ${which === 'year' ? 'w-24' : 'w-20'} rounded-xl px-3 text-sm`}
         style={boxStyle}
       />
-    ),
-    month: (
-      <select
-        key="month"
-        aria-label={START_WORDS.month}
-        value={month}
-        onChange={(e) => setMonth(e.target.value)}
-        className="h-11 flex-1 rounded-xl px-3 text-sm"
-        style={{ ...boxStyle, color: month === '' ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.95)' }}
-      >
-        <option value="">{START_WORDS.month}</option>
-        {MONTH_NAMES.map((name, i) => (
-          <option key={name} value={String(i + 1)}>{name}</option>
-        ))}
-      </select>
-    ),
-    year: (
-      <input
-        key="year"
-        aria-label={START_WORDS.year}
-        placeholder={START_WORDS.year}
-        inputMode="numeric"
-        maxLength={4}
-        value={year}
-        onChange={(e) => setYear(e.target.value.replace(/\D/g, '').slice(0, 4))}
-        className="h-11 w-24 rounded-xl px-3 text-sm"
-        style={boxStyle}
-      />
-    ),
+    );
   };
 
   return (
@@ -209,8 +197,11 @@ export default function SignUpNote() {
           <p className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: 'rgba(255,255,255,0.55)' }}>
             {START_WORDS.dateLabel}
           </p>
-          <div className="flex gap-2">{dateBoxOrder(browserTag()).map((which) => boxes[which])}</div>
+          <div className="flex gap-2">{order.map(box)}</div>
           {notADate && <p role="alert" className="text-sm mt-2" style={{ color: '#f87171' }}>{START_WORDS.notADate}</p>}
+          {dateOfBirth !== null && !notADate && (
+            <p className="text-sm mt-2" style={{ color: 'rgba(255,255,255,0.75)' }}>{dateOfBirthText(dateOfBirth)}</p>
+          )}
         </div>
 
         <div className="card-glass space-y-3">
@@ -242,25 +233,10 @@ export default function SignUpNote() {
 
         {problem !== '' && <p role="alert" className="text-sm mt-3" style={{ color: '#f87171' }}>{problem}</p>}
 
-        {confirming ? (
-          <div role="dialog" aria-label={START_WORDS.confirmTitle} className="card-glass mt-4 space-y-3">
-            <p className="text-lg font-bold text-white">{START_WORDS.confirmTitle}</p>
-            <p className="text-xl font-bold text-white">{dateOfBirth === null ? '' : dateOfBirthText(dateOfBirth)}</p>
-            <p className="text-sm" style={{ color: 'rgba(255,255,255,0.62)' }}>{START_WORDS.confirmNote}</p>
-            <div className="flex gap-2">
-              <button type="button" onClick={() => void send()} disabled={busy} className="btn-primary flex-1">
-                {busy ? 'Saving…' : START_WORDS.confirmYes}
-              </button>
-              <button type="button" onClick={() => setConfirming(false)} disabled={busy} className="btn-secondary flex-1">
-                {START_WORDS.confirmChange}
-              </button>
-            </div>
-          </div>
-        ) : (
           <motion.button
             type="button"
-            onClick={() => { setProblem(''); setConfirming(true); }}
-            disabled={!ready || signingOut}
+            onClick={() => void send()}
+            disabled={!ready || signingOut || busy}
             whileHover={ready ? { scale: 1.01 } : undefined}
             whileTap={ready ? { scale: 0.99 } : undefined}
             className="w-full py-3.5 mt-6 rounded-2xl font-semibold text-sm text-white flex items-center justify-center gap-2 transition-all duration-200 disabled:cursor-not-allowed"
@@ -270,10 +246,9 @@ export default function SignUpNote() {
               color: ready ? '#fff' : 'rgba(255,255,255,0.55)',
             }}
           >
-            Continue
+            {busy ? 'Saving…' : 'Continue'}
             <ArrowRight className="w-4 h-4" />
           </motion.button>
-        )}
 
         <div className="flex justify-center mt-5">
           <button

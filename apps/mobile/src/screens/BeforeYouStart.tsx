@@ -1,17 +1,17 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Keyboard, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   CURRENT_DISCLAIMER_VERSION,
   CURRENT_PARENT_VERSION,
   DISCLAIMER_WORDINGS,
-  MONTH_NAMES,
   PRIVACY_VERSION,
   START_VERSION,
   START_WORDS,
   TERMS_VERSION,
   TURNED_AWAY_HOURS,
   dateBoxOrder,
+  dateBoxWhole,
   dateOfBirthText,
   startResponseSchema,
   typedDateOfBirth,
@@ -24,7 +24,6 @@ import { Button } from "../look/Button";
 import { Card, Logo } from "../look/Card";
 import { colours, orangeGradient, sizes } from "../look/colours";
 import { Icon } from "../look/Icon";
-import { Sheet } from "../look/Sheet";
 import { Tick } from "../look/Tick";
 import { fonts, Txt } from "../look/Txt";
 import { phoneLanguageTag, phoneTimeZone } from "../session/phoneTimeZone";
@@ -36,8 +35,8 @@ import { NO_ANSWER } from "./SignIn";
 // "Before you start" (RULINGS 2026-09-14; ROADMAP Stage 5 items 12c and 14e-i): the date of birth, the
 // fitness notice and "I agree", the first screen after sign-in. Nothing of the app is shown until the
 // server holds all of it in today's words; once it has said so, the mark is kept with the sign-in on the
-// phone, so the app opens with no internet. The date and the ticks go to the server together when the
-// person says the date is right, so nothing is kept before the server knows the age, and somebody under
+// phone, so the app opens with no internet. The date and the ticks go to the server together on Continue,
+// so nothing is kept before the server knows the age, and somebody under
 // the app's age is turned away there: the account is gone, and this phone shows only the sorry for a day.
 // No line names the app's age before a date is given (Google Play's neutral age screen).
 
@@ -115,15 +114,15 @@ function BeforeYouStart({
   const insets = useSafeAreaInsets();
   const webUrl = useContext(CopyContext).extra?.webUrl;
   const [day, setDay] = useState("");
-  const [month, setMonth] = useState<number | null>(null);
+  const [month, setMonth] = useState("");
   const [year, setYear] = useState("");
-  const [picking, setPicking] = useState(false);
+  const order = dateBoxOrder(phoneLanguageTag());
+  const boxRefs = useRef<Partial<Record<"day" | "month" | "year", TextInput | null>>>({});
   const [noteTicked, setNoteTicked] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [parentAgreed, setParentAgreed] = useState(false);
   /** The server said under 18 where the phone's own day did not (a birthday across time zones). */
   const [parentAsked, setParentAsked] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(problemAtStart);
   const live = useRef(true);
@@ -138,7 +137,7 @@ function BeforeYouStart({
   }, [problemAtStart]);
 
   const dateOfBirth = typedDateOfBirth(day, month, year);
-  const filled = day.trim() !== "" && month !== null && year.trim().length === 4;
+  const filled = day.trim() !== "" && month.trim() !== "" && year.trim().length === 4;
   const notADate = filled && (dateOfBirth === null || dateOfBirth > phoneToday());
   const minor = parentAsked || (dateOfBirth !== null && under18On(dateOfBirth, phoneToday()));
   const ready = dateOfBirth !== null && !notADate && noteTicked && agreed && (!minor || parentAgreed);
@@ -148,7 +147,7 @@ function BeforeYouStart({
     if (url !== null) Linking.openURL(url).catch(() => undefined);
   };
 
-  /** The date and every tick, together; only after "Yes, continue". */
+  /** The date and every tick, together, on Continue. */
   const send = async () => {
     if (dateOfBirth === null) return;
     setBusy(true);
@@ -174,7 +173,6 @@ function BeforeYouStart({
     );
     if (!live.current) return;
     setBusy(false);
-    setConfirming(false);
     if (answer.kind === "ok" && answer.data.result === "started") {
       await session.keepSignUpNote(START_VERSION);
       onThrough();
@@ -190,41 +188,41 @@ function BeforeYouStart({
     setProblem(answer.kind === "refused" ? answer.message : NO_ANSWER);
   };
 
-  const box = (which: "day" | "month" | "year") => {
-    if (which === "month") {
-      return (
-        <Pressable
-          key="month"
-          accessibilityRole="button"
-          accessibilityLabel={month === null ? START_WORDS.month : `${START_WORDS.month}, ${MONTH_NAMES[month - 1] ?? ""}`}
-          onPress={() => {
-            setPicking(true);
-          }}
-          style={[styles.box, styles.monthBox, picking ? styles.boxOn : null]}
-        >
-          <Txt style={[styles.boxWords, month === null ? styles.boxEmpty : null]}>
-            {month === null ? START_WORDS.month : (MONTH_NAMES[month - 1] ?? "")}
-          </Txt>
-          <Icon name="down" size={14} colour="textFaint" />
-        </Pressable>
-      );
-    }
-    const isDay = which === "day";
+  const valueOf = { day, month, year };
+  const setterOf = { day: setDay, month: setMonth, year: setYear };
+  const labelOf = { day: START_WORDS.day, month: START_WORDS.month, year: START_WORDS.year };
+
+  /** Typed on the number pad; a whole box hands over to the next, and the last one puts the keyboard away. */
+  const box = (which: "day" | "month" | "year", at: number) => {
+    const length = which === "year" ? 4 : 2;
     return (
       <TextInput
         key={which}
-        accessibilityLabel={isDay ? START_WORDS.day : START_WORDS.year}
-        placeholder={isDay ? START_WORDS.day : START_WORDS.year}
+        ref={(input) => {
+          boxRefs.current[which] = input;
+        }}
+        accessibilityLabel={labelOf[which]}
+        placeholder={labelOf[which]}
         placeholderTextColor={colours.textFaint}
-        value={isDay ? day : year}
+        value={valueOf[which]}
         onChangeText={(text) => {
-          const digits = text.replace(/\D/g, "").slice(0, isDay ? 2 : 4);
-          if (isDay) setDay(digits);
-          else setYear(digits);
+          const digits = text.replace(/\D/g, "").slice(0, length);
+          setterOf[which](digits);
+          if (digits.length > valueOf[which].length && dateBoxWhole(which, digits)) {
+            const next = order[at + 1];
+            if (next === undefined) Keyboard.dismiss();
+            else boxRefs.current[next]?.focus();
+          }
+        }}
+        onKeyPress={({ nativeEvent }) => {
+          // Backspace in an empty box goes back to the one before.
+          const before = order[at - 1];
+          if (nativeEvent.key === "Backspace" && valueOf[which] === "" && before !== undefined) boxRefs.current[before]?.focus();
         }}
         keyboardType="number-pad"
-        maxLength={isDay ? 2 : 4}
-        style={[styles.box, isDay ? styles.dayBox : styles.yearBox, styles.boxWords]}
+        maxLength={length}
+        returnKeyType={at === order.length - 1 ? "done" : "next"}
+        style={[styles.box, which === "year" ? styles.yearBox : styles.dayBox, styles.boxWords]}
       />
     );
   };
@@ -246,8 +244,9 @@ function BeforeYouStart({
 
       <Card style={styles.card}>
         <Txt kind="eyebrow">{START_WORDS.dateLabel}</Txt>
-        <View style={styles.boxes}>{dateBoxOrder(phoneLanguageTag()).map(box)}</View>
+        <View style={styles.boxes}>{order.map(box)}</View>
         {notADate ? <Txt colour="badText">{START_WORDS.notADate}</Txt> : null}
+        {dateOfBirth !== null && !notADate ? <Txt colour="textSoft">{dateOfBirthText(dateOfBirth)}</Txt> : null}
       </Card>
 
       <Card style={styles.card}>
@@ -306,10 +305,7 @@ function BeforeYouStart({
         wide
         disabled={!ready}
         busy={busy}
-        onPress={() => {
-          setProblem("");
-          setConfirming(true);
-        }}
+        onPress={() => void send()}
       />
       <Button
         label="Sign out"
@@ -320,57 +316,6 @@ function BeforeYouStart({
         onPress={() => void session.signOut()}
       />
 
-      <Sheet
-        open={picking}
-        title={START_WORDS.month}
-        onClose={() => {
-          setPicking(false);
-        }}
-      >
-        <View style={styles.months}>
-          {MONTH_NAMES.map((name, i) => (
-            <Pressable
-              key={name}
-              accessibilityRole="button"
-              accessibilityLabel={name}
-              accessibilityState={{ selected: month === i + 1 }}
-              onPress={() => {
-                setMonth(i + 1);
-                setPicking(false);
-              }}
-              style={[styles.monthChoice, month === i + 1 ? styles.monthPicked : null]}
-            >
-              <Txt colour={month === i + 1 ? "orangeLight" : "text"} style={styles.monthWords}>
-                {name}
-              </Txt>
-            </Pressable>
-          ))}
-        </View>
-      </Sheet>
-
-      <Sheet
-        open={confirming}
-        title={START_WORDS.confirmTitle}
-        onClose={() => {
-          if (!busy) setConfirming(false);
-        }}
-      >
-        <View style={styles.ask}>
-          <Txt kind="big">{dateOfBirth === null ? "" : dateOfBirthText(dateOfBirth)}</Txt>
-          <Txt kind="small">{START_WORDS.confirmNote}</Txt>
-          {problem === "" ? null : <Txt colour="badText">{problem}</Txt>}
-          <Button label={START_WORDS.confirmYes} wide busy={busy} onPress={() => void send()} />
-          <Button
-            label={START_WORDS.confirmChange}
-            kind="plain"
-            wide
-            disabled={busy}
-            onPress={() => {
-              setConfirming(false);
-            }}
-          />
-        </View>
-      </Sheet>
     </ScrollView>
   );
 }
@@ -393,12 +338,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     color: colours.text,
   },
-  boxOn: { borderColor: colours.fieldOnLine, backgroundColor: colours.fieldOn },
   dayBox: { flex: 2 },
-  monthBox: { flex: 4, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   yearBox: { flex: 3 },
   boxWords: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20, color: colours.text },
-  boxEmpty: { color: colours.textFaint },
   tickRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: sizes.press },
   tickBox: {
     width: 22,
@@ -419,19 +361,4 @@ const styles = StyleSheet.create({
     borderColor: colours.orangeLine,
     backgroundColor: colours.orangeFill,
   },
-  months: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  monthChoice: {
-    flexBasis: "31%",
-    flexGrow: 1,
-    minHeight: sizes.press,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colours.fill,
-    borderWidth: 1,
-    borderColor: colours.fill,
-  },
-  monthPicked: { backgroundColor: colours.orangeFill, borderColor: colours.orangeLine },
-  monthWords: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20 },
-  ask: { gap: 14 },
 });
