@@ -31,6 +31,12 @@ import { knownTimeZone } from "../geo/repo.js";
 import * as repo from "./repo.js";
 import {
   ADULT_AGE,
+  AGREEMENT_WORDING,
+  CURRENT_DISCLAIMER_VERSION,
+  CURRENT_PARENT_VERSION,
+  PARENT_WORDINGS,
+  PRIVACY_VERSION,
+  TERMS_VERSION,
   consentListResponseSchema,
   consentRecordSchema,
   deriveHealthFlags,
@@ -44,7 +50,21 @@ import {
   onboardingResponseSchema,
   UNANSWERED_HEALTH_SCREENING,
 } from "./schemas.js";
-import { DELETE_PAGE_WORDS, genderSchema, ownedGymLine, type Gender } from "@app/shared";
+import {
+  DELETE_PAGE_WORDS,
+  START_WORDS,
+  ageOn,
+  appAgeFor,
+  countryOfLocale,
+  countryOfTimeZone,
+  genderSchema,
+  ownedGymLine,
+  type Gender,
+  type StartRequest,
+  type StartResponse,
+} from "@app/shared";
+import type { PhotoStore } from "../orgs/gymPage/photoStore.js";
+import { purgeNow } from "../privacy/purge.js";
 import type { RobotAnswer } from "../auth/codes.js";
 import { AuthError } from "../auth/errors.js";
 import type {
@@ -105,7 +125,7 @@ export async function getUserPlanAndCutRules(
     requestedTimeZone,
   );
   const noCutReasons =
-    answers.age === undefined ? [] : noDeficitReasons({ age: answers.age, health: answers.health ?? null });
+    answers.age === undefined ? [] : noDeficitReasons({ age: answers.age, health: answers.health ?? null, under18: answers.under18 === true });
   // The answers too, for a reader that needs the weight choice or Safe mode beside the plan (goals).
   return { plan, noCutReasons, answers };
 }
@@ -129,10 +149,11 @@ export async function getUserFoodAnswers(sql: Sql, userId: string): Promise<{ di
   return { diet: dietSchema.nullable().parse(profile?.diet ?? null), mealsPerDay: mealsPerDaySchema.nullable().parse(profile?.mealsPerDay ?? null) };
 }
 
-/** Setup's age and gender, for the daily amounts beside the food figures (Stage 5 34b): null until answered. */
+/** The age (from the date of birth, 14e-i) and setup's gender, for the daily amounts beside the food figures
+ *  (Stage 5 34b): null until known. */
 export async function getUserAgeAndGender(sql: Sql, userId: string): Promise<{ age: number | null; gender: Gender | null }> {
-  const profile = await repo.getFitnessProfile(sql, userId);
-  return { age: profile?.age ?? null, gender: genderSchema.nullable().parse(profile?.gender ?? null) };
+  const [profile, person] = await Promise.all([repo.getFitnessProfile(sql, userId), repo.personAge(sql, userId)]);
+  return { age: person.age, gender: genderSchema.nullable().parse(profile?.gender ?? null) };
 }
 
 /** Setup's fitness level, for the weekly challenges (35b): null until answered.
@@ -176,6 +197,9 @@ export interface UsersDeps {
   log: FastifyBaseLogger;
   /** The clock a gym's removals read; the real one when left out. */
   now?: () => Date;
+  /** Where a business's photos are kept: the purge of somebody Before you start turns away removes the
+   *  photos of their own posts (14e-i). */
+  photos: PhotoStore;
 }
 
 async function toUserProfile(sql: Sql, row: repo.ProfileRow): Promise<UserProfile> {
@@ -198,6 +222,8 @@ async function toUserProfile(sql: Sql, row: repo.ProfileRow): Promise<UserProfil
     pushSummary: row.pushSummary,
     onboardingCompleted: row.onboardingCompleted,
     signUpDisclaimerAgreed: row.signUpDisclaimerAgreed,
+    dateOfBirth: row.dateOfBirth,
+    under18: row.under18,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -256,16 +282,17 @@ const EMPTY_FITNESS_PROFILE: FitnessProfile = {
  *  WITHOUT an `as` cast (R2.2) and turns a row that violates the 0006 CHECKs —
  *  e.g. a future migration widening a CHECK without updating the enum — into a
  *  loud failure instead of malformed data served to the client (R1.3). */
-function toFitnessProfile(row: repo.FitnessProfileRow | null): FitnessProfile {
-  if (row === null) return EMPTY_FITNESS_PROFILE;
-  return fitnessProfileSchema.parse({ ...row, updatedAt: row.updatedAt.toISOString() });
+function toFitnessProfile(row: repo.FitnessProfileRow | null, age: number | null): FitnessProfile {
+  if (row === null) return { ...EMPTY_FITNESS_PROFILE, age };
+  return fitnessProfileSchema.parse({ ...row, age, updatedAt: row.updatedAt.toISOString() });
 }
 
 export async function getFitnessProfile(
   deps: UsersDeps,
   userId: string,
 ): Promise<FitnessProfile> {
-  return toFitnessProfile(await repo.getFitnessProfile(deps.sql, userId));
+  const [row, person] = await Promise.all([repo.getFitnessProfile(deps.sql, userId), repo.personAge(deps.sql, userId)]);
+  return toFitnessProfile(row, person.age);
 }
 
 /** PUT = full-document replace: absent field → NULL. The absent→NULL rule lives
@@ -281,7 +308,6 @@ export async function putFitnessProfile(
   deps: UsersDeps,
   userId: string,
   body: PutFitnessProfileRequest,
-  onAgeBefore?: (age: number | null) => void,
 ): Promise<FitnessProfile> {
   const onboardingCompleted = body.onboardingCompleted ?? false;
   const verify = onboardingCompleted
@@ -295,7 +321,6 @@ export async function putFitnessProfile(
     deps.sql,
     userId,
     {
-      age: body.age ?? null,
       gender: body.gender ?? null,
       heightCm: body.heightCm ?? null,
       targetWeightKg: body.targetWeightKg ?? null,
@@ -312,11 +337,10 @@ export async function putFitnessProfile(
       onboardingCompleted,
     },
     verify,
-    onAgeBefore,
   );
   // No row = the user was deleted mid-request (the upsert is active-only).
   if (row === null) throw new UsersError(401, "unauthorized", "authentication required");
-  return toFitnessProfile(row);
+  return toFitnessProfile(row, (await repo.personAge(deps.sql, userId)).age);
 }
 
 // ── onboarding v2: save as you go, and the live plan (ROADMAP item 4a) ──────
@@ -361,13 +385,16 @@ function toOnboardingAnswers(row: repo.OnboardingRow): OnboardingAnswers {
       ...EMPTY_ONBOARDING_ANSWERS,
       displayName: row.displayName,
       weightKg: row.weightKg,
+      age: row.age,
+      under18: row.under18,
     });
   }
   return onboardingAnswersSchema.parse({
     displayName: row.displayName,
     weightGoal: p.weightGoal,
     fitnessGoals: p.fitnessGoals,
-    age: p.age,
+    age: row.age,
+    under18: row.under18,
     gender: p.gender,
     heightCm: p.heightCm,
     weightKg: row.weightKg,
@@ -428,9 +455,6 @@ async function missingSetupAnswers(
   const missing: MissingSetupAnswer[] = missingOnboardingAnswers(row, requestedTimeZone);
   if ((await repo.getHealthScreening(sql, userId)) === null) missing.push("health");
   const answers = toOnboardingAnswers(row);
-  // An age under 18 kept from before the app became 18+ (RULINGS 2026-09-15)
-  // is not an answer setup finishes on; no route saves one now.
-  if (answers.age !== null && answers.age < ADULT_AGE && !missing.includes("age")) missing.push("age");
   if (answers.diet === null) missing.push("diet");
   if (answers.mealsPerDay === null) missing.push("mealsPerDay");
   return missing;
@@ -632,6 +656,92 @@ function ownsGym(gyms: readonly repo.OwnedGym[]): UsersError {
       ? ownedGymLine({ name: names, askedName: null })
       : `You own ${names}. Before you delete your account, make someone else the owner of each.`,
   );
+}
+
+// ── Before you start: the date of birth and "I agree" (14e-i) ──────────────────
+
+/** Before you start's refusals, in words a person reads under the screen's Continue. */
+export const START_REFUSALS = {
+  wordsChanged: "These words have just been updated. Close the app, open it again and read them once more.",
+  dateSet: "Your date of birth is already saved, so it can't be changed here. If it is wrong, write to us.",
+  parentNeeded: "You're under 18, so a parent or guardian needs to agree too. Tick the box for them to continue.",
+} as const;
+
+/** Continue on Before you start: the date of birth and every tick in one request, so nothing is kept
+ *  before the server knows the age. Under the app's age for where the phone is (appAge.ts), the account
+ *  is deleted on the spot, with no days to undo it and nothing about the person kept, and the answer
+ *  says so; otherwise the date (once) and the agreements are kept. Safe to send twice: a date already
+ *  kept answers "started" again, and another date is refused, so an older year cannot be typed later.
+ *  The day is the person's own: the phone's zone where the database knows it, then the account's. */
+export async function startPerson(deps: UsersDeps, userId: string, body: StartRequest): Promise<StartResponse> {
+  const { agreed } = body;
+  if (
+    agreed.note !== CURRENT_DISCLAIMER_VERSION.sign_up ||
+    agreed.terms !== TERMS_VERSION ||
+    agreed.privacy !== PRIVACY_VERSION ||
+    (agreed.parent !== undefined && agreed.parent !== CURRENT_PARENT_VERSION)
+  ) {
+    throw new UsersError(409, "words_changed", START_REFUSALS.wordsChanged);
+  }
+  const note = DISCLAIMER_WORDINGS.sign_up[agreed.note];
+  const parentWords = PARENT_WORDINGS[CURRENT_PARENT_VERSION];
+  if (note === undefined || parentWords === undefined) throw new Error("startPerson: no words for today's version");
+  const row = await repo.getProfile(deps.sql, userId);
+  if (row === null) throw new UsersError(401, "unauthorized", "authentication required");
+  if (row.dateOfBirth !== null && row.dateOfBirth !== body.dateOfBirth) {
+    throw new UsersError(409, "date_set", START_REFUSALS.dateSet);
+  }
+  const phoneZone =
+    body.timeZone !== null && safeTimeZone(body.timeZone) === body.timeZone ? await knownTimeZone(deps.sql, body.timeZone) : null;
+  const today = dayInTz(deps.now?.() ?? new Date(), phoneZone ?? safeTimeZone(row.timezone));
+  const age = ageOn(body.dateOfBirth, today);
+  if (age === null) throw new UsersError(400, "not_a_date", START_WORDS.notADate);
+  // THE CORE RULE: under the app's age for every country the phone places the person in, gone.
+  if (age < appAgeFor([countryOfTimeZone(body.timeZone), countryOfLocale(body.locale)])) {
+    await turnAway(deps, userId, row.email);
+    return { result: "turned_away" };
+  }
+  const minor = age < ADULT_AGE;
+  if (minor && agreed.parent === undefined) throw new UsersError(409, "parent_needed", START_REFUSALS.parentNeeded);
+  const kept = await repo.keepStart(deps.sql, userId, {
+    dateOfBirth: body.dateOfBirth,
+    consents: [
+      { purpose: "sign_up", wordingVersion: agreed.note, wording: note, appVersion: body.appVersion },
+      { purpose: "terms", wordingVersion: TERMS_VERSION, wording: AGREEMENT_WORDING, appVersion: body.appVersion },
+      { purpose: "privacy", wordingVersion: PRIVACY_VERSION, wording: AGREEMENT_WORDING, appVersion: body.appVersion },
+      ...(minor ? [{ purpose: "parent", wordingVersion: CURRENT_PARENT_VERSION, wording: parentWords, appVersion: body.appVersion }] : []),
+    ],
+  });
+  if (kept === null) throw new UsersError(401, "unauthorized", "authentication required");
+  if (kept === "date_differs") throw new UsersError(409, "date_set", START_REFUSALS.dateSet);
+  return { result: "started" };
+}
+
+/** Somebody under the app's age: the account goes as Delete account takes it (memberships closed,
+ *  bookings and sessions ended, every sign-in revoked), then the Day-14 purge runs for them at once.
+ *  No undo email and no restore link: nothing about them is kept. An owner of a business is refused as
+ *  Delete account refuses one, and nothing is kept for them either. */
+async function turnAway(deps: UsersDeps, userId: string, email: string | null): Promise<void> {
+  const invites = inviteSettings(deps.config);
+  const at = deps.now?.() ?? new Date();
+  try {
+    await repo.softDeleteUser(
+      deps.sql,
+      userId,
+      invites === null || email === null ? null : emailHmac(invites.hmacKey, email),
+      async (tx, gymId) => {
+        await endLeaversBookings(tx, gymId, [userId], null);
+      },
+      async (tx, gymId) => endedAuditMeta(await endTrainersSessions(tx, gymId, userId, at)),
+    );
+  } catch (err) {
+    if (err instanceof repo.OwnsGymError) throw ownsGym(err.gyms);
+    throw err;
+  }
+  await revokeAllSessions(deps.sql, userId);
+  await bustEntitlements(deps.redis, userId);
+  await purgeNow({ sql: deps.sql, log: deps.log, photos: deps.photos }, userId, at);
+  await repo.forgetConsents(deps.sql, userId);
 }
 
 /** Refused before a code is sent or spent: an owner is told at the first press. */

@@ -20,7 +20,7 @@ import {
 import { DIET_ICONS, EQUIPMENT_ICONS, GOAL_ICONS, PLACE_ICONS, WEIGHT_GOAL_ICONS } from './onboarding/onboardingIcons';
 import HealthQuestion from './onboarding/HealthQuestion';
 import { useHealthScreening } from './onboarding/useHealthScreening';
-import { ADULT_AGE, CURRENT_DISCLAIMER_VERSION, DISCLAIMER_WORDINGS, UNDER_AGE_LINE, ownedGymLine } from '@app/shared';
+import { CURRENT_DISCLAIMER_VERSION, DISCLAIMER_WORDINGS, START_WORDS, ownedGymLine } from '@app/shared';
 import { consoleOrgsSnapshot, ensureConsoleOrgs, refreshConsoleOrgsAfterChange, subscribeConsoleOrgs } from './console/consoleOrgs';
 import { handOverPath, ownedForDelete } from './deleteOwnerView';
 import { authService } from '../api/authApi';
@@ -109,7 +109,6 @@ function ProfileTab({ profile, onSaved, fileRef, handleAvatar }) {
   // Card 7: init from the new-API shape (metric; name is displayName).
   const [form, setForm] = useState({
     fullName:     profile.displayName    || '',
-    age:          profile.age            || '',
     // T3 F2: NO fabricated default — the shared schema is explicit that an
     // unanswered field stays NULL ("unanswered is not 'beginner'", users.ts).
     gender:       profile.gender         || '',
@@ -148,9 +147,8 @@ function ProfileTab({ profile, onSaved, fileRef, handleAvatar }) {
   // A target under the lowest healthy weight is said in screen 3's words, and
   // still saves (Kd, 2026-09-14), held against the height, age and gender this
   // save leaves, and read as the boxes show it: 50.35 typed is under 50.4.
-  const ageNow = parseInt(form.age, 10);
-  // The app is for 18 and over (RULINGS 2026-09-15): said under the box, and never sent.
-  const underAge = Number.isFinite(ageNow) && ageNow < ADULT_AGE;
+  // The age is the date of birth's (14e-i): read here, never typed.
+  const ageNow = Number.isFinite(profile.age) ? profile.age : null;
   const typed = (text) => {
     const n = parseFloat(text);
     return Number.isFinite(n) ? n : null;
@@ -159,7 +157,7 @@ function ProfileTab({ profile, onSaved, fileRef, handleAvatar }) {
     targetWeightKg: targetKg,
     weightKg: weightKgNow,
     heightCm: heightToCm(form.height, form.heightUnit),
-    age: Number.isFinite(ageNow) ? ageNow : null,
+    age: ageNow,
     gender: form.gender || null,
   }, units, { target: typed(form.targetWeight), weight: typed(form.weight) });
 
@@ -167,10 +165,6 @@ function ProfileTab({ profile, onSaved, fileRef, handleAvatar }) {
     e.preventDefault();
     if (wrongSide !== null && targetTyped) {
       toast.error(wrongSide);
-      return;
-    }
-    if (underAge) {
-      toast.error(UNDER_AGE_LINE);
       return;
     }
     setLoading(true);
@@ -183,9 +177,7 @@ function ProfileTab({ profile, onSaved, fileRef, handleAvatar }) {
       // T3 F4: the PUT runs FIRST because it is the call that rejects
       // out-of-range user input — so a validation failure leaves NOTHING
       // committed, rather than half-saving name/weight and reporting failure.
-      const age = parseInt(form.age, 10);
       await userService.putFitnessProfile(mergeFitnessProfile(profile, {
-        age: Number.isFinite(age) ? age : null,
         gender: form.gender || null,
         heightCm: heightToCm(form.height, form.heightUnit),
         targetWeightKg: weightToKg(form.targetWeight, form.weightUnit),
@@ -205,7 +197,7 @@ function ProfileTab({ profile, onSaved, fileRef, handleAvatar }) {
       onSaved();
     } catch (err) {
       toast.error(err?.response?.status === 400
-        ? 'Some values look out of range — please check your age, height and weight.'
+        ? 'Some values look out of range — please check your height and weight.'
         : 'Failed to update profile');
     } finally {
       setLoading(false);
@@ -226,11 +218,8 @@ function ProfileTab({ profile, onSaved, fileRef, handleAvatar }) {
         </Field>
 
         <Field label="Age">
-          <input type="number" value={form.age}
-            onChange={(e) => set('age', e.target.value)}
-            max={120}
-            className="input-field" style={inputStyle} />
-          {underAge && <p role="alert" className="text-2xs" style={{ color: '#f87171' }}>{UNDER_AGE_LINE}</p>}
+          <p className="text-sm text-white py-2">{ageNow === null ? 'Not set' : `${ageNow} years`}</p>
+          <p className="text-sm" style={{ color: 'rgba(255,255,255,0.62)' }}>{START_WORDS.setupAgeNote}</p>
         </Field>
 
         <Field label="Gender">
@@ -308,7 +297,7 @@ function ProfileTab({ profile, onSaved, fileRef, handleAvatar }) {
 }
 
 // ── Fitness tab ───────────────────────────────────────────────────────────────
-export function FitnessTab({ profile, onSaved, onChangeAge }) {
+export function FitnessTab({ profile, onSaved }) {
   // Screen 1's two questions and screen 7's equipment, in the screens' own
   // words, line icons and tables (4a-iv), so the two can never offer
   // different answers: ONE weight choice, which alone sets the calories, and
@@ -341,16 +330,8 @@ export function FitnessTab({ profile, onSaved, onChangeAge }) {
   const tickEquipment = (value) => setForm((f) => ({ ...f, availableEquipment: toggleEquipment(f.availableEquipment, value) }));
   const tickPlace = (value) => setForm((f) => ({ ...f, trainingPlaces: togglePlace(f.trainingPlaces, value) }));
 
-  // Every save here sends the stored age too, so an age under 18 kept from
-  // before the app became 18+ (RULINGS 2026-09-15) holds this tab as well.
-  const underAge = Number.isFinite(profile.age) && profile.age < ADULT_AGE;
-
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (underAge) {
-      toast.error(UNDER_AGE_LINE);
-      return;
-    }
     setLoading(true);
     try {
       // MERGE: preserve the basic-info fields the other form owns (age/gender/
@@ -386,14 +367,6 @@ export function FitnessTab({ profile, onSaved, onChangeAge }) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      {underAge && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm" style={{ color: '#f87171' }}>{UNDER_AGE_LINE}</p>
-          {onChangeAge && (
-            <button type="button" onClick={onChangeAge} className="btn-secondary">Change your age</button>
-          )}
-        </div>
-      )}
       <Field label="Fitness Level">
         <div className="flex gap-2">
           {['beginner', 'intermediate', 'advanced'].map((l) => (
@@ -1211,7 +1184,7 @@ export default function Settings() {
                           to think it needs saving (RULINGS 2026-09-09: a change
                           takes effect at once). */}
                       <HealthCard />
-                      <FitnessTab profile={profile} onSaved={loadProfile} onChangeAge={() => setTab('profile')} />
+                      <FitnessTab profile={profile} onSaved={loadProfile} />
                     </div>
                   )}
                   {tab === 'gym'           && <GymTab />}

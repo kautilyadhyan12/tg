@@ -10,6 +10,7 @@ import { MAX_GOALS, goalsResponseSchema, type Goal } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
+import { ageFirst, setAge } from "./setAge.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -87,15 +88,16 @@ d("goals routes (real Postgres)", () => {
     return { userId, cookies: cookieMap(login) };
   };
 
-  const answer = async (cookies: Cookies, body: unknown): Promise<void> => {
-    expect((await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body, cookies })).statusCode).toBe(200);
+  const answer = async (cookies: Cookies, body: Record<string, unknown>): Promise<void> => {
+    // The age is the date of birth's since 14e-i: set on the account, the rest sent as setup sends it.
+    const me = (JSON.parse((await inject({ method: "GET", url: "/v1/users/me", cookies })).body) as { user: { id: string } }).user.id;
+    expect((await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: await ageFirst(sql, me, body), cookies })).statusCode).toBe(200);
   };
-  /** No route saves an age under 18 since the app became 18+ (RULINGS 2026-09-15);
-   *  the plan's under-18 rules stay as a floor, so such an age is written here, as a
-   *  row from before would hold it. */
+  /** A teen's age, from a date of birth on the account (14e-i). */
   const storedAge = async (userId: string, age: number): Promise<void> => {
-    await sql`UPDATE user_fitness_profiles SET age = ${age} WHERE user_id = ${userId}`;
+    await setAge(sql, userId, age);
   };
+
   const health = async (cookies: Cookies, body: unknown): Promise<void> => {
     expect((await inject({ method: "PUT", url: "/v1/users/me/health-screening", body, cookies })).statusCode).toBe(200);
   };

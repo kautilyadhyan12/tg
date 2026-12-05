@@ -46,6 +46,7 @@ import type { HeightAsker, HeightMap } from "./heights.adapter.js";
 import type { RunWork } from "./runWork.js";
 import type { RouteProvider } from "./ors.adapter.js";
 import * as repo from "./repo.js";
+import { personAge } from "../users/repo.js";
 
 export interface GeoDeps {
   sql: Sql;
@@ -795,13 +796,13 @@ async function routeHad(deps: SaveDeps, userId: string, runId: string): Promise<
 
 /** The person's own maximum heart rate, the one from their age, and the one the zones use now. */
 export async function heartMax(deps: ReadDeps, userId: string): Promise<HeartMaxResponse> {
-  const kept = await repo.getHeartMax(deps.sql, userId);
-  return { own: kept.own, fromAge: heartMaxOf(null, kept.age), max: heartMaxOf(kept.own, kept.age) };
+  const [kept, person] = await Promise.all([repo.getHeartMax(deps.sql, userId), personAge(deps.sql, userId)]);
+  return { own: kept.own, fromAge: heartMaxOf(null, person.age), max: heartMaxOf(kept.own, person.age) };
 }
 
 async function heartMaxNow(sql: Sql, userId: string): Promise<number | null> {
-  const kept = await repo.getHeartMax(sql, userId);
-  return heartMaxOf(kept.own, kept.age);
+  const [kept, person] = await Promise.all([repo.getHeartMax(sql, userId), personAge(sql, userId)]);
+  return heartMaxOf(kept.own, person.age);
 }
 
 /** The person's own maximum, or none to go back to the one from their age. Runs already saved keep the

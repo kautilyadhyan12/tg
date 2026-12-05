@@ -260,7 +260,7 @@ export async function deleteAddressKeyedRows(tx: TransactionSql, userId: string)
 export async function anonymizeUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`
     UPDATE users
-    SET email = NULL, display_name = ${TOMBSTONE_DISPLAY_NAME}
+    SET email = NULL, display_name = ${TOMBSTONE_DISPLAY_NAME}, date_of_birth = NULL
     WHERE id = ${userId}`;
 }
 

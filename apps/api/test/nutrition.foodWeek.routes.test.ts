@@ -12,6 +12,7 @@ import type { EmailSender } from "../src/modules/auth/email.js";
 import type { FoodSearchProvider } from "../src/modules/nutrition/openfoodfacts.adapter.js";
 import { dayInTz } from "../src/modules/gamification/streak.js";
 import { spanDays } from "../src/modules/nutrition/foodWeek.js";
+import { ageFirstByEmail } from "./setAge.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -82,7 +83,7 @@ d("your week in food (real Postgres)", { timeout: 60_000 }, () => {
     expect(login.statusCode).toBe(200);
     const cookies = cookieMap(login);
     if (answers !== null) {
-      expect((await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: answers, cookies })).statusCode).toBe(200);
+      expect((await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: await ageFirstByEmail(sql, email, answers), cookies })).statusCode).toBe(200);
     }
     const rows = await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${email}`;
     const id = rows[0]?.id;
@@ -370,7 +371,8 @@ d("your week in food (real Postgres)", { timeout: 60_000 }, () => {
     ["the profile's time zone", async (cookies) => await inject({ method: "PATCH", url: "/v1/users/me", cookies, body: { timezone: "Europe/London" } })],
     ["the fitness profile", async (cookies) => {
       const read = JSON.parse((await inject({ method: "GET", url: "/v1/users/me/fitness-profile", cookies })).body) as { fitnessProfile: Record<string, unknown> };
-      const profile = Object.fromEntries(Object.entries(read.fitnessProfile).filter(([key]) => key !== "updatedAt"));
+      // The age is the date of birth's (14e-i): read here, never sent back.
+      const profile = Object.fromEntries(Object.entries(read.fitnessProfile).filter(([key]) => key !== "updatedAt" && key !== "age"));
       return await inject({ method: "PUT", url: "/v1/users/me/fitness-profile", cookies, body: { ...profile, sessionDurationMin: 60 } });
     }],
     ["a weigh-in removed", async (cookies) => {

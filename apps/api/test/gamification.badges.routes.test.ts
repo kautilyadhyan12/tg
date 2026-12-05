@@ -12,6 +12,7 @@ import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import { onMealLogged, onWorkoutSynced } from "../src/modules/gamification/service.js";
 import { dayInTz } from "../src/modules/gamification/streak.js";
+import { ageFirst } from "./setAge.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -101,7 +102,7 @@ d("every badge (real Postgres)", () => {
       weightGoal: "maintain", age: 30, gender: "female", heightCm: 165, weightKg: 70,
       dayActivity: "sitting", trainingDays: 3, sessionMinutes: 45, fitnessLevel: "intermediate",
     };
-    expect((await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: answers, cookies: person.cookies })).statusCode).toBe(200);
+    expect((await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: await ageFirst(sql, person.id, answers), cookies: person.cookies })).statusCode).toBe(200);
     expect((await inject({ method: "PUT", url: "/v1/users/me/health-screening", body: { hasCondition: false }, cookies: person.cookies })).statusCode).toBe(200);
     expect((await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: { diet: "non_vegetarian", mealsPerDay: 3, onboardingCompleted: true }, cookies: person.cookies })).statusCode).toBe(200);
     return person;

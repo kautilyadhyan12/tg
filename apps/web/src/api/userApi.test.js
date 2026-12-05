@@ -66,11 +66,12 @@ describe('userService repoint (Card 6)', () => {
     };
 
     it('overrides ONLY the edited fields and preserves everything else (no wipe)', () => {
-      // the "basic info" form edits age/gender/height/target only — the fitness
+      // the "basic info" form edits gender/height/target only — the fitness
       // fields (level/goals/equipment/…) must survive untouched.
-      const out = mergeFitnessProfile(current, { age: 26, heightCm: 178 });
-      expect(out.age).toBe(26);
+      const out = mergeFitnessProfile(current, { heightCm: 178 });
       expect(out.heightCm).toBe(178);
+      // The age is the date of birth's since 14e-i: no save sends it, even when the profile carries one.
+      expect(out).not.toHaveProperty('age');
       expect(out.fitnessGoals).toEqual(['muscle_gain']);       // NOT wiped
       expect(out.availableEquipment).toEqual(['dumbbells']);   // NOT wiped
       expect(out.trainingPlaces).toEqual(['gym']);             // NOT wiped
@@ -94,14 +95,14 @@ describe('userService repoint (Card 6)', () => {
     });
 
     it('undefined edits keep the current value; explicit null clears that field', () => {
-      expect(mergeFitnessProfile(current, { age: undefined }).age).toBe(25);   // kept
+      expect(mergeFitnessProfile(current, { heightCm: undefined }).heightCm).toBe(175);   // kept
       expect(mergeFitnessProfile(current, { targetWeightKg: null }).targetWeightKg).toBe(null); // cleared
     });
 
     it('carries the weight choice through a save of the other form, and clears it only on an explicit null', () => {
-      // The Profile tab edits age and height; the weight choice the Fitness
+      // The Profile tab edits height; the weight choice the Fitness
       // tab set must survive its full-document save (4a-iv).
-      expect(mergeFitnessProfile({ ...current, weightGoal: 'gain' }, { age: 26 }).weightGoal).toBe('gain');
+      expect(mergeFitnessProfile({ ...current, weightGoal: 'gain' }, { heightCm: 178 }).weightGoal).toBe('gain');
       expect(mergeFitnessProfile({ ...current, weightGoal: 'gain' }, { weightGoal: null }).weightGoal).toBe(null);
       expect(mergeFitnessProfile(null, {}).weightGoal).toBe(null);
     });
@@ -121,7 +122,7 @@ describe('userService repoint (Card 6)', () => {
       // notes box and its column (migration 0029): the PUT is .strict(), so a
       // merge that still sent it would 400 every Settings save.
       expect(Object.keys(mergeFitnessProfile(flatMerged, {})).sort()).toEqual([
-        'age', 'availableEquipment', 'diet', 'exerciseFrequency', 'fitnessGoals', 'fitnessLevel',
+        'availableEquipment', 'diet', 'exerciseFrequency', 'fitnessGoals', 'fitnessLevel',
         'gender', 'heightCm', 'mealsPerDay', 'onboardingCompleted',
         'preferredWorkoutTime', 'sessionDurationMin', 'targetWeightKg', 'trainingPlaces', 'weightGoal',
       ]);
@@ -131,7 +132,7 @@ describe('userService repoint (Card 6)', () => {
       // The PUT is a full document: a Profile-tab save that dropped them would
       // clear the diet the person gave the wizard.
       const eating = { ...current, diet: 'vegan', mealsPerDay: 5 };
-      expect(mergeFitnessProfile(eating, { age: 26 })).toMatchObject({ diet: 'vegan', mealsPerDay: 5 });
+      expect(mergeFitnessProfile(eating, { heightCm: 178 })).toMatchObject({ diet: 'vegan', mealsPerDay: 5 });
       expect(mergeFitnessProfile(eating, { diet: 'non_vegetarian' }).diet).toBe('non_vegetarian');
       expect(mergeFitnessProfile(eating, { diet: null }).diet).toBe(null);
       expect(mergeFitnessProfile(null, {})).toMatchObject({ diet: null, mealsPerDay: null });
@@ -140,7 +141,7 @@ describe('userService repoint (Card 6)', () => {
     it('handles a null current (never-onboarded) → all-null base + the edits', () => {
       const out = mergeFitnessProfile(null, { fitnessLevel: 'advanced' });
       expect(out.fitnessLevel).toBe('advanced');
-      expect(out.age).toBe(null);
+      expect(out.gender).toBe(null);
       expect(out.fitnessGoals).toEqual([]);
       expect(out.onboardingCompleted).toBe(true);
     });

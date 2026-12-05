@@ -115,7 +115,7 @@ describe('Settings → Reset onboarding', () => {
     // The save starts from the cleared answers, never the copy from before the
     // reset, which would put "setup finished" and every answer back.
     expect(svc.putFitnessProfile.mock.calls[0][0]).toMatchObject({
-      weightGoal: null, fitnessGoals: [], age: null, targetWeightKg: null, onboardingCompleted: false,
+      weightGoal: null, fitnessGoals: [], targetWeightKg: null, onboardingCompleted: false,
     });
   });
 

@@ -5025,9 +5025,9 @@ Members see the top 100 and their own place, with how many more reach the next p
 staff see everyone. No board until 3 people are on it.
 
 **Hidden**: (a) Hide me, the person's own switch for every gym
-(`users.leaderboard_opt_out`), on the board and in Settings; (b) under 18, by the age
-they gave or the record's date of birth, until they choose Show me — a floor only, since
-invitations refuse under-18s and Stage 4 item 9 makes the app 18+; (c) taken off by
+(`users.leaderboard_opt_out`), on the board and in Settings; (b) under 18, by their own
+date of birth (given on Before you start, 14e-i) or the record's, until they choose Show me
+(the app is for 16 and over since 14e-i, 18 in India); (c) taken off by
 staff (19a-iii; `gym_members.hidden_from_boards`), and told so. Hidden people are taken
 out BEFORE places are given, so no gap gives them away. They see their own row greyed,
 with the place they would have; staff see them greyed, with the reason.

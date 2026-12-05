@@ -1068,6 +1068,8 @@ describe("plan maths — missing answers", () => {
     expect(CALCULATOR_INPUTS).not.toContain("health");
     // A goal left unticked is an answer, never a gap in the plan.
     expect(CALCULATOR_INPUTS).not.toContain("buildMuscle");
+    // Under 18 by a business's list is the server's own fact, never an answer to ask for (14e-i).
+    expect(CALCULATOR_INPUTS).not.toContain("under18");
   });
 });
 

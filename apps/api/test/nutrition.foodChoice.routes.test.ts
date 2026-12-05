@@ -13,6 +13,7 @@ import type { EmailSender } from "../src/modules/auth/email.js";
 import type { FoodSearchProvider } from "../src/modules/nutrition/openfoodfacts.adapter.js";
 import { foodChoiceOf, type GymsForChoice } from "../src/modules/nutrition/dietPlanService.js";
 import { EMPTY_WEEK, type Picked, type StoredDays } from "../src/modules/nutrition/dietPlanRepo.js";
+import { ageFirstByEmail } from "./setAge.js";
 
 describe("where the choice starts, every case", () => {
   const oneMeal: StoredDays = [[], [], [{ mealType: "lunch", items: [] }], [], [], [], []];
@@ -96,7 +97,7 @@ d("Recommended For You's choice for food (real Postgres)", () => {
     const login = await inject({ method: "POST", url: "/v1/auth/login", body: { email, password: PASSWORD } });
     expect(login.statusCode).toBe(200);
     const cookies = cookieMap(login);
-    expect((await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: PLAN_ANSWERS, cookies })).statusCode).toBe(200);
+    expect((await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: await ageFirstByEmail(sql, email, PLAN_ANSWERS), cookies })).statusCode).toBe(200);
     return cookies;
   };
   const parsed = (res: { statusCode: number; body: string }): DietPlanResponse => {

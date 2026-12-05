@@ -12,6 +12,7 @@ import { loadConfig } from "../src/config.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+import { setAge } from "./setAge.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -211,7 +212,7 @@ d("the members' leaderboard (real Postgres)", () => {
       const hideMe = await account("Hema Hidden");
       await sql`UPDATE users SET leaderboard_opt_out = true WHERE id = ${hideMe.userId}`;
       const young = await account("Yuvi Young");
-      await sql`INSERT INTO user_fitness_profiles (user_id, age) VALUES (${young.userId}, 16)`;
+      await setAge(sql, young.userId, 16);
       const youngByRecord = await account("Rhea Record");
       const youngEntry = await record(gym.id, "Rhea Record", "2010-03-01");
       const takenOff = await account("Tariq Taken");
@@ -307,7 +308,7 @@ d("the members' leaderboard (real Postgres)", () => {
       const hidden = await signedIn("Hema Hidden");
       await sql`UPDATE users SET leaderboard_opt_out = true WHERE id = ${hidden.userId}`;
       const young = await account("Yuvi Young");
-      await sql`INSERT INTO user_fitness_profiles (user_id, age) VALUES (${young.userId}, 16)`;
+      await setAge(sql, young.userId, 16);
       const shown = [await account("Asha Rao"), await account("Bilal Khan")];
       for (const p of [viewer, hidden, young, ...shown]) {
         await join(gym.id, p.userId);
@@ -378,7 +379,7 @@ d("the members' leaderboard (real Postgres)", () => {
       const gym = await makeGym("Own Row Gym");
       const hidden = await signedIn("Hari Hidden");
       const young = await signedIn("Yash Young");
-      await sql`INSERT INTO user_fitness_profiles (user_id, age) VALUES (${young.userId}, 17)`;
+      await setAge(sql, young.userId, 17);
       const others = [await account("Ola One"), await account("Tom Two"), await account("Una Three")];
       await join(gym.id, hidden.userId);
       await join(gym.id, young.userId);

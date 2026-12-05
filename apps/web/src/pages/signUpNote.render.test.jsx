@@ -1,6 +1,6 @@
-// "Before you start", the sign-up note (RULINGS 2026-09-07: one explicit tap at
-// sign-up, stored with the time, the build and the words; ROADMAP 4d). Kd
-// picked its own screen straight after signing in, once per account.
+// "Before you start" (RULINGS 2026-09-07; ROADMAP 4d and Stage 5 14e-i): the date of birth, the fitness notice
+// and "I agree", straight after signing in, once per account and again for new words. The worst thing it could do:
+// let somebody under the app's age in, or keep anything of a person it turned away.
 //
 // The REAL provider and the REAL guard, with only the network stood in: the
 // sign-in calls, the profile read whose flag the guard reads, and the tap's
@@ -8,9 +8,9 @@
 // forgot to carry, or a guard that stopped reading it, turns them red — not
 // just that the screen draws.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, cleanup, fireEvent, configure } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, configure } from '@testing-library/react';
 import { MemoryRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { CURRENT_DISCLAIMER_VERSION, DISCLAIMER_WORDINGS } from '@app/shared';
+import { CURRENT_DISCLAIMER_VERSION, CURRENT_PARENT_VERSION, DISCLAIMER_WORDINGS, PRIVACY_VERSION, START_WORDS, TERMS_VERSION } from '@app/shared';
 
 configure({ asyncUtilTimeout: 3000 });
 
@@ -35,7 +35,7 @@ vi.mock('react-hot-toast', () => {
   return { default: plain };
 });
 
-const toast = (await import('react-hot-toast')).default;
+await import('react-hot-toast');
 const { AuthProvider } = await import('../context/AuthContext');
 const { ProtectedRoute, PublicRoute } = await import('../components/common/ProtectedRoute');
 const Login = (await import('./Login')).default;
@@ -82,14 +82,26 @@ const signInByCode = async () => {
 };
 
 const note = () => screen.findByRole('heading', { name: 'Before you start' });
-const tick = () => screen.getByRole('checkbox', { name: 'I have read and understood this' });
-const continueButton = () => screen.getByRole('button', { name: 'Continue' });
-
-/** Ticks the note and waits for the server to have kept it. */
-const tickIt = async () => {
-  fireEvent.click(tick());
-  await waitFor(() => expect(tick().getAttribute('aria-checked')).toBe('true'));
+const continueButton = () => screen.getByRole('button', { name: START_WORDS.agreeButton });
+/** The words a person reads, without the numbers inside the date's lists. */
+const shownWords = () => {
+  const copy = document.body.cloneNode(true);
+  copy.querySelectorAll('select').forEach((list) => list.remove());
+  return copy.textContent;
 };
+
+/** The date of birth, picked from the three lists; `year` decides the age. */
+const typeDate = (day, month, year) => {
+  fireEvent.change(screen.getByLabelText('Day'), { target: { value: day } });
+  fireEvent.change(screen.getByLabelText('Month'), { target: { value: month } });
+  fireEvent.change(screen.getByLabelText('Year'), { target: { value: year } });
+};
+/** An adult's date, then Agree and continue: the one request goes. */
+const giveItAll = async () => {
+  typeDate('21', '4', '1994');
+  fireEvent.click(continueButton());
+};
+const THIS_YEAR = new Date().getFullYear();
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -97,24 +109,14 @@ beforeEach(() => {
   authService.getMe.mockRejectedValue(Object.assign(new Error('unauthorized'), { response: { status: 401 } }));
   authService.sendCode.mockResolvedValue({ data: { resendAfterSeconds: 60, expiresInSeconds: 600 } });
   authService.logout.mockResolvedValue({});
-  http.post.mockImplementation(async (_url, body) => ({
-    data: {
-      consent: {
-        id: '9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d',
-        purpose: body.purpose,
-        wordingVersion: body.wordingVersion,
-        wording: DISCLAIMER_WORDINGS[body.purpose][body.wordingVersion],
-        appVersion: body.appVersion,
-        recordedAt: '2026-09-14T09:00:00.000Z',
-      },
-    },
-  }));
+  window.localStorage.clear();
+  http.post.mockImplementation(async () => ({ data: { result: 'started' } }));
 });
 
 afterEach(() => cleanup());
 
 describe('the sign-up note', () => {
-  it('comes straight after the email code, before setup, and nothing else shows until it is ticked and Continue is pressed', async () => {
+  it('comes straight after the email code, before setup, with no tick to make, and nothing shows until the date is picked and Agree and continue pressed', async () => {
     profileSays({ onboardingCompleted: false, signUpDisclaimerAgreed: false });
     draw('/login');
     await signInByCode();
@@ -122,28 +124,65 @@ describe('the sign-up note', () => {
     await note();
     expect(screen.getByText(WORDS)).toBeTruthy();
     expect(screen.queryByText('SET UP YOUR PROFILE')).toBeNull();
+    // No age is named before the date is given.
+    expect(shownWords()).not.toMatch(/\b1[3-9]\b|\b2[01]\b/);
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
 
-    // Continue waits for the tick, and says so.
-    expect(screen.getByText('Tick this to continue.')).toBeTruthy();
+    expect(screen.getByText(START_WORDS.stillToDo)).toBeTruthy();
     expect(continueButton().disabled).toBe(true);
-    fireEvent.click(continueButton());
-    expect(screen.queryByText('SET UP YOUR PROFILE')).toBeNull();
+    typeDate('21', '4', '1994');
+    expect(screen.queryByText(START_WORDS.stillToDo)).toBeNull();
+    expect(screen.queryByText(START_WORDS.parentTitle)).toBeNull();
     expect(http.post).not.toHaveBeenCalled();
+    fireEvent.click(continueButton());
 
-    await tickIt();
-    // One tap, kept with the note's own words version and the build.
+    expect(await screen.findByText('SET UP YOUR PROFILE')).toBeTruthy();
     expect(http.post).toHaveBeenCalledTimes(1);
-    expect(http.post).toHaveBeenCalledWith('/v1/users/me/consents', {
-      purpose: 'sign_up',
-      wordingVersion: CURRENT_DISCLAIMER_VERSION.sign_up,
+    const [url, body] = http.post.mock.calls[0];
+    expect(url).toBe('/v1/users/me/start');
+    expect(body).toMatchObject({
+      dateOfBirth: '1994-04-21',
+      agreed: { note: CURRENT_DISCLAIMER_VERSION.sign_up, terms: TERMS_VERSION, privacy: PRIVACY_VERSION },
       appVersion: APP_VERSION,
     });
-    expect(screen.queryByText('Tick this to continue.')).toBeNull();
-    expect(screen.queryByText('SET UP YOUR PROFILE')).toBeNull();
-
-    fireEvent.click(continueButton());
-    expect(await screen.findByText('SET UP YOUR PROFILE')).toBeTruthy();
+    expect(body.agreed).not.toHaveProperty('parent');
     expect(screen.queryByRole('heading', { name: 'Before you start' })).toBeNull();
+  });
+
+  it('a day past the month\'s end moves back to its last day, and a list starts on its own name', async () => {
+    signedIn();
+    profileSays({ onboardingCompleted: false, signUpDisclaimerAgreed: false });
+    draw('/dashboard');
+
+    await note();
+    expect(screen.getByLabelText('Day').value).toBe('');
+    expect(continueButton().disabled).toBe(true);
+    typeDate('31', '2', '1994');
+    expect(screen.getByLabelText('Day').value).toBe('28');
+    expect(continueButton().disabled).toBe(false);
+  });
+
+  it('THE WORST THING: somebody the server turns away is signed out, and this browser shows only the sorry', async () => {
+    signedIn();
+    profileSays({ onboardingCompleted: false, signUpDisclaimerAgreed: false });
+    http.post.mockResolvedValue({ data: { result: 'turned_away' } });
+    draw('/dashboard');
+
+    await note();
+    typeDate('1', '1', String(THIS_YEAR - 14));
+    // Under 18 on this computer's day: the parent's box first.
+    expect(screen.getByText(START_WORDS.parentTitle)).toBeTruthy();
+    expect(continueButton().disabled).toBe(true);
+    fireEvent.click(screen.getByRole('checkbox', { name: START_WORDS.parentTick }));
+    fireEvent.click(continueButton());
+
+    expect(await screen.findByRole('heading', { name: START_WORDS.turnedAwayTitle })).toBeTruthy();
+    expect(screen.getByText(START_WORDS.turnedAwayText)).toBeTruthy();
+    expect(screen.queryByText('MEMBER APP')).toBeNull();
+    expect(authService.logout).toHaveBeenCalledTimes(1);
+    expect(http.post.mock.calls[0][1].agreed.parent).toBe(CURRENT_PARENT_VERSION);
+    // No email box for the member door.
+    expect(screen.queryByLabelText('Email')).toBeNull();
   });
 
   // Kd, 2026-09-14, from the click-through: *"it should show to someone who
@@ -170,8 +209,7 @@ describe('the sign-up note', () => {
     draw('/onboarding');
     await note();
     expect(screen.queryByText('SET UP YOUR PROFILE')).toBeNull();
-    await tickIt();
-    fireEvent.click(continueButton());
+    await giveItAll();
     expect(await screen.findByText('SET UP YOUR PROFILE')).toBeTruthy();
   });
 
@@ -182,8 +220,7 @@ describe('the sign-up note', () => {
 
     await note();
     expect(screen.queryByText('MEMBER APP')).toBeNull();
-    await tickIt();
-    fireEvent.click(continueButton());
+    await giveItAll();
     expect(await screen.findByText('MEMBER APP')).toBeTruthy();
   });
 
@@ -193,8 +230,7 @@ describe('the sign-up note', () => {
     draw('/org/join?code=K7QM2X');
 
     await note();
-    await tickIt();
-    fireEvent.click(continueButton());
+    await giveItAll();
     expect(await screen.findByText('INVITATIONS PAGE')).toBeTruthy();
     expect(readJoinCode()).toBeNull();
   });
@@ -205,8 +241,7 @@ describe('the sign-up note', () => {
     draw('/org/join?code=k7qm2x');
 
     await note();
-    await tickIt();
-    fireEvent.click(continueButton());
+    await giveItAll();
     expect(await screen.findByText('SET UP YOUR PROFILE')).toBeTruthy();
     expect(readJoinCode()).toBeNull();
   });
@@ -239,36 +274,20 @@ describe('the sign-up note', () => {
     expect(screen.queryByText('MEMBER APP')).toBeNull();
   });
 
-  it('says so when the tap cannot be kept, and holds Continue', async () => {
+  it('says so when the server cannot be reached, and stays on the screen', async () => {
     signedIn();
     profileSays({ onboardingCompleted: true, signUpDisclaimerAgreed: false });
     http.post.mockRejectedValue(new Error('Network Error'));
     draw('/dashboard');
 
     await note();
-    fireEvent.click(tick());
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn't reach the server. Check your connection and try again."));
-    await waitFor(() => expect(tick().disabled).toBe(false));
-    expect(tick().getAttribute('aria-checked')).toBe('false');
-    expect(continueButton().disabled).toBe(true);
-    fireEvent.click(continueButton());
+    await giveItAll();
+    expect(await screen.findByText("Couldn't reach the server. Check your connection and try again.")).toBeTruthy();
     expect(screen.queryByText('MEMBER APP')).toBeNull();
 
     // It can be tried again, and then it goes on.
     http.post.mockReset();
-    http.post.mockResolvedValue({
-      data: {
-        consent: {
-          id: '9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d',
-          purpose: 'sign_up',
-          wordingVersion: CURRENT_DISCLAIMER_VERSION.sign_up,
-          wording: WORDS,
-          appVersion: APP_VERSION,
-          recordedAt: '2026-09-14T09:00:00.000Z',
-        },
-      },
-    });
-    await tickIt();
+    http.post.mockResolvedValue({ data: { result: 'started' } });
     fireEvent.click(continueButton());
     expect(await screen.findByText('MEMBER APP')).toBeTruthy();
   });

@@ -18,6 +18,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import { createMemoryRedis } from "../src/redis.js";
+import { ageFirstByEmail } from "./setAge.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -111,7 +112,7 @@ d("weight from a smart scale (real Postgres)", { timeout: 60_000 }, () => {
     const login = await inject({ method: "POST", url: "/v1/auth/login", body: { email, password: PASSWORD } });
     expect(login.statusCode).toBe(200);
     const cookies = cookieMap(login);
-    if (answers !== null) expect((await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: answers, cookies })).statusCode).toBe(200);
+    if (answers !== null) expect((await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: await ageFirstByEmail(sql, email, answers), cookies })).statusCode).toBe(200);
     const id = (await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${email}`)[0]?.id;
     if (id === undefined) throw new Error(`no fixture ${email}`);
     return { cookies, id };

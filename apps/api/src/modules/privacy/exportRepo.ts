@@ -30,7 +30,7 @@ type Row = Record<string, unknown>;
  *  omitted as an internal migration id that means nothing to the user. */
 export async function selectExportUser(sql: Sql, userId: string): Promise<Row | null> {
   const rows = await sql<Row[]>`
-    SELECT id, email, display_name, locale, units, timezone,
+    SELECT id, email, display_name, locale, units, timezone, date_of_birth::text AS date_of_birth,
            leaderboard_opt_out, leaderboard_shown_at, push_gym_messages, push_places, push_comments, push_payments, push_streak, push_badges, push_summary, recent_pushes, nudge_day, summary_week, starter_goals_at, status, last_active_at, created_at
     FROM users
     WHERE id = ${userId}`;

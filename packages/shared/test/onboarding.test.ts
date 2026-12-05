@@ -35,6 +35,7 @@ const answersFixture = onboardingAnswersSchema.parse({
   weightGoal: null,
   fitnessGoals: [],
   age: null,
+  under18: false,
   gender: null,
   heightCm: null,
   weightKg: null,
@@ -54,31 +55,14 @@ const answersFixture = onboardingAnswersSchema.parse({
   updatedAt: null,
 });
 
-// The worst thing this rule could do: let a 17-year-old save an age and go on into
-// the app, or turn away somebody who is 18
-// (RULINGS 2026-09-15; ROADMAP Stage 4 item 9).
-describe("the app is for 18 and over, on both places that save an age", () => {
-  it("refuses every age under 18 and takes 18 and every age above it, to 120", () => {
+// Since 14e-i the age is the date of birth's, given once on Before you start (appAge.ts): no screen and no
+// Settings form sends an age, so neither save takes one, of any value (Kd, 2026-12-05).
+describe("no place that saves setup's answers takes an age", () => {
+  it("refuses an age on setup's save and on Settings', whatever its value", () => {
     expect(ADULT_AGE).toBe(18);
-    const cases: [unknown, boolean][] = [
-      [17, false],
-      [16, false],
-      [13, false],
-      [0, false],
-      [-18, false],
-      [17.9, false],
-      ["18", false], // a number, never text
-      [18, true],
-      [19, true],
-      [65, true],
-      [120, true],
-      [121, false],
-      [18.5, false],
-      [null, true], // an age cleared is not an age under 18
-    ];
-    for (const [age, taken] of cases) {
-      expect(patchOnboardingRequestSchema.safeParse({ age }).success, `setup, ${String(age)}`).toBe(taken);
-      expect(putFitnessProfileRequestSchema.safeParse({ age }).success, `settings, ${String(age)}`).toBe(taken);
+    for (const age of [17, 16, 18, 30, 120, null]) {
+      expect(patchOnboardingRequestSchema.safeParse({ age }).success, `setup, ${String(age)}`).toBe(false);
+      expect(putFitnessProfileRequestSchema.safeParse({ age }).success, `settings, ${String(age)}`).toBe(false);
     }
   });
 });
@@ -133,7 +117,7 @@ describe("one screen's save", () => {
     for (const body of [
       {},
       { weightGoal: "lose", fitnessGoals: ["flexibility"] },
-      { age: 30, gender: "female", heightCm: 165, weightKg: 70 },
+      { gender: "female", heightCm: 165, weightKg: 70 },
       { targetWeightKg: 65, pace: "steady" },
       { dayActivity: "sitting" },
       { fitnessLevel: "beginner", pushUpsMax: 12, plankHoldSeconds: 45 },
@@ -190,9 +174,8 @@ describe("one screen's save", () => {
     expect(bothAgree(5, "sessionDurationMin", "sessionMinutes")).toBe(true);
     expect(bothAgree(240, "sessionDurationMin", "sessionMinutes")).toBe(true);
     expect(bothAgree(241, "sessionDurationMin", "sessionMinutes")).toBe(false);
-    // The age rail is the ruled one on both (RULINGS 2026-09-15: 18 and over).
-    expect(bothAgree(17, "age", "age")).toBe(false);
-    expect(bothAgree(18, "age", "age")).toBe(true);
+    // Neither takes an age since 14e-i: it is the date of birth's.
+    expect(bothAgree(30, "age", "age")).toBe(false);
 
     // Equipment is one column asked by two screens as well. Its CAP is not
     // pinned here and cannot be: the two surfaces share one rail object

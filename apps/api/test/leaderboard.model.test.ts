@@ -391,11 +391,11 @@ d("the leaderboard agrees with a plain model (real Postgres)", () => {
         status: p.status,
         leaderboard_opt_out: p.hideMe,
         leaderboard_shown_at: p.shownAt ? new Date("2026-01-01T00:00:00Z") : null,
+        // The age is the date of birth's since 14e-i: a month past the birthday, far from any edge.
+        date_of_birth: p.age === null ? null : dayOf(dayNumber(new Date().toISOString().slice(0, 10)) - Math.round(p.age * 365.25) - 30),
       })),
     );
     for (let i = 0; i < users.length; i += 1000) await sql`INSERT INTO users ${sql(users.slice(i, i + 1000))}`;
-    const ages = gyms.flatMap((g) => g.people.filter((p) => p.age !== null).map((p) => ({ user_id: p.userId, age: p.age })));
-    for (let i = 0; i < ages.length; i += 1000) await sql`INSERT INTO user_fitness_profiles ${sql(ages.slice(i, i + 1000))}`;
     const gymRows = gyms.map((g) => ({ id: g.id, slug: `lb-m-${g.id}`, name: `Model ${g.id.slice(0, 6)}`, timezone: g.zone, owner_user_id: g.ownerId }));
     for (let i = 0; i < gymRows.length; i += 1000) await sql`INSERT INTO gyms ${sql(gymRows.slice(i, i + 1000))}`;
     const plan = (await sql<{ id: string }[]>`SELECT id FROM plans WHERE code = ${LIVE_PLAN}`)[0]?.id ?? "";

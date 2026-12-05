@@ -147,6 +147,23 @@ export async function purgeUser(
   return "purged";
 }
 
+/** Somebody Before you start turned away (14e-i): purged at once, with no days to undo it, since
+ *  nothing about a person under the app's age may be kept. The caller has already soft-deleted the
+ *  account; this is the Day-14 cascade for that one person, its mark written as the sweep writes it,
+ *  so the sweep finds nothing left to do. The cutoff runs a day past `now`, so a database clock a
+ *  moment ahead of the api's still counts the deletion as due: only this person is named. */
+export async function purgeNow(deps: PurgeDeps, userId: string, now: Date): Promise<PurgeUserStatus> {
+  const certify = (await repo.countNonConformingSnapshots(deps.sql)) === 0;
+  const photoKeys = await repo.selectMemberPostPhotoKeys(deps.sql, userId);
+  const status = await deps.sql.begin(async (tx) => {
+    const s = await purgeUser(tx, userId, new Date(now.getTime() + 24 * 60 * 60 * 1000));
+    if (s === "purged" && certify) await repo.recordPurge(tx, userId, { deletedAt: now, retentionDays: 0 });
+    return s;
+  });
+  if (status === "purged") await removePhotoFiles(deps, userId, photoKeys);
+  return status;
+}
+
 /** What the consent log and the signed waivers and agreements are kept until, read at `now`:
  *  anything whose day to count from is on or before it goes. */
 export const consentProofCutoff = (now: Date): Date => new Date(now.getTime() - CONSENT_PROOF_RETENTION_DAYS * 24 * 60 * 60 * 1000);

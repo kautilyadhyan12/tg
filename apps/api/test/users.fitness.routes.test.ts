@@ -14,6 +14,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import type { UsersEmailSender } from "../src/modules/users/email.js";
+import { setAge } from "./setAge.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -58,7 +59,6 @@ const cookieMap = (res: { cookies: { name: string; value: string }[] }) =>
  *  only the other screens ask is still open (4b-ii), so the tests that finish
  *  answer those first (`answerTheRest`) and send the flag themselves. */
 const FULL_PROFILE = {
-  age: 34,
   gender: "female",
   heightCm: 165.5,
   targetWeightKg: 61.25,
@@ -115,6 +115,8 @@ d("users fitness-profile routes (real Postgres)", () => {
       body: { email, password: PASSWORD },
     });
     expect(login.statusCode).toBe(200);
+    // The age is the date of birth's, given on Before you start (14e-i): every person here has one.
+    await setAge(sql, userId, 34);
     return { userId, cookies: cookieMap(login) };
   };
 
@@ -129,14 +131,14 @@ d("users fitness-profile routes (real Postgres)", () => {
 
   it("keeps where a person trains: saved, replaced, and kept by a save that leaves it out", { timeout: 30_000 }, async () => {
     const { cookies } = await makeUser("ofp-places@example.com");
-    expect((await put(cookies, { age: 30, trainingPlaces: ["gym", "outdoors"] })).statusCode).toBe(200);
+    expect((await put(cookies, { heightCm: 170, trainingPlaces: ["gym", "outdoors"] })).statusCode).toBe(200);
     expect((await getProfile(cookies))["trainingPlaces"]).toEqual(["gym", "outdoors"]);
     // A tab older than the question sends no places: they stay as picked.
-    expect((await put(cookies, { age: 31 })).statusCode).toBe(200);
-    expect(await getProfile(cookies)).toMatchObject({ age: 31, trainingPlaces: ["gym", "outdoors"] });
-    expect((await put(cookies, { age: 31, trainingPlaces: ["home"] })).statusCode).toBe(200);
+    expect((await put(cookies, { heightCm: 171 })).statusCode).toBe(200);
+    expect(await getProfile(cookies)).toMatchObject({ heightCm: 171, trainingPlaces: ["gym", "outdoors"] });
+    expect((await put(cookies, { heightCm: 171, trainingPlaces: ["home"] })).statusCode).toBe(200);
     expect((await getProfile(cookies))["trainingPlaces"]).toEqual(["home"]);
-    expect((await put(cookies, { age: 31, trainingPlaces: [] })).statusCode).toBe(200);
+    expect((await put(cookies, { heightCm: 171, trainingPlaces: [] })).statusCode).toBe(200);
     expect((await getProfile(cookies))["trainingPlaces"]).toEqual([]);
   });
 
@@ -187,7 +189,7 @@ d("users fitness-profile routes (real Postgres)", () => {
   it("reads the EMPTY profile before onboarding — no row is not a 404", { timeout: 30_000 }, async () => {
     const { cookies } = await makeUser("ofp-empty@example.com");
     expect(await getProfile(cookies)).toEqual({
-      age: null,
+      age: 34, // the date of birth's, with no setup answer yet (14e-i)
       gender: null,
       heightCm: null,
       targetWeightKg: null,
@@ -267,18 +269,18 @@ d("users fitness-profile routes (real Postgres)", () => {
     const { cookies } = await makeUser("ofp-replace@example.com");
     await inject({ method: "PUT", url: "/v1/users/me/fitness-profile", body: FULL_PROFILE, cookies });
 
-    // A second PUT carrying only age: everything else must clear.
+    // A second PUT carrying only a height: everything else must clear. The age is the date of birth's and stays.
     const res = await inject({
       method: "PUT",
       url: "/v1/users/me/fitness-profile",
-      body: { age: 40 },
+      body: { heightCm: 180 },
       cookies,
     });
     expect(res.statusCode).toBe(200);
     expect(await getProfile(cookies)).toMatchObject({
-      age: 40,
+      age: 34,
       gender: null,
-      heightCm: null,
+      heightCm: 180,
       fitnessLevel: null,
       fitnessGoals: [],
       availableEquipment: [],
@@ -307,7 +309,7 @@ d("users fitness-profile routes (real Postgres)", () => {
     const content = { ...cleared };
     delete content["updatedAt"];
     expect(content).toEqual({
-      age: null,
+      age: 34, // the date of birth's: no save here touches it
       gender: null,
       heightCm: null,
       targetWeightKg: null,
@@ -326,16 +328,16 @@ d("users fitness-profile routes (real Postgres)", () => {
     expect(await finishedOnMe(cookies)).toBe(false);
   });
 
-  it("THE WORST THING: Settings refuses a 17-year-old's age and saves nothing; 18 is taken", { timeout: 30_000 }, async () => {
-    const { cookies } = await makeUser("ofp-age@example.com");
-    for (const age of [17, 16]) {
+  it("Settings never takes an age: it is the date of birth's (14e-i), and a save with one changes nothing", { timeout: 30_000 }, async () => {
+    const { userId, cookies } = await makeUser("ofp-age@example.com");
+    for (const age of [17, 30]) {
       const res = await inject({ method: "PUT", url: "/v1/users/me/fitness-profile", body: { ...FULL_PROFILE, age }, cookies });
       expect(res.statusCode, String(age)).toBe(400);
     }
-    expect(await getProfile(cookies)).toMatchObject({ age: null });
-    const res = await inject({ method: "PUT", url: "/v1/users/me/fitness-profile", body: { ...FULL_PROFILE, age: 18 }, cookies });
-    expect(res.statusCode).toBe(200);
-    expect(await getProfile(cookies)).toMatchObject({ age: 18 });
+    expect(await getProfile(cookies)).toMatchObject({ age: 34, gender: null });
+    // A birthday moves it by itself.
+    await setAge(sql, userId, 35);
+    expect(await getProfile(cookies)).toMatchObject({ age: 35 });
   });
 
   it("rejects every invalid body: unknown key, bad enum, out-of-bounds, duplicates", { timeout: 30_000 }, async () => {
@@ -353,8 +355,7 @@ d("users fitness-profile routes (real Postgres)", () => {
       { availableEquipment: ["none", "kettlebells"] }, // "no equipment" stands alone
       { availableEquipment: ["gym"] }, // a gym is a place since 0168, never equipment
       { trainingPlaces: ["spa"] }, // not a place on the list
-      { age: 17 }, // below the floor of 18 (RULINGS 2026-09-15: the app is for 18 and over)
-      { age: 121 }, // above the ceiling of 120
+      { age: 30 }, // the age is the date of birth's since 14e-i: no form sends one
       { exerciseFrequency: 8 }, // > 7 days in a week
       { sessionDurationMin: 4 }, // below the 5-minute floor
       { heightCm: 301 }, // above the 300 ceiling
@@ -369,7 +370,7 @@ d("users fitness-profile routes (real Postgres)", () => {
       expect(res.statusCode, `expected 400 for ${JSON.stringify(body).slice(0, 60)}`).toBe(400);
     }
     // ...and none of them created a row.
-    expect(await getProfile(cookies)).toMatchObject({ age: null, onboardingCompleted: false });
+    expect(await getProfile(cookies)).toMatchObject({ gender: null, onboardingCompleted: false, updatedAt: null });
   });
 
   it("isolates users: A's profile is invisible and unaffected by B's writes (R3.2)", { timeout: 30_000 }, async () => {
@@ -379,30 +380,30 @@ d("users fitness-profile routes (real Postgres)", () => {
     await inject({
       method: "PUT",
       url: "/v1/users/me/fitness-profile",
-      body: { ...FULL_PROFILE, age: 30, preferredWorkoutTime: "evening" },
+      body: { ...FULL_PROFILE, heightCm: 160, preferredWorkoutTime: "evening" },
       cookies: a.cookies,
     });
     await inject({
       method: "PUT",
       url: "/v1/users/me/fitness-profile",
-      body: { ...FULL_PROFILE, age: 55, preferredWorkoutTime: null },
+      body: { ...FULL_PROFILE, heightCm: 190, preferredWorkoutTime: null },
       cookies: b.cookies,
     });
 
     // Each reads only their own row; B's write never reached A's.
     expect(await getProfile(a.cookies)).toMatchObject({
-      age: 30,
+      heightCm: 160,
       preferredWorkoutTime: "evening",
     });
-    expect(await getProfile(b.cookies)).toMatchObject({ age: 55, preferredWorkoutTime: null });
+    expect(await getProfile(b.cookies)).toMatchObject({ heightCm: 190, preferredWorkoutTime: null });
 
     // And the rows are keyed to the right owners in the DB.
-    const rows = await sql<{ user_id: string; age: number }[]>`
-      SELECT user_id, age FROM user_fitness_profiles
-      WHERE user_id IN (${a.userId}, ${b.userId}) ORDER BY age`;
+    const rows = await sql<{ user_id: string; height_cm: string }[]>`
+      SELECT user_id, height_cm::text AS height_cm FROM user_fitness_profiles
+      WHERE user_id IN (${a.userId}, ${b.userId}) ORDER BY height_cm`;
     expect(rows).toEqual([
-      { user_id: a.userId, age: 30 },
-      { user_id: b.userId, age: 55 },
+      { user_id: a.userId, height_cm: "160.00" },
+      { user_id: b.userId, height_cm: "190.00" },
     ]);
   });
 
@@ -441,7 +442,7 @@ d("users fitness-profile routes (real Postgres)", () => {
       "weightKg",
     ]);
     // Refused whole: not even a row was made, and the gate still reads false.
-    expect(await getProfile(cookies)).toMatchObject({ age: null, onboardingCompleted: false, updatedAt: null });
+    expect(await getProfile(cookies)).toMatchObject({ gender: null, onboardingCompleted: false, updatedAt: null });
     expect(await finishedOnMe(cookies)).toBe(false);
 
     // The rest answered, screen 9's two left out: refused, naming exactly those
@@ -450,7 +451,7 @@ d("users fitness-profile routes (real Postgres)", () => {
     const noFood = await put(cookies, { ...FINISH, diet: undefined, mealsPerDay: undefined });
     expect(noFood.statusCode, noFood.body).toBe(409);
     expect(onboardingIncompleteBodySchema.parse(JSON.parse(noFood.body)).missing).toEqual(["diet", "mealsPerDay"]);
-    expect(await getProfile(cookies)).toMatchObject({ age: null, diet: null, onboardingCompleted: false });
+    expect(await getProfile(cookies)).toMatchObject({ gender: null, diet: null, onboardingCompleted: false });
     expect(await finishedOnMe(cookies)).toBe(false);
 
     // Everything in: the same body finishes.
@@ -470,9 +471,9 @@ d("users fitness-profile routes (real Postgres)", () => {
     const cleared = await inject({ method: "PATCH", url: "/v1/users/me/onboarding", body: { dayActivity: null }, cookies });
     expect(cleared.statusCode, cleared.body).toBe(200);
 
-    const save = await put(cookies, { ...FINISH, age: 35 });
+    const save = await put(cookies, { ...FINISH, heightCm: 170 });
     expect(save.statusCode, save.body).toBe(200);
-    expect(await getProfile(cookies)).toMatchObject({ age: 35, onboardingCompleted: true });
+    expect(await getProfile(cookies)).toMatchObject({ heightCm: 170, onboardingCompleted: true });
     expect(await finishedOnMe(cookies)).toBe(true);
 
     // A save that un-finishes, then one that finishes again, is checked like
