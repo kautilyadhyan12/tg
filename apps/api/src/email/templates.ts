@@ -46,7 +46,7 @@ export function deleteAccountCodeEmail(to: string, code: string, minutes: number
  *  business's Square account. No link, as every code email. */
 export function confirmCodeEmail(to: string, code: string, minutes: number): EmailMessage {
   const lead = `Type this code in ${APP_NAME} to confirm it's you:`;
-  const tail = `It works for ${String(minutes)} minutes and only once. If you didn't ask for it, someone may be signed in to your ${APP_NAME} profile: don't share this code with anyone.`;
+  const tail = `It works for ${String(minutes)} minutes and only once. If you didn't request this code, someone may be trying to use your ${APP_NAME} account. Don't share this code with anyone.`;
   const text = `${lead}
 
 ${code}

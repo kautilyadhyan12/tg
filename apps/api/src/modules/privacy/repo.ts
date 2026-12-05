@@ -92,6 +92,8 @@ export async function deleteUserOwnedRows(tx: TransactionSql, userId: string): P
   await tx`DELETE FROM metered_uses WHERE user_id = ${userId}`;
   await tx`DELETE FROM refresh_tokens WHERE user_id = ${userId}`;
   await tx`DELETE FROM one_time_tokens WHERE user_id = ${userId}`;
+  await tx`DELETE FROM known_browsers WHERE user_id = ${userId}`;
+  await tx`DELETE FROM sign_in_alerts WHERE user_id = ${userId}`;
   await tx`DELETE FROM saved_routes WHERE user_id = ${userId}`;
   await tx`DELETE FROM run_schedules WHERE user_id = ${userId}`;
   await tx`DELETE FROM body_measurements WHERE user_id = ${userId}`;

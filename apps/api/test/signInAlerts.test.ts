@@ -302,4 +302,119 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
     await quiet();
     expect(emailsTo(priya)).toHaveLength(1);
   });
+
+  // ── THE LINK, THE LIMIT, THE SENDING ──────────────────────────────────────────────────────────────────────────
+  it("the link works once: pressed again it says when, and past its 7 days it shows nothing of the sign-in", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    await signInByCode(browser(FIREFOX_LINUX), priya.email);
+    await settle(() => emailsTo(priya).length === 1);
+    const token = tokenIn(emailsTo(priya)[0]);
+    const first = await page("stop", token);
+    expect(first.page?.state).toBe("done");
+    if (first.page?.state !== "done") throw new Error("not done");
+    expect(first.page.justNow).toBe(true);
+    // She signs in again; a second press ends nothing.
+    await signInByCode(browser(CHROME_WINDOWS), priya.email);
+    const again = await page("stop", token);
+    expect(again.status).toBe(200);
+    if (again.page?.state !== "done") throw new Error("not done");
+    expect(again.page.justNow).toBe(false);
+    expect(await liveSignIns(priya)).toBe(1);
+
+    await signInByCode(browser(SAFARI_MAC), priya.email);
+    await settle(() => emailsTo(priya).length === 3);
+    const later = tokenIn(emailsTo(priya)[2]);
+    await sql`UPDATE sign_in_alerts SET link_until = now() - interval '1 second' WHERE user_id = ${priya.userId} AND stopped_at IS NULL`;
+    const expired = await page("read", later);
+    expect(expired.status).toBe(200);
+    expect(expired.page).toEqual({ state: "closed", reason: "expired" });
+    expect(expired.body).not.toContain(priya.email);
+    const tooLate = await page("stop", later);
+    expect(tooLate.status).toBe(409);
+    expect(await liveSignIns(priya)).toBe(2);
+  });
+
+  it("a link that is not one of ours, or not whole, is told apart from nothing", async () => {
+    for (const token of ["f".repeat(64), "abc", "F".repeat(64)]) {
+      for (const path of ["read", "stop"] as const) {
+        const res = await page(path, token);
+        expect(res.status).toBe(404);
+        expect(res.body).toContain("link_not_valid");
+      }
+    }
+  });
+
+  it("at most 10 alerts a day for one account; its other sign-ins still work", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    // Nine already today (written as the sign-ins would have).
+    await sql`
+      INSERT INTO sign_in_alerts (id, user_id, key_hash, client, method, device, token_hash, link_until, sent_at)
+      SELECT gen_random_uuid(), ${priya.userId}, md5(random()::text) || md5(random()::text), 'web', 'code', 'Chrome on Windows',
+             md5(random()::text) || md5(random()::text), now() + interval '7 days', now()
+      FROM generate_series(1, 9)`;
+    await signInByCode(browser(FIREFOX_LINUX), priya.email);
+    await settle(() => emailsTo(priya).length === 1);
+    await signInByCode(browser(SAFARI_MAC), priya.email);
+    await quiet();
+    expect(emailsTo(priya)).toHaveLength(1);
+    expect(await liveSignIns(priya)).toBe(3);
+  });
+
+  it("an email the service refused is sent by the worker, once", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    const failing = { send: () => Promise.reject(new Error("refused")) };
+    // The request's own try fails: as if the email service were down.
+    await signInByCode(browser(FIREFOX_LINUX), priya.email);
+    await settle(() => emailsTo(priya).length === 1);
+    sent.splice(sent.findIndex((m) => m.to === priya.email), 1);
+    await sql`UPDATE sign_in_alerts SET sent_at = NULL, next_try_at = now() - interval '1 second' WHERE user_id = ${priya.userId}`;
+    const down = await sendDueSignInAlerts({ sql, transport: failing, log: api().log, config: config() });
+    expect(down.failed).toBeGreaterThanOrEqual(1);
+    expect(emailsTo(priya)).toHaveLength(0);
+    await sql`UPDATE sign_in_alerts SET next_try_at = now() - interval '1 second' WHERE user_id = ${priya.userId} AND sent_at IS NULL`;
+    await sendDueSignInAlerts({ sql, transport, log: api().log, config: config() });
+    expect(emailsTo(priya)).toHaveLength(1);
+    await sendDueSignInAlerts({ sql, transport, log: api().log, config: config() });
+    expect(emailsTo(priya)).toHaveLength(1);
+  });
+
+  it("two Google sign-ins at the same moment on one new browser send one email", async () => {
+    const laptop = browser(CHROME_WINDOWS);
+    const priya = await person("Priya", laptop);
+    // Google linked to her account first, on her own laptop: each sign-in below is a plain one.
+    await signInWithGoogle(laptop, priya.email);
+    // A browser with its own key already, never used by Priya.
+    const shared = browser(SAFARI_MAC);
+    await person("Ben", shared);
+    await signOut(shared);
+    const key = shared.jar.get(BROWSER_COOKIE) ?? "";
+    const start = async () => {
+      const b: Browser = { jar: new Map([[BROWSER_COOKIE, key]]), userAgent: SAFARI_MAC };
+      const code = `g-${uniq()}`;
+      identities.set(code, { subject: `${PREFIX}sub-${priya.email}`, email: priya.email, name: "Priya Shah" });
+      await call(b, "GET", "/v1/auth/google");
+      return { b, code, state: b.jar.get(OAUTH_STATE_COOKIE) ?? "" };
+    };
+    const one = await start();
+    const two = await start();
+    const both = await Promise.all([one, two].map((x) => call(x.b, "GET", `/v1/auth/google/callback?code=${x.code}&state=${encodeURIComponent(x.state)}`)));
+    expect(both.map((r) => r.headers.location)).toEqual([`${WEB_ORIGIN}/auth/google/success`, `${WEB_ORIGIN}/auth/google/success`]);
+    await settle(() => emailsTo(priya).length === 1);
+    await quiet();
+    expect(emailsTo(priya)).toHaveLength(1);
+    expect((await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM sign_in_alerts WHERE user_id = ${priya.userId}`)[0]?.n).toBe(1);
+  });
+
+  it("an account being deleted is sent nothing", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    await signInByCode(browser(FIREFOX_LINUX), priya.email);
+    await settle(() => emailsTo(priya).length === 1);
+    sent.splice(sent.findIndex((m) => m.to === priya.email), 1);
+    await sql`UPDATE sign_in_alerts SET sent_at = NULL, next_try_at = now() - interval '1 second' WHERE user_id = ${priya.userId}`;
+    await sql`UPDATE users SET status = 'deleted' WHERE id = ${priya.userId}`;
+    const run = await sendDueSignInAlerts({ sql, transport, log: api().log, config: config() });
+    expect(run.nobody).toBeGreaterThanOrEqual(1);
+    expect(emailsTo(priya)).toHaveLength(0);
+    await sql`UPDATE users SET status = 'active' WHERE id = ${priya.userId}`;
+  });
 });

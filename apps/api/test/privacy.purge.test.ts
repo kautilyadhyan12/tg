@@ -275,6 +275,10 @@ d("DPDP Day-14 purge (real Postgres)", () => {
               VALUES (${userId}, gen_random_uuid(), md5(random()::text), now() + interval '30 days', now(), '203.0.113.7', 'Fixture phone', 'phone')`;
     await sql`INSERT INTO one_time_tokens (user_id, purpose, token_hash, expires_at)
               VALUES (${userId}, 'restore_account', md5(random()::text), now() + interval '14 days')`;
+    // A browser the account has used and a new sign-in alert (0267): gone with the account.
+    await sql`INSERT INTO known_browsers (user_id, key_hash) VALUES (${userId}, md5(random()::text) || md5(random()::text))`;
+    await sql`INSERT INTO sign_in_alerts (id, user_id, key_hash, client, method, device, token_hash, link_until)
+              VALUES (gen_random_uuid(), ${userId}, md5(random()::text) || md5(random()::text), 'web', 'code', 'Chrome on Windows', md5(random()::text), now() + interval '7 days')`;
     await sql`INSERT INTO member_label_foods (id, user_id, name, unit, kcal, protein_g, carbs_g, fat_g) VALUES (gen_random_uuid(), ${userId}, 'Fixture label', 'g', 100, 1, 1, 1)`;
     await sql`INSERT INTO user_dishware (user_id, label, container_class, volume_ml)
               VALUES (${userId}, 'Fixture katori', 'katori', 175)`;
