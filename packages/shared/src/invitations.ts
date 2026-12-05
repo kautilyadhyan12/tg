@@ -166,7 +166,7 @@ export const INVITATION_WORDS = {
   under_age: (gymName: string): string =>
     `${gymName}'s list has this email address for someone under 18, and the app is for 18 and over. If that's not right, ask ${gymName} to check your date of birth.`,
   /** Join, for somebody under 18 by their own date of birth (14e-i): businesses add people of 18 and over in the app until 14e-ii. */
-  under_18: (gymName: string): string => `You're under 18, and ${gymName} can only add people of 18 and over in the app.`,
+  under_18: (gymName: string): string => `You're under 18, so you can't join a business in the app. Ask ${gymName} at the front desk.`,
   /** On the card after "Not me". */
   said_not_me: (gymName: string): string => `You told ${gymName} this invitation isn't for you. They'll check the address they have.`,
 } as const;

@@ -450,7 +450,7 @@ d("a gym's waiver (real Postgres)", () => {
       expect(joined.statusCode, joined.body).toBe(409);
       expect(JSON.parse(joined.body)).toMatchObject({
         error: "under_age",
-        message: "You're under 18, and Junior House can only add people of 18 and over in the app.",
+        message: "You're under 18, so you can't join a business in the app. Ask Junior House at the front desk.",
       });
       expect(await isMember(gym, uma)).toBe(false);
       expect((await signaturesAt(gym)).filter((row) => row.user_id === uma.userId)).toEqual([]);
