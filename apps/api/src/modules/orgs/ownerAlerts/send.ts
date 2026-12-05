@@ -127,14 +127,12 @@ export async function sendAlert(deps: OwnerAlertDeps, alertId: string, tries: nu
   return sent > 0 ? "partly" : "none";
 }
 
-/** The request's own first try, once its reply has gone: the alerts this person's request just wrote, with the
- *  browser it was made in. Nothing here can fail the request; the worker sends what this does not. */
+/** The request's own first try, once its reply has gone: the alerts this request wrote, with the browser it was made
+ *  in. Nothing here can fail the request; the worker sends what this does not. */
 export function alertsAfterReply(deps: OwnerAlertDeps) {
-  return async (req: FastifyRequest): Promise<void> => {
-    const who = req.authUser;
-    if (who === undefined) return;
+  return async (req: FastifyRequest, alertIds: readonly string[]): Promise<void> => {
     try {
-      const ids = await repo.takeForRequest(deps.sql, who.id, browserName(req.headers["user-agent"]));
+      const ids = await repo.takeForRequest(deps.sql, [...alertIds], browserName(req.headers["user-agent"]));
       for (const id of ids) await sendAlert(deps, id, 1);
     } catch (err) {
       deps.log.warn({ event: "orgs.owner_alert.request_failed", errName: errName(err) }, "owner alerts were left for the worker");

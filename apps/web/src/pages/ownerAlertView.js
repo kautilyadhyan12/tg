@@ -43,6 +43,6 @@ export function factRows(page) {
 export function doneLine(page) {
   const when = whenText(page.stoppedAt);
   if (page.justNow) return page.isYou ? W.doneYou : W.doneOther(page.actor);
-  if (page.isYou) return page.stoppedBy === null ? W.doneYou : W.doneBeforeByOther(page.stoppedBy, when);
+  if (page.isYou) return page.stoppedBy === null ? W.doneBeforeSelf(when) : W.doneBeforeByOther(page.stoppedBy, when);
   return page.stoppedBy === null ? W.doneBeforeYou(page.actor, when) : ownerAlertDoneBefore(page.stoppedBy, page.actor, when);
 }

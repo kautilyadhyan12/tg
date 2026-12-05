@@ -2,28 +2,32 @@
 // and every person or business it reads is the alert's own.
 import type { Sql, TransactionSql } from "postgres";
 import { OWNER_ALERT_KEEP_DAYS, OWNER_ALERT_LINK_DAYS } from "@app/shared";
+import { noteAlertsWritten } from "./scope.js";
 
 type SqlOrTx = Sql | TransactionSql;
 
-/** Written in the same step as the kept note it is about (orgs/repo.ts insertAudit). The request that made the change
- *  sends it at once; the worker sends it a minute later if that request never did. */
+/** Written in the same step as the kept note it is about (orgs/repo.ts insertAudit), and kept for the request writing
+ *  it, which sends it at once; the worker sends it a minute later if that request never did. */
 export async function recordAlerts(tx: TransactionSql, notes: readonly { auditId: string; gymId: string; actorUserId: string }[]): Promise<void> {
   if (notes.length === 0) return;
-  await tx`
+  const rows = await tx<{ id: string }[]>`
     INSERT INTO owner_alerts (audit_id, gym_id, actor_user_id, next_try_at, link_until)
     SELECT n.audit_id, n.gym_id, n.actor_user_id, now() + interval '1 minute', now() + make_interval(days => ${OWNER_ALERT_LINK_DAYS})
     FROM jsonb_to_recordset(${tx.json(notes.map((n) => ({ audit_id: n.auditId, gym_id: n.gymId, actor_user_id: n.actorUserId })))})
       AS n(audit_id bigint, gym_id uuid, actor_user_id uuid)
-    ON CONFLICT (audit_id) DO NOTHING`;
+    ON CONFLICT (audit_id) DO NOTHING
+    RETURNING id`;
+  noteAlertsWritten(rows.map((r) => r.id));
 }
 
-/** The alerts this person's request has just written, taken for its own first try with the browser it was made in:
- *  one statement, so a second request or the worker never takes the same one. */
-export async function takeForRequest(sql: Sql, actorUserId: string, browser: string | null): Promise<string[]> {
+/** The alerts THIS request wrote (scope.ts), taken for its own first try with the browser it was made in: one
+ *  statement, so the worker never takes the same one. */
+export async function takeForRequest(sql: Sql, alertIds: string[], browser: string | null): Promise<string[]> {
+  if (alertIds.length === 0) return [];
   const rows = await sql<{ id: string }[]>`
     UPDATE owner_alerts
     SET browser = ${browser}, tries = 1, next_try_at = now() + interval '5 minutes'
-    WHERE actor_user_id = ${actorUserId} AND tries = 0 AND created_at > now() - interval '1 minute'
+    WHERE id = ANY(${alertIds}::uuid[]) AND tries = 0
     RETURNING id`;
   return rows.map((r) => r.id);
 }

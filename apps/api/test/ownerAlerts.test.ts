@@ -8,7 +8,6 @@ import { OWNER_ALERT_WORDS, ROLE_PRIVILEGES, confirmCodeCheckResponseSchema, con
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailMessage } from "../src/email/resend.js";
-import { OWNER_ALERT_ROUTES } from "../src/modules/orgs/ownerAlerts/actions.js";
 import { sendDueOwnerAlerts } from "../src/modules/orgs/ownerAlerts/send.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
 
@@ -273,6 +272,21 @@ d("Owner alerts (real Postgres)", { timeout: 120_000 }, () => {
       }
     }
     expect(await liveSignIns(ana)).toBe(1);
+
+    // A link already used, past its days or held by somebody no longer an owner, shows nothing of the change.
+    await sql`UPDATE gym_staff SET role = 'owner' WHERE gym_id = ${gymId} AND user_id = ${ben.userId}`;
+    expect((await page("stop", bensLink)).page?.state).toBe("done");
+    await sql`UPDATE owner_alerts SET link_until = now() - interval '1 second' WHERE gym_id = ${gymId}`;
+    expect((await page("read", bensLink)).page).toEqual({ state: "closed", reason: "expired" });
+    const usedLate = await page("stop", bensLink);
+    expect(usedLate.status).toBe(409);
+    expect(usedLate.page).toEqual({ state: "closed", reason: "expired" });
+    await sql`UPDATE owner_alerts SET link_until = now() + interval '1 day' WHERE gym_id = ${gymId}`;
+    await sql`UPDATE gym_staff SET role = 'manager' WHERE gym_id = ${gymId} AND user_id = ${ben.userId}`;
+    expect((await page("read", bensLink)).page).toEqual({ state: "closed", reason: "not_owner" });
+    const usedFormer = await page("stop", bensLink);
+    expect(usedFormer.status).toBe(409);
+    expect(usedFormer.page).toEqual({ state: "closed", reason: "not_owner" });
   });
 
   it("an owner the provider refused is emailed by the worker later, once, and an owner already reached is not emailed again", async () => {
@@ -312,6 +326,43 @@ d("Owner alerts (real Postgres)", { timeout: 120_000 }, () => {
     expect(emailsTo(mia)).toEqual([]);
   });
 
+  it("each alert names the device ITS change was made on, when one person makes two changes at once in two browsers", async () => {
+    // Somebody in an owner's profile in another browser, acting while the owner acts, must never get the owner's device
+    // printed on the alert about their own change: the Device row is what the owner reads to answer "Was this you?".
+    const FIREFOX_LINUX = "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0";
+    const ana = await person("Ana");
+    const mo = await person("Mo");
+    const max = await person("Max");
+    const gym1 = await makeGym(ana, `Iron ${uniq()}`);
+    const gym2 = await makeGym(ana, `Steel ${uniq()}`);
+    const ROUNDS = 5;
+    for (let round = 0; round < ROUNDS; round += 1) {
+      await staff(gym1, mo, "manager");
+      await staff(gym2, max, "manager");
+      const [one, two] = await Promise.all([
+        send("DELETE", `/v1/orgs/${gym1}/staff/${mo.userId}`, ana.cookies, undefined, FIREFOX_LINUX),
+        send("DELETE", `/v1/orgs/${gym2}/staff/${max.userId}`, ana.cookies, undefined, CHROME_WINDOWS),
+      ]);
+      expect(one.statusCode, one.body).toBe(200);
+      expect(two.statusCode, two.body).toBe(200);
+    }
+    // A change that carries a body: the request's list starts after its body is read, and is still its own.
+    await staff(gym1, mo, "manager");
+    await staff(gym2, max, "manager");
+    const [one, two] = await Promise.all([
+      send("PUT", `/v1/orgs/${gym1}/staff/${mo.userId}/privileges`, ana.cookies, { privileges: [] }, FIREFOX_LINUX),
+      send("PUT", `/v1/orgs/${gym2}/staff/${max.userId}/privileges`, ana.cookies, { privileges: [] }, CHROME_WINDOWS),
+    ]);
+    expect(one.statusCode, one.body).toBe(200);
+    expect(two.statusCode, two.body).toBe(200);
+    const alerts = () => sql<{ gymId: string; browser: string | null }[]>`
+      SELECT gym_id AS "gymId", browser FROM owner_alerts WHERE gym_id IN (${gym1}, ${gym2}) AND tries > 0`;
+    for (let i = 0; i < 100 && (await alerts()).length < 2 * ROUNDS + 2; i += 1) await new Promise((r) => setTimeout(r, 30));
+    const all = await alerts();
+    expect(all.length).toBe(2 * ROUNDS + 2);
+    for (const a of all) expect(a.browser, a.gymId === gym1 ? "the removal at Iron" : "the removal at Steel").toBe(a.gymId === gym1 ? "Firefox on Linux" : "Chrome on Windows");
+  });
+
   it("a change at another business, and a change no person made, email nobody here", async () => {
     const { ana, ben, zed, otherGym } = await business();
     const zedsManager = await person("Kai");
@@ -324,13 +375,6 @@ d("Owner alerts (real Postgres)", { timeout: 120_000 }, () => {
     const stranger = await send("DELETE", `/v1/orgs/${otherGym}/staff/${zed.userId}`, ana.cookies);
     expect([403, 404]).toContain(stranger.statusCode);
     expect((await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM owner_alerts WHERE gym_id = ${otherGym}`)[0]?.n).toBe(1);
-  });
-
-  it("every route the after-reply send listens on is a real route", () => {
-    for (const route of OWNER_ALERT_ROUTES) {
-      const [method, path] = route.split(" ");
-      expect(api().hasRoute({ method: method as "POST", url: path ?? "" }), route).toBe(true);
-    }
   });
 
   it("Confirm it's you: signed in only, the account's own address, its own three a day, and a wrong code is refused", async () => {

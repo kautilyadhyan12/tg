@@ -38,8 +38,8 @@ What was done: `handoff/2026-12-05-owner-alerts.md`. The plan Kd was shown: `rev
 - 2026-12-05 · **The link works for 7 days**; No works once, and a second press says who did it and when. Yes changes nothing
   and asks the server nothing.
 - 2026-12-05 · **Staff joining by invitation is told to the owners too,** as adding staff is: the same change by another door.
-- 2026-12-05 · **The person who made the change is emailed too**, as Google and Microsoft email the account that made a
-  change: someone else in their profile is then found by them.
+- 2026-12-05 · **An owner who made the change is emailed too**, as Google and Microsoft email the account that made a
+  change: someone else in their profile is then found by them. A manager who made it is not: the owners are told.
 - 2026-12-05 · **What counts as a fresh code:** the sign-in code that sign-in was made with, or one asked for since in the
   "Confirm it's you" box, typed in the last 10 minutes, read by the database's clock. A Google sign-in, and another
   sign-in's code, never count. Choosing a Square location asks too, since it changes where the money goes, except for the

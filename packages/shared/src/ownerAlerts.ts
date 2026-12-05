@@ -102,6 +102,8 @@ export const OWNER_ALERT_WORDS = {
   doneBeforeYou: (actor: string, when: string): string => `You signed ${actor} out of all devices on ${when}.`,
   /** Another owner signed out the person reading. */
   doneBeforeByOther: (who: string, when: string): string => `${who} signed you out of all devices on ${when}.`,
+  /** The person who made the change pressed No on their own alert earlier: dated, since they may have signed in since. */
+  doneBeforeSelf: (when: string): string => `You signed out of KWAZO on all devices on ${when}.`,
   stopFailed: "We couldn't complete this. Try again.",
   loadFailed: "We couldn't load this page. Try again.",
   tryAgain: "Try again",

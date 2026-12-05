@@ -27,24 +27,3 @@ export const isOwnerAlertAction = (action: string): boolean => Object.hasOwn(OWN
 
 /** Where an alert's change is put right; a note of another kind never reaches here. */
 export const putBackOf = (action: string): OwnerAlertPutBack => OWNER_ALERT_ACTIONS[action] ?? "activity";
-
-/** The routes that write those notes: once its reply has gone, such a request emails the owners at once, naming the
- *  browser it was made in (send.ts `alertsAfterReply`). A route missing here still has its alert sent, by the worker
- *  within six minutes, without the browser; `ownerAlerts.test.ts` checks every route here exists. */
-export const OWNER_ALERT_ROUTES: ReadonlySet<string> = new Set([
-  "POST /v1/payments/square/finish",
-  "PUT /v1/orgs/:gymId/payments/square/location",
-  "DELETE /v1/orgs/:gymId/payments/square",
-  "POST /v1/orgs/:gymId/member-list/export.csv",
-  "POST /v1/orgs/:gymId/staff/:userId/co-owner-request",
-  "POST /v1/orgs/:gymId/co-owner-request/:requestId/accept",
-  "POST /v1/orgs/:gymId/staff/:userId/owner-request",
-  "POST /v1/orgs/:gymId/owner-request/:requestId/accept",
-  "POST /v1/orgs/:gymId/staff/invites",
-  "POST /v1/orgs/staff-invitations/:invitationId/accept",
-  "POST /v1/orgs/:gymId/staff",
-  "PATCH /v1/orgs/:gymId/staff/:userId",
-  "PUT /v1/orgs/:gymId/staff/:userId/privileges",
-  "DELETE /v1/orgs/:gymId/staff/:userId",
-  "DELETE /v1/orgs/:gymId/members/:userId",
-]);

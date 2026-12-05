@@ -8,7 +8,7 @@
 // (DATABASE_URL-gated), with Square answered by the fake in `fakeSquareTerminal.ts`; every claim is read from the tables.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
-import { FRESH_CODE_ERROR, FRESH_CODE_MINUTES, confirmCodeSentResponseSchema, squareConnectResponseSchema, squareFinishResponseSchema } from "@app/shared";
+import { FRESH_CODE_ERROR, FRESH_CODE_MINUTES, ORG_PRIVILEGES, confirmCodeSentResponseSchema, squareConnectResponseSchema, squareFinishResponseSchema } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { GoogleIdentity, GoogleVerifier } from "../src/modules/auth/google.js";
@@ -154,9 +154,9 @@ d("A fresh code before the Square account changes (real Postgres)", { timeout: 1
     expect(checked.statusCode, checked.body).toBe(200);
   };
   /** Every code and sign-in of this person, moved `minutes` into the past, as time passing would. */
-  const age = async (email: string, minutes: number) => {
-    await sql`UPDATE sign_in_codes SET used_at = used_at - make_interval(mins => ${minutes}), created_at = created_at - make_interval(mins => ${minutes}) WHERE email = ${email}`;
-    await sql`UPDATE refresh_tokens SET created_at = created_at - make_interval(mins => ${minutes}) WHERE user_id = (SELECT id FROM users WHERE email = ${email})`;
+  const age = async (email: string, minutes: number, seconds = 0) => {
+    await sql`UPDATE sign_in_codes SET used_at = used_at - make_interval(mins => ${minutes}, secs => ${seconds}), created_at = created_at - make_interval(mins => ${minutes}, secs => ${seconds}) WHERE email = ${email}`;
+    await sql`UPDATE refresh_tokens SET created_at = created_at - make_interval(mins => ${minutes}, secs => ${seconds}) WHERE user_id = (SELECT id FROM users WHERE email = ${email})`;
   };
   /** A business of this owner, on a plan. `hadSquare`: it connected a Square account before, a month ago (its kept
    *  note), so even its next first-looking connection is a change. */
@@ -225,6 +225,17 @@ d("A fresh code before the Square account changes (real Postgres)", { timeout: 1
     await confirm(email, owner);
     await press(gymId, owner);
     expect(await presses(gymId)).toBe(2);
+  });
+
+  it(`the ${String(FRESH_CODE_MINUTES)} minutes are exact: 9 minutes 55 seconds still starts, 10 minutes 5 seconds does not`, async () => {
+    const email = `${PREFIX}${uniq()}@example.com`;
+    const owner = await codeSignIn(email);
+    const gymId = await makeGym(owner);
+    await age(email, FRESH_CODE_MINUTES - 1, 55);
+    await press(gymId, owner);
+    await age(email, 0, 10);
+    refused(await send("POST", `/v1/orgs/${gymId}/payments/square/connect`, owner));
+    expect(await presses(gymId)).toBe(1);
   });
 
   it("a confirmed code older than 10 minutes counts for nothing: finish, location and disconnect are refused, and the press is still there", async () => {
@@ -310,7 +321,7 @@ d("A fresh code before the Square account changes (real Postgres)", { timeout: 1
     expect((await connection(gymId))?.account_id).toBe(acct.merchantId);
   });
 
-  it("a code that signed somebody in is theirs alone: a staff member's fresh sign-in at the same gym changes nothing, and is never the owner's", async () => {
+  it("a code that signed somebody in is theirs alone: a stranger's fresh sign-in changes nothing at this gym, and is never the owner's", async () => {
     const ownerEmail = `${PREFIX}${uniq()}@example.com`;
     const owner = await googleSignIn(ownerEmail, "Ola Owner");
     const gymId = await makeGym(owner);
@@ -320,6 +331,22 @@ d("A fresh code before the Square account changes (real Postgres)", { timeout: 1
     expect([403, 404]).toContain(res.statusCode);
     expect((JSON.parse(res.body) as { error: string }).error).not.toBe(FRESH_CODE_ERROR);
     refused(await send("POST", `/v1/orgs/${gymId}/payments/square/connect`, owner));
+    expect(await presses(gymId)).toBe(0);
+  });
+
+  it("a manager with every permission, freshly signed in with a code, still cannot connect or disconnect Square: only an owner can", async () => {
+    const owner = await googleSignIn(`${PREFIX}${uniq()}@example.com`, "Ola Owner");
+    const gymId = await makeGym(owner);
+    const managerEmail = `${PREFIX}${uniq()}@example.com`;
+    const manager = await codeSignIn(managerEmail);
+    await sql`
+      INSERT INTO gym_staff (gym_id, user_id, role, privileges)
+      VALUES (${gymId}, (SELECT id FROM users WHERE email = ${managerEmail}), 'manager', ${[...ORG_PRIVILEGES]})`;
+    for (const [method, path] of [["POST", `/v1/orgs/${gymId}/payments/square/connect`], ["DELETE", `/v1/orgs/${gymId}/payments/square`]] as const) {
+      const res = await send(method, path, manager);
+      expect([403, 404], `${method} ${path}`).toContain(res.statusCode);
+      expect((JSON.parse(res.body) as { error: string }).error).not.toBe(FRESH_CODE_ERROR);
+    }
     expect(await presses(gymId)).toBe(0);
   });
 });

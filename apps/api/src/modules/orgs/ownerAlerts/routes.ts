@@ -22,8 +22,10 @@ const HOUR_MS = 60 * 60 * 1000;
 async function pageOf(sql: Sql, link: repo.LinkRow, justNow: boolean): Promise<OwnerAlertPage | null> {
   const org = await getOrgById(sql, link.alert.gymId);
   if (org === null) return null;
-  if (link.alert.stoppedAt === null && !link.live) return { state: "closed", reason: "expired" };
-  if (link.alert.stoppedAt === null && !link.stillOwner) return { state: "closed", reason: "not_owner" };
+  // Used or not: past its days, or held by somebody no longer an owner, a link shows nothing of the change. The press
+  // that has just signed somebody out was made while it was neither (repo.stop checks both under its lock).
+  if (!justNow && !link.live) return { state: "closed", reason: "expired" };
+  if (!justNow && !link.stillOwner) return { state: "closed", reason: "not_owner" };
   const facts = {
     business: org.name,
     gymSlug: org.slug,
@@ -80,6 +82,6 @@ export function registerOwnerAlertRoutes(app: FastifyInstance, deps: { sql: Sql;
     if (stopped.kind === "unknown") return notValid(req, reply);
     const page = await pageOf(deps.sql, stopped.link, stopped.kind === "done" && stopped.justNow);
     if (page === null) return notValid(req, reply);
-    return reply.status(stopped.kind === "closed" ? 409 : 200).header("cache-control", "no-store").send(page);
+    return reply.status(page.state === "closed" ? 409 : 200).header("cache-control", "no-store").send(page);
   });
 }

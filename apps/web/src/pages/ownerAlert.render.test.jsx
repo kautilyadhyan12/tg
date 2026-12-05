@@ -107,6 +107,7 @@ describe('the worst thing: only No signs anybody out, and the page says what hap
     ['another owner did it', { stoppedBy: 'Ben Test', isYou: false }, 'Ben Test signed Ana Test out of all devices on 6 Dec 2026 at 1:40 am.'],
     ['you did it, earlier', { stoppedBy: null, isYou: false }, 'You signed Ana Test out of all devices on 6 Dec 2026 at 1:40 am.'],
     ['another owner signed you out', { stoppedBy: 'Ben Test', isYou: true }, 'Ben Test signed you out of all devices on 6 Dec 2026 at 1:40 am.'],
+    ['you secured your own account, earlier', { stoppedBy: null, isYou: true }, 'You signed out of KWAZO on all devices on 6 Dec 2026 at 1:40 am.'],
   ])('already done (%s): says who and when, and has no button to press again', async (_case, over, line) => {
     ownerAlertService.read.mockResolvedValue({ state: 'done', ...FACTS, ...over, stoppedAt: '2026-12-05T20:10:00.000Z', justNow: false });
     open();

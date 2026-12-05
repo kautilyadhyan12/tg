@@ -21,8 +21,8 @@ import { AuthError, type PasswordHasher } from "./modules/auth/service.js";
 import { registerAuthRoutes } from "./modules/auth/routes.js";
 import type { CodeSender } from "./modules/auth/codes.js";
 import { confirmCodeSenderFor } from "./modules/auth/fresh.js";
-import { OWNER_ALERT_ROUTES } from "./modules/orgs/ownerAlerts/actions.js";
 import { registerOwnerAlertRoutes } from "./modules/orgs/ownerAlerts/routes.js";
+import { alertsWrittenBy, withAlertList } from "./modules/orgs/ownerAlerts/scope.js";
 import { alertsAfterReply } from "./modules/orgs/ownerAlerts/send.js";
 import { createGooglePhoneVerifier, createGoogleVerifier, type GooglePhoneVerifier, type GoogleVerifier } from "./modules/auth/google.js";
 import { registerWorkoutRoutes } from "./modules/workouts/routes.js";
@@ -425,12 +425,18 @@ export async function buildApp(
     confirmCodeSender: overrides.confirmCodeSender ?? confirmCodeSenderFor(config, transport, app.log),
   });
   // OWNER ALERTS (Kd, 2026-12-04; rulings/2026-12-05-owner-alerts.md): a change every owner is told of is written with
-  // its alert; a request on one of those routes emails the owners once its reply has gone, naming the browser it was
-  // made in, and the worker sends whatever it did not. The page the email's button opens reads and stops it.
+  // its alert; the request that wrote it emails the owners once its reply has gone, naming the browser it was made in,
+  // and the worker sends whatever it did not. Each request keeps its own list from its handler on (after its body is
+  // read), so two requests by one person at once never send each other's. The page the email's button opens reads and
+  // stops it.
   const ownerAlerts = { sql, transport: overrides.ownerAlertTransport ?? transport, log: app.log, config };
   const ownerAlertsAfterReply = alertsAfterReply(ownerAlerts);
+  app.addHook("preHandler", (req, _reply, done) => {
+    withAlertList(req, done);
+  });
   app.addHook("onResponse", async (req) => {
-    if (OWNER_ALERT_ROUTES.has(`${req.method} ${req.routeOptions.url ?? ""}`)) await ownerAlertsAfterReply(req);
+    const ids = alertsWrittenBy(req);
+    if (ids.length > 0) await ownerAlertsAfterReply(req, ids);
   });
   registerOwnerAlertRoutes(app, { sql, redis });
   registerWorkoutRoutes(app, { sql, redis, news });

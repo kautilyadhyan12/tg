@@ -24,6 +24,7 @@ const { orgService } = await import('../../api/orgsApi');
 const { authService } = await import('../../api/authApi');
 const PaymentsPanel = (await import('./PaymentsPanel')).default;
 const SquareReturn = (await import('../../pages/console/SquareReturn')).default;
+const { SQUARE_SIGN_IN_RAN_OUT } = await import('../../pages/console/paymentsView');
 
 const ORG = { id: '11111111-1111-4111-8111-111111111111', slug: 'iron-house', name: 'Iron House', orgType: 'gym', country: 'US', timezone: 'America/Chicago' };
 const payments = (over = {}) => ({ availability: 'square', country: 'US', canConnect: true, squareReady: true, square: null, terminals: null, needsAllow: false, allowFor: [], ...over });
@@ -173,5 +174,31 @@ describe('back from Square, when the sign-in has not confirmed it is them', () =
     fireEvent.click(within(form).getByRole('button', { name: FRESH_CODE_WORDS.confirm }));
     expect((await screen.findByTestId('landed')).textContent).toBe('/console/iron-house/settings#payments');
     expect(orgService.finishSquare.mock.calls).toEqual([[{ state: STATE, code: 'sq0cgb-abc' }], [{ state: STATE, code: 'sq0cgb-abc' }]]);
+  });
+
+  it("Square's sign-in ran out while the code was typed: says so and the way back to Connect Square, never that Square said no", async () => {
+    codeSent();
+    window.sessionStorage.setItem('squareConnectGym', 'iron-house');
+    orgService.finishSquare
+      .mockRejectedValueOnce(NEEDS_CODE)
+      .mockResolvedValueOnce({ data: { gymSlug: 'iron-house', outcome: 'refused', refusal: { reason: 'square_said_no', squareCountry: null, squareCurrency: null } } });
+    authService.checkConfirmCode.mockResolvedValue({ data: { freshUntil: '2026-12-05T12:10:00.000Z' } });
+    render(
+      <StrictMode>
+        <MemoryRouter initialEntries={[`/connect/square?code=sq0cgb-abc&state=${STATE}`]}>
+          <Routes>
+            <Route path="/connect/square" element={<SquareReturn />} />
+            <Route path="/console/:orgSlug/settings" element={<Landed />} />
+          </Routes>
+        </MemoryRouter>
+      </StrictMode>,
+    );
+    const form = await screen.findByRole('form', { name: FRESH_CODE_WORDS.title });
+    await within(form).findByText(FRESH_CODE_WORDS.sent('ana@gmail.com', 'finish connecting Square'));
+    fireEvent.change(within(form).getByLabelText(FRESH_CODE_WORDS.label), { target: { value: '123456' } });
+    fireEvent.click(within(form).getByRole('button', { name: FRESH_CODE_WORDS.confirm }));
+    expect(await screen.findByText(SQUARE_SIGN_IN_RAN_OUT)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Back to Payments' }).getAttribute('href')).toBe('/console/iron-house/settings#payments');
+    expect(screen.queryByTestId('landed')).toBeNull();
   });
 });

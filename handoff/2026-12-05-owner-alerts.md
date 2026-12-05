@@ -38,8 +38,13 @@
   business's zone unnamed (5:45 am, his 5:15 pm). Rewritten as security alerts are (`rulings/2026-12-05-owner-alerts.md`):
   "Security alert", the facts, Yes and No on the page; the email's time names its zone, the page's is the reader's own.
   Walked again (13 steps) and both emails' pictures looked at; page test 12, email unit 26, ownerAlerts 8 (its clean-up hook
-  timed out once with Kd's servers up and 3.5 GB free). Then "Browser" became "Device", and the long address under the
+  timed out once with Kd's servers up and 3.5 GB free; with them stopped, 8 passed clean in 43 s). Then "Browser" became "Device", and the long address under the
   email's button went (the plain-text email keeps it).
-- **Open:** round one; then the two extra passes over sign-in (this job and shared computer). A later job emails on a sign-in
+- **Round one** (`reviews/owner-alerts-2-findings.md`): 2 High, 3 Low, 5 weak tests, all fixed, each test red first. H1, two
+  requests by one person at once took each other's alerts and printed the wrong device: each request now keeps its own
+  list (`ownerAlerts/scope.ts`, from its handler on), which also ends the hand-kept list of routes. H2, a dated line for an
+  owner who secured their own account earlier. A used link closes when expired or its owner is not one; a Square refusal
+  after the Confirm box says its sign-in ran out; the 10 minutes tested to the second; a manager with every permission.
+- **Open:** the re-check; then the two extra passes over sign-in (this job and shared computer). A later job emails on a sign-in
   from a new browser.
 - **Next in this folder:** the job Kd names.
