@@ -673,6 +673,10 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 14b. [x] **The health question, Safe mode and its tap, and Food** — merged 2026-10-28 (PR #375).
     - 14c. [x] **Your plan and Finish, and the place that invited you; setup in front of the tabs** — merged 2026-10-28 (PR #377).
     - 14d. [x] **A look at the Dashboard, then setup** · merged 2026-11-08 · PR #499
+    - 14e. **The app for 16 and over, and "I agree" at the start** (Kd, 2026-12-05, `rulings/2026-12-05-14e-plan.md`: 16 and over, 18 in India and wherever a country's law says so or is unread; three jobs, each cut for a reason the rulings file names; `handoff/2026-12-05-14e-plan.md` keeps the plan). Risky, Opus xhigh; the two extra passes run once, before any store version lets in somebody under 18.
+      - 14e-i. [ ] **The app for 16 and over**: Before you start asks a free date of birth and has a tick for the Terms and the Privacy Policy, both kept on record; somebody too young is turned away and nothing is kept; the age for each country, read from its law; what a person under 18 cannot do, each saying why; the Terms, the Privacy Policy and the fitness notice reworded, with a parent's tick under 18.
+      - 14e-ii. [ ] **Businesses invite members of 16 and 17** (the web folder's): Invite, Send again, Join and the member list move from 18 to the age for the business's country; under 18 a parent still signs at the front desk. Merged straight after 14e-i.
+      - 14e-iii. [ ] **Google Play's own age check, and the store says 16 and over**: where Play gives a person's age range, the app uses the younger of it and the date typed (a new package, in beta); Play Console's target ages, content rating and page words, Kd's clicks guided. Before production.
 15. **The pass** (spec Part 3 §12.2) and the days you came (split 2026-10-28 in three: the pass first).
     - 15a. [x] **Show my pass** — merged 2026-10-28 (PR #378).
     - 15b. [x] **Attendance (Days you came)** — merged 2026-10-28 (PR #381).
