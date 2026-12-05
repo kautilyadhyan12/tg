@@ -39,4 +39,7 @@
 - **Open:** the two extra passes over sign-in run later, with the owner alerts job.
 - **Click-through** passed (Kd, 2026-12-05): Sam ticked, Switch person, the other tab followed, Priya. It changed the tick's
   words to "This is a shared computer" and the 30 minutes said.
+- **Merged** 2026-12-05, PR #745. Its ROADMAP line (item 25) was: a Shared computer tick on the sign-in page signs out after
+  30 minutes nobody used it, the server refusing it too; every console page names who is signed in, with Switch person. The
+  web folder, built now because Kd asked. Risky.
 - **Next in this folder:** the job Kd names.
