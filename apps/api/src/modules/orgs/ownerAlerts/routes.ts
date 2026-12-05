@@ -39,7 +39,8 @@ async function pageOf(sql: Sql, link: repo.LinkRow, justNow: boolean): Promise<O
   return ownerAlertPageSchema.parse({
     state: "done",
     ...facts,
-    stoppedBy: link.alert.stoppedBy === link.ownerUserId ? null : link.alert.stoppedByName,
+    // The reader pressed it: null. Another owner whose account is gone since: named as one.
+    stoppedBy: link.alert.stoppedBy === link.ownerUserId ? null : link.alert.stoppedByName || "Another owner",
     stoppedAt: link.alert.stoppedAt.toISOString(),
     justNow,
   });

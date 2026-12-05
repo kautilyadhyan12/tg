@@ -83,7 +83,7 @@ export const OWNER_ALERT_WORDS = {
   happened: (actor: string, line: string, business: string): string => `${actor} ${lowerFirst(line)} at ${business}.`,
   happenedYou: (line: string, business: string): string => `You ${lowerFirst(line)} at ${business}.`,
   otherExplain: (actor: string): string =>
-    `${actor} is signed out on every computer and phone. They can sign in again only with a new code sent to their email.`,
+    `This signs ${actor} out of KWAZO on every computer and phone. They can sign in again only with a new code sent to their email.`,
   youExplain: "If this wasn't you, someone may be using your KWAZO profile. Sign out everywhere, then sign in again with a new code sent to your email.",
   otherPress: (actor: string): string => `Sign ${actor} out everywhere`,
   youPress: "Sign out everywhere",
@@ -92,6 +92,11 @@ export const OWNER_ALERT_WORDS = {
   doneYou: "You're signed out of KWAZO everywhere.",
   doneBefore: (who: string, actor: string, when: string): string => `${who} signed ${actor} out of KWAZO everywhere on ${when}.`,
   doneBeforeYou: (actor: string, when: string): string => `You signed ${actor} out of KWAZO everywhere on ${when}.`,
+  /** Another owner signed out the person reading. */
+  doneBeforeByOther: (who: string, when: string): string => `${who} signed you out of KWAZO everywhere on ${when}.`,
+  stopFailed: "We couldn't sign them out. Try again.",
+  loadFailed: "We couldn't load this page. Try again.",
+  tryAgain: "Try again",
   putRightTitle: "Put it right",
   putRight: {
     payments: "Check Square in Settings, under Payments. Connect your own Square account again, or disconnect one you don't recognise.",
