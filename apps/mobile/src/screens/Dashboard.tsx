@@ -184,10 +184,10 @@ export function DashboardScreen() {
           fade="light"
           above={
             <View style={styles.hello}>
-              <Txt kind="small" colour="text" style={styles.onPicture}>
+              <Txt kind="small" colour="inkOnPicture" style={styles.onPicture}>
                 {greetingAt(now.getHours())}
               </Txt>
-              <Txt kind="h1" numberOfLines={1} style={[styles.name, styles.onPicture]}>
+              <Txt kind="h1" numberOfLines={1} colour="inkOnPicture" style={[styles.name, styles.onPicture]}>
                 {state.kind === "in" ? state.user.displayName : ""}
               </Txt>
             </View>
@@ -794,8 +794,8 @@ const styles = StyleSheet.create({
   semibold: { fontFamily: fonts.semibold },
   hello: { alignItems: "flex-start" },
   name: { alignSelf: "stretch" },
-  // The greeting lies on a bright picture.
-  onPicture: { textShadowColor: colours.wordShadow, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 8 },
+  // The greeting lies on a light picture, the runner poster's cream (31j): dark ink with a light glow.
+  onPicture: { textShadowColor: colours.glowOnPicture, textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 8 },
   // At the picture's foot, under the runner's shoes (31j); it was raised beside the old picture's shoes (Kd, 2026-11-19).
   foot: { paddingBottom: 4 },
   // A title too long for its box goes onto a second line, never past the box's edge (an opened folding phone).

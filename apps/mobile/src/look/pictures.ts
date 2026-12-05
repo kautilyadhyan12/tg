@@ -4,7 +4,8 @@
 // The tops shown whole on every phone (31j, 2026-12-05): `greenrunner` is Kd's "Translucent Runner Fitness Poster" for the
 // Dashboard, `fitnessflow` his "Connected Fitness Flow Diagram" for Settings, `elder` his "Completing the Elder's Balanced
 // Dumbbell" for the Exercise Library, and `laurel` his "Laurel-Crowned Woman in Classical Style" for Achievements, lifted off
-// her white as the goddess was (reviews/31j/make.py).
+// her white as the goddess was (docs/design/phone/whole_tops.py). `setting` is no page's top since then; it stays for the
+// design drawing of Me (docs/design/phone/pages/Me.src.html), which the test ties to the shipped files.
 // `motivation` is Kd's "Glowing spear ring and lone warrior" (2026-10-28), darkened for the clock.
 // `goals` and `goalsbox` are Kd's own drawing (2026-10-27), made dark by reviews/pics31b.py.
 // `signin` is Kd's "Neon Fitness Crew Sticker Poster" (12e, 2026-11-08), made tall for a phone by ChatGPT; its plain

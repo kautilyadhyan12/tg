@@ -42,6 +42,10 @@ export const colours = {
    *  cream and his flow diagram's paper, measured at their edges. */
   creamGround: "#FCF5E7",
   paperGround: "#F0EAE7",
+  /** Words that lie on a light picture (31j, the Dashboard's greeting on Kd's runner poster): dark ink, about 6 to 9 to 1
+   *  on the poster's cream where white was 2 to 3, with a soft light glow where they cross its darker lines. */
+  inkOnPicture: "#17130E",
+  glowOnPicture: "rgba(252,245,231,0.9)",
   grab: "rgba(255,255,255,0.18)",
   track: "rgba(255,255,255,0.08)",
   line: "rgba(255,255,255,0.06)",

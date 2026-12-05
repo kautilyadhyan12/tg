@@ -56,13 +56,13 @@ export function WholePictureTop({ picture, above, eyebrow, title, foot, fade = "
   const fit = wholeTopFit(width, height, shape);
   const clear = `${shape.ground}00`;
   return (
-    <View style={[styles.clip, { height: fit.height, backgroundColor: shape.ground }]}>
+    <View testID="whole-top" style={[styles.clip, { height: fit.height, backgroundColor: shape.ground }]}>
       {/* Told its exact size and place: an Image laid out by its four edges alone keeps its own size on Android. */}
-      <Image source={pictures[picture]} resizeMode="contain" style={[styles.whole, { left: fit.side, width: width - fit.side * 2, height: fit.height }]} accessible={false} />
+      <Image testID="whole-top-picture" source={pictures[picture]} resizeMode="contain" style={[styles.whole, { left: fit.side, width: width - fit.side * 2, height: fit.height }]} accessible={false} />
       {fit.side < 1 ? null : (
         <>
-          <View style={[styles.side, { left: fit.side, experimental_backgroundImage: `linear-gradient(to right, ${shape.ground}, ${clear})` }]} />
-          <View style={[styles.side, { right: fit.side, experimental_backgroundImage: `linear-gradient(to left, ${shape.ground}, ${clear})` }]} />
+          <View testID="whole-top-side" style={[styles.side, { left: fit.side, experimental_backgroundImage: `linear-gradient(to right, ${shape.ground}, ${clear})` }]} />
+          <View testID="whole-top-side" style={[styles.side, { right: fit.side, experimental_backgroundImage: `linear-gradient(to left, ${shape.ground}, ${clear})` }]} />
         </>
       )}
       <Over above={above} eyebrow={eyebrow} title={title} foot={foot} fade={fade} />
