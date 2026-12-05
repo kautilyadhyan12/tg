@@ -747,9 +747,13 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 21e-iii. [ ] **What only the paid plan has**: Your meal plan, What to eat's ideas, your own daily numbers, the Nutrients page, the run plan, the pace chart and the predictions; on the free plan each shows a lock, one line and a button to the plan page.
       - 21e-iv. [ ] **The free plan's limits**: 7 days of history wherever a past day is read (workouts, runs, food, body), nothing deleted; 4 saved workouts of 10 exercises each; the camera on the starter exercises only, one of each family of movement.
       - 21e-v. [ ] **The two extra passes over paying in the app**, 21e-i to 21e-iv, before anybody outside the testers has it.
-      - 21e-vi. [ ] **Production**: Stage 4 item 22 first; the store page's words and pictures with workouts and the camera; a business address; the paid server measured and chosen; then published. The iPhone version with Apple sign-in after it.
+      - 21e-vi. [ ] **Production**: Stage 4 item 22 first; the store page's words and pictures with workouts and the camera; a business address; then published, on the free plans until the first paying customer, AWS's credit nearly used or sign-ins near Resend's free limit (`rulings/2026-12-05-release-487003.md`). The iPhone version with Apple sign-in after it.
     - 21f. [x] **Minutes in the app** · merged 2026-11-09 · PR #512
     - 21g. [x] **The KWAZO wizard: the app's icon, opening screen and store pictures** · merged 2026-11-15 · PR #556
+    - 21h. **Google Play's three notes for the next version** (Kd, 2026-12-05, `rulings/2026-12-05-release-487003.md`); none stops production; 21h-i before 21e-vi.
+      - 21h-i. [ ] **The store version's code shrunk and scrambled** (Google's deadline Feb 2027), with its deobfuscation file; every native feature walked on the store version.
+      - 21h-ii. [ ] **No old Android 15 window settings**: ours changed, a library's patched until it ships its own fix.
+      - 21h-iii. [ ] **KWAZO on big screens**: every screen sideways on a tablet and an opened folding phone, then no upright lock there.
 
 **Feature folder 2 — `D:\Projects\ai-home-gym-b`: the member's own day.**
 
