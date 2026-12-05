@@ -115,6 +115,13 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
       const e = LIBRARY.find((l) => l.id === id);
       expect([typeof e?.clip?.file, typeof e?.picture?.file], id).toEqual(["string", "string"]);
     }
+    // Twelve files for the five new pages and the dumbbell calf raise, every one of them different.
+    const files = [...ids, "standing_dumbbell_calf_raise"].flatMap((id) => {
+      const e = LIBRARY.find((l) => l.id === id);
+      return [e?.clip?.file, e?.picture?.file];
+    });
+    expect(files.every((f) => typeof f === "string")).toBe(true);
+    expect(new Set(files).size).toBe(12);
     const calves = ["smith_machine_standing_calf_raise", "calf_raise", "standing_dumbbell_calf_raise"].map((id) => LIBRARY.find((l) => l.id === id));
     const names = calves.flatMap((e) => [e?.text.en.name, ...(e?.text.en.otherNames ?? [])].map((n) => n?.toLowerCase()));
     expect(new Set(names).size).toBe(names.length);

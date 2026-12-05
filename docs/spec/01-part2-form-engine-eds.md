@@ -3875,11 +3875,14 @@ next exercise folder 1 made (54f, 54g, 54h).
 - **The cautions drop down** (Kd's drawing, 2026-12-05; it replaces 63a's one alert each): above the tabs, one Safety row,
   folded as the page opens, showing the warning sign and how many there are, on every tab; pressed, they open under it, each
   whole and in its file's order, a red dot before each; pressed again they fold. An exercise with none has no row.
-- **The Library's fixed bar is shown and hidden by the phone itself** (`look/Page.tsx`, Kd's click-through): moved by the
-  app's own code, it stayed over the Library's picture for about a second after a thumb's flick back to the top (recorded on
-  his phone, 2026-12-05: the page was back at the top, the bar still over the picture) while the app redrew every card.
-  Its look now follows where the page is scrolled through React Native's native driver, on the line the app uses for who may
-  press it (`keptFrom`); recorded again with the same flicks, the picture shows whole in every frame of the return.
+- **The Library's fixed bar lets go at once** (Kd's click-through): after a thumb's flick back to the top it stayed over the
+  Library's picture for about a second (recorded on his phone, 2026-12-05: nine frames at eight a second, the page back at
+  the top), because every card and its muscle figure was drawn again as the bar changed while the page passed Find by
+  muscle. The cards are now drawn again only when what they show changes (`Cards`, `LibraryPart.tsx`), and the page checks
+  where it is when a scroll comes to rest; recorded again, the bar lets go within one frame. Its look and who may press it
+  follow one state, as before: a first fix that had the phone show and hide it alone let it be seen in one place while
+  presses went to another (round one's review). A press made 0.3 s after a flick down lands on the fixed bar's chip, and one
+  after a flick up on the bar in the page (recorded).
 
 ### 13.5 What a workout keeps (job 61)
 

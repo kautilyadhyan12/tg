@@ -155,6 +155,16 @@ describe("the colour round all four edges of a picture whose edges show a machin
     expect(borderColour(room(720, 1280, 66, 120, 1100, 7, 100), 720, 1280)).toBe("#424446");
   });
 
+  it("reads all four edges, never the top alone: a machine across the whole top band, the room down the sides and foot", () => {
+    // A crossbar over the whole width, 26 rows deep, the whole of the top's 2 % (26 of 1280): a quarter of the edges, all
+    // machine; read from the top alone, the colour would be the machine's black.
+    const w = 720;
+    const h = 1280;
+    const rgb = new Uint8Array(w * h * 3);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) rgb.set(y < 26 ? [0, 0, 0] : [66, 68, 70], (y * w + x) * 3);
+    expect(borderColour(rgb, w, h)).toBe("#424446");
+  });
+
   it("where the floor is most of an edge, as at the foot, the wall is still most of all four together", () => {
     expect(borderColour(room(720, 1280, 66, 120, 900, 0, 1280), 720, 1280)).toBe("#424446");
   });

@@ -301,7 +301,7 @@ function Safety({ cautions }: { cautions: readonly string[] }) {
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`Safety, ${String(count)} ${count === 1 ? "warning" : "warnings"}`}
+        accessibilityLabel={`Safety, ${String(count)} ${count === 1 ? "caution" : "cautions"}`}
         onPress={() => {
           setOpen((was) => !was);
         }}
