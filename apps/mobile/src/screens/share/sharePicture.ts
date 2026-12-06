@@ -4,7 +4,7 @@
 // The phone's packages are known here alone.
 import type { RefObject } from "react";
 import { Platform, type View } from "react-native";
-import { File, Paths } from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { launchCameraAsync, launchImageLibraryAsync, requestCameraPermissionsAsync } from "expo-image-picker";
 import { Asset, requestPermissionsAsync } from "expo-media-library";
@@ -61,9 +61,11 @@ export const phonePicture: SharePicture = {
   },
   make: async (card, kind, name) => {
     const made = await captureRef(card, { format: kind === "sticker" ? "png" : "jpg", quality: 0.92, result: "tmpfile", width: PICTURE.w, height: PICTURE.h });
-    // Under its own name, so Photos and the app it is sent to show "KWAZO Morning Run", never the package's own.
-    const named = new File(Paths.cache, `${String(Date.now())}-${name}`);
-    if (named.exists) named.delete();
+    // Under its own name, so Photos and the app it is sent to show "KWAZO Morning Run", never the package's own; in a
+    // folder of its own, so two pictures of one title never meet.
+    const folder = new Directory(Paths.cache, `share-${String(Date.now())}`);
+    folder.create();
+    const named = new File(folder, name);
     await new File(made).move(named);
     return named.uri;
   },

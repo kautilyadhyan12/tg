@@ -5,7 +5,8 @@
 // and the KWAZO mark down the left, all starting 16 from the edge. The words' sizes are the picture's own: on a phone's
 // story they read at the size Kd accepted, and they never grow with the phone's text size, which would move them off the
 // layout he accepted (so plain Text, not the look's Txt, which grows).
-import { Image, StyleSheet, Text, View, type ImageSourcePropType, type TextStyle } from "react-native";
+import type { ReactNode } from "react";
+import { Image, StyleSheet, Text, View, type ImageSourcePropType, type StyleProp, type TextStyle } from "react-native";
 import Svg, { ClipPath, Defs, G, LinearGradient, Mask, Path, Polyline, RadialGradient, Rect, Stop } from "react-native-svg";
 import { colours } from "../../look/colours";
 import { pictures } from "../../look/pictures";
@@ -48,9 +49,10 @@ export function ShareCard({ kind, facts, choice, business, route, photo, scale: 
   const record = shownRecord(facts, choice);
   const title = cardTitle(facts, choice);
   const p = (n: number) => n * k;
-  const edge: TextStyle = { textShadowColor: colours.cardWordEdge, textShadowOffset: { width: 0, height: p(1) }, textShadowRadius: p(3) };
-  const label: TextStyle = { ...edge, fontFamily: fonts.bold, fontSize: p(9.5), lineHeight: p(11.5), letterSpacing: p(1.1), textTransform: "uppercase", color: colours.text, includeFontPadding: false };
+  const label: TextStyle = { fontFamily: fonts.bold, fontSize: p(9.5), lineHeight: p(11.5), letterSpacing: p(1.1), textTransform: "uppercase", color: colours.text, includeFontPadding: false };
   const ready = () => onReady?.();
+  // `fadeDuration={0}` on each picture: Android fades a picture in once it has loaded, and a card made into a picture in
+  // that moment kept a quarter of a photo (seen on Kd's phone, 39a's walk).
   const hasPicture = (kind === "photo" && photo !== null) || kind === "poster";
   return (
     <View
@@ -60,49 +62,61 @@ export function ShareCard({ kind, facts, choice, business, route, photo, scale: 
       style={[styles.card, { width: p(CARD.w), height: p(CARD.h), borderRadius: rounded ? p(14) : 0 }, kind === "sticker" ? styles.clear : null]}
     >
       {kind === "photo" && photo !== null ? (
-        <Image testID={testID === undefined ? undefined : `${testID}-art`} source={{ uri: photo }} resizeMode="cover" onLoadEnd={ready} style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+        <Image testID={testID === undefined ? undefined : `${testID}-art`} source={{ uri: photo }} resizeMode="cover" fadeDuration={0} onLoadEnd={ready} style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
       ) : null}
       {kind === "poster" ? (
-        <Image testID={testID === undefined ? undefined : `${testID}-art`} source={POSTER_PICTURE} resizeMode="cover" onLoadEnd={ready} style={[styles.posterArt, { height: p(CARD.h * 0.78) }]} accessibilityIgnoresInvertColors />
+        <Image testID={testID === undefined ? undefined : `${testID}-art`} source={POSTER_PICTURE} resizeMode="cover" fadeDuration={0} onLoadEnd={ready} style={[styles.posterArt, { height: p(CARD.h * 0.78) }]} accessibilityIgnoresInvertColors />
       ) : null}
       {kind === "sticker" ? null : <CardShade kind={kind} k={k} />}
 
       {business === null ? null : (
         <View style={[styles.at, styles.row, { left: p(16), top: p(20), gap: p(8) }]}>
           <View style={{ width: p(3), height: p(15), borderRadius: p(2), backgroundColor: colours.orange }} />
-          <Text allowFontScaling={false} numberOfLines={1} style={[edge, { fontFamily: fonts.bold, fontSize: p(12), lineHeight: p(14.5), letterSpacing: p(2), textTransform: "uppercase", color: colours.onOrange, includeFontPadding: false, maxWidth: p(CARD.w - 48) }]}>
+          <Words k={k} lines={1} style={{ fontFamily: fonts.bold, fontSize: p(12), lineHeight: p(14.5), letterSpacing: p(2), textTransform: "uppercase", color: colours.onOrange, includeFontPadding: false, maxWidth: p(CARD.w - 48) }}>
             {business}
-          </Text>
+          </Words>
         </View>
       )}
 
       <View style={[styles.at, styles.column, { right: p(16), bottom: p(20) }]}>
-        <Text allowFontScaling={false} style={[edge, styles.number, { fontSize: p(42), lineHeight: p(44), letterSpacing: p(0.2) }]}>{facts.first.value}</Text>
-        <Text allowFontScaling={false} style={label}>{facts.first.word}</Text>
+        <Words k={k} style={[styles.number, { fontSize: p(42), lineHeight: p(44), letterSpacing: p(0.2) }]}>{facts.first.value}</Words>
+        <Words k={k} style={label}>{facts.first.word}</Words>
         <View style={{ width: p(54), height: p(2), borderRadius: p(2), backgroundColor: colours.orange, marginTop: p(8), marginBottom: p(10) }} />
         {numbers.map((n, i) => (
           <View key={n.key} style={[styles.column, { marginBottom: i === numbers.length - 1 ? 0 : p(9) }]}>
-            <Text allowFontScaling={false} style={[edge, styles.number, { fontSize: p(21), lineHeight: p(25), letterSpacing: p(0.2) }]}>{n.value}</Text>
-            <Text allowFontScaling={false} style={label}>{n.word}</Text>
+            <Words k={k} style={[styles.number, { fontSize: p(21), lineHeight: p(25), letterSpacing: p(0.2) }]}>{n.value}</Words>
+            <Words k={k} style={label}>{n.word}</Words>
           </View>
         ))}
       </View>
 
       <View style={[styles.at, { left: p(16), bottom: p(20), width: p(214) }]}>
         {route === null ? null : <RouteLine route={route} k={k} />}
-        <Text allowFontScaling={false} numberOfLines={2} style={[edge, { fontFamily: fonts.bold, fontSize: p(12), lineHeight: p(14.5), letterSpacing: p(1.5), textTransform: "uppercase", color: colours.onOrange, includeFontPadding: false }]}>
+        <Words k={k} lines={2} style={{ fontFamily: fonts.bold, fontSize: p(12), lineHeight: p(14.5), letterSpacing: p(1.5), textTransform: "uppercase", color: colours.onOrange, includeFontPadding: false }}>
           {title}
           <Text allowFontScaling={false} style={{ fontFamily: fonts.semibold, color: colours.cardDay }}>{` · ${facts.day}`}</Text>
-        </Text>
+        </Words>
         {record === null ? null : (
-          <Text allowFontScaling={false} style={[edge, { fontFamily: fonts.semibold, fontSize: p(12), lineHeight: p(17), marginTop: p(5), color: colours.onOrange, includeFontPadding: false }]}>
+          <Words k={k} gap={p(5)} style={{ fontFamily: fonts.semibold, fontSize: p(12), lineHeight: p(17), color: colours.onOrange, includeFontPadding: false }}>
             <Text allowFontScaling={false} style={{ color: colours.gold }}>★ </Text>
             {record}
-          </Text>
+          </Words>
         )}
         <KwazoMark height={p(13)} style={{ marginTop: p(11), marginLeft: p(-1) }} />
       </View>
     </View>
+  );
+}
+
+/** A card's words, each letter with a dark edge so white reads on a white sky as on a dark gym (Kd's fourth drawing). The
+ *  drawing's second, wider glow is left out: a phone draws one shadow a word, and two copies drew a grey box behind each
+ *  number on Kd's phone (39a's walk). */
+function Words({ k, style, lines, gap = 0, children }: { k: number; style: StyleProp<TextStyle>; lines?: number; gap?: number; children: ReactNode }) {
+  const edge: TextStyle = { textShadowColor: colours.cardWordEdge, textShadowOffset: { width: 0, height: k }, textShadowRadius: 3 * k };
+  return (
+    <Text allowFontScaling={false} numberOfLines={lines} style={[style, edge, gap === 0 ? null : { marginTop: gap }]}>
+      {children}
+    </Text>
   );
 }
 

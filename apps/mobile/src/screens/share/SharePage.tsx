@@ -310,7 +310,8 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
           {KIND_NAMES[kind]}
         </Txt>
         <View style={styles.links}>
-          {kind === "photo" ? <Button kind="link" label={photo === null ? "Add photo" : "Change photo"} onPress={() => { setChoosing(true); }} disabled={!ready} /> : null}
+          {/* With no photo yet the main button adds one; the link changes it once there is one. */}
+          {kind === "photo" && photo !== null ? <Button kind="link" label="Change photo" onPress={() => { setChoosing(true); }} disabled={!ready} /> : null}
           <Button kind="link" label="Edit card" onPress={() => { setEditing(true); }} disabled={!ready} />
         </View>
 
@@ -324,11 +325,14 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
             </>
           )}
         </View>
-        {said === null ? null : (
-          <Txt kind="small" colour={said.tone === "good" ? "goodText" : "badText"} style={styles.centred}>
-            {said.words}
-          </Txt>
-        )}
+        {/* Its room is kept, so the buttons above never move when it is said. */}
+        <View style={styles.said}>
+          {said === null ? null : (
+            <Txt kind="small" colour={said.tone === "good" ? "goodText" : "badText"} style={styles.centred}>
+              {said.words}
+            </Txt>
+          )}
+        </View>
       </View>
 
       {/* The card at the picture's own size, off the screen, while it is made into a picture. */}
@@ -407,13 +411,15 @@ const styles = StyleSheet.create({
   reel: { flex: 1, justifyContent: "center" },
   middle: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: sizes.edge },
   centred: { textAlign: "center" },
-  addPhoto: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", gap: 10 },
+  // In the card's top third, clear of the numbers down its right.
+  addPhoto: { position: "absolute", left: 0, right: 0, top: "22%", alignItems: "center", gap: 10 },
   addPhotoMark: { width: 56, height: 56, borderRadius: sizes.round, alignItems: "center", justifyContent: "center", backgroundColor: colours.orangeFill, borderWidth: 1, borderColor: colours.orangeLine },
   dots: { flexDirection: "row", gap: 7, justifyContent: "center" },
   dot: { width: 7, height: 7, borderRadius: sizes.round, backgroundColor: colours.grab },
   dotOn: { width: 18, backgroundColor: colours.orange },
   links: { flexDirection: "row", justifyContent: "center", gap: 28 },
   acts: { flexDirection: "row", alignItems: "center", gap: 18, paddingHorizontal: 20, marginTop: 8 },
+  said: { minHeight: 36, justifyContent: "center", paddingHorizontal: sizes.edge },
   switchRow: { flexDirection: "row", alignItems: "center", minHeight: 48, borderBottomWidth: 1, borderBottomColor: colours.line, gap: 12 },
   offscreen: { position: "absolute", left: -2 * PICTURE.w, top: 0 },
 });

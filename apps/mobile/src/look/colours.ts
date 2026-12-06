@@ -199,7 +199,7 @@ export const colours = {
    *  the KWAZO mark's cream, and the grey squares that show where a sticker is clear. */
   cardShade: "#060504",
   cardTop: "#000000",
-  cardWordEdge: "rgba(0,0,0,0.9)",
+  cardWordEdge: "rgba(0,0,0,0.95)",
   cardRouteEdge: "rgba(0,0,0,0.55)",
   cardMarkEdge: "rgba(0,0,0,0.6)",
   cardDay: "rgba(255,255,255,0.88)",
