@@ -7,7 +7,7 @@
 // a member of another studio, the studio's owner, a family plan somebody else pays for, two partners on one record,
 // a teenager's record. Every refusal is checked by reading the table, not only the reply.
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import postgres from "postgres";
 import {
   AGREEMENT_WORDS,
@@ -558,6 +558,28 @@ d("a member signs their own membership agreement in the app (real Postgres)", { 
     // Read as it is, written.
     await sql`UPDATE users SET date_of_birth = '1991-03-04' WHERE id = ${ida.userId}`;
     expect(await agreementRepo.signAtDesk(sql, { ...input, signerRead: { userId: ida.userId, dateOfBirth: "1991-03-04" } })).not.toBeNull();
+  });
+
+  it("14e-i-c: the app's sign press writes nothing when the member's own date of birth changes before the write", async () => {
+    const gym = await makeGym("Own Change Press Gym", true);
+    const ivy = await member(gym, "Ivy Moss", "1990-01-01");
+    await sql`UPDATE users SET date_of_birth = '1991-03-04' WHERE id = ${ivy.userId}`;
+    const gold = await give(gym, ivy.entryId);
+    const p = await page(gym.id, gold, ivy);
+    // Ivy changes to a 17-year-old's date in Settings after the press read hers, before it writes.
+    const real = agreementRepo.signAtDesk;
+    const spy = vi.spyOn(agreementRepo, "signAtDesk").mockImplementation(async (tx, input) => {
+      await sql`UPDATE users SET date_of_birth = '2009-06-01' WHERE id = ${ivy.userId}`;
+      return await real(tx, input);
+    });
+    try {
+      const res = await sign(gym.id, gold, ivy, bodyOf(p, "Ivy Moss"));
+      expect([res.statusCode, errorOf(res).error]).toEqual([404, "membership_not_found"]);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await signatures(gym.id)).toEqual([]);
+    expect((await page(gym.id, gold, ivy)).state).toBe("at_desk");
   });
 
   it("a deleted second account on the record does not stop its member signing", async () => {

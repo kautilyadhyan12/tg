@@ -135,6 +135,10 @@ function SettingsBody({ onClose }: { onClose: () => void }) {
   const [since, setSince] = useState<string | null>(null);
   /** The date of birth given on Before you start (14e-i), as the server holds it. */
   const [born, setBorn] = useState<string | null>(null);
+  // Each saved Change of the date counts here, so a read begun before it never puts the old date back (14e-i-c).
+  const bornSaves = useRef(0);
+  // Hide me, read again once a new date is saved: under 18 the boards hide the person at once (14e-i-c).
+  const boards = useHideMe();
   // Each name, units or switch press counts here, so a read begun before it never puts the old answer back.
   const saves = useRef(0);
   const [push, setPush] = useState<Push>({ kind: "loading" });
@@ -143,6 +147,7 @@ function SettingsBody({ onClose }: { onClose: () => void }) {
     const run = { live: true };
     const read = () => {
       const at = saves.current;
+      const bornAt = bornSaves.current;
       void session.signedIn({ method: "GET", path: "/v1/users/me" }, userProfileResponseSchema).then((answer) => {
         if (!run.live) return;
         if (answer.kind !== "ok") {
@@ -151,7 +156,7 @@ function SettingsBody({ onClose }: { onClose: () => void }) {
           return;
         }
         setSince(memberSinceText(answer.data.user.createdAt));
-        setBorn(answer.data.user.dateOfBirth);
+        if (bornSaves.current === bornAt) setBorn(answer.data.user.dateOfBirth);
         if (saves.current !== at) return;
         setPush({ kind: "ok", now: pushOf(answer.data.user) });
         // What the server holds now, as another device may have changed it since this phone last heard.
@@ -199,9 +204,18 @@ function SettingsBody({ onClose }: { onClose: () => void }) {
       <HeartMonitorPart />
       <HealthConnectPart />
       <NotificationsPart push={push} setPush={setPush} saves={saves} places={memberOf} onAgain={() => { setPush({ kind: "loading" }); setPushTries((n) => n + 1); }} />
-      <BoardsPart belongs={memberOf.kind === "ok" && memberOf.orgs.length > 0} />
+      <BoardsPart boards={boards} belongs={memberOf.kind === "ok" && memberOf.orgs.length > 0} />
       <PlacesPart places={memberOf} onAgain={() => { setTries((n) => n + 1); }} />
-      <AccountPart onClose={onClose} saves={saves} born={born} onBorn={setBorn} />
+      <AccountPart
+        onClose={onClose}
+        saves={saves}
+        born={born}
+        onBorn={(dateOfBirth) => {
+          bornSaves.current += 1;
+          setBorn(dateOfBirth);
+          void boards.load();
+        }}
+      />
       <DataPart places={places} onStale={() => { setTries((n) => n + 1); }} />
       <LegalPart />
     </View>
@@ -512,8 +526,8 @@ function NotificationsPart(props: { push: Push; setPush: (push: Push) => void; s
   );
 }
 
-function BoardsPart({ belongs }: { belongs: boolean }) {
-  const { hide, busy, said, load, save } = useHideMe();
+function BoardsPart({ belongs, boards }: { belongs: boolean; boards: ReturnType<typeof useHideMe> }) {
+  const { hide, busy, said, load, save } = boards;
   if (hide.kind === "loading") return null;
   return (
     <Part title="Leaderboards" icon="trophy">

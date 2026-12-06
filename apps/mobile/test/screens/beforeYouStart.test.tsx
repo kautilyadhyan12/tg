@@ -190,6 +190,18 @@ describe("giving the date and agreeing", () => {
     expect(JSON.parse(store.value ?? "")).toEqual(JSON.parse(kept(2, RAVI, START_VERSION)));
   });
 
+  it("a saved date under 18 (14e-i-c round one): its box says an older date is KWAZO's to change, with the address", async () => {
+    const before = profile(false);
+    const born = `${String(THIS_YEAR - 17)}-01-15`;
+    const givenBefore: Route = () => ({ status: 200, body: { ...before, user: { ...before.user, dateOfBirth: born } } });
+    await openApp({ "/v1/users/me": givenBefore, "/v1/users/me/start": started });
+    await screen.findByRole("header", { name: START_WORDS.heading });
+    await press(`${START_WORDS.dateLabel}, 15 January ${String(THIS_YEAR - 17)}`);
+    expect(screen.getByText(START_WORDS.keptInSettings)).toBeTruthy();
+    expect(screen.getByText(START_WORDS.adultByUs)).toBeTruthy();
+    expect(screen.getByText(LEGAL_FACTS.supportEmail ?? "no address")).toBeTruthy();
+  });
+
   it("new words in the Terms or the Privacy Policy (14e-i-b): a date already given is a line, never asked again, and sent with the agreement", async () => {
     const before = profile(false);
     const givenBefore: Route = () => ({ status: 200, body: { ...before, user: { ...before.user, dateOfBirth: "1994-04-21" } } });

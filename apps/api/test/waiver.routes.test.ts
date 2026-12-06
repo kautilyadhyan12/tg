@@ -5,7 +5,7 @@
 // show somebody as having signed words they never saw, or put a signature on a relative
 // when a family shares one email address. Its waiver is the kind a gym pastes from a
 // document: Windows line ends, curly quotes, a blank line between paragraphs.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import postgres from "postgres";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
@@ -14,7 +14,7 @@ import { inviteSettings } from "../src/modules/orgs/invites/settings.js";
 import { buildUserExport } from "../src/modules/privacy/export.js";
 import { purgeUser } from "../src/modules/privacy/purge.js";
 import { softDeleteUser } from "../src/modules/users/repo.js";
-import { signAsMember } from "../src/modules/orgs/waiver/repo.js";
+import * as waiverRepo from "../src/modules/orgs/waiver/repo.js";
 import {
   WAIVER_MAX_CHARS,
   WAIVER_WORDS,
@@ -494,8 +494,25 @@ d("a gym's waiver (real Postgres)", () => {
       expect(refused.statusCode, refused.body).toBe(409);
       expect(errorOf(refused).error).toBe("guardian_needed");
       // The statement itself: the 30-year-old's date the check read is no longer his, so nothing is written.
-      expect(await signAsMember(sql, { gymId: gym.id, waiverId: v1, userId: tom.userId, name: "Tom Changed", at: new Date(), dateOfBirth: thirty?.born ?? null })).toBe(false);
+      expect(await waiverRepo.signAsMember(sql, { gymId: gym.id, waiverId: v1, userId: tom.userId, name: "Tom Changed", at: new Date(), dateOfBirth: thirty?.born ?? null })).toBe(false);
       expect((await signaturesAt(gym)).filter((row) => row.user_id === tom.userId)).toEqual([]);
+
+      // Through the route: Ada, an adult, changes to a 17-year-old's date after Sign checked hers, before it writes.
+      const { who: ada } = await member(gym, "changed-ada", "Ada Changed");
+      await sql`DELETE FROM gym_waiver_signatures WHERE user_id = ${ada.userId}`;
+      await sql`UPDATE users SET date_of_birth = ((now() AT TIME ZONE 'UTC')::date - interval '30 years')::date WHERE id = ${ada.userId}`;
+      const real = waiverRepo.signAsMember;
+      const spy = vi.spyOn(waiverRepo, "signAsMember").mockImplementation(async (tx, input) => {
+        await sql`UPDATE users SET date_of_birth = ${seventeen} WHERE id = ${ada.userId}`;
+        return await real(tx, input);
+      });
+      try {
+        const late = await sign(gym, ada, { waiverId: v1, name: "Ada Changed" });
+        expect([late.statusCode, errorOf(late).error]).toEqual([409, "guardian_needed"]);
+      } finally {
+        spy.mockRestore();
+      }
+      expect((await signaturesAt(gym)).filter((row) => row.user_id === ada.userId)).toEqual([]);
     },
     TEST_TIMEOUT_MS,
   );

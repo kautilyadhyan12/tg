@@ -18,6 +18,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createIoRedis, createMemoryRedis, type RedisLike } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
+import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -98,6 +99,13 @@ d("Settings: change your date of birth (real Postgres)", { timeout: T }, () => {
   const everyone: string[] = [];
 
   const cleanup = async () => {
+    const mine = sql`SELECT id FROM gyms WHERE owner_user_id = ANY(${everyone})`;
+    await sql`DELETE FROM subscriptions WHERE owner_type = 'gym' AND owner_id IN (${mine})`;
+    await sql`DELETE FROM gym_members WHERE gym_id IN (${mine})`;
+    await sql`DELETE FROM gym_staff WHERE gym_id IN (${mine})`;
+    await sql`DELETE FROM audit_log WHERE gym_id IN (${mine})`;
+    await sql`DELETE FROM gyms WHERE id IN (${mine})`;
+    await sql`DELETE FROM food_day_targets WHERE user_id = ANY(${everyone})`;
     await sql`DELETE FROM consent_log WHERE user_id = ANY(${everyone})`;
     await sql`DELETE FROM body_measurements WHERE user_id = ANY(${everyone})`;
     await sql`DELETE FROM user_fitness_profiles WHERE user_id = ANY(${everyone})`;
@@ -159,7 +167,16 @@ d("Settings: change your date of birth (real Postgres)", { timeout: T }, () => {
   const planOf = async (who: Person) => {
     const res = await inject("GET", "/v1/users/me/onboarding", who.cookies);
     expect(res.statusCode, res.body).toBe(200);
-    return (JSON.parse(res.body) as { plan: { dailyChangeKcal: number; flags: { code: string; reasons?: string[] }[] } | null }).plan;
+    return (JSON.parse(res.body) as { plan: { targetKcal: number; dailyChangeKcal: number; flags: { code: string; reasons?: string[] }[] } | null }).plan;
+  };
+  /** Today's calories as Your week in food reads them: the targets kept for today. */
+  const weekTodayKcal = async (who: Person) => {
+    const res = await inject("GET", "/v1/nutrition/food-week", who.cookies);
+    expect(res.statusCode, res.body).toBe(200);
+    const week = JSON.parse(res.body) as { days: { today?: boolean; targetsOfTheDay?: boolean; targets: { kcal: number } | null }[] };
+    const today = week.days.at(-1);
+    expect(today?.today).toBe(true);
+    return today?.targets?.kcal ?? null;
   };
   const consentsOf = async (who: Person) =>
     (await sql<{ purpose: string; wording_version: string }[]>`
@@ -202,14 +219,21 @@ d("Settings: change your date of birth (real Postgres)", { timeout: T }, () => {
       // Tom, 30: the calorie cut, then a 17-year-old's date with his parent agreeing, and the cut is gone at once.
       const tom = await startedAt("Tom Thirty", bornAgo(30, NEW_YORK), NEW_YORK, "en-US");
       await setUp(tom);
-      expect((await planOf(tom))?.dailyChangeKcal).toBeLessThan(0);
+      const adultPlan = await planOf(tom);
+      expect(adultPlan?.dailyChangeKcal).toBeLessThan(0);
+      // Setup kept today's targets: Your week in food reads today against the cut.
+      expect(await weekTodayKcal(tom)).toBe(adultPlan?.targetKcal);
       expect((await profileOf(tom)).under18).toBe(false);
       expect(await refusal(tom, changeBody(bornAgo(17, NEW_YORK), NEW_YORK, "en-US"))).toEqual([409, "parent_needed"]);
       expect((await profileOf(tom)).dateOfBirth).toBe(bornAgo(30, NEW_YORK));
       expect(await changedAs(tom, changeBody(bornAgo(17, NEW_YORK), NEW_YORK, "en-US", true))).toBe("saved");
       const tomNow = await profileOf(tom);
       expect([tomNow.dateOfBirth, tomNow.under18, tomNow.signUpDisclaimerAgreed]).toEqual([bornAgo(17, NEW_YORK), true, true]);
-      expect(await planOf(tom)).toMatchObject({ dailyChangeKcal: 0, flags: [{ code: "no_deficit", reasons: ["under_18"] }] });
+      const teenPlan = await planOf(tom);
+      expect(teenPlan).toMatchObject({ dailyChangeKcal: 0, flags: [{ code: "no_deficit", reasons: ["under_18"] }] });
+      // And the targets kept for today with it: no cut in Your week in food either.
+      expect(await weekTodayKcal(tom)).toBe(teenPlan?.targetKcal);
+      expect(teenPlan?.targetKcal).toBeGreaterThan(adultPlan?.targetKcal ?? Infinity);
       expect((await consentsOf(tom)).filter((row) => row.startsWith("parent"))).toEqual([`parent ${CURRENT_PARENT_VERSION}`]);
       // And now he is 17 by the date he gave, so going back to 30 is KWAZO's to do.
       expect(await refusal(tom, changeBody(bornAgo(30, NEW_YORK), NEW_YORK, "en-US"))).toEqual([409, "adult_by_us"]);
@@ -223,6 +247,52 @@ d("Settings: change your date of birth (real Postgres)", { timeout: T }, () => {
     },
     T,
   );
+
+  it("a change that waits on another one's lock reads the date that one left: 17 by then, an adult's date is refused", async () => {
+    const kim = await startedAt("Kim Thirty", bornAgo(30, NEW_YORK), NEW_YORK, "en-US");
+    const seventeen = bornAgo(17, NEW_YORK, -5);
+    // Another change holds Kim's row; the adult's date reads 30 before it waits, then finds 17 under the lock.
+    const { pending } = await sql.begin(async (tx) => {
+      const [me] = await tx<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+      await tx`SELECT 1 FROM users WHERE id = ${kim.userId} FOR UPDATE`;
+      const waiting = change(kim, changeBody(bornAgo(41, NEW_YORK), NEW_YORK, "en-US"));
+      for (let i = 0; i < 200; i += 1) {
+        const [w] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE ${me?.pid ?? 0}::int = ANY(pg_blocking_pids(pid))`;
+        if ((w?.n ?? 0) > 0) break;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      await tx`UPDATE users SET date_of_birth = ${seventeen} WHERE id = ${kim.userId}`;
+      return { pending: waiting };
+    });
+    const res = await pending;
+    expect([res.statusCode, (JSON.parse(res.body) as { error: string }).error]).toEqual([409, "adult_by_us"]);
+    expect((await profileOf(kim)).dateOfBirth).toBe(seventeen);
+  });
+
+  it("under 18 on the account's day, though 18 on the phone's, a parent agrees", async () => {
+    // Pago Pago (UTC-11) and Kiritimati (UTC+14) are a day apart at every hour: the account's day is the phone's yesterday.
+    const PAGO = "Pacific/Pago_Pago";
+    const KIRITIMATI = "Pacific/Kiritimati";
+    const ana = await startedAt("Ana Thirty", bornAgo(30, PAGO), PAGO, "en-US");
+    const eighteenOnThePhone = bornAgo(18, KIRITIMATI);
+    expect(await refusal(ana, changeBody(eighteenOnThePhone, KIRITIMATI, "en-US"))).toEqual([409, "parent_needed"]);
+    expect(await changedAs(ana, changeBody(eighteenOnThePhone, KIRITIMATI, "en-US", true))).toBe("saved");
+    expect((await consentsOf(ana)).filter((row) => row.startsWith("parent"))).toEqual([`parent ${CURRENT_PARENT_VERSION}`]);
+  });
+
+  it("a business's owner whose new date is under the app's age keeps the account and the old date, told why in Change's own words", async () => {
+    const owner = await startedAt("Owner Thirty", bornAgo(30, "Europe/London"), "Europe/London", "en-GB");
+    const made = await inject("POST", "/v1/orgs", owner.cookies, { ...AGREED_TERMS, trainsHere: false, name: `Change Gym ${uniq()}`, city: "Leeds", country: "GB", timezone: "Europe/London" });
+    expect(made.statusCode, made.body).toBe(201);
+    const gymName = (JSON.parse(made.body) as { org: { name: string } }).org.name;
+    const res = await change(owner, changeBody(bornAgo(14, "Europe/London"), "Europe/London", "en-GB", true));
+    expect(res.statusCode, res.body).toBe(409);
+    expect(JSON.parse(res.body)).toMatchObject({
+      error: "owns_gym",
+      message: `That date of birth is under the age KWAZO is for, so your account would be deleted. You own ${gymName}: make someone else the owner first.`,
+    });
+    expect([(await kept(owner))?.status, (await profileOf(owner)).dateOfBirth]).toEqual(["active", bornAgo(30, "Europe/London")]);
+  });
 
   it("in India 17 is under the app's age; a phone that says nothing of its place is 18", async () => {
     const arjun = await startedAt("Arjun Thirty", bornAgo(30, KOLKATA), KOLKATA, "en-IN");

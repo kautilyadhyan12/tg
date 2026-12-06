@@ -370,6 +370,35 @@ describe("Account", () => {
     expect(dob.asked[0]).toMatchObject({ dateOfBirth: `${String(THIS_YEAR - 17)}-04-21`, parent: "v1" });
   });
 
+  it("saved under 18, the Leaderboards switch on the same page reads the server again and shows them hidden (round one H1)", async () => {
+    const dob = bornOn("1994-04-21");
+    const teen = { now: false };
+    const hide: Route = () => ({ status: 200, body: { hidden: teen.now, hideMe: false, under18: teen.now } });
+    const change = dob.change();
+    const server = fakeServer(
+      routes({
+        [ME]: dob.me,
+        [HIDE_ME]: hide,
+        [DOB]: (body) => {
+          teen.now = true;
+          return change(body);
+        },
+      }),
+    );
+    await openSettings(server.ask);
+    const page = within(await screen.findByTestId("settings-page"));
+    expect((await screen.findByLabelText("Hide me on leaderboards")).props.value).toBe(false);
+    await fireEvent.press(page.getByRole("button", { name: START_WORDS.changeDate }));
+    await spin(START_WORDS.year, 1994 - (THIS_YEAR - 17));
+    await fireEvent.press(screen.getByRole("checkbox", { name: START_WORDS.parentTick }));
+    await fireEvent.press(screen.getByRole("button", { name: START_WORDS.saveDate }));
+    expect(await page.findByText(START_WORDS.dateSaved)).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByLabelText("Hide me on leaderboards").props.value).toBe(true);
+    });
+    expect(screen.getByText("You’re under 18, so you’re hidden until you switch this off.")).toBeTruthy();
+  });
+
   it("under 18 by the date they gave, an adult's date says to write to us, Save stays off and nothing is sent", async () => {
     const teen = `${String(THIS_YEAR - 17)}-01-15`;
     const dob = bornOn(teen);

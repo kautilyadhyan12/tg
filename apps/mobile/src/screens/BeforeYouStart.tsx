@@ -5,6 +5,7 @@ import {
   CURRENT_DISCLAIMER_VERSION,
   CURRENT_PARENT_VERSION,
   DISCLAIMER_WORDINGS,
+  LEGAL_FACTS,
   PRIVACY_VERSION,
   START_VERSION,
   START_WORDS,
@@ -313,6 +314,15 @@ function BeforeYouStart({
       >
         <Txt kind="h2">{kept === null ? "" : dateOfBirthText(kept)}</Txt>
         <Txt>{START_WORDS.keptInSettings}</Txt>
+        {kept !== null && under18On(kept, phoneToday()) && LEGAL_FACTS.supportEmail !== null ? (
+          // Under 18, an older date is KWAZO's to change (Kd, 2026-12-06): Settings' own line, the address on a line of its own.
+          <View>
+            <Txt>{START_WORDS.adultByUs}</Txt>
+            <Txt colour="orange" onPress={() => { Linking.openURL(`mailto:${LEGAL_FACTS.supportEmail ?? ""}`).catch(() => undefined); }}>
+              {LEGAL_FACTS.supportEmail}
+            </Txt>
+          </View>
+        ) : null}
       </Sheet>
 
       <Sheet

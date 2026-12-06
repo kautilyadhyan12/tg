@@ -7,7 +7,7 @@
 // from outside the code: a forwarded email (the link alone is the request), a link edited by
 // one character, a link copied without its end, Ben's details sent with Maya's link. Every
 // refusal is checked by reading the tables, not only the reply.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import postgres from "postgres";
 import {
   AGREEMENT_WORDS,
@@ -454,6 +454,37 @@ d("signing a membership agreement from an emailed link (real Postgres)", () => {
       expect((await api().inject({ method: "DELETE", url: `/v1/orgs/${gymId}/agreement`, remoteAddress: nextIp(), cookies: owner.cookies })).statusCode).toBe(200);
       expect(await page(token)).toEqual({ state: "closed", gymName: "Link Change Gym", reason: "not_in_use" });
       expect(await signatures(gymId)).toEqual([]);
+    },
+    T,
+  );
+
+  it(
+    "14e-i-c: the holder's own date of birth the link's press read, changed in Settings before the write, writes nothing",
+    async () => {
+      clock = start;
+      const { gymId, owner, typeId } = await makeBusiness("Link Own Change Gym");
+      const jo = await makeUser("own-change-jo");
+      await sql`UPDATE users SET date_of_birth = '1990-01-01' WHERE id = ${jo.userId}`;
+      const record = await addPerson(gymId, owner.cookies, "Jo Grown", "agrlink-p-own-change@example.com", "1990-01-01");
+      await sql`INSERT INTO gym_members (gym_id, user_id, entry_id) VALUES (${gymId}, ${jo.userId}, ${record})`;
+      const yearly = await give(gymId, record, owner.cookies, typeId);
+      const token = await linkFor(gymId, record, yearly, owner.cookies);
+      const open = await openPage(token);
+      expect(open.minor).toBe(false);
+      // Jo changes to a 17-year-old's date in Settings after the press read hers, before it writes.
+      const real = agreementRepo.signAtDesk;
+      const spy = vi.spyOn(agreementRepo, "signAtDesk").mockImplementation(async (tx, input) => {
+        await sql`UPDATE users SET date_of_birth = '2009-06-01' WHERE id = ${jo.userId}`;
+        return await real(tx, input);
+      });
+      try {
+        notValid(await signLink(token, { agreementId: open.agreement.id, factsKey: open.factsKey, signer: "person", name: "Jo Grown" }));
+      } finally {
+        spy.mockRestore();
+      }
+      expect(await signatures(gymId)).toEqual([]);
+      // Read again: 17, so a parent or guardian signs.
+      expect((await openPage(token)).minor).toBe(true);
     },
     T,
   );

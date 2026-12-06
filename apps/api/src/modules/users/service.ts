@@ -738,6 +738,10 @@ export const DATE_CHANGE_REFUSALS = {
     supportEmail === null ? "To change to a date that makes you 18 or over, write to us." : `${START_WORDS.adultByUs} ${supportEmail}.`,
   /** No date yet: Before you start asks it first (the app never shows Settings before it). */
   notStarted: "Choose your date of birth on Before you start first.",
+  /** A business's owner whose new date is under the app's age: the account cannot go, so nothing is saved. Never Delete
+   *  account's words: they pressed no Delete (round one L2). */
+  ownsGym: (names: string, many: boolean) =>
+    `That date of birth is under the age KWAZO is for, so your account would be deleted. You own ${names}: make someone else the owner${many ? " of each" : ""} first.`,
 } as const;
 
 /** Settings' Change (14e-i-c; Kd, 2026-12-06, as Strava does): a new date of birth, checked as Before you start checks
@@ -767,7 +771,9 @@ export async function changeDateOfBirth(deps: UsersDeps, userId: string, body: D
   }
   // Two: under the app's age for every country the phone places the person in, gone, as on Before you start.
   if (age < appAgeFor([countryOfTimeZone(body.timeZone), countryOfLocale(body.locale)])) {
-    await turnAway(deps, userId, row.email);
+    await turnAway(deps, userId, row.email, (gyms) =>
+      new UsersError(409, "owns_gym", DATE_CHANGE_REFUSALS.ownsGym(joinNames(gyms.map((gym) => gym.name)), gyms.length > 1)),
+    );
     return { result: "turned_away" };
   }
   // Three: under 18 on the phone's day or the account's, a parent agrees.
@@ -789,7 +795,12 @@ export async function changeDateOfBirth(deps: UsersDeps, userId: string, body: D
  *  bookings and sessions ended, every sign-in revoked), then the Day-14 purge runs for them at once.
  *  No undo email and no restore link: nothing about them is kept. An owner of a business is refused as
  *  Delete account refuses one, and nothing is kept for them either. */
-async function turnAway(deps: UsersDeps, userId: string, email: string | null): Promise<void> {
+async function turnAway(
+  deps: UsersDeps,
+  userId: string,
+  email: string | null,
+  refuseOwner: (gyms: readonly repo.OwnedGym[]) => UsersError = ownsGym,
+): Promise<void> {
   const invites = inviteSettings(deps.config);
   const at = deps.now?.() ?? new Date();
   try {
@@ -803,7 +814,7 @@ async function turnAway(deps: UsersDeps, userId: string, email: string | null): 
       async (tx, gymId) => endedAuditMeta(await endTrainersSessions(tx, gymId, userId, at)),
     );
   } catch (err) {
-    if (err instanceof repo.OwnsGymError) throw ownsGym(err.gyms);
+    if (err instanceof repo.OwnsGymError) throw refuseOwner(err.gyms);
     throw err;
   }
   await revokeAllSessions(deps.sql, userId);
