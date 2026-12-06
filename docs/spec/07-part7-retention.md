@@ -238,6 +238,12 @@ to you, never a public shaming.
 person's own photo with the stats drawn on it, after a workout, a meal photo or a run,
 made on the phone and sent through the phone's own share menu.
 
+**Re-planned 2026-12-06 (Kd; `rulings/2026-12-06-39-share-plan.md`, ROADMAP 39a to 39d):** three
+cards for each run, workout and meal (the person's photo, a poster, a see-through sticker),
+the business's name on its members' cards, made on the phone with nothing new sent to or
+kept on the server. The server-side generator below, its stored pictures, signed link, QR
+and watermark are not built.
+
 Server-side worker renders PNG (1080×1920 story + 1080×1080 square) from
 templates: **workout summary** (exercises, reps, Form Score, streak) ·
 **PR card** · **streak milestone** · **challenge complete** · **program
