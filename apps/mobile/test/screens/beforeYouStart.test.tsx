@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-
 import {
   CURRENT_DISCLAIMER_VERSION,
   CURRENT_PARENT_VERSION,
+  LEGAL_FACTS,
   PRIVACY_VERSION,
   START_VERSION,
   START_WORDS,
@@ -149,6 +150,15 @@ describe("the worst thing: nobody too young gets in, and nothing of theirs is ke
     expect(server.paths()).not.toContain("/v1/users/me");
   });
 
+  it("a later date of the Terms or the Privacy Policy stops nobody: an earlier date's mark opens the tabs, with no internet (Kd, 2026-12-06)", async () => {
+    const [note, , , parent] = START_VERSION.split("|");
+    const earlier = `${note ?? ""}|2026-11-08|2026-11-08|${parent ?? ""}`;
+    const { server } = await openApp({ "/health": lost, "/v1/auth/refresh": lost, "/v1/users/me": notTicked }, earlier);
+    expect(await screen.findByRole("tab", { name: "Dashboard" })).toBeTruthy();
+    expect(screen.queryByRole("header", { name: START_WORDS.heading })).toBeNull();
+    expect(server.paths()).not.toContain("/v1/users/me");
+  });
+
   it("a mark kept on older words (the note's v4, before the date of birth) is not enough: the server is asked", async () => {
     const { server } = await openApp({ "/v1/users/me": notTicked }, "v4");
     expect(await screen.findByRole("header", { name: START_WORDS.heading })).toBeTruthy();
@@ -178,6 +188,44 @@ describe("giving the date and agreeing", () => {
     expect(Object.keys(body).sort()).toEqual(["agreed", "appVersion", "dateOfBirth", "locale", "timeZone"]);
     expect(sent?.headers.authorization).toBe("Bearer access-2");
     expect(JSON.parse(store.value ?? "")).toEqual(JSON.parse(kept(2, RAVI, START_VERSION)));
+  });
+
+  it("new words in the Terms or the Privacy Policy (14e-i-b): a date already given is a line, never asked again, and sent with the agreement", async () => {
+    const before = profile(false);
+    const givenBefore: Route = () => ({ status: 200, body: { ...before, user: { ...before.user, dateOfBirth: "1994-04-21" } } });
+    const { server } = await openApp({ "/v1/users/me": givenBefore, "/v1/users/me/start": started });
+    await screen.findByRole("header", { name: START_WORDS.heading });
+    expect(screen.getByText("21 April 1994")).toBeTruthy();
+    // No wheels: a press on it says where a wrong one is put right, as Settings does, and changes nothing.
+    expect(screen.queryByRole("button", { name: START_WORDS.dateLabel })).toBeNull();
+    expect(screen.queryByText(START_WORDS.settingsWrongBefore)).toBeNull();
+    await press(`${START_WORDS.dateLabel}, 21 April 1994`);
+    expect(screen.getByText(START_WORDS.settingsWrongBefore)).toBeTruthy();
+    expect(screen.getByText(LEGAL_FACTS.supportEmail ?? "no address")).toBeTruthy();
+    expect(screen.queryByTestId(`wheel-${START_WORDS.year}`)).toBeNull();
+    await press("Close");
+    expect(screen.queryByText(START_WORDS.settingsWrongBefore)).toBeNull();
+    expect(screen.queryByText(START_WORDS.stillToDo)).toBeNull();
+    agreeIs("on");
+    await press(START_WORDS.agreeButton);
+    expect(await screen.findByRole("tab", { name: "Dashboard" })).toBeTruthy();
+    const body = server.asked.find((one) => one.path === "/v1/users/me/start")?.body as Record<string, unknown>;
+    expect(body).toMatchObject({ dateOfBirth: "1994-04-21", agreed: { terms: TERMS_VERSION, privacy: PRIVACY_VERSION } });
+  });
+
+  it("a date already given that says under 18 still asks the parent's tick (14e-i-b)", async () => {
+    const before = profile(false);
+    const born = `${String(bornYear(17))}-01-01`;
+    const givenBefore: Route = () => ({ status: 200, body: { ...before, user: { ...before.user, dateOfBirth: born } } });
+    const { server } = await openApp({ "/v1/users/me": givenBefore, "/v1/users/me/start": started });
+    await screen.findByRole("header", { name: START_WORDS.heading });
+    expect(screen.getByText(START_WORDS.parentTitle)).toBeTruthy();
+    agreeIs("off");
+    await tick(START_WORDS.parentTick);
+    await press(START_WORDS.agreeButton);
+    expect(await screen.findByRole("tab", { name: "Dashboard" })).toBeTruthy();
+    const body = server.asked.find((one) => one.path === "/v1/users/me/start")?.body as Record<string, unknown>;
+    expect(body).toMatchObject({ dateOfBirth: born, agreed: { parent: CURRENT_PARENT_VERSION } });
   });
 
   it("closing the wheels without Done keeps nothing, and opening them again starts where the date is", async () => {

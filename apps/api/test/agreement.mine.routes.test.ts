@@ -25,6 +25,7 @@ import { loadConfig } from "../src/config.js";
 import type { AgreementCopyLetter } from "../src/modules/orgs/agreement/email.js";
 import * as agreementRepo from "../src/modules/orgs/agreement/repo.js";
 import { createMemoryRedis } from "../src/redis.js";
+import { personAge } from "../src/modules/users/repo.js";
 import { proveAddress } from "./proveAddress.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
 
@@ -388,6 +389,41 @@ d("a member signs their own membership agreement in the app (real Postgres)", { 
     notFound(await read(gym.id, sharedGold, sam));
     notFound(await sign(gym.id, sharedGold, lee, { agreementId: randomUUID(), factsKey: "a".repeat(64), name: "Lee Park" }));
     expect((await signatures(gym.id)).map((r) => r.held_membership_id)).toEqual([devGold]);
+  });
+
+  it("14e-i-b: somebody 16 or 17 by their own date of birth is never asked to sign alone in the app, whatever the list says", async () => {
+    const gym = await makeGym("Own Age Studio", true);
+    // Lea's record has no date of birth; Max's says he is an adult. Both are 17 by the date they gave at Before you start.
+    const lea = await member(gym, "Lea Young");
+    const max = await member(gym, "Max Young", "1990-01-01");
+    for (const kid of [lea, max]) {
+      await sql`UPDATE users SET date_of_birth = '2009-06-01' WHERE id = ${kid.userId}`;
+      const gold = await give(gym, kid.entryId);
+      expect((await card(gym.id, kid)).agreementsToSign).toEqual([]);
+      const p = await page(gym.id, gold, kid);
+      expect([p.state, p.why, p.agreement, p.facts]).toEqual(["at_desk", "minor", null, null]);
+      const alone = await sign(gym.id, gold, kid, { agreementId: randomUUID(), factsKey: "a".repeat(64), name: "Lea Young" });
+      expect([alone.statusCode, errorOf(alone).error, errorOf(alone).message]).toEqual([409, "agreement_at_desk", MY_AGREEMENT_WORDS.minor]);
+      expect((await myMembership(gym.id, kid)).memberships.find((m) => m.id === gold)?.agreement).toEqual({ state: "at_desk", signedOn: null, signedName: null, view: false, why: "minor" });
+    }
+    expect(await signatures(gym.id)).toEqual([]);
+    // An adult by their own date of birth, with none on the list, still signs in the app.
+    const ola = await member(gym, "Ola Grown");
+    await sql`UPDATE users SET date_of_birth = '1990-01-01' WHERE id = ${ola.userId}`;
+    const olaGold = await give(gym, ola.entryId);
+    expect((await card(gym.id, ola)).agreementsToSign.map((a) => a.membershipId)).toEqual([olaGold]);
+    const signed = await sign(gym.id, olaGold, ola, bodyOf(await page(gym.id, olaGold, ola), "Ola Grown"));
+    expect(signed.statusCode, signed.body).toBe(200);
+    expect((await signatures(gym.id)).map((r) => r.signed_name)).toEqual(["Ola Grown"]);
+  });
+
+  it("14e-i-b round one: a person's one answer reads a business's list at the instant asked, not the database's own clock", async () => {
+    const gym = await makeGym("Own Age Instant Studio", false);
+    // Lia gave no date of her own here; the list says she was born on 1 June 2009.
+    const lia = await member(gym, "Lia Young", "2009-06-01");
+    await sql`UPDATE users SET date_of_birth = NULL WHERE id = ${lia.userId}`;
+    expect((await personAge(sql, lia.userId, new Date("2026-12-06T12:00:00Z"))).under18).toBe(true);
+    expect((await personAge(sql, lia.userId, new Date("2030-01-01T12:00:00Z"))).under18).toBe(false);
   });
 
   it("the signing statement itself refuses an app signature once somebody else pays, or a second account holds the record", async () => {

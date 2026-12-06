@@ -169,13 +169,23 @@ export const PARENT_WORDINGS: Readonly<Record<string, string>> = {
 export const CURRENT_PARENT_VERSION = "v1";
 
 /** The version of the Terms of Use and of the Privacy Policy a person agrees to: the day their
- *  words last changed. A new day asks everybody once more (Kd, 2026-12-05). */
+ *  words last changed. Kept with the agreement; a later day stops nobody who agreed to an earlier one:
+ *  they are told, and using the app after it takes effect is agreeing (Terms 11.5, Privacy 15.3;
+ *  Kd, 2026-12-06, replacing 2026-12-05's "asks everybody once more"). */
 export const TERMS_VERSION = LEGAL_UPDATED_ON;
 export const PRIVACY_VERSION = LEGAL_UPDATED_ON;
 
 /** Everything Before you start asks, as one mark a phone keeps once the server has said the person
- *  gave it: a new version of any of its words asks again (Kd, 2026-12-05). */
+ *  gave it. */
 export const START_VERSION = `${CURRENT_DISCLAIMER_VERSION.sign_up}|${TERMS_VERSION}|${PRIVACY_VERSION}|${CURRENT_PARENT_VERSION}`;
+
+/** Whether a mark the phone kept still lets the person straight in, with no check and no signal: the fitness notice's and
+ *  the parent's words are today's. A later date of the Terms or the Privacy Policy is not asked again (Kd, 2026-12-06). */
+export function startMarkCovers(mark: string | null): boolean {
+  if (mark === null) return false;
+  const [note, terms, privacy, parent] = mark.split("|");
+  return note === CURRENT_DISCLAIMER_VERSION.sign_up && terms !== undefined && privacy !== undefined && parent === CURRENT_PARENT_VERSION;
+}
 
 const versionSchema = z.string().regex(/^v\d{1,4}$/, "expected v<number>");
 const documentVersionSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "expected YYYY-MM-DD");
