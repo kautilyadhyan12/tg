@@ -194,6 +194,20 @@ export const colours = {
   /** The camera's picture under the words at its foot and top, so they read over any room. */
   cameraShade: "rgba(10,9,8,0.75)",
   cameraShadeClear: "rgba(10,9,8,0)",
+  /** A share card (39a, Kd's drawing of 2026-12-06): the near-black its corners and a poster's foot are shaded with (the
+   *  card sets how clear), the black over its top, the dark edge round its words and its route, the day after its title,
+   *  the KWAZO mark's cream, and the grey squares that show where a sticker is clear. */
+  cardShade: "#060504",
+  cardTop: "#000000",
+  cardWordEdge: "rgba(0,0,0,0.9)",
+  cardRouteEdge: "rgba(0,0,0,0.55)",
+  cardMarkEdge: "rgba(0,0,0,0.6)",
+  cardDay: "rgba(255,255,255,0.88)",
+  markCream: "#F5F2EC",
+  /** What a mask keeps whole (white), as the KWAZO mark's file draws its O's slot. */
+  cardMaskKeep: "#FFFFFF",
+  clearDark: "#5B5B5B",
+  clearLight: "#6D6D6D",
 } as const;
 
 export type ColourName = keyof typeof colours;

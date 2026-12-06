@@ -4,7 +4,7 @@
 // record it names is one the run holds; and the route is drawn whole, true to its shape, whatever its size.
 import { describe, expect, it } from "vitest";
 import { encodePolyline, decodePolyline, myOrgsResponseSchema, type MyOrg, type RunDetail, type RunRecordKind } from "@app/shared";
-import { CARD_TITLE_MOST, cardBusiness, cardBusinesses, cardRecord, cardTitle, runCardFacts, shownNumbers, shownRecord, type CardPart } from "../src/screens/share/shareCard";
+import { CARD_TITLE_MOST, cardBusiness, cardBusinesses, cardRecord, cardTitle, runCardFacts, shownNumbers, shownRecord, type CardPart } from "../src/screens/share/runCard";
 import { ROUTE_BOX, ROUTE_PAD, cardRoute } from "../src/screens/share/shareRoute";
 import { realRuns } from "./realRuns";
 

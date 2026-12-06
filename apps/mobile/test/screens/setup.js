@@ -176,13 +176,48 @@ jest.mock("expo-camera", () => {
   return { CameraView, useCameraPermissions, camera };
 });
 jest.mock("expo-image-picker", () => {
-  const picker = { next: { canceled: true, assets: null }, opened: 0 };
+  // The phone's camera app (a share card's photo, 39a): `taken` what it gives back, `allowed` the camera's permission.
+  const picker = { next: { canceled: true, assets: null }, opened: 0, taken: { canceled: true, assets: null }, cameraOpened: 0, allowed: true };
   return {
     picker,
     launchImageLibraryAsync: jest.fn(() => {
       picker.opened += 1;
       return Promise.resolve(picker.next);
     }),
+    requestCameraPermissionsAsync: jest.fn(() => Promise.resolve({ granted: picker.allowed })),
+    launchCameraAsync: jest.fn(() => {
+      picker.cameraOpened += 1;
+      return Promise.resolve(picker.taken);
+    }),
+  };
+});
+// A share card made into a picture (39a): each picture made is kept (`shots.made`: the view drawn and how), or it fails.
+jest.mock("react-native-view-shot", () => {
+  const shots = { made: [], fails: false };
+  return {
+    shots,
+    captureRef: jest.fn((view, options) => {
+      if (shots.fails) return Promise.reject(new Error("could not draw"));
+      shots.made.push({ view: view?.current ?? null, options });
+      return Promise.resolve(`file:///cache/ReactNative-snapshot-${String(shots.made.length)}.${options.format === "png" ? "png" : "jpg"}`);
+    }),
+  };
+});
+// The phone's Photos (39a): each picture put there is kept (`photos.saved`); `granted` the answer to Android 10's question.
+jest.mock("expo-media-library", () => {
+  const photos = { saved: [], granted: true, asked: 0 };
+  return {
+    photos,
+    requestPermissionsAsync: jest.fn(() => {
+      photos.asked += 1;
+      return Promise.resolve({ granted: photos.granted });
+    }),
+    Asset: {
+      create: jest.fn((uri) => {
+        photos.saved.push(uri);
+        return Promise.resolve({ id: `content://media/external/images/media/${String(photos.saved.length)}` });
+      }),
+    },
   };
 });
 jest.mock("expo-image-manipulator", () => {

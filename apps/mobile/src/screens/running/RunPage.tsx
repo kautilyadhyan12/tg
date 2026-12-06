@@ -17,6 +17,8 @@ import { useHeartMax } from "../../heart/heartMax";
 import { useWatchRuns } from "../../watch/WatchRuns";
 import { MAP_WORDS, WatchRunMap } from "../../watch/WatchRunMap";
 import { HeartCard, HeartMaxSheet } from "../../heart/HeartZones";
+import { SharePage } from "../share/SharePage";
+import { SharePill } from "../share/SharePill";
 import { BestEffortsCard } from "./RecordParts";
 import { FeelCard, NoteCard, PaceCard, RouteCard, RunFigures, SplitsCard } from "./RunParts";
 import { distance, runWhen, unitWord } from "./runWords";
@@ -65,6 +67,8 @@ export function RunPage({ runId, units, onClose, onChanged, onDeleted }: {
   const [leaving, setLeaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [asked, setAsked] = useState(0);
+  // The Share page over this run (39a), with the run as this page shows it.
+  const [sharing, setSharing] = useState(false);
   // A watch run's map reached the server (40a-ii): `view.mapped` grows, the run is read again, and the page says so
   // under the map. What the person has typed into its name, feel or note stays.
   const { view: watchView } = useWatchRuns();
@@ -82,6 +86,7 @@ export function RunPage({ runId, units, onClose, onChanged, onDeleted }: {
     setNaming(false);
     setLeaving(false);
     setDeleting(false);
+    setSharing(false);
     setMapAdded(false);
     void session.signedIn({ method: "GET", path: `${RUNS_PATH}/${runId}` }, runDetailResponseSchema).then((answer) => {
       if (!live) return;
@@ -232,7 +237,14 @@ export function RunPage({ runId, units, onClose, onChanged, onDeleted }: {
     );
 
   return (
-    <CoverPage open={runId !== null} title={run?.name ?? "Run"} onClose={close} hero={hero} {...(foot === undefined ? {} : { foot })}>
+    <CoverPage
+      open={runId !== null}
+      title={run?.name ?? "Run"}
+      onClose={close}
+      hero={hero}
+      {...(foot === undefined ? {} : { foot })}
+      {...(run === null ? {} : { pictureAction: <SharePill say={`Share ${run.name}`} onPress={() => { setSharing(true); }} /> })}
+    >
       {read.kind === "loading" ? (
         <Txt kind="small">Loading your run…</Txt>
       ) : read.kind === "failed" ? (
@@ -345,6 +357,7 @@ export function RunPage({ runId, units, onClose, onChanged, onDeleted }: {
           }}
         />
       </Sheet>
+      <SharePage runId={sharing && run !== null ? run.id : null} run={run} units={units} onClose={() => { setSharing(false); }} />
     </CoverPage>
   );
 }

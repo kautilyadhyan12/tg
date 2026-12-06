@@ -28,6 +28,8 @@ interface CoverPageProps {
   fade?: "words" | "light" | "lightWords";
   /** A page's own top drawn by the page, edge to edge, in place of the bar; the ✕ lies on it. */
   hero?: ReactNode;
+  /** On a page with its own picture: a button across from the ✕, level with it (a run's Share, 39a). */
+  pictureAction?: ReactNode;
   /** Scrolled near its foot: a long list reads its next part (Your runs, 37c-i). */
   onNearEnd?: () => void;
   /** The height of the part of the page that shows between the bar and the foot. */
@@ -38,7 +40,7 @@ interface CoverPageProps {
 const NEAR_END = 600;
 
 /** A page that opens over the tab for one task, closed by its ✕, its action held at the bottom. */
-export function CoverPage({ open, title, onClose, children, foot, action, picture, tall = 0.62, whole, fade, hero, onNearEnd, onSeenHeight }: CoverPageProps) {
+export function CoverPage({ open, title, onClose, children, foot, action, picture, tall = 0.62, whole, fade, hero, pictureAction, onNearEnd, onSeenHeight }: CoverPageProps) {
   const insets = useSafeAreaInsets();
   const top = hero !== undefined || picture !== undefined || whole !== undefined;
   return (
@@ -95,6 +97,7 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
             <Icon name="x" size={20} />
           </Pressable>
         )}
+        {!top || pictureAction === undefined ? null : <View style={[styles.onPictureEnd, { top: insets.top + 8 }]}>{pictureAction}</View>}
         {foot === undefined ? null : <View style={[styles.foot, { paddingBottom: insets.bottom + 12 }]}>{foot}</View>}
       </KeyboardAvoidingView>
     </Modal>
@@ -113,6 +116,7 @@ const styles = StyleSheet.create({
   underPicture: { paddingTop: 0, gap: 16 },
   bleed: { marginHorizontal: -sizes.edge },
   onPicture: { position: "absolute", left: 8, backgroundColor: colours.veil },
+  onPictureEnd: { position: "absolute", right: sizes.edge, minHeight: sizes.press, justifyContent: "center" },
   foot: {
     gap: 6,
     paddingTop: 12,
