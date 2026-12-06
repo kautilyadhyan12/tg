@@ -24,17 +24,20 @@ const PEOPLE = [
   ["17 by their own date of birth", { dateOfBirth: "2009-06-01", under18: true }],
   ["an adult by their own date of birth", { dateOfBirth: "1990-01-01", under18: false }],
   ["18 today by their own date of birth", { dateOfBirth: "2008-12-06", under18: false }],
+  ["18 on their own day already, 17 still on the business's day", { dateOfBirth: "2008-12-07", under18: false }],
 ] as const;
 
 // One row a person, one column a record, in the orders above: true = a parent or guardian signs, false = they sign
-// themselves, null = nobody knows, so they choose.
+// themselves, null = the record has no date of birth, so they choose. A person's own adult date of birth never makes it
+// false: a parent's account can hold a child's record (round one H1).
 const EXPECTED: readonly (readonly (boolean | null)[])[] = [
   [null, true, true, false, false, null],
   [null, true, true, false, false, null],
   [true, true, true, true, true, true],
   [true, true, true, true, true, true],
-  [false, true, true, false, false, false],
-  [false, true, true, false, false, false],
+  [null, true, true, false, false, null],
+  [null, true, true, false, false, null],
+  [true, true, true, true, true, true],
 ];
 
 describe("who signs a business's agreement in the app: every person against every record", () => {
@@ -43,7 +46,7 @@ describe("who signs a business's agreement in the app: every person against ever
   );
 
   it("covers every person and every record", () => {
-    expect(cases).toHaveLength(36);
+    expect(cases).toHaveLength(42);
     expect(cases.every((c) => c.expected !== undefined)).toBe(true);
   });
 

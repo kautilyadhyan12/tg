@@ -54,11 +54,13 @@ export async function ageFacts(
 }
 
 /** Whether a parent or guardian signs a business's agreement for a person in the app (14e-i-b): under 18 when the
- *  person's one answer (`ageFacts`) says so, or the date of birth on the record the agreement is for does, on the
- *  business's day `today`; the younger wins. False where a date of birth is known and none says under 18; null where
- *  neither the person nor the record has one (they choose who signs). `person` null: an account not known. */
+ *  person's one answer (`ageFacts`, on their own day) says so, or their own date of birth on the business's day `today`
+ *  does, or the date of birth on the record the agreement is for does; the younger wins. The person's own answer only
+ *  ever makes it under 18, never 18 or over: a parent's account can hold a child's record (round one H1), so otherwise
+ *  the record decides, and null where it has no date of birth (they choose who signs). `person` null: not known. */
 export function signerUnder18(person: { dateOfBirth: string | null; under18: boolean } | null, recordDateOfBirth: string | null, today: string): boolean | null {
   const record = isUnder18(recordDateOfBirth, today);
-  if (record === true || person?.under18 === true) return true;
-  return record === false || (person !== null && person.dateOfBirth !== null) ? false : null;
+  const ownOnBusinessDay = person === null || person.dateOfBirth === null ? null : isUnder18(person.dateOfBirth, today);
+  if (record === true || person?.under18 === true || ownOnBusinessDay === true) return true;
+  return record;
 }

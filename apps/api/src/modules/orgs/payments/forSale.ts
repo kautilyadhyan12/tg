@@ -141,7 +141,7 @@ export async function readForSale(
   ]);
   if (taxIncluded === null) throw orgNotFound();
   // Who signs a line's agreement (14e-i-b): a parent or guardian where the reader is under 18 by their own date of birth or
-  // a business's list, or by this record's; themselves where a date of birth says adult; their choice where none is known.
+  // a business's list, or by this record's; themselves where the record says adult; their choice where it has no date.
   const minor = await signsUnder18(deps.sql, userId, person?.dateOfBirth ?? null, today, deps.now());
   // Their own saved card, in the account the gym is connected to now: only their own record's (nobody pays for a buyer).
   const saved = repeating && record === "own" && reader.entryId !== null

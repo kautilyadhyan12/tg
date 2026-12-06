@@ -484,6 +484,19 @@ d("signing a membership agreement from an emailed link (real Postgres)", () => {
       const parent = await signLink(token, { agreementId: open.agreement.id, factsKey: open.factsKey, signer: "guardian", name: "Ann Young" });
       expect(parent.statusCode, parent.body).toBe(200);
       expect((await signatures(gymId)).map((s) => s.signed_name)).toEqual(["Ann Young"]);
+
+      // Round one H1: a parent's own account holds a child's record with no date of birth. The parent's adult date never
+      // says the child is 18 or over: either may sign, and the parent's signature is taken.
+      const dad = await makeUser("own-age-dad");
+      await sql`UPDATE users SET date_of_birth = '1980-01-01' WHERE id = ${dad.userId}`;
+      const child = await addPerson(gymId, owner.cookies, "Kid Small", "agrlink-p-own-age-kid@example.com");
+      await sql`INSERT INTO gym_members (gym_id, user_id, entry_id) VALUES (${gymId}, ${dad.userId}, ${child})`;
+      const childYearly = await give(gymId, child, owner.cookies, typeId);
+      const childToken = await linkFor(gymId, child, childYearly, owner.cookies);
+      const childPage = await openPage(childToken);
+      expect(childPage.minor).toBeNull();
+      const byDad = await signLink(childToken, { agreementId: childPage.agreement.id, factsKey: childPage.factsKey, signer: "guardian", name: "Dan Small" });
+      expect(byDad.statusCode, byDad.body).toBe(200);
     },
     T,
   );

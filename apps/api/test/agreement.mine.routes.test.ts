@@ -25,6 +25,7 @@ import { loadConfig } from "../src/config.js";
 import type { AgreementCopyLetter } from "../src/modules/orgs/agreement/email.js";
 import * as agreementRepo from "../src/modules/orgs/agreement/repo.js";
 import { createMemoryRedis } from "../src/redis.js";
+import { personAge } from "../src/modules/users/repo.js";
 import { proveAddress } from "./proveAddress.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
 
@@ -414,6 +415,15 @@ d("a member signs their own membership agreement in the app (real Postgres)", { 
     const signed = await sign(gym.id, olaGold, ola, bodyOf(await page(gym.id, olaGold, ola), "Ola Grown"));
     expect(signed.statusCode, signed.body).toBe(200);
     expect((await signatures(gym.id)).map((r) => r.signed_name)).toEqual(["Ola Grown"]);
+  });
+
+  it("14e-i-b round one: a person's one answer reads a business's list at the instant asked, not the database's own clock", async () => {
+    const gym = await makeGym("Own Age Instant Studio", false);
+    // Lia gave no date of her own here; the list says she was born on 1 June 2009.
+    const lia = await member(gym, "Lia Young", "2009-06-01");
+    await sql`UPDATE users SET date_of_birth = NULL WHERE id = ${lia.userId}`;
+    expect((await personAge(sql, lia.userId, new Date("2026-12-06T12:00:00Z"))).under18).toBe(true);
+    expect((await personAge(sql, lia.userId, new Date("2030-01-01T12:00:00Z"))).under18).toBe(false);
   });
 
   it("the signing statement itself refuses an app signature once somebody else pays, or a second account holds the record", async () => {
