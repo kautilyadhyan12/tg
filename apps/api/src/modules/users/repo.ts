@@ -10,7 +10,7 @@
 import type { Sql, TransactionSql } from "postgres";
 import { DPDP_RETENTION_DAYS } from "../../retention.js";
 import { currentWeightKg, recordTypedWeight } from "../nutrition/repo.js";
-import { CURRENT_DISCLAIMER_VERSION, CURRENT_PARENT_VERSION, PRIVACY_VERSION, TERMS_VERSION } from "./schemas.js";
+import { CURRENT_DISCLAIMER_VERSION, CURRENT_PARENT_VERSION } from "./schemas.js";
 import { ageFacts, listUnder18Sql, signerUnder18 } from "./age.js";
 import type { PatchOnboardingRequest, UpdateProfileRequest } from "./schemas.js";
 
@@ -96,12 +96,18 @@ const toProfile = (r: ProfileDbRow, weightKg: number | null, start: { agreed: bo
  *  for a user who has not started onboarding — no row is the common case. The
  *  weight is the history's newest weight-bearing row, read fresh every time.
  *  Before you start's gate is read the same way (14e-i): a date of birth, and in the consent log,
- *  by THIS person, a tick on the fitness notice in today's words and an agreement to today's
- *  Terms of Use and Privacy Policy, with a parent's agreement in today's words while their own
+ *  by THIS person, a tick on the fitness notice in today's words and an agreement to the
+ *  Terms of Use and the Privacy Policy (any version), with a parent's agreement in today's words while their own
  *  date of birth makes them under 18. */
 /** A consent row by the person of the query's `u`, for this purpose and version. */
 function agreed(sql: SqlOrTx, purpose: string, version: string) {
   return sql`EXISTS (SELECT 1 FROM consent_log c WHERE c.user_id = u.id AND c.purpose = ${purpose} AND c.wording_version = ${version})`;
+}
+
+/** A consent row by the person of the query's `u` for this purpose, in any version: a later date of the Terms or the
+ *  Privacy Policy stops nobody who agreed to an earlier one (Kd, 2026-12-06; Terms 11.5, Privacy 15.3). */
+function agreedAny(sql: SqlOrTx, purpose: string) {
+  return sql`EXISTS (SELECT 1 FROM consent_log c WHERE c.user_id = u.id AND c.purpose = ${purpose})`;
 }
 
 async function selectProfile(sql: SqlOrTx, userId: string): Promise<ProfileRow | null> {
@@ -112,8 +118,8 @@ async function selectProfile(sql: SqlOrTx, userId: string): Promise<ProfileRow |
            u.date_of_birth::text AS date_of_birth,
            ${listUnder18Sql(sql, null)} AS list_under_18,
            ${agreed(sql, "sign_up", CURRENT_DISCLAIMER_VERSION.sign_up)} AS has_note,
-           ${agreed(sql, "terms", TERMS_VERSION)} AS has_terms,
-           ${agreed(sql, "privacy", PRIVACY_VERSION)} AS has_privacy,
+           ${agreedAny(sql, "terms")} AS has_terms,
+           ${agreedAny(sql, "privacy")} AS has_privacy,
            ${agreed(sql, "parent", CURRENT_PARENT_VERSION)} AS has_parent
     FROM users u
     LEFT JOIN user_fitness_profiles f ON f.user_id = u.id

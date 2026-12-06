@@ -150,6 +150,15 @@ describe("the worst thing: nobody too young gets in, and nothing of theirs is ke
     expect(server.paths()).not.toContain("/v1/users/me");
   });
 
+  it("a later date of the Terms or the Privacy Policy stops nobody: an earlier date's mark opens the tabs, with no internet (Kd, 2026-12-06)", async () => {
+    const [note, , , parent] = START_VERSION.split("|");
+    const earlier = `${note ?? ""}|2026-11-08|2026-11-08|${parent ?? ""}`;
+    const { server } = await openApp({ "/health": lost, "/v1/auth/refresh": lost, "/v1/users/me": notTicked }, earlier);
+    expect(await screen.findByRole("tab", { name: "Dashboard" })).toBeTruthy();
+    expect(screen.queryByRole("header", { name: START_WORDS.heading })).toBeNull();
+    expect(server.paths()).not.toContain("/v1/users/me");
+  });
+
   it("a mark kept on older words (the note's v4, before the date of birth) is not enough: the server is asked", async () => {
     const { server } = await openApp({ "/v1/users/me": notTicked }, "v4");
     expect(await screen.findByRole("header", { name: START_WORDS.heading })).toBeTruthy();

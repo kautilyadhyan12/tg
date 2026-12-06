@@ -572,6 +572,21 @@ d("health screening + consent routes (real Postgres)", () => {
     expect(await agreedFlag(a.cookies)).toBe(false);
   });
 
+  it("a later date of the Terms or the Privacy Policy stops nobody who agreed to an earlier one (Kd, 2026-12-06)", { timeout: 30_000 }, async () => {
+    const a = await makeUser("hs-note-later@example.com");
+    await sql`UPDATE users SET date_of_birth = '1994-04-21' WHERE id = ${a.userId}`;
+    await keep(a.userId, "sign_up", CURRENT_DISCLAIMER_VERSION.sign_up);
+    expect(await agreedFlag(a.cookies)).toBe(false);
+    // Agreed on an earlier day of both documents: through, with nothing asked again.
+    await keep(a.userId, "terms", "2026-11-08");
+    expect(await agreedFlag(a.cookies)).toBe(false);
+    await keep(a.userId, "privacy", "2026-11-08");
+    expect(await agreedFlag(a.cookies)).toBe(true);
+    // The fitness notice in older words is still asked for again.
+    await sql`DELETE FROM consent_log WHERE user_id = ${a.userId} AND purpose = 'sign_up'`;
+    expect(await agreedFlag(a.cookies)).toBe(false);
+  });
+
   it("the flag cannot be sent: a profile PATCH carrying it is refused and changes nothing", { timeout: 30_000 }, async () => {
     const { cookies } = await makeUser("hs-note-forged@example.com");
     const forged = await inject({ method: "PATCH", url: "/v1/users/me", body: { signUpDisclaimerAgreed: true }, cookies });

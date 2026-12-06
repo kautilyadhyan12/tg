@@ -11,6 +11,7 @@ import {
   START_VERSION,
   START_WORDS,
   TERMS_VERSION,
+  startMarkCovers,
   TURNED_AWAY_HOURS,
   birthYears,
   dateBoxOrder,
@@ -59,7 +60,8 @@ type Phase = "checking" | "ask" | "through";
 /** The tabs, once the server has said this person gave everything Before you start asks; until then, the screen. */
 export function SignUpNoteGate({ turnedAway, children }: { turnedAway: KeyStore; children: ReactNode }) {
   const { session } = useSession();
-  const [phase, setPhase] = useState<Phase>(() => (session.signUpNote() === START_VERSION ? "through" : "checking"));
+  // A later date of the Terms or the Privacy Policy lets them straight in, signal or not (Kd, 2026-12-06).
+  const [phase, setPhase] = useState<Phase>(() => (startMarkCovers(session.signUpNote()) ? "through" : "checking"));
   const [offline, setOffline] = useState(false);
   /** The date of birth the server already holds (14e-i keeps it once): a new version of the Terms or the Privacy Policy
    *  then asks only for Agree and continue, never the date again (14e-i-b). Null while not known. */
