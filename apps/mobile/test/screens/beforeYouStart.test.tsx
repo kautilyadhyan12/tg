@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-
 import {
   CURRENT_DISCLAIMER_VERSION,
   CURRENT_PARENT_VERSION,
+  LEGAL_FACTS,
   PRIVACY_VERSION,
   START_VERSION,
   START_WORDS,
@@ -186,7 +187,15 @@ describe("giving the date and agreeing", () => {
     const { server } = await openApp({ "/v1/users/me": givenBefore, "/v1/users/me/start": started });
     await screen.findByRole("header", { name: START_WORDS.heading });
     expect(screen.getByText("21 April 1994")).toBeTruthy();
+    // No wheels: a press on it says where a wrong one is put right, as Settings does, and changes nothing.
     expect(screen.queryByRole("button", { name: START_WORDS.dateLabel })).toBeNull();
+    expect(screen.queryByText(START_WORDS.settingsWrongBefore)).toBeNull();
+    await press(`${START_WORDS.dateLabel}, 21 April 1994`);
+    expect(screen.getByText(START_WORDS.settingsWrongBefore)).toBeTruthy();
+    expect(screen.getByText(LEGAL_FACTS.supportEmail ?? "no address")).toBeTruthy();
+    expect(screen.queryByTestId(`wheel-${START_WORDS.year}`)).toBeNull();
+    await press("Close");
+    expect(screen.queryByText(START_WORDS.settingsWrongBefore)).toBeNull();
     expect(screen.queryByText(START_WORDS.stillToDo)).toBeNull();
     agreeIs("on");
     await press(START_WORDS.agreeButton);

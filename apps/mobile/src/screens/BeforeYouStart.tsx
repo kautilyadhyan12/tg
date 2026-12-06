@@ -5,6 +5,7 @@ import {
   CURRENT_DISCLAIMER_VERSION,
   CURRENT_PARENT_VERSION,
   DISCLAIMER_WORDINGS,
+  LEGAL_FACTS,
   MONTH_SHORT,
   PRIVACY_VERSION,
   START_VERSION,
@@ -134,6 +135,8 @@ function BeforeYouStart({
   /** The wheels while the box is open: 0 is the wheel's own name, nothing chosen yet. */
   const [at, setAt] = useState<Record<Part, number>>({ day: 0, month: 0, year: 0 });
   const [picking, setPicking] = useState(false);
+  /** The box that says a saved date of birth is put right by writing to KWAZO. */
+  const [keptOpen, setKeptOpen] = useState(false);
   const [parentAgreed, setParentAgreed] = useState(false);
   /** The server said under 18 where the phone's own day did not (a birthday across time zones). */
   const [parentAsked, setParentAsked] = useState(false);
@@ -245,8 +248,17 @@ function BeforeYouStart({
         <Txt kind="h1">{START_WORDS.heading}</Txt>
 
         {kept !== null ? (
-          // Already given: a plain row, never a box that looks pressable and cannot change.
-          <View style={styles.date} accessible accessibilityLabel={`${START_WORDS.dateLabel}, ${dateOfBirthText(kept)}`}>
+          // Already given, and never changed in the app: a press says where a wrong one is put right (Kd at the click-through,
+          // 2026-12-06: "taping the date but not working").
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${START_WORDS.dateLabel}, ${dateOfBirthText(kept)}`}
+            onPress={() => {
+              setKeptOpen(true);
+            }}
+            style={[styles.date, keptOpen ? styles.dateOn : null]}
+            testID="date-of-birth-kept"
+          >
             <DateDot />
             <View style={styles.dateWords}>
               <Txt kind="small" colour="onSignIn">
@@ -254,7 +266,8 @@ function BeforeYouStart({
               </Txt>
               <Txt kind="strong">{dateOfBirthText(kept)}</Txt>
             </View>
-          </View>
+            <Icon name="info" size={18} colour="onOrange" />
+          </Pressable>
         ) : (
           <Pressable
             accessibilityRole="button"
@@ -320,6 +333,25 @@ function BeforeYouStart({
         <Button label={START_WORDS.agreeButton} kind="dark" wide raised disabled={!ready} busy={busy} onPress={() => void send()} />
         <Button label="Sign out" kind="lightLink" style={styles.middle} disabled={busy} onPress={() => void session.signOut()} />
       </SignInBox>
+
+      <Sheet
+        open={keptOpen}
+        title={START_WORDS.dateLabel}
+        onClose={() => {
+          setKeptOpen(false);
+        }}
+      >
+        <Txt kind="h2">{kept === null ? "" : dateOfBirthText(kept)}</Txt>
+        {LEGAL_FACTS.supportEmail === null ? null : (
+          // Settings' own line, the address on a line of its own so the largest text never breaks it in two.
+          <View>
+            <Txt>{START_WORDS.settingsWrongBefore}</Txt>
+            <Txt colour="orange" onPress={() => { Linking.openURL(`mailto:${LEGAL_FACTS.supportEmail ?? ""}`).catch(() => undefined); }}>
+              {LEGAL_FACTS.supportEmail}
+            </Txt>
+          </View>
+        )}
+      </Sheet>
 
       <Sheet
         open={picking}
