@@ -347,7 +347,9 @@ min tracked.
 Route planner (ORS loop generation) is the `route_gen`-quota'd feature,
 cached per v1 §6.1. Privacy: GPS data is org-invisible (Part 4 §3.9), and
 **share cards trim 200 m from both route ends** by default — the map thumb
-shows your run, not your front door.
+shows your run, not your front door. **Replaced 2026-12-06 (Kd, `rulings/2026-12-06-39a.md`):** a share card
+shows the route as a line with no map, so it is drawn whole, nothing cut (*"as no map is shown it is just
+line no cuting is needed"*).
 
 ---
 

@@ -83,6 +83,11 @@ export const GOOGLE_SERVICES_FILE = "./google-services.json";
  *  without it the app stops on opening (seen on Kd's phone, 2026-11-11). It asks the person nothing. */
 export const SCREENSHOT_PERMISSIONS = ["android.permission.READ_EXTERNAL_STORAGE", "android.permission.READ_MEDIA_IMAGES"];
 
+/** The photos permission Save to phone's package (expo-media-library, 39a) puts in its own manifest, kept out of the app:
+ *  the app only adds its own share cards to Photos, which Android 11 and newer allow with no permission, and never reads
+ *  them. Its WRITE_EXTERNAL_STORAGE (Android 12 and older) stays: Android 10 and older ask for it once, to save. */
+export const PHOTO_READ_PERMISSIONS = ["android.permission.READ_MEDIA_VISUAL_USER_SELECTED"];
+
 /** The KWAZO wizard (ROADMAP Stage 5 item 21g): every file the phone needs, and the night colour behind
  *  Android's icon shapes, so no edge can show whatever shape a phone maker cuts. */
 export const BRAND = {
@@ -111,6 +116,7 @@ export const STORE = {
  *  copy uses, and setting the phone's own brightness, which nothing does (the pass brightens its own window). */
 export const STORE_BLOCKED_PERMISSIONS = [
   ...SCREENSHOT_PERMISSIONS,
+  ...PHOTO_READ_PERMISSIONS,
   "android.permission.SYSTEM_ALERT_WINDOW",
   "android.permission.WRITE_SETTINGS",
 ];
@@ -137,7 +143,7 @@ export function configFor(copy: Copy, firebase = false): ExpoConfig {
     scheme: copy.scheme,
     extra: { copyName: copy.name, apiUrl: copy.apiUrl, webUrl: copy.webUrl },
     version: "0.0.1",
-    blockedPermissions: SCREENSHOT_PERMISSIONS,
+    blockedPermissions: [...SCREENSHOT_PERMISSIONS, ...PHOTO_READ_PERMISSIONS],
     firebase,
     signedForTheStore: false,
   });
@@ -203,7 +209,11 @@ function appConfig(build: Build): ExpoConfig {
     scheme: build.scheme,
     icon: BRAND.icon,
     // The picture is already a night scene, so iOS's dark look uses it as it is; the tinted look gets it in grey.
-    ios: { icon: { light: BRAND.icon, dark: BRAND.icon, tinted: BRAND.iosTinted } },
+    ios: {
+      icon: { light: BRAND.icon, dark: BRAND.icon, tinted: BRAND.iosTinted },
+      // Save to phone (39a): an iPhone asks before an app adds to Photos, in these words.
+      infoPlist: { NSPhotoLibraryAddUsageDescription: "KWAZO saves the cards you make to your Photos." },
+    },
     android: {
       package: build.applicationId,
       ...(build.versionCode === undefined ? {} : { versionCode: build.versionCode }),
@@ -220,7 +230,7 @@ function appConfig(build: Build): ExpoConfig {
     // microphone, which no feature uses.
     plugins: [
       "expo-secure-store",
-      ["expo-camera", { cameraPermission: "Allow $(PRODUCT_NAME) to take photos of your meals and your gym's updates.", microphonePermission: false, recordAudioAndroid: false }],
+      ["expo-camera", { cameraPermission: "Allow $(PRODUCT_NAME) to take photos of your meals, your gym's updates and your share cards.", microphonePermission: false, recordAudioAndroid: false }],
       ["expo-image-picker", { photosPermission: "Allow $(PRODUCT_NAME) to open the photos you pick.", microphonePermission: false }],
       // A gym's messages as notifications (18b-i): the small icon and its colour on Android's bar.
       ["expo-notifications", { icon: BRAND.notificationIcon, color: BRAND.violet }],

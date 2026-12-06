@@ -23,6 +23,7 @@ export const PAGE_16_KB = 16384;
 export const NEVER_IN_THE_STORE = [
   "android.permission.READ_EXTERNAL_STORAGE",
   "android.permission.READ_MEDIA_IMAGES",
+  "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
   "android.permission.SYSTEM_ALERT_WINDOW",
   "android.permission.WRITE_SETTINGS",
 ];
