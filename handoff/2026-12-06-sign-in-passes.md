@@ -23,4 +23,11 @@
   one minute. The summary email as pictures.
 - **Cost:** not a list of people. A summary reads its first ten changes and one count; a change's alert adds one look-up on
   a new index. Not measured.
-- **Open:** the re-check, in the two reviewer terminals that wrote the findings.
+- **Re-check** (the same two terminals, 7f2567636 to aca95aacc): every finding closed, nothing Critical or High open;
+  four Lows, fixed with no further re-check (7e071bfb6, tests red first in ae77fcfe4). A summary lists the first change
+  of each kind before any repeat (ten repeats had pushed a member list's download out of it). The staff changes' limit
+  is taken once the person may change that business's staff, counted a business at a time at an address; every press,
+  refused ones too, counts against the person alone, 600 an hour. The refresh's lock on a No still open has its own
+  test (red with the lock removed: the browser known again); the race tests let go once the request waits on the held
+  lock (`test/heldLock.ts`), not after 300 ms; the refused-owner test waits for Ben's refused try. ownerAlerts 12,
+  signInAlerts 19, sharedComputer 13, orgs.routes 157 of 157 (its clean-up past 10 s again); tsc and eslint 0.

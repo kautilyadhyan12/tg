@@ -16,7 +16,7 @@ What was done: `handoff/2026-12-06-sign-in-passes.md`. The findings: `reviews/si
 
 - 2026-12-06 · **How the summary works:** a change within 10 minutes of an earlier one by the same person at the same
   business waits 10 minutes, then every waiting change of theirs there goes in one email (and one page) that says how many,
-  names the span ("2:04 pm to 2:13 pm", or one time inside a minute), lists the first ten under Changes and counts the rest
+  names the span ("2:04 pm to 2:13 pm", or one time inside a minute), lists ten under Changes, the first of each kind before any repeat, and counts the rest
   ("And 49 more, all listed in Staff activity."), with up to three devices. A Square change neither waits nor starts a run.
   The page's What to do next is the changes' own place when they share one, else Staff activity.
 - 2026-12-06 · **Only an account's very first sign-in is quiet** (Kd's "a new account's first sign-in sends nothing", read
