@@ -648,6 +648,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 25. [x] **Shared computer and Switch person** — merged 2026-12-05 (PR #745).
 26. [x] **Owners told of risky changes, and a code before the Square account changes** — merged 2026-12-05 (PR #748).
 27. [x] **An email when an account signs in on a new browser or phone** — merged 2026-12-06 (PR #753).
+28. [x] **The two extra passes' fixes** over sign-in (25 to 27) — merged 2026-12-06 (PR #756).
 
 ## Stage 5 — The phone app
 

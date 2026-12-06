@@ -346,14 +346,18 @@ export async function sessionOnSharedComputer(sql: Sql, userId: string, familyId
 
 /** Somebody is using this shared computer's sign-in now: its 30 minutes start again. Only while it is still live,
  *  so a sign-in already past its minutes is never brought back. false where nothing was moved: a sign-in not made
- *  on a shared computer, or no longer live. */
+ *  on a shared computer, or no longer live. The account's row is taken lightly first: a refresh holds it for update,
+ *  so a report sent while one is finishing waits for it and moves the new sign-in, never only the ended one. */
 export async function markSharedComputerUsed(sql: Sql, userId: string, familyId: string): Promise<boolean> {
-  const rows = await sql<{ id: string }[]>`
-    UPDATE refresh_tokens SET last_used_at = now()
-    WHERE user_id = ${userId} AND family_id = ${familyId} AND revoked_at IS NULL AND expires_at > now()
-      AND shared_computer AND last_used_at > now() - make_interval(mins => ${SHARED_IDLE_MINUTES})
-    RETURNING id`;
-  return rows.length > 0;
+  return await sql.begin(async (tx) => {
+    await tx`SELECT 1 FROM users WHERE id = ${userId} FOR KEY SHARE`;
+    const rows = await tx<{ id: string }[]>`
+      UPDATE refresh_tokens SET last_used_at = now()
+      WHERE user_id = ${userId} AND family_id = ${familyId} AND revoked_at IS NULL AND expires_at > now()
+        AND shared_computer AND last_used_at > now() - make_interval(mins => ${SHARED_IDLE_MINUTES})
+      RETURNING id`;
+    return rows.length > 0;
+  });
 }
 
 function isUniqueViolation(err: unknown): boolean {
@@ -640,8 +644,10 @@ export async function insertRefreshToken(
       INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at, ip, user_agent, shared_computer, last_used_at)
       VALUES (${input.userId}, ${input.familyId}, ${input.tokenHash}, ${input.expiresAt},
               ${input.ip}, ${input.userAgent}, ${input.sharedComputer}, CASE WHEN ${input.sharedComputer} THEN now() END)`;
+    // Before the account is marked used: its very first sign-in is told apart by that (noteSignIn).
+    const alertId = seen === null ? null : await noteSignIn(tx, input.userId, seen);
     await markUsed(tx, input.userId);
-    return { alertId: seen === null ? null : await noteSignIn(tx, input.userId, seen) };
+    return { alertId };
   });
 }
 
@@ -675,8 +681,10 @@ export async function startPhoneSession(
       INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at, ip, user_agent, client)
       VALUES (${input.userId}, ${input.familyId}, ${input.tokenHash}, ${input.expiresAt},
               ${input.ip}, ${input.userAgent}, 'phone')`;
+    // Before the account is marked used: its very first sign-in is told apart by that (noteSignIn).
+    const alertId = seen === null ? null : await noteSignIn(tx, input.userId, seen);
     await markUsed(tx, input.userId);
-    return { alertId: seen === null ? null : await noteSignIn(tx, input.userId, seen) };
+    return { alertId };
   });
 }
 
@@ -747,8 +755,7 @@ export async function rotateRefreshToken(
     // The users row first, the order a re-issue and a phone sign-in take it in.
     await waitOutRotations(tx, input.userId);
     // A shared computer's sign-in stays one, and a refresh is not a use: the new row keeps the old one's
-    // last use. A report of use that lands on the old row while this runs is lost to the new one, which can
-    // only bring the lock nearer, by the page's next report at most.
+    // last use. A report of use waits for this on the users row (markSharedComputerUsed), so none is lost.
     const rows = await tx<{ id: string }[]>`
       INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at, ip, user_agent, client, shared_computer, last_used_at)
       VALUES (${input.userId}, ${input.familyId}, ${input.newTokenHash}, ${input.expiresAt},

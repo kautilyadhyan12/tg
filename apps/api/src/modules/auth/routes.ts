@@ -297,7 +297,7 @@ export function registerAuthRoutes(
     // The refresh has already rotated: a failure here must not lose its reply (a web sign-in has no lost-reply grace).
     const browserKey = browserKeyOf(req);
     try {
-      await service.learnBrowser(deps.sql, userId, browserKey);
+      await service.learnBrowser(deps.sql, userId, browserKey, tokens.refreshToken);
     } catch (err) {
       req.log.warn({ event: "auth.known_browser.learn_failed", errName: err instanceof Error ? err.name : typeof err }, "a browser was not learned on its refresh");
     }
@@ -309,8 +309,17 @@ export function registerAuthRoutes(
   // The page says somebody is using it (a key, a click, the mouse), at most once a minute
   // (SHARED_COMPUTER_RULES.reportEverySeconds), and Stay signed in says so too: the sign-in's 30 minutes start
   // again. Nothing else moves them, so a page left open, reading in the background, still signs out. Only the
-  // caller's own sign-in, never another's; a sign-in not made on a shared computer is left as it is.
-  app.post("/v1/auth/still-here", { preHandler: [app.authenticate] }, async (req, reply) => {
+  // caller's own sign-in, never another's; a sign-in not made on a shared computer is left as it is. Ten a minute for one
+  // person is far above what a page sends; a desk's staff share one internet address, hence the explicit ipMax.
+  const stillHereLimit = createDualRateLimit({
+    name: "auth_still_here",
+    max: 10,
+    ipMax: 600,
+    windowMs: 60 * 1000,
+    identifier: (req) => req.authUser?.id ?? null,
+    redis: deps.redis,
+  });
+  app.post("/v1/auth/still-here", { preHandler: [app.authenticate, stillHereLimit] }, async (req, reply) => {
     const who = req.authUser;
     if (who === undefined) throw new Error("authenticate preHandler did not run");
     await service.sharedComputerInUse(deps.sql, who.id, who.familyId);
