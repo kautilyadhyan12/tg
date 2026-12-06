@@ -647,6 +647,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 24. [x] **The old password sign-in closed on the server** — merged 2026-12-05 (PR #742).
 25. [x] **Shared computer and Switch person** — merged 2026-12-05 (PR #745).
 26. [x] **Owners told of risky changes, and a code before the Square account changes** — merged 2026-12-05 (PR #748).
+27. [x] **An email when an account signs in on a new browser or phone** — merged 2026-12-06 (PR #753).
 
 ## Stage 5 — The phone app
 
@@ -666,6 +667,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 12c. [x] **"Before you start" on the phone** — merged 2026-10-14 (PR #271).
     - 12d. [x] **Sign in with Google on the phone** — merged 2026-10-27 (PR #369).
     - 12e. [x] **Sign-in's new look** · merged 2026-11-08 · PR #502
+    - 12f. [ ] **The same phone is not a new one** (2026-12-06, after Stage 4 item 27): the app keeps a key of its own in the phone's key store and sends it when it signs in, so signing in again on the same phone after a sign-out sends no "New sign-in" email. Risky.
 13. **Invitations and Join** (spec Part 3 §10.2; split 2026-10-27: the email's button needs the app's own web address).
     - 13a. [x] **Join on the phone** — merged 2026-10-27 (PR #372).
     - 13b. [ ] **The invitation email's button opens the app**, and on a phone without it the store buttons. Waits for the website's own address (Stage 4 item 1) and the app on the store (item 21): Android opens an app from a web link only when that https address names the app.
@@ -676,7 +678,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 14d. [x] **A look at the Dashboard, then setup** · merged 2026-11-08 · PR #499
     - 14e. **The app for 16 and over, and "I agree" at the start** (Kd, 2026-12-05, `rulings/2026-12-05-14e-plan.md`: 16 and over, 18 in India and wherever a country's law says so or is unread; three jobs, each cut for a reason the rulings file names; `handoff/2026-12-05-14e-plan.md` keeps the plan). Risky, Opus xhigh; the two extra passes run once, before any store version lets in somebody under 18.
       - 14e-i. [x] **The app for 16 and over** — merged 2026-12-05 (PR #750).
-      - 14e-i-b. [ ] **A parent signs when a 16- or 17-year-old buys in the app**: who signs the membership agreement in the app's Buy reads the person's own date of birth as well as the business's list, the younger winning (cut from 14e-i: payment code, `rulings/2026-12-05-14e-i.md`); then the Privacy Policy's 12.3 names the membership agreement again beside the waiver. Merged straight after 14e-i, before any store version lets in somebody under 18.
+      - 14e-i-b. [x] **A parent signs when a 16- or 17-year-old buys in the app** — merged 2026-12-06 (PR #752).
+      - 14e-i-c. [ ] **Change your date of birth in Settings, as Strava does** (Kd, 2026-12-06, `rulings/2026-12-06-14e-i-b.md`): the date is no longer kept once; a new one is checked against the app's age as Before you start checks it, and every age rule reads it. Risky, its own worst-thing test.
       - 14e-ii. [ ] **Businesses invite members of 16 and 17** (the web folder's): Invite, Send again, Join and the member list move from 18 to the age for the business's country; under 18 a parent still signs at the front desk (since 14e-i Join also refuses somebody under 18 by their own date of birth, `INVITATION_WORDS.under_18`, and the words "the app is for 18 and over" are no longer true). Merged straight after 14e-i.
       - 14e-iii. [ ] **Google Play's own age check, and the store says 16 and over**: where Play gives a person's age range, the app uses the younger of it and the date typed (a new package, in beta); Play Console's target ages, content rating and page words, Kd's clicks guided. Before production.
     - 14f. [ ] **A shorter setup** (Kd, 2026-12-05, `rulings/2026-12-05-14e-i.md`: testers called setup too long): setup asks only what the first plan needs (about four screens: the goal, about you, your week, the health question) and every other question moves to the page that first needs it (equipment in Workout, food in Food); nothing removed; phone and website; planned with Kd first.

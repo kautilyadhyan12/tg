@@ -10,7 +10,7 @@ import bcrypt from "bcryptjs";
 import { hash as argon2Hash, hashSync as argon2HashSync, verify as argon2Verify } from "@node-rs/argon2";
 import type { FastifyBaseLogger } from "fastify";
 import type { Sql } from "postgres";
-import { EMAIL_CHANGE_WORDS, SIGNED_IN_ELSEWHERE, type SessionClient } from "@app/shared";
+import { EMAIL_CHANGE_WORDS, SIGNED_IN_ELSEWHERE, type SessionClient, type SignInAlertMethod } from "@app/shared";
 import type { AppConfig } from "../../config.js";
 import { maskedAddress } from "../../email/templates.js";
 import { DPDP_RETENTION_MS } from "../../retention.js";
@@ -21,6 +21,9 @@ import { AuthError } from "./errors.js";
 import * as repo from "./repo.js";
 import type { HashAlgo } from "./repo.js";
 import { mintOpaqueToken, newFamilyId, sha256Hex, signAccessToken } from "./tokens.js";
+import { deviceName } from "../signInAlerts/device.js";
+import { learnBrowser as learnBrowserRow, type SignInSeen } from "../signInAlerts/repo.js";
+import { signInAlertToken } from "../signInAlerts/link.js";
 import type { AuthUser } from "./schemas.js";
 
 export { AuthError } from "./errors.js";
@@ -102,11 +105,38 @@ export interface SessionTokens {
   refreshToken: string; // raw opaque — cookie-bound by the route, never stored raw
 }
 
-/** A refreshed sign-in: its new tokens, and whether it was made on a shared computer, whose cookies the browser
- *  forgets when it is closed. */
+/** A refreshed sign-in: its new tokens, whose it is, and whether it was made on a shared computer, whose cookies the
+ *  browser forgets when it is closed. */
 export interface RefreshedSession {
   tokens: SessionTokens;
+  userId: string;
   sharedComputer: boolean;
+}
+
+/** How a sign-in is told apart for the new sign-in alert (Kd, 2026-12-06): the browser's own key from its cookie (null
+ *  on the phone, which keeps none yet, so each phone sign-in is a device not seen before), and how it was made. */
+export interface SignInHow {
+  browserKey: string | null;
+  method: SignInAlertMethod;
+}
+
+/** A begun sign-in: its tokens, and the new sign-in alert it wrote, if any, which the route sends once it has answered. */
+export interface IssuedSession {
+  tokens: SessionTokens;
+  alertId: string | null;
+}
+
+/** The browser, as the sign-in's transaction notes it: the alert's id is made here so its link is worked out from it. */
+function seenFor(deps: AuthDeps, client: SessionClient, meta: RequestMeta, how: SignInHow): SignInSeen {
+  const alertId = randomUUID();
+  return {
+    keyHash: sha256Hex(how.browserKey ?? mintOpaqueToken()),
+    client,
+    method: how.method,
+    device: deviceName(client, meta.userAgent),
+    alertId,
+    tokenHash: sha256Hex(signInAlertToken(deps.config, alertId)),
+  };
 }
 
 const refreshExpiry = (deps: AuthDeps): Date => new Date(Date.now() + deps.config.REFRESH_TTL_DAYS * 24 * 60 * 60 * 1000);
@@ -123,7 +153,9 @@ async function issueSession(
   client: SessionClient = "web",
   /** The sign-in page's "Shared computer" tick; a browser's only. */
   sharedComputer = false,
-): Promise<SessionTokens | null> {
+  /** A sign-in by code or Google, told apart for the new sign-in alert; null for the old password doors. */
+  how: SignInHow | null = null,
+): Promise<IssuedSession | null> {
   const familyId = newFamilyId();
   const refreshToken = mintOpaqueToken();
   const row = {
@@ -135,9 +167,12 @@ async function issueSession(
     ip: meta.ip,
     userAgent: meta.userAgent,
   };
+  const seen = how === null ? null : seenFor(deps, client, meta, how);
   const begun =
-    client === "phone" ? await repo.startPhoneSession(deps.sql, row) : await repo.insertRefreshToken(deps.sql, { ...row, sharedComputer });
-  return begun ? { accessToken: signAccessToken(userId, deps.config, familyId), refreshToken } : null;
+    client === "phone"
+      ? await repo.startPhoneSession(deps.sql, row, seen)
+      : await repo.insertRefreshToken(deps.sql, { ...row, sharedComputer }, seen);
+  return begun === null ? null : { tokens: { accessToken: signAccessToken(userId, deps.config, familyId), refreshToken }, alertId: begun.alertId };
 }
 
 async function toAuthUser(sql: Sql, row: repo.UserAuthRow): Promise<AuthUser> {
@@ -295,7 +330,10 @@ export async function googleSignIn(
   client: SessionClient = "web",
   /** The sign-in page's "Shared computer" tick, carried through Google (routes.ts). */
   sharedComputer = false,
-): Promise<{ user: AuthUser; tokens: SessionTokens; isNewAccount: boolean }> {
+  /** The browser's own key from its cookie; null on the phone. */
+  browserKey: string | null = null,
+): Promise<{ user: AuthUser; tokens: SessionTokens; isNewAccount: boolean; alertId: string | null }> {
+  const how: SignInHow = { browserKey, method: "google" };
   // The account found is linked and signed in only if it still holds the address it was found by, under
   // its row's lock: a Change email or an Undo this change that commits between the read and the write
   // moves it away, and the sign-in looks again (item 19's data-integrity pass, H1, and re-check, N1). So
@@ -309,9 +347,9 @@ export async function googleSignIn(
       // A link saved before 12d's fix could lack its proof: Google still vouches for this
       // address, so it is proved now (once; a no-op when it already is).
       if (user.email?.toLowerCase() === identity.email.toLowerCase() && !(await ensureEmailVerified(deps, user.id, identity.email))) continue;
-      const tokens = await issueSession(deps, user.id, user.email, meta, client, sharedComputer);
-      if (tokens === null) continue;
-      return { user: await toAuthUser(deps.sql, user), tokens, isNewAccount: false };
+      const issued = await issueSession(deps, user.id, user.email, meta, client, sharedComputer, how);
+      if (issued === null) continue;
+      return { user: await toAuthUser(deps.sql, user), tokens: issued.tokens, isNewAccount: false, alertId: issued.alertId };
     }
 
     // 2. Existing account with this email → link Google to it, then log in. A
@@ -321,9 +359,9 @@ export async function googleSignIn(
     if (byEmail !== null) {
       if (byEmail.status !== "active") throw googleUnavailable();
       if (!(await ensureEmailVerified(deps, byEmail.id, identity.email, identity.subject))) continue;
-      const tokens = await issueSession(deps, byEmail.id, identity.email, meta, client, sharedComputer);
-      if (tokens === null) continue;
-      return { user: await toAuthUser(deps.sql, byEmail), tokens, isNewAccount: false };
+      const issued = await issueSession(deps, byEmail.id, identity.email, meta, client, sharedComputer, how);
+      if (issued === null) continue;
+      return { user: await toAuthUser(deps.sql, byEmail), tokens: issued.tokens, isNewAccount: false, alertId: issued.alertId };
     }
 
     // 3. Brand-new OAuth-only user from the Google profile.
@@ -336,9 +374,9 @@ export async function googleSignIn(
     if (!(await ensureEmailVerified(deps, newUserId, identity.email, identity.subject))) continue;
     const created = await repo.findUserById(deps.sql, newUserId);
     if (created === null) throw new Error("created Google user could not be re-read");
-    const tokens = await issueSession(deps, newUserId, identity.email, meta, client, sharedComputer);
-    if (tokens === null) continue;
-    return { user: await toAuthUser(deps.sql, created), tokens, isNewAccount: true };
+    const issued = await issueSession(deps, newUserId, identity.email, meta, client, sharedComputer, how);
+    if (issued === null) continue;
+    return { user: await toAuthUser(deps.sql, created), tokens: issued.tokens, isNewAccount: true, alertId: issued.alertId };
   }
   throw googleUnavailable();
 }
@@ -376,7 +414,9 @@ export async function signInWithCode(
   deps: AuthDeps,
   input: { email: string; code: string; client?: "phone" | undefined; sharedComputer?: boolean | undefined },
   meta: RequestMeta,
-): Promise<{ user: AuthUser; tokens: SessionTokens; isNewAccount: boolean }> {
+  /** The browser's own key from its cookie; null on the phone. */
+  browserKey: string | null = null,
+): Promise<{ user: AuthUser; tokens: SessionTokens; isNewAccount: boolean; alertId: string | null }> {
   await codes.redeemCode(codeDeps(deps), { email: input.email, purpose: "sign_in", code: input.code });
 
   // The account found by the address is signed in only if it still holds it under its row's lock:
@@ -407,9 +447,12 @@ export async function signInWithCode(
       );
     }
     if (!(await ensureEmailVerified(deps, user.id, input.email))) continue;
-    const tokens = await issueSession(deps, user.id, input.email, meta, input.client ?? "web", input.sharedComputer === true);
-    if (tokens === null) continue;
-    return { user: await toAuthUser(deps.sql, user), tokens, isNewAccount };
+    const issued = await issueSession(deps, user.id, input.email, meta, input.client ?? "web", input.sharedComputer === true, {
+      browserKey: input.client === "phone" ? null : browserKey,
+      method: "code",
+    });
+    if (issued === null) continue;
+    return { user: await toAuthUser(deps.sql, user), tokens: issued.tokens, isNewAccount, alertId: issued.alertId };
   }
   throw new Error("code sign-in found no account that kept the address");
 }
@@ -549,7 +592,7 @@ export async function refresh(
       ? { accessToken: signAccessToken(row.userId, deps.config, row.familyId), refreshToken: again }
       : null;
   };
-  const refreshed = (tokens: SessionTokens): RefreshedSession => ({ tokens, sharedComputer: row.sharedComputer });
+  const refreshed = (tokens: SessionTokens): RefreshedSession => ({ tokens, userId: row.userId, sharedComputer: row.sharedComputer });
   if (row.revokedAt !== null) {
     const tokens = await afterLostReply();
     if (tokens !== null) return refreshed(tokens);
@@ -633,7 +676,7 @@ export async function verifyEmail(
     throw new AuthError(400, "invalid_token", "Invalid or expired verification token");
   }
   const user = await repo.findUserById(deps.sql, userId);
-  const tokens = user === null || user.status !== "active" ? null : await issueSession(deps, userId, user.email, meta);
+  const tokens = user === null || user.status !== "active" ? null : ((await issueSession(deps, userId, user.email, meta))?.tokens ?? null);
   if (user === null || tokens === null) {
     throw new AuthError(400, "invalid_token", "Invalid or expired verification token");
   }
@@ -755,6 +798,12 @@ export async function issueRestoreToken(sql: Sql, userId: string): Promise<strin
 /** Atomic single-use consume; null = unknown/used/expired (uniformly). */
 export async function consumeRestoreToken(sql: Sql, rawToken: string): Promise<string | null> {
   return await repo.consumeOneTimeToken(sql, "restore_account", sha256Hex(rawToken));
+}
+
+/** A browser already signed in, on its refresh, remembered as the account's, quietly (new sign-in alerts): one signed
+ *  in before they were built is never taken for a new one. */
+export async function learnBrowser(sql: Sql, userId: string, browserKey: string): Promise<void> {
+  await learnBrowserRow(sql, userId, sha256Hex(browserKey));
 }
 
 /** "Log out everywhere" — Part 4 §5.2 Day 0: all refresh tokens revoked. */

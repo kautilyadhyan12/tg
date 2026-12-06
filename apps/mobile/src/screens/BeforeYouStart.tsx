@@ -5,11 +5,13 @@ import {
   CURRENT_DISCLAIMER_VERSION,
   CURRENT_PARENT_VERSION,
   DISCLAIMER_WORDINGS,
+  LEGAL_FACTS,
   MONTH_SHORT,
   PRIVACY_VERSION,
   START_VERSION,
   START_WORDS,
   TERMS_VERSION,
+  startMarkCovers,
   TURNED_AWAY_HOURS,
   birthYears,
   dateBoxOrder,
@@ -23,12 +25,12 @@ import {
 import { appVersion } from "../appExtra";
 import { CopyContext } from "./ThisCopy";
 import { Button } from "../look/Button";
-import { Card, Logo } from "../look/Card";
 import { colours, sizes } from "../look/colours";
 import { Icon } from "../look/Icon";
 import { Sheet } from "../look/Sheet";
+import { Said, SignInBox } from "../look/SignInBox";
 import { Tick } from "../look/Tick";
-import { fonts, Txt } from "../look/Txt";
+import { Txt } from "../look/Txt";
 import { Wheel, Wheels } from "../look/Wheel";
 import { phoneLanguageTag, phoneTimeZone } from "../session/phoneTimeZone";
 import { useSession } from "../session/SessionProvider";
@@ -58,8 +60,12 @@ type Phase = "checking" | "ask" | "through";
 /** The tabs, once the server has said this person gave everything Before you start asks; until then, the screen. */
 export function SignUpNoteGate({ turnedAway, children }: { turnedAway: KeyStore; children: ReactNode }) {
   const { session } = useSession();
-  const [phase, setPhase] = useState<Phase>(() => (session.signUpNote() === START_VERSION ? "through" : "checking"));
+  // A later date of the Terms or the Privacy Policy lets them straight in, signal or not (Kd, 2026-12-06).
+  const [phase, setPhase] = useState<Phase>(() => (startMarkCovers(session.signUpNote()) ? "through" : "checking"));
   const [offline, setOffline] = useState(false);
+  /** The date of birth the server already holds (14e-i keeps it once): a new version of the Terms or the Privacy Policy
+   *  then asks only for Agree and continue, never the date again (14e-i-b). Null while not known. */
+  const [kept, setKept] = useState<string | null>(null);
   // Asked once, when this person's app opens; its answer counts even after the screen is shown.
   const [checkServer] = useState(phase === "checking");
 
@@ -79,6 +85,7 @@ export function SignUpNoteGate({ turnedAway, children }: { turnedAway: KeyStore;
         return;
       }
       setOffline(answer.kind !== "ok");
+      if (answer.kind === "ok") setKept(answer.data.user.dateOfBirth);
       setPhase((now) => (now === "through" ? now : "ask"));
     })();
     return () => {
@@ -91,6 +98,7 @@ export function SignUpNoteGate({ turnedAway, children }: { turnedAway: KeyStore;
   if (phase === "checking") return <View style={styles.page} />;
   return (
     <BeforeYouStart
+      kept={kept}
       problemAtStart={offline ? NO_ANSWER : ""}
       turnedAway={turnedAway}
       onThrough={() => {
@@ -109,10 +117,12 @@ function phoneToday(): string {
 type Part = "day" | "month" | "year";
 
 function BeforeYouStart({
+  kept,
   problemAtStart,
   turnedAway,
   onThrough,
 }: {
+  kept: string | null;
   problemAtStart: string;
   turnedAway: KeyStore;
   onThrough: () => void;
@@ -127,6 +137,8 @@ function BeforeYouStart({
   /** The wheels while the box is open: 0 is the wheel's own name, nothing chosen yet. */
   const [at, setAt] = useState<Record<Part, number>>({ day: 0, month: 0, year: 0 });
   const [picking, setPicking] = useState(false);
+  /** The box that says a saved date of birth is put right by writing to KWAZO. */
+  const [keptOpen, setKeptOpen] = useState(false);
   const [parentAgreed, setParentAgreed] = useState(false);
   /** The server said under 18 where the phone's own day did not (a birthday across time zones). */
   const [parentAsked, setParentAsked] = useState(false);
@@ -143,8 +155,8 @@ function BeforeYouStart({
     setProblem(problemAtStart);
   }, [problemAtStart]);
 
-  const dateOfBirth = picked === null ? null : typedDateOfBirth(String(picked.day), String(picked.month), String(picked.year));
-  const notADate = picked !== null && (dateOfBirth === null || dateOfBirth > phoneToday());
+  const dateOfBirth = kept ?? (picked === null ? null : typedDateOfBirth(String(picked.day), String(picked.month), String(picked.year)));
+  const notADate = kept === null && picked !== null && (dateOfBirth === null || dateOfBirth > phoneToday());
   const minor = parentAsked || (dateOfBirth !== null && under18On(dateOfBirth, phoneToday()));
   const ready = dateOfBirth !== null && !notADate && (!minor || parentAgreed);
   const stillToDo = dateOfBirth === null || notADate ? START_WORDS.stillToDo : minor && !parentAgreed ? START_WORDS.parentStillToDo : "";
@@ -233,34 +245,60 @@ function BeforeYouStart({
       contentContainerStyle={[styles.fill, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}
       keyboardShouldPersistTaps="handled"
     >
-      <View style={styles.brand}>
-        <Logo />
-        <Txt kind="strong" style={styles.brandName}>
-          KWAZO
-        </Txt>
-      </View>
+      {/* Get started's orange box, alone in the middle of the page (Kd, 2026-12-06: "b and image not needed box in middle"). */}
+      <SignInBox>
+        <Txt kind="h1">{START_WORDS.heading}</Txt>
 
-      <Txt kind="hero">{START_WORDS.heading}</Txt>
+        {kept !== null ? (
+          // Already given, and never changed in the app: a press says where a wrong one is put right (Kd at the click-through,
+          // 2026-12-06: "taping the date but not working").
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${START_WORDS.dateLabel}, ${dateOfBirthText(kept)}`}
+            onPress={() => {
+              setKeptOpen(true);
+            }}
+            style={[styles.date, keptOpen ? styles.dateOn : null]}
+            testID="date-of-birth-kept"
+          >
+            <DateDot />
+            <View style={styles.dateWords}>
+              <Txt kind="small" colour="onSignIn">
+                {START_WORDS.dateLabel}
+              </Txt>
+              <Txt kind="strong">{dateOfBirthText(kept)}</Txt>
+            </View>
+            <Icon name="info" size={18} colour="onOrange" />
+          </Pressable>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={shown === null ? START_WORDS.dateLabel : `${START_WORDS.dateLabel}, ${shown}`}
+            onPress={open}
+            style={[styles.date, picking ? styles.dateOn : null]}
+            testID="date-of-birth-box"
+          >
+            <DateDot />
+            <View style={styles.dateWords}>
+              <Txt kind="small" colour="onSignIn">
+                {START_WORDS.dateLabel}
+              </Txt>
+              {shown === null ? (
+                <Txt colour="onSignIn" numberOfLines={1}>
+                  {emptyWords}
+                </Txt>
+              ) : (
+                <Txt kind="strong" numberOfLines={1}>
+                  {shown}
+                </Txt>
+              )}
+            </View>
+            <Icon name="down" size={16} colour="onOrange" />
+          </Pressable>
+        )}
+        {notADate ? <Said tone="bad" words={START_WORDS.notADate} /> : null}
 
-      <Card style={styles.card}>
-        <Txt kind="eyebrow">{START_WORDS.dateLabel}</Txt>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={shown === null ? START_WORDS.dateLabel : `${START_WORDS.dateLabel}, ${shown}`}
-          onPress={open}
-          style={[styles.box, picking ? styles.boxOn : null]}
-          testID="date-of-birth-box"
-        >
-          <Txt numberOfLines={1} style={[styles.boxWords, shown === null ? styles.boxEmpty : null]}>
-            {shown ?? emptyWords}
-          </Txt>
-          <Icon name="down" size={14} colour="textFaint" />
-        </Pressable>
-        {notADate ? <Txt colour="badText">{START_WORDS.notADate}</Txt> : null}
-      </Card>
-
-      <Card style={styles.card}>
-        <Txt colour="text" style={styles.words}>
+        <Txt kind="small" colour="onOrange">
           {NOTE_WORDS}
         </Txt>
         {minor ? (
@@ -276,33 +314,46 @@ function BeforeYouStart({
             />
           </View>
         ) : null}
-      </Card>
 
-      {problem === "" ? null : <Txt colour="badText">{problem}</Txt>}
-
-      <View style={styles.agree}>
-        {stillToDo === "" ? null : <Txt colour="textSoft">{stillToDo}</Txt>}
-        <Txt colour="textSoft" style={styles.agreeWords}>
+        {problem === "" ? null : <Said tone="bad" words={problem} />}
+        {stillToDo === "" ? null : (
+          <Txt kind="small" colour="onSignIn">
+            {stillToDo}
+          </Txt>
+        )}
+        <Txt kind="small" colour="onSignIn">
           {START_WORDS.agreeBefore}
-          <Txt colour="orange" style={styles.agreeWords} onPress={() => { openLegal("terms"); }}>
+          <Txt kind="small" colour="onOrange" style={styles.legal} onPress={() => { openLegal("terms"); }}>
             {START_WORDS.terms}
           </Txt>
           {START_WORDS.agreeMiddle}
-          <Txt colour="orange" style={styles.agreeWords} onPress={() => { openLegal("privacy"); }}>
+          <Txt kind="small" colour="onOrange" style={styles.legal} onPress={() => { openLegal("privacy"); }}>
             {START_WORDS.privacy}
           </Txt>
           {START_WORDS.agreeAfter}
         </Txt>
-        <Button label={START_WORDS.agreeButton} wide disabled={!ready} busy={busy} onPress={() => void send()} />
-      </View>
-      <Button
-        label="Sign out"
-        kind="quiet"
-        icon="logout"
-        style={styles.middle}
-        disabled={busy}
-        onPress={() => void session.signOut()}
-      />
+        <Button label={START_WORDS.agreeButton} kind="dark" wide raised disabled={!ready} busy={busy} onPress={() => void send()} />
+        <Button label="Sign out" kind="lightLink" style={styles.middle} disabled={busy} onPress={() => void session.signOut()} />
+      </SignInBox>
+
+      <Sheet
+        open={keptOpen}
+        title={START_WORDS.dateLabel}
+        onClose={() => {
+          setKeptOpen(false);
+        }}
+      >
+        <Txt kind="h2">{kept === null ? "" : dateOfBirthText(kept)}</Txt>
+        {LEGAL_FACTS.supportEmail === null ? null : (
+          // Settings' own line, the address on a line of its own so the largest text never breaks it in two.
+          <View>
+            <Txt>{START_WORDS.settingsWrongBefore}</Txt>
+            <Txt colour="orange" onPress={() => { Linking.openURL(`mailto:${LEGAL_FACTS.supportEmail ?? ""}`).catch(() => undefined); }}>
+              {LEGAL_FACTS.supportEmail}
+            </Txt>
+          </View>
+        )}
+      </Sheet>
 
       <Sheet
         open={picking}
@@ -340,37 +391,32 @@ function BeforeYouStart({
   );
 }
 
+/** The calendar in its round, on the date's row. */
+function DateDot() {
+  return (
+    <View style={styles.dot}>
+      <Icon name="calendar" size={18} colour="onOrange" />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
-  fill: { flexGrow: 1, justifyContent: "center", paddingHorizontal: sizes.edge, gap: 20 },
-  brand: { flexDirection: "row", alignItems: "center", gap: 10 },
-  brandName: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 22 },
-  card: { padding: 18, gap: 14 },
-  words: { fontSize: 14, lineHeight: 22 },
-  middle: { alignSelf: "center" },
-  box: {
-    minHeight: sizes.button,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colours.fieldLine,
-    backgroundColor: colours.field,
-    paddingHorizontal: 14,
+  fill: { flexGrow: 1, justifyContent: "center" },
+  date: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
+    gap: 12,
+    minHeight: sizes.button,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 16,
+    backgroundColor: colours.onSignInRow,
   },
-  boxOn: { borderColor: colours.fieldOnLine, backgroundColor: colours.fieldOn },
-  boxWords: { flexShrink: 1, fontFamily: fonts.medium, fontSize: 15, lineHeight: 20, color: colours.text },
-  boxEmpty: { color: colours.textFaint },
-  agree: { gap: 12 },
-  agreeWords: { fontSize: 14, lineHeight: 20 },
-  parent: {
-    gap: 6,
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colours.orangeLine,
-    backgroundColor: colours.orangeFill,
-  },
+  dateOn: { backgroundColor: colours.onSignInFill },
+  dateWords: { flex: 1, gap: 2 },
+  dot: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: colours.onSignInFill },
+  parent: { gap: 6, padding: 14, borderRadius: 16, backgroundColor: colours.veil },
+  legal: { textDecorationLine: "underline" },
+  middle: { alignSelf: "center" },
 });

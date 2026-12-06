@@ -46,6 +46,10 @@ export const REFRESH_COOKIE = "refreshToken";
 // google-login: short-lived anti-CSRF `state` for the OAuth round-trip. Never a
 // session credential — set on the redirect, matched-and-cleared on the callback.
 export const OAUTH_STATE_COOKIE = "g_oauth_state";
+// New sign-in alerts (Kd, 2026-12-06): the browser's own random key, 64 hex characters, kept through sign-outs for
+// KNOWN_BROWSER_KEEP_DAYS and sent only to the auth routes. Never a credential: the server keeps only its SHA-256,
+// to tell a browser the account has used from one it has not.
+export const BROWSER_COOKIE = "knownBrowser";
 
 export class InvalidAccessTokenError extends Error {
   constructor(message: string) {

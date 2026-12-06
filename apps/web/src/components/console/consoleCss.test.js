@@ -535,6 +535,8 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     // Confirm it's you and the page an owner alert email opens (owner alerts).
     './FreshCode.jsx',
     '../../pages/OwnerAlert.jsx',
+    // The page a new sign-in alert email opens (2026-12-06).
+    '../../pages/SignInAlert.jsx',
     './JoinCodeCard.jsx',
     './JoinCodesPanel.jsx',
   ];

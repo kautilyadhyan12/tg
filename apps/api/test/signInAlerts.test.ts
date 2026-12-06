@@ -1,0 +1,543 @@
+// AN EMAIL WHEN AN ACCOUNT SIGNS IN ON A NEW BROWSER OR PHONE (rulings/2026-12-06-new-sign-in-alert.md). The worst thing
+// this job could do: a stranger signs in to Priya's account on a browser it has never used and Priya is never told, or
+// the email goes to somebody else. Through the real routes on real Postgres (DATABASE_URL-gated); every claim is read
+// from the emails the transport was handed or from the tables.
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import postgres from "postgres";
+import { SIGN_IN_ALERT_WORDS, signInAlertPageSchema, type SignInAlertPage } from "@app/shared";
+import { buildApp } from "../src/app.js";
+import { loadConfig } from "../src/config.js";
+import type { EmailMessage } from "../src/email/resend.js";
+import type { GoogleIdentity, GoogleVerifier } from "../src/modules/auth/google.js";
+import { BROWSER_COOKIE, OAUTH_STATE_COOKIE, sha256Hex } from "../src/modules/auth/tokens.js";
+import { sendDueSignInAlerts } from "../src/modules/signInAlerts/send.js";
+
+const url = process.env["DATABASE_URL"];
+const d = describe.skipIf(url === undefined || url === "");
+
+const PREFIX = "sialert-t-";
+const CHROME_WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const FIREFOX_LINUX = "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0";
+const SAFARI_MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7_1) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15";
+const PHONE_APP = "okhttp/4.12.0";
+const WEB_ORIGIN = "http://localhost:5173";
+const config = () =>
+  loadConfig({
+    NODE_ENV: "test",
+    DATABASE_URL: url ?? "",
+    WEB_ORIGIN,
+    JWT_SECRET: "sign-in-alerts-secret-0123456789abcdef", // dummy test value, gitleaks:allow
+    LOG_LEVEL: "error",
+  });
+
+type App = Awaited<ReturnType<typeof buildApp>>;
+/** One browser: the cookies it keeps, and the User-Agent it sends. */
+interface Browser {
+  jar: Map<string, string>;
+  userAgent: string;
+}
+interface Person {
+  email: string;
+  userId: string;
+}
+
+let ipCounter = 0;
+const nextIp = () => `10.86.${String(Math.floor(ipCounter / 250) % 250)}.${String((ipCounter++ % 250) + 1)}`;
+let seq = 0;
+const uniq = (): string => `${String(Date.now())}${String(seq++)}`;
+const browser = (userAgent: string): Browser => ({ jar: new Map(), userAgent });
+
+d("An email when an account signs in on a new browser (real Postgres)", { timeout: 120_000 }, () => {
+  const sql = postgres(url ?? "", { prepare: false, max: 6 });
+  const signInCodes = new Map<string, string>();
+  const sent: EmailMessage[] = [];
+  const identities = new Map<string, GoogleIdentity>();
+  const googleVerifier: GoogleVerifier = {
+    authUrl: (state) => `https://accounts.google.test/o/oauth2/v2/auth?state=${encodeURIComponent(state)}`,
+    exchange: (code) => {
+      const id = identities.get(code);
+      return id === undefined ? Promise.reject(new Error("unknown code")) : Promise.resolve(id);
+    },
+  };
+  let app: App | undefined;
+  const api = (): App => {
+    if (app === undefined) throw new Error("beforeAll did not build the app");
+    return app;
+  };
+  let refuse = false;
+  let refused = 0;
+  const transport = {
+    send: (message: EmailMessage) => {
+      if (refuse) {
+        refused += 1;
+        return Promise.reject(new Error("refused"));
+      }
+      sent.push(message);
+      return Promise.resolve();
+    },
+  };
+
+  const mine = sql`SELECT id FROM users WHERE email LIKE ${`${PREFIX}%@example.com`}`;
+  const cleanup = async () => {
+    await sql`DELETE FROM sign_in_alerts WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM known_browsers WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM sign_in_codes WHERE email LIKE ${`${PREFIX}%@example.com`}`;
+    await sql`DELETE FROM users WHERE email LIKE ${`${PREFIX}%@example.com`}`;
+  };
+
+  beforeAll(async () => {
+    await cleanup();
+    app = await buildApp(config(), {
+      emailSender: {
+        sendVerificationEmail: () => Promise.resolve(),
+        sendPasswordResetEmail: () => Promise.resolve(),
+        sendSignInCodeEmail: (email, code) => {
+          signInCodes.set(email, code);
+          return Promise.resolve();
+        },
+      },
+      googleVerifier,
+      signInAlertTransport: transport,
+    });
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    await cleanup();
+    await sql.end({ timeout: 5 });
+  });
+
+  /** Cookies a reply sets go into the browser's jar; one set empty is taken out of it, as a browser does. */
+  const absorb = (b: Browser, res: { cookies: { name: string; value: string; maxAge?: number }[] }) => {
+    for (const c of res.cookies) {
+      if (c.value === "" || c.maxAge === 0) b.jar.delete(c.name);
+      else b.jar.set(c.name, c.value);
+    }
+  };
+  const call = async (b: Browser, method: "GET" | "POST", path: string, payload?: unknown) => {
+    const res = await api().inject({
+      method,
+      url: path,
+      remoteAddress: nextIp(),
+      cookies: Object.fromEntries(b.jar),
+      headers: { "user-agent": b.userAgent, ...(payload === undefined ? {} : { "content-type": "application/json" }) },
+      ...(payload === undefined ? {} : { payload: JSON.stringify(payload) }),
+    });
+    absorb(b, res);
+    return res;
+  };
+
+  const askCode = async (email: string) => {
+    // Past the minute between two codes for one address.
+    await sql`UPDATE sign_in_codes SET created_at = created_at - interval '2 minutes' WHERE email = ${email}`;
+    const res = await api().inject({ method: "POST", url: "/v1/auth/code/send", remoteAddress: nextIp(), headers: { "content-type": "application/json" }, payload: JSON.stringify({ email }) });
+    expect(res.statusCode, res.body).toBe(200);
+    return signInCodes.get(email) ?? "";
+  };
+  /** A sign-in by emailed code, in this browser. */
+  const signInByCode = async (b: Browser, email: string) => {
+    const code = await askCode(email);
+    const res = await call(b, "POST", "/v1/auth/code/verify", { email, code });
+    expect(res.statusCode, res.body).toBe(200);
+  };
+  /** A sign-in with Google, in this browser. */
+  const signInWithGoogle = async (b: Browser, email: string) => {
+    const code = `g-${uniq()}`;
+    identities.set(code, { subject: `${PREFIX}sub-${email}`, email, name: "Priya Shah" });
+    await call(b, "GET", "/v1/auth/google");
+    const state = b.jar.get(OAUTH_STATE_COOKIE) ?? "";
+    const res = await call(b, "GET", `/v1/auth/google/callback?code=${code}&state=${encodeURIComponent(state)}`);
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.location).toBe(`${WEB_ORIGIN}/auth/google/success`);
+  };
+  /** A sign-in by emailed code in the phone app: no cookie, no Origin. */
+  const signInOnPhone = async (email: string) => {
+    const code = await askCode(email);
+    const res = await api().inject({
+      method: "POST",
+      url: "/v1/auth/code/verify",
+      remoteAddress: nextIp(),
+      headers: { "user-agent": PHONE_APP, "content-type": "application/json" },
+      payload: JSON.stringify({ email, code, client: "phone" }),
+    });
+    expect(res.statusCode, res.body).toBe(200);
+  };
+  const signOut = async (b: Browser) => {
+    expect((await call(b, "POST", "/v1/auth/logout")).statusCode).toBeLessThan(300);
+  };
+  /** A new account, made by its first sign-in in this browser. */
+  const person = async (first: string, b: Browser): Promise<Person> => {
+    const email = `${PREFIX}${first.toLowerCase()}-${uniq()}@example.com`;
+    await signInByCode(b, email);
+    const userId = (await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${email}`)[0]?.id ?? "";
+    await sql`UPDATE users SET display_name = ${`${first} Shah`} WHERE id = ${userId}`;
+    return { email, userId };
+  };
+
+  const emailsTo = (who: Person) => sent.filter((m) => m.to === who.email);
+  /** The request's own send runs once its reply has gone: wait for it, then make sure nothing more comes. */
+  const settle = async (check: () => boolean): Promise<void> => {
+    for (let i = 0; i < 100 && !check(); i += 1) await new Promise((r) => setTimeout(r, 30));
+    expect(check()).toBe(true);
+  };
+  const quiet = async () => {
+    await new Promise((r) => setTimeout(r, 300));
+  };
+  const tokenIn = (message: EmailMessage | undefined): string => /\/sign-in-alert#([0-9a-f]{64})/.exec(message?.text ?? "")?.[1] ?? "";
+  const page = async (path: "read" | "stop", token: string): Promise<{ status: number; page: SignInAlertPage | null; body: string }> => {
+    const res = await api().inject({ method: "POST", url: `/v1/sign-in-alert/${path}`, remoteAddress: nextIp(), headers: { "content-type": "application/json" }, payload: JSON.stringify({ token }) });
+    const parsed = signInAlertPageSchema.safeParse(JSON.parse(res.body));
+    return { status: res.statusCode, page: parsed.success ? parsed.data : null, body: res.body };
+  };
+  const waitUntil = async (check: () => boolean | Promise<boolean>): Promise<void> => {
+    for (let i = 0; i < 100 && !(await check()); i += 1) await new Promise((r) => setTimeout(r, 30));
+    expect(await check()).toBe(true);
+  };
+  const knownRows = async (who: Person) =>
+    (await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM known_browsers WHERE user_id = ${who.userId}`)[0]?.n ?? 0;
+  const liveSignIns = async (who: Person) =>
+    (await sql<{ n: number }[]>`SELECT count(DISTINCT family_id)::int AS n FROM refresh_tokens WHERE user_id = ${who.userId} AND revoked_at IS NULL`)[0]?.n ?? 0;
+
+  // ── THE WORST THING, FIRST ─────────────────────────────────────────────────────────────────────────────────────
+  it("a stranger's sign-in on a browser Priya's account has never used emails Priya once, at her own address, and nobody else", async () => {
+    const laptop = browser(CHROME_WINDOWS);
+    const priya = await person("Priya", laptop);
+    const ben = await person("Ben", browser(SAFARI_MAC));
+    await quiet();
+    // Each account's first sign-in is its own: nothing to tell.
+    expect(emailsTo(priya)).toHaveLength(0);
+    expect(emailsTo(ben)).toHaveLength(0);
+
+    const strangers = browser(FIREFOX_LINUX);
+    await signInByCode(strangers, priya.email);
+    await settle(() => emailsTo(priya).length === 1);
+    const email = emailsTo(priya)[0];
+    expect(email?.subject).toBe(SIGN_IN_ALERT_WORDS.subject);
+    expect(email?.text).toContain(SIGN_IN_ALERT_WORDS.noticed("web"));
+    expect(email?.text).toContain("Firefox on Linux");
+    expect(email?.text).toContain(SIGN_IN_ALERT_WORDS.methods.code);
+    expect(email?.text).toContain(priya.email);
+    expect(email?.text).toContain(`${WEB_ORIGIN}/sign-in-alert#`);
+    expect(emailsTo(ben)).toHaveLength(0);
+    // Nobody else at all.
+    expect(sent.filter((m) => m.subject === SIGN_IN_ALERT_WORDS.subject && m.to !== priya.email)).toHaveLength(0);
+
+    // The same browser again, after signing out: it is known now.
+    await signOut(strangers);
+    await signInByCode(strangers, priya.email);
+    // Her own laptop again.
+    await signOut(laptop);
+    await signInByCode(laptop, priya.email);
+    await quiet();
+    expect(emailsTo(priya)).toHaveLength(1);
+    // The worker finds nothing more to send.
+    await sendDueSignInAlerts({ sql, transport, log: api().log, config: config() });
+    expect(emailsTo(priya)).toHaveLength(1);
+  });
+
+  it("Google on a never-used browser emails her too, and Ben's browser never counts as hers", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    const bensLaptop = browser(SAFARI_MAC);
+    const ben = await person("Ben", bensLaptop);
+
+    await signInWithGoogle(browser(CHROME_WINDOWS), priya.email);
+    await settle(() => emailsTo(priya).length === 1);
+    expect(emailsTo(priya)[0]?.text).toContain(SIGN_IN_ALERT_WORDS.methods.google);
+    expect(emailsTo(priya)[0]?.text).toContain("Chrome on Windows");
+
+    // Priya signs in on Ben's laptop: known for Ben, never for her.
+    await signOut(bensLaptop);
+    await signInByCode(bensLaptop, priya.email);
+    await settle(() => emailsTo(priya).length === 2);
+    expect(emailsTo(priya)[1]?.text).toContain("Safari on Mac");
+    await quiet();
+    expect(emailsTo(ben)).toHaveLength(0);
+  });
+
+  it("the phone app's sign-in emails her, naming the app, and never says it is a phone she has not used", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    await signInOnPhone(priya.email);
+    await settle(() => emailsTo(priya).length === 1);
+    const text = emailsTo(priya)[0]?.text ?? "";
+    expect(text).toContain(SIGN_IN_ALERT_WORDS.phoneApp);
+    expect(text).toContain(SIGN_IN_ALERT_WORDS.noticed("phone"));
+    expect(text).not.toContain("haven't used before");
+    const read = await page("read", tokenIn(emailsTo(priya)[0]));
+    expect(read.page?.state === "open" ? read.page.client : null).toBe("phone");
+  });
+
+  it("an account used only on the phone: its first sign-in is quiet, each one after is told, No keeps it so, one row kept", async () => {
+    const email = `${PREFIX}mia-${uniq()}@example.com`;
+    await signInOnPhone(email);
+    const mia: Person = { email, userId: (await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${email}`)[0]?.id ?? "" };
+    await quiet();
+    expect(emailsTo(mia)).toHaveLength(0);
+    await signInOnPhone(email);
+    await settle(() => emailsTo(mia).length === 1);
+    await signInOnPhone(email);
+    await settle(() => emailsTo(mia).length === 2);
+    // The phone sends no key of its own yet: one row stands for it, not one for every sign-in.
+    expect(await knownRows(mia)).toBe(1);
+    expect((await page("stop", tokenIn(emailsTo(mia)[1]))).page?.state).toBe("done");
+    await signInOnPhone(email);
+    await settle(() => emailsTo(mia).length === 3);
+    expect(await knownRows(mia)).toBe(1);
+  });
+
+  it("No on the email's page signs out only Priya, on every device, and her next sign-in on that browser emails again", async () => {
+    const laptop = browser(CHROME_WINDOWS);
+    const priya = await person("Priya", laptop);
+    const bensLaptop = browser(SAFARI_MAC);
+    const ben = await person("Ben", bensLaptop);
+    const strangers = browser(FIREFOX_LINUX);
+    await signInByCode(strangers, priya.email);
+    await settle(() => emailsTo(priya).length === 1);
+    const token = tokenIn(emailsTo(priya)[0]);
+    expect(token).toMatch(/^[0-9a-f]{64}$/);
+
+    // Opening the page changes nothing.
+    const read = await page("read", token);
+    expect(read.status, read.body).toBe(200);
+    expect(read.page?.state).toBe("open");
+    if (read.page?.state !== "open") throw new Error("not open");
+    expect(read.page.device).toBe("Firefox on Linux");
+    expect(read.page.method).toBe("code");
+    expect(read.page.account).toBe(priya.email);
+    expect(await liveSignIns(priya)).toBe(2);
+    // Her phone too, with its notification address.
+    await signInOnPhone(priya.email);
+    await settle(() => emailsTo(priya).length === 2);
+    const phoneFamily = (await sql<{ family_id: string }[]>`
+      SELECT family_id FROM refresh_tokens WHERE user_id = ${priya.userId} AND client = 'phone' AND revoked_at IS NULL`)[0]?.family_id ?? "";
+    await sql`INSERT INTO push_tokens (user_id, token, platform, family_id) VALUES (${priya.userId}, ${`${PREFIX}push-${uniq()}`}, 'android', ${phoneFamily})`;
+    expect(await liveSignIns(priya)).toBe(3);
+
+    const stop = await page("stop", token);
+    expect(stop.status, stop.body).toBe(200);
+    expect(stop.page?.state).toBe("done");
+    expect(await liveSignIns(priya)).toBe(0);
+    expect((await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM push_tokens WHERE user_id = ${priya.userId}`)[0]?.n).toBe(0);
+    expect(await liveSignIns(ben)).toBe(1);
+
+    // The stranger's browser is forgotten: their next sign-in is told again. Her own laptop stays known.
+    await signInByCode(strangers, priya.email);
+    await settle(() => emailsTo(priya).length === 3);
+    await signInByCode(laptop, priya.email);
+    await quiet();
+    expect(emailsTo(priya)).toHaveLength(3);
+  });
+
+  it("No while the stranger's browser is part-way through a refresh leaves nobody signed in", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    await signInByCode(browser(FIREFOX_LINUX), priya.email);
+    await settle(() => emailsTo(priya).length === 1);
+    const token = tokenIn(emailsTo(priya)[0]);
+    const old = (await sql<{ id: string; family_id: string }[]>`
+      SELECT id, family_id FROM refresh_tokens WHERE user_id = ${priya.userId} AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1`)[0];
+    if (old === undefined) throw new Error("no sign-in");
+    const held = postgres(url ?? "", { prepare: false, max: 1 });
+    let release = (): void => undefined;
+    const open = new Promise<void>((r) => (release = r));
+    let begun = (): void => undefined;
+    const inFlight = new Promise<void>((r) => (begun = r));
+    try {
+      // The refresh, as rotateRefreshToken makes it: the account's row, the new token, the old one ended; not yet committed.
+      const rotation = held.begin(async (tx) => {
+        await tx`SELECT 1 FROM users WHERE id = ${priya.userId} FOR UPDATE`;
+        const next = (await tx<{ id: string }[]>`
+          INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at)
+          VALUES (${priya.userId}, ${old.family_id}, ${sha256Hex(`race-${uniq()}`)}, now() + interval '30 days') RETURNING id`)[0];
+        if (next === undefined) throw new Error("no new token");
+        await tx`UPDATE refresh_tokens SET revoked_at = now(), replaced_by = ${next.id} WHERE id = ${old.id}`;
+        begun();
+        await open;
+      });
+      await inFlight;
+      const pressing = page("stop", token);
+      await new Promise((r) => setTimeout(r, 300));
+      release();
+      await rotation;
+      expect((await pressing).page?.state).toBe("done");
+      expect(await liveSignIns(priya)).toBe(0);
+    } finally {
+      release();
+      await held.end({ timeout: 5 });
+    }
+  });
+
+  it("the browser's key is its own cookie: 400 days, unreadable by the page, sent only to the sign-in routes", async () => {
+    const laptop = browser(CHROME_WINDOWS);
+    const email = `${PREFIX}ana-${uniq()}@example.com`;
+    const code = await askCode(email);
+    const signedIn = await call(laptop, "POST", "/v1/auth/code/verify", { email, code });
+    const refreshed = await call(laptop, "POST", "/v1/auth/refresh");
+    for (const res of [signedIn, refreshed]) {
+      const cookie = res.cookies.find((c) => c.name === BROWSER_COOKIE);
+      expect(cookie).toMatchObject({ path: "/v1/auth", httpOnly: true, maxAge: 400 * 24 * 60 * 60 });
+      expect(cookie?.value).toMatch(/^[0-9a-f]{64}$/);
+    }
+  });
+
+  it("a browser signed in before this job is learned on its next refresh, quietly", async () => {
+    const laptop = browser(CHROME_WINDOWS);
+    const priya = await person("Priya", laptop);
+    const desk = browser(SAFARI_MAC);
+    await signInByCode(desk, priya.email);
+    await settle(() => emailsTo(priya).length === 1);
+    // As before this job: the desk has no browser cookie and is not known.
+    const key = desk.jar.get(BROWSER_COOKIE);
+    expect(key).toMatch(/^[0-9a-f]{64}$/);
+    desk.jar.delete(BROWSER_COOKIE);
+    await sql`DELETE FROM known_browsers WHERE user_id = ${priya.userId} AND key_hash = ${sha256Hex(key ?? "")}`;
+    expect((await call(desk, "POST", "/v1/auth/refresh")).statusCode).toBe(204);
+    expect(desk.jar.get(BROWSER_COOKIE)).toMatch(/^[0-9a-f]{64}$/);
+    await signOut(desk);
+    await signInByCode(desk, priya.email);
+    await quiet();
+    expect(emailsTo(priya)).toHaveLength(1);
+  });
+
+  // ── THE LINK, THE LIMIT, THE SENDING ──────────────────────────────────────────────────────────────────────────
+  it("the link works once: pressed again it says when, and past its 7 days it shows nothing of the sign-in", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    await signInByCode(browser(FIREFOX_LINUX), priya.email);
+    await settle(() => emailsTo(priya).length === 1);
+    const token = tokenIn(emailsTo(priya)[0]);
+    const first = await page("stop", token);
+    expect(first.page?.state).toBe("done");
+    if (first.page?.state !== "done") throw new Error("not done");
+    expect(first.page.justNow).toBe(true);
+    // She signs in again; a second press ends nothing.
+    await signInByCode(browser(CHROME_WINDOWS), priya.email);
+    const again = await page("stop", token);
+    expect(again.status).toBe(200);
+    if (again.page?.state !== "done") throw new Error("not done");
+    expect(again.page.justNow).toBe(false);
+    expect(await liveSignIns(priya)).toBe(1);
+
+    await signInByCode(browser(SAFARI_MAC), priya.email);
+    await settle(() => emailsTo(priya).length === 3);
+    const later = tokenIn(emailsTo(priya)[2]);
+    await sql`UPDATE sign_in_alerts SET link_until = now() - interval '1 second' WHERE user_id = ${priya.userId} AND stopped_at IS NULL`;
+    const expired = await page("read", later);
+    expect(expired.status).toBe(200);
+    expect(expired.page).toEqual({ state: "closed", reason: "expired" });
+    expect(expired.body).not.toContain(priya.email);
+    const tooLate = await page("stop", later);
+    expect(tooLate.status).toBe(409);
+    expect(await liveSignIns(priya)).toBe(2);
+  });
+
+  it("a link that is not one of ours, or not whole, is told apart from nothing", async () => {
+    for (const token of ["f".repeat(64), "abc", "F".repeat(64)]) {
+      for (const path of ["read", "stop"] as const) {
+        const res = await page(path, token);
+        expect(res.status).toBe(404);
+        expect(res.body).toContain("link_not_valid");
+      }
+    }
+  });
+
+  it("at most 10 alerts a day for one account; its other sign-ins still work", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    // Nine already today (written as the sign-ins would have).
+    await sql`
+      INSERT INTO sign_in_alerts (id, user_id, key_hash, client, method, device, token_hash, link_until, sent_at)
+      SELECT gen_random_uuid(), ${priya.userId}, md5(random()::text) || md5(random()::text), 'web', 'code', 'Chrome on Windows',
+             md5(random()::text) || md5(random()::text), now() + interval '7 days', now()
+      FROM generate_series(1, 9)`;
+    await signInByCode(browser(FIREFOX_LINUX), priya.email);
+    await settle(() => emailsTo(priya).length === 1);
+    await signInByCode(browser(SAFARI_MAC), priya.email);
+    await quiet();
+    expect(emailsTo(priya)).toHaveLength(1);
+    expect(await liveSignIns(priya)).toBe(3);
+  });
+
+  it("an email refused at sign-in is sent by the worker, once, to the address the account had when it signed in", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    const before = refused;
+    refuse = true;
+    try {
+      await signInByCode(browser(FIREFOX_LINUX), priya.email);
+      await waitUntil(() => refused === before + 1);
+    } finally {
+      refuse = false;
+    }
+    expect(emailsTo(priya)).toHaveLength(0);
+    const left = (await sql<{ tries: number; sent: boolean; later: boolean }[]>`
+      SELECT tries, sent_at IS NOT NULL AS sent, next_try_at > now() AS later FROM sign_in_alerts WHERE user_id = ${priya.userId}`)[0];
+    expect(left).toEqual({ tries: 1, sent: false, later: true });
+    // Before the worker comes, whoever signed in changes the account's address.
+    const moved = `${PREFIX}moved-${uniq()}@example.com`;
+    await sql`UPDATE users SET email = ${moved} WHERE id = ${priya.userId}`;
+    // Only the time to try again passes.
+    await sql`UPDATE sign_in_alerts SET next_try_at = now() - interval '1 second' WHERE user_id = ${priya.userId}`;
+    await sendDueSignInAlerts({ sql, transport, log: api().log, config: config() });
+    expect(emailsTo(priya)).toHaveLength(1);
+    expect(sent.filter((m) => m.to === moved)).toHaveLength(0);
+    await sendDueSignInAlerts({ sql, transport, log: api().log, config: config() });
+    expect(emailsTo(priya)).toHaveLength(1);
+  });
+
+  it("given up after the tenth try, whether the email service refused or the try itself failed", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    const failing = { send: () => Promise.reject(new Error("refused")) };
+    // A log that fails too: the try raises instead of answering "failed".
+    const broken = api().log.child({});
+    broken.warn = () => {
+      throw new Error("log down");
+    };
+    for (const log of [api().log, broken]) {
+      await signInByCode(browser(FIREFOX_LINUX), priya.email);
+      await settle(() => emailsTo(priya).length === 1);
+      sent.splice(sent.findIndex((m) => m.to === priya.email), 1);
+      await sql`UPDATE sign_in_alerts SET sent_at = NULL, tries = 9, next_try_at = now() - interval '1 second' WHERE user_id = ${priya.userId}`;
+      await sendDueSignInAlerts({ sql, transport: failing, log, config: config() });
+      const rows = await sql<{ tries: number; waiting: boolean }[]>`
+        SELECT tries, next_try_at IS NOT NULL AS waiting FROM sign_in_alerts WHERE user_id = ${priya.userId}`;
+      expect(rows).toEqual([{ tries: 10, waiting: false }]);
+      await sql`DELETE FROM sign_in_alerts WHERE user_id = ${priya.userId}`;
+    }
+  });
+
+  it("two Google sign-ins at the same moment on one new browser send one email", async () => {
+    const laptop = browser(CHROME_WINDOWS);
+    const priya = await person("Priya", laptop);
+    // Google linked to her account first, on her own laptop: each sign-in below is a plain one.
+    await signInWithGoogle(laptop, priya.email);
+    // A browser with its own key already, never used by Priya.
+    const shared = browser(SAFARI_MAC);
+    await person("Ben", shared);
+    await signOut(shared);
+    const key = shared.jar.get(BROWSER_COOKIE) ?? "";
+    const start = async () => {
+      const b: Browser = { jar: new Map([[BROWSER_COOKIE, key]]), userAgent: SAFARI_MAC };
+      const code = `g-${uniq()}`;
+      identities.set(code, { subject: `${PREFIX}sub-${priya.email}`, email: priya.email, name: "Priya Shah" });
+      await call(b, "GET", "/v1/auth/google");
+      return { b, code, state: b.jar.get(OAUTH_STATE_COOKIE) ?? "" };
+    };
+    const one = await start();
+    const two = await start();
+    const both = await Promise.all([one, two].map((x) => call(x.b, "GET", `/v1/auth/google/callback?code=${x.code}&state=${encodeURIComponent(x.state)}`)));
+    expect(both.map((r) => r.headers.location)).toEqual([`${WEB_ORIGIN}/auth/google/success`, `${WEB_ORIGIN}/auth/google/success`]);
+    await settle(() => emailsTo(priya).length === 1);
+    await quiet();
+    expect(emailsTo(priya)).toHaveLength(1);
+    expect((await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM sign_in_alerts WHERE user_id = ${priya.userId}`)[0]?.n).toBe(1);
+  });
+
+  it("an account being deleted is sent nothing", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    await signInByCode(browser(FIREFOX_LINUX), priya.email);
+    await settle(() => emailsTo(priya).length === 1);
+    sent.splice(sent.findIndex((m) => m.to === priya.email), 1);
+    await sql`UPDATE sign_in_alerts SET sent_at = NULL, next_try_at = now() - interval '1 second' WHERE user_id = ${priya.userId}`;
+    await sql`UPDATE users SET status = 'deleted' WHERE id = ${priya.userId}`;
+    const run = await sendDueSignInAlerts({ sql, transport, log: api().log, config: config() });
+    expect(run.nobody).toBeGreaterThanOrEqual(1);
+    expect(emailsTo(priya)).toHaveLength(0);
+    await sql`UPDATE users SET status = 'active' WHERE id = ${priya.userId}`;
+  });
+});

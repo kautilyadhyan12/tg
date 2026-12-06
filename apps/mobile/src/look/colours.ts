@@ -93,6 +93,9 @@ export const colours = {
   signInOutline: "rgba(20,12,40,0.9)",
   onSignIn: "rgba(255,255,255,0.85)",
   onSignInFaint: "rgba(255,255,255,0.45)",
+  /** A row on the orange box (Before you start's date of birth, 14e-i-b), and the round of its icon. */
+  onSignInRow: "rgba(255,255,255,0.12)",
+  onSignInFill: "rgba(255,255,255,0.18)",
   /** Words waiting in a white box, and the black main button on the orange box. */
   lightPlaceholder: "#8A7D70",
   darkButton: "#1A1410",
