@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { OWNER_ALERT_WORDS } from "@app/shared";
 import { browserName } from "../src/modules/orgs/ownerAlerts/browser.js";
 import { ownerAlertEmail } from "../src/modules/orgs/ownerAlerts/email.js";
-import { whenText } from "../src/modules/orgs/ownerAlerts/send.js";
+import { whenSpanText, whenText } from "../src/modules/orgs/ownerAlerts/send.js";
 
 describe("the browser an owner alert names", () => {
   const cases: readonly [string, string | null][] = [
@@ -50,6 +50,8 @@ describe("the owner alert email", () => {
     actorName: "Ana Test",
     isYou: false,
     line: "Disconnected Square",
+    more: [],
+    total: 1,
     when: "5 Dec 2026 at 2:04 pm (Central Standard Time)",
     browser: "Chrome on Windows",
     link: "http://localhost:5183/owner-alert#" + "a".repeat(64),
@@ -67,6 +69,33 @@ describe("the owner alert email", () => {
     expect(mine.subject).toBe("Security alert for Iron House");
     for (const said of [W.noticedYou, W.knownYou, W.askYou, W.button, W.noBrowser]) expect(mine.text).toContain(said);
     expect(mine.text).not.toContain("Ana Test");
+  });
+
+  it("a summary says how many changes, lists the first ten under Changes and counts the rest, and has the one button", () => {
+    const W = OWNER_ALERT_WORDS;
+    const lines = Array.from({ length: 10 }, (_, i) => `Changed what Max Test can do (${String(i + 1)})`);
+    const [line = "", ...more] = lines;
+    const m = ownerAlertEmail({ ...base, line, more, total: 14, when: "5 Dec 2026 at 2:04 pm to 2:13 pm (Central Standard Time)" });
+    expect(m.subject).toBe("Security alert for Iron House");
+    for (const said of [W.noticedManyOther(14, "Iron House"), W.changes, ...lines, W.moreChanges(4), "5 Dec 2026 at 2:04 pm to 2:13 pm (Central Standard Time)", W.askOther("Ana Test"), W.button]) {
+      expect(m.text).toContain(said);
+    }
+    expect(m.text).not.toContain(`${W.what}: `);
+    // All of them listed: nothing more to count.
+    const few = ownerAlertEmail({ ...base, line: "Removed Mia Test from the staff", more: ["Added Leo Test to the staff"], total: 2, isYou: true });
+    expect(few.text).toContain(W.noticedManyYou(2));
+    expect(few.text).not.toContain("more, all listed");
+  });
+
+  it("a summary's span is in the business's own time and clock, each date said where the two differ", () => {
+    const from = new Date("2026-12-05T20:04:00Z");
+    expect(whenSpanText(from, new Date("2026-12-05T20:13:00Z"), "America/Chicago", "12h")).toBe("5 Dec 2026 at 2:04 pm to 2:13 pm (Central Standard Time)");
+    expect(whenSpanText(from, new Date("2026-12-05T20:13:00Z"), "Asia/Kolkata", "24h")).toBe("6 Dec 2026 at 1:34 to 1:43 (India Standard Time)");
+    expect(whenSpanText(new Date("2026-12-06T05:58:00Z"), new Date("2026-12-06T06:04:00Z"), "America/Chicago", "12h")).toBe(
+      "5 Dec 2026 at 11:58 pm to 6 Dec 2026 at 12:04 am (Central Standard Time)",
+    );
+    // A run inside one minute says its time once.
+    expect(whenSpanText(from, new Date("2026-12-05T20:04:40Z"), "America/Chicago", "12h")).toBe("5 Dec 2026 at 2:04 pm (Central Standard Time)");
   });
 
   it("names the time zone of the time it gives, in the business's own clock", () => {

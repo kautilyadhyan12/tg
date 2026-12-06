@@ -15,11 +15,13 @@ import * as repo from "./repo.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 
-/** The page, from an alert: open, done (when), or closed. A link past its days shows nothing of the sign-in. */
+/** The page, from an alert: open, done (when), or closed. A link past its days shows nothing of the sign-in. The
+ *  account is named by the address the email went to, never the one it has now: whoever holds an old mailbox learns
+ *  nothing new from its link. */
 function pageOf(alert: repo.AlertRow, justNow: boolean): SignInAlertPage | null {
-  if (alert.email === null || !alert.active) return null;
+  if (alert.sentTo === null || !alert.active) return null;
   if (!justNow && !alert.live) return { state: "closed", reason: "expired" };
-  const facts = { account: alert.email, at: alert.at.toISOString(), device: alert.device, method: alert.method, client: alert.client };
+  const facts = { account: alert.sentTo, at: alert.at.toISOString(), device: alert.device, method: alert.method, client: alert.client };
   if (alert.stoppedAt === null) return signInAlertPageSchema.parse({ state: "open", ...facts });
   return signInAlertPageSchema.parse({ state: "done", ...facts, stoppedAt: alert.stoppedAt.toISOString(), justNow });
 }

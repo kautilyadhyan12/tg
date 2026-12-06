@@ -2,7 +2,8 @@
 // the whole request, in the body, and names one owner's email about one change and nothing else. Opening the page
 // changes nothing; only its own button signs the person out, so a mail program that opens links by itself cannot.
 // Limited by the link and by the internet address, as Undo this change's page is.
-//   POST /v1/owner-alert/read   what was done, by whom, when and in which browser, and where to put it right
+//   POST /v1/owner-alert/read   what was done (one change, or a summary's run), by whom, when and in which browser, and
+//                               where to put it right
 //   POST /v1/owner-alert/stop   sign that person out of KWAZO everywhere, once
 import { createHash } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
@@ -12,8 +13,7 @@ import type { RedisLike } from "../../../redis.js";
 import { createDualRateLimit } from "../../auth/rateLimit.js";
 import { sha256Hex } from "../../auth/tokens.js";
 import { getOrgById } from "../repo.js";
-import { noteLine } from "../staffActivity/service.js";
-import { putBackOf } from "./actions.js";
+import { alertAbout } from "./about.js";
 import * as repo from "./repo.js";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -26,16 +26,21 @@ async function pageOf(sql: Sql, link: repo.LinkRow, justNow: boolean): Promise<O
   // that has just signed somebody out was made while it was neither (repo.stop checks both under its lock).
   if (!justNow && !link.live) return { state: "closed", reason: "expired" };
   if (!justNow && !link.stillOwner) return { state: "closed", reason: "not_owner" };
+  // What the email said: one change, or its summary's run.
+  const about = await alertAbout(sql, org, link.alert);
   const facts = {
     business: org.name,
     gymSlug: org.slug,
     actor: link.alert.actorName === "" ? "Somebody" : link.alert.actorName,
     isYou: link.alert.actorUserId === link.ownerUserId,
-    line: await noteLine(sql, org, link.alert),
-    at: link.alert.at.toISOString(),
+    line: about.line,
+    more: about.more,
+    total: about.total,
+    at: about.at.toISOString(),
+    lastAt: about.lastAt === null ? null : about.lastAt.toISOString(),
     timeZone: org.timezone,
-    browser: link.alert.browser,
-    putBack: putBackOf(link.alert.action),
+    browser: about.browser,
+    putBack: about.putBack,
   };
   if (link.alert.stoppedAt === null) return ownerAlertPageSchema.parse({ state: "open", ...facts });
   return ownerAlertPageSchema.parse({

@@ -91,6 +91,44 @@ describe('the worst thing: only No signs anybody out, and the page says what hap
     expect(screen.getByRole('button', { name: W.yesOther })).toBeTruthy();
   });
 
+  it('a summary shows what its email listed: how many, the span in the reader\'s own zone, the changes, and the rest counted', async () => {
+    const more = Array.from({ length: 9 }, () => 'Changed what Max Test can do');
+    ownerAlertService.read.mockResolvedValue({
+      state: 'open',
+      ...FACTS,
+      line: 'Changed what Max Test can do',
+      more,
+      total: 59,
+      lastAt: '2026-12-05T20:13:00.000Z',
+      browser: 'Chrome on Windows, Safari on iPhone',
+    });
+    open();
+    expect(await screen.findByText(W.noticedManyOther(59, 'Iron House'))).toBeTruthy();
+    expect(screen.getByRole('heading', { name: W.changes })).toBeTruthy();
+    expect(screen.getAllByRole('listitem')).toHaveLength(10);
+    expect(screen.getByText(W.moreChanges(49))).toBeTruthy();
+    expect(screen.getByText('6 Dec 2026 at 1:34 am to 1:43 am')).toBeTruthy();
+    expect(screen.getByText('Chrome on Windows, Safari on iPhone')).toBeTruthy();
+    expect(screen.queryByText(W.what)).toBeNull();
+    // Still one No, for that one person.
+    expect(screen.getByRole('button', { name: W.noOther('Ana Test') })).toBeTruthy();
+  });
+
+  it('a summary inside one minute says its time once', async () => {
+    ownerAlertService.read.mockResolvedValue({ state: 'open', ...FACTS, more: ['Added Leo Test to the staff'], total: 2, lastAt: '2026-12-05T20:04:40.000Z' });
+    open();
+    expect(await screen.findByText('6 Dec 2026 at 1:34 am')).toBeTruthy();
+    expect(screen.queryByText(/ to 1:34 am/)).toBeNull();
+  });
+
+  it('one change shows no list of changes', async () => {
+    ownerAlertService.read.mockResolvedValue({ state: 'open', ...FACTS, more: [], total: 1, lastAt: null });
+    open();
+    expect(await screen.findByText('Removed Mia Test from the staff')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: W.changes })).toBeNull();
+    expect(screen.queryByRole('listitem')).toBeNull();
+  });
+
   it('the person who made the change is asked Was this you?, with no Who row', async () => {
     ownerAlertService.read.mockResolvedValue({ state: 'open', ...FACTS, isYou: true, putBack: 'payments', line: 'Disconnected Square' });
     open();

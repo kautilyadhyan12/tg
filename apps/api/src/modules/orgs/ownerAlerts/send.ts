@@ -3,14 +3,19 @@
 // in once its reply has gone (`alertsAfterReply`) and emails every owner at once; the worker sends, from a minute on,
 // whatever that request did not (`sendDueOwnerAlerts`), with no browser named.
 //
+// A run (Kd, 2026-12-06; rulings/2026-12-06-sign-in-passes.md): a change one person makes within 10 minutes of an earlier
+// one of theirs at the business is held (repo.recordAlerts). When the first held one's time comes, the worker gathers
+// every held one of theirs there (repo.claimSummary) and emails each owner once, listing them. A Square change is
+// always emailed at once.
+//
 // Who: everybody holding the owner role at the business, co-owners included, with an active account and a proved
 // address, read when it is sent (`ownersToTell`, as the email before new Business Terms reads them); never a manager or
 // a trainer, never a former owner, never another business's owner.
 //
 // Once: an alert is taken with its next try set further off before anything is sent (one statement), so two runs never
 // hold it together; each owner's email is marked when the provider takes it, and a later try emails only the owners not
-// reached yet. An email whose answer never came (a timeout) counts as not sent, though it may have gone: that owner may
-// get it twice. Given up after ten tries, about a day.
+// reached yet. An email whose answer never came (a timeout) counts as not sent, though it may have gone; every try of one
+// owner's email carries the same idempotency key, so the email service sends it once. Given up after ten tries, about a day.
 import { createHmac } from "node:crypto";
 import type { FastifyBaseLogger, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
@@ -19,7 +24,7 @@ import type { EmailTransport } from "../../../email/resend.js";
 import { sha256Hex } from "../../auth/tokens.js";
 import { ownersToTell } from "../businessTerms/repo.js";
 import { getOrgById } from "../repo.js";
-import { noteLine } from "../staffActivity/service.js";
+import { alertAbout } from "./about.js";
 import { browserName } from "./browser.js";
 import { ownerAlertEmail } from "./email.js";
 import * as repo from "./repo.js";
@@ -60,11 +65,31 @@ export function whenText(at: Date, timeZone: string, clock: "12h" | "24h"): stri
   }
 }
 
+/** A summary's span, in the business's own time and clock: "5 Dec 2026 at 2:04 pm to 2:13 pm (Central Standard Time)",
+ *  each date said where the two differ, and the time once for a run inside one minute. */
+export function whenSpanText(from: Date, to: Date, timeZone: string, clock: "12h" | "24h"): string {
+  try {
+    const dateOf = (at: Date) => new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "short", year: "numeric" }).format(at);
+    const timeOf = (at: Date) => new Intl.DateTimeFormat("en-GB", { timeZone, hour: "numeric", minute: "2-digit", hour12: clock === "12h" }).format(at);
+    const zone = new Intl.DateTimeFormat("en-GB", { timeZone, timeZoneName: "long" }).formatToParts(to).find((p) => p.type === "timeZoneName")?.value;
+    const start = `${dateOf(from)} at ${timeOf(from)}`;
+    const end = dateOf(to) === dateOf(from) ? timeOf(to) : `${dateOf(to)} at ${timeOf(to)}`;
+    return `${end === timeOf(from) ? start : `${start} to ${end}`}${zone === undefined ? "" : ` (${zone})`}`;
+  } catch {
+    const utc = (at: Date) => at.toISOString().replace("T", " ").slice(0, 16);
+    return `${utc(from)} to ${utc(to)} UTC`;
+  }
+}
+
+/** The same on every try of one owner's email, and naming nothing: the email service sees only a hash. */
+export const ownerAlertEmailKey = (alertId: string, ownerUserId: string): string => sha256Hex(`owner-alert:${alertId}:${ownerUserId}`);
+
 const errName = (err: unknown): string => (err instanceof Error ? err.name : typeof err);
 
 export type SendResult = "sent" | "partly" | "none" | "no_owner" | "gone";
 
-/** One alert, to every owner its email has not reached yet. Marked done once all are reached, or there is nobody. */
+/** One alert, or the summary it gathered, to every owner its email has not reached yet. Marked done once all are
+ *  reached, or there is nobody. */
 export async function sendAlert(deps: OwnerAlertDeps, alertId: string, tries: number): Promise<SendResult> {
   const alert = await repo.readAlert(deps.sql, alertId);
   const org = alert === null ? null : await getOrgById(deps.sql, alert.gymId);
@@ -84,23 +109,28 @@ export async function sendAlert(deps: OwnerAlertDeps, alertId: string, tries: nu
     owners.map((o) => ({ ownerUserId: o.id, tokenHash: sha256Hex(ownerAlertToken(deps.config, alertId, o.id)) })),
   );
   const reached = await repo.reachedOwners(deps.sql, alertId);
-  const line = await noteLine(deps.sql, org, alert);
-  const when = whenText(alert.at, org.timezone, org.clockFormat);
+  const about = await alertAbout(deps.sql, org, alert);
+  const when = about.lastAt === null ? whenText(about.at, org.timezone, org.clockFormat) : whenSpanText(about.at, about.lastAt, org.timezone, org.clockFormat);
   let sent = 0;
   let missed = 0;
   for (const owner of owners) {
     if (reached.has(owner.id)) continue;
-    const message = ownerAlertEmail({
-      to: owner.email,
-      ownerName: owner.name,
-      businessName: org.name,
-      actorName: alert.actorName,
-      isYou: owner.id === alert.actorUserId,
-      line,
-      when,
-      browser: alert.browser,
-      link: ownerAlertLink(deps.config, alertId, owner.id),
-    });
+    const message = {
+      ...ownerAlertEmail({
+        to: owner.email,
+        ownerName: owner.name,
+        businessName: org.name,
+        actorName: alert.actorName,
+        isYou: owner.id === alert.actorUserId,
+        line: about.line,
+        more: about.more,
+        total: about.total,
+        when,
+        browser: about.browser,
+        link: ownerAlertLink(deps.config, alertId, owner.id),
+      }),
+      idempotencyKey: ownerAlertEmailKey(alertId, owner.id),
+    };
     try {
       if (deps.transport === null) {
         if (deps.config.NODE_ENV === "production") throw new Error("no email transport");
@@ -149,11 +179,14 @@ export interface OwnerAlertsRun {
   dropped: number;
 }
 
-/** The worker's run: alerts no request sent, and tries again after a failure; then the old ones deleted. */
+/** The worker's run: alerts no request sent, held runs whose time has come, and tries again after a failure; then the
+ *  old ones deleted. */
 export async function sendDueOwnerAlerts(deps: OwnerAlertDeps): Promise<OwnerAlertsRun> {
   const run: OwnerAlertsRun = { sent: 0, partly: 0, none: 0, noOwner: 0, dropped: 0 };
   for (const due of await repo.takeDue(deps.sql, PER_RUN)) {
     try {
+      // A held one not gathered yet gathers its run; one another run gathered first is in that summary.
+      if (due.held && due.summaryOf === null && !(await repo.claimSummary(deps.sql, due.id))) continue;
       const result = await sendAlert(deps, due.id, due.tries);
       if (result === "sent") run.sent += 1;
       else if (result === "partly") run.partly += 1;

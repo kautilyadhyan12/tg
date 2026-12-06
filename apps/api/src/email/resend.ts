@@ -16,6 +16,9 @@ export interface EmailMessage {
   html: string;
   /** A member email's own From line, "Iron House via KWAZO <box>"; the transport's own when absent. */
   from?: string;
+  /** Sent as Resend's Idempotency-Key, the same on every try of one email: a try after one the provider took but did
+   *  not answer in time is not sent again (Resend keeps a key for 24 hours). Never in the body. */
+  idempotencyKey?: string;
 }
 
 export interface EmailTransport {
@@ -188,6 +191,7 @@ export function createResendTransport(opts: {
           headers: {
             Authorization: `Bearer ${opts.apiKey}`,
             "Content-Type": "application/json",
+            ...(message.idempotencyKey === undefined ? {} : { "Idempotency-Key": message.idempotencyKey }),
           },
           body: JSON.stringify({
             from: message.from ?? opts.from,
@@ -205,6 +209,18 @@ export function createResendTransport(opts: {
           err instanceof Error && err.name === "TimeoutError" ? "email send timed out" : "email send failed",
           null,
         );
+      }
+      if (response.status === 409 && message.idempotencyKey !== undefined) {
+        // The key was used already with another body: its first send went. Any other 409 (the first send still
+        // running) has no clear answer and is thrown, to be tried again.
+        let refused: unknown = null;
+        try {
+          refused = await response.json();
+        } catch {
+          refused = null;
+        }
+        const error = resendErrorSchema.safeParse(refused);
+        if (error.success && error.data.name === "invalid_idempotent_request") return;
       }
       if (!response.ok) {
         throw new EmailTransportError(`email service answered ${String(response.status)}`, response.status);

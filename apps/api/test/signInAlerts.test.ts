@@ -9,8 +9,11 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailMessage } from "../src/email/resend.js";
 import type { GoogleIdentity, GoogleVerifier } from "../src/modules/auth/google.js";
-import { BROWSER_COOKIE, OAUTH_STATE_COOKIE, sha256Hex } from "../src/modules/auth/tokens.js";
+import { rotateRefreshToken } from "../src/modules/auth/repo.js";
+import { BROWSER_COOKIE, OAUTH_STATE_COOKIE, REFRESH_COOKIE, sha256Hex } from "../src/modules/auth/tokens.js";
+import { learnBrowser } from "../src/modules/signInAlerts/repo.js";
 import { sendDueSignInAlerts } from "../src/modules/signInAlerts/send.js";
+import { blockedBy, connectionId } from "./heldLock.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -66,8 +69,11 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
   };
   let refuse = false;
   let refused = 0;
+  /** Every try, refused or not: to whom, and its idempotency key. */
+  const tries: { to: string; key: string | undefined }[] = [];
   const transport = {
     send: (message: EmailMessage) => {
+      tries.push({ to: message.to, key: message.idempotencyKey });
       if (refuse) {
         refused += 1;
         return Promise.reject(new Error("refused"));
@@ -338,8 +344,8 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
     const held = postgres(url ?? "", { prepare: false, max: 1 });
     let release = (): void => undefined;
     const open = new Promise<void>((r) => (release = r));
-    let begun = (): void => undefined;
-    const inFlight = new Promise<void>((r) => (begun = r));
+    let begun: (pid: number) => void = () => undefined;
+    const inFlight = new Promise<number>((r) => (begun = r));
     try {
       // The refresh, as rotateRefreshToken makes it: the account's row, the new token, the old one ended; not yet committed.
       const rotation = held.begin(async (tx) => {
@@ -349,12 +355,12 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
           VALUES (${priya.userId}, ${old.family_id}, ${sha256Hex(`race-${uniq()}`)}, now() + interval '30 days') RETURNING id`)[0];
         if (next === undefined) throw new Error("no new token");
         await tx`UPDATE refresh_tokens SET revoked_at = now(), replaced_by = ${next.id} WHERE id = ${old.id}`;
-        begun();
+        begun(await connectionId(tx));
         await open;
       });
-      await inFlight;
+      const pid = await inFlight;
       const pressing = page("stop", token);
-      await new Promise((r) => setTimeout(r, 300));
+      await blockedBy(sql, pid);
       release();
       await rotation;
       expect((await pressing).page?.state).toBe("done");
@@ -363,6 +369,115 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
       release();
       await held.end({ timeout: 5 });
     }
+  });
+
+  it("No while the stranger's refresh is finishing: its last step never makes their browser known again", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    const strangers = browser(FIREFOX_LINUX);
+    await signInByCode(strangers, priya.email);
+    await settle(() => emailsTo(priya).length === 1);
+    const token = tokenIn(emailsTo(priya)[0]);
+    const keyHash = sha256Hex(strangers.jar.get(BROWSER_COOKIE) ?? "");
+    const old = (await sql<{ id: string; family_id: string }[]>`
+      SELECT id, family_id FROM refresh_tokens WHERE token_hash = ${sha256Hex(strangers.jar.get(REFRESH_COOKIE) ?? "")}`)[0];
+    if (old === undefined) throw new Error("no sign-in");
+    // The refresh route's two halves, with No between them: the rotation commits, No ends every sign-in and forgets
+    // the stranger's browser, then the route learns the browser with the token the rotation made.
+    const next = `race-${uniq()}`;
+    await rotateRefreshToken(sql, {
+      oldId: old.id,
+      userId: priya.userId,
+      familyId: old.family_id,
+      newTokenHash: sha256Hex(next),
+      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      ip: null,
+      userAgent: null,
+      client: "web",
+    });
+    expect((await page("stop", token)).page?.state).toBe("done");
+    await learnBrowser(sql, priya.userId, keyHash, sha256Hex(next));
+    expect((await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM known_browsers WHERE user_id = ${priya.userId} AND key_hash = ${keyHash}`)[0]?.n).toBe(0);
+    await signInByCode(strangers, priya.email);
+    await settle(() => emailsTo(priya).length === 2);
+  });
+
+  it("No still open when the stranger's refresh learns their browser: the browser stays forgotten once No is done", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    const strangers = browser(FIREFOX_LINUX);
+    await signInByCode(strangers, priya.email);
+    await settle(() => emailsTo(priya).length === 1);
+    const keyHash = sha256Hex(strangers.jar.get(BROWSER_COOKIE) ?? "");
+    const known = async () =>
+      (await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM known_browsers WHERE user_id = ${priya.userId} AND key_hash = ${keyHash}`)[0]?.n;
+    expect(await known()).toBe(1);
+    const old = (await sql<{ id: string; family_id: string }[]>`
+      SELECT id, family_id FROM refresh_tokens WHERE token_hash = ${sha256Hex(strangers.jar.get(REFRESH_COOKIE) ?? "")}`)[0];
+    if (old === undefined) throw new Error("no sign-in");
+    const next = `race-${uniq()}`;
+    await rotateRefreshToken(sql, {
+      oldId: old.id,
+      userId: priya.userId,
+      familyId: old.family_id,
+      newTokenHash: sha256Hex(next),
+      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      ip: null,
+      userAgent: null,
+      client: "web",
+    });
+    const held = postgres(url ?? "", { prepare: false, max: 1 });
+    let release = (): void => undefined;
+    const open = new Promise<void>((r) => (release = r));
+    let begun: (pid: number) => void = () => undefined;
+    const inFlight = new Promise<number>((r) => (begun = r));
+    try {
+      // No, in stop's own order and not yet committed: the account's row, every sign-in ended, the browser forgotten.
+      const no = held.begin(async (tx) => {
+        await tx`SELECT 1 FROM users WHERE id = ${priya.userId} FOR UPDATE`;
+        await tx`UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = ${priya.userId} AND revoked_at IS NULL`;
+        await tx`DELETE FROM known_browsers WHERE user_id = ${priya.userId} AND key_hash = ${keyHash}`;
+        begun(await connectionId(tx));
+        await open;
+      });
+      const pid = await inFlight;
+      const learning = learnBrowser(sql, priya.userId, keyHash, sha256Hex(next));
+      await blockedBy(sql, pid);
+      release();
+      await no;
+      await learning;
+      expect(await known()).toBe(0);
+    } finally {
+      release();
+      await held.end({ timeout: 5 });
+    }
+  });
+
+  it("the page shows the address the email went to, never the address the account has moved to since", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    await signInByCode(browser(FIREFOX_LINUX), priya.email);
+    await settle(() => emailsTo(priya).length === 1);
+    const moved = `${PREFIX}priya-new-${uniq()}@example.com`;
+    await sql`UPDATE users SET email = ${moved} WHERE id = ${priya.userId}`;
+    const read = await page("read", tokenIn(emailsTo(priya)[0]));
+    expect(read.page?.state).toBe("open");
+    if (read.page?.state !== "open") throw new Error("not open");
+    expect(read.page.account).toBe(priya.email);
+    expect(read.body).not.toContain(moved);
+  });
+
+  it("an account signed in before, with no browser remembered, is told of its next sign-in; an account never signed in is not", async () => {
+    // Signed out when new sign-in alerts were built, or every browser past its 400 days: not a new account.
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    await sql`DELETE FROM known_browsers WHERE user_id = ${priya.userId}`;
+    await signInByCode(browser(FIREFOX_LINUX), priya.email);
+    await settle(() => emailsTo(priya).length === 1);
+    expect(emailsTo(priya)[0]?.text).toContain("Firefox on Linux");
+
+    // An account a business made, never signed in: its first sign-in is the person's own first, and quiet.
+    const email = `${PREFIX}una-${uniq()}@example.com`;
+    await sql`INSERT INTO users (email, display_name) VALUES (${email}, 'Una Shah')`;
+    await signInByCode(browser(SAFARI_MAC), email);
+    await quiet();
+    expect(sent.filter((m) => m.to === email)).toHaveLength(0);
   });
 
   it("the browser's key is its own cookie: 400 days, unreadable by the page, sent only to the sign-in routes", async () => {
@@ -478,6 +593,11 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
     expect(sent.filter((m) => m.to === moved)).toHaveLength(0);
     await sendDueSignInAlerts({ sql, transport, log: api().log, config: config() });
     expect(emailsTo(priya)).toHaveLength(1);
+    // Both tries carried one key, so an email the provider took without answering is not sent twice.
+    const keys = tries.filter((t) => t.to === priya.email).map((t) => t.key);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toMatch(/^[0-9a-f]{64}$/);
+    expect(keys[1]).toBe(keys[0]);
   });
 
   it("given up after the tenth try, whether the email service refused or the try itself failed", async () => {
