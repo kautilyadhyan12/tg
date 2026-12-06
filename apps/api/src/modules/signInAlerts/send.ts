@@ -7,11 +7,13 @@
 //
 // Once: an alert is taken with its next try set further off before anything is sent (one statement), so two runs never
 // hold it together, and marked sent when the email service takes it. An email whose answer never came (a timeout)
-// counts as not sent, though it may have gone: it may come twice. Given up after ten tries, about a day.
+// counts as not sent, though it may have gone; every try carries the same idempotency key, so the email service sends it
+// once. Given up after ten tries, about a day.
 import type { FastifyBaseLogger } from "fastify";
 import type { Sql } from "postgres";
 import type { AppConfig } from "../../config.js";
 import type { EmailTransport } from "../../email/resend.js";
+import { sha256Hex } from "../auth/tokens.js";
 import { whenText } from "../orgs/ownerAlerts/send.js";
 import { signInAlertEmail } from "./email.js";
 import { signInAlertLink } from "./link.js";
@@ -42,15 +44,19 @@ export async function sendAlert(deps: SignInAlertDeps, alertId: string, tries: n
     return "nobody";
   }
   const link = signInAlertLink(deps.config, alertId);
-  const message = signInAlertEmail({
-    to: alert.sentTo,
-    name: alert.name,
-    when: whenText(alert.at, alert.timeZone ?? "UTC", "12h"),
-    device: alert.device,
-    method: alert.method,
-    client: alert.client,
-    link,
-  });
+  const message = {
+    ...signInAlertEmail({
+      to: alert.sentTo,
+      name: alert.name,
+      when: whenText(alert.at, alert.timeZone ?? "UTC", "12h"),
+      device: alert.device,
+      method: alert.method,
+      client: alert.client,
+      link,
+    }),
+    // The same on every try, and naming nothing: the email service sees only a hash.
+    idempotencyKey: sha256Hex(`sign-in-alert:${alertId}`),
+  };
   try {
     if (deps.transport === null) {
       if (deps.config.NODE_ENV === "production") throw new Error("no email transport");

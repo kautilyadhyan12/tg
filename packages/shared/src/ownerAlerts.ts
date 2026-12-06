@@ -9,6 +9,11 @@ import { z } from "zod";
 export const OWNER_ALERT_LINK_DAYS = 7;
 /** How long an alert is kept, then deleted with its emails (the Privacy Policy says so). */
 export const OWNER_ALERT_KEEP_DAYS = 30;
+/** A change made within this many minutes of an earlier one by the same person at the business waits, and every owner
+ *  gets one email listing the run (Kd, 2026-12-06): owners are told of all of them, never flooded. Never a Square change. */
+export const OWNER_ALERT_SUMMARY_MINUTES = 10;
+/** The changes a summary lists by name; the rest are counted. */
+export const OWNER_ALERT_SUMMARY_SHOWN = 10;
 
 /** The link's token: 64 hex characters, after "#" in the page's address. */
 export const ownerAlertLinkRequestSchema = z
@@ -28,12 +33,18 @@ const alertFacts = {
   actor: z.string().min(1).max(200),
   /** The person the link was sent to did it themselves. */
   isYou: z.boolean(),
-  /** What was done, as Staff activity says it: "Disconnected Square “Iron House LLC”". */
+  /** What was done, as Staff activity says it: "Disconnected Square “Iron House LLC”". A summary's first change. */
   line: z.string().min(1).max(500),
+  /** A summary's other listed changes, oldest first; empty for one change. */
+  more: z.array(z.string().min(1).max(500)).max(OWNER_ALERT_SUMMARY_SHOWN - 1),
+  /** How many changes it is about: 1, or a summary's count, which can be more than are listed. */
+  total: z.number().int().min(1),
   at: z.iso.datetime(),
+  /** A summary's last change; null for one change. */
+  lastAt: z.iso.datetime().nullable(),
   timeZone: z.string().min(1).max(64),
-  /** "Chrome on Windows"; null when the server did not see it. */
-  browser: z.string().min(1).max(80).nullable(),
+  /** "Chrome on Windows" (a summary's devices, a few, joined); null when the server did not see it. */
+  browser: z.string().min(1).max(200).nullable(),
   putBack: z.enum(OWNER_ALERT_PUT_BACK),
 };
 
@@ -70,6 +81,13 @@ export const OWNER_ALERT_WORDS = {
   heading: "Security alert",
   noticedYou: "We noticed this activity on your KWAZO account.",
   noticedOther: (business: string): string => `We noticed this activity at ${business}.`,
+  // A summary: one person's run of changes in a few minutes, after the first was emailed on its own.
+  noticedManyYou: (count: number): string => `We noticed ${String(count)} changes on your KWAZO account.`,
+  noticedManyOther: (count: number, business: string): string => `We noticed ${String(count)} changes at ${business}.`,
+  preheaderManyYou: (count: number): string => `Activity on your account: ${String(count)} changes.`,
+  preheaderManyOther: (actor: string, count: number): string => `${actor} made ${String(count)} changes.`,
+  changes: "Changes",
+  moreChanges: (count: number): string => `And ${String(count)} more, all listed in Staff activity.`,
   detailsTitle: "Activity",
   who: "Who",
   what: "What",

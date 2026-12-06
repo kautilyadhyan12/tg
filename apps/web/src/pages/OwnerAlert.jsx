@@ -5,7 +5,7 @@ import { OWNER_ALERT_WORDS as W } from '@app/shared';
 import { ownerAlertService } from '../api/ownerAlertApi';
 import { errorStatus } from '../api/orgsApi';
 import { consoleLook } from './console/consoleMenu';
-import { doneLine, factRows, openWords, ownerAlertTokenFromHash, putRightTo } from './ownerAlertView';
+import { changesList, doneLine, factRows, openWords, ownerAlertTokenFromHash, putRightTo } from './ownerAlertView';
 
 // THE PAGE AN OWNER ALERT EMAIL'S BUTTON OPENS, `/owner-alert#<token>` (owner alerts, Kd 2026-12-04;
 // rulings/2026-12-05-owner-alerts.md). Every owner of a business is emailed when its Square account, owners,
@@ -93,6 +93,7 @@ export default function OwnerAlert() {
     );
   } else if (page.state === 'open') {
     const words = openWords(page);
+    const changes = changesList(page);
     card = (
       <>
         <span className="c-invite-ic" aria-hidden="true">
@@ -110,6 +111,18 @@ export default function OwnerAlert() {
             </div>
           ))}
         </dl>
+        {changes !== null ? (
+          <div className="c-stack-xs">
+            <h2 className="c-h2">{W.changes}</h2>
+            <ol className="c-s15 c-t1 c-stack-xs list-decimal pl-5">
+              {changes.items.map((item, i) => (
+                // Lines repeat in a run (the same permission ticked again), so each is its place in the list.
+                <li key={i}>{item}</li>
+              ))}
+            </ol>
+            {changes.rest !== null ? <p className="c-s14 c-t2">{changes.rest}</p> : null}
+          </div>
+        ) : null}
         {problem !== null ? (
           <p role="alert" className="c-err">
             {problem}

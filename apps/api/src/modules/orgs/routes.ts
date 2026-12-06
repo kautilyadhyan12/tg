@@ -1152,7 +1152,19 @@ export function registerOrgRoutes(
     return reply.status(200).send(staff);
   });
 
-  app.post("/v1/orgs/:gymId/staff", { preHandler: [app.authenticate] }, async (req, reply) => {
+  // Adding staff, changing a role and changing what they may do each email every owner (owner alerts): one allowance
+  // for the three, 60 an hour for one person, so nobody can send owners, or the email service every business shares,
+  // a flood. A business's staff share its address, hence the explicit ipMax.
+  const staffChangeLimit = createDualRateLimit({
+    name: "orgs_staff_change",
+    max: 60,
+    ipMax: 300,
+    windowMs: 60 * 60 * 1000,
+    identifier: (req) => req.authUser?.id ?? null,
+    redis: deps.redis,
+  });
+
+  app.post("/v1/orgs/:gymId/staff", { preHandler: [app.authenticate, staffChangeLimit] }, async (req, reply) => {
     const params = parseOr400(orgParamsSchema, req.params, req, reply);
     if (params === null) return;
     const body = parseOr400(addOrgStaffRequestSchema, req.body, req, reply);
@@ -1163,7 +1175,7 @@ export function registerOrgRoutes(
 
   app.patch(
     "/v1/orgs/:gymId/staff/:userId",
-    { preHandler: [app.authenticate] },
+    { preHandler: [app.authenticate, staffChangeLimit] },
     async (req, reply) => {
       const params = parseOr400(staffParamsSchema, req.params, req, reply);
       if (params === null) return;
@@ -1191,7 +1203,7 @@ export function registerOrgRoutes(
   // browser behind a green suite, which is Card 4's dead-method bug exactly.
   app.put(
     "/v1/orgs/:gymId/staff/:userId/privileges",
-    { preHandler: [app.authenticate] },
+    { preHandler: [app.authenticate, staffChangeLimit] },
     async (req, reply) => {
       const params = parseOr400(staffParamsSchema, req.params, req, reply);
       if (params === null) return;
