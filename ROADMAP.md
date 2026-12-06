@@ -647,7 +647,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 24. [x] **The old password sign-in closed on the server** — merged 2026-12-05 (PR #742).
 25. [x] **Shared computer and Switch person** — merged 2026-12-05 (PR #745).
 26. [x] **Owners told of risky changes, and a code before the Square account changes** — merged 2026-12-05 (PR #748).
-27. [ ] **An email when an account signs in on a new browser or phone** (Kd, 2026-12-06, `rulings/2026-12-06-new-sign-in-alert.md`): whoever signs in where their account has never been is emailed at once, as the industry's new sign-in alerts are, with one button whose page signs the account out everywhere. The web folder. Risky.
+27. [x] **An email when an account signs in on a new browser or phone** — merged 2026-12-06 (PR #753).
 
 ## Stage 5 — The phone app
 

@@ -41,4 +41,5 @@
   own race against the fixed No ended the refresh's new token (round one: left live). Nothing broken by a fix.
 - **Open:** the two extra passes over sign-in (owner alerts, shared computer and this job), once, before anybody uses them.
   The phone app sends no key yet, so every phone sign-in after the first emails: ROADMAP Stage 5 item 12f.
+- **Merged** 2026-12-06, PR #753, on Kd's "merge". ROADMAP's line as it stood: **An email when an account signs in on a new browser or phone** (Kd, 2026-12-06, `rulings/2026-12-06-new-sign-in-alert.md`): whoever signs in where their account has never been is emailed at once, as the industry's new sign-in alerts are, with one button whose page signs the account out everywhere. The web folder. Risky.
 - **Next in this folder:** the job Kd names.
