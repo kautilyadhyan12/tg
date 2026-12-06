@@ -37,6 +37,8 @@
   ten. Three breaks of the weak tests, each red: no push delete, the cookie on "/", the request's retry never set. Then
   signInAlerts 15, signInAlerts.unit 20, legal 31, legalFactsKept 3, signInAlert page 10, db.migration 55, auth.phone 27,
   auth.googlePhone 24, privacy.purge 37. The policy's 3.2 and 13.1 name the app and the address the email goes to.
+- **Re-check** (`reviews/new-sign-in-alert-4-verdict.md`): every finding closed, nothing Critical or High open; the reviewer's
+  own race against the fixed No ended the refresh's new token (round one: left live). Nothing broken by a fix.
 - **Open:** the two extra passes over sign-in (owner alerts, shared computer and this job), once, before anybody uses them.
   The phone app sends no key yet, so every phone sign-in after the first emails: ROADMAP Stage 5 item 12f.
 - **Next in this folder:** the job Kd names.
