@@ -66,14 +66,15 @@ export function whenText(at: Date, timeZone: string, clock: "12h" | "24h"): stri
 }
 
 /** A summary's span, in the business's own time and clock: "5 Dec 2026 at 2:04 pm to 2:13 pm (Central Standard Time)",
- *  each date said where the two differ. */
+ *  each date said where the two differ, and the time once for a run inside one minute. */
 export function whenSpanText(from: Date, to: Date, timeZone: string, clock: "12h" | "24h"): string {
   try {
     const dateOf = (at: Date) => new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "short", year: "numeric" }).format(at);
     const timeOf = (at: Date) => new Intl.DateTimeFormat("en-GB", { timeZone, hour: "numeric", minute: "2-digit", hour12: clock === "12h" }).format(at);
     const zone = new Intl.DateTimeFormat("en-GB", { timeZone, timeZoneName: "long" }).formatToParts(to).find((p) => p.type === "timeZoneName")?.value;
+    const start = `${dateOf(from)} at ${timeOf(from)}`;
     const end = dateOf(to) === dateOf(from) ? timeOf(to) : `${dateOf(to)} at ${timeOf(to)}`;
-    return `${dateOf(from)} at ${timeOf(from)} to ${end}${zone === undefined ? "" : ` (${zone})`}`;
+    return `${end === timeOf(from) ? start : `${start} to ${end}`}${zone === undefined ? "" : ` (${zone})`}`;
   } catch {
     const utc = (at: Date) => at.toISOString().replace("T", " ").slice(0, 16);
     return `${utc(from)} to ${utc(to)} UTC`;

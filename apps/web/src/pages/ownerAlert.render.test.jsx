@@ -114,6 +114,13 @@ describe('the worst thing: only No signs anybody out, and the page says what hap
     expect(screen.getByRole('button', { name: W.noOther('Ana Test') })).toBeTruthy();
   });
 
+  it('a summary inside one minute says its time once', async () => {
+    ownerAlertService.read.mockResolvedValue({ state: 'open', ...FACTS, more: ['Added Leo Test to the staff'], total: 2, lastAt: '2026-12-05T20:04:40.000Z' });
+    open();
+    expect(await screen.findByText('6 Dec 2026 at 1:34 am')).toBeTruthy();
+    expect(screen.queryByText(/ to 1:34 am/)).toBeNull();
+  });
+
   it('one change shows no list of changes', async () => {
     ownerAlertService.read.mockResolvedValue({ state: 'open', ...FACTS, more: [], total: 1, lastAt: null });
     open();

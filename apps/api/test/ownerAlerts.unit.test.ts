@@ -94,6 +94,8 @@ describe("the owner alert email", () => {
     expect(whenSpanText(new Date("2026-12-06T05:58:00Z"), new Date("2026-12-06T06:04:00Z"), "America/Chicago", "12h")).toBe(
       "5 Dec 2026 at 11:58 pm to 6 Dec 2026 at 12:04 am (Central Standard Time)",
     );
+    // A run inside one minute says its time once.
+    expect(whenSpanText(from, new Date("2026-12-05T20:04:40Z"), "America/Chicago", "12h")).toBe("5 Dec 2026 at 2:04 pm (Central Standard Time)");
   });
 
   it("names the time zone of the time it gives, in the business's own clock", () => {

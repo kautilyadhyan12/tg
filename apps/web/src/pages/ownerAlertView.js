@@ -16,15 +16,17 @@ export function whenText(iso) {
   }
 }
 
-/** A summary's span, in the reader's own time: "5 Dec 2026 at 5:15 pm to 5:24 pm", each date said where the two differ. */
+/** A summary's span, in the reader's own time: "5 Dec 2026 at 5:15 pm to 5:24 pm", each date said where the two differ,
+ *  and the time once for a run inside one minute. */
 export function whenSpanText(fromIso, toIso) {
   const from = new Date(fromIso);
   const to = new Date(toIso);
   try {
     const dateOf = (at) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(at);
     const timeOf = (at) => new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }).format(at);
+    const start = `${dateOf(from)} at ${timeOf(from)}`;
     const end = dateOf(to) === dateOf(from) ? timeOf(to) : `${dateOf(to)} at ${timeOf(to)}`;
-    return `${dateOf(from)} at ${timeOf(from)} to ${end}`;
+    return end === timeOf(from) ? start : `${start} to ${end}`;
   } catch {
     const utc = (at) => at.toISOString().replace('T', ' ').slice(0, 16);
     return `${utc(from)} to ${utc(to)} UTC`;
