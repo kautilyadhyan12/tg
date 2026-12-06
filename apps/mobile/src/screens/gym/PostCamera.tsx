@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Linking, Pressable, StyleSheet, View } from "react-native";
+import { Linking, Platform, Pressable, StyleSheet, View } from "react-native";
 import { Modal } from "../../look/Modal";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { CAMERA_OFF } from "../../look/cameraWords";
@@ -52,8 +52,9 @@ function Lens({ onPhoto, onClose, why }: { onPhoto: (uri: string) => void; onClo
       {allowed ? (
         <CameraView
           ref={lens}
-          // A new view for each lens: an iPhone says a view is ready only once.
-          key={facing}
+          // A new view for each lens on an iPhone, which says a view is ready only once. Never on Android: there the old
+          // view's closing also closed the new one's camera, and the selfie camera never became ready (Kd's phone, 39a).
+          key={Platform.OS === "ios" ? facing : "lens"}
           style={StyleSheet.absoluteFill}
           facing={facing}
           // A post's photo turns with the phone, so one taken sideways is a wide photo: as Android always
@@ -117,7 +118,8 @@ function Lens({ onPhoto, onClose, why }: { onPhoto: (uri: string) => void; onClo
               accessibilityLabel={facing === "back" ? "Switch to the selfie camera" : "Switch to the main camera"}
               disabled={taking}
               onPress={() => {
-                setReady(false);
+                // An iPhone's new view says when it is ready; Android's own view stays ready as it changes lens.
+                if (Platform.OS === "ios") setReady(false);
                 setFacing((now) => (now === "back" ? "front" : "back"));
               }}
               style={styles.side}

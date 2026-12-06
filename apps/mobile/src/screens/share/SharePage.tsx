@@ -59,6 +59,8 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
   // A photo of a kind the phone does not draw is made a JPEG once.
   const remade = useRef<string | null>(null);
   const [camera, setCamera] = useState(false);
+  // The phone's photos are open, or handing a photo back: the card says it is being added the moment they close.
+  const [picking, setPicking] = useState(false);
   const [title, setTitle] = useState("");
   const [hidden, setHidden] = useState<ReadonlySet<CardPart>>(new Set());
   const [picked, setPicked] = useState<string | null>(null);
@@ -84,6 +86,7 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
     setPhoto(null);
     setPhotoShown(false);
     setCamera(false);
+    setPicking(false);
     setHidden(new Set());
     setSaid(null);
     setMaking(null);
@@ -131,8 +134,8 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
   // A card is shown only once the person's businesses are known: a member's card never goes out without its name.
   const ready = facts !== null && places.kind === "ok";
   const kind = CARD_KINDS_SHOWN[index] ?? "photo";
-  const needsPhoto = kind === "photo" && photo === null;
-  const addingPhoto = kind === "photo" && photo !== null && !photoShown;
+  const needsPhoto = kind === "photo" && photo === null && !picking;
+  const addingPhoto = kind === "photo" && (picking || (photo !== null && !photoShown));
 
   const cardW = Math.max(0, Math.min(reel.w * CARD_SHARE, (reel.h * CARD.w) / CARD.h));
   const scale = cardW / CARD.w;
@@ -161,11 +164,15 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
   const choosePhoto = async () => {
     setChoosing(false);
     setSaid(null);
+    setPicking(true);
+    goTo(0);
     try {
       const got = await picture.choose();
       if (got !== "closed") showPhoto(got.uri);
     } catch {
       setSaid({ tone: "bad", words: "Couldn't open your photos. Try again." });
+    } finally {
+      setPicking(false);
     }
   };
 
@@ -328,7 +335,7 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
                         testID={`share-card-${k}`}
                         {...(k === "photo" ? { onReady: () => { setPhotoShown(true); }, onPhotoFailed: photoFailed } : {})}
                       />
-                      {k === "photo" && photo === null ? (
+                      {k === "photo" && photo === null && !picking ? (
                         <View style={styles.addPhoto} pointerEvents="none">
                           <View style={styles.addPhotoMark}>
                             <Icon name="image" size={26} colour="orange" />
@@ -336,7 +343,7 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
                           <Txt kind="strong">Add a photo</Txt>
                         </View>
                       ) : null}
-                      {k === "photo" && photo !== null && !photoShown ? (
+                      {k === "photo" && (picking || (photo !== null && !photoShown)) ? (
                         <View style={styles.addPhoto} pointerEvents="none">
                           <ActivityIndicator color={colours.orange} />
                           <Txt kind="strong">Adding your photo…</Txt>

@@ -16,6 +16,8 @@ import { ROUTE_EDGE_WIDTH, ROUTE_LINE_WIDTH, ROUTE_PAD, type CardRoute } from ".
 /** The card's own size, in the drawing's points; shared at three times it. */
 export const CARD = { w: 360, h: 640 } as const;
 export const PICTURE = { w: 1080, h: 1920 } as const;
+/** How much smaller than the card the photo's blurred copy is drawn before it is stretched to fill it. */
+const BLUR_SHRINK = 10;
 
 /** Your photo, and a see-through Sticker. The drawing's Poster is not made (Kd, 2026-12-06: *"the poster thing in middle
  *  not needed other two is suffiecient"*). */
@@ -73,15 +75,24 @@ export function ShareCard({ kind, facts, choice, business, route, photo, scale: 
         <>
           {/* The whole photo, never cut, whatever its shape; the room round it filled with the same photo blurred, as a
               story does with a photo not shaped like the phone (Kd, 2026-12-06: "the photo was cuted"). */}
+          {/* The blurred copy is drawn a tenth of the card's size and stretched to fill it: once blurred it looks the same,
+              and the phone makes it in a moment where a full-size blur took seconds (39a's walk). */}
           <Image
             source={{ uri: photo }}
             resizeMode="cover"
             resizeMethod="resize"
-            blurRadius={18 * k}
+            blurRadius={2}
             fadeDuration={0}
             testID={testID === undefined ? undefined : `${testID}-blur`}
             onLoadEnd={() => { photoLoaded("blur"); }}
-            style={StyleSheet.absoluteFill}
+            style={{
+              position: "absolute",
+              width: p(CARD.w / BLUR_SHRINK),
+              height: p(CARD.h / BLUR_SHRINK),
+              left: p((CARD.w - CARD.w / BLUR_SHRINK) / 2),
+              top: p((CARD.h - CARD.h / BLUR_SHRINK) / 2),
+              transform: [{ scale: BLUR_SHRINK }],
+            }}
             accessibilityIgnoresInvertColors
           />
           <Image
