@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { runClimbResponseSchema, type RunClimbRequest, type Units } from "@app/shared";
 import type { Session } from "../../session/session";
+import { climbNumber } from "./runWords";
 
 /** While a piece of the map is still coming, or there is no signal, the summary asks again this often
  *  (CLAUDE.md §4: every 30 seconds while waiting, for at most 15 minutes). */
@@ -15,14 +16,12 @@ export const CLIMB_ASK_FOR_MS = 15 * 60_000;
  *  with no number, and asked again when the app next comes back to the front. */
 export type ClimbShown = { kind: "asking" } | { kind: "done"; m: number; hills: readonly number[] } | { kind: "none" } | { kind: "later" };
 
-const FEET_PER_METRE = 1 / 0.3048;
-
 /** "28 m", or "92 ft" for a person who runs in miles; "Working out…" while it is asked (the second running hunt, F3);
  *  "--" with no number. */
 export function climbWords(climb: ClimbShown, units: Units): string {
   if (climb.kind === "asking") return "Working out…";
   if (climb.kind !== "done") return "--";
-  return units === "imperial" ? `${String(Math.round(climb.m * FEET_PER_METRE))} ft` : `${String(climb.m)} m`;
+  return `${String(climbNumber(climb.m, units))} ${units === "imperial" ? "ft" : "m"}`;
 }
 
 /** The run's climb, as the server works it out from `ask`; asked again while it is not known yet. The run's points can
