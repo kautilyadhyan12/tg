@@ -31,3 +31,4 @@
   test (red with the lock removed: the browser known again); the race tests let go once the request waits on the held
   lock (`test/heldLock.ts`), not after 300 ms; the refused-owner test waits for Ben's refused try. ownerAlerts 12,
   signInAlerts 19, sharedComputer 13, orgs.routes 157 of 157 (its clean-up past 10 s again); tsc and eslint 0.
+- **Merged** 2026-12-06 (PR #756), on Kd's *"merge"*, once GitHub's checks were green; ROADMAP Stage 4 item 28.
