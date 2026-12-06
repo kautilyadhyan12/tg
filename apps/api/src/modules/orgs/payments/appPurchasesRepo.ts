@@ -16,6 +16,7 @@ import {
   forSaleWorked,
   giveHeldMembership,
   heldMembershipView,
+  isUnder18,
   paymentOverdue,
   promoFits,
   promoRefusalWords,
@@ -586,10 +587,12 @@ export async function recordBought(sql: Sql, p: Bought): Promise<{ outcome: "pai
     const bought = boughtOf(row);
     let why: string = p.refuse ?? (home === null ? "entry_not_found" : !home.theirs ? "record_not_theirs" : bought === null ? "bought_unreadable" : "");
     // Who signed must still fit the record it lands on and the person who bought: a parent or guardian for somebody under
-    // 18 (round one H1; their own date of birth too, 14e-i-b, read at the press, when who signs was chosen, so an 18th
-    // birthday before Square answers refuses nothing).
+    // 18 (round one H1). The person's own age (14e-i-b) is read whole as at the press, when who signs was chosen, on their
+    // day and the business's day of the press, so an 18th birthday before Square answers refuses nothing; it only ever makes
+    // it under 18. The record's date of birth is read on the day Square took the money, as before.
     if (why === "" && home !== null && bought !== null && bought.sign !== null) {
-      const minor = await signsUnder18(tx, row.openedBy, (await personOf(tx, row.gymId, home.entryId))?.dateOfBirth ?? null, p.today, row.openedAt);
+      const own = await signsUnder18(tx, row.openedBy, null, still.bought_on, row.openedAt);
+      const minor = own === true ? true : isUnder18((await personOf(tx, row.gymId, home.entryId))?.dateOfBirth ?? null, p.today);
       if ((bought.sign.signer === "person" && minor === true) || (bought.sign.signer === "guardian" && minor === false)) why = "signer_changed";
     }
     if (why === "" && home !== null && bought !== null && bought.totalMinor === row.amountMinor) {

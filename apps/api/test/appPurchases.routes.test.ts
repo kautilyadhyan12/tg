@@ -437,19 +437,19 @@ d("Buy in the app: given once, on their own record, only for what Square took (r
   });
 
   it("14e-i-b round one: the person's own age is read at the press, so an 18th birthday before Square answers refuses nothing", async () => {
-    // 23:55 UTC on the day before Ivy's 18th birthday (no zone of her own: UTC); 17:55 in the gym's Chicago.
-    clock = new Date("2026-12-10T23:55:00Z");
+    // 23:55 in the gym's Chicago on the eve of Ivy's 18th birthday (05:55 UTC: by a UTC day already her birthday).
+    clock = new Date("2026-12-11T05:55:00Z");
     const gym = await makeGym("App Buy Birthday", account(`ABBD${uniq().slice(-6)}`));
     await agreementOn(gym);
     const pack = await addType(gym, { name: "10-class pack" });
-    // The list says she is an adult; her own date of birth says 17 until midnight UTC: the younger wins, a parent signs.
+    // The list says she is an adult; her own date of birth says 17 on the gym's day: the younger wins, a parent signs.
     const ivy = await member(gym, "Ivy Eve", "1990-01-01");
     await ownBirth(ivy.app, "2008-12-11");
     expect((await forSale(gym, ivy.app)).signer).toBe("guardian");
     const shown = await lineOf(gym, ivy.app, pack);
     const page = parsed(await buyPress(gym, ivy.app, shown, { agreement: { agreementId: shown.agreement?.id, signer: "guardian", name: "Ann Eve" } }));
-    // Square answers ten minutes later, on her birthday: what was signed at the press still stands, and it is given.
-    clock = new Date("2026-12-11T00:05:00Z");
+    // Square answers ten minutes later, after midnight on the gym's clock too: what was signed at the press still stands.
+    clock = new Date("2026-12-11T06:05:00Z");
     square.payLink(linkOf(page.purchase.id)?.id ?? "");
     const paid = await check(gym, ivy.app, page.purchase.id);
     expect(paid.purchase).toMatchObject({ state: "paid" });
