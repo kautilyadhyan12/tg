@@ -27,6 +27,16 @@
   500 browsers, on mains): a sign-in on a new browser adds 16.0 ms, thread busy 4.1 ms (500 browsers 7.0), longest block
   13.5 ms; the send after the reply 13.2 ms, busy 5.5; a worker run of 50 emails and 20,005 old rows deleted 487 ms, busy
   266 ms in the worker's own process, longest block 13.8 ms.
+- **Kd's click-through** (his own Chrome and an incognito window, on this folder's servers): one email for the new browser,
+  its page, Yes, No signing every sign-in out, his own Chrome again sending nothing. Nothing to fix.
+- **Round one** (`reviews/new-sign-in-alert-2-findings.md`): 2 High, 5 Low, 4 weak tests, all fixed, each test red first.
+  H1, No took only the alert's row, so a refresh part-way through kept the stranger a live token: it takes the account's
+  row first now, as every other ending of sign-ins does (race test). H2, a phone sign-in was told "a device you haven't
+  used before": "in the KWAZO app" now. One row for the phone, not one a sign-in; the alert keeps the address it was
+  signed in with and goes there; "on iOS"; learning a browser cannot fail a refresh; a try that raises counts toward
+  ten. Three breaks of the weak tests, each red: no push delete, the cookie on "/", the request's retry never set. Then
+  signInAlerts 15, signInAlerts.unit 20, legal 31, legalFactsKept 3, signInAlert page 10, db.migration 55, auth.phone 27,
+  auth.googlePhone 24, privacy.purge 37. The policy's 3.2 and 13.1 name the app and the address the email goes to.
 - **Open:** the two extra passes over sign-in (owner alerts, shared computer and this job), once, before anybody uses them.
   The phone app sends no key yet, so every phone sign-in after the first emails: ROADMAP Stage 5 item 12f.
 - **Next in this folder:** the job Kd names.

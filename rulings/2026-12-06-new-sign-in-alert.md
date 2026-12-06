@@ -26,6 +26,8 @@ What was done: `handoff/2026-12-06-new-sign-in-alert.md`. The plan Kd was shown:
 - 2026-12-06 · **No forgets only the stranger's browser**: the account is signed out everywhere, its own browsers stay
   known, and the stranger's is told again if it signs in again.
 - 2026-12-06 · **A phone is always new until the phone keeps a key of its own** (ROADMAP Stage 5 item 12f): each sign-in on
-  the phone app after the account's first emails, as "KWAZO app on Android" or "on iPhone".
+  the phone app after the account's first emails. Its email and page say "We noticed a new sign-in to your KWAZO account
+  in the KWAZO app.", never "a device you haven't used before", and name "KWAZO app on Android", "on iPhone", "on iPad"
+  or, where the phone says only that it is Apple's, "on iOS" (round one, H2 and L3).
 - 2026-12-06 · **The privacy policy dated 2026-12-06**: it names the new cookie and what is kept (3.2, 13.1), so everybody is
   asked to agree again once at Before you start (Kd's rule of 2026-12-05, `rulings/2026-12-05-14e-i.md`).
