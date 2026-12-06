@@ -14,6 +14,7 @@
 import { ACCOUNT_UNDO_DAYS, GYM_GONE_AFTER_MONTHS, GYM_GONE_FIRST_NOTICE_DAYS, GYM_GONE_LAST_NOTICE_DAYS } from "./privacy.js";
 import { SHARED_COMPUTER_RULES } from "./auth.js";
 import { OWNER_ALERT_KEEP_DAYS } from "./ownerAlerts.js";
+import { KNOWN_BROWSER_KEEP_DAYS, SIGN_IN_ALERT_KEEP_DAYS } from "./signInAlerts.js";
 
 export const LEGAL_PATHS = {
   privacy: "/privacy",
@@ -120,6 +121,7 @@ export const WEBSITE_COOKIES = [
   { id: "sign_in_guard", what: "protect sign-in with Google and access to KWAZO's administration page" },
   { id: "checkin_device", what: "recognize a business's check-in device" },
   { id: "trial_device", what: "allow one free business trial for each device" },
+  { id: "known_browser", what: "recognize a browser you have signed in on before, so that we can email you when your account is signed in on a new one" },
 ] as const;
 export type WebsiteCookieId = (typeof WEBSITE_COOKIES)[number]["id"];
 
@@ -330,6 +332,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "Information identifying the browser or mobile device used to sign in.",
             `Whether you selected "Shared computer" when signing in on the website and, if you did, when that sign-in was last used, so that it can end after ${String(SHARED_COMPUTER_RULES.idleMinutes)} minutes without use.`,
             "When you enter a code sent to your email to confirm your identity before changing a business's payment account, the time the code was entered and the sign-in in which it was entered.",
+            `When your account is signed in on a browser it has not used before, or in the Application: the time of the sign-in, the name of the browser or type of device (for example, "Chrome on Windows"), and whether you signed in with an email code or with Google. These are sent in a security email to the email address your account had at the time, so that you can sign your account out on all devices if the sign-in was not yours, and the email's record is deleted ${String(SIGN_IN_ALERT_KEEP_DAYS)} days after the sign-in. To recognize a browser, the website keeps a random identifier in a cookie on that browser, and KWAZO keeps only a non-reversible form of it, with when it was last used. A browser not used for ${String(KNOWN_BROWSER_KEEP_DAYS)} days is forgotten.`,
             `When a business's payment account, owners, staff or staff permissions are changed, or its member list is downloaded, the name of the browser and type of device used (for example, "Chrome on Windows"). This is included, with the name of the person who made the change and the time of the change, in a security email sent to each owner of the business, so that an owner can sign that person out if the change was not expected. It is deleted ${String(OWNER_ALERT_KEEP_DAYS)} days after the change.`,
           ),
           p(`KWAZO's servers also record the IP address of each request in server logs, to keep the Services secure. These logs are kept on a rolling basis: each part of KWAZO's server software keeps no more than ${String(SERVER_LOG_MOST_MEGABYTES)} megabytes of stored log files, and older entries are deleted automatically.`),
@@ -738,6 +741,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "Network security: firewalls restrict access to KWAZO's servers to the connections required to provide the Services, and administrative access requires authentication with a cryptographic key.",
             "Sign-in: sign-in codes expire shortly after they are sent, can be used only once, and are stored only in hashed form, a non-reversible form from which the original code cannot be read back; sign-in attempts are rate-limited.",
             `Sessions: on the website, your sign-in is kept in httpOnly cookies, and a sign-in made with "Shared computer" selected ends after ${String(SHARED_COMPUTER_RULES.idleMinutes)} minutes without use; in the Application, your device's secure storage keeps your sign-in information.`,
+            "New sign-ins: when your account is signed in on a browser it has not used before, or in the Application, KWAZO emails you, and that email lets you sign your account out on all devices.",
             "Separation of business records: each request for a business's records is verified against that business and the role of the signed-in person, so that no business can access another business's records.",
             "Payment cards: card details are collected and held by Square. Full payment card numbers are not received or stored by KWAZO.",
             "Error reports: personal information is removed from error reports before they are sent to KWAZO's error-monitoring provider.",

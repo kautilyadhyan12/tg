@@ -5,6 +5,7 @@
 import type { Sql, TransactionSql } from "postgres";
 import { SHARED_COMPUTER_RULES, type SessionClient } from "@app/shared";
 import { DPDP_RETENTION_DAYS } from "../../retention.js";
+import { noteSignIn, type SignInSeen } from "../signInAlerts/repo.js";
 
 /** The password-hash algorithms users.hash_algo may hold (identity.ts §3.1
  *  CHECK). Owned here because it types the DB row; the service imports it. */
@@ -611,8 +612,13 @@ async function holdsAddress(tx: TransactionSql, userId: string, address: string 
   return rows.length > 0;
 }
 
-/** A browser sign-in, begun only while the account holds `address` (`holdsAddress`); false, with
- *  nothing written, otherwise. */
+/** What a sign-in that began writes: the new sign-in alert's id, or null for none (signInAlerts/repo.ts). */
+export interface SessionBegun {
+  alertId: string | null;
+}
+
+/** A browser sign-in, begun only while the account holds `address` (`holdsAddress`); null, with
+ *  nothing written, otherwise. `seen`: the browser, for the new sign-in alert, in the same transaction. */
 export async function insertRefreshToken(
   sql: Sql,
   input: {
@@ -626,15 +632,16 @@ export async function insertRefreshToken(
     /** The sign-in page's "Shared computer" tick: its 30 minutes start now. */
     sharedComputer: boolean;
   },
-): Promise<boolean> {
+  seen: SignInSeen | null = null,
+): Promise<SessionBegun | null> {
   return await sql.begin(async (tx) => {
-    if (!(await holdsAddress(tx, input.userId, input.address))) return false;
+    if (!(await holdsAddress(tx, input.userId, input.address))) return null;
     await tx`
       INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at, ip, user_agent, shared_computer, last_used_at)
       VALUES (${input.userId}, ${input.familyId}, ${input.tokenHash}, ${input.expiresAt},
               ${input.ip}, ${input.userAgent}, ${input.sharedComputer}, CASE WHEN ${input.sharedComputer} THEN now() END)`;
     await markUsed(tx, input.userId);
-    return true;
+    return { alertId: seen === null ? null : await noteSignIn(tx, input.userId, seen) };
   });
 }
 
@@ -654,10 +661,11 @@ export async function startPhoneSession(
     ip: string | null;
     userAgent: string | null;
   },
-): Promise<boolean> {
+  seen: SignInSeen | null = null,
+): Promise<SessionBegun | null> {
   return await sql.begin(async (tx) => {
     // The row lock waits out a rotation in flight on the old phone (waitOutRotations' lock).
-    if (!(await holdsAddress(tx, input.userId, input.address))) return false;
+    if (!(await holdsAddress(tx, input.userId, input.address))) return null;
     await tx`
       UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'signed_in_elsewhere'
       WHERE user_id = ${input.userId} AND client = 'phone' AND revoked_at IS NULL`;
@@ -668,7 +676,7 @@ export async function startPhoneSession(
       VALUES (${input.userId}, ${input.familyId}, ${input.tokenHash}, ${input.expiresAt},
               ${input.ip}, ${input.userAgent}, 'phone')`;
     await markUsed(tx, input.userId);
-    return true;
+    return { alertId: seen === null ? null : await noteSignIn(tx, input.userId, seen) };
   });
 }
 

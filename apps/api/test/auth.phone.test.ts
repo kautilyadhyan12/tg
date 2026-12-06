@@ -344,7 +344,7 @@ d("the phone app's sign-in: one phone at a time (real Postgres)", () => {
     expect(browser.statusCode).toBe(200);
     expect(Object.keys(JSON.parse(browser.body) as object).sort()).toEqual(["isNewAccount", "sharedComputer", "user"]);
     expect(browser.body).not.toMatch(/token/i);
-    expect(browser.cookies.map((c) => c.name).sort()).toEqual(["accessToken", "refreshToken"]);
+    expect(browser.cookies.map((c) => c.name).sort()).toEqual(["accessToken", "knownBrowser", "refreshToken"]);
 
     // The phone's access token opens the account with no cookie at all.
     const me = await api().inject({

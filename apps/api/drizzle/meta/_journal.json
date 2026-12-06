@@ -1863,6 +1863,13 @@
       "when": 1790985600266,
       "tag": "0266_date_of_birth_and_agreements",
       "breakpoints": true
+    },
+    {
+      "idx": 266,
+      "version": "7",
+      "when": 1790985600267,
+      "tag": "0267_sign_in_alerts",
+      "breakpoints": true
     }
   ]
 }
