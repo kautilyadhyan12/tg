@@ -14,6 +14,7 @@ import { inviteSettings } from "../src/modules/orgs/invites/settings.js";
 import { buildUserExport } from "../src/modules/privacy/export.js";
 import { purgeUser } from "../src/modules/privacy/purge.js";
 import { softDeleteUser } from "../src/modules/users/repo.js";
+import { signAsMember } from "../src/modules/orgs/waiver/repo.js";
 import {
   WAIVER_MAX_CHARS,
   WAIVER_WORDS,
@@ -113,6 +114,8 @@ d("a gym's waiver (real Postgres)", () => {
     await sql`DELETE FROM gym_codes WHERE gym_id IN (${mine()})`;
     await sql`DELETE FROM gyms WHERE id IN (${mine()})`;
     await sql`DELETE FROM gym_members WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'waiv-t-%')`;
+    // A parent's agreement kept by Settings' change of a date of birth (14e-i-c).
+    await sql`DELETE FROM consent_log WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'waiv-t-%')`;
     await sql`DELETE FROM users WHERE email LIKE 'waiv-t-%'`;
     await sql`DELETE FROM sign_in_codes WHERE email LIKE 'waiv-t-%'`;
     await sql`DELETE FROM plans WHERE code = ${LIVE_PLAN}`;
@@ -458,6 +461,41 @@ d("a gym's waiver (real Postgres)", () => {
       // An adult joins and signs as before.
       const { who: ada } = await member(gym, "grown-ada", "Ada Grown");
       expect(await myWaiver(gym, ada)).toMatchObject({ minor: false, signed: { name: "Ada Grown" } });
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "an adult who changes their date of birth in Settings to a 17-year-old's (14e-i-c) signs no waiver alone, and a signature read before the change writes nothing",
+    async () => {
+      const gym = await makeGym("Changed House");
+      const { who: tom } = await member(gym, "changed-tom", "Tom Changed");
+      const v1 = savedId(await save(gym, PASTED));
+      // Tom gave a 30-year-old's date on Before you start.
+      await sql`UPDATE users SET date_of_birth = ((now() AT TIME ZONE 'UTC')::date - interval '30 years')::date WHERE id = ${tom.userId}`;
+      expect(await myWaiver(gym, tom)).toMatchObject({ minor: false, signed: null });
+      const [thirty] = await sql<{ born: string }[]>`SELECT date_of_birth::text AS born FROM users WHERE id = ${tom.userId}`;
+      // 17 years and 30 days before today in London, where his phone is.
+      const [ly, lm, ld] = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" })
+        .format(new Date())
+        .split("-")
+        .map(Number);
+      const seventeen = new Date(Date.UTC((ly ?? 0) - 17, (lm ?? 1) - 1, (ld ?? 1) - 30)).toISOString().slice(0, 10);
+      const changed = await send("PUT", "/v1/users/me/date-of-birth", tom.cookies, {
+        dateOfBirth: seventeen,
+        timeZone: "Europe/London",
+        locale: "en-GB",
+        parent: "v1",
+        appVersion: "test-14e-i-c",
+      });
+      expect(changed.statusCode, changed.body).toBe(200);
+      expect(await myWaiver(gym, tom)).toMatchObject({ minor: true, signed: null });
+      const refused = await sign(gym, tom, { waiverId: v1, name: "Tom Changed" });
+      expect(refused.statusCode, refused.body).toBe(409);
+      expect(errorOf(refused).error).toBe("guardian_needed");
+      // The statement itself: the 30-year-old's date the check read is no longer his, so nothing is written.
+      expect(await signAsMember(sql, { gymId: gym.id, waiverId: v1, userId: tom.userId, name: "Tom Changed", at: new Date(), dateOfBirth: thirty?.born ?? null })).toBe(false);
+      expect((await signaturesAt(gym)).filter((row) => row.user_id === tom.userId)).toEqual([]);
     },
     TEST_TIMEOUT_MS,
   );

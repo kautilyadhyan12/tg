@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { AppState, Linking, Platform } from "react-native";
-import { missingPlanInputSchema } from "@app/shared";
+import { LEGAL_FACTS, START_WORDS, missingPlanInputSchema } from "@app/shared";
 import { App } from "../../src/App";
 import { NO_ANSWER } from "../../src/screens/SignIn";
 import { memberSinceText } from "../../src/screens/Settings";
@@ -87,8 +87,35 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-async function openSettings(ask: Ask, store = memoryStore(kept(1))) {
-  await render(<App extra={extra} ask={ask} store={store} wait={noWait} />);
+const DOB = "/v1/users/me/date-of-birth";
+const THIS_YEAR = new Date().getFullYear();
+/** A wheel turned a row at a time, down (positive) or up (negative), as a screen reader turns it. */
+async function spin(label: string, rows: number) {
+  const wheel = screen.getByTestId(`wheel-${label}`);
+  const actionName = rows > 0 ? "increment" : "decrement";
+  for (let i = 0; i < Math.abs(rows); i += 1) await act(() => fireEvent(wheel, "accessibilityAction", { nativeEvent: { actionName } }));
+}
+const saveIs = (state: "off" | "on") => {
+  expect(screen.getByRole("button", { name: START_WORDS.saveDate }).props.accessibilityState).toMatchObject({ disabled: state === "off" });
+};
+/** The server's date of birth, which only Change's answer moves, and every Change it was sent. */
+function bornOn(start: string) {
+  const held = { born: start };
+  const asked: unknown[] = [];
+  const me: Route = () => ({ status: 200, body: { user: { ...profile(true).user, dateOfBirth: held.born } } });
+  const change =
+    (answer?: Reply): Route =>
+    (body) => {
+      asked.push(body);
+      if (answer !== undefined) return answer;
+      held.born = (body as { dateOfBirth: string }).dateOfBirth;
+      return { status: 200, body: { result: "saved", dateOfBirth: held.born } };
+    };
+  return { held, asked, me, change };
+}
+
+async function openSettings(ask: Ask, store = memoryStore(kept(1)), turnedAway = memoryStore()) {
+  await render(<App extra={extra} ask={ask} store={store} wait={noWait} turnedAwayStore={turnedAway} />);
   const tab = (await screen.findAllByRole("tab"))[4];
   if (tab === undefined) throw new Error("no fifth tab");
   await fireEvent.press(tab);
@@ -298,13 +325,87 @@ describe("Account", () => {
     expect(page.getByText("Email code or Google")).toBeTruthy();
   });
 
-  it("shows the date of birth given on Before you start, and where to write if it is wrong; nothing changes it here", async () => {
-    await openSettings(fakeServer(routes()).ask);
+  it("shows the date of birth given on Before you start; Change opens its wheels on it, and Save waits for another date (14e-i-c)", async () => {
+    const dob = bornOn("1994-04-21");
+    const server = fakeServer(routes({ [ME]: dob.me, [DOB]: dob.change() }));
+    await openSettings(server.ask);
     const page = within(await screen.findByTestId("settings-page"));
     expect(await page.findByText("Date of birth")).toBeTruthy();
     expect(page.getByText("21 April 1994")).toBeTruthy();
-    expect(page.getByText("support@getkwazo.com")).toBeTruthy();
-    expect(page.queryByRole("button", { name: /date of birth/i })).toBeNull();
+    await fireEvent.press(page.getByRole("button", { name: START_WORDS.changeDate }));
+    expect(screen.getByTestId(`wheel-${START_WORDS.year}`).props.accessibilityValue).toEqual({ text: "1994" });
+    expect(screen.getByTestId(`wheel-${START_WORDS.month}`).props.accessibilityValue).toEqual({ text: "Apr" });
+    expect(screen.getByTestId(`wheel-${START_WORDS.day}`).props.accessibilityValue).toEqual({ text: "21" });
+    saveIs("off");
+    // Four years older: 1990, said in words as it is turned.
+    await spin(START_WORDS.year, 4);
+    expect(screen.getByText("21 April 1990")).toBeTruthy();
+    expect(screen.queryByText(START_WORDS.parentTitle)).toBeNull();
+    saveIs("on");
+    await fireEvent.press(screen.getByRole("button", { name: START_WORDS.saveDate }));
+    expect(await page.findByText(START_WORDS.dateSaved)).toBeTruthy();
+    expect(page.getByText("21 April 1990")).toBeTruthy();
+    expect(screen.queryByTestId(`wheel-${START_WORDS.year}`)).toBeNull();
+    expect(dob.asked).toHaveLength(1);
+    const body = dob.asked[0] as Record<string, unknown>;
+    expect(Object.keys(body).sort()).toEqual(["appVersion", "dateOfBirth", "locale", "timeZone"]);
+    expect(body["dateOfBirth"]).toBe("1990-04-21");
+  });
+
+  it("an adult who picks a 17-year-old's date is asked for the parent's tick before Save, and it is sent", async () => {
+    const dob = bornOn("1994-04-21");
+    const server = fakeServer(routes({ [ME]: dob.me, [DOB]: dob.change() }));
+    await openSettings(server.ask);
+    const page = within(await screen.findByTestId("settings-page"));
+    await fireEvent.press(await page.findByRole("button", { name: START_WORDS.changeDate }));
+    // The year newest first: up the wheel to 17 years before this one.
+    await spin(START_WORDS.year, 1994 - (THIS_YEAR - 17));
+    expect(screen.getByText(START_WORDS.parentTitle)).toBeTruthy();
+    expect(screen.getByText(START_WORDS.parentText)).toBeTruthy();
+    saveIs("off");
+    await fireEvent.press(screen.getByRole("checkbox", { name: START_WORDS.parentTick }));
+    saveIs("on");
+    await fireEvent.press(screen.getByRole("button", { name: START_WORDS.saveDate }));
+    expect(await page.findByText(START_WORDS.dateSaved)).toBeTruthy();
+    expect(dob.asked[0]).toMatchObject({ dateOfBirth: `${String(THIS_YEAR - 17)}-04-21`, parent: "v1" });
+  });
+
+  it("under 18 by the date they gave, an adult's date says to write to us, Save stays off and nothing is sent", async () => {
+    const teen = `${String(THIS_YEAR - 17)}-01-15`;
+    const dob = bornOn(teen);
+    const server = fakeServer(routes({ [ME]: dob.me, [DOB]: dob.change() }));
+    await openSettings(server.ask);
+    const page = within(await screen.findByTestId("settings-page"));
+    await fireEvent.press(await page.findByRole("button", { name: START_WORDS.changeDate }));
+    await spin(START_WORDS.year, 20);
+    expect(screen.getByText(START_WORDS.adultByUs)).toBeTruthy();
+    expect(within(screen.getByTestId("date-of-birth-by-us")).getByText(LEGAL_FACTS.supportEmail ?? "no address")).toBeTruthy();
+    expect(screen.queryByText(START_WORDS.parentTitle)).toBeNull();
+    saveIs("off");
+    // A younger date, still under 18, is theirs: the parent's tick, then Save.
+    await spin(START_WORDS.year, -21);
+    expect(screen.queryByText(START_WORDS.adultByUs)).toBeNull();
+    expect(screen.getByText(START_WORDS.parentTitle)).toBeTruthy();
+    expect(dob.asked).toEqual([]);
+  });
+
+  it("a refusal is said in the box and nothing changes; turned away, the phone shows only the sorry", async () => {
+    const dob = bornOn("1994-04-21");
+    const refused = refusal(409, "adult_by_us", "To change to a date that makes you 18 or over, write to us at support@getkwazo.com.");
+    let answer: Reply = refused;
+    const server = fakeServer(routes({ [ME]: dob.me, [DOB]: (body) => dob.change(answer)(body) }));
+    const turnedAway = memoryStore();
+    await openSettings(server.ask, memoryStore(kept(1)), turnedAway);
+    const page = within(await screen.findByTestId("settings-page"));
+    await fireEvent.press(await page.findByRole("button", { name: START_WORDS.changeDate }));
+    await spin(START_WORDS.year, 1);
+    await fireEvent.press(screen.getByRole("button", { name: START_WORDS.saveDate }));
+    expect(await screen.findByText("To change to a date that makes you 18 or over, write to us at support@getkwazo.com.")).toBeTruthy();
+    expect(page.getByText("21 April 1994")).toBeTruthy();
+    answer = { status: 200, body: { result: "turned_away" } };
+    await fireEvent.press(screen.getByRole("button", { name: START_WORDS.saveDate }));
+    expect(await screen.findByRole("header", { name: START_WORDS.turnedAwayTitle })).toBeTruthy();
+    expect(turnedAway.value).not.toBeNull();
   });
 
   it("Start setup again asks first: Cancel sends nothing; Start again clears setup and opens it, in the units chosen", async () => {

@@ -111,8 +111,9 @@ export async function signMyAgreement(
       agreementId: body.agreementId,
       entryId: own.entryId,
       membershipId,
-      // The date of birth the under-18 decision read: changed since, nothing is written.
+      // The dates of birth the under-18 decision read, the record's and their own: changed since, nothing is written.
       dateOfBirth: own.dateOfBirth,
+      signerRead: own.signer,
       signer: "person",
       name: body.name,
       facts,

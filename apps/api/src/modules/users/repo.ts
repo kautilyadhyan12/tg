@@ -330,7 +330,27 @@ export async function personAge(
  *  `signerUnder18`): their own answer at `at`, and the date of birth on the record it is for, on the
  *  business's day `today`. `userId` null: the record's alone. */
 export async function signsUnder18(sql: SqlOrTx, userId: string | null, recordDateOfBirth: string | null, today: string, at: Date): Promise<boolean | null> {
-  return signerUnder18(userId === null ? null : await personAge(sql, userId, at), recordDateOfBirth, today);
+  return (await signerOf(sql, userId, recordDateOfBirth, today, at)).minor;
+}
+
+/** The account whose own date of birth decided who signs, and that date as it was read: a signature is written only
+ *  while the account still has it (14e-i-c: Settings can change it between the read and the write). */
+export interface SignerRead {
+  userId: string;
+  dateOfBirth: string | null;
+}
+
+/** `signsUnder18`, with the account's own date of birth it read. */
+export async function signerOf(
+  sql: SqlOrTx,
+  userId: string | null,
+  recordDateOfBirth: string | null,
+  today: string,
+  at: Date,
+): Promise<{ minor: boolean | null; read: SignerRead | null }> {
+  if (userId === null) return { minor: signerUnder18(null, recordDateOfBirth, today), read: null };
+  const person = await personAge(sql, userId, at);
+  return { minor: signerUnder18(person, recordDateOfBirth, today), read: { userId, dateOfBirth: person.dateOfBirth } };
 }
 
 /** Somebody turned away (14e-i): the ticks they made before, on older words, go too. The consent log
@@ -380,6 +400,43 @@ export async function keepStart(
         )`;
     }
     return "kept";
+  });
+}
+
+/** Settings' Change, kept (14e-i-c): the new date of birth, and the parent's agreement where it makes the person under 18,
+ *  in one transaction with the users row held as Before you start holds it, so two changes at once queue and a deletion
+ *  waits. `allowed` reads the date as it is under that lock: false, nothing is written ("refused"). The phone's zone is
+ *  kept where the account has none, as Before you start keeps it. Null = not active. */
+export async function changeDateOfBirth(
+  sql: Sql,
+  userId: string,
+  input: {
+    dateOfBirth: string;
+    timezone: string | null;
+    allowed: (before: string | null) => boolean;
+    parent: { purpose: "parent"; wordingVersion: string; wording: string; appVersion: string } | null;
+  },
+): Promise<"saved" | "refused" | null> {
+  return await sql.begin(async (tx) => {
+    const rows = await tx<{ date_of_birth: string | null }[]>`
+      SELECT date_of_birth::text AS date_of_birth FROM users
+      WHERE id = ${userId} AND status = 'active' FOR NO KEY UPDATE`;
+    const row = rows[0];
+    if (row === undefined) return null;
+    if (!input.allowed(row.date_of_birth)) return "refused";
+    await tx`UPDATE users SET date_of_birth = ${input.dateOfBirth} WHERE id = ${userId}`;
+    if (input.timezone !== null) await tx`UPDATE users SET timezone = ${input.timezone} WHERE id = ${userId} AND timezone IS NULL`;
+    const c = input.parent;
+    if (c !== null) {
+      await tx`
+        INSERT INTO consent_log (user_id, purpose, wording_version, wording, app_version)
+        SELECT ${userId}, ${c.purpose}, ${c.wordingVersion}, ${c.wording}, ${c.appVersion}
+        WHERE NOT EXISTS (
+          SELECT 1 FROM consent_log
+          WHERE user_id = ${userId} AND purpose = ${c.purpose} AND wording_version = ${c.wordingVersion}
+        )`;
+    }
+    return "saved";
   });
 }
 

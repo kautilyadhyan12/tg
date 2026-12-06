@@ -1,24 +1,18 @@
-import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   CURRENT_DISCLAIMER_VERSION,
   CURRENT_PARENT_VERSION,
   DISCLAIMER_WORDINGS,
-  LEGAL_FACTS,
-  MONTH_SHORT,
   PRIVACY_VERSION,
   START_VERSION,
   START_WORDS,
   TERMS_VERSION,
   startMarkCovers,
   TURNED_AWAY_HOURS,
-  birthYears,
-  dateBoxOrder,
   dateOfBirthText,
-  daysInMonth,
   startResponseSchema,
-  typedDateOfBirth,
   under18On,
   userProfileResponseSchema,
 } from "@app/shared";
@@ -31,10 +25,10 @@ import { Sheet } from "../look/Sheet";
 import { Said, SignInBox } from "../look/SignInBox";
 import { Tick } from "../look/Tick";
 import { Txt } from "../look/Txt";
-import { Wheel, Wheels } from "../look/Wheel";
 import { phoneLanguageTag, phoneTimeZone } from "../session/phoneTimeZone";
 import { useSession } from "../session/SessionProvider";
-import type { KeyStore } from "../session/session";
+import type { KeyStore, Session } from "../session/session";
+import { DateWheels, PART_LABEL, dateOf, phoneToday, useDateWheels, type Picked } from "./dateWheels";
 import { legalUrl, type LegalPage } from "./legalLinks";
 import { NO_ANSWER } from "./SignIn";
 
@@ -56,6 +50,16 @@ export const NOTE_WORDS = noteWords;
 export const NOTE_CHECK_WAIT_MS = 3_000;
 
 type Phase = "checking" | "ask" | "through";
+
+/** Where this phone keeps until when the sorry stands, for Settings' Change too (14e-i-c); null in a test without one. */
+export const TurnedAwayStore = createContext<KeyStore | null>(null);
+
+/** Turned away (14e-i, and from Settings' Change, 14e-i-c): this phone shows only the sorry for a day, then the
+ *  account's sign-in is ended here. */
+export async function turnedAwayHere(store: KeyStore | null, session: Session): Promise<void> {
+  if (store !== null) await store.write(new Date(Date.now() + TURNED_AWAY_HOURS * 60 * 60 * 1000).toISOString()).catch(() => undefined);
+  await session.accountDeleted(START_WORDS.turnedAwayTitle);
+}
 
 /** The tabs, once the server has said this person gave everything Before you start asks; until then, the screen. */
 export function SignUpNoteGate({ turnedAway, children }: { turnedAway: KeyStore; children: ReactNode }) {
@@ -94,7 +98,7 @@ export function SignUpNoteGate({ turnedAway, children }: { turnedAway: KeyStore;
     };
   }, [checkServer, session]);
 
-  if (phase === "through") return <>{children}</>;
+  if (phase === "through") return <TurnedAwayStore.Provider value={turnedAway}>{children}</TurnedAwayStore.Provider>;
   if (phase === "checking") return <View style={styles.page} />;
   return (
     <BeforeYouStart
@@ -107,14 +111,6 @@ export function SignUpNoteGate({ turnedAway, children }: { turnedAway: KeyStore;
     />
   );
 }
-
-/** Today on the phone's own calendar, 'YYYY-MM-DD'. */
-function phoneToday(): string {
-  const now = new Date();
-  return `${String(now.getFullYear())}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-}
-
-type Part = "day" | "month" | "year";
 
 function BeforeYouStart({
   kept,
@@ -130,12 +126,9 @@ function BeforeYouStart({
   const { session } = useSession();
   const insets = useSafeAreaInsets();
   const webUrl = useContext(CopyContext).extra?.webUrl;
-  const order = dateBoxOrder(phoneLanguageTag());
-  const [years] = useState(() => birthYears(Number(phoneToday().slice(0, 4))));
+  const wheels = useDateWheels();
   /** The date as picked; null until Done. */
-  const [picked, setPicked] = useState<{ day: number; month: number; year: number } | null>(null);
-  /** The wheels while the box is open: 0 is the wheel's own name, nothing chosen yet. */
-  const [at, setAt] = useState<Record<Part, number>>({ day: 0, month: 0, year: 0 });
+  const [picked, setPicked] = useState<Picked | null>(null);
   const [picking, setPicking] = useState(false);
   /** The box that says a saved date of birth is put right by writing to KWAZO. */
   const [keptOpen, setKeptOpen] = useState(false);
@@ -155,7 +148,7 @@ function BeforeYouStart({
     setProblem(problemAtStart);
   }, [problemAtStart]);
 
-  const dateOfBirth = kept ?? (picked === null ? null : typedDateOfBirth(String(picked.day), String(picked.month), String(picked.year)));
+  const dateOfBirth = kept ?? dateOf(picked);
   const notADate = kept === null && picked !== null && (dateOfBirth === null || dateOfBirth > phoneToday());
   const minor = parentAsked || (dateOfBirth !== null && under18On(dateOfBirth, phoneToday()));
   const ready = dateOfBirth !== null && !notADate && (!minor || parentAgreed);
@@ -198,9 +191,7 @@ function BeforeYouStart({
       return;
     }
     if (answer.kind === "ok") {
-      // Turned away: this phone shows only the sorry for a day, then the account's sign-in is ended here.
-      await turnedAway.write(new Date(Date.now() + TURNED_AWAY_HOURS * 60 * 60 * 1000).toISOString()).catch(() => undefined);
-      await session.accountDeleted(START_WORDS.turnedAwayTitle);
+      await turnedAwayHere(turnedAway, session);
       return;
     }
     if (answer.kind === "refused" && answer.error === "parent_needed") setParentAsked(true);
@@ -208,36 +199,13 @@ function BeforeYouStart({
   };
 
   // The wheels: each starts on its own name, so nothing is chosen until the person turns it.
-  const monthAt = at.month === 0 ? null : at.month;
-  const yearAt = at.year === 0 ? null : (years[at.year - 1] ?? null);
-  const days = daysInMonth(monthAt, yearAt);
-  const rowsOf: Record<Part, string[]> = {
-    day: [START_WORDS.day, ...Array.from({ length: days }, (_, i) => String(i + 1))],
-    month: [START_WORDS.month, ...MONTH_SHORT],
-    year: [START_WORDS.year, ...years.map(String)],
-  };
-  const labelOf: Record<Part, string> = { day: START_WORDS.day, month: START_WORDS.month, year: START_WORDS.year };
-  const growOf: Record<Part, number> = { day: 2, month: 3, year: 3 };
-  const turn = (part: Part, index: number) => {
-    setAt((now) => {
-      const next = { ...now, [part]: index };
-      // A day past the month's end (31 April) moves back to its last day.
-      const lastDay = daysInMonth(next.month === 0 ? null : next.month, next.year === 0 ? null : (years[next.year - 1] ?? null));
-      return next.day > lastDay ? { ...next, day: lastDay } : next;
-    });
-  };
-  const allTurned = at.day !== 0 && at.month !== 0 && at.year !== 0;
   const open = () => {
-    setAt(
-      picked === null
-        ? { day: 0, month: 0, year: 0 }
-        : { day: picked.day, month: picked.month, year: Math.max(0, years.indexOf(picked.year) + 1) },
-    );
+    wheels.startAt(picked);
     setPicking(true);
   };
   /** The one box: the parts in the phone's own order until a date is picked, then the date in words. */
   const shown = dateOfBirth === null ? null : dateOfBirthText(dateOfBirth);
-  const emptyWords = order.map((part) => labelOf[part]).join(" / ");
+  const emptyWords = wheels.order.map((part) => PART_LABEL[part]).join(" / ");
 
   return (
     <ScrollView
@@ -250,8 +218,8 @@ function BeforeYouStart({
         <Txt kind="h1">{START_WORDS.heading}</Txt>
 
         {kept !== null ? (
-          // Already given, and never changed in the app: a press says where a wrong one is put right (Kd at the click-through,
-          // 2026-12-06: "taping the date but not working").
+          // Already given: a press says it is changed in Settings (Kd at the click-through, 2026-12-06: "taping the date but not
+          // working"; 14e-i-c).
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`${START_WORDS.dateLabel}, ${dateOfBirthText(kept)}`}
@@ -344,15 +312,7 @@ function BeforeYouStart({
         }}
       >
         <Txt kind="h2">{kept === null ? "" : dateOfBirthText(kept)}</Txt>
-        {LEGAL_FACTS.supportEmail === null ? null : (
-          // Settings' own line, the address on a line of its own so the largest text never breaks it in two.
-          <View>
-            <Txt>{START_WORDS.settingsWrongBefore}</Txt>
-            <Txt colour="orange" onPress={() => { Linking.openURL(`mailto:${LEGAL_FACTS.supportEmail ?? ""}`).catch(() => undefined); }}>
-              {LEGAL_FACTS.supportEmail}
-            </Txt>
-          </View>
-        )}
+        <Txt>{START_WORDS.keptInSettings}</Txt>
       </Sheet>
 
       <Sheet
@@ -362,27 +322,13 @@ function BeforeYouStart({
           setPicking(false);
         }}
       >
-        <Wheels wide>
-          {order.map((part) => (
-            <Wheel
-              key={part}
-              label={labelOf[part]}
-              rows={rowsOf[part]}
-              index={Math.min(at[part], rowsOf[part].length - 1)}
-              onPick={(index) => {
-                turn(part, index);
-              }}
-              grow={growOf[part]}
-            />
-          ))}
-        </Wheels>
+        <DateWheels wheels={wheels} />
         <Button
           label={START_WORDS.done}
           wide
-          disabled={!allTurned}
+          disabled={wheels.picked === null}
           onPress={() => {
-            const year = years[at.year - 1];
-            if (year !== undefined) setPicked({ day: at.day, month: at.month, year });
+            if (wheels.picked !== null) setPicked(wheels.picked);
             setPicking(false);
           }}
         />

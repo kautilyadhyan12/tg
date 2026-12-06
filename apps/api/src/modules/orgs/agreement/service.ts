@@ -60,7 +60,7 @@ import { emailHmac } from "../invites/address.js";
 import { gymNameForEmail } from "../invites/gymText.js";
 import { suppressionsFor } from "../invites/repo.js";
 import { readOwnHeld } from "../memberships/heldService.js";
-import { signsUnder18 } from "../../users/repo.js";
+import { signerOf, type SignerRead } from "../../users/repo.js";
 import { getOrgById, insertAudit, lockOrgRow, type OrgRow } from "../repo.js";
 import { OrgsError, holdsPrivilege, requirePrivilege, requireWritablePrivilege } from "../service.js";
 import { unsignedPeople } from "../classes/bookingStops.js";
@@ -621,9 +621,9 @@ async function openLink(deps: AgreementDeps, tokenHash: string): Promise<OpenLin
 }
 
 /** Under 18 for the link's record (14e-i-b): by its date of birth, or by the own date of birth or a business's list of the
- *  one app account holding it; the younger wins. */
-async function linkMinor(deps: AgreementDeps, gymId: string, entryId: string, dateOfBirth: string | null, today: string, at: Date): Promise<boolean | null> {
-  return await signsUnder18(deps.sql, await repo.appHolderOf(deps.sql, gymId, entryId), dateOfBirth, today, at);
+ *  one app account holding it; the younger wins. With that account's own date of birth as read (14e-i-c). */
+async function linkSigner(deps: AgreementDeps, gymId: string, entryId: string, dateOfBirth: string | null, today: string, at: Date): Promise<{ minor: boolean | null; read: SignerRead | null }> {
+  return await signerOf(deps.sql, await repo.appHolderOf(deps.sql, gymId, entryId), dateOfBirth, today, at);
 }
 
 /** What the link's page shows: the agreement to sign, that it is signed, or why it is closed. */
@@ -641,7 +641,7 @@ export async function readAgreementLink(deps: AgreementDeps, token: string): Pro
     state: "open",
     gymName,
     personName: now.record.fullName,
-    minor: await linkMinor(deps, org.id, link.entryId, now.record.dateOfBirth, today, deps.now()),
+    minor: (await linkSigner(deps, org.id, link.entryId, now.record.dateOfBirth, today, deps.now())).minor,
     agreement: { ...toRead(agreement.row), name: agreement.name },
     facts: now.facts,
     factsKey: factsKeyOf(now.facts),
@@ -665,7 +665,7 @@ export async function signByAgreementLink(deps: AgreementDeps, body: AgreementLi
   const at = deps.now();
   const today = dayInTz(at, org.timezone);
   const now = await current(deps, org, link.entryId, link.membershipId, today);
-  const minor = await linkMinor(deps, gymId, link.entryId, now.record.dateOfBirth, today, at);
+  const { minor, read } = await linkSigner(deps, gymId, link.entryId, now.record.dateOfBirth, today, at);
   if (body.signer === "person" && minor === true) throw new OrgsError(409, "guardian_needed", WAIVER_DESK_WORDS.guardian_needed(now.record.fullName));
   if (body.signer === "guardian" && minor === false) throw new OrgsError(409, "person_signs", WAIVER_DESK_WORDS.person_signs(now.record.fullName));
   if (now.facts === null) throw new OrgsError(409, "membership_not_signable", AGREEMENT_WORDS.membership_not_signable);
@@ -681,6 +681,8 @@ export async function signByAgreementLink(deps: AgreementDeps, body: AgreementLi
       entryId: link.entryId,
       membershipId: link.membershipId,
       dateOfBirth: now.record.dateOfBirth,
+      // The holder's own date of birth the decision read, too: changed since, nothing is written.
+      signerRead: read,
       signer: body.signer,
       name: body.name,
       facts,

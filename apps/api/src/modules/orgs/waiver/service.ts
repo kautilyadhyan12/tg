@@ -125,18 +125,23 @@ export async function signMyWaiver(deps: WaiverDeps, userId: string, gymId: stri
   if (org === null || !(await isLiveMember(deps.sql, gymId, userId))) throw notFound();
   if (!(await limit())) return null;
   // Under 18 (14e-i): a parent or guardian signs at the front desk, as the desk itself asks; nothing is written.
-  if ((await personAge(deps.sql, userId)).under18) throw new OrgsError(409, "guardian_needed", WAIVER_WORDS.guardian_signs(org.name));
+  const person = await personAge(deps.sql, userId);
+  if (person.under18) throw new OrgsError(409, "guardian_needed", WAIVER_WORDS.guardian_signs(org.name));
   const at = deps.now();
   await deps.sql.begin(async (tx) => {
-    if (!(await repo.signAsMember(tx, { gymId, waiverId: body.waiverId, userId, name: body.name, at }))) return;
+    if (!(await repo.signAsMember(tx, { gymId, waiverId: body.waiverId, userId, name: body.name, at, dateOfBirth: person.dateOfBirth }))) return;
     await insertAudit(tx, { actorUserId: userId, gymId, action: "org.waiver_signed", targetType: "gym_waiver", targetId: body.waiverId, meta: { via: "app" } });
   });
   const waiver = await repo.waiverInUse(deps.sql, gymId);
   if (waiver === null) throw new OrgsError(409, "waiver_not_in_use", WAIVER_WORDS.waiver_not_in_use(org.name));
   if (waiver.id !== body.waiverId) throw new OrgsError(409, "waiver_changed", WAIVER_WORDS.waiver_changed(org.name));
   const signed = (await repo.signaturesOf(deps.sql, gymId, waiver.id, [userId])).get(userId);
-  // The membership ended between the check above and the write.
-  if (signed === undefined) throw notFound();
+  if (signed === undefined) {
+    // Their date of birth changed in Settings between the check above and the write, to under 18 (14e-i-c).
+    if ((await personAge(deps.sql, userId)).under18) throw new OrgsError(409, "guardian_needed", WAIVER_WORDS.guardian_signs(org.name));
+    // The membership ended between the check above and the write.
+    throw notFound();
+  }
   return signWaiverResponseSchema.parse({ signed: { name: signed.name, at: signed.at.toISOString() } });
 }
 

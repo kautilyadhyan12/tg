@@ -4,6 +4,9 @@ import {
   ACCOUNT_UNDO_DAYS,
   authEmailSchema,
   changeEmailResponseSchema,
+  CURRENT_PARENT_VERSION,
+  adultOnlyByUs,
+  dateOfBirthChangedSchema,
   dateOfBirthText,
   deleteAccountResponseSchema,
   displayNameSchema,
@@ -21,6 +24,7 @@ import {
   onboardingResponseSchema,
   orgWords,
   sendCodeResponseSchema,
+  under18On,
   userProfileResponseSchema,
   type MyOrgsResponse,
   type Units,
@@ -35,8 +39,13 @@ import { CoverPage } from "../look/CoverPage";
 import { Field } from "../look/Field";
 import { Icon, type IconName } from "../look/Icon";
 import { Sheet } from "../look/Sheet";
+import { Tick } from "../look/Tick";
 import { Txt } from "../look/Txt";
 import { usePhoneAllows } from "../notifications/Notifications";
+import { appVersion } from "../appExtra";
+import { phoneLanguageTag, phoneTimeZone } from "../session/phoneTimeZone";
+import { TurnedAwayStore, turnedAwayHere } from "./BeforeYouStart";
+import { DateWheels, dateOf, phoneToday, pickedOf, useDateWheels } from "./dateWheels";
 import { channelsOff } from "../notifications/phone";
 import { exportFileFor, forgetPersonFiles } from "../session/personFiles";
 import { forgetStores } from "../library/myWorkout";
@@ -192,7 +201,7 @@ function SettingsBody({ onClose }: { onClose: () => void }) {
       <NotificationsPart push={push} setPush={setPush} saves={saves} places={memberOf} onAgain={() => { setPush({ kind: "loading" }); setPushTries((n) => n + 1); }} />
       <BoardsPart belongs={memberOf.kind === "ok" && memberOf.orgs.length > 0} />
       <PlacesPart places={memberOf} onAgain={() => { setTries((n) => n + 1); }} />
-      <AccountPart onClose={onClose} saves={saves} born={born} />
+      <AccountPart onClose={onClose} saves={saves} born={born} onBorn={setBorn} />
       <DataPart places={places} onStale={() => { setTries((n) => n + 1); }} />
       <LegalPart />
     </View>
@@ -571,10 +580,70 @@ function EmailLine({ saves }: { saves: RefObject<number> }) {
   );
 }
 
-/** The date of birth (14e-i): shown, never changed in the app, so nobody types an older year to get past the
- *  under-18 limits; a wrong one is put right by writing to KWAZO. */
-function BornLine({ born }: { born: string }) {
+/** The date of birth (14e-i), changed here (14e-i-c; Kd, 2026-12-06, as Strava does) on Before you start's own wheels and
+ *  checked as it checks one: under 18 a parent agrees; under the app's age the account goes, as there. From under 18 to
+ *  18 or over is KWAZO's to change, on writing (Kd, 2026-12-06): the box says so in place of a Save that would only
+ *  be refused. What happened is said under the row once the box closes. */
+function BornLine({ born, onBorn }: { born: string; onBorn: (dateOfBirth: string) => void }) {
+  const { session } = useSession();
+  const turnedAway = useContext(TurnedAwayStore);
+  const wheels = useDateWheels();
+  const [open, setOpen] = useState(false);
+  const [parentAgreed, setParentAgreed] = useState(false);
+  /** The server said under 18 where the phone's own day did not (a birthday across time zones). */
+  const [parentAsked, setParentAsked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
   const support = LEGAL_FACTS.supportEmail;
+  const today = phoneToday();
+  const chosen = dateOf(wheels.picked);
+  const notADate = wheels.picked !== null && (chosen === null || chosen > today);
+  const real = chosen !== null && !notADate;
+  const minor = real && (parentAsked || under18On(chosen, today));
+  const byUs = real && adultOnlyByUs(born, chosen, [today]);
+  const ready = real && chosen !== born && !byUs && (!minor || parentAgreed);
+  const start = () => {
+    wheels.startAt(pickedOf(born));
+    setParentAgreed(false);
+    setParentAsked(false);
+    setProblem(null);
+    setSaid(null);
+    setOpen(true);
+  };
+  const save = async () => {
+    if (!ready || busy) return;
+    setBusy(true);
+    setProblem(null);
+    const answer = await session.signedIn(
+      {
+        method: "PUT",
+        path: "/v1/users/me/date-of-birth",
+        body: {
+          dateOfBirth: chosen,
+          timeZone: phoneTimeZone(),
+          locale: phoneLanguageTag(),
+          ...(minor ? { parent: CURRENT_PARENT_VERSION } : {}),
+          appVersion: appVersion(),
+        },
+      },
+      dateOfBirthChangedSchema,
+    );
+    setBusy(false);
+    if (answer.kind === "ok" && answer.data.result === "saved") {
+      onBorn(answer.data.dateOfBirth);
+      setOpen(false);
+      setSaid(START_WORDS.dateSaved);
+      return;
+    }
+    if (answer.kind === "ok") {
+      setOpen(false);
+      await turnedAwayHere(turnedAway, session);
+      return;
+    }
+    if (answer.kind === "refused" && answer.error === "parent_needed") setParentAsked(true);
+    setProblem(answer.kind === "refused" ? answer.message : NO_ANSWER);
+  };
   return (
     <>
       <View style={styles.rule} />
@@ -584,18 +653,43 @@ function BornLine({ born }: { born: string }) {
           {dateOfBirthText(born)}
         </Txt>
       </View>
-      {support === null ? null : (
-        // The address on a line of its own, so the largest text never breaks it in two.
-        <View>
-          <Txt kind="small">{START_WORDS.settingsWrongBefore}</Txt>
-          <Txt kind="small" colour="orange" onPress={() => { Linking.openURL(`mailto:${support}`).catch(() => undefined); }}>
-            {support}
+      <Button label={START_WORDS.changeDate} kind="link" icon="calendar" style={styles.start} onPress={start} />
+      <Said words={said} bad={false} />
+      <Sheet open={open} title={START_WORDS.dateLabel} onClose={() => { setOpen(false); }}>
+        <DateWheels wheels={wheels} />
+        {real ? (
+          <Txt kind="h3" style={styles.middle}>
+            {dateOfBirthText(chosen)}
           </Txt>
-        </View>
-      )}
+        ) : null}
+        {notADate ? <Said words={START_WORDS.notADate} bad /> : null}
+        {byUs ? (
+          // The address on a line of its own, so the largest text never breaks it in two.
+          <View testID="date-of-birth-by-us">
+            <Txt kind="small">{support === null ? DATE_BY_US_NO_ADDRESS : START_WORDS.adultByUs}</Txt>
+            {support === null ? null : (
+              <Txt kind="small" colour="orange" onPress={() => { Linking.openURL(`mailto:${support}`).catch(() => undefined); }}>
+                {support}
+              </Txt>
+            )}
+          </View>
+        ) : null}
+        {minor && !byUs ? (
+          <View style={styles.parent}>
+            <Txt kind="strong">{START_WORDS.parentTitle}</Txt>
+            <Txt kind="small">{START_WORDS.parentText}</Txt>
+            <Tick label={START_WORDS.parentTick} ticked={parentAgreed} onPress={() => { setParentAgreed((now) => !now); }} />
+          </View>
+        ) : null}
+        <Said words={problem} bad />
+        <Button label={START_WORDS.saveDate} wide disabled={!ready} busy={busy} onPress={() => void save()} />
+      </Sheet>
     </>
   );
 }
+
+/** Under 18 to 18 or over, where this copy has no address to write to. */
+export const DATE_BY_US_NO_ADDRESS = "To change to a date that makes you 18 or over, write to us.";
 
 /** Said under the address once the account has moved. */
 export function changedEmailLine(email: string): string {
@@ -753,7 +847,17 @@ function ChangeEmail({ open, saves, onClose, onChanged }: { open: boolean; saves
   );
 }
 
-function AccountPart({ onClose, saves, born }: { onClose: () => void; saves: RefObject<number>; born: string | null }) {
+function AccountPart({
+  onClose,
+  saves,
+  born,
+  onBorn,
+}: {
+  onClose: () => void;
+  saves: RefObject<number>;
+  born: string | null;
+  onBorn: (dateOfBirth: string) => void;
+}) {
   const { session } = useSession();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -783,7 +887,7 @@ function AccountPart({ onClose, saves, born }: { onClose: () => void; saves: Ref
           Email code or Google
         </Txt>
       </View>
-      {born === null ? null : <BornLine born={born} />}
+      {born === null ? null : <BornLine born={born} onBorn={onBorn} />}
       <View style={styles.rule} />
       <Button label="Start setup again" kind="link" icon="sliders" style={styles.start} onPress={() => { setSaid(null); setAsking(true); }} />
       <Sheet open={asking} title="Start setup again?" onClose={() => { setAsking(false); }}>
@@ -1083,6 +1187,9 @@ const styles = StyleSheet.create({
   value: { flexShrink: 1, textAlign: "right" },
   rule: { height: 1, backgroundColor: colours.line },
   start: { alignSelf: "flex-start" },
+  middle: { alignSelf: "center", textAlign: "center" },
+  // The parent's box in Change date of birth (14e-i-c): Before you start's words, set apart as there.
+  parent: { gap: 6, padding: 14, borderRadius: 16, backgroundColor: colours.orangeFill, borderWidth: 1, borderColor: colours.orangeLine },
   email: { gap: 6 },
   lined: { paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colours.line },
   foot: { marginTop: 4 },

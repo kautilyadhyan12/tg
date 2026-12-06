@@ -537,6 +537,29 @@ d("a member signs their own membership agreement in the app (real Postgres)", { 
     expect(await signatures(gym.id)).toEqual([]);
   });
 
+  it("14e-i-c: the member's own date of birth, changed in Settings between the under-18 check and the write, is checked by the statement too", async () => {
+    const gym = await makeGym("Own Change Gym", true);
+    const ida = await member(gym, "Ida Moss", "1990-01-01");
+    await sql`UPDATE users SET date_of_birth = '1991-03-04' WHERE id = ${ida.userId}`;
+    const gold = await give(gym, ida.entryId);
+    const p = await page(gym.id, gold, ida);
+    if (p.agreement === null || p.facts === null) throw new Error("nothing to sign");
+    const desk = { gymId: gym.id, agreementId: p.agreement.id, entryId: ida.entryId, membershipId: gold, dateOfBirth: "1990-01-01", signer: "person" as const, name: "Ida Moss", facts: p.facts, witnessedBy: null, at: clock };
+    const input = { ...desk, appUserId: ida.userId };
+    // Settings: a 17-year-old's date, after the page read hers.
+    await sql`UPDATE users SET date_of_birth = '2009-06-01' WHERE id = ${ida.userId}`;
+    expect(await agreementRepo.signAtDesk(sql, { ...input, signerRead: { userId: ida.userId, dateOfBirth: "1991-03-04" } })).toBeNull();
+    expect(await signatures(gym.id)).toEqual([]);
+    // Her page reads the date as it is now: a parent or guardian signs at the front desk.
+    expect((await page(gym.id, gold, ida)).state).toBe("at_desk");
+    // The emailed link's holder too: her account is the one holding the record.
+    expect(await agreementRepo.signAtDesk(sql, { ...desk, signerRead: { userId: ida.userId, dateOfBirth: "1991-03-04" } })).toBeNull();
+    expect(await signatures(gym.id)).toEqual([]);
+    // Read as it is, written.
+    await sql`UPDATE users SET date_of_birth = '1991-03-04' WHERE id = ${ida.userId}`;
+    expect(await agreementRepo.signAtDesk(sql, { ...input, signerRead: { userId: ida.userId, dateOfBirth: "1991-03-04" } })).not.toBeNull();
+  });
+
   it("a deleted second account on the record does not stop its member signing", async () => {
     const gym = await makeGym("Gone Mine Gym", true);
     const kai = await member(gym, "Kai Ward");

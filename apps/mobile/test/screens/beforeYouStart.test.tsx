@@ -196,15 +196,15 @@ describe("giving the date and agreeing", () => {
     const { server } = await openApp({ "/v1/users/me": givenBefore, "/v1/users/me/start": started });
     await screen.findByRole("header", { name: START_WORDS.heading });
     expect(screen.getByText("21 April 1994")).toBeTruthy();
-    // No wheels: a press on it says where a wrong one is put right, as Settings does, and changes nothing.
+    // No wheels: a press on it says it is changed in Settings (14e-i-c), and changes nothing.
     expect(screen.queryByRole("button", { name: START_WORDS.dateLabel })).toBeNull();
-    expect(screen.queryByText(START_WORDS.settingsWrongBefore)).toBeNull();
+    expect(screen.queryByText(START_WORDS.keptInSettings)).toBeNull();
     await press(`${START_WORDS.dateLabel}, 21 April 1994`);
-    expect(screen.getByText(START_WORDS.settingsWrongBefore)).toBeTruthy();
-    expect(screen.getByText(LEGAL_FACTS.supportEmail ?? "no address")).toBeTruthy();
+    expect(screen.getByText(START_WORDS.keptInSettings)).toBeTruthy();
+    expect(screen.queryByText(LEGAL_FACTS.supportEmail ?? "no address")).toBeNull();
     expect(screen.queryByTestId(`wheel-${START_WORDS.year}`)).toBeNull();
     await press("Close");
-    expect(screen.queryByText(START_WORDS.settingsWrongBefore)).toBeNull();
+    expect(screen.queryByText(START_WORDS.keptInSettings)).toBeNull();
     expect(screen.queryByText(START_WORDS.stillToDo)).toBeNull();
     agreeIs("on");
     await press(START_WORDS.agreeButton);

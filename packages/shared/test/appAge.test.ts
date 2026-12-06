@@ -25,6 +25,8 @@ import {
   MONTH_SHORT,
   AGREEMENT_WORDING,
   under18On,
+  adultOnlyByUs,
+  dateOfBirthChangeSchema,
 } from "../src/index.js";
 
 describe("which age a phone gets", () => {
@@ -157,6 +159,39 @@ describe("a mark the phone kept: a later date of the Terms or the Privacy Policy
     ["no mark", null, false],
   ] as const)("%s", (_case, mark, covers) => {
     expect(startMarkCovers(mark)).toBe(covers);
+  });
+});
+
+describe("Settings' change of a date of birth (14e-i-c): under 18 never becomes 18 or over in the app (Kd, 2026-12-06)", () => {
+  // Each answer written by hand. Days are the phone's and the account's; 6 Dec 2026 and 7 Dec 2026 across a birthday.
+  const cases: [string, string, string, readonly string[], boolean][] = [
+    ["17 to 30", "2009-06-01", "1996-06-01", ["2026-12-06"], true],
+    ["17 to 18 today", "2009-06-01", "2008-12-06", ["2026-12-06"], true],
+    ["17 to 17 a day short of 18", "2009-06-01", "2008-12-07", ["2026-12-06"], false],
+    ["17 to 16", "2009-06-01", "2010-06-01", ["2026-12-06"], false],
+    ["17 to 15 (the app's age turns that away, not this rule)", "2009-06-01", "2011-06-01", ["2026-12-06"], false],
+    ["30 to 17", "1996-06-01", "2009-06-01", ["2026-12-06"], false],
+    ["30 to 41", "1996-06-01", "1985-06-01", ["2026-12-06"], false],
+    ["18 today to 30", "2008-12-06", "1996-06-01", ["2026-12-06"], false],
+    // An 18th birthday on the phone's day but not yet on the account's: still under 18 on one, so refused.
+    ["18 on the phone's day, 17 on the account's, to 30", "2008-12-07", "1996-06-01", ["2026-12-07", "2026-12-06"], true],
+    // The new date makes them 18 on one day and 17 on the other: 17 counts, so the change keeps the limits and is theirs.
+    ["17 to 18 on one day only", "2009-06-01", "2008-12-07", ["2026-12-07", "2026-12-06"], false],
+    ["a date after today is never 18 or over", "2009-06-01", "2027-01-01", ["2026-12-06"], false],
+    ["born 29 February, 18 on 1 March in a year without one", "2008-02-29", "1990-01-01", ["2026-02-28"], true],
+    ["born 29 February, 18 on 1 March: an adult then", "2008-02-29", "1990-01-01", ["2026-03-01"], false],
+  ];
+  it.each(cases)("%s", (_name, before, after, days, refused) => {
+    expect(adultOnlyByUs(before, after, days)).toBe(refused);
+  });
+
+  it("takes the date, the phone's place and the parent's version, and nothing else", () => {
+    const body = { dateOfBirth: "1996-06-01", timeZone: "America/New_York", locale: "en-US", parent: "v1", appVersion: "1.0.0" };
+    expect(dateOfBirthChangeSchema.safeParse(body).success).toBe(true);
+    expect(dateOfBirthChangeSchema.safeParse({ ...body, parent: undefined }).success).toBe(true);
+    expect(dateOfBirthChangeSchema.safeParse({ ...body, under18: false }).success).toBe(false);
+    expect(dateOfBirthChangeSchema.safeParse({ ...body, dateOfBirth: "1996-02-30" }).success).toBe(false);
+    expect(dateOfBirthChangeSchema.safeParse({ ...body, parent: "yes" }).success).toBe(false);
   });
 });
 
