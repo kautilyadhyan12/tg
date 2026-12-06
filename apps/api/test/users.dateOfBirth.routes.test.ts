@@ -169,15 +169,10 @@ d("Settings: change your date of birth (real Postgres)", { timeout: T }, () => {
     expect(res.statusCode, res.body).toBe(200);
     return (JSON.parse(res.body) as { plan: { targetKcal: number; dailyChangeKcal: number; flags: { code: string; reasons?: string[] }[] } | null }).plan;
   };
-  /** Today's calories as Your week in food reads them: the targets kept for today. */
-  const weekTodayKcal = async (who: Person) => {
-    const res = await inject("GET", "/v1/nutrition/food-week", who.cookies);
-    expect(res.statusCode, res.body).toBe(200);
-    const week = JSON.parse(res.body) as { days: { today?: boolean; targetsOfTheDay?: boolean; targets: { kcal: number } | null }[] };
-    const today = week.days.at(-1);
-    expect(today?.today).toBe(true);
-    return today?.targets?.kcal ?? null;
-  };
+  /** The calories kept for today on the person's own day (New York's here), which Your week in food judges today by once
+   *  it is over (it reads today itself live). */
+  const keptTodayKcal = async (who: Person) =>
+    (await sql<{ kcal: number }[]>`SELECT kcal FROM food_day_targets WHERE user_id = ${who.userId} AND day = ${todayIn(NEW_YORK)}::date`)[0]?.kcal ?? null;
   const consentsOf = async (who: Person) =>
     (await sql<{ purpose: string; wording_version: string }[]>`
       SELECT purpose, wording_version FROM consent_log WHERE user_id = ${who.userId} ORDER BY purpose`).map((r) => `${r.purpose} ${r.wording_version}`);
@@ -221,8 +216,8 @@ d("Settings: change your date of birth (real Postgres)", { timeout: T }, () => {
       await setUp(tom);
       const adultPlan = await planOf(tom);
       expect(adultPlan?.dailyChangeKcal).toBeLessThan(0);
-      // Setup kept today's targets: Your week in food reads today against the cut.
-      expect(await weekTodayKcal(tom)).toBe(adultPlan?.targetKcal);
+      // Setup kept today's targets, with the cut.
+      expect(await keptTodayKcal(tom)).toBe(adultPlan?.targetKcal);
       expect((await profileOf(tom)).under18).toBe(false);
       expect(await refusal(tom, changeBody(bornAgo(17, NEW_YORK), NEW_YORK, "en-US"))).toEqual([409, "parent_needed"]);
       expect((await profileOf(tom)).dateOfBirth).toBe(bornAgo(30, NEW_YORK));
@@ -231,8 +226,8 @@ d("Settings: change your date of birth (real Postgres)", { timeout: T }, () => {
       expect([tomNow.dateOfBirth, tomNow.under18, tomNow.signUpDisclaimerAgreed]).toEqual([bornAgo(17, NEW_YORK), true, true]);
       const teenPlan = await planOf(tom);
       expect(teenPlan).toMatchObject({ dailyChangeKcal: 0, flags: [{ code: "no_deficit", reasons: ["under_18"] }] });
-      // And the targets kept for today with it: no cut in Your week in food either.
-      expect(await weekTodayKcal(tom)).toBe(teenPlan?.targetKcal);
+      // And the targets kept for today with it: tomorrow Your week in food judges today with no cut either.
+      expect(await keptTodayKcal(tom)).toBe(teenPlan?.targetKcal);
       expect(teenPlan?.targetKcal).toBeGreaterThan(adultPlan?.targetKcal ?? Infinity);
       expect((await consentsOf(tom)).filter((row) => row.startsWith("parent"))).toEqual([`parent ${CURRENT_PARENT_VERSION}`]);
       // And now he is 17 by the date he gave, so going back to 30 is KWAZO's to do.
