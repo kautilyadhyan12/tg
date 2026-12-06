@@ -52,10 +52,14 @@ export const phonePicture: SharePicture = {
     return saved.uri;
   },
   make: async (card, kind, name) => {
-    // The pictures made before are let go first: each press makes a new one (round one, L4). One that will not go is
-    // left for the phone to clear with the rest of the cache.
+    // The pictures made before are let go first, but the newest: each press makes a new one (round one, L4), and an app
+    // still reading the last one sent (a slow upload) keeps its file (the re-check's Low b). One that will not go is left
+    // for the phone to clear with the rest of the cache.
     try {
-      for (const old of new Directory(Paths.cache).list()) if (old instanceof Directory && old.name.startsWith("share-")) old.delete();
+      const made = new Directory(Paths.cache).list().filter((old): old is Directory => old instanceof Directory && old.name.startsWith("share-"));
+      // `share-<time>`: the newest is the one with the biggest time.
+      made.sort((a, b) => Number(a.name.slice(6)) - Number(b.name.slice(6)));
+      for (const old of made.slice(0, -1)) old.delete();
     } catch {
       // Nothing is lost: it is the phone's cache.
     }

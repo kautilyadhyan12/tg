@@ -457,7 +457,7 @@ describe("Share and Save to phone: made on the phone, nothing sent to the server
     expect(Sharing.shareAsync).not.toHaveBeenCalled();
   });
 
-  it("each press lets the picture made before go: one picture in the app's cache, however many are shared (round one, L4)", async () => {
+  it("each press lets the older pictures go: two in the app's cache at most, the one made and the one sent before it (round one, L4)", async () => {
     const { Directory, Paths } = jest.requireMock<{ Directory: new (at: unknown) => { list: () => { name: string }[] }; Paths: { cache: unknown } }>("expo-file-system");
     const s = shareServer(makeRun(), []);
     await openShare(s);
@@ -469,7 +469,7 @@ describe("Share and Save to phone: made on the phone, nothing sent to the server
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
     expect(photos.saved).toHaveLength(3);
-    expect(new Directory(Paths.cache).list().filter((entry) => entry.name.startsWith("share-"))).toHaveLength(1);
+    expect(new Directory(Paths.cache).list().filter((entry) => entry.name.startsWith("share-"))).toHaveLength(2);
   });
 
   it("a photo the phone cannot draw as it is is made a JPEG once and shown; one that still cannot is said so", async () => {
