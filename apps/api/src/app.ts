@@ -24,6 +24,8 @@ import { confirmCodeSenderFor } from "./modules/auth/fresh.js";
 import { registerOwnerAlertRoutes } from "./modules/orgs/ownerAlerts/routes.js";
 import { alertsWrittenBy, withAlertList } from "./modules/orgs/ownerAlerts/scope.js";
 import { alertsAfterReply } from "./modules/orgs/ownerAlerts/send.js";
+import { registerSignInAlertRoutes } from "./modules/signInAlerts/routes.js";
+import { alertAfterReply } from "./modules/signInAlerts/send.js";
 import { createGooglePhoneVerifier, createGoogleVerifier, type GooglePhoneVerifier, type GoogleVerifier } from "./modules/auth/google.js";
 import { registerWorkoutRoutes } from "./modules/workouts/routes.js";
 import {
@@ -145,6 +147,8 @@ export interface BuildAppOverrides {
   confirmCodeSender?: CodeSender;
   /** The email to every owner about a change (owner alerts): tests record it; unset, Resend or the laptop's log. */
   ownerAlertTransport?: EmailTransport;
+  /** The email to an account signed in on a new browser or phone: tests record it; unset, Resend or the laptop's log. */
+  signInAlertTransport?: EmailTransport;
   /** Tests shorten a live line's heartbeat and its longest life (ROADMAP Stage 4 item 18). */
   live?: { heartbeatMs?: number; maxLineMs?: number; hub?: LiveHub };
 }
@@ -412,6 +416,10 @@ export async function buildApp(
   // One robot check for the whole app: the sign-in code past an address's first 20
   // an hour, Change email's code past an account's third a day, and a gym page's enquiry form.
   const robotCheck = overrides.robotCheck ?? createRobotCheck(config);
+  // NEW SIGN-IN ALERTS (Kd, 2026-12-06; rulings/2026-12-06-new-sign-in-alert.md): a sign-in on a browser or phone the
+  // account has never used writes its alert in the same step; the sign-in's request emails it once its reply has gone, and
+  // the worker sends whatever it did not. The page the email's button opens reads and stops it.
+  const signInAlerts = { sql, transport: overrides.signInAlertTransport ?? transport, log: app.log, config };
   registerAuthRoutes(app, {
     sql,
     config,
@@ -423,7 +431,9 @@ export async function buildApp(
     ...(overrides.passwordHasher === undefined ? {} : { hasher: overrides.passwordHasher }),
     oldPasswordSignIn: overrides.oldPasswordSignIn === true,
     confirmCodeSender: overrides.confirmCodeSender ?? confirmCodeSenderFor(config, transport, app.log),
+    signInAlertAfterReply: alertAfterReply(signInAlerts),
   });
+  registerSignInAlertRoutes(app, { sql, redis });
   // OWNER ALERTS (Kd, 2026-12-04; rulings/2026-12-05-owner-alerts.md): a change every owner is told of is written with
   // its alert; the request that wrote it emails the owners once its reply has gone, naming the browser it was made in,
   // and the worker sends whatever it did not. Each request keeps its own list from its handler on (after its body is

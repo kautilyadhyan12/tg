@@ -494,6 +494,7 @@ describe("what the rewrite added is the code's own (15b)", () => {
       DOOR_COOKIE: "sign_in_guard",
       CHECKIN_DEVICE_COOKIE: "checkin_device",
       TRIAL_DEVICE_COOKIE: "trial_device",
+      BROWSER_COOKIE: "known_browser",
     };
     const api = sourceFiles("apps/api/src", /\.ts$/).map((f) => readFileSync(f, "utf8"));
     // Whatever the first argument is: a name written as a string or a template is not one of the constants, and fails.

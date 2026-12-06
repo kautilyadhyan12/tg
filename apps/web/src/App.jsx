@@ -14,6 +14,7 @@ import GoogleAuthSuccess from './pages/GoogleAuthSuccess';
 import RestoreAccount  from './pages/RestoreAccount';
 import UndoEmailChange from './pages/UndoEmailChange';
 import OwnerAlert from './pages/OwnerAlert';
+import SignInAlert from './pages/SignInAlert';
 import Onboarding      from './pages/Onboarding';
 import Dashboard       from './pages/Dashboard';
 import ExerciseLibrary from './pages/ExerciseLibrary';
@@ -120,6 +121,7 @@ export default function App() {
             {/* An owner alert email's button (owner alerts): bare route, the token after "#"; whoever opens it
                 may be signed in or not, and the page needs neither. */}
             <Route path="/owner-alert" element={<OwnerAlert />} />
+            <Route path="/sign-in-alert" element={<SignInAlert />} />
             {/* Google OAuth landing. Bare route (NOT PublicRoute): the callback
                 set the session cookies, so this page reads the restored session
                 and routes to onboarding/dashboard itself (web-repoint Google half). */}

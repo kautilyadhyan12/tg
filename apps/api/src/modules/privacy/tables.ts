@@ -75,6 +75,10 @@ export const DIRECT_DELETE_TABLES = [
   // revoked at Day 0, deleted here (ROADMAP Stage 5 21b-i: the privacy policy says they go with the account).
   "refresh_tokens",
   "one_time_tokens",
+  // The browsers the account has used and each new sign-in alert (migration 0267, Kd 2026-12-06): about the person's
+  // sign-ins, so deleted with the account, as its sign-ins are.
+  "known_browsers",
+  "sign_in_alerts",
   "saved_routes",
   "run_schedules",
   "body_measurements",
@@ -248,6 +252,9 @@ export const EXPORT_EXCLUDED_TABLES = {
   // Sign-ins and one-time links (21b-i): credentials, never handed out in a file.
   refresh_tokens: "sign-in credentials — a file holding them could be used to sign in",
   one_time_tokens: "one-time link credentials — never content to hand out",
+  // New sign-in alerts (0267): hashes of browsers' random keys, and each alert's link, which signs the account out.
+  known_browsers: "hashes of browsers' own random keys, not the person's content",
+  sign_in_alerts: "each holds its link's hash, which can sign the account out everywhere: a credential",
   // Only which of OTHER people's comments the phone was told of, and when: their ids, none of
   // the person's own words or choices (the comments themselves are in the export).
   gym_post_comment_notices: "a send queue of other people's comment ids, not the person's content",

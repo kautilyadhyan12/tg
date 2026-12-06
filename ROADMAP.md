@@ -647,6 +647,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 24. [x] **The old password sign-in closed on the server** — merged 2026-12-05 (PR #742).
 25. [x] **Shared computer and Switch person** — merged 2026-12-05 (PR #745).
 26. [x] **Owners told of risky changes, and a code before the Square account changes** — merged 2026-12-05 (PR #748).
+27. [x] **An email when an account signs in on a new browser or phone** — merged 2026-12-06 (PR #753).
 
 ## Stage 5 — The phone app
 
@@ -666,6 +667,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 12c. [x] **"Before you start" on the phone** — merged 2026-10-14 (PR #271).
     - 12d. [x] **Sign in with Google on the phone** — merged 2026-10-27 (PR #369).
     - 12e. [x] **Sign-in's new look** · merged 2026-11-08 · PR #502
+    - 12f. [ ] **The same phone is not a new one** (2026-12-06, after Stage 4 item 27): the app keeps a key of its own in the phone's key store and sends it when it signs in, so signing in again on the same phone after a sign-out sends no "New sign-in" email. Risky.
 13. **Invitations and Join** (spec Part 3 §10.2; split 2026-10-27: the email's button needs the app's own web address).
     - 13a. [x] **Join on the phone** — merged 2026-10-27 (PR #372).
     - 13b. [ ] **The invitation email's button opens the app**, and on a phone without it the store buttons. Waits for the website's own address (Stage 4 item 1) and the app on the store (item 21): Android opens an app from a web link only when that https address names the app.
