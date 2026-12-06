@@ -64,8 +64,14 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
     if (app === undefined) throw new Error("beforeAll did not build the app");
     return app;
   };
+  let refuse = false;
+  let refused = 0;
   const transport = {
     send: (message: EmailMessage) => {
+      if (refuse) {
+        refused += 1;
+        return Promise.reject(new Error("refused"));
+      }
       sent.push(message);
       return Promise.resolve();
     },
@@ -183,6 +189,12 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
     const parsed = signInAlertPageSchema.safeParse(JSON.parse(res.body));
     return { status: res.statusCode, page: parsed.success ? parsed.data : null, body: res.body };
   };
+  const waitUntil = async (check: () => boolean | Promise<boolean>): Promise<void> => {
+    for (let i = 0; i < 100 && !(await check()); i += 1) await new Promise((r) => setTimeout(r, 30));
+    expect(await check()).toBe(true);
+  };
+  const knownRows = async (who: Person) =>
+    (await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM known_browsers WHERE user_id = ${who.userId}`)[0]?.n ?? 0;
   const liveSignIns = async (who: Person) =>
     (await sql<{ n: number }[]>`SELECT count(DISTINCT family_id)::int AS n FROM refresh_tokens WHERE user_id = ${who.userId} AND revoked_at IS NULL`)[0]?.n ?? 0;
 
@@ -201,7 +213,7 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
     await settle(() => emailsTo(priya).length === 1);
     const email = emailsTo(priya)[0];
     expect(email?.subject).toBe(SIGN_IN_ALERT_WORDS.subject);
-    expect(email?.text).toContain(SIGN_IN_ALERT_WORDS.noticed);
+    expect(email?.text).toContain(SIGN_IN_ALERT_WORDS.noticed("web"));
     expect(email?.text).toContain("Firefox on Linux");
     expect(email?.text).toContain(SIGN_IN_ALERT_WORDS.methods.code);
     expect(email?.text).toContain(priya.email);
@@ -242,11 +254,34 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
     expect(emailsTo(ben)).toHaveLength(0);
   });
 
-  it("the phone app's sign-in emails her, naming the app", async () => {
+  it("the phone app's sign-in emails her, naming the app, and never says it is a phone she has not used", async () => {
     const priya = await person("Priya", browser(CHROME_WINDOWS));
     await signInOnPhone(priya.email);
     await settle(() => emailsTo(priya).length === 1);
-    expect(emailsTo(priya)[0]?.text).toContain(SIGN_IN_ALERT_WORDS.phoneApp);
+    const text = emailsTo(priya)[0]?.text ?? "";
+    expect(text).toContain(SIGN_IN_ALERT_WORDS.phoneApp);
+    expect(text).toContain(SIGN_IN_ALERT_WORDS.noticed("phone"));
+    expect(text).not.toContain("haven't used before");
+    const read = await page("read", tokenIn(emailsTo(priya)[0]));
+    expect(read.page?.state === "open" ? read.page.client : null).toBe("phone");
+  });
+
+  it("an account used only on the phone: its first sign-in is quiet, each one after is told, No keeps it so, one row kept", async () => {
+    const email = `${PREFIX}mia-${uniq()}@example.com`;
+    await signInOnPhone(email);
+    const mia: Person = { email, userId: (await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${email}`)[0]?.id ?? "" };
+    await quiet();
+    expect(emailsTo(mia)).toHaveLength(0);
+    await signInOnPhone(email);
+    await settle(() => emailsTo(mia).length === 1);
+    await signInOnPhone(email);
+    await settle(() => emailsTo(mia).length === 2);
+    // The phone sends no key of its own yet: one row stands for it, not one for every sign-in.
+    expect(await knownRows(mia)).toBe(1);
+    expect((await page("stop", tokenIn(emailsTo(mia)[1]))).page?.state).toBe("done");
+    await signInOnPhone(email);
+    await settle(() => emailsTo(mia).length === 3);
+    expect(await knownRows(mia)).toBe(1);
   });
 
   it("No on the email's page signs out only Priya, on every device, and her next sign-in on that browser emails again", async () => {
@@ -269,19 +304,78 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
     expect(read.page.method).toBe("code");
     expect(read.page.account).toBe(priya.email);
     expect(await liveSignIns(priya)).toBe(2);
+    // Her phone too, with its notification address.
+    await signInOnPhone(priya.email);
+    await settle(() => emailsTo(priya).length === 2);
+    const phoneFamily = (await sql<{ family_id: string }[]>`
+      SELECT family_id FROM refresh_tokens WHERE user_id = ${priya.userId} AND client = 'phone' AND revoked_at IS NULL`)[0]?.family_id ?? "";
+    await sql`INSERT INTO push_tokens (user_id, token, platform, family_id) VALUES (${priya.userId}, ${`${PREFIX}push-${uniq()}`}, 'android', ${phoneFamily})`;
+    expect(await liveSignIns(priya)).toBe(3);
 
     const stop = await page("stop", token);
     expect(stop.status, stop.body).toBe(200);
     expect(stop.page?.state).toBe("done");
     expect(await liveSignIns(priya)).toBe(0);
+    expect((await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM push_tokens WHERE user_id = ${priya.userId}`)[0]?.n).toBe(0);
     expect(await liveSignIns(ben)).toBe(1);
 
     // The stranger's browser is forgotten: their next sign-in is told again. Her own laptop stays known.
     await signInByCode(strangers, priya.email);
-    await settle(() => emailsTo(priya).length === 2);
+    await settle(() => emailsTo(priya).length === 3);
     await signInByCode(laptop, priya.email);
     await quiet();
-    expect(emailsTo(priya)).toHaveLength(2);
+    expect(emailsTo(priya)).toHaveLength(3);
+  });
+
+  it("No while the stranger's browser is part-way through a refresh leaves nobody signed in", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    await signInByCode(browser(FIREFOX_LINUX), priya.email);
+    await settle(() => emailsTo(priya).length === 1);
+    const token = tokenIn(emailsTo(priya)[0]);
+    const old = (await sql<{ id: string; family_id: string }[]>`
+      SELECT id, family_id FROM refresh_tokens WHERE user_id = ${priya.userId} AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1`)[0];
+    if (old === undefined) throw new Error("no sign-in");
+    const held = postgres(url ?? "", { prepare: false, max: 1 });
+    let release = (): void => undefined;
+    const open = new Promise<void>((r) => (release = r));
+    let begun = (): void => undefined;
+    const inFlight = new Promise<void>((r) => (begun = r));
+    try {
+      // The refresh, as rotateRefreshToken makes it: the account's row, the new token, the old one ended; not yet committed.
+      const rotation = held.begin(async (tx) => {
+        await tx`SELECT 1 FROM users WHERE id = ${priya.userId} FOR UPDATE`;
+        const next = (await tx<{ id: string }[]>`
+          INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at)
+          VALUES (${priya.userId}, ${old.family_id}, ${sha256Hex(`race-${uniq()}`)}, now() + interval '30 days') RETURNING id`)[0];
+        if (next === undefined) throw new Error("no new token");
+        await tx`UPDATE refresh_tokens SET revoked_at = now(), replaced_by = ${next.id} WHERE id = ${old.id}`;
+        begun();
+        await open;
+      });
+      await inFlight;
+      const pressing = page("stop", token);
+      await new Promise((r) => setTimeout(r, 300));
+      release();
+      await rotation;
+      expect((await pressing).page?.state).toBe("done");
+      expect(await liveSignIns(priya)).toBe(0);
+    } finally {
+      release();
+      await held.end({ timeout: 5 });
+    }
+  });
+
+  it("the browser's key is its own cookie: 400 days, unreadable by the page, sent only to the sign-in routes", async () => {
+    const laptop = browser(CHROME_WINDOWS);
+    const email = `${PREFIX}ana-${uniq()}@example.com`;
+    const code = await askCode(email);
+    const signedIn = await call(laptop, "POST", "/v1/auth/code/verify", { email, code });
+    const refreshed = await call(laptop, "POST", "/v1/auth/refresh");
+    for (const res of [signedIn, refreshed]) {
+      const cookie = res.cookies.find((c) => c.name === BROWSER_COOKIE);
+      expect(cookie).toMatchObject({ path: "/v1/auth", httpOnly: true, maxAge: 400 * 24 * 60 * 60 });
+      expect(cookie?.value).toMatch(/^[0-9a-f]{64}$/);
+    }
   });
 
   it("a browser signed in before this job is learned on its next refresh, quietly", async () => {
@@ -360,22 +454,51 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
     expect(await liveSignIns(priya)).toBe(3);
   });
 
-  it("an email the service refused is sent by the worker, once", async () => {
+  it("an email refused at sign-in is sent by the worker, once, to the address the account had when it signed in", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    const before = refused;
+    refuse = true;
+    try {
+      await signInByCode(browser(FIREFOX_LINUX), priya.email);
+      await waitUntil(() => refused === before + 1);
+    } finally {
+      refuse = false;
+    }
+    expect(emailsTo(priya)).toHaveLength(0);
+    const left = (await sql<{ tries: number; sent: boolean; later: boolean }[]>`
+      SELECT tries, sent_at IS NOT NULL AS sent, next_try_at > now() AS later FROM sign_in_alerts WHERE user_id = ${priya.userId}`)[0];
+    expect(left).toEqual({ tries: 1, sent: false, later: true });
+    // Before the worker comes, whoever signed in changes the account's address.
+    const moved = `${PREFIX}moved-${uniq()}@example.com`;
+    await sql`UPDATE users SET email = ${moved} WHERE id = ${priya.userId}`;
+    // Only the time to try again passes.
+    await sql`UPDATE sign_in_alerts SET next_try_at = now() - interval '1 second' WHERE user_id = ${priya.userId}`;
+    await sendDueSignInAlerts({ sql, transport, log: api().log, config: config() });
+    expect(emailsTo(priya)).toHaveLength(1);
+    expect(sent.filter((m) => m.to === moved)).toHaveLength(0);
+    await sendDueSignInAlerts({ sql, transport, log: api().log, config: config() });
+    expect(emailsTo(priya)).toHaveLength(1);
+  });
+
+  it("given up after the tenth try, whether the email service refused or the try itself failed", async () => {
     const priya = await person("Priya", browser(CHROME_WINDOWS));
     const failing = { send: () => Promise.reject(new Error("refused")) };
-    // The request's own try fails: as if the email service were down.
-    await signInByCode(browser(FIREFOX_LINUX), priya.email);
-    await settle(() => emailsTo(priya).length === 1);
-    sent.splice(sent.findIndex((m) => m.to === priya.email), 1);
-    await sql`UPDATE sign_in_alerts SET sent_at = NULL, next_try_at = now() - interval '1 second' WHERE user_id = ${priya.userId}`;
-    const down = await sendDueSignInAlerts({ sql, transport: failing, log: api().log, config: config() });
-    expect(down.failed).toBeGreaterThanOrEqual(1);
-    expect(emailsTo(priya)).toHaveLength(0);
-    await sql`UPDATE sign_in_alerts SET next_try_at = now() - interval '1 second' WHERE user_id = ${priya.userId} AND sent_at IS NULL`;
-    await sendDueSignInAlerts({ sql, transport, log: api().log, config: config() });
-    expect(emailsTo(priya)).toHaveLength(1);
-    await sendDueSignInAlerts({ sql, transport, log: api().log, config: config() });
-    expect(emailsTo(priya)).toHaveLength(1);
+    // A log that fails too: the try raises instead of answering "failed".
+    const broken = api().log.child({});
+    broken.warn = () => {
+      throw new Error("log down");
+    };
+    for (const log of [api().log, broken]) {
+      await signInByCode(browser(FIREFOX_LINUX), priya.email);
+      await settle(() => emailsTo(priya).length === 1);
+      sent.splice(sent.findIndex((m) => m.to === priya.email), 1);
+      await sql`UPDATE sign_in_alerts SET sent_at = NULL, tries = 9, next_try_at = now() - interval '1 second' WHERE user_id = ${priya.userId}`;
+      await sendDueSignInAlerts({ sql, transport: failing, log, config: config() });
+      const rows = await sql<{ tries: number; waiting: boolean }[]>`
+        SELECT tries, next_try_at IS NOT NULL AS waiting FROM sign_in_alerts WHERE user_id = ${priya.userId}`;
+      expect(rows).toEqual([{ tries: 10, waiting: false }]);
+      await sql`DELETE FROM sign_in_alerts WHERE user_id = ${priya.userId}`;
+    }
   });
 
   it("two Google sign-ins at the same moment on one new browser send one email", async () => {

@@ -90,10 +90,12 @@ describe('the worst thing: only No signs anybody out, and the page says what hap
     expect(screen.getByRole('button', { name: W.yes })).toBeTruthy();
   });
 
-  it('the phone app, with no device seen: the device line says so', async () => {
+  it('the phone app, with no device seen: the device line says so, and nothing is said about the phone it cannot know', async () => {
     signInAlertService.read.mockResolvedValue({ state: 'open', ...FACTS, client: 'phone', device: null, method: 'google' });
     open();
     expect(await screen.findByText('Not recorded')).toBeTruthy();
+    expect(screen.getByText('We noticed a new sign-in to your KWAZO account in the KWAZO app.')).toBeTruthy();
+    expect(screen.queryByText(/haven't used before/)).toBeNull();
     expect(screen.getByText('Google')).toBeTruthy();
   });
 

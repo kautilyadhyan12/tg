@@ -18,6 +18,7 @@ ALTER TABLE "known_browsers" ADD CONSTRAINT "known_browsers_user_id_users_id_fk"
 CREATE INDEX "known_browsers_last_seen_idx" ON "known_browsers" ("last_seen_at");
 --> statement-breakpoint
 -- One alert for each such sign-in, written in the same step as the sign-in, so a sign-in is never made without it.
+-- `sent_to` is the address the account had then: the email goes there, never to one changed since.
 -- `tries` and `next_try_at` are the email's sending, the request's first and the worker's after; `sent_at` is when the
 -- email service took it. The link works until `link_until`; `stopped_at` is when No was pressed. Deleted after 30 days.
 CREATE TABLE "sign_in_alerts" (
@@ -27,6 +28,7 @@ CREATE TABLE "sign_in_alerts" (
   "client" text NOT NULL,
   "method" text NOT NULL,
   "device" text,
+  "sent_to" citext,
   "token_hash" text NOT NULL,
   "tries" smallint DEFAULT 0 NOT NULL,
   "next_try_at" timestamp with time zone,

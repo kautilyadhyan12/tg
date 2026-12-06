@@ -18,7 +18,10 @@ describe("the device a new sign-in alert names", () => {
     ["web", "", null],
     // React Native's fetch on Android goes through OkHttp; on an iPhone through CFNetwork, under the app's own name.
     ["phone", "okhttp/4.12.0", "KWAZO app on Android"],
-    ["phone", "KWAZO/1 CFNetwork/1568.200.51 Darwin/24.1.0", "KWAZO app on iPhone"],
+    // CFNetwork says only that it is Apple's: an iPhone or an iPad.
+    ["phone", "KWAZO/1 CFNetwork/1568.200.51 Darwin/24.1.0", "KWAZO app on iOS"],
+    ["phone", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148", "KWAZO app on iPhone"],
+    ["phone", "Mozilla/5.0 (iPad; CPU OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148", "KWAZO app on iPad"],
     ["phone", "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36", "KWAZO app on Android"],
     ["phone", null, "KWAZO app"],
     ["phone", "Something/1.0", "KWAZO app"],
@@ -35,6 +38,7 @@ describe("the new sign-in alert's email", () => {
     when: "6 Dec 2026 at 2:04 pm (India Standard Time)",
     device: "Chrome on Windows",
     method: "code" as const,
+    client: "web" as const,
     link: `https://kwazo.app/sign-in-alert#${"a".repeat(64)}`,
   };
 
@@ -55,6 +59,13 @@ describe("the new sign-in alert's email", () => {
     expect(m.text).toContain("Sent by KWAZO to priya@gmail.com.");
     expect(m.html).toContain(base.link);
     expect(m.html).toContain("We noticed a new sign-in on Chrome on Windows.");
+  });
+
+  it("the phone app's sign-in says nothing about the phone it cannot know", () => {
+    const m = signInAlertEmail({ ...base, client: "phone", device: "KWAZO app on Android" });
+    expect(m.text).toContain("We noticed a new sign-in to your KWAZO account in the KWAZO app.");
+    expect(m.text).toContain("Device: KWAZO app on Android");
+    expect(`${m.text} ${m.html}`).not.toContain("haven't used before");
   });
 
   it("Google, no device seen, and no name", () => {

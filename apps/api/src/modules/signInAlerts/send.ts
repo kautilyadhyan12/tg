@@ -2,7 +2,8 @@
 // same step as the sign-in (repo.noteSignIn). The sign-in's own request sends it once its reply has gone
 // (`alertAfterReply`); the worker sends, from a minute on, whatever that request did not (`sendDueSignInAlerts`).
 //
-// To: the account's own address, read when it is sent, while the account is active; never anybody else's.
+// To: the address the account had when it signed in, while the account is active; never one changed since (whoever
+// signed in may have changed it before a retry), never anybody else's.
 //
 // Once: an alert is taken with its next try set further off before anything is sent (one statement), so two runs never
 // hold it together, and marked sent when the email service takes it. An email whose answer never came (a timeout)
@@ -33,26 +34,27 @@ const errName = (err: unknown): string => (err instanceof Error ? err.name : typ
 
 export type SendResult = "sent" | "failed" | "nobody";
 
-/** One alert, to the account's own address. */
+/** One alert, to the address the account had when it signed in. */
 export async function sendAlert(deps: SignInAlertDeps, alertId: string, tries: number): Promise<SendResult> {
   const alert = await repo.readAlert(deps.sql, alertId);
-  if (alert === null || !alert.active || alert.email === null) {
+  if (alert === null || !alert.active || alert.sentTo === null) {
     if (alert !== null) await repo.alertDone(deps.sql, alertId);
     return "nobody";
   }
   const link = signInAlertLink(deps.config, alertId);
   const message = signInAlertEmail({
-    to: alert.email,
+    to: alert.sentTo,
     name: alert.name,
     when: whenText(alert.at, alert.timeZone ?? "UTC", "12h"),
     device: alert.device,
     method: alert.method,
+    client: alert.client,
     link,
   });
   try {
     if (deps.transport === null) {
       if (deps.config.NODE_ENV === "production") throw new Error("no email transport");
-      deps.log.info({ event: "email.sign_in_alert.dev", to: alert.email, subject: message.subject, link }, "DEV ONLY — new sign-in alert (no RESEND_API_KEY set)");
+      deps.log.info({ event: "email.sign_in_alert.dev", to: alert.sentTo, subject: message.subject, link }, "DEV ONLY — new sign-in alert (no RESEND_API_KEY set)");
     } else {
       await deps.transport.send(message);
     }
@@ -100,6 +102,8 @@ export async function sendDueSignInAlerts(deps: SignInAlertDeps): Promise<SignIn
     } catch (err) {
       run.failed += 1;
       deps.log.error({ event: "auth.sign_in_alert.failed", alertId: due.id, errName: errName(err) }, "a new sign-in alert raised; tried again later");
+      // A try that raised is a try: given up on after the tenth, as one the email service refused.
+      if (due.tries >= SIGN_IN_ALERT_TRIES) await repo.alertDone(deps.sql, due.id);
     }
   }
   const dropped = await repo.dropOld(deps.sql);

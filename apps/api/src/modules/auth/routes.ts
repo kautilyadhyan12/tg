@@ -294,8 +294,13 @@ export function registerAuthRoutes(
     setSessionCookies(reply, deps.config, tokens, sharedComputer);
     // A browser signed in already is this account's: one signed in before new sign-in alerts were built is learned here,
     // quietly, so its next sign-in is not taken for a new browser.
+    // The refresh has already rotated: a failure here must not lose its reply (a web sign-in has no lost-reply grace).
     const browserKey = browserKeyOf(req);
-    await service.learnBrowser(deps.sql, userId, browserKey);
+    try {
+      await service.learnBrowser(deps.sql, userId, browserKey);
+    } catch (err) {
+      req.log.warn({ event: "auth.known_browser.learn_failed", errName: err instanceof Error ? err.name : typeof err }, "a browser was not learned on its refresh");
+    }
     keepBrowserKey(reply, deps.config, browserKey);
     return reply.status(204).send();
   });

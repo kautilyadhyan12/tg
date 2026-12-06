@@ -57,7 +57,12 @@ export const SIGN_IN_ALERT_WORDS = {
   preheader: (device: string): string => `We noticed a new sign-in on ${device}.`,
   preheaderNoDevice: "We noticed a new sign-in to your KWAZO account.",
   heading: "New sign-in to your account",
-  noticed: "We noticed a new sign-in to your KWAZO account on a device you haven't used before.",
+  /** The phone app sends no key of its own yet (ROADMAP Stage 5 item 12f), so every sign-in there after the first is
+   *  told, and nothing is said about the phone. */
+  noticed: (client: SignInAlertClient): string =>
+    client === "phone"
+      ? "We noticed a new sign-in to your KWAZO account in the KWAZO app."
+      : "We noticed a new sign-in to your KWAZO account on a device you haven't used before.",
   detailsTitle: "Sign-in details",
   account: "Account",
   when: "When",

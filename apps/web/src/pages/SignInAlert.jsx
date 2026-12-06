@@ -97,7 +97,7 @@ export default function SignInAlert() {
         </span>
         <div className="c-stack-xs">
           <h1 className="c-h1">{W.pageTitle}</h1>
-          <p className="c-s15 c-t1">{W.noticed}</p>
+          <p className="c-s15 c-t1">{W.noticed(page.client)}</p>
         </div>
         <dl className="c-setpay-facts">
           {factRows(page).map((row) => (

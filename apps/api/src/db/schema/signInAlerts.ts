@@ -3,7 +3,7 @@
 // SHA-256 of its link.
 import { sql } from "drizzle-orm";
 import { check, index, pgTable, primaryKey, smallint, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { createdAt } from "./common.js";
+import { citext, createdAt } from "./common.js";
 import { users } from "./identity.js";
 
 export const knownBrowsers = pgTable(
@@ -35,6 +35,8 @@ export const signInAlerts = pgTable(
     client: text("client").notNull(),
     method: text("method").notNull(),
     device: text("device"),
+    /** The address the account had when it signed in, where the email goes. */
+    sentTo: citext("sent_to"),
     tokenHash: text("token_hash").notNull().unique(),
     tries: smallint("tries").notNull().default(0),
     nextTryAt: timestamp("next_try_at", { withTimezone: true }),
