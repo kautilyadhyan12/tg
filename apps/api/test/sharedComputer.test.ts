@@ -262,6 +262,59 @@ d("shared computer: the server's own 30 minutes (real Postgres)", () => {
     expect(await secondsSinceUse(desk2)).toBeLessThan(5);
   });
 
+  it("a report of use while the sign-in is part-way through a refresh starts the new sign-in's 30 minutes again", { timeout: 60_000 }, async () => {
+    const email = "shared-desk-race@example.com";
+    const desk = await signIn(email, { sharedComputer: true });
+    await browserUnusedFor(desk, "20 minutes");
+    const old = (await sql<{ id: string; user_id: string; family_id: string }[]>`
+      SELECT id, user_id, family_id FROM refresh_tokens WHERE token_hash = ${sha256Hex(desk.refresh)}`)[0];
+    if (old === undefined) throw new Error("no sign-in");
+    const held = postgres(url ?? "", { prepare: false, max: 1 });
+    let release = (): void => undefined;
+    const open = new Promise<void>((r) => (release = r));
+    let begun = (): void => undefined;
+    const inFlight = new Promise<void>((r) => (begun = r));
+    try {
+      // The refresh, as rotateRefreshToken makes it: the account's row, the new token keeping the old one's last use,
+      // the old one ended; not yet committed.
+      const rotation = held.begin(async (tx) => {
+        await tx`SELECT 1 FROM users WHERE id = ${old.user_id} FOR UPDATE`;
+        const next = (await tx<{ id: string }[]>`
+          INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at, shared_computer, last_used_at)
+          SELECT user_id, family_id, ${sha256Hex(`race-${String(Date.now())}`)}, expires_at, shared_computer, last_used_at
+          FROM refresh_tokens WHERE id = ${old.id}
+          RETURNING id`)[0];
+        if (next === undefined) throw new Error("no new token");
+        await tx`UPDATE refresh_tokens SET revoked_at = now(), replaced_by = ${next.id} WHERE id = ${old.id}`;
+        begun();
+        await open;
+      });
+      await inFlight;
+      const reporting = stillHere(desk);
+      await new Promise((r) => setTimeout(r, 300));
+      release();
+      await rotation;
+      expect((await reporting).statusCode).toBe(204);
+      const live = await sql<{ s: number }[]>`
+        SELECT floor(extract(epoch FROM now() - last_used_at))::int AS s FROM refresh_tokens
+        WHERE family_id = ${old.family_id} AND revoked_at IS NULL`;
+      expect(live).toHaveLength(1);
+      expect(live[0]?.s).toBeLessThan(5);
+    } finally {
+      release();
+      await held.end({ timeout: 5 });
+    }
+  });
+
+  it("the report of use is limited: ten a minute for one person, far above the page's one", { timeout: 60_000 }, async () => {
+    const desk = await signIn("shared-desk-many@example.com", { sharedComputer: true });
+    for (let i = 0; i < 10; i += 1) expect((await stillHere(desk)).statusCode).toBe(204);
+    expect((await stillHere(desk)).statusCode).toBe(429);
+    // Somebody else at the same desk is not held back by it.
+    const other = await signIn("shared-desk-many-other@example.com", { sharedComputer: true });
+    expect((await stillHere(other)).statusCode).toBe(204);
+  });
+
   it("a report of use cannot bring back a sign-in already past its 30 minutes", { timeout: 60_000 }, async () => {
     const desk = await signIn("shared-desk-late@example.com", { sharedComputer: true });
     await browserUnusedFor(desk, "30 minutes 1 second");
