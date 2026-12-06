@@ -42,6 +42,7 @@ import {
   updateOrgRequestSchema,
   updateOrgStaffPrivilegesRequestSchema,
   updateOrgStaffRequestSchema,
+  gymInPath,
 } from "./schemas.js";
 import { registerClassRoutes } from "./classes/routes.js";
 import { registerClassBookingRoutes } from "./classes/bookingsRoutes.js";
@@ -1152,23 +1153,56 @@ export function registerOrgRoutes(
     return reply.status(200).send(staff);
   });
 
-  app.post("/v1/orgs/:gymId/staff", { preHandler: [app.authenticate] }, async (req, reply) => {
+  // Adding staff, changing a role and changing what they may do each email every owner (owner alerts): one allowance
+  // for the three, 60 an hour for one person, so nobody can send owners, or the email service every business shares,
+  // a flood. Asked once the person is known to be allowed to change this business's staff, so a refused press uses up
+  // nobody's allowance. A business's staff share its address, hence the explicit ipMax, counted a business at a time.
+  const staffChangeLimit = createDualRateLimit({
+    name: "orgs_staff_change",
+    max: 60,
+    ipMax: 300,
+    ipScope: gymInPath,
+    windowMs: 60 * 60 * 1000,
+    identifier: (req) => req.authUser?.id ?? null,
+    redis: deps.redis,
+  });
+  /** Every press, refused ones too, against the person alone and never the address: somebody who may not change
+   *  staff here cannot press without end. */
+  const staffChangeAsks = createDualRateLimit({
+    name: "orgs_staff_change_asks",
+    max: 600,
+    ipMax: null,
+    windowMs: 60 * 60 * 1000,
+    identifier: (req) => req.authUser?.id ?? null,
+    redis: deps.redis,
+  });
+  /** Who may change this business's staff (a 404 or 403 for anybody else), then the press counted; false once a reply
+   *  is sent. The service checks again, with the business's plan, inside its own work. */
+  const staffChangeAllowed = async (req: FastifyRequest, reply: FastifyReply, gymId: string): Promise<boolean> => {
+    await service.requirePrivilege(orgDeps, gymId, requireUserId(req), "staff.manage");
+    await staffChangeLimit(req, reply);
+    return !reply.sent;
+  };
+
+  app.post("/v1/orgs/:gymId/staff", { preHandler: [app.authenticate, staffChangeAsks] }, async (req, reply) => {
     const params = parseOr400(orgParamsSchema, req.params, req, reply);
     if (params === null) return;
     const body = parseOr400(addOrgStaffRequestSchema, req.body, req, reply);
     if (body === null) return;
+    if (!(await staffChangeAllowed(req, reply, params.gymId))) return reply;
     const added = await service.addOrgStaff(orgDeps, requireUserId(req), params.gymId, body);
     return reply.status(201).send(added);
   });
 
   app.patch(
     "/v1/orgs/:gymId/staff/:userId",
-    { preHandler: [app.authenticate] },
+    { preHandler: [app.authenticate, staffChangeAsks] },
     async (req, reply) => {
       const params = parseOr400(staffParamsSchema, req.params, req, reply);
       if (params === null) return;
       const body = parseOr400(updateOrgStaffRequestSchema, req.body, req, reply);
       if (body === null) return;
+      if (!(await staffChangeAllowed(req, reply, params.gymId))) return reply;
       const updated = await service.updateOrgStaffRole(
         orgDeps,
         requireUserId(req),
@@ -1191,12 +1225,13 @@ export function registerOrgRoutes(
   // browser behind a green suite, which is Card 4's dead-method bug exactly.
   app.put(
     "/v1/orgs/:gymId/staff/:userId/privileges",
-    { preHandler: [app.authenticate] },
+    { preHandler: [app.authenticate, staffChangeAsks] },
     async (req, reply) => {
       const params = parseOr400(staffParamsSchema, req.params, req, reply);
       if (params === null) return;
       const body = parseOr400(updateOrgStaffPrivilegesRequestSchema, req.body, req, reply);
       if (body === null) return;
+      if (!(await staffChangeAllowed(req, reply, params.gymId))) return reply;
       const updated = await service.updateOrgStaffPrivileges(
         orgDeps,
         requireUserId(req),

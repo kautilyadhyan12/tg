@@ -27,3 +27,13 @@ export const isOwnerAlertAction = (action: string): boolean => Object.hasOwn(OWN
 
 /** Where an alert's change is put right; a note of another kind never reaches here. */
 export const putBackOf = (action: string): OwnerAlertPutBack => OWNER_ALERT_ACTIONS[action] ?? "activity";
+
+/** The Square changes: always emailed at once, never held for a summary, and never the start of a run (Kd, 2026-12-06). */
+export const AT_ONCE_ACTIONS: readonly string[] = Object.keys(OWNER_ALERT_ACTIONS).filter((action) => OWNER_ALERT_ACTIONS[action] === "payments");
+
+/** Where a summary's changes are put right: their own place when they share one, else Staff activity, which lists all. */
+export function putBackOfAll(actions: readonly string[]): OwnerAlertPutBack {
+  const places = new Set(actions.map(putBackOf));
+  const [only] = places;
+  return places.size === 1 && only !== undefined ? only : "activity";
+}

@@ -4425,7 +4425,7 @@ export async function insertAudit(
   // A change every owner is told of (owner alerts, 2026-12-05): its alert is written in this same step.
   const id = rows[0]?.id;
   if (id !== undefined && entry.actorUserId !== null && isOwnerAlertAction(entry.action)) {
-    await recordAlerts(tx, [{ auditId: id, gymId: entry.gymId, actorUserId: entry.actorUserId }]);
+    await recordAlerts(tx, [{ auditId: id, gymId: entry.gymId, actorUserId: entry.actorUserId, action: entry.action }]);
   }
 }
 
@@ -4441,7 +4441,7 @@ export async function insertAudits(tx: TransactionSql, entries: readonly Paramet
     RETURNING id::text AS id, gym_id, actor_user_id, action`;
   await recordAlerts(
     tx,
-    rows.flatMap((r) => (r.actor_user_id !== null && isOwnerAlertAction(r.action) ? [{ auditId: r.id, gymId: r.gym_id, actorUserId: r.actor_user_id }] : [])),
+    rows.flatMap((r) => (r.actor_user_id !== null && isOwnerAlertAction(r.action) ? [{ auditId: r.id, gymId: r.gym_id, actorUserId: r.actor_user_id, action: r.action }] : [])),
   );
 }
 

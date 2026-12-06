@@ -145,6 +145,27 @@ describe("createResendTransport", () => {
     expect(froms).toEqual(["Iron House via KWAZO <invites@example.com>", "AI Home Gym <hi@example.com>"]);
   });
 
+  it("a message's idempotency key goes to Resend as its header and never in the body; Resend's answer that the key was used counts as sent", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(ok())
+      .mockResolvedValueOnce(ok())
+      .mockResolvedValueOnce(new Response(JSON.stringify({ name: "invalid_idempotent_request" }), { status: 409 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ name: "concurrent_idempotent_requests" }), { status: 409 }));
+    const transport = createResendTransport({ apiKey: "re_secret", from: "x <hi@example.com>", fetchImpl });
+    await transport.send({ to: "a@example.com", subject: "s", text: "t", html: "h", idempotencyKey: "a".repeat(64) });
+    await transport.send({ to: "a@example.com", subject: "s", text: "t", html: "h" });
+    const headers = fetchImpl.mock.calls.map(([, init]) => init?.headers);
+    expect(headers[0]).toMatchObject({ "Idempotency-Key": "a".repeat(64) });
+    expect(headers[1]).not.toHaveProperty("Idempotency-Key");
+    const raw = fetchImpl.mock.calls[0]?.[1]?.body;
+    expect(typeof raw === "string" && raw.includes("a".repeat(64))).toBe(false);
+    // The key was used already, with another body: the first send went.
+    await transport.send({ to: "a@example.com", subject: "s", text: "t", html: "h", idempotencyKey: "a".repeat(64) });
+    // Its first send still running: no clear answer, so it is tried again later.
+    await expect(transport.send({ to: "a@example.com", subject: "s", text: "t", html: "h", idempotencyKey: "a".repeat(64) })).rejects.toBeInstanceOf(EmailTransportError);
+  });
+
   it("a non-2xx answer throws with the status and WITHOUT the key or the address", async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(JSON.stringify({ message: "kd@example.com is not allowed" }), { status: 422 }),

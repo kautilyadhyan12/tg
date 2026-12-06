@@ -802,8 +802,9 @@ export async function consumeRestoreToken(sql: Sql, rawToken: string): Promise<s
 
 /** A browser already signed in, on its refresh, remembered as the account's, quietly (new sign-in alerts): one signed
  *  in before they were built is never taken for a new one. */
-export async function learnBrowser(sql: Sql, userId: string, browserKey: string): Promise<void> {
-  await learnBrowserRow(sql, userId, sha256Hex(browserKey));
+/** `refreshToken`: the one the refresh has just given, so a sign-in ended since is never taken for live. */
+export async function learnBrowser(sql: Sql, userId: string, browserKey: string, refreshToken: string): Promise<void> {
+  await learnBrowserRow(sql, userId, sha256Hex(browserKey), sha256Hex(refreshToken));
 }
 
 /** "Log out everywhere" — Part 4 §5.2 Day 0: all refresh tokens revoked. */

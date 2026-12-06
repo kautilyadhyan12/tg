@@ -37,6 +37,7 @@ import { HeartMonitorRow, HeartMonitorSheet } from "../../heart/HeartMonitor";
 import { useMonitor } from "../../heart/monitor";
 import { StepsBox } from "../../watch/StepsBox";
 import { WatchRunsRow, WatchRunsSheet, useWatchRuns, watchRunsChanged } from "../../watch/WatchRuns";
+import { SharePage } from "../share/SharePage";
 
 /** The map's colours (37b-i): by the sun where the person is, as Google Maps and Waze switch, or fixed. */
 export const MAP_COLOUR_CHOICES: readonly { value: MapColours; label: string; desc?: string }[] = [
@@ -138,6 +139,8 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
   const [settings, setSettings] = useState(false);
   const [runsOpen, setRunsOpen] = useState(false);
   const [openRun, setOpenRun] = useState<string | null>(null);
+  // The run just saved, its Share page open (39a).
+  const [sharingRun, setSharingRun] = useState<string | null>(null);
   const [changed, setChanged] = useState(0);
   // A run deleted from its page opened here, said where its box was (37c-i, round one).
   const [deleted, setDeleted] = useState<string | null>(null);
@@ -458,14 +461,20 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
             </View>
           </View>
           {!pressedBox ? problemBox : null}
-          {layer.done === null || doneRefused ? null : (
+          {layer.done === null || doneRefused ? null : doneFailing || doneWaiting ? (
             <Txt kind="small" colour={doneWaiting ? "textSoft" : "goodText"} style={styles.said}>
               {doneFailing
                 ? `${layer.done.name} is saved on this phone. Not sent yet. Trying again soon.`
-                : doneWaiting
-                  ? `${layer.done.name} is saved on this phone. It will be sent when you're online.`
-                  : `${layer.done.name} is saved.`}
+                : `${layer.done.name} is saved on this phone. It will be sent when you're online.`}
             </Txt>
+          ) : (
+            // On the server: the line ends with Share (39a), opening the Share page on this run.
+            <View style={styles.savedRow}>
+              <Txt kind="small" colour="goodText" style={styles.grow}>
+                {`${layer.done.name} is saved.`}
+              </Txt>
+              <Button kind="link" label="Share" say={`Share ${layer.done.name}`} onPress={() => { setSharingRun(layer.done?.runId ?? null); }} />
+            </View>
           )}
           <RefusedRuns units={units} />
           <HeartMonitorSheet
@@ -542,6 +551,7 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
               setAsking(true);
             }}
           />
+          <SharePage runId={sharingRun} units={units} onClose={() => { setSharingRun(null); }} />
           <RunPage
             runId={openRun}
             units={units}
@@ -677,6 +687,7 @@ const styles = StyleSheet.create({
   goWord: { alignSelf: "stretch", textAlign: "center", fontFamily: fonts.bold, fontSize: 21, letterSpacing: 0.5, color: colours.onOrange },
   problem: { gap: 4, alignItems: "flex-start" },
   said: { textAlign: "center" },
+  savedRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   rows: { borderRadius: sizes.boxRadius, backgroundColor: colours.box, borderWidth: 1, borderColor: colours.line },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12, minHeight: 64 },
   rowLine: { borderTopWidth: 1, borderTopColor: colours.line },

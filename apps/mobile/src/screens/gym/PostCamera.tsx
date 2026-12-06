@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Linking, Pressable, StyleSheet, View } from "react-native";
+import { Linking, Platform, Pressable, StyleSheet, View } from "react-native";
 import { Modal } from "../../look/Modal";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { CAMERA_OFF } from "../../look/cameraWords";
@@ -12,15 +12,16 @@ import { Txt } from "../../look/Txt";
 // A photo for a post, taken in the app (ROADMAP Stage 5 17b). The phone's own camera app is not used: on Kd's phone
 // Android closed this app to make room while it was open, and the photo was lost (seen 2026-10-30, the low memory killer).
 
-export function PostCamera({ open, onPhoto, onClose }: { open: boolean; onPhoto: (uri: string) => void; onClose: () => void }) {
+/** A post's photo; also a run's share card's (39a): `why` is the line under "Allow camera access". */
+export function PostCamera({ open, onPhoto, onClose, why = "Take a photo to share in your gym’s Updates." }: { open: boolean; onPhoto: (uri: string) => void; onClose: () => void; why?: string }) {
   return (
     <Modal visible={open} animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      {open ? <Lens onPhoto={onPhoto} onClose={onClose} /> : null}
+      {open ? <Lens onPhoto={onPhoto} onClose={onClose} why={why} /> : null}
     </Modal>
   );
 }
 
-function Lens({ onPhoto, onClose }: { onPhoto: (uri: string) => void; onClose: () => void }) {
+function Lens({ onPhoto, onClose, why }: { onPhoto: (uri: string) => void; onClose: () => void; why: string }) {
   const insets = useSafeAreaInsets();
   const [permission, ask] = useCameraPermissions();
   const lens = useRef<CameraView | null>(null);
@@ -51,8 +52,9 @@ function Lens({ onPhoto, onClose }: { onPhoto: (uri: string) => void; onClose: (
       {allowed ? (
         <CameraView
           ref={lens}
-          // A new view for each lens: an iPhone says a view is ready only once.
-          key={facing}
+          // A new view for each lens on an iPhone, which says a view is ready only once. Never on Android: there the old
+          // view's closing also closed the new one's camera, and the selfie camera never became ready (Kd's phone, 39a).
+          key={Platform.OS === "ios" ? facing : "lens"}
           style={StyleSheet.absoluteFill}
           facing={facing}
           // A post's photo turns with the phone, so one taken sideways is a wide photo: as Android always
@@ -73,7 +75,7 @@ function Lens({ onPhoto, onClose }: { onPhoto: (uri: string) => void; onClose: (
             {permission?.canAskAgain === false ? CAMERA_OFF.title : "Allow camera access"}
           </Txt>
           <Txt kind="small" style={styles.centre}>
-            {permission?.canAskAgain === false ? CAMERA_OFF.line : "Take a photo to share in your gym’s Updates."}
+            {permission?.canAskAgain === false ? CAMERA_OFF.line : why}
           </Txt>
           {permission === null ? null : (
             <Button
@@ -116,7 +118,8 @@ function Lens({ onPhoto, onClose }: { onPhoto: (uri: string) => void; onClose: (
               accessibilityLabel={facing === "back" ? "Switch to the selfie camera" : "Switch to the main camera"}
               disabled={taking}
               onPress={() => {
-                setReady(false);
+                // An iPhone's new view says when it is ready; Android's own view stays ready as it changes lens.
+                if (Platform.OS === "ios") setReady(false);
                 setFacing((now) => (now === "back" ? "front" : "back"));
               }}
               style={styles.side}
