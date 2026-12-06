@@ -23,12 +23,12 @@ import {
 import { appVersion } from "../appExtra";
 import { CopyContext } from "./ThisCopy";
 import { Button } from "../look/Button";
-import { Card, Logo } from "../look/Card";
 import { colours, sizes } from "../look/colours";
 import { Icon } from "../look/Icon";
 import { Sheet } from "../look/Sheet";
+import { Said, SignInBox } from "../look/SignInBox";
 import { Tick } from "../look/Tick";
-import { fonts, Txt } from "../look/Txt";
+import { Txt } from "../look/Txt";
 import { Wheel, Wheels } from "../look/Wheel";
 import { phoneLanguageTag, phoneTimeZone } from "../session/phoneTimeZone";
 import { useSession } from "../session/SessionProvider";
@@ -240,41 +240,50 @@ function BeforeYouStart({
       contentContainerStyle={[styles.fill, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}
       keyboardShouldPersistTaps="handled"
     >
-      <View style={styles.brand}>
-        <Logo />
-        <Txt kind="strong" style={styles.brandName}>
-          KWAZO
-        </Txt>
-      </View>
+      {/* Get started's orange box, alone in the middle of the page (Kd, 2026-12-06: "b and image not needed box in middle"). */}
+      <SignInBox>
+        <Txt kind="h1">{START_WORDS.heading}</Txt>
 
-      <Txt kind="hero">{START_WORDS.heading}</Txt>
-
-      <Card style={styles.card}>
-        <Txt kind="eyebrow">{START_WORDS.dateLabel}</Txt>
         {kept !== null ? (
-          // Already given: a plain line, never a box that looks pressable and cannot change.
-          <Txt colour="text" style={styles.keptWords}>
-            {dateOfBirthText(kept)}
-          </Txt>
+          // Already given: a plain row, never a box that looks pressable and cannot change.
+          <View style={styles.date} accessible accessibilityLabel={`${START_WORDS.dateLabel}, ${dateOfBirthText(kept)}`}>
+            <DateDot />
+            <View style={styles.dateWords}>
+              <Txt kind="small" colour="onSignIn">
+                {START_WORDS.dateLabel}
+              </Txt>
+              <Txt kind="strong">{dateOfBirthText(kept)}</Txt>
+            </View>
+          </View>
         ) : (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={shown === null ? START_WORDS.dateLabel : `${START_WORDS.dateLabel}, ${shown}`}
-          onPress={open}
-          style={[styles.box, picking ? styles.boxOn : null]}
-          testID="date-of-birth-box"
-        >
-          <Txt numberOfLines={1} style={[styles.boxWords, shown === null ? styles.boxEmpty : null]}>
-            {shown ?? emptyWords}
-          </Txt>
-          <Icon name="down" size={14} colour="textFaint" />
-        </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={shown === null ? START_WORDS.dateLabel : `${START_WORDS.dateLabel}, ${shown}`}
+            onPress={open}
+            style={[styles.date, picking ? styles.dateOn : null]}
+            testID="date-of-birth-box"
+          >
+            <DateDot />
+            <View style={styles.dateWords}>
+              <Txt kind="small" colour="onSignIn">
+                {START_WORDS.dateLabel}
+              </Txt>
+              {shown === null ? (
+                <Txt colour="onSignIn" numberOfLines={1}>
+                  {emptyWords}
+                </Txt>
+              ) : (
+                <Txt kind="strong" numberOfLines={1}>
+                  {shown}
+                </Txt>
+              )}
+            </View>
+            <Icon name="down" size={16} colour="onOrange" />
+          </Pressable>
         )}
-        {notADate ? <Txt colour="badText">{START_WORDS.notADate}</Txt> : null}
-      </Card>
+        {notADate ? <Said tone="bad" words={START_WORDS.notADate} /> : null}
 
-      <Card style={styles.card}>
-        <Txt colour="text" style={styles.words}>
+        <Txt kind="small" colour="onOrange">
           {NOTE_WORDS}
         </Txt>
         {minor ? (
@@ -290,33 +299,27 @@ function BeforeYouStart({
             />
           </View>
         ) : null}
-      </Card>
 
-      {problem === "" ? null : <Txt colour="badText">{problem}</Txt>}
-
-      <View style={styles.agree}>
-        {stillToDo === "" ? null : <Txt colour="textSoft">{stillToDo}</Txt>}
-        <Txt colour="textSoft" style={styles.agreeWords}>
+        {problem === "" ? null : <Said tone="bad" words={problem} />}
+        {stillToDo === "" ? null : (
+          <Txt kind="small" colour="onSignIn">
+            {stillToDo}
+          </Txt>
+        )}
+        <Txt kind="small" colour="onSignIn">
           {START_WORDS.agreeBefore}
-          <Txt colour="orange" style={styles.agreeWords} onPress={() => { openLegal("terms"); }}>
+          <Txt kind="small" colour="onOrange" style={styles.legal} onPress={() => { openLegal("terms"); }}>
             {START_WORDS.terms}
           </Txt>
           {START_WORDS.agreeMiddle}
-          <Txt colour="orange" style={styles.agreeWords} onPress={() => { openLegal("privacy"); }}>
+          <Txt kind="small" colour="onOrange" style={styles.legal} onPress={() => { openLegal("privacy"); }}>
             {START_WORDS.privacy}
           </Txt>
           {START_WORDS.agreeAfter}
         </Txt>
-        <Button label={START_WORDS.agreeButton} wide disabled={!ready} busy={busy} onPress={() => void send()} />
-      </View>
-      <Button
-        label="Sign out"
-        kind="quiet"
-        icon="logout"
-        style={styles.middle}
-        disabled={busy}
-        onPress={() => void session.signOut()}
-      />
+        <Button label={START_WORDS.agreeButton} kind="dark" wide raised disabled={!ready} busy={busy} onPress={() => void send()} />
+        <Button label="Sign out" kind="lightLink" style={styles.middle} disabled={busy} onPress={() => void session.signOut()} />
+      </SignInBox>
 
       <Sheet
         open={picking}
@@ -354,38 +357,32 @@ function BeforeYouStart({
   );
 }
 
+/** The calendar in its round, on the date's row. */
+function DateDot() {
+  return (
+    <View style={styles.dot}>
+      <Icon name="calendar" size={18} colour="onOrange" />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
-  fill: { flexGrow: 1, justifyContent: "center", paddingHorizontal: sizes.edge, gap: 20 },
-  brand: { flexDirection: "row", alignItems: "center", gap: 10 },
-  brandName: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 22 },
-  card: { padding: 18, gap: 14 },
-  words: { fontSize: 14, lineHeight: 22 },
-  middle: { alignSelf: "center" },
-  box: {
-    minHeight: sizes.button,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colours.fieldLine,
-    backgroundColor: colours.field,
-    paddingHorizontal: 14,
+  fill: { flexGrow: 1, justifyContent: "center" },
+  date: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
+    gap: 12,
+    minHeight: sizes.button,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 16,
+    backgroundColor: colours.onSignInRow,
   },
-  boxOn: { borderColor: colours.fieldOnLine, backgroundColor: colours.fieldOn },
-  boxWords: { flexShrink: 1, fontFamily: fonts.medium, fontSize: 15, lineHeight: 20, color: colours.text },
-  boxEmpty: { color: colours.textFaint },
-  keptWords: { fontFamily: fonts.medium, fontSize: 17, lineHeight: 24, color: colours.text },
-  agree: { gap: 12 },
-  agreeWords: { fontSize: 14, lineHeight: 20 },
-  parent: {
-    gap: 6,
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colours.orangeLine,
-    backgroundColor: colours.orangeFill,
-  },
+  dateOn: { backgroundColor: colours.onSignInFill },
+  dateWords: { flex: 1, gap: 2 },
+  dot: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: colours.onSignInFill },
+  parent: { gap: 6, padding: 14, borderRadius: 16, backgroundColor: colours.veil },
+  legal: { textDecorationLine: "underline" },
+  middle: { alignSelf: "center" },
 });
