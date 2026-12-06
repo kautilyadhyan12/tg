@@ -9,8 +9,9 @@ import { phoneRunFiles, resetRecorder } from "../../src/screens/running/recorder
 import type { Ask, AskInit } from "../../src/session/calls";
 import { RAVI, fakeServer, kept, memoryStore, tokens } from "../kit";
 
-// Share a run (ROADMAP Stage 5 39a), through the whole app: a run's page, its Share button, the Share page's three cards,
-// Edit card, a photo, Share and Save to phone. The worst thing it could do to a real person: put a business's name on
+// Share a run (ROADMAP Stage 5 39a), through the whole app: a run's page, its Share button, the Share page's two cards
+// (Your photo and Sticker; Kd: no Poster), Edit card, a photo chosen or taken with the app's own camera, Share and Save
+// to phone. The worst thing it could do to a real person: put a business's name on
 // the card of somebody who is not its member, so they advertise a place they do not belong to. Then: the card's numbers
 // are the run page's own, and nothing of the card goes to the server.
 
@@ -19,6 +20,9 @@ const RUNS = "/v1/geo/runs";
 const { shots } = jest.requireMock<{ shots: { made: { view: unknown; options: { format: string; width: number; height: number } }[]; fails: boolean } }>("react-native-view-shot");
 const { photos } = jest.requireMock<{ photos: { saved: string[]; granted: boolean; asked: number } }>("expo-media-library");
 const { picker } = jest.requireMock<{ picker: { next: unknown; opened: number; taken: unknown; cameraOpened: number; allowed: boolean } }>("expo-image-picker");
+const camera = jest.requireMock<{ camera: { permission: unknown; afterAsk: unknown; asked: number; pictures: number } }>("expo-camera").camera;
+const { drawing } = jest.requireMock<{ drawing: { fails: boolean } }>("expo-image-manipulator");
+const GRANTED = { granted: true, canAskAgain: true, status: "granted", expires: "never" };
 
 beforeEach(async () => {
   jest.spyOn(AppState, "addEventListener").mockImplementation(() => ({ remove: () => undefined }));
@@ -35,6 +39,10 @@ beforeEach(async () => {
   picker.opened = 0;
   picker.cameraOpened = 0;
   jest.mocked(Sharing.shareAsync).mockClear();
+  camera.permission = GRANTED;
+  camera.afterAsk = GRANTED;
+  camera.pictures = 0;
+  drawing.fails = false;
   await Promise.resolve();
 });
 
@@ -108,7 +116,7 @@ async function openShare(s: ReturnType<typeof shareServer>) {
     await fireEvent(screen.getByTestId("share-reel-box"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 560 } } });
     await Promise.resolve();
   });
-  expect(await screen.findByTestId("share-card-poster")).toBeTruthy();
+  expect(await screen.findByTestId("share-card-sticker")).toBeTruthy();
 }
 
 /** Swipe to a card, as a finger does: the reel scrolled to its place. */
@@ -120,23 +128,41 @@ async function swipeTo(i: number) {
   });
 }
 
-/** The card off the screen has drawn: its picture loaded, or for a sticker its layout done. */
-async function pictureDrawn(kind: "photo" | "poster" | "sticker") {
+/** The card off the screen has drawn: its photo loaded, whole and blurred, or for a sticker its layout done. */
+async function pictureDrawn(kind: "photo" | "sticker") {
   const card = await screen.findByTestId("share-picture");
   await act(async () => {
     if (kind === "sticker") await fireEvent(card, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 1080, height: 1920 } } });
-    else await fireEvent(screen.getByTestId("share-picture-art"), "loadEnd");
+    else {
+      await fireEvent(screen.getByTestId("share-picture-art"), "loadEnd");
+      await fireEvent(screen.getByTestId("share-picture-blur"), "loadEnd");
+    }
     await new Promise((resolve) => setTimeout(resolve, 30));
   });
 }
 
-const cardText = (kind: "photo" | "poster" | "sticker") => within(screen.getByTestId(`share-card-${kind}`));
+/** The photo on the card on the page has loaded, whole and blurred. */
+async function photoShown() {
+  await act(async () => {
+    await fireEvent(screen.getByTestId("share-card-photo-art"), "loadEnd");
+    await fireEvent(screen.getByTestId("share-card-photo-blur"), "loadEnd");
+  });
+}
+
+/** Choose a photo from the phone's photos: the picker gives it back, and it loads on the card. */
+async function choosePhoto(uri = "file:///photos/after-run.jpg") {
+  await fireEvent.press(screen.getByRole("button", { name: "Add a photo" }));
+  picker.next = { canceled: false, assets: [{ uri, width: 3000, height: 4000 }] };
+  await fireEvent.press(await screen.findByRole("button", { name: "Choose from your photos" }));
+}
+
+const cardText = (kind: "photo" | "sticker") => within(screen.getByTestId(`share-card-${kind}`));
 
 describe("the worst thing: a business's name only on its own members' cards", () => {
   it("a member of Iron House who owns Pulse Studio: Iron House on every card, Pulse Studio on none", async () => {
     const s = shareServer(makeRun(), [place(PULSE, "Pulse Studio", false, "owner"), place(IRON, "Iron House Fitness", true)]);
     await openShare(s);
-    for (const kind of ["photo", "poster", "sticker"] as const) {
+    for (const kind of ["photo", "sticker"] as const) {
       expect(cardText(kind).getByText("Iron House Fitness")).toBeTruthy();
       expect(cardText(kind).queryByText("Pulse Studio")).toBeNull();
     }
@@ -149,19 +175,19 @@ describe("the worst thing: a business's name only on its own members' cards", ()
   it("somebody who only works at a business, and is a member of none, has no business on their card", async () => {
     const s = shareServer(makeRun(), [place(PULSE, "Pulse Studio", false, "owner"), place(LOTUS, "Lotus Yoga", false, "trainer")]);
     await openShare(s);
-    expect(cardText("poster").queryByText("Pulse Studio")).toBeNull();
-    expect(cardText("poster").queryByText("Lotus Yoga")).toBeNull();
+    expect(cardText("sticker").queryByText("Pulse Studio")).toBeNull();
+    expect(cardText("sticker").queryByText("Lotus Yoga")).toBeNull();
   });
 
   it("a member of two picks which name shows; the card changes at once", async () => {
     const s = shareServer(makeRun(), [place(IRON, "Iron House Fitness", true), place(LOTUS, "Lotus Yoga", true)]);
     await openShare(s);
-    expect(cardText("poster").getByText("Iron House Fitness")).toBeTruthy();
+    expect(cardText("sticker").getByText("Iron House Fitness")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Edit card" }));
     expect(await screen.findByText("Business name")).toBeTruthy();
     await fireEvent.press(screen.getByText("Lotus Yoga"));
-    expect(cardText("poster").getByText("Lotus Yoga")).toBeTruthy();
-    expect(cardText("poster").queryByText("Iron House Fitness")).toBeNull();
+    expect(cardText("sticker").getByText("Lotus Yoga")).toBeTruthy();
+    expect(cardText("sticker").queryByText("Iron House Fitness")).toBeNull();
   });
 
   it("while the person's businesses cannot be read, no card is shown or sent, and Try again reads them", async () => {
@@ -183,12 +209,12 @@ describe("the worst thing: a business's name only on its own members' cards", ()
       await Promise.resolve();
     });
     expect(await screen.findByText("Your card couldn't load.")).toBeTruthy();
-    expect(screen.queryByTestId("share-card-poster")).toBeNull();
+    expect(screen.queryByTestId("share-card-sticker")).toBeNull();
     expect(screen.getByRole("button", { name: "Add a photo" }).props.accessibilityState).toMatchObject({ disabled: true });
     down = false;
     await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByTestId("share-card-poster")).toBeTruthy();
-    expect(cardText("poster").getByText("Iron House Fitness")).toBeTruthy();
+    expect(await screen.findByTestId("share-card-sticker")).toBeTruthy();
+    expect(cardText("sticker").getByText("Iron House Fitness")).toBeTruthy();
   });
 });
 
@@ -196,7 +222,7 @@ describe("the card's numbers are the run page's own", () => {
   it("each number on the card is one the run's page shows, the distance first and the record in gold", async () => {
     const s = shareServer(makeRun(), []);
     await openShare(s);
-    const card = cardText("poster");
+    const card = cardText("sticker");
     // The run's page, under the Share page, shows the same numbers in its own words.
     for (const [onCard, onPage] of [["5.20", "5.20"], ["29:00", "29:00"], ["5:35", "5:35"], ["338", "338"], ["12", "12 m"], ["152", "152 bpm"]] as const) {
       expect(card.getByText(onCard)).toBeTruthy();
@@ -210,7 +236,7 @@ describe("the card's numbers are the run page's own", () => {
   it("a run with no strap, no climb worked out and no record shows none of them, never a 0 or a dash", async () => {
     const s = shareServer(makeRun({ heartAvg: null, heartMax: null, climbM: null, records: [] }), []);
     await openShare(s);
-    const card = cardText("poster");
+    const card = cardText("sticker");
     expect(card.queryByText("bpm")).toBeNull();
     expect(card.queryByText("m climbed")).toBeNull();
     expect(card.queryByText(/Your fastest|Your longest/)).toBeNull();
@@ -220,7 +246,7 @@ describe("the card's numbers are the run page's own", () => {
   it("an indoor run has no route and no climb", async () => {
     const s = shareServer(makeRun({ indoor: true, polyline: null, shape: null, trackStarts: [], climbM: null, records: [], distanceFrom: "steps", steps: 6400 }), []);
     await openShare(s);
-    expect(cardText("poster").queryByText("m climbed")).toBeNull();
+    expect(cardText("sticker").queryByText("m climbed")).toBeNull();
     expect(screen.queryAllByTestId("share-route")).toHaveLength(0);
   });
 });
@@ -235,7 +261,7 @@ describe("Edit card", () => {
     await fireEvent(screen.getByRole("switch", { name: "Calories" }), "valueChange", false);
     await fireEvent.changeText(screen.getByLabelText("Title"), "Sunrise 5K");
     await fireEvent.press(screen.getByRole("button", { name: "Done" }));
-    const card = cardText("poster");
+    const card = cardText("sticker");
     expect(card.queryByText("Kcal")).toBeNull();
     expect(card.queryByText("338")).toBeNull();
     expect(card.getByText(/^Sunrise 5K · /)).toBeTruthy();
@@ -246,33 +272,59 @@ describe("Edit card", () => {
 });
 
 describe("Share and Save to phone: made on the phone, nothing sent to the server", () => {
-  it("the poster is made into a 1080 by 1920 picture and handed to the phone's own share list, under its title's name", async () => {
+  it("two cards, Your photo and the Sticker: no Poster (Kd, 2026-12-06)", async () => {
+    const s = shareServer(makeRun(), []);
+    await openShare(s);
+    expect(screen.getByTestId("share-card-photo")).toBeTruthy();
+    expect(screen.getByTestId("share-card-sticker")).toBeTruthy();
+    expect(screen.queryByTestId("share-card-poster")).toBeNull();
+    expect(screen.queryByText("Poster")).toBeNull();
+  });
+
+  it("a photo chosen says it is being added until it shows, then is made into a 1080 by 1920 JPEG and handed to the phone's own share list under its title's name", async () => {
     const s = shareServer(makeRun(), [place(IRON, "Iron House Fitness", true)]);
     await openShare(s);
-    await swipeTo(1);
-    expect(await screen.findByText("Poster")).toBeTruthy();
+    expect(screen.getByText("Your photo")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Share" })).toBeNull();
+    await choosePhoto();
+    expect(picker.opened).toBe(1);
+    // At once, in the card's own place: nothing can be shared until the photo is on it.
+    expect(await screen.findByText("Adding your photo…")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Share" }).props.accessibilityState).toMatchObject({ disabled: true });
+    await photoShown();
+    expect(screen.queryByText("Adding your photo…")).toBeNull();
+    expect(screen.getByRole("button", { name: "Change photo" })).toBeTruthy();
     const before = s.requests.length;
     await fireEvent.press(screen.getByRole("button", { name: "Share" }));
-    await pictureDrawn("poster");
+    await pictureDrawn("photo");
     await waitFor(() => {
       expect(Sharing.shareAsync).toHaveBeenCalledTimes(1);
     });
     expect(shots.made).toHaveLength(1);
     expect(shots.made[0]?.options).toMatchObject({ format: "jpg", width: 1080, height: 1920 });
-    expect(jest.mocked(Sharing.shareAsync).mock.calls[0]).toEqual([expect.stringMatching(/KWAZO Morning Run\.jpg$/), { mimeType: "image/jpeg", dialogTitle: "Share your run" }]);
+    expect(jest.mocked(Sharing.shareAsync).mock.calls[0]).toEqual([expect.stringMatching(/\/KWAZO Morning Run\.jpg$/), { mimeType: "image/jpeg", dialogTitle: "Share your run" }]);
     expect(s.requests.slice(before)).toEqual([]);
+  });
+
+  it("the whole photo is on the card, never cut: drawn whole over the same photo blurred", async () => {
+    const s = shareServer(makeRun(), []);
+    await openShare(s);
+    await choosePhoto();
+    expect(screen.getByTestId("share-card-photo-art").props.resizeMode).toBe("contain");
+    expect(screen.getByTestId("share-card-photo-blur").props.resizeMode).toBe("cover");
+    expect(screen.getByTestId("share-card-photo-blur").props.blurRadius).toBeGreaterThan(0);
   });
 
   it("the sticker is a see-through PNG; Save to phone puts it in Photos and says so, asking nothing on a new phone", async () => {
     const s = shareServer(makeRun(), []);
     await openShare(s);
-    await swipeTo(2);
+    await swipeTo(1);
     expect(await screen.findByText("Sticker")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Save to phone" }));
     await pictureDrawn("sticker");
     expect(await screen.findByText("Saved to your photos.")).toBeTruthy();
     expect(shots.made[0]?.options).toMatchObject({ format: "png", width: 1080, height: 1920 });
-    expect(photos.saved).toEqual([expect.stringMatching(/KWAZO Morning Run sticker\.png$/)]);
+    expect(photos.saved).toEqual([expect.stringMatching(/\/KWAZO Morning Run sticker\.png$/)]);
     expect(photos.asked).toBe(0);
     expect(Sharing.shareAsync).not.toHaveBeenCalled();
   });
@@ -283,38 +335,51 @@ describe("Share and Save to phone: made on the phone, nothing sent to the server
     await swipeTo(1);
     shots.fails = true;
     await fireEvent.press(screen.getByRole("button", { name: "Share" }));
-    await pictureDrawn("poster");
+    await pictureDrawn("sticker");
     expect(await screen.findByText("Couldn't share the card. Try again.")).toBeTruthy();
     expect(Sharing.shareAsync).not.toHaveBeenCalled();
   });
 
-  it("Your photo asks for a photo first; once chosen the card shows it and Share sends it", async () => {
+  it("Take a photo opens the app's own camera, never the phone's camera app; the photo taken goes on the card", async () => {
     const s = shareServer(makeRun(), []);
     await openShare(s);
-    expect(screen.getByText("Your photo")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Share" })).toBeNull();
-    await fireEvent.press(screen.getByRole("button", { name: "Add a photo" }));
-    picker.next = { canceled: false, assets: [{ uri: "file:///photos/after-run.jpg", width: 3000, height: 4000 }] };
-    await fireEvent.press(await screen.findByRole("button", { name: "Choose from your photos" }));
-    expect(await screen.findByRole("button", { name: "Share" })).toBeTruthy();
-    expect(picker.opened).toBe(1);
-    expect(screen.getByRole("button", { name: "Change photo" })).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Share" }));
-    await pictureDrawn("photo");
-    await waitFor(() => {
-      expect(Sharing.shareAsync).toHaveBeenCalledTimes(1);
-    });
-    expect(shots.made[0]?.options.format).toBe("jpg");
-  });
-
-  it("the camera not allowed: said in one line, and the photos are still offered", async () => {
-    const s = shareServer(makeRun(), []);
-    await openShare(s);
-    picker.allowed = false;
     await fireEvent.press(screen.getByRole("button", { name: "Add a photo" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Take a photo" }));
-    expect(await screen.findByText("KWAZO can't use your camera. Allow it in your phone's settings, or choose a photo.")).toBeTruthy();
+    expect(await screen.findByTestId("post-camera")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Take photo" }));
+    expect(await screen.findByText("Adding your photo…")).toBeTruthy();
+    expect(camera.pictures).toBe(1);
     expect(picker.cameraOpened).toBe(0);
-    picker.allowed = true;
+    expect(screen.queryByTestId("post-camera")).toBeNull();
+    await photoShown();
+    expect(screen.getByRole("button", { name: "Share" }).props.accessibilityState).toMatchObject({ disabled: false });
+  });
+
+  it("the camera not allowed: the camera page asks, in the words of the card", async () => {
+    camera.permission = { granted: false, canAskAgain: true, status: "undetermined", expires: "never" };
+    const s = shareServer(makeRun(), []);
+    await openShare(s);
+    await fireEvent.press(screen.getByRole("button", { name: "Add a photo" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Take a photo" }));
+    expect(await screen.findByText("Allow camera access")).toBeTruthy();
+    expect(screen.getByText("Take a photo for your run's card.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Allow camera" })).toBeTruthy();
+  });
+
+  it("a photo the phone cannot draw as it is is made a JPEG once and shown; one that still cannot is said so", async () => {
+    const s = shareServer(makeRun(), []);
+    await openShare(s);
+    await choosePhoto("file:///photos/odd.heic");
+    await act(async () => {
+      await fireEvent(screen.getByTestId("share-card-photo-art"), "error");
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("share-card-photo-art").props.source).toEqual({ uri: "file:///cache/small.jpg" });
+    });
+    await act(async () => {
+      await fireEvent(screen.getByTestId("share-card-photo-art"), "error");
+    });
+    expect(await screen.findByText("Couldn't add that photo. Choose another.")).toBeTruthy();
+    expect(screen.queryByTestId("share-card-photo-art")).toBeNull();
   });
 });

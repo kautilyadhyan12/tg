@@ -6,7 +6,7 @@ import type { RefObject } from "react";
 import { Platform, type View } from "react-native";
 import { Directory, File, Paths } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
-import { launchCameraAsync, launchImageLibraryAsync, requestCameraPermissionsAsync } from "expo-image-picker";
+import { launchImageLibraryAsync } from "expo-image-picker";
 import { Asset, requestPermissionsAsync } from "expo-media-library";
 import * as Sharing from "expo-sharing";
 import { captureRef } from "react-native-view-shot";
@@ -15,9 +15,8 @@ import { PICTURE, type CardKind } from "./ShareCard";
 export interface SharePicture {
   /** A photo from the phone's photos; "closed" when the person closed the list. */
   choose: () => Promise<{ uri: string } | "closed">;
-  /** A photo taken with the phone's camera; "closed" when closed, "refused" when the camera is not allowed. */
-  take: () => Promise<{ uri: string } | "closed" | "refused">;
-  /** The photo turned the way up the camera said and made no bigger than the card needs, so the phone holds it lightly. */
+  /** A photo the phone could not draw as it is, made a JPEG turned the way up the camera said, no bigger than the card
+   *  needs. */
   fit: (uri: string) => Promise<string>;
   /** The card drawn off the screen, made into a picture file: a PNG for the see-through sticker, else a JPEG. */
   make: (card: RefObject<View | null>, kind: CardKind, name: string) => Promise<string>;
@@ -40,13 +39,6 @@ export const phonePicture: SharePicture = {
   choose: async () => {
     const picked = await launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1, exif: false });
     const first = picked.canceled ? undefined : picked.assets[0];
-    return first === undefined ? "closed" : { uri: first.uri };
-  },
-  take: async () => {
-    const allowed = await requestCameraPermissionsAsync();
-    if (!allowed.granted) return "refused";
-    const taken = await launchCameraAsync({ mediaTypes: ["images"], quality: 1, exif: false });
-    const first = taken.canceled ? undefined : taken.assets[0];
     return first === undefined ? "closed" : { uri: first.uri };
   },
   fit: async (uri) => {

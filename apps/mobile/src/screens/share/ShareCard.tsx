@@ -5,11 +5,10 @@
 // and the KWAZO mark down the left, all starting 16 from the edge. The words' sizes are the picture's own: on a phone's
 // story they read at the size Kd accepted, and they never grow with the phone's text size, which would move them off the
 // layout he accepted (so plain Text, not the look's Txt, which grows).
-import type { ReactNode } from "react";
-import { Image, StyleSheet, Text, View, type ImageSourcePropType, type StyleProp, type TextStyle } from "react-native";
+import { useEffect, useRef, type ReactNode } from "react";
+import { Image, StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
 import Svg, { ClipPath, Defs, G, LinearGradient, Mask, Path, Polyline, RadialGradient, Rect, Stop } from "react-native-svg";
 import { colours } from "../../look/colours";
-import { pictures } from "../../look/pictures";
 import { fonts } from "../../look/Txt";
 import { cardTitle, shownNumbers, shownRecord, type CardChoice, type RunCardFacts } from "./runCard";
 import { ROUTE_EDGE_WIDTH, ROUTE_LINE_WIDTH, ROUTE_PAD, type CardRoute } from "./shareRoute";
@@ -18,13 +17,11 @@ import { ROUTE_EDGE_WIDTH, ROUTE_LINE_WIDTH, ROUTE_PAD, type CardRoute } from ".
 export const CARD = { w: 360, h: 640 } as const;
 export const PICTURE = { w: 1080, h: 1920 } as const;
 
-/** Your photo, a Poster (one of KWAZO's own pictures, no photo needed), a see-through Sticker. */
-export type CardKind = "photo" | "poster" | "sticker";
+/** Your photo, and a see-through Sticker. The drawing's Poster is not made (Kd, 2026-12-06: *"the poster thing in middle
+ *  not needed other two is suffiecient"*). */
+export type CardKind = "photo" | "sticker";
 /** The cards to swipe, in the drawing's order. */
-export const CARD_KINDS_SHOWN: readonly CardKind[] = ["photo", "poster", "sticker"];
-
-/** The run's poster: Kd's runner, made negative (`pictures.ts`). */
-const POSTER_PICTURE: ImageSourcePropType = pictures.runner;
+export const CARD_KINDS_SHOWN: readonly CardKind[] = ["photo", "sticker"];
 
 export interface ShareCardProps {
   kind: CardKind;
@@ -41,19 +38,30 @@ export interface ShareCardProps {
   rounded?: boolean;
   /** The card's picture has loaded, or it has none: it can be made into a picture now. */
   onReady?: () => void;
+  /** The photo could not be shown as it is (a kind of file the phone does not draw). */
+  onPhotoFailed?: () => void;
   testID?: string;
 }
 
-export function ShareCard({ kind, facts, choice, business, route, photo, scale: k, rounded = false, onReady, testID }: ShareCardProps) {
+export function ShareCard({ kind, facts, choice, business, route, photo, scale: k, rounded = false, onReady, onPhotoFailed, testID }: ShareCardProps) {
   const numbers = shownNumbers(facts, choice);
   const record = shownRecord(facts, choice);
   const title = cardTitle(facts, choice);
   const p = (n: number) => n * k;
   const label: TextStyle = { fontFamily: fonts.bold, fontSize: p(9.5), lineHeight: p(11.5), letterSpacing: p(1.1), textTransform: "uppercase", color: colours.text, includeFontPadding: false };
+  // The photo is drawn twice, whole and blurred behind: ready once both have loaded.
+  const loaded = useRef(new Set<string>());
+  useEffect(() => {
+    loaded.current = new Set();
+  }, [photo]);
   const ready = () => onReady?.();
+  const photoLoaded = (which: string) => {
+    loaded.current.add(which);
+    if (loaded.current.size === 2) ready();
+  };
   // `fadeDuration={0}` on each picture: Android fades a picture in once it has loaded, and a card made into a picture in
   // that moment kept a quarter of a photo (seen on Kd's phone, 39a's walk).
-  const hasPicture = (kind === "photo" && photo !== null) || kind === "poster";
+  const hasPicture = kind === "photo" && photo !== null;
   return (
     <View
       collapsable={false}
@@ -62,12 +70,34 @@ export function ShareCard({ kind, facts, choice, business, route, photo, scale: 
       style={[styles.card, { width: p(CARD.w), height: p(CARD.h), borderRadius: rounded ? p(14) : 0 }, kind === "sticker" ? styles.clear : null]}
     >
       {kind === "photo" && photo !== null ? (
-        <Image testID={testID === undefined ? undefined : `${testID}-art`} source={{ uri: photo }} resizeMode="cover" fadeDuration={0} onLoadEnd={ready} style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+        <>
+          {/* The whole photo, never cut, whatever its shape; the room round it filled with the same photo blurred, as a
+              story does with a photo not shaped like the phone (Kd, 2026-12-06: "the photo was cuted"). */}
+          <Image
+            source={{ uri: photo }}
+            resizeMode="cover"
+            resizeMethod="resize"
+            blurRadius={18 * k}
+            fadeDuration={0}
+            testID={testID === undefined ? undefined : `${testID}-blur`}
+            onLoadEnd={() => { photoLoaded("blur"); }}
+            style={StyleSheet.absoluteFill}
+            accessibilityIgnoresInvertColors
+          />
+          <Image
+            testID={testID === undefined ? undefined : `${testID}-art`}
+            source={{ uri: photo }}
+            resizeMode="contain"
+            resizeMethod="resize"
+            fadeDuration={0}
+            onLoadEnd={() => { photoLoaded("whole"); }}
+            onError={() => onPhotoFailed?.()}
+            style={StyleSheet.absoluteFill}
+            accessibilityIgnoresInvertColors
+          />
+        </>
       ) : null}
-      {kind === "poster" ? (
-        <Image testID={testID === undefined ? undefined : `${testID}-art`} source={POSTER_PICTURE} resizeMode="cover" fadeDuration={0} onLoadEnd={ready} style={[styles.posterArt, { height: p(CARD.h * 0.78) }]} accessibilityIgnoresInvertColors />
-      ) : null}
-      {kind === "sticker" ? null : <CardShade kind={kind} k={k} />}
+      {kind === "sticker" ? null : <CardShade k={k} />}
 
       {business === null ? null : (
         <View style={[styles.at, styles.row, { left: p(16), top: p(20), gap: p(8) }]}>
@@ -121,8 +151,8 @@ function Words({ k, style, lines, gap = 0, children }: { k: number; style: Style
 }
 
 /** The dark in the card's two bottom corners and across its top, so white words read on a bright photo (the drawing's
- *  three gradients); a poster's own: its picture's foot running into the card's ground, its right edge darkened. */
-function CardShade({ kind, k }: { kind: "photo" | "poster"; k: number }) {
+ *  three gradients). */
+function CardShade({ k }: { k: number }) {
   const w = CARD.w;
   const h = CARD.h;
   return (
@@ -142,30 +172,10 @@ function CardShade({ kind, k }: { kind: "photo" | "poster"; k: number }) {
           <Stop offset="0.4" stopColor={colours.cardShade} stopOpacity={0.55} />
           <Stop offset="1" stopColor={colours.cardShade} stopOpacity={0} />
         </RadialGradient>
-        <LinearGradient id="foot" x1="0" y1="0" x2="0" y2={String(h)} gradientUnits="userSpaceOnUse">
-          <Stop offset="0" stopColor={colours.cardTop} stopOpacity={0.5} />
-          <Stop offset="0.13" stopColor={colours.cardTop} stopOpacity={0} />
-          <Stop offset="0.46" stopColor={colours.page} stopOpacity={0} />
-          <Stop offset="0.78" stopColor={colours.page} stopOpacity={1} />
-          <Stop offset="1" stopColor={colours.page} stopOpacity={1} />
-        </LinearGradient>
-        <LinearGradient id="side" x1={String(w)} y1="0" x2={String(w * 0.56)} y2="0" gradientUnits="userSpaceOnUse">
-          <Stop offset="0" stopColor={colours.cardShade} stopOpacity={0.6} />
-          <Stop offset="1" stopColor={colours.cardShade} stopOpacity={0} />
-        </LinearGradient>
       </Defs>
-      {kind === "photo" ? (
-        <>
-          <Rect width={w} height={h} fill="url(#left)" />
-          <Rect width={w} height={h} fill="url(#right)" />
-          <Rect width={w} height={h} fill="url(#top)" />
-        </>
-      ) : (
-        <>
-          <Rect width={w} height={h} fill="url(#foot)" />
-          <Rect width={w} height={h} fill="url(#side)" />
-        </>
-      )}
+      <Rect width={w} height={h} fill="url(#left)" />
+      <Rect width={w} height={h} fill="url(#right)" />
+      <Rect width={w} height={h} fill="url(#top)" />
     </Svg>
   );
 }
@@ -242,7 +252,6 @@ function KwazoMark({ height, style }: { height: number; style: object }) {
 const styles = StyleSheet.create({
   card: { overflow: "hidden", backgroundColor: colours.page },
   clear: { backgroundColor: "transparent" },
-  posterArt: { position: "absolute", left: 0, top: 0, width: "100%" },
   at: { position: "absolute" },
   row: { flexDirection: "row", alignItems: "center" },
   column: { flexDirection: "column", alignItems: "flex-end" },

@@ -1,8 +1,9 @@
-// Share your run (ROADMAP Stage 5 39a; Kd's ninth drawing, `reviews/39-drawing/cards9.html`): three cards to swipe, Your
-// photo, Poster and Sticker; Change photo and Edit card under them; Share, which opens the phone's own share list, and
-// Save to phone. The card is drawn on the phone and made into a picture there: nothing new goes to the server.
+// Share your run (ROADMAP Stage 5 39a; Kd's ninth drawing, `reviews/39-drawing/cards9.html`): two cards to swipe, Your
+// photo and Sticker (Kd: no Poster); Change photo and Edit card under them; Share, which opens the phone's own share list,
+// and Save to phone. A photo is chosen from the phone's photos or taken with the app's own camera, never the phone's camera
+// app: on Kd's phone Android closed the app while it was open and the photo was lost (39a's click-through). The card is drawn on the phone and made into a picture there: nothing new goes to the server.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, PixelRatio, Pressable, StyleSheet, Switch, View, type LayoutChangeEvent, type ScrollView } from "react-native";
+import { ActivityIndicator, Animated, PixelRatio, Pressable, StyleSheet, Switch, View, type LayoutChangeEvent, type ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, Path, Pattern, Rect } from "react-native-svg";
 import { decodePolyline, myOrgsResponseSchema, runDetailResponseSchema, type RunDetail, type Units } from "@app/shared";
@@ -15,12 +16,13 @@ import { Modal } from "../../look/Modal";
 import { Sheet } from "../../look/Sheet";
 import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
+import { PostCamera } from "../gym/PostCamera";
 import { CARD, CARD_KINDS_SHOWN, PICTURE, ShareCard, type CardKind } from "./ShareCard";
 import { CARD_TITLE_MOST, cardBusiness, cardBusinesses, cardTitle, runCardFacts, type CardBusiness, type CardChoice, type CardPart } from "./runCard";
 import { cardRoute } from "./shareRoute";
 import { phonePicture, pictureName } from "./sharePicture";
 
-const KIND_NAMES: Readonly<Record<CardKind, string>> = { photo: "Your photo", poster: "Poster", sticker: "Sticker" };
+const KIND_NAMES: Readonly<Record<CardKind, string>> = { photo: "Your photo", sticker: "Sticker" };
 /** The card on the page is this much of the page's width, the next one peeking beside it (the drawing's 260 of 360). */
 const CARD_SHARE = 0.72;
 const CARD_GAP = 12;
@@ -52,6 +54,11 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
   const [asked, setAsked] = useState(0);
   const [index, setIndex] = useState(0);
   const [photo, setPhoto] = useState<string | null>(null);
+  // The photo is on the card: until then the card says it is being added, and nothing is shared.
+  const [photoShown, setPhotoShown] = useState(false);
+  // A photo of a kind the phone does not draw is made a JPEG once.
+  const remade = useRef<string | null>(null);
+  const [camera, setCamera] = useState(false);
   const [title, setTitle] = useState("");
   const [hidden, setHidden] = useState<ReadonlySet<CardPart>>(new Set());
   const [picked, setPicked] = useState<string | null>(null);
@@ -75,6 +82,8 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
     let live = true;
     setIndex(0);
     setPhoto(null);
+    setPhotoShown(false);
+    setCamera(false);
     setHidden(new Set());
     setSaid(null);
     setMaking(null);
@@ -123,6 +132,7 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
   const ready = facts !== null && places.kind === "ok";
   const kind = CARD_KINDS_SHOWN[index] ?? "photo";
   const needsPhoto = kind === "photo" && photo === null;
+  const addingPhoto = kind === "photo" && photo !== null && !photoShown;
 
   const cardW = Math.max(0, Math.min(reel.w * CARD_SHARE, (reel.h * CARD.w) / CARD.h));
   const scale = cardW / CARD.w;
@@ -141,25 +151,47 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
     onClose();
   };
 
-  const photoFrom = async (from: "choose" | "take") => {
+  const showPhoto = (uri: string) => {
+    remade.current = null;
+    setPhotoShown(false);
+    setPhoto(uri);
+    goTo(0);
+  };
+
+  const choosePhoto = async () => {
     setChoosing(false);
     setSaid(null);
     try {
-      const got = from === "choose" ? await picture.choose() : await picture.take();
-      if (got === "refused") {
-        setSaid({ tone: "bad", words: "KWAZO can't use your camera. Allow it in your phone's settings, or choose a photo." });
-        return;
-      }
-      if (got === "closed") return;
-      setPhoto(await picture.fit(got.uri));
-      goTo(0);
+      const got = await picture.choose();
+      if (got !== "closed") showPhoto(got.uri);
     } catch {
-      setSaid({ tone: "bad", words: from === "choose" ? "Couldn't open your photos. Try again." : "Couldn't take the photo. Try again." });
+      setSaid({ tone: "bad", words: "Couldn't open your photos. Try again." });
     }
   };
 
+  // A photo the phone cannot draw as it is (some phones' own kinds of file): made a JPEG once, then shown.
+  const photoFailed = () => {
+    if (photo === null || remade.current === photo) {
+      setPhoto(null);
+      setSaid({ tone: "bad", words: "Couldn't add that photo. Choose another." });
+      return;
+    }
+    const from = photo;
+    remade.current = from;
+    void picture.fit(from).then(
+      (jpeg) => {
+        remade.current = jpeg;
+        setPhoto((now) => (now === from ? jpeg : now));
+      },
+      () => {
+        setPhoto(null);
+        setSaid({ tone: "bad", words: "Couldn't add that photo. Choose another." });
+      },
+    );
+  };
+
   const start = (then: "share" | "save") => {
-    if (!ready || making !== null) return;
+    if (!ready || making !== null || addingPhoto) return;
     setSaid(null);
     madeOnce.current = 0;
     setMaking({ kind, then, started: Date.now() });
@@ -284,13 +316,30 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
                       }}
                     >
                       {k === "sticker" ? <Clear w={cardW} h={(cardW * CARD.h) / CARD.w} radius={14 * scale} /> : null}
-                      <ShareCard kind={k} facts={facts} choice={choice} business={business?.name ?? null} route={route} photo={photo} scale={scale} rounded testID={`share-card-${k}`} />
+                      <ShareCard
+                        kind={k}
+                        facts={facts}
+                        choice={choice}
+                        business={business?.name ?? null}
+                        route={route}
+                        photo={photo}
+                        scale={scale}
+                        rounded
+                        testID={`share-card-${k}`}
+                        {...(k === "photo" ? { onReady: () => { setPhotoShown(true); }, onPhotoFailed: photoFailed } : {})}
+                      />
                       {k === "photo" && photo === null ? (
                         <View style={styles.addPhoto} pointerEvents="none">
                           <View style={styles.addPhotoMark}>
                             <Icon name="image" size={26} colour="orange" />
                           </View>
                           <Txt kind="strong">Add a photo</Txt>
+                        </View>
+                      ) : null}
+                      {k === "photo" && photo !== null && !photoShown ? (
+                        <View style={styles.addPhoto} pointerEvents="none">
+                          <ActivityIndicator color={colours.orange} />
+                          <Txt kind="strong">Adding your photo…</Txt>
                         </View>
                       ) : null}
                     </Pressable>
@@ -320,8 +369,8 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
             <Button label="Add a photo" icon="image" style={styles.grow} disabled={!ready} onPress={() => { setChoosing(true); }} />
           ) : (
             <>
-              <Button label="Share" icon="shareUp" style={styles.grow} disabled={!ready} busy={making?.then === "share"} onPress={() => { start("share"); }} />
-              <Button kind="link" label="Save to phone" disabled={!ready || making !== null} onPress={() => { start("save"); }} />
+              <Button label="Share" icon="shareUp" style={styles.grow} disabled={!ready || addingPhoto} busy={making?.then === "share"} onPress={() => { start("share"); }} />
+              <Button kind="link" label="Save to phone" disabled={!ready || making !== null || addingPhoto} onPress={() => { start("save"); }} />
             </>
           )}
         </View>
@@ -379,9 +428,31 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
       </Sheet>
 
       <Sheet open={choosing} title={photo === null ? "Add a photo" : "Change photo"} onClose={() => { setChoosing(false); }}>
-        <Button label="Choose from your photos" icon="image" wide onPress={() => void photoFrom("choose")} />
-        <Button label="Take a photo" icon="camera" kind="soft" wide onPress={() => void photoFrom("take")} />
+        <Button label="Choose from your photos" icon="image" wide onPress={() => void choosePhoto()} />
+        <Button
+          label="Take a photo"
+          icon="camera"
+          kind="soft"
+          wide
+          onPress={() => {
+            setChoosing(false);
+            setSaid(null);
+            setCamera(true);
+          }}
+        />
       </Sheet>
+
+      <PostCamera
+        open={camera}
+        why="Take a photo for your run's card."
+        onPhoto={(uri) => {
+          setCamera(false);
+          showPhoto(uri);
+        }}
+        onClose={() => {
+          setCamera(false);
+        }}
+      />
     </Modal>
   );
 }
