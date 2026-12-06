@@ -51,7 +51,8 @@ export function ShareCard({ kind, facts, choice, business, route, photo, scale: 
   const title = cardTitle(facts, choice);
   const p = (n: number) => n * k;
   const label: TextStyle = { fontFamily: fonts.bold, fontSize: p(9.5), lineHeight: p(11.5), letterSpacing: p(1.1), textTransform: "uppercase", color: colours.text, includeFontPadding: false };
-  // The photo is drawn twice, whole and blurred behind: ready once both have loaded.
+  // The photo is drawn twice, whole and blurred behind: ready once both have loaded, counted from a load alone, never from
+  // the end of a try that failed (round one, L2).
   const loaded = useRef(new Set<string>());
   useEffect(() => {
     loaded.current = new Set();
@@ -84,7 +85,7 @@ export function ShareCard({ kind, facts, choice, business, route, photo, scale: 
             blurRadius={2}
             fadeDuration={0}
             testID={testID === undefined ? undefined : `${testID}-blur`}
-            onLoadEnd={() => { photoLoaded("blur"); }}
+            onLoad={() => { photoLoaded("blur"); }}
             style={{
               position: "absolute",
               width: p(CARD.w / BLUR_SHRINK),
@@ -101,7 +102,7 @@ export function ShareCard({ kind, facts, choice, business, route, photo, scale: 
             resizeMode="contain"
             resizeMethod="resize"
             fadeDuration={0}
-            onLoadEnd={() => { photoLoaded("whole"); }}
+            onLoad={() => { photoLoaded("whole"); }}
             onError={() => onPhotoFailed?.()}
             style={StyleSheet.absoluteFill}
             accessibilityIgnoresInvertColors
@@ -133,7 +134,7 @@ export function ShareCard({ kind, facts, choice, business, route, photo, scale: 
 
       <View style={[styles.at, { left: p(16), bottom: p(20), width: p(214) }]}>
         {route === null ? null : <RouteLine route={route} k={k} />}
-        <Words k={k} lines={2} style={{ fontFamily: fonts.bold, fontSize: p(12), lineHeight: p(14.5), letterSpacing: p(1.5), textTransform: "uppercase", color: colours.onOrange, includeFontPadding: false }}>
+        <Words k={k} lines={3} style={{ fontFamily: fonts.bold, fontSize: p(12), lineHeight: p(14.5), letterSpacing: p(1.5), textTransform: "uppercase", color: colours.onOrange, includeFontPadding: false }}>
           {title}
           <Text allowFontScaling={false} style={{ fontFamily: fonts.semibold, color: colours.cardDay }}>{` · ${facts.day}`}</Text>
         </Words>

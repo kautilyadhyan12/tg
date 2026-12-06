@@ -22,7 +22,7 @@ export interface SharePicture {
   make: (card: RefObject<View | null>, kind: CardKind, name: string) => Promise<string>;
   /** The phone's own share list. Resolves once it closes, whether or not the person sent it. */
   share: (uri: string, kind: CardKind, title: string) => Promise<void>;
-  /** Into the phone's Photos. "refused": the person said no to the phone's question (Android 10 and older only). */
+  /** Into the phone's Photos. "refused": the person said no to the phone's question (an iPhone, or Android 10 and older). */
   save: (uri: string) => Promise<"saved" | "refused">;
 }
 
@@ -52,6 +52,13 @@ export const phonePicture: SharePicture = {
     return saved.uri;
   },
   make: async (card, kind, name) => {
+    // The pictures made before are let go first: each press makes a new one (round one, L4). One that will not go is
+    // left for the phone to clear with the rest of the cache.
+    try {
+      for (const old of new Directory(Paths.cache).list()) if (old instanceof Directory && old.name.startsWith("share-")) old.delete();
+    } catch {
+      // Nothing is lost: it is the phone's cache.
+    }
     const made = await captureRef(card, { format: kind === "sticker" ? "png" : "jpg", quality: 0.92, result: "tmpfile", width: PICTURE.w, height: PICTURE.h });
     // Under its own name, so Photos and the app it is sent to show "KWAZO Morning Run", never the package's own; in a
     // folder of its own, so two pictures of one title never meet.
@@ -65,8 +72,9 @@ export const phonePicture: SharePicture = {
     await Sharing.shareAsync(uri, { mimeType: mime(kind), dialogTitle: title });
   },
   save: async (uri) => {
-    // Android 11 and newer keep an app's own picture in Photos with no question; 10 and older ask once.
-    if (Platform.OS === "android" && Platform.Version < 30) {
+    // Android 11 and newer keep an app's own picture in Photos with no question; Android 10 and older ask once, and so does
+    // an iPhone, whose save only checks and never asks by itself (round one, H1), in app.config.ts's words.
+    if (Platform.OS === "ios" || (Platform.OS === "android" && Platform.Version < 30)) {
       const asked = await requestPermissionsAsync(true);
       if (!asked.granted) return "refused";
     }

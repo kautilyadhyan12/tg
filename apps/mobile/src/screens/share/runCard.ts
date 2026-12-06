@@ -78,13 +78,26 @@ export function runCardFacts(run: RunDetail, units: Units): RunCardFacts {
   };
 }
 
-/** The longest title a card takes: two lines of its small capitals. */
-export const CARD_TITLE_MOST = 40;
+/** The longest title a card takes, so the title and its day fit the card's left side in its small capitals (a run's own
+ *  name may be 60). */
+export const CARD_TITLE_MOST = 32;
+
+/** A title no longer than the card takes: a longer one ends at its last whole word with "…", never mid-word (round one,
+ *  L1). */
+export function shortTitle(title: string): string {
+  const whole = title.trim();
+  if (whole.length <= CARD_TITLE_MOST) return whole;
+  const cut = whole.slice(0, CARD_TITLE_MOST - 1);
+  // A word that ends just where the room does is whole: kept.
+  if (whole.charAt(CARD_TITLE_MOST - 1) === " ") return `${cut.trimEnd()}…`;
+  const space = cut.lastIndexOf(" ");
+  return `${(space >= CARD_TITLE_MOST / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
 
 /** The title the card shows: what the person typed, or the run's own name when they emptied it. */
 export const cardTitle = (facts: RunCardFacts, choice: CardChoice): string => {
-  const typed = choice.title.trim().slice(0, CARD_TITLE_MOST);
-  return typed === "" ? facts.title : typed;
+  const typed = choice.title.trim();
+  return shortTitle(typed === "" ? facts.title : typed);
 };
 
 /** The numbers left on the card once the person's choices are taken. */

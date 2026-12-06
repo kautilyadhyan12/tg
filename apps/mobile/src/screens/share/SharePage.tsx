@@ -18,7 +18,7 @@ import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { PostCamera } from "../gym/PostCamera";
 import { CARD, CARD_KINDS_SHOWN, PICTURE, ShareCard, type CardKind } from "./ShareCard";
-import { CARD_TITLE_MOST, cardBusiness, cardBusinesses, cardTitle, runCardFacts, type CardBusiness, type CardChoice, type CardPart } from "./runCard";
+import { CARD_TITLE_MOST, cardBusiness, cardBusinesses, cardTitle, runCardFacts, shortTitle, type CardBusiness, type CardChoice, type CardPart } from "./runCard";
 import { cardRoute } from "./shareRoute";
 import { phonePicture, pictureName } from "./sharePicture";
 
@@ -94,14 +94,14 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
     const shown = givenNow.current;
     if (shown !== null && shown.id === runId) {
       setRead({ kind: "ok", run: shown });
-      setTitle(shown.name);
+      setTitle(shortTitle(shown.name));
     } else {
       setRead({ kind: "loading" });
       void session.signedIn({ method: "GET", path: `/v1/geo/runs/${runId}` }, runDetailResponseSchema).then((answer) => {
         if (!live) return;
         if (answer.kind === "ok") {
           setRead({ kind: "ok", run: answer.data.run });
-          setTitle(answer.data.run.name);
+          setTitle(shortTitle(answer.data.run.name));
         } else if (answer.kind === "refused" && answer.status === 404) setRead({ kind: "gone", message: answer.message });
         else setRead({ kind: "failed" });
       });
@@ -178,6 +178,7 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
 
   // A photo the phone cannot draw as it is (some phones' own kinds of file): made a JPEG once, then shown.
   const photoFailed = () => {
+    setPhotoShown(false);
     if (photo === null || remade.current === photo) {
       setPhoto(null);
       setSaid({ tone: "bad", words: "Couldn't add that photo. Choose another." });
@@ -228,6 +229,15 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
       })();
     });
   }, [making, facts, choice, picture]);
+
+  // The card off the screen could not draw its photo (its file gone since it was chosen): the press ends, and says so,
+  // never a picture with no photo (round one, L2).
+  const madeWithoutPhoto = useCallback(() => {
+    if (making === null || madeOnce.current === making.started) return;
+    madeOnce.current = making.started;
+    setMaking(null);
+    setSaid({ tone: "bad", words: "Couldn't make the card. Try again." });
+  }, [making]);
 
   useEffect(() => {
     if (making === null) return undefined;
@@ -395,7 +405,7 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
       {making !== null && facts !== null ? (
         <View style={styles.offscreen} pointerEvents="none">
           <View ref={offscreen} collapsable={false}>
-            <ShareCard kind={making.kind} facts={facts} choice={choice} business={business?.name ?? null} route={route} photo={photo} scale={PICTURE.w / CARD.w / PixelRatio.get()} onReady={cardReady} testID="share-picture" />
+            <ShareCard kind={making.kind} facts={facts} choice={choice} business={business?.name ?? null} route={route} photo={photo} scale={PICTURE.w / CARD.w / PixelRatio.get()} onReady={cardReady} onPhotoFailed={madeWithoutPhoto} testID="share-picture" />
           </View>
         </View>
       ) : null}

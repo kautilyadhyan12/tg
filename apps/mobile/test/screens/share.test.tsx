@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import * as Sharing from "expo-sharing";
 import { encodePolyline, routeShape, type RunDetail } from "@app/shared";
 import { App } from "../../src/App";
@@ -24,7 +24,19 @@ const camera = jest.requireMock<{ camera: { permission: unknown; afterAsk: unkno
 const { drawing } = jest.requireMock<{ drawing: { fails: boolean } }>("expo-image-manipulator");
 const GRANTED = { granted: true, canAskAgain: true, status: "granted", expires: "never" };
 
+// Android's own answers (Kd's phone is Android 15): a test that is about an iPhone or an older Android says so.
+let wasOS: typeof Platform.OS;
+let wasVersion: typeof Platform.Version;
+afterEach(() => {
+  Object.defineProperty(Platform, "OS", { value: wasOS, configurable: true });
+  Object.defineProperty(Platform, "Version", { value: wasVersion, configurable: true });
+});
+
 beforeEach(async () => {
+  wasOS = Platform.OS;
+  wasVersion = Platform.Version;
+  Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
+  Object.defineProperty(Platform, "Version", { value: 35, configurable: true });
   jest.spyOn(AppState, "addEventListener").mockImplementation(() => ({ remove: () => undefined }));
   for (const name of ["run-now.json", "run-now.next.json", "run-now-0.json", "run-now-1.json", "run-settings.json", "run-map.json"]) phoneRunFiles.remove(name);
   resetRecorder();
@@ -134,8 +146,8 @@ async function pictureDrawn(kind: "photo" | "sticker") {
   await act(async () => {
     if (kind === "sticker") await fireEvent(card, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 1080, height: 1920 } } });
     else {
-      await fireEvent(screen.getByTestId("share-picture-art"), "loadEnd");
-      await fireEvent(screen.getByTestId("share-picture-blur"), "loadEnd");
+      await fireEvent(screen.getByTestId("share-picture-art"), "load");
+      await fireEvent(screen.getByTestId("share-picture-blur"), "load");
     }
     await new Promise((resolve) => setTimeout(resolve, 30));
   });
@@ -144,8 +156,8 @@ async function pictureDrawn(kind: "photo" | "sticker") {
 /** The photo on the card on the page has loaded, whole and blurred. */
 async function photoShown() {
   await act(async () => {
-    await fireEvent(screen.getByTestId("share-card-photo-art"), "loadEnd");
-    await fireEvent(screen.getByTestId("share-card-photo-blur"), "loadEnd");
+    await fireEvent(screen.getByTestId("share-card-photo-art"), "load");
+    await fireEvent(screen.getByTestId("share-card-photo-blur"), "load");
   });
 }
 
@@ -166,10 +178,24 @@ describe("the worst thing: a business's name only on its own members' cards", ()
       expect(cardText(kind).getByText("Iron House Fitness")).toBeTruthy();
       expect(cardText(kind).queryByText("Pulse Studio")).toBeNull();
     }
+    // And the picture that leaves the phone, drawn on its own (round one, T1).
+    await swipeTo(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Share" }));
+    const made = within(await screen.findByTestId("share-picture"));
+    expect(made.getByText("Iron House Fitness")).toBeTruthy();
+    expect(made.queryByText("Pulse Studio")).toBeNull();
+    await pictureDrawn("sticker");
+    await waitFor(() => {
+      expect(Sharing.shareAsync).toHaveBeenCalledTimes(1);
+    });
     // And never turned off: Edit card has no switch for it (Kd, 2026-12-06).
     await fireEvent.press(screen.getByRole("button", { name: "Edit card" }));
     expect(await screen.findByText("On the card")).toBeTruthy();
-    expect(screen.queryByRole("switch", { name: /Iron House|Business/ })).toBeNull();
+    // No switch carries the business's name or the word Business (the card's own spoken line names it, rightly).
+    expect(screen.queryByLabelText("Iron House Fitness")).toBeNull();
+    expect(screen.queryByLabelText("Business name")).toBeNull();
+    expect(screen.queryByLabelText("Business")).toBeNull();
+    expect(screen.getByLabelText("Calories")).toBeTruthy();
   });
 
   it("somebody who only works at a business, and is a member of none, has no business on their card", async () => {
@@ -257,8 +283,9 @@ describe("Edit card", () => {
     await openShare(s);
     await fireEvent.press(screen.getByRole("button", { name: "Edit card" }));
     expect(await screen.findByText("On the card")).toBeTruthy();
-    expect(screen.queryByRole("switch", { name: "Distance" })).toBeNull();
-    await fireEvent(screen.getByRole("switch", { name: "Calories" }), "valueChange", false);
+    expect(screen.queryByLabelText("Distance")).toBeNull();
+    expect(screen.getByLabelText("Time")).toBeTruthy();
+    await fireEvent(screen.getByLabelText("Calories"), "valueChange", false);
     await fireEvent.changeText(screen.getByLabelText("Title"), "Sunrise 5K");
     await fireEvent.press(screen.getByRole("button", { name: "Done" }));
     const card = cardText("sticker");
@@ -266,6 +293,15 @@ describe("Edit card", () => {
     expect(card.queryByText("338")).toBeNull();
     expect(card.getByText(/^Sunrise 5K · /)).toBeTruthy();
     expect(card.getByText("5.20")).toBeTruthy();
+    // The picture made carries the same choices as the card on the page (round one, T1).
+    await swipeTo(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Save to phone" }));
+    const made = within(await screen.findByTestId("share-picture"));
+    expect(made.getByText(/^Sunrise 5K · /)).toBeTruthy();
+    expect(made.queryByText("Kcal")).toBeNull();
+    expect(made.queryByText("338")).toBeNull();
+    await pictureDrawn("sticker");
+    expect(await screen.findByText("Saved to your photos.")).toBeTruthy();
     // The run itself is not renamed: nothing is sent.
     expect(s.requests.filter((r) => r.path.startsWith(RUNS) && r.method !== "GET")).toEqual([]);
   });
@@ -364,6 +400,76 @@ describe("Share and Save to phone: made on the phone, nothing sent to the server
     expect(await screen.findByText("Allow camera access")).toBeTruthy();
     expect(screen.getByText("Take a photo for your run's card.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Allow camera" })).toBeTruthy();
+  });
+
+  it("on Android 10 Save to phone asks once; a no is said in one line, and nothing is saved (round one, T2)", async () => {
+    Object.defineProperty(Platform, "Version", { value: 29, configurable: true });
+    const s = shareServer(makeRun(), []);
+    await openShare(s);
+    await swipeTo(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Save to phone" }));
+    await pictureDrawn("sticker");
+    expect(await screen.findByText("Saved to your photos.")).toBeTruthy();
+    expect(photos.asked).toBe(1);
+    photos.granted = false;
+    await fireEvent.press(screen.getByRole("button", { name: "Save to phone" }));
+    await pictureDrawn("sticker");
+    expect(await screen.findByText("KWAZO can't save to your photos. Allow it in your phone's settings.")).toBeTruthy();
+    expect(photos.asked).toBe(2);
+    expect(photos.saved).toHaveLength(1);
+  });
+
+  it("on an iPhone Save to phone asks before it adds to Photos, as an iPhone needs (round one, H1)", async () => {
+    Object.defineProperty(Platform, "OS", { value: "ios", configurable: true });
+    const s = shareServer(makeRun(), []);
+    await openShare(s);
+    await swipeTo(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Save to phone" }));
+    await pictureDrawn("sticker");
+    expect(await screen.findByText("Saved to your photos.")).toBeTruthy();
+    expect(photos.asked).toBe(1);
+    expect(photos.saved).toHaveLength(1);
+  });
+
+  it("a card whose picture never draws is given up after 8 seconds, said in one line, and nothing is shared (round one, T3)", async () => {
+    const s = shareServer(makeRun(), []);
+    await openShare(s);
+    await swipeTo(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Share" }));
+    expect(await screen.findByTestId("share-picture")).toBeTruthy();
+    // The card's layout is never said: as a picture that never loads.
+    expect(await screen.findByText("Couldn't make the card. Try again.", {}, { timeout: 12_000 })).toBeTruthy();
+    expect(Sharing.shareAsync).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("share-picture")).toBeNull();
+  }, 20_000);
+
+  it("a photo gone from the phone before Share is never sent as a card without it (round one, L2)", async () => {
+    const s = shareServer(makeRun(), []);
+    await openShare(s);
+    await choosePhoto();
+    await photoShown();
+    await fireEvent.press(screen.getByRole("button", { name: "Share" }));
+    await act(async () => {
+      await fireEvent(await screen.findByTestId("share-picture-art"), "error");
+    });
+    expect(await screen.findByText("Couldn't make the card. Try again.")).toBeTruthy();
+    expect(shots.made).toHaveLength(0);
+    expect(Sharing.shareAsync).not.toHaveBeenCalled();
+  });
+
+  it("each press lets the picture made before go: one picture in the app's cache, however many are shared (round one, L4)", async () => {
+    const { Directory, Paths } = jest.requireMock<{ Directory: new (at: unknown) => { list: () => { name: string }[] }; Paths: { cache: unknown } }>("expo-file-system");
+    const s = shareServer(makeRun(), []);
+    await openShare(s);
+    await swipeTo(1);
+    for (let i = 0; i < 3; i++) {
+      await fireEvent.press(screen.getByRole("button", { name: "Save to phone" }));
+      await pictureDrawn("sticker");
+      expect(await screen.findByText("Saved to your photos.")).toBeTruthy();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    expect(photos.saved).toHaveLength(3);
+    expect(new Directory(Paths.cache).list().filter((entry) => entry.name.startsWith("share-"))).toHaveLength(1);
   });
 
   it("a photo the phone cannot draw as it is is made a JPEG once and shown; one that still cannot is said so", async () => {
