@@ -11,7 +11,9 @@ import type { EmailMessage } from "../src/email/resend.js";
 import { sha256Hex } from "../src/modules/auth/tokens.js";
 import { insertAudit } from "../src/modules/orgs/repo.js";
 import { sendDueOwnerAlerts } from "../src/modules/orgs/ownerAlerts/send.js";
+import { createMemoryRedis } from "../src/redis.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+import { blockedBy, connectionId } from "./heldLock.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -45,6 +47,7 @@ const uniq = (): string => `${String(Date.now())}${String(seq++)}`;
 
 d("Owner alerts (real Postgres)", { timeout: 120_000 }, () => {
   const sql = postgres(url ?? "", { prepare: false, max: 6 });
+  const redis = createMemoryRedis();
   const signInCodes = new Map<string, string>();
   const confirmCodes = new Map<string, string>();
   const sent: EmailMessage[] = [];
@@ -88,6 +91,7 @@ d("Owner alerts (real Postgres)", { timeout: 120_000 }, () => {
       VALUES (${LIVE_PLAN}, 'org', ${"plan." + LIVE_PLAN}, 0, 'USD', 'month', 100000, 0, 10, '{}'::jsonb, '{}'::jsonb)
       ON CONFLICT (code) DO UPDATE SET active = true`;
     app = await buildApp(config(), {
+      redis,
       emailSender: {
         sendVerificationEmail: () => Promise.resolve(),
         sendPasswordResetEmail: () => Promise.resolve(),
@@ -261,8 +265,8 @@ d("Owner alerts (real Postgres)", { timeout: 120_000 }, () => {
     const held = postgres(url ?? "", { prepare: false, max: 1 });
     let release = (): void => undefined;
     const open = new Promise<void>((r) => (release = r));
-    let begun = (): void => undefined;
-    const inFlight = new Promise<void>((r) => (begun = r));
+    let begun: (pid: number) => void = () => undefined;
+    const inFlight = new Promise<number>((r) => (begun = r));
     try {
       // The refresh, as rotateRefreshToken makes it: the account's row, the new token, the old one ended; not yet committed.
       const rotation = held.begin(async (tx) => {
@@ -272,12 +276,12 @@ d("Owner alerts (real Postgres)", { timeout: 120_000 }, () => {
           VALUES (${ana.userId}, ${old.family_id}, ${sha256Hex(`race-${uniq()}`)}, now() + interval '30 days') RETURNING id`)[0];
         if (next === undefined) throw new Error("no new token");
         await tx`UPDATE refresh_tokens SET revoked_at = now(), replaced_by = ${next.id} WHERE id = ${old.id}`;
-        begun();
+        begun(await connectionId(tx));
         await open;
       });
-      await inFlight;
+      const pid = await inFlight;
       const pressing = page("stop", bensLink);
-      await new Promise((r) => setTimeout(r, 300));
+      await blockedBy(sql, pid);
       release();
       await rotation;
       expect((await pressing).page?.state).toBe("done");
@@ -340,6 +344,75 @@ d("Owner alerts (real Postgres)", { timeout: 120_000 }, () => {
     expect(emailsTo(ana)[2]?.text).toContain("Removed Mia Test from the staff");
   });
 
+  it("a summary names every kind of change at least once: ten repeats cannot push the member list's download out of it", async () => {
+    const { ana, ben, gymId } = await business();
+    const max = await person("Max");
+    await staff(gymId, max, "manager");
+    const ticks = [[], [...ROLE_PRIVILEGES.manager]];
+    for (let i = 0; i < 11; i += 1) {
+      const res = await send("PUT", `/v1/orgs/${gymId}/staff/${max.userId}/privileges`, ana.cookies, { privileges: ticks[i % 2] });
+      expect(res.statusCode, res.body).toBe(200);
+    }
+    await sql.begin((tx) =>
+      insertAudit(tx, { actorUserId: ana.userId, gymId, action: "org.member_list_exported", targetType: "member_list", targetId: gymId, meta: { chosenBy: "all", rows: "40" } }),
+    );
+    await waitFor(() => emailsTo(ben).length === 1);
+    await sql`UPDATE owner_alerts SET next_try_at = now() - interval '1 second' WHERE gym_id = ${gymId} AND held AND next_try_at IS NOT NULL`;
+    await sendDueOwnerAlerts({ sql, transport, log: api().log, config: config() });
+    expect(emailsTo(ben)).toHaveLength(2);
+    const summary = emailsTo(ben)[1]?.text ?? "";
+    expect(summary).toContain("We noticed 11 changes at ");
+    expect(summary).toContain("Downloaded the member list");
+    expect(summary).toContain(OWNER_ALERT_WORDS.moreChanges(1));
+    const read = await page("read", tokenIn(emailsTo(ben)[1]));
+    const listed = read.page?.state === "open" ? [read.page.line, ...read.page.more] : [];
+    expect(listed).toHaveLength(10);
+    expect(listed.filter((line) => line === "Downloaded the member list")).toHaveLength(1);
+    // Still oldest first: the download, the newest change, is listed last.
+    expect(listed.at(-1)).toBe("Downloaded the member list");
+  });
+
+  it("a press by somebody who may not change staff is refused before it is counted: nobody uses up a business's address", async () => {
+    const { ana, ben, mia, zed, gymId, otherGym } = await business();
+    const sal = await person("Sal");
+    await staff(otherGym, sal, "manager");
+    const desk = "10.84.250.7";
+    const at = (who: Person, method: "POST" | "PATCH" | "PUT", path: string, payload: unknown) =>
+      api().inject({
+        method,
+        url: path,
+        remoteAddress: desk,
+        cookies: who.cookies,
+        headers: { "user-agent": CHROME_WINDOWS, "content-type": "application/json" },
+        payload: JSON.stringify(payload),
+      });
+    const presses = [
+      ["POST", `/v1/orgs/${gymId}/staff`, { email: `${PREFIX}new-${uniq()}@example.com`, role: "trainer" }],
+      ["PATCH", `/v1/orgs/${gymId}/staff/${ben.userId}`, { role: "trainer" }],
+      ["PUT", `/v1/orgs/${gymId}/staff/${ben.userId}/privileges`, { privileges: [] }],
+    ] as const;
+    // Another business's owner, and this business's manager, who may not change staff.
+    for (const who of [zed, mia]) {
+      for (const [method, path, payload] of presses) {
+        const res = await at(who, method, path, payload);
+        expect([403, 404], `${who.name} ${method} ${path}: ${res.body}`).toContain(res.statusCode);
+      }
+    }
+    for (const key of [`rl:orgs_staff_change:ip:${desk}`, `rl:orgs_staff_change:ip:${gymId}:${desk}`, `rl:orgs_staff_change:id:${zed.userId}`, `rl:orgs_staff_change:id:${mia.userId}`]) {
+      expect(await redis.get(key), key).toBeNull();
+    }
+    // Their presses are counted against themselves alone, so nobody can press without end.
+    expect(await redis.get(`rl:orgs_staff_change_asks:id:${zed.userId}`)).toBe("3");
+
+    // This business's owner is counted at its address, and stopped there at the limit.
+    expect((await at(ana, "PUT", `/v1/orgs/${gymId}/staff/${mia.userId}/privileges`, { privileges: [] })).statusCode).toBe(200);
+    expect(await redis.get(`rl:orgs_staff_change:ip:${gymId}:${desk}`)).toBe("1");
+    for (let i = 1; i < 300; i += 1) await redis.incrWithTtl(`rl:orgs_staff_change:ip:${gymId}:${desk}`, 3600);
+    expect((await at(ana, "PUT", `/v1/orgs/${gymId}/staff/${mia.userId}/privileges`, { privileges: [...ROLE_PRIVILEGES.manager] })).statusCode).toBe(429);
+    // Another business's owner at the same address has an allowance of their own.
+    expect((await at(zed, "PUT", `/v1/orgs/${otherGym}/staff/${sal.userId}/privileges`, { privileges: [] })).statusCode).toBe(200);
+  });
+
   it("a link past its days, or whose owner is no longer one, signs nobody out; a link that is not ours is told apart from nothing", async () => {
     const { ana, ben, mia, gymId } = await business();
     expect((await send("DELETE", `/v1/orgs/${gymId}/staff/${mia.userId}`, ana.cookies)).statusCode).toBe(200);
@@ -389,7 +462,7 @@ d("Owner alerts (real Postgres)", { timeout: 120_000 }, () => {
     const { ana, ben, mia, gymId } = await business();
     refusing.add(ben.email);
     expect((await send("DELETE", `/v1/orgs/${gymId}/staff/${mia.userId}`, ana.cookies)).statusCode).toBe(200);
-    await waitFor(() => emailsTo(ana).length === 1);
+    await waitFor(() => emailsTo(ana).length === 1 && tries.some((t) => t.to === ben.email));
     expect(emailsTo(ben)).toEqual([]);
     refusing.delete(ben.email);
 

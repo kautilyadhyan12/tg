@@ -13,6 +13,7 @@ import { rotateRefreshToken } from "../src/modules/auth/repo.js";
 import { BROWSER_COOKIE, OAUTH_STATE_COOKIE, REFRESH_COOKIE, sha256Hex } from "../src/modules/auth/tokens.js";
 import { learnBrowser } from "../src/modules/signInAlerts/repo.js";
 import { sendDueSignInAlerts } from "../src/modules/signInAlerts/send.js";
+import { blockedBy, connectionId } from "./heldLock.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -343,8 +344,8 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
     const held = postgres(url ?? "", { prepare: false, max: 1 });
     let release = (): void => undefined;
     const open = new Promise<void>((r) => (release = r));
-    let begun = (): void => undefined;
-    const inFlight = new Promise<void>((r) => (begun = r));
+    let begun: (pid: number) => void = () => undefined;
+    const inFlight = new Promise<number>((r) => (begun = r));
     try {
       // The refresh, as rotateRefreshToken makes it: the account's row, the new token, the old one ended; not yet committed.
       const rotation = held.begin(async (tx) => {
@@ -354,12 +355,12 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
           VALUES (${priya.userId}, ${old.family_id}, ${sha256Hex(`race-${uniq()}`)}, now() + interval '30 days') RETURNING id`)[0];
         if (next === undefined) throw new Error("no new token");
         await tx`UPDATE refresh_tokens SET revoked_at = now(), replaced_by = ${next.id} WHERE id = ${old.id}`;
-        begun();
+        begun(await connectionId(tx));
         await open;
       });
-      await inFlight;
+      const pid = await inFlight;
       const pressing = page("stop", token);
-      await new Promise((r) => setTimeout(r, 300));
+      await blockedBy(sql, pid);
       release();
       await rotation;
       expect((await pressing).page?.state).toBe("done");
@@ -398,6 +399,56 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
     expect((await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM known_browsers WHERE user_id = ${priya.userId} AND key_hash = ${keyHash}`)[0]?.n).toBe(0);
     await signInByCode(strangers, priya.email);
     await settle(() => emailsTo(priya).length === 2);
+  });
+
+  it("No still open when the stranger's refresh learns their browser: the browser stays forgotten once No is done", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    const strangers = browser(FIREFOX_LINUX);
+    await signInByCode(strangers, priya.email);
+    await settle(() => emailsTo(priya).length === 1);
+    const keyHash = sha256Hex(strangers.jar.get(BROWSER_COOKIE) ?? "");
+    const known = async () =>
+      (await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM known_browsers WHERE user_id = ${priya.userId} AND key_hash = ${keyHash}`)[0]?.n;
+    expect(await known()).toBe(1);
+    const old = (await sql<{ id: string; family_id: string }[]>`
+      SELECT id, family_id FROM refresh_tokens WHERE token_hash = ${sha256Hex(strangers.jar.get(REFRESH_COOKIE) ?? "")}`)[0];
+    if (old === undefined) throw new Error("no sign-in");
+    const next = `race-${uniq()}`;
+    await rotateRefreshToken(sql, {
+      oldId: old.id,
+      userId: priya.userId,
+      familyId: old.family_id,
+      newTokenHash: sha256Hex(next),
+      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      ip: null,
+      userAgent: null,
+      client: "web",
+    });
+    const held = postgres(url ?? "", { prepare: false, max: 1 });
+    let release = (): void => undefined;
+    const open = new Promise<void>((r) => (release = r));
+    let begun: (pid: number) => void = () => undefined;
+    const inFlight = new Promise<number>((r) => (begun = r));
+    try {
+      // No, in stop's own order and not yet committed: the account's row, every sign-in ended, the browser forgotten.
+      const no = held.begin(async (tx) => {
+        await tx`SELECT 1 FROM users WHERE id = ${priya.userId} FOR UPDATE`;
+        await tx`UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = ${priya.userId} AND revoked_at IS NULL`;
+        await tx`DELETE FROM known_browsers WHERE user_id = ${priya.userId} AND key_hash = ${keyHash}`;
+        begun(await connectionId(tx));
+        await open;
+      });
+      const pid = await inFlight;
+      const learning = learnBrowser(sql, priya.userId, keyHash, sha256Hex(next));
+      await blockedBy(sql, pid);
+      release();
+      await no;
+      await learning;
+      expect(await known()).toBe(0);
+    } finally {
+      release();
+      await held.end({ timeout: 5 });
+    }
   });
 
   it("the page shows the address the email went to, never the address the account has moved to since", async () => {

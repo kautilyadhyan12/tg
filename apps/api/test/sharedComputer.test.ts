@@ -13,6 +13,7 @@ import type { EmailSender } from "../src/modules/auth/email.js";
 import type { GoogleIdentity, GoogleVerifier } from "../src/modules/auth/google.js";
 import { ACCESS_COOKIE, OAUTH_STATE_COOKIE, REFRESH_COOKIE, sha256Hex } from "../src/modules/auth/tokens.js";
 import { activeUserInSession, sessionLive } from "../src/modules/auth/repo.js";
+import { blockedBy, connectionId } from "./heldLock.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -272,8 +273,8 @@ d("shared computer: the server's own 30 minutes (real Postgres)", () => {
     const held = postgres(url ?? "", { prepare: false, max: 1 });
     let release = (): void => undefined;
     const open = new Promise<void>((r) => (release = r));
-    let begun = (): void => undefined;
-    const inFlight = new Promise<void>((r) => (begun = r));
+    let begun: (pid: number) => void = () => undefined;
+    const inFlight = new Promise<number>((r) => (begun = r));
     try {
       // The refresh, as rotateRefreshToken makes it: the account's row, the new token keeping the old one's last use,
       // the old one ended; not yet committed.
@@ -286,12 +287,12 @@ d("shared computer: the server's own 30 minutes (real Postgres)", () => {
           RETURNING id`)[0];
         if (next === undefined) throw new Error("no new token");
         await tx`UPDATE refresh_tokens SET revoked_at = now(), replaced_by = ${next.id} WHERE id = ${old.id}`;
-        begun();
+        begun(await connectionId(tx));
         await open;
       });
-      await inFlight;
+      const pid = await inFlight;
       const reporting = stillHere(desk);
-      await new Promise((r) => setTimeout(r, 300));
+      await blockedBy(sql, pid);
       release();
       await rotation;
       expect((await reporting).statusCode).toBe(204);
