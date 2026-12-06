@@ -377,6 +377,8 @@ describe("Account", () => {
     await openSettings(server.ask);
     const page = within(await screen.findByTestId("settings-page"));
     await fireEvent.press(await page.findByRole("button", { name: START_WORDS.changeDate }));
+    // The saved date asks nothing again: no parent's box until the date changes.
+    expect(screen.queryByText(START_WORDS.parentTitle)).toBeNull();
     await spin(START_WORDS.year, 20);
     expect(screen.getByText(START_WORDS.adultByUs)).toBeTruthy();
     expect(within(screen.getByTestId("date-of-birth-by-us")).getByText(LEGAL_FACTS.supportEmail ?? "no address")).toBeTruthy();

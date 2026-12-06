@@ -600,7 +600,8 @@ function BornLine({ born, onBorn }: { born: string; onBorn: (dateOfBirth: string
   const chosen = dateOf(wheels.picked);
   const notADate = wheels.picked !== null && (chosen === null || chosen > today);
   const real = chosen !== null && !notADate;
-  const minor = real && (parentAsked || under18On(chosen, today));
+  // The parent's box once the date has changed: the saved date asks nothing again.
+  const minor = real && chosen !== born && (parentAsked || under18On(chosen, today));
   const byUs = real && adultOnlyByUs(born, chosen, [today]);
   const ready = real && chosen !== born && !byUs && (!minor || parentAgreed);
   const start = () => {
