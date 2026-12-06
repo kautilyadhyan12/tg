@@ -249,7 +249,7 @@ export const PERMISSIONS = {
   "android.permission.WAKE_LOCK": { none: NOTHING_LEAVES },
   "android.permission.RECEIVE_BOOT_COMPLETED": { none: "Sets the person's reminders again after the phone restarts; nothing leaves the phone." },
   "android.permission.POST_NOTIFICATIONS": { none: "Shows notifications; the token that reaches them is under Device or other IDs." },
-  "android.permission.WRITE_EXTERNAL_STORAGE": { none: "Android 12 and older only: writes on the phone's own storage, which sends nothing." },
+  "android.permission.WRITE_EXTERNAL_STORAGE": { none: "Android 12 and older only: writes on the phone's own storage (a share card saved to Photos asks for it on Android 10 and older), which sends nothing." },
   "android.permission.DETECT_SCREEN_CAPTURE": { none: "Added by the screen guard on the pass; the app never listens for screenshots." },
   "android.permission.USE_BIOMETRIC": { none: "The phone's key store, which keeps the sign-in; nothing leaves the phone." },
   "android.permission.USE_FINGERPRINT": { none: "The phone's key store, which keeps the sign-in; nothing leaves the phone." },

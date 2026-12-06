@@ -13,6 +13,12 @@ export function clock(seconds: number): string {
   return h > 0 ? `${String(h)}:${two(m)}:${two(s % 60)}` : `${String(m)}:${two(s % 60)}`;
 }
 
+const FEET_PER_METRE = 1 / 0.3048;
+
+/** A climb's number in the person's units, as every screen writes it (the run's page, a share card, 39a): metres, or
+ *  feet for a person who runs in miles. */
+export const climbNumber = (m: number, units: Units): number => (units === "imperial" ? Math.round(m * FEET_PER_METRE) : m);
+
 export const unitWord = (units: Units): string => (units === "imperial" ? "mi" : "km");
 export const paceWord = (units: Units): string => (units === "imperial" ? "/mi" : "/km");
 const metresPer = (units: Units): number => (units === "imperial" ? METRES_PER_MILE : 1000);

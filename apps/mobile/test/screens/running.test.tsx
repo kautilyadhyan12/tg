@@ -617,6 +617,35 @@ describe("a run, Start to Save", () => {
     expect(readRunFile(s.file() ?? "").waiting).toHaveLength(0);
   });
 
+  it("the line that says a run is saved ends with Share once it is on the server, never while it waits (39a)", async () => {
+    const s = runServer();
+    await openRunning(s);
+    await startRunning();
+    await feed(0, 121, 3);
+    await fireEvent.press(await screen.findByRole("button", { name: "Pause" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Finish" }));
+    const run = runNow();
+    if (run === null) throw new Error("the run is gone before Save");
+    const name = runName(new Date(run.startedAt));
+    s.state.online = false;
+    await fireEvent.press(await screen.findByRole("button", { name: "Save run" }));
+    expect(await screen.findByText(`${name} is saved on this phone. It will be sent when you're online.`)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: `Share ${name}` })).toBeNull();
+    s.state.online = true;
+    await act(async () => {
+      comeBack();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(await screen.findByText(`${name} is saved.`)).toBeTruthy();
+    const sentId = s.saved[0]?.runId;
+    await fireEvent.press(screen.getByRole("button", { name: `Share ${name}` }));
+    expect(await screen.findByText("Share your run")).toBeTruthy();
+    // The Share page reads the run as the server keeps it.
+    await waitFor(() => {
+      expect(s.requests.some((r) => r.method === "GET" && r.path === `${PATH}/${sentId ?? ""}`)).toBe(true);
+    });
+  });
+
   it("with no signal, the app opened again with two runs waiting: Your runs is there, says they wait, and See all tells them apart by day, time and distance (the second running hunt, E1 and E2)", async () => {
     const s = runServer();
     s.state.online = false;

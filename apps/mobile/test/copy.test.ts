@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { phoneAppExtraSchema } from "@app/shared";
-import { COPY_KEYS, MOST_VERSION_CODE, SCREENSHOT_PERMISSIONS, STORE, STORE_BLOCKED_PERMISSIONS, configFor, copyFor, firebaseAppsIn, storeConfig, withServer } from "../app.config";
+import { COPY_KEYS, MOST_VERSION_CODE, PHOTO_READ_PERMISSIONS, SCREENSHOT_PERMISSIONS, STORE, STORE_BLOCKED_PERMISSIONS, configFor, copyFor, firebaseAppsIn, storeConfig, withServer } from "../app.config";
 
 describe("a folder's copy of the app", () => {
   it("each folder has its own name, application id, api and bundler port", () => {
@@ -25,8 +25,10 @@ describe("a folder's copy of the app", () => {
     const config = configFor(copyFor("exercise2"));
     expect(config.name).toBe("Exercise 2");
     expect(config.android?.package).toBe("com.aihomegym.dev.exercise2");
-    // Add card's screenshot block brings no photos permission with it; the one it needs to load stays.
-    expect(config.android?.blockedPermissions).toEqual(SCREENSHOT_PERMISSIONS);
+    // Add card's screenshot block brings no photos permission with it; the one it needs to load stays. Save to phone's
+    // package (39a) reads no photos either.
+    expect(config.android?.blockedPermissions).toEqual([...SCREENSHOT_PERMISSIONS, ...PHOTO_READ_PERMISSIONS]);
+    expect(PHOTO_READ_PERMISSIONS).toEqual(["android.permission.READ_MEDIA_VISUAL_USER_SELECTED"]);
     expect(SCREENSHOT_PERMISSIONS).toContain("android.permission.READ_MEDIA_IMAGES");
     expect(SCREENSHOT_PERMISSIONS).not.toContain("android.permission.DETECT_SCREEN_CAPTURE");
     expect(phoneAppExtraSchema.parse(config.extra)).toEqual({
@@ -93,11 +95,11 @@ describe("the store's app, KWAZO (21c-i)", () => {
   it("leaves out the bundler's overlay and the phone-wide brightness, and signs with the upload key", () => {
     const config = storeConfig(env, firebase);
     expect(config.android?.blockedPermissions).toEqual(STORE_BLOCKED_PERMISSIONS);
-    expect(STORE_BLOCKED_PERMISSIONS).toEqual(expect.arrayContaining([...SCREENSHOT_PERMISSIONS, "android.permission.SYSTEM_ALERT_WINDOW", "android.permission.WRITE_SETTINGS"]));
+    expect(STORE_BLOCKED_PERMISSIONS).toEqual(expect.arrayContaining([...SCREENSHOT_PERMISSIONS, ...PHOTO_READ_PERMISSIONS, "android.permission.SYSTEM_ALERT_WINDOW", "android.permission.WRITE_SETTINGS"]));
     expect(config.plugins).toContain("./plugins/storeSigning.js");
     // A folder's copy keeps the overlay its bundler needs, and is never signed with the store's key.
     const copy = configFor(copyFor("feature1"), true);
-    expect(copy.android?.blockedPermissions).toEqual(SCREENSHOT_PERMISSIONS);
+    expect(copy.android?.blockedPermissions).toEqual([...SCREENSHOT_PERMISSIONS, ...PHOTO_READ_PERMISSIONS]);
     expect(copy.plugins).not.toContain("./plugins/storeSigning.js");
     expect(copy.android?.versionCode).toBeUndefined();
   });

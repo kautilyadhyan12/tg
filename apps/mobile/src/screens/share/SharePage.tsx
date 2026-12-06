@@ -1,0 +1,496 @@
+// Share your run (ROADMAP Stage 5 39a; Kd's ninth drawing, `reviews/39-drawing/cards9.html`): two cards to swipe, Your
+// photo and Sticker (Kd: no Poster); Change photo and Edit card under them; Share, which opens the phone's own share list,
+// and Save to phone. A photo is chosen from the phone's photos or taken with the app's own camera, never the phone's camera
+// app: on Kd's phone Android closed the app while it was open and the photo was lost (39a's click-through). The card is drawn on the phone and made into a picture there: nothing new goes to the server.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Animated, PixelRatio, Pressable, StyleSheet, Switch, View, type LayoutChangeEvent, type ScrollView } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Defs, Path, Pattern, Rect } from "react-native-svg";
+import { decodePolyline, myOrgsResponseSchema, runDetailResponseSchema, type RunDetail, type Units } from "@app/shared";
+import { Button } from "../../look/Button";
+import { Options } from "../../look/Choice";
+import { colours, sizes } from "../../look/colours";
+import { Field } from "../../look/Field";
+import { Icon } from "../../look/Icon";
+import { Modal } from "../../look/Modal";
+import { Sheet } from "../../look/Sheet";
+import { Txt } from "../../look/Txt";
+import { useSession } from "../../session/SessionProvider";
+import { PostCamera } from "../gym/PostCamera";
+import { CARD, CARD_KINDS_SHOWN, PICTURE, ShareCard, type CardKind } from "./ShareCard";
+import { CARD_TITLE_MOST, cardBusiness, cardBusinesses, cardTitle, runCardFacts, type CardBusiness, type CardChoice, type CardPart } from "./runCard";
+import { cardRoute } from "./shareRoute";
+import { phonePicture, pictureName } from "./sharePicture";
+
+const KIND_NAMES: Readonly<Record<CardKind, string>> = { photo: "Your photo", sticker: "Sticker" };
+/** The card on the page is this much of the page's width, the next one peeking beside it (the drawing's 260 of 360). */
+const CARD_SHARE = 0.72;
+const CARD_GAP = 12;
+/** A card beside the one picked: smaller and dimmed, as drawn. */
+const SIDE_SCALE = 0.87;
+const SIDE_FADE = 0.45;
+/** A picture that has not loaded in this long is not waited for: the person is told, and can try again. */
+const READY_WAIT_MS = 8000;
+
+type RunRead = { kind: "loading" } | { kind: "ok"; run: RunDetail } | { kind: "gone"; message: string } | { kind: "failed" };
+type PlacesRead = { kind: "loading" } | { kind: "ok"; businesses: CardBusiness[] } | { kind: "failed" };
+type Said = { tone: "good" | "bad"; words: string } | null;
+/** A card being made into a picture, and what then. */
+type Making = { kind: CardKind; then: "share" | "save"; started: number } | null;
+
+/** `runId` null: closed. `run`: the run as the page it was opened from shows it, so the card's numbers are that page's;
+ *  without it (opened from the line that says a run was saved) the page reads the run itself. */
+export function SharePage({ runId, run: given = null, units, onClose }: {
+  runId: string | null;
+  run?: RunDetail | null;
+  units: Units;
+  onClose: () => void;
+}) {
+  const picture = phonePicture;
+  const { session } = useSession();
+  const insets = useSafeAreaInsets();
+  const [read, setRead] = useState<RunRead>({ kind: "loading" });
+  const [places, setPlaces] = useState<PlacesRead>({ kind: "loading" });
+  const [asked, setAsked] = useState(0);
+  const [index, setIndex] = useState(0);
+  const [photo, setPhoto] = useState<string | null>(null);
+  // The photo is on the card: until then the card says it is being added, and nothing is shared.
+  const [photoShown, setPhotoShown] = useState(false);
+  // A photo of a kind the phone does not draw is made a JPEG once.
+  const remade = useRef<string | null>(null);
+  const [camera, setCamera] = useState(false);
+  const [title, setTitle] = useState("");
+  const [hidden, setHidden] = useState<ReadonlySet<CardPart>>(new Set());
+  const [picked, setPicked] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const [making, setMaking] = useState<Making>(null);
+  const [said, setSaid] = useState<Said>(null);
+  const [reel, setReel] = useState({ w: 0, h: 0 });
+  const scroller = useRef<ScrollView>(null);
+  const offscreen = useRef<View>(null);
+  const madeOnce = useRef(0);
+  const x = useRef(new Animated.Value(0)).current;
+  // The run as the page it was opened from shows it, read as the page opens: a later change there does not redraw a card
+  // being made.
+  const givenNow = useRef(given);
+  givenNow.current = given;
+
+  const open = runId !== null;
+  useEffect(() => {
+    if (runId === null) return undefined;
+    let live = true;
+    setIndex(0);
+    setPhoto(null);
+    setPhotoShown(false);
+    setCamera(false);
+    setHidden(new Set());
+    setSaid(null);
+    setMaking(null);
+    x.setValue(0);
+    const shown = givenNow.current;
+    if (shown !== null && shown.id === runId) {
+      setRead({ kind: "ok", run: shown });
+      setTitle(shown.name);
+    } else {
+      setRead({ kind: "loading" });
+      void session.signedIn({ method: "GET", path: `/v1/geo/runs/${runId}` }, runDetailResponseSchema).then((answer) => {
+        if (!live) return;
+        if (answer.kind === "ok") {
+          setRead({ kind: "ok", run: answer.data.run });
+          setTitle(answer.data.run.name);
+        } else if (answer.kind === "refused" && answer.status === 404) setRead({ kind: "gone", message: answer.message });
+        else setRead({ kind: "failed" });
+      });
+    }
+    return () => {
+      live = false;
+    };
+  }, [runId, session, asked, x]);
+
+  // The businesses the person belongs to, each time the page opens: a business that removed them is never on a card.
+  useEffect(() => {
+    if (runId === null) return undefined;
+    let live = true;
+    setPlaces({ kind: "loading" });
+    void session.signedIn({ method: "GET", path: "/v1/orgs/mine" }, myOrgsResponseSchema).then((answer) => {
+      if (!live) return;
+      setPlaces(answer.kind === "ok" ? { kind: "ok", businesses: cardBusinesses(answer.data.orgs) } : { kind: "failed" });
+    });
+    return () => {
+      live = false;
+    };
+  }, [runId, session, asked]);
+
+  const run = read.kind === "ok" ? read.run : null;
+  const facts = useMemo(() => (run === null ? null : runCardFacts(run, units)), [run, units]);
+  const route = useMemo(() => (run === null || run.indoor || run.polyline === null ? null : cardRoute(decodePolyline(run.polyline), run.trackStarts)), [run]);
+  const businesses = places.kind === "ok" ? places.businesses : [];
+  const business = cardBusiness(businesses, picked);
+  const choice = useMemo<CardChoice>(() => ({ title, hidden }), [title, hidden]);
+  // A card is shown only once the person's businesses are known: a member's card never goes out without its name.
+  const ready = facts !== null && places.kind === "ok";
+  const kind = CARD_KINDS_SHOWN[index] ?? "photo";
+  const needsPhoto = kind === "photo" && photo === null;
+  const addingPhoto = kind === "photo" && photo !== null && !photoShown;
+
+  const cardW = Math.max(0, Math.min(reel.w * CARD_SHARE, (reel.h * CARD.w) / CARD.h));
+  const scale = cardW / CARD.w;
+  const step = cardW + CARD_GAP;
+  const side = Math.max(0, (reel.w - cardW) / 2);
+
+  const goTo = (i: number) => {
+    scroller.current?.scrollTo({ x: i * step, animated: true });
+    setIndex(i);
+  };
+
+  const close = () => {
+    if (making !== null) return;
+    setEditing(false);
+    setChoosing(false);
+    onClose();
+  };
+
+  const showPhoto = (uri: string) => {
+    remade.current = null;
+    setPhotoShown(false);
+    setPhoto(uri);
+    goTo(0);
+  };
+
+  const choosePhoto = async () => {
+    setChoosing(false);
+    setSaid(null);
+    try {
+      const got = await picture.choose();
+      if (got !== "closed") showPhoto(got.uri);
+    } catch {
+      setSaid({ tone: "bad", words: "Couldn't open your photos. Try again." });
+    }
+  };
+
+  // A photo the phone cannot draw as it is (some phones' own kinds of file): made a JPEG once, then shown.
+  const photoFailed = () => {
+    if (photo === null || remade.current === photo) {
+      setPhoto(null);
+      setSaid({ tone: "bad", words: "Couldn't add that photo. Choose another." });
+      return;
+    }
+    const from = photo;
+    remade.current = from;
+    void picture.fit(from).then(
+      (jpeg) => {
+        remade.current = jpeg;
+        setPhoto((now) => (now === from ? jpeg : now));
+      },
+      () => {
+        setPhoto(null);
+        setSaid({ tone: "bad", words: "Couldn't add that photo. Choose another." });
+      },
+    );
+  };
+
+  const start = (then: "share" | "save") => {
+    if (!ready || making !== null || addingPhoto) return;
+    setSaid(null);
+    madeOnce.current = 0;
+    setMaking({ kind, then, started: Date.now() });
+  };
+
+  // The card off the screen has drawn its picture: made into a file, then shared or saved. Once for each press.
+  const cardReady = useCallback(() => {
+    if (making === null || madeOnce.current === making.started) return;
+    madeOnce.current = making.started;
+    const job = making;
+    const name = pictureName(facts === null ? "" : cardTitle(facts, choice), job.kind);
+    // One frame more, so what loaded is drawn before the picture is taken.
+    requestAnimationFrame(() => {
+      void (async () => {
+        try {
+          const uri = await picture.make(offscreen, job.kind, name);
+          if (job.then === "share") await picture.share(uri, job.kind, "Share your run");
+          else {
+            const done = await picture.save(uri);
+            setSaid(done === "saved" ? { tone: "good", words: "Saved to your photos." } : { tone: "bad", words: "KWAZO can't save to your photos. Allow it in your phone's settings." });
+          }
+        } catch {
+          setSaid({ tone: "bad", words: job.then === "share" ? "Couldn't share the card. Try again." : "Couldn't save the card. Try again." });
+        } finally {
+          setMaking(null);
+        }
+      })();
+    });
+  }, [making, facts, choice, picture]);
+
+  useEffect(() => {
+    if (making === null) return undefined;
+    const wait = setTimeout(() => {
+      if (madeOnce.current === making.started) return;
+      madeOnce.current = making.started;
+      setMaking(null);
+      setSaid({ tone: "bad", words: "Couldn't make the card. Try again." });
+    }, READY_WAIT_MS);
+    return () => {
+      clearTimeout(wait);
+    };
+  }, [making]);
+
+  const toggle = (part: CardPart, on: boolean) => {
+    setHidden((was) => {
+      const next = new Set(was);
+      if (on) next.delete(part);
+      else next.add(part);
+      return next;
+    });
+  };
+
+  const say = facts === null ? "" : `${KIND_NAMES[kind]} card: ${facts.first.value} ${facts.first.word}, ${cardTitle(facts, choice)}${business === null ? "" : `, ${business.name}`}`;
+
+  return (
+    <Modal visible={open} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
+      <View style={[styles.page, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]}>
+        <View style={styles.bar}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close} style={styles.close}>
+            <Icon name="x" size={20} />
+          </Pressable>
+          <Txt kind="h2" numberOfLines={1} style={styles.grow}>
+            Share your run
+          </Txt>
+        </View>
+
+        <View testID="share-reel-box" style={styles.reel} onLayout={(e: LayoutChangeEvent) => { setReel({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height }); }}>
+          {read.kind === "failed" || places.kind === "failed" ? (
+            <View style={styles.middle}>
+              <Txt kind="body" style={styles.centred}>
+                {read.kind === "failed" ? "Your run couldn't load." : "Your card couldn't load."}
+              </Txt>
+              <Button label="Try again" kind="link" onPress={() => { setAsked((n) => n + 1); }} />
+            </View>
+          ) : read.kind === "gone" ? (
+            <View style={styles.middle}>
+              <Txt kind="body" style={styles.centred}>
+                {read.message}
+              </Txt>
+            </View>
+          ) : !ready || cardW === 0 ? (
+            <View style={styles.middle}>
+              <Txt kind="small">Loading your card…</Txt>
+            </View>
+          ) : (
+            <Animated.ScrollView
+              ref={scroller}
+              horizontal
+              testID="share-reel"
+              showsHorizontalScrollIndicator={false}
+              snapToInterval={step}
+              decelerationRate="fast"
+              disableIntervalMomentum
+              contentContainerStyle={{ paddingHorizontal: side, alignItems: "center" }}
+              scrollEventThrottle={16}
+              onScroll={Animated.event([{ nativeEvent: { contentOffset: { x } } }], {
+                useNativeDriver: true,
+                listener: (e: { nativeEvent: { contentOffset: { x: number } } }) => {
+                  const at = Math.max(0, Math.min(CARD_KINDS_SHOWN.length - 1, Math.round(e.nativeEvent.contentOffset.x / step)));
+                  setIndex((was) => (was === at ? was : at));
+                },
+              })}
+            >
+              {CARD_KINDS_SHOWN.map((k, i) => {
+                const near = [(i - 1) * step, i * step, (i + 1) * step];
+                return (
+                  <Animated.View
+                    key={k}
+                    style={{
+                      width: cardW,
+                      marginRight: i === CARD_KINDS_SHOWN.length - 1 ? 0 : CARD_GAP,
+                      opacity: x.interpolate({ inputRange: near, outputRange: [SIDE_FADE, 1, SIDE_FADE], extrapolate: "clamp" }),
+                      transform: [{ scale: x.interpolate({ inputRange: near, outputRange: [SIDE_SCALE, 1, SIDE_SCALE], extrapolate: "clamp" }) }],
+                    }}
+                  >
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={i === index ? say : `${KIND_NAMES[k]} card`}
+                      onPress={() => {
+                        if (i !== index) goTo(i);
+                        else if (k === "photo" && photo === null) setChoosing(true);
+                      }}
+                    >
+                      {k === "sticker" ? <Clear w={cardW} h={(cardW * CARD.h) / CARD.w} radius={14 * scale} /> : null}
+                      <ShareCard
+                        kind={k}
+                        facts={facts}
+                        choice={choice}
+                        business={business?.name ?? null}
+                        route={route}
+                        photo={photo}
+                        scale={scale}
+                        rounded
+                        testID={`share-card-${k}`}
+                        {...(k === "photo" ? { onReady: () => { setPhotoShown(true); }, onPhotoFailed: photoFailed } : {})}
+                      />
+                      {k === "photo" && photo === null ? (
+                        <View style={styles.addPhoto} pointerEvents="none">
+                          <View style={styles.addPhotoMark}>
+                            <Icon name="image" size={26} colour="orange" />
+                          </View>
+                          <Txt kind="strong">Add a photo</Txt>
+                        </View>
+                      ) : null}
+                      {k === "photo" && photo !== null && !photoShown ? (
+                        <View style={styles.addPhoto} pointerEvents="none">
+                          <ActivityIndicator color={colours.orange} />
+                          <Txt kind="strong">Adding your photo…</Txt>
+                        </View>
+                      ) : null}
+                    </Pressable>
+                  </Animated.View>
+                );
+              })}
+            </Animated.ScrollView>
+          )}
+        </View>
+
+        <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {CARD_KINDS_SHOWN.map((k, i) => (
+            <View key={k} style={[styles.dot, i === index ? styles.dotOn : null]} />
+          ))}
+        </View>
+        <Txt kind="strong" style={styles.centred}>
+          {KIND_NAMES[kind]}
+        </Txt>
+        <View style={styles.links}>
+          {/* With no photo yet the main button adds one; the link changes it once there is one. */}
+          {kind === "photo" && photo !== null ? <Button kind="link" label="Change photo" onPress={() => { setChoosing(true); }} disabled={!ready} /> : null}
+          <Button kind="link" label="Edit card" onPress={() => { setEditing(true); }} disabled={!ready} />
+        </View>
+
+        <View style={styles.acts}>
+          {needsPhoto ? (
+            <Button label="Add a photo" icon="image" style={styles.grow} disabled={!ready} onPress={() => { setChoosing(true); }} />
+          ) : (
+            <>
+              <Button label="Share" icon="shareUp" style={styles.grow} disabled={!ready || addingPhoto} busy={making?.then === "share"} onPress={() => { start("share"); }} />
+              <Button kind="link" label="Save to phone" disabled={!ready || making !== null || addingPhoto} onPress={() => { start("save"); }} />
+            </>
+          )}
+        </View>
+        {/* Its room is kept, so the buttons above never move when it is said. */}
+        <View style={styles.said}>
+          {said === null ? null : (
+            <Txt kind="small" colour={said.tone === "good" ? "goodText" : "badText"} style={styles.centred}>
+              {said.words}
+            </Txt>
+          )}
+        </View>
+      </View>
+
+      {/* The card at the picture's own size, off the screen, while it is made into a picture. */}
+      {making !== null && facts !== null ? (
+        <View style={styles.offscreen} pointerEvents="none">
+          <View ref={offscreen} collapsable={false}>
+            <ShareCard kind={making.kind} facts={facts} choice={choice} business={business?.name ?? null} route={route} photo={photo} scale={PICTURE.w / CARD.w / PixelRatio.get()} onReady={cardReady} testID="share-picture" />
+          </View>
+        </View>
+      ) : null}
+
+      <Sheet open={editing} title="Edit card" onClose={() => { setEditing(false); }}>
+        {facts === null ? null : (
+          <>
+            <Field label="Title" value={title} onChange={setTitle} maxLength={CARD_TITLE_MOST} placeholder={facts.title} />
+            <Txt kind="eyebrow">On the card</Txt>
+            <View>
+              {facts.numbers.map((n) => (
+                <View key={n.key} style={styles.switchRow}>
+                  <Txt kind="strong" style={styles.grow}>
+                    {n.name}
+                  </Txt>
+                  <Switch accessibilityLabel={n.name} value={!hidden.has(n.key)} onValueChange={(on) => { toggle(n.key, on); }} trackColor={{ false: colours.lineStrong, true: colours.orange }} thumbColor={colours.text} />
+                </View>
+              ))}
+              {facts.record === null ? null : (
+                <View style={styles.switchRow}>
+                  <Txt kind="strong" style={styles.grow}>
+                    {facts.record}
+                  </Txt>
+                  <Switch accessibilityLabel={facts.record} value={!hidden.has("record")} onValueChange={(on) => { toggle("record", on); }} trackColor={{ false: colours.lineStrong, true: colours.orange }} thumbColor={colours.text} />
+                </View>
+              )}
+            </View>
+            {businesses.length > 1 ? (
+              <>
+                <Txt kind="eyebrow">Business name</Txt>
+                <Options options={businesses.map((b) => ({ value: b.id, label: b.name }))} selected={business?.id ?? null} onPick={setPicked} solid />
+              </>
+            ) : null}
+            <Button label="Done" wide onPress={() => { setEditing(false); }} />
+          </>
+        )}
+      </Sheet>
+
+      <Sheet open={choosing} title={photo === null ? "Add a photo" : "Change photo"} onClose={() => { setChoosing(false); }}>
+        <Button label="Choose from your photos" icon="image" wide onPress={() => void choosePhoto()} />
+        <Button
+          label="Take a photo"
+          icon="camera"
+          kind="soft"
+          wide
+          onPress={() => {
+            setChoosing(false);
+            setSaid(null);
+            setCamera(true);
+          }}
+        />
+      </Sheet>
+
+      <PostCamera
+        open={camera}
+        why="Take a photo for your run's card."
+        onPhoto={(uri) => {
+          setCamera(false);
+          showPhoto(uri);
+        }}
+        onClose={() => {
+          setCamera(false);
+        }}
+      />
+    </Modal>
+  );
+}
+
+/** Grey squares behind a sticker on the page: where it is clear. Never part of the picture shared. */
+function Clear({ w, h, radius }: { w: number; h: number; radius: number }) {
+  return (
+    <View style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: "hidden" }]}>
+      <Svg width={w} height={h}>
+        <Defs>
+          <Pattern id="clear" width={20} height={20} patternUnits="userSpaceOnUse">
+            <Path d="M0 0h20v20h-20Z" fill={colours.clearDark} />
+            <Path d="M0 0h10v10h-10ZM10 10h10v10h-10Z" fill={colours.clearLight} />
+          </Pattern>
+        </Defs>
+        <Rect width={w} height={h} fill="url(#clear)" />
+      </Svg>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colours.page, gap: 10 },
+  bar: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: sizes.edge, minHeight: 56 },
+  close: { width: sizes.press, height: sizes.press, borderRadius: sizes.round, alignItems: "center", justifyContent: "center", backgroundColor: colours.fill },
+  grow: { flex: 1 },
+  reel: { flex: 1, justifyContent: "center" },
+  middle: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: sizes.edge },
+  centred: { textAlign: "center" },
+  // In the card's top third, clear of the numbers down its right.
+  addPhoto: { position: "absolute", left: 0, right: 0, top: "22%", alignItems: "center", gap: 10 },
+  addPhotoMark: { width: 56, height: 56, borderRadius: sizes.round, alignItems: "center", justifyContent: "center", backgroundColor: colours.orangeFill, borderWidth: 1, borderColor: colours.orangeLine },
+  dots: { flexDirection: "row", gap: 7, justifyContent: "center" },
+  dot: { width: 7, height: 7, borderRadius: sizes.round, backgroundColor: colours.grab },
+  dotOn: { width: 18, backgroundColor: colours.orange },
+  links: { flexDirection: "row", justifyContent: "center", gap: 28 },
+  acts: { flexDirection: "row", alignItems: "center", gap: 18, paddingHorizontal: 20, marginTop: 8 },
+  said: { minHeight: 36, justifyContent: "center", paddingHorizontal: sizes.edge },
+  switchRow: { flexDirection: "row", alignItems: "center", minHeight: 48, borderBottomWidth: 1, borderBottomColor: colours.line, gap: 12 },
+  offscreen: { position: "absolute", left: -2 * PICTURE.w, top: 0 },
+});
