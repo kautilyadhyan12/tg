@@ -265,7 +265,8 @@ d("Settings: change your date of birth (real Postgres)", { timeout: T }, () => {
   });
 
   it("under 18 on the account's day, though 18 on the phone's, a parent agrees", async () => {
-    // Pago Pago (UTC-11) and Kiritimati (UTC+14) are a day apart at every hour: the account's day is the phone's yesterday.
+    // Pago Pago (UTC-11) and Kiritimati (UTC+14) are one or two days apart, never the same day: the account's day is before
+    // the phone's, so before the 18th birthday the phone's day reaches.
     const PAGO = "Pacific/Pago_Pago";
     const KIRITIMATI = "Pacific/Kiritimati";
     const ana = await startedAt("Ana Thirty", bornAgo(30, PAGO), PAGO, "en-US");

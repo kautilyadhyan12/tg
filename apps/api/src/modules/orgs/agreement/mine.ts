@@ -133,6 +133,9 @@ export async function signMyAgreement(
     const agreement = await askedOf(deps.sql, gymId, membershipId);
     if (agreement === null) throw new OrgsError(409, "agreement_not_in_use", AGREEMENT_WORDS.agreement_not_in_use(org.name));
     if (agreement.row.id !== body.agreementId) throw new OrgsError(409, "agreement_changed", AGREEMENT_WORDS.agreement_changed(org.name));
+    // Their own date of birth changed in Settings to under 18 between the read and the write (14e-i-c): a parent signs.
+    const reread = await ownRecord(deps.sql, gymId, userId, deps.now());
+    if (reread !== null && reread.atDesk !== null) throw new OrgsError(409, "agreement_at_desk", MY_AGREEMENT_WORDS[reread.atDesk]);
     // Taken off the list, given a payer, shared, or its date of birth changed, between the read and the write.
     throw notFound();
   }

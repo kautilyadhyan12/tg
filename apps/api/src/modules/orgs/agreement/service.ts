@@ -704,6 +704,10 @@ export async function signByAgreementLink(deps: AgreementDeps, body: AgreementLi
     const agreement = await askedOf(deps.sql, gymId, link.membershipId);
     if (agreement === null) throw new OrgsError(409, "agreement_not_in_use", AGREEMENT_WORDS.agreement_not_in_use(org.name));
     if (agreement.row.id !== body.agreementId) throw new OrgsError(409, "agreement_changed", AGREEMENT_WORDS.agreement_changed(org.name));
+    // The holder's own date of birth changed in Settings to under 18 between the read and the write (14e-i-c): a parent signs.
+    if (body.signer === "person" && (await linkSigner(deps, gymId, link.entryId, now.record.dateOfBirth, today, deps.now())).minor === true) {
+      throw new OrgsError(409, "guardian_needed", WAIVER_DESK_WORDS.guardian_needed(now.record.fullName));
+    }
     // Sent again, used, run out or its address changed between the read and the write.
     throw linkNotValid();
   }

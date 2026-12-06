@@ -478,7 +478,9 @@ d("signing a membership agreement from an emailed link (real Postgres)", () => {
         return await real(tx, input);
       });
       try {
-        notValid(await signLink(token, { agreementId: open.agreement.id, factsKey: open.factsKey, signer: "person", name: "Jo Grown" }));
+        // Read again: 17 now, so a parent or guardian signs.
+        const late = await signLink(token, { agreementId: open.agreement.id, factsKey: open.factsKey, signer: "person", name: "Jo Grown" });
+        expect([late.statusCode, errorOf(late).error]).toEqual([409, "guardian_needed"]);
       } finally {
         spy.mockRestore();
       }

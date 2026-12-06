@@ -574,7 +574,8 @@ d("a member signs their own membership agreement in the app (real Postgres)", { 
     });
     try {
       const res = await sign(gym.id, gold, ivy, bodyOf(p, "Ivy Moss"));
-      expect([res.statusCode, errorOf(res).error]).toEqual([404, "membership_not_found"]);
+      // Read again: under 18 now, so a parent or guardian signs at the front desk.
+      expect([res.statusCode, errorOf(res).error, errorOf(res).message]).toEqual([409, "agreement_at_desk", MY_AGREEMENT_WORDS.minor]);
     } finally {
       spy.mockRestore();
     }
