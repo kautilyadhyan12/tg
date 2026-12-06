@@ -2,7 +2,7 @@
 // written as security alerts are (Google's, Microsoft's): "Security alert", the activity's facts, "If this was you, you don't
 // need to do anything", and one button, Review activity, to KWAZO's own page, where it is answered Yes or No.
 // KWAZO's own letter (`kwazoEmail`), as the email before new Business Terms is. A summary (rulings/2026-12-06-sign-in-passes.md)
-// is the same letter about one person's run of changes: how many, then the first ten listed under Changes.
+// is the same letter about one person's run of changes: how many, then ten listed under Changes, each kind of change before any repeat.
 import { OWNER_ALERT_WORDS } from "@app/shared";
 import type { EmailMessage } from "../../../email/resend.js";
 import { BRAND, kwazoEmail, type EmailBlock } from "../../../email/layout.js";

@@ -12,7 +12,7 @@ export const OWNER_ALERT_KEEP_DAYS = 30;
 /** A change made within this many minutes of an earlier one by the same person at the business waits, and every owner
  *  gets one email listing the run (Kd, 2026-12-06): owners are told of all of them, never flooded. Never a Square change. */
 export const OWNER_ALERT_SUMMARY_MINUTES = 10;
-/** The changes a summary lists by name; the rest are counted. */
+/** The changes a summary lists by name, the first of each kind before any repeat; the rest are counted. */
 export const OWNER_ALERT_SUMMARY_SHOWN = 10;
 
 /** The link's token: 64 hex characters, after "#" in the page's address. */

@@ -177,7 +177,7 @@ export async function readAlert(sql: SqlOrTx, id: string): Promise<AlertRow | nu
 
 /** What one email is about: the alert alone, or every change its summary gathered. */
 export interface AlertGroup {
-  /** The first changes, oldest first: at most OWNER_ALERT_SUMMARY_SHOWN. */
+  /** The changes listed, oldest first: at most OWNER_ALERT_SUMMARY_SHOWN, the first of each kind among them. */
   shown: AlertRow[];
   /** All of them, listed or not. */
   total: number;
@@ -192,7 +192,20 @@ export async function readGroup(sql: SqlOrTx, alert: AlertRow): Promise<AlertGro
   if (alert.summaryOf !== alert.id) {
     return { shown: [alert], total: 1, lastAt: alert.at, actions: [alert.action], browsers: alert.browser === null ? [] : [alert.browser] };
   }
-  const shown = await alertsWhere(sql, sql`WHERE a.summary_of = ${alert.id} ORDER BY l.at, a.id LIMIT ${OWNER_ALERT_SUMMARY_SHOWN}`);
+  // The first change of each kind is listed before any repeat, so repeats never push a different change (a member
+  // list downloaded) out of the email; then the rest, oldest first.
+  const shown = await alertsWhere(
+    sql,
+    sql`WHERE a.id IN (
+          SELECT k.id FROM (
+            SELECT ka.id, kl.at, row_number() OVER (PARTITION BY kl.action ORDER BY kl.at, ka.id) AS nth
+            FROM owner_alerts ka JOIN audit_log kl ON kl.id = ka.audit_id AND kl.gym_id = ka.gym_id
+            WHERE ka.summary_of = ${alert.id}
+          ) k
+          ORDER BY k.nth = 1 DESC, k.at, k.id
+          LIMIT ${OWNER_ALERT_SUMMARY_SHOWN})
+        ORDER BY l.at, a.id`,
+  );
   const [all] = await sql<{ total: number; last_at: Date | null; actions: string[] | null; browsers: string[] | null }[]>`
     SELECT count(*)::int AS total, max(l.at) AS last_at, array_agg(DISTINCT l.action) AS actions,
            (SELECT array_agg(b.browser ORDER BY b.first_at) FROM (
