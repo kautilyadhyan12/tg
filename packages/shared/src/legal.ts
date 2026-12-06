@@ -26,7 +26,7 @@ export const LEGAL_PATHS = {
 } as const;
 
 /** The day the words below last changed, `YYYY-MM-DD`. */
-export const LEGAL_UPDATED_ON = "2026-12-06";
+export const LEGAL_UPDATED_ON = "2026-12-07";
 
 /** Who provides KWAZO (Kd, 2026-11-08: his full name; RULINGS 2026-09-15). The documents name him in the standard
  *  form, "trading as KWAZO" (Kd, 2026-12-03, rulings/2026-12-03-15a.md). */
