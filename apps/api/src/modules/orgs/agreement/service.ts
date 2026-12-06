@@ -60,6 +60,7 @@ import { emailHmac } from "../invites/address.js";
 import { gymNameForEmail } from "../invites/gymText.js";
 import { suppressionsFor } from "../invites/repo.js";
 import { readOwnHeld } from "../memberships/heldService.js";
+import { signsUnder18 } from "../../users/repo.js";
 import { getOrgById, insertAudit, lockOrgRow, type OrgRow } from "../repo.js";
 import { OrgsError, holdsPrivilege, requirePrivilege, requireWritablePrivilege } from "../service.js";
 import { unsignedPeople } from "../classes/bookingStops.js";
@@ -619,6 +620,12 @@ async function openLink(deps: AgreementDeps, tokenHash: string): Promise<OpenLin
   return { link, org };
 }
 
+/** Under 18 for the link's record (14e-i-b): by its date of birth, or by the own date of birth or a business's list of the
+ *  one app account holding it; the younger wins. */
+async function linkMinor(deps: AgreementDeps, gymId: string, entryId: string, dateOfBirth: string | null, today: string, at: Date): Promise<boolean | null> {
+  return await signsUnder18(deps.sql, await repo.appHolderOf(deps.sql, gymId, entryId), dateOfBirth, today, at);
+}
+
 /** What the link's page shows: the agreement to sign, that it is signed, or why it is closed. */
 export async function readAgreementLink(deps: AgreementDeps, token: string): Promise<AgreementLinkResponse> {
   const { link, org } = await openLink(deps, sha256Hex(token));
@@ -634,7 +641,7 @@ export async function readAgreementLink(deps: AgreementDeps, token: string): Pro
     state: "open",
     gymName,
     personName: now.record.fullName,
-    minor: isUnder18(now.record.dateOfBirth, today),
+    minor: await linkMinor(deps, org.id, link.entryId, now.record.dateOfBirth, today, deps.now()),
     agreement: { ...toRead(agreement.row), name: agreement.name },
     facts: now.facts,
     factsKey: factsKeyOf(now.facts),
@@ -658,7 +665,7 @@ export async function signByAgreementLink(deps: AgreementDeps, body: AgreementLi
   const at = deps.now();
   const today = dayInTz(at, org.timezone);
   const now = await current(deps, org, link.entryId, link.membershipId, today);
-  const minor = isUnder18(now.record.dateOfBirth, today);
+  const minor = await linkMinor(deps, gymId, link.entryId, now.record.dateOfBirth, today, at);
   if (body.signer === "person" && minor === true) throw new OrgsError(409, "guardian_needed", WAIVER_DESK_WORDS.guardian_needed(now.record.fullName));
   if (body.signer === "guardian" && minor === false) throw new OrgsError(409, "person_signs", WAIVER_DESK_WORDS.person_signs(now.record.fullName));
   if (now.facts === null) throw new OrgsError(409, "membership_not_signable", AGREEMENT_WORDS.membership_not_signable);

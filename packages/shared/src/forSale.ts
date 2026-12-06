@@ -113,8 +113,9 @@ export const forSaleLineSchema = forSaleItemSchema
   .strict();
 export type ForSaleLine = z.infer<typeof forSaleLineSchema>;
 
-/** Who signs an agreement for the reader's record: themselves, a parent or guardian (under 18 by the record's date of
- *  birth), or either where the record has none. */
+/** Who signs an agreement for the reader's record: a parent or guardian (under 18 by their own date of birth, a business's
+ *  list or the record's; the younger wins, 14e-i-b), themselves (18 or over by the record), or either where the record has
+ *  no date of birth: a parent's account can hold a child's record. */
 export const forSaleSignerSchema = z.enum(["person", "guardian", "either"]);
 export type ForSaleSigner = z.infer<typeof forSaleSignerSchema>;
 

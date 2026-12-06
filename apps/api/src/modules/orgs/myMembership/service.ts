@@ -170,7 +170,7 @@ export async function getMyMembership(deps: MyMembershipDeps, userId: string, gy
   for (const p of paysFor) p.memberships = p.memberships.map((m) => ({ ...m, cancel: cancelOf(m.id, null) }));
   const purchases = purchasesFrom(bought?.sales ?? []);
   // Each own membership's agreement (20c): to sign in the app, signed, or at the front desk.
-  const atDesk = await atDeskOf(deps.sql, gymId, reader.own, today, payer !== null);
+  const atDesk = await atDeskOf(deps.sql, { gymId, userId, entryId: reader.own, today, now: deps.now(), paidByOther: payer !== null });
   const agreements = await myMembershipAgreements(
     deps.sql,
     gymId,

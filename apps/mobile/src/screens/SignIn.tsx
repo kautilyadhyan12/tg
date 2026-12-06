@@ -5,11 +5,12 @@ import { SIGN_IN_CODE_RULES, authEmailSchema } from "@app/shared";
 import { Button } from "../look/Button";
 import { Card } from "../look/Card";
 import { CodeBoxes } from "../look/CodeBoxes";
-import { colours, shadows, signInGradient, sizes } from "../look/colours";
+import { colours, sizes } from "../look/colours";
 import { Field } from "../look/Field";
 import { GoogleMark } from "../look/GoogleMark";
 import { Icon } from "../look/Icon";
 import { pictures } from "../look/pictures";
+import { Said, SignInBox } from "../look/SignInBox";
 import { Txt } from "../look/Txt";
 import { Wordmark } from "../look/Wordmark";
 import type { Answer } from "../session/calls";
@@ -305,7 +306,7 @@ export function SignInScreen({ note, waiting }: { note: string | null; waiting: 
         <View style={typing ? styles.typing : { flexGrow: 1, minHeight: Math.max(0, Math.round(posterHeight * POSTER.peopleFoot) - insets.top - TOP_ROOM) }} />
 
         {restoring ? null : (
-          <View style={styles.box}>
+          <SignInBox>
             {step === "email" ? (
               <View style={styles.head}>
                 <Txt kind="h1">Get started.</Txt>
@@ -415,7 +416,7 @@ export function SignInScreen({ note, waiting }: { note: string | null; waiting: 
                 Privacy Policy
               </Txt>
             </Txt>
-          </View>
+          </SignInBox>
         )}
       </ScrollView>
 
@@ -426,17 +427,6 @@ export function SignInScreen({ note, waiting }: { note: string | null; waiting: 
         onToken={robotPassed}
         onClose={robotClosed}
       />
-    </View>
-  );
-}
-
-/** What went wrong, or that a new code went: dark words on a white strip, so they read on the orange box. */
-function Said({ tone, words }: { tone: "bad" | "good"; words: string }) {
-  return (
-    <View style={styles.said}>
-      <Txt kind="strong" colour={tone} style={styles.centre}>
-        {words}
-      </Txt>
     </View>
   );
 }
@@ -460,18 +450,6 @@ const styles = StyleSheet.create({
   fill: { flexGrow: 1 },
   top: { paddingHorizontal: sizes.edge },
   typing: { height: 12 },
-  box: {
-    marginHorizontal: 12,
-    padding: 16,
-    paddingTop: 20,
-    gap: 14,
-    borderRadius: 28,
-    borderWidth: 3,
-    borderColor: colours.light,
-    backgroundColor: colours.signInFoot,
-    experimental_backgroundImage: signInGradient,
-    boxShadow: shadows.signInBox,
-  },
   head: { gap: 6 },
   address: {
     flexDirection: "row",
@@ -497,5 +475,4 @@ const styles = StyleSheet.create({
   links: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
   centre: { textAlign: "center" },
   legal: { textDecorationLine: "underline" },
-  said: { alignSelf: "stretch", paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colours.light },
 });

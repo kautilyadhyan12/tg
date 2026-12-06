@@ -24,7 +24,6 @@ import {
   discountFits,
   forSaleResponseSchema,
   forSaleWorked,
-  isUnder18,
   promoCodeFrom,
   promoFits,
   promoRefusalWords,
@@ -48,6 +47,7 @@ import { discountByCode, heldUses, usedByMember } from "../register/discountsRep
 import { promoFor } from "./appPurchasesRepo.js";
 import { waitingGiftFor } from "../referrals/memberGiftRepo.js";
 import { taxIncludedOf } from "../register/taxRepo.js";
+import { signsUnder18 } from "../../users/repo.js";
 import { readyForApp } from "./appPayments.js";
 import { formOf, orgNotFound } from "./cards.js";
 import * as cards from "./cardsRepo.js";
@@ -140,7 +140,9 @@ export async function readForSale(
     own === null ? Promise.resolve(null) : waitingGiftFor(deps.sql, gymId, own, "membership"),
   ]);
   if (taxIncluded === null) throw orgNotFound();
-  const minor = person === null ? null : isUnder18(person.dateOfBirth, today);
+  // Who signs a line's agreement (14e-i-b): a parent or guardian where the reader is under 18 by their own date of birth or
+  // a business's list, or by this record's; themselves where the record says adult; their choice where it has no date.
+  const minor = await signsUnder18(deps.sql, userId, person?.dateOfBirth ?? null, today, deps.now());
   // Their own saved card, in the account the gym is connected to now: only their own record's (nobody pays for a buyer).
   const saved = repeating && record === "own" && reader.entryId !== null
       ? await ownCardIn(deps.sql, gymId, reader.entryId, ready.square.environment, ready.row.accountId)

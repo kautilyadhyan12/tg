@@ -7,7 +7,7 @@
 // hold a zone Node takes and Postgres refuses, and AT TIME ZONE would fail every read of it. A business's
 // list is read on the business's own day, as the leaderboards always read it.
 import type { Sql, TransactionSql } from "postgres";
-import { ADULT_AGE, ageOn, under18On } from "@app/shared";
+import { ADULT_AGE, ageOn, isUnder18, under18On } from "@app/shared";
 import { dayInTz, safeTimeZone } from "../gamification/streak.js";
 import { knownTimeZone } from "../geo/repo.js";
 
@@ -51,4 +51,16 @@ export async function ageFacts(
   const age = ageOn(row.dateOfBirth, today);
   const ownUnder18 = under18On(row.dateOfBirth, today);
   return { age, ownUnder18, under18: ownUnder18 || row.listUnder18 || (age !== null && age < ADULT_AGE) };
+}
+
+/** Whether a parent or guardian signs a business's agreement for a person in the app (14e-i-b): under 18 when the
+ *  person's one answer (`ageFacts`, on their own day) says so, or their own date of birth on the business's day `today`
+ *  does, or the date of birth on the record the agreement is for does; the younger wins. The person's own answer only
+ *  ever makes it under 18, never 18 or over: a parent's account can hold a child's record (round one H1), so otherwise
+ *  the record decides, and null where it has no date of birth (they choose who signs). `person` null: not known. */
+export function signerUnder18(person: { dateOfBirth: string | null; under18: boolean } | null, recordDateOfBirth: string | null, today: string): boolean | null {
+  const record = isUnder18(recordDateOfBirth, today);
+  const ownOnBusinessDay = person === null || person.dateOfBirth === null ? null : isUnder18(person.dateOfBirth, today);
+  if (record === true || person?.under18 === true || ownOnBusinessDay === true) return true;
+  return record;
 }

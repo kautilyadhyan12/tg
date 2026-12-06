@@ -8,6 +8,7 @@ import {
   APP_AGE_LOWEST,
   APP_AGE_ZONES,
   START_VERSION,
+  startMarkCovers,
   START_WORDS,
   phoneKeptSessionSchema,
   ageOn,
@@ -140,6 +141,22 @@ describe("the age from a date of birth", () => {
     expect(dateBoxOrder("en-US")).toEqual(["month", "day", "year"]);
     expect(dateBoxOrder("en-GB")).toEqual(["day", "month", "year"]);
     expect(dateBoxOrder(null)).toEqual(["day", "month", "year"]);
+  });
+});
+
+describe("a mark the phone kept: a later date of the Terms or the Privacy Policy asks nobody again (Kd, 2026-12-06)", () => {
+  const [note, terms, privacy, parent] = START_VERSION.split("|");
+  it.each([
+    ["today's mark", START_VERSION, true],
+    ["an earlier date of both documents", `${note ?? ""}|2026-11-08|2026-11-08|${parent ?? ""}`, true],
+    ["an earlier date of the Terms only", `${note ?? ""}|2026-01-01|${privacy ?? ""}|${parent ?? ""}`, true],
+    ["the fitness notice's older words", `v4|${terms ?? ""}|${privacy ?? ""}|${parent ?? ""}`, false],
+    ["the parent's words of another version", `${note ?? ""}|${terms ?? ""}|${privacy ?? ""}|v0`, false],
+    ["the old mark of the note alone", "v4", false],
+    ["today's note alone, before the documents were agreed", note ?? "", false],
+    ["no mark", null, false],
+  ] as const)("%s", (_case, mark, covers) => {
+    expect(startMarkCovers(mark)).toBe(covers);
   });
 });
 

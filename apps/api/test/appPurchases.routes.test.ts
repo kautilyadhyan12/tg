@@ -240,6 +240,17 @@ d("Buy in the app: given once, on their own record, only for what Square took (r
       FROM gym_member_payments p JOIN gym_member_bills b ON b.gym_id = p.gym_id AND b.id = p.bill_id
       JOIN gym_held_memberships h ON h.gym_id = b.gym_id AND h.id = b.held_membership_id
       WHERE p.gym_id = ${gymId} ORDER BY p.seq`;
+  /** A date of birth `years` years and `days` days before the clock's day (UTC, the day of a person with no zone). */
+  const bornAgo = (years: number, days = 0): string =>
+    new Date(Date.UTC(clock.getUTCFullYear() - years, clock.getUTCMonth(), clock.getUTCDate() - days)).toISOString().slice(0, 10);
+  /** The date of birth a person gave at Before you start (14e-i), never shown to the business. */
+  const ownBirth = async (who: Person, dateOfBirth: string | null) => {
+    await sql`UPDATE users SET date_of_birth = ${dateOfBirth} WHERE id = ${who.userId}`;
+  };
+  const pagesOf = async (gymId: string): Promise<number> =>
+    (await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM gym_app_payments WHERE gym_id = ${gymId}`)[0]?.n ?? -1;
+  const signedOf = async (gym: Gym, entryId: string, membershipId: string | null) =>
+    membershipAgreementResponseSchema.parse(JSON.parse((await send("GET", `${entryUrl(gym, entryId)}/memberships/${membershipId ?? ""}/agreement`, gym.owner.cookies)).body)).signed;
 
   beforeAll(async () => {
     await cleanup();
@@ -374,6 +385,75 @@ d("Buy in the app: given once, on their own record, only for what Square took (r
     // Nobody else was given anything; the price list can change again.
     expect((await held(gymA, priya.entryId)).memberships).toEqual([]);
     expect((await typeChange(gymA, packA, { priceMinor: 9500 })).statusCode).toBe(200);
+  });
+
+  it("the worst thing (14e-i-b): somebody 16 or 17 by their own date of birth never signs a membership agreement alone in the app, whatever the business's list says", async () => {
+    clock = new Date();
+    const gym = await makeGym("App Buy Own Age", account(`ABOA${uniq().slice(-6)}`));
+    await agreementOn(gym);
+    const pack = await addType(gym, { name: "10-class pack" });
+    // Mia is 17 by the date of birth she gave at Before you start, and the business's list has none for her; Noah is 17 too,
+    // and the list says he is an adult.
+    const mia = await member(gym, "Mia Young");
+    const noah = await member(gym, "Noah Young", "1990-01-01");
+    await ownBirth(mia.app, bornAgo(17, 100));
+    await ownBirth(noah.app, bornAgo(17, 100));
+    for (const kid of [mia, noah]) {
+      expect((await forSale(gym, kid.app)).signer).toBe("guardian");
+      const alone = await buyPress(gym, kid.app, await lineOf(gym, kid.app, pack), {}, "Mia Young");
+      expect(alone.statusCode, alone.body).toBe(409);
+      expect(errorOf(alone)).toBe("guardian_needed");
+    }
+    expect(await pagesOf(gym.id)).toBe(0);
+    // Her parent signs for her: given, and kept as signed by them.
+    const shown = await lineOf(gym, mia.app, pack);
+    const page = parsed(await buyPress(gym, mia.app, shown, { agreement: { agreementId: shown.agreement?.id, signer: "guardian", name: "Ann Young" } }));
+    square.payLink(linkOf(page.purchase.id)?.id ?? "");
+    const paid = await check(gym, mia.app, page.purchase.id);
+    expect(paid.purchase.state).toBe("paid");
+    expect(await signedOf(gym, mia.entryId, paid.purchase.membershipId)).toMatchObject({ name: "Ann Young", signer: "guardian", via: "app" });
+
+    // Zed is an adult by his own date of birth and the list has none; so is Bo, 18 today. Their own date never says who the
+    // record is: a parent's account can hold a child's record (round one H1), so they keep the choice, as before.
+    const zed = await member(gym, "Zed Grown");
+    const bo = await member(gym, "Bo Birthday");
+    await ownBirth(zed.app, bornAgo(30));
+    await ownBirth(bo.app, bornAgo(18));
+    for (const adult of [zed, bo]) expect((await forSale(gym, adult.app)).signer).toBe("either");
+    // With an adult's date on the list, they sign themselves, never a parent for them.
+    await sql`UPDATE gym_member_list_entries SET date_of_birth = '1990-01-01' WHERE gym_id = ${gym.id} AND id = ${bo.entryId}`;
+    expect((await forSale(gym, bo.app)).signer).toBe("person");
+    const boLine = await lineOf(gym, bo.app, pack);
+    expect(errorOf(await buyPress(gym, bo.app, boLine, { agreement: { agreementId: boLine.agreement?.id, signer: "guardian", name: "Pat Grown" } }))).toBe("person_signs");
+    // His date of birth is found wrong after he pressed Pay, before Square answered: nothing is given, and the money is kept
+    // for staff to check.
+    const zedPage = parsed(await buyPress(gym, zed.app, await lineOf(gym, zed.app, pack), {}, "Zed Grown"));
+    await ownBirth(zed.app, bornAgo(17, 100));
+    square.payLink(linkOf(zedPage.purchase.id)?.id ?? "");
+    expect((await check(gym, zed.app, zedPage.purchase.id)).purchase).toMatchObject({ state: "check", membershipId: null });
+    const his = await held(gym, zed.entryId);
+    expect(his.memberships).toEqual([]);
+    expect(his.appBuyChecks).toMatchObject([{ id: zedPage.purchase.id, why: "taken" }]);
+  });
+
+  it("14e-i-b round one: the person's own age is read at the press, so an 18th birthday before Square answers refuses nothing", async () => {
+    // 23:55 in the gym's Chicago on the eve of Ivy's 18th birthday (05:55 UTC: by a UTC day already her birthday).
+    clock = new Date("2026-12-11T05:55:00Z");
+    const gym = await makeGym("App Buy Birthday", account(`ABBD${uniq().slice(-6)}`));
+    await agreementOn(gym);
+    const pack = await addType(gym, { name: "10-class pack" });
+    // The list says she is an adult; her own date of birth says 17 on the gym's day: the younger wins, a parent signs.
+    const ivy = await member(gym, "Ivy Eve", "1990-01-01");
+    await ownBirth(ivy.app, "2008-12-11");
+    expect((await forSale(gym, ivy.app)).signer).toBe("guardian");
+    const shown = await lineOf(gym, ivy.app, pack);
+    const page = parsed(await buyPress(gym, ivy.app, shown, { agreement: { agreementId: shown.agreement?.id, signer: "guardian", name: "Ann Eve" } }));
+    // Square answers ten minutes later, after midnight on the gym's clock too: what was signed at the press still stands.
+    clock = new Date("2026-12-11T06:05:00Z");
+    square.payLink(linkOf(page.purchase.id)?.id ?? "");
+    const paid = await check(gym, ivy.app, page.purchase.id);
+    expect(paid.purchase).toMatchObject({ state: "paid" });
+    expect(await signedOf(gym, ivy.entryId, paid.purchase.membershipId)).toMatchObject({ name: "Ann Eve", signer: "guardian" });
   });
 
   it("what a line gives is read through the route, and a change to it, or to the gym's words, between reading and Pay is refused (20g round one H1)", async () => {
