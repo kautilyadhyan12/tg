@@ -24,8 +24,9 @@ export interface SharePicture {
   /** A photo the phone could not draw as it is, made a JPEG turned the way up the camera said, no bigger than the card
    *  needs. */
   fit: (uri: string) => Promise<string>;
-  /** The card drawn off the screen, made into a picture file: a PNG for the see-through sticker, else a JPEG. */
-  make: (card: RefObject<View | null>, kind: PictureKind, name: string) => Promise<string>;
+  /** The card drawn off the screen, made into a picture file: a PNG for the see-through sticker, else a JPEG; `press` the
+   *  press it is made for (its time), whose pictures share one folder. */
+  make: (card: RefObject<View | null>, kind: PictureKind, name: string, press: number) => Promise<string>;
   /** The phone's own share list. Resolves once it closes, whether or not the person sent it. */
   share: (uri: string, kind: CardKind, title: string) => Promise<void>;
   /** Into the phone's Photos. "refused": the person said no to the phone's question (an iPhone, or Android 10 and older). */
@@ -62,10 +63,11 @@ export const phonePicture: SharePicture = {
     const saved = await small.saveAsync({ format: SaveFormat.JPEG, compress: 0.92 });
     return saved.uri;
   },
-  make: async (card, kind, name) => {
-    // The pictures made before are let go first, but the newest: each press makes a new one (round one, L4), and an app
-    // still reading the last one sent (a slow upload) keeps its file (the re-check's Low b). One that will not go is left
-    // for the phone to clear with the rest of the cache.
+  make: async (card, kind, name, press) => {
+    // The pictures made before are let go first, but the newest press's: each press makes new ones (round one, L4), and an
+    // app still reading what was sent last (a slow upload, an Instagram story still open) keeps them (the re-check's Low b;
+    // 39d's round one, L2: a story's two pictures are one press's folder). One that will not go is left for the phone to
+    // clear with the rest of the cache.
     try {
       const made = new Directory(Paths.cache).list().filter((old): old is Directory => old instanceof Directory && old.name.startsWith("share-"));
       // `share-<time>`: the newest is the one with the biggest time.
@@ -75,10 +77,10 @@ export const phonePicture: SharePicture = {
       // Nothing is lost: it is the phone's cache.
     }
     const made = await captureRef(card, { format: kind === "sticker" ? "png" : "jpg", quality: 0.92, result: "tmpfile", width: PICTURE.w, height: PICTURE.h });
-    // Under its own name, so Photos and the app it is sent to show "KWAZO Morning Run", never the package's own; in a
-    // folder of its own, so two pictures of one title never meet.
-    const folder = new Directory(Paths.cache, `share-${String(Date.now())}`);
-    folder.create();
+    // Under its own name, so Photos and the app it is sent to show "KWAZO Morning Run", never the package's own; in its
+    // press's folder, so two pictures of one title never meet.
+    const folder = new Directory(Paths.cache, `share-${String(press)}`);
+    if (!folder.exists) folder.create();
     const named = new File(folder, name);
     await new File(made).move(named);
     return named.uri;

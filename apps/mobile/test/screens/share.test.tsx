@@ -1,11 +1,12 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { AppState, Platform } from "react-native";
+import { AppState, Platform, StyleSheet } from "react-native";
 import * as Sharing from "expo-sharing";
 import { encodePolyline, routeShape, type RunDetail } from "@app/shared";
 import { App } from "../../src/App";
 import { dayKey } from "../../src/screens/running/RunCalendar";
 import { resetMapSource } from "../../src/screens/running/mapSource";
 import { phoneRunFiles, resetRecorder } from "../../src/screens/running/recorder";
+import { sizes } from "../../src/look/colours";
 import { INSTAGRAM_APP_ID } from "../../src/screens/share/sharePicture";
 import type { Ask, AskInit } from "../../src/session/calls";
 import { RAVI, fakeServer, kept, memoryStore, tokens } from "../kit";
@@ -553,6 +554,29 @@ describe("Add to Instagram story: the card on the screen, as a sticker (39d)", (
     expect(screen.queryByTestId("share-picture")).toBeNull();
   });
 
+  it("a story's two pictures stay while it may be open in Instagram: the next press leaves them (round one, L2)", async () => {
+    const { File } = jest.requireMock<{ File: new (uri: string) => { exists: boolean } }>("expo-file-system");
+    const s = shareServer(makeRun(), []);
+    await openShare(s);
+    await choosePhoto();
+    await photoShown();
+    await fireEvent.press(screen.getByRole("button", { name: STORY }));
+    await pictureDrawn("sticker");
+    await pictureDrawn("photo");
+    await waitFor(() => {
+      expect(instagram.opened).toHaveLength(1);
+    });
+    const story = instagram.opened[0];
+    // One folder for the press: both pictures in it.
+    expect(story?.sticker.slice(0, story.sticker.lastIndexOf("/"))).toBe(story?.backdrop?.slice(0, story.backdrop.lastIndexOf("/")));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await fireEvent.press(screen.getByRole("button", { name: "Save to phone" }));
+    await pictureDrawn("photo");
+    expect(await screen.findByText("Saved to your photos.")).toBeTruthy();
+    expect(new File(story?.sticker ?? "").exists).toBe(true);
+    expect(new File(story?.backdrop ?? "").exists).toBe(true);
+  });
+
   it("each press hands Instagram the pictures it made, never an earlier press's", async () => {
     const s = shareServer(makeRun(), []);
     await openShare(s);
@@ -579,11 +603,12 @@ describe("Add to Instagram story: the card on the screen, as a sticker (39d)", (
     const s = shareServer(makeRun(), []);
     await openShare(s);
     expect(screen.queryByRole("button", { name: STORY })).toBeNull();
-    // Its room is there on the card with no photo, so Share and Save to phone stand in one place on both cards.
-    expect(screen.getByTestId("share-story-room")).toBeTruthy();
+    // Its room, a finger's height, is there on the card with no photo, so Share and Save to phone stand in one place on both
+    // cards (round one, T2).
+    expect(StyleSheet.flatten(screen.getByTestId("share-story-room").props.style)).toMatchObject({ minHeight: sizes.press });
     await swipeTo(1);
     expect(await screen.findByRole("button", { name: STORY })).toBeTruthy();
-    expect(screen.getByTestId("share-story-room")).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByTestId("share-story-room").props.style)).toMatchObject({ minHeight: sizes.press });
   });
 
   it("not offered on a phone without Instagram, and never asked again while the page is open", async () => {
@@ -618,18 +643,22 @@ describe("Add to Instagram story: the card on the screen, as a sticker (39d)", (
     expect(screen.getByRole("button", { name: "Share" })).toBeTruthy();
   });
 
-  it("Instagram not opening is said in one line where it was pressed, and the page goes on working", async () => {
+  it("Instagram gone since the page opened is said plainly, not offered again, and the page goes on working (round one, L3)", async () => {
     instagram.opens = false;
     const s = shareServer(makeRun(), []);
     await openShare(s);
     await swipeTo(1);
     await fireEvent.press(screen.getByRole("button", { name: STORY }));
     await pictureDrawn("sticker");
-    expect(await screen.findByText("Couldn't open Instagram. Try again.")).toBeTruthy();
+    expect(await screen.findByText("Instagram isn't on this phone.")).toBeTruthy();
+    expect(screen.queryByText("Couldn't open Instagram. Try again.")).toBeNull();
     expect(instagram.opened).toHaveLength(1);
+    // Never a Try again that cannot work: the button goes, its room stays, so nothing moves.
+    expect(screen.queryByRole("button", { name: STORY })).toBeNull();
+    expect(StyleSheet.flatten(screen.getByTestId("share-story-room").props.style)).toMatchObject({ minHeight: sizes.press });
     // Share still works, and its press clears the line.
     await fireEvent.press(screen.getByRole("button", { name: "Share" }));
-    expect(screen.queryByText("Couldn't open Instagram. Try again.")).toBeNull();
+    expect(screen.queryByText("Instagram isn't on this phone.")).toBeNull();
     await pictureDrawn("sticker");
     await waitFor(() => {
       expect(Sharing.shareAsync).toHaveBeenCalledTimes(1);

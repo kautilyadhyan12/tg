@@ -290,6 +290,43 @@ describe("the business's name: on a workout's card, for its own members only (39
     expect(Sharing.shareAsync).not.toHaveBeenCalled();
   });
 
+  it("from Your photo, the member's business is on the story's sticker once, and never on the photo behind it (round one, T3)", async () => {
+    const { picker } = jest.requireMock<{ picker: { next: unknown } }>("expo-image-picker");
+    await openShare(workoutServer(pushDay("hand"), { orgs: [place(PULSE, "Pulse Studio", false, "owner"), place(IRON, "Iron House Fitness", true)] }).ask);
+    await fireEvent.press(screen.getByRole("button", { name: "Add a photo" }));
+    picker.next = { canceled: false, assets: [{ uri: "file:///photos/gym.jpg", width: 3000, height: 4000 }] };
+    await fireEvent.press(await screen.findByRole("button", { name: "Choose from your photos" }));
+    await act(async () => {
+      await fireEvent(await screen.findByTestId("share-card-photo-art"), "load");
+      await fireEvent(screen.getByTestId("share-card-photo-blur"), "load");
+    });
+    await fireEvent.press(await screen.findByRole("button", { name: "Add to Instagram story" }));
+    // The sticker: the words and the business's name, no photo.
+    const words = await screen.findByTestId("share-picture");
+    expect(screen.queryByTestId("share-picture-art")).toBeNull();
+    expect(within(within(words).getByTestId("share-business")).getByText("Iron House Fitness")).toBeTruthy();
+    expect(within(words).queryByText("Pulse Studio")).toBeNull();
+    await act(async () => {
+      await fireEvent(words, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 1080, height: 1920 } } });
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    // The photo behind it: no business, no words, so the name is on the story once.
+    expect(await screen.findByTestId("share-picture-art")).toBeTruthy();
+    expect(within(screen.getByTestId("share-picture")).queryByTestId("share-business")).toBeNull();
+    expect(within(screen.getByTestId("share-picture")).queryByText("Iron House Fitness")).toBeNull();
+    expect(within(screen.getByTestId("share-picture")).queryByText("2,480")).toBeNull();
+    await act(async () => {
+      await fireEvent(screen.getByTestId("share-picture-art"), "load");
+      await fireEvent(screen.getByTestId("share-picture-blur"), "load");
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    await waitFor(() => {
+      expect(instagram.opened).toHaveLength(1);
+    });
+    expect(instagram.opened[0]?.sticker).toMatch(/KWAZO Push day sticker\.png$/);
+    expect(instagram.opened[0]?.backdrop).toMatch(/KWAZO Push day photo\.jpg$/);
+  });
+
   it("somebody who only works at a business, and is a member of none, has no business on an Instagram story's sticker (39d)", async () => {
     await openShare(workoutServer(pushDay("hand"), { orgs: [place(PULSE, "Pulse Studio", false, "owner")] }).ask);
     await swipeTo(1);

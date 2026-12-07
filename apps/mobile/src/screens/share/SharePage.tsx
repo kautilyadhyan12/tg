@@ -110,6 +110,12 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
       return false;
     }
   }, [open, picture]);
+  // Instagram gone since the page opened (removed, or turned off): said once, and not offered again until the page opens
+  // again, never a "Try again" that cannot work (round one, L3).
+  const [storyGone, setStoryGone] = useState(false);
+  useEffect(() => {
+    if (open) setStoryGone(false);
+  }, [open]);
   useEffect(() => {
     if (shareId === null || shareKind === null) return undefined;
     let live = true;
@@ -298,7 +304,7 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
       void (async () => {
         let next: Making = null;
         try {
-          const uri = await picture.make(offscreen, job.draw, name);
+          const uri = await picture.make(offscreen, job.draw, name, job.started);
           if (job.then === "share") await picture.share(uri, job.kind, `Share your ${noun}`);
           else if (job.then === "save") {
             const done = await picture.save(uri);
@@ -310,7 +316,10 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
             const sticker = job.draw === "sticker" ? uri : job.sticker;
             if (sticker === null) throw new Error("no sticker");
             const opened = await picture.story(sticker, job.draw === "backdrop" ? uri : null);
-            if (!opened) setSaid({ tone: "bad", words: "Couldn't open Instagram. Try again." });
+            if (!opened) {
+              setStoryGone(true);
+              setSaid({ tone: "bad", words: "Instagram isn't on this phone." });
+            }
           }
         } catch {
           setSaid({ tone: "bad", words: job.then === "share" ? "Couldn't share the card. Try again." : job.then === "save" ? "Couldn't save the card. Try again." : "Couldn't open Instagram. Try again." });
@@ -490,7 +499,7 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
         {/* Its room is kept on every card, so nothing moves on a card with no photo yet, where it is not offered. */}
         {storyOffered ? (
           <View testID="share-story-room" style={styles.story}>
-            {needsPhoto ? null : (
+            {needsPhoto || storyGone ? null : (
               <Button kind="link" label="Add to Instagram story" disabled={!ready || addingPhoto || (making !== null && making.then !== "story")} busy={making?.then === "story"} style={styles.storyLink} onPress={() => { start("story"); }} />
             )}
           </View>
