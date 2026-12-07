@@ -3,7 +3,7 @@
 // stored workout duration and the calorie figure — so every mutant sits in the
 // always-mutated rows of the 4a table. DB mutants are the two that change
 // SERVER behaviour (the duration store branch, the formula selection); the
-// rest run in seconds against unit/web suites.
+// rest run in seconds against unit suites.
 //
 // Usage:
 //   node tools/mutate-duration-kcal.mjs            # every mutant
@@ -39,8 +39,6 @@ const TARGETS = [
   "apps/api/src/modules/workouts/calories.ts",
   "apps/api/src/modules/workouts/service.ts",
   "apps/api/src/modules/workouts/repo.ts",
-  "apps/web/src/sync/syncClient.js",
-  "apps/web/src/pages/activeWorkoutEngine.js",
 ];
 
 /** Suites, by the runner that owns them. `db: true` needs DATABASE_URL. */
@@ -48,8 +46,6 @@ const SUITES = {
   apiUnit: { pkg: "api", files: ["test/gamification.unit.test.ts"], db: false },
   apiDb: { pkg: "api", files: ["test/workouts.sync.test.ts"], db: true },
   apiSummaryDb: { pkg: "api", files: ["test/workouts.summary.test.ts"], db: true },
-  webSync: { pkg: "web", files: ["src/sync/syncClient.test.js"], db: false },
-  webEngine: { pkg: "web", files: ["src/pages/activeWorkoutEngine.test.js"], db: false },
 };
 
 const MUTATIONS = [
@@ -101,47 +97,7 @@ const MUTATIONS = [
     to: "    false",
     suites: ["apiDb"],
   },
-  {
-    id: "M7",
-    claim: "the web payload actually carries the timer when the page supplies it",
-    file: "apps/web/src/sync/syncClient.js",
-    from: "  if (Number.isInteger(durationSeconds) && durationSeconds > 0) {",
-    to: "  if (false) {",
-    suites: ["webSync"],
-  },
-  {
-    id: "M8",
-    claim: "the web payload actually carries restSeconds when the page supplies it",
-    file: "apps/web/src/sync/syncClient.js",
-    from: "  if (Number.isInteger(restSeconds) && restSeconds >= 0) {",
-    to: "  if (false) {",
-    suites: ["webSync"],
-  },
-  {
-    id: "M9",
-    claim: "restSeconds ZERO is a real value that travels — >= 0, not > 0",
-    file: "apps/web/src/sync/syncClient.js",
-    from: "  if (Number.isInteger(restSeconds) && restSeconds >= 0) {",
-    to: "  if (Number.isInteger(restSeconds) && restSeconds > 0) {",
-    suites: ["webSync"],
-  },
   // ── Kd's smoke, 2026-08-07: the two fixes for the defects it found ────────
-  {
-    id: "M10",
-    claim: "PAUSED time is subtracted from a set's recorded duration",
-    file: "apps/web/src/pages/activeWorkoutEngine.js",
-    from: "  return Math.max(0, nowMs - startedAtMs - closed - open);",
-    to: "  return Math.max(0, nowMs - startedAtMs);",
-    suites: ["webEngine"],
-  },
-  {
-    id: "M11",
-    claim: "an OPEN pause (set ended while paused) is subtracted too, not only a closed one",
-    file: "apps/web/src/pages/activeWorkoutEngine.js",
-    from: "  return Math.max(0, nowMs - startedAtMs - closed - open);",
-    to: "  return Math.max(0, nowMs - startedAtMs - closed);",
-    suites: ["webEngine"],
-  },
   {
     id: "M12",
     claim: "active time is CLAMPED to the session — a part can never print larger than its whole",

@@ -2,6 +2,8 @@
  * Mutation audit — THE JOIN DOOR'S TWO SCREENS: the member's code box and the
  * gym's waiting list (plus Remove, which Kd ruled in when he saw that a
  * confirmed member could not be removed by anybody).
+ * The member's code box left the website with the member pages (ROADMAP Stage 4 item 29): its
+ * mutants (J1 to J9, J23, J25 to J36) went with it, and the gym's side is what this audits now.
  * Run from the repo root: `node apps/web/tools/mutate-join-door.mjs`
  *
  * WHY THESE GUARANTEES AND NOT OTHERS (:5857 rule 4a — the audit is scoped by
@@ -80,17 +82,11 @@ import { dirname, resolve } from 'node:path';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
-const GYM_VIEW_SUITE = 'src/components/gym/gymMembershipView.test.js';
-const GYM_RENDER_SUITE = 'src/components/gym/joinGym.render.test.jsx';
 const CONSOLE_SUITE = 'src/pages/console/console.render.test.jsx';
 const CONSOLE_VIEW_SUITE = 'src/pages/console/consoleView.test.js';
 const API_SUITE = 'src/api/orgsApi.test.js';
 
 const TARGETS = {
-  sheet: { file: resolve(ROOT, 'apps/web/src/components/gym/OrgVisibilitySheet.jsx') },
-  panel: { file: resolve(ROOT, 'apps/web/src/components/gym/JoinGymPanel.jsx') },
-  card: { file: resolve(ROOT, 'apps/web/src/components/gym/GymMembershipCard.jsx') },
-  gymview: { file: resolve(ROOT, 'apps/web/src/components/gym/gymMembershipView.js') },
   queue: { file: resolve(ROOT, 'apps/web/src/pages/console/ApplicationsQueue.jsx') },
   members: { file: resolve(ROOT, 'apps/web/src/pages/console/Members.jsx') },
   overview: { file: resolve(ROOT, 'apps/web/src/pages/console/Overview.jsx') },
@@ -110,92 +106,6 @@ const eolOf = (text) => (text.includes('\r\n') ? '\r\n' : '\n');
 const withEolOf = (snippet, text) => snippet.replace(/\r\n/g, '\n').replace(/\n/g, eolOf(text));
 
 const MUTANTS = [
-  {
-    id: 'J1',
-    target: 'sheet',
-    suite: GYM_RENDER_SUITE,
-    why: "THE PROMISE ITSELF (Part 3 §2.4): a line disappears from the never-sees list, so the app tells a member less than the boundary the product actually keeps — and the one it drops is the run routes",
-    expect: 'SHEET BEFORE ANYTHING IS TYPED',
-    from: "  'Where you ran — your routes on the map',\n",
-    to: '',
-  },
-  {
-    id: 'J2',
-    target: 'panel',
-    suite: GYM_RENDER_SUITE,
-    why: "HARD SPEC REQUIREMENT: the sheet is not shown on the join screen at all. §2.4 names this disclosure as one of the three things that make the boundary real, and joining would still work perfectly without it — no other test in this repo would notice",
-    expect: 'SHEET BEFORE ANYTHING IS TYPED',
-    from: '      <OrgVisibilitySheet />\n    </form>',
-    to: '    </form>',
-  },
-  {
-    id: 'J3',
-    target: 'panel',
-    suite: GYM_RENDER_SUITE,
-    why: 'CONSENT NOBODY GAVE: the client always sends `consent: true`, stamping a record — for a clinic, the DPDP/GDPR consent record — on somebody who was never asked. The defect this module shipped once already, on the owner\'s own silent seat',
-    expect: 'applies with the typed code and reports WAITING',
-    from: '      const body = consentAsked ? { code: code.trim(), consent: true } : { code: code.trim() };',
-    to: '      const body = { code: code.trim(), consent: true };',
-  },
-  {
-    id: 'J4',
-    target: 'panel',
-    suite: GYM_RENDER_SUITE,
-    why: 'ON SCREEN AND FALSE: somebody who is already a member is told they have "asked to join" and must wait — the app inventing a wait that is not happening',
-    expect: 'tells somebody already in the gym that they are already in',
-    from: "  if (result !== null && result.outcome === 'already_member') {",
-    to: "  if (result !== null && result.outcome === 'already_member' && false) {",
-  },
-  {
-    id: 'J5',
-    target: 'panel',
-    suite: GYM_RENDER_SUITE,
-    why: "THE SERVER'S ANSWER THROWN AWAY: every refusal becomes one generic sentence, so \"that code has been paused, ask the gym for a current one\" reads as \"please try again\" — advice that cannot work",
-    expect: "prints the SERVER's sentence on a refusal",
-    from: '      setError(errorText(err, "We couldn\'t send your request. Please try again."));',
-    to: '      setError("We couldn\'t send your request. Please try again.");',
-  },
-  {
-    id: 'J6',
-    target: 'gymview',
-    suite: GYM_VIEW_SUITE,
-    why: 'ON SCREEN AND FALSE: a refusal from last Tuesday outranks the membership that followed it, so a person training at the gym is told the gym did not confirm them',
-    // RE-AIMED 2026-08-30. `removed: 0` joined RANK with Kd's removal ruling
-    // (:12660, commit 8b19775) and this anchor was never moved — see the note on
-    // the four dead rows at the head of this file. Same call site, ranks
-    // unchanged; `removed` is carried through both sides so the mutation is
-    // still only about the three it names.
-    expect: 'MEMBERSHIP OUTRANKS A STALE REFUSAL',
-    from: 'const RANK = { member: 3, waiting: 2, refused: 1, expired: 1, removed: 0 };',
-    to: 'const RANK = { member: 1, waiting: 2, refused: 3, expired: 3, removed: 0 };',
-  },
-  {
-    id: 'J7',
-    target: 'gymview',
-    suite: GYM_VIEW_SUITE,
-    why: 'FABRICATED FACT: a gym the person merely STAFFS is reported as one they are a member of — "You are a member of Iron House" about a membership that does not exist',
-    expect: 'ignores an org the person is not a member of',
-    from: "    if (org?.isMember !== true) continue;",
-    to: "    if (org?.isMember !== true && false) continue;",
-  },
-  {
-    id: 'J8',
-    target: 'gymview',
-    suite: GYM_VIEW_SUITE,
-    why: 'A GUESS INSTEAD OF SILENCE: a status this client does not understand is drawn as "waiting", so a cancelled or confirmed row becomes a wait that is not happening',
-    expect: 'DROPS a row it cannot describe truthfully',
-    from: "  if (status === 'expired') return 'expired';\n  return null;",
-    to: "  if (status === 'expired') return 'expired';\n  return 'waiting';",
-  },
-  {
-    id: 'J9',
-    target: 'card',
-    suite: GYM_RENDER_SUITE,
-    why: "THE CONFIRMATION NOBODY SEES: the membership read is dropped, so the waiting card simply vanishes when the gym says yes and the app never tells the person they got in — confirmed applications are absent from the other endpoint by design",
-    expect: 'says they are IN once the gym confirms them',
-    from: "            orgs: orgsOutcome.status === 'fulfilled' ? orgsOutcome.value.data?.orgs : null,",
-    to: '            orgs: null,',
-  },
   {
     id: 'J10',
     target: 'queue',
@@ -337,15 +247,6 @@ const MUTANTS = [
     to: '  if (false) return null;',
   },
   {
-    id: 'J23',
-    target: 'panel',
-    suite: GYM_RENDER_SUITE,
-    why: 'CONSENT CARRIED ACROSS: the box stays ticked when the code is edited, so an agreement given about one organisation is sent to a different one — the fabricated-consent defect, one step removed',
-    expect: 'forgets the consent question when the code is edited',
-    from: '            setConsentAsked(false);\n            setConsentGiven(false);',
-    to: '            void 0;',
-  },
-  {
     id: 'J24',
     target: 'queue',
     suite: CONSOLE_SUITE,
@@ -372,124 +273,11 @@ const MUTANTS = [
   // sentence shown to somebody waiting on a gym that is paying perfectly well.
   // **PAIRED IN BOTH DIRECTIONS ON PURPOSE** (:7104's PG1), and the second
   // direction is the worse defect, because that gym is a customer.
-  {
-    id: 'J25',
-    target: 'gymview',
-    suite: GYM_VIEW_SUITE,
-    why: "THE THREE-STATE RULE INVERTED: only an explicit `true` counts as yes, so an api older than this bundle — which sends NOTHING, and whose field the shared schema defaults to null — reads as a held gym. Every person waiting on a healthy gym during a web-newer-than-api window is told it has stopped taking members. `null` means 'we could not ask', never 'no' (C97, :23711)",
-    expect: 'treats a MISSING answer as yes',
-    from: '      orgCanConfirm: app?.orgCanConfirm === false ? false : true,',
-    to: '      orgCanConfirm: app?.orgCanConfirm === true ? true : false,',
-  },
-  {
-    id: 'J26',
-    target: 'gymview',
-    suite: GYM_VIEW_SUITE,
-    why: "THE SERVER'S ANSWER NEVER REACHES THE ROW: the field is dropped in the mapper, so `held` is false for every application and the card goes on promising a tap at the front desk that answers 409. The lock is deleted at its source rather than at the screen",
-    expect: 'carries an explicit NO from the server onto the waiting row',
-    from: '      orgCanConfirm: app?.orgCanConfirm === false ? false : true,',
-    to: '',
-  },
-  {
-    id: 'J27',
-    target: 'card',
-    suite: GYM_RENDER_SUITE,
-    why: 'ON SCREEN AND FALSE: the held state never fires, so a person waiting on a gym that cannot confirm anybody is told "one tap at the front desk" — a tap the server refuses (:23711) — and is counted down to a deadline the sweep no longer acts on',
-    expect: 'says the request is being HELD',
-    from: '  const held = row.orgCanConfirm === false;',
-    to: '  const held = false;',
-  },
-  {
-    id: 'J28',
-    target: 'card',
-    suite: GYM_RENDER_SUITE,
-    why: 'THE OTHER DIRECTION, AND THE WORSE ONE: the held state fires for EVERYBODY, so somebody waiting on a gym that is paying perfectly well is told it cannot take new members and their countdown disappears. A lock whose only tested failure is "it did not fire" is satisfied by one permanently shut',
-    expect: 'is the ordinary card again on a gym that IS on a plan',
-    from: '  const held = row.orgCanConfirm === false;',
-    to: '  const held = true;',
-  },
-  {
-    id: 'J29',
-    target: 'card',
-    suite: GYM_RENDER_SUITE,
-    why: 'A DEADLINE THAT WILL NOT ARRIVE: the countdown comes back on a held row, so the screen says "Expires in 11 days" about a request the sweep is deliberately holding — and tells them to enter the code again after a date that will pass with nothing happening',
-    expect: 'does NOT count down to a deadline that will not arrive',
-    from: '        {!held && expiring !== null ? (',
-    to: '        {expiring !== null ? (',
-  },
-  {
-    id: 'J30',
-    target: 'card',
-    suite: GYM_RENDER_SUITE,
-    why: "A PROMISE WITH NO CODE BEHIND IT: the held sentence grows the reassurance nobody can keep. Nothing in this product can put a lapsed gym back on a plan, and a held request whose deadline has passed still needs the PAYMENT card to survive the first sweep after one does — so 'they'll confirm you once they're back' is :5807's class, one card early",
-    expect: 'promises nothing about being let in later',
-    from: "it won't run out while that's the case.",
-    to: "it won't run out, and they'll confirm you once they're back.",
-  },
-  {
-    id: 'J31',
-    target: 'card',
-    suite: GYM_RENDER_SUITE,
-    why: "KD'S RULING DELETED AT THE SCREEN: the reminder button disappears on a held row, which is the refusal he ruled FIRST and then reversed himself on one message later — it strands the person with no action at all, and the mark really does land on a queue the gym can still read",
-    expect: 'it is the one thing this person can still do',
-    from: '        {state.sent === null && row.applicationId !== null ? (',
-    to: '        {state.sent === null && row.applicationId !== null && !held ? (',
-  },
-  {
-    id: 'J32',
-    target: 'panel',
-    suite: GYM_RENDER_SUITE,
-    why: "ON SCREEN AND FALSE ON THE ROUTE MOST PEOPLE ARRIVE ON: the join screen goes back to 'ask them now — it takes one tap' for a gym whose Confirm answers 409. `/org/join` draws this panel and NOTHING else — the dashboard card that says the same thing is not on that route — so this sentence is wrong with no second screen to correct it. It is the defect the card was HALF-fixing until the join door was checked",
-    expect: 'tells somebody applying to a gym with no plan that their request is HELD',
-    from: "            {held ? (\n              <p className=\"text-sm mt-1\" style={{ color: 'rgba(255,255,255,0.75)' }}>",
-    to: "            {false ? (\n              <p className=\"text-sm mt-1\" style={{ color: 'rgba(255,255,255,0.75)' }}>",
-  },
-  {
-    id: 'J33',
-    target: 'panel',
-    suite: GYM_RENDER_SUITE,
-    why: "THE OTHER DIRECTION, AND THE WORSE ONE: the held sentence fires for EVERY applicant, so somebody joining a gym that is paying perfectly well is told it cannot take new members. `null` — which is what an api older than this bundle sends — must read as YES, never as no (C97's rule, :23711)",
-    // Anchored on the HOISTED CONST, which is the one place the question is
-    // asked. Both paragraphs then read `{held ? (`, so an anchor on either of
-    // them matches twice and `String.replace` would silently take the first —
-    // the multi-match hazard this card filed an `OWED.md` line about. Hoisting
-    // was the fix in the SOURCE (:17676's precedent), not a workaround here.
-    expect: 'treats a MISSING answer as the ordinary screen',
-    from: '    const held = result.application?.orgCanConfirm === false;',
-    to: '    const held = result.application?.orgCanConfirm !== true;',
-  },
-  {
-    id: 'J34',
-    target: 'panel',
-    suite: GYM_RENDER_SUITE,
-    why: "A CONTRADICTION IN THE READER'S OWN WORDS: 'Nothing is on hold' comes back directly under 'your request is being held'. One is about their app and the other about their request, and nobody reads a confirmation card carefully enough to make that distinction — it also re-dangles 'your gym's extras switch on the moment they confirm you' off an event that cannot happen yet",
-    expect: 'tells somebody applying to a gym with no plan that their request is HELD',
-    from: "            {held ? (\n              <p className=\"text-sm mt-2\" style={{ color: 'rgba(255,255,255,0.55)' }}>",
-    to: "            {false ? (\n              <p className=\"text-sm mt-2\" style={{ color: 'rgba(255,255,255,0.55)' }}>",
-  },
   // ── `showMemberships` — KD TOOK THE MEMBERSHIP ROW OFF THE DASHBOARD ──────
   // 2026-09-04. Two rows for one line, because a filter has two ways to be
   // wrong and they fail different cases: it can do NOTHING, and it can take the
   // wrong thing. `P7` in `mutate-dashboard-stats.mjs` covers the third way —
   // the page not asking for it at all (:15770).
-  {
-    id: 'J35',
-    target: 'card',
-    suite: GYM_RENDER_SUITE,
-    why: "THE FILTER IS INERT AND THE DASHBOARD DRAWS MEMBERSHIPS AGAIN - the shape Kd rejected, restored while the prop is still passed, still documented and still read. Nothing in the component's own name would look wrong; the card simply ignores what its caller asked for",
-    expect: 'drops the membership row on the dashboard and KEEPS it everywhere else',
-    from: "  const visible = showMemberships ? rows : rows.filter((row) => row.kind !== 'member');",
-    to: '  const visible = rows;',
-  },
-  {
-    id: 'J36',
-    target: 'card',
-    suite: GYM_RENDER_SUITE,
-    why: "THE FILTER KEEPS THE WRONG KIND: the dashboard drops WAITING, REMOVED and REFUSED and keeps only the membership - the exact inversion of the ruling. Somebody waiting has no My Gyms item at all (:28822), :12660 is Kd's own ruling that a removed member must be TOLD, and both would vanish from the one screen they can be seen on while the case above stays green",
-    expect: 'still draws the three rows a member can see NOWHERE else',
-    from: "  const visible = showMemberships ? rows : rows.filter((row) => row.kind !== 'member');",
-    to: "  const visible = showMemberships ? rows : rows.filter((row) => row.kind === 'member');",
-  },
 ];
 
 const abort = (msg) => {
