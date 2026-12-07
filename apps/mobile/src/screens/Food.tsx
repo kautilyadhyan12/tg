@@ -55,6 +55,7 @@ import {
   itemMark,
   kcalWords,
   leftWords,
+  mealNumbers,
   mealTypeName,
   monthWeeks,
   monthWords,
@@ -118,7 +119,10 @@ import { MacroPlate } from "./food/MacroPlate";
 import { DayPlate, DayPlates } from "./food/DayPlates";
 import { PackWords } from "./food/PackWords";
 import { Credits, SOURCE_WORDS, SourceLine } from "./food/SourceLine";
-import { Setup } from "./setup/Setup";
+import { Setup, accountUnits } from "./setup/Setup";
+import { mealToShare, type MealShared } from "./share/mealCard";
+import { SharePage } from "./share/SharePage";
+import { SharePill } from "./share/SharePill";
 
 // The Food tab (ROADMAP Stage 5 items 32b-i and 32b-ii-a; drawn again in 32c-i, Kd's drawing of 2026-11-14:
 // his floating bowl at the top, the week's days as plates, the day's macros on a plate, and three tabs, Meals,
@@ -155,7 +159,12 @@ export function FoodScreen() {
   const shownTargets: typeof readTargets = justSaved === null ? readTargets : { kind: "ok", data: justSaved };
   const [adding, setAdding] = useState<MealType | null>(null);
   const [open, setOpen] = useState<Row | null>(null);
-  const [said, setSaid] = useState<{ section: MealType; words: string } | null>(null);
+  // `meal`: the meal the line says was added, whose Share ends the line once the account holds it (39c).
+  const [said, setSaid] = useState<{ section: MealType; words: string; meal?: string } | null>(null);
+  // The meal on the Share page (39c), as its box shows it.
+  const [sharing, setSharing] = useState<MealShared | null>(null);
+  const { state } = useSession();
+  const units = (state.kind === "in" ? accountUnits(state.user.units) : null) ?? "metric";
   const [setupAt, setSetupAt] = useState<SetupScreenId | "where" | null>(null);
   const [picking, setPicking] = useState(false);
   // Moves when setup answers change: the two food boxes hang on them.
@@ -261,6 +270,10 @@ export function FoodScreen() {
 
   // With no read of the day, the meals of it this phone holds (B2).
   const onPhone = rows === null ? phoneRows(view, day) : [];
+  // The meal just added, once it can be shared: Share ends the line that says it was added.
+  // With no read of the day, among the meals this phone holds, as the section's rows are (round one, L1).
+  const addedRow = said?.meal === undefined ? null : ((rows ?? onPhone).find((r) => r.id === said.meal) ?? null);
+  const added = addedRow === null ? null : mealToShare(addedRow);
   const section = (type: MealType, list: Row[]) => (
     <Section
       key={type}
@@ -270,6 +283,7 @@ export function FoodScreen() {
       all={allOf === type}
       onAll={(on) => { setAllOf(on ? type : null); }}
       said={said?.section === type ? said.words : null}
+      share={said?.section === type && added !== null && addedRow !== null ? { say: `Share ${addedRow.name}`, onPress: () => { setSharing(added); } } : null}
       onAdd={first(() => {
         setSaid(null);
         setAdding(type);
@@ -286,10 +300,10 @@ export function FoodScreen() {
     setDay(startOfDay(next));
   };
   // A meal logged now lands today: the day goes there, and says so in the meal it went to.
-  const loggedNow = (type: MealType, name: string) => {
+  const loggedNow = (type: MealType, name: string, meal: string) => {
     goTo(new Date());
     setTab("meals");
-    setSaid({ section: type, words: `${name} added.` });
+    setSaid({ section: type, words: `${name} added.`, meal });
     setAllOf(type);
   };
 
@@ -469,9 +483,9 @@ export function FoodScreen() {
         barcode={barcodeFirst}
         kept={kept}
         onClose={() => { setPhotoOpen(false); }}
-        onSaved={(type, name) => {
+        onSaved={(type, name, meal) => {
           setPhotoOpen(false);
-          loggedNow(type, name);
+          loggedNow(type, name, meal);
         }}
         onSearch={() => {
           setPhotoOpen(false);
@@ -496,9 +510,9 @@ export function FoodScreen() {
       <AddFood
         type={adding}
         onClose={() => { setAdding(null); }}
-        onAdded={(type, name) => {
+        onAdded={(type, name, meal) => {
           setAdding(null);
-          setSaid({ section: type, words: `${name} added.` });
+          setSaid({ section: type, words: `${name} added.`, meal });
           // What was just added is in view, however many the meal holds.
           setAllOf(type);
         }}
@@ -517,7 +531,10 @@ export function FoodScreen() {
           setOpen(null);
           setSaid({ section, words });
         }}
+        onShare={setSharing}
       />
+      {/* Over the meal's box, which is still open under it when the Share page closes. */}
+      <SharePage what={sharing === null ? null : { kind: "meal", id: sharing.id, meal: sharing }} units={units} onClose={() => { setSharing(null); }} />
       <MonthPick
         open={picking}
         day={day}
@@ -756,13 +773,15 @@ interface SectionProps {
   all: boolean;
   onAll: (on: boolean) => void;
   said: string | null;
+  /** Share at the end of the line that says a meal was added, once the account holds it (39c). */
+  share: { say: string; onPress: () => void } | null;
   onAdd: () => void;
   onOpen: (row: Row) => void;
 }
 
 const SHOWN_FOODS = 2;
 
-function Section({ type, rows, canAdd, all, onAll, said, onAdd, onOpen }: SectionProps) {
+function Section({ type, rows, canAdd, all, onAll, said, share, onAdd, onOpen }: SectionProps) {
   const name = mealTypeName(type);
   const sums = daySums(rows);
   const unknown = rows.some((r) => r.totals === null);
@@ -787,9 +806,10 @@ function Section({ type, rows, canAdd, all, onAll, said, onAdd, onOpen }: Sectio
       {said === null ? null : (
         <View style={styles.said}>
           <Icon name="check" size={14} colour="goodText" />
-          <Txt kind="small" colour="goodText">
+          <Txt kind="small" colour="goodText" style={styles.grow}>
             {said}
           </Txt>
+          {share === null ? null : <SharePill compact say={share.say} onPress={share.onPress} />}
         </View>
       )}
       {rows.length === 0 ? (
@@ -862,6 +882,7 @@ function MealSheet({
   onClose,
   onRemove,
   onChanged,
+  onShare,
 }: {
   daily: DailyAmountsResponse | null;
   row: Row | null;
@@ -869,6 +890,8 @@ function MealSheet({
   onClose: () => void;
   onRemove: (row: Row) => void;
   onChanged: (section: MealType, words: string) => void;
+  /** Share, beside Edit, once the account holds the meal as its box shows it (39c). */
+  onShare: (meal: MealShared) => void;
 }) {
   const { session } = useSession();
   const { outbox, view } = useMealOutbox();
@@ -1030,6 +1053,8 @@ function MealSheet({
 
   const held = foodsHeld(row);
   const lines = foodLines(row);
+  const shared = mealToShare(row);
+  const numbers = row.totals === null ? null : mealNumbers(row.totals, row.items);
   // The whole meal eaten from one dish (Kd, 2026-10-30): each food of the lists its part of it, in the
   // proportions they were saved at; the person's own foods kept as they are.
   const shareable = saved !== null && held === null && saved.items.filter((it) => it.nutritionSource !== "own").length > 0 && saved.items.length > 1;
@@ -1081,6 +1106,7 @@ function MealSheet({
         <Txt kind="small" style={styles.grow}>
           {mealTypeName(row.section)} · {clockWords(row.takenAt)}
         </Txt>
+        {shared === null ? null : <SharePill say={`Share ${row.name}`} onPress={() => { onShare(shared); }} />}
         <Button label="Edit" kind="link" onPress={() => { setMode({ kind: "details" }); }} />
       </View>
       <ScrollView style={{ maxHeight: Math.max(SHEET_LIST_LEAST, height - insets.top - SHEET_ABOVE_LIST - MEAL_SHEET_FOOT) }} contentContainerStyle={styles.sheetList}>
@@ -1116,10 +1142,9 @@ function MealSheet({
       {shareable ? <WholeDish applied={sharedDishOfItems(saved.items)} held={null} onUse={useDish} onClear={clearDish} saved /> : null}
       </ScrollView>
       {fullWords}
-      {row.totals === null ? null : (
+      {numbers === null ? null : (
         <Txt kind="small" style={styles.totals}>
-          <Txt kind="strong">{aboutKcal(row.totals.kcalPoint, hasEstimate(row.items))}</Txt> · Protein {count(Math.round(row.totals.proteinG))} g · Carbs {count(Math.round(row.totals.carbsG))} g · Fat{" "}
-          {count(Math.round(row.totals.fatG))} g
+          <Txt kind="strong">{`${numbers.about ? "about " : ""}${numbers.kcal} kcal`}</Txt> · Protein {numbers.proteinG} g · Carbs {numbers.carbsG} g · Fat {numbers.fatG} g
         </Txt>
       )}
       {row.items === null ? null : <FiguresLink onPress={() => { setMode({ kind: "figures" }); }} />}
@@ -1383,7 +1408,7 @@ type Priced = { kind: "none" } | { kind: "ok"; preview: MealPreview; for: string
  *  Add, which puts it on the meal's list (Kd, 2026-10-30: oats and milk in one meal); more foods; then
  *  one Save keeps them as one meal on the phone and sends it. The server prices each amount before it
  *  goes on the list. A food logged before opens at the amount last had (Kd, 2026-10-29). */
-function AddFood({ type, plan, onClose, onAdded }: { type: MealType | null; plan?: PlanMealTarget; onClose: () => void; onAdded: (type: MealType, name: string) => void }) {
+function AddFood({ type, plan, onClose, onAdded }: { type: MealType | null; plan?: PlanMealTarget; onClose: () => void; onAdded: (type: MealType, name: string, meal: string) => void }) {
   const { session } = useSession();
   // Which meal the foods go to: where the box was opened from, and any of the four the person picks
   // (Kd, 2026-11-14: Search opened Snack at one in the morning, with no way to say Dinner).
@@ -1560,7 +1585,7 @@ function AddFood({ type, plan, onClose, onAdded }: { type: MealType | null; plan
     });
     addingNow.current = false;
     setAdding(false);
-    if (kept) onAdded(chosen, named);
+    if (kept) onAdded(chosen, named, id);
     else setFull(true);
   };
   // The dishes the foods on the list are weighed with: none of them can be removed till the meal is logged (C1).

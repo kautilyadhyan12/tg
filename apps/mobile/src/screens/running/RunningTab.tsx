@@ -38,6 +38,7 @@ import { useMonitor } from "../../heart/monitor";
 import { StepsBox } from "../../watch/StepsBox";
 import { WatchRunsRow, WatchRunsSheet, useWatchRuns, watchRunsChanged } from "../../watch/WatchRuns";
 import { SharePage } from "../share/SharePage";
+import { SharePill } from "../share/SharePill";
 
 /** The map's colours (37b-i): by the sun where the person is, as Google Maps and Waze switch, or fixed. */
 export const MAP_COLOUR_CHOICES: readonly { value: MapColours; label: string; desc?: string }[] = [
@@ -473,7 +474,7 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
               <Txt kind="small" colour="goodText" style={styles.grow}>
                 {`${layer.done.name} is saved.`}
               </Txt>
-              <Button kind="link" label="Share" say={`Share ${layer.done.name}`} onPress={() => { setSharingRun(layer.done?.runId ?? null); }} />
+              <SharePill compact say={`Share ${layer.done.name}`} onPress={() => { setSharingRun(layer.done?.runId ?? null); }} />
             </View>
           )}
           <RefusedRuns units={units} />

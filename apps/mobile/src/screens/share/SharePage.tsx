@@ -1,4 +1,4 @@
-// Share your run or your workout (ROADMAP Stage 5 39a and 39b; Kd's ninth drawing, `reviews/39-drawing/cards9.html`):
+// Share your run, your workout or your meal (ROADMAP Stage 5 39a, 39b and 39c; Kd's ninth drawing, `reviews/39-drawing/cards9.html`):
 // two cards to swipe, Your photo and Sticker (Kd: no Poster, and no card of a workout's every exercise); Change photo and
 // Edit card under them; Share, which opens the phone's own share list, and Save to phone. A photo is chosen from the phone's photos or taken with the app's own camera, never the phone's camera
 // app: on Kd's phone Android closed the app while it was open and the photo was lost (39a's click-through). The card is drawn on the phone and made into a picture there: nothing new goes to the server.
@@ -18,20 +18,24 @@ import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { PostCamera } from "../gym/PostCamera";
 import { useKeptEntries, useSetupFacts } from "../library/useLibrary";
-import { workoutName } from "../progress/calendarRules";
 import { namedFrom, workoutPath } from "../workout/pastWords";
-import { CARD_TITLE_MOST, cardBusiness, cardBusinesses, cardTitle, shortTitle, type CardBusiness, type CardChoice, type CardPart } from "./card";
+import { CARD_TITLE_MOST, cardBusiness, cardBusinesses, cardTitle, foodsWords, shortTitle, type CardBusiness, type CardChoice, type CardPart } from "./card";
 import type { CardBody } from "./CardFigure";
 import { CARD, CARD_KINDS_SHOWN, PICTURE, type CardKind } from "./cardParts";
-import { runCardFacts } from "./runCard";
-import { ShareCard } from "./ShareCard";
+import { mealCardFacts, mealCardTitle, type MealShared } from "./mealCard";
+import { runCardFacts, runCardTitle } from "./runCard";
+import { FoodsFit, ShareCard } from "./ShareCard";
 import { cardRoute } from "./shareRoute";
 import { phonePicture, pictureName } from "./sharePicture";
-import { workoutCardFacts, workoutLit } from "./workoutCard";
+import { workoutCardFacts, workoutCardTitle, workoutLit } from "./workoutCard";
 
 /** What is shared: a run or a workout, by its id; `run` or `workout`, as the page it was opened from shows it, so the
- *  card's numbers are that page's; without it (opened from the line that says it was saved) the page reads it itself. */
-export type ShareWhat = { kind: "run"; id: string; run?: RunDetail | null } | { kind: "workout"; id: string; workout?: HistoryWorkout | null };
+ *  card's numbers are that page's; without it (opened from the line that says it was saved) the page reads it itself. A
+ *  meal is always handed over as its box on the Food page shows it. */
+export type ShareWhat =
+  | { kind: "run"; id: string; run?: RunDetail | null }
+  | { kind: "workout"; id: string; workout?: HistoryWorkout | null }
+  | { kind: "meal"; id: string; meal: MealShared };
 
 const KIND_NAMES: Readonly<Record<CardKind, string>> = { photo: "Your photo", sticker: "Sticker" };
 const cards = CARD_KINDS_SHOWN;
@@ -43,8 +47,10 @@ const SIDE_SCALE = 0.87;
 const SIDE_FADE = 0.45;
 /** A picture that has not loaded in this long is not waited for: the person is told, and can try again. */
 const READY_WAIT_MS = 8000;
+/** A meal's foods not laid out in this long (no phone has been seen not to) are said as how many, never waited for. */
+const FIT_WAIT_MS = 1500;
 
-type Got = { kind: "run"; run: RunDetail } | { kind: "workout"; workout: HistoryWorkout };
+type Got = { kind: "run"; run: RunDetail } | { kind: "workout"; workout: HistoryWorkout } | { kind: "meal"; meal: MealShared };
 type Read = { kind: "loading" } | { kind: "ok"; got: Got } | { kind: "gone"; message: string } | { kind: "failed" };
 type PlacesRead = { kind: "loading" } | { kind: "ok"; businesses: CardBusiness[] } | { kind: "failed" };
 type Said = { tone: "good" | "bad"; words: string } | null;
@@ -76,6 +82,8 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
   const [making, setMaking] = useState<Making>(null);
   const [said, setSaid] = useState<Said>(null);
   const [reel, setReel] = useState({ w: 0, h: 0 });
+  // Whether a meal's foods fit in their four lines, for the foods and the card sizes it was measured at.
+  const [fit, setFit] = useState<{ key: string; fits: boolean } | null>(null);
   const scroller = useRef<ScrollView>(null);
   const offscreen = useRef<View>(null);
   const madeOnce = useRef(0);
@@ -104,11 +112,15 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
     const shown = givenNow.current;
     const got = (one: Got) => {
       setRead({ kind: "ok", got: one });
-      setTitle(shortTitle(one.kind === "run" ? one.run.name : workoutName(one.workout.name)));
+      setTitle(shortTitle(one.kind === "run" ? runCardTitle(one.run) : one.kind === "workout" ? workoutCardTitle(one.workout) : mealCardTitle(one.meal)));
     };
     const givenRun = shown?.kind === "run" ? (shown.run ?? null) : null;
     const givenWorkout = shown?.kind === "workout" ? (shown.workout ?? null) : null;
-    if (shareKind === "run" && givenRun !== null && givenRun.id === shareId) got({ kind: "run", run: givenRun });
+    const givenMeal = shown?.kind === "meal" ? shown.meal : null;
+    if (shareKind === "meal") {
+      if (givenMeal !== null && givenMeal.id === shareId) got({ kind: "meal", meal: givenMeal });
+      else setRead({ kind: "gone", message: "This meal is no longer on your day." });
+    } else if (shareKind === "run" && givenRun !== null && givenRun.id === shareId) got({ kind: "run", run: givenRun });
     else if (shareKind === "workout" && givenWorkout !== null && givenWorkout.workoutId === shareId) got({ kind: "workout", workout: givenWorkout });
     else if (shareKind === "run") {
       setRead({ kind: "loading" });
@@ -133,9 +145,12 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
     };
   }, [shareKind, shareId, session, asked, x]);
 
-  // The businesses the person belongs to, each time the page opens: a business that removed them is never on a card.
+  // The business's name is on a workout's card only (Kd, 39c's click-through: *"the business name in meal and runing is not
+  // needed"*); its muscles' figure too.
+  const forWorkout = shareKind === "workout";
+  // The businesses the person belongs to, each time a workout's card opens: a business that removed them is never on a card.
   useEffect(() => {
-    if (shareId === null) return undefined;
+    if (shareId === null || !forWorkout) return undefined;
     let live = true;
     setPlaces({ kind: "loading" });
     void session.signedIn({ method: "GET", path: "/v1/orgs/mine" }, myOrgsResponseSchema).then((answer) => {
@@ -145,15 +160,17 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
     return () => {
       live = false;
     };
-  }, [shareId, session, asked]);
+  }, [shareId, forWorkout, session, asked]);
 
   // A workout's muscles: the Library kept on the phone, and whose body the figure is (the person's own, as the Library
   // draws it), read only while a workout's card is open.
-  const forWorkout = shareKind === "workout";
   const entries = useKeptEntries(forWorkout);
   const { sex, settled } = useSetupFacts(forWorkout);
   const got = read.kind === "ok" ? read.got : null;
-  const facts = useMemo(() => (got === null ? null : got.kind === "run" ? runCardFacts(got.run, units) : workoutCardFacts(got.workout, namedFrom(entries), units)), [got, units, entries]);
+  const facts = useMemo(
+    () => (got === null ? null : got.kind === "run" ? runCardFacts(got.run, units) : got.kind === "workout" ? workoutCardFacts(got.workout, namedFrom(entries), units) : mealCardFacts(got.meal)),
+    [got, units, entries],
+  );
   const route = useMemo(() => (got?.kind !== "run" || got.run.indoor || got.run.polyline === null ? null : cardRoute(decodePolyline(got.run.polyline), got.run.trackStarts)), [got]);
   // No figure rather than a wrong one: drawn once the person's body is known, and only with a muscle to light.
   const figure = useMemo<CardBody | null>(() => {
@@ -161,19 +178,34 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
     const lit = workoutLit(got.workout, entries);
     return lit.size === 0 ? null : { sex, lit };
   }, [got, sex, entries]);
-  const businesses = places.kind === "ok" ? places.businesses : [];
-  const business = cardBusiness(businesses, picked);
+  const businesses = forWorkout && places.kind === "ok" ? places.businesses : [];
+  const business = forWorkout ? cardBusiness(businesses, picked) : null;
+  const placesFailed = forWorkout && places.kind === "failed";
   const choice = useMemo<CardChoice>(() => ({ title, hidden }), [title, hidden]);
-  // A card is shown only once the person's businesses are known: a member's card never goes out without its name; and a
-  // workout's once its exercises are named as its page names them, and whose body its figure is (kept on the phone, or the
-  // server's answer, or none when it could not be asked): never a picture shared before its figure (round one, L2).
-  const ready = facts !== null && places.kind === "ok" && (!forWorkout || (entries !== null && (sex !== null || settled)));
+  const cardW = Math.max(0, Math.min(reel.w * CARD_SHARE, (reel.h * CARD.w) / CARD.h));
+  const scale = cardW / CARD.w;
+  const pictureScale = PICTURE.w / CARD.w / PixelRatio.get();
+  // A meal's foods are measured at the card's size on the page and at the picture's, so both show the same line, never
+  // one cut short.
+  const foodsLine = facts?.foods === undefined || facts.foods.length === 0 ? null : foodsWords(facts.foods);
+  const fitKey = foodsLine === null || scale === 0 ? null : `${foodsLine}|${String(scale)}|${String(pictureScale)}`;
+  const foodsFit = fit !== null && fit.key === fitKey ? fit.fits : null;
+  useEffect(() => {
+    if (fitKey === null || foodsFit !== null) return undefined;
+    const wait = setTimeout(() => { setFit({ key: fitKey, fits: false }); }, FIT_WAIT_MS);
+    return () => {
+      clearTimeout(wait);
+    };
+  }, [fitKey, foodsFit]);
+  // A workout's card is shown only once the person's businesses are known: a member's never goes out without its name; and
+  // once its exercises are named as its page names them, and whose body its figure is (kept on the phone, or the
+  // server's answer, or none when it could not be asked): never a picture shared before its figure (round one, L2); and a
+  // meal's once its foods are measured.
+  const ready = facts !== null && (!forWorkout || (places.kind === "ok" && entries !== null && (sex !== null || settled))) && (foodsLine === null || foodsFit !== null);
   const kind = cards[index] ?? "photo";
   const needsPhoto = kind === "photo" && photo === null && !picking;
   const addingPhoto = kind === "photo" && (picking || (photo !== null && !photoShown));
 
-  const cardW = Math.max(0, Math.min(reel.w * CARD_SHARE, (reel.h * CARD.w) / CARD.h));
-  const scale = cardW / CARD.w;
   const step = cardW + CARD_GAP;
   const side = Math.max(0, (reel.w - cardW) / 2);
 
@@ -245,7 +277,7 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
     if (making === null || madeOnce.current === making.started) return;
     madeOnce.current = making.started;
     const job = making;
-    const name = pictureName(facts === null ? "" : cardTitle(facts, choice), job.kind, noun);
+    const name = pictureName(cardTitle(choice), job.kind, noun);
     // One frame more, so what loaded is drawn before the picture is taken.
     requestAnimationFrame(() => {
       void (async () => {
@@ -263,7 +295,7 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
         }
       })();
     });
-  }, [making, facts, choice, picture, noun]);
+  }, [making, choice, picture, noun]);
 
   // The card off the screen could not draw its photo (its file gone since it was chosen): the press ends, and says so,
   // never a picture with no photo (round one, L2).
@@ -296,9 +328,10 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
     });
   };
 
-  // "5.20 km" for a run; "Time 42:10" for a workout, its word first, as a time is said (round one, L3).
-  const first = facts === null ? "" : forWorkout ? `${facts.first.word} ${facts.first.value}` : `${facts.first.value} ${facts.first.word}`;
-  const say = facts === null ? "" : `${KIND_NAMES[kind]} card: ${first}, ${cardTitle(facts, choice)}${business === null ? "" : `, ${business.name}`}`;
+  // "5.20 km" for a run; "Time 42:10" for a workout, its word first, as a time is said (round one, L3); "about 462 kcal".
+  const first = facts === null ? "" : (facts.first.said ?? (forWorkout ? `${facts.first.word} ${facts.first.value}` : `${facts.first.value} ${facts.first.word}`));
+  const shownTitle = cardTitle(choice);
+  const say = facts === null ? "" : `${KIND_NAMES[kind]} card: ${first}${shownTitle === "" ? "" : `, ${shownTitle}`}${business === null ? "" : `, ${business.name}`}`;
 
   return (
     <Modal visible={open} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
@@ -313,7 +346,7 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
         </View>
 
         <View testID="share-reel-box" style={styles.reel} onLayout={(e: LayoutChangeEvent) => { setReel({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height }); }}>
-          {read.kind === "failed" || places.kind === "failed" ? (
+          {read.kind === "failed" || placesFailed ? (
             <View style={styles.middle}>
               <Txt kind="body" style={styles.centred}>
                 {read.kind === "failed" ? `Your ${noun} couldn't load.` : "Your card couldn't load."}
@@ -378,6 +411,7 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
                         route={route}
                         figure={figure}
                         photo={photo}
+                        foodsFit={foodsFit === true}
                         scale={scale}
                         rounded
                         testID={`share-card-${k}`}
@@ -443,15 +477,19 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
       {making !== null && facts !== null ? (
         <View style={styles.offscreen} pointerEvents="none">
           <View ref={offscreen} collapsable={false}>
-            <ShareCard kind={making.kind} facts={facts} choice={choice} business={business?.name ?? null} route={route} figure={figure} photo={photo} scale={PICTURE.w / CARD.w / PixelRatio.get()} onReady={cardReady} onPhotoFailed={madeWithoutPhoto} testID="share-picture" />
+            <ShareCard kind={making.kind} facts={facts} choice={choice} business={business?.name ?? null} route={route} figure={figure} photo={photo} foodsFit={foodsFit === true} scale={pictureScale} onReady={cardReady} onPhotoFailed={madeWithoutPhoto} testID="share-picture" />
           </View>
         </View>
       ) : null}
 
+      {fitKey === null || foodsLine === null ? null : (
+        <FoodsFit key={fitKey} words={foodsLine} scales={[scale, pictureScale]} onFit={(fits) => { setFit({ key: fitKey, fits }); }} />
+      )}
+
       <Sheet open={editing} title="Edit card" onClose={() => { setEditing(false); }}>
         {facts === null ? null : (
           <>
-            <Field label="Title" value={title} onChange={setTitle} maxLength={CARD_TITLE_MOST} placeholder={facts.title} />
+            <Field label="Title" value={title} onChange={setTitle} maxLength={CARD_TITLE_MOST} placeholder="Add a title" />
             <Txt kind="eyebrow">On the card</Txt>
             <View>
               {facts.numbers.map((n) => (
@@ -468,6 +506,14 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
                     {facts.record}
                   </Txt>
                   <Switch accessibilityLabel={facts.record} value={!hidden.has("record")} onValueChange={(on) => { toggle("record", on); }} trackColor={{ false: colours.lineStrong, true: colours.orange }} thumbColor={colours.text} />
+                </View>
+              )}
+              {facts.foods === undefined || facts.foods.length === 0 ? null : (
+                <View style={styles.switchRow}>
+                  <Txt kind="strong" style={styles.grow}>
+                    Foods
+                  </Txt>
+                  <Switch accessibilityLabel="Foods" value={!hidden.has("foods")} onValueChange={(on) => { toggle("foods", on); }} trackColor={{ false: colours.lineStrong, true: colours.orange }} thumbColor={colours.text} />
                 </View>
               )}
             </View>
