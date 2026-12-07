@@ -177,7 +177,7 @@ async function heldToTarget(
 
 const refusal = (make: Exclude<DietPlanMake, { status: "ok" }>): NutritionError =>
   make.status === "needs_answers"
-    ? new NutritionError(409, "needs_answers", "Answer the food questions in setup to get a meal plan.")
+    ? new NutritionError(409, "needs_answers", "Say how you eat and how many meals a day to get a meal plan.")
     : new NutritionError(409, "needs_plan", make.reason === "new_goal" ? "Set a new goal to get a meal plan." : "Finish setup to get a meal plan.");
 
 /** The app's plan, for the whole week or the days named; it replaces what they held. */

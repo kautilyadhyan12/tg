@@ -8,9 +8,11 @@
 // "today" comes from the device's zone and the server clock, the weight choice
 // alone sets the calories (4a-iv), a reset clears every answer, and the
 // health and age rules still hold the cut.
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import {
+  dietAllows,
   dietSchema,
   fitnessGoalSchema,
   onboardingAnswersSchema,
@@ -30,6 +32,8 @@ import {
   recordTypedWeight,
   updateMeasurement,
 } from "../src/modules/nutrition/repo.js";
+import { CURATED_FOODS } from "../src/modules/nutrition/foods.js";
+import { getAfterWorkoutIdeas } from "../src/modules/nutrition/service.js";
 import { planAnswersFor } from "../src/modules/plan/answers.js";
 import { resolvePlan } from "../src/modules/plan/maths.js";
 import { ageFirst, setAge } from "./setAge.js";
@@ -82,10 +86,10 @@ const CORE_EIGHT = [
   "sessionMinutes",
 ];
 
-/** The three answers setup needs that the PLAN never does: the health question
- *  (screen 8) and screen 9's two. Every one of them is missing from a finish
- *  until it is given, and none of them is ever in the plan's own `missing`. */
-const SETUP_ONLY = ["health", "diet", "mealsPerDay"];
+/** The one answer setup needs that the PLAN never does: the health question. It
+ *  is missing from a finish until it is given, and never in the plan's own
+ *  `missing`. The two food answers were here until ROADMAP Stage 5 item 14f. */
+const SETUP_ONLY = ["health"];
 
 /** The golden person, hand-computed from plan/maths.ts in its whole-kcal steps:
  *    resting burn  10·70 + 6.25·165 − 5·30 − 161            = 1420.25 → 1420
@@ -1033,6 +1037,71 @@ d("onboarding v2 routes (real Postgres)", () => {
     }
   });
 
+  // THE WORST THING THE SHORTER SETUP COULD DO (ROADMAP Stage 5 item 14f): setup no longer asks how a
+  // person eats, so somebody who eats no meat could be shown a meal with meat. With no food answer no
+  // route suggests a meal of its own choosing: each names the answer it needs first.
+  it("a person who finished the shorter setup is suggested no meal until they say how they eat", { timeout: 60_000 }, async () => {
+    const { userId, cookies } = await makeUser("ob-short-setup@example.com");
+    // All the shorter setup asks: the goal, about you, the target, the week with the day, the health question.
+    for (const screen of [SCREENS.goal, SCREENS.aboutYou, SCREENS.target, SCREENS.yourWeek, SCREENS.yourDay]) await patchOk(cookies, screen);
+    await answerHealth(cookies, { hasCondition: false });
+    const done = await patchOk(cookies, { onboardingCompleted: true });
+    expect(done.answers).toMatchObject({ onboardingCompleted: true, diet: null, mealsPerDay: null });
+    expect(done.plan).toMatchObject(GOLDEN_LOSE);
+
+    const dietOf = new Map(CURATED_FOODS.map((f) => [f.canonical, f.diet]));
+    const ideas = async () => {
+      const res = await inject({ method: "GET", url: "/v1/nutrition/suggestions", cookies });
+      expect(res.statusCode, res.body).toBe(200);
+      return JSON.parse(res.body) as { status: string; missing?: string[]; meals?: { ideas: { items: { canonical: string; name: string }[] }[] }[] };
+    };
+    const refusedFor = async (url: string, body: unknown) => {
+      const res = await inject({ method: "POST", url, body, cookies });
+      expect(res.statusCode, `${url} → ${res.body}`).toBe(409);
+      expect((JSON.parse(res.body) as { error: string }).error, url).toBe("needs_answers");
+    };
+
+    // Meal ideas, the box on the Dashboard and in Food: nothing but what to answer.
+    expect(await ideas()).toEqual({ status: "needs_answers", missing: ["diet", "mealsPerDay"] });
+
+    // The meal plan: the app says it cannot make one yet, holds none, and refuses to make one.
+    const plan = await inject({ method: "GET", url: "/v1/nutrition/diet-plan", cookies });
+    expect(plan.statusCode, plan.body).toBe(200);
+    const held = JSON.parse(plan.body) as { make: unknown; days: { meals: unknown[]; version: string }[] };
+    expect(held.make).toEqual({ status: "needs_answers", missing: ["diet", "mealsPerDay"] });
+    expect(held.days.flatMap((day) => day.meals)).toEqual([]);
+    await refusedFor("/v1/nutrition/diet-plan/make", { changeId: randomUUID() });
+
+    // A meal of the person's own plan is theirs to write, and Swap, which would pick a meal for them, is refused.
+    const own = await inject({
+      method: "PUT",
+      url: "/v1/nutrition/diet-plan/days/1",
+      body: { changeId: randomUUID(), meals: [{ mealType: "lunch", items: [{ canonical: "rice_white_cooked", grams: 200 }] }] },
+      cookies,
+    });
+    expect(own.statusCode, own.body).toBe(200);
+    await refusedFor("/v1/nutrition/diet-plan/days/1/swap", { changeId: randomUUID(), meal: 0 });
+
+    // One of the two answers is not enough: the meals alone still suggest nothing.
+    await patchOk(cookies, { mealsPerDay: 3 });
+    expect(await ideas()).toEqual({ status: "needs_answers", missing: ["diet"] });
+    await refusedFor("/v1/nutrition/diet-plan/make", { changeId: randomUUID() });
+
+    // After a workout the ideas come unasked, so with no diet answer every food is one anybody eats.
+    const after = await getAfterWorkoutIdeas({ sql }, userId, { id: randomUUID(), startedAt: new Date(), kcalBurned: 400 });
+    const afterFoods = after.ideas.flatMap((one) => one.idea.items);
+    expect(afterFoods.length).toBeGreaterThan(0);
+    for (const food of afterFoods) expect(dietOf.get(food.canonical), food.name).toBe("vegan");
+
+    // Said: the ideas come, every food of them inside the diet.
+    await patchOk(cookies, { diet: "vegetarian" });
+    const said = await ideas();
+    expect(said.status).toBe("ok");
+    const foods = (said.meals ?? []).flatMap((meal) => meal.ideas).flatMap((idea) => idea.items);
+    expect(foods.length).toBeGreaterThan(0);
+    for (const food of foods) expect(dietAllows("vegetarian", dietOf.get(food.canonical) ?? "non_vegetarian"), food.name).toBe(true);
+  });
+
   it("finishing is refused while an answer is missing, and a refused finish writes nothing", { timeout: 60_000 }, async () => {
     const { userId, cookies } = await makeUser("ob-completed@example.com");
     // The gate the whole training side reads is the SAME column, so this is
@@ -1076,33 +1145,49 @@ d("onboarding v2 routes (real Postgres)", () => {
     await refused({ onboardingCompleted: true }, ["sessionMinutes", ...SETUP_ONLY]);
     expect(await completed()).toBe(false);
 
-    // EVERYTHING THE PLAN NEEDS, AND STILL REFUSED: the health question is
-    // screen 8's own and screen 9's two are the food answers (4b-i, 4b-ii),
-    // and setup does not end without any of the three. The plan itself is
-    // complete — an unanswered screening applies no condition rule, and no
-    // meal answer moves a calorie — so the number is on screen while the
-    // finish is refused, naming only those.
+    // EVERYTHING THE PLAN NEEDS, AND STILL REFUSED: the health question is its
+    // own (4b-i), and setup does not end without it. The plan itself is
+    // complete — an unanswered screening applies no condition rule — so the
+    // number is on screen while the finish is refused, naming only that.
     await patchOk(cookies, { sessionMinutes: 45 });
     expect((await get(cookies)).plan).toMatchObject(GOLDEN_LOSE);
     await refused({ onboardingCompleted: true }, SETUP_ONLY);
     expect(await completed()).toBe(false);
 
-    // One food answer at a time: each one given stops being named, and the
-    // other still holds the finish. Neither moves the number.
+    // The food answers never hold the finish and are never named (14f): not
+    // while both are open, not with one given, not with one cleared again.
     expect((await patchOk(cookies, { diet: "vegan" })).plan).toMatchObject(GOLDEN_LOSE);
-    await refused({ onboardingCompleted: true }, ["health", "mealsPerDay"]);
-    expect((await patchOk(cookies, { mealsPerDay: 3 })).plan).toMatchObject(GOLDEN_LOSE);
+    await refused({ onboardingCompleted: true }, ["health"]);
+    await patchOk(cookies, { diet: null });
     await refused({ onboardingCompleted: true }, ["health"]);
     expect(await completed()).toBe(false);
 
-    // A food answer cleared afterwards holds the finish again, exactly as an
-    // answer never given does.
-    await patchOk(cookies, { diet: null });
-    await refused({ onboardingCompleted: true }, ["health", "diet"]);
-    await patchOk(cookies, { diet: "non_vegetarian" });
-
-    // Answered on its own route, and the finish is taken.
+    // Answered on its own route. Then EVERY answer the finish still needs,
+    // each cleared in turn: the finish is refused naming exactly that one, and
+    // given back, is no longer named. The weight and the age cannot be
+    // cleared here (a weigh-in, a date of birth); the first refusal above
+    // named them.
     await answerHealth(cookies, { hasCondition: false });
+    const NEEDED: readonly (readonly [string, Record<string, unknown>, Record<string, unknown>])[] = [
+      ["goal", { weightGoal: null }, { weightGoal: "lose" }],
+      ["gender", { gender: null }, { gender: "female" }],
+      ["heightCm", { heightCm: null }, { heightCm: 165 }],
+      ["targetWeightKg", { targetWeightKg: null }, { targetWeightKg: 65 }],
+      ["pace", { pace: null }, { pace: "steady" }],
+      ["dayActivity", { dayActivity: null }, { dayActivity: "sitting" }],
+      ["trainingDays", { trainingDays: null }, { trainingDays: 3 }],
+      ["sessionMinutes", { sessionMinutes: null }, { sessionMinutes: 45 }],
+    ];
+    for (const [key, cleared, given] of NEEDED) {
+      await patchOk(cookies, cleared);
+      await refused({ onboardingCompleted: true }, [key]);
+      expect(await completed(), key).toBe(false);
+      await patchOk(cookies, given);
+    }
+    // What setup no longer asks holds nothing back: the level, the checks, the
+    // places and the equipment cleared, and no food answer, and the finish is taken.
+    await patchOk(cookies, { fitnessLevel: null, pushUpsMax: null, plankHoldSeconds: null, availableEquipment: [], trainingPlaces: [] });
+    expect((await get(cookies)).answers).toMatchObject({ diet: null, mealsPerDay: null, fitnessLevel: null });
     const done = await patchOk(cookies, { onboardingCompleted: true });
     expect(done.answers["onboardingCompleted"]).toBe(true);
     expect(done.plan).toMatchObject(GOLDEN_LOSE);

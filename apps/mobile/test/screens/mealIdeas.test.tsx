@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { DIET_LABEL_CAUTION, FOOD_ALLERGY_CAUTION, IDEA_WHY_WORDS, type IdeaWhy, type MealIdeasResponse } from "@app/shared";
 import { App } from "../../src/App";
 import type { TextStore } from "../../src/screens/food/outbox";
-import { fakeServer, kept, lost, memoryStore, tokens, type Reply, type Route } from "../kit";
+import { fakeServer, kept, lost, memoryStore, RAVI, setupAnswers, tokens, type Reply, type Route } from "../kit";
 
 const extra = { copyName: "Feature 2", apiUrl: "http://localhost:3000" };
 const noWait = () => Promise.resolve();
@@ -91,8 +91,8 @@ function server(world: World, more: Record<string, Route> = {}) {
 
 const posts = (s: ReturnType<typeof server>) => s.asked.filter((a) => a.method === "POST" && a.path === "/v1/nutrition/meals");
 
-async function open(world: World, tab: "Food" | "Dashboard", store = files()) {
-  const s = server(world);
+async function open(world: World, tab: "Food" | "Dashboard", store = files(), more: Record<string, Route> = {}) {
+  const s = server(world, more);
   await render(<App extra={extra} ask={s.ask} store={memoryStore(kept(1))} wait={noWait} mealStore={store} />);
   await fireEvent.press(await screen.findByRole("tab", { name: tab }));
   // The ideas are on the Food tab's What to eat (32c-i).
@@ -302,11 +302,130 @@ describe("the Food screen's box", () => {
 });
 
 describe("why the box has no ideas", () => {
-  it("names the food questions still to answer, with a button", async () => {
-    await open({ ideas: () => ({ status: 200, body: { status: "needs_answers", missing: ["diet", "mealsPerDay"] } }), meals: [] }, "Food");
+  // Setup no longer asks how a person eats (14f), so this is what everybody new meets: the server's own
+  // "answer first", as it gives it, until both answers are stored.
+  const asksFirst = (held: ReturnType<typeof setupAnswers>) => (): Reply => {
+    const missing = [...(held.answers["diet"] === null ? ["diet"] : []), ...(held.answers["mealsPerDay"] === null ? ["mealsPerDay"] : [])];
+    return { status: 200, body: missing.length > 0 ? { status: "needs_answers", missing } : answer() };
+  };
+  const SETUP = "/v1/users/me/onboarding";
+  const saved = (s: Awaited<ReturnType<typeof open>>) => s.asked.filter((a) => a.path === SETUP && a.body !== undefined).map((a) => a.body);
+  const isOff = (name: string): unknown => {
+    const state: unknown = screen.getByRole("button", { name }).props.accessibilityState;
+    return typeof state === "object" && state !== null && "disabled" in state ? state.disabled : undefined;
+  };
+
+  it.each(["Food", "Dashboard"] as const)("on %s it names the food questions, Answer now asks them in a box here, and the ideas come once both are saved", async (tab) => {
+    const held = setupAnswers();
+    const s = await open({ ideas: asksFirst(held), meals: [] }, tab, files(), { [SETUP]: held.route });
+    const box = () => within(screen.getByTestId(tab === "Food" ? "meal-ideas-box" : "recommended-box"));
     expect(await screen.findByText(/To see meal ideas, answer your diet and how many meals a day\./)).toBeTruthy();
+    // No idea is offered on a guess: nothing to log.
+    expect(screen.queryByRole("button", { name: /^Log / })).toBeNull();
+    await fireEvent.press(box().getByRole("button", { name: "Answer now" }));
+    // The two questions in a box over this page, never the whole of setup.
+    const sheet = within(await screen.findByTestId("sheet"));
+    expect(sheet.getByRole("header", { name: "How do you eat?" })).toBeTruthy();
+    expect(screen.queryByTestId("setup")).toBeNull();
+    await waitFor(() => {
+      expect(isOff("2 meals a day")).toBe(false);
+    });
+    // Nothing is picked for the person, and the button waits for both answers.
+    for (const diet of [/^Vegetarian\./, /^Vegetarian with eggs\./, /^Non-vegetarian\./, /^Vegan\./]) {
+      expect((sheet.getByRole("button", { name: diet }).props.accessibilityState as { selected: boolean }).selected).toBe(false);
+    }
+    expect(isOff("Show meal ideas")).toBe(true);
+    await fireEvent.press(sheet.getByRole("button", { name: /^Vegetarian\./ }));
+    await waitFor(() => {
+      expect(saved(s)).toEqual([{ diet: "vegetarian" }]);
+    });
+    expect(isOff("Show meal ideas")).toBe(true);
+    await fireEvent.press(sheet.getByRole("button", { name: "3 meals a day" }));
+    await waitFor(() => {
+      expect(isOff("Show meal ideas")).toBe(false);
+    });
+    await fireEvent.press(sheet.getByRole("button", { name: "Show meal ideas" }));
+    // The box closes and the ideas are there, with nothing more to press.
+    await waitFor(() => {
+      expect(screen.queryByTestId("sheet")).toBeNull();
+    });
+    expect(await logRice()).toBeTruthy();
+    expect(screen.queryByText(/To see meal ideas/)).toBeNull();
+    expect(saved(s)).toEqual([{ diet: "vegetarian" }, { mealsPerDay: 3 }]);
+    expect(held.answers).toMatchObject({ diet: "vegetarian", mealsPerDay: 3 });
+  });
+
+  it("the box closed with one answer given keeps it, and the line names only what is still open", async () => {
+    const held = setupAnswers();
+    const s = await open({ ideas: asksFirst(held), meals: [] }, "Food", files(), { [SETUP]: held.route });
+    await fireEvent.press(within(await screen.findByTestId("meal-ideas-box")).getByRole("button", { name: "Answer now" }));
+    const sheet = within(await screen.findByTestId("sheet"));
+    await waitFor(() => {
+      expect(isOff("2 meals a day")).toBe(false);
+    });
+    await fireEvent.press(sheet.getByRole("button", { name: /^Vegan\./ }));
+    await waitFor(() => {
+      expect(saved(s)).toEqual([{ diet: "vegan" }]);
+    });
+    await fireEvent.press(sheet.getByRole("button", { name: "Close" }));
+    expect(await screen.findByText("To see meal ideas, answer how many meals a day.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Log / })).toBeNull();
+    // Opened again, the answer given is the one picked.
     await fireEvent.press(within(screen.getByTestId("meal-ideas-box")).getByRole("button", { name: "Answer now" }));
+    const again = within(await screen.findByTestId("sheet"));
+    await waitFor(() => {
+      expect((again.getByRole("button", { name: /^Vegan\./ }).props.accessibilityState as { selected: boolean }).selected).toBe(true);
+    });
+  });
+
+  it("an answer the server does not take is said in the box, goes back, and the button stays held", async () => {
+    const held = setupAnswers({ mealsPerDay: 3 });
+    await open({ ideas: asksFirst(held), meals: [] }, "Food", files(), { [SETUP]: held.route });
+    await fireEvent.press(within(await screen.findByTestId("meal-ideas-box")).getByRole("button", { name: "Answer now" }));
+    const sheet = within(await screen.findByTestId("sheet"));
+    await waitFor(() => {
+      expect((sheet.getByRole("button", { name: "3 meals a day" }).props.accessibilityState as { selected: boolean }).selected).toBe(true);
+    });
+    held.refuseNext = true;
+    await fireEvent.press(sheet.getByRole("button", { name: /^Non-vegetarian\./ }));
+    expect(await sheet.findByText("Couldn’t save that answer. Check your connection and try again.")).toBeTruthy();
+    await waitFor(() => {
+      expect((sheet.getByRole("button", { name: /^Non-vegetarian\./ }).props.accessibilityState as { selected: boolean }).selected).toBe(false);
+    });
+    expect(isOff("Show meal ideas")).toBe(true);
+    expect(held.answers["diet"]).toBeNull();
+  });
+
+  it("the answers that do not load say so in the box, and Try again loads them", async () => {
+    const held = setupAnswers();
+    let fail = true;
+    await open({ ideas: asksFirst(held), meals: [] }, "Food", files(), {
+      [SETUP]: (body) => {
+        if (fail) {
+          fail = false;
+          return { status: 503, body: { error: "unavailable", message: "Not now.", requestId: "r" } };
+        }
+        return held.route(body);
+      },
+    });
+    await fireEvent.press(within(await screen.findByTestId("meal-ideas-box")).getByRole("button", { name: "Answer now" }));
+    const sheet = within(await screen.findByTestId("sheet"));
+    expect(await sheet.findByText("Couldn’t load your answers. Check your connection and try again.")).toBeTruthy();
+    await fireEvent.press(sheet.getByRole("button", { name: "Try again" }));
+    expect(await sheet.findByRole("button", { name: /^Vegetarian\./ })).toBeTruthy();
+  });
+
+  it("while setup itself is still to come, the box asks for setup, never the food answers alone", async () => {
+    // Not known to be set up, and the server not answering who they are: the tabs open guarded (14d).
+    const held = setupAnswers({ onboardingCompleted: false });
+    const s = server({ ideas: asksFirst(held), meals: [] }, { [SETUP]: held.route, "/v1/users/me": lost });
+    await render(<App extra={extra} ask={s.ask} store={memoryStore(kept(1, RAVI, undefined, false))} wait={noWait} mealStore={files()} lookMs={60_000} />);
+    await fireEvent.press(await screen.findByRole("tab", { name: "Dashboard" }));
+    expect(await screen.findByText("Finish setting up to see meal ideas.")).toBeTruthy();
+    expect(screen.queryByText(/To see meal ideas, answer/)).toBeNull();
+    await fireEvent.press(within(screen.getByTestId("recommended-box")).getByRole("button", { name: "Answer now" }));
     expect(await screen.findByTestId("setup")).toBeTruthy();
+    expect(screen.queryByRole("header", { name: "How do you eat?" })).toBeNull();
   });
 
   it("no calorie number: said on the Dashboard; on the Food screen the rings already ask", async () => {

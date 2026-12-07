@@ -131,11 +131,10 @@ export type SetupScreenId =
   | "goal"
   | "about"
   | "target"
-  | "day"
-  | "training"
   | "week"
-  | "equipment"
   | "health"
+  | "training"
+  | "equipment"
   | "food"
   | "gym"
   | "plan";
@@ -146,19 +145,25 @@ export interface SetupScreen {
   desc: string;
 }
 
+/** Every screen, in the order "Your plan" lists them. Setup itself asks only what the first plan
+ *  needs (ROADMAP Stage 5 item 14f): the three in `ASKED_LATER` are asked by the page that first
+ *  needs them, and stay answerable from "Your plan" at any time. */
 export const SCREENS: readonly SetupScreen[] = [
   { id: "goal", title: "Your goal", desc: "Pick one from the top row, and any of the rest" },
   { id: "about", title: "About you", desc: "The numbers your plan is built on" },
   { id: "target", title: "Your target", desc: "Where you are heading, and how fast" },
-  { id: "day", title: "Your day", desc: "How active you are outside workouts" },
-  { id: "training", title: "Your training", desc: "Where you are starting from" },
-  { id: "week", title: "Your week", desc: "How often, and for how long" },
-  { id: "equipment", title: "Equipment", desc: "Where you train, and with what" },
+  { id: "week", title: "Your week", desc: "How often, for how long, and your day outside workouts" },
   { id: "health", title: "Health", desc: "One question, so your plan is careful" },
+  { id: "training", title: "Your training", desc: "Where you are starting from" },
+  { id: "equipment", title: "Equipment", desc: "Where you train, and with what" },
   { id: "food", title: "Food", desc: "What you eat, so meals can be suggested" },
   { id: "gym", title: `Your ${ORG_TYPES_PHRASE}`, desc: `Only if a ${ORG_TYPES_PHRASE} invited you` },
   { id: "plan", title: "Your plan", desc: "Check it, adjust anything, then finish" },
 ];
+
+/** The screens setup does not ask: nothing the first plan's numbers read. Food asks its two answers
+ *  the first time meal ideas or a meal plan are wanted; the other two wait for the weekly plan. */
+export const ASKED_LATER: readonly SetupScreenId[] = ["training", "equipment", "food"];
 
 const answered = <T>(v: T | null | undefined): v is T => v !== null && v !== undefined;
 
@@ -176,15 +181,20 @@ export const targetDirection = (weightGoal: string | null | undefined): "lose" |
  *  count does not jump when "Lose weight" is chosen. */
 export const asksTarget = (weightGoal: string | null | undefined): boolean => directionOf(weightGoal) !== "maintain";
 
-/** The screens in the order this person meets them. */
-export const visibleScreens = (answers: SetupAnswers): SetupScreen[] =>
+/** Every screen this person has, the ones asked later among them: what "Your plan" lists. */
+export const allScreens = (answers: SetupAnswers): SetupScreen[] =>
   SCREENS.filter((s) => s.id !== "target" || asksTarget(answers.weightGoal));
 
-/** A screen is answered when every question it asks has an answer. Screen 1's
- *  goals may be none and screen 5's push-ups and plank may be "Not sure", so
- *  there only the weight choice and the self-rating count. Screen 8's answer is
- *  the health screening's own (`health.answered`). "Your gym" asks nothing, and
- *  the plan counts as answered exactly when every other screen is. */
+/** Setup's own screens, in the order this person meets them. */
+export const visibleScreens = (answers: SetupAnswers): SetupScreen[] =>
+  allScreens(answers).filter((s) => !ASKED_LATER.includes(s.id));
+
+/** A screen is answered when every question it asks has an answer. The goals
+ *  beside the weight choice may be none and the push-ups and plank may be "Not
+ *  sure", so there only the weight choice and the self-rating count. Health's
+ *  answer is the health screening's own (`health.answered`). "Your gym" asks
+ *  nothing, and the plan counts as answered exactly when every screen setup
+ *  asks is: the ones asked later never hold a finish back. */
 export function screenAnswered(id: SetupScreenId, a: SetupAnswers): boolean {
   switch (id) {
     case "goal":
@@ -199,12 +209,10 @@ export function screenAnswered(id: SetupScreenId, a: SetupAnswers): boolean {
           answered(a.pace) &&
           !targetWrongSide(directionOf(a.weightGoal), a.targetWeightKg, a.weightKg))
       );
-    case "day":
-      return answered(a.dayActivity);
     case "training":
       return answered(a.fitnessLevel);
     case "week":
-      return answered(a.trainingDays) && answered(a.sessionMinutes);
+      return answered(a.trainingDays) && answered(a.sessionMinutes) && answered(a.dayActivity);
     case "equipment":
       return (
         Array.isArray(a.trainingPlaces) &&
@@ -250,12 +258,10 @@ export const SCREEN_OF_MISSING: Readonly<Record<string, SetupScreenId>> = {
   weightKg: "about",
   targetWeightKg: "target",
   pace: "target",
-  dayActivity: "day",
+  dayActivity: "week",
   trainingDays: "week",
   sessionMinutes: "week",
   health: "health",
-  diet: "food",
-  mealsPerDay: "food",
 };
 
 export const MISSING_LABELS: Readonly<Record<string, string>> = {
@@ -266,7 +272,7 @@ export const MISSING_LABELS: Readonly<Record<string, string>> = {
   weightKg: "your weight",
   targetWeightKg: "your target weight",
   pace: "a pace",
-  dayActivity: "your day",
+  dayActivity: "your normal day",
   trainingDays: "training days a week",
   sessionMinutes: "session length",
   health: "the health question",
@@ -274,22 +280,15 @@ export const MISSING_LABELS: Readonly<Record<string, string>> = {
   mealsPerDay: "how many meals a day",
 };
 
-/** The answers SETUP needs that the PLAN's own missing list can never carry, in
- *  screen order: the health question and screen 9's two food answers. Only a
- *  refused finish names them (`missingSetupAnswerSchema`). */
-export const SETUP_ONLY_ANSWERS: readonly string[] = ["health", "diet", "mealsPerDay"];
-
-const setupOnlyAnswered = (key: string, a: SetupAnswers): boolean => {
-  if (key === "health") return screenAnswered("health", a);
-  if (key === "diet") return answered(a.diet);
-  return answered(a.mealsPerDay);
-};
+/** The answer SETUP needs that the PLAN's own missing list can never carry: the
+ *  health question. Only a refused finish names it (`missingSetupAnswerSchema`). */
+export const SETUP_ONLY_ANSWERS: readonly string[] = ["health"];
 
 /** What still stands between this person and Finish: what the server said the
- *  PLAN is missing, plus whichever of the three above are still open. */
+ *  PLAN is missing, plus the health question while it is still open. */
 export function openSetupAnswers(serverOpen: readonly string[], answers: SetupAnswers): string[] {
   const fromPlan = serverOpen.filter((k) => !SETUP_ONLY_ANSWERS.includes(k));
-  return [...fromPlan, ...SETUP_ONLY_ANSWERS.filter((k) => !setupOnlyAnswered(k, answers))];
+  return [...fromPlan, ...SETUP_ONLY_ANSWERS.filter(() => !screenAnswered("health", answers))];
 }
 
 export function listText(items: readonly string[]): string {
@@ -988,8 +987,6 @@ export function answerValue(id: SetupScreenId, a: SetupAnswers, units: Units): s
       if (!answered(a.targetWeightKg) || !answered(a.pace)) return NOT_ANSWERED;
       // On the row its scale shows, so the plan screen and screen 3 read it alike.
       return `${weightShown(targetShownRow(directionOf(a.weightGoal), a, units), units)} · ${PACE_LABEL[a.pace]}, ${paceText(a.pace, units)}`;
-    case "day":
-      return labelOf(DAY_LABEL, a.dayActivity) ?? NOT_ANSWERED;
     case "training":
       if (!answered(a.fitnessLevel)) return NOT_ANSWERED;
       return joined([
@@ -998,8 +995,12 @@ export function answerValue(id: SetupScreenId, a: SetupAnswers, units: Units): s
         answered(a.plankHoldSeconds) ? `${plankShown(a.plankHoldSeconds)} plank` : null,
       ]);
     case "week":
-      if (!answered(a.trainingDays) || !answered(a.sessionMinutes)) return NOT_ANSWERED;
-      return `${String(a.trainingDays)} ${a.trainingDays === 1 ? "day" : "days"} a week · ${String(a.sessionMinutes)} minutes`;
+      if (!answered(a.trainingDays) || !answered(a.sessionMinutes) || !answered(a.dayActivity)) return NOT_ANSWERED;
+      return joined([
+        `${String(a.trainingDays)} ${a.trainingDays === 1 ? "day" : "days"} a week`,
+        `${String(a.sessionMinutes)} minutes`,
+        DAY_LABEL[a.dayActivity],
+      ]);
     case "equipment":
       return equipmentText(a) || NOT_ANSWERED;
     case "health":
@@ -1022,10 +1023,11 @@ export interface AnswerRow {
   value: string;
 }
 
-/** The plan screen's rows: every screen that asks something, in the order
- *  they are met, each with what it holds. */
-export const answerRows = (a: SetupAnswers, units: Units): AnswerRow[] =>
-  visibleScreens(a)
+/** The plan screen's rows, each with what it holds: the screens setup asks, in
+ *  the order they are met; with `all`, the ones asked later after them, as
+ *  "Your plan" lists them once setup is finished. */
+export const answerRows = (a: SetupAnswers, units: Units, all = false): AnswerRow[] =>
+  (all ? allScreens(a) : visibleScreens(a))
     .filter((s) => s.id !== "gym" && s.id !== "plan")
     .map((s) => ({ id: s.id, title: s.title, value: answerValue(s.id, a, units) }));
 

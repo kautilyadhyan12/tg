@@ -294,13 +294,13 @@ describe("what the server answers with", () => {
     expect(onboardingAnswersSchema.safeParse({ ...answers, mainGoal: null }).success).toBe(false);
   });
 
-  it("names the three answers setup needs and the plan does not, and every answer the plan itself needs", () => {
+  it("names the one answer setup needs and the plan does not, and every answer the plan itself needs", () => {
     // The plan can do without the health answer (unanswered applies no
-    // condition rule) and without screen 9's two (no meal answer moves a
-    // calorie) — but setup cannot: 4b-i and 4b-ii. So the finish's list is the
-    // plan's inputs PLUS those three, and an input added to the plan cannot go
-    // missing here without this failing.
-    const setupOnly = ["health", "diet", "mealsPerDay"];
+    // condition rule) but setup cannot: 4b-i. So the finish's list is the
+    // plan's inputs PLUS that one, and an input added to the plan cannot go
+    // missing here without this failing. The two food answers left the list
+    // with the shorter setup (ROADMAP Stage 5 item 14f): Food asks them.
+    const setupOnly = ["health"];
     expect([...missingSetupAnswerSchema.options].sort()).toEqual([...missingPlanInputSchema.options, ...setupOnly].sort());
     // The PLAN's own list never carries them: a plan is a number, not a gate.
     for (const key of setupOnly) expect(missingPlanInputSchema.safeParse(key).success, key).toBe(false);
@@ -308,7 +308,7 @@ describe("what the server answers with", () => {
     const body = { error: "onboarding_incomplete", message: "m", requestId: "r" };
     expect(onboardingIncompleteBodySchema.safeParse({ ...body, missing: ["health"] }).success).toBe(true);
     expect(onboardingIncompleteBodySchema.safeParse({ ...body, missing: ["age", "health"] }).success).toBe(true);
-    expect(onboardingIncompleteBodySchema.safeParse({ ...body, missing: ["diet", "mealsPerDay"] }).success).toBe(true);
+    for (const food of ["diet", "mealsPerDay"]) expect(onboardingIncompleteBodySchema.safeParse({ ...body, missing: [food] }).success, food).toBe(false);
     expect(onboardingIncompleteBodySchema.safeParse({ ...body, missing: [] }).success).toBe(false);
     expect(onboardingIncompleteBodySchema.safeParse({ ...body, missing: ["medicalConditions"] }).success).toBe(false);
     // The gym code (screen 11) is not an answer at all: most people have none,

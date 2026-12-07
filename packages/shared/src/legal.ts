@@ -329,7 +329,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           ),
           p(`KWAZO's servers also record the IP address of each request in server logs, to keep the Services secure. These logs are kept on a rolling basis: each part of KWAZO's server software keeps no more than ${String(SERVER_LOG_MOST_MEGABYTES)} megabytes of stored log files, and older entries are deleted automatically.`),
           h3("3.3. Fitness Profile and Onboarding Information"),
-          p("During account setup, we collect information used to personalize fitness and nutrition features:"),
+          p("During account setup, and afterwards on the pages that first use them, we collect information used to personalize fitness and nutrition features:"),
           list(
             "Sex. Your age is worked out from your date of birth (Section 3.1) and is not asked again.",
             "Height.",

@@ -618,7 +618,16 @@ The terminal's own choices, each a job's to better with a reason.
   `START_VERSION` once the server has said so. Setup's About you shows the age as a line, Settings'
   Account the date of birth with where to write if it is wrong, and the Updates box, for somebody
   under 18 by the one answer (their date of birth or a business's list), no photo buttons and the
-  line "You can add photos to posts once you're 18." The website's member pages ask the same. **Built in 12d:** Google. "Continue with
+  line "You can add photos to posts once you're 18." The website's member pages ask the same. **Built in 14f** (Kd, 2026-12-05 and
+  2026-12-07; `rulings/2026-12-07-14f.md`): a shorter setup. In front of the tabs it asks only what the first plan needs: Your goal,
+  About you, Your target (only for Lose or Gain), Your week (the days, the length and the normal day, which had a screen of its
+  own) and Health, then Your plan: six steps, five for somebody keeping their weight. Nothing is removed: Your training (level,
+  push-ups, plank), Equipment (places, equipment) and Food (diet, meals a day) are asked by the page that first needs them. Food's
+  two are asked in a box from the bottom (`FoodAnswers`) the first time meal ideas are wanted, or Make my plan or Swap would have
+  the app pick a meal; the other two wait for the weekly plan (item 36), which asks them the first time. All three stay answerable
+  from Me → Your plan, which lists every answer once setup is finished, each opening its screen and coming straight back. The
+  server's finish needs the plan's own inputs and the health question, nothing else; with a food answer missing no route picks a
+  meal for the person (`needs_answers`), and after a workout the ideas are ones anybody eats. **Built in 12d:** Google. "Continue with
   Google" under Continue, as the browser draws it, opens Google's own box from the bottom
   (Android's Credential Manager; `apps/mobile/src/session/google.ts` alone knows the
   package). The phone first asks the server for a one-time word and the client id, Google
@@ -795,7 +804,8 @@ ideas, and the app's own week, are drawn for the person:
    share for this meal".
 
 **Suggested: workout (item 36).** Built from setup's answers (fitness level, push-ups, plank, days,
-minutes, equipment, places) and the workouts done. Every major muscle group at least two days a week;
+minutes, equipment, places) and the workouts done. Since 14f setup no longer asks the level, the two checks, the places or the
+equipment: this page asks whichever are still unanswered, once, the first time it makes a week, and reads them from Your plan after. Every major muscle group at least two days a week;
 about 10 sets a week for each to build muscle, 2–3 sets at heavier loads for strength (ACSM's 2026
 position stand on resistance training, *Medicine & Science in Sports & Exercise*, April 2026; read in its
 primary text at item 36's plan); 150–300 minutes of moderate activity a week or 75–150 vigorous, and an

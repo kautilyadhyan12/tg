@@ -16,6 +16,7 @@ import { count } from "../dashboard/words";
 import { newGoalId } from "../goals/words";
 import { Setup } from "../setup/Setup";
 import { mealTypeName } from "./day";
+import { FoodAnswers } from "./FoodAnswers";
 import { ideaAmountWords, ideaAsMeal, ideaMealType, ideaName } from "./ideaRules";
 import { useMealOutbox } from "./MealOutbox";
 import { useLookOpen } from "../setupFirst";
@@ -84,6 +85,8 @@ export function MealIdeas({ onMore, onAnswered, fresh = 0, below = null, bare = 
   const [said, setSaid] = useState<{ words: string; meal: string | null } | null>(null);
   const [later, setLater] = useState(false);
   const [setupAt, setSetupAt] = useState<SetupScreenId | "where" | null>(null);
+  // The two food answers, asked here since setup stopped asking them (14f).
+  const [askingFood, setAskingFood] = useState(false);
   const [logging, setLogging] = useState(false);
   const loggingNow = useRef(false);
   const focused = useIsFocused();
@@ -128,14 +131,17 @@ export function MealIdeas({ onMore, onAnswered, fresh = 0, below = null, bare = 
       }}
     />
   );
-  const answerNow = (at: SetupScreenId | "where") => (
+  /** "food": the two food answers, in their own box over this page. "where": setup, at what is still open. While
+   *  the person looks at the app before setup (14d), setup comes first either way. */
+  const answerNow = (at: "food" | "where") => (
     <Button
       label="Answer now"
       kind="soft"
       small
       style={styles.start}
       onPress={() => {
-        setSetupAt(at);
+        if (at === "food" && look === null) setAskingFood(true);
+        else setSetupAt("where");
       }}
     />
   );
@@ -237,14 +243,15 @@ export function MealIdeas({ onMore, onAnswered, fresh = 0, below = null, bare = 
         {tryAgain}
       </View>
     );
-  } else if (read.data.status === "needs_answers") {
+  } else if (read.data.status === "needs_answers" && look === null) {
     body = (
       <>
         <Txt kind="small">To see meal ideas, answer {missingText(read.data.missing)}.</Txt>
         {answerNow("food")}
       </>
     );
-  } else if (read.data.status === "needs_plan") {
+  } else if (read.data.status === "needs_plan" || read.data.status === "needs_answers") {
+    // No calorie number yet, or setup itself still to come (the look, 14d): setup is what is open, not a food answer.
     // The Food screen's rings, just above, already ask for it.
     if (!onDashboard && !bare) return null;
     body = (
@@ -330,22 +337,39 @@ export function MealIdeas({ onMore, onAnswered, fresh = 0, below = null, bare = 
         {said.words}
       </Txt>
     );
-  const setup =
-    setupAt === null ? null : (
-      <Setup
-        open
-        at={setupAt === "where" ? null : setupAt}
+  const setup = (
+    <>
+      {setupAt === null ? null : (
+        <Setup
+          open
+          at={setupAt === "where" ? null : setupAt}
+          onClose={() => {
+            setSetupAt(null);
+            again();
+            onAnswered?.();
+          }}
+          onSettled={() => {
+            again();
+            onAnswered?.();
+          }}
+        />
+      )}
+      <FoodAnswers
+        open={askingFood}
+        done="Show meal ideas"
         onClose={() => {
-          setSetupAt(null);
+          setAskingFood(false);
+          // An answer given before the box was closed is kept: the line under it names what is still open.
           again();
-          onAnswered?.();
         }}
-        onSettled={() => {
+        onDone={() => {
+          setAskingFood(false);
           again();
           onAnswered?.();
         }}
       />
-    );
+    </>
+  );
   const leadLine =
     lead === undefined ? null : (
       <View style={styles.lead}>

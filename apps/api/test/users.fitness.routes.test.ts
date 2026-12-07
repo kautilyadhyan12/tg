@@ -423,7 +423,8 @@ d("users fitness-profile routes (real Postgres)", () => {
   /** THE FINISH CHECK (4b-ii). Finishing setup opens the training side, so this
    *  route refuses it on the onboarding PATCH's terms (RULINGS 2026-07-19):
    *  without it, `{"onboardingCompleted": true}` alone would open the app with
-   *  no health answer, no diet and no meals. */
+   *  no health answer. The two food answers hold nothing back since ROADMAP
+   *  Stage 5 item 14f: setup no longer asks them. */
   it("refuses to FINISH setup while an answer is open, names what is open, and writes nothing", { timeout: 60_000 }, async () => {
     // A stranger with every answer in, the health one included, changes
     // nothing below: the check reads only the caller's own rows.
@@ -445,19 +446,20 @@ d("users fitness-profile routes (real Postgres)", () => {
     expect(await getProfile(cookies)).toMatchObject({ gender: null, onboardingCompleted: false, updatedAt: null });
     expect(await finishedOnMe(cookies)).toBe(false);
 
-    // The rest answered, screen 9's two left out: refused, naming exactly those
-    // two, and the row the "your day" save made keeps only what it had.
+    // The rest answered, the gender left out: refused, naming exactly it, and
+    // the row the "your day" save made keeps only what it had.
     await answerTheRest(cookies);
-    const noFood = await put(cookies, { ...FINISH, diet: undefined, mealsPerDay: undefined });
-    expect(noFood.statusCode, noFood.body).toBe(409);
-    expect(onboardingIncompleteBodySchema.parse(JSON.parse(noFood.body)).missing).toEqual(["diet", "mealsPerDay"]);
+    const noGender = await put(cookies, { ...FINISH, gender: undefined });
+    expect(noGender.statusCode, noGender.body).toBe(409);
+    expect(onboardingIncompleteBodySchema.parse(JSON.parse(noGender.body)).missing).toEqual(["gender"]);
     expect(await getProfile(cookies)).toMatchObject({ gender: null, diet: null, onboardingCompleted: false });
     expect(await finishedOnMe(cookies)).toBe(false);
 
-    // Everything in: the same body finishes.
-    const done = await put(cookies, FINISH);
+    // The two food answers left out hold nothing back: the body finishes without them, and no diet is made up.
+    const done = await put(cookies, { ...FINISH, diet: undefined, mealsPerDay: undefined });
     expect(done.statusCode, done.body).toBe(200);
     expect(await finishedOnMe(cookies)).toBe(true);
+    expect(await getProfile(cookies)).toMatchObject({ diet: null, mealsPerDay: null, onboardingCompleted: true });
   });
 
   it("keeps a finished account finished through a Settings save, even with an answer open", { timeout: 60_000 }, async () => {
