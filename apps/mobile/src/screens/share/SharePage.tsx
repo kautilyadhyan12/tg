@@ -491,7 +491,7 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
         {storyOffered ? (
           <View testID="share-story-room" style={styles.story}>
             {needsPhoto ? null : (
-              <Button kind="link" label="Add to Instagram story" disabled={!ready || addingPhoto || (making !== null && making.then !== "story")} busy={making?.then === "story"} onPress={() => { start("story"); }} />
+              <Button kind="link" label="Add to Instagram story" disabled={!ready || addingPhoto || (making !== null && making.then !== "story")} busy={making?.then === "story"} style={styles.storyLink} onPress={() => { start("story"); }} />
             )}
           </View>
         ) : null}
@@ -625,6 +625,8 @@ const styles = StyleSheet.create({
   acts: { flexDirection: "row", alignItems: "center", gap: 18, paddingHorizontal: 20, marginTop: 8 },
   said: { minHeight: 36, justifyContent: "center", paddingHorizontal: sizes.edge },
   story: { minHeight: sizes.press, alignItems: "center", justifyContent: "center" },
+  // A button holds itself to the left: in the middle, under Share and Save to phone.
+  storyLink: { alignSelf: "center" },
   switchRow: { flexDirection: "row", alignItems: "center", minHeight: 48, borderBottomWidth: 1, borderBottomColor: colours.line, gap: 12 },
   offscreen: { position: "absolute", left: -2 * PICTURE.w, top: 0 },
 });
