@@ -1,49 +1,13 @@
-// WHERE A PERSON LANDS AFTER SIGNING IN — one decision, in one place.
+// WHERE A PERSON LANDS AFTER SIGNING IN: the console, always.
 //
-// Kd ruled TWO DOORS, ONE ACCOUNT (DECISIONS 2026-08-18): the login page offers
-// "I'm a member" or "I run a gym", the email and password are IDENTICAL either
-// way, and the choice decides only which screen you land on. Nothing in the
-// schema gains a "user type" — `gym_staff` already answers "does this person
-// run a gym", and the same person can be BOTH: an owner who answers yes to "Do
-// you train here too?" is a member of their own gym on one of its places (§10.4).
-// Separate ACCOUNTS would mean a gym owner cannot use their own app without
-// logging out.
-//
-// FOUR PLACES decided where you land before this file existed — Login's submit,
-// the Google OAuth landing, `PublicRoute`'s already-signed-in redirect, and the
-// last line of the onboarding wizard. A door honoured by one of them is a door
-// that works sometimes, which is worse than no door at all. They all ask this
-// function now (:1239 — fix the class, not the case).
-//
-// THE QUESTIONNAIRE IS THE MEMBER APP'S GATE, NOT THE ACCOUNT'S (Kd amendment,
-// 2026-08-19, mid-smoke — reversing this card's own first draft, which forced
-// the wizard on both doors): "a gym owner needs gym management, later if want
-// to login as member then onboarding should come." The wizard collects fitness
-// data — age, height, weight, goals, a medical question — and the console uses
-// none of it, so a gym owner goes STRAIGHT to their console and meets the
-// wizard only when they cross into the member app. This does not weaken the
-// gate: `ProtectedRoute` still guards every member screen, so an un-onboarded
-// owner lands in the wizard the moment they enter the member app through the
-// MEMBER DOOR — the gate moved to where the data it collects is used. (Until
-// 2026-08-19 the crossing was a "Back to the app" link inside the console; Kd
-// removed it that day — :11616 — so signing out and choosing the other door is
-// now the only way in, and the gate sits on the same screens either way.) It is
-// also the better
-// privacy shape: health questions are not put to someone running a business
-// until they choose to train.
+// The browser is the business's (Kd, 2026-09-21 and 2026-12-07): members train in the phone app, and the
+// member pages that a "Train" door on the sign-in page used to open are gone. Every step of signing in (the
+// form, the page guarding it, Google's landing) asks `afterSignIn`, so none of them can send a person
+// anywhere else.
 
 import { linkedJoinCodeSchema } from '@app/shared';
 
-export const MEMBER_DOOR = 'member';
-export const GYM_DOOR = 'gym';
-
-// `sessionStorage`, not `localStorage`: a door is a choice about THIS sign-in,
-// not a saved setting. It has to survive a full page RELOAD — "Continue with
-// Google" leaves the site entirely and comes back, and the onboarding wizard is
-// several screens later — so it cannot live in React state alone. It is cleared
-// on sign-out, so the next person at a shared front-desk browser starts at their
-// own door rather than inheriting one.
-const DOOR_KEY = 'aihg_login_door';
+export const CONSOLE_HOME = '/console';
 
 /** The tab's session store, or null when the environment has none.
  *
@@ -64,67 +28,14 @@ function defaultStore() {
   }
 }
 
-/** Record the door the person pressed. Returns whether it actually stuck.
- *
- *  A storage failure must never stop somebody signing in, so this reports
- *  rather than throws — and the ordinary password path does not depend on it at
- *  all: `Login` passes its own state straight to `landingRoute`. What a failure
- *  here costs is the HOP — a Google round trip or the onboarding wizard — where
- *  React state is gone and this is the only memory of the choice.
- *
- *  A value that is not one of the two doors is refused rather than written: the
- *  reader below would ignore it anyway, and storing it would leave a value in
- *  the browser that looks meaningful and is not.
- */
-export function rememberDoor(door, store = defaultStore()) {
-  if (door !== MEMBER_DOOR && door !== GYM_DOOR) return false;
-  if (store === null) return false;
-  try {
-    store.setItem(DOOR_KEY, door);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** The stored door, or null.
- *
- *  Anything that is not EXACTLY one of the two doors is NO door. A stale value
- *  from an older build, or one a person typed into devtools, must fall back to
- *  the member app rather than route somebody to a screen nobody chose.
- */
-export function readDoor(store = defaultStore()) {
-  if (store === null) return null;
-  let raw;
-  try {
-    raw = store.getItem(DOOR_KEY);
-  } catch {
-    return null;
-  }
-  return raw === MEMBER_DOOR || raw === GYM_DOOR ? raw : null;
-}
-
-/** Forget the door. Called on sign-out, beside `resetTimezoneSync()` and for
- *  the same reason (:618 T3 F1): the second account on a shared browser must not
- *  inherit the first one's session state. */
-export function forgetDoor(store = defaultStore()) {
-  if (store === null) return false;
-  try {
-    store.removeItem(DOOR_KEY);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 // ── A console page opened signed out, opened again after sign-in (19b-ii) ───
 // The phone's Open the website opens the console's Your account page in the phone's browser,
 // which is usually signed out: without this, signing in lands on the console's front page and
 // the place is lost. Only this site's own console pages are kept, for 30 minutes, in this tab.
 //
 // Never the page somebody signs out FROM: the page still on screen renders once with nobody
-// signed in before the sign-in page opens, and keeping it then would hand it, and "Manage my
-// gym or studio", to the next person at a shared front-desk browser (19b-ii round one, H-1).
+// signed in before the sign-in page opens, and keeping it then would hand it to the next person
+// at a shared front-desk browser (19b-ii round one, H-1).
 
 const RETURN_KEY = 'aihg.signInReturn';
 export const RETURN_FOR_MS = 30 * 60 * 1000;
@@ -144,25 +55,17 @@ export function noteSignedIn() {
   signedOutHere = false;
 }
 
-/** The kept page, for the door the person is going through: the console door only. */
-export function returnForDoor(door, store = defaultStore(), now = Date.now()) {
-  return door === GYM_DOOR ? readReturn(store, now) : null;
-}
-
 /** A page of this site's console: "/console/iron-house/members?view=staff". Never another site. */
 export function isReturnPath(path) {
   return typeof path === 'string' && /^\/console\/[A-Za-z0-9-]/.test(path) && !path.includes('\\') && !path.includes('//');
 }
 
-/** The page asked for when sign-in was needed; any other page forgets an older one. A console page
- *  also chooses "Manage my gym or studio" on the sign-in page, since that is who opens one (Kd,
- *  2026-11-04: the owner signs in as the person who manages the gym). */
+/** The page asked for when sign-in was needed; any other page forgets an older one. */
 export function rememberReturn(path, store = defaultStore(), now = Date.now()) {
   if (store === null || signedOutHere) return false;
   try {
     if (isReturnPath(path)) {
       store.setItem(RETURN_KEY, JSON.stringify({ path, at: now }));
-      rememberDoor(GYM_DOOR, store);
     } else {
       store.removeItem(RETURN_KEY);
     }
@@ -192,8 +95,8 @@ export function readReturn(store = defaultStore(), now = Date.now()) {
   }
 }
 
-/** Forgotten on reaching a signed-in page, and on sign-out with the door: the next person at a
- *  shared browser starts fresh. */
+/** Forgotten on reaching a signed-in page, and on sign-out: the next person at a shared browser
+ *  starts fresh. */
 export function forgetReturn(store = defaultStore()) {
   if (store === null) return false;
   try {
@@ -260,28 +163,9 @@ export function forgetJoinCode(store = defaultStore()) {
   }
 }
 
-/** Where this signed-in person goes now.
- *
- *  Callers own "is there a session at all" — this answers only the destination,
- *  which is the part all four of them were spelling differently.
- *
- *  THE GYM DOOR IS ANSWERED FIRST, before the onboarding check (the Kd
- *  amendment in this file's header): the wizard is the member app's gate and
- *  the console is not the member app. `ProtectedRoute` still walls every member
- *  screen, so this is a re-routing, not a bypass.
- *
- *  `=== false` and not a truthiness check, matching `ProtectedRoute`: a MISSING
- *  onboarding flag fails OPEN, because a profile read that blipped must not trap
- *  somebody in a wizard they already finished.
- *
- *  The gym door does NOT check whether the person actually runs a gym, and that
- *  is the point. `/console` is the create-a-gym front door and already says "You
- *  don't run a gym yet — create one"; gating the door on staffing one would send
- *  a brand-new owner — the exact person pressing it — into the member app
- *  instead, with no way to find the screen that makes them an owner.
- */
-export function landingRoute(user, door) {
-  if (door === GYM_DOOR) return '/console';
-  if (user?.onboardingCompleted === false) return '/onboarding';
-  return '/dashboard';
+
+/** Where a signed-in person goes now: the console page they were opening when sign-in was asked for
+ *  (19b-ii), or the console's front page, which offers to create a business to somebody who runs none. */
+export function afterSignIn(store = defaultStore(), now = Date.now()) {
+  return readReturn(store, now) ?? CONSOLE_HOME;
 }

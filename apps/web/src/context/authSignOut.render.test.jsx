@@ -1,7 +1,6 @@
-// Signing out forgets what this tab kept for ONE sign-in: the door pressed, a
-// poster's join code and an unsaved meal scan. The next person at a shared browser must not land at the
-// last person's door, nor find a gym's code filled in one tap from asking to
-// join. The real provider, with its network calls stood in, inside a router as App.jsx draws it.
+// Signing out forgets what this tab kept for ONE sign-in: the business page kept for sign-in and a
+// poster's join code an older visit left. The next person at a shared browser must not be sent to the
+// last person's page, nor find a gym's code filled in one tap from asking to join. The real provider, with its network calls stood in, inside a router as App.jsx draws it.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -14,11 +13,9 @@ vi.mock('../api/userApi', () => ({
   resetTimezoneSync: vi.fn(),
 }));
 vi.mock('../utils/storage', () => ({ setCurrentUserId: vi.fn() }));
-vi.mock('../sync/syncClient', () => ({ flushSyncQueue: vi.fn(async () => {}) }));
 
 const { AuthProvider, useAuth } = await import('./AuthContext');
-const { GYM_DOOR, readDoor, readJoinCode, rememberDoor, rememberJoinCode } = await import('../pages/landingRoute');
-const { keepUnsavedScan, unsavedScanFor } = await import('../components/nutrition/unsavedScan');
+const { noteSignedIn, readJoinCode, readReturn, rememberJoinCode, rememberReturn } = await import('../pages/landingRoute');
 
 function SignOut() {
   const { user, logout } = useAuth();
@@ -37,10 +34,13 @@ beforeEach(() => {
   authService.logout.mockResolvedValue({});
 });
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  noteSignedIn();
+});
 
 describe('signing out', () => {
-  it('forgets the kept join code and the door', async () => {
+  it('forgets the kept join code and the kept business page', async () => {
     render(
       <MemoryRouter>
         <AuthProvider>
@@ -50,32 +50,14 @@ describe('signing out', () => {
     );
     await screen.findByText('Sign out');
     rememberJoinCode('k7qm2x');
-    rememberDoor(GYM_DOOR);
+    rememberReturn('/console/iron-house/members');
     expect(readJoinCode()).toBe('K7QM2X');
-    expect(readDoor()).toBe(GYM_DOOR);
+    expect(readReturn()).toBe('/console/iron-house/members');
 
     fireEvent.click(screen.getByText('Sign out'));
     await screen.findByText('SIGNED OUT');
     expect(readJoinCode()).toBeNull();
-    expect(readDoor()).toBeNull();
-  });
-
-  it('forgets an unsaved meal scan: its photo and foods are that person’s alone', async () => {
-    render(
-      <MemoryRouter>
-        <AuthProvider>
-          <SignOut />
-        </AuthProvider>
-      </MemoryRouter>,
-    );
-    await screen.findByText('Sign out');
-    const now = Date.now();
-    keepUnsavedScan('u1', now, { analysis: { mealName: 'Dal plate' } });
-    expect(unsavedScanFor('u1', now)).not.toBeNull();
-
-    fireEvent.click(screen.getByText('Sign out'));
-    await screen.findByText('SIGNED OUT');
-    expect(unsavedScanFor('u1', now)).toBeNull();
+    expect(readReturn()).toBeNull();
   });
 
   it('forgets them even when the server cannot be reached to end the session', async () => {

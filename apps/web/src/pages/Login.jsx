@@ -2,12 +2,11 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTransition } from '../context/TransitionContext';
-import { Dumbbell, ArrowRight, Loader2, Zap, Mail } from 'lucide-react';
+import { Dumbbell, ArrowRight, Loader2, Mail } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { LEGAL_PATHS, SIGN_IN_CODE_RULES, SIGN_IN_ROBOT_WORDS, START_WORDS } from '@app/shared';
-import { GYM_DOOR, MEMBER_DOOR, landingRoute, readDoor, rememberDoor, returnForDoor } from './landingRoute';
+import { LEGAL_PATHS, SIGN_IN_CODE_RULES, SIGN_IN_ROBOT_WORDS } from '@app/shared';
+import { afterSignIn } from './landingRoute';
 import { useRobotCheck } from './useRobotCheck';
-import { turnedAwayNow } from './turnedAway';
 import { consoleLook } from './console/consoleMenu';
 import { SHARED_TICK_LABEL, SHARED_TICK_LINE, SIGNED_OUT_UNUSED, forgetSignedOutUnused, readSharedTick, readSignedOutUnused, rememberSharedTick } from '../context/sharedComputer';
 
@@ -16,15 +15,9 @@ import { SHARED_TICK_LABEL, SHARED_TICK_LINE, SIGNED_OUT_UNUSED, forgetSignedOut
 // address gets a new account on the spot. There is no password anywhere on
 // this screen, and no separate register page.
 //
-// Kd's two doors stay (DECISIONS 2026-08-18, relabelled 2026-09-07): the same
-// email, the same account; the choice decides only where you land. "Train"
-// goes to the member app (the questionnaire first, for a new person); "Manage"
-// goes to the console. Drawn in the console's third look (V5-d, board `SignIn`): each door a
-// box with what it opens under its name.
-const DOORS = [
-  { value: MEMBER_DOOR, label: 'Train', line: 'Use the member app' },
-  { value: GYM_DOOR, label: 'Manage my gym or studio', line: 'Open the console for your business' },
-];
+// It opens the console, for a business and its staff (Kd, 2026-12-07): members
+// train in the phone app, so the "Train" door that opened member pages here is
+// gone. Drawn in the console's third look (V5-d, board `SignIn`).
 
 // Google OAuth on the NEW API (v1 §6.1). A full-page navigation to
 // /v1/auth/google — it redirects to Google, and the callback sets the same
@@ -58,40 +51,7 @@ const TOO_SOON = {
 };
 const TOO_SOON_WORDS = `You asked for a code ${TOO_SOON.when} ${TOO_SOON.next}`;
 
-/** Somebody Before you start turned away (14e-i): for a day this browser shows the sorry in place of the
- *  member door's sign-in. A business's own sign-in stays one press away, since a front desk's computer is
- *  shared. */
 export default function Login() {
-  const [business, setBusiness] = useState(false);
-  if (!business && turnedAwayNow()) {
-    return (
-      <div className="min-h-screen flex items-center justify-center p-8" style={{ background: '#0A0908' }}>
-        <div className="w-full max-w-md space-y-4">
-          <h1 className="text-3xl font-bold tracking-tight" style={{ color: 'rgba(255,255,255,0.95)' }}>
-            {START_WORDS.turnedAwayTitle}
-          </h1>
-          <p className="text-sm" style={{ color: 'rgba(255,255,255,0.72)' }}>{START_WORDS.turnedAwayText}</p>
-          <a href={LEGAL_PATHS.privacy} className="text-sm text-primary-400">Privacy Policy</a>
-          <div>
-            <button
-              type="button"
-              onClick={() => {
-                rememberDoor(GYM_DOOR);
-                setBusiness(true);
-              }}
-              className="text-sm text-gray-400 hover:text-gray-200 underline"
-            >
-              Sign in to manage a business
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-  return <LoginForm />;
-}
-
-function LoginForm() {
   const { sendCode, verifyCode } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -106,24 +66,12 @@ function LoginForm() {
     setSearchParams({}, { replace: true }); // clear so a refresh won't re-toast
   }, [searchParams, setSearchParams]);
 
-  // Seeded from the stored door so the choice survives coming BACK here — a
-  // failed Google attempt lands on /login?error=…, and re-drawing the member
-  // door there would silently undo what the person picked a moment ago.
-  const [door, setDoor] = useState(() => readDoor() ?? MEMBER_DOOR);
-  const chooseDoor = (next) => {
-    setDoor(next);
-    // Written the moment it is PRESSED, not at submit. "Continue with Google"
-    // leaves the site immediately, so a choice recorded only on submit would be
-    // lost for exactly the people who never press Continue.
-    rememberDoor(next);
-  };
-
   // SHARED COMPUTER (Kd, 2026-12-04): ticked, KWAZO signs this sign-in out when nobody uses it for 30 minutes.
   // This computer keeps the tick as the last person left it, and Switch person leaves it ticked.
   const [shared, setShared] = useState(() => readSharedTick());
   const chooseShared = (next) => {
     setShared(next);
-    // Kept the moment it is pressed, as the door is: Continue with Google leaves the site at once.
+    // Kept the moment it is pressed: Continue with Google leaves the site at once.
     rememberSharedTick(next);
   };
   // Opened by the shared computer's own sign-out, after 30 minutes nobody used it: said once, on this visit.
@@ -280,10 +228,8 @@ function LoginForm() {
       // A proved code for a NEW address made the account on the spot — say so,
       // because nothing else on the way in does.
       if (res.isNewAccount) toast.success('Welcome! Your account is ready.');
-      // The door comes from THIS component's state, not from storage: a browser
-      // that refuses sessionStorage must still honour the button just pressed.
-      // The console page they were opening, when sign-in was asked for on the way (19b-ii).
-      const dest = returnForDoor(door) ?? landingRoute(res.user, door);
+      // The console page they were opening, when sign-in was asked for on the way (19b-ii), or the console.
+      const dest = afterSignIn();
       triggerTransition(() => navigate(dest));
     } catch (err) {
       setProblem(messageFrom(err, 'That code did not work. Please try again.'));
@@ -299,12 +245,11 @@ function LoginForm() {
     setProblem('');
   };
 
-  const gymDoor = door === GYM_DOOR;
   const look = consoleLook(location.search, import.meta.env.DEV);
 
   return (
     <div className={`c-console t-${look} c-door-page`}>
-      {/* ── The door: who you are here as, then your email and its code ─────────── */}
+      {/* ── Your email and its code ─────────── */}
       <div className="c-door-side">
         <div className="c-door-col c-stack-m">
           <div className="c-door-brand">
@@ -322,37 +267,7 @@ function LoginForm() {
 
           <div className="c-stack-xs">
             <h1 className="c-h1">Get started.</h1>
-            <p className="c-sub">
-              {gymDoor ? 'Sign in to manage your gym or studio' : 'Sign in or create your account — no password needed'}
-            </p>
-          </div>
-
-          {/* ── The two doors ───────────────────────────────────────────────
-              ONE ACCOUNT. The email below is the same either way; this only
-              decides where you land. A gym owner is member #1 of their own
-              gym (Part 3 §4.0 step 6), so separate accounts would mean
-              logging out to use their own app. */}
-          <div className="c-stack-xs">
-            <span className="c-label" aria-hidden="true">
-              I&apos;m here to
-            </span>
-            <div role="group" aria-label="What are you here for?" className="c-doors">
-              {DOORS.map(({ value, label, line }) => {
-                const active = door === value;
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => chooseDoor(value)}
-                    className={`c-choice c-pick${active ? ' c-choice-on' : ''}`}
-                  >
-                    <span className={`c-s15 c-w6 ${active ? 'c-ui' : 'c-t1'}`}>{label}</span>
-                    <span className="c-s14 c-t2">{line}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <p className="c-sub">Sign in to manage your gym, studio or fitness business.</p>
           </div>
 
           {/* ── Shared computer: for email and Google alike ─────────────────── */}
@@ -563,29 +478,12 @@ function LoginForm() {
         </div>
       </div>
 
-      {/* ── The picture, on a computer: its words follow the door ─────────────── */}
+      {/* ── The picture, on a computer ─────────────── */}
       <div className="c-door-pic">
         <img src="/images/exercises/lifting.jpg" alt="Training" />
         <div className="c-door-pic-box c-stack-xs">
-          {gymDoor ? (
-            <>
-              <span className="c-eyebrow">For gyms and studios</span>
-              <p className="c-h2">Members, classes, the front desk and money, in one place.</p>
-            </>
-          ) : (
-            <>
-              <span className="c-eyebrow c-flow-s" style={{ gap: 6 }}>
-                <Zap size={14} aria-hidden="true" />
-                AI-Powered Training
-              </span>
-              <p className="c-h2">
-                &quot;Real-time form correction.
-                <br />
-                Every rep. Every set.&quot;
-              </p>
-              <p className="c-s14 c-t2 c-door-p">Pose detection · Rep counting · Voice coaching</p>
-            </>
-          )}
+          <span className="c-eyebrow">For gyms and studios</span>
+          <p className="c-h2">Members, classes, the front desk and money, in one place.</p>
         </div>
       </div>
     </div>
