@@ -76,6 +76,10 @@ function walk() {
     const file = queue.pop();
     if (reached.has(file)) continue;
     reached.add(file);
+    if (!isFile(file)) {
+      missing.push(`${name(file)} is not there`);
+      continue;
+    }
     if (!/\.(html|txt|xml|css|m?jsx?|tsx?)$/.test(file)) continue;
     const { imports, pictures, built } = asks(file, readFileSync(file, 'utf8'));
     for (const spec of imports) {
