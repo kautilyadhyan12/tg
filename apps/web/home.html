@@ -6,7 +6,7 @@
   <title>KWAZO | Software for Fitness Businesses and Their Members</title>
   <meta name="description" content="Manage memberships, payments, check-in and classes in one place. Give members an app with rep counting and meal scanning. Start a 10-day free trial.">
   <link rel="canonical" href="https://getkwazo.com/">
-  <meta name="theme-color" content="#15110E">
+  <meta name="theme-color" content="#F7F2E9">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon-48.png" type="image/png" sizes="48x48">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -18,237 +18,405 @@
   <meta property="og:image" content="https://getkwazo.com/og-image.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="KWAZO: an owner at the front desk checks in a member who shows the pass on his phone.">
+  <meta property="og:image:alt" content="KWAZO: at the front desk, a member checks in with the pass on his phone.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/src/home/home.css">
   <script type="module" src="/src/home/home.js"></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://getkwazo.com/#website","name":"KWAZO","url":"https://getkwazo.com/"},{"@type":"Organization","@id":"https://getkwazo.com/#organization","name":"KWAZO","url":"https://getkwazo.com/","logo":"https://getkwazo.com/apple-touch-icon.png","email":"support@getkwazo.com"}]}</script>
 </head>
 <body>
-  <header class="top">
-    <a class="mark" href="#gyms" data-go="gyms" aria-label="KWAZO"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-34 -36 653 172" role="img" aria-label="KWAZO"><defs><clipPath id="kwc"><rect x="-200" y="0" width="1400" height="100"/></clipPath><mask id="kwm" maskUnits="userSpaceOnUse" x="-200" y="-200" width="1400" height="500"><rect x="-200" y="-200" width="1400" height="500" fill="white"/><rect x="498" y="30" width="36" height="40" rx="8" fill="black"/></mask></defs><g transform="skewX(-12)"><g clip-path="url(#kwc)"><path d="M0.0,0.0 L30.0,0.0 L30.0,100.0 L0.0,100.0 Z" fill="#F5F2EC"/><path d="M28.3,84.9 L106.3,-3.1 L81.7,-24.9 L3.7,63.1 Z" fill="#F5F2EC"/><path d="M29.9,52.3 L83.9,126.3 L112.1,105.7 L58.1,31.7 Z" fill="#F5F2EC"/><path d="M263.3,120.3 L315.3,-5.7 L284.7,-18.3 L232.7,107.7 Z" fill="#F5F2EC"/><path d="M280.7,-5.7 L332.7,120.3 L363.3,107.7 L311.3,-18.3 Z" fill="#F5F2EC"/><path d="M275.0,61.0 L325.0,61.0 L329.0,76.0 L271.0,76.0 Z" fill="#F5F2EC"/><polyline points="124,-18 153,112 182,48 211,112 240,-18" fill="none" stroke="#F5F2EC" stroke-width="30" stroke-linejoin="miter" stroke-miterlimit="6"/></g><rect x="468" y="0" width="96" height="100" rx="30" fill="#F5F2EC" mask="url(#kwm)"/><g fill="#FF8A1F"><g clip-path="url(#kwc)"><path d="M366.0,0.0 L456.0,0.0 L456.0,26.0 L366.0,26.0 Z"/><path d="M362.0,74.0 L452.0,74.0 L452.0,100.0 L362.0,100.0 Z"/><path d="M416.0,25.0 L456.0,25.0 L428.0,54.0 L388.0,54.0 Z"/><path d="M406.0,46.0 L446.0,46.0 L418.0,75.0 L378.0,75.0 Z"/></g></g></g></svg></a>
-    <nav aria-label="Main"><a class="on" href="#gyms" data-go="gyms">Fitness businesses</a><a href="#members" data-go="members">Members</a><a href="#camera" data-go="camera">Camera</a><a href="#meal" data-go="meal">Food</a><a href="#run" data-go="run">Running</a><a href="#solo" data-go="solo">Individual users</a><a href="#questions" data-go="questions">Questions</a></nav>
-    <a class="signin" href="/login">Sign in</a>
-    <a class="btn" href="/login">Start free trial</a>
+  <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="i-pass" viewBox="0 0 120 100"><rect x="9" y="19" width="101" height="65" rx="10"/><path d="M9 35h101M58 52h35m-35 9h24m-24 9h15"/><circle cx="34" cy="52" r="7"/><path d="M21 72q2-17 13-17t14 17z"/></symbol>
+    <symbol id="i-reader" viewBox="0 0 120 100"><rect x="33" y="7" width="54" height="85" rx="9"/><rect x="40" y="17" width="40" height="29" rx="3"/><path d="M48 58h4m9 0h4m9 0h1m-27 10h4m9 0h4m9 0h1m-27 11h25"/></symbol>
+    <symbol id="i-roster" viewBox="0 0 120 100"><rect x="27" y="16" width="67" height="76" rx="5"/><rect x="44" y="8" width="32" height="15" rx="5"/><path d="m36 39 4 5 8-11m8 7h26M36 57l4 5 8-11m8 7h26m-46 15 4 5 8-11m8 7h17"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 120 100"><rect x="19" y="16" width="81" height="74" rx="9"/><path d="M19 34h81M38 9v15m44-15v15m-49 27h8m10 0h8m12 0h8m-46 14h8m10 0h8m9 2 5 5 10-13"/></symbol>
+    <symbol id="i-mat" viewBox="0 0 120 100"><ellipse cx="33" cy="62" rx="17" ry="21"/><path d="M33 41 65 21q17-9 28 8t-3 28L51 80q-7 4-17 3m11-3 27 5 36-24-17-4M33 53q-8 0-7 10t10 8q6-2 4-9t-6-6"/></symbol>
+    <symbol id="i-ticket" viewBox="0 0 120 100"><path d="M11 23h98v18a9 9 0 0 0 0 18v18H11V59a9 9 0 0 0 0-18z"/><path d="M78 26v5m0 6v5m0 6v5m0 6v5m0 6v4M27 40h34m-34 9h23m-23 11h29"/></symbol>
+    <symbol id="i-dumbbell" viewBox="0 0 120 100"><g transform="rotate(-30 60 50)"><rect x="31" y="44" width="58" height="12" rx="4"/><rect x="19" y="25" width="13" height="50" rx="4"/><rect x="8" y="34" width="11" height="32" rx="4"/><rect x="88" y="25" width="13" height="50" rx="4"/><rect x="101" y="34" width="11" height="32" rx="4"/></g></symbol>
+    <symbol id="i-form" viewBox="0 0 120 100"><path d="M15 32V14h19m52 0h19v18m0 36v18H86m-52 0H15V68"/><circle cx="66" cy="28" r="7"/><path d="m64 39-14 18 24 4-12 17h11M63 40l15 3 13-4"/><circle cx="50" cy="57" r="3"/><circle cx="74" cy="61" r="3"/></symbol>
+    <symbol id="i-avocado" viewBox="0 0 120 100"><path d="M36 40c8-16 9-27 22-30 17-4 20 14 27 23 9 12 19 22 15 37-4 17-20 24-38 23-24-1-39-15-35-33 1-7 5-14 9-20z"/><path d="M43 41c6-12 8-24 16-26 9-2 13 11 20 22 10 15 20 24 14 38-5 11-20 16-32 14-19-2-31-11-29-26 1-9 6-15 11-22z"/><ellipse cx="65" cy="66" rx="15" ry="17"/></symbol>
+    <symbol id="i-cutlery" viewBox="0 0 120 100"><path d="M32 12v22q0 10 10 11v36q0 8 5 8t5-8V45q10-1 10-11V12m-20 0v19m10-19v19M83 12c-10 10-13 30-11 39h11v30q0 8 4 8t4-8V12z"/></symbol>
+    <symbol id="i-stopwatch" viewBox="0 0 120 100"><circle cx="59" cy="55" r="32"/><circle cx="59" cy="55" r="25"/><path d="M54 22V13h10v9M50 10h18m13 18 7-7m-3-3 7 7M59 36v4m18 15h-4M59 74v-4M41 55h4m14 0 12-13"/><circle cx="59" cy="55" r="2"/></symbol>
+    <symbol id="i-route" viewBox="0 0 120 100"><circle cx="18" cy="77" r="5"/><path d="M23 77h18q17 0 17-12t-15-14q-16-4-13-14t18-8h17" stroke-dasharray="5 6"/><path d="M95 28c0 10-12 22-12 22S71 38 71 28a12 12 0 0 1 24 0z"/><circle cx="83" cy="28" r="4"/></symbol>
+    <symbol id="i-kettlebell" viewBox="0 0 120 100"><path d="M38 47q-12-37 19-38 36-2 27 37m-37-4q-7-24 11-25 22-1 17 23"/><path d="M27 69q0-30 31-30t34 30q0 15-12 20H40q-13-4-13-20z"/><path d="M38 66q1-10 11-15"/></symbol>
+    <symbol id="i-medal" viewBox="0 0 120 100"><path d="M51 48 29 9h19l17 29m4 8L90 9H71L55 37"/><circle cx="60" cy="66" r="23"/><path d="m60 52 4 8 9 2-7 7 2 9-8-5-8 5 2-9-7-7 9-2z"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 120 100"><path d="M15 41q0-23 33-23t34 23q0 21-30 23H37L19 76l4-20q-8-5-8-15z"/><path d="M87 39q19 5 19 20 0 9-8 14l3 14-15-8H74q-15 0-22-9M32 40h32m-32 9h19"/></symbol>
+    <symbol id="i-question" viewBox="0 0 120 100"><path d="M31 14h57q10 0 10 11v38q0 10-10 10H66L45 90V73H31q-10 0-10-10V25q0-11 10-11z"/><path d="M49 36q0-10 11-10t12 9q0 7-7 10-6 3-6 10"/><circle cx="59" cy="62" r="1.2"/></symbol>
+  </svg>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <nav class="shell nav" aria-label="Main">
+      <a class="wordmark" href="#gyms" aria-label="KWAZO"><i aria-hidden="true"></i>KWAZO<span>.</span></a>
+      <a class="nav-signin" href="/login">Sign in</a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+      <div class="nav-links" id="nav-links">
+        <a href="#gyms">Fitness businesses</a>
+        <a href="#members">Members</a>
+        <a href="#camera">Workout analysis</a>
+        <a href="#meal">Food</a>
+        <a href="#run">Running</a>
+        <a href="#solo">Individual users</a>
+        <a href="#questions">Questions</a>
+        <a href="/login">Sign in</a>
+      </div>
+      <a class="button nav-action" href="/login">Start free trial</a>
+    </nav>
   </header>
-  
-  <main>
-    <section class="scene left" id="gyms" data-nav="gyms" data-zoom="">
-      <div class="stage">
-        <div class="rim" aria-hidden="true"></div>
-        <div class="shot">
-          <div class="view"><div class="world">
-            <img class="room" src="/src/home/img/w1-room.webp" width="1672" height="941" fetchpriority="high" alt="At sunset, a fitness business owner stands behind a curved pink reception desk with a tablet as a member wearing a lime hoodie displays a check-in code on his phone; a wall screen shows four members, three marked as checked in, and people train through a nearby doorway.">
-            <video class="clip" data-clip="1" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback aria-hidden="true"></video>
-            <div class="rays" aria-hidden="true"><i></i><i></i></div>
-            <div class="pins">
-              <span id="gyms-s1" class="st" data-at="0.25">Attendance</span>
-              <span id="gyms-s2" class="st" data-at="0.70">App pass check-in</span>
-              <span id="gyms-s3" class="st" data-at="1.15">Card payments</span>
-              <span id="gyms-s4" class="st wide-only" data-at="1.60">Classes &amp; waitlists</span>
-            </div>
-            <img class="front" src="/src/home/img/w1-front.webp" width="1672" height="941" fetchpriority="high" alt="">
-          </div></div>
-          <div class="copy">
-            <p class="kicker">For fitness businesses</p>
-            <h1 class="head"><span>Manage your</span> <span>business in</span> <em>one place.</em></h1>
-          <p class="say">Manage members, memberships, card payments, check-in and classes from one place. Give every member access to an app for class bookings, rep counting, form analysis and meal scanning.</p>
-            <div class="acts"><a class="btn" href="/login">Start your free trial</a><span class="small">No card required</span></div><p class="who"><a href="#tools" data-go="tools">I run a fitness business</a><a href="#members" data-go="members">I'm a member</a><a href="#solo" data-go="solo">I train on my own</a></p>
-          </div>
-        <div class="cue" id="cue"><i>↓</i>Scroll</div>
-        </div>
-      </div>
-    </section>
-    <section class="scene right" id="tools" data-nav="gyms" data-zoom="">
-      <div class="stage">
-        <div class="rim" aria-hidden="true"></div>
-        <div class="shot">
-          <div class="view"><div class="world">
-            <img class="room" src="/src/home/img/w2-room.webp" width="1672" height="941" decoding="async" alt="A fitness business owner sits at her desk with a laptop and card reader and points to a wall screen displaying a rising bar chart and a list of members with check marks.">
-            <video class="clip" data-clip="2" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback aria-hidden="true"></video>
-            <div class="pins">
-              <span id="tools-s1" class="st" data-at="0.25">Members &amp; staff</span>
-              <span id="tools-s2" class="st" data-at="0.70">Memberships</span>
-              <span id="tools-s3" class="st" data-at="1.15">At risk</span>
-              <span id="tools-s4" class="st" data-at="1.60">Sell</span>
-              <span id="tools-s5" class="st" data-at="2.05">Failed payments</span>
-              <span id="tools-s6" class="st wide-only" data-at="2.50">Personal training</span>
-            </div>
-            <img class="front" src="/src/home/img/w2-front.webp" width="1672" height="941" decoding="async" alt="">
-          </div></div>
-          <div class="copy">
-            <p class="kicker">Your business console</p>
-            <h2 class="head"><span>Stay on top</span> <span>of daily</span> <em>operations.</em></h2>
-          <p class="say">Access your console in a web browser on a computer, tablet or phone. Import members, invite them by email, review attendance and payments, and identify members who have stopped visiting.</p>
-            <div class="acts"><a class="btn" href="/login">Start your free trial</a></div>
+  <main id="main">
+    <section id="gyms" class="hero" aria-labelledby="hero-title">
+      <div class="scene-art" aria-hidden="true" data-motifs="pass reader calendar roster"></div>
+      <div class="shell hero-layout">
+        <div class="hero-copy">
+          <p class="eyebrow"><span></span> For fitness businesses</p>
+          <h1 id="hero-title">Manage your<br>business in<br><em>one place.</em></h1>
+          <p class="lede">Manage members, memberships, card payments, check-in and classes from one place. Give every member access to an app for class bookings, rep counting, form analysis and meal scanning.</p>
+          <div class="hero-actions">
+            <a class="button button-dark" href="/login">Start your free trial</a>
+            <span>No card required</span>
           </div>
         </div>
-      </div>
-    </section>
-    <section class="scene left" id="members" data-nav="members" data-zoom="">
-      <div class="stage">
-        <div class="rim" aria-hidden="true"></div>
-        <div class="shot">
-          <div class="view"><div class="world">
-            <img class="room" src="/src/home/img/w3-room.webp" width="1672" height="941" loading="lazy" decoding="async" alt="Three members stretch on mats during an evening class as a wall screen displays a weekly class timetable with one class marked with a tick.">
-            <video class="clip" data-clip="3" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback aria-hidden="true"></video>
-            <div class="pins">
-              <span id="members-s1" class="st" data-at="0.25">Class booked</span>
-              <span id="members-s2" class="st" data-at="0.70">Member pass</span>
-              <span id="members-s3" class="st" data-at="1.15">Class waitlist</span>
-              <span id="members-s4" class="st" data-at="1.60">Receipts</span>
-              <span id="members-s5" class="st wide-only" data-at="2.05">Challenges</span>
+        <div class="hero-art">
+          <div class="hero-visual">
+            <div class="hero-shape" aria-hidden="true"></div>
+            <img class="hero-image" src="/src/home/img/reception.webp" alt="A receptionist welcomes a member checking in with his phone" width="1400" height="1050" fetchpriority="high">
+            <svg class="hero-track" viewBox="0 0 800 600" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+              <g class="track-upper" fill="none">
+                <path d="M-5 266C37 112 220 -3 432 0Q564 -2 655 35"/>
+                <path d="M-5 278C39 125 220 7 432 9Q557 7 649 44"/>
+                <path class="track-flash" d="M42 167Q83 115 144 79"/>
+              </g>
+              <g class="track-lower" fill="none">
+                <path d="M499 600C734 592 801 530 801 389"/>
+                <path d="M530 600C753 589 809 522 809 405"/>
+              </g>
+            </svg>
+            <div class="pass-phone" role="img" aria-label="Example member check-in">
+              <div class="pass-screen">
+                <span class="pass-camera" aria-hidden="true"></span>
+                <div class="pass-header"><span aria-hidden="true">K.</span><strong>App pass check-in</strong></div>
+                <div class="pass-scanner" aria-hidden="true"><i></i><i></i><i></i><i></i><span>✓</span></div>
+                <div class="pass-status"><strong>Checked in</strong></div>
+              </div>
             </div>
-            <img class="front" src="/src/home/img/w3-front.webp" width="1672" height="941" loading="lazy" decoding="async" alt="">
-          </div></div>
-          <div class="copy">
-            <p class="kicker">For members</p>
-            <h2 class="head"><span>Your fitness</span> <span>library on</span> <em>your phone.</em></h2>
-          <p class="say">Check in with your app pass, book classes or join a waitlist, and access personal training. View your membership, receipts, updates, events and challenges in one place.</p>
-            <div class="acts"><span class="btn plain">Get the app <span class="soon">Coming soon</span></span></div>
+            <span class="hero-spark" aria-hidden="true"></span>
           </div>
+          <ul class="feature-tags hero-tags" aria-label="Front desk features">
+            <li>Attendance</li>
+            <li>Card payments</li>
+            <li>Classes &amp; waitlists</li>
+          </ul>
         </div>
       </div>
-    </section>
-    <section class="scene right" id="camera" data-nav="camera" data-zoom="">
-      <div class="stage">
-        <div class="rim" aria-hidden="true"></div>
-        <div class="shot">
-          <div class="view"><div class="world">
-            <img class="room" src="/src/home/img/w4-room.webp" width="1672" height="941" loading="lazy" decoding="async" alt="A woman performs a squat in front of a phone on a stand while a wall screen displays the camera view with dots marking her shoulder, hip, knee and ankle connected by lines.">
-            <video class="clip" data-clip="4" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback aria-hidden="true"></video>
-            <div class="pins">
-              <span id="camera-s1" class="st" data-at="0.25"><b id="reps">01</b> reps</span>
-              <span id="camera-s2" class="st" data-at="0.70">Heels down</span>
-            </div>
-            <img class="front" src="/src/home/img/w4-front.webp" width="1672" height="941" loading="lazy" decoding="async" alt="">
-          </div></div>
-          <div class="copy">
-            <p class="kicker">Workout camera</p>
-            <h2 class="head"><span>Track</span> <span>your reps</span> <em>and form.</em></h2>
-          <p class="say">Set your phone upright and start your set. KWAZO counts reps and flags visible form issues using on-device analysis, without recording, storing or sending video.</p>
-            <div class="acts"><span class="btn plain">Get the app <span class="soon">Coming soon</span></span></div>
-          </div>
-        </div>
+      <nav class="shell hero-index" aria-label="Explore KWAZO">
+        <a href="#tools"><span class="index-icon" aria-hidden="true"><svg viewBox="0 0 120 100" focusable="false"><use href="#i-roster"/></svg></span><span>I run a fitness business</span></a>
+        <a href="#members"><span class="index-icon" aria-hidden="true"><svg viewBox="0 0 120 100" focusable="false"><use href="#i-pass"/></svg></span><span>I'm a member</span></a>
+        <a href="#solo"><span class="index-icon" aria-hidden="true"><svg viewBox="0 0 120 100" focusable="false"><use href="#i-kettlebell"/></svg></span><span>I train on my own</span></a>
+      </nav>
+      <div class="scene-seam seam-hero" aria-hidden="true">
+        <svg viewBox="0 0 1440 90" preserveAspectRatio="none" focusable="false">
+          <path fill="#211936" d="M0 58 C285 58 315 10 575 12 S1015 91 1440 28 V91 H0 Z"/>
+          <path class="track-rail" d="M0 58 C285 58 315 10 575 12 S1015 91 1440 28" transform="translate(0 -4)"/>
+          <path class="track-rail outer-rail" d="M0 58 C285 58 315 10 575 12 S1015 91 1440 28" transform="translate(0 -13)"/>
+          <path class="seam-trail" d="M0 58 C285 58 315 10 575 12 S1015 91 1440 28" transform="translate(0 -13)" pathLength="100"/>
+        </svg>
+        <span class="track-marker"><svg viewBox="0 0 120 100" focusable="false"><use href="#i-roster"/></svg></span>
       </div>
     </section>
-    <section class="scene left" id="meal" data-nav="meal" data-zoom="0.04">
-      <div class="stage">
-        <div class="rim" aria-hidden="true"></div>
-        <div class="shot">
-          <div class="view"><div class="world">
-            <img class="room" src="/src/home/img/w5-room.webp" width="1672" height="941" loading="lazy" decoding="async" alt="In a café, a woman holds her phone above a bowl of chicken, rice, avocado and tomatoes while a wall screen shows the same meal with each food identified and labelled.">
-            <video class="clip" data-clip="5" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback aria-hidden="true"></video>
-            <div class="pins">
-              <span id="meal-t1" class="tag">Avocado</span>
-              <span id="meal-t2" class="tag">Tomato</span>
-              <span id="meal-t3" class="tag">Chicken</span>
-              <span id="meal-s4" class="st" data-at="0.25"><b>520</b> kcal</span>
-              <span id="meal-s5" class="st" data-at="0.70"><b>32 g</b> protein</span>
-              <span id="meal-s6" class="st" data-at="1.15">Allergen information</span>
+
+    <section id="tools" class="business" aria-labelledby="business-title">
+      <div class="scene-art" aria-hidden="true" data-motifs="roster calendar pass reader"></div>
+      <div class="shell business-layout">
+        <div class="business-copy">
+          <p class="eyebrow"><span></span> Your business console</p>
+          <h2 id="business-title">Stay on top<br>of daily<br><em>operations.</em></h2>
+          <p>Access your console in a web browser on a computer, tablet or phone. Import members, invite them by email, review attendance and payments, and identify members who have stopped visiting.</p>
+          <a class="button button-light" href="/login">Start your free trial</a>
+        </div>
+        <div class="business-visual">
+          <img class="business-photo" src="/src/home/img/console.webp" alt="A fitness studio manager works at a laptop beside the card terminal" width="1280" height="960" loading="lazy" decoding="async">
+          <div class="console" role="group" aria-label="Example business console">
+            <div class="console-top"><span class="console-brand" aria-hidden="true">K<span>.</span></span><span>Studio console</span><span class="demo-label">Example data</span></div>
+            <div class="console-content">
+              <div class="console-tabs" role="tablist" aria-label="Explore the console">
+                <button id="tab-attendance" role="tab" type="button" aria-selected="true" aria-controls="console-panel" data-view="attendance">Attendance</button>
+                <button id="tab-staff" role="tab" type="button" aria-selected="false" aria-controls="console-panel" tabindex="-1" data-view="staff">Members &amp; staff</button>
+                <button id="tab-memberships" role="tab" type="button" aria-selected="false" aria-controls="console-panel" tabindex="-1" data-view="memberships">Memberships</button>
+                <button id="tab-risk" role="tab" type="button" aria-selected="false" aria-controls="console-panel" tabindex="-1" data-view="risk">At risk</button>
+                <button id="tab-sell" role="tab" type="button" aria-selected="false" aria-controls="console-panel" tabindex="-1" data-view="sell">Sell</button>
+                <button id="tab-payments" role="tab" type="button" aria-selected="false" aria-controls="console-panel" tabindex="-1" data-view="payments">Failed payments</button>
+                <button id="tab-training" role="tab" type="button" aria-selected="false" aria-controls="console-panel" tabindex="-1" data-view="training">Personal training</button>
+              </div>
+              <div class="console-panel" id="console-panel" role="tabpanel" aria-labelledby="tab-attendance" tabindex="0">
+                <div class="console-chart-view" id="console-chart-view">
+                  <div class="metric"><div><span>Check-ins this week</span><strong>128</strong></div><span>This week</span></div>
+                  <div class="chart" role="img" aria-label="Example check-ins on each day of the week">
+                    <div><i></i><span>Mon</span></div><div><i></i><span>Tue</span></div><div><i></i><span>Wed</span></div><div><i></i><span>Thu</span></div><div><i></i><span>Fri</span></div><div><i></i><span>Sat</span></div><div><i></i><span>Sun</span></div>
+                  </div>
+                  <p>See when your members check in.</p>
+                </div>
+                <div class="console-list-view" id="console-list-view" hidden>
+                  <h3 id="console-list-title"></h3>
+                  <ul class="console-list" id="console-list"></ul>
+                </div>
+              </div>
             </div>
-            <img class="front" src="/src/home/img/w5-front.webp" width="1672" height="941" loading="lazy" decoding="async" alt="">
-          </div></div>
-          <div class="copy">
-            <p class="kicker">Food tracking</p>
-            <h2 class="head"><span>Your meals,</span> <em>broken<br>down.</em></h2>
-          <p class="say">Take a photo of your meal or scan a barcode. KWAZO lists the foods and shows their estimated calories, protein, carbs, fat and allergen information.</p>
-            <div class="acts"><span class="btn plain">Get the app <span class="soon">Coming soon</span></span></div>
           </div>
         </div>
       </div>
-    </section>
-    <section class="scene right" id="run" data-nav="run" data-zoom="">
-      <div class="stage">
-        <div class="rim" aria-hidden="true"></div>
-        <div class="shot">
-          <div class="view"><div class="world">
-            <img class="room" src="/src/home/img/w6-room.webp" width="1672" height="941" loading="lazy" decoding="async" alt="A woman with a phone strapped to her arm runs over a hill beneath a full moon at night as a screen beside her displays her route in a golden line on a map.">
-            <video class="clip" data-clip="6" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback aria-hidden="true"></video>
-            <div class="pins">
-              <span id="run-s1" class="st" data-at="0.25"><b>5.20</b> km</span>
-              <span id="run-s2" class="st" data-at="0.70"><b>5:24</b> /km</span>
-              <span id="run-s3" class="st" data-at="1.15">Heart rate zones</span>
-              <span id="run-s4" class="st" data-at="1.60">Voice-guided runs</span>
-            </div>
-            <img class="front" src="/src/home/img/w6-front.webp" width="1672" height="941" loading="lazy" decoding="async" alt="">
-          </div></div>
-          <div class="copy">
-            <p class="kicker">Run tracking</p>
-            <h2 class="head"><span>Track</span> <span>your runs</span> <em>in detail.</em></h2>
-          <p class="say">Track your route, pace and elevation gain on a map. Follow voice-guided run plans and view heart rate from a chest strap or watch.</p>
-            <div class="acts"><span class="btn plain">Get the app <span class="soon">Coming soon</span></span></div>
-          </div>
-        </div>
+      <div class="scene-seam seam-tools" aria-hidden="true">
+        <svg viewBox="0 0 1440 90" preserveAspectRatio="none" focusable="false">
+          <path fill="#f3b4cb" d="M0 24 C330 91 530 74 802 37 S1220 3 1440 18 V91 H0 Z"/>
+          <path class="track-rail" d="M0 24 C330 91 530 74 802 37 S1220 3 1440 18" transform="translate(0 -4)"/>
+          <path class="track-rail outer-rail" d="M0 24 C330 91 530 74 802 37 S1220 3 1440 18" transform="translate(0 -13)"/>
+          <path class="seam-trail" d="M0 24 C330 91 530 74 802 37 S1220 3 1440 18" transform="translate(0 -13)" pathLength="100"/>
+        </svg>
+        <span class="track-marker"><svg viewBox="0 0 120 100" focusable="false"><use href="#i-ticket"/></svg></span>
       </div>
     </section>
-    <section class="scene left" id="solo" data-nav="solo" data-zoom="">
-      <div class="stage">
-        <div class="rim" aria-hidden="true"></div>
-        <div class="shot">
-          <div class="view"><div class="world">
-            <img class="room" src="/src/home/img/w7-room.webp" width="1672" height="941" loading="lazy" decoding="async" alt="A man performs dumbbell lunges in his living room in front of a phone on a stool while a wall screen displays a goal ring three-quarters full and progress for five of seven days.">
-            <video class="clip" data-clip="7" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback aria-hidden="true"></video>
-            <div class="pins">
-              <span id="solo-s1" class="st" data-at="0.25">Daily goals</span>
-              <span id="solo-s2" class="st" data-at="0.70">Streaks</span>
-              <span id="solo-s3" class="st" data-at="1.15">Achievements</span>
+
+    <section class="members" id="members" aria-labelledby="members-title">
+      <div class="scene-art" aria-hidden="true" data-motifs="ticket mat pass calendar"></div>
+      <div class="shell member-layout">
+        <div class="member-visual">
+          <img src="/src/home/img/members.webp" alt="Three fitness studio members chatting after class" width="768" height="512" loading="lazy" decoding="async">
+          <div class="studio-pass" role="group" aria-label="Example member pass and class booking">
+            <div class="studio-pass-turn" id="pass-example">
+              <div class="studio-pass-face pass-front">
+                <div class="pass-print">
+                  <span class="pass-imprint">KWAZO<span>.</span></span>
+                  <strong>Member pass</strong>
+                </div>
+                <span class="pass-stub" aria-hidden="true"><i></i></span>
+              </div>
+              <div class="studio-pass-face pass-booking">
+                <div class="pass-print">
+                  <span class="pass-imprint">KWAZO<span>.</span></span>
+                  <strong>Class booked</strong>
+                  <span>Saturday · 9:00 AM</span>
+                </div>
+                <span class="pass-stub" aria-hidden="true">✓</span>
+              </div>
             </div>
-            <img class="front" src="/src/home/img/w7-front.webp" width="1672" height="941" loading="lazy" decoding="async" alt="">
-          </div></div>
-          <div class="copy">
-            <p class="kicker">Train independently</p>
-            <h2 class="head"><span>Train on</span> <span>your</span> <em>own terms.</em></h2>
-          <p class="say">You don't need a gym or studio membership to use KWAZO. Count reps with the camera, scan meals, track runs, set goals, maintain streaks and earn achievements. Free to start.</p>
-            <div class="acts"><span class="btn plain">Get the app <span class="soon">Coming soon</span></span></div>
+            <button class="pass-turn-button" type="button" aria-controls="pass-example" hidden>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 7M4 5v6h6"/></svg>
+              <span>View class booking</span>
+            </button>
           </div>
         </div>
+        <div class="member-copy">
+          <p class="eyebrow"><span></span> For members</p>
+          <h2 id="members-title">Your fitness<br>library on<br><em>your phone.</em></h2>
+          <p>Check in with your app pass, book classes or join a waitlist, and access personal training. View your membership, receipts, updates, events and challenges in one place.</p>
+          <ul class="feature-tags" aria-label="Member app features">
+            <li>Member pass</li><li>Class waitlist</li><li>Receipts</li><li>Challenges</li>
+          </ul>
+          <div class="app-cta">Get the app <span>Coming soon</span></div>
+        </div>
+      </div>
+      <div class="scene-seam seam-members" aria-hidden="true">
+        <svg viewBox="0 0 1440 90" preserveAspectRatio="none" focusable="false">
+          <path fill="#d9c1f5" d="M0 61 C260 72 377 58 540 36 S790 4 1000 33 S1290 67 1440 39 V91 H0 Z"/>
+          <path class="track-rail" d="M0 61 C260 72 377 58 540 36 S790 4 1000 33 S1290 67 1440 39" transform="translate(0 -4)"/>
+          <path class="track-rail outer-rail" d="M0 61 C260 72 377 58 540 36 S790 4 1000 33 S1290 67 1440 39" transform="translate(0 -13)"/>
+          <path class="seam-trail" d="M0 61 C260 72 377 58 540 36 S790 4 1000 33 S1290 67 1440 39" transform="translate(0 -13)" pathLength="100"/>
+        </svg>
+        <span class="track-marker"><svg viewBox="0 0 120 100" focusable="false"><use href="#i-form"/></svg></span>
       </div>
     </section>
-    <section class="scene right" id="questions" data-nav="questions" data-zoom="">
-      <div class="stage">
-        <div class="rim" aria-hidden="true"></div>
-        <div class="shot">
-          <div class="view"><div class="world">
-            <img class="room" src="/src/home/img/w8-room.webp" width="1672" height="941" loading="lazy" decoding="async" alt="Three people sit on plyo boxes in a lounge, talking with phones in their hands as speech bubbles above them display a question mark, a check mark and a heart.">
-            <video class="clip" data-clip="8" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback aria-hidden="true"></video>
-            <div class="pins">
+
+    <div class="training">
+      <section class="feature workout" id="camera" aria-labelledby="camera-title">
+        <div class="scene-art" aria-hidden="true" data-motifs="form dumbbell kettlebell stopwatch"></div>
+        <div class="feature-copy">
+          <p class="eyebrow"><span></span> Workout analysis</p>
+          <h2 id="camera-title">Track your reps<br><em>and form.</em></h2>
+          <p>Set your phone upright and start your set. KWAZO counts reps and flags visible form issues using on-device analysis, without recording, storing or sending video.</p>
+          <div class="app-cta">Get the app <span>Coming soon</span></div>
+        </div>
+        <div class="feature-media workout-media">
+          <img class="feature-photo" src="/src/home/img/workout.webp" alt="An athlete squats while a phone on the floor faces her" width="1080" height="720" loading="lazy" decoding="async">
+          <div class="form-preview" role="img" aria-label="Example squat form check: 1 rep, heels down">
+            <div class="form-shot">
+              <img src="/src/home/img/workout.webp" alt="" width="1080" height="720" loading="lazy" decoding="async">
+              <svg viewBox="0 0 620 413" aria-hidden="true">
+                <polyline points="440,128 349,132 267,138 211,223 295,225 249,320 227,339" fill="none" stroke="#e7f8a4" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+                <g fill="#e7f8a4" stroke="#211936" stroke-width="2"><circle cx="349" cy="132" r="7"/><circle cx="267" cy="138" r="8"/><circle cx="211" cy="223" r="8"/><circle cx="295" cy="225" r="8"/><circle cx="249" cy="320" r="8"/></g>
+              </svg>
             </div>
-            <img class="front" src="/src/home/img/w8-front.webp" width="1672" height="941" loading="lazy" decoding="async" alt="">
-          </div></div>
-          <div class="copy">
-            <p class="kicker">Common questions</p>
-            <h2 class="head"><span>What you</span> <em>need to know.</em></h2>
-            <div class="faq">
+            <div class="form-feedback" aria-hidden="true"><span><strong>01</strong> reps</span><span>Heels down</span></div>
+          </div>
+        </div>
+        <div class="scene-seam seam-camera" aria-hidden="true">
+          <svg viewBox="0 0 1440 90" preserveAspectRatio="none" focusable="false">
+            <path fill="#f4d978" d="M0 58 C285 58 315 10 575 12 S1015 91 1440 28 V91 H0 Z"/>
+            <path class="track-rail" d="M0 58 C285 58 315 10 575 12 S1015 91 1440 28" transform="translate(0 -4)"/>
+            <path class="track-rail outer-rail" d="M0 58 C285 58 315 10 575 12 S1015 91 1440 28" transform="translate(0 -13)"/>
+            <path class="seam-trail" d="M0 58 C285 58 315 10 575 12 S1015 91 1440 28" transform="translate(0 -13)" pathLength="100"/>
+          </svg>
+          <span class="track-marker"><svg viewBox="0 0 120 100" focusable="false"><use href="#i-avocado"/></svg></span>
+        </div>
+      </section>
+      <section class="feature nutrition" id="meal" aria-labelledby="meal-title">
+        <div class="scene-art" aria-hidden="true" data-motifs="avocado cutlery"></div>
+        <div class="feature-copy">
+          <p class="eyebrow"><span></span> Food tracking</p>
+          <h2 id="meal-title">Your meals,<br><em>broken down.</em></h2>
+          <p>Take a photo of your meal or scan a barcode. KWAZO lists the foods and shows their estimated calories, protein, carbs, fat and allergen information.</p>
+          <div class="app-cta">Get the app <span>Coming soon</span></div>
+        </div>
+        <div class="feature-media meal-demo" role="group" aria-label="Example meal scan">
+          <div class="meal-lens">
+            <img class="feature-photo" src="/src/home/img/meal.webp" alt="A colourful grain bowl with greens, tomatoes and grilled chicken" width="768" height="512" loading="lazy" decoding="async">
+            <div class="scan-layer" id="meal-overlay" hidden>
+              <div class="scan-frame" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+              <span class="food-pin pin-tomato">Tomato</span>
+              <span class="food-pin pin-chicken">Chicken</span>
+            </div>
+          </div>
+          <div class="meal-receipt">
+            <div class="receipt-heading"><span>Example meal scan</span><span class="receipt-mark" aria-hidden="true"></span></div>
+            <div class="meal-metrics"><span><strong>520</strong> kcal</span><span><strong>32 g</strong> protein</span></div>
+            <ul class="meal-foods" aria-label="Foods found"><li>Avocado</li><li>Tomato</li><li>Chicken</li></ul>
+            <div class="allergen-label">Allergen information</div>
+            <button class="scan-button" type="button" aria-expanded="false" aria-controls="meal-overlay" hidden>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5m4-3h10"/></svg>
+              <span>Show the scan</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="run" id="run" aria-labelledby="run-title">
+      <div class="scene-art" aria-hidden="true" data-motifs="route stopwatch medal"></div>
+      <div class="scene-seam seam-top seam-run-top" aria-hidden="true">
+        <svg viewBox="0 0 1440 90" preserveAspectRatio="none" focusable="false">
+          <path fill="#f4d978" d="M0 24 C330 91 530 74 802 37 S1220 3 1440 18 V0 H0 Z"/>
+          <path class="track-rail" d="M0 24 C330 91 530 74 802 37 S1220 3 1440 18" transform="translate(0 4)"/>
+          <path class="track-rail outer-rail" d="M0 24 C330 91 530 74 802 37 S1220 3 1440 18" transform="translate(0 13)"/>
+          <path class="seam-trail" d="M0 24 C330 91 530 74 802 37 S1220 3 1440 18" transform="translate(0 13)" pathLength="100"/>
+        </svg>
+        <span class="track-marker"><svg viewBox="0 0 120 100" focusable="false"><use href="#i-route"/></svg></span>
+      </div>
+      <img class="run-image" src="/src/home/img/running.webp" alt="A runner in an orange top runs along a riverside path at dawn" width="1440" height="960" loading="lazy" decoding="async">
+      <div class="shell run-layout">
+        <div class="run-copy">
+          <p class="eyebrow"><span></span> Run tracking</p>
+          <h2 id="run-title">Track your runs<br><em>in detail.</em></h2>
+          <p>Track your route, pace and elevation gain on a map. Follow voice-guided run plans and view heart rate from a chest strap or watch.</p>
+          <div class="app-cta">Get the app <span>Coming soon</span></div>
+        </div>
+        <div class="run-preview" role="group" aria-label="Example tracked run">
+          <svg class="run-map" viewBox="0 0 280 118" role="img" aria-label="Example route along a riverside path">
+            <rect width="280" height="118" fill="#232d46"/>
+            <path d="M164 118C123 86 190 74 190 50S157 20 170 0H280V118Z" fill="#3b5273"/>
+            <path d="M0 25H116L160 49M25 118V94L43 73V0M78 0V43L101 68V118M3 97H60L105 87H152M0 55H77L144 32M114 0V24L136 46 132 79 111 118M0 111H76" fill="none" stroke="#68788f" stroke-width="1.5"/>
+            <path d="M41 88L69 68H97L115 53 134 57 149 42 146 24 125 19 109 32" fill="none" stroke="#ffb16c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+            <g fill="#fce3ba" stroke="#313b52" stroke-width="2"><circle cx="41" cy="88" r="5"/><circle cx="109" cy="32" r="5"/></g>
+          </svg>
+          <div class="run-data">
+            <div><span>Distance</span><strong>5.20 <small>km</small></strong></div>
+            <div><span>Avg. pace</span><strong>5:24 <small>/km</small></strong></div>
+          </div>
+          <ul class="feature-tags run-tags" aria-label="More run tracking features">
+            <li>Heart rate zones</li><li>Voice-guided runs</li>
+          </ul>
+        </div>
+      </div>
+      <div class="scene-seam seam-run" aria-hidden="true">
+        <svg viewBox="0 0 1440 90" preserveAspectRatio="none" focusable="false">
+          <path fill="#ef6d33" d="M0 61 C260 72 377 58 540 36 S790 4 1000 33 S1290 67 1440 39 V91 H0 Z"/>
+          <path class="track-rail" d="M0 61 C260 72 377 58 540 36 S790 4 1000 33 S1290 67 1440 39" transform="translate(0 -4)"/>
+          <path class="track-rail outer-rail" d="M0 61 C260 72 377 58 540 36 S790 4 1000 33 S1290 67 1440 39" transform="translate(0 -13)"/>
+          <path class="seam-trail" d="M0 61 C260 72 377 58 540 36 S790 4 1000 33 S1290 67 1440 39" transform="translate(0 -13)" pathLength="100"/>
+        </svg>
+        <span class="track-marker"><svg viewBox="0 0 120 100" focusable="false"><use href="#i-kettlebell"/></svg></span>
+      </div>
+    </section>
+
+    <section class="solo" id="solo" aria-labelledby="solo-title">
+      <div class="scene-art" aria-hidden="true" data-motifs="kettlebell medal dumbbell stopwatch"></div>
+      <div class="shell solo-layout">
+        <div class="solo-copy">
+          <p class="eyebrow"><span></span> Train independently</p>
+          <h2 id="solo-title">Train on your<br><em>own terms.</em></h2>
+          <p>You don't need a gym or studio membership to use KWAZO. Count reps with the camera, scan meals, track runs, set goals, maintain streaks and earn achievements. Free to start.</p>
+          <div class="app-cta">Get the app <span>Coming soon</span></div>
+        </div>
+        <div class="solo-visual">
+          <img class="solo-photo" src="/src/home/img/solo.webp" alt="An athlete does a dumbbell lunge at home with a phone propped up beside him" width="1280" height="960" loading="lazy" decoding="async">
+          <div class="solo-goal" role="img" aria-label="Example daily goals: 4 of 5 complete">
+            <span class="goal-ring" aria-hidden="true"><span>4/5</span></span>
+            <div aria-hidden="true"><strong>Daily goals</strong><span>4 of 5 complete</span></div>
+          </div>
+          <ul class="solo-milestones" aria-label="Example milestones">
+            <li><svg class="milestone-icon" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 14l5-5 3 3 6-8m-5 0h5v5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><div><strong>Streaks</strong><span>3 days</span></div></li>
+            <li><span class="milestone-icon" aria-hidden="true">★</span><div><strong>Achievements</strong><span>First run</span></div></li>
+          </ul>
+        </div>
+      </div>
+      <div class="scene-seam seam-solo" aria-hidden="true">
+        <svg viewBox="0 0 1440 90" preserveAspectRatio="none" focusable="false">
+          <path fill="#f7f2e9" d="M0 58 C285 58 315 10 575 12 S1015 91 1440 28 V91 H0 Z"/>
+          <path class="track-rail" d="M0 58 C285 58 315 10 575 12 S1015 91 1440 28" transform="translate(0 -4)"/>
+          <path class="track-rail outer-rail" d="M0 58 C285 58 315 10 575 12 S1015 91 1440 28" transform="translate(0 -13)"/>
+          <path class="seam-trail" d="M0 58 C285 58 315 10 575 12 S1015 91 1440 28" transform="translate(0 -13)" pathLength="100"/>
+        </svg>
+        <span class="track-marker"><svg viewBox="0 0 120 100" focusable="false"><use href="#i-chat"/></svg></span>
+      </div>
+    </section>
+
+    <section class="questions" id="questions" aria-labelledby="questions-title">
+      <div class="scene-art" aria-hidden="true" data-motifs="chat question"></div>
+      <div class="shell questions-layout">
+        <div class="questions-copy">
+          <p class="eyebrow"><span></span> Common questions</p>
+          <h2 id="questions-title">What you<br><em>need to know.</em></h2>
+          <div class="faq">
             <details open><summary>Does KWAZO record my workout video?</summary><p>No. Exercise analysis takes place on your phone while you use the camera. KWAZO does not record, store or transmit your workout camera's video or images.</p></details>
             <details><summary>How do I invite my members?</summary><p>Import your member list or add members individually, then select Invite. Each member receives an email invitation and can find your business in the app.</p></details>
             <details><summary>Which devices support KWAZO?</summary><p>The KWAZO app is coming to Android first, followed by iPhone. Businesses can access the console through a web browser on a computer, tablet or phone.</p></details>
             <details><summary>Is KWAZO a medical app?</summary><p>No. KWAZO provides fitness, workout and nutrition guidance. It is not a medical app or a substitute for professional medical advice, diagnosis or treatment.</p></details>
-            <details><summary>Who can use KWAZO?</summary><p>KWAZO is intended for adults aged 18 or older.</p></details>
-            <details><summary>Can I delete my account?</summary><p>Yes. You can request account deletion at any time through the app's settings or our Delete your account page.</p></details>
-          </div>
+            <details><summary>Who can use KWAZO?</summary><p>KWAZO is for people aged 16 or older where the law allows it, and 18 or older everywhere else, India included. Under 18, a parent or guardian needs to agree too.</p></details>
+            <details><summary>Can I delete my account?</summary><p>Yes. You can request account deletion at any time through the app's settings or our <a href="/delete-account">Delete your account</a> page.</p></details>
           </div>
         </div>
+        <div class="questions-visual">
+          <img class="questions-photo" src="/src/home/img/questions.webp" alt="Three members chat on a bench after class" width="1280" height="960" loading="lazy" decoding="async">
+          <div class="conversation-marks" aria-hidden="true"><span>?</span><span>✓</span></div>
+        </div>
+      </div>
+      <div class="scene-seam seam-questions" aria-hidden="true">
+        <svg viewBox="0 0 1440 90" preserveAspectRatio="none" focusable="false">
+          <path fill="#211b1e" d="M0 24 C330 91 530 74 802 37 S1220 3 1440 18 V91 H0 Z"/>
+          <path class="track-rail" d="M0 24 C330 91 530 74 802 37 S1220 3 1440 18" transform="translate(0 -4)"/>
+          <path class="track-rail outer-rail" d="M0 24 C330 91 530 74 802 37 S1220 3 1440 18" transform="translate(0 -13)"/>
+          <path class="seam-trail" d="M0 24 C330 91 530 74 802 37 S1220 3 1440 18" transform="translate(0 -13)" pathLength="100"/>
+        </svg>
+        <span class="track-marker"><svg viewBox="0 0 120 100" focusable="false"><use href="#i-pass"/></svg></span>
       </div>
     </section>
   </main>
-  
-  <footer class="foot">
-    <div class="foot-top">
-      <p class="foot-say">Your business and your members, <em>connected.</em></p>
-      <a class="btn" href="/login">Start your free trial</a>
+
+  <footer class="site-footer">
+    <div class="scene-art" aria-hidden="true" data-motifs="pass ticket roster"></div>
+    <div class="shell">
+      <div class="footer-cta"><h2>Your business and your members,<br><em>connected.</em></h2><a class="button button-orange" href="/login">Start your free trial</a></div>
+      <div class="footer-links">
+        <a class="wordmark" href="#gyms" aria-label="KWAZO, back to the top"><i aria-hidden="true"></i>KWAZO<span>.</span></a>
+        <nav aria-label="More from KWAZO">
+          <a href="/login">Sign in</a>
+          <a href="/privacy">Privacy policy</a>
+          <a href="/terms">Terms of use</a>
+          <a href="/business-terms">Business terms</a>
+          <a href="/data-processing-agreement">Data processing agreement</a>
+          <a href="/washington-health-data">Washington health data</a>
+          <a href="/delete-account">Delete your account</a>
+          <a href="mailto:support@getkwazo.com">support@getkwazo.com</a>
+        </nav>
+      </div>
+      <p class="legal">KWAZO is for people aged 16 or older where the law allows it, and 18 or older everywhere else. This app provides fitness, workout, and nutrition guidance intended to support your health and fitness goals. The recommendations are not a substitute for professional medical advice, diagnosis, or treatment. If you have a medical condition or an injury, are pregnant, take any medicine, or have a specific health concern, consult a qualified healthcare professional before making significant changes to your exercise or diet, and follow their advice. © 2026 KWAZO</p>
     </div>
-    <ul class="foot-links">
-      <li><a href="/login">Sign in</a></li>
-      <li><a href="/privacy">Privacy policy</a></li>
-      <li><a href="/terms">Terms of use</a></li>
-      <li><a href="/business-terms">Business terms</a></li>
-      <li><a href="/data-processing-agreement">Data processing agreement</a></li>
-      <li><a href="/washington-health-data">Washington health data</a></li>
-      <li><a href="/delete-account">Delete your account</a></li>
-      <li><a class="mail" href="mailto:support@getkwazo.com">support@getkwazo.com</a></li>
-    </ul>
-    <small>You must be 18 or older to use this app. This app provides fitness, workout, and nutrition guidance intended to support your health and fitness goals. The recommendations are not a substitute for professional medical advice, diagnosis, or treatment. If you have a medical condition or an injury, are pregnant, take any medicine, or have a specific health concern, consult a qualified healthcare professional before making significant changes to your exercise or diet, and follow their advice. © 2026 KWAZO</small>
   </footer>
 </body>
 </html>

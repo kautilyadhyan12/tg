@@ -1,13 +1,15 @@
-// THE FRONT PAGE (ROADMAP Stage 4 item 12a). The worst it could do to a real person: lock gyms out of signing
-// in and their console, or quietly weaken the console's security rules. Those two come first; the rest checks
-// that the page keeps its own strict rules, uses only files that are here, and says what the app says.
-import { existsSync, readFileSync } from 'node:fs';
+// THE FRONT PAGE (ROADMAP Stage 4 items 12a and 12c). The worst it could do to a real person: a business owner on
+// some screen cannot reach Sign in or Start free trial, or is locked out of signing in and the console, or the
+// console's security rules are quietly weakened. Those come first; the rest checks that the page keeps its own
+// strict rules, uses only files that are here, and says what the app says.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CURRENT_DISCLAIMER_VERSION, DISCLAIMER_WORDINGS, LEGAL_PATHS } from '@app/shared';
+import { APP_AGE_LOWEST, CURRENT_DISCLAIMER_VERSION, DISCLAIMER_WORDINGS, LEGAL_PATHS } from '@app/shared';
 import { contentSecurityPolicy, contentSecurityPolicyPlugin, frontPageContentSecurityPolicy, isFrontPage } from '../contentSecurityPolicy.js';
 
 const read = (relative) => readFileSync(new URL(relative, import.meta.url), 'utf8');
 const exists = (relative) => existsSync(new URL(relative, import.meta.url));
+const filesIn = (relative) => readdirSync(new URL(relative, import.meta.url)).sort();
 const page = read('../../home.html');
 const css = read('./home.css');
 const script = read('./home.js');
@@ -16,6 +18,48 @@ const directivesOf = (policy) => Object.fromEntries(policy.split('; ').map((d) =
 
 // The web site's block of the server's settings, every line trimmed, comments out.
 const siteLines = caddy.slice(caddy.indexOf('{$WEB_DOMAIN} {')).split('\n').map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('#'));
+
+// The stylesheet, comments out, split into the rules outside every `@media` and each `@media` block's own rules
+// (the sheet nests no deeper than one `@media` around plain rules).
+const MEDIA_BLOCK = /@media([^{]+)\{((?:[^{}]*\{[^{}]*\})*)\s*\}/g;
+function sheet(text) {
+  const plain = text.replace(/\/\*[\s\S]*?\*\//g, '');
+  const blocks = [...plain.matchAll(MEDIA_BLOCK)].map((m) => ({ media: m[1].trim(), body: m[2] }));
+  return { outside: plain.replace(MEDIA_BLOCK, ''), blocks };
+}
+
+describe('a business owner reaches Sign in and Start free trial on every screen (the worst thing, 12c)', () => {
+  const links = [...page.matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)].map(([, attrs, words]) => ({ attrs, words: words.trim() }));
+
+  it('every Sign in and every Start free trial opens the sign-in page, and there are enough of them', () => {
+    const signIn = links.filter((l) => l.words === 'Sign in');
+    const start = links.filter((l) => /^Start (?:your )?free trial$/.test(l.words));
+    // The bar on smaller screens, the menu, the end of the page.
+    expect(signIn).toHaveLength(3);
+    // The bar, the opening, the console's section, the end of the page.
+    expect(start).toHaveLength(4);
+    for (const l of [...signIn, ...start]) expect(l.attrs).toMatch(/\shref="\/login"/);
+  });
+
+  it('keeps Sign in in the bar wherever the menu folds the links away', () => {
+    // The bar's own Sign in is the link before the Menu button.
+    expect(page).toMatch(/<a class="nav-signin" href="\/login">Sign in<\/a>\s*<button class="menu-toggle"/);
+    // Outside any screen size the links show and the bar's own Sign in does not: Sign in is among the links.
+    const { outside, blocks } = sheet(css);
+    expect(outside).toMatch(/\.nav-links \{ display: flex;/);
+    expect(outside).toMatch(/\.nav-signin \{ display: none;/);
+    // The screen sizes that hide the links are exactly these two, and both lie inside the one that shows the bar's own
+    // Sign in (up to 1060 px wide), which nothing hides again.
+    const hiding = blocks.filter((b) => /\.nav-links \{[^}]*display: none/.test(b.body)).map((b) => b.media);
+    expect(hiding.sort()).toEqual(['(max-width: 760px)', '(min-width: 761px) and (max-width: 1060px)']);
+    const showing = blocks.filter((b) => /\.nav-signin \{[^}]*display: inline-block/.test(b.body)).map((b) => b.media);
+    expect(showing).toEqual(['(max-width: 1060px)']);
+    expect([...css.matchAll(/\.nav-signin[^{]*\{[^}]*display:\s*none/g)]).toHaveLength(1);
+    expect(blocks.filter((b) => /\.nav-signin[^{]*\{[^}]*display:\s*none/.test(b.body))).toEqual([]);
+    // The menu still opens on those screens: its button is right before the links.
+    expect(page).toMatch(/<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu<\/button>\s*<div class="nav-links" id="nav-links">/);
+  });
+});
 
 describe('signing in and the console are where they were', () => {
   it("shows the front page at the site's own address alone; every other address is still the console", () => {
@@ -165,32 +209,6 @@ describe('the front page keeps its own rules', () => {
     expect(script).not.toMatch(/\.innerHTML\s*=|insertAdjacentHTML|document\.write/);
   });
 
-  it('switches between the computer and phone layouts at the same point in its stylesheet and its script', () => {
-    // A computer page needs a screen wide enough, wide in shape and tall enough for its words (12a-ii: a phone held
-    // sideways, 844 x 390, ran its words 264 px below the screen); every other screen gets the phone page. The two
-    // conditions must be exact opposites, or a screen would get half of each.
-    // ONE condition (12a-ii round one, H1: a 1498 x 999 window matched neither half and the rooms piled up).
-    const computer = script.match(/const WIDE = matchMedia\('([^']+)'\)/)[1];
-    expect(computer).toBe('(min-width:821px) and (min-aspect-ratio:3/2) and (min-height:540px)');
-    expect(css).toContain(`@media not all and ${computer}{`);
-    const queries = css.match(/@media[^{]*aspect-ratio[^{]*\{/g);
-    expect(queries).toEqual([`@media ${computer} and (max-height:760px){`, `@media not all and ${computer}{`, `@media (prefers-reduced-motion:reduce) and ${computer}{`]);
-    // Reduce motion makes each room one screen tall on the computer layout only (round one, H3: on a phone the next
-    // room covered every room's words).
-    const reduce = css.match(/@media \(prefers-reduced-motion:reduce\)\{([^@]*)\}/)[1];
-    expect(reduce).not.toMatch(/\.scene\b/);
-    expect(css.split(`@media (prefers-reduced-motion:reduce) and ${computer}{`)[1]).toMatch(/^\s*\.scene,\.scene:first-child,\.scene:last-child\{height:100vh;margin-top:0\}/);
-    // Short screens shrink each room's words in place: never the box, whose zoom would move it up under the bar (re-check H5).
-    expect(script).toMatch(/for \(const k of s\.copy\.children\) k\.style\.zoom = z;/);
-    expect(script).not.toMatch(/s\.copy\.style\.zoom\s*=\s*z/);
-    expect(script).not.toMatch(/s\.copy\.style\.zoom\s*=\s*[^'"]/);
-    // The bubble band sits in the words' own bottom margin, never over them.
-    expect(css).toContain('.shot{position:relative;inset:auto;padding-bottom:var(--band);');
-    expect(css).toMatch(/\.rise\{display:block;position:absolute;left:0;right:0;top:calc\(1px - var\(--band\)\);height:var\(--band\);/);
-    // On the phone page the picture always covers the width: never shorter than a 16:9 picture as wide as the screen.
-    expect(css).toContain(':root{--pic:max(56svh,320px,56.25vw);--band:150px}');
-  });
-
   it('names no other site but its own address, for Google and shared links', () => {
     // An inline drawing's `xmlns` names its format and is never fetched; it is the one exception.
     const outside = [...page.matchAll(/(?<!xmlns=")https?:\/\/[^\s"'<>)]+/g)].map((m) => m[0]);
@@ -198,7 +216,9 @@ describe('the front page keeps its own rules', () => {
     for (const address of outside) expect(address).toMatch(/^https:\/\/(getkwazo\.com\/|schema\.org$)/);
     for (const [, ns] of page.matchAll(/xmlns="([^"]+)"/g)) expect(ns).toBe('http://www.w3.org/2000/svg');
     expect(css).not.toMatch(/https?:\/\//);
-    expect(script).not.toMatch(/https?:\/\//);
+    // The script names one address: the drawings' format, needed to make an icon, never fetched.
+    expect([...script.matchAll(/https?:\/\/[^\s"'`]+/g)].map((m) => m[0])).toEqual(['http://www.w3.org/2000/svg']);
+    expect(script).toContain('const svgNS = "http://www.w3.org/2000/svg";');
   });
 
   it("links only to the app's own pages, its own scenes and the support address", () => {
@@ -216,27 +236,30 @@ describe('the front page keeps its own rules', () => {
 
   it('uses only files that are in the repository', () => {
     const local = [...page.matchAll(/\s(?:src|href)="(\/[^"#]+)"/g)].map((m) => m[1]).filter((p) => !pagesAndRoutes(p));
-    expect(local.length).toBeGreaterThan(20);
+    expect(local.length).toBeGreaterThan(12);
     for (const file of local) {
       const where = file.startsWith('/src/') ? `../..${file}` : `../../public${file}`;
       expect(exists(where), file).toBe(true);
     }
+    // The eight photos, each shown, and nothing left in the folder that the page does not show.
+    const photos = new Set(local.filter((p) => p.startsWith('/src/home/img/')).map((p) => p.slice('/src/home/img/'.length)));
+    expect([...photos].sort()).toEqual(filesIn('./img'));
+    expect(photos.size).toBe(8);
+    // Barlow Condensed, and DM Sans in four weights (one file each: a variable file drew one thin weight in Safari's engine, 12a-ii).
     const fromCss = [...css.matchAll(/url\(\.\/([^)]+)\)/g)].map((m) => m[1]);
-    // Bowlby One, Lexend in four weights (one file each: a variable file drew one thin weight in Safari's engine), eight masks.
-    expect(fromCss.length).toBe(13);
-    expect(fromCss.filter((f) => /^fonts\/lexend-(400|500|600|700)-latin\.woff2$/.test(f))).toHaveLength(4);
+    expect(fromCss.sort()).toEqual(['fonts/barlow-condensed-800.woff2', 'fonts/dm-sans-400.woff2', 'fonts/dm-sans-500.woff2', 'fonts/dm-sans-600.woff2', 'fonts/dm-sans-700.woff2']);
     // four different files, not one weight copied four times
-    const weights = [400, 500, 600, 700].map((w) => readFileSync(new URL(`./fonts/lexend-${String(w)}-latin.woff2`, import.meta.url)).toString('base64'));
+    const weights = [400, 500, 600, 700].map((w) => readFileSync(new URL(`./fonts/dm-sans-${String(w)}.woff2`, import.meta.url)).toString('base64'));
     expect(new Set(weights).size).toBe(4);
     for (const file of fromCss) expect(exists(`./${file}`), file).toBe(true);
-    const fromScript = [...script.matchAll(/from '\.\/([^']+)'/g)].map((m) => m[1]);
-    // The eight clips and the clip rule: nothing else, so the page loads no console code.
-    expect(fromScript.sort()).toEqual(['clipRules.js', ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `img/w${String(n)}-clip.mp4`)]);
-    expect(script).not.toMatch(/from ['"](?!\.\/)/);
-    for (const file of fromScript) expect(exists(`./${file}`), file).toBe(true);
-    // Each room's clip is one the script brought in.
-    for (const [, n] of page.matchAll(/data-clip="(\d)"/g)) expect(script).toContain(`import clip${n} from './img/w${n}-clip.mp4'`);
-    expect(exists('./fonts/OFL-bowlby-one.txt') && exists('./fonts/OFL-lexend.txt')).toBe(true);
+    // Each font's licence sits beside it, and the folder holds nothing else.
+    expect(filesIn('./fonts')).toEqual(['OFL-barlow-condensed.txt', 'OFL-dm-sans.txt', ...fromCss.map((f) => f.slice('fonts/'.length))].sort());
+    // The script imports nothing, so the page loads no console code; its icons point at drawings in the page.
+    expect(script).not.toMatch(/^\s*import\b|\bimport\(/m);
+    const drawings = new Set([...page.matchAll(/<symbol id="(i-[a-z]+)"/g)].map((m) => m[1]));
+    for (const [, id] of page.matchAll(/<use href="#([^"]+)"/g)) expect(drawings.has(id), id).toBe(true);
+    for (const [, motifs] of page.matchAll(/data-motifs="([^"]+)"/g)) for (const m of motifs.split(' ')) expect(drawings.has(`i-${m}`), m).toBe(true);
+    expect(script).toContain('drawing.setAttribute("href", "#i-" + motifs[');
   });
 
   it('tells Google the name, the words and the picture to show, and where the page lives', () => {
@@ -263,6 +286,17 @@ describe('what the front page says', () => {
     // Since 14e-i the notice names no age (16 and over, 18 in some countries: the Terms say so).
     expect(notice).not.toMatch(/\d/);
     expect(text).toContain(notice);
+  });
+
+  it("names the app's own ages, never 18 alone (14e-i, 2026-12-05: 16 and over, 18 where the law asks)", () => {
+    expect(APP_AGE_LOWEST).toBe(16);
+    // The questions and the end of the page both say it.
+    expect(text).toContain('Who can use KWAZO? KWAZO is for people aged 16 or older where the law allows it, and 18 or older everywhere else, India included. Under 18, a parent or guardian needs to agree too.');
+    expect(text).toContain('KWAZO is for people aged 16 or older where the law allows it, and 18 or older everywhere else. This app provides');
+    // The words the page said before 14e-i, which were no longer true.
+    expect(text).not.toMatch(/must be 18 or older to use|adults aged 18|intended for adults/i);
+    // Every age the page names is one of the app's two.
+    for (const [, age] of text.matchAll(/\b(\d+) or older\b/g)) expect(['16', '18'], age).toContain(age);
   });
 
   it('shows no price anywhere (Kd, 2026-11-14: "PRICES WILL NOT BE SHOWN")', () => {
