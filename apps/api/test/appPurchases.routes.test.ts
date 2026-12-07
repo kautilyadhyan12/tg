@@ -413,12 +413,15 @@ d("Buy in the app: given once, on their own record, only for what Square took (r
     expect(paid.purchase.state).toBe("paid");
     expect(await signedOf(gym, mia.entryId, paid.purchase.membershipId)).toMatchObject({ name: "Ann Young", signer: "guardian", via: "app" });
 
-    // Zed is an adult by his own date of birth and the list has none; so is Bo, 18 today. Their own date never says who the
-    // record is: a parent's account can hold a child's record (round one H1), so they keep the choice, as before.
+    // Zed is an adult by his own date of birth and the list has none; so is Bo, 18 today on the business's day (Chicago's,
+    // which his own is read on too; by the UTC day alone he would still be 17 there from midnight to 6 am UTC). Their own date
+    // never says who the record is: a parent's account can hold a child's record (round one H1), so they keep the choice.
     const zed = await member(gym, "Zed Grown");
     const bo = await member(gym, "Bo Birthday");
     await ownBirth(zed.app, bornAgo(30));
-    await ownBirth(bo.app, bornAgo(18));
+    const chicago = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(clock);
+    // On 29 February, born on the 28th: 18 that day too.
+    await ownBirth(bo.app, `${String(Number(chicago.slice(0, 4)) - 18)}${chicago.slice(4) === "-02-29" ? "-02-28" : chicago.slice(4)}`);
     for (const adult of [zed, bo]) expect((await forSale(gym, adult.app)).signer).toBe("either");
     // With an adult's date on the list, they sign themselves, never a parent for them.
     await sql`UPDATE gym_member_list_entries SET date_of_birth = '1990-01-01' WHERE gym_id = ${gym.id} AND id = ${bo.entryId}`;

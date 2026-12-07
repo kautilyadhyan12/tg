@@ -6,6 +6,7 @@
 // highest version, unless that version was stopped.
 import { agreementFactsSchema, deskSignerSchema, type AgreementFact, type DeskSigner } from "@app/shared";
 import type { Sql, TransactionSql } from "postgres";
+import type { SignerRead } from "../../users/repo.js";
 
 export type SqlOrTx = Sql | TransactionSql;
 
@@ -391,10 +392,15 @@ export async function signAtDesk(
     /** Signed by the member in the app (20c): their account, which must still hold the record alone, with nobody
      *  paying for it, when it is written. */
     appUserId?: string;
+    /** The account whose own date of birth decided who signs (in the app, or the one app account holding the link's
+     *  record), and that date as read: changed since (Settings, 14e-i-c), nothing is written. */
+    signerRead?: SignerRead | null;
   },
 ): Promise<string | null> {
   const hash = input.linkTokenHash ?? null;
   const appUser = input.appUserId ?? null;
+  const reader = input.signerRead?.userId ?? null;
+  const readerBorn = input.signerRead?.dateOfBirth ?? null;
   const rows = await sql<{ id: string }[]>`
     INSERT INTO gym_agreement_signatures (gym_id, agreement_id, held_membership_id, signer, signed_name, facts, witnessed_by, signed_at, signed_via)
     SELECT a.gym_id, a.id, h.id, ${input.signer}, ${input.name}, ${sql.json(input.facts.map((fact) => ({ label: fact.label, value: fact.value })))}, ${input.witnessedBy}, ${input.at},
@@ -407,6 +413,8 @@ export async function signAtDesk(
       AND a.document_id = ${typeDocumentSql(sql)}
       AND a.version = (SELECT max(x.version) FROM gym_agreements x WHERE x.gym_id = a.gym_id AND x.document_id = a.document_id)
       AND e.date_of_birth IS NOT DISTINCT FROM ${input.dateOfBirth}::date
+      AND (${reader}::uuid IS NULL OR EXISTS (
+        SELECT 1 FROM users ru WHERE ru.id = ${reader}::uuid AND ru.date_of_birth IS NOT DISTINCT FROM ${readerBorn}::date))
       AND (${hash}::text IS NULL OR EXISTS (
         SELECT 1 FROM gym_agreement_sign_links l
         WHERE l.gym_id = h.gym_id AND l.held_membership_id = h.id AND l.token_hash = ${hash}::text AND ${linkWorks(sql, input.at)}))

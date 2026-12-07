@@ -114,7 +114,18 @@ export async function signaturesOf(sql: SqlOrTx, gymId: string, waiverId: string
 /** A live member signs the wording they were shown, in one statement: written only while
  *  that wording is the one the gym asks for and the person is in the gym. False where
  *  nothing was written, a second press of the same signature included. */
-export async function signAsMember(sql: SqlOrTx, input: { gymId: string; waiverId: string; userId: string; name: string; at: Date }): Promise<boolean> {
+export async function signAsMember(
+  sql: SqlOrTx,
+  input: {
+    gymId: string;
+    waiverId: string;
+    userId: string;
+    name: string;
+    at: Date;
+    /** Their own date of birth as the under-18 check read it: changed since (Settings, 14e-i-c), nothing is written. */
+    dateOfBirth: string | null;
+  },
+): Promise<boolean> {
   const rows = await sql<{ id: string }[]>`
     INSERT INTO gym_waiver_signatures (gym_id, waiver_id, user_id, signed_name, signed_at)
     SELECT w.gym_id, w.id, ${input.userId}, ${input.name}, ${input.at}
@@ -124,6 +135,7 @@ export async function signAsMember(sql: SqlOrTx, input: { gymId: string; waiverI
       AND EXISTS (
         SELECT 1 FROM gym_members m JOIN users u ON u.id = m.user_id
         WHERE m.gym_id = w.gym_id AND m.user_id = ${input.userId} AND m.removed_at IS NULL AND u.status = 'active'
+          AND u.date_of_birth IS NOT DISTINCT FROM ${input.dateOfBirth}::date
       )
     ON CONFLICT (waiver_id, user_id) DO NOTHING
     RETURNING id`;

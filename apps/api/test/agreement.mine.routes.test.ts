@@ -7,7 +7,7 @@
 // a member of another studio, the studio's owner, a family plan somebody else pays for, two partners on one record,
 // a teenager's record. Every refusal is checked by reading the table, not only the reply.
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import postgres from "postgres";
 import {
   AGREEMENT_WORDS,
@@ -535,6 +535,52 @@ d("a member signs their own membership agreement in the app (real Postgres)", { 
     const input = { gymId: gym.id, agreementId: p.agreement.id, entryId: ada.entryId, membershipId: adaGold, dateOfBirth: "1990-01-01", signer: "person" as const, name: "Ada Moss", facts: p.facts, witnessedBy: null, at: clock, appUserId: ada.userId };
     expect(await agreementRepo.signAtDesk(sql, input)).toBeNull();
     expect(await signatures(gym.id)).toEqual([]);
+  });
+
+  it("14e-i-c: the member's own date of birth, changed in Settings between the under-18 check and the write, is checked by the statement too", async () => {
+    const gym = await makeGym("Own Change Gym", true);
+    const ida = await member(gym, "Ida Moss", "1990-01-01");
+    await sql`UPDATE users SET date_of_birth = '1991-03-04' WHERE id = ${ida.userId}`;
+    const gold = await give(gym, ida.entryId);
+    const p = await page(gym.id, gold, ida);
+    if (p.agreement === null || p.facts === null) throw new Error("nothing to sign");
+    const desk = { gymId: gym.id, agreementId: p.agreement.id, entryId: ida.entryId, membershipId: gold, dateOfBirth: "1990-01-01", signer: "person" as const, name: "Ida Moss", facts: p.facts, witnessedBy: null, at: clock };
+    const input = { ...desk, appUserId: ida.userId };
+    // Settings: a 17-year-old's date, after the page read hers.
+    await sql`UPDATE users SET date_of_birth = '2009-06-01' WHERE id = ${ida.userId}`;
+    expect(await agreementRepo.signAtDesk(sql, { ...input, signerRead: { userId: ida.userId, dateOfBirth: "1991-03-04" } })).toBeNull();
+    expect(await signatures(gym.id)).toEqual([]);
+    // Her page reads the date as it is now: a parent or guardian signs at the front desk.
+    expect((await page(gym.id, gold, ida)).state).toBe("at_desk");
+    // The emailed link's holder too: her account is the one holding the record.
+    expect(await agreementRepo.signAtDesk(sql, { ...desk, signerRead: { userId: ida.userId, dateOfBirth: "1991-03-04" } })).toBeNull();
+    expect(await signatures(gym.id)).toEqual([]);
+    // Read as it is, written.
+    await sql`UPDATE users SET date_of_birth = '1991-03-04' WHERE id = ${ida.userId}`;
+    expect(await agreementRepo.signAtDesk(sql, { ...input, signerRead: { userId: ida.userId, dateOfBirth: "1991-03-04" } })).not.toBeNull();
+  });
+
+  it("14e-i-c: the app's sign press writes nothing when the member's own date of birth changes before the write", async () => {
+    const gym = await makeGym("Own Change Press Gym", true);
+    const ivy = await member(gym, "Ivy Moss", "1990-01-01");
+    await sql`UPDATE users SET date_of_birth = '1991-03-04' WHERE id = ${ivy.userId}`;
+    const gold = await give(gym, ivy.entryId);
+    const p = await page(gym.id, gold, ivy);
+    // Ivy changes to a 17-year-old's date in Settings after the press read hers, before it writes.
+    const real = agreementRepo.signAtDesk;
+    const spy = vi.spyOn(agreementRepo, "signAtDesk").mockImplementation(async (tx, input) => {
+      await sql`UPDATE users SET date_of_birth = '2009-06-01' WHERE id = ${ivy.userId}`;
+      return await real(tx, input);
+    });
+    try {
+      const res = await sign(gym.id, gold, ivy, bodyOf(p, "Ivy Moss"));
+      // Read again: under 18 now, so a parent or guardian signs at the front desk.
+      expect([res.statusCode, errorOf(res).error, errorOf(res).message]).toEqual([409, "agreement_at_desk", MY_AGREEMENT_WORDS.minor]);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await signatures(gym.id)).toEqual([]);
+    expect((await page(gym.id, gold, ivy)).state).toBe("at_desk");
   });
 
   it("a deleted second account on the record does not stop its member signing", async () => {
