@@ -264,20 +264,6 @@ const MUTANTS = [
     from: '          ? (waitingOutcome.value.data?.pendingCount ?? null)',
     to: '          ? (waitingOutcome.value.data?.items?.length ?? null)',
   },
-
-  // ── WAITING ON A GYM WITH NO PLAN (Kd 2026-08-29, :24141 §1) ──────────────
-  //
-  // Every row here is 4a's "a number or a state a user can see, and it is
-  // wrong": a person told to walk up to a front desk that cannot let them in, a
-  // countdown to a deadline nothing will act on, or the mirror image — a held
-  // sentence shown to somebody waiting on a gym that is paying perfectly well.
-  // **PAIRED IN BOTH DIRECTIONS ON PURPOSE** (:7104's PG1), and the second
-  // direction is the worse defect, because that gym is a customer.
-  // ── `showMemberships` — KD TOOK THE MEMBERSHIP ROW OFF THE DASHBOARD ──────
-  // 2026-09-04. Two rows for one line, because a filter has two ways to be
-  // wrong and they fail different cases: it can do NOTHING, and it can take the
-  // wrong thing. `P7` in `mutate-dashboard-stats.mjs` covers the third way —
-  // the page not asking for it at all (:15770).
 ];
 
 const abort = (msg) => {

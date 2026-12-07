@@ -1,8 +1,8 @@
 import type { Dishware } from "@app/shared";
 import type { OutboxView } from "./outbox";
 
-// A person's saved dishes (ROADMAP 32b-ii-b), as the browser saves them (apps/web/src/components/
-// nutrition/MeasurePicker.jsx): a name, and one of three sizes or a size in ml. The server weighs a
+// A person's saved dishes (ROADMAP 32b-ii-b), as the old website saved them (its
+// MeasurePicker.jsx, deleted 2026-12-07): a name, and one of three sizes or a size in ml. The server weighs a
 // food by the dish's size and how full it was; these only shape what is offered and said.
 
 /** The sizes offered, as the browser offers them. */
