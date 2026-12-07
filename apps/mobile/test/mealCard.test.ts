@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { mealSchema, type Meal, type MealItem, type WaitingChange } from "@app/shared";
 import { foodLines, serverRow, waitingRow, withChanges } from "../src/screens/food/rows";
 import { cardDay, foodsCount, foodsWords, shownFoods, shownNumbers, type CardChoice, type CardFacts } from "../src/screens/share/card";
-import { mealCardFacts, mealToShare, type MealShared } from "../src/screens/share/mealCard";
+import { mealCardFacts, mealCardTitle, mealToShare, type MealShared } from "../src/screens/share/mealCard";
 
 const ID = "6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
 
@@ -95,11 +95,11 @@ describe("the worst thing: a card says only what the meal's box says", () => {
 describe("the card's words", () => {
   it("is titled by which of the day's meals it is, as the drawing's Dinner, on the day it was eaten", () => {
     const m = meal([RIBS]);
-    expect(mealCardFacts(shared(m)).title).toBe("Dinner");
+    expect(mealCardTitle(shared(m))).toBe("Dinner");
     expect(mealCardFacts(shared(m)).day).toBe(cardDay(new Date(m.takenAt)));
     // A meal given no meal is put where its time falls, as the Food page puts it.
     const noon = new Date(2026, 11, 5, 13, 10).toISOString();
-    expect(mealCardFacts(shared(meal([RIBS], { mealType: null, takenAt: noon }))).title).toBe("Lunch");
+    expect(mealCardTitle(shared(meal([RIBS], { mealType: null, takenAt: noon })))).toBe("Lunch");
   });
 
   it("every food while they fit, else how many; none once turned off; a run and a workout have none", () => {
@@ -110,7 +110,7 @@ describe("the card's words", () => {
     expect(foodsCount(1)).toBe("1 food");
     expect(foodsCount(1200)).toBe("1,200 foods");
     expect(shownFoods(facts, { title: "", hidden: new Set(["foods"]) }, true)).toBeNull();
-    const run: CardFacts = { title: "Morning run", day: "Sat 5 Dec", first: { value: "5.20", word: "km" }, numbers: [], record: null };
+    const run: CardFacts = { day: "Sat 5 Dec", first: { value: "5.20", word: "km" }, numbers: [], record: null };
     expect(shownFoods(run, all, true)).toBeNull();
   });
 

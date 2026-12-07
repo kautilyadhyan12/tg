@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { historyWorkoutSchema, phoneLibraryEntrySchema, recordValues, type HistoryWorkout, type PhoneLibraryEntry } from "@app/shared";
 import { cardTitle, shownNumbers, type CardFacts } from "../src/screens/share/card";
-import { liftedGrams, workoutCardFacts, workoutLit, workoutRecordLine } from "../src/screens/share/workoutCard";
+import { liftedGrams, workoutCardFacts, workoutCardTitle, workoutLit, workoutRecordLine } from "../src/screens/share/workoutCard";
 import { blocksOf } from "../src/screens/workout/afterWords";
 import { namedFrom } from "../src/screens/workout/pastWords";
 
@@ -133,7 +133,7 @@ describe("the numbers: the workout's page's own, each only where the workout kee
     const f = facts(workout(EIGHT));
     expect(f.first).toEqual({ value: "42:10", word: "Time" });
     expect(f.numbers.map((n) => [n.value, n.word])).toEqual([["8", "Exercises"], ["24", "Sets"], ["5,208", "kg lifted"], ["356", "Kcal"]]);
-    expect(f.title).toBe("Push day");
+    expect(workoutCardTitle(workout(EIGHT))).toBe("Push day");
   });
 
   it("the drawing's twenty: 20, 61 and 22,426 kg; past an hour the clock has its hours", () => {
@@ -182,10 +182,9 @@ describe("the numbers: the workout's page's own, each only where the workout kee
 
   it("the day is the workout's own, in the phone's time; a workout with no name is called Workout", () => {
     const at = new Date(2026, 11, 5, 7, 5);
-    const f = facts(workout(EIGHT, { name: null, startedAt: at.toISOString() }));
-    expect(f.day).toBe("Sat 5 Dec");
-    expect(f.title).toBe("Workout");
-    expect(cardTitle({ ...SHOWN, title: f.title })).toBe("Workout");
+    const unnamed = workout(EIGHT, { name: null, startedAt: at.toISOString() });
+    expect(facts(unnamed).day).toBe("Sat 5 Dec");
+    expect(cardTitle({ ...SHOWN, title: workoutCardTitle(unnamed) })).toBe("Workout");
   });
 
   it("Edit card turns a number off, never the time", () => {

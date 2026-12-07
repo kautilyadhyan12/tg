@@ -17,19 +17,17 @@ import { Sheet } from "../../look/Sheet";
 import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { PostCamera } from "../gym/PostCamera";
-import { mealTypeName } from "../food/day";
 import { useKeptEntries, useSetupFacts } from "../library/useLibrary";
-import { workoutName } from "../progress/calendarRules";
 import { namedFrom, workoutPath } from "../workout/pastWords";
 import { CARD_TITLE_MOST, cardBusiness, cardBusinesses, cardTitle, foodsWords, shortTitle, type CardBusiness, type CardChoice, type CardPart } from "./card";
 import type { CardBody } from "./CardFigure";
 import { CARD, CARD_KINDS_SHOWN, PICTURE, type CardKind } from "./cardParts";
-import { mealCardFacts, type MealShared } from "./mealCard";
-import { runCardFacts } from "./runCard";
+import { mealCardFacts, mealCardTitle, type MealShared } from "./mealCard";
+import { runCardFacts, runCardTitle } from "./runCard";
 import { FoodsFit, ShareCard } from "./ShareCard";
 import { cardRoute } from "./shareRoute";
 import { phonePicture, pictureName } from "./sharePicture";
-import { workoutCardFacts, workoutLit } from "./workoutCard";
+import { workoutCardFacts, workoutCardTitle, workoutLit } from "./workoutCard";
 
 /** What is shared: a run or a workout, by its id; `run` or `workout`, as the page it was opened from shows it, so the
  *  card's numbers are that page's; without it (opened from the line that says it was saved) the page reads it itself. A
@@ -114,7 +112,7 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
     const shown = givenNow.current;
     const got = (one: Got) => {
       setRead({ kind: "ok", got: one });
-      setTitle(shortTitle(one.kind === "run" ? one.run.name : one.kind === "workout" ? workoutName(one.workout.name) : mealTypeName(one.meal.section)));
+      setTitle(shortTitle(one.kind === "run" ? runCardTitle(one.run) : one.kind === "workout" ? workoutCardTitle(one.workout) : mealCardTitle(one.meal)));
     };
     const givenRun = shown?.kind === "run" ? (shown.run ?? null) : null;
     const givenWorkout = shown?.kind === "workout" ? (shown.workout ?? null) : null;

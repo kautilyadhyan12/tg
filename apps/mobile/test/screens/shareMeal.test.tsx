@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { AppState, Platform } from "react-native";
+import { AppState, PixelRatio, Platform, StyleSheet } from "react-native";
 import * as Sharing from "expo-sharing";
 import type { Meal, MealItem } from "@app/shared";
 import { App } from "../../src/App";
@@ -42,6 +42,8 @@ function food(name: string, kcal: number, g: { p: number; c: number; f: number }
   };
 }
 const RIBS = food("BBQ ribs", 397, { p: 29.06, c: 0, f: 30.3 });
+const TOAST = food("Toast", 160, { p: 5, c: 30, f: 2 });
+const TOAST_MEAL = "7a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
 const POTATOES = food("Roasted potatoes", 148, { p: 2.51, c: 23.4, f: 4.48 });
 const SALAD = food("Tomato and cucumber salad", 95, { p: 1.43, c: 7.5, f: 6.5 });
 // What the photo saw, the food its numbers are from, and the scan's own estimate for it.
@@ -82,8 +84,9 @@ function files(): (userId: string) => TextStore {
   });
 }
 
-/** A server holding the person's meals: GET lists them, POST keeps one (or, with `lost`, never answers); every request kept. */
-function mealServer(meals: Meal[], opts: { lost?: boolean } = {}) {
+/** A server holding the person's meals: GET lists them, POST keeps one (or, with `lost`, never answers); a change to one
+ *  never answers (no signal); every request kept. */
+function mealServer(meals: Meal[], opts: { lost?: boolean; listFails?: boolean } = {}) {
   const server = fakeServer({
     "/v1/auth/refresh": ok({ tokens: tokens(2) }),
     "/v1/nutrition/targets": ok({ targets: null, missing: ["goal"], targetWrongSide: false, source: "app", appTargets: null, own: null, ownHeld: null }),
@@ -102,6 +105,10 @@ function mealServer(meals: Meal[], opts: { lost?: boolean } = {}) {
       const meal = meals.find((m) => m.id === measuresOf);
       return answer(meal === undefined ? { status: 404, body: { error: "not_found", message: "Not found", requestId: "r" } } : { status: 200, body: { measures: meal.items.map(() => OATS.measures) } });
     }
+    if (method === "PATCH" && /^\/v1\/nutrition\/meals\/[0-9a-f-]{36}$/.test(path)) {
+      server.asked.push({ method, path, body: undefined, headers: init.headers ?? {} });
+      return lost() as never;
+    }
     if (path !== "/v1/nutrition/meals") return server.ask(url, init);
     const body = init.body === undefined ? undefined : (JSON.parse(init.body) as { id: string; mealName: string; takenAt: string; mealType: Meal["mealType"] });
     server.asked.push({ method, path, body, headers: init.headers ?? {} });
@@ -111,6 +118,7 @@ function mealServer(meals: Meal[], opts: { lost?: boolean } = {}) {
       meals.unshift(meal);
       return answer({ status: 201, body: { meal } });
     }
+    if (opts.listFails === true) return answer({ status: 503, body: { error: "unavailable", message: "Try again.", requestId: "r" } });
     return answer({ status: 200, body: { items: [...meals].sort((a, b) => Date.parse(b.takenAt) - Date.parse(a.takenAt)), nextCursor: null } });
   };
   return { ...server, ask };
@@ -121,14 +129,16 @@ async function openFood(server: ReturnType<typeof mealServer>) {
   await fireEvent.press(await screen.findByRole("tab", { name: "Food" }));
 }
 
-/** The Share page laid out in a phone's room, and the meal's foods laid out at both sizes in so many lines. */
-async function shareShown(pageLines = 2, pictureLines = 2) {
+/** The Share page laid out in a phone's room, and the meal's foods laid out at both sizes in so many lines; `null`: never
+ *  laid out. */
+async function shareShown(lines: [number, number] | null = [2, 2]) {
   expect(await screen.findByText("Share your meal")).toBeTruthy();
   await act(async () => {
     await fireEvent(screen.getByTestId("share-reel-box"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 560 } } });
     await Promise.resolve();
   });
-  await measured(pageLines, pictureLines);
+  if (lines === null) return;
+  await measured(...lines);
   expect(await screen.findByTestId("share-card-sticker")).toBeTruthy();
 }
 
@@ -142,12 +152,12 @@ async function measured(pageLines: number, pictureLines: number) {
 }
 
 /** Tonight's dinner's box, opened from the Food tab, then its Share. */
-async function shareDinner(items: MealItem[], lines: [number, number] = [2, 2]) {
+async function shareDinner(items: MealItem[], lines: [number, number] | null = [2, 2]) {
   const server = mealServer([dinner(items)]);
   await openFood(server);
   await fireEvent.press(await screen.findByRole("button", { name: /^Dinner out, / }));
   await fireEvent.press(await screen.findByRole("button", { name: "Share Dinner out" }));
-  await shareShown(...lines);
+  await shareShown(lines);
   return server;
 }
 
@@ -249,18 +259,55 @@ async function addOats() {
 }
 
 describe("where Share is", () => {
+  it("a saved meal with a change still waiting to be sent has no Share in its box: it would show numbers the account does not hold (round one, T3)", async () => {
+    const s = mealServer([dinner([RIBS, POTATOES, SALAD])]);
+    await openFood(s);
+    await fireEvent.press(await screen.findByRole("button", { name: "Dinner out, 640 kcal" }));
+    expect(screen.getByRole("button", { name: "Share Dinner out" })).toBeTruthy();
+    await fireEvent.press(await screen.findByRole("button", { name: /^Change BBQ ribs/ }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Remove from meal" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Remove food" }));
+    expect(await screen.findByText("BBQ ribs removed from Dinner out.")).toBeTruthy();
+    await waitFor(() => {
+      expect(s.asked.some((a) => a.method === "PATCH")).toBe(true);
+    });
+    // Opened again while the change waits: its box shows the new numbers, and no Share.
+    await fireEvent.press(await screen.findByRole("button", { name: /^Dinner out, 243 kcal, waiting to send$/ }));
+    expect(await screen.findByRole("button", { name: "Edit" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Share Dinner out" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Share/ })).toBeNull();
+  });
+
   it("the line that says a meal was added ends with Share once the account holds it, and opens that meal's card", async () => {
-    await openFood(mealServer([]));
+    // Breakfast already holds toast: Share opens the meal just added, never another of its section (round one, T5).
+    await openFood(mealServer([{ ...dinner([TOAST], TOAST_MEAL, "Toast"), mealType: "breakfast" }]));
     await addOats();
     expect(await screen.findByText("Oats, rolled added.")).toBeTruthy();
     await fireEvent.press(await screen.findByRole("button", { name: "Share Oats, rolled" }));
-    await shareShown(1, 1);
+    await shareShown([1, 1]);
     // A cup of oats: 307 kcal, 10.7 g protein, 54.8 g carbs, 5.3 g fat, as its box would say them.
     for (const kind of KINDS) {
       const c = card(kind);
       for (const value of ["307", "11", "55", "5", "Oats, rolled"]) expect(c.getByText(value)).toBeTruthy();
+      expect(c.queryByText(/Toast/)).toBeNull();
       expect(c.getByText(/^Breakfast/)).toBeTruthy();
     }
+  });
+
+  it("with the day's meals not loading, a meal sent ends its added line with Share, as its box offers it (round one, L1)", async () => {
+    const s = mealServer([], { listFails: true });
+    await openFood(s);
+    expect(await screen.findByText("Your meals couldn’t load.")).toBeTruthy();
+    // No meal's section is drawn: the person adds from Search, at the top.
+    await fireEvent.press(await screen.findByRole("button", { name: "Search" }));
+    await fireEvent.changeText(await screen.findByLabelText("Search food"), "oats");
+    await fireEvent.press(await screen.findByRole("button", { name: "Oats, rolled, 307 kcal · 1 cup, USDA" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Add Oats, rolled · 307 kcal" }));
+    await fireEvent.press(await screen.findByRole("button", { name: /^Save meal to / }));
+    expect(await screen.findByText("Oats, rolled added.")).toBeTruthy();
+    await fireEvent.press(await screen.findByRole("button", { name: "Share Oats, rolled" }));
+    await shareShown([1, 1]);
+    expect(card("sticker").getByText("Oats, rolled")).toBeTruthy();
   });
 
   it("beside Edit in a meal's box; closing the Share page leaves the box open as it was", async () => {
@@ -281,6 +328,28 @@ describe("where Share is", () => {
 });
 
 describe("the foods: listed while they fit in four lines, else how many", () => {
+  it("measured at the card's left side's width, at the card's size on the page and at the picture's (round one, T2)", async () => {
+    await shareDinner([RIBS, POTATOES, SALAD]);
+    const width = (at: number) => StyleSheet.flatten(screen.getByTestId(`share-foods-fit-box-${String(at)}`, { includeHiddenElements: true }).props.style).width;
+    // The card on the page is 400 × 0.72 wide; the picture is 1080 wide on the phone's own pixels.
+    expect(width(0)).toBeCloseTo((214 * 400 * 0.72) / 360);
+    expect(width(1)).toBeCloseTo((214 * 1080) / 360 / PixelRatio.get());
+  });
+
+  it("never laid out (no phone has been seen not to): how many after a moment, never waited on for good (round one, T1)", async () => {
+    await shareDinner([RIBS, POTATOES, SALAD], null);
+    expect(screen.getByText("Loading your card…")).toBeTruthy();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1700));
+    });
+    for (const kind of KINDS) {
+      expect(card(kind).getByText("3 foods")).toBeTruthy();
+      expect(card(kind).queryByText(/BBQ ribs/)).toBeNull();
+    }
+    await swipeTo(1);
+    expect(screen.getByRole("button", { name: "Share" })).toBeEnabled();
+  });
+
   it("four lines at both sizes: every food", async () => {
     await shareDinner([RIBS, POTATOES, SALAD], [4, 4]);
     for (const kind of KINDS) expect(card(kind).getByText("BBQ ribs · Roasted potatoes · Tomato and cucumber salad")).toBeTruthy();

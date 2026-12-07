@@ -26,12 +26,14 @@ export function mealToShare(row: Row): MealShared | null {
   return { id: row.id, section: row.section, takenAt: row.takenAt, items: row.items, totals: row.totals };
 }
 
-/** A meal's card: its calories, then protein, carbs and fat as its box writes them; titled by which of the day's meals it
- *  is, as the drawing's "Dinner". A scan's estimate reads "~462", where the box reads "about 462 kcal". */
+/** A meal's card's own title, as Edit card starts it: which of the day's meals it is, as the drawing's "Dinner". */
+export const mealCardTitle = (meal: Pick<MealShared, "section">): string => mealTypeName(meal.section);
+
+/** A meal's card: its calories, then protein, carbs and fat as its box writes them. A scan's estimate reads "~462", where
+ *  the box reads "about 462 kcal". */
 export function mealCardFacts(meal: MealShared): CardFacts {
   const n = mealNumbers(meal.totals, meal.items);
   return {
-    title: mealTypeName(meal.section),
     day: cardDay(new Date(meal.takenAt)),
     first: { value: `${n.about ? "~" : ""}${n.kcal}`, word: "kcal", said: `${n.about ? "about " : ""}${n.kcal} kcal` },
     numbers: [

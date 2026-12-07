@@ -271,7 +271,8 @@ export function FoodScreen() {
   // With no read of the day, the meals of it this phone holds (B2).
   const onPhone = rows === null ? phoneRows(view, day) : [];
   // The meal just added, once it can be shared: Share ends the line that says it was added.
-  const addedRow = said?.meal === undefined ? null : (rows?.find((r) => r.id === said.meal) ?? null);
+  // With no read of the day, among the meals this phone holds, as the section's rows are (round one, L1).
+  const addedRow = said?.meal === undefined ? null : ((rows ?? onPhone).find((r) => r.id === said.meal) ?? null);
   const added = addedRow === null ? null : mealToShare(addedRow);
   const section = (type: MealType, list: Row[]) => (
     <Section

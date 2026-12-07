@@ -22,6 +22,9 @@ export function cardRecord(records: readonly RunRecordKind[], indoor: boolean, u
   return `Your ${name.charAt(0).toLowerCase()}${name.slice(1)}`;
 }
 
+/** A run's card's own title, as Edit card starts it: the run's name. */
+export const runCardTitle = (run: Pick<RunDetail, "name">): string => run.name;
+
 /** A saved run's card: its numbers as the run's page shows them, each only where the run keeps it. */
 export function runCardFacts(run: RunDetail, units: Units): CardFacts {
   const numbers: CardNumber[] = [{ key: "time", value: clock(run.durationS), word: "Time", name: "Time" }];
@@ -34,7 +37,6 @@ export function runCardFacts(run: RunDetail, units: Units): CardFacts {
   }
   if (run.heartAvg !== null) numbers.push({ key: "heart", value: String(run.heartAvg), word: "bpm", name: "Heart rate" });
   return {
-    title: run.name,
     day: cardDay(new Date(run.startedAt)),
     first: { value: distance(run.distanceM, units), word: unitWord(units) },
     numbers,

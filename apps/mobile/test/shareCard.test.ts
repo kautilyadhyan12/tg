@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { encodePolyline, decodePolyline, myOrgsResponseSchema, type MyOrg, type RunDetail, type RunRecordKind } from "@app/shared";
 import { CARD_TITLE_MOST, cardBusiness, cardBusinesses, cardTitle, shownNumbers, shownRecord, type CardPart } from "../src/screens/share/card";
-import { cardRecord, runCardFacts } from "../src/screens/share/runCard";
+import { cardRecord, runCardFacts, runCardTitle } from "../src/screens/share/runCard";
 import { ROUTE_BOX, ROUTE_PAD, cardRoute } from "../src/screens/share/shareRoute";
 import { realRuns } from "./realRuns";
 
@@ -140,8 +140,7 @@ describe("Edit card", () => {
 
   it("a long name ends at its last whole word with …, never mid-word (round one, L1)", () => {
     // A run's own name may be 60 letters; the card takes 32 so its day still fits.
-    const long = runCardFacts(run({ name: "Long Sunday run along the river to the old bridge and back" }), "metric");
-    const shown = cardTitle({ title: long.title, hidden: new Set() });
+    const shown = cardTitle({ title: runCardTitle(run({ name: "Long Sunday run along the river to the old bridge and back" })), hidden: new Set() });
     expect(shown).toBe("Long Sunday run along the river…");
     expect(shown.length).toBeLessThanOrEqual(CARD_TITLE_MOST);
     expect(cardTitle({ title: "Exactly thirty-two letters long!", hidden: new Set() })).toBe("Exactly thirty-two letters long!");

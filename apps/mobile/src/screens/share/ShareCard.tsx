@@ -186,7 +186,7 @@ export function FoodsFit({ words, scales, onFit }: { words: string; scales: read
   return (
     <View style={styles.unseen} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {scales.map((k, at) => (
-        <View key={String(at)} style={{ width: LEFT_W * k }}>
+        <View key={String(at)} testID={`share-foods-fit-box-${String(at)}`} style={{ width: LEFT_W * k }}>
           <Text testID={`share-foods-fit-${String(at)}`} allowFontScaling={false} onTextLayout={laidOut(at)} style={foodsStyle(k)}>
             {words}
           </Text>

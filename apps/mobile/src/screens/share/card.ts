@@ -23,9 +23,9 @@ export interface CardNumber {
   name: string;
 }
 
+/** Every card's facts but its title, which the person may change: Edit card starts it at the card's own name (`runCardTitle`,
+ *  `workoutCardTitle`, `mealCardTitle`, read by the Share page alone, round one's L2). */
 export interface CardFacts {
-  /** The card's title to start with: the run's or the workout's own name. */
-  title: string;
   /** "Sat 5 Dec", the day it was done, in the phone's own time, as its page says it. */
   day: string;
   /** The main number, always shown: a run's distance with "km" under it, a workout's time with "Time", a meal's calories
