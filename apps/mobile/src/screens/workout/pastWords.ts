@@ -2,6 +2,9 @@
 // workout's own page. Pure, so tested alone.
 import type { PhoneLibraryEntry } from "@app/shared";
 
+/** A saved workout, set by set: its page in History and its share card (39b) read it here. */
+export const workoutPath = (workoutId: string): string => `/v1/training/workouts/${encodeURIComponent(workoutId)}`;
+
 /** An exercise's own picture (62a) and clip (62b), as the Library on the phone holds them. */
 type OwnPicture = PhoneLibraryEntry["picture"];
 type OwnClip = PhoneLibraryEntry["clip"];

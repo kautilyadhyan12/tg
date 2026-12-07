@@ -20,6 +20,8 @@ import { useSession } from "../../session/SessionProvider";
 import { ideaAmountWords } from "../food/ideaRules";
 import { ProgressPage } from "../progress/ProgressPage";
 import { useSetupFacts } from "../library/useLibrary";
+import { SharePage } from "../share/SharePage";
+import { SharePill } from "../share/SharePill";
 import {
   exerciseBlocks,
   ideaTotals,
@@ -128,6 +130,8 @@ export function Summary({ finished, keeping, waiting, effort, units, onDone, onN
   const [tab, setTab] = useState<Tab>("results");
   const [stars, setStars] = useState<number | null>(null);
   const [weighing, setWeighing] = useState(false);
+  // Share (39b) is offered once the workout is in the person's account, and shares it as their History will show it.
+  const [sharing, setSharing] = useState(false);
   const facts = useSetupFacts();
   // A press counts as waiting from the moment it is made until the server has it (round one L2).
   const [pressing, setPressing] = useState(0);
@@ -154,8 +158,11 @@ export function Summary({ finished, keeping, waiting, effort, units, onDone, onN
           eyebrow="Workout complete"
           title={finished.name.trim() === "" ? "Workout" : finished.name.trim()}
           above={
-            <View style={styles.tick}>
-              <Icon name="check" size={24} colour="onOrange" />
+            <View style={styles.aboveRow}>
+              <View style={styles.tick}>
+                <Icon name="check" size={24} colour="onOrange" />
+              </View>
+              {saved ? <SharePill say={`Share ${finished.name.trim() === "" ? "Workout" : finished.name.trim()}`} onPress={() => { setSharing(true); }} /> : null}
             </View>
           }
         />
@@ -330,6 +337,7 @@ export function Summary({ finished, keeping, waiting, effort, units, onDone, onN
         </View>
       </View>
       <Confetti />
+      <SharePage what={sharing && saved ? { kind: "workout", id } : null} units={units} onClose={() => { setSharing(false); }} />
       <ProgressPage
         open={weighing}
         first="body"
@@ -476,6 +484,7 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 16, paddingTop: 6, gap: 12 },
   part: { gap: 12 },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
+  aboveRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   tick: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", experimental_backgroundImage: raisedOrangeGradient },
   kcalRow: { alignItems: "center", gap: 2, marginTop: -4 },
   saveLine: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 18, borderWidth: 1 },
