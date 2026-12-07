@@ -21,7 +21,7 @@ const LEFT_W = 214;
 const BLUR_SHRINK = 10;
 
 export interface ShareCardProps {
-  /** A card, or `backdrop`: Your photo's photo alone, nothing over it, for an Instagram story (39d). */
+  /** A card, or `backdrop`: Your photo's photo and its dark corners, with no words, for an Instagram story (39d). */
   kind: PictureKind;
   facts: CardFacts;
   choice: CardChoice;
@@ -112,7 +112,8 @@ export function ShareCard({ kind, facts, choice, business, route, figure, photo,
           />
         </>
       ) : null}
-      {kind === "photo" ? <CardShade k={k} /> : null}
+      {/* Under an Instagram story's sticker too: without it the words were faint on a white photo (39d's walk). */}
+      {kind === "sticker" ? null : <CardShade k={k} testID={testID === undefined ? undefined : `${testID}-shade`} />}
 
       {kind === "backdrop" ? null : (
         <>
@@ -203,11 +204,11 @@ export function FoodsFit({ words, scales, onFit }: { words: string; scales: read
 
 /** The dark in the card's two bottom corners and across its top, so white words read on a bright photo (the drawing's
  *  three gradients). */
-function CardShade({ k }: { k: number }) {
+function CardShade({ k, testID }: { k: number; testID?: string | undefined }) {
   const w = CARD.w;
   const h = CARD.h;
   return (
-    <Svg width={w * k} height={h * k} viewBox={`0 0 ${String(w)} ${String(h)}`} style={StyleSheet.absoluteFill} pointerEvents="none">
+    <Svg {...(testID === undefined ? {} : { testID })} width={w * k} height={h * k} viewBox={`0 0 ${String(w)} ${String(h)}`} style={StyleSheet.absoluteFill} pointerEvents="none">
       <Defs>
         <LinearGradient id="top" x1="0" y1="0" x2="0" y2={String(h * 0.13)} gradientUnits="userSpaceOnUse">
           <Stop offset="0" stopColor={colours.cardTop} stopOpacity={0.5} />

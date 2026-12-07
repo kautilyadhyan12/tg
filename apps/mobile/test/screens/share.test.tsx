@@ -516,7 +516,7 @@ describe("Add to Instagram story: the card on the screen, as a sticker (39d)", (
     expect(screen.queryByTestId("share-picture")).toBeNull();
   });
 
-  it("from Your photo: the card's words as the sticker, then the photo on the card alone behind them, never another photo", async () => {
+  it("from Your photo: the card's words as the sticker, then the photo on the card without its words behind them, never another photo", async () => {
     const s = shareServer(makeRun(), []);
     await openShare(s);
     await choosePhoto("file:///photos/summit.jpg");
@@ -527,12 +527,15 @@ describe("Add to Instagram story: the card on the screen, as a sticker (39d)", (
     expect(screen.queryByTestId("share-picture-art")).toBeNull();
     expect(words.getByText("5.20")).toBeTruthy();
     expect(words.getByText(/^Morning Run · /)).toBeTruthy();
+    expect(screen.queryByTestId("share-picture-shade")).toBeNull();
     await pictureDrawn("sticker");
     // Then the photo chosen, whole over its blur, with no word on it.
     const art = await screen.findByTestId("share-picture-art");
     expect(art.props.source).toEqual({ uri: "file:///photos/summit.jpg" });
     expect(art.props.resizeMode).toBe("contain");
     expect(screen.getByTestId("share-picture-blur").props.source).toEqual({ uri: "file:///photos/summit.jpg" });
+    // With the card's dark corners, so the words read over a white photo as they do on the card (39d's walk).
+    expect(screen.getByTestId("share-picture-shade")).toBeTruthy();
     const photo = within(screen.getByTestId("share-picture"));
     expect(photo.queryByText("5.20")).toBeNull();
     expect(photo.queryByText(/Morning Run/)).toBeNull();
