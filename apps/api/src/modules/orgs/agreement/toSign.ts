@@ -15,7 +15,7 @@ import { unsignedAgreementHeld } from "../memberships/heldRepo.js";
 import { readerOf } from "../myMembership/repo.js";
 import { payerOf } from "../payers/repo.js";
 import { getOrgById, type OrgRow } from "../repo.js";
-import { signsUnder18 } from "../../users/repo.js";
+import { signerOf, signsUnder18, type SignerRead } from "../../users/repo.js";
 import * as repo from "./repo.js";
 
 export interface Own {
@@ -26,6 +26,8 @@ export interface Own {
   atDesk: AtDeskWhy | null;
   /** The record's date of birth that decision read: the signature is written only while the record still has it. */
   dateOfBirth: string | null;
+  /** And the reader's own date of birth it read (14e-i-c): the same. */
+  signer: SignerRead;
 }
 
 /** The reader's own record at a business: the one their account alone holds. Null where they hold none, or share it. */
@@ -36,8 +38,9 @@ export async function ownRecord(sql: Sql, gymId: string, userId: string, now: Da
   if (org === null || org.status !== "active" || dateOfBirth === undefined) return null;
   const today = dayInTz(now, org.timezone);
   // Under 18 by their own date of birth or a business's list, or by this record's (14e-i-b): a parent or guardian signs.
-  const atDesk: AtDeskWhy | null = payer !== null ? "paid_by_other" : (await signsUnder18(sql, userId, dateOfBirth, today, now)) === true ? "minor" : null;
-  return { org, entryId: reader.entryId, today, atDesk, dateOfBirth };
+  const { minor, read } = await signerOf(sql, userId, dateOfBirth, today, now);
+  const atDesk: AtDeskWhy | null = payer !== null ? "paid_by_other" : minor === true ? "minor" : null;
+  return { org, entryId: reader.entryId, today, atDesk, dateOfBirth, signer: read ?? { userId, dateOfBirth: null } };
 }
 
 /** For each of these businesses the caller is a member of, their memberships whose agreement they may sign in the app

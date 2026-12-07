@@ -219,6 +219,42 @@ export const startResponseSchema = z.discriminatedUnion("result", [
 ]);
 export type StartResponse = z.infer<typeof startResponseSchema>;
 
+/** Settings' Change (14e-i-c; Kd, 2026-12-06, as Strava does): a new date of birth, checked as Before you start checks
+ *  it, so it comes with the same facts: the phone's time zone and language tag, which say where it is, and the parent's
+ *  agreement where the new date makes the person under 18. */
+export const dateOfBirthChangeSchema = z
+  .object({
+    dateOfBirth: dateOfBirthSchema,
+    timeZone: z.string().trim().min(1).max(64).nullable(),
+    locale: z.string().trim().min(1).max(64).nullable(),
+    parent: versionSchema.optional(),
+    appVersion: z.string().trim().min(1).max(40),
+  })
+  .strict();
+export type DateOfBirthChange = z.infer<typeof dateOfBirthChangeSchema>;
+
+/** `saved`: the date the server now holds. `turned_away`: under the app's age; the account is gone and nothing about the
+ *  person is kept, as on Before you start. Not strict, so a field added later reads on an old phone. */
+export const dateOfBirthChangedSchema = z.discriminatedUnion("result", [
+  z.object({ result: z.literal("saved"), dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }),
+  z.object({ result: z.literal("turned_away") }),
+]);
+export type DateOfBirthChanged = z.infer<typeof dateOfBirthChangedSchema>;
+
+/** A change the app never makes (Kd, 2026-12-06): from a date that makes the person under 18 to one that makes them 18
+ *  or over, which would switch the under-18 limits off on their word alone, as Instagram asks for proof of. KWAZO
+ *  makes it on writing. Under 18 on ANY of `days` counts (the phone's day and the account's, which differ across an
+ *  18th birthday), so the refusal errs on the side of the limits; a date after one of the days is never "18 or over"
+ *  (it is refused as no date at all). Their 18th birthday lifts the limits by itself, with nothing to change. */
+export function adultOnlyByUs(before: string, after: string, days: readonly string[]): boolean {
+  const minor = (dateOfBirth: string) =>
+    days.some((day) => {
+      const age = ageOn(dateOfBirth, day);
+      return age === null || age < ADULT_AGE;
+    });
+  return minor(before) && !minor(after);
+}
+
 /** How long a phone or a browser that turned somebody away shows only the sorry, so the same
  *  person cannot type an older year straight away. */
 export const TURNED_AWAY_HOURS = 24;
@@ -288,7 +324,14 @@ export const START_WORDS = {
   turnedAwayText: "We've deleted your account and haven't kept any of your details.",
   setupAgeNote: "From your date of birth",
   settingsLabel: "Date of birth",
-  settingsWrongBefore: "If this is wrong, write to us at",
+  /** Settings (14e-i-c). */
+  changeDate: "Change date of birth",
+  saveDate: "Save date of birth",
+  dateSaved: "Your date of birth is saved.",
+  /** Before you start's box on a date already saved. */
+  keptInSettings: "You can change it in Settings.",
+  /** In Settings' box, under 18, on a date that makes them 18 or over: the address follows on its own line. */
+  adultByUs: "To change to a date that makes you 18 or over, write to us at",
   noPhotos: "You can add photos to posts once you're 18.",
 } as const;
 

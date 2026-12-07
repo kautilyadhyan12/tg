@@ -19,6 +19,8 @@ import {
   type EmailChangeUndoResponse,
   changeEmailCodeRequestSchema,
   changeEmailRequestSchema,
+  dateOfBirthChangeSchema,
+  dateOfBirthChangedSchema,
   onboardingQuerySchema,
   type ChangeEmailResponse,
   type DeleteAccountResponse,
@@ -229,6 +231,30 @@ export function registerUserRoutes(
     // Under 18 or not decides who the leaderboards show: the person's gyms read again.
     if (answer.result === "started") tellMembersGyms(deps.sql, deps.news, app.log, userId, { what: "people" });
     return reply.status(200).send(startResponseSchema.parse(answer));
+  });
+
+  // Settings' Change (14e-i-c): a new date of birth, checked as Before you start checks it, so a press may delete an account
+  // as Continue's may; the same ceiling, its own count. No id names a person: a caller only ever changes their own.
+  const dateOfBirthLimit = createDualRateLimit({
+    name: "users_date_of_birth",
+    max: 20,
+    ipMax: 3000,
+    windowMs: 60 * 60 * 1000,
+    identifier: (req) => req.authUser?.id ?? null,
+    redis: deps.redis,
+  });
+  app.put("/v1/users/me/date-of-birth", { preHandler: [app.authenticate, dateOfBirthLimit] }, async (req, reply) => {
+    const body = parseBody(dateOfBirthChangeSchema, req, reply);
+    if (body === null) return;
+    const userId = authedUserId(req);
+    const answer = await service.changeDateOfBirth(usersDeps, userId, body);
+    if (answer.result === "saved") {
+      // Under 18 or not decides who the leaderboards show: the person's gyms read again.
+      tellMembersGyms(deps.sql, deps.news, app.log, userId, { what: "people" });
+      // The age moves today's food targets (the burn, and no calorie cut under 18): Week reads today against them.
+      await keepTodaysTargetsAfterChange({ sql: deps.sql, log: app.log }, userId);
+    }
+    return reply.status(200).send(dateOfBirthChangedSchema.parse(answer));
   });
 
   // Onboarding v2 (ROADMAP 4a): the answers so far and the plan they make.

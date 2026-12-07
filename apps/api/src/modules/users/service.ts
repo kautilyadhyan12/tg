@@ -53,13 +53,17 @@ import {
 } from "./schemas.js";
 import {
   DELETE_PAGE_WORDS,
+  LEGAL_FACTS,
   START_WORDS,
+  adultOnlyByUs,
   ageOn,
   appAgeFor,
   countryOfLocale,
   countryOfTimeZone,
   genderSchema,
   ownedGymLine,
+  type DateOfBirthChange,
+  type DateOfBirthChanged,
   type Gender,
   type StartRequest,
   type StartResponse,
@@ -666,7 +670,7 @@ function ownsGym(gyms: readonly repo.OwnedGym[]): UsersError {
 /** Before you start's refusals, in words a person reads under the screen's Continue. */
 export const START_REFUSALS = {
   wordsChanged: "These words have just been updated. Close the app, open it again and read them once more.",
-  dateSet: "Your date of birth is already saved, so it can't be changed here. If it is wrong, write to us.",
+  dateSet: "Your date of birth is already saved. You can change it in Settings.",
   parentNeeded: "You're under 18, so a parent or guardian needs to agree too. Tick the box for them to continue.",
   /** The fitness notice sent alone, as the app before 14e-i sent it: nothing is kept before the age is known. */
   updateApp: "Update KWAZO from Google Play to continue.",
@@ -727,11 +731,76 @@ export async function startPerson(deps: UsersDeps, userId: string, body: StartRe
   return { result: "started" };
 }
 
+/** Settings' Change refusals (14e-i-c), in words a person reads under the box's Save. */
+export const DATE_CHANGE_REFUSALS = {
+  /** Under 18 to 18 or over: KWAZO makes that change on writing, never the app (Kd, 2026-12-06). */
+  adultByUs: (supportEmail: string | null) =>
+    supportEmail === null ? "To change to a date that makes you 18 or over, write to us." : `${START_WORDS.adultByUs} ${supportEmail}.`,
+  /** No date yet: Before you start asks it first (the app never shows Settings before it). */
+  notStarted: "Choose your date of birth on Before you start first.",
+  /** A business's owner whose new date is under the app's age: the account cannot go, so nothing is saved. Never Delete
+   *  account's words: they pressed no Delete (round one L2). */
+  ownsGym: (names: string, many: boolean) =>
+    `That date of birth is under the age KWAZO is for, so your account would be deleted. You own ${names}: make someone else the owner${many ? " of each" : ""} first.`,
+} as const;
+
+/** Settings' Change (14e-i-c; Kd, 2026-12-06, as Strava does): a new date of birth, checked as Before you start checks
+ *  it. Under the app's age for where the phone is, the account goes on the spot and nothing about the person is kept
+ *  (Privacy 12.2); under 18, a parent agrees, as at the start, and their agreement is kept; from under 18 to 18 or over
+ *  is refused, KWAZO making that change on writing. Every age rule reads the date as it is now, so nothing else is
+ *  written. Safe to send twice: the same date is saved again and a parent's agreement already kept is not kept twice. */
+export async function changeDateOfBirth(deps: UsersDeps, userId: string, body: DateOfBirthChange): Promise<DateOfBirthChanged> {
+  if (body.parent !== undefined && body.parent !== CURRENT_PARENT_VERSION) throw new UsersError(409, "words_changed", START_REFUSALS.wordsChanged);
+  const parentWords = PARENT_WORDINGS[CURRENT_PARENT_VERSION];
+  if (parentWords === undefined) throw new Error("changeDateOfBirth: no words for today's parent's version");
+  const row = await repo.getProfile(deps.sql, userId);
+  if (row === null) throw new UsersError(401, "unauthorized", "authentication required");
+  if (row.dateOfBirth === null) throw new UsersError(409, "not_started", DATE_CHANGE_REFUSALS.notStarted);
+  const phoneZone =
+    body.timeZone !== null && safeTimeZone(body.timeZone) === body.timeZone ? await knownTimeZone(deps.sql, body.timeZone) : null;
+  const now = deps.now?.() ?? new Date();
+  const today = dayInTz(now, phoneZone ?? safeTimeZone(row.timezone));
+  const accountToday = await personToday(deps.sql, row.timezone ?? phoneZone, now);
+  const age = ageOn(body.dateOfBirth, today);
+  const accountAge = ageOn(body.dateOfBirth, accountToday);
+  if (age === null || accountAge === null) throw new UsersError(400, "not_a_date", START_WORDS.notADate);
+  const days = [today, accountToday];
+  // THE CORE RULE, one: under 18 by the date they gave never becomes 18 or over in the app.
+  if (adultOnlyByUs(row.dateOfBirth, body.dateOfBirth, days)) {
+    throw new UsersError(409, "adult_by_us", DATE_CHANGE_REFUSALS.adultByUs(LEGAL_FACTS.supportEmail));
+  }
+  // Two: under the app's age for every country the phone places the person in, gone, as on Before you start.
+  if (age < appAgeFor([countryOfTimeZone(body.timeZone), countryOfLocale(body.locale)])) {
+    await turnAway(deps, userId, row.email, (gyms) =>
+      new UsersError(409, "owns_gym", DATE_CHANGE_REFUSALS.ownsGym(joinNames(gyms.map((gym) => gym.name)), gyms.length > 1)),
+    );
+    return { result: "turned_away" };
+  }
+  // Three: under 18 on the phone's day or the account's, a parent agrees.
+  const minor = age < ADULT_AGE || accountAge < ADULT_AGE;
+  if (minor && body.parent === undefined) throw new UsersError(409, "parent_needed", START_REFUSALS.parentNeeded);
+  const kept = await repo.changeDateOfBirth(deps.sql, userId, {
+    dateOfBirth: body.dateOfBirth,
+    timezone: phoneZone,
+    // Read again under the row's lock: another change of theirs may have landed since the read above.
+    allowed: (before) => before !== null && !adultOnlyByUs(before, body.dateOfBirth, days),
+    parent: minor ? { purpose: "parent", wordingVersion: CURRENT_PARENT_VERSION, wording: parentWords, appVersion: body.appVersion } : null,
+  });
+  if (kept === null) throw new UsersError(401, "unauthorized", "authentication required");
+  if (kept === "refused") throw new UsersError(409, "adult_by_us", DATE_CHANGE_REFUSALS.adultByUs(LEGAL_FACTS.supportEmail));
+  return { result: "saved", dateOfBirth: body.dateOfBirth };
+}
+
 /** Somebody under the app's age: the account goes as Delete account takes it (memberships closed,
  *  bookings and sessions ended, every sign-in revoked), then the Day-14 purge runs for them at once.
  *  No undo email and no restore link: nothing about them is kept. An owner of a business is refused as
  *  Delete account refuses one, and nothing is kept for them either. */
-async function turnAway(deps: UsersDeps, userId: string, email: string | null): Promise<void> {
+async function turnAway(
+  deps: UsersDeps,
+  userId: string,
+  email: string | null,
+  refuseOwner: (gyms: readonly repo.OwnedGym[]) => UsersError = ownsGym,
+): Promise<void> {
   const invites = inviteSettings(deps.config);
   const at = deps.now?.() ?? new Date();
   try {
@@ -745,7 +814,7 @@ async function turnAway(deps: UsersDeps, userId: string, email: string | null): 
       async (tx, gymId) => endedAuditMeta(await endTrainersSessions(tx, gymId, userId, at)),
     );
   } catch (err) {
-    if (err instanceof repo.OwnsGymError) throw ownsGym(err.gyms);
+    if (err instanceof repo.OwnsGymError) throw refuseOwner(err.gyms);
     throw err;
   }
   await revokeAllSessions(deps.sql, userId);
