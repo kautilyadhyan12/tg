@@ -8,7 +8,7 @@ import { contentSecurityPolicyPlugin } from './src/contentSecurityPolicy.js'
 export default defineConfig(({ mode }) => ({
   // The addresses the build talks to (`.env` and the shell's VITE_ ones), for the page's policy.
   plugins: [react(), contentSecurityPolicyPlugin(loadEnv(mode, process.cwd(), 'VITE_'))],
-  // Two pages: the console and the member web (`index.html`, every address but one), and the front page
+  // Two pages: the console and the pages it keeps (`index.html`, every address but one), and the front page
   // (`home.html`, ROADMAP Stage 4 item 12a), which the server shows at the site's own address alone
   // (`infra/Caddyfile.selfhost`). In development it is at /home.html.
   build: {
