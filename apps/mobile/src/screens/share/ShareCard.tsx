@@ -50,7 +50,7 @@ export function ShareCard({ kind, facts, choice, business, route, figure, photo,
   const numbers = shownNumbers(facts, choice);
   const record = shownRecord(facts, choice);
   const foods = shownFoods(facts, choice, foodsFit);
-  const title = cardTitle(facts, choice);
+  const title = cardTitle(choice);
   const p = (n: number) => n * k;
   const label: TextStyle = { fontFamily: fonts.bold, fontSize: p(9.5), lineHeight: p(11.5), letterSpacing: p(1.1), textTransform: "uppercase", color: colours.text, includeFontPadding: false };
   // The photo is drawn twice, whole and blurred behind: ready once both have loaded, counted from a load alone, never from
@@ -141,8 +141,15 @@ export function ShareCard({ kind, facts, choice, business, route, figure, photo,
         {route === null ? null : <RouteLine route={route} k={k} />}
         {figure === null ? null : <CardFigure body={figure} k={k} />}
         <Words k={k} lines={3} style={{ fontFamily: fonts.bold, fontSize: p(12), lineHeight: p(14.5), letterSpacing: p(1.5), textTransform: "uppercase", color: colours.onOrange, includeFontPadding: false }}>
-          {title}
-          <Text allowFontScaling={false} style={{ fontFamily: fonts.semibold, color: colours.cardDay }}>{` · ${facts.day}`}</Text>
+          {/* With its title emptied in Edit card, the day stands alone, in the title's own writing. */}
+          {title === "" ? (
+            facts.day
+          ) : (
+            <>
+              {title}
+              <Text allowFontScaling={false} style={{ fontFamily: fonts.semibold, color: colours.cardDay }}>{` · ${facts.day}`}</Text>
+            </>
+          )}
         </Words>
         {record === null ? null : (
           <Words k={k} gap={p(5)} style={{ fontFamily: fonts.semibold, fontSize: p(12), lineHeight: p(17), color: colours.onOrange, includeFontPadding: false }}>

@@ -279,7 +279,7 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
     if (making === null || madeOnce.current === making.started) return;
     madeOnce.current = making.started;
     const job = making;
-    const name = pictureName(facts === null ? "" : cardTitle(facts, choice), job.kind, noun);
+    const name = pictureName(cardTitle(choice), job.kind, noun);
     // One frame more, so what loaded is drawn before the picture is taken.
     requestAnimationFrame(() => {
       void (async () => {
@@ -332,7 +332,8 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
 
   // "5.20 km" for a run; "Time 42:10" for a workout, its word first, as a time is said (round one, L3); "about 462 kcal".
   const first = facts === null ? "" : (facts.first.said ?? (forWorkout ? `${facts.first.word} ${facts.first.value}` : `${facts.first.value} ${facts.first.word}`));
-  const say = facts === null ? "" : `${KIND_NAMES[kind]} card: ${first}, ${cardTitle(facts, choice)}${business === null ? "" : `, ${business.name}`}`;
+  const shownTitle = cardTitle(choice);
+  const say = facts === null ? "" : `${KIND_NAMES[kind]} card: ${first}${shownTitle === "" ? "" : `, ${shownTitle}`}${business === null ? "" : `, ${business.name}`}`;
 
   return (
     <Modal visible={open} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
@@ -490,7 +491,7 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
       <Sheet open={editing} title="Edit card" onClose={() => { setEditing(false); }}>
         {facts === null ? null : (
           <>
-            <Field label="Title" value={title} onChange={setTitle} maxLength={CARD_TITLE_MOST} placeholder={facts.title} />
+            <Field label="Title" value={title} onChange={setTitle} maxLength={CARD_TITLE_MOST} placeholder="Add a title" />
             <Txt kind="eyebrow">On the card</Txt>
             <View>
               {facts.numbers.map((n) => (

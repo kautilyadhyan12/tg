@@ -305,6 +305,18 @@ describe("the foods: listed while they fit in four lines, else how many", () => 
 });
 
 describe("Edit card", () => {
+  it("a title emptied leaves no title: the day alone (Kd, 39c's click-through)", async () => {
+    await shareDinner([RIBS, POTATOES, SALAD]);
+    await fireEvent.press(screen.getByRole("button", { name: "Edit card" }));
+    await fireEvent.changeText(screen.getByDisplayValue("Dinner"), "");
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    for (const kind of KINDS) {
+      expect(card(kind).queryByText(/Dinner/)).toBeNull();
+      expect(card(kind).getByText(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2}$/)).toBeTruthy();
+    }
+    expect(screen.getByLabelText("Your photo card: 640 kcal")).toBeTruthy();
+  });
+
   it("the title starts as which of the day's meals it is; a switch for protein, carbs, fat and the foods, never the calories", async () => {
     await shareDinner([RIBS, POTATOES, SALAD]);
     await fireEvent.press(screen.getByRole("button", { name: "Edit card" }));

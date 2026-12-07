@@ -126,24 +126,25 @@ describe("the record's line names a record the run holds, the one that tells the
 });
 
 describe("Edit card", () => {
-  it("turns numbers and the record off, never the distance; a title emptied is the run's name again", () => {
+  it("turns numbers and the record off, never the distance; a title emptied is none (Kd, 39c's click-through)", () => {
     const facts = runCardFacts(run(), "metric");
     const hidden = new Set<CardPart>(["kcal", "record"]);
     expect(shownNumbers(facts, { title: "", hidden }).map((n) => n.word)).toEqual(["Time", "Per km", "m climbed", "bpm"]);
     expect(shownRecord(facts, { title: "", hidden })).toBeNull();
-    expect(cardTitle(facts, { title: "   ", hidden })).toBe("Morning Run");
-    expect(cardTitle(facts, { title: " Sunrise 5K ", hidden })).toBe("Sunrise 5K");
-    expect(cardTitle(facts, { title: "x".repeat(80), hidden })).toHaveLength(CARD_TITLE_MOST);
-    expect(cardTitle(facts, { title: "x".repeat(80), hidden }).endsWith("…")).toBe(true);
+    expect(cardTitle({ title: "", hidden })).toBe("");
+    expect(cardTitle({ title: "   ", hidden })).toBe("");
+    expect(cardTitle({ title: " Sunrise 5K ", hidden })).toBe("Sunrise 5K");
+    expect(cardTitle({ title: "x".repeat(80), hidden })).toHaveLength(CARD_TITLE_MOST);
+    expect(cardTitle({ title: "x".repeat(80), hidden }).endsWith("…")).toBe(true);
   });
 
   it("a long name ends at its last whole word with …, never mid-word (round one, L1)", () => {
     // A run's own name may be 60 letters; the card takes 32 so its day still fits.
     const long = runCardFacts(run({ name: "Long Sunday run along the river to the old bridge and back" }), "metric");
-    const shown = cardTitle(long, { title: "", hidden: new Set() });
+    const shown = cardTitle({ title: long.title, hidden: new Set() });
     expect(shown).toBe("Long Sunday run along the river…");
     expect(shown.length).toBeLessThanOrEqual(CARD_TITLE_MOST);
-    expect(cardTitle(long, { title: "Exactly thirty-two letters long!", hidden: new Set() })).toBe("Exactly thirty-two letters long!");
+    expect(cardTitle({ title: "Exactly thirty-two letters long!", hidden: new Set() })).toBe("Exactly thirty-two letters long!");
   });
 });
 

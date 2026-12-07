@@ -314,6 +314,34 @@ describe("the business's name: on a workout's card, for its own members only (39
 });
 
 describe("Edit card", () => {
+  it("a title emptied leaves no title: the day alone, on every card and the picture (Kd, 39c's click-through: \"leg day was still there\")", async () => {
+    await openShare(workoutServer(pushDay("hand")).ask);
+    await fireEvent.press(screen.getByRole("button", { name: "Edit card" }));
+    expect(await screen.findByDisplayValue("Push day")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Title"), "");
+    // The empty box asks for one; it never shows the old name as if it were still there.
+    expect(screen.getByPlaceholderText("Add a title")).toBeTruthy();
+    expect(screen.queryByPlaceholderText("Push day")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    for (const kind of KINDS) {
+      expect(card(kind).queryByText(/Push day/)).toBeNull();
+      expect(card(kind).getByText(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2}$/)).toBeTruthy();
+    }
+    expect(screen.getByLabelText("Your photo card: Time 42:10, Iron House Fitness")).toBeTruthy();
+    await swipeTo(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Share" }));
+    const made = await screen.findByTestId("share-picture");
+    expect(within(made).queryByText(/Push day/)).toBeNull();
+    await act(async () => {
+      await fireEvent(made, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 1080, height: 1920 } } });
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    await waitFor(() => {
+      expect(Sharing.shareAsync).toHaveBeenCalledTimes(1);
+    });
+    expect(jest.mocked(Sharing.shareAsync).mock.calls[0]?.[0]).toMatch(/KWAZO workout sticker\.png$/);
+  });
+
   it("a switch for every number but the time, and for the record; one turned off leaves every card", async () => {
     await openShare(workoutServer(pushDay("hand")).ask);
     await fireEvent.press(screen.getByRole("button", { name: "Edit card" }));

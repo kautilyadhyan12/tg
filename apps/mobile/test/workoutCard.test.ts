@@ -185,7 +185,7 @@ describe("the numbers: the workout's page's own, each only where the workout kee
     const f = facts(workout(EIGHT, { name: null, startedAt: at.toISOString() }));
     expect(f.day).toBe("Sat 5 Dec");
     expect(f.title).toBe("Workout");
-    expect(cardTitle(f, SHOWN)).toBe("Workout");
+    expect(cardTitle({ ...SHOWN, title: f.title })).toBe("Workout");
   });
 
   it("Edit card turns a number off, never the time", () => {

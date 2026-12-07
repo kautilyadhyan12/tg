@@ -242,6 +242,17 @@ describe("the card's numbers are the run page's own", () => {
 });
 
 describe("Edit card", () => {
+  it("a title emptied leaves no title: the day alone (Kd, 39c's click-through)", async () => {
+    await openShare(shareServer(makeRun(), []));
+    await fireEvent.press(screen.getByRole("button", { name: "Edit card" }));
+    await fireEvent.changeText(screen.getByLabelText("Title"), "");
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    for (const kind of ["photo", "sticker"] as const) {
+      expect(cardText(kind).queryByText(/Morning Run/)).toBeNull();
+      expect(cardText(kind).getByText(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2}$/)).toBeTruthy();
+    }
+  });
+
   it("changes the title and turns a number off; the distance has no switch", async () => {
     const s = shareServer(makeRun(), []);
     await openShare(s);

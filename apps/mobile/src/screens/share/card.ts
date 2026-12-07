@@ -64,11 +64,10 @@ export function shortTitle(title: string): string {
   return `${(space >= CARD_TITLE_MOST / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
 
-/** The title the card shows: what the person typed, or the card's own name when they emptied it. */
-export const cardTitle = (facts: CardFacts, choice: CardChoice): string => {
-  const typed = choice.title.trim();
-  return shortTitle(typed === "" ? facts.title : typed);
-};
+/** The title the card shows: what Edit card holds, which starts as the card's own name; none once the person empties it,
+ *  the day then standing alone (Kd, 39c's click-through: *"i removed the complete name and gave nothing [press] done but leg
+ *  day was still there"*). */
+export const cardTitle = (choice: CardChoice): string => shortTitle(choice.title);
 
 /** The numbers left on the card once the person's choices are taken. */
 export const shownNumbers = (facts: CardFacts, choice: CardChoice): CardNumber[] => facts.numbers.filter((n) => !choice.hidden.has(n.key));
