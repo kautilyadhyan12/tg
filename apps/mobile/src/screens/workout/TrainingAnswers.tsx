@@ -5,6 +5,7 @@ import { Button } from "../../look/Button";
 import { colours, orangeGradient } from "../../look/colours";
 import { Sheet } from "../../look/Sheet";
 import { Txt } from "../../look/Txt";
+import { SoftBar } from "../../look/Waiting";
 import { EquipmentScreen, TrainingScreen } from "../setup/SetupScreens";
 import { LOAD_FAILED, useSetupAnswers } from "../setup/useSetupAnswers";
 
@@ -83,7 +84,19 @@ function Steps({ step, done, onStep, onDone }: { step: 0 | 1; done: string; onSt
         <View style={[styles.stepBar, step === 1 ? styles.stepDone : null]} />
       </View>
       <ScrollView key={step} style={{ maxHeight: height * 0.62 }} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
-        {!ready ? null : step === 0 ? <TrainingScreen answers={ob.answers} save={ob.save} /> : <EquipmentScreen answers={ob.answers} save={ob.save} />}
+        {!ready ? (
+          // While the answers load, the shape of what is coming: never an empty box (found on the folding phone's walk).
+          <View accessible accessibilityLabel="Loading your answers" style={styles.list}>
+            <SoftBar kind="strong" width="55%" />
+            {[0, 1, 2].map((n) => (
+              <SoftBar key={n} kind="hero" width="100%" />
+            ))}
+          </View>
+        ) : step === 0 ? (
+          <TrainingScreen answers={ob.answers} save={ob.save} />
+        ) : (
+          <EquipmentScreen answers={ob.answers} save={ob.save} />
+        )}
       </ScrollView>
       {ob.problem === null ? null : (
         <Txt kind="small" colour="badText">

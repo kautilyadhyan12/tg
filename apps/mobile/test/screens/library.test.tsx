@@ -24,7 +24,7 @@ import { startRun } from "../../src/library/workoutRun";
 import { LIBRARY_PATH } from "../../src/library/store";
 import { keptFrom } from "../../src/look/Page";
 import type { Ask } from "../../src/session/calls";
-import { dayKey, fakeServer, kept, lost, memoryStore, RAVI, refusal, setupAnswers, tokens, type Reply, type Route } from "../kit";
+import { dayKey, fakeServer, kept, lost, memoryStore, never, RAVI, refusal, setupAnswers, tokens, type Reply, type Route } from "../kit";
 
 const extra = { copyName: "Exercise 2", apiUrl: "http://localhost:3000" };
 const FOLDER = `${__dirname}/../../../../packages/shared/library/exercises/`;
@@ -3588,6 +3588,18 @@ describe("the training questions, asked where Workout needs them (14f)", () => {
     expect(screen.queryByText("Exercise 1 of 1 · Set 1 of 3")).toBeNull();
     await answerBoth("Start");
     expect(await screen.findByText("Exercise 1 of 1 · Set 1 of 3")).toBeTruthy();
+  });
+
+  it("while the box's answers load it shows their shape, never an empty box, and Next waits", async () => {
+    const held = notAnswered();
+    // The tabs' read answers at once; the box's own read is still on its way.
+    let reads = 0;
+    const route = (body: unknown): Reply | Promise<Reply> => (reads++ === 0 ? held.route(body) : never());
+    await openLibrary(libraryServer({ onboarding: route }).ask);
+    const sheet = within(await screen.findByTestId("sheet"));
+    expect(sheet.getByLabelText("Loading your answers")).toBeTruthy();
+    expect(sheet.queryByText("How fit do you feel?")).toBeNull();
+    expect(off("Next")).toBe(true);
   });
 
   it("with the answers given nothing is asked: Exercises opens and Start starts at once", async () => {
