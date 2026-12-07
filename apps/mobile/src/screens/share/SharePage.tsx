@@ -151,7 +151,7 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
   // draws it), read only while a workout's card is open.
   const forWorkout = shareKind === "workout";
   const entries = useKeptEntries(forWorkout);
-  const { sex } = useSetupFacts(forWorkout);
+  const { sex, settled } = useSetupFacts(forWorkout);
   const got = read.kind === "ok" ? read.got : null;
   const facts = useMemo(() => (got === null ? null : got.kind === "run" ? runCardFacts(got.run, units) : workoutCardFacts(got.workout, namedFrom(entries), units)), [got, units, entries]);
   const route = useMemo(() => (got?.kind !== "run" || got.run.indoor || got.run.polyline === null ? null : cardRoute(decodePolyline(got.run.polyline), got.run.trackStarts)), [got]);
@@ -165,8 +165,9 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
   const business = cardBusiness(businesses, picked);
   const choice = useMemo<CardChoice>(() => ({ title, hidden }), [title, hidden]);
   // A card is shown only once the person's businesses are known: a member's card never goes out without its name; and a
-  // workout's once its exercises are named as its page names them.
-  const ready = facts !== null && places.kind === "ok" && (!forWorkout || entries !== null);
+  // workout's once its exercises are named as its page names them, and whose body its figure is (kept on the phone, or the
+  // server's answer, or none when it could not be asked): never a picture shared before its figure (round one, L2).
+  const ready = facts !== null && places.kind === "ok" && (!forWorkout || (entries !== null && (sex !== null || settled)));
   const kind = cards[index] ?? "photo";
   const needsPhoto = kind === "photo" && photo === null && !picking;
   const addingPhoto = kind === "photo" && (picking || (photo !== null && !photoShown));
@@ -295,7 +296,9 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
     });
   };
 
-  const say = facts === null ? "" : `${KIND_NAMES[kind]} card: ${facts.first.value} ${facts.first.word}, ${cardTitle(facts, choice)}${business === null ? "" : `, ${business.name}`}`;
+  // "5.20 km" for a run; "Time 42:10" for a workout, its word first, as a time is said (round one, L3).
+  const first = facts === null ? "" : forWorkout ? `${facts.first.word} ${facts.first.value}` : `${facts.first.value} ${facts.first.word}`;
+  const say = facts === null ? "" : `${KIND_NAMES[kind]} card: ${first}, ${cardTitle(facts, choice)}${business === null ? "" : `, ${business.name}`}`;
 
   return (
     <Modal visible={open} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>

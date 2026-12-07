@@ -91,7 +91,7 @@ const place = (id: string, name: string, isMember: boolean) => ({
 });
 
 /** The server: Today's reads, the one workout, the person's places and their setup's answers; every request kept. */
-function workoutServer(workout: unknown, opts: { orgs?: unknown[]; gender?: OnboardingAnswers["gender"] | null } = {}) {
+function workoutServer(workout: unknown, opts: { orgs?: unknown[]; gender?: OnboardingAnswers["gender"] | null; setup?: () => Promise<Reply> } = {}) {
   const ok = (body: unknown) => (): Reply => ({ status: 200, body });
   const server = fakeServer({
     "/v1/auth/refresh": ok({ tokens: tokens(2) }),
@@ -104,7 +104,8 @@ function workoutServer(workout: unknown, opts: { orgs?: unknown[]; gender?: Onbo
     "/v1/nutrition/meals": ok({ items: [], nextCursor: null }),
     [`/v1/training/workouts/${PUSH}`]: ok(workout),
     "/v1/orgs/mine": ok({ orgs: opts.orgs ?? [place(IRON, "Iron House Fitness", true)], formerOrgs: [] }),
-    "/v1/users/me/onboarding": opts.gender === null ? () => ({ status: 503, body: { error: "unavailable" } }) : ok({ answers: { ...ANSWERS, gender: opts.gender ?? "female" }, plan: null, missing: ["goal"] }),
+    "/v1/users/me/onboarding":
+      opts.setup ?? (opts.gender === null ? () => ({ status: 503, body: { error: "unavailable" } }) : ok({ answers: { ...ANSWERS, gender: opts.gender ?? "female" }, plan: null, missing: ["goal"] })),
   });
   return server;
 }
@@ -185,13 +186,51 @@ describe("the cards: the workout's page's own numbers", () => {
     expect(s.asked.filter((one) => one.method !== "GET" && !one.path.startsWith("/v1/auth/"))).toEqual([]);
   });
 
-  it("the muscles are lit on the person's own figure, front and back; no figure before it is known", async () => {
+  it("the muscles the workout worked are lit on the person's own figure, front and back, as the Library says each works them", async () => {
     await openShare(workoutServer(pushDay("hand"), { gender: "female" }).ask);
     expect(await card("photo").findByTestId("share-figure-female-front")).toBeTruthy();
     expect(card("photo").getByTestId("share-figure-female-back")).toBeTruthy();
     expect(card("photo").queryByTestId("share-figure-male-front")).toBeNull();
-    // The muscles bench press and the curl work, front and back, on both cards.
-    expect(card("sticker").getByTestId("share-figure-female-front")).toBeTruthy();
+    const front = within(card("photo").getByTestId("share-figure-female-front"));
+    // Bench press works the chest hard and the front of the shoulders too; the curl the biceps; the plank the abs.
+    expect(front.getAllByTestId("muscle-upper_chest-main").length).toBeGreaterThan(0);
+    expect(front.getAllByTestId("muscle-front_delts-also").length).toBeGreaterThan(0);
+    expect(front.getAllByTestId("muscle-biceps-main").length).toBeGreaterThan(0);
+    expect(front.getAllByTestId("muscle-abs-main").length).toBeGreaterThan(0);
+    // The glutes only keep the body steady in the plank: not lit. No exercise here works the legs.
+    expect(screen.queryAllByTestId(/^muscle-glutes-/)).toHaveLength(0);
+    expect(screen.queryAllByTestId(/^muscle-rectus_femoris-/)).toHaveLength(0);
+    // The Sticker carries the same figure.
+    expect(within(card("sticker").getByTestId("share-figure-female-front")).getAllByTestId("muscle-upper_chest-main").length).toBeGreaterThan(0);
+  });
+
+  it("whose body it is not yet heard, and none kept on the phone: no card to share until it is, then the card with its figure (round one, L2)", async () => {
+    let answer: (reply: Reply) => void = () => undefined;
+    const held = new Promise<Reply>((resolve) => {
+      answer = resolve;
+    });
+    const s = workoutServer(pushDay("hand"), { setup: () => held });
+    await render(<App extra={extra} store={memoryStore(kept(1, RAVI))} ask={s.ask} />);
+    await fireEvent.press(await within(await screen.findByTestId("recent-activity", {}, { timeout: 4000 })).findByRole("button", { name: /^Push day/ }));
+    expect(await screen.findByLabelText("Time, 42:10", {}, { timeout: 4000 })).toBeTruthy();
+    await fireEvent.press(await screen.findByRole("button", { name: "Share Push day" }));
+    await act(async () => {
+      await fireEvent(screen.getByTestId("share-reel-box"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 560 } } });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(screen.getByText("Loading your card…")).toBeTruthy();
+    expect(screen.queryByTestId("share-card-sticker")).toBeNull();
+    expect(screen.getByRole("button", { name: "Add a photo" })).toBeDisabled();
+    await act(async () => {
+      answer({ status: 200, body: { answers: { ...ANSWERS, gender: "male" }, plan: null, missing: ["goal"] } });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(await card("sticker").findByTestId("share-figure-male-front")).toBeTruthy();
+  });
+
+  it("the card is spoken with its time's word first: Time 42:10 (round one, L3)", async () => {
+    await openShare(workoutServer(pushDay("hand")).ask);
+    expect(screen.getByLabelText("Your photo card: Time 42:10, Push day, Iron House Fitness")).toBeTruthy();
   });
 
   it("whose body it is not known (no answer, none kept on the phone): no figure, rather than a wrong one", async () => {

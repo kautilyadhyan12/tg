@@ -86,6 +86,9 @@ export function useNamed(): Named {
 export interface SetupFacts {
   sex: Sex | null;
   weightKg: number | null | undefined;
+  /** The server has answered, or could not be asked: false while the question is out. A workout's share card waits for it
+   *  when no answer is kept on the phone, so no picture goes out before its figure (39b round one, L2). */
+  settled: boolean;
   /** Asks again, such as after the person added their weight. */
   again: () => void;
 }
@@ -94,7 +97,8 @@ export interface SetupFacts {
 export function useSetupFacts(on = true): SetupFacts {
   const { session, state } = useSession();
   const me = state.kind === "in" ? state.user.id : null;
-  const [facts, setFacts] = useState<Omit<SetupFacts, "again">>({ sex: null, weightKg: undefined });
+  const [facts, setFacts] = useState<Omit<SetupFacts, "again" | "settled">>({ sex: null, weightKg: undefined });
+  const [settled, setSettled] = useState(false);
   const [asked, setAsked] = useState(0);
   const again = useCallback(() => {
     setAsked((n) => n + 1);
@@ -105,6 +109,7 @@ export function useSetupFacts(on = true): SetupFacts {
   }, [me]);
   useEffect(() => {
     if (me === null || !on) return;
+    setSettled(false);
     const alive = { now: true, heard: false };
     // Read through functions: the person may have left, or the server answered, during each wait.
     const here = () => alive.now;
@@ -115,7 +120,9 @@ export function useSetupFacts(on = true): SetupFacts {
     })();
     void (async () => {
       const answer = await session.signedIn({ method: "GET", path: setupPath() }, onboardingResponseSchema);
-      if (!here() || answer.kind !== "ok") return;
+      if (!here()) return;
+      setSettled(true);
+      if (answer.kind !== "ok") return;
       const sex: Sex = answer.data.answers.gender === "female" ? "female" : "male";
       alive.heard = true;
       setFacts({ sex, weightKg: answer.data.answers.weightKg });
@@ -125,7 +132,7 @@ export function useSetupFacts(on = true): SetupFacts {
       alive.now = false;
     };
   }, [me, session, asked, on]);
-  return useMemo(() => ({ ...facts, again }), [facts, again]);
+  return useMemo(() => ({ ...facts, settled, again }), [facts, settled, again]);
 }
 
 /** The person's My Workout (63c, 64a-i): the same workout on every page that shows it; null with nobody signed in.

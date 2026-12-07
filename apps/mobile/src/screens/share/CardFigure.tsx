@@ -35,7 +35,8 @@ function OneSide({ sex, side, lit, k }: { sex: Sex; side: Side; lit: CardLit; k:
       </G>
       {parts.map((p, i) => {
         const how = p.m === "" ? undefined : lit.get(p.m);
-        return <Path key={i} d={p.d} fill={how === "main" ? colours.orange : how === "also" ? colours.cardFigureAlso : colours.cardFigureIdle} />;
+        // A lit muscle says how it is lit, for the tests that hold the figure to the workout (round one, L1).
+        return <Path key={i} d={p.d} {...(how === undefined ? {} : { testID: `muscle-${p.m}-${how}` })} fill={how === "main" ? colours.orange : how === "also" ? colours.cardFigureAlso : colours.cardFigureIdle} />;
       })}
     </Svg>
   );
