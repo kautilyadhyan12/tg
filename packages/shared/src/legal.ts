@@ -26,7 +26,7 @@ export const LEGAL_PATHS = {
 } as const;
 
 /** The day the words below last changed, `YYYY-MM-DD`. */
-export const LEGAL_UPDATED_ON = "2026-12-07";
+export const LEGAL_UPDATED_ON = "2026-12-08";
 
 /** Who provides KWAZO (Kd, 2026-11-08: his full name; RULINGS 2026-09-15). The documents name him in the standard
  *  form, "trading as KWAZO" (Kd, 2026-12-03, rulings/2026-12-03-15a.md). */
@@ -526,6 +526,8 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("KWAZO discloses personal information to law enforcement authorities, including the police, or to courts only where such disclosure is required by applicable law."),
           h3("5.5. Transfer of the Business"),
           p("If KWAZO's business is transferred to a successor, including a company established to operate KWAZO, personal information may be transferred to that successor, which will remain bound by this Policy. KWAZO will notify you before your personal information becomes subject to a different privacy policy."),
+          h3("5.6. Cards You Share"),
+          p("When you share a run, workout, or meal as a card, the Application makes the card on your device, and it goes only where you send it: through your device's share options, or, if you choose Add to Instagram story, to the Instagram application on your device. Instagram then also receives KWAZO's application identifier at Meta, which tells Instagram that the card came from KWAZO. KWAZO does not send the card to its servers or keep a copy of it. Once you send a card, the terms and privacy policy of the application or person that receives it apply to it."),
         ],
       },
       {
@@ -1074,6 +1076,8 @@ export function washingtonHealthDataPolicy(facts: LegalFacts = LEGAL_FACTS): Leg
           p("The following is shared with the business only with your permission:"),
           list("Meals and nutritional information.", "Body weight.", "Body measurements."),
           p("Other members of the business can see your name, your position, and your counts of gym days, workout days, and streaks on its leaderboards, unless you hide yourself through Me → Settings → Hide me."),
+          h3("4.4. Cards You Share"),
+          p("When you share a run, workout, or meal as a card, any consumer health data on it, such as calories or heart rate, goes from your device only to the application or person you choose; KWAZO does not send it. If you choose Add to Instagram story, Instagram also receives KWAZO's application identifier at Meta, which tells Instagram that the card came from KWAZO."),
         ],
       },
       {

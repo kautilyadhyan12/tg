@@ -1,6 +1,7 @@
 package expo.modules.instagramstory
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -11,7 +12,6 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
-import java.io.File
 
 // A share card straight into an Instagram story (ROADMAP Stage 5 39d), as Meta's "Sharing to Stories" page says for
 // Android (developers.facebook.com/docs/instagram-platform/sharing-to-stories, read 2026-12-07): Instagram's own
@@ -39,7 +39,6 @@ class StoryPictures : Record {
   val bottom: String = ""
 }
 
-private const val INSTAGRAM = "com.instagram.android"
 private const val ADD_TO_STORY = "com.instagram.share.ADD_TO_STORY"
 private const val REQUEST = 3939
 
@@ -78,15 +77,18 @@ class InstagramStoryModule : Module() {
       }
       intent.putExtra("source_application", pictures.appId)
       intent.putExtra("interactive_asset_uri", sticker)
-      ctx.grantUriPermission(INSTAGRAM, sticker, Intent.FLAG_GRANT_READ_URI_PERMISSION)
       if (backdrop != null) {
         // Setting the data keeps the type set with it; setting a type alone would clear the data.
         intent.setDataAndType(backdrop, "image/jpeg")
-        ctx.grantUriPermission(INSTAGRAM, backdrop, Intent.FLAG_GRANT_READ_URI_PERMISSION)
       } else {
         intent.putExtra("top_background_color", pictures.top)
         intent.putExtra("bottom_background_color", pictures.bottom)
       }
+      // Instagram may read the pictures for this one opening only: listed in the intent's own clip, the read flag covers each
+      // of them and ends with the story screen it opens. Never granted to Instagram for good (round one, L1).
+      val clip = ClipData.newRawUri("KWAZO card", sticker)
+      if (backdrop != null) clip.addItem(ClipData.Item(backdrop))
+      intent.clipData = clip
       intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
       try {
         // For a result, as Meta's page does: Instagram then knows which app it came from.
@@ -108,12 +110,9 @@ class InstagramStoryModule : Module() {
       false
     }
 
-  /** The content address Instagram may read a picture at: only a file that is in the app's cache, and there. */
+  /** The content address Instagram may read a picture at: only a file that is in the app's cache, and there (`cardFile`). */
   private fun address(ctx: Context, fileUri: String): Uri? {
-    val path = Uri.parse(fileUri).takeIf { it.scheme == "file" }?.path ?: return null
-    val file = File(path).canonicalFile
-    val cache = ctx.cacheDir.canonicalFile
-    if (!file.path.startsWith(cache.path + File.separator) || !file.isFile) return null
+    val file = cardFile(fileUri, ctx.cacheDir) ?: return null
     return try {
       FileProvider.getUriForFile(ctx, ctx.packageName + ".InstagramStoryFileProvider", file)
     } catch (e: IllegalArgumentException) {
