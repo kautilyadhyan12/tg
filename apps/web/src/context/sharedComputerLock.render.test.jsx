@@ -14,7 +14,6 @@ vi.mock('../api/userApi', () => ({
   resetTimezoneSync: vi.fn(),
 }));
 vi.mock('../utils/storage', () => ({ setCurrentUserId: vi.fn() }));
-vi.mock('../sync/syncClient', () => ({ flushSyncQueue: vi.fn(async () => {}) }));
 
 const { AuthProvider } = await import('./AuthContext');
 const { readSignedOutUnused } = await import('./sharedComputer');

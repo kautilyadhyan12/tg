@@ -1,21 +1,10 @@
-// The pass as a code, and when the next is asked for. The browser's own tests read its drawn code back
-// with the desk's reader (apps/web/src/components/gym/checkinPassView.test.js); the phone draws the
-// very same cells, so what the desk reads off the browser it reads off the phone.
+// The pass as a code, and when the next is asked for. The desk's own tests read this very code back with
+// the desk's reader (apps/web/src/pages/checkin/phonePass.test.js).
 import { describe, expect, it } from "vitest";
 import { MIDDLE_INSET, passSide } from "../src/look/sizing";
 import { PASS_GOOD_MS, PASS_QUIET_CELLS, nextPassDelayMs, passCells, passPath } from "../src/screens/gym/passView";
 
-// The browser's file is JavaScript, with no types: it is read when the tests run.
-const BROWSER_VIEW = "../../web/src/components/gym/checkinPassView.js";
-const browser: unknown = await import(BROWSER_VIEW);
-function browserCells(pass: string): unknown {
-  if (typeof browser !== "object" || browser === null || !("passCells" in browser) || typeof browser.passCells !== "function") {
-    throw new Error("the browser's passCells was expected");
-  }
-  return (browser.passCells as (pass: string) => unknown)(pass);
-}
-
-// Passes made by the server's own `makePass` (apps/api, 2026-10-03), the browser test's own.
+// Passes made by the server's own `makePass` (apps/api, 2026-10-03), the desk test's own.
 const REAL_PASSES = [
   "AHGPLG763ESHTVB2ZAG44DJVO6OZTIBY55AU7C4WIZRMWOB6SNIWULCDANFKYI",
   "AHGPRB32WCZWQNH5DPF72VQT4RBYDABY55AVGD2T7324JFIASG2F7CA45QCLBQ",
@@ -23,10 +12,8 @@ const REAL_PASSES = [
 ];
 
 describe("the pass as a code", () => {
-  it.each(REAL_PASSES)("a real pass is drawn cell for cell as the browser draws it: %s", (pass) => {
-    const cells = passCells(pass);
-    expect(cells).not.toBeNull();
-    expect(cells).toEqual(browserCells(pass));
+  it.each(REAL_PASSES)("a real pass is drawn: %s", (pass) => {
+    expect(passCells(pass)).not.toBeNull();
   });
 
   it("two passes one letter apart are two different codes", () => {

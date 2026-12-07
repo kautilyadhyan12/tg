@@ -1,5 +1,5 @@
 // The member's pass as a QR code (spec Part 3 §12.2), and when to ask for the next. Pure, so tested
-// alone; the browser's rules are the same (apps/web/src/components/gym/checkinPassView.js).
+// alone; the front desk's tests read it back with the desk's reader (apps/web/src/pages/checkin/phonePass.test.js).
 import qrcode from "qrcode-generator";
 
 /** White cells left round the code: the QR standard asks for four, and a desk scanner needs them. */

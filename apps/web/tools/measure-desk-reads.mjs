@@ -18,13 +18,15 @@
 // moving hand blurs). They rank settings against each other; the real test is a phone at a
 // desk.
 import { writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import jsQR from 'jsqr';
-import { PASS_CORRECTION, PASS_QUIET_CELLS, passCells } from '../src/components/gym/checkinPassView.js';
+// The pass as members show it: the phone app's own (Node reads its TypeScript as it is).
+import { PASS_CORRECTION, PASS_QUIET_CELLS, passCells } from '../../mobile/src/screens/gym/passView.ts';
 import { READ_WAYS, readPixels, readPlan } from '../src/pages/checkin/deskRead.js';
 
 const PICTURES = Number(process.argv[2] ?? 100);
 
-// A pass made by the server's own `makePass` (the first of checkinPassView.test.js's).
+// A pass made by the server's own `makePass`.
 const PASS = 'AHGPLG763ESHTVB2ZAG44DJVO6OZTIBY55AU7C4WIZRMWOB6SNIWULCDANFKYI';
 
 /** How much bigger this job draws the pass on a 360-wide phone than 16c did (320 / 280). */
@@ -185,7 +187,16 @@ const ROWS = [
   { name: 'a moving hand', share: [0.3, 0.6], light: { room: 0.2, wash: 0, noise: 0.03, blur: 0.004, glare: 0 } },
 ];
 
-const oldPass = passCells(PASS, 'M');
+// 16c's pass: the same code at the lower correction level, made as the phone app makes its pass.
+const qrcode = createRequire(new URL('../../mobile/package.json', import.meta.url))('qrcode-generator');
+function cellsAt(pass, correction) {
+  const code = qrcode(0, correction);
+  code.addData(pass, 'Alphanumeric');
+  code.make();
+  const size = code.getModuleCount();
+  return Array.from({ length: size }, (_, row) => Array.from({ length: size }, (_, col) => code.isDark(row, col)));
+}
+const oldPass = cellsAt(PASS, 'M');
 const newPass = passCells(PASS);
 const COLUMNS = [
   { name: 'BEFORE', camera: cameras.before, cells: oldPass, grow: 1 },

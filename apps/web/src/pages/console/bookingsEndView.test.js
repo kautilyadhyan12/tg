@@ -231,8 +231,9 @@ describe('the booking rules line, in each kind of business’s own words', () =>
 
 describe('no new bookings while a payment is overdue (17i): the words', async () => {
   const { bookingsStoppedLine, overdueNames, overduePeopleWords } = await import('./bookingsEndView');
-  const { whyText } = await import('../../components/gym/classesView');
-  const { payText } = await import('../../components/gym/personalTrainingView');
+  // What a member reads in the app when they try to book: the phone app's own words.
+  const { whyText } = await import('../../../../mobile/src/screens/gym/classesView.ts');
+  const { payText } = await import('../../../../mobile/src/screens/gym/ptView.ts');
 
   it('one person, several, nobody, and nothing sent to staff who do not take payments', () => {
     expect(overduePeopleWords({ count: 1, people: [] }, 'stop', false)).toEqual({
@@ -257,10 +258,11 @@ describe('no new bookings while a payment is overdue (17i): the words', async ()
     const settings = { opensDays: 7, freeCancelMinutes: 120, handoverMinutes: 60, waitlistMax: 20 };
     expect(bookingSettingsSummary(settings, null, null, null, 'stop')).toMatch(/waitlist of 20\. No new bookings while a payment is overdue\.$/);
     expect(bookingSettingsSummary(settings, null, null, null, 'let_book')).toBe(bookingSettingsSummary(settings, null));
-    expect(whyText({ cancelled: false, can: { why: 'payment_overdue' } })).toBe('Your payment is overdue. Please pay at the front desk to book.');
-    expect(payText({ record: 'own', today: '2026-10-07' }, { localDate: '2026-10-09', pays: null, why: 'payment_overdue', limit: null })).toEqual({
+    expect(whyText({ cancelled: false, can: { why: 'payment_overdue' } }, '24h')).toBe('Your payment is overdue. Please pay at the front desk to book.');
+    expect(payText({ record: 'own', today: '2026-10-07' }, { localDate: '2026-10-09', pays: null, why: 'payment_overdue', limit: null }, 'gym')).toEqual({
       text: 'Your payment is overdue. Please pay at the front desk to book.',
       can: false,
+      unsigned: false,
     });
   });
 });
