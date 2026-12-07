@@ -5,14 +5,14 @@
 import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
-import { SIGN_IN_ALERT_WORDS, signInAlertPageSchema, verifyCodePhoneResponseSchema, type SignInAlertPage } from "@app/shared";
+import { SIGN_IN_ALERT_WORDS, phoneRefreshResponseSchema, signInAlertPageSchema, verifyCodePhoneResponseSchema, type SignInAlertPage } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailMessage } from "../src/email/resend.js";
 import type { GoogleIdentity, GooglePhoneIdentity, GooglePhoneVerifier, GoogleVerifier } from "../src/modules/auth/google.js";
 import { rotateRefreshToken } from "../src/modules/auth/repo.js";
 import { BROWSER_COOKIE, OAUTH_STATE_COOKIE, REFRESH_COOKIE, sha256Hex } from "../src/modules/auth/tokens.js";
-import { learnBrowser } from "../src/modules/signInAlerts/repo.js";
+import { KNOWN_BROWSERS_LEARNED_MOST, learnBrowser } from "../src/modules/signInAlerts/repo.js";
 import { sendDueSignInAlerts } from "../src/modules/signInAlerts/send.js";
 import { blockedBy, connectionId } from "./heldLock.js";
 
@@ -364,6 +364,80 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
     await signInOnPhone(priya.email, herPhone);
     await quiet();
     expect(emailsTo(priya)).toHaveLength(3);
+  });
+
+  // Round one, H1: a stranger signed in swaps their phone's key on a refresh; No must forget the swapped key too.
+  it("No forgets a key a stranger's phone swapped to on a refresh: their next sign-in with it is told; her own phone stays known", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    const herPhone = phoneKey();
+    await signInOnPhone(priya.email, herPhone);
+    await settle(() => emailsTo(priya).length === 1);
+    const token = await signInOnPhone(priya.email, phoneKey());
+    await settle(() => emailsTo(priya).length === 2);
+    const swapped = phoneKey();
+    expect((await fromPhone("/v1/auth/refresh", { refreshToken: token, deviceKey: swapped })).statusCode).toBe(200);
+    expect((await page("stop", tokenIn(emailsTo(priya)[1]))).page?.state).toBe("done");
+
+    await signInOnPhone(priya.email, swapped);
+    await settle(() => emailsTo(priya).length === 3);
+    await signInOnPhone(priya.email, herPhone);
+    await quiet();
+    expect(emailsTo(priya)).toHaveLength(3);
+  });
+
+  it("No on an email about a phone that sent no key forgets the key it sent on a later refresh", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    const token = await signInOnPhone(priya.email);
+    await settle(() => emailsTo(priya).length === 1);
+    const learned = phoneKey();
+    expect((await fromPhone("/v1/auth/refresh", { refreshToken: token, deviceKey: learned })).statusCode).toBe(200);
+    expect((await page("stop", tokenIn(emailsTo(priya)[0]))).page?.state).toBe("done");
+
+    await signInOnPhone(priya.email, learned);
+    await settle(() => emailsTo(priya).length === 2);
+  });
+
+  it("No on an email about a stranger's browser forgets a cookie they swapped to on a refresh", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    const strangers = browser(FIREFOX_LINUX);
+    await signInByCode(strangers, priya.email);
+    await settle(() => emailsTo(priya).length === 1);
+    const swapped = phoneKey();
+    strangers.jar.set(BROWSER_COOKIE, swapped);
+    expect((await call(strangers, "POST", "/v1/auth/refresh")).statusCode).toBe(204);
+    expect((await page("stop", tokenIn(emailsTo(priya)[0]))).page?.state).toBe("done");
+
+    await signInByCode(strangers, priya.email);
+    await settle(() => emailsTo(priya).length === 2);
+  });
+
+  // Round one, L1: refreshes cannot make the server keep an endless list of one account's devices.
+  it(`a refresh learns no new key once the account holds ${String(KNOWN_BROWSERS_LEARNED_MOST)} browsers and phones, and still keeps a known one fresh`, async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    const herPhone = phoneKey();
+    const token = await signInOnPhone(priya.email, herPhone);
+    await settle(() => emailsTo(priya).length === 1);
+    expect(await knownRows(priya)).toBe(2);
+    await sql`
+      INSERT INTO known_browsers (user_id, key_hash)
+      SELECT ${priya.userId}, md5(random()::text) || md5(random()::text)
+      FROM generate_series(1, ${KNOWN_BROWSERS_LEARNED_MOST - 2})`;
+    expect(await knownRows(priya)).toBe(KNOWN_BROWSERS_LEARNED_MOST);
+    await sql`UPDATE known_browsers SET last_seen_at = now() - interval '2 days' WHERE user_id = ${priya.userId} AND key_hash = ${sha256Hex(herPhone)}`;
+
+    const another = phoneKey();
+    const first = await fromPhone("/v1/auth/refresh", { refreshToken: token, deviceKey: another });
+    expect(first.statusCode).toBe(200);
+    expect(await knownRows(priya)).toBe(KNOWN_BROWSERS_LEARNED_MOST);
+    const next = phoneRefreshResponseSchema.parse(JSON.parse(first.body)).tokens.refreshToken;
+    expect((await fromPhone("/v1/auth/refresh", { refreshToken: next, deviceKey: herPhone })).statusCode).toBe(200);
+    const fresh = await sql<{ fresh: boolean }[]>`
+      SELECT last_seen_at > now() - interval '1 minute' AS fresh FROM known_browsers
+      WHERE user_id = ${priya.userId} AND key_hash = ${sha256Hex(herPhone)}`;
+    expect(fresh[0]?.fresh).toBe(true);
+    // The key not learned is a phone never seen: its sign-in is told.
+    await signInOnPhone(priya.email, another);
+    await settle(() => emailsTo(priya).length === 2);
   });
 
   it("a phone signed in before this job is learned on its next refresh, quietly; a refused refresh learns nothing", async () => {

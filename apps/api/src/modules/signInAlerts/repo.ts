@@ -12,6 +12,11 @@ import {
 
 type SqlOrTx = Sql | TransactionSql;
 
+/** A refresh learns no new browser or phone once its account holds this many (12f round one, L1): a signed-in session
+ *  cannot make the server keep an endless list of keys. A sign-in still adds its own; a known one is still kept fresh.
+ *  Two refreshes at the same moment can pass it by one. */
+export const KNOWN_BROWSERS_LEARNED_MOST = 20;
+
 /** The phone app's one row for each account, standing for every sign-in from an app that sends no key of its own (the
  *  app before ROADMAP Stage 5 item 12f): no browser's or phone's key hashes to it. */
 export const PHONE_APP_KEY_HASH = "0".repeat(64);
@@ -67,8 +72,9 @@ export async function noteSignIn(tx: TransactionSql, userId: string, seen: SignI
   return seen.alertId;
 }
 
-/** A browser already signed in, on its refresh: remembered as this account's, quietly (it was signed in already, and
- *  told of then if it was new). Written at most once a day for each browser, and only while the sign-in the refresh
+/** A browser, or a phone with its own key, already signed in, on its refresh: remembered as this account's, quietly (it
+ *  was signed in already, and told of then if it was new). A new one only while the account holds fewer than
+ *  KNOWN_BROWSERS_LEARNED_MOST. Written at most once a day for each browser, and only while the sign-in the refresh
  *  made (`refreshTokenHash`) is still live: a No pressed between the refresh and this has ended it and forgotten the
  *  browser, and the browser stays forgotten. The account's row is taken lightly first, which waits out a No in flight
  *  (it holds the row for update). */
@@ -80,6 +86,10 @@ export async function learnBrowser(sql: Sql, userId: string, keyHash: string, re
       SELECT ${userId}, ${keyHash}
       WHERE EXISTS (
         SELECT 1 FROM refresh_tokens WHERE user_id = ${userId} AND token_hash = ${refreshTokenHash} AND revoked_at IS NULL
+      )
+      AND (
+        EXISTS (SELECT 1 FROM known_browsers WHERE user_id = ${userId} AND key_hash = ${keyHash})
+        OR (SELECT count(*) FROM known_browsers WHERE user_id = ${userId}) < ${KNOWN_BROWSERS_LEARNED_MOST}
       )
       ON CONFLICT (user_id, key_hash) DO UPDATE SET last_seen_at = now()
       WHERE known_browsers.last_seen_at < now() - interval '1 day'`;
@@ -189,8 +199,9 @@ export async function alertDone(sql: Sql, id: string): Promise<void> {
 
 /** No, in ONE transaction under the account's row lock and then the alert's: once, while the link is live, the alert is
  *  marked and every sign-in of the account ends, every browser and phone, and the browser or phone it was about is
- *  forgotten, so a sign-in there again is told again. The account's other browsers and phones stay remembered, and so
- *  does the row of the phone app that sends no key (each of its sign-ins is told anyway). Pressed again, nothing more is ended (they may have signed in again since).
+ *  forgotten, with every one first seen since that sign-in (12f round one, H1): a stranger who swapped their key on a
+ *  refresh, or sent one only after a sign-in that sent none, is told again too. The account's browsers and phones from
+ *  before stay remembered. Pressed again, nothing more is ended (they may have signed in again since).
  *  The account's row first, as auth/repo.ts `waitOutRotations` takes it and in the order every sign-in does: a refresh
  *  part-way through has inserted its new token, which an ending that ran now would miss. */
 export async function stop(
@@ -212,7 +223,10 @@ export async function stop(
     await tx`UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = ${alert.userId} AND revoked_at IS NULL`;
     // The ended sign-ins' notification addresses: nothing is sent to them again.
     await tx`DELETE FROM push_tokens WHERE user_id = ${alert.userId}`;
-    if (aboutANewDevice(alert)) await tx`DELETE FROM known_browsers WHERE user_id = ${alert.userId} AND key_hash = ${alert.keyHash}`;
+    await tx`
+      DELETE FROM known_browsers
+      WHERE user_id = ${alert.userId}
+        AND (key_hash = ${alert.keyHash} OR first_seen_at >= (SELECT created_at FROM sign_in_alerts WHERE id = ${alert.id}))`;
     const after = await readAlert(tx, alert.id);
     return { kind: "done" as const, alert: after ?? alert, justNow: true };
   });

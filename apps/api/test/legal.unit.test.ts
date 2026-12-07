@@ -640,8 +640,9 @@ describe("what the rewrite added is the code's own (15b)", () => {
   });
 
   it("the app's own key is kept in the phone's secure storage and sent at sign-in, as 3.2 and 13.1 say (12f)", () => {
+    // Where the key is kept. That the app sends it is proven where it runs: apps/mobile/test/screens/signIn.test.tsx
+    // reads the key from the key store's stand-in and finds it in each sign-in's body.
     expect(repoText("apps/mobile/src/session/keyStore.ts")).toMatch(/phoneDeviceKeyStore: KeyStore = \{[\s\S]*?SecureStore\.setItemAsync\("device-key"/);
-    expect(repoText("apps/mobile/src/session/session.ts")).toContain(`await withKey({ email, code, client: "phone" })`);
     expect(clauseText(privacyPolicy(), "3.2")).toContain("the Application keeps a random identifier in your device's secure storage; KWAZO keeps only a non-reversible form of each identifier");
     expect(clauseText(privacyPolicy(), "3.2")).toContain("A sign-in that cannot be recognized, such as one in an earlier version of the Application, is treated as new.");
     expect(clauseText(privacyPolicy(), "13.1")).toContain("New sign-ins: when your account is signed in on a browser or device it has not used before, KWAZO emails you");
