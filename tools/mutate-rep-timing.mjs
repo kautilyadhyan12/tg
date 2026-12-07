@@ -59,8 +59,6 @@ const TARGETS = [
   "apps/api/src/modules/workouts/calories.ts",
   "apps/api/src/modules/workouts/service.ts",
   "apps/api/src/modules/workouts/repo.ts",
-  "apps/web/src/engine/sessionController.js",
-  "apps/web/src/hooks/usePoseDetection.js",
 ];
 
 /** Suites, by the runner that owns them. `db: true` needs a real Postgres. */
@@ -69,10 +67,6 @@ const SUITES = {
   engineAll: { pkg: "@app/engine", files: [] }, // golden traces + parity + fuzz
   apiCalories: { pkg: "api", files: ["test/gamification.unit.test.ts"] },
   apiSync: { pkg: "api", files: ["test/workouts.sync.test.ts"], db: true },
-  webBridge: {
-    pkg: "web",
-    files: ["src/engine/sessionController.test.js", "src/hooks/usePoseDetection.test.js"],
-  },
 };
 
 const MUTATIONS = [
@@ -293,30 +287,6 @@ const MUTATIONS = [
     from: "      fsm.loseSight();\n      blindSinceLastUsable = true;\n    },\n    end,",
     to: "    },\n    end,",
     suites: ["engineTiming"],
-  },
-  {
-    id: "P2",
-    claim: "the web bridge TELLS the engine on a resume — not only the scene check",
-    file: "apps/web/src/engine/sessionController.js",
-    from: "    if (this._session != null) this._session.loseSight();",
-    to: "    if (false) this._session.loseSight();",
-    suites: ["webBridge"],
-  },
-  {
-    id: "P3",
-    claim: "an un-pause reaches the bridge at all (the `enabled` resume site)",
-    file: "apps/web/src/hooks/usePoseDetection.js",
-    from: "    if (enabled && !wasEnabled) controllerRef.current.framesResumed();",
-    to: "    if (false) controllerRef.current.framesResumed();",
-    suites: ["webBridge"],
-  },
-  {
-    id: "P4",
-    claim: "a tab the user switched away from and back is a resume too",
-    file: "apps/web/src/hooks/usePoseDetection.js",
-    from: "        controllerRef.current.framesResumed();\n        startStreaming(videoRef.current);",
-    to: "        startStreaming(videoRef.current);",
-    suites: ["webBridge"],
   },
 
   // ── DATABASE mutants: the stored number and the stamp (4a Critical/High) ──

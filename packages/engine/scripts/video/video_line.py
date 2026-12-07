@@ -14,7 +14,8 @@ import sys
 
 import cv2
 
-# The app's own settings (apps/web/src/dev/poseTuning.js POSE_DEFAULTS).
+# The phone's own model settings: setNumPoses(1) and SURE, in
+# apps/mobile/modules/pose-camera/android/src/main/java/expo/modules/posecamera/PoseCameraView.kt.
 NUM_POSES = 1
 MIN_CONFIDENCE = 0.5
 # The engine ignores a point seen less than this (VISIBILITY_THRESHOLD, @app/shared).

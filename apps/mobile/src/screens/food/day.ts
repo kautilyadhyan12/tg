@@ -1,8 +1,8 @@
 import { mealTypeAtHour, type Meal, type MealItem, type MealPageEach, type MealType, type NutritionTargetsResponse } from "@app/shared";
 import { count } from "../dashboard/words";
 
-// One day of the person's food, in the phone's own days, as the browser reads it
-// (apps/web/src/pages/Nutrition.jsx, Card 5d): the meals list has no date filter, so newest-first
+// One day of the person's food, in the phone's own days, as the old website read it
+// (its Nutrition.jsx, Card 5d, deleted 2026-12-07): the meals list has no date filter, so newest-first
 // pages are read until one passes the day. Every number is the server's; the phone only adds them up.
 
 export const MEAL_PAGE_SIZE = 100;

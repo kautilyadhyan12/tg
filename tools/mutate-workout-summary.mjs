@@ -42,16 +42,12 @@ const TARGETS = [
   "apps/api/src/modules/workouts/service.ts",
   "apps/api/src/modules/workouts/repo.ts",
   "apps/api/src/modules/gamification/xp.ts",
-  "apps/web/src/api/gamificationApi.js",
-  "apps/web/src/pages/PostWorkout.jsx",
 ];
 
 /** Suites, by the runner that owns them. `db: true` needs DATABASE_URL. */
 const SUITES = {
   apiUnit: { pkg: "api", files: ["test/workouts.summary.unit.test.ts"], db: false },
   apiDb: { pkg: "api", files: ["test/workouts.summary.test.ts"], db: true },
-  webReader: { pkg: "web", files: ["src/api/gamificationApi.test.js"], db: false },
-  webRender: { pkg: "web", files: ["src/pages/xpDisplay.render.test.jsx"], db: false },
 };
 
 const MUTATIONS = [
@@ -110,26 +106,6 @@ const MUTATIONS = [
   // have (:5104 F5: "a fix whose protection cannot fail is the same defect with a
   // comment on it"). M21 below pins what actually needed pinning.
   {
-    // RE-ANCHORED 2026-08-07: `totalTimeLabel` now takes SECONDS, so the old
-    // anchor (…durationMinutes) matched zero times. The claim is unchanged.
-    id: "M21",
-    claim: "no 'total' sub-line is drawn when the total IS the active time",
-    file: "apps/web/src/pages/PostWorkout.jsx",
-    from: "sublabel: summary.activeSeconds !== null && summary.durationSeconds !== null && summary.durationSeconds !== summary.activeSeconds ? totalTimeLabel(summary.durationSeconds) : null",
-    to: "sublabel: summary.activeSeconds !== null ? totalTimeLabel(summary.durationSeconds) : null",
-    suites: ["webRender"],
-  },
-  {
-    // Kd's smoke, 2026-08-07: "2 min total" printed under "1m 27s" for a
-    // 1 m 44 s workout. Reverting to the minutes spelling must go RED.
-    id: "M23",
-    claim: "the 'total' sub-line speaks SECONDS, not rounded minutes",
-    file: "apps/web/src/api/gamificationApi.js",
-    from: "  return totalSeconds === null ? null : `${secondsLabel(totalSeconds)} total`;",
-    to: "  return totalSeconds === null ? null : `${workoutTimeLabel(null, Math.round(totalSeconds / 60))} total`;",
-    suites: ["webReader", "webRender"],
-  },
-  {
     id: "M7",
     claim: "exercisesCount counts DISTINCT exercises, not sets",
     file: "apps/api/src/modules/workouts/service.ts",
@@ -144,99 +120,6 @@ const MUTATIONS = [
     from: "    FROM workouts WHERE id = ${workoutId} AND user_id = ${userId}`;",
     to: "    FROM workouts WHERE id = ${workoutId}`;",
     suites: ["apiDb"],
-  },
-  {
-    id: "M9",
-    claim: "a 200 that is not a summary reads as a FAILED read, not empty data",
-    file: "apps/web/src/api/gamificationApi.js",
-    from: "  if (typeof data.workoutId !== 'string' || data.workoutId === '') return null;",
-    to: "  if (false) return null;",
-    suites: ["webReader", "webRender"],
-  },
-  {
-    id: "M10",
-    claim: "the total is converted to minutes ONCE, and rounded",
-    file: "apps/web/src/api/gamificationApi.js",
-    from: "    durationMinutes: durationSeconds === null ? null : Math.round(durationSeconds / 60),",
-    to: "    durationMinutes: durationSeconds,",
-    suites: ["webReader", "webRender"],
-  },
-  {
-    // RE-ANCHORED (T3 round 1, L-1). Both M11 and M12 pointed at
-    // `if (err?.response?.status === 404 && triesLeft > 0) {`, which the step-8
-    // fix replaced — so each matched ZERO times and the sweep died at M11 after
-    // ten minutes of green suites. **The retry itself therefore had no live
-    // mutant**: M15/M17/M18 mutate the CONDITIONS, and nothing asserted that the
-    // retry HAPPENS. This is the one that restores that.
-    id: "M11",
-    claim: "the retry actually happens — without it a first failure is fatal",
-    file: "apps/web/src/pages/PostWorkout.jsx",
-    from: "          if (awaitingSync && triesLeft > 0) {",
-    to: "          if (false && triesLeft > 0) {",
-    suites: ["webRender"],
-  },
-  {
-    // REPOINTED, and its CLAIM corrected. It used to read "ONLY a 404 is
-    // retried", which the step-8 fix made false — a no-response error is retried
-    // too. What is still true, and what this now mutates, is that a response
-    // WITH a status other than 404 (a 500) is not.
-    id: "M12",
-    claim: "a 5xx is NOT retried — only 'not here yet' shapes are",
-    file: "apps/web/src/pages/PostWorkout.jsx",
-    from: "          const notHereYet = noResponse || err?.response?.status === 404;",
-    to: "          const notHereYet = true;",
-    suites: ["webRender"],
-  },
-  {
-    // Kd's smoke, step 7. Both halves of the fix get a mutant, because the gate
-    // and the message are two separate reads of the same fact and a fix that
-    // only moved one of them would still show the false sentence.
-    id: "M15",
-    claim: "the WAITING state needs the workout in this browser's own outbox",
-    file: "apps/web/src/pages/PostWorkout.jsx",
-    // RE-ANCHORED after the step-8 fix split this into two lines. The old anchor
-    // matched 0 times and safeguard 2 aborted rather than reporting a missing
-    // test — which is the whole reason that safeguard exists (:4267).
-    from: "          const awaitingSync = notHereYet && isAwaitingSync(workoutId);",
-    to: "          const awaitingSync = notHereYet;",
-    suites: ["webRender"],
-  },
-  {
-    id: "M16",
-    claim: "the 'saved, will sync' message needs the outbox too, not just a 404",
-    file: "apps/web/src/pages/PostWorkout.jsx",
-    // SINGLE LINE, no `\n`. The first version spanned two lines and matched
-    // ZERO times: this working tree is CRLF, so a `\n` in an anchor never finds
-    // its `\r\n`. Safeguard 2 aborted rather than reporting a missing test —
-    // which is :4267's failure mode caught by the guard written for it.
-    from: "            awaitingSync",
-    to: "            err?.response?.status === 404",
-    suites: ["webRender"],
-  },
-  {
-    // Kd's smoke, step 8 — the case the waiting state was BUILT for, and the one
-    // the first implementation missed because offline produces no status code.
-    id: "M17",
-    claim: "OFFLINE (no response at all) counts as 'not sent yet', not a failure",
-    file: "apps/web/src/pages/PostWorkout.jsx",
-    from: "          const notHereYet = noResponse || err?.response?.status === 404;",
-    to: "          const notHereYet = err?.response?.status === 404;",
-    suites: ["webRender"],
-  },
-  {
-    // The other half of that fix: our OWN "this body is not a summary" throw has
-    // no `err.response` either, so without the tag it is mistaken for a dropped
-    // network and retried. The empty-200 test is what caught this.
-    // RE-ANCHORED (T3 round 1, L-3 rewrote this line). The property is the same
-    // — an unreadable 200 body must not be read as a dropped connection — but it
-    // is now enforced by requiring the POSITIVE signal `err.request` rather than
-    // by tagging our own throw. Dropping that half is exactly the old defect.
-    id: "M18",
-    claim: "an unreadable 200 body is NOT mistaken for a dropped connection",
-    file: "apps/web/src/pages/PostWorkout.jsx",
-    from: "          const noResponse = err?.request !== undefined && err?.response === undefined;",
-    to: "          const noResponse = err?.response === undefined;",
-    suites: ["webRender"],
   },
   {
     // T3 round 1, C/H-1 — the blocking finding. Without the day gate, two
@@ -257,31 +140,6 @@ const MUTATIONS = [
     from: "        AND (started_at < ${startedAt}",
     to: "        AND (started_at > ${startedAt}",
     suites: ["apiDb"],
-  },
-  {
-    // T3 round 2, Low-4 — the one-kick fix was unprotected.
-    id: "M22",
-    claim: "the sync queue is kicked ONCE across the retries, not once per retry",
-    file: "apps/web/src/pages/PostWorkout.jsx",
-    from: "            if (triesLeft === SYNC_RETRY_ATTEMPTS) {",
-    to: "            if (triesLeft > 0) {",
-    suites: ["webRender"],
-  },
-  {
-    id: "M13",
-    claim: "the waiting state shows SAVING copy, not the ordinary loading copy",
-    file: "apps/web/src/pages/PostWorkout.jsx",
-    from: "            {syncing ? 'Saving your workout…' : 'Loading your results...'}",
-    to: "            {'Loading your results...'}",
-    suites: ["webRender"],
-  },
-  {
-    id: "M14",
-    claim: "an outlasted 404 says the workout is SAVED, not that loading failed",
-    file: "apps/web/src/pages/PostWorkout.jsx",
-    from: "              ? \"Your workout is saved and will sync when you're back online.\"",
-    to: "              ? 'Failed to load summary'",
-    suites: ["webRender"],
   },
 ];
 
@@ -507,7 +365,7 @@ console.log(
 // `cp` failure, :4855's zero-mutant run, :5199 F1), and every one of those was
 // also "technically reported". Exit codes are what CI and a hurried human read.
 //
-// `--allow-skipped` exists for the deliberate case (a quick web-only pass while
+// `--allow-skipped` exists for the deliberate case (a quick unit-only pass while
 // iterating) and says so out loud, which "0" never did.
 const allowSkipped = argv.includes("--allow-skipped");
 if (skipped.length > 0 && !allowSkipped) {

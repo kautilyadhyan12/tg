@@ -651,7 +651,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 28. [x] **The two extra passes' fixes** over sign-in (25 to 27) — merged 2026-12-06 (PR #756).
 29. **The member pages leave the website** (Kd, 2026-12-07, `rulings/2026-12-07-member-web-off-1.md`): members use the phone app; the console and the kept pages stay. Two parts, then the feature's two extra passes:
     - 29a. [x] **Sign-in opens the console only** — merged 2026-12-07 (PR #758).
-    - 29b. [ ] **The member-only files deleted**: the files no console or kept page uses, counted again at its plan; the shared ones stay.
+    - 29b. [x] **The member-only files deleted** — merged 2026-12-07 (PR #762).
 
 ## Stage 5 — The phone app
 
@@ -671,7 +671,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 12c. [x] **"Before you start" on the phone** — merged 2026-10-14 (PR #271).
     - 12d. [x] **Sign in with Google on the phone** — merged 2026-10-27 (PR #369).
     - 12e. [x] **Sign-in's new look** · merged 2026-11-08 · PR #502
-    - 12f. [ ] **The same phone is not a new one** (2026-12-06, after Stage 4 item 27): the app keeps a key of its own in the phone's key store and sends it when it signs in, so signing in again on the same phone after a sign-out sends no "New sign-in" email. Risky.
+    - 12f. [x] **The same phone is not a new one** — merged 2026-12-07 (PR #761).
 13. **Invitations and Join** (spec Part 3 §10.2; split 2026-10-27: the email's button needs the app's own web address).
     - 13a. [x] **Join on the phone** — merged 2026-10-27 (PR #372).
     - 13b. [ ] **The invitation email's button opens the app**, and on a phone without it the store buttons. Waits for the website's own address (Stage 4 item 1) and the app on the store (item 21): Android opens an app from a web link only when that https address names the app.

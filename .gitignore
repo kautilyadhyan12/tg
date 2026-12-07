@@ -67,11 +67,9 @@ archive/legacy/backend-ml/models/
 archive/legacy/backend-ml/*.png
 archive/legacy/backend-ml/*.mp4
 
-# The camera's bundled assets (~25 MB): MediaPipe's WebAssembly runtime and the
-# pose model. Fetched and sha256-verified by `apps/web/tools/fetch-pose-assets.mjs`,
-# which `dev` and `build` both run, so they are always present when it matters.
-# Out of git because this repo has no LFS and the §3.6 ladder will add a second
-# model — a BUILD has internet, a WORKOUT does not, and that is the line.
+# The old camera pages' downloads (~25 MB): MediaPipe's WebAssembly runtime and the pose
+# model. The pages went with the member pages (ROADMAP Stage 4 item 29); a laptop that ran
+# them may still hold the files, which stay out of git.
 apps/web/public/mediapipe/
 apps/web/public/models/*.task
 

@@ -240,11 +240,7 @@ describe("the privacy policy against the code", () => {
 
   it("every service the policy names is one the app really uses", () => {
     const switched = new Set(Object.values(SERVICE_SWITCHES));
-    // The website's running pages call OpenStreetMap and LocationIQ from the browser, with no server setting.
-    const fromTheBrowser = new Set<OutsideServiceId>(["openstreetmap"]);
-    expect(OUTSIDE_SERVICES.map((s) => s.id).filter((id) => !switched.has(id) && !fromTheBrowser.has(id))).toEqual([]);
-    const web = readFileSync(new URL("../../web/src/components/running/LocationAutocomplete.jsx", import.meta.url), "utf8");
-    expect(web).toContain("nominatim.openstreetmap.org");
+    expect(OUTSIDE_SERVICES.map((s) => s.id).filter((id) => !switched.has(id))).toEqual([]);
   });
 
   it("nothing sends PostHog an event, and nothing writes trace_samples", () => {
@@ -507,7 +503,9 @@ describe("what the rewrite added is the code's own (15b)", () => {
     expect(web).toEqual([]);
     const said = clauseText(privacyPolicy(), "14.4");
     for (const c of WEBSITE_COOKIES) expect(said).toContain(c.what);
-    expect(said).toContain("a workout you are building or doing, changes waiting to reach our servers");
+    expect(said).toContain("your recent searches, the menu sections you have folded, the notices you have closed, and the page to return to after signing in");
+    // The member pages, and the workouts they kept in the browser, left the website (ROADMAP Stage 4 item 29).
+    expect(said).not.toMatch(/workout/i);
   });
 
   it("the administrator's day counts: the policy names each kind the admin page counts, and the page reads only who, which kind and when", () => {
@@ -637,6 +635,15 @@ describe("what the rewrite added is the code's own (15b)", () => {
       /UPDATE sign_in_codes SET used_at = now\(\)(?:, family_id = \$\{familyId\}::uuid)?\r?\n\s+WHERE id = \$\{id\} AND used_at IS NULL AND expires_at > now\(\)/,
     );
     expect(clauseText(privacyPolicy(), "13.1")).toContain("sign-in codes expire shortly after they are sent, can be used only once");
+  });
+
+  it("the app's own key is kept in the phone's secure storage and sent at sign-in, as 3.2 and 13.1 say (12f)", () => {
+    // Where the key is kept. That the app sends it is proven where it runs: apps/mobile/test/screens/signIn.test.tsx
+    // reads the key from the key store's stand-in and finds it in each sign-in's body.
+    expect(repoText("apps/mobile/src/session/keyStore.ts")).toMatch(/phoneDeviceKeyStore: KeyStore = \{[\s\S]*?SecureStore\.setItemAsync\("device-key"/);
+    expect(clauseText(privacyPolicy(), "3.2")).toContain("the Application keeps a random identifier in your device's secure storage; KWAZO keeps only a non-reversible form of each identifier");
+    expect(clauseText(privacyPolicy(), "3.2")).toContain("A sign-in that cannot be recognized, such as one in an earlier version of the Application, is treated as new.");
+    expect(clauseText(privacyPolicy(), "13.1")).toContain("New sign-ins: when your account is signed in on a browser or device it has not used before, KWAZO emails you");
   });
 
   it("the email to a business's owners about a new version keeps what 3.16 says, and never an address (15d)", () => {

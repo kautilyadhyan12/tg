@@ -2,16 +2,17 @@
 // this job could do: a stranger signs in to Priya's account on a browser it has never used and Priya is never told, or
 // the email goes to somebody else. Through the real routes on real Postgres (DATABASE_URL-gated); every claim is read
 // from the emails the transport was handed or from the tables.
+import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
-import { SIGN_IN_ALERT_WORDS, signInAlertPageSchema, type SignInAlertPage } from "@app/shared";
+import { SIGN_IN_ALERT_WORDS, phoneRefreshResponseSchema, signInAlertPageSchema, verifyCodePhoneResponseSchema, type SignInAlertPage } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailMessage } from "../src/email/resend.js";
-import type { GoogleIdentity, GoogleVerifier } from "../src/modules/auth/google.js";
+import type { GoogleIdentity, GooglePhoneIdentity, GooglePhoneVerifier, GoogleVerifier } from "../src/modules/auth/google.js";
 import { rotateRefreshToken } from "../src/modules/auth/repo.js";
 import { BROWSER_COOKIE, OAUTH_STATE_COOKIE, REFRESH_COOKIE, sha256Hex } from "../src/modules/auth/tokens.js";
-import { learnBrowser } from "../src/modules/signInAlerts/repo.js";
+import { KNOWN_BROWSERS_LEARNED_MOST, learnBrowser } from "../src/modules/signInAlerts/repo.js";
 import { sendDueSignInAlerts } from "../src/modules/signInAlerts/send.js";
 import { blockedBy, connectionId } from "./heldLock.js";
 
@@ -62,6 +63,15 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
       return id === undefined ? Promise.reject(new Error("unknown code")) : Promise.resolve(id);
     },
   };
+  /** Google's answers in the phone app, by the answer the test hands it; the server's own word checks stay real. */
+  const phoneIdentities = new Map<string, GooglePhoneIdentity>();
+  const googlePhoneVerifier: GooglePhoneVerifier = {
+    clientId: "sign-in-alerts.apps.googleusercontent.test",
+    verify: (idToken) => {
+      const id = phoneIdentities.get(idToken);
+      return id === undefined ? Promise.reject(new Error("unknown answer")) : Promise.resolve(id);
+    },
+  };
   let app: App | undefined;
   const api = (): App => {
     if (app === undefined) throw new Error("beforeAll did not build the app");
@@ -103,6 +113,7 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
         },
       },
       googleVerifier,
+      googlePhoneVerifier,
       signInAlertTransport: transport,
     });
   });
@@ -156,18 +167,35 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
     expect(res.statusCode).toBe(302);
     expect(res.headers.location).toBe(`${WEB_ORIGIN}/auth/google/success`);
   };
-  /** A sign-in by emailed code in the phone app: no cookie, no Origin. */
-  const signInOnPhone = async (email: string) => {
-    const code = await askCode(email);
-    const res = await api().inject({
+  /** A phone app's request: no cookie, no Origin. */
+  const fromPhone = (path: string, payload: unknown) =>
+    api().inject({
       method: "POST",
-      url: "/v1/auth/code/verify",
+      url: path,
       remoteAddress: nextIp(),
       headers: { "user-agent": PHONE_APP, "content-type": "application/json" },
-      payload: JSON.stringify({ email, code, client: "phone" }),
+      payload: JSON.stringify(payload),
     });
+  /** A sign-in by emailed code in the phone app, with the phone's own key (12f) or, as the app before it, none. */
+  const signInOnPhone = async (email: string, deviceKey?: string): Promise<string> => {
+    const code = await askCode(email);
+    const res = await fromPhone("/v1/auth/code/verify", { email, code, client: "phone", ...(deviceKey === undefined ? {} : { deviceKey }) });
     expect(res.statusCode, res.body).toBe(200);
+    return verifyCodePhoneResponseSchema.parse(JSON.parse(res.body)).tokens.refreshToken;
   };
+  /** Google in the phone app: the server's one-time word, Google's answer with it (`phoneIdentities`), then the sign-in. */
+  const googleOnPhone = async (email: string, deviceKey?: string): Promise<string> => {
+    const start = await fromPhone("/v1/auth/google/phone/start", {});
+    expect(start.statusCode, start.body).toBe(200);
+    const { nonce } = JSON.parse(start.body) as { nonce: string };
+    const idToken = `phone-${uniq()}`;
+    phoneIdentities.set(idToken, { subject: `${PREFIX}sub-${email}`, email, name: "Priya Shah", nonce });
+    const res = await fromPhone("/v1/auth/google/phone", { idToken, ...(deviceKey === undefined ? {} : { deviceKey }) });
+    expect(res.statusCode, res.body).toBe(200);
+    return verifyCodePhoneResponseSchema.parse(JSON.parse(res.body)).tokens.refreshToken;
+  };
+  /** A phone's own key, as the app makes it: 32 random bytes, written out. */
+  const phoneKey = (): string => randomBytes(32).toString("hex");
   const signOut = async (b: Browser) => {
     expect((await call(b, "POST", "/v1/auth/logout")).statusCode).toBeLessThan(300);
   };
@@ -175,6 +203,15 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
   const person = async (first: string, b: Browser): Promise<Person> => {
     const email = `${PREFIX}${first.toLowerCase()}-${uniq()}@example.com`;
     await signInByCode(b, email);
+    const userId = (await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${email}`)[0]?.id ?? "";
+    await sql`UPDATE users SET display_name = ${`${first} Shah`} WHERE id = ${userId}`;
+    return { email, userId };
+  };
+
+  /** A new account, made by its first sign-in on this phone (quiet, as every account's first sign-in is). */
+  const personOnPhone = async (first: string, deviceKey: string): Promise<Person> => {
+    const email = `${PREFIX}${first.toLowerCase()}-${uniq()}@example.com`;
+    await signInOnPhone(email, deviceKey);
     const userId = (await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${email}`)[0]?.id ?? "";
     await sql`UPDATE users SET display_name = ${`${first} Shah`} WHERE id = ${userId}`;
     return { email, userId };
@@ -219,7 +256,7 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
     await settle(() => emailsTo(priya).length === 1);
     const email = emailsTo(priya)[0];
     expect(email?.subject).toBe(SIGN_IN_ALERT_WORDS.subject);
-    expect(email?.text).toContain(SIGN_IN_ALERT_WORDS.noticed("web"));
+    expect(email?.text).toContain(SIGN_IN_ALERT_WORDS.noticed(true));
     expect(email?.text).toContain("Firefox on Linux");
     expect(email?.text).toContain(SIGN_IN_ALERT_WORDS.methods.code);
     expect(email?.text).toContain(priya.email);
@@ -241,6 +278,243 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
     expect(emailsTo(priya)).toHaveLength(1);
   });
 
+  // ── THE SAME PHONE (ROADMAP Stage 5 item 12f): THE WORST THING FIRST ──────────────────────────────────────────
+  // A stranger signs in to Priya's account on their own phone and Priya is never told.
+  it("a stranger's phone signing in to Priya's account emails Priya at once; her own phone again sends nothing", async () => {
+    const before = sent.length;
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    const ben = await person("Ben", browser(SAFARI_MAC));
+    await quiet();
+    expect(emailsTo(priya)).toHaveLength(0);
+
+    // Her own phone, which her account has never used: told once, as a device she has not used.
+    const herPhone = phoneKey();
+    await signInOnPhone(priya.email, herPhone);
+    await settle(() => emailsTo(priya).length === 1);
+    expect(emailsTo(priya)[0]?.text).toContain(SIGN_IN_ALERT_WORDS.noticed(true));
+    expect(emailsTo(priya)[0]?.text).toContain(SIGN_IN_ALERT_WORDS.phoneApp);
+    // The same phone again: nothing.
+    await signInOnPhone(priya.email, herPhone);
+    await signInOnPhone(priya.email, herPhone);
+    await quiet();
+    expect(emailsTo(priya)).toHaveLength(1);
+
+    // A stranger's phone: told at once, to her.
+    const strangersPhone = phoneKey();
+    await signInOnPhone(priya.email, strangersPhone);
+    await settle(() => emailsTo(priya).length === 2);
+    expect(emailsTo(priya)[1]?.text).toContain(SIGN_IN_ALERT_WORDS.noticed(true));
+    expect(emailsTo(priya)[1]?.text).toContain(SIGN_IN_ALERT_WORDS.methods.code);
+
+    // Ben's own phone is known for Ben, never for her.
+    const bensPhone = phoneKey();
+    await signInOnPhone(ben.email, bensPhone);
+    await settle(() => emailsTo(ben).length === 1);
+    await signInOnPhone(ben.email, bensPhone);
+    await signInOnPhone(priya.email, bensPhone);
+    await settle(() => emailsTo(priya).length === 3);
+
+    // A phone that sends no key (the app before this job) is told every time, and the email does not call it new.
+    await signInOnPhone(priya.email);
+    await settle(() => emailsTo(priya).length === 4);
+    expect(emailsTo(priya)[3]?.text).toContain(SIGN_IN_ALERT_WORDS.noticed(false));
+    expect(emailsTo(priya)[3]?.text).not.toContain("haven't used before");
+    await signInOnPhone(priya.email);
+    await settle(() => emailsTo(priya).length === 5);
+
+    // Her own phone still sends nothing; Ben was told only of his own phone; nobody else was told anything.
+    await signInOnPhone(priya.email, herPhone);
+    await quiet();
+    expect(emailsTo(priya)).toHaveLength(5);
+    expect(emailsTo(ben)).toHaveLength(1);
+    expect(sent.slice(before).filter((m) => m.subject === SIGN_IN_ALERT_WORDS.subject && m.to !== priya.email && m.to !== ben.email)).toHaveLength(0);
+    // Only its SHA-256 is kept, never the key.
+    const kept = await sql<{ key_hash: string }[]>`SELECT key_hash FROM known_browsers WHERE user_id = ${priya.userId}`;
+    expect(kept.map((r) => r.key_hash)).toEqual(expect.arrayContaining([sha256Hex(herPhone), sha256Hex(strangersPhone), sha256Hex(bensPhone)]));
+    expect(kept.some((r) => r.key_hash === herPhone)).toBe(false);
+  });
+
+  it("Google in the phone app: a phone the account never used is told, the same phone again is not", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    const herPhone = phoneKey();
+    await googleOnPhone(priya.email, herPhone);
+    await settle(() => emailsTo(priya).length === 1);
+    expect(emailsTo(priya)[0]?.text).toContain(SIGN_IN_ALERT_WORDS.methods.google);
+    expect(emailsTo(priya)[0]?.text).toContain(SIGN_IN_ALERT_WORDS.noticed(true));
+    await googleOnPhone(priya.email, herPhone);
+    // By code on the same phone: the same phone.
+    await signInOnPhone(priya.email, herPhone);
+    await quiet();
+    expect(emailsTo(priya)).toHaveLength(1);
+    await googleOnPhone(priya.email, phoneKey());
+    await settle(() => emailsTo(priya).length === 2);
+    await googleOnPhone(priya.email);
+    await settle(() => emailsTo(priya).length === 3);
+  });
+
+  it("No on an email about a stranger's phone forgets that phone, which is told again; her own phone stays known", async () => {
+    // Her account made on her own phone: known before any email.
+    const herPhone = phoneKey();
+    const priya = await personOnPhone("Priya", herPhone);
+    // Her new laptop: told, and never answered, so the server cannot tell it from a stranger's.
+    const laptop = browser(CHROME_WINDOWS);
+    await signInByCode(laptop, priya.email);
+    await settle(() => emailsTo(priya).length === 1);
+    const strangersPhone = phoneKey();
+    await signInOnPhone(priya.email, strangersPhone);
+    await settle(() => emailsTo(priya).length === 2);
+    const read = await page("read", tokenIn(emailsTo(priya)[1]));
+    expect(read.page?.state === "open" ? [read.page.client, read.page.newDevice] : null).toEqual(["phone", true]);
+
+    const stop = await page("stop", tokenIn(emailsTo(priya)[1]));
+    expect(stop.page?.state).toBe("done");
+    expect(await liveSignIns(priya)).toBe(0);
+    expect((await sql`SELECT 1 FROM known_browsers WHERE user_id = ${priya.userId} AND key_hash = ${sha256Hex(strangersPhone)}`).length).toBe(0);
+
+    await signInOnPhone(priya.email, strangersPhone);
+    await settle(() => emailsTo(priya).length === 3);
+    // First seen since the earliest email: told once more, then known again.
+    await signInByCode(laptop, priya.email);
+    await settle(() => emailsTo(priya).length === 4);
+    await signOut(laptop);
+    await signInByCode(laptop, priya.email);
+    await signInOnPhone(priya.email, herPhone);
+    await quiet();
+    expect(emailsTo(priya)).toHaveLength(4);
+  });
+
+  // Round one, H1: a stranger signed in swaps their phone's key on a refresh; No must forget the swapped key too.
+  it("No forgets a key a stranger's phone swapped to on a refresh: their next sign-in with it is told; her own phone stays known", async () => {
+    const herPhone = phoneKey();
+    const priya = await personOnPhone("Priya", herPhone);
+    const token = await signInOnPhone(priya.email, phoneKey());
+    await settle(() => emailsTo(priya).length === 1);
+    const swapped = phoneKey();
+    expect((await fromPhone("/v1/auth/refresh", { refreshToken: token, deviceKey: swapped })).statusCode).toBe(200);
+    expect((await page("stop", tokenIn(emailsTo(priya)[0]))).page?.state).toBe("done");
+
+    await signInOnPhone(priya.email, swapped);
+    await settle(() => emailsTo(priya).length === 2);
+    await signInOnPhone(priya.email, herPhone);
+    await quiet();
+    expect(emailsTo(priya)).toHaveLength(2);
+  });
+
+  // Re-check, H1: No pressed on the stranger's NEWER email must forget the keys their first sign-in left too.
+  it("No on the stranger's second email forgets the keys of their first sign-in and its refresh: both are told again", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    const first = phoneKey();
+    const token = await signInOnPhone(priya.email, first);
+    await settle(() => emailsTo(priya).length === 1);
+    const swapped = phoneKey();
+    expect((await fromPhone("/v1/auth/refresh", { refreshToken: token, deviceKey: swapped })).statusCode).toBe(200);
+    await signInOnPhone(priya.email, phoneKey());
+    await settle(() => emailsTo(priya).length === 2);
+    expect((await page("stop", tokenIn(emailsTo(priya)[1]))).page?.state).toBe("done");
+
+    await signInOnPhone(priya.email, swapped);
+    await settle(() => emailsTo(priya).length === 3);
+    await signInOnPhone(priya.email, first);
+    await settle(() => emailsTo(priya).length === 4);
+  });
+
+  it("No on an email about a phone that sent no key forgets the key it sent on a later refresh", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    const token = await signInOnPhone(priya.email);
+    await settle(() => emailsTo(priya).length === 1);
+    const learned = phoneKey();
+    expect((await fromPhone("/v1/auth/refresh", { refreshToken: token, deviceKey: learned })).statusCode).toBe(200);
+    expect((await page("stop", tokenIn(emailsTo(priya)[0]))).page?.state).toBe("done");
+
+    await signInOnPhone(priya.email, learned);
+    await settle(() => emailsTo(priya).length === 2);
+  });
+
+  it("No on an email about a stranger's browser forgets a cookie they swapped to on a refresh", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    const strangers = browser(FIREFOX_LINUX);
+    await signInByCode(strangers, priya.email);
+    await settle(() => emailsTo(priya).length === 1);
+    const swapped = phoneKey();
+    strangers.jar.set(BROWSER_COOKIE, swapped);
+    expect((await call(strangers, "POST", "/v1/auth/refresh")).statusCode).toBe(204);
+    expect((await page("stop", tokenIn(emailsTo(priya)[0]))).page?.state).toBe("done");
+
+    await signInByCode(strangers, priya.email);
+    await settle(() => emailsTo(priya).length === 2);
+  });
+
+  // Round one, L1: refreshes cannot make the server keep an endless list of one account's devices.
+  it(`a refresh learns no new key once the account holds ${String(KNOWN_BROWSERS_LEARNED_MOST)} browsers and phones, and still keeps a known one fresh`, async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    const herPhone = phoneKey();
+    const token = await signInOnPhone(priya.email, herPhone);
+    await settle(() => emailsTo(priya).length === 1);
+    expect(await knownRows(priya)).toBe(2);
+    await sql`
+      INSERT INTO known_browsers (user_id, key_hash)
+      SELECT ${priya.userId}, md5(random()::text) || md5(random()::text)
+      FROM generate_series(1, ${KNOWN_BROWSERS_LEARNED_MOST - 2})`;
+    expect(await knownRows(priya)).toBe(KNOWN_BROWSERS_LEARNED_MOST);
+    await sql`UPDATE known_browsers SET last_seen_at = now() - interval '2 days' WHERE user_id = ${priya.userId} AND key_hash = ${sha256Hex(herPhone)}`;
+
+    const another = phoneKey();
+    const first = await fromPhone("/v1/auth/refresh", { refreshToken: token, deviceKey: another });
+    expect(first.statusCode).toBe(200);
+    expect(await knownRows(priya)).toBe(KNOWN_BROWSERS_LEARNED_MOST);
+    const next = phoneRefreshResponseSchema.parse(JSON.parse(first.body)).tokens.refreshToken;
+    expect((await fromPhone("/v1/auth/refresh", { refreshToken: next, deviceKey: herPhone })).statusCode).toBe(200);
+    const fresh = await sql<{ fresh: boolean }[]>`
+      SELECT last_seen_at > now() - interval '1 minute' AS fresh FROM known_browsers
+      WHERE user_id = ${priya.userId} AND key_hash = ${sha256Hex(herPhone)}`;
+    expect(fresh[0]?.fresh).toBe(true);
+    // The key not learned is a phone never seen: its sign-in is told.
+    await signInOnPhone(priya.email, another);
+    await settle(() => emailsTo(priya).length === 2);
+  });
+
+  it("a phone signed in before this job is learned on its next refresh, quietly; a refused refresh learns nothing", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    // Signed in by the app before this job: no key, told.
+    const refreshToken = await signInOnPhone(priya.email);
+    await settle(() => emailsTo(priya).length === 1);
+    // The new app's first refresh sends its key.
+    const herPhone = phoneKey();
+    const refreshed = await fromPhone("/v1/auth/refresh", { refreshToken, deviceKey: herPhone });
+    expect(refreshed.statusCode, refreshed.body).toBe(200);
+    await signInOnPhone(priya.email, herPhone);
+    await quiet();
+    expect(emailsTo(priya)).toHaveLength(1);
+
+    // A refresh the server refuses (a token that is nobody's) remembers nothing.
+    const strangersPhone = phoneKey();
+    const refused = await fromPhone("/v1/auth/refresh", { refreshToken: randomBytes(32).toString("hex"), deviceKey: strangersPhone });
+    expect(refused.statusCode).toBe(401);
+    expect((await sql`SELECT 1 FROM known_browsers WHERE key_hash = ${sha256Hex(strangersPhone)}`).length).toBe(0);
+    await signInOnPhone(priya.email, strangersPhone);
+    await settle(() => emailsTo(priya).length === 2);
+  });
+
+  it("a key that is not a phone's own is refused before anybody is signed in, and a browser cannot send one", async () => {
+    const email = `${PREFIX}kai-${uniq()}@example.com`;
+    // One code: a body refused never spends it.
+    const code = await askCode(email);
+    for (const deviceKey of ["", "abc", "A".repeat(64), `${"0".repeat(63)}g`, "0".repeat(65), 7, null]) {
+      const res = await fromPhone("/v1/auth/code/verify", { email, code, client: "phone", deviceKey });
+      expect(res.statusCode, String(deviceKey)).toBe(400);
+      expect(res.body).not.toContain("refreshToken");
+    }
+    // From a browser: the cookie is its key, never the body.
+    const laptop = browser(CHROME_WINDOWS);
+    expect((await call(laptop, "POST", "/v1/auth/code/verify", { email, code, deviceKey: phoneKey() })).statusCode).toBe(400);
+    expect(laptop.jar.size).toBe(0);
+    expect((await sql`SELECT 1 FROM users WHERE email = ${email}`).length).toBe(0);
+    // The code was never spent: the phone's own key signs in with it.
+    expect((await fromPhone("/v1/auth/code/verify", { email, code, client: "phone", deviceKey: phoneKey() })).statusCode).toBe(200);
+    expect((await fromPhone("/v1/auth/google/phone", { idToken: "x", deviceKey: "abc" })).statusCode).toBe(400);
+    expect((await fromPhone("/v1/auth/refresh", { refreshToken: randomBytes(32).toString("hex"), deviceKey: "abc" })).statusCode).toBe(400);
+  });
+
   it("Google on a never-used browser emails her too, and Ben's browser never counts as hers", async () => {
     const priya = await person("Priya", browser(CHROME_WINDOWS));
     const bensLaptop = browser(SAFARI_MAC);
@@ -260,19 +534,19 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
     expect(emailsTo(ben)).toHaveLength(0);
   });
 
-  it("the phone app's sign-in emails her, naming the app, and never says it is a phone she has not used", async () => {
+  it("the phone app that sends no key emails her, naming the app, and never says it is a phone she has not used", async () => {
     const priya = await person("Priya", browser(CHROME_WINDOWS));
     await signInOnPhone(priya.email);
     await settle(() => emailsTo(priya).length === 1);
     const text = emailsTo(priya)[0]?.text ?? "";
     expect(text).toContain(SIGN_IN_ALERT_WORDS.phoneApp);
-    expect(text).toContain(SIGN_IN_ALERT_WORDS.noticed("phone"));
+    expect(text).toContain(SIGN_IN_ALERT_WORDS.noticed(false));
     expect(text).not.toContain("haven't used before");
     const read = await page("read", tokenIn(emailsTo(priya)[0]));
-    expect(read.page?.state === "open" ? read.page.client : null).toBe("phone");
+    expect(read.page?.state === "open" ? [read.page.client, read.page.newDevice] : null).toEqual(["phone", false]);
   });
 
-  it("an account used only on the phone: its first sign-in is quiet, each one after is told, No keeps it so, one row kept", async () => {
+  it("an account used only on a phone that sends no key: its first sign-in is quiet, each one after is told, No keeps it so, one row kept", async () => {
     const email = `${PREFIX}mia-${uniq()}@example.com`;
     await signInOnPhone(email);
     const mia: Person = { email, userId: (await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${email}`)[0]?.id ?? "" };
@@ -282,7 +556,7 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
     await settle(() => emailsTo(mia).length === 1);
     await signInOnPhone(email);
     await settle(() => emailsTo(mia).length === 2);
-    // The phone sends no key of its own yet: one row stands for it, not one for every sign-in.
+    // The phone sends no key of its own: one row stands for it, not one for every sign-in.
     expect(await knownRows(mia)).toBe(1);
     expect((await page("stop", tokenIn(emailsTo(mia)[1]))).page?.state).toBe("done");
     await signInOnPhone(email);

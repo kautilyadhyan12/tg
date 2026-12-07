@@ -1,8 +1,8 @@
 import Svg, { Path } from "react-native-svg";
 import { colours, type ColourName } from "./colours";
 
-// A saved dish drawn filled to a level, as the browser draws it (apps/web/src/components/nutrition/
-// fillBowls.js): the server weighs a dish as its volume times how full it was, so each picture is
+// A saved dish drawn filled to a level, as the old website drew it (its
+// fillBowls.js, deleted 2026-12-07): the server weighs a dish as its volume times how full it was, so each picture is
 // filled to the height that holds that share in its own shape. A cup or a mug has straight sides;
 // any other dish, a size typed in ml included, is drawn a bowl. Drawn on a 24-unit square.
 

@@ -1,8 +1,8 @@
 import { count } from "../dashboard/words";
 import { MAX_ITEM_GRAMS, gramsPerMl, isCountMeasure, isWeightMeasure, type ChosenItem, type FoodMeasure, type FoodSearchItem, type MealItem } from "@app/shared";
 
-// Adding a food by one of its own measures, as the browser does (apps/web/src/components/nutrition/
-// measures.js, RULINGS 2026-09-16). The SERVER works out every gram and calorie from its own list of
+// Adding a food by one of its own measures, as the old website did (its
+// measures.js, deleted 2026-12-07; RULINGS 2026-09-16). The SERVER works out every gram and calorie from its own list of
 // the food's measures: these only shape what the picker offers, what it sends, and how an item reads.
 // A saved dish is a measure too (32b-ii-b): its key is "dish:" and its id, its amount how full it was.
 

@@ -2,7 +2,7 @@
 // rulings/2026-12-06-new-sign-in-alert.md), written as the industry's new sign-in alerts are (Google's, Microsoft's,
 // Netflix's, Zoho's): the sign-in's details, "If this was you, you don't need to do anything", and one button, Review
 // activity, to KWAZO's own page, where it is answered Yes or No. KWAZO's own letter (`kwazoEmail`).
-import { SIGN_IN_ALERT_WORDS, type SignInAlertClient, type SignInAlertMethod } from "@app/shared";
+import { SIGN_IN_ALERT_WORDS, type SignInAlertMethod } from "@app/shared";
 import type { EmailMessage } from "../../email/resend.js";
 import { kwazoEmail } from "../../email/layout.js";
 
@@ -14,8 +14,9 @@ export interface SignInAlertEmailWords {
   when: string;
   device: string | null;
   method: SignInAlertMethod;
-  /** The website or the phone app: what the email can say about the device. */
-  client: SignInAlertClient;
+  /** A device told apart and new to the account (a browser, or the phone app with its own key), or the phone app with
+   *  none, of which the email says only that it is the app. */
+  newDevice: boolean;
   link: string;
 }
 
@@ -32,7 +33,7 @@ export function signInAlertEmail(w: SignInAlertEmailWords): EmailMessage {
     heading: W.heading,
     greeting: firstName === "" ? null : `Hi ${firstName},`,
     body: [
-      { kind: "paragraph", text: W.noticed(w.client) },
+      { kind: "paragraph", text: W.noticed(w.newDevice) },
       {
         kind: "details",
         title: W.detailsTitle,
