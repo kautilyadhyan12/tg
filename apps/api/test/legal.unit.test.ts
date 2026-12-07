@@ -637,6 +637,15 @@ describe("what the rewrite added is the code's own (15b)", () => {
     expect(clauseText(privacyPolicy(), "13.1")).toContain("sign-in codes expire shortly after they are sent, can be used only once");
   });
 
+  it("the app's own key is kept in the phone's secure storage and sent at sign-in, as 3.2 and 13.1 say (12f)", () => {
+    // Where the key is kept. That the app sends it is proven where it runs: apps/mobile/test/screens/signIn.test.tsx
+    // reads the key from the key store's stand-in and finds it in each sign-in's body.
+    expect(repoText("apps/mobile/src/session/keyStore.ts")).toMatch(/phoneDeviceKeyStore: KeyStore = \{[\s\S]*?SecureStore\.setItemAsync\("device-key"/);
+    expect(clauseText(privacyPolicy(), "3.2")).toContain("the Application keeps a random identifier in your device's secure storage; KWAZO keeps only a non-reversible form of each identifier");
+    expect(clauseText(privacyPolicy(), "3.2")).toContain("A sign-in that cannot be recognized, such as one in an earlier version of the Application, is treated as new.");
+    expect(clauseText(privacyPolicy(), "13.1")).toContain("New sign-ins: when your account is signed in on a browser or device it has not used before, KWAZO emails you");
+  });
+
   it("the email to a business's owners about a new version keeps what 3.16 says, and never an address (15d)", () => {
     const migration = repoText("apps/api/drizzle/0261_business_notices.sql");
     const columns = [...(/CREATE TABLE "gym_business_notices" \(([\s\S]*?)\r?\n\);/.exec(migration)?.[1] ?? "").matchAll(/^\s+"([a-z_]+)"/gm)].map((m) => m[1]);

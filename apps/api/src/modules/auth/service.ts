@@ -113,8 +113,9 @@ export interface RefreshedSession {
   sharedComputer: boolean;
 }
 
-/** How a sign-in is told apart for the new sign-in alert (Kd, 2026-12-06): the browser's own key from its cookie (null
- *  on the phone, which keeps none yet, so each phone sign-in is a device not seen before), and how it was made. */
+/** How a sign-in is told apart for the new sign-in alert (Kd, 2026-12-06): the browser's own key from its cookie, or the
+ *  phone app's own key from its key store (12f), and how it was made. Null from a phone app that sends no key (the app
+ *  before 12f): it cannot be told apart, so each of its sign-ins is told. */
 export interface SignInHow {
   browserKey: string | null;
   method: SignInAlertMethod;
@@ -130,7 +131,7 @@ export interface IssuedSession {
 function seenFor(deps: AuthDeps, client: SessionClient, meta: RequestMeta, how: SignInHow): SignInSeen {
   const alertId = randomUUID();
   return {
-    keyHash: sha256Hex(how.browserKey ?? mintOpaqueToken()),
+    keyHash: client === "phone" ? (how.browserKey === null ? null : sha256Hex(how.browserKey)) : sha256Hex(how.browserKey ?? mintOpaqueToken()),
     client,
     method: how.method,
     device: deviceName(client, meta.userAgent),
@@ -330,7 +331,7 @@ export async function googleSignIn(
   client: SessionClient = "web",
   /** The sign-in page's "Shared computer" tick, carried through Google (routes.ts). */
   sharedComputer = false,
-  /** The browser's own key from its cookie; null on the phone. */
+  /** The browser's own key from its cookie, or the phone app's own key; null from a phone app that sends none. */
   browserKey: string | null = null,
 ): Promise<{ user: AuthUser; tokens: SessionTokens; isNewAccount: boolean; alertId: string | null }> {
   const how: SignInHow = { browserKey, method: "google" };
@@ -412,9 +413,9 @@ export async function requestSignInCode(
  *  address is new. Returns a session exactly like password or Google login. */
 export async function signInWithCode(
   deps: AuthDeps,
-  input: { email: string; code: string; client?: "phone" | undefined; sharedComputer?: boolean | undefined },
+  input: { email: string; code: string; client?: "phone" | undefined; sharedComputer?: boolean | undefined; deviceKey?: string | undefined },
   meta: RequestMeta,
-  /** The browser's own key from its cookie; null on the phone. */
+  /** The browser's own key from its cookie; the phone's own is `input.deviceKey`. */
   browserKey: string | null = null,
 ): Promise<{ user: AuthUser; tokens: SessionTokens; isNewAccount: boolean; alertId: string | null }> {
   await codes.redeemCode(codeDeps(deps), { email: input.email, purpose: "sign_in", code: input.code });
@@ -448,7 +449,7 @@ export async function signInWithCode(
     }
     if (!(await ensureEmailVerified(deps, user.id, input.email))) continue;
     const issued = await issueSession(deps, user.id, input.email, meta, input.client ?? "web", input.sharedComputer === true, {
-      browserKey: input.client === "phone" ? null : browserKey,
+      browserKey: input.client === "phone" ? (input.deviceKey ?? null) : browserKey,
       method: "code",
     });
     if (issued === null) continue;
@@ -800,8 +801,9 @@ export async function consumeRestoreToken(sql: Sql, rawToken: string): Promise<s
   return await repo.consumeOneTimeToken(sql, "restore_account", sha256Hex(rawToken));
 }
 
-/** A browser already signed in, on its refresh, remembered as the account's, quietly (new sign-in alerts): one signed
- *  in before they were built is never taken for a new one. */
+/** A browser, or the phone app with its own key (12f), already signed in, on its refresh, remembered as the account's,
+ *  quietly (new sign-in alerts): one signed in before they were built, or before the phone kept a key, is never taken
+ *  for a new one. */
 /** `refreshToken`: the one the refresh has just given, so a sign-in ended since is never taken for live. */
 export async function learnBrowser(sql: Sql, userId: string, browserKey: string, refreshToken: string): Promise<void> {
   await learnBrowserRow(sql, userId, sha256Hex(browserKey), sha256Hex(refreshToken));

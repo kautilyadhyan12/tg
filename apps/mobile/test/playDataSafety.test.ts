@@ -213,7 +213,7 @@ describe("Google's page never tells people something false about their data", ()
     ["Fitness info", ["android.permission.BLUETOOTH_CONNECT", "3.11. Heart Rate", "3.5. Workout"]],
     ["Health info", ["3.4. Health-Related Screening", "3.9. Body Measurements"]],
     ["App interactions", ["3.17. Application Usage"]],
-    ["Device or other IDs", ["com.google.android.c2dm.permission.RECEIVE", "3.15. Notification"]],
+    ["Device or other IDs", ["com.google.android.c2dm.permission.RECEIVE", "3.15. Notification", "3.2. Authentication"]],
     ["User payment info", ["3.19. Payments to Fitness Businesses"]],
   ])("answering %s as not collected is refused where the app or the policy collects it", (type, where) => {
     const faults = dataSafetyFaults(today(), without(type));

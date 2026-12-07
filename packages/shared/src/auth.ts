@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { checkinPhoneDayKeySchema } from "./checkinPhoneKey.js";
 import { ROBOT_CHECK_TOKEN_MAX_CHARS } from "./robotCheck.js";
+import { deviceKeySchema } from "./signInAlerts.js";
 
 /** citext in the DB handles case; trim + lowercase here so rate-limit
  *  identifier keys and lookups agree on one canonical form. */
@@ -155,11 +156,17 @@ export const verifyCodeRequestSchema = z
     code: signInCodeSchema,
     client: z.literal("phone").optional(),
     sharedComputer: z.boolean().optional(),
+    /** The phone app's own key (12f); a browser's is its cookie, never the body. */
+    deviceKey: deviceKeySchema.optional(),
   })
   .strict()
   .refine((v) => !(v.client === "phone" && v.sharedComputer === true), {
     message: "a phone is never a shared computer",
     path: ["sharedComputer"],
+  })
+  .refine((v) => v.client === "phone" || v.deviceKey === undefined, {
+    message: "only the phone app sends its own key",
+    path: ["deviceKey"],
   });
 export type VerifyCodeRequest = z.infer<typeof verifyCodeRequestSchema>;
 
@@ -221,11 +228,16 @@ export const googlePhoneStartResponseSchema = z.object({ nonce: oneTimeTokenSche
 export type GooglePhoneStartResponse = z.infer<typeof googlePhoneStartResponseSchema>;
 
 /** Google's signed answer as the phone got it; the server checks it, never the phone. */
-export const googlePhoneSignInRequestSchema = z.object({ idToken: z.string().min(1).max(8192) }).strict();
+export const googlePhoneSignInRequestSchema = z
+  .object({ idToken: z.string().min(1).max(8192), deviceKey: deviceKeySchema.optional() })
+  .strict();
 export type GooglePhoneSignInRequest = z.infer<typeof googlePhoneSignInRequestSchema>;
 
-/** The phone's own refresh and sign-out: its token travels in the body, never a cookie. */
-export const phoneRefreshRequestSchema = z.object({ refreshToken: oneTimeTokenSchema }).strict();
+/** The phone's own refresh and sign-out: its token travels in the body, never a cookie. A refresh also sends the phone's
+ *  own key (12f), so a phone signed in before it kept one is learned quietly, as a browser is on its refresh. */
+export const phoneRefreshRequestSchema = z
+  .object({ refreshToken: oneTimeTokenSchema, deviceKey: deviceKeySchema.optional() })
+  .strict();
 export type PhoneRefreshRequest = z.infer<typeof phoneRefreshRequestSchema>;
 
 export const phoneRefreshResponseSchema = z.object({ tokens: phoneSessionTokensSchema });
