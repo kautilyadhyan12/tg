@@ -297,7 +297,7 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
         }
       })();
     });
-  }, [making, facts, choice, picture, noun]);
+  }, [making, choice, picture, noun]);
 
   // The card off the screen could not draw its photo (its file gone since it was chosen): the press ends, and says so,
   // never a picture with no photo (round one, L2).
