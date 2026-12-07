@@ -5,8 +5,8 @@ import { exerciseFormScore, formSetOfSaved } from "./formWords";
 
 // The words of a workout's last screen (ROADMAP Stage 5 64a-iii, Kd's drawing of 2026-11-21). Pure.
 
-/** A big weight, whole, with its thousands: "1,445 kg". */
-const liftedWords = (grams: number, units: Units): string => {
+/** A big weight, whole, with its thousands: "1,445 kg". A workout's share card (39b) says its weights in the same words. */
+export const liftedWords = (grams: number, units: Units): string => {
   const [n, unit] = wholeWeight(grams, units);
   return `${count(Number(n))} ${unit}`;
 };

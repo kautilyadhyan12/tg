@@ -9,20 +9,21 @@ import { Txt } from "../../look/Txt";
 import type { Units } from "../../library/records";
 import { useSession } from "../../session/SessionProvider";
 import { useNamed } from "../library/useLibrary";
+import { SharePage } from "../share/SharePage";
+import { SharePill } from "../share/SharePill";
 import { pastWhen, workoutName } from "../progress/calendarRules";
 import { dayKeyOf } from "../progress/progressRules";
 import { blocksOf, kcalLine, recordRowOf, type ShownSet } from "./afterWords";
 import { formBox, formSetOfHistory } from "./formWords";
-import { serverFirst } from "./pastWords";
+import { serverFirst, workoutPath } from "./pastWords";
 import { appMistake, FormBox, HeartLine, RecordsBox, SetBlocks, Tile, Wall } from "./WorkoutParts";
 import { clock } from "./words";
 
 // One of the person's workouts, looked back on (ROADMAP Stage 5 64a-v, Kd's drawing of 2026-11-22): opened from a day
 // of Progress's calendar, from Recent Activity on Today, and from My Workout's History. The same look as the screen
 // after a workout (64a-iii): the wall timer with the time trained, calories and sets, the new records, then every set,
-// exercise by exercise. A workout of any age opens, a free plan's older than its 90 days too, as 61b's read allows.
-
-export const workoutPath = (workoutId: string): string => `/v1/training/workouts/${encodeURIComponent(workoutId)}`;
+// exercise by exercise. A workout of any age opens, a free plan's older than its 90 days too, as 61b's read allows. Share
+// sits on its picture, across from its ✕ (39b), and shares the workout as this page reads it.
 
 type Read = { kind: "loading" } | { kind: "ok"; workout: HistoryWorkout } | { kind: "gone" } | { kind: "failed" };
 
@@ -32,10 +33,12 @@ export function PastWorkout({ workoutId, units, onClose }: { workoutId: string |
   const named = useNamed();
   const [read, setRead] = useState<Read>({ kind: "loading" });
   const [asked, setAsked] = useState(0);
+  const [sharing, setSharing] = useState(false);
 
   useEffect(() => {
     if (workoutId === null) return undefined;
     let live = true;
+    setSharing(false);
     setRead({ kind: "loading" });
     void session.signedIn({ method: "GET", path: workoutPath(workoutId) }, historyWorkoutSchema).then((answer) => {
       if (!live) return;
@@ -65,7 +68,13 @@ export function PastWorkout({ workoutId, units, onClose }: { workoutId: string |
   );
 
   return (
-    <CoverPage open={workoutId !== null} title={title} onClose={onClose} hero={hero}>
+    <CoverPage
+      open={workoutId !== null}
+      title={title}
+      onClose={onClose}
+      hero={hero}
+      {...(w === null ? {} : { pictureAction: <SharePill say={`Share ${title}`} onPress={() => { setSharing(true); }} /> })}
+    >
       {read.kind === "loading" ? (
         <Txt kind="small">Loading your workout…</Txt>
       ) : read.kind === "gone" ? (
@@ -115,6 +124,7 @@ export function PastWorkout({ workoutId, units, onClose }: { workoutId: string |
           {shown.blocks.length === 0 ? <Txt kind="body">No sets were done in this workout.</Txt> : <SetBlocks blocks={shown.blocks} />}
         </>
       )}
+      <SharePage what={sharing && w !== null ? { kind: "workout", id: w.workoutId, workout: w } : null} units={units} onClose={() => { setSharing(false); }} />
     </CoverPage>
   );
 }
