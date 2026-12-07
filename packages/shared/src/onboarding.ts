@@ -84,6 +84,9 @@ export const onboardingAnswersSchema = z
     mealsPerDay: z.number().int().nullable(),
     onboardingCompleted: z.boolean(),
     updatedAt: z.iso.datetime().nullable(),
+    /** When this round of setup began: the answers' row is made by the first answer, and Start setup again deletes
+     *  it (14f). A note ticked before it is asked again. Null before the first answer; absent from an older server. */
+    startedAt: z.iso.datetime().nullable().optional(),
   })
   .strict();
 export type OnboardingAnswers = z.infer<typeof onboardingAnswersSchema>;

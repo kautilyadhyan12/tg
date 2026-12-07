@@ -553,6 +553,36 @@ describe("the health note's tick, and Food from Your plan", () => {
     expect(ticked()).toBe(false);
   });
 
+  // Start setup again clears every setup answer (14f, Kd at the click-through: both notes were already ticked). The ticks
+  // are kept in the consent log for good, so they count only from when this round of setup began.
+  it("after Start setup again, a tick from before it is asked again: Health and the plan's note both unticked", async () => {
+    // The ticks were made 2026-10-28; this round of setup began 2026-12-07.
+    await openSetup({ ...BEFORE_FOOD, startedAt: "2026-12-07T10:00:00.000Z" }, { health: { hasCondition: false, checkFirst: null }, ticks: BOTH_TICKED });
+    expect(await screen.findByRole("header", { name: "Health" })).toBeTruthy();
+    expect(ticked()).toBe(false);
+    expect(screen.getByText("Tick this to continue.")).toBeTruthy();
+    expect(disabled("Continue")).toBe(true);
+    await fireEvent.press(tickBox());
+    await waitFor(() => {
+      expect(ticked()).toBe(true);
+    });
+    await press("Continue");
+    expect(await screen.findByRole("header", { name: "Your plan" })).toBeTruthy();
+    expect(ticked()).toBe(false);
+    expect(screen.getByText("Tick this to finish setup.")).toBeTruthy();
+    expect(disabled("Finish setup")).toBe(true);
+  });
+
+  it("a tick made in this round of setup counts; with no answer kept yet, none from before does", async () => {
+    await openSetup({ ...BEFORE_FOOD, startedAt: "2026-10-01T10:00:00.000Z" }, { health: { hasCondition: false, checkFirst: null }, ticks: BOTH_TICKED });
+    expect(await screen.findByRole("header", { name: "Your plan" })).toBeTruthy();
+    expect(ticked()).toBe(true);
+    await screen.unmount();
+    await openSetup({ ...BEFORE_FOOD, startedAt: null }, { health: { hasCondition: false, checkFirst: null }, ticks: BOTH_TICKED });
+    expect(await screen.findByRole("header", { name: "Health" })).toBeTruthy();
+    expect(ticked()).toBe(false);
+  });
+
   it("Food is opened from Your plan after setup: it saves the diet and the meals a day, and comes straight back", async () => {
     const { saves } = await openSetup({ ...BEFORE_FOOD, onboardingCompleted: true }, { health: { hasCondition: false, checkFirst: null }, ticks: BOTH_TICKED });
     await screen.findByRole("header", { name: "Your plan" });

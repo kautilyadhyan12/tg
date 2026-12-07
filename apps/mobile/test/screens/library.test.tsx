@@ -24,7 +24,7 @@ import { startRun } from "../../src/library/workoutRun";
 import { LIBRARY_PATH } from "../../src/library/store";
 import { keptFrom } from "../../src/look/Page";
 import type { Ask } from "../../src/session/calls";
-import { dayKey, fakeServer, kept, lost, memoryStore, RAVI, refusal, tokens, type Reply } from "../kit";
+import { dayKey, fakeServer, kept, lost, memoryStore, RAVI, refusal, setupAnswers, tokens, type Reply, type Route } from "../kit";
 
 const extra = { copyName: "Exercise 2", apiUrl: "http://localhost:3000" };
 const FOLDER = `${__dirname}/../../../../packages/shared/library/exercises/`;
@@ -43,16 +43,18 @@ function download(more: Record<string, unknown>[] = [], fingerprint = "a".repeat
   return { fingerprint, version: 1, list: { exercises: [...exercises, ...more], camera: [] } };
 }
 
+/** A person who has answered setup and the training questions (14f asks those where Workout needs them; these tests are
+ *  not about them). */
 const ANSWERS: OnboardingAnswers = {
   displayName: "Ravi", weightGoal: null, fitnessGoals: [], age: null, under18: false, gender: null, heightCm: null, weightKg: null, targetWeightKg: null,
-  pace: null, dayActivity: null, fitnessLevel: null, pushUpsMax: null, plankHoldSeconds: null, trainingDays: null, sessionMinutes: null,
-  availableEquipment: [], trainingPlaces: [], diet: null, mealsPerDay: null, onboardingCompleted: true, updatedAt: null,
+  pace: null, dayActivity: null, fitnessLevel: "beginner", pushUpsMax: null, plankHoldSeconds: null, trainingDays: null, sessionMinutes: null,
+  availableEquipment: ["dumbbells"], trainingPlaces: ["gym"], diet: null, mealsPerDay: null, onboardingCompleted: true, updatedAt: null,
 };
 
 /** The server: the Library answered as the api does (304 to the copy's own fingerprint), setup's answers with
  *  `gender`. `library` may change between calls (no internet, then back). */
 function libraryServer(
-  opts: { library?: () => Reply; gender?: OnboardingAnswers["gender"]; weightKg?: number | null; onboarding?: () => Reply | Promise<Reply>; records?: Record<string, () => Reply> } = {},
+  opts: { library?: () => Reply; gender?: OnboardingAnswers["gender"]; weightKg?: number | null; onboarding?: Route; records?: Record<string, () => Reply> } = {},
 ) {
   let library = opts.library ?? ((): Reply => ({ status: 200, body: download() }));
   const records = Object.fromEntries(
@@ -75,7 +77,7 @@ function libraryServer(
     }
     return { ok: reply.status < 300, status: reply.status, json: () => Promise.resolve(reply.body) };
   };
-  return { ask, libraryAsks, set: (next: () => Reply) => { library = next; } };
+  return { ask, libraryAsks, asked: server.asked, set: (next: () => Reply) => { library = next; } };
 }
 
 /** An exercise's records as the server answers them for somebody who never did it (63c). */
@@ -1311,14 +1313,17 @@ describe("your records, calories and My Workout on an exercise's page (63c)", ()
   });
 
   it("after Add your weight, coming back from Progress, the page says the weight now known (review H2)", async () => {
-    let asked = 0;
-    const answers = () => ({ status: 200, body: { answers: { ...ANSWERS, weightKg: asked++ === 0 ? null : 82 }, plan: null, missing: ["goal"] } });
+    // The weight is known from the moment it is logged in Progress: every read after that says it (the training
+    // questions' own read of the same answers, 14f, is one more read before it).
+    let weighed = false;
+    const answers = () => ({ status: 200, body: { answers: { ...ANSWERS, weightKg: weighed ? 82 : null }, plan: null, missing: ["goal"] } });
     await openLibrary(libraryServer({ onboarding: answers }).ask);
     await openExercise(/^Barbell Curl,/);
     expect(await screen.findByText("About 4 kcal a minute at 70 kg")).toBeTruthy();
     const pageCloses = screen.getAllByRole("button", { name: "Close" });
     await fireEvent.press(screen.getByRole("button", { name: "Add your weight" }));
     expect(await screen.findByRole("button", { name: "Log measurements" })).toBeTruthy();
+    weighed = true;
     // Progress's own ✕: the one that was not there before it opened over the exercise's page.
     const progressClose = screen.getAllByRole("button", { name: "Close" }).find((c) => !pageCloses.includes(c));
     if (progressClose === undefined) throw new Error("Progress has no Close");
@@ -3494,5 +3499,109 @@ describe("your own sets and reps on an exercise's page (63g)", () => {
     await waitFor(() => {
       expect(server.held.get("plank")?.plan).toEqual({ measuredIn: "time", sets: sets(3, 35) });
     });
+  });
+});
+
+// ── 14f: the training questions, asked where Workout needs them ─────────────────────────────────────────────────────
+
+describe("the training questions, asked where Workout needs them (14f)", () => {
+  const SETUP = "/v1/users/me/onboarding";
+  /** A person who finished the shorter setup: no level, no places, no equipment. */
+  const notAnswered = () => setupAnswers({ fitnessLevel: null, availableEquipment: [], trainingPlaces: [] });
+  const saved = (asked: { path: string; body: unknown }[]) => asked.filter((a) => a.path === SETUP && a.body !== undefined).map((a) => a.body);
+  const off = (name: string | RegExp): unknown => {
+    const state: unknown = within(screen.getByTestId("sheet")).getByRole("button", { name }).props.accessibilityState;
+    return typeof state === "object" && state !== null && "disabled" in state ? state.disabled : undefined;
+  };
+  /** Both steps answered in the box: Beginner, then Gym and Dumbbells, and its last button pressed. */
+  const answerBoth = async (last: string) => {
+    const sheet = within(await screen.findByTestId("sheet"));
+    expect(sheet.getByRole("header", { name: "Your training" })).toBeTruthy();
+    await waitFor(() => {
+      expect(off("Next")).toBe(true);
+    });
+    await fireEvent.press(sheet.getByRole("button", { name: /^Beginner\./ }));
+    await waitFor(() => {
+      expect(off("Next")).toBe(false);
+    });
+    await fireEvent.press(sheet.getByRole("button", { name: "Next" }));
+    expect(await sheet.findByRole("header", { name: "Where you train" })).toBeTruthy();
+    expect(off(last)).toBe(true);
+    await fireEvent.press(sheet.getByRole("button", { name: "Gym" }));
+    expect(off(last)).toBe(true);
+    await fireEvent.press(sheet.getByRole("button", { name: "Dumbbells" }));
+    await waitFor(() => {
+      expect(off(last)).toBe(false);
+    });
+    await fireEvent.press(sheet.getByRole("button", { name: last }));
+    await waitFor(() => {
+      expect(screen.queryByTestId("sheet")).toBeNull();
+    });
+  };
+
+  it("Exercises asks them as it opens, in two steps, saves each tap, and then says them under the switch with Change", async () => {
+    const held = notAnswered();
+    const server = libraryServer({ onboarding: held.route });
+    await openLibrary(server.ask);
+    await answerBoth("Done");
+    expect(saved(server.asked)).toEqual([{ fitnessLevel: "beginner" }, { trainingPlaces: ["gym"] }, { availableEquipment: ["dumbbells"] }]);
+    expect(held.answers).toMatchObject({ fitnessLevel: "beginner", trainingPlaces: ["gym"], availableEquipment: ["dumbbells"] });
+    const line = within(await screen.findByTestId("training-answers"));
+    expect(line.getByText("Beginner")).toBeTruthy();
+    expect(line.getByText(" · Gym · Dumbbells")).toBeTruthy();
+    // Answered, nothing is asked again: My Workout and back open with no box.
+    await fireEvent.press(screen.getByRole("button", { name: /^My Workout/ }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Exercises" }));
+    expect(screen.queryByTestId("sheet")).toBeNull();
+    // Change opens the same box on the answers given, its last button Done.
+    await fireEvent.press(within(await screen.findByTestId("training-answers")).getByRole("button", { name: "Change your level and equipment" }));
+    const sheet = within(await screen.findByTestId("sheet"));
+    await waitFor(() => {
+      expect((sheet.getByRole("button", { name: /^Beginner\./ }).props.accessibilityState as { selected: boolean }).selected).toBe(true);
+    });
+  });
+
+  it("✕ leaves the Library as it is; My Workout asks again as it opens; the line says what is still to answer", async () => {
+    const held = notAnswered();
+    await openLibrary(libraryServer({ onboarding: held.route }).ask);
+    const sheet = within(await screen.findByTestId("sheet"));
+    await fireEvent.press(sheet.getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      expect(screen.queryByTestId("sheet")).toBeNull();
+    });
+    const line = within(await screen.findByTestId("training-answers"));
+    expect(line.getByText("Your level and equipment")).toBeTruthy();
+    expect(line.getByRole("button", { name: "Answer your level and equipment" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: /^My Workout/ }));
+    expect(await screen.findByTestId("sheet")).toBeTruthy();
+    expect(within(screen.getByTestId("sheet")).getByRole("header", { name: "Your training" })).toBeTruthy();
+  });
+
+  it("an exercise's Start asks them first, its last button Start, then starts that exercise", async () => {
+    const held = notAnswered();
+    await openLibrary(libraryServer({ onboarding: held.route }).ask);
+    // Left for now as Exercises opened.
+    await fireEvent.press(within(await screen.findByTestId("sheet")).getByRole("button", { name: "Close" }));
+    await openExercise(/^Barbell Curl,/);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start Barbell Curl now" }));
+    // Nothing starts on the way: the questions first.
+    expect(screen.queryByText("Exercise 1 of 1 · Set 1 of 3")).toBeNull();
+    await answerBoth("Start");
+    expect(await screen.findByText("Exercise 1 of 1 · Set 1 of 3")).toBeTruthy();
+  });
+
+  it("with the answers given nothing is asked: Exercises opens and Start starts at once", async () => {
+    await openLibrary(libraryServer().ask);
+    await openExercise(/^Barbell Curl,/);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start Barbell Curl now" }));
+    expect(await screen.findByText("Exercise 1 of 1 · Set 1 of 3")).toBeTruthy();
+    expect(screen.queryByRole("header", { name: "Your training" })).toBeNull();
+  });
+
+  it("answers that do not load hold nothing up: nothing is asked and Start starts", async () => {
+    await openLibrary(libraryServer({ onboarding: lost }).ask);
+    await openExercise(/^Barbell Curl,/);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start Barbell Curl now" }));
+    expect(await screen.findByText("Exercise 1 of 1 · Set 1 of 3")).toBeTruthy();
   });
 });

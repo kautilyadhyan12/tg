@@ -181,7 +181,8 @@ const styles = StyleSheet.create({
   macros: { flexDirection: "row", gap: 8 },
   macro: { flex: 1, paddingVertical: 10, borderRadius: 14, backgroundColor: colours.fill, alignItems: "center", gap: 2 },
   macroValue: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 20, color: colours.text },
-  macroName: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colours.textFaint },
+  // Every word at 7 to 1 or more on the box (Kd, 14f's click-through: "color is so dim").
+  macroName: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 17, color: colours.textSoft },
   flag: { flexDirection: "row", gap: 8, alignItems: "flex-start" },
   flagWords: { flex: 1, fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: colours.gold },
   rows: { borderRadius: 14, borderWidth: 1, borderColor: colours.line, paddingHorizontal: 14 },
@@ -196,7 +197,7 @@ const styles = StyleSheet.create({
   sums: { gap: 10 },
   sum: { gap: 2 },
   sumTitle: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 18, color: colours.text },
-  sumLine: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: colours.textSoft },
-  sumNote: { fontFamily: fonts.regular, fontSize: 11, lineHeight: 15, color: colours.textFaint },
-  disclaimer: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colours.textFaint },
+  sumLine: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colours.textSoft },
+  sumNote: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colours.textSoft },
+  disclaimer: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colours.textSoft },
 });

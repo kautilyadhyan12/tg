@@ -398,19 +398,15 @@ describe("why the box has no ideas", () => {
 
   it("the answers that do not load say so in the box, and Try again loads them", async () => {
     const held = setupAnswers();
-    let fail = true;
+    // No signal until Try again is pressed: every read until then fails.
+    let down = true;
     await open({ ideas: asksFirst(held), meals: [] }, "Food", files(), {
-      [SETUP]: (body) => {
-        if (fail) {
-          fail = false;
-          return { status: 503, body: { error: "unavailable", message: "Not now.", requestId: "r" } };
-        }
-        return held.route(body);
-      },
+      [SETUP]: (body) => (down ? { status: 503, body: { error: "unavailable", message: "Not now.", requestId: "r" } } : held.route(body)),
     });
     await fireEvent.press(within(await screen.findByTestId("meal-ideas-box")).getByRole("button", { name: "Answer now" }));
     const sheet = within(await screen.findByTestId("sheet"));
     expect(await sheet.findByText("Couldn’t load your answers. Check your connection and try again.")).toBeTruthy();
+    down = false;
     await fireEvent.press(sheet.getByRole("button", { name: "Try again" }));
     expect(await sheet.findByRole("button", { name: /^Vegetarian\./ })).toBeTruthy();
   });

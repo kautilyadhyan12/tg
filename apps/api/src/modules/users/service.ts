@@ -373,6 +373,7 @@ const EMPTY_ONBOARDING_ANSWERS = {
   mealsPerDay: null,
   onboardingCompleted: false,
   updatedAt: null,
+  startedAt: null,
 };
 
 /** The two rows as one set of answers. Re-parsed through the shared contract so
@@ -417,6 +418,7 @@ function toOnboardingAnswers(row: repo.OnboardingRow): OnboardingAnswers {
     mealsPerDay: p.mealsPerDay,
     onboardingCompleted: p.onboardingCompleted,
     updatedAt: p.updatedAt.toISOString(),
+    startedAt: p.createdAt.toISOString(),
   });
 }
 

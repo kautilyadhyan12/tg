@@ -612,7 +612,8 @@ describe("the food answers, asked where the app would pick a meal", () => {
     await fireEvent.press(await box.findByRole("button", { name: "Make my plan" }));
     expect(await box.findByRole("button", { name: "Log Oatmeal" })).toBeTruthy();
     expect(screen.queryByRole("header", { name: "How do you eat?" })).toBeNull();
-    expect(world.s.asked.filter((a) => a.path === SETUP)).toEqual([]);
+    // Nothing saved, nothing asked: the answers are only read.
+    expect(world.s.asked.filter((a) => a.path === SETUP && a.body !== undefined)).toEqual([]);
   });
 
   it("no calorie number yet: no Make my plan, as before", async () => {

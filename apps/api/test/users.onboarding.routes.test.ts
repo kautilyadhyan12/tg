@@ -793,6 +793,9 @@ d("onboarding v2 routes (real Postgres)", () => {
     await answerHealth(cookies, { hasCondition: true, checkFirst: "cleared" });
     await patchOk(cookies, { fitnessGoals: ["balance"], onboardingCompleted: true });
     await settingsSave(cookies, { weightGoal: "lose", fitnessGoals: ["balance"] });
+    // When this round of setup began (14f): the phone asks the notes' ticks again from a later round.
+    const before = (await get(cookies)).answers["startedAt"];
+    expect(typeof before).toBe("string");
 
     const reset = await inject({ method: "DELETE", url: path(), cookies });
     expect(reset.statusCode, reset.body).toBe(200);
@@ -823,6 +826,7 @@ d("onboarding v2 routes (real Postgres)", () => {
       mealsPerDay: null,
       onboardingCompleted: false,
       updatedAt: null,
+      startedAt: null,
     });
     // The gate the training side reads is shut again.
     const me = await inject({ method: "GET", url: "/v1/users/me", cookies });
@@ -844,6 +848,10 @@ d("onboarding v2 routes (real Postgres)", () => {
     // The health yes is gone with it: the same seven answers, given again, get
     // the plan WITH its calorie cut, because there is no yes left to hold it.
     expect((await completeScreens(cookies)).plan).toMatchObject(GOLDEN_LOSE);
+    // The first answer after it begins a new round of setup, later than the one it cleared.
+    const next = (await patchOk(cookies, { weightGoal: "lose" })).answers["startedAt"];
+    expect(Date.parse(String(next))).toBeGreaterThan(Date.parse(String(before)));
+
   });
 
   it("screen 9 stores the diet and the meals, changes neither number, and refuses what is not a diet", { timeout: 60_000 }, async () => {

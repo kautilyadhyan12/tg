@@ -417,7 +417,7 @@ type Check = "pushUpsMax" | "plankHoldSeconds";
 
 /** Two plain questions, a guess is fine, and "Not sure" for either (Kd, 2026-09-10). "Not sure"
  *  is this visit's word for an empty answer: the server keeps a number or nothing. */
-export function TrainingScreen({ answers, save }: ScreenProps) {
+export function TrainingScreen({ answers, save }: Pick<ScreenProps, "answers" | "save">) {
   const [unsure, setUnsure] = useState<Record<Check, boolean>>({ pushUpsMax: false, plankHoldSeconds: false });
   const pick = (key: Check, value: number) => {
     setUnsure((u) => ({ ...u, [key]: false }));
@@ -451,7 +451,7 @@ export function TrainingScreen({ answers, save }: ScreenProps) {
           }}
         />
       </Section>
-      <Txt style={styles.hint}>A guess is fine. It sets your first week’s workouts.</Txt>
+      <Txt style={styles.hint}>A guess is fine.</Txt>
       <View style={styles.measure}>
         <Ruler
           label="Push-ups in a row"
@@ -541,7 +541,7 @@ export function WeekScreen({ answers, save }: ScreenProps) {
 // ── Equipment (asked later: opened from "Your plan") ────────────────────────
 
 /** Where the person trains, then what they have (Kd, 2026-10-27: a gym is a place, not equipment). */
-export function EquipmentScreen({ answers, save }: ScreenProps) {
+export function EquipmentScreen({ answers, save }: Pick<ScreenProps, "answers" | "save">) {
   const shown = cleanEquipment(answers.availableEquipment);
   const places = Array.isArray(answers.trainingPlaces) ? answers.trainingPlaces : [];
   return (
@@ -747,8 +747,8 @@ export function PlanScreen({ answers, units, health, adjust, busy, everyAnswer }
           {answerRows(answers, units, everyAnswer).map((row, i) => (
             <View key={row.id} style={[styles.answer, i === 0 ? null : styles.answerLine]}>
               <View accessible style={styles.answerWords}>
-                <Txt kind="tiny">{row.title}</Txt>
-                <Txt style={[styles.answerValue, row.value === NOT_ANSWERED ? styles.answerOpen : null]}>{row.value}</Txt>
+                <Txt style={styles.answerTitle}>{row.title}</Txt>
+                <Txt style={styles.answerValue}>{row.value}</Txt>
               </View>
               <Button
                 label={row.value === NOT_ANSWERED ? "Answer" : "Adjust"}
@@ -785,7 +785,8 @@ const styles = StyleSheet.create({
   section: { gap: 10 },
   sectionHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 10 },
   sectionTitle: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colours.text },
-  hint: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colours.textFaint },
+  // Every word here at 7 to 1 or more on the page (Kd, 14f's click-through: "color is so dim"): textSoft, never textFaint.
+  hint: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colours.textSoft },
   problem: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: colours.badText, marginTop: 4 },
   unitRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   unitSwitch: { minWidth: 170 },
@@ -797,7 +798,7 @@ const styles = StyleSheet.create({
   item: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   bullet: { width: 6, height: 6, borderRadius: 3, marginTop: 7, backgroundColor: colours.orange },
   itemWords: { flex: 1, fontFamily: fonts.medium, fontSize: 15, lineHeight: 20, color: colours.text },
-  boxNote: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: colours.textFaint, marginTop: 4 },
+  boxNote: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colours.textSoft, marginTop: 4 },
   note: { gap: 10 },
   noteWords: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: colours.textSoft },
   warnWords: { flex: 1, fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: colours.gold },
@@ -807,6 +808,6 @@ const styles = StyleSheet.create({
   answerLine: { borderTopWidth: 1, borderTopColor: colours.line },
   answerWords: { flex: 1, gap: 2 },
   answerValue: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 19, color: colours.textSoft },
-  answerOpen: { color: colours.textFaint },
+  answerTitle: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 17, color: colours.textSoft },
   softWords: { flex: 1, fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colours.textSoft },
 });

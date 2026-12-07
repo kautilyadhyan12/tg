@@ -31,6 +31,7 @@ import { useSession } from "../../session/SessionProvider";
 import { invitationsPath } from "../Invitation";
 import { SignOutAsk } from "../SignOutAsk";
 import { useLookOpen } from "../setupFirst";
+import { useAskFirstContext } from "../askFirst";
 import { PlanBar } from "./PlanPanel";
 import {
   AboutScreen,
@@ -176,8 +177,20 @@ function SetupBody({
       void session.keepName(saved.displayName);
     },
   });
-  const health = useHealthStep();
+  // The notes' ticks count from when this round of setup began (14f): Start setup again asks them again.
+  const health = useHealthStep(ob.first === null ? null : ob.answers.startedAt);
   const waiting = useWaiting();
+  // Closed by any way (Done, ✕, Start, back), the questions asked where they are needed read the answers again (14f):
+  // what was answered or cleared here (Start setup again clears them) is never asked as it stood before.
+  const askFirst = useAskFirstContext();
+  const readAgain = useRef(askFirst?.again);
+  readAgain.current = askFirst?.again;
+  useEffect(
+    () => () => {
+      readAgain.current?.();
+    },
+    [],
+  );
   const [picked, setPicked] = useState<SetupScreenId | null>(at);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
