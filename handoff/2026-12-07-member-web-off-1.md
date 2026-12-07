@@ -31,3 +31,5 @@
   (`apps/api/.cost/member-web-off/look.mjs`). L-1, web workouts queued offline in a browser: part 2 drops them with the
   queue, said in its plan (before launch: test accounts only). L-2, naming the business on the member's invitation page:
   not done (`rulings/`).
+- **Re-check** (the same terminal, ca77f6da3 to de6d886b4): every finding closed, nothing Critical or High open. One Low,
+  fixed with no further re-check: the sign-in alert's "Sign in" word, drawn by no page now, left the shared words.

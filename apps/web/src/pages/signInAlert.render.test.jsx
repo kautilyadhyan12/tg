@@ -17,7 +17,7 @@ const { SIGN_IN_AGAIN } = await import('./signInAgain');
  *  only), then the one Sign in, which says it is for a business and is not the page's main button. */
 function signInAgainShown() {
   expect(screen.getByText(SIGN_IN_AGAIN.app)).toBeTruthy();
-  expect(screen.queryByRole('link', { name: W.signIn })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
   const business = screen.getByRole('link', { name: SIGN_IN_AGAIN.business });
   expect(business.getAttribute('href')).toBe('/login');
   expect(business.className).not.toMatch(/(^|\s)c-btn-p(\s|$)/);
