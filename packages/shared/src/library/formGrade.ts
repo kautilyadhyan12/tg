@@ -1,5 +1,5 @@
 // A form score's grade (job 64b-ii-b): the ladder the old web app showed after a workout (`formGrade` in
-// apps/web/src/api/gamificationApi.js), its letters and words kept as they were. Pure.
+// its gamificationApi.js, deleted 2026-12-07), its letters and words kept as they were. Pure.
 
 /** Each grade from the top, with the least score that earns it. */
 export const FORM_GRADES = [

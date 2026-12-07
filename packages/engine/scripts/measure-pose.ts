@@ -16,9 +16,9 @@
 //   --max-gap <ms>      frame pairs further apart than this are skipped (500)
 //   --nominal-dt <ms>   convert every rate at THIS interval instead of the real
 //                       one, so a reading depends on the frames and not on how
-//                       fast the machine produced them. The shipped gate sets it
-//                       (apps/web/src/engine/sceneGate.js) — pass the same value
-//                       here or section 6 is not measuring what ships.
+//                       fast the machine produced them. The old website's gate
+//                       set it (its engine/sceneGate.js, deleted 2026-12-07) — pass that
+//                       value here to measure what it shipped.
 //   --gate <spec>       measure THIS gate in section 6 instead of the derived
 //                       candidates; repeatable. See parseGateSpec for the
 //                       grammar (`bone_stretch>0.80`, `bone_stretch@2%`,

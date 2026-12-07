@@ -113,7 +113,7 @@ describe("the grade: the old web's ladder, at every edge", () => {
     expect(gradeWords(score)).toBe(`Grade ${grade} · ${word}`);
   });
 
-  it("is the old web's own, letter for letter (apps/web/src/api/gamificationApi.js formGrade)", () => {
+  it("is the old website's own, letter for letter (formGrade in its gamificationApi.js, deleted 2026-12-07)", () => {
     expect(FORM_GRADES.map((g) => [g.least, g.grade, g.word])).toEqual([
       [90, "A+", "Excellent"],
       [80, "A", "Great"],

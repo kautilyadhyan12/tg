@@ -70,7 +70,9 @@ const DIRS = [
  *  unguarded — the exact defect of round 4 reappearing inside the fix for it
  *  (:5104 F5, a protection that cannot fail). Held in two places, dropping a
  *  kind takes two deliberate edits and one of them fails the build. */
-const REQUIRED_KINDS = [".mjs", ".sh"];
+// `.sh` is no longer required: the repo's three `.sh` harnesses checked the member pages and went with
+// them (ROADMAP Stage 4 item 29, 2026-12-07). It keeps its checker, so a new one is parsed the day it lands.
+const REQUIRED_KINDS = [".mjs"];
 
 /** How each kind of file is asked whether it parses. `node --check` and
  *  `bash -n` both PARSE without executing, which is the whole point: a hostile

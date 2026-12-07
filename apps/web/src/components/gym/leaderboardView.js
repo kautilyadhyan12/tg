@@ -248,26 +248,3 @@ export function circleLabel(circle, day, boardId) {
   }[circle];
   return `${when}: ${what}`;
 }
-
-const PICKED_KEY = 'myGyms.picked';
-
-/** The gym picked last time, if it is still one of the person's gyms. */
-export function pickedGym(gyms, stored) {
-  return gyms.find((g) => g.id === stored)?.id ?? gyms[0]?.id ?? null;
-}
-
-export function readPicked() {
-  try {
-    return window.localStorage.getItem(PICKED_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function savePicked(id) {
-  try {
-    window.localStorage.setItem(PICKED_KEY, id);
-  } catch {
-    // A private window: the picker still works, it just doesn't remember.
-  }
-}

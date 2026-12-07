@@ -174,7 +174,6 @@ export const OUTSIDE = {
   google_sign_in: { exception: NOT_SHARING.userInitiated, why: "Only when the person presses Continue with Google." },
   cloudflare: { exception: NOT_SHARING.serviceProvider, why: "Runs KWAZO's robot check." },
   openfreemap: { exception: NOT_SHARING.serviceProvider, why: "Draws the maps KWAZO shows." },
-  openstreetmap: { exception: null, why: "The website's running pages only; the app sends it nothing." },
   sentry: { exception: null, why: "The server's errors only, with no names, addresses or what people wrote; the app sends it nothing." },
   square: { exception: NOT_SHARING.userInitiated, why: "Only when the person pays a business or saves a card for it, in Square's own form." },
   paddle_razorpay: { exception: null, why: "A business paying KWAZO, on the website; the app sends it nothing." },

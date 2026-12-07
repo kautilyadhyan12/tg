@@ -22,7 +22,9 @@ import textwrap
 import cv2
 
 POINTS = 33
-# The app's own model settings (apps/web/src/dev/poseTuning.js POSE_DEFAULTS).
+# The phone's own confidence, SURE (0.5), in
+# apps/mobile/modules/pose-camera/android/src/main/java/expo/modules/posecamera/PoseCameraView.kt;
+# the number of people is the run's own --people.
 MIN_CONFIDENCE = 0.5
 # A point the model is less than half sure of is drawn thin and grey.
 SURE_ENOUGH_TO_DRAW = 0.5

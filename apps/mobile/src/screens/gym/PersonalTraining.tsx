@@ -44,7 +44,7 @@ import {
 
 // A place's personal training for its member (spec Part 3 §13.5; ROADMAP Stage 5 item 16b): their own sessions
 // with Cancel, the ones over or cancelled with what happened, and the trainers' free times a week at a time, a day
-// at a time. The browser's screen (apps/web/src/components/gym/PersonalTraining.jsx), as a page over the Gym tab. A
+// at a time. The old website's screen (its PersonalTraining.jsx, deleted 2026-12-07), as a page over the Gym tab. A
 // pressed time asks first, with what it uses and what a late cancel and a no-show cost. The server decides every
 // one. Read when it opens, on a new week, after each answer and when the app comes back.
 

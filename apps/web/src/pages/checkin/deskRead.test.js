@@ -2,7 +2,8 @@
 // on made pictures by `tools/measure-desk-reads.mjs`; these hold the rules it relies on.
 import { describe, expect, it } from 'vitest';
 import jsQR from 'jsqr';
-import { passCells, PASS_QUIET_CELLS } from '../../components/gym/checkinPassView';
+// The pass as members show it: the phone app's own.
+import { passCells, PASS_QUIET_CELLS } from '../../../../mobile/src/screens/gym/passView.ts';
 import { CAMERA_ASK, MIDDLE_SHARE, READ_WAYS, WHOLE_WIDTH, applyLevels, nextWay, readPixels, readPlan } from './deskRead';
 
 const PASS = 'AHGPLG763ESHTVB2ZAG44DJVO6OZTIBY55AU7C4WIZRMWOB6SNIWULCDANFKYI';

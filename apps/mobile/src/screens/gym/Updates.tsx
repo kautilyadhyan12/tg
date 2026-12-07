@@ -56,7 +56,7 @@ import { personOf } from "./personView";
 
 // A place's Updates for its member (spec Part 3 §15.2, §15.3; ROADMAP Stage 5 item 17a): the gym's posts, pinned ones
 // first, 20 a page, each with its photos and the four reactions; Remove on the member's own post, Report and Block on
-// another member's, and the people they have blocked. The browser's screen (apps/web/src/components/gym/Updates.jsx),
+// another member's, and the people they have blocked. The old website's screen (its Updates.jsx, deleted 2026-12-07),
 // as a page over the Gym tab; each box opens in the middle and says there what happened. The server decides which
 // posts a member is sent; the page shows only an answer about the place it was opened for. Read when it opens and
 // when the app comes back.

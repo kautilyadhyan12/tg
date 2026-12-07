@@ -205,7 +205,6 @@ const WASHINGTON: readonly Fact[] = [
   ["OpenAI: meal photos", /OpenAI: [Pp]rocesses submitted meal/],
   ["Firebase: notifications", /Google Firebase/],
   ["OpenFreeMap: maps in the app", /OpenFreeMap/],
-  ["OpenStreetMap and LocationIQ: maps on the website", /OpenStreetMap and LocationIQ/],
   ["a business sees workouts and form scores", /Exercise form scores/i],
   ["meals, weight and measurements only with permission", /only with your permission/i],
   ["leaderboards and Hide me", /Me → Settings → Hide me/],

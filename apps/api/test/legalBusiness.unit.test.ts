@@ -68,7 +68,7 @@ describe("the Business Terms and the Data Processing Agreement say only what KWA
     for (const s of business) expect(table.rows).toContainEqual([s.name, s.forWhat, s.gets, SUBPROCESSOR_HEADQUARTERS[s.id]]);
     expect(business.filter((s) => (SUBPROCESSOR_HEADQUARTERS[s.id] ?? "") === "").map((s) => s.id)).toEqual([]);
     // Those not listed serve people's own accounts or KWAZO's own billing, never a business's records.
-    expect(OUTSIDE_SERVICES.filter((s) => !s.businessData).map((s) => s.id)).toEqual(["openai", "google_sign_in", "openfreemap", "openstreetmap", "paddle_razorpay"]);
+    expect(OUTSIDE_SERVICES.filter((s) => !s.businessData).map((s) => s.id)).toEqual(["openai", "google_sign_in", "openfreemap", "paddle_razorpay"]);
   });
 
   it("a change to that list fails here until the agreement's version moves, so every business's owner is asked again", () => {

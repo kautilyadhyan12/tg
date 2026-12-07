@@ -5,17 +5,9 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  // `public/mediapipe/` is VENDOR WebAssembly glue fetched by
-  // `tools/fetch-pose-assets.mjs`, not source. Without this, `eslint .` lints
-  // two minified emscripten loaders and reports **578 errors**, and
-  // `pnpm --filter web lint` fails for anyone who has run `dev` or `build`.
-  //
-  // It is ignored ALONGSIDE `dist` for the same reason — neither is ours to
-  // fix — and the coupling is worth knowing: lint passes in CI today only
-  // because CI never runs the fetch script, so the assets are not there. The
-  // day that gap closes (OWED 🔴, the unrecorded Vercel build command), lint
-  // would have started failing instead. Found 2026-08-17 by running `eslint .`
-  // rather than the changed files, which is how the packet had been checked.
+  // `public/mediapipe/` is vendor WebAssembly glue the old camera pages downloaded
+  // (they went with the member pages, ROADMAP Stage 4 item 29); a laptop that ran
+  // them may still hold it, and it is not ours to lint.
   globalIgnores(['dist', 'public/mediapipe']),
   {
     files: ['**/*.{js,jsx}'],
