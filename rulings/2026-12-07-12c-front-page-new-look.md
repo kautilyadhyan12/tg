@@ -11,10 +11,15 @@ What was done: `handoff/2026-12-07-12c-front-page-new-look.md`. Follows `rulings
   It replaces 12a's painted scenes, their clips and the liquid bubbles (kept in the project's history). The rest of 12a's
   rulings stand: no price anywhere, every file from the site itself, a review before it goes online.
 - 2026-12-07 · **The design's words, every one** (Kd, on the first build: *"dont change any wording"*): the head's title
-  and description (also the share link's), the picture descriptions, the age lines ("KWAZO is intended for adults aged 18
-  or older." and "You must be 18 or older to use this app."), "Show scan overlay". The app's own age rule is unchanged
-  (14e-i, 16 and over where the law allows it); the page says 18, as the design does. The bench photo's description says
-  "gym members", allowed by name in the test of 2026-11-15's rule.
+  and description (also the share link's), the picture descriptions, "Show scan overlay". The bench photo's description
+  says "gym members", allowed by name in the test of 2026-11-15's rule.
+- 2026-12-07 · **A fact that has changed since is shown as it is now, in the design's own sentence** (Kd: *"yes i want
+  things which were updated to show not stuck in old , just that since your wording is very pathetic i liked the chat gpt
+  style as this words were genersted by chat gpt"*). Every claim on the page was checked against the rulings since
+  2026-11-15: only the age had changed (14e-i). "Who can use KWAZO?" says "KWAZO is intended for people aged 16 or older
+  where local law allows it, and 18 or older everywhere else, including India. Users aged 16 or 17 need a parent or
+  guardian's consent."; the notice begins "You must be 16 or older to use this app where local law allows it, and 18 or
+  older everywhere else."
 
 ## The terminal's own, Kd's to overrule
 

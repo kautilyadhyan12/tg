@@ -4,7 +4,7 @@
 // strict rules, uses only files that are here, and says what the app says.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CURRENT_DISCLAIMER_VERSION, DISCLAIMER_WORDINGS, LEGAL_PATHS } from '@app/shared';
+import { APP_AGE_LOWEST, CURRENT_DISCLAIMER_VERSION, DISCLAIMER_WORDINGS, LEGAL_PATHS } from '@app/shared';
 import { contentSecurityPolicy, contentSecurityPolicyPlugin, frontPageContentSecurityPolicy, isFrontPage } from '../contentSecurityPolicy.js';
 
 const read = (relative) => readFileSync(new URL(relative, import.meta.url), 'utf8');
@@ -288,10 +288,14 @@ describe('what the front page says', () => {
     expect(text).toContain(notice);
   });
 
-  it("says Kd's design's words about age, word for word (Kd, 2026-12-07: 'dont change any wording')", () => {
-    // The app's own rule is 16 and over where the law allows it (14e-i, 2026-12-05); the page keeps Kd's words.
-    expect(text).toContain('Who can use KWAZO? KWAZO is intended for adults aged 18 or older.');
-    expect(text).toContain('You must be 18 or older to use this app. This app provides');
+  it("names the app's own ages in the design's sentences (14e-i; Kd, 2026-12-07: updated, in the design's style)", () => {
+    expect(APP_AGE_LOWEST).toBe(16);
+    expect(text).toContain("Who can use KWAZO? KWAZO is intended for people aged 16 or older where local law allows it, and 18 or older everywhere else, including India. Users aged 16 or 17 need a parent or guardian's consent.");
+    expect(text).toContain('You must be 16 or older to use this app where local law allows it, and 18 or older everywhere else. This app provides');
+    // The design's words from before 14e-i, which are no longer true.
+    expect(text).not.toMatch(/adults aged 18|must be 18 or older to use/i);
+    // Every age the page names is one of the app's two.
+    for (const [, age] of text.matchAll(/\b(\d+) or older\b/g)) expect(['16', '18'], age).toContain(age);
   });
 
   it('shows no price anywhere (Kd, 2026-11-14: "PRICES WILL NOT BE SHOWN")', () => {
