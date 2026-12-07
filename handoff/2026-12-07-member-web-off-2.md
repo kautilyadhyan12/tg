@@ -18,9 +18,9 @@
 - **Walked** on the BUILT site (`apps/api/.cost/member-web-off-2/walk.mjs`, untracked): part 1's walk, plus a front desk
   paired and its camera on, the six legal pages, Square's card box tokenizing a practice card and Cloudflare's check
   passing, under the built policy. Policy refusals: only Zod's caught `Function('')` probe (`rulings/`).
-- **Open:** round one of the review (`reviews/member-web-off-2-1-review.md`). **Next:** the feature's two extra passes.
 - **Round one** (a fresh terminal, `reviews/member-web-off-2-2-findings.md`): nothing Critical or High; four Lows and
   three weak tests, all fixed (66789a13b, d289025c7, 86b254895). The worst-thing test now reads the front page's share
   picture, robots.txt and the sitemap, every address with a file ending, and refuses one built from pieces; the policy
   test checks no public host or bare scheme may run, style, frame or be fetched; each was shown red. Dead code (My gyms'
   picker memory, per-person storage helpers) and notes pointing at deleted files are gone.
+- **Open:** the re-check (`reviews/member-web-off-2-3-recheck.md`). **Next:** the feature's two extra passes.
