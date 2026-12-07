@@ -199,9 +199,10 @@ export async function alertDone(sql: Sql, id: string): Promise<void> {
 
 /** No, in ONE transaction under the account's row lock and then the alert's: once, while the link is live, the alert is
  *  marked and every sign-in of the account ends, every browser and phone, and the browser or phone it was about is
- *  forgotten, with every one first seen since that sign-in (12f round one, H1): a stranger who swapped their key on a
- *  refresh, or sent one only after a sign-in that sent none, is told again too. The account's browsers and phones from
- *  before stay remembered. Pressed again, nothing more is ended (they may have signed in again since).
+ *  forgotten, with every one first seen since the account's earliest alert still kept (12f round one and its re-check,
+ *  H1): a stranger who swapped their key on a refresh, sent one only after a sign-in that sent none, or signed in again
+ *  so that No is pressed on their newer email, is told again at every one. The account's browsers and phones from before
+ *  stay remembered; one of its own first seen since is told once more. Pressed again, nothing more is ended (they may have signed in again since).
  *  The account's row first, as auth/repo.ts `waitOutRotations` takes it and in the order every sign-in does: a refresh
  *  part-way through has inserted its new token, which an ending that ran now would miss. */
 export async function stop(
@@ -226,7 +227,8 @@ export async function stop(
     await tx`
       DELETE FROM known_browsers
       WHERE user_id = ${alert.userId}
-        AND (key_hash = ${alert.keyHash} OR first_seen_at >= (SELECT created_at FROM sign_in_alerts WHERE id = ${alert.id}))`;
+        AND (key_hash = ${alert.keyHash}
+             OR first_seen_at >= (SELECT min(created_at) FROM sign_in_alerts WHERE user_id = ${alert.userId}))`;
     const after = await readAlert(tx, alert.id);
     return { kind: "done" as const, alert: after ?? alert, justNow: true };
   });

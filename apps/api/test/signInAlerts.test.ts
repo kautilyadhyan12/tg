@@ -208,6 +208,15 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
     return { email, userId };
   };
 
+  /** A new account, made by its first sign-in on this phone (quiet, as every account's first sign-in is). */
+  const personOnPhone = async (first: string, deviceKey: string): Promise<Person> => {
+    const email = `${PREFIX}${first.toLowerCase()}-${uniq()}@example.com`;
+    await signInOnPhone(email, deviceKey);
+    const userId = (await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${email}`)[0]?.id ?? "";
+    await sql`UPDATE users SET display_name = ${`${first} Shah`} WHERE id = ${userId}`;
+    return { email, userId };
+  };
+
   const emailsTo = (who: Person) => sent.filter((m) => m.to === who.email);
   /** The request's own send runs once its reply has gone: wait for it, then make sure nothing more comes. */
   const settle = async (check: () => boolean): Promise<void> => {
@@ -344,9 +353,12 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
   });
 
   it("No on an email about a stranger's phone forgets that phone, which is told again; her own phone stays known", async () => {
-    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    // Her account made on her own phone: known before any email.
     const herPhone = phoneKey();
-    await signInOnPhone(priya.email, herPhone);
+    const priya = await personOnPhone("Priya", herPhone);
+    // Her new laptop: told, and never answered, so the server cannot tell it from a stranger's.
+    const laptop = browser(CHROME_WINDOWS);
+    await signInByCode(laptop, priya.email);
     await settle(() => emailsTo(priya).length === 1);
     const strangersPhone = phoneKey();
     await signInOnPhone(priya.email, strangersPhone);
@@ -361,28 +373,49 @@ d("An email when an account signs in on a new browser (real Postgres)", { timeou
 
     await signInOnPhone(priya.email, strangersPhone);
     await settle(() => emailsTo(priya).length === 3);
+    // First seen since the earliest email: told once more, then known again.
+    await signInByCode(laptop, priya.email);
+    await settle(() => emailsTo(priya).length === 4);
+    await signOut(laptop);
+    await signInByCode(laptop, priya.email);
     await signInOnPhone(priya.email, herPhone);
     await quiet();
-    expect(emailsTo(priya)).toHaveLength(3);
+    expect(emailsTo(priya)).toHaveLength(4);
   });
 
   // Round one, H1: a stranger signed in swaps their phone's key on a refresh; No must forget the swapped key too.
   it("No forgets a key a stranger's phone swapped to on a refresh: their next sign-in with it is told; her own phone stays known", async () => {
-    const priya = await person("Priya", browser(CHROME_WINDOWS));
     const herPhone = phoneKey();
-    await signInOnPhone(priya.email, herPhone);
-    await settle(() => emailsTo(priya).length === 1);
+    const priya = await personOnPhone("Priya", herPhone);
     const token = await signInOnPhone(priya.email, phoneKey());
-    await settle(() => emailsTo(priya).length === 2);
+    await settle(() => emailsTo(priya).length === 1);
     const swapped = phoneKey();
     expect((await fromPhone("/v1/auth/refresh", { refreshToken: token, deviceKey: swapped })).statusCode).toBe(200);
+    expect((await page("stop", tokenIn(emailsTo(priya)[0]))).page?.state).toBe("done");
+
+    await signInOnPhone(priya.email, swapped);
+    await settle(() => emailsTo(priya).length === 2);
+    await signInOnPhone(priya.email, herPhone);
+    await quiet();
+    expect(emailsTo(priya)).toHaveLength(2);
+  });
+
+  // Re-check, H1: No pressed on the stranger's NEWER email must forget the keys their first sign-in left too.
+  it("No on the stranger's second email forgets the keys of their first sign-in and its refresh: both are told again", async () => {
+    const priya = await person("Priya", browser(CHROME_WINDOWS));
+    const first = phoneKey();
+    const token = await signInOnPhone(priya.email, first);
+    await settle(() => emailsTo(priya).length === 1);
+    const swapped = phoneKey();
+    expect((await fromPhone("/v1/auth/refresh", { refreshToken: token, deviceKey: swapped })).statusCode).toBe(200);
+    await signInOnPhone(priya.email, phoneKey());
+    await settle(() => emailsTo(priya).length === 2);
     expect((await page("stop", tokenIn(emailsTo(priya)[1]))).page?.state).toBe("done");
 
     await signInOnPhone(priya.email, swapped);
     await settle(() => emailsTo(priya).length === 3);
-    await signInOnPhone(priya.email, herPhone);
-    await quiet();
-    expect(emailsTo(priya)).toHaveLength(3);
+    await signInOnPhone(priya.email, first);
+    await settle(() => emailsTo(priya).length === 4);
   });
 
   it("No on an email about a phone that sent no key forgets the key it sent on a later refresh", async () => {
