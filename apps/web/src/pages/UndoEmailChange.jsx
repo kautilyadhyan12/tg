@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Check, Dumbbell, Loader2, Undo2 } from 'lucide-react';
+import { Check, Dumbbell, Loader2, Smartphone, Undo2 } from 'lucide-react';
 import { EMAIL_CHANGE_WORDS as W } from '@app/shared';
 import { emailChangeLinkService } from '../api/emailChangeLinkApi';
 import { errorCode, errorStatus, errorText } from '../api/orgsApi';
 import { undoTokenFromHash } from './undoEmailChangeView';
+import { SIGN_IN_AGAIN } from './signInAgain';
 
 // THE PAGE "UNDO THIS CHANGE" OPENS, `/undo-email-change#<token>` (item 19's security pass, H1; Kd
 // 2026-11-06). The note to an account's old address carries it for 14 days: one press puts the account
@@ -124,10 +125,11 @@ export default function UndoEmailChange() {
                 <Check className="w-5 h-5 mt-0.5 flex-shrink-0" style={{ color: '#4ade80' }} aria-hidden="true" />
                 {W.done(page.oldEmail)}
               </p>
-              <Link to="/login" className="btn-primary w-full inline-block text-center">
-                Sign in
-              </Link>
-              <p className="text-sm text-center" style={{ color: 'rgba(255,255,255,0.55)' }}>{W.phone}</p>
+              {/* Members sign in in the phone app (Kd, 2026-12-07); the website's Sign in opens the console only. */}
+              <p className="text-white font-medium flex items-start gap-2">
+                <Smartphone className="w-5 h-5 mt-0.5 flex-shrink-0" style={{ color: '#FF8A1F' }} aria-hidden="true" />
+                {SIGN_IN_AGAIN.app}
+              </p>
             </>
           ) : null}
 
@@ -138,13 +140,11 @@ export default function UndoEmailChange() {
             </>
           ) : null}
 
-          {page?.state !== 'done' ? (
-            <div className="text-center">
-              <Link to="/login" className="inline-flex items-center gap-2 text-gray-400 hover:text-white transition-colors text-sm">
-                <ArrowLeft size={16} aria-hidden="true" /> Back to Get started
-              </Link>
-            </div>
-          ) : null}
+          <div className="text-center">
+            <Link to="/login" className="text-gray-300 hover:text-white transition-colors text-sm underline underline-offset-4">
+              {SIGN_IN_AGAIN.business}
+            </Link>
+          </div>
         </div>
       </div>
     </div>

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Dumbbell, ArrowLeft, Check, Undo2 } from 'lucide-react';
+import { Dumbbell, Check, Smartphone, Undo2 } from 'lucide-react';
 import { authService } from '../api/authApi';
+import { SIGN_IN_AGAIN } from './signInAgain';
 
 // THE UNDO PAGE for account deletion (Part 4 §5.2's 14-day undo). The email
 // sent at Day 0 carries one link here with a one-time token in the query.
@@ -47,15 +48,13 @@ export default function RestoreAccount() {
             <>
               <p className="text-gray-300 flex items-start gap-2">
                 <Check className="w-5 h-5 mt-0.5 flex-shrink-0" style={{ color: '#4ade80' }} />
-                Your workouts, meals, goals and progress are back. Sign in to continue. If you were a member of a
-                gym, ask it to add you again.
+                Your workouts, meals, goals and progress are back. If you were a member of a gym, ask it to add you
+                again.
               </p>
-              <Link to="/login" className="btn-primary w-full inline-block text-center">
-                Sign in
-              </Link>
-              {/* The email's link opens here even for someone who uses the phone app: this page cannot open it. */}
-              <p className="text-sm text-center" style={{ color: 'rgba(255,255,255,0.55)' }}>
-                Using the app? Open AI Home Gym on your phone and sign in there.
+              {/* Members sign in in the phone app (Kd, 2026-12-07); the website's Sign in opens the console only. */}
+              <p className="text-white font-medium flex items-start gap-2">
+                <Smartphone className="w-5 h-5 mt-0.5 flex-shrink-0" style={{ color: '#FF8A1F' }} aria-hidden="true" />
+                {SIGN_IN_AGAIN.app}
               </p>
             </>
           ) : (
@@ -89,11 +88,8 @@ export default function RestoreAccount() {
           )}
 
           <div className="text-center">
-            <Link
-              to="/login"
-              className="inline-flex items-center gap-2 text-gray-400 hover:text-white transition-colors text-sm"
-            >
-              <ArrowLeft size={16} /> Back to Get started
+            <Link to="/login" className="text-gray-300 hover:text-white transition-colors text-sm underline underline-offset-4">
+              {SIGN_IN_AGAIN.business}
             </Link>
           </div>
         </div>

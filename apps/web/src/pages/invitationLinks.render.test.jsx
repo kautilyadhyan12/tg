@@ -48,6 +48,8 @@ describe("a member's invitation email link", () => {
     expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
 
+  // The page reads no sign-in today, so this holds by construction; it is here for the day somebody makes the
+  // page read one and sends a signed-in member on to a page the browser no longer has.
   it('signed in: the same page, never a member page in the browser', () => {
     authState.user = { id: 'u1' };
     draw('/join/iron-house');

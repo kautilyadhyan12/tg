@@ -139,7 +139,6 @@ export const EMAIL_CHANGE_WORDS = {
   nothingYet: "Nothing changes until you press the button. If you made this change yourself, close this page.",
   doneTitle: "Your account is back",
   done: (oldEmail: string) => `Your account uses ${oldEmail} again, and everyone signed in to it has been signed out. Sign in with ${oldEmail}.`,
-  phone: "Using the app on your phone? Open it and sign in there.",
   closedTitle: "This link no longer works",
   closed: "It may have run out after 14 days, or the change was already put back.",
   notValid: "This link isn't valid. Open it again from the email we sent you.",
