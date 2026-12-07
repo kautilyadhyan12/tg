@@ -1,11 +1,11 @@
 // A workout's share card, its rules (ROADMAP Stage 5 39b). The worst thing it could do to a real person: say something
 // false about their workout, above all a form score on a workout they counted by hand (Kd, 2026-12-06: "in manual counting
-// form score will not be there"), or a record that did not fall. Then: every number is the workout's page's own, the whole
-// workout's lines say each exercise's sets as they were done, and the figure lights only muscles the workout worked.
+// form score will not be there"), or a record that did not fall. Then: every number is the workout's page's own, and the
+// figure lights only muscles the workout worked.
 import { describe, expect, it } from "vitest";
 import { historyWorkoutSchema, phoneLibraryEntrySchema, recordValues, type HistoryWorkout, type PhoneLibraryEntry } from "@app/shared";
 import { cardTitle, shownNumbers, type CardFacts } from "../src/screens/share/card";
-import { LIST_ROWS_MOST, liftedGrams, setsLine, workoutCardFacts, workoutLit, workoutRecordLine } from "../src/screens/share/workoutCard";
+import { liftedGrams, workoutCardFacts, workoutLit, workoutRecordLine } from "../src/screens/share/workoutCard";
 import { blocksOf } from "../src/screens/workout/afterWords";
 import { namedFrom } from "../src/screens/workout/pastWords";
 
@@ -99,7 +99,7 @@ describe("the record's line: a record the workout's page lists, the one that tel
       { exercise: "barbell_curl", measuredIn: "reps", kind: "heaviest", position: 1 },
     ]);
     expect(facts(w).record).toBe("New records: Barbell Curl 32.5 kg and 2 more");
-    expect(facts(w).list?.records).toBe(recordValues(w).length);
+    expect(recordValues(w)).toHaveLength(3);
   });
 
   it("a record whose set the workout does not hold is not told, as the page does not list it", () => {
@@ -170,7 +170,8 @@ describe("the numbers: the workout's page's own, each only where the workout kee
   it("in pounds: the weight lifted and every set's weight in lb, as the page", () => {
     const f = facts(workout(sets("bench_press", 4, 8, 60)), "imperial");
     expect(numberOf(f, "lifted")).toMatchObject({ value: "4,233", word: "lb lifted" });
-    expect(f.list?.rows[0]?.amount).toBe("4 × 8 · 132.3 lb");
+    const curl = workout([{ exercise: "barbell_curl", name: "Barbell Curl", reps: 8, kg: 32.5 }], { newRecords: [{ exercise: "barbell_curl", measuredIn: "reps", kind: "heaviest", position: 0 }] });
+    expect(facts(curl, "imperial").record).toBe("New record: Barbell Curl 71.7 lb");
   });
 
   it("a workout saved before its time was kept leads with its sets, never --:--", () => {
@@ -194,68 +195,20 @@ describe("the numbers: the workout's page's own, each only where the workout kee
   });
 });
 
-describe("the whole workout: every exercise, its sets as they were done", () => {
-  it("the drawing's twenty lines, in the order done, a star beside each that made a record", () => {
-    const w = workout(TWENTY, {
-      newRecords: [
-        { exercise: "bench_press", measuredIn: "reps", kind: "heaviest", position: 0 },
-        { exercise: "back_squat", measuredIn: "reps", kind: "heaviest", position: 24 },
-      ],
-    });
-    const list = facts(w).list;
-    expect(list?.more).toBe(0);
-    expect(list?.records).toBe(2);
-    expect(list?.rows.map((r) => `${r.name}${r.record ? " ★" : ""} | ${r.amount}`)).toEqual([
-      "Bench press ★ | 4 × 8 · 60 kg", "Incline dumbbell press | 3 × 10 · 22 kg", "Shoulder press | 3 × 10 · 30 kg", "Lateral raise | 3 × 12 · 8 kg",
-      "Cable fly | 3 × 12 · 15 kg", "Triceps push-down | 3 × 12 · 25 kg", "Dips | 3 × 10", "Push-up | 2 × 15",
-      "Back squat ★ | 4 × 8 · 80 kg", "Leg press | 3 × 12 · 140 kg", "Romanian deadlift | 3 × 10 · 60 kg", "Walking lunge | 3 × 12 · 16 kg",
-      "Leg curl | 3 × 12 · 35 kg", "Calf raise | 3 × 15 · 40 kg", "Lat pull-down | 3 × 10 · 50 kg", "Seated row | 3 × 10 · 45 kg",
-      "Face pull | 3 × 15 · 20 kg", "Biceps curl | 3 × 12 · 12 kg", "Hanging knee raise | 3 × 12", "Plank | 3 × 1:00",
-    ]);
-  });
-
-  it("past twenty, the last line says how many more: the biggest workout the app keeps, 200 sets of 200 exercises", () => {
-    const many: SetIn[] = Array.from({ length: 200 }, (_, i) => ({ exercise: `move_${String(i)}`, reps: 10, kg: 20 }));
-    const list = facts(workout(many)).list;
-    expect(list?.rows).toHaveLength(LIST_ROWS_MOST - 1);
-    expect(list?.more).toBe(200 - (LIST_ROWS_MOST - 1));
-    const twentyOne = facts(workout(many.slice(0, 21))).list;
-    expect([twentyOne?.rows.length, twentyOne?.more]).toEqual([19, 2]);
-    const twenty = facts(workout(many.slice(0, 20))).list;
-    expect([twenty?.rows.length, twenty?.more]).toEqual([20, 0]);
-  });
-
-  it("an exercise done twice in one workout is one line, its sets together, as the page lists it", () => {
-    const list = facts(workout([...sets("squat", 2, 10, 60), ...sets("plank", 1, 0, null), ...sets("squat", 1, 10, 60)])).list;
-    expect(list?.rows.map((r) => [r.name, r.amount])).toEqual([["Squat", "3 × 10 · 60 kg"], ["Plank", "1 × 0"]]);
-  });
-
-  // Every class of how one exercise's sets can be done, each line's numbers ones the sets hold.
-  it.each<[string, SetIn[], string]>([
-    ["every set the same, with a weight", sets("x", 4, 8, 60), "4 × 8 · 60 kg"],
-    ["every set the same, no weight", sets("x", 2, 15, null), "2 × 15"],
-    ["one set", sets("x", 1, 5, 100), "1 × 5 · 100 kg"],
-    ["reps that drop at one weight", [{ exercise: "x", reps: 10, kg: 60 }, { exercise: "x", reps: 8, kg: 60 }, { exercise: "x", reps: 6, kg: 60 }], "10, 8, 6 · 60 kg"],
-    ["reps that change, no weight", [{ exercise: "x", reps: 12 }, { exercise: "x", reps: 10 }], "12, 10"],
-    ["past four sets of changing reps at one weight", [10, 9, 8, 8, 7].map((reps) => ({ exercise: "x", reps, kg: 60 })), "5 sets · 60 kg"],
-    ["past four sets of changing reps, no weight", [12, 10, 9, 8, 6].map((reps) => ({ exercise: "x", reps })), "5 sets · up to 12 reps"],
-    ["a weight that climbs", [{ exercise: "x", reps: 10, kg: 60 }, { exercise: "x", reps: 8, kg: 65 }, { exercise: "x", reps: 6, kg: 70 }], "3 sets · up to 70 kg"],
-    ["a warm-up with no weight, then weighted", [{ exercise: "x", reps: 10, kg: null }, { exercise: "x", reps: 8, kg: 20 }], "2 sets · up to 20 kg"],
-    ["holds of one length", [60, 60, 60].map((seconds) => ({ exercise: "x", seconds })), "3 × 1:00"],
-    ["holds under a minute", [45, 45].map((seconds) => ({ exercise: "x", seconds })), "2 × 45 s"],
-    ["holds that change", [60, 75].map((seconds) => ({ exercise: "x", seconds })), "1:00, 1:15"],
-    ["past four holds that change", [30, 40, 50, 60, 90].map((seconds) => ({ exercise: "x", seconds })), "5 sets · up to 1:30"],
-    ["a weighted hold", [60, 60].map((seconds) => ({ exercise: "x", seconds, kg: 10 })), "2 × 1:00 · 10 kg"],
-    ["counted both ways in one workout", [{ exercise: "x", reps: 10 }, { exercise: "x", seconds: 30 }], "2 sets"],
-    ["1,000 reps a set, the most a set keeps", sets("x", 2, 1000, null), "2 × 1,000"],
-  ])("%s: %s", (_name, done, line) => {
-    expect(setsLine(workout(done).sets, "metric")).toBe(line);
-  });
-
-  it("an exercise named as the page names it: the server's name, then the Library's, then its id word", () => {
+describe("an exercise named as its page names it", () => {
+  it("in the record's line: the server's name, then the Library's, then its id word", () => {
     const entry = phoneLibraryEntrySchema.parse(libraryEntry("sumo_squat", { main: ["glutes"] }, "Sumo Squat"));
-    const w = workout([{ exercise: "barbell_curl", name: "Barbell Curl", reps: 10 }, { exercise: "sumo_squat", name: null, reps: 10 }, { exercise: "old_move", name: null, reps: 10 }]);
-    expect(workoutCardFacts(w, namedFrom([entry]), "metric").list?.rows.map((r) => r.name)).toEqual(["Barbell Curl", "Sumo Squat", "Old move"]);
+    const record = (exercise: string, name: string | null) =>
+      workoutCardFacts(workout([{ exercise, name, reps: 10, kg: 20 }], { newRecords: [{ exercise, measuredIn: "reps", kind: "heaviest", position: 0 }] }), namedFrom([entry]), "metric").record;
+    expect(record("barbell_curl", "Barbell Curl")).toBe("New record: Barbell Curl 20 kg");
+    expect(record("sumo_squat", null)).toBe("New record: Sumo Squat 20 kg");
+    expect(record("old_move", null)).toBe("New record: Old move 20 kg");
+  });
+
+  it("an exercise done twice in one workout is counted once, as its page lists it", () => {
+    const f = facts(workout([...sets("squat", 2, 10, 60), ...sets("plank", 1, 5, null), ...sets("squat", 1, 10, 60)]));
+    expect(numberOf(f, "exercises")?.value).toBe("2");
+    expect(numberOf(f, "sets")?.value).toBe("4");
   });
 });
 

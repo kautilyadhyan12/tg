@@ -1,6 +1,6 @@
 // Share your run or your workout (ROADMAP Stage 5 39a and 39b; Kd's ninth drawing, `reviews/39-drawing/cards9.html`):
-// cards to swipe, Your photo and Sticker (Kd: no Poster), and for a workout the Whole workout; Change photo and Edit card
-// under them; Share, which opens the phone's own share list, and Save to phone. A photo is chosen from the phone's photos or taken with the app's own camera, never the phone's camera
+// two cards to swipe, Your photo and Sticker (Kd: no Poster, and no card of a workout's every exercise); Change photo and
+// Edit card under them; Share, which opens the phone's own share list, and Save to phone. A photo is chosen from the phone's photos or taken with the app's own camera, never the phone's camera
 // app: on Kd's phone Android closed the app while it was open and the photo was lost (39a's click-through). The card is drawn on the phone and made into a picture there: nothing new goes to the server.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Animated, PixelRatio, Pressable, StyleSheet, Switch, View, type LayoutChangeEvent, type ScrollView } from "react-native";
@@ -22,7 +22,7 @@ import { workoutName } from "../progress/calendarRules";
 import { namedFrom, workoutPath } from "../workout/pastWords";
 import { CARD_TITLE_MOST, cardBusiness, cardBusinesses, cardTitle, shortTitle, type CardBusiness, type CardChoice, type CardPart } from "./card";
 import type { CardBody } from "./CardFigure";
-import { CARD, PICTURE, type CardKind } from "./cardParts";
+import { CARD, CARD_KINDS_SHOWN, PICTURE, type CardKind } from "./cardParts";
 import { runCardFacts } from "./runCard";
 import { ShareCard } from "./ShareCard";
 import { cardRoute } from "./shareRoute";
@@ -33,9 +33,8 @@ import { workoutCardFacts, workoutLit } from "./workoutCard";
  *  card's numbers are that page's; without it (opened from the line that says it was saved) the page reads it itself. */
 export type ShareWhat = { kind: "run"; id: string; run?: RunDetail | null } | { kind: "workout"; id: string; workout?: HistoryWorkout | null };
 
-const KIND_NAMES: Readonly<Record<CardKind, string>> = { photo: "Your photo", sticker: "Sticker", list: "Whole workout" };
-/** The cards to swipe, in the drawing's order: a workout's every exercise last, on its own card. */
-const CARDS: Readonly<Record<ShareWhat["kind"], readonly CardKind[]>> = { run: ["photo", "sticker"], workout: ["photo", "sticker", "list"] };
+const KIND_NAMES: Readonly<Record<CardKind, string>> = { photo: "Your photo", sticker: "Sticker" };
+const cards = CARD_KINDS_SHOWN;
 /** The card on the page is this much of the page's width, the next one peeking beside it (the drawing's 260 of 360). */
 const CARD_SHARE = 0.72;
 const CARD_GAP = 12;
@@ -88,7 +87,6 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
   const shareKind = what?.kind ?? null;
   const shareId = what?.id ?? null;
   const noun = shareKind ?? "run";
-  const cards = CARDS[noun];
 
   const open = shareId !== null;
   useEffect(() => {
@@ -382,9 +380,6 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
                         testID={`share-card-${k}`}
                         {...(k === "photo" ? { onReady: () => { setPhotoShown(true); }, onPhotoFailed: photoFailed } : {})}
                       />
-                      {/* The whole workout's card is the page's own black below its picture: its edge drawn on the page, never
-                          on the picture shared (39b's walk). */}
-                      {k === "list" ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.edge, { borderRadius: 14 * scale }]} /> : null}
                       {k === "photo" && photo === null && !picking ? (
                         <View style={styles.addPhoto} pointerEvents="none">
                           <View style={styles.addPhotoMark}>
@@ -550,5 +545,4 @@ const styles = StyleSheet.create({
   said: { minHeight: 36, justifyContent: "center", paddingHorizontal: sizes.edge },
   switchRow: { flexDirection: "row", alignItems: "center", minHeight: 48, borderBottomWidth: 1, borderBottomColor: colours.line, gap: 12 },
   offscreen: { position: "absolute", left: -2 * PICTURE.w, top: 0 },
-  edge: { borderWidth: 1, borderColor: colours.lineStrong },
 });

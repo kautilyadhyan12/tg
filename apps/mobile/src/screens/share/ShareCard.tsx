@@ -2,8 +2,7 @@
 // `rulings/2026-12-06-39-share-plan.md`): a 360 by 640 card, every size in the drawing's own points times `scale`, so the
 // card on the Share page and the 1080 by 1920 picture shared are one drawing. Each number against the right edge with
 // one short word under it; the business's name at the top left; a run's route or a workout's muscles, the title and its
-// day, the record in gold and the KWAZO mark down the left, all starting 16 from the edge. A workout's whole list is its
-// own card (`ListCard`).
+// day, the record in gold and the KWAZO mark down the left, all starting 16 from the edge.
 import { useEffect, useRef } from "react";
 import { Image, StyleSheet, Text, View, type TextStyle } from "react-native";
 import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from "react-native-svg";
@@ -12,7 +11,6 @@ import { fonts } from "../../look/Txt";
 import { cardTitle, shownNumbers, shownRecord, type CardChoice, type CardFacts } from "./card";
 import { CardFigure, type CardBody } from "./CardFigure";
 import { CARD, KwazoMark, Words, type CardKind } from "./cardParts";
-import { ListCard } from "./ListCard";
 import { ROUTE_EDGE_WIDTH, ROUTE_LINE_WIDTH, ROUTE_PAD, type CardRoute } from "./shareRoute";
 
 /** How much smaller than the card the photo's blurred copy is drawn before it is stretched to fill it. */
@@ -42,15 +40,6 @@ export interface ShareCardProps {
 }
 
 export function ShareCard({ kind, facts, choice, business, route, figure, photo, scale: k, rounded = false, onReady, onPhotoFailed, testID }: ShareCardProps) {
-  // The whole workout's card: its own drawing, its picture KWAZO's own.
-  if (kind === "list" && facts.list !== null) {
-    return <ListCard facts={facts} list={facts.list} choice={choice} business={business} k={k} rounded={rounded} {...(onReady === undefined ? {} : { onReady })} {...(testID === undefined ? {} : { testID })} />;
-  }
-  return <OverCard kind={kind} facts={facts} choice={choice} business={business} route={route} figure={figure} photo={photo} scale={k} rounded={rounded} {...(onReady === undefined ? {} : { onReady })} {...(onPhotoFailed === undefined ? {} : { onPhotoFailed })} {...(testID === undefined ? {} : { testID })} />;
-}
-
-/** Your photo and the Sticker: the numbers over a photo, or over nothing. */
-function OverCard({ kind, facts, choice, business, route, figure, photo, scale: k, rounded = false, onReady, onPhotoFailed, testID }: ShareCardProps) {
   const numbers = shownNumbers(facts, choice);
   const record = shownRecord(facts, choice);
   const title = cardTitle(facts, choice);

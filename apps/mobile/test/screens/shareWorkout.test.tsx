@@ -9,10 +9,10 @@ import type { Ask } from "../../src/session/calls";
 import { RAVI, fakeServer, kept, memoryStore, tokens, type Reply } from "../kit";
 
 // Share a workout (ROADMAP Stage 5 39b), through the whole app: Today's Recent Activity, a past workout's page, its Share
-// button, and the Share page's three cards (Your photo, Sticker, Whole workout). The worst thing it could do to a real
-// person: say something false about their workout, above all a form score on a workout they counted by hand (Kd,
-// 2026-12-06). Then: every number is the page's own, the muscles are the person's own figure's, and the whole workout
-// lists every exercise, made into a picture on the phone and handed to the phone's own share list.
+// button, and the Share page's two cards (Your photo and Sticker; Kd, 2026-12-07: no card of every exercise). The worst
+// thing it could do to a real person: say something false about their workout, above all a form score on a workout they
+// counted by hand (Kd, 2026-12-06). Then: every number is the page's own, the muscles are the person's own figure's, and
+// the card is made into a picture on the phone and handed to the phone's own share list.
 
 const extra = { copyName: "Feature 2", apiUrl: "http://localhost:3000" };
 const { shots } = jest.requireMock<{ shots: { made: { view: unknown; options: { format: string; width: number; height: number } }[]; fails: boolean } }>("react-native-view-shot");
@@ -121,7 +121,7 @@ async function openShare(ask: Ask) {
     await fireEvent(screen.getByTestId("share-reel-box"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 560 } } });
     await Promise.resolve();
   });
-  expect(await screen.findByTestId("share-card-list")).toBeTruthy();
+  expect(await screen.findByTestId("share-card-sticker")).toBeTruthy();
 }
 
 async function swipeTo(i: number) {
@@ -132,17 +132,17 @@ async function swipeTo(i: number) {
   });
 }
 
-const KINDS = ["photo", "sticker", "list"] as const;
+const KINDS = ["photo", "sticker"] as const;
 const card = (kind: (typeof KINDS)[number]) => within(screen.getByTestId(`share-card-${kind}`));
 
 describe("the worst thing: no form score the camera never gave", () => {
-  it("a workout counted by hand has no form score on any of its three cards, nor on the picture that leaves the phone", async () => {
+  it("a workout counted by hand has no form score on either card, nor on the picture that leaves the phone", async () => {
     await openShare(workoutServer(pushDay("hand")).ask);
     for (const kind of KINDS) {
       expect(card(kind).queryByText("Form score")).toBeNull();
       expect(card(kind).queryByText(/· [A-D]\+?$/)).toBeNull();
     }
-    await swipeTo(2);
+    await swipeTo(1);
     await fireEvent.press(screen.getByRole("button", { name: "Share" }));
     const made = within(await screen.findByTestId("share-picture"));
     expect(made.queryByText("Form score")).toBeNull();
@@ -159,7 +159,7 @@ describe("the worst thing: no form score the camera never gave", () => {
 });
 
 describe("the cards: the workout's page's own numbers", () => {
-  it("Your photo, Sticker and Whole workout; the time first, then what the page says; the record in gold; the business", async () => {
+  it("Your photo and Sticker, no third card; the time first, then what the page says; the record in gold; the business", async () => {
     const s = workoutServer(pushDay("hand"));
     await openShare(s.ask);
     expect(screen.getByText("Your photo")).toBeTruthy();
@@ -178,8 +178,9 @@ describe("the cards: the workout's page's own numbers", () => {
     }
     await swipeTo(1);
     expect(screen.getByText("Sticker")).toBeTruthy();
-    await swipeTo(2);
-    expect(screen.getByText("Whole workout")).toBeTruthy();
+    // Two cards: no card of every exercise (Kd, 2026-12-07).
+    expect(screen.queryByTestId("share-card-list")).toBeNull();
+    expect(screen.queryByText("Whole workout")).toBeNull();
     // Nothing about the card went to the server: what it read, it read.
     expect(s.asked.filter((one) => one.method !== "GET" && !one.path.startsWith("/v1/auth/"))).toEqual([]);
   });
@@ -189,31 +190,14 @@ describe("the cards: the workout's page's own numbers", () => {
     expect(await card("photo").findByTestId("share-figure-female-front")).toBeTruthy();
     expect(card("photo").getByTestId("share-figure-female-back")).toBeTruthy();
     expect(card("photo").queryByTestId("share-figure-male-front")).toBeNull();
-    // The muscles bench press and the curl work, front and back; the photo and the sticker carry it, the list does not.
+    // The muscles bench press and the curl work, front and back, on both cards.
     expect(card("sticker").getByTestId("share-figure-female-front")).toBeTruthy();
-    expect(card("list").queryByTestId("share-figure-female-front")).toBeNull();
   });
 
   it("whose body it is not known (no answer, none kept on the phone): no figure, rather than a wrong one", async () => {
     await openShare(workoutServer(pushDay("hand"), { gender: null }).ask);
     expect(card("photo").getByText("42:10")).toBeTruthy();
     expect(screen.queryAllByTestId(/^share-figure/)).toHaveLength(0);
-  });
-
-  it("the whole workout lists every exercise as the page names it, a star beside each record, and how many records fell", async () => {
-    await openShare(workoutServer(pushDay("hand")).ask);
-    const rows = within(screen.getByTestId("share-card-list-rows"));
-    expect(rows.getByText("4 × 8 · 60 kg")).toBeTruthy();
-    expect(rows.getByText("2 sets · up to 32.5 kg")).toBeTruthy();
-    expect(rows.getByText("1 × 1:00")).toBeTruthy();
-    expect(rows.getByText("1 × 12")).toBeTruthy();
-    // The exercise the Library no longer holds, by its id word made readable, as the page names it.
-    expect(rows.getByText("Old move")).toBeTruthy();
-    expect(rows.getByText("Bench Press ★")).toBeTruthy();
-    expect(rows.getByText("Barbell Curl ★")).toBeTruthy();
-    expect(rows.getByText("Plank")).toBeTruthy();
-    expect(card("list").getByText(/^★ 2 new records$/)).toBeTruthy();
-    expect(card("list").getByText("42:10")).toBeTruthy();
   });
 
   it("a member of no business has no business line on any card", async () => {
@@ -237,30 +221,29 @@ describe("Edit card", () => {
       expect(card(kind).getByText("42:10")).toBeTruthy();
     }
     expect(card("photo").queryByText(/New records/)).toBeNull();
-    expect(card("list").queryByText(/new records/)).toBeNull();
-    expect(within(screen.getByTestId("share-card-list-rows")).getByText("Bench Press")).toBeTruthy();
+    expect(card("sticker").queryByText(/New records/)).toBeNull();
   });
 });
 
-describe("Share: the whole workout made on the phone", () => {
-  it("a 1080 by 1920 JPEG once its picture has drawn, handed to the phone's own list under the workout's name", async () => {
+describe("Share: made on the phone", () => {
+  it("the sticker: a 1080 by 1920 see-through PNG once drawn, handed to the phone's own list under the workout's name", async () => {
     await openShare(workoutServer(pushDay("hand")).ask);
-    await swipeTo(2);
+    await swipeTo(1);
     await fireEvent.press(screen.getByRole("button", { name: "Share" }));
     const made = await screen.findByTestId("share-picture");
-    expect(within(made).getByText("Bench Press ★")).toBeTruthy();
+    expect(within(made).getByText("2,480")).toBeTruthy();
     expect(Sharing.shareAsync).not.toHaveBeenCalled();
     await act(async () => {
-      await fireEvent(screen.getByTestId("share-picture-art"), "load");
+      await fireEvent(made, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 1080, height: 1920 } } });
       await new Promise((resolve) => setTimeout(resolve, 30));
     });
     await waitFor(() => {
       expect(Sharing.shareAsync).toHaveBeenCalledTimes(1);
     });
-    expect(shots.made.map((m) => m.options)).toEqual([expect.objectContaining({ format: "jpg", width: 1080, height: 1920 })]);
+    expect(shots.made.map((m) => m.options)).toEqual([expect.objectContaining({ format: "png", width: 1080, height: 1920 })]);
     const [uri, options] = jest.mocked(Sharing.shareAsync).mock.calls[0] ?? [];
-    expect(uri).toMatch(/KWAZO Push day\.jpg$/);
-    expect(options).toEqual({ mimeType: "image/jpeg", dialogTitle: "Share your workout" });
+    expect(uri).toMatch(/KWAZO Push day sticker\.png$/);
+    expect(options).toEqual({ mimeType: "image/png", dialogTitle: "Share your workout" });
   });
 
   it("opened from the workout's page, the card is the workout as that page read it: it is not read again", async () => {

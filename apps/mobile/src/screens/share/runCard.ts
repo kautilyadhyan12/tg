@@ -39,6 +39,5 @@ export function runCardFacts(run: RunDetail, units: Units): CardFacts {
     first: { value: distance(run.distanceM, units), word: unitWord(units) },
     numbers,
     record: cardRecord(run.records, run.indoor, units),
-    list: null,
   };
 }

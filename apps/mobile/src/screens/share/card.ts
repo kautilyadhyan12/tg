@@ -21,24 +21,6 @@ export interface CardNumber {
   name: string;
 }
 
-/** An exercise's line on the whole workout's card (39b): its name, its sets ("4 × 8 · 60 kg"), and whether it made a
- *  record. */
-export interface CardListRow {
-  key: string;
-  name: string;
-  amount: string;
-  record: boolean;
-}
-
-/** The whole workout's card: every exercise while they fit, then how many more. */
-export interface CardList {
-  rows: CardListRow[];
-  /** Exercises past the last line: "and 12 more exercises". */
-  more: number;
-  /** How many new records the workout's page lists: "2 new records". */
-  records: number;
-}
-
 export interface CardFacts {
   /** The card's title to start with: the run's or the workout's own name. */
   title: string;
@@ -50,8 +32,6 @@ export interface CardFacts {
   numbers: CardNumber[];
   /** "Your fastest 5K", "New record: Bench Press 60 kg": the record's line, if any. */
   record: string | null;
-  /** A workout's every exercise, for its own card; null for a run. */
-  list: CardList | null;
 }
 
 /** What the person changed in Edit card. */

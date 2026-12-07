@@ -1,5 +1,5 @@
 // The pieces every share card is drawn with (ROADMAP Stage 5 39a and 39b; Kd's ninth drawing, `reviews/39-drawing/cards9.html`):
-// its size, its words with their dark edge, and KWAZO's mark. Every size is in the drawing's own points times `k`, so the
+// its size, its kinds, its words with their dark edge, and KWAZO's mark. Every size is in the drawing's own points times `k`, so the
 // card on the Share page and the 1080 by 1920 picture shared are one drawing. The words never grow with the phone's text
 // size, which would move them off the layout Kd accepted (so plain Text, not the look's Txt, which grows).
 import type { ReactNode } from "react";
@@ -11,17 +11,20 @@ import { colours } from "../../look/colours";
 export const CARD = { w: 360, h: 640 } as const;
 export const PICTURE = { w: 1080, h: 1920 } as const;
 
-/** Your photo; a see-through Sticker; and, for a workout, the whole workout with every exercise (39b). The drawing's Poster
- *  is not made (Kd, 2026-12-06: *"the poster thing in middle not needed other two is suffiecient"*). */
-export type CardKind = "photo" | "sticker" | "list";
+/** Your photo, and a see-through Sticker, for a run and a workout alike. The drawing's Poster is not made (Kd, 2026-12-06:
+ *  *"the poster thing in middle not needed other two is suffiecient"*), nor a workout's card of every exercise (Kd,
+ *  2026-12-07). */
+export type CardKind = "photo" | "sticker";
+/** The cards to swipe, in the drawing's order. */
+export const CARD_KINDS_SHOWN: readonly CardKind[] = ["photo", "sticker"];
 
 /** A card's words, each letter with a dark edge so white reads on a white sky as on a dark gym (Kd's fourth drawing). The
  *  drawing's second, wider glow is left out: a phone draws one shadow a word, and two copies drew a grey box behind each
- *  number on Kd's phone (39a's walk). `edge={false}`: the whole workout's list, which the drawing draws without it. */
-export function Words({ k, style, lines, gap = 0, edge = true, children }: { k: number; style: StyleProp<TextStyle>; lines?: number; gap?: number; edge?: boolean; children: ReactNode }) {
-  const shadow: TextStyle | null = edge ? { textShadowColor: colours.cardWordEdge, textShadowOffset: { width: 0, height: k }, textShadowRadius: 3 * k } : null;
+ *  number on Kd's phone (39a's walk). */
+export function Words({ k, style, lines, gap = 0, children }: { k: number; style: StyleProp<TextStyle>; lines?: number; gap?: number; children: ReactNode }) {
+  const edge: TextStyle = { textShadowColor: colours.cardWordEdge, textShadowOffset: { width: 0, height: k }, textShadowRadius: 3 * k };
   return (
-    <Text allowFontScaling={false} numberOfLines={lines} style={[style, shadow, gap === 0 ? null : { marginTop: gap }]}>
+    <Text allowFontScaling={false} numberOfLines={lines} style={[style, edge, gap === 0 ? null : { marginTop: gap }]}>
       {children}
     </Text>
   );
