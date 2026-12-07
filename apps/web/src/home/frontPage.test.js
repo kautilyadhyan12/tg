@@ -59,6 +59,25 @@ describe('a business owner reaches Sign in and Start free trial on every screen 
     // The menu still opens on those screens: its button is right before the links.
     expect(page).toMatch(/<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu<\/button>\s*<div class="nav-links" id="nav-links">/);
   });
+
+  it('keeps the bar at the top while the page scrolls, and a link never lands under it (12c, the bar that stays)', () => {
+    const { outside, blocks } = sheet(css);
+    // The last word on the bar's place, outside every screen size, is that it stays at the top; no screen size moves it.
+    expect([...outside.matchAll(/\.site-header \{[^}]*position: (\w+)[^}]*\}/g)].map((m) => m[1]).at(-1)).toBe('sticky');
+    expect(outside).toMatch(/\.site-header \{ position: sticky; top: 0;/);
+    expect(blocks.filter((b) => /\.site-header \{[^}]*position/.test(b.body))).toEqual([]);
+    // The room kept above whatever a link opens is more than the bar's own height, at each height the bar has.
+    const value = (body, rule, property) => Number(new RegExp(`${rule} \\{[^}]*${property}: (\\d+)px`).exec(body)?.[1]);
+    const block = (media) => blocks.filter((b) => b.media === media).map((b) => b.body).join('\n');
+    const room = (body) => [...body.matchAll(/\[ id \] \{ scroll-margin-top: (\d+)px/g)].map((m) => Number(m[1])).at(-1);
+    expect(room(outside)).toBeGreaterThan(value(outside, '\\.nav', 'min-height'));
+    for (const media of ['(max-width: 760px)', '(min-width: 761px) and (max-width: 1060px)']) {
+      expect(room(block('(max-width: 1060px)')), media).toBeGreaterThan(value(block(media), '\\.nav', 'min-height'));
+    }
+    expect(room(block('(max-height: 500px)'))).toBeGreaterThan(value(block('(max-height: 500px)'), '\\.nav', 'min-height'));
+    // On a short screen the folded menu, which stays with the bar, scrolls inside itself, so its last link is reachable.
+    expect(block('(max-width: 1060px)')).toMatch(/\.nav-links \{ max-height: calc\(100vh - \d+px\); overflow-y: auto; \}/);
+  });
 });
 
 describe('signing in and the console are where they were', () => {

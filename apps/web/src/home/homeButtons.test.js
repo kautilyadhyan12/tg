@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // THE FRONT PAGE'S BUTTONS (ROADMAP Stage 4 item 12c). Every button the page has, pressed in the page itself:
-// the menu, the console example's tabs, the member pass that turns over and the meal scan. The icons behind
-// each section are drawn, each pointing at a drawing the page holds.
+// the menu, the console example's tabs, the member pass that turns over and the meal scan. The bar marks itself once
+// the page scrolls. The icons behind each section are drawn, each pointing at a drawing the page holds, and never over
+// the words or the photo of the opening, laid out here at a laptop's size.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +10,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 // jsdom's own URL is not one Node's file reader takes: the path is worked out from this file's.
 const page = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../home.html'), 'utf8');
+const box = (left, top, right, bottom) => ({ left, top, right, bottom, x: left, y: top, width: right - left, height: bottom - top });
+const HERO_FIELD = box(0, 0, 1366, 700);
+const HERO_HEADING = box(56, 150, 560, 480);
+const HERO_PHOTO = box(600, 90, 1310, 650);
 
 beforeAll(async () => {
   document.documentElement.innerHTML = page.replace(/^<!doctype html>\s*<html[^>]*>/i, '').replace(/<\/html>\s*$/, '');
@@ -20,6 +25,12 @@ beforeAll(async () => {
     disconnect() {}
   };
   globalThis.IntersectionObserver = window.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
+  // jsdom lays nothing out: the opening's field, heading and photo are given a laptop's places; all else has none.
+  const places = [['#gyms > .scene-art', HERO_FIELD], ['#hero-title', HERO_HEADING], ['#gyms .hero-visual', HERO_PHOTO]];
+  window.Element.prototype.getBoundingClientRect = function place() {
+    const found = places.find(([selector]) => this.matches(selector));
+    return found ? found[1] : box(0, 0, 0, 0);
+  };
   await import('./home.js');
 });
 
@@ -87,6 +98,19 @@ describe("the console example's tabs", () => {
   });
 });
 
+describe('the bar that stays at the top', () => {
+  it('shows its shadow once the page has scrolled, and not at the very top', () => {
+    const scrolled = (y) => {
+      Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
+      window.dispatchEvent(new Event('scroll'));
+      return $('.site-header').classList.contains('is-stuck');
+    };
+    expect(scrolled(0)).toBe(false);
+    expect(scrolled(400)).toBe(true);
+    expect(scrolled(0)).toBe(false);
+  });
+});
+
 describe('the member pass and the meal scan', () => {
   it('turns the pass over to the class booked and back', () => {
     const turn = $('.pass-turn-button');
@@ -127,5 +151,19 @@ describe('the icons behind each section', () => {
     }
     // Behind the words, never in front of them, and never in the way of a click.
     expect(fields.every((f) => f.getAttribute('aria-hidden') === 'true')).toBe(true);
+  });
+
+  it("never draws one over the opening's heading or its photo, and still fills the space around them", () => {
+    const icons = [...document.querySelectorAll('#gyms > .scene-art svg.scene-object')].map((icon) => {
+      const x = parseFloat(icon.style.left);
+      const y = parseFloat(icon.style.top);
+      const half = parseFloat(icon.style.width) / 2;
+      return box(x - half, y - half, x + half, y + half);
+    });
+    const meets = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    expect(icons.length).toBeGreaterThan(20);
+    expect(icons.filter((icon) => meets(icon, HERO_HEADING) || meets(icon, HERO_PHOTO))).toEqual([]);
+    // Without the heading and the photo there, the same field would have drawn icons on both.
+    expect(icons.some((icon) => icon.top < HERO_HEADING.top - 40 && icon.left < HERO_HEADING.right)).toBe(true);
   });
 });

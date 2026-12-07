@@ -1020,3 +1020,101 @@ main section, .site-footer {
 .chart > div:nth-child(5) i { --bar: 72%; }
 .chart > div:nth-child(6) i { --bar: 95%; }
 .chart > div:nth-child(7) i { --bar: 63%; }
+
+/* THE TERMINAL'S POLISH OF KD'S DESIGN (12c, 2026-12-07: "i give you freedom to improve the designs etc , except
+   wording"). Every word stays; only how the page sits on the screen changes. */
+
+/* The bar stays at the top while the page scrolls, so Sign in and Start free trial are one press away anywhere. */
+.site-header { position: sticky; top: 0; z-index: 20; background: var(--paper); transition: box-shadow .2s ease; }
+.site-header.is-stuck { box-shadow: 0 10px 24px #2a1a1614; }
+.skip { z-index: 30; }
+[ id ] { scroll-margin-top: 96px; }
+@media (max-width: 1060px) {
+  [ id ] { scroll-margin-top: 78px; }
+  .nav-links { max-height: calc(100vh - 90px); overflow-y: auto; }
+}
+@media (max-height: 500px) {
+  .nav { min-height: 54px; }
+  [ id ] { scroll-margin-top: 64px; }
+}
+
+/* A heading keeps the lines it was written with: its size fits its own column, and a line that cannot fit even at
+   the smallest size breaks evenly rather than leaving one word alone. --fit is 100 over the widest line's width in
+   ems, less 3 per cent, measured in Barlow Condensed. */
+.business-copy, .member-copy, .feature-copy, .run-copy, .solo-copy, .questions-copy { container-type: inline-size; }
+.run-copy { flex: 1 1 0; min-width: 0; max-width: 640px; }
+:is(#business-title, #members-title, #camera-title, #meal-title, #run-title, #solo-title, #questions-title) {
+  font-size: max(2.25rem, min(clamp(3.5rem, 6.5vw, 6.8rem), calc(var(--fit) * 1cqi)));
+}
+main h2, .footer-cta h2 { text-wrap: balance; }
+#business-title { --fit: 21.2; }
+#members-title { --fit: 19.6; }
+#camera-title { --fit: 15.2; }
+#meal-title { --fit: 18.1; }
+#run-title { --fit: 15; }
+#solo-title { --fit: 18.1; }
+#questions-title { --fit: 17.8; }
+@media (max-width: 760px) {
+  .run-copy { flex: none; width: 100%; max-width: none; }
+}
+/* The opening heading, likewise, at each of its sizes (its lines are measured unsqueezed: the design squeezes it to 93
+   per cent on wider screens), and the closing one beside its button. */
+.hero-copy { container-type: inline-size; }
+@media (min-width: 1051px) {
+  .hero-copy h1 { font-size: min(clamp(4.35rem, 7.2vw, 7.2rem), 19.7cqi); }
+}
+@media (min-width: 761px) and (max-width: 1050px) {
+  .hero-copy h1 { font-size: min(7vw, 19.7cqi); }
+}
+@media (min-width: 451px) and (max-width: 760px) {
+  .hero-copy h1 { font-size: min(clamp(3.8rem, 13.8vw, 6.25rem), 19.7cqi); }
+}
+@media (max-width: 450px) {
+  .hero-copy h1 { font-size: min(clamp(3.2rem, 12.8vw, 3.9rem), 19.7cqi); }
+}
+@media (min-width: 761px) {
+  .footer-cta { container-type: inline-size; }
+  .footer-cta h2 { font-size: max(3rem, min(clamp(3rem, 5.3vw, 5.9rem), 6.2cqi)); }
+}
+
+/* The console example stands straight and wide, its seven tabs on one row on a laptop; where a screen is too narrow
+   for all seven, they wrap onto another row rather than hide. */
+.business .console { transform: none; }
+.business .console-tabs { gap: 4px; }
+.console-tabs button, .business .console-tabs button { padding: 5px 6px; white-space: nowrap; }
+.business .console-content { padding-inline: 12px; }
+.chart span, .demo-label { font-size: .875rem; }
+@media (min-width: 851px) {
+  .business-layout { grid-template-columns: minmax(0, 1.5fr) minmax(0, .75fr); }
+  .business-photo { aspect-ratio: 1.6; }
+  .business .console { width: 100%; margin-top: clamp(-190px, -13vw, -110px); }
+}
+@media (max-width: 850px) {
+  .business .console { width: 100%; }
+}
+@media (max-width: 480px) {
+  .business .console { transform: none; margin-top: -44px; }
+}
+
+/* Less empty space: on a laptop each section's words and pictures sit on one screen. */
+@media (min-width: 761px) {
+  .business-layout, .member-layout, .solo-layout, .questions-layout { padding-block: clamp(64px, 6.5vw, 100px); }
+  .member-layout { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); }
+  .member-visual img { aspect-ratio: 1.5; }
+  .training .feature-copy { padding: clamp(32px, 4.5vw, 72px) clamp(24px, 3.5vw, 56px); }
+  .nutrition .feature-copy { padding-left: max(6vw, (100% - 1140px) / 2); }
+  .workout .feature-media { margin-block: 3vw; }
+}
+@media (min-width: 851px) {
+  .solo-layout { grid-template-columns: minmax(0, .85fr) minmax(0, 1fr); }
+}
+
+/* "Get the app" is a note that the app is coming, never a button that does nothing when pressed. */
+.app-cta { gap: 10px; padding: 0; border: 0; background: none; color: inherit; }
+.app-cta span { padding: 3px 10px; border: 1.5px dashed currentColor; color: inherit; background: none; font-size: .875rem; }
+
+/* The icons behind each section are fewer and fainter, and the script keeps them off words and photos. */
+main section, .site-footer { --art-opacity: .3; }
+.run { --art-opacity: .34; }
+.solo { --art-opacity: .46; }
+.site-footer { --art-opacity: .22; }

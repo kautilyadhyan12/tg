@@ -1,6 +1,12 @@
-// THE FRONT PAGE (ROADMAP Stage 4 item 12c): the menu on smaller screens, the console example's tabs, the faint icons
-// behind each section (they step out of the mouse's way, never over the words), the member pass that turns over and
-// the meal scan. It loads nothing: every icon points at a drawing already in the page, so the page's policy holds.
+// THE FRONT PAGE (ROADMAP Stage 4 item 12c): the bar that stays at the top, the menu on smaller screens, the console
+// example's tabs, the faint icons behind each section (they step out of the mouse's way and are never drawn over words
+// or photos), the member pass that turns over and the meal scan. It loads nothing: every icon points at a drawing
+// already in the page, so the page's policy holds.
+const siteHeader = document.querySelector(".site-header");
+const markStuck = () => siteHeader.classList.toggle("is-stuck", window.scrollY > 4);
+window.addEventListener("scroll", markStuck, { passive: true });
+markStuck();
+
 const menuButton = document.querySelector(".menu-toggle");
 const navLinks = document.querySelector(".nav-links");
 
@@ -106,6 +112,13 @@ const pointerMotion = matchMedia("(hover: hover) and (pointer: fine) and (prefer
 // Each tile holds a short, staggered school. Adjacent rows bend in opposite directions.
 const formation = [[.08,.48], [.23,.29], [.4,.55], [.57,.33], [.73,.59], [.91,.39]];
 const svgNS = "http://www.w3.org/2000/svg";
+// What an icon is never drawn over: the words, the buttons, the photos and the examples on them.
+const keepClear = [
+  "h1, h2, p, .eyebrow, .button, .app-cta, .hero-actions, .feature-tags, .faq, .hero-index, .wordmark, footer nav, .legal",
+  ".hero-visual, .hero-tags, .pass-phone, .business-visual, .console, .member-visual, .studio-pass, .pass-turn-button",
+  ".feature-media, .form-preview, .meal-receipt, .run-image, .run-preview, .solo-visual, .solo-goal, .solo-milestones",
+  ".questions-visual, .conversation-marks span",
+].join(", ");
 for (const [sceneIndex, field] of document.querySelectorAll(".scene-art").entries()) {
   const scene = field.parentElement;
   const motifs = field.dataset.motifs.split(" ");
@@ -115,10 +128,22 @@ for (const [sceneIndex, field] of document.querySelectorAll(".scene-art").entrie
   let lastWidth = 0;
   let lastHeight = 0;
 
+  function clearZones() {
+    const origin = field.getBoundingClientRect();
+    const margin = 14;
+    return [...scene.querySelectorAll(keepClear)].map((element) => element.getBoundingClientRect())
+      .filter((box) => box.width > 0 && box.height > 0)
+      .map((box) => ({
+        left: box.left - origin.left - margin, right: box.right - origin.left + margin,
+        top: box.top - origin.top - margin, bottom: box.bottom - origin.top + margin,
+      }));
+  }
+
   function arrange(width, height) {
     if (!width || !height || (lastWidth === width && lastHeight === height)) return;
     lastWidth = width;
     lastHeight = height;
+    const zones = clearZones();
     previous = null;
     for (const { animation } of active.values()) animation.cancel();
     active.clear();
@@ -137,6 +162,9 @@ for (const [sceneIndex, field] of document.querySelectorAll(".scene-art").entrie
           const cx = across % width;
           const cy = (row + v + .17 * Math.sin(col * 1.7 + row * .85 + u * 3 + sceneIndex)) * tileH;
           const size = (compact ? 24 : 31) * (.82 + ((i + seed) % 4) * .13);
+          const halfW = size / 2;
+          const halfH = halfW * .84;
+          if (zones.some((z) => cx + halfW > z.left && cx - halfW < z.right && cy + halfH > z.top && cy - halfH < z.bottom)) continue;
           const icon = document.createElementNS(svgNS, "svg");
           icon.setAttribute("class", "scene-object");
           icon.setAttribute("viewBox", "0 0 120 100");
@@ -159,6 +187,11 @@ for (const [sceneIndex, field] of document.querySelectorAll(".scene-art").entrie
 
   const resize = new ResizeObserver(([entry]) => arrange(entry.contentRect.width, entry.contentRect.height));
   resize.observe(field);
+  // The headings change size when their font arrives, so the clear places are measured again then.
+  document.fonts?.ready.then(() => {
+    lastWidth = 0;
+    arrange(field.clientWidth, field.clientHeight);
+  });
 
   function passThrough(event) {
     if (event.pointerType === "touch") return;
