@@ -462,11 +462,13 @@ describe('the join door is reachable at all', () => {
   const codeAt = (rel) =>
     stripComments(readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8'));
 
-  // Join codes are switched off (ROADMAP 3c): an old poster's address opens the
-  // invitations page, and no screen draws a code box.
-  it('App.jsx sends /org/join to the invitations page, not the JoinGym page', () => {
+  // Join codes are switched off (ROADMAP 3c), and the browser has no member pages
+  // (Kd, 2026-12-07): an old poster's address has no route of its own and opens
+  // Sign in or the console (appRoutes.render.test.jsx), and no screen draws a code box.
+  it('App.jsx has no /org/join route and never draws the JoinGym page', () => {
     const src = codeAt('../../App.jsx');
-    expect(src).toMatch(/path=(["'])\/org\/join\1\s+element=\{<Navigate to="\/invitations" replace \/>\}/);
+    expect(src).toMatch(/<Route\s+path="\*"/);
+    expect(src).not.toMatch(/\/org\/join/);
     expect(src).not.toMatch(/<JoinGym\s*\/>/);
   });
 

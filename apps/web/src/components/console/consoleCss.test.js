@@ -462,6 +462,8 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     '../../pages/console/NewGym.jsx',
     '../../pages/Login.jsx',
     '../../pages/StaffInvitationLink.jsx',
+    // A member's invitation link, drawn as the staff one is (the member web taken out, 2026-12-07).
+    '../../pages/InvitationLink.jsx',
     // V6: Leads, a lead's panel, Delete leads, Import leads, Your gym page, At risk.
     '../../pages/console/Leads.jsx',
     '../../pages/console/LeadSheet.jsx',

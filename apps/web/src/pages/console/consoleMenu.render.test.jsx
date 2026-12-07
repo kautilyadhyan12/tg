@@ -31,7 +31,6 @@ const ConsoleLayout = (await import('../../components/console/ConsoleLayout')).d
 const More = (await import('./More')).default;
 const Overview = (await import('./Overview')).default;
 const { readSharedTick } = await import('../../context/sharedComputer');
-const { GYM_DOOR, readDoor } = await import('../landingRoute');
 
 const GATES = ['members.confirm', 'attendance.read', 'schedule.manage', 'staff.manage', 'org.manage', 'leaderboard.manage', 'memberships.manage', 'posts.manage', 'reports.read'];
 const BASE = '/console/iron-house';
@@ -314,7 +313,7 @@ describe('Switch person', () => {
     expect(within(you).getAllByRole('button').map((b) => b.textContent)).toEqual(['Switch person', 'Sign out']);
   });
 
-  it('signs out of this computer and opens the sign-in page, Shared computer ticked and the business door chosen', async () => {
+  it('signs out of this computer and opens the sign-in page, Shared computer ticked', async () => {
     window.sessionStorage.clear();
     await openWithSignIn();
     expect(readSharedTick()).toBe(false);
@@ -322,7 +321,6 @@ describe('Switch person', () => {
     expect(await screen.findByText('THE SIGN-IN PAGE')).toBeTruthy();
     expect(logout).toHaveBeenCalledTimes(1);
     expect(readSharedTick()).toBe(true);
-    expect(readDoor()).toBe(GYM_DOOR);
   });
 
   it('Sign out leaves the tick as it was', async () => {

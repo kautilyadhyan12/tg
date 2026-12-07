@@ -93,7 +93,6 @@ export const SIGN_IN_ALERT_WORDS = {
     google: (email: string): string =>
       `This sign-in used the Google Account ${email}. Secure your Google Account, then sign in to KWAZO again.`,
   } satisfies Record<SignInAlertMethod, (email: string) => string>,
-  signIn: "Sign in",
   stopFailed: "We couldn't complete this. Try again.",
   loadFailed: "We couldn't load this page. Try again.",
   tryAgain: "Try again",

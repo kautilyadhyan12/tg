@@ -1,46 +1,35 @@
-// The invitation email's link, `/join/{slug}` (Part 3 §9.12, §10.2). The link is not a
-// key: the invitation hangs on the address, so this page only sends the person to sign
-// in with it. Signed in already, they go to their invitations. On a phone the link will
-// open the app once it exists.
-import { Link, Navigate } from 'react-router-dom';
-import { ArrowRight, Dumbbell } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import { MEMBER_DOOR, rememberDoor } from './landingRoute';
+// The invitation email's link, `/join/{slug}` (Part 3 §9.12, §10.2). Members join in the
+// phone app (Kd, 2026-12-07: the browser has no member pages), so this page tells them to
+// open it and sign in there with the address the invitation was sent to; the invitation
+// hangs on the address, never on this link. The email's button will open the app itself
+// once the app is in the stores (ROADMAP Stage 5 item 13b). Drawn in the console's third
+// look, as the staff invitation's page is.
+import { useLocation } from 'react-router-dom';
+import { Dumbbell, Smartphone } from 'lucide-react';
+import { consoleLook } from './console/consoleMenu';
 
 export default function InvitationLink() {
-  const { user, loading } = useAuth();
-  if (loading) return null;
-  if (user) return <Navigate to="/invitations" replace />;
+  const location = useLocation();
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 sm:p-8" style={{ background: '#0A0908' }}>
-      <div className="w-full max-w-md">
-        <div className="flex items-center gap-2.5 mb-8">
-          <div
-            className="w-9 h-9 rounded-xl flex items-center justify-center"
-            style={{ background: 'linear-gradient(135deg, #FF8A1F, #FFB347)', boxShadow: '0 0 20px rgba(255,138,31,0.35)' }}
-          >
-            <Dumbbell className="w-4 h-4 text-white" />
+    <div className={`c-console t-${consoleLook(location.search, import.meta.env.DEV)} c-door-page`}>
+      <div className="c-door-side">
+        <div className="c-door-col c-stack-m">
+          <div className="c-door-brand">
+            <span className="c-gymicon" aria-hidden="true">
+              <Dumbbell size={18} />
+            </span>
+            <span className="c-s16 c-w7 c-t1">KWAZO</span>
           </div>
-          <span className="font-bold text-lg tracking-tight" style={{ color: 'rgba(255,255,255,0.95)' }}>
-            KWAZO
-          </span>
+          <div className="c-card c-stack-m c-door-card">
+            <span className="c-invite-ic" aria-hidden="true">
+              <Smartphone size={22} />
+            </span>
+            <div className="c-stack-xs">
+              <h1 className="c-h1">You&apos;re invited</h1>
+              <p className="c-sub">Open the KWAZO app on your phone and sign in with the email address this invitation was sent to. Your invitation will be waiting.</p>
+            </div>
+          </div>
         </div>
-        <h1 className="text-3xl font-bold tracking-tighter mb-3" style={{ color: 'rgba(255,255,255,0.95)' }}>
-          You're invited
-        </h1>
-        <p className="text-sm mb-6" style={{ color: 'rgba(255,255,255,0.65)' }}>
-          Sign in with the email address the front desk has for you. Your invitation will be waiting.
-        </p>
-        <Link
-          to="/login"
-          // An invitation is to the member app, whichever door this browser used last.
-          onClick={() => rememberDoor(MEMBER_DOOR)}
-          className="w-full py-3.5 rounded-2xl font-semibold text-sm flex items-center justify-center gap-2"
-          style={{ background: 'linear-gradient(135deg, #FF8A1F, #FFB347)', color: '#fff', minHeight: 44 }}
-        >
-          Sign in
-          <ArrowRight className="w-4 h-4" />
-        </Link>
       </div>
     </div>
   );

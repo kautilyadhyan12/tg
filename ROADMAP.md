@@ -649,6 +649,9 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 26. [x] **Owners told of risky changes, and a code before the Square account changes** — merged 2026-12-05 (PR #748).
 27. [x] **An email when an account signs in on a new browser or phone** — merged 2026-12-06 (PR #753).
 28. [x] **The two extra passes' fixes** over sign-in (25 to 27) — merged 2026-12-06 (PR #756).
+29. **The member pages leave the website** (Kd, 2026-12-07, `rulings/2026-12-07-member-web-off-1.md`): members use the phone app; the console and the kept pages stay. Two parts, then the feature's two extra passes:
+    - 29a. [x] **Sign-in opens the console only** — merged 2026-12-07 (PR #758).
+    - 29b. [ ] **The member-only files deleted**: the files no console or kept page uses, counted again at its plan; the shared ones stay.
 
 ## Stage 5 — The phone app
 

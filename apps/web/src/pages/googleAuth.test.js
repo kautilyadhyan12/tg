@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 import { googleSuccessRoute } from './googleSuccessRoute';
-import { GYM_DOOR, MEMBER_DOOR } from './landingRoute';
+import { rememberReturn } from './landingRoute';
 
 const read = (name) => readFileSync(fileURLToPath(new URL(name, import.meta.url)), 'utf8');
 
@@ -37,51 +37,34 @@ describe('GoogleAuthSuccess uses the cookie session, not the old token flow', ()
   });
 });
 
+/** A stand-in for `sessionStorage`. */
+const fakeStore = () => {
+  const map = new Map();
+  return { getItem: (k) => (map.has(k) ? map.get(k) : null), setItem: (k, v) => map.set(k, String(v)), removeItem: (k) => map.delete(k) };
+};
+
 describe('googleSuccessRoute (OAuth landing routing)', () => {
+  const NOW = 1_800_000_000_000;
+
   it('still restoring the session → null (stay on the spinner)', () => {
     expect(googleSuccessRoute(null, true)).toBeNull();
-    expect(googleSuccessRoute({ onboardingCompleted: false }, true)).toBeNull();
+    expect(googleSuccessRoute({ id: 'u-1' }, true)).toBeNull();
   });
 
   it('no session (restore failed) → login with the google error', () => {
     expect(googleSuccessRoute(null, false)).toBe('/login?error=google_failed');
   });
 
-  it('onboarding incomplete → onboarding', () => {
-    expect(googleSuccessRoute({ onboardingCompleted: false }, false)).toBe('/onboarding');
+  // Signing in with Google leaves the site and comes back, so the page that reads the answer is not the
+  // page that asked: it must still land where the sign-in form would (Kd, 2026-12-07: the console).
+  it('signed in → the console, a brand-new account too', () => {
+    expect(googleSuccessRoute({ id: 'u-1' }, false, fakeStore(), NOW)).toBe('/console');
+    expect(googleSuccessRoute({ id: 'u-1', onboardingCompleted: false }, false, fakeStore(), NOW)).toBe('/console');
   });
 
-  it('onboarding complete → dashboard', () => {
-    expect(googleSuccessRoute({ onboardingCompleted: true }, false)).toBe('/dashboard');
-  });
-
-  it('onboarding flag absent → dashboard (fails open, like ProtectedRoute)', () => {
-    expect(googleSuccessRoute({}, false)).toBe('/dashboard');
-  });
-
-  // Kd's two doors. This is the path that most needed the door REMEMBERED
-  // rather than held in React state — signing in with Google leaves the site
-  // and comes back, so the page that reads the answer is not the page that
-  // asked the question.
-  it('honours the gym door on the way back from Google', () => {
-    expect(googleSuccessRoute({ onboardingCompleted: true }, false, GYM_DOOR)).toBe('/console');
-    expect(googleSuccessRoute({ onboardingCompleted: true }, false, MEMBER_DOOR)).toBe('/dashboard');
-  });
-
-  it('gates the member door on the questionnaire and NOT the gym door (Kd amendment)', () => {
-    expect(googleSuccessRoute({ onboardingCompleted: false }, false, MEMBER_DOOR)).toBe('/onboarding');
-    expect(googleSuccessRoute({ onboardingCompleted: false }, false, GYM_DOOR)).toBe('/console');
-  });
-
-  it('sends a failed restore to the login page whatever door was chosen', () => {
-    expect(googleSuccessRoute(null, false, GYM_DOOR)).toBe('/login?error=google_failed');
-  });
-
-  // A poster's code, kept while the person was away at Google.
-  it('ignores a poster code an older visit kept: join codes are switched off (ROADMAP 3c)', () => {
-    expect(googleSuccessRoute({ onboardingCompleted: true }, false, MEMBER_DOOR, 'K7QM2X')).toBe('/dashboard');
-    expect(googleSuccessRoute({ onboardingCompleted: false }, false, MEMBER_DOOR, 'K7QM2X')).toBe('/onboarding');
-    expect(googleSuccessRoute({ onboardingCompleted: true }, false, GYM_DOOR, 'K7QM2X')).toBe('/console');
-    expect(googleSuccessRoute(null, false, MEMBER_DOOR, 'K7QM2X')).toBe('/login?error=google_failed');
+  it('signed in → the business page that was being opened when sign-in was asked for (19b-ii)', () => {
+    const store = fakeStore();
+    rememberReturn('/console/iron-house/account', store, NOW);
+    expect(googleSuccessRoute({ id: 'u-1' }, false, store, NOW + 1000)).toBe('/console/iron-house/account');
   });
 });

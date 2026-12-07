@@ -3,22 +3,18 @@ import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { authService } from '../api/authApi';
 import { consoleLook } from '../pages/console/consoleMenu';
-import { GYM_DOOR, rememberDoor } from '../pages/landingRoute';
 import { deviceStore, lastReport, lastUse, lockLine, lockPhase, noteReport, noteSignedOutUnused, noteUse, reportDue } from './sharedComputer';
 import '../components/console/console.css';
 
 /** What counts as somebody using KWAZO: a key, a press, the mouse, the wheel, a touch. */
 const USE_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'];
 
-/** Signs out once, and opens the sign-in page; `unused`: the 30 minutes ran, and the sign-in page says so. From a
- *  page of the console it opens at the business's door, as Switch person does: the next person here works there too. */
+/** Signs out once, and opens the sign-in page; `unused`: the 30 minutes ran, and the sign-in page says so. */
 async function endSignIn(ending, latest, unused) {
   if (ending.current) return;
   ending.current = true;
   if (unused) noteSignedOutUnused();
-  const fromConsole = latest.current.pathname.startsWith('/console');
   await latest.current.logout(unused ? { unused: true } : undefined);
-  if (fromConsole) rememberDoor(GYM_DOOR);
   latest.current.navigate('/login', { replace: true });
 }
 
@@ -28,14 +24,14 @@ async function endSignIn(ending, latest, unused) {
  *  is open only its buttons answer, so a mouse knocked in passing does not keep the computer open. */
 export default function SharedComputerLock({ active, logout }) {
   const navigate = useNavigate();
-  const { search, pathname } = useLocation();
+  const { search } = useLocation();
   const [left, setLeft] = useState(null);
   const own = useRef({ use: 0, report: 0 });
   const warning = useRef(false);
   const ending = useRef(false);
-  const latest = useRef({ logout, navigate, pathname });
+  const latest = useRef({ logout, navigate });
   useLayoutEffect(() => {
-    latest.current = { logout, navigate, pathname };
+    latest.current = { logout, navigate };
   });
   const titleId = useId();
   const lineId = useId();

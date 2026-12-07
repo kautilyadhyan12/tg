@@ -9,6 +9,11 @@ const api = { restoreAccount: vi.fn() };
 vi.mock('../api/authApi', () => ({ authService: api }));
 
 const RestoreAccount = (await import('./RestoreAccount')).default;
+const { SIGN_IN_AGAIN } = await import('./signInAgain');
+
+/** Links to the sign-in page drawn as the page's main button. */
+const mainButtonsToSignIn = () =>
+  [...document.querySelectorAll('a[href="/login"]')].filter((a) => /(^|\s)(btn-primary|c-btn-p)(\s|$)/.test(a.className));
 
 const draw = (path) =>
   render(
@@ -40,9 +45,15 @@ describe('the restore page', () => {
     // Gyms are left on deleting (Part 4 §5.2): the page never says everything is as it was.
     expect(screen.getByText(/ask it to add you again/)).toBeTruthy();
     expect(screen.queryByText(/exactly as you left/)).toBeNull();
-    // A phone user is told to sign in in the app, not only offered the website.
-    expect(screen.getByText("Using the app? Open AI Home Gym on your phone and sign in there.")).toBeTruthy();
-    fireEvent.click(screen.getByText('Sign in'));
+    // Members sign in in the phone app (Kd, 2026-12-07), and the website's Sign in opens the console only:
+    // the app comes first, and the one Sign in says it is for a business.
+    expect(screen.getByText(SIGN_IN_AGAIN.app)).toBeTruthy();
+    expect(screen.queryByText(/AI Home Gym/)).toBeNull();
+    expect(screen.queryByText(/Sign in to continue/)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
+    expect(mainButtonsToSignIn()).toHaveLength(0);
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('link', { name: SIGN_IN_AGAIN.business }));
     expect(await screen.findByText('GET STARTED')).toBeTruthy();
   });
 

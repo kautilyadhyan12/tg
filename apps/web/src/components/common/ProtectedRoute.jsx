@@ -1,11 +1,6 @@
-import { useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { forgetReturn, landingRoute, noteSignedIn, readDoor, rememberReturn, returnForDoor } from '../../pages/landingRoute';
-import InvitationsGate from '../../pages/InvitationsGate';
-import SignUpNote from '../../pages/SignUpNote';
-import { refreshConsoleOrgsAfterChange } from '../../pages/console/consoleOrgs';
-import { forgetInvitations, loadInvitations, saidNotNow, sayNotNow, waitingNow } from '../gym/invitationsStore';
+import { afterSignIn, forgetReturn, noteSignedIn, rememberReturn } from '../../pages/landingRoute';
 
 const Spinner = () => (
   <div
@@ -43,98 +38,26 @@ const Spinner = () => (
   </div>
 );
 
-// "You're invited" (Part 3 §10.2): after "Before you start" and before setup, for a
-// person with an invitation still to answer. Read once per visit; a read that fails
-// lets the person on, since the invitations are also in Settings → Gym.
-function InvitationsCheck({ userId, children }) {
-  const settled = () => {
-    if (saidNotNow(userId)) return { phase: 'done', waiting: [] };
-    const known = waitingNow(userId);
-    if (known === null) return { phase: 'loading', waiting: [] };
-    return known.length > 0 ? { phase: 'asking', waiting: known } : { phase: 'done', waiting: [] };
-  };
-  const [check, setCheck] = useState(settled);
-
-  useEffect(() => {
-    if (check.phase !== 'loading') return undefined;
-    let live = true;
-    loadInvitations(userId).then(
-      () => {
-        if (live) setCheck(settled());
-      },
-      () => {
-        if (live) setCheck({ phase: 'done', waiting: [] });
-      },
-    );
-    return () => {
-      live = false;
-    };
-    // `settled` reads only `userId` and the store.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [check.phase, userId]);
-
-  if (check.phase === 'loading') return <Spinner />;
-  if (check.phase === 'asking') {
-    return (
-      <InvitationsGate
-        invitations={check.waiting}
-        onDone={() => {
-          sayNotNow(userId);
-          forgetInvitations();
-          refreshConsoleOrgsAfterChange();
-          setCheck({ phase: 'done', waiting: [] });
-        }}
-      />
-    );
-  }
-  return children;
-}
-
-export const ProtectedRoute = ({ children, requireOnboarding = true, requireSignUpNote = true, requireInvitations = true }) => {
+/** A console page. Signed out, it opens sign-in, and the page is opened again once they sign in (19b-ii). */
+export const ProtectedRoute = ({ children }) => {
   const { user, loading } = useAuth();
   const location = useLocation();
   if (loading) return <Spinner />;
   if (!user) {
-    // A console page opened signed out is opened again once they sign in (19b-ii).
     rememberReturn(`${location.pathname}${location.search}`);
     return <Navigate to="/login" replace />;
   }
   // Signed in and arrived: the page kept for sign-in has done its work.
   noteSignedIn();
   forgetReturn();
-  // THE SIGN-UP NOTE COMES FIRST ON THE TRAINING SIDE (ROADMAP 4d): before
-  // setup and every member screen. The console opts out, route by route, as it
-  // opts out of setup: Kd, 2026-09-14, from the click-through, *"it should show
-  // to someone who trains not to someone who create organisation"*, so a person
-  // who runs an organisation meets it the first time they come to train. It is
-  // drawn IN PLACE rather than sent to an address of its own, so the address
-  // the person was on their way to is still there when they continue.
-  //
-  // `!== true`, the opposite of the setup check below, on purpose: a profile
-  // read that failed shows the note to someone who has already ticked it (one
-  // more tap, one more true row), where failing open would let someone who
-  // never ticked it in with no record. It cannot trap anyone the way a
-  // finished wizard could: ticking needs only the tap's own request.
-  if (requireSignUpNote && user.signUpDisclaimerAgreed !== true) return <SignUpNote />;
-  const page =
-    requireOnboarding && user.onboardingCompleted === false ? <Navigate to="/onboarding" replace /> : children;
-  if (!requireInvitations) return page;
-  return (
-    <InvitationsCheck key={user.id} userId={user.id}>
-      {page}
-    </InvitationsCheck>
-  );
+  return children;
 };
 
-// A signed-in person who lands back on /login (a bookmark, the browser's back
-// button) is sent on rather than shown the form again — and it goes through the
-// SAME decision the login button does, so the door they chose this session is
-// still honoured. Sending them to the dashboard here while the button sends them
-// to the console is exactly the "works sometimes" door `landingRoute` exists to
-// prevent.
+// A signed-in person who lands on /login (a bookmark, the back button, an old member address) is sent
+// where the sign-in button would send them, never shown the form again.
 export const PublicRoute = ({ children }) => {
   const { user, loading } = useAuth();
   if (loading) return <Spinner />;
   if (!user) return children;
-  return <Navigate to={returnForDoor(readDoor()) ?? landingRoute(user, readDoor())} replace />;
+  return <Navigate to={afterSignIn()} replace />;
 };
