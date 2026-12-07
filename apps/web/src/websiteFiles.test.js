@@ -58,8 +58,11 @@ function asks(file, text) {
     for (const m of text.matchAll(/(?:^|[\n;])\s*(?:import|export)\s+(?:[^'";]*?\sfrom\s*)?['"]([^'"\n]+)['"]/g)) imports.push(m[1]);
     for (const m of text.matchAll(/\bimport\(\s*['"]([^'"\n]+)['"]\s*\)/g)) imports.push(m[1]);
     for (const m of text.matchAll(/new URL\(\s*['"]([^'"\n]+)['"]\s*,\s*import\.meta\.url/g)) imports.push(m[1]);
-    for (const m of text.matchAll(/['"`(]((?:\/[\w.() -]+)+)['"`)]/g)) if (SERVED.test(m[1]) && !m[1].startsWith('/src/') && !API.test(m[1])) pictures.push(m[1]);
-    for (const m of text.matchAll(/`(\/[^`\n]*\$\{[^`\n]*\.[a-z0-9]{2,11})`/gi)) if (!API.test(m[1])) built.push(m[1]);
+    for (const m of text.matchAll(/['"`(]((?:\/[\w.() -]+)+)(?:\?[^'"`)\s]*)?['"`)]/g)) if (SERVED.test(m[1]) && !m[1].startsWith('/src/') && !API.test(m[1])) pictures.push(m[1]);
+    // Built from pieces, on one line: a template holding a `/` and a `${…}` that ends in a file ending, or a quoted
+    // address joined with `+` to a quoted file ending.
+    for (const m of text.matchAll(/`([^`\n]*\$\{[^`\n]*\.[a-z0-9]{2,11})(?:\?[^`\n]*)?`/gi)) if (m[1].includes('/') && !/\/v\d+\//.test(m[1])) built.push(m[1]);
+    for (const m of text.matchAll(/['"](\/[^'"\n]*)['"]\s*\+[^;\n]*?['"`][^'"`\n]*\.[a-z0-9]{2,11}(?:\?[^'"`\n]*)?['"`]/gi)) if (!API.test(m[1])) built.push(m[0]);
   }
   return { imports: imports.map((s) => s.split('?')[0]), pictures, built };
 }
