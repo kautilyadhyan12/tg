@@ -11,6 +11,18 @@ vi.mock('../api/signInAlertApi', () => ({ signInAlertService: { read: vi.fn(), s
 
 const { signInAlertService } = await import('../api/signInAlertApi');
 const SignInAlert = (await import('./SignInAlert')).default;
+const { SIGN_IN_AGAIN } = await import('./signInAgain');
+
+/** How to sign in again: members in the phone app first (Kd, 2026-12-07: the website's Sign in opens the console
+ *  only), then the one Sign in, which says it is for a business and is not the page's main button. */
+function signInAgainShown() {
+  expect(screen.getByText(SIGN_IN_AGAIN.app)).toBeTruthy();
+  expect(screen.queryByRole('link', { name: W.signIn })).toBeNull();
+  const business = screen.getByRole('link', { name: SIGN_IN_AGAIN.business });
+  expect(business.getAttribute('href')).toBe('/login');
+  expect(business.className).not.toMatch(/(^|\s)c-btn-p(\s|$)/);
+  expect(screen.getAllByRole('link')).toHaveLength(1);
+}
 
 const TOKEN = 'c'.repeat(64);
 const FACTS = {
@@ -77,7 +89,7 @@ describe('the worst thing: only No signs anybody out, and the page says what hap
     expect(signInAlertService.stop).toHaveBeenCalledWith(TOKEN);
     expect(screen.getByRole('heading', { name: 'What to do next' })).toBeTruthy();
     expect(screen.getByText(next)).toBeTruthy();
-    expect(screen.getByRole('link', { name: W.signIn }).getAttribute('href')).toBe('/login');
+    signInAgainShown();
   });
 
   it('a failed No says so, and both answers are still there', async () => {
@@ -104,20 +116,22 @@ describe('the worst thing: only No signs anybody out, and the page says what hap
     open();
     expect(await screen.findByText('You signed out of KWAZO on all devices on 6 Dec 2026 at 2:10 pm.')).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
+    signInAgainShown();
   });
 
-  it('a link past its days signs nobody out and offers Sign in', async () => {
+  it('a link past its days signs nobody out and says how to sign in again', async () => {
     signInAlertService.read.mockResolvedValue({ state: 'closed', reason: 'expired' });
     open();
     expect(await screen.findByRole('heading', { name: 'This link has expired' })).toBeTruthy();
     expect(screen.getByText(W.expired)).toBeTruthy();
-    expect(screen.getByRole('link', { name: W.signIn }).getAttribute('href')).toBe('/login');
+    signInAgainShown();
     expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('a link with no token, or one the server does not know, is not valid, and asks nothing more', async () => {
     open('#not-a-token');
     expect(await screen.findByRole('heading', { name: W.notValidTitle })).toBeTruthy();
+    signInAgainShown();
     expect(signInAlertService.read).not.toHaveBeenCalled();
     cleanup();
     signInAlertService.read.mockRejectedValue({ response: { status: 404, data: { error: 'link_not_valid' } } });
