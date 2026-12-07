@@ -357,7 +357,7 @@ export function RunPage({ runId, units, onClose, onChanged, onDeleted }: {
           }}
         />
       </Sheet>
-      <SharePage runId={sharing && run !== null ? run.id : null} run={run} units={units} onClose={() => { setSharing(false); }} />
+      <SharePage what={sharing && run !== null ? { kind: "run", id: run.id, run } : null} units={units} onClose={() => { setSharing(false); }} />
     </CoverPage>
   );
 }

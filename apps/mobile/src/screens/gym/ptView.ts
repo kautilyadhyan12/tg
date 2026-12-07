@@ -1,4 +1,4 @@
-// A place's personal training, in words: the browser's rules (apps/web/src/components/gym/personalTrainingView.js),
+// A place's personal training, in words: the old website's rules (its personalTrainingView.js, deleted 2026-12-07),
 // on the place's own clock. Pure, so tested alone. A day and a clock time arrive as the gym's own and are printed as
 // they are, never moved to the phone's zone.
 import {

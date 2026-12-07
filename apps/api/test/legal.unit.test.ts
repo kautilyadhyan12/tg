@@ -240,11 +240,7 @@ describe("the privacy policy against the code", () => {
 
   it("every service the policy names is one the app really uses", () => {
     const switched = new Set(Object.values(SERVICE_SWITCHES));
-    // The website's running pages call OpenStreetMap and LocationIQ from the browser, with no server setting.
-    const fromTheBrowser = new Set<OutsideServiceId>(["openstreetmap"]);
-    expect(OUTSIDE_SERVICES.map((s) => s.id).filter((id) => !switched.has(id) && !fromTheBrowser.has(id))).toEqual([]);
-    const web = readFileSync(new URL("../../web/src/components/running/LocationAutocomplete.jsx", import.meta.url), "utf8");
-    expect(web).toContain("nominatim.openstreetmap.org");
+    expect(OUTSIDE_SERVICES.map((s) => s.id).filter((id) => !switched.has(id))).toEqual([]);
   });
 
   it("nothing sends PostHog an event, and nothing writes trace_samples", () => {
@@ -507,7 +503,9 @@ describe("what the rewrite added is the code's own (15b)", () => {
     expect(web).toEqual([]);
     const said = clauseText(privacyPolicy(), "14.4");
     for (const c of WEBSITE_COOKIES) expect(said).toContain(c.what);
-    expect(said).toContain("a workout you are building or doing, changes waiting to reach our servers");
+    expect(said).toContain("your recent searches, the menu sections you have folded, the notices you have closed, and the page to return to after signing in");
+    // The member pages, and the workouts they kept in the browser, left the website (ROADMAP Stage 4 item 29).
+    expect(said).not.toMatch(/workout/i);
   });
 
   it("the administrator's day counts: the policy names each kind the admin page counts, and the page reads only who, which kind and when", () => {

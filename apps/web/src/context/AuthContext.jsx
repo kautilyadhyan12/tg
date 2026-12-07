@@ -34,30 +34,6 @@ export const useAuth = () => {
   return ctx;
 };
 
-// ── Per-user localStorage helpers ─────────────────────────────────────────────
-export const getUserKey = (userId, key) => `user_${userId}_${key}`;
-
-export const getUserData = (userId, key, fallback = null) => {
-  try {
-    const raw = localStorage.getItem(getUserKey(userId, key));
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
-};
-
-export const setUserData = (userId, key, value) => {
-  try {
-    localStorage.setItem(getUserKey(userId, key), JSON.stringify(value));
-  } catch (err) {
-    console.error('localStorage error:', err);
-  }
-};
-
-export const removeUserData = (userId, key) => {
-  localStorage.removeItem(getUserKey(userId, key));
-};
-
 export function AuthProvider({ children }) {
   const [user,    setUser]    = useState(null);
   const [loading, setLoading] = useState(true);

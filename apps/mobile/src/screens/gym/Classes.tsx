@@ -48,7 +48,7 @@ import {
 
 // A place's classes for its member (spec Part 3 §13.4 and §13.6; ROADMAP Stage 5 item 16a): the coming
 // classes a week at a time, under their days, with Book, Join waitlist, Claim place and Cancel. The
-// browser's screen (apps/web/src/components/gym/Classes.jsx), as a page over the Gym tab; what a late
+// old website's screen (its Classes.jsx, deleted 2026-12-07), as a page over the Gym tab; what a late
 // cancel and a no-show cost is said before Book, and Book asks first where a late cancel fee would be due. The server
 // decides every one; a class shows what the server last said about it. Read when it opens, on a new
 // week, after each answer, when the app comes back, and when an online class's link is due or ends.

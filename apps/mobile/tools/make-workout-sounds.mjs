@@ -1,5 +1,5 @@
-// Makes the workout's four sounds (ROADMAP Stage 5 64a-vi) as small WAV files in assets/sounds/: the browser's own
-// tones (apps/web/src/pages/ActiveWorkout.jsx), sine waves with a soft start and end so none clicks. Made here, so
+// Makes the workout's four sounds (ROADMAP Stage 5 64a-vi) as small WAV files in assets/sounds/: the old website's
+// tones (its ActiveWorkout.jsx, deleted 2026-12-07), sine waves with a soft start and end so none clicks. Made here, so
 // they are the app's own and nobody else's recording. Run from apps/mobile: node tools/make-workout-sounds.mjs
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

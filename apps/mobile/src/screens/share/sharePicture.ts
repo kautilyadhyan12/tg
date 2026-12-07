@@ -10,7 +10,7 @@ import { launchImageLibraryAsync } from "expo-image-picker";
 import { Asset, requestPermissionsAsync } from "expo-media-library";
 import * as Sharing from "expo-sharing";
 import { captureRef } from "react-native-view-shot";
-import { PICTURE, type CardKind } from "./ShareCard";
+import { PICTURE, type CardKind } from "./cardParts";
 
 export interface SharePicture {
   /** A photo from the phone's photos; "closed" when the person closed the list. */
@@ -29,10 +29,10 @@ export interface SharePicture {
 const mime = (kind: CardKind): string => (kind === "sticker" ? "image/png" : "image/jpeg");
 
 /** "KWAZO Morning Run.jpg": the name the picture has in Photos and in an app it is sent to; only letters, numbers and
- *  spaces of the title, so no file name the phone refuses. */
-export function pictureName(title: string, kind: CardKind): string {
+ *  spaces of the title, so no file name the phone refuses; what was shared ("run", "workout") for a title of neither. */
+export function pictureName(title: string, kind: CardKind, noun: string): string {
   const words = title.replace(/[^\p{L}\p{N} ]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 40);
-  return `KWAZO ${words === "" ? "run" : words}${kind === "sticker" ? " sticker" : ""}.${kind === "sticker" ? "png" : "jpg"}`;
+  return `KWAZO ${words === "" ? noun : words}${kind === "sticker" ? " sticker" : ""}.${kind === "sticker" ? "png" : "jpg"}`;
 }
 
 export const phonePicture: SharePicture = {

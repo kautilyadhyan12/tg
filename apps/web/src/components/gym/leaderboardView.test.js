@@ -7,7 +7,6 @@ import {
   nextPlaceText,
   notCountedText,
   ordinal,
-  pickedGym,
   statusText,
   updatedText,
   valueText,
@@ -138,14 +137,6 @@ describe('the leaderboard in words', () => {
     expect(circleLabel('open', '2026-10-05', 'streak')).toBe('Week of 5 Oct: this week, still open');
     expect(circleLabel('yes', '2026-10-05', 'gym_days')).toBe('Mon 5 Oct: visit');
     expect(circleLabel('no', '2026-10-06', 'gym_days')).toBe('Tue 6 Oct: no visit');
-  });
-
-  it('the gym picker remembers a gym only while the person is still in it', () => {
-    const gyms = [{ id: 'a' }, { id: 'b' }];
-    expect(pickedGym(gyms, 'b')).toBe('b');
-    expect(pickedGym(gyms, 'gone')).toBe('a');
-    expect(pickedGym(gyms, null)).toBe('a');
-    expect(pickedGym([], 'b')).toBeNull();
   });
 });
 

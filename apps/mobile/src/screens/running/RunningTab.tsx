@@ -551,7 +551,7 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
               setAsking(true);
             }}
           />
-          <SharePage runId={sharingRun} units={units} onClose={() => { setSharingRun(null); }} />
+          <SharePage what={sharingRun === null ? null : { kind: "run", id: sharingRun }} units={units} onClose={() => { setSharingRun(null); }} />
           <RunPage
             runId={openRun}
             units={units}

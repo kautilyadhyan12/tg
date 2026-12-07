@@ -1,4 +1,4 @@
-// A person's profile, in words: the browser's rules (apps/web/src/components/gym/PersonProfile.jsx). Pure, so tested alone.
+// A person's profile, in words: the old website's rules (its PersonProfile.jsx, deleted 2026-12-07). Pure, so tested alone.
 import type { GymPost, GymPostsResponse, LeaderboardPeriod, LeaderboardProfileResponse, PersonGymPostsResponse } from "@app/shared";
 import { BOARD_TABS, PERIODS, ordinal, valueText } from "./leaderboardView";
 
