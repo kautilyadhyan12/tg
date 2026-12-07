@@ -11,8 +11,9 @@
 //     publishes a fixed list of hosts; to be narrowed once their checkouts are opened with keys).
 //   Cloudflare: the robot check at sign-up and sign-in (developers.cloudflare.com, "Turnstile
 //     Content Security Policy").
-// No public file host is allowed, and no evaluated code: the camera's pose files and the run pages'
-// address search went with the member pages (ROADMAP Stage 4 item 29).
+// No public file host may give the page a script, a style, a font, a frame or a worker, or be fetched,
+// and no code is evaluated: the camera's pose files and the run pages' address search went with the
+// member pages (ROADMAP Stage 4 item 29). A picture or a clip may come from any https address.
 
 const SQUARE = ['https://web.squarecdn.com', 'https://sandbox.web.squarecdn.com'];
 const SQUARE_CONNECT = ['https://pci-connect.squareup.com', 'https://pci-connect.squareupsandbox.com', 'https://o160250.ingest.sentry.io'];

@@ -10,10 +10,15 @@ describe('the console policy, as built', () => {
   const built = directivesOf(contentSecurityPolicy({ apiAddresses: ['https://api.kwazo.example/v1', undefined, '', 'not an address'] }));
 
   // The camera's pose files on jsDelivr and Google's storage, and the run pages' address search, went
-  // with the member pages (ROADMAP Stage 4 item 29): no part of a public file host is allowed now.
-  it('lets no public file host, and no address search, be reached at all', () => {
+  // with the member pages (ROADMAP Stage 4 item 29). A picture or a clip may still come from any https
+  // address (img-src, media-src), which runs nothing; everything that can run, style or send may not.
+  it('lets no public file host or address search give a script, style, font, frame or worker, or be fetched', () => {
     const hosts = ['cdn.jsdelivr.net', 'unpkg.com', 'cdnjs.cloudflare.com', 'storage.googleapis.com', 'nominatim.openstreetmap.org', 'api.locationiq.com'];
-    for (const [directive, values] of Object.entries(built)) {
+    for (const directive of ['default-src', 'script-src', 'style-src', 'font-src', 'connect-src', 'frame-src', 'worker-src']) {
+      const values = built[directive];
+      expect(values, directive).toBeDefined();
+      // A bare scheme lets in every host, the ones above included.
+      expect(values.filter((v) => ['https:', 'http:', '*'].includes(v)), `${directive} allows every address`).toEqual([]);
       for (const host of hosts) expect(values.filter((v) => v.includes(host)), `${directive} ${host}`).toEqual([]);
     }
   });
