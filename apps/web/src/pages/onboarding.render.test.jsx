@@ -183,7 +183,7 @@ const draw = (entry = '/onboarding') =>
         <Route
           path="/onboarding"
           element={
-            <ProtectedRoute requireOnboarding={false}>
+            <ProtectedRoute>
               <Onboarding />
             </ProtectedRoute>
           }

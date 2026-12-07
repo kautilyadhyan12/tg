@@ -19,7 +19,6 @@ vi.mock('../sync/syncClient', () => ({ flushSyncQueue: vi.fn(async () => {}) }))
 const { AuthProvider } = await import('./AuthContext');
 const { readSignedOutUnused } = await import('./sharedComputer');
 const { userService } = await import('../api/userApi');
-const { GYM_DOOR, MEMBER_DOOR, readDoor, rememberDoor } = await import('../pages/landingRoute');
 
 const MIN = 60_000;
 
@@ -81,8 +80,6 @@ describe('a shared computer nobody uses', () => {
     expect(authService.logout).toHaveBeenCalledTimes(1);
     expect(await screen.findByText('SIGN IN: SIGNED OUT UNUSED')).toBeTruthy();
     expect(box()).toBeNull();
-    // The next person at this business's computer finds its door chosen.
-    expect(readDoor()).toBe(GYM_DOOR);
   });
 
   it('the reason is kept before the sign-out starts, so a page reloaded on the way still says it', async () => {
@@ -93,14 +90,6 @@ describe('a shared computer nobody uses', () => {
     expect(authService.logout).toHaveBeenCalledTimes(1);
     expect(readSignedOutUnused()).toBe(true);
     signingOut({});
-  });
-
-  it('from the member app, the door is left to the next person', async () => {
-    rememberDoor(MEMBER_DOOR);
-    await signedIn(true, '/dashboard');
-    await pass(30 * MIN);
-    expect(await screen.findByText('SIGN IN: SIGNED OUT UNUSED')).toBeTruthy();
-    expect(readDoor()).toBeNull();
   });
 
   it('Stay signed in keeps the person signed in, and tells the server', async () => {
@@ -212,16 +201,6 @@ describe('another tab of this browser signs out, or signs in as somebody else', 
     expect(readSignedOutUnused()).toBe(false);
     // The other tab has already signed out with the server.
     expect(authService.logout).not.toHaveBeenCalled();
-    // From the console: the next person's sign-in brings this tab back to the console.
-    expect(readDoor()).toBe(GYM_DOOR);
-  });
-
-  it('signed out there while this tab is in the member app: its door is left as it was', async () => {
-    window.location.pathname = '/dashboard';
-    await signedIn(true);
-    await otherTab({ who: null, unused: false, at: 8 });
-    expect(replace).toHaveBeenCalledWith('/login');
-    expect(readDoor()).toBeNull();
   });
 
   it('the next person signed in there: this tab opens again where it was, as them, never as the last person', async () => {

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { CheckCircle2, Dumbbell, Loader2, ShieldAlert } from 'lucide-react';
+import { CheckCircle2, Dumbbell, Loader2, ShieldAlert, Smartphone } from 'lucide-react';
 import { SIGN_IN_ALERT_WORDS as W } from '@app/shared';
 import { signInAlertService } from '../api/signInAlertApi';
 import { errorStatus } from '../api/orgsApi';
 import { consoleLook } from './console/consoleMenu';
 import { doneLine, factRows, nextLine, signInAlertTokenFromHash } from './signInAlertView';
+import { SIGN_IN_AGAIN } from './signInAgain';
 
 // THE PAGE A NEW SIGN-IN ALERT EMAIL'S BUTTON OPENS, `/sign-in-alert#<token>` (Kd 2026-12-06;
 // rulings/2026-12-06-new-sign-in-alert.md). An account signed in on a browser or phone it has never used is emailed;
@@ -14,6 +15,21 @@ import { doneLine, factRows, nextLine, signInAlertTokenFromHash } from './signIn
 // right. Public: the token is the proof, after "#" so no server sees it in an address, kept in memory and taken out of
 // the address bar at once. Opening the page changes nothing, so a mail program that opens links cannot sign anybody
 // out. Drawn in the console's third look, as the owner alert's page is.
+
+/** How to sign in again: members in the phone app first; the website's Sign in opens the console only, and says so. */
+function SignInAgain() {
+  return (
+    <>
+      <p className="c-strip c-strip-plain c-s15 c-w6">
+        <Smartphone aria-hidden="true" className="w-5 h-5 flex-none" style={{ color: 'var(--accent)' }} />
+        <span className="c-strip-words">{SIGN_IN_AGAIN.app}</span>
+      </p>
+      <Link to="/login" className="c-btn c-btn-lg c-btn-s c-door-wide">
+        {SIGN_IN_AGAIN.business}
+      </Link>
+    </>
+  );
+}
 
 export default function SignInAlert() {
   const location = useLocation();
@@ -135,9 +151,7 @@ export default function SignInAlert() {
           <h2 className="c-h2">{W.nextTitle}</h2>
           <p className="c-s15 c-t1">{nextLine(page)}</p>
         </div>
-        <Link to="/login" className="c-btn c-btn-lg c-btn-p c-door-wide">
-          {W.signIn}
-        </Link>
+        <SignInAgain />
       </>
     );
   } else {
@@ -148,9 +162,7 @@ export default function SignInAlert() {
           <h1 className="c-h1">{title}</h1>
           <p className="c-s15 c-t1">{text}</p>
         </div>
-        <Link to="/login" className="c-btn c-btn-lg c-btn-p c-door-wide">
-          {W.signIn}
-        </Link>
+        <SignInAgain />
       </>
     );
   }

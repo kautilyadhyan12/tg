@@ -1,51 +1,29 @@
 import { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { authService } from '../api/authApi';
 import { resetTimezoneSync, syncTimezone, userService } from '../api/userApi';
-import { GYM_DOOR, forgetDoor, forgetJoinCode, noteSignedOut, rememberDoor } from '../pages/landingRoute';
-import { forgetUnsavedScan } from '../components/nutrition/unsavedScan';
-import { resetInvitations } from '../components/gym/invitationsStore';
+import { forgetJoinCode, noteSignedOut } from '../pages/landingRoute';
 import { setCurrentUserId } from '../utils/storage';
-import { flushSyncQueue } from '../sync/syncClient';
 import SharedComputerLock from './SharedComputerLock';
 import { forgetUse, heardFromAnotherTab, markOpenedAs, markSignedIn, markSignedOut, noteSignedOutUnused } from './sharedComputer';
 
 const AuthContext = createContext(null);
 
 /** Publish the session's user id to the per-user storage layer BEFORE the app
- *  renders with it: localStorage buckets (and the offline sync queue) are keyed
- *  by it, and it is no longer derivable from a token (httpOnly cookies, v1
- *  §6.1). Then kick the app-load flush — syncClient can no longer do that at
- *  import time, because the id arrives asynchronously (see syncClient.js). */
+ *  renders with it: localStorage buckets are keyed by it, and it is no longer
+ *  derivable from a token (httpOnly cookies, v1 §6.1). */
 const adoptSession = (user) => {
   setCurrentUserId(user?.id ?? null);
-  if (user) flushSyncQueue().catch(() => {});
 };
 
-// Card 6: the onboarding gate flag lives on the users module, not the auth view
-// (authUserSchema omits it by design — v1 §6.1:442), so /v1/auth/me and a
-// sign-in never carry it. Fetch it from /v1/users/me so ProtectedRoute/PublicRoute/Login
-// can enforce onboarding again (a Card-1 regression: with the field absent the
-// `=== false` gates saw undefined and enforced it for nobody). Fails OPEN
-// (undefined) on any error — a profile-read blip must never trap a logged-in
-// user; the gate stays exactly as permissive as it is today on failure.
-/** One profile read, three facts — the onboarding gate flag, the sign-up
- *  note's gate flag (ROADMAP 4d) and the stored timezone. Kept as ONE request
- *  because all three are needed on every session adoption and the profile
- *  already carries them. The note's flag is left UNDEFINED on a failed read
- *  too, and `ProtectedRoute` reads that as "not ticked" (it fails closed; the
- *  guard says why). */
-const fetchProfileFacts = async () => {
+/** The timezone the server keeps for this person, from their profile: written the first time for a new
+ *  account (`syncTimezone`). UNDEFINED, not null, on a failed read (T3 F3): a failed read is not the same
+ *  as "the server has none", and conflating them makes a transient blip write. */
+const fetchTimezone = async () => {
   try {
     const res = await userService.getProfile();
-    return {
-      onboardingCompleted: res.data.user?.onboardingCompleted,
-      signUpDisclaimerAgreed: res.data.user?.signUpDisclaimerAgreed,
-      timezone: res.data.user?.timezone ?? null,
-    };
+    return res.data.user?.timezone ?? null;
   } catch {
-    // timezone UNDEFINED, not null (T3 F3): a failed read is not the same as
-    // "the server has none", and conflating them makes a transient blip write.
-    return { onboardingCompleted: undefined, signUpDisclaimerAgreed: undefined, timezone: undefined };
+    return undefined;
   }
 };
 
@@ -97,13 +75,9 @@ export function AuthProvider({ children }) {
       const heard = heardFromAnotherTab(event.key, event.newValue, shownId.current);
       if (heard === null) return;
       if (heard.unused) noteSignedOutUnused();
-      // A new page: nothing of the last person's stays in this tab, and it opens as the browser now is. Signed out
-      // from a page of the console, it opens at the business's door, as Switch person does, so the next person's
-      // sign-in brings it back to the console.
-      if (heard.signedOut) {
-        if (window.location.pathname.startsWith('/console')) rememberDoor(GYM_DOOR);
-        window.location.replace('/login');
-      } else window.location.reload();
+      // A new page: nothing of the last person's stays in this tab, and it opens as the browser now is.
+      if (heard.signedOut) window.location.replace('/login');
+      else window.location.reload();
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
@@ -123,13 +97,9 @@ export function AuthProvider({ children }) {
         shownId.current = authUser.id;
         markOpenedAs(authUser.id);
         setSharedComputer(res.data.sharedComputer === true);
-        // Enrich with the gate flag BEFORE loading clears, so ProtectedRoute
-        // never renders once with onboardingCompleted===undefined (gate open)
-        // and then redirects — the `finally` below awaits this.
-        const { onboardingCompleted, signUpDisclaimerAgreed, timezone } = await fetchProfileFacts();
-        showUser({ ...authUser, onboardingCompleted, signUpDisclaimerAgreed });
-        // Fire-and-forget AFTER the gate flag has landed: a best-effort write
-        // must never delay rendering or hold the loading spinner open.
+        const timezone = await fetchTimezone();
+        showUser(authUser);
+        // Fire-and-forget: a best-effort write must never delay rendering or hold the loading spinner open.
         void syncTimezone(timezone);
       })
       .catch(() => {
@@ -147,11 +117,8 @@ export function AuthProvider({ children }) {
     return res.data;
   };
 
-  // Step 2: a proved code is a session: adoptSession, the profile read for the
-  // onboarding gate (the sign-in's reply omits it, as session restore above
-  // says), and the timezone, captured here the first time for a new account.
-  // A brand-new account has no profile row, so the gate reads false and the
-  // wizard is where it lands.
+  // Step 2: a proved code is a session: adoptSession, and the timezone, captured here the first time for a
+  // new account.
   const verifyCode = async (email, code, onSharedComputer = false) => {
     const res = await authService.verifyCode(email, code, onSharedComputer);
     const authUser = res.data.user;
@@ -160,11 +127,10 @@ export function AuthProvider({ children }) {
     // The last person's times on this computer are not this one's.
     forgetUse();
     setSharedComputer(res.data.sharedComputer === true);
-    const { onboardingCompleted, signUpDisclaimerAgreed, timezone } = await fetchProfileFacts();
-    const user = { ...authUser, onboardingCompleted, signUpDisclaimerAgreed };
-    showUser(user);
+    const timezone = await fetchTimezone();
+    showUser(authUser);
     void syncTimezone(timezone);
-    return { ...res.data, user };
+    return { ...res.data, user: authUser };
   };
 
   // ── Logout ────────────────────────────────────────────────────────────────
@@ -179,10 +145,9 @@ export function AuthProvider({ children }) {
     } catch (err) {
       console.error('Logout error:', err);
     } finally {
-      // Per-user app data (workout_builder etc) is kept — stored under
-      // user_${userId}_${key}, it won't interfere with other users. Dropping
-      // the id back to 'guest' is what stops the next account on this browser
-      // from reading it (or flushing this user's queued workouts).
+      // Per-user app data is kept: stored under user_${userId}_${key}, it won't
+      // interfere with other users. Dropping the id back to 'guest' is what
+      // stops the next account on this browser from reading it.
       adoptSession(null);
       showUser(null);
       setSharedComputer(false);
@@ -193,19 +158,11 @@ export function AuthProvider({ children }) {
       // (T3 F1): without this the second user of a shared laptop stays
       // UTC-bucketed for the rest of the page load.
       resetTimezoneSync();
-      // Same shape, same reason: the door is a choice about ONE sign-in. Left
-      // behind, it would send the next person at a gym's front-desk browser to
-      // whichever screen the last person picked.
-      forgetDoor();
       // The kept console page too, and none is kept from the page being signed out of.
       noteSignedOut();
-      // A poster's code kept for this sign-in goes too, or the next person
+      // A poster's code an older visit kept goes too, or the next person
       // finds it filled in, one tap from asking to join a gym they never chose.
       forgetJoinCode();
-      // And an unsaved meal scan: its photo and foods are this person's alone.
-      forgetUnsavedScan();
-      // And what this sign-in read and answered about invitations ("Not now" too).
-      resetInvitations();
     }
   };
 

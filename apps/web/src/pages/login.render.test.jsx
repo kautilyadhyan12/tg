@@ -2,8 +2,8 @@
 // by 6-digit email code is the main way in; Google second; no password).
 //
 // The pure helpers next door prove the landing decision; these prove the
-// SCREEN offers the two doors, walks a person from address to code to the
-// right place, shows the server's words when a code is refused, and never
+// SCREEN offers one way in, to the console (Kd, 2026-12-07: members use the
+// phone app), walks a person from address to code to the right place, shows the server's words when a code is refused, and never
 // draws a password box. Both are needed: a source assertion can be spelled
 // around, and the decision being right is worth nothing if the button is not
 // wired to it.
@@ -37,7 +37,7 @@ vi.mock('react-hot-toast', () => {
 const toast = (await import('react-hot-toast')).default;
 const Login = (await import('./Login')).default;
 const { PublicRoute } = await import('../components/common/ProtectedRoute');
-const { GYM_DOOR, MEMBER_DOOR, readDoor } = await import('./landingRoute');
+const { rememberReturn } = await import('./landingRoute');
 const { noteSignedOutUnused, readSharedTick, rememberSharedTick } = await import('../context/sharedComputer');
 
 /** A refusal shaped the way axios hands it back — the server's words are the
@@ -55,6 +55,7 @@ const drawLogin = () =>
         <Route path="/login" element={<Login />} />
         <Route path="/dashboard" element={<p>MEMBER APP</p>} />
         <Route path="/console" element={<p>GYM CONSOLE</p>} />
+        <Route path="/console/:orgSlug/members" element={<p>THE MEMBERS PAGE</p>} />
         <Route path="/onboarding" element={<p>SET UP YOUR PROFILE</p>} />
       </Routes>
     </MemoryRouter>,
@@ -74,14 +75,11 @@ const drawPublicRoute = () =>
         />
         <Route path="/dashboard" element={<p>MEMBER APP</p>} />
         <Route path="/console" element={<p>GYM CONSOLE</p>} />
+        <Route path="/console/:orgSlug/members" element={<p>THE MEMBERS PAGE</p>} />
         <Route path="/onboarding" element={<p>SET UP YOUR PROFILE</p>} />
       </Routes>
     </MemoryRouter>,
   );
-
-const TRAIN = 'Train';
-const MANAGE = 'Manage my gym or studio';
-const pressDoor = (label) => fireEvent.click(screen.getByText(label));
 
 const typeEmail = (value = 'kd@example.com') =>
   fireEvent.change(document.querySelector('input[autocomplete="email"]'), { target: { value } });
@@ -112,8 +110,6 @@ beforeEach(() => {
 });
 
 afterEach(() => cleanup());
-
-// ── The door on screen ──────────────────────────────────────────────────────
 
 // ── The worst thing (V5-d): a code checked for an address the screen no longer shows ──
 
@@ -166,18 +162,19 @@ describe('the code is always for the address on screen (V5-d)', () => {
   });
 });
 
-describe('the Get started screen asks which door you came for', () => {
-  it('offers Train and Manage, with Train chosen by default', () => {
+describe('the Get started screen opens the console, and nothing else', () => {
+  it('offers no Train door and no member app: one way in, for a business', () => {
     drawLogin();
-    expect(screen.getByText(TRAIN).closest('button').getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText(MANAGE).closest('button').getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryByText('Train')).toBeNull();
+    expect(screen.queryByText(/member app/i)).toBeNull();
+    expect(screen.queryByRole('group', { name: /what are you here for/i })).toBeNull();
+    expect(document.querySelectorAll('button[aria-pressed]').length).toBe(0);
+    expect(screen.getByText('Sign in to manage your gym, studio or fitness business.')).toBeTruthy();
   });
 
-  it('keeps ONE email box whichever door is pressed, and NO password box at all', () => {
-    // Two DOORS, one ACCOUNT: the door must not turn into a second form. And
-    // the password is gone from this screen entirely (Kd 2026-09-07).
+  it('keeps ONE email box, and NO password box at all', () => {
+    // The password is gone from this screen entirely (Kd 2026-09-07).
     drawLogin();
-    pressDoor(MANAGE);
     expect(document.querySelectorAll('input[autocomplete="email"]').length).toBe(1);
     expect(document.querySelectorAll('input[type="password"]').length).toBe(0);
     expect(screen.queryByText(/forgot password/i)).toBeNull();
@@ -344,94 +341,67 @@ describe('from the address to the code', () => {
 
 // ── Where a proved code ends up ─────────────────────────────────────────────
 
-describe('the door decides where a proved code ends up', () => {
+describe('a proved code goes to the console', () => {
   it('sends the typed address and code to the server', async () => {
     drawLogin();
     await signIn();
     await waitFor(() => expect(authState.verifyCode).toHaveBeenCalledWith('kd@example.com', '123456', false));
   });
 
-  it('takes the Manage door to the console', async () => {
+  it('takes a returning sign-in to the console, never the member app', async () => {
     drawLogin();
-    pressDoor(MANAGE);
     await signIn();
     expect(await screen.findByText('GYM CONSOLE')).toBeTruthy();
+    expect(screen.queryByText('MEMBER APP')).toBeNull();
   });
 
-  it('takes the Train door to the app', async () => {
+  it('takes a brand-new account to the console too, never setup, and says the account is ready', async () => {
+    authState.verifyCode = vi.fn().mockResolvedValue({ user: { id: 'u1' }, isNewAccount: true });
     drawLogin();
     await signIn();
-    expect(await screen.findByText('MEMBER APP')).toBeTruthy();
-  });
-
-  it('sends a brand-new Train sign-in to the questionnaire first, and says the account is ready', async () => {
-    // A new account has no profile, so the gate reads false — straight to
-    // onboarding, as the ROADMAP says ("signed in at once, straight to onboarding").
-    authState.verifyCode = vi.fn().mockResolvedValue({ user: { id: 'u1', onboardingCompleted: false }, isNewAccount: true });
-    drawLogin();
-    await signIn();
-    expect(await screen.findByText('SET UP YOUR PROFILE')).toBeTruthy();
+    expect(await screen.findByText('GYM CONSOLE')).toBeTruthy();
+    expect(screen.queryByText('SET UP YOUR PROFILE')).toBeNull();
     expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/account is ready/i));
   });
 
   it('a returning sign-in is NOT greeted as a new account', async () => {
     drawLogin();
     await signIn();
-    expect(await screen.findByText('MEMBER APP')).toBeTruthy();
+    expect(await screen.findByText('GYM CONSOLE')).toBeTruthy();
     expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it('takes a brand-new Manage sign-in straight to the console — the questionnaire waits', async () => {
-    // Kd amendment 2026-08-19: the wizard is the member app's gate, not the
-    // account's. A new owner gets their business screens first.
-    authState.verifyCode = vi.fn().mockResolvedValue({ user: { id: 'u1', onboardingCompleted: false }, isNewAccount: true });
+  it('opens the business page that was being opened when sign-in was asked for (19b-ii)', async () => {
+    rememberReturn('/console/iron-house/members');
     drawLogin();
-    pressDoor(MANAGE);
+    await signIn();
+    expect(await screen.findByText('THE MEMBERS PAGE')).toBeTruthy();
+  });
+
+  it('a "member" door left in this browser by an older visit changes nothing', async () => {
+    window.sessionStorage.setItem('aihg_login_door', 'member');
+    drawLogin();
+    expect(screen.queryByText('Train')).toBeNull();
     await signIn();
     expect(await screen.findByText('GYM CONSOLE')).toBeTruthy();
-  });
-});
-
-// ── Surviving a reload ──────────────────────────────────────────────────────
-
-describe('the door survives leaving the page', () => {
-  it('is remembered across a reload, so Continue with Google comes back to it', async () => {
-    // Google sign-in leaves the site entirely, so a door held only in React
-    // state is gone by the time the person comes back — and the button would
-    // have promised the console and delivered the member app.
-    drawLogin();
-    pressDoor(MANAGE);
-    expect(readDoor()).toBe(GYM_DOOR);
-
-    cleanup();
-    drawLogin();
-    await waitFor(() =>
-      expect(screen.getByText(MANAGE).closest('button').getAttribute('aria-pressed')).toBe('true'),
-    );
-  });
-
-  it('records the Train door when it is pressed back', () => {
-    drawLogin();
-    pressDoor(MANAGE);
-    pressDoor(TRAIN);
-    expect(readDoor()).toBe(MEMBER_DOOR);
   });
 });
 
 // ── Coming back already signed in ───────────────────────────────────────────
 
 describe('landing on the Get started page while already signed in', () => {
-  it('follows the door rather than always the dashboard', async () => {
-    authState.user = { id: 'u1', onboardingCompleted: true };
-    window.sessionStorage.setItem('aihg_login_door', GYM_DOOR);
+  it('goes on to the console, whatever an older visit left in this browser', async () => {
+    authState.user = { id: 'u1' };
+    window.sessionStorage.setItem('aihg_login_door', 'member');
     drawPublicRoute();
     expect(await screen.findByText('GYM CONSOLE')).toBeTruthy();
   });
 
-  it('goes to the member app when no door was chosen', async () => {
-    authState.user = { id: 'u1', onboardingCompleted: true };
+  it('goes on to the business page kept for sign-in', async () => {
+    authState.user = { id: 'u1' };
+    rememberReturn('/console/iron-house/members');
     drawPublicRoute();
-    expect(await screen.findByText('MEMBER APP')).toBeTruthy();
+    expect(await screen.findByText('THE MEMBERS PAGE')).toBeTruthy();
   });
 
   it('still shows the form to somebody with no session', () => {

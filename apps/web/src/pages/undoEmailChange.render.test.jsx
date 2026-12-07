@@ -13,6 +13,7 @@ vi.mock('../api/emailChangeLinkApi', () => ({ emailChangeLinkService: { read: vi
 const { emailChangeLinkService } = await import('../api/emailChangeLinkApi');
 const UndoEmailChange = (await import('./UndoEmailChange')).default;
 const { undoTokenFromHash } = await import('./undoEmailChangeView');
+const { SIGN_IN_AGAIN } = await import('./signInAgain');
 
 const TOKEN = 'a1'.repeat(32);
 const OPEN = { state: 'open', oldEmail: 'maya@gmail.com', newEmail: 't***@example.com', supportEmail: 'help@kwazo.example' };
@@ -74,8 +75,14 @@ describe('the worst thing: nothing is undone that nobody pressed for, and "back"
     await waitFor(() => expect(emailChangeLinkService.undo).toHaveBeenCalledWith(TOKEN));
     expect(await screen.findByRole('heading', { name: W.doneTitle })).toBeTruthy();
     expect(screen.getByText(W.done('maya@gmail.com'))).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/login');
-    expect(screen.getByText(W.phone)).toBeTruthy();
+    // Members sign in in the phone app (Kd, 2026-12-07), and the website's Sign in opens the console only:
+    // the app comes first, and the one Sign in says it is for a business.
+    expect(screen.getByText(SIGN_IN_AGAIN.app)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
+    const business = screen.getByRole('link', { name: SIGN_IN_AGAIN.business });
+    expect(business.getAttribute('href')).toBe('/login');
+    expect(business.className).not.toMatch(/(^|\s)btn-primary(\s|$)/);
+    expect(screen.getAllByRole('link')).toHaveLength(1);
   });
 
   it('a refusal keeps the button and says why; it never says the account is back', async () => {

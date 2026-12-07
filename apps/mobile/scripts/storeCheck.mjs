@@ -22,7 +22,9 @@ export const PAGE_16_KB = 16384;
 /** The permissions app.config.ts blocks in the store's app (STORE_BLOCKED_PERMISSIONS), read again from the file. */
 export const NEVER_IN_THE_STORE = [
   "android.permission.READ_EXTERNAL_STORAGE",
+  "android.permission.READ_MEDIA_AUDIO",
   "android.permission.READ_MEDIA_IMAGES",
+  "android.permission.READ_MEDIA_VIDEO",
   "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
   "android.permission.SYSTEM_ALERT_WINDOW",
   "android.permission.WRITE_SETTINGS",
