@@ -10,7 +10,7 @@ export interface StoryPictures {
   sticker: string;
   /** The person's photo, a JPEG in the app's cache, behind the sticker; none: the story is the app's dark colour. */
   backdrop: string | null;
-  /** The story's colour from its top to its bottom where there is no photo, as "#0A0908". */
+  /** The story's colour from its top to its bottom where there is no photo: the look's own, as a "#" and six hex digits. */
   top: string;
   bottom: string;
 }
