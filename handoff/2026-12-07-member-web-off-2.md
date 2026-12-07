@@ -23,4 +23,7 @@
   picture, robots.txt and the sitemap, every address with a file ending, and refuses one built from pieces; the policy
   test checks no public host or bare scheme may run, style, frame or be fetched; each was shown red. Dead code (My gyms'
   picker memory, per-person storage helpers) and notes pointing at deleted files are gone.
-- **Open:** the re-check (`reviews/member-web-off-2-3-recheck.md`). **Next:** the feature's two extra passes.
+- **Re-check** (the same terminal): every finding closed, nothing Critical or High open. Two Lows, fixed with no
+  further re-check (ad38e2a93): an address joined with `+`, starting with `${…}` or carrying `?…` is caught too, each
+  shown red; the movement script's note names only the confidence.
+- **Next:** Kd's click-through and the merge, then the feature's two extra passes over all of item 29.
