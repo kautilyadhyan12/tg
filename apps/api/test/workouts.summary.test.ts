@@ -385,10 +385,16 @@ d("GET /v1/workouts/:id/summary (real Postgres)", () => {
     expect(unanswered.mealSuggestions).toEqual(vegan.mealSuggestions);
     expect(unanswered.mealLabelCaution).toBe(DIET_LABEL_CAUTION);
 
-    // Another workout of the same person gets other ideas.
-    const other = crypto.randomUUID();
-    await sync(other, daysAgoIso(2), [engineSet(1, { durationMs: 3_600_000, exercise: "jump_squat" })], cookieA);
-    expect((await read(other, cookieA)).mealSuggestions).not.toEqual(unanswered.mealSuggestions);
+    // Another workout of the same person gets other ideas: they follow the workout. Two workouts draw the same ideas by
+    // chance (a vegan's are few, and the ids are random: 49 pairs of 20,000 measured on 2026-12-07; red on GitHub four
+    // times, 15a to 39c), so of up to three other workouts one draws other ideas (all three alike: about 1 run in 70 million).
+    let differs = false;
+    for (let tries = 0; tries < 3 && !differs; tries++) {
+      const other = crypto.randomUUID();
+      await sync(other, daysAgoIso(2), [engineSet(1, { durationMs: 3_600_000, exercise: "jump_squat" })], cookieA);
+      differs = JSON.stringify((await read(other, cookieA)).mealSuggestions) !== JSON.stringify(unanswered.mealSuggestions);
+    }
+    expect(differs).toBe(true);
   });
 
   it("a workout of the person's own today is sized to what today has left, and an earlier day's to a usual meal", { timeout: 60_000 }, async () => {
