@@ -26,4 +26,6 @@
 - **Re-check** (the same terminal): every finding closed, nothing Critical or High open. Two Lows, fixed with no
   further re-check (ad38e2a93): an address joined with `+`, starting with `${…}` or carrying `?…` is caught too, each
   shown red; the movement script's note names only the confidence.
-- **Next:** Kd's click-through and the merge, then the feature's two extra passes over all of item 29.
+- **Click-through** passed (Kd, on the built site). **Merged** 2026-12-07 (PR #762), on Kd's *"merge"*, once GitHub's
+  checks were green; ROADMAP Stage 4 item 29b. Its long ROADMAP line: The member-only files deleted: the files no console
+  or kept page uses, counted again at its plan; the shared ones stay. **Next:** the feature's two extra passes over 29.
