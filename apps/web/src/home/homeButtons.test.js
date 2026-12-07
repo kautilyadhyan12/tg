@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // THE FRONT PAGE'S BUTTONS (ROADMAP Stage 4 item 12c). Every button the page has, pressed in the page itself:
 // the menu, the console example's tabs, the member pass that turns over and the meal scan. The icons behind
-// each section are drawn, each pointing at a drawing the page holds.
+// each section are drawn, each pointing at a drawing the page holds. The device here asks for less motion
+// (every media query is false), and the page stays still.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +21,12 @@ beforeAll(async () => {
     disconnect() {}
   };
   globalThis.IntersectionObserver = window.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
+  // What the borders need to ripple, so that only the wish for less motion keeps them still.
+  window.SVGElement.prototype.getTotalLength = () => 1440;
+  window.SVGElement.prototype.getPointAtLength = (length) => ({ x: length, y: 40 });
+  globalThis.SVGGeometryElement = window.SVGGeometryElement = class extends window.SVGElement {};
+  // Two parts far down the page, which would wait hidden for the visitor if anything moved.
+  for (const part of document.querySelectorAll('.run-copy, .footer-cta')) part.getBoundingClientRect = () => ({ top: 5000, bottom: 5400, left: 0, right: 600, width: 600, height: 400 });
   await import('./home.js');
 });
 
@@ -127,5 +134,28 @@ describe('the icons behind each section', () => {
     }
     // Behind the words, never in front of them, and never in the way of a click.
     expect(fields.every((f) => f.getAttribute('aria-hidden') === 'true')).toBe(true);
+  });
+});
+
+describe('a device that asks for less motion', () => {
+  it('keeps the page still while it is read: the borders keep their curve, nothing waits hidden, no card or icon shifts, the numbers stay, and the bar never steps away', async () => {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    for (const y of [0, 900, 1600, 2400, 3200, 2000]) {
+      Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
+      window.dispatchEvent(new Event('scroll'));
+      await frame();
+      await frame();
+      expect($('.site-header').classList.contains('is-hidden'), String(y)).toBe(false);
+    }
+    expect(document.querySelectorAll('.scene-seam')).toHaveLength(8);
+    expect(document.querySelectorAll('.scene-seam.is-live')).toHaveLength(0);
+    const designed = new DOMParser().parseFromString(page, 'text/html');
+    const edges = (root) => [...root.querySelectorAll('.scene-seam svg path')].map((p) => p.getAttribute('d'));
+    expect(edges(document)).toEqual(edges(designed));
+    expect(document.querySelectorAll('.will-reveal, .is-in')).toHaveLength(0);
+    const shifting = document.querySelectorAll('.scene-layer, .console, .studio-pass, .form-preview, .meal-receipt, .solo-goal, .run-preview, .pass-phone');
+    expect(shifting.length).toBeGreaterThan(9);
+    for (const part of shifting) expect(part.style.getPropertyValue('--py'), part.className).toBe('');
+    expect($('.metric strong').textContent).toBe('128');
   });
 });

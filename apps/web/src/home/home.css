@@ -208,7 +208,8 @@ h1 em, h2 em { color: inherit; font-style: italic; font-weight: 600; }
   .run { min-height: 530px; align-items: start; }
   .run-image { object-position: 40% 52%; }
   .run::after { background: linear-gradient(180deg,#101926e8, #101926b0 43%, #10192622 75%, #101926bc); }
-  .run-layout { min-height: 530px; flex-direction: column; justify-content: space-between; align-items: start; padding-block: 54px 25px; }
+  .run-layout { min-width: 0; min-height: 530px; flex-direction: column; justify-content: space-between; align-items: start; padding-block: 54px 25px; }
+  .run-copy { align-self: stretch; }
   .run-data { align-self: end; }
   .footer-cta, .footer-links { align-items: start; flex-direction: column; gap: 20px; }
   .footer-links nav { row-gap: 14px; }
@@ -471,6 +472,8 @@ h1 em, h2 em { color: inherit; font-style: italic; font-weight: 600; }
 .meal-metrics strong { font: 800 1.75rem/.9 var(--display); }
 .meal-foods { display: flex; flex-wrap: wrap; gap: 3px 10px; list-style: none; margin: 10px 0 6px; padding: 7px 0; border-block: 1px solid #dbca9d; font-size: .875rem; }
 .allergen-label { font-size: .875rem; font-weight: 700; }
+.allergen-tags { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 7px 0 0; padding: 0; }
+.allergen-tags li { padding: 2px 10px; border: 1px solid #d9a24a; border-radius: 999px; background: #ffe1ac; color: #4a2a10; font-size: .875rem; font-weight: 700; }
 
 .run-preview {
   width: min(100%, 272px);
@@ -1210,6 +1213,8 @@ main section, .site-footer {
   .is-in .meal-foods li { animation: m-rise .7s var(--e-out) 1.7s backwards; }
   .is-in .meal-foods li:nth-child(2) { animation-delay: 1.78s; }
   .is-in .meal-foods li:nth-child(3) { animation-delay: 1.86s; }
+  .is-in .allergen-tags li { animation: m-rise .7s var(--e-out) 1.98s backwards; }
+  .is-in .allergen-tags li:nth-child(2) { animation-delay: 2.06s; }
 
   /* The run: the route is traced from its start, and the runner's place sends out one ring. */
   .is-in .run-route { stroke-dasharray: 1 2; animation: m-draw 1.8s var(--e-out) .8s backwards; }

@@ -31,6 +31,9 @@ What was done: `handoff/2026-12-07-12c-front-page-new-look.md`. Follows `rulings
 - 2026-12-07 · **Fraunces for the headings, each heading's coloured last line in its italic, and Figtree for the words**
   (Kd chose *"1 │ Fraunces"* of seven pairings shown on the page itself, after *"no not these kind of fonts the ones that
   are artistic kind of vibe different design"*; then *"go"*). The headings are no longer in capitals; their words are the same.
+- 2026-12-08 · **The example meal scan shows what its photo shows, with its allergens** (Kd, asked at round one, which found
+  "Avocado" listed for a bowl with none, and an empty allergen box: *"Match the photo"*): "Egg, Tomato, Chicken", and under
+  Allergen information the tags "Egg" and "Milk" (the crumbled cheese).
 
 ## The terminal's own, Kd's to overrule
 

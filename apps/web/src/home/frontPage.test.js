@@ -341,3 +341,19 @@ describe('what the front page says', () => {
 function pagesAndRoutes(path) {
   return path === '/login' || Object.values(LEGAL_PATHS).includes(path);
 }
+
+describe('the example meal scan', () => {
+  it("shows its allergens, and only foods its photo shows (Kd, 2026-12-08)", () => {
+    // The words of each item in the list that starts with this tag.
+    const items = (start) => {
+      const from = page.indexOf(start);
+      expect(from, start).toBeGreaterThan(-1);
+      return page.slice(from + start.length, page.indexOf('</ul>', from)).split('</li>').map((item) => item.replace('<li>', '').trim()).filter(Boolean);
+    };
+    expect(items('<ul class="meal-foods" aria-label="Foods detected">')).toEqual(['Egg', 'Tomato', 'Chicken']);
+    expect(page).toContain('<div class="allergen-label" id="allergen-label">Allergen information</div>');
+    // The egg, and the crumbled cheese (milk), that the photo shows.
+    expect(items('<ul class="allergen-tags" aria-labelledby="allergen-label">')).toEqual(['Egg', 'Milk']);
+    expect(page).not.toContain('>Avocado<');
+  });
+});

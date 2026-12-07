@@ -283,8 +283,9 @@
           <div class="meal-receipt">
             <div class="receipt-heading"><span>Example meal scan</span><span class="receipt-mark" aria-hidden="true"></span></div>
             <div class="meal-metrics"><span><strong>520</strong> kcal</span><span><strong>32 g</strong> protein</span></div>
-            <ul class="meal-foods" aria-label="Foods detected"><li>Avocado</li><li>Tomato</li><li>Chicken</li></ul>
-            <div class="allergen-label">Allergen information</div>
+            <ul class="meal-foods" aria-label="Foods detected"><li>Egg</li><li>Tomato</li><li>Chicken</li></ul>
+            <div class="allergen-label" id="allergen-label">Allergen information</div>
+            <ul class="allergen-tags" aria-labelledby="allergen-label"><li>Egg</li><li>Milk</li></ul>
             <button class="scan-button" type="button" aria-expanded="false" aria-controls="meal-overlay" hidden>
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5m4-3h10"/></svg>
               <span>Show scan overlay</span>
