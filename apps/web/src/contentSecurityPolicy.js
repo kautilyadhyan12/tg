@@ -11,9 +11,8 @@
 //     publishes a fixed list of hosts; to be narrowed once their checkouts are opened with keys).
 //   Cloudflare: the robot check at sign-up and sign-in (developers.cloudflare.com, "Turnstile
 //     Content Security Policy").
-//   jsDelivr and Google's storage: the camera's pose files and model, only when our own copy is
-//     missing (`usePoseDetection.js`, `dev/poseTuning.js`).
-//   OpenStreetMap and LocationIQ: the address search on runs.
+// No public file host is allowed, and no evaluated code: the camera's pose files and the run pages'
+// address search went with the member pages (ROADMAP Stage 4 item 29).
 
 const SQUARE = ['https://web.squarecdn.com', 'https://sandbox.web.squarecdn.com'];
 const SQUARE_CONNECT = ['https://pci-connect.squareup.com', 'https://pci-connect.squareupsandbox.com', 'https://o160250.ingest.sentry.io'];
@@ -22,11 +21,6 @@ const SQUARE_FONTS = ['https://square-fonts-production-f.squarecdn.com', 'https:
 const PADDLE = ['https://cdn.paddle.com', 'https://*.paddle.com'];
 const RAZORPAY = ['https://checkout.razorpay.com', 'https://*.razorpay.com'];
 const CLOUDFLARE = ['https://challenges.cloudflare.com'];
-// Never a public file host whole: anybody can publish a script on jsDelivr, so only the camera's
-// own MediaPipe version is allowed (`REMOTE_WASM_BASE`), and only Google's pose models.
-const POSE = ['https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/'];
-const POSE_MODEL = ['https://storage.googleapis.com/mediapipe-models/'];
-const ADDRESSES = ['https://nominatim.openstreetmap.org', 'https://api.locationiq.com'];
 
 /** The origin of an address the app talks to, or null when there is none or it is not one. */
 function originOf(address) {
@@ -49,8 +43,7 @@ export function contentSecurityPolicy({ apiAddresses = [], dev = false } = {}) {
   const webApis = apis.filter((o) => o.startsWith('http'));
   const directives = {
     'default-src': ["'self'"],
-    // WebAssembly for the camera's pose model; never any other evaluated code.
-    'script-src': ["'self'", "'wasm-unsafe-eval'", ...(dev ? ["'unsafe-inline'"] : []), ...SQUARE, ...PADDLE, ...RAZORPAY, ...CLOUDFLARE, ...POSE],
+    'script-src': ["'self'", ...(dev ? ["'unsafe-inline'"] : []), ...SQUARE, ...PADDLE, ...RAZORPAY, ...CLOUDFLARE],
     // The screens set colours on elements, and the companies' boxes bring their own styles and
     // fonts (Paddle's and Razorpay's checkouts are not proved on this laptop, which holds no keys
     // of theirs: their own domains are allowed).
@@ -60,7 +53,7 @@ export function contentSecurityPolicy({ apiAddresses = [], dev = false } = {}) {
     // gym links (a product's picture); a picture cannot run code.
     'img-src': ["'self'", 'data:', 'blob:', 'https:', ...webApis],
     'media-src': ["'self'", 'blob:', 'https:', ...webApis],
-    'connect-src': ["'self'", ...apis, ...SQUARE, ...SQUARE_CONNECT, ...PADDLE, ...RAZORPAY, ...CLOUDFLARE, ...POSE, ...POSE_MODEL, ...ADDRESSES, ...(dev ? ['ws:', 'wss:'] : [])],
+    'connect-src': ["'self'", ...apis, ...SQUARE, ...SQUARE_CONNECT, ...PADDLE, ...RAZORPAY, ...CLOUDFLARE, ...(dev ? ['ws:', 'wss:'] : [])],
     'frame-src': [...SQUARE, ...PADDLE, ...RAZORPAY, ...CLOUDFLARE],
     'worker-src': ["'self'", 'blob:'],
     'object-src': ["'none'"],
@@ -110,7 +103,7 @@ export function isFrontPage(ctx) {
 /** Vite's part: the policy written into the page's head, first, for the build and for Vite's
  *  own development server alike; the front page gets its own. */
 export function contentSecurityPolicyPlugin(env) {
-  const apiAddresses = [env.VITE_API_URL, env.VITE_AUTH_API_URL, env.VITE_ML_API_URL, env.VITE_WS_URL];
+  const apiAddresses = [env.VITE_API_URL, env.VITE_AUTH_API_URL, env.VITE_WS_URL];
   let dev = false;
   return {
     name: 'content-security-policy',
