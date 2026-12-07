@@ -51,6 +51,9 @@ export function workoutRecordLine(records: readonly AfterRecord[], nameOf: (exer
 export const liftedGrams = (sets: readonly HistorySet[]): number =>
   sets.reduce((sum, s) => sum + (s.measuredIn === "reps" && s.weightGrams !== null ? s.done * s.weightGrams : 0), 0);
 
+/** A workout's card's own title, as Edit card starts it: the workout's name as its page writes it ("Workout" with none). */
+export const workoutCardTitle = (w: Pick<HistoryWorkout, "name">): string => workoutName(w.name);
+
 /** A saved workout's card: its numbers as the workout's page shows them, each only where the workout keeps it. `named`
  *  names an exercise the server does not, as the page does (`serverFirst`). */
 export function workoutCardFacts(w: HistoryWorkout, named: Named, units: Units): CardFacts {
@@ -72,7 +75,6 @@ export function workoutCardFacts(w: HistoryWorkout, named: Named, units: Units):
   // The time always, as the page's wall timer: a workout saved before its time was kept leads with its sets instead.
   const first = w.durationMs === null ? { value: count(sets), word: sets === 1 ? "Set" : "Sets" } : { value: clock(w.durationMs), word: "Time" };
   return {
-    title: workoutName(w.name),
     day: cardDay(new Date(w.startedAt)),
     first,
     numbers: w.durationMs === null ? numbers.filter((n) => n.key !== "sets") : numbers,

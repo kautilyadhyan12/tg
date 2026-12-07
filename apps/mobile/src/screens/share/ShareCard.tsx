@@ -1,18 +1,22 @@
-// A share card, drawn as Kd's ninth drawing draws it (ROADMAP Stage 5 39a and 39b; `reviews/39-drawing/cards9.html`,
+// A share card, drawn as Kd's ninth drawing draws it (ROADMAP Stage 5 39a, 39b and 39c; `reviews/39-drawing/cards9.html`,
 // `rulings/2026-12-06-39-share-plan.md`): a 360 by 640 card, every size in the drawing's own points times `scale`, so the
 // card on the Share page and the 1080 by 1920 picture shared are one drawing. Each number against the right edge with
-// one short word under it; the business's name at the top left; a run's route or a workout's muscles, the title and its
-// day, the record in gold and the KWAZO mark down the left, all starting 16 from the edge.
+// one short word under it; on a workout's, the business's name at the top left in carved capitals (Kd, 39c's click-through:
+// the name made attractive, at its own size, with nothing behind it, and on no run's or meal's card); a run's route or a
+// workout's muscles, the title and its day, the record in gold, a meal's foods and the KWAZO mark down the left, all
+// starting 16 from the edge.
 import { useEffect, useRef } from "react";
-import { Image, StyleSheet, Text, View, type TextStyle } from "react-native";
+import { Image, StyleSheet, Text, View, type TextLayoutEvent, type TextStyle } from "react-native";
 import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from "react-native-svg";
 import { colours } from "../../look/colours";
 import { fonts } from "../../look/Txt";
-import { cardTitle, shownNumbers, shownRecord, type CardChoice, type CardFacts } from "./card";
+import { FOODS_MOST_LINES, cardTitle, shownFoods, shownNumbers, shownRecord, type CardChoice, type CardFacts } from "./card";
 import { CardFigure, type CardBody } from "./CardFigure";
 import { CARD, KwazoMark, Words, type CardKind } from "./cardParts";
 import { ROUTE_EDGE_WIDTH, ROUTE_LINE_WIDTH, ROUTE_PAD, type CardRoute } from "./shareRoute";
 
+/** The card's left side's width: the title, the record and a meal's foods wrap in it. */
+const LEFT_W = 214;
 /** How much smaller than the card the photo's blurred copy is drawn before it is stretched to fill it. */
 const BLUR_SHRINK = 10;
 
@@ -20,7 +24,8 @@ export interface ShareCardProps {
   kind: CardKind;
   facts: CardFacts;
   choice: CardChoice;
-  /** The business the person is a member of, or null for somebody who belongs to none. */
+  /** The business the person is a member of, on a workout's card; null on a run's and a meal's, and for somebody who
+   *  belongs to none. */
   business: string | null;
   /** A run's route; null for a workout, and for a run with none. */
   route: CardRoute | null;
@@ -28,6 +33,8 @@ export interface ShareCardProps {
   figure: CardBody | null;
   /** The person's own photo, for `photo`; none yet: the card's ground is plain. */
   photo: string | null;
+  /** A meal's foods fit in their four lines, as `FoodsFit` measured them; else the card says how many. */
+  foodsFit?: boolean;
   /** The drawing's points to the phone's: 1 is the drawing's size. */
   scale: number;
   /** Round corners on the Share page; square on the picture shared. */
@@ -39,10 +46,11 @@ export interface ShareCardProps {
   testID?: string;
 }
 
-export function ShareCard({ kind, facts, choice, business, route, figure, photo, scale: k, rounded = false, onReady, onPhotoFailed, testID }: ShareCardProps) {
+export function ShareCard({ kind, facts, choice, business, route, figure, photo, foodsFit = false, scale: k, rounded = false, onReady, onPhotoFailed, testID }: ShareCardProps) {
   const numbers = shownNumbers(facts, choice);
   const record = shownRecord(facts, choice);
-  const title = cardTitle(facts, choice);
+  const foods = shownFoods(facts, choice, foodsFit);
+  const title = cardTitle(choice);
   const p = (n: number) => n * k;
   const label: TextStyle = { fontFamily: fonts.bold, fontSize: p(9.5), lineHeight: p(11.5), letterSpacing: p(1.1), textTransform: "uppercase", color: colours.text, includeFontPadding: false };
   // The photo is drawn twice, whole and blurred behind: ready once both have loaded, counted from a load alone, never from
@@ -106,9 +114,12 @@ export function ShareCard({ kind, facts, choice, business, route, figure, photo,
       {kind === "sticker" ? null : <CardShade k={k} />}
 
       {business === null ? null : (
-        <View style={[styles.at, styles.row, { left: p(16), top: p(20), gap: p(8) }]}>
+        // The app's carved capitals (Achievements' own, Kd's choice of 2026-11-05), at the drawing's size and place, with the
+        // card's dark edge on each letter and nothing behind it (Kd: "the business name is getting bigger", "there is a black
+        // background around the name").
+        <View testID="share-business" style={[styles.at, styles.row, { left: p(16), top: p(20), gap: p(8) }]}>
           <View style={{ width: p(3), height: p(15), borderRadius: p(2), backgroundColor: colours.orange }} />
-          <Words k={k} lines={1} style={{ fontFamily: fonts.bold, fontSize: p(12), lineHeight: p(14.5), letterSpacing: p(2), textTransform: "uppercase", color: colours.onOrange, includeFontPadding: false, maxWidth: p(CARD.w - 48) }}>
+          <Words k={k} lines={1} style={{ fontFamily: fonts.carved, fontSize: p(12), lineHeight: p(15), letterSpacing: p(1.6), textTransform: "uppercase", color: colours.onOrange, includeFontPadding: false, maxWidth: p(CARD.w - 48) }}>
             {business}
           </Words>
         </View>
@@ -126,12 +137,19 @@ export function ShareCard({ kind, facts, choice, business, route, figure, photo,
         ))}
       </View>
 
-      <View style={[styles.at, { left: p(16), bottom: p(20), width: p(214) }]}>
+      <View style={[styles.at, { left: p(16), bottom: p(20), width: p(LEFT_W) }]}>
         {route === null ? null : <RouteLine route={route} k={k} />}
         {figure === null ? null : <CardFigure body={figure} k={k} />}
         <Words k={k} lines={3} style={{ fontFamily: fonts.bold, fontSize: p(12), lineHeight: p(14.5), letterSpacing: p(1.5), textTransform: "uppercase", color: colours.onOrange, includeFontPadding: false }}>
-          {title}
-          <Text allowFontScaling={false} style={{ fontFamily: fonts.semibold, color: colours.cardDay }}>{` · ${facts.day}`}</Text>
+          {/* With its title emptied in Edit card, the day stands alone, in the title's own writing. */}
+          {title === "" ? (
+            facts.day
+          ) : (
+            <>
+              {title}
+              <Text allowFontScaling={false} style={{ fontFamily: fonts.semibold, color: colours.cardDay }}>{` · ${facts.day}`}</Text>
+            </>
+          )}
         </Words>
         {record === null ? null : (
           <Words k={k} gap={p(5)} style={{ fontFamily: fonts.semibold, fontSize: p(12), lineHeight: p(17), color: colours.onOrange, includeFontPadding: false }}>
@@ -139,8 +157,41 @@ export function ShareCard({ kind, facts, choice, business, route, figure, photo,
             {record}
           </Words>
         )}
+        {foods === null ? null : (
+          <Words k={k} gap={p(5)} lines={FOODS_MOST_LINES} style={foodsStyle(k)}>
+            {foods}
+          </Words>
+        )}
         <KwazoMark height={p(13)} style={{ marginTop: p(11), marginLeft: p(-1) }} />
       </View>
+    </View>
+  );
+}
+
+/** A meal's foods on its card: the drawing's lighter writing, so the photo stays clear. */
+const foodsStyle = (k: number): TextStyle => ({ fontFamily: fonts.medium, fontSize: 12 * k, lineHeight: 17 * k, color: colours.onOrange, includeFontPadding: false });
+
+/** How many lines a meal's foods take on the card at each size it is drawn: unseen, off the screen, laid out as the card
+ *  lays them out (its left side's width, its writing), so the card shows every food only where they fit in four lines at
+ *  every size, on the Share page and in the picture shared alike. `onFit` is told once all are laid out. */
+export function FoodsFit({ words, scales, onFit }: { words: string; scales: readonly number[]; onFit: (fits: boolean) => void }) {
+  const lines = useRef<(number | null)[]>(scales.map(() => null));
+  const told = useRef(false);
+  const laidOut = (at: number) => (e: TextLayoutEvent) => {
+    lines.current[at] = e.nativeEvent.lines.length;
+    if (told.current || lines.current.some((n) => n === null)) return;
+    told.current = true;
+    onFit(lines.current.every((n) => n !== null && n <= FOODS_MOST_LINES));
+  };
+  return (
+    <View style={styles.unseen} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {scales.map((k, at) => (
+        <View key={String(at)} testID={`share-foods-fit-box-${String(at)}`} style={{ width: LEFT_W * k }}>
+          <Text testID={`share-foods-fit-${String(at)}`} allowFontScaling={false} onTextLayout={laidOut(at)} style={foodsStyle(k)}>
+            {words}
+          </Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -192,4 +243,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center" },
   column: { flexDirection: "column", alignItems: "flex-end" },
   number: { fontFamily: fonts.display, color: colours.onOrange, includeFontPadding: false, textAlign: "right" },
+  unseen: { position: "absolute", left: -10000, top: 0, opacity: 0 },
 });

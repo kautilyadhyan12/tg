@@ -125,7 +125,7 @@ interface MealPhotoProps {
   barcode: boolean;
   kept: KeptSheet;
   onClose: () => void;
-  onSaved: (type: MealType, name: string) => void;
+  onSaved: (type: MealType, name: string, meal: string) => void;
   /** No scans left: the food search for the meal the time of day says, instead. */
   onSearch: () => void;
 }
@@ -353,9 +353,9 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
           <BarcodeProduct
             product={stage.product}
             onClose={endLabel}
-            onSaved={(type, name) => {
+            onSaved={(type, name, meal) => {
               endLabel();
-              onSaved(type, name);
+              onSaved(type, name, meal);
             }}
           />
         ) : sheet === null ? null : (
@@ -370,9 +370,9 @@ export function MealPhoto({ open, barcode, kept, onClose, onSaved, onSearch }: M
               setCameraStart({ mode: "meal", code: null });
               setStage({ kind: "camera" });
             }}
-            onSaved={(type, name) => {
+            onSaved={(type, name, meal) => {
               kept.forget();
-              onSaved(type, name);
+              onSaved(type, name, meal);
             }}
           />
         )}
@@ -416,7 +416,7 @@ function Camera({
   onLabelPhoto: (uri: string, code: string | null) => void;
   onMealMode: () => void;
   onModeSwitch: () => void;
-  onSaved: (type: MealType, name: string) => void;
+  onSaved: (type: MealType, name: string, meal: string) => void;
   notice: Notice | null;
   onPhoto: (uri: string) => void;
   onClose: () => void;
@@ -741,7 +741,7 @@ function Review({
   keep: (sheet: PhotoSheet) => void;
   onClose: () => void;
   onNewPhoto: () => void;
-  onSaved: (type: MealType, name: string) => void;
+  onSaved: (type: MealType, name: string, meal: string) => void;
 }) {
   const { session } = useSession();
   const { outbox } = useMealOutbox();
@@ -827,7 +827,7 @@ function Review({
     });
     savingNow.current = false;
     setSaving(false);
-    if (added) onSaved(sheet.mealType, name);
+    if (added) onSaved(sheet.mealType, name, id);
     else setFull(true);
   };
 
