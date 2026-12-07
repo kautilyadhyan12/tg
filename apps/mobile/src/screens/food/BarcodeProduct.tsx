@@ -32,7 +32,7 @@ const PRICE_RETRY_MS = 30_000;
 const PRICE_RETRIES_MOST = 30;
 const PRICE_REFUSED = "This food’s calories can’t be worked out. Pick another amount.";
 
-export function BarcodeProduct({ product: first, onClose, onSaved }: { product: FoundProduct; onClose: () => void; onSaved: (type: MealType, name: string) => void }) {
+export function BarcodeProduct({ product: first, onClose, onSaved }: { product: FoundProduct; onClose: () => void; onSaved: (type: MealType, name: string, meal: string) => void }) {
   const { session } = useSession();
   const [product, setProduct] = useState(first);
   const [changing, setChanging] = useState(false);
@@ -106,7 +106,7 @@ export function BarcodeProduct({ product: first, onClose, onSaved }: { product: 
     });
     addingNow.current = false;
     setAdding(false);
-    if (kept) onSaved(mealType, food.name);
+    if (kept) onSaved(mealType, food.name, id);
     else setFull(true);
   };
 
@@ -230,7 +230,7 @@ export function BarcodeProduct({ product: first, onClose, onSaved }: { product: 
 }
 
 /** A product not on the list, added with the person's own numbers: saved as its own meal. */
-export function BarcodeOwnFood({ onClose, onSaved }: { onClose: () => void; onSaved: (type: MealType, name: string) => void }) {
+export function BarcodeOwnFood({ onClose, onSaved }: { onClose: () => void; onSaved: (type: MealType, name: string, meal: string) => void }) {
   const { outbox } = useMealOutbox();
   const [full, setFull] = useState(false);
   const adding = useRef(false);
@@ -241,7 +241,7 @@ export function BarcodeOwnFood({ onClose, onSaved }: { onClose: () => void; onSa
     const mealType = nowSection();
     const kept = await outbox.add({ id, body: { id, mealName: food.name.slice(0, 200), takenAt: new Date().toISOString(), mealType, items: [food] }, items: null, totals: null, tried: false });
     adding.current = false;
-    if (kept) onSaved(mealType, food.name);
+    if (kept) onSaved(mealType, food.name, id);
     else setFull(true);
   };
   return (

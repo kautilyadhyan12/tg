@@ -1,15 +1,17 @@
-// What every share card says, whatever was shared (ROADMAP Stage 5 39a and 39b; Kd's drawing, `rulings/2026-12-06-39-share-plan.md`):
+// What every share card says, whatever was shared (ROADMAP Stage 5 39a, 39b and 39c; Kd's drawing, `rulings/2026-12-06-39-share-plan.md`):
 // the main number always, then each number the person has not turned off, one short word under each; the record, in gold;
 // the title and its day; and the name of the business the person is a member of. Pure, so the cards and their tests read
-// the same answer. A run's numbers are in `runCard.ts`, a workout's in `workoutCard.ts`.
+// the same answer. A run's numbers are in `runCard.ts`, a workout's in `workoutCard.ts`, a meal's in `mealCard.ts`.
 import type { MyOrg } from "@app/shared";
+import { count } from "../dashboard/words";
 import { runWhen } from "../running/runWords";
 
-/** A number the person may turn off in Edit card: a run's and a workout's. The main number (a run's distance, a workout's
- *  time) is never one of them (Kd, 2026-12-06). */
-export type CardNumberKey = "time" | "pace" | "kcal" | "climb" | "heart" | "exercises" | "sets" | "lifted" | "form";
-/** What Edit card can turn off: a number, or the record's line. Never the main number, never the business's name. */
-export type CardPart = CardNumberKey | "record";
+/** A number the person may turn off in Edit card: a run's, a workout's and a meal's. The main number (a run's distance, a
+ *  workout's time, a meal's calories) is never one of them (Kd, 2026-12-06). */
+export type CardNumberKey = "time" | "pace" | "kcal" | "climb" | "heart" | "exercises" | "sets" | "lifted" | "form" | "protein" | "carbs" | "fat";
+/** What Edit card can turn off: a number, the record's line, or a meal's foods. Never the main number, never the business's
+ *  name. */
+export type CardPart = CardNumberKey | "record" | "foods";
 
 export interface CardNumber {
   key: CardNumberKey;
@@ -26,12 +28,15 @@ export interface CardFacts {
   title: string;
   /** "Sat 5 Dec", the day it was done, in the phone's own time, as its page says it. */
   day: string;
-  /** The main number, always shown: a run's distance with "km" under it, a workout's time with "Time". */
-  first: { value: string; word: string };
+  /** The main number, always shown: a run's distance with "km" under it, a workout's time with "Time", a meal's calories
+   *  with "kcal". `said` is how a screen reader says it, where the card's own writing would read wrong ("~462"). */
+  first: { value: string; word: string; said?: string };
   /** Every other number it keeps, in the drawing's order. */
   numbers: CardNumber[];
   /** "Your fastest 5K", "New record: Bench Press 60 kg": the record's line, if any. */
   record: string | null;
+  /** A meal's foods, by the names its box gives them; a run and a workout have none. */
+  foods?: readonly string[];
 }
 
 /** What the person changed in Edit card. */
@@ -70,6 +75,22 @@ export const shownNumbers = (facts: CardFacts, choice: CardChoice): CardNumber[]
 
 /** The record's line, unless the person turned it off. */
 export const shownRecord = (facts: CardFacts, choice: CardChoice): string | null => (choice.hidden.has("record") ? null : facts.record);
+
+/** The most lines a meal's foods take on its card: past that it says how many foods (`rulings/2026-12-06-39-share-plan.md`). */
+export const FOODS_MOST_LINES = 4;
+
+/** A meal's foods in one line, as the drawing writes them: "BBQ ribs · Roasted potatoes · Salad". */
+export const foodsWords = (foods: readonly string[]): string => foods.join(" · ");
+
+/** "3 foods". */
+export const foodsCount = (n: number): string => `${count(n)} ${n === 1 ? "food" : "foods"}`;
+
+/** The foods' line on a meal's card: every food while they fit in `FOODS_MOST_LINES` lines, else how many; none for a run,
+ *  a workout, or when the person turned it off. */
+export function shownFoods(facts: CardFacts, choice: CardChoice, fits: boolean): string | null {
+  if (facts.foods === undefined || facts.foods.length === 0 || choice.hidden.has("foods")) return null;
+  return fits ? foodsWords(facts.foods) : foodsCount(facts.foods.length);
+}
 
 export interface CardBusiness {
   id: string;

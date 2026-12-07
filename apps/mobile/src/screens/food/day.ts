@@ -130,6 +130,24 @@ export const hasEstimate = (items: readonly Pick<MealItem, "nutritionSource">[] 
 /** A calorie figure that holds a scan's estimate reads "about 462 kcal". */
 export const aboutKcal = (n: number, about: boolean): string => `${about ? "about " : ""}${kcalWords(n)}`;
 
+/** A meal's four numbers as its box writes them under its foods, and its share card too (ROADMAP Stage 5 39c): one place,
+ *  so the two never disagree. The calories "about" where a food is the scan's estimate; the grams whole. */
+export interface MealNumbers {
+  /** "1,245". */
+  kcal: string;
+  about: boolean;
+  proteinG: string;
+  carbsG: string;
+  fatG: string;
+}
+export const mealNumbers = (totals: Meal["totals"], items: readonly Pick<MealItem, "nutritionSource">[] | null): MealNumbers => ({
+  kcal: count(totals.kcalPoint),
+  about: hasEstimate(items),
+  proteinG: count(Math.round(totals.proteinG)),
+  carbsG: count(Math.round(totals.carbsG)),
+  fatG: count(Math.round(totals.fatG)),
+});
+
 /** What a logged food's line adds about whose numbers they are, as on the browser. */
 export function itemMark(item: Pick<MealItem, "nutritionSource">): string {
   if (item.nutritionSource === "estimate") return " · estimate";
