@@ -28,7 +28,11 @@ describe("a folder's copy of the app", () => {
     // Add card's screenshot block brings no photos permission with it; the one it needs to load stays. Save to phone's
     // package (39a) reads no photos either.
     expect(config.android?.blockedPermissions).toEqual([...SCREENSHOT_PERMISSIONS, ...PHOTO_READ_PERMISSIONS]);
-    expect(PHOTO_READ_PERMISSIONS).toEqual(["android.permission.READ_MEDIA_VISUAL_USER_SELECTED"]);
+    expect(PHOTO_READ_PERMISSIONS).toEqual([
+      "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+      "android.permission.READ_MEDIA_VIDEO",
+      "android.permission.READ_MEDIA_AUDIO",
+    ]);
     expect(SCREENSHOT_PERMISSIONS).toContain("android.permission.READ_MEDIA_IMAGES");
     expect(SCREENSHOT_PERMISSIONS).not.toContain("android.permission.DETECT_SCREEN_CAPTURE");
     expect(phoneAppExtraSchema.parse(config.extra)).toEqual({

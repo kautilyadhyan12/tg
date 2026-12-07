@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
+import type { ExpoConfig } from "expo/config";
 import { describe, expect, it } from "vitest";
 import { OUTSIDE_SERVICES, privacyPolicy } from "@app/shared";
+import { STORE, STORE_BLOCKED_PERMISSIONS, storeConfig } from "../app.config";
 import {
   BUSINESSES,
   COLLECTED,
@@ -115,6 +118,21 @@ const HEALTH_CONNECT = [
   ),
 ].map((m) => String(m[1]));
 
+// What Expo's setup plugins give the store's app, as `expo prebuild` works it out: the plugins the app names, then the
+// ones Expo applies by itself to an installed package (`withLegacyExpoPlugins`). Save to phone's package (39a) added two
+// that way, to read the phone's videos and music, which only build 489871's own check saw, after its hour of building.
+const fromApp = createRequire(join(__dirname, "..", "package.json"));
+const fromExpo = createRequire(fromApp.resolve("expo/package.json"));
+type Plugin = (config: ExpoConfig) => ExpoConfig;
+const { withPlugins } = fromApp("expo/config-plugins") as { withPlugins: (config: ExpoConfig, plugins: NonNullable<ExpoConfig["plugins"]>) => ExpoConfig };
+const { withLegacyExpoPlugins } = fromExpo("@expo/prebuild-config/build/plugins/withDefaultPlugins") as { withLegacyExpoPlugins: Plugin };
+
+function pluginPermissions(): string[] {
+  const store = storeConfig({ KWAZO_VERSION_CODE: "1" }, [STORE.applicationId]);
+  const config = withLegacyExpoPlugins(withPlugins({ ...store, _internal: { projectRoot: join(__dirname, "..") } }, store.plugins ?? []));
+  return (config.android?.permissions ?? []).filter((p) => !STORE_BLOCKED_PERMISSIONS.includes(p));
+}
+
 /** The headings of the privacy policy's "Personal Information We Collect", as the published page shows them. */
 function policyParts(): string[] {
   const section = privacyPolicy().sections.find((s) => s.id === "what-we-collect");
@@ -130,6 +148,12 @@ describe("Google's page never tells people something false about their data", ()
   it("every permission the store's app asks for is answered, and today's answers have no fault", () => {
     expect(BUILD_458835).toHaveLength(39);
     expect(dataSafetyFaults(today())).toEqual([]);
+  });
+
+  it("every permission Expo's setup plugins give the store's app is answered, or kept out of it", () => {
+    const fromPlugins = pluginPermissions();
+    expect(fromPlugins).toEqual(expect.arrayContaining(["android.permission.CAMERA", "android.permission.ACCESS_FINE_LOCATION"]));
+    expect(dataSafetyFaults({ ...today(), permissions: [...new Set([...BUILD_458835, ...fromPlugins])] })).toEqual([]);
   });
 
   it("build 480294's permissions, the sound player's among them, are all answered", () => {
