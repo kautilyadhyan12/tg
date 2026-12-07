@@ -382,6 +382,9 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
                         testID={`share-card-${k}`}
                         {...(k === "photo" ? { onReady: () => { setPhotoShown(true); }, onPhotoFailed: photoFailed } : {})}
                       />
+                      {/* The whole workout's card is the page's own black below its picture: its edge drawn on the page, never
+                          on the picture shared (39b's walk). */}
+                      {k === "list" ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.edge, { borderRadius: 14 * scale }]} /> : null}
                       {k === "photo" && photo === null && !picking ? (
                         <View style={styles.addPhoto} pointerEvents="none">
                           <View style={styles.addPhotoMark}>
@@ -547,4 +550,5 @@ const styles = StyleSheet.create({
   said: { minHeight: 36, justifyContent: "center", paddingHorizontal: sizes.edge },
   switchRow: { flexDirection: "row", alignItems: "center", minHeight: 48, borderBottomWidth: 1, borderBottomColor: colours.line, gap: 12 },
   offscreen: { position: "absolute", left: -2 * PICTURE.w, top: 0 },
+  edge: { borderWidth: 1, borderColor: colours.lineStrong },
 });
