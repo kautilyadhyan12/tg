@@ -434,7 +434,8 @@ function SetupBody({
         {...(hub ? {} : { step: index, steps: screens.length })}
       />
       {signOutAsk}
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+      {/* A scroll of its own for each screen: one opened from a scrolled list, or after a long screen, starts at its top. */}
+      <ScrollView key={screen.id} testID={`setup-${screen.id}`} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <Txt kind="h1">{title}</Txt>
         <PlanBar plan={ob.plan} direction={direction} units={units} targetShown={targetShownValue(direction, answers, units)} />
         <View_

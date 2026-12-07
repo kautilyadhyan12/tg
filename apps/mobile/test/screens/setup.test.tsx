@@ -1028,6 +1028,20 @@ describe("the plan screen", () => {
     expect(saves()).toEqual([{ fitnessLevel: "intermediate" }]);
   });
 
+  it("each screen opens at its own top: the list's scroll is never carried into the screen it opens", async () => {
+    await openSetup({ ...EVERYTHING, onboardingCompleted: true }, { health: ANSWERED_NO, ticks: BOTH_TICKED });
+    await screen.findByRole("header", { name: "Your plan" });
+    const list = screen.getByTestId("setup-plan");
+    await fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y: 900 }, contentSize: { height: 2400, width: 400 }, layoutMeasurement: { height: 800, width: 400 } } });
+    await press("Adjust Equipment");
+    await screen.findByRole("header", { name: "Equipment" });
+    // A new scroll, not the list's own moved on to other words.
+    expect(screen.getByTestId("setup-equipment") === list).toBe(false);
+    await press("Back to your plan");
+    await screen.findByRole("header", { name: "Your plan" });
+    expect(screen.getByTestId("setup-plan") === list).toBe(false);
+  });
+
   it("after setup an answer setup asks still waits to be answered before it is left by the button", async () => {
     await openSetup({ ...EVERYTHING, onboardingCompleted: true }, { health: ANSWERED_NO, ticks: BOTH_TICKED });
     await screen.findByRole("header", { name: "Your plan" });
