@@ -20,3 +20,14 @@
   1366x768 and a phone, nothing sideways. Every website address the server's emails and the phone app open has its page.
 - **Open:** round one of the review (`reviews/member-web-off-1-1-review.md`). **Next:** part 2 (29b), then the feature's two
   extra passes.
+- **GitHub, first push:** one red, `joinGym.render.test.jsx` read App.jsx's old `/org/join` route; it reads the new table
+  now (a7b3b559b). The other 5,875 web tests passed.
+- **Round one** (a fresh terminal, `reviews/member-web-off-1-2-findings.md`): one High, two Lows, two weak tests. H-1:
+  restore account, an email change put back and a sign-in alert ended on a main Sign in that now opens the console, and
+  Create for a member. Each now puts "Open the KWAZO app on your phone and sign in there." first, with one link, "Sign in
+  to manage your business" (tests red first in ca77f6da3, 7 failed; fixed in f79fd951a). The restore page's old name is
+  gone; the email change's phone line, used nowhere now, left the shared words. Google's landing is drawn in a test (red
+  with it sent to /dashboard: 3 of 4). Pictures of the three pages at 1366x768 and a phone, both looks
+  (`apps/api/.cost/member-web-off/look.mjs`). L-1, web workouts queued offline in a browser: part 2 drops them with the
+  queue, said in its plan (before launch: test accounts only). L-2, naming the business on the member's invitation page:
+  not done (`rulings/`).

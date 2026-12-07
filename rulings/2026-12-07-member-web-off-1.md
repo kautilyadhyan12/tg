@@ -25,3 +25,9 @@ accounts, the two doors): once the member web is deleted, the browser signs in t
 - 2026-12-07 · **An old member address** (a bookmark, an old email) opens Sign in, or the console when signed in.
 - 2026-12-07 · **A brand-new account** lands on the console, which offers Create; never the old setup questions.
 - 2026-12-07 · **The sign-in page's line**: "Sign in to manage your gym, studio or fitness business."
+- 2026-12-07 · **After restoring an account, putting an email change back or answering a sign-in alert** (round one,
+  H-1): the page says "Open the KWAZO app on your phone and sign in there." first, and its one Sign in reads "Sign in to
+  manage your business".
+- 2026-12-07 · **The member's invitation page does not name the business** (round one, L-2): the only public read of a
+  business's name answers only when its own page is switched on, and a new one would name any business from a guessed
+  address. The email the person opened names it.
