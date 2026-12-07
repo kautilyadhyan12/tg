@@ -189,14 +189,18 @@ describe("the worst thing: a card says only what the meal's box says", () => {
       }
       expect(c.getByText("BBQ ribs · Roasted potatoes · Chicken curry")).toBeTruthy();
       expect(c.getByText(/^Dinner/)).toBeTruthy();
-      expect(c.getByText("Iron House Fitness")).toBeTruthy();
+      // A member's meal carries no business's name (Kd, 39c's click-through: "the business name in meal and runing is not
+      // needed").
+      expect(c.queryByTestId("share-business")).toBeNull();
+      expect(c.queryByText("Iron House Fitness")).toBeNull();
     }
-    expect(screen.getByLabelText("Your photo card: about 1,007 kcal, Dinner, Iron House Fitness")).toBeTruthy();
+    expect(screen.getByLabelText("Your photo card: about 1,007 kcal, Dinner")).toBeTruthy();
     await swipeTo(1);
     const made = await shareThePicture();
     expect(made.getByText("~1,007")).toBeTruthy();
     expect(made.getByText("63")).toBeTruthy();
     expect(made.getByText("BBQ ribs · Roasted potatoes · Chicken curry")).toBeTruthy();
+    expect(made.queryByText("Iron House Fitness")).toBeNull();
     await waitFor(() => {
       expect(Sharing.shareAsync).toHaveBeenCalledTimes(1);
     });
@@ -215,7 +219,7 @@ describe("the worst thing: a card says only what the meal's box says", () => {
       expect(card(kind).getByText("640")).toBeTruthy();
       expect(card(kind).queryByText(/^~/)).toBeNull();
     }
-    expect(screen.getByLabelText("Your photo card: 640 kcal, Dinner, Iron House Fitness")).toBeTruthy();
+    expect(screen.getByLabelText("Your photo card: 640 kcal, Dinner")).toBeTruthy();
   });
 
   it("a meal still waiting to be sent has no Share in its box, nor at the end of the line that says it was added", async () => {

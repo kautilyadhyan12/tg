@@ -1,8 +1,9 @@
 // A share card, drawn as Kd's ninth drawing draws it (ROADMAP Stage 5 39a, 39b and 39c; `reviews/39-drawing/cards9.html`,
 // `rulings/2026-12-06-39-share-plan.md`): a 360 by 640 card, every size in the drawing's own points times `scale`, so the
 // card on the Share page and the 1080 by 1920 picture shared are one drawing. Each number against the right edge with
-// one short word under it; the business's name at the top left; a run's route or a workout's muscles, the title and its
-// day, the record in gold, a meal's foods and the KWAZO mark down the left, all starting 16 from the edge.
+// one short word under it; on a workout's, the business's name at the top left, in a dark pill of its own (Kd, 39c's
+// click-through: the name made attractive, and on no run's or meal's card); a run's route or a workout's muscles, the title
+// and its day, the record in gold, a meal's foods and the KWAZO mark down the left, all starting 16 from the edge.
 import { useEffect, useRef } from "react";
 import { Image, StyleSheet, Text, View, type TextLayoutEvent, type TextStyle } from "react-native";
 import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from "react-native-svg";
@@ -22,7 +23,8 @@ export interface ShareCardProps {
   kind: CardKind;
   facts: CardFacts;
   choice: CardChoice;
-  /** The business the person is a member of, or null for somebody who belongs to none. */
+  /** The business the person is a member of, on a workout's card; null on a run's and a meal's, and for somebody who
+   *  belongs to none. */
   business: string | null;
   /** A run's route; null for a workout, and for a run with none. */
   route: CardRoute | null;
@@ -111,11 +113,21 @@ export function ShareCard({ kind, facts, choice, business, route, figure, photo,
       {kind === "sticker" ? null : <CardShade k={k} />}
 
       {business === null ? null : (
-        <View style={[styles.at, styles.row, { left: p(16), top: p(20), gap: p(8) }]}>
-          <View style={{ width: p(3), height: p(15), borderRadius: p(2), backgroundColor: colours.orange }} />
-          <Words k={k} lines={1} style={{ fontFamily: fonts.bold, fontSize: p(12), lineHeight: p(14.5), letterSpacing: p(2), textTransform: "uppercase", color: colours.onOrange, includeFontPadding: false, maxWidth: p(CARD.w - 48) }}>
+        // Its own dark glass, so it reads on a bright photo, a dark one and a story alike; the tall letters of the card's
+        // numbers; an orange dot. Its left edge on the card's one left line.
+        <View
+          testID="share-business"
+          style={[
+            styles.at,
+            styles.row,
+            styles.business,
+            { left: p(16), top: p(18), gap: p(8), paddingLeft: p(10), paddingRight: p(13), paddingVertical: p(6), borderRadius: p(20), maxWidth: p(CARD.w - 32) },
+          ]}
+        >
+          <View style={{ width: p(7), height: p(7), borderRadius: p(4), backgroundColor: colours.orange }} />
+          <Text allowFontScaling={false} numberOfLines={1} style={{ flexShrink: 1, fontFamily: fonts.display, fontSize: p(15), lineHeight: p(18), letterSpacing: p(1.4), textTransform: "uppercase", color: colours.onOrange, includeFontPadding: false }}>
             {business}
-          </Words>
+          </Text>
         </View>
       )}
 
@@ -231,4 +243,5 @@ const styles = StyleSheet.create({
   column: { flexDirection: "column", alignItems: "flex-end" },
   number: { fontFamily: fonts.display, color: colours.onOrange, includeFontPadding: false, textAlign: "right" },
   unseen: { position: "absolute", left: -10000, top: 0, opacity: 0 },
+  business: { backgroundColor: colours.veil, borderWidth: 1, borderColor: colours.grab },
 });

@@ -147,9 +147,12 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
     };
   }, [shareKind, shareId, session, asked, x]);
 
-  // The businesses the person belongs to, each time the page opens: a business that removed them is never on a card.
+  // The business's name is on a workout's card only (Kd, 39c's click-through: *"the business name in meal and runing is not
+  // needed"*); its muscles' figure too.
+  const forWorkout = shareKind === "workout";
+  // The businesses the person belongs to, each time a workout's card opens: a business that removed them is never on a card.
   useEffect(() => {
-    if (shareId === null) return undefined;
+    if (shareId === null || !forWorkout) return undefined;
     let live = true;
     setPlaces({ kind: "loading" });
     void session.signedIn({ method: "GET", path: "/v1/orgs/mine" }, myOrgsResponseSchema).then((answer) => {
@@ -159,11 +162,10 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
     return () => {
       live = false;
     };
-  }, [shareId, session, asked]);
+  }, [shareId, forWorkout, session, asked]);
 
   // A workout's muscles: the Library kept on the phone, and whose body the figure is (the person's own, as the Library
   // draws it), read only while a workout's card is open.
-  const forWorkout = shareKind === "workout";
   const entries = useKeptEntries(forWorkout);
   const { sex, settled } = useSetupFacts(forWorkout);
   const got = read.kind === "ok" ? read.got : null;
@@ -178,8 +180,9 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
     const lit = workoutLit(got.workout, entries);
     return lit.size === 0 ? null : { sex, lit };
   }, [got, sex, entries]);
-  const businesses = places.kind === "ok" ? places.businesses : [];
-  const business = cardBusiness(businesses, picked);
+  const businesses = forWorkout && places.kind === "ok" ? places.businesses : [];
+  const business = forWorkout ? cardBusiness(businesses, picked) : null;
+  const placesFailed = forWorkout && places.kind === "failed";
   const choice = useMemo<CardChoice>(() => ({ title, hidden }), [title, hidden]);
   const cardW = Math.max(0, Math.min(reel.w * CARD_SHARE, (reel.h * CARD.w) / CARD.h));
   const scale = cardW / CARD.w;
@@ -196,11 +199,11 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
       clearTimeout(wait);
     };
   }, [fitKey, foodsFit]);
-  // A card is shown only once the person's businesses are known: a member's card never goes out without its name; and a
-  // workout's once its exercises are named as its page names them, and whose body its figure is (kept on the phone, or the
+  // A workout's card is shown only once the person's businesses are known: a member's never goes out without its name; and
+  // once its exercises are named as its page names them, and whose body its figure is (kept on the phone, or the
   // server's answer, or none when it could not be asked): never a picture shared before its figure (round one, L2); and a
   // meal's once its foods are measured.
-  const ready = facts !== null && places.kind === "ok" && (!forWorkout || (entries !== null && (sex !== null || settled))) && (foodsLine === null || foodsFit !== null);
+  const ready = facts !== null && (!forWorkout || (places.kind === "ok" && entries !== null && (sex !== null || settled))) && (foodsLine === null || foodsFit !== null);
   const kind = cards[index] ?? "photo";
   const needsPhoto = kind === "photo" && photo === null && !picking;
   const addingPhoto = kind === "photo" && (picking || (photo !== null && !photoShown));
@@ -344,7 +347,7 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
         </View>
 
         <View testID="share-reel-box" style={styles.reel} onLayout={(e: LayoutChangeEvent) => { setReel({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height }); }}>
-          {read.kind === "failed" || places.kind === "failed" ? (
+          {read.kind === "failed" || placesFailed ? (
             <View style={styles.middle}>
               <Txt kind="body" style={styles.centred}>
                 {read.kind === "failed" ? `Your ${noun} couldn't load.` : "Your card couldn't load."}

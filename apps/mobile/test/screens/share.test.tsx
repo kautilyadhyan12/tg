@@ -11,9 +11,10 @@ import { RAVI, fakeServer, kept, memoryStore, tokens } from "../kit";
 
 // Share a run (ROADMAP Stage 5 39a), through the whole app: a run's page, its Share button, the Share page's two cards
 // (Your photo and Sticker; Kd: no Poster), Edit card, a photo chosen or taken with the app's own camera, Share and Save
-// to phone. The worst thing it could do to a real person: put a business's name on
-// the card of somebody who is not its member, so they advertise a place they do not belong to. Then: the card's numbers
-// are the run page's own, and nothing of the card goes to the server.
+// to phone. The worst thing it could do to a real person: put a business's name on a run's card, which since 39c's
+// click-through carries none (Kd: a workout's card carries it, for its members only: `shareWorkout.test.tsx`), so nobody
+// advertises a place on a run they did not do there. Then: the card's numbers are the run page's own, and nothing of the
+// card goes to the server.
 
 const extra = { copyName: "Feature 2", apiUrl: "http://localhost:3000" };
 const RUNS = "/v1/geo/runs";
@@ -170,77 +171,40 @@ async function choosePhoto(uri = "file:///photos/after-run.jpg") {
 
 const cardText = (kind: "photo" | "sticker") => within(screen.getByTestId(`share-card-${kind}`));
 
-describe("the worst thing: a business's name only on its own members' cards", () => {
-  it("a member of Iron House who owns Pulse Studio: Iron House on every card, Pulse Studio on none", async () => {
-    const s = shareServer(makeRun(), [place(PULSE, "Pulse Studio", false, "owner"), place(IRON, "Iron House Fitness", true)]);
+describe("the business's name: on no run's card (Kd, 39c's click-through: \"the business name in meal and runing is not needed\")", () => {
+  it("a member of Iron House has no business's name on any run card, nor on the picture that leaves the phone, nor in Edit card", async () => {
+    const s = shareServer(makeRun(), [place(PULSE, "Pulse Studio", false, "owner"), place(IRON, "Iron House Fitness", true), place(LOTUS, "Lotus Yoga", true)]);
     await openShare(s);
     for (const kind of ["photo", "sticker"] as const) {
-      expect(cardText(kind).getByText("Iron House Fitness")).toBeTruthy();
-      expect(cardText(kind).queryByText("Pulse Studio")).toBeNull();
+      expect(within(screen.getByTestId(`share-card-${kind}`)).queryByTestId("share-business")).toBeNull();
+      for (const name of ["Iron House Fitness", "Lotus Yoga", "Pulse Studio"]) expect(cardText(kind).queryByText(name)).toBeNull();
     }
-    // And the picture that leaves the phone, drawn on its own (round one, T1).
+    expect(screen.getByLabelText(/^Your photo card: 5\.20 km, Morning Run$/)).toBeTruthy();
     await swipeTo(1);
     await fireEvent.press(screen.getByRole("button", { name: "Share" }));
     const made = within(await screen.findByTestId("share-picture"));
-    expect(made.getByText("Iron House Fitness")).toBeTruthy();
-    expect(made.queryByText("Pulse Studio")).toBeNull();
+    expect(made.queryByTestId("share-business")).toBeNull();
+    expect(made.queryByText("Iron House Fitness")).toBeNull();
     await pictureDrawn("sticker");
     await waitFor(() => {
       expect(Sharing.shareAsync).toHaveBeenCalledTimes(1);
     });
-    // And never turned off: Edit card has no switch for it (Kd, 2026-12-06).
+    // A member of two has nothing to pick on a run's card.
     await fireEvent.press(screen.getByRole("button", { name: "Edit card" }));
     expect(await screen.findByText("On the card")).toBeTruthy();
-    // No switch carries the business's name or the word Business (the card's own spoken line names it, rightly).
-    expect(screen.queryByLabelText("Iron House Fitness")).toBeNull();
-    expect(screen.queryByLabelText("Business name")).toBeNull();
-    expect(screen.queryByLabelText("Business")).toBeNull();
-    expect(screen.getByLabelText("Calories")).toBeTruthy();
+    expect(screen.queryByText("Business name")).toBeNull();
+    expect(screen.queryByText("Lotus Yoga")).toBeNull();
   });
 
-  it("somebody who only works at a business, and is a member of none, has no business on their card", async () => {
-    const s = shareServer(makeRun(), [place(PULSE, "Pulse Studio", false, "owner"), place(LOTUS, "Lotus Yoga", false, "trainer")]);
-    await openShare(s);
-    expect(cardText("sticker").queryByText("Pulse Studio")).toBeNull();
-    expect(cardText("sticker").queryByText("Lotus Yoga")).toBeNull();
-  });
-
-  it("a member of two picks which name shows; the card changes at once", async () => {
-    const s = shareServer(makeRun(), [place(IRON, "Iron House Fitness", true), place(LOTUS, "Lotus Yoga", true)]);
-    await openShare(s);
-    expect(cardText("sticker").getByText("Iron House Fitness")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Edit card" }));
-    expect(await screen.findByText("Business name")).toBeTruthy();
-    await fireEvent.press(screen.getByText("Lotus Yoga"));
-    expect(cardText("sticker").getByText("Lotus Yoga")).toBeTruthy();
-    expect(cardText("sticker").queryByText("Iron House Fitness")).toBeNull();
-  });
-
-  it("while the person's businesses cannot be read, no card is shown or sent, and Try again reads them", async () => {
-    let down = true;
+  it("a run's card is shown and shared though the person's businesses could not be read", async () => {
     const s = shareServer(makeRun(), [place(IRON, "Iron House Fitness", true)]);
     const ask: Ask = async (url, init) => {
-      if (new URL(url).pathname === "/v1/orgs/mine" && down) throw new Error("no signal");
+      if (new URL(url).pathname === "/v1/orgs/mine") throw new Error("no signal");
       return s.ask(url, init);
     };
-    await render(<App extra={extra} store={memoryStore(kept(1, RAVI))} ask={ask} />);
-    await fireEvent.press(await screen.findByRole("tab", { name: "Workout" }));
-    await fireEvent.press(await screen.findByRole("button", { name: "Running" }));
-    await fireEvent.press(await screen.findByRole("button", { name: "See all your runs" }));
-    const rows = await screen.findAllByRole("button", { name: /^Morning Run, / }, { timeout: 4000 });
-    await fireEvent.press(newest(rows));
-    await fireEvent.press(await screen.findByRole("button", { name: "Share Morning Run" }));
-    await act(async () => {
-      await fireEvent(screen.getByTestId("share-reel-box"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 560 } } });
-      await Promise.resolve();
-    });
-    expect(await screen.findByText("Your card couldn't load.")).toBeTruthy();
-    expect(screen.queryByTestId("share-card-sticker")).toBeNull();
-    expect(screen.getByRole("button", { name: "Add a photo" }).props.accessibilityState).toMatchObject({ disabled: true });
-    down = false;
-    await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByTestId("share-card-sticker")).toBeTruthy();
-    expect(cardText("sticker").getByText("Iron House Fitness")).toBeTruthy();
+    await openShare({ ...s, ask });
+    expect(screen.queryByText("Your card couldn't load.")).toBeNull();
+    expect(cardText("sticker").getByText("5.20")).toBeTruthy();
   });
 });
 

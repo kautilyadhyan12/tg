@@ -18,6 +18,8 @@ const extra = { copyName: "Feature 2", apiUrl: "http://localhost:3000" };
 const { shots } = jest.requireMock<{ shots: { made: { view: unknown; options: { format: string; width: number; height: number } }[]; fails: boolean } }>("react-native-view-shot");
 const PUSH = "8d1b5b8e-1c3e-4f53-9d0e-8a9c2b1f0a11";
 const IRON = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
+const LOTUS = "3e4f5a6b-7c8d-4e9f-8a1b-2c3d4e5f6a7b";
+const PULSE = "2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f6a";
 
 let wasOS: typeof Platform.OS;
 afterEach(() => {
@@ -85,9 +87,9 @@ function pushDay(counted: Counted = "hand", more: Record<string, unknown> = {}) 
   };
 }
 
-const place = (id: string, name: string, isMember: boolean) => ({
+const place = (id: string, name: string, isMember: boolean, staffRole: "owner" | "trainer" | null = null) => ({
   id, name, slug: name.toLowerCase().replace(/ /g, "-"), city: null, orgType: "gym", clockFormat: "12h", timezone: "Asia/Kolkata", locale: "en",
-  currencyDisplay: "INR", status: "active", staffRole: null, isMember, joinedAt: isMember ? "2026-10-01T00:00:00.000Z" : null,
+  currencyDisplay: "INR", status: "active", staffRole, isMember, joinedAt: isMember ? "2026-10-01T00:00:00.000Z" : null,
 });
 
 /** The server: Today's reads, the one workout, the person's places and their setup's answers; every request kept. */
@@ -242,6 +244,72 @@ describe("the cards: the workout's page's own numbers", () => {
   it("a member of no business has no business line on any card", async () => {
     await openShare(workoutServer(pushDay("hand"), { orgs: [place(IRON, "Iron House Fitness", false)] }).ask);
     for (const kind of KINDS) expect(card(kind).queryByText("Iron House Fitness")).toBeNull();
+  });
+});
+
+// Moved from the run's tests at 39c's click-through: since then only a workout's card carries the business's name (Kd: "the
+// business name in meal and runing is not needed").
+describe("the business's name: on a workout's card, for its own members only (39a's worst thing)", () => {
+  it("a member of Iron House who owns Pulse Studio: Iron House in its pill on every card and the picture, Pulse Studio on none, and no switch for it", async () => {
+    await openShare(workoutServer(pushDay("hand"), { orgs: [place(PULSE, "Pulse Studio", false, "owner"), place(IRON, "Iron House Fitness", true)] }).ask);
+    for (const kind of KINDS) {
+      expect(within(card(kind).getByTestId("share-business")).getByText("Iron House Fitness")).toBeTruthy();
+      expect(card(kind).queryByText("Pulse Studio")).toBeNull();
+    }
+    await swipeTo(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Share" }));
+    const made = within(await screen.findByTestId("share-picture"));
+    expect(within(made.getByTestId("share-business")).getByText("Iron House Fitness")).toBeTruthy();
+    expect(made.queryByText("Pulse Studio")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Edit card" }));
+    expect(await screen.findByText("On the card")).toBeTruthy();
+    expect(screen.queryByLabelText("Iron House Fitness")).toBeNull();
+    expect(screen.queryByLabelText("Business name")).toBeNull();
+    expect(screen.queryByLabelText("Business")).toBeNull();
+  });
+
+  it("somebody who only works at a business, and is a member of none, has no business on their card", async () => {
+    await openShare(workoutServer(pushDay("hand"), { orgs: [place(PULSE, "Pulse Studio", false, "owner"), place(LOTUS, "Lotus Yoga", false, "trainer")] }).ask);
+    for (const kind of KINDS) {
+      expect(card(kind).queryByTestId("share-business")).toBeNull();
+      expect(card(kind).queryByText("Pulse Studio")).toBeNull();
+      expect(card(kind).queryByText("Lotus Yoga")).toBeNull();
+    }
+  });
+
+  it("a member of two picks which name shows; the card changes at once", async () => {
+    await openShare(workoutServer(pushDay("hand"), { orgs: [place(IRON, "Iron House Fitness", true), place(LOTUS, "Lotus Yoga", true)] }).ask);
+    expect(card("sticker").getByText("Iron House Fitness")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Edit card" }));
+    expect(await screen.findByText("Business name")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Lotus Yoga"));
+    expect(card("sticker").getByText("Lotus Yoga")).toBeTruthy();
+    expect(card("sticker").queryByText("Iron House Fitness")).toBeNull();
+  });
+
+  it("while the person's businesses cannot be read, no card is shown or sent, and Try again reads them", async () => {
+    let down = true;
+    const s = workoutServer(pushDay("hand"));
+    const ask: Ask = async (url, init) => {
+      if (new URL(url).pathname === "/v1/orgs/mine" && down) throw new Error("no signal");
+      return s.ask(url, init);
+    };
+    await render(<App extra={extra} store={memoryStore(kept(1, RAVI))} ask={ask} />);
+    await fireEvent.press(await within(await screen.findByTestId("recent-activity", {}, { timeout: 4000 })).findByRole("button", { name: /^Push day/ }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Share Push day" }));
+    await act(async () => {
+      await fireEvent(screen.getByTestId("share-reel-box"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 560 } } });
+      await Promise.resolve();
+    });
+    expect(await screen.findByText("Your card couldn't load.")).toBeTruthy();
+    expect(screen.queryByTestId("share-card-sticker")).toBeNull();
+    expect(screen.getByRole("button", { name: "Add a photo" })).toBeDisabled();
+    down = false;
+    // The Share page's own, over the Dashboard's, which reads the same businesses.
+    const again = screen.getAllByRole("button", { name: "Try again" }).at(-1);
+    if (again === undefined) throw new Error("the Share page has no Try again");
+    await fireEvent.press(again);
+    expect(await card("sticker").findByText("Iron House Fitness")).toBeTruthy();
   });
 });
 

@@ -122,6 +122,7 @@ import { Credits, SOURCE_WORDS, SourceLine } from "./food/SourceLine";
 import { Setup, accountUnits } from "./setup/Setup";
 import { mealToShare, type MealShared } from "./share/mealCard";
 import { SharePage } from "./share/SharePage";
+import { SharePill } from "./share/SharePill";
 
 // The Food tab (ROADMAP Stage 5 items 32b-i and 32b-ii-a; drawn again in 32c-i, Kd's drawing of 2026-11-14:
 // his floating bowl at the top, the week's days as plates, the day's macros on a plate, and three tabs, Meals,
@@ -807,7 +808,7 @@ function Section({ type, rows, canAdd, all, onAll, said, share, onAdd, onOpen }:
           <Txt kind="small" colour="goodText" style={styles.grow}>
             {said}
           </Txt>
-          {share === null ? null : <Button kind="link" label="Share" say={share.say} onPress={share.onPress} />}
+          {share === null ? null : <SharePill compact say={share.say} onPress={share.onPress} />}
         </View>
       )}
       {rows.length === 0 ? (
@@ -1104,7 +1105,7 @@ function MealSheet({
         <Txt kind="small" style={styles.grow}>
           {mealTypeName(row.section)} · {clockWords(row.takenAt)}
         </Txt>
-        {shared === null ? null : <Button label="Share" kind="link" say={`Share ${row.name}`} onPress={() => { onShare(shared); }} />}
+        {shared === null ? null : <SharePill say={`Share ${row.name}`} onPress={() => { onShare(shared); }} />}
         <Button label="Edit" kind="link" onPress={() => { setMode({ kind: "details" }); }} />
       </View>
       <ScrollView style={{ maxHeight: Math.max(SHEET_LIST_LEAST, height - insets.top - SHEET_ABOVE_LIST - MEAL_SHEET_FOOT) }} contentContainerStyle={styles.sheetList}>
