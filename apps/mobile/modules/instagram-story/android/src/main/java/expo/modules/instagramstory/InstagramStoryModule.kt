@@ -55,13 +55,14 @@ class InstagramStoryModule : Module() {
       takes(ctx, storyIntent())
     }
 
-    /** Opens Instagram's story screen with the pictures. False when Instagram is not there to open; a picture that is not
-     *  the app's own (outside its cache, or gone) is refused. */
+    /** Opens Instagram's story screen with the pictures. False only when Instagram is not there to open; refused when the
+     *  app cannot open it now (no screen of its own in front, no App ID) or a picture is not the app's own (outside its
+     *  cache, or gone), so the page says to try again rather than that Instagram is gone (round one's re-check, L3a). */
     AsyncFunction("open") { pictures: StoryPictures, promise: Promise ->
       val ctx = context
       val activity = appContext.currentActivity
       if (ctx == null || activity == null || pictures.appId.isEmpty()) {
-        promise.resolve(false)
+        promise.reject("ERR_STORY_NOT_NOW", "The app cannot open Instagram now", null)
         return@AsyncFunction
       }
       val intent = storyIntent()

@@ -18,7 +18,8 @@ export interface StoryPictures {
 export interface InstagramStoryNative {
   /** True when Instagram is on the phone and takes a story from another app. */
   available(): boolean;
-  /** Opens Instagram's story screen with the pictures: false when Instagram is not there to open. */
+  /** Opens Instagram's story screen with the pictures: false only when Instagram is not there to open; it throws when the app
+   *  cannot open it now, or a picture is not the app's own. */
   open(pictures: StoryPictures): Promise<boolean>;
 }
 

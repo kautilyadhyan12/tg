@@ -407,6 +407,12 @@ describe("the privacy policy against the code", () => {
     // What the phone does: the card goes to Instagram, and the app's own identifier goes with it.
     expect(manifest).toContain('<package android:name="com.instagram.android" />');
     expect(story).toContain('putExtra("source_application"');
+    // To Instagram alone: the story's intent names its package, so no other app answering to the same name is handed the
+    // card (39d's re-check, T1b); and no other intent is made in the module.
+    expect(story).toContain("Intent(ADD_TO_STORY).setPackage(INSTAGRAM)");
+    expect(story.match(/\bIntent\(/g)).toHaveLength(1);
+    const files = readFileSync(new URL("../../mobile/modules/instagram-story/android/src/main/java/expo/modules/instagramstory/StoryFiles.kt", import.meta.url), "utf8");
+    expect(files).toContain('const val INSTAGRAM = "com.instagram.android"');
     const privacy = JSON.stringify(privacyPolicy());
     const washington = JSON.stringify(washingtonHealthDataPolicy());
     for (const words of ["Add to Instagram story", "KWAZO's application identifier at Meta", "which tells Instagram that the card came from KWAZO"]) {
