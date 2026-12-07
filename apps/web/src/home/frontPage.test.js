@@ -60,23 +60,17 @@ describe('a business owner reaches Sign in and Start free trial on every screen 
     expect(page).toMatch(/<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu<\/button>\s*<div class="nav-links" id="nav-links">/);
   });
 
-  it('keeps the bar at the top while the page scrolls, and a link never lands under it (12c, the bar that stays)', () => {
-    const { outside, blocks } = sheet(css);
-    // The last word on the bar's place, outside every screen size, is that it stays at the top; no screen size moves it.
-    expect([...outside.matchAll(/\.site-header \{[^}]*position: (\w+)[^}]*\}/g)].map((m) => m[1]).at(-1)).toBe('sticky');
-    expect(outside).toMatch(/\.site-header \{ position: sticky; top: 0;/);
-    expect(blocks.filter((b) => /\.site-header \{[^}]*position/.test(b.body))).toEqual([]);
-    // The room kept above whatever a link opens is more than the bar's own height, at each height the bar has.
-    const value = (body, rule, property) => Number(new RegExp(`${rule} \\{[^}]*${property}: (\\d+)px`).exec(body)?.[1]);
-    const block = (media) => blocks.filter((b) => b.media === media).map((b) => b.body).join('\n');
-    const room = (body) => [...body.matchAll(/\[ id \] \{ scroll-margin-top: (\d+)px/g)].map((m) => Number(m[1])).at(-1);
-    expect(room(outside)).toBeGreaterThan(value(outside, '\\.nav', 'min-height'));
-    for (const media of ['(max-width: 760px)', '(min-width: 761px) and (max-width: 1060px)']) {
-      expect(room(block('(max-width: 1060px)')), media).toBeGreaterThan(value(block(media), '\\.nav', 'min-height'));
-    }
-    expect(room(block('(max-height: 500px)'))).toBeGreaterThan(value(block('(max-height: 500px)'), '\\.nav', 'min-height'));
-    // On a short screen the folded menu, which stays with the bar, scrolls inside itself, so its last link is reachable.
-    expect(block('(max-width: 1060px)')).toMatch(/\.nav-links \{ max-height: calc\(100vh - \d+px\); overflow-y: auto; \}/);
+  it('hides and moves nothing on a screen that asks for less motion, on paper, or before the script has run (12c, the motion)', () => {
+    const { outside, blocks } = sheet(css.replace(/@keyframes[^{]+\{(?:[^{}]*\{[^{}]*\})*\s*\}/g, ''));
+    expect(outside).not.toMatch(/animation(?:-name)?\s*:/);
+    expect(outside).not.toMatch(/will-reveal|\.is-in\b/);
+    const moving = blocks.filter((b) => /animation(?:-name)?\s*:|will-reveal/.test(b.body));
+    expect(moving.length).toBeGreaterThan(2);
+    for (const b of moving) expect(b.media, b.body.slice(0, 80)).toMatch(/prefers-reduced-motion: no-preference/);
+    // What waits hidden for the visitor to reach it waits only on a screen, never on paper.
+    for (const b of blocks.filter((x) => /will-reveal/.test(x.body))) expect(b.media).toMatch(/^screen and /);
+    // The opening's headline has its lines written in the page, so its first frame never waits for the script.
+    expect(page).toMatch(/<h1 id="hero-title"><span class="ln">Manage your<\/span><br><span class="ln">business in<\/span><br><span class="ln"><em>one place\.<\/em><\/span><\/h1>/);
   });
 });
 
@@ -264,15 +258,15 @@ describe('the front page keeps its own rules', () => {
     const photos = new Set(local.filter((p) => p.startsWith('/src/home/img/')).map((p) => p.slice('/src/home/img/'.length)));
     expect([...photos].sort()).toEqual(filesIn('./img'));
     expect(photos.size).toBe(8);
-    // Barlow Condensed, and DM Sans in four weights (one file each: a variable file drew one thin weight in Safari's engine, 12a-ii).
+    // Fraunces and its italic, and Figtree in four weights (one file each: a variable file drew one thin weight in Safari's engine, 12a-ii).
     const fromCss = [...css.matchAll(/url\(\.\/([^)]+)\)/g)].map((m) => m[1]);
-    expect(fromCss.sort()).toEqual(['fonts/barlow-condensed-800.woff2', 'fonts/dm-sans-400.woff2', 'fonts/dm-sans-500.woff2', 'fonts/dm-sans-600.woff2', 'fonts/dm-sans-700.woff2']);
+    expect(fromCss.sort()).toEqual(['fonts/figtree-400.woff2', 'fonts/figtree-500.woff2', 'fonts/figtree-600.woff2', 'fonts/figtree-700.woff2', 'fonts/fraunces-600-italic.woff2', 'fonts/fraunces-800.woff2']);
     // four different files, not one weight copied four times
-    const weights = [400, 500, 600, 700].map((w) => readFileSync(new URL(`./fonts/dm-sans-${String(w)}.woff2`, import.meta.url)).toString('base64'));
+    const weights = [400, 500, 600, 700].map((w) => readFileSync(new URL(`./fonts/figtree-${String(w)}.woff2`, import.meta.url)).toString('base64'));
     expect(new Set(weights).size).toBe(4);
     for (const file of fromCss) expect(exists(`./${file}`), file).toBe(true);
     // Each font's licence sits beside it, and the folder holds nothing else.
-    expect(filesIn('./fonts')).toEqual(['OFL-barlow-condensed.txt', 'OFL-dm-sans.txt', ...fromCss.map((f) => f.slice('fonts/'.length))].sort());
+    expect(filesIn('./fonts')).toEqual(['OFL-figtree.txt', 'OFL-fraunces.txt', ...fromCss.map((f) => f.slice('fonts/'.length))].sort());
     // The script imports nothing, so the page loads no console code; its icons point at drawings in the page.
     expect(script).not.toMatch(/^\s*import\b|\bimport\(/m);
     const drawings = new Set([...page.matchAll(/<symbol id="(i-[a-z]+)"/g)].map((m) => m[1]));
