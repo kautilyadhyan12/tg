@@ -237,8 +237,10 @@ describe("signing in by email code", () => {
     // On the Dashboard, greeted by name.
     expect(await screen.findByRole("header", { name: "Ravi" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Dashboard" }).props.accessibilityState).toEqual({ selected: true });
-    // The Dashboard's own reads aside (test/screens/dashboard.test.tsx).
-    const signingIn = server.asked.filter((one) => !DASHBOARD_PATHS.includes(one.path));
+    // The Dashboard's own reads aside (test/screens/dashboard.test.tsx), and setup's answers, read once as the tabs open for
+    // the questions Food and Workout ask first (14f), in whatever order the tabs' reads go.
+    expect(server.asked.filter((one) => one.path === "/v1/users/me/onboarding").map((one) => one.headers.authorization)).toEqual(["Bearer access-1"]);
+    const signingIn = server.asked.filter((one) => !DASHBOARD_PATHS.includes(one.path) && one.path !== "/v1/users/me/onboarding");
     expect(signingIn.map((one) => [one.path, one.body])).toEqual([
       ["/v1/auth/code/send", { email: "ravi@example.com" }],
       // With the phone's own key (12f), made once and kept in the phone's key store.
