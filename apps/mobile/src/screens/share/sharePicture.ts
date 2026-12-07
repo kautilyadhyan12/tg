@@ -1,7 +1,7 @@
 // A share card made into a picture, and sent or kept (ROADMAP Stage 5 39a): made on the phone from the card drawn off
-// the screen at the picture's own size, sent through the phone's own share list, or put in the phone's Photos. Nothing
-// goes to KWAZO's server, and nothing is kept by the app: the picture is the phone's cache's until the phone clears it.
-// The phone's packages are known here alone.
+// the screen at the picture's own size, sent through the phone's own share list, put in the phone's Photos, or handed to
+// Instagram's own story screen (39d). Nothing goes to KWAZO's server, and nothing is kept by the app: the picture is the
+// phone's cache's until the phone clears it. The phone's packages are known here alone.
 import type { RefObject } from "react";
 import { Platform, type View } from "react-native";
 import { Directory, File, Paths } from "expo-file-system";
@@ -10,7 +10,13 @@ import { launchImageLibraryAsync } from "expo-image-picker";
 import { Asset, requestPermissionsAsync } from "expo-media-library";
 import * as Sharing from "expo-sharing";
 import { captureRef } from "react-native-view-shot";
-import { PICTURE, type CardKind } from "./cardParts";
+import { colours } from "../../look/colours";
+import { PICTURE, type CardKind, type PictureKind } from "./cardParts";
+import { instagramStoryNative } from "./instagramNative";
+
+/** KWAZO's Meta App ID (Kd's, made 2026-12-07 for 39d), which Instagram asks for with every story an app sends it since
+ *  January 2023. Not a secret: every app that sends stories carries its own. */
+export const INSTAGRAM_APP_ID = "1690536559400514";
 
 export interface SharePicture {
   /** A photo from the phone's photos; "closed" when the person closed the list. */
@@ -19,20 +25,25 @@ export interface SharePicture {
    *  needs. */
   fit: (uri: string) => Promise<string>;
   /** The card drawn off the screen, made into a picture file: a PNG for the see-through sticker, else a JPEG. */
-  make: (card: RefObject<View | null>, kind: CardKind, name: string) => Promise<string>;
+  make: (card: RefObject<View | null>, kind: PictureKind, name: string) => Promise<string>;
   /** The phone's own share list. Resolves once it closes, whether or not the person sent it. */
   share: (uri: string, kind: CardKind, title: string) => Promise<void>;
   /** Into the phone's Photos. "refused": the person said no to the phone's question (an iPhone, or Android 10 and older). */
   save: (uri: string) => Promise<"saved" | "refused">;
+  /** Instagram is on the phone and takes a story from KWAZO: an Android phone with Instagram, never an iPhone yet. */
+  storyOffered: () => boolean;
+  /** Instagram's own story screen, the sticker over the photo or, with none, the app's dark colour: false when Instagram
+   *  did not open. */
+  story: (sticker: string, backdrop: string | null) => Promise<boolean>;
 }
 
 const mime = (kind: CardKind): string => (kind === "sticker" ? "image/png" : "image/jpeg");
 
 /** "KWAZO Morning Run.jpg": the name the picture has in Photos and in an app it is sent to; only letters, numbers and
  *  spaces of the title, so no file name the phone refuses; what was shared ("run", "workout") for a title of neither. */
-export function pictureName(title: string, kind: CardKind, noun: string): string {
+export function pictureName(title: string, kind: PictureKind, noun: string): string {
   const words = title.replace(/[^\p{L}\p{N} ]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 40);
-  return `KWAZO ${words === "" ? noun : words}${kind === "sticker" ? " sticker" : ""}.${kind === "sticker" ? "png" : "jpg"}`;
+  return `KWAZO ${words === "" ? noun : words}${kind === "sticker" ? " sticker" : kind === "backdrop" ? " photo" : ""}.${kind === "sticker" ? "png" : "jpg"}`;
 }
 
 export const phonePicture: SharePicture = {
@@ -84,6 +95,11 @@ export const phonePicture: SharePicture = {
     }
     await Asset.create(uri);
     return "saved";
+  },
+  storyOffered: () => instagramStoryNative !== null && instagramStoryNative.available(),
+  story: async (sticker, backdrop) => {
+    if (instagramStoryNative === null) return false;
+    return instagramStoryNative.open({ appId: INSTAGRAM_APP_ID, sticker, backdrop, top: colours.page, bottom: colours.page });
   },
 };
 

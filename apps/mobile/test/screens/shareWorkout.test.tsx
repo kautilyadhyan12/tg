@@ -16,6 +16,7 @@ import { RAVI, fakeServer, kept, memoryStore, tokens, type Reply } from "../kit"
 
 const extra = { copyName: "Feature 2", apiUrl: "http://localhost:3000" };
 const { shots } = jest.requireMock<{ shots: { made: { view: unknown; options: { format: string; width: number; height: number } }[]; fails: boolean } }>("react-native-view-shot");
+const { instagram } = jest.requireMock<{ instagram: { opened: { sticker: string; backdrop: string | null }[]; reset: () => void } }>("../../src/screens/share/instagramNative");
 const PUSH = "8d1b5b8e-1c3e-4f53-9d0e-8a9c2b1f0a11";
 const IRON = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
 const LOTUS = "3e4f5a6b-7c8d-4e9f-8a1b-2c3d4e5f6a7b";
@@ -32,6 +33,7 @@ beforeEach(async () => {
   shots.made = [];
   shots.fails = false;
   jest.mocked(Sharing.shareAsync).mockClear();
+  instagram.reset();
   await keepLibrary();
   // Whose body the figure is, as the phone keeps it from the last answer: none, unless a test's server answers.
   const figure = new File(Paths.document, `figure-${RAVI.id}.txt`);
@@ -266,6 +268,35 @@ describe("the business's name: on a workout's card, for its own members only (39
     expect(screen.queryByLabelText("Iron House Fitness")).toBeNull();
     expect(screen.queryByLabelText("Business name")).toBeNull();
     expect(screen.queryByLabelText("Business")).toBeNull();
+  });
+
+  it("an Instagram story's sticker carries the member's business, as the card does, and Instagram is handed that sticker (39d)", async () => {
+    await openShare(workoutServer(pushDay("hand"), { orgs: [place(PULSE, "Pulse Studio", false, "owner"), place(IRON, "Iron House Fitness", true)] }).ask);
+    await swipeTo(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Add to Instagram story" }));
+    const made = await screen.findByTestId("share-picture");
+    expect(within(within(made).getByTestId("share-business")).getByText("Iron House Fitness")).toBeTruthy();
+    expect(within(made).queryByText("Pulse Studio")).toBeNull();
+    expect(within(made).getByText("2,480")).toBeTruthy();
+    await act(async () => {
+      await fireEvent(made, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 1080, height: 1920 } } });
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    await waitFor(() => {
+      expect(instagram.opened).toHaveLength(1);
+    });
+    expect(instagram.opened[0]?.sticker).toMatch(/KWAZO Push day sticker\.png$/);
+    expect(instagram.opened[0]?.backdrop).toBeNull();
+    expect(Sharing.shareAsync).not.toHaveBeenCalled();
+  });
+
+  it("somebody who only works at a business, and is a member of none, has no business on an Instagram story's sticker (39d)", async () => {
+    await openShare(workoutServer(pushDay("hand"), { orgs: [place(PULSE, "Pulse Studio", false, "owner")] }).ask);
+    await swipeTo(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Add to Instagram story" }));
+    const made = await screen.findByTestId("share-picture");
+    expect(within(made).queryByTestId("share-business")).toBeNull();
+    expect(within(made).queryByText("Pulse Studio")).toBeNull();
   });
 
   it("somebody who only works at a business, and is a member of none, has no business on their card", async () => {
