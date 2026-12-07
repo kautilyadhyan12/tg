@@ -4,7 +4,7 @@
 // strict rules, uses only files that are here, and says what the app says.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { APP_AGE_LOWEST, CURRENT_DISCLAIMER_VERSION, DISCLAIMER_WORDINGS, LEGAL_PATHS } from '@app/shared';
+import { CURRENT_DISCLAIMER_VERSION, DISCLAIMER_WORDINGS, LEGAL_PATHS } from '@app/shared';
 import { contentSecurityPolicy, contentSecurityPolicyPlugin, frontPageContentSecurityPolicy, isFrontPage } from '../contentSecurityPolicy.js';
 
 const read = (relative) => readFileSync(new URL(relative, import.meta.url), 'utf8');
@@ -263,7 +263,7 @@ describe('the front page keeps its own rules', () => {
   });
 
   it('tells Google the name, the words and the picture to show, and where the page lives', () => {
-    expect(page).toContain('<title>KWAZO | Software for Fitness Businesses and Their Members</title>');
+    expect(page).toContain('<title>KWAZO — Fitness business software and training app</title>');
     expect(page.match(/<title>([^<]+)<\/title>/)[1].length).toBeLessThanOrEqual(60);
     const description = page.match(/<meta name="description" content="([^"]+)">/)[1];
     expect(description.length).toBeLessThanOrEqual(155);
@@ -288,15 +288,10 @@ describe('what the front page says', () => {
     expect(text).toContain(notice);
   });
 
-  it("names the app's own ages, never 18 alone (14e-i, 2026-12-05: 16 and over, 18 where the law asks)", () => {
-    expect(APP_AGE_LOWEST).toBe(16);
-    // The questions and the end of the page both say it.
-    expect(text).toContain('Who can use KWAZO? KWAZO is for people aged 16 or older where the law allows it, and 18 or older everywhere else, India included. Under 18, a parent or guardian needs to agree too.');
-    expect(text).toContain('KWAZO is for people aged 16 or older where the law allows it, and 18 or older everywhere else. This app provides');
-    // The words the page said before 14e-i, which were no longer true.
-    expect(text).not.toMatch(/must be 18 or older to use|adults aged 18|intended for adults/i);
-    // Every age the page names is one of the app's two.
-    for (const [, age] of text.matchAll(/\b(\d+) or older\b/g)) expect(['16', '18'], age).toContain(age);
+  it("says Kd's design's words about age, word for word (Kd, 2026-12-07: 'dont change any wording')", () => {
+    // The app's own rule is 16 and over where the law allows it (14e-i, 2026-12-05); the page keeps Kd's words.
+    expect(text).toContain('Who can use KWAZO? KWAZO is intended for adults aged 18 or older.');
+    expect(text).toContain('You must be 18 or older to use this app. This app provides');
   });
 
   it('shows no price anywhere (Kd, 2026-11-14: "PRICES WILL NOT BE SHOWN")', () => {
@@ -310,7 +305,11 @@ describe('what the front page says', () => {
     // "gym" may name a place someone trains ("a gym or studio membership"), never the customer.
     // The one use allowed (round one, L2): every other "gym" in the words, the pictures' descriptions or the head fails.
     expect(text.replace(/a gym or studio membership/g, '')).not.toMatch(/\bgyms?\b|\bgym's\b/i);
-    for (const [, value] of page.matchAll(/\s(?:content|alt|title|aria-label)="([^"]*)"/g)) expect(value).not.toMatch(/\bgyms?\b/i);
+    // Kd's design describes one photo's people as gym members, and keeps its words (Kd, 2026-12-07: "dont change any wording").
+    const designWords = ['Three gym members chat on a bench after class'];
+    for (const [, value] of page.matchAll(/\s(?:content|alt|title|aria-label)="([^"]*)"/g)) {
+      if (!designWords.includes(value)) expect(value).not.toMatch(/\bgyms?\b/i);
+    }
     expect(text).toContain('For fitness businesses');
     expect(page).not.toMatch(/content="[^"]*\bgym (?:management|owner)/i);
   });

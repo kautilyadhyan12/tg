@@ -109,10 +109,10 @@ describe('the member pass and the meal scan', () => {
     press(scan);
     expect($('#meal-overlay').hidden).toBe(false);
     expect(scan.getAttribute('aria-expanded')).toBe('true');
-    expect(scan.textContent.trim()).toBe('Hide the scan');
+    expect(scan.textContent.trim()).toBe('Hide scan overlay');
     press(scan);
     expect($('#meal-overlay').hidden).toBe(true);
-    expect(scan.textContent.trim()).toBe('Show the scan');
+    expect(scan.textContent.trim()).toBe('Show scan overlay');
   });
 });
 

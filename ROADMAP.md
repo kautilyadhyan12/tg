@@ -619,7 +619,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
        - 12a. [x] **The front page at getkwazo.com** — merged 2026-11-15 (PR #551).
        - 12a-ii. [x] **The front page on every screen** — merged 2026-11-15 (PR #552).
        - 12b. [ ] The list of gyms that said yes to being shown, by city, each opening its page and lead form (20c-iv): not in 12a's design; Kd to say whether he still wants it.
-       - 12c. [ ] **The front page in Kd's new design** (Kd, 2026-12-07, `rulings/2026-12-07-12c-front-page-new-look.md`): his photos and layout, today's words, the ages of 14e-i.
+       - 12c. [ ] **The front page in Kd's new design** (Kd, 2026-12-07, `rulings/2026-12-07-12c-front-page-new-look.md`): his photos, layout and words, every one.
 
 13. [x] **A gym that stops paying is never closed by the clock** — merged 2026-10-02 (PR #158).
 

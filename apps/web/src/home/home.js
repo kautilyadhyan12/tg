@@ -256,5 +256,5 @@ scanButton.hidden = false;
 scanButton.addEventListener("click", () => {
   scanLayer.hidden = !scanLayer.hidden;
   scanButton.setAttribute("aria-expanded", String(!scanLayer.hidden));
-  scanButton.querySelector("span").textContent = scanLayer.hidden ? "Show the scan" : "Hide the scan";
+  scanButton.querySelector("span").textContent = scanLayer.hidden ? "Show scan overlay" : "Hide scan overlay";
 });
