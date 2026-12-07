@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { AppState, PixelRatio, Platform, StyleSheet } from "react-native";
+import { AppState, PixelRatio, Platform, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import * as Sharing from "expo-sharing";
 import type { Meal, MealItem } from "@app/shared";
 import { App } from "../../src/App";
@@ -330,7 +330,7 @@ describe("where Share is", () => {
 describe("the foods: listed while they fit in four lines, else how many", () => {
   it("measured at the card's left side's width, at the card's size on the page and at the picture's (round one, T2)", async () => {
     await shareDinner([RIBS, POTATOES, SALAD]);
-    const width = (at: number) => StyleSheet.flatten(screen.getByTestId(`share-foods-fit-box-${String(at)}`, { includeHiddenElements: true }).props.style).width;
+    const width = (at: number) => StyleSheet.flatten(screen.getByTestId(`share-foods-fit-box-${String(at)}`, { includeHiddenElements: true }).props.style as StyleProp<ViewStyle>).width;
     // The card on the page is 400 × 0.72 wide; the picture is 1080 wide on the phone's own pixels.
     expect(width(0)).toBeCloseTo((214 * 400 * 0.72) / 360);
     expect(width(1)).toBeCloseTo((214 * 1080) / 360 / PixelRatio.get());
