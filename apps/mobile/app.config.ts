@@ -83,10 +83,16 @@ export const GOOGLE_SERVICES_FILE = "./google-services.json";
  *  without it the app stops on opening (seen on Kd's phone, 2026-11-11). It asks the person nothing. */
 export const SCREENSHOT_PERMISSIONS = ["android.permission.READ_EXTERNAL_STORAGE", "android.permission.READ_MEDIA_IMAGES"];
 
-/** The photos permission Save to phone's package (expo-media-library, 39a) puts in its own manifest, kept out of the app:
- *  the app only adds its own share cards to Photos, which Android 11 and newer allow with no permission, and never reads
- *  them. Its WRITE_EXTERNAL_STORAGE (Android 12 and older) stays: Android 10 and older ask for it once, to save. */
-export const PHOTO_READ_PERMISSIONS = ["android.permission.READ_MEDIA_VISUAL_USER_SELECTED"];
+/** The reading permissions Save to phone's package (expo-media-library, 39a) brings, kept out of the app: the photos one
+ *  from its own manifest, and the videos and music ones its setup plugin adds, which Expo applies by itself. The app only
+ *  adds its own share cards to Photos, which Android 11 and newer allow with no permission, and never reads the phone's
+ *  pictures, videos or music. Its WRITE_EXTERNAL_STORAGE (Android 12 and older) stays: Android 10 and older ask for it
+ *  once, to save. */
+export const PHOTO_READ_PERMISSIONS = [
+  "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+  "android.permission.READ_MEDIA_VIDEO",
+  "android.permission.READ_MEDIA_AUDIO",
+];
 
 /** The KWAZO wizard (ROADMAP Stage 5 item 21g): every file the phone needs, and the night colour behind
  *  Android's icon shapes, so no edge can show whatever shape a phone maker cuts. */
