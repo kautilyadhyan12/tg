@@ -33,3 +33,5 @@
   not done (`rulings/`).
 - **Re-check** (the same terminal, ca77f6da3 to de6d886b4): every finding closed, nothing Critical or High open. One Low,
   fixed with no further re-check: the sign-in alert's "Sign in" word, drawn by no page now, left the shared words.
+- **Merged** 2026-12-07 (PR #758), on Kd's *"merge"*, once GitHub's checks were green; ROADMAP Stage 4 item 29a. Its
+  long ROADMAP line: Sign-in opens the console only, and a member's invitation link says to open the app.
