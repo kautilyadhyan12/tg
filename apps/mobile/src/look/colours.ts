@@ -209,6 +209,13 @@ export const colours = {
   markCream: "#F5F2EC",
   /** What a mask keeps whole (white), as the KWAZO mark's file draws its O's slot. */
   cardMaskKeep: "#FFFFFF",
+  /** A workout's card (39b): the figure's muscles not worked and those also worked (a main one is `orange`); the whole
+   *  workout's line under its title, the line between its exercises, and their sets' words. */
+  cardFigureIdle: "rgba(255,255,255,0.34)",
+  cardFigureAlso: "#FFC27A",
+  cardRule: "rgba(255,255,255,0.3)",
+  cardRowLine: "rgba(255,255,255,0.07)",
+  cardRowSoft: "rgba(255,255,255,0.76)",
   clearDark: "#5B5B5B",
   clearLight: "#6D6D6D",
 } as const;

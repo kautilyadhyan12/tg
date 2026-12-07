@@ -1667,6 +1667,46 @@ describe("doing a workout (64a-ii)", () => {
     expect(server.saves).toHaveLength(1);
   });
 
+  // 39b: Share after a workout, only once it is in the person's account, and from what the account holds.
+  it("Share is offered after a workout once it is saved to the account, never while it is saving, and shares the workout as saved", async () => {
+    keptWorkout([SQUAT]);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const saved = withSaves();
+    const read: string[] = [];
+    const ask: Ask = async (url, init) => {
+      const path = new URL(url).pathname;
+      if (path === "/v1/workouts" && init.method === "POST") await held;
+      const id = /^\/v1\/training\/workouts\/([^/]+)$/.exec(path)?.[1];
+      if (id === undefined) return saved.ask(url, init);
+      read.push(id);
+      const body = {
+        workoutId: id, name: "Legs", startedAt: new Date().toISOString(), endedAt: null, timeZone: null, startedFrom: "saved", effort: null, heartAvg: null, heartMax: null,
+        durationMs: 61_000, kcalPoint: 4, kcalCalcVersion: 4, kcalWeightKg: null, platform: "android", formScore: null,
+        sets: [{ position: 0, exercise: "squat", exerciseName: "Squat", measuredIn: "reps", target: 2, done: 2, weightGrams: null, restSeconds: null, durationMs: 9_000, counted: "hand", formScore: null, formCheck: null }],
+        newRecords: [],
+      };
+      return { ok: true, status: 200, json: () => Promise.resolve(body) };
+    };
+    await openLibrary(ask);
+    await openMine();
+    await fireEvent.press(await screen.findByRole("button", { name: "Start workout" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "One rep more" }));
+    await fireEvent.press(screen.getByRole("button", { name: "One rep more" }));
+    expect(await screen.findByText("Workout complete")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Share Legs" })).toBeNull();
+    await act(async () => {
+      release();
+      await settle(50);
+    });
+    expect(await screen.findByText("Saved to your account")).toBeTruthy();
+    await fireEvent.press(await screen.findByRole("button", { name: "Share Legs" }));
+    expect(await screen.findByText("Share your workout")).toBeTruthy();
+    expect(read).toEqual([saved.saves[0]?.body.workoutId]);
+  });
+
   // 53g, the camera hunt's A3: Sets and Rest while a set is being done, as the camera's box shows them.
   it("Sets and Rest on the workout's own screen in a set: one more set, the rest after it longer, and one fewer faint on the last set", async () => {
     keptWorkout([{ id: "squat", plan: { measuredIn: "reps", sets: [{ target: 2, weightGrams: null, restSeconds: 60 }] } }]);

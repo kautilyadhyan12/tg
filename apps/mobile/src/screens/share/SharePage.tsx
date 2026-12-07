@@ -1,12 +1,12 @@
-// Share your run (ROADMAP Stage 5 39a; Kd's ninth drawing, `reviews/39-drawing/cards9.html`): two cards to swipe, Your
-// photo and Sticker (Kd: no Poster); Change photo and Edit card under them; Share, which opens the phone's own share list,
-// and Save to phone. A photo is chosen from the phone's photos or taken with the app's own camera, never the phone's camera
+// Share your run or your workout (ROADMAP Stage 5 39a and 39b; Kd's ninth drawing, `reviews/39-drawing/cards9.html`):
+// cards to swipe, Your photo and Sticker (Kd: no Poster), and for a workout the Whole workout; Change photo and Edit card
+// under them; Share, which opens the phone's own share list, and Save to phone. A photo is chosen from the phone's photos or taken with the app's own camera, never the phone's camera
 // app: on Kd's phone Android closed the app while it was open and the photo was lost (39a's click-through). The card is drawn on the phone and made into a picture there: nothing new goes to the server.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Animated, PixelRatio, Pressable, StyleSheet, Switch, View, type LayoutChangeEvent, type ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, Path, Pattern, Rect } from "react-native-svg";
-import { decodePolyline, myOrgsResponseSchema, runDetailResponseSchema, type RunDetail, type Units } from "@app/shared";
+import { decodePolyline, historyWorkoutSchema, myOrgsResponseSchema, runDetailResponseSchema, type HistoryWorkout, type RunDetail, type Units } from "@app/shared";
 import { Button } from "../../look/Button";
 import { Options } from "../../look/Choice";
 import { colours, sizes } from "../../look/colours";
@@ -17,12 +17,25 @@ import { Sheet } from "../../look/Sheet";
 import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { PostCamera } from "../gym/PostCamera";
-import { CARD, CARD_KINDS_SHOWN, PICTURE, ShareCard, type CardKind } from "./ShareCard";
-import { CARD_TITLE_MOST, cardBusiness, cardBusinesses, cardTitle, runCardFacts, shortTitle, type CardBusiness, type CardChoice, type CardPart } from "./runCard";
+import { useKeptEntries, useSetupFacts } from "../library/useLibrary";
+import { workoutName } from "../progress/calendarRules";
+import { namedFrom, workoutPath } from "../workout/pastWords";
+import { CARD_TITLE_MOST, cardBusiness, cardBusinesses, cardTitle, shortTitle, type CardBusiness, type CardChoice, type CardPart } from "./card";
+import type { CardBody } from "./CardFigure";
+import { CARD, PICTURE, type CardKind } from "./cardParts";
+import { runCardFacts } from "./runCard";
+import { ShareCard } from "./ShareCard";
 import { cardRoute } from "./shareRoute";
 import { phonePicture, pictureName } from "./sharePicture";
+import { workoutCardFacts, workoutLit } from "./workoutCard";
 
-const KIND_NAMES: Readonly<Record<CardKind, string>> = { photo: "Your photo", sticker: "Sticker" };
+/** What is shared: a run or a workout, by its id; `run` or `workout`, as the page it was opened from shows it, so the
+ *  card's numbers are that page's; without it (opened from the line that says it was saved) the page reads it itself. */
+export type ShareWhat = { kind: "run"; id: string; run?: RunDetail | null } | { kind: "workout"; id: string; workout?: HistoryWorkout | null };
+
+const KIND_NAMES: Readonly<Record<CardKind, string>> = { photo: "Your photo", sticker: "Sticker", list: "Whole workout" };
+/** The cards to swipe, in the drawing's order: a workout's every exercise last, on its own card. */
+const CARDS: Readonly<Record<ShareWhat["kind"], readonly CardKind[]>> = { run: ["photo", "sticker"], workout: ["photo", "sticker", "list"] };
 /** The card on the page is this much of the page's width, the next one peeking beside it (the drawing's 260 of 360). */
 const CARD_SHARE = 0.72;
 const CARD_GAP = 12;
@@ -32,24 +45,19 @@ const SIDE_FADE = 0.45;
 /** A picture that has not loaded in this long is not waited for: the person is told, and can try again. */
 const READY_WAIT_MS = 8000;
 
-type RunRead = { kind: "loading" } | { kind: "ok"; run: RunDetail } | { kind: "gone"; message: string } | { kind: "failed" };
+type Got = { kind: "run"; run: RunDetail } | { kind: "workout"; workout: HistoryWorkout };
+type Read = { kind: "loading" } | { kind: "ok"; got: Got } | { kind: "gone"; message: string } | { kind: "failed" };
 type PlacesRead = { kind: "loading" } | { kind: "ok"; businesses: CardBusiness[] } | { kind: "failed" };
 type Said = { tone: "good" | "bad"; words: string } | null;
 /** A card being made into a picture, and what then. */
 type Making = { kind: CardKind; then: "share" | "save"; started: number } | null;
 
-/** `runId` null: closed. `run`: the run as the page it was opened from shows it, so the card's numbers are that page's;
- *  without it (opened from the line that says a run was saved) the page reads the run itself. */
-export function SharePage({ runId, run: given = null, units, onClose }: {
-  runId: string | null;
-  run?: RunDetail | null;
-  units: Units;
-  onClose: () => void;
-}) {
+/** `what` null: closed. */
+export function SharePage({ what, units, onClose }: { what: ShareWhat | null; units: Units; onClose: () => void }) {
   const picture = phonePicture;
   const { session } = useSession();
   const insets = useSafeAreaInsets();
-  const [read, setRead] = useState<RunRead>({ kind: "loading" });
+  const [read, setRead] = useState<Read>({ kind: "loading" });
   const [places, setPlaces] = useState<PlacesRead>({ kind: "loading" });
   const [asked, setAsked] = useState(0);
   const [index, setIndex] = useState(0);
@@ -73,14 +81,18 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
   const offscreen = useRef<View>(null);
   const madeOnce = useRef(0);
   const x = useRef(new Animated.Value(0)).current;
-  // The run as the page it was opened from shows it, read as the page opens: a later change there does not redraw a card
-  // being made.
-  const givenNow = useRef(given);
-  givenNow.current = given;
+  // What is shared as the page it was opened from shows it, read as the page opens: a later change there does not redraw a
+  // card being made.
+  const givenNow = useRef(what);
+  givenNow.current = what;
+  const shareKind = what?.kind ?? null;
+  const shareId = what?.id ?? null;
+  const noun = shareKind ?? "run";
+  const cards = CARDS[noun];
 
-  const open = runId !== null;
+  const open = shareId !== null;
   useEffect(() => {
-    if (runId === null) return undefined;
+    if (shareId === null || shareKind === null) return undefined;
     let live = true;
     setIndex(0);
     setPhoto(null);
@@ -92,28 +104,40 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
     setMaking(null);
     x.setValue(0);
     const shown = givenNow.current;
-    if (shown !== null && shown.id === runId) {
-      setRead({ kind: "ok", run: shown });
-      setTitle(shortTitle(shown.name));
+    const got = (one: Got) => {
+      setRead({ kind: "ok", got: one });
+      setTitle(shortTitle(one.kind === "run" ? one.run.name : workoutName(one.workout.name)));
+    };
+    const givenRun = shown?.kind === "run" ? (shown.run ?? null) : null;
+    const givenWorkout = shown?.kind === "workout" ? (shown.workout ?? null) : null;
+    if (shareKind === "run" && givenRun !== null && givenRun.id === shareId) got({ kind: "run", run: givenRun });
+    else if (shareKind === "workout" && givenWorkout !== null && givenWorkout.workoutId === shareId) got({ kind: "workout", workout: givenWorkout });
+    else if (shareKind === "run") {
+      setRead({ kind: "loading" });
+      void session.signedIn({ method: "GET", path: `/v1/geo/runs/${shareId}` }, runDetailResponseSchema).then((answer) => {
+        if (!live) return;
+        if (answer.kind === "ok") got({ kind: "run", run: answer.data.run });
+        else if (answer.kind === "refused" && answer.status === 404) setRead({ kind: "gone", message: answer.message });
+        else setRead({ kind: "failed" });
+      });
     } else {
       setRead({ kind: "loading" });
-      void session.signedIn({ method: "GET", path: `/v1/geo/runs/${runId}` }, runDetailResponseSchema).then((answer) => {
+      void session.signedIn({ method: "GET", path: workoutPath(shareId) }, historyWorkoutSchema).then((answer) => {
         if (!live) return;
-        if (answer.kind === "ok") {
-          setRead({ kind: "ok", run: answer.data.run });
-          setTitle(shortTitle(answer.data.run.name));
-        } else if (answer.kind === "refused" && answer.status === 404) setRead({ kind: "gone", message: answer.message });
+        if (answer.kind === "ok") got({ kind: "workout", workout: answer.data });
+        // The words of the workout's own page.
+        else if (answer.kind === "refused" && answer.status === 404) setRead({ kind: "gone", message: "This workout is no longer in your history." });
         else setRead({ kind: "failed" });
       });
     }
     return () => {
       live = false;
     };
-  }, [runId, session, asked, x]);
+  }, [shareKind, shareId, session, asked, x]);
 
   // The businesses the person belongs to, each time the page opens: a business that removed them is never on a card.
   useEffect(() => {
-    if (runId === null) return undefined;
+    if (shareId === null) return undefined;
     let live = true;
     setPlaces({ kind: "loading" });
     void session.signedIn({ method: "GET", path: "/v1/orgs/mine" }, myOrgsResponseSchema).then((answer) => {
@@ -123,17 +147,29 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
     return () => {
       live = false;
     };
-  }, [runId, session, asked]);
+  }, [shareId, session, asked]);
 
-  const run = read.kind === "ok" ? read.run : null;
-  const facts = useMemo(() => (run === null ? null : runCardFacts(run, units)), [run, units]);
-  const route = useMemo(() => (run === null || run.indoor || run.polyline === null ? null : cardRoute(decodePolyline(run.polyline), run.trackStarts)), [run]);
+  // A workout's muscles: the Library kept on the phone, and whose body the figure is (the person's own, as the Library
+  // draws it), read only while a workout's card is open.
+  const forWorkout = shareKind === "workout";
+  const entries = useKeptEntries(forWorkout);
+  const { sex } = useSetupFacts(forWorkout);
+  const got = read.kind === "ok" ? read.got : null;
+  const facts = useMemo(() => (got === null ? null : got.kind === "run" ? runCardFacts(got.run, units) : workoutCardFacts(got.workout, namedFrom(entries), units)), [got, units, entries]);
+  const route = useMemo(() => (got?.kind !== "run" || got.run.indoor || got.run.polyline === null ? null : cardRoute(decodePolyline(got.run.polyline), got.run.trackStarts)), [got]);
+  // No figure rather than a wrong one: drawn once the person's body is known, and only with a muscle to light.
+  const figure = useMemo<CardBody | null>(() => {
+    if (got?.kind !== "workout" || sex === null || entries === null) return null;
+    const lit = workoutLit(got.workout, entries);
+    return lit.size === 0 ? null : { sex, lit };
+  }, [got, sex, entries]);
   const businesses = places.kind === "ok" ? places.businesses : [];
   const business = cardBusiness(businesses, picked);
   const choice = useMemo<CardChoice>(() => ({ title, hidden }), [title, hidden]);
-  // A card is shown only once the person's businesses are known: a member's card never goes out without its name.
-  const ready = facts !== null && places.kind === "ok";
-  const kind = CARD_KINDS_SHOWN[index] ?? "photo";
+  // A card is shown only once the person's businesses are known: a member's card never goes out without its name; and a
+  // workout's once its exercises are named as its page names them.
+  const ready = facts !== null && places.kind === "ok" && (!forWorkout || entries !== null);
+  const kind = cards[index] ?? "photo";
   const needsPhoto = kind === "photo" && photo === null && !picking;
   const addingPhoto = kind === "photo" && (picking || (photo !== null && !photoShown));
 
@@ -210,13 +246,13 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
     if (making === null || madeOnce.current === making.started) return;
     madeOnce.current = making.started;
     const job = making;
-    const name = pictureName(facts === null ? "" : cardTitle(facts, choice), job.kind);
+    const name = pictureName(facts === null ? "" : cardTitle(facts, choice), job.kind, noun);
     // One frame more, so what loaded is drawn before the picture is taken.
     requestAnimationFrame(() => {
       void (async () => {
         try {
           const uri = await picture.make(offscreen, job.kind, name);
-          if (job.then === "share") await picture.share(uri, job.kind, "Share your run");
+          if (job.then === "share") await picture.share(uri, job.kind, `Share your ${noun}`);
           else {
             const done = await picture.save(uri);
             setSaid(done === "saved" ? { tone: "good", words: "Saved to your photos." } : { tone: "bad", words: "KWAZO can't save to your photos. Allow it in your phone's settings." });
@@ -228,7 +264,7 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
         }
       })();
     });
-  }, [making, facts, choice, picture]);
+  }, [making, facts, choice, picture, noun]);
 
   // The card off the screen could not draw its photo (its file gone since it was chosen): the press ends, and says so,
   // never a picture with no photo (round one, L2).
@@ -271,7 +307,7 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
             <Icon name="x" size={20} />
           </Pressable>
           <Txt kind="h2" numberOfLines={1} style={styles.grow}>
-            Share your run
+            {`Share your ${noun}`}
           </Txt>
         </View>
 
@@ -279,7 +315,7 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
           {read.kind === "failed" || places.kind === "failed" ? (
             <View style={styles.middle}>
               <Txt kind="body" style={styles.centred}>
-                {read.kind === "failed" ? "Your run couldn't load." : "Your card couldn't load."}
+                {read.kind === "failed" ? `Your ${noun} couldn't load.` : "Your card couldn't load."}
               </Txt>
               <Button label="Try again" kind="link" onPress={() => { setAsked((n) => n + 1); }} />
             </View>
@@ -307,19 +343,19 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
               onScroll={Animated.event([{ nativeEvent: { contentOffset: { x } } }], {
                 useNativeDriver: true,
                 listener: (e: { nativeEvent: { contentOffset: { x: number } } }) => {
-                  const at = Math.max(0, Math.min(CARD_KINDS_SHOWN.length - 1, Math.round(e.nativeEvent.contentOffset.x / step)));
+                  const at = Math.max(0, Math.min(cards.length - 1, Math.round(e.nativeEvent.contentOffset.x / step)));
                   setIndex((was) => (was === at ? was : at));
                 },
               })}
             >
-              {CARD_KINDS_SHOWN.map((k, i) => {
+              {cards.map((k, i) => {
                 const near = [(i - 1) * step, i * step, (i + 1) * step];
                 return (
                   <Animated.View
                     key={k}
                     style={{
                       width: cardW,
-                      marginRight: i === CARD_KINDS_SHOWN.length - 1 ? 0 : CARD_GAP,
+                      marginRight: i === cards.length - 1 ? 0 : CARD_GAP,
                       opacity: x.interpolate({ inputRange: near, outputRange: [SIDE_FADE, 1, SIDE_FADE], extrapolate: "clamp" }),
                       transform: [{ scale: x.interpolate({ inputRange: near, outputRange: [SIDE_SCALE, 1, SIDE_SCALE], extrapolate: "clamp" }) }],
                     }}
@@ -339,6 +375,7 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
                         choice={choice}
                         business={business?.name ?? null}
                         route={route}
+                        figure={figure}
                         photo={photo}
                         scale={scale}
                         rounded
@@ -368,7 +405,7 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
         </View>
 
         <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {CARD_KINDS_SHOWN.map((k, i) => (
+          {cards.map((k, i) => (
             <View key={k} style={[styles.dot, i === index ? styles.dotOn : null]} />
           ))}
         </View>
@@ -405,7 +442,7 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
       {making !== null && facts !== null ? (
         <View style={styles.offscreen} pointerEvents="none">
           <View ref={offscreen} collapsable={false}>
-            <ShareCard kind={making.kind} facts={facts} choice={choice} business={business?.name ?? null} route={route} photo={photo} scale={PICTURE.w / CARD.w / PixelRatio.get()} onReady={cardReady} onPhotoFailed={madeWithoutPhoto} testID="share-picture" />
+            <ShareCard kind={making.kind} facts={facts} choice={choice} business={business?.name ?? null} route={route} figure={figure} photo={photo} scale={PICTURE.w / CARD.w / PixelRatio.get()} onReady={cardReady} onPhotoFailed={madeWithoutPhoto} testID="share-picture" />
           </View>
         </View>
       ) : null}
@@ -461,7 +498,7 @@ export function SharePage({ runId, run: given = null, units, onClose }: {
 
       <PostCamera
         open={camera}
-        why="Take a photo for your run's card."
+        why={`Take a photo for your ${noun}'s card.`}
         onPhoto={(uri) => {
           setCamera(false);
           showPhoto(uri);
