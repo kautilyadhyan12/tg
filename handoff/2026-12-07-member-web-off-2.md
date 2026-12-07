@@ -3,8 +3,9 @@
 - **Why:** part 2 of ROADMAP Stage 4 item 29 (`rulings/2026-12-07-member-web-off-1.md`, `-2.md`). **Risky** (sign-in,
   the policies). No server change, no migration, no new package, no money.
 - **Worst thing, first test:** a console or kept page loses a file, a library or a picture it uses.
-  `apps/web/src/websiteFiles.test.js` follows every import from `index.html`, `home.html` and `vite.config.js` (412 files)
-  and fails by name on a missing file, a library not in the website's package list, or a picture missing in `public/`.
+  `apps/web/src/websiteFiles.test.js` follows every import from `index.html`, `home.html` and `vite.config.js`, and
+  robots.txt and the sitemap (413 files), and fails by name on a missing file, a library not in the website's package
+  list, a file named by its address missing in `public/`, or an address built from pieces.
 - **Deleted:** 442 files: 145 code files, 73 tests, 211 public files (343 MB, the camera model with them), 13 web tools;
   16 libraries (the lockfile loses 317 entries, gains none). The root harnesses lose their web mutants.
 - **Changed:** the security policy (no WebAssembly, no jsDelivr, Google or address search); the privacy policy and
@@ -18,3 +19,8 @@
   paired and its camera on, the six legal pages, Square's card box tokenizing a practice card and Cloudflare's check
   passing, under the built policy. Policy refusals: only Zod's caught `Function('')` probe (`rulings/`).
 - **Open:** round one of the review (`reviews/member-web-off-2-1-review.md`). **Next:** the feature's two extra passes.
+- **Round one** (a fresh terminal, `reviews/member-web-off-2-2-findings.md`): nothing Critical or High; four Lows and
+  three weak tests, all fixed (66789a13b, d289025c7, 86b254895). The worst-thing test now reads the front page's share
+  picture, robots.txt and the sitemap, every address with a file ending, and refuses one built from pieces; the policy
+  test checks no public host or bare scheme may run, style, frame or be fetched; each was shown red. Dead code (My gyms'
+  picker memory, per-person storage helpers) and notes pointing at deleted files are gone.
