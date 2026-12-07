@@ -56,6 +56,8 @@ interface SessionOptions {
   owedStore?: KeyStore;
   /** Google's own box; without one, Google's sign-in is broken on this phone. */
   google?: AskGoogle;
+  /** The phone's own key (12f), sent with each sign-in and refresh; null when it has none. None when not given. */
+  deviceKey?: () => Promise<string | null>;
   onChange: (state: SessionState) => void;
   now?: () => number;
   wait?: (ms: number) => Promise<void>;
@@ -125,6 +127,7 @@ export function createSession({
   store,
   owedStore = memoryKeyStore(),
   google = () => Promise.resolve({ kind: "failed" }),
+  deviceKey = () => Promise.resolve(null),
   onChange,
   now = Date.now,
   wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -251,11 +254,17 @@ export function createSession({
     for (const owed of await readOwed()) await tellSignOut(owed);
   };
 
+  /** The phone's own key, as a body carries it: a phone signed in before it kept one is learned on its refresh. */
+  const withKey = async <T extends object>(body: T): Promise<T | (T & { deviceKey: string })> => {
+    const key = await deviceKey();
+    return key === null ? body : { ...body, deviceKey: key };
+  };
+
   const refreshOnce = async (mine: PhoneKeptSession): Promise<"done" | "no_answer"> => {
     const answer = await post(
       server,
       "/v1/auth/refresh",
-      { refreshToken: mine.refreshToken },
+      await withKey({ refreshToken: mine.refreshToken }),
       phoneRefreshResponseSchema,
       REFRESH_WAIT_MS,
     );
@@ -324,7 +333,7 @@ export function createSession({
       const answer = await post(
         server,
         "/v1/auth/code/verify",
-        { email, code, client: "phone" },
+        await withKey({ email, code, client: "phone" }),
         verifyCodePhoneResponseSchema,
       );
       if (answer.kind === "ok") {
@@ -343,7 +352,7 @@ export function createSession({
       const asked = await google(start.data.clientId, start.data.nonce);
       if (asked.kind !== "token") return asked;
       await tellOwedSignOut();
-      const answer = await post(server, "/v1/auth/google/phone", { idToken: asked.idToken }, verifyCodePhoneResponseSchema);
+      const answer = await post(server, "/v1/auth/google/phone", await withKey({ idToken: asked.idToken }), verifyCodePhoneResponseSchema);
       if (answer.kind === "ok") {
         const { user, tokens } = answer.data;
         signIns += 1;

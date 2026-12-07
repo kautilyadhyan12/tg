@@ -38,7 +38,7 @@ describe("the new sign-in alert's email", () => {
     when: "6 Dec 2026 at 2:04 pm (India Standard Time)",
     device: "Chrome on Windows",
     method: "code" as const,
-    client: "web" as const,
+    newDevice: true,
     link: `https://kwazo.app/sign-in-alert#${"a".repeat(64)}`,
   };
 
@@ -61,8 +61,14 @@ describe("the new sign-in alert's email", () => {
     expect(m.html).toContain("We noticed a new sign-in on Chrome on Windows.");
   });
 
-  it("the phone app's sign-in says nothing about the phone it cannot know", () => {
-    const m = signInAlertEmail({ ...base, client: "phone", device: "KWAZO app on Android" });
+  it("the phone app with its own key is a device not used before, as a browser is (12f)", () => {
+    const m = signInAlertEmail({ ...base, device: "KWAZO app on Android" });
+    expect(m.text).toContain("We noticed a new sign-in to your KWAZO account on a device you haven't used before.");
+    expect(m.text).toContain("Device: KWAZO app on Android");
+  });
+
+  it("the phone app that sends no key says nothing about the phone it cannot know", () => {
+    const m = signInAlertEmail({ ...base, newDevice: false, device: "KWAZO app on Android" });
     expect(m.text).toContain("We noticed a new sign-in to your KWAZO account in the KWAZO app.");
     expect(m.text).toContain("Device: KWAZO app on Android");
     expect(`${m.text} ${m.html}`).not.toContain("haven't used before");

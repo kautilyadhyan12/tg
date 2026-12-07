@@ -23,6 +23,7 @@ import {
   googlePhoneSignInRequestSchema,
   phoneRefreshRequestSchema,
   type ConfirmCodeSentResponse,
+  type PhoneRefreshRequest,
 } from "@app/shared";
 import {
   changePasswordRequestSchema,
@@ -130,14 +131,15 @@ function refusedFromABrowser(req: FastifyRequest, reply: FastifyReply): boolean 
   return true;
 }
 
-/** The phone app's refresh token, from a body that names one. null: the body names
- *  none (a browser sends nothing or an empty one), so the cookie is read. undefined:
- *  the body names one and was refused, and the reply is already sent. */
-function phoneTokenIn(req: FastifyRequest, reply: FastifyReply): string | null | undefined {
+/** The phone app's refresh token, and its own key (12f) if it sent one, from a body that
+ *  names a token. null: the body names none (a browser sends nothing or an empty one), so
+ *  the cookie is read. undefined: the body names one and was refused, and the reply is
+ *  already sent. */
+function phoneTokenIn(req: FastifyRequest, reply: FastifyReply): PhoneRefreshRequest | null | undefined {
   const body: unknown = req.body;
   if (typeof body !== "object" || body === null || !("refreshToken" in body)) return null;
   if (refusedFromABrowser(req, reply)) return undefined;
-  return parseBody(phoneRefreshRequestSchema, req, reply)?.refreshToken;
+  return parseBody(phoneRefreshRequestSchema, req, reply) ?? undefined;
 }
 
 function requestMeta(req: FastifyRequest): service.RequestMeta {
@@ -275,11 +277,23 @@ export function registerAuthRoutes(
     return reply.status(200).send({ user, isNewAccount, sharedComputer });
   });
 
+  /** A browser, or a phone with its own key, remembered as the account's on its refresh. The refresh has already
+   *  rotated: a failure here must not lose its reply (a web sign-in has no lost-reply grace). */
+  const learnQuietly = async (req: FastifyRequest, userId: string, key: string, refreshToken: string): Promise<void> => {
+    try {
+      await service.learnBrowser(deps.sql, userId, key, refreshToken);
+    } catch (err) {
+      req.log.warn({ event: "auth.known_browser.learn_failed", errName: err instanceof Error ? err.name : typeof err }, "a browser was not learned on its refresh");
+    }
+  };
+
   app.post("/v1/auth/refresh", async (req, reply) => {
     const phone = phoneTokenIn(req, reply);
     if (phone === undefined) return;
     if (phone !== null) {
-      const { tokens } = await service.refresh(authDeps, phone, requestMeta(req), "phone");
+      const { tokens, userId } = await service.refresh(authDeps, phone.refreshToken, requestMeta(req), "phone");
+      // A phone signed in before it kept a key of its own (12f) is learned here, quietly, as a browser is below.
+      if (phone.deviceKey !== undefined) await learnQuietly(req, userId, phone.deviceKey, tokens.refreshToken);
       return reply.header("cache-control", "no-store").status(200).send({ tokens });
     }
     const raw = req.cookies[REFRESH_COOKIE];
@@ -294,13 +308,8 @@ export function registerAuthRoutes(
     setSessionCookies(reply, deps.config, tokens, sharedComputer);
     // A browser signed in already is this account's: one signed in before new sign-in alerts were built is learned here,
     // quietly, so its next sign-in is not taken for a new browser.
-    // The refresh has already rotated: a failure here must not lose its reply (a web sign-in has no lost-reply grace).
     const browserKey = browserKeyOf(req);
-    try {
-      await service.learnBrowser(deps.sql, userId, browserKey, tokens.refreshToken);
-    } catch (err) {
-      req.log.warn({ event: "auth.known_browser.learn_failed", errName: err instanceof Error ? err.name : typeof err }, "a browser was not learned on its refresh");
-    }
+    await learnQuietly(req, userId, browserKey, tokens.refreshToken);
     keepBrowserKey(reply, deps.config, browserKey);
     return reply.status(204).send();
   });
@@ -356,7 +365,7 @@ export function registerAuthRoutes(
     const phone = phoneTokenIn(req, reply);
     if (phone === undefined) return;
     if (phone !== null) {
-      await service.logout(authDeps, phone, "phone");
+      await service.logout(authDeps, phone.refreshToken, "phone");
       return reply.status(200).send({ message: "Logged out successfully" });
     }
     await service.logout(authDeps, req.cookies[REFRESH_COOKIE] ?? null);
@@ -575,7 +584,7 @@ export function registerAuthRoutes(
     const uses = await deps.redis.incrWithTtl(googleWordUsedKey(identity.nonce), left);
     if (uses === null) return googlePhoneRefusal(req, reply, 503, "google_down");
     if (uses !== 1) return refused("word_used");
-    const { user, tokens, isNewAccount, alertId } = await service.googleSignIn(authDeps, identity, requestMeta(req), "phone");
+    const { user, tokens, isNewAccount, alertId } = await service.googleSignIn(authDeps, identity, requestMeta(req), "phone", false, input.deviceKey ?? null);
     noteAlert(req, alertId);
     return reply.header("cache-control", "no-store").status(200).send({ user, isNewAccount, tokens });
   });

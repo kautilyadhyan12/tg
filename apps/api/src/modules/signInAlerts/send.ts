@@ -51,7 +51,7 @@ export async function sendAlert(deps: SignInAlertDeps, alertId: string, tries: n
       when: whenText(alert.at, alert.timeZone ?? "UTC", "12h"),
       device: alert.device,
       method: alert.method,
-      client: alert.client,
+      newDevice: repo.aboutANewDevice(alert),
       link,
     }),
     // The same on every try, and naming nothing: the email service sees only a hash.

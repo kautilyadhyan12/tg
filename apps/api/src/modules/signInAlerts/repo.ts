@@ -12,14 +12,20 @@ import {
 
 type SqlOrTx = Sql | TransactionSql;
 
-/** The phone app's one row for each account, until the app keeps a key of its own (ROADMAP Stage 5 item 12f): no
- *  browser's key hashes to it. */
+/** The phone app's one row for each account, standing for every sign-in from an app that sends no key of its own (the
+ *  app before ROADMAP Stage 5 item 12f): no browser's or phone's key hashes to it. */
 export const PHONE_APP_KEY_HASH = "0".repeat(64);
 
-/** A sign-in, as the alert needs it: the browser's key (its SHA-256), how, where, and the alert's own id and link hash,
- *  made before the transaction so the link can be worked out again from the id. */
+/** Whether an alert's device was told apart and was new to the account: a browser always, the phone app when it sent
+ *  its own key. A phone app that sent none is told of each sign-in, and its email does not call the phone new. */
+export const aboutANewDevice = (alert: { client: SignInAlertClient; keyHash: string }): boolean =>
+  alert.client === "web" || alert.keyHash !== PHONE_APP_KEY_HASH;
+
+/** A sign-in, as the alert needs it: the browser's or the phone's key (its SHA-256; null from a phone app that sends
+ *  none), how, where, and the alert's own id and link hash, made before the transaction so the link can be worked out
+ *  again from the id. */
 export interface SignInSeen {
-  keyHash: string;
+  keyHash: string | null;
   client: SignInAlertClient;
   method: SignInAlertMethod;
   device: string | null;
@@ -32,12 +38,13 @@ export interface SignInSeen {
  *  remembered; an alert is written when the account does not remember this browser, at most SIGN_IN_ALERTS_PER_DAY a
  *  day. Only an account's very first sign-in is quiet (`last_active_at` still empty): a new account's, or one a business
  *  made for somebody who had not signed in yet. An account signed in before with no browser remembered (signed out
- *  when this was built, or every browser past its days) is told. The phone app (one row, `PHONE_APP_KEY_HASH`) is never
- *  known: each of its sign-ins after the first is told. The alert keeps the address the account has now, where it is
- *  sent. The alert's id, or null for none. */
+ *  when this was built, or every browser past its days) is told. The phone app is a browser like any other when it sends
+ *  its own key (12f); one that sends none (one row, `PHONE_APP_KEY_HASH`) is never known: each of its sign-ins after
+ *  the first is told. The alert keeps the address the account has now, where it is sent. The alert's id, or null for
+ *  none. */
 export async function noteSignIn(tx: TransactionSql, userId: string, seen: SignInSeen): Promise<string | null> {
-  const phone = seen.client === "phone";
-  const keyHash = phone ? PHONE_APP_KEY_HASH : seen.keyHash;
+  const told = seen.keyHash !== null;
+  const keyHash = seen.keyHash ?? PHONE_APP_KEY_HASH;
   const [found] = await tx<{ never: boolean; known: boolean; today: number }[]>`
     SELECT
       COALESCE((SELECT last_active_at IS NULL FROM users WHERE id = ${userId}), true) AS never,
@@ -51,7 +58,7 @@ export async function noteSignIn(tx: TransactionSql, userId: string, seen: SignI
     INSERT INTO known_browsers (user_id, key_hash) VALUES (${userId}, ${keyHash})
     ON CONFLICT (user_id, key_hash) DO UPDATE SET last_seen_at = now()`;
   if (found === undefined || found.today >= SIGN_IN_ALERTS_PER_DAY) return null;
-  if (found.never || (!phone && found.known)) return null;
+  if (found.never || (told && found.known)) return null;
   await tx`
     INSERT INTO sign_in_alerts (id, user_id, key_hash, client, method, device, sent_to, token_hash, next_try_at, link_until)
     VALUES (${seen.alertId}, ${userId}, ${keyHash}, ${seen.client}, ${seen.method}, ${seen.device},
@@ -181,9 +188,9 @@ export async function alertDone(sql: Sql, id: string): Promise<void> {
 }
 
 /** No, in ONE transaction under the account's row lock and then the alert's: once, while the link is live, the alert is
- *  marked and every sign-in of the account ends, every browser and phone, and the browser it was about is forgotten, so
- *  a sign-in there again is told again. The account's other browsers stay remembered, and so does the phone app's row
- *  (each phone sign-in is told anyway). Pressed again, nothing more is ended (they may have signed in again since).
+ *  marked and every sign-in of the account ends, every browser and phone, and the browser or phone it was about is
+ *  forgotten, so a sign-in there again is told again. The account's other browsers and phones stay remembered, and so
+ *  does the row of the phone app that sends no key (each of its sign-ins is told anyway). Pressed again, nothing more is ended (they may have signed in again since).
  *  The account's row first, as auth/repo.ts `waitOutRotations` takes it and in the order every sign-in does: a refresh
  *  part-way through has inserted its new token, which an ending that ran now would miss. */
 export async function stop(
@@ -205,7 +212,7 @@ export async function stop(
     await tx`UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = ${alert.userId} AND revoked_at IS NULL`;
     // The ended sign-ins' notification addresses: nothing is sent to them again.
     await tx`DELETE FROM push_tokens WHERE user_id = ${alert.userId}`;
-    if (alert.client === "web") await tx`DELETE FROM known_browsers WHERE user_id = ${alert.userId} AND key_hash = ${alert.keyHash}`;
+    if (aboutANewDevice(alert)) await tx`DELETE FROM known_browsers WHERE user_id = ${alert.userId} AND key_hash = ${alert.keyHash}`;
     const after = await readAlert(tx, alert.id);
     return { kind: "done" as const, alert: after ?? alert, justNow: true };
   });

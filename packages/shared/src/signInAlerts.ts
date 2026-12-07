@@ -20,6 +20,11 @@ export type SignInAlertMethod = (typeof SIGN_IN_ALERT_METHODS)[number];
 export const SIGN_IN_ALERT_CLIENTS = ["web", "phone"] as const;
 export type SignInAlertClient = (typeof SIGN_IN_ALERT_CLIENTS)[number];
 
+/** The phone app's own key (ROADMAP Stage 5 item 12f): 32 random bytes written in hex, made once and kept in the
+ *  phone's key store through sign-outs, and sent with each sign-in and refresh, so the phone is told apart as a browser
+ *  is by its cookie. Never a credential: the server keeps only its SHA-256. */
+export const deviceKeySchema = z.string().regex(/^[0-9a-f]{64}$/);
+
 /** The link's token: 64 hex characters, after "#" in the page's address. */
 export const signInAlertLinkRequestSchema = z
   .object({ token: z.string().regex(/^[0-9a-f]{64}$/) })
@@ -34,6 +39,9 @@ const alertFacts = {
   device: z.string().min(1).max(80).nullable(),
   method: z.enum(SIGN_IN_ALERT_METHODS),
   client: z.enum(SIGN_IN_ALERT_CLIENTS),
+  /** The server told this device apart and had not seen it on the account: a browser always, the phone app when it
+   *  sent its own key (12f). False for a phone app that sent none, which is told of each sign-in. */
+  newDevice: z.boolean(),
 };
 
 export const signInAlertPageSchema = z.discriminatedUnion("state", [
@@ -57,12 +65,12 @@ export const SIGN_IN_ALERT_WORDS = {
   preheader: (device: string): string => `We noticed a new sign-in on ${device}.`,
   preheaderNoDevice: "We noticed a new sign-in to your KWAZO account.",
   heading: "New sign-in to your account",
-  /** The phone app sends no key of its own yet (ROADMAP Stage 5 item 12f), so every sign-in there after the first is
-   *  told, and nothing is said about the phone. */
-  noticed: (client: SignInAlertClient): string =>
-    client === "phone"
-      ? "We noticed a new sign-in to your KWAZO account in the KWAZO app."
-      : "We noticed a new sign-in to your KWAZO account on a device you haven't used before.",
+  /** `newDevice`: the server told the device apart (a browser, or the phone app with its own key, 12f). A phone app
+   *  that sends no key is told of each sign-in, so nothing is said about the phone. */
+  noticed: (newDevice: boolean): string =>
+    newDevice
+      ? "We noticed a new sign-in to your KWAZO account on a device you haven't used before."
+      : "We noticed a new sign-in to your KWAZO account in the KWAZO app.",
   detailsTitle: "Sign-in details",
   account: "Account",
   when: "When",

@@ -160,8 +160,8 @@ export const COLLECTED = [
     type: "Device or other IDs",
     required: true,
     ephemeral: false,
-    purposes: ["App functionality"],
-    what: "The phone's notification token, so that notifications reach it; Firebase's part registers the phone when the app opens, even for someone who switches notifications off, so it is answered as required.",
+    purposes: ["App functionality", "Fraud prevention, security, and compliance"],
+    what: "The phone's notification token, so that notifications reach it; Firebase's part registers the phone when the app opens, even for someone who switches notifications off, so it is answered as required. The app's own random key (12f), sent with each sign-in, so that a sign-in on a phone the account has never used is emailed to its owner: a security purpose.",
   },
 ];
 
@@ -187,7 +187,7 @@ export const BUSINESSES = { exception: NOT_SHARING.userInitiated, why: "The pers
 /** The parts of the privacy policy's section 3, each answered under Google's types (or under none, with why). */
 export const POLICY_PARTS = {
   "3.1. Account and Registration Information": ["Name", "Email address", "User IDs"],
-  "3.2. Authentication and Sign-In Information": { none: "Sign-in times, the IP address and the device's browser line, kept for security: the sign-in itself, answered under Email address and User IDs." },
+  "3.2. Authentication and Sign-In Information": ["Device or other IDs"],
   "3.3. Fitness Profile and Onboarding Information": ["Other info", "Fitness info", "Health info"],
   "3.4. Health-Related Screening Information": ["Health info"],
   "3.5. Workout and Exercise Information": ["Fitness info"],

@@ -39,6 +39,7 @@ jest.mock("expo-brightness", () => ({
 // A workout's id from the phone's proper random source (64a-ii); Node's own here.
 jest.mock("expo-crypto", () => ({
   randomUUID: () => require("node:crypto").randomUUID(),
+  getRandomBytesAsync: (count) => Promise.resolve(Uint8Array.from(require("node:crypto").randomBytes(count))),
   CryptoDigestAlgorithm: { SHA256: "SHA-256" },
   // As the phone's own: the digest of the bytes given, as an ArrayBuffer of its own (62a).
   digest: (_algorithm, data) => Promise.resolve(Uint8Array.from(require("node:crypto").createHash("sha256").update(Buffer.from(data)).digest()).buffer),

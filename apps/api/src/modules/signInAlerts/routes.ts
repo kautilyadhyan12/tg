@@ -21,7 +21,7 @@ const HOUR_MS = 60 * 60 * 1000;
 function pageOf(alert: repo.AlertRow, justNow: boolean): SignInAlertPage | null {
   if (alert.sentTo === null || !alert.active) return null;
   if (!justNow && !alert.live) return { state: "closed", reason: "expired" };
-  const facts = { account: alert.sentTo, at: alert.at.toISOString(), device: alert.device, method: alert.method, client: alert.client };
+  const facts = { account: alert.sentTo, at: alert.at.toISOString(), device: alert.device, method: alert.method, client: alert.client, newDevice: repo.aboutANewDevice(alert) };
   if (alert.stoppedAt === null) return signInAlertPageSchema.parse({ state: "open", ...facts });
   return signInAlertPageSchema.parse({ state: "done", ...facts, stoppedAt: alert.stoppedAt.toISOString(), justNow });
 }

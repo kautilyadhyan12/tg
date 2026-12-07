@@ -31,6 +31,7 @@ const FACTS = {
   device: 'Firefox on Linux',
   method: 'code',
   client: 'web',
+  newDevice: true,
 };
 
 function open(hash = `#${TOKEN}`) {
@@ -102,8 +103,15 @@ describe('the worst thing: only No signs anybody out, and the page says what hap
     expect(screen.getByRole('button', { name: W.yes })).toBeTruthy();
   });
 
-  it('the phone app, with no device seen: the device line says so, and nothing is said about the phone it cannot know', async () => {
-    signInAlertService.read.mockResolvedValue({ state: 'open', ...FACTS, client: 'phone', device: null, method: 'google' });
+  it('the phone app with its own key: a device not used before, as a browser is', async () => {
+    signInAlertService.read.mockResolvedValue({ state: 'open', ...FACTS, client: 'phone', device: 'KWAZO app on Android' });
+    open();
+    expect(await screen.findByText('KWAZO app on Android')).toBeTruthy();
+    expect(screen.getByText("We noticed a new sign-in to your KWAZO account on a device you haven't used before.")).toBeTruthy();
+  });
+
+  it('the phone app that sends no key, with no device seen: the device line says so, and nothing is said about the phone it cannot know', async () => {
+    signInAlertService.read.mockResolvedValue({ state: 'open', ...FACTS, client: 'phone', newDevice: false, device: null, method: 'google' });
     open();
     expect(await screen.findByText('Not recorded')).toBeTruthy();
     expect(screen.getByText('We noticed a new sign-in to your KWAZO account in the KWAZO app.')).toBeTruthy();

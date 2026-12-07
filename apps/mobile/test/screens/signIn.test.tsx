@@ -44,6 +44,13 @@ interface Drawn {
   props: { children?: unknown; style?: StyleProp<ViewStyle & TextStyle> };
 }
 const drawn = (node: Drawn) => StyleSheet.flatten(node.props.style);
+/** The phone's own key (12f), as the key store's stand-in keeps it. */
+const { kept: keyStoreKept } = jest.requireMock<{ kept: Map<string, string> }>("expo-secure-store");
+const PHONE_KEY = (): string | undefined => {
+  const key = keyStoreKept.get("device-key");
+  expect(key).toMatch(/^[0-9a-f]{64}$/);
+  return key;
+};
 
 describe("the worst thing, on the screen", () => {
   it("the new look leaves every way in: the email box and both buttons, then the code's boxes, Continue, Resend and Use a different email", async () => {
@@ -234,7 +241,8 @@ describe("signing in by email code", () => {
     const signingIn = server.asked.filter((one) => !DASHBOARD_PATHS.includes(one.path));
     expect(signingIn.map((one) => [one.path, one.body])).toEqual([
       ["/v1/auth/code/send", { email: "ravi@example.com" }],
-      ["/v1/auth/code/verify", { email: "ravi@example.com", code: "123456", client: "phone" }],
+      // With the phone's own key (12f), made once and kept in the phone's key store.
+      ["/v1/auth/code/verify", { email: "ravi@example.com", code: "123456", client: "phone", deviceKey: PHONE_KEY() }],
       // "Before you start" is asked of the server, as the person signed in now.
       ["/v1/users/me", undefined],
       // Then what any gym has invited this address to, before the tabs.
@@ -504,7 +512,7 @@ describe("Continue with Google", () => {
     expect(asked).toEqual([[CLIENT, NONCE]]);
     expect(server.asked.slice(0, 2).map((one) => [one.path, one.body])).toEqual([
       ["/v1/auth/google/phone/start", {}],
-      ["/v1/auth/google/phone", { idToken: "google-answer" }],
+      ["/v1/auth/google/phone", { idToken: "google-answer", deviceKey: PHONE_KEY() }],
     ]);
     expect(store.value).toBe(kept(1));
     await waitFor(() => {
