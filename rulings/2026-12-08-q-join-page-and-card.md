@@ -46,3 +46,12 @@ What was done: `handoff/2026-12-08-q-join-page-and-card.md`. The design: spec Pa
 - 2026-12-08 · **Bank transfer stays in Record payment** (Kd, who first said of it *"off as well"*, then, told it is only how
   staff note a payment the business already has, with no money through the app, and that online transfers are 7 in 100 of
   Canada's payments: *"keep"*).
+
+## How work is done
+
+- 2026-12-08 · **Item 29 is built first, then item 28's three jobs; a new terminal is told only "build the next thing"** (Kd:
+  *"we need to build the above thing first and then the 28 a or spmthing three jobs , in new terminal i will just say build
+  the next thing"*). The web folder's order: Q1 → Q2 → Q3 → Q4 (it waits for the website's final address; the jobs after it go ahead until then) → Q5 → Q6 → M11 → Q7 → Q8 (after 18f); then 28a → 28b → 28c. This replaces "the order is the terminal's" in
+  the lines above and item 28's "the web folder's next work" in `rulings/2026-12-08-28-ready-made-messages.md`. *The
+  terminal's own:* M11 sits just before Q7, the job that needs it · 14e-ii (businesses invite members of 16 and 17), an older
+  open job of the web folder's, comes after these unless Kd moves it.

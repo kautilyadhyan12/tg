@@ -17,3 +17,4 @@
   message's kind (one migration), a new "won't get it" reason, and its cost at full size; each message that names a part of
   the member's app is read against the phone's own words first.
 - **Next in this folder:** 28a, in a fresh terminal: `Build 28a`. Then `Build 28b`, then `Build 28c`.
+- **2026-12-08, later the same day:** Kd put item 29 (the page people join from) before these three jobs (`rulings/2026-12-08-q-join-page-and-card.md`).

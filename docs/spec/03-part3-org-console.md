@@ -7360,7 +7360,8 @@ business uses Pay at the front desk.
   forms for a stranger, a lead, a member and another business's member, and reads that nobody's record changed
   and every answer was the same.
 - Risky. Its plan reads the privacy policy against what the form now keeps, and settles what the page says
-  about the app being for people of 18 and over.
+  about the age the app is for (16 and over, 18 in India and where a country's law says so:
+  `rulings/2026-12-05-14e-plan.md`).
 
 **Q2, the business's logo.** One picture, uploaded in Your page through the photos' own checks (the first
 bytes, the size cap, the file rebuilt from what draws the picture, a key the server makes; 20c-iv-b), kept as
