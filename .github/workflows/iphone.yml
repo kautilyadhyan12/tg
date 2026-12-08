@@ -164,6 +164,7 @@ jobs:
           # -34018: the app may not use the phone's key store, where it keeps a person's sign-in.
           xcrun simctl spawn "$DEVICE" log show --last 2m --style compact \
             --predicate "process == \"$EXECUTABLE\"" > "$OUT/opening.log" 2>&1 || true
+          if ! grep -q "SecItem" "$OUT/opening.log"; then echo "The opening's log shows no use of the key store: nothing to judge."; exit 1; fi
           if grep -q -- "-34018" "$OUT/opening.log"; then echo "The app cannot use the key store in this build (-34018)."; exit 1; fi
           echo "No key store error at opening."
 
