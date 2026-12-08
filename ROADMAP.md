@@ -1009,7 +1009,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54h. [x] **The calf raises** (Smith machine, plain and dumbbell) — merged 2026-12-04 (PR #739).
     - **After 54h, one movement a job, with all its exercises, in this order** (54i, 2026-12-03, `rulings/2026-12-03-54i.md`; spec Part 2 §12.8 "The families" names every folder and its videos):
     - 54k. **On movements the camera already counts:**
-        - 54k-i. [ ] **Squats with a weight** (8): barbell back, barbell front, kettlebell front, kettlebell goblet, Zercher, PVC front, barbell overhead, PVC overhead.
+        - 54k-i. [x] **Squats with a weight** — merged 2026-12-08 (PR #768).
         - 54w. [ ] **A low phone's foot points** (after 54k-i; Kd, 2026-12-08): a squat filmed from near the floor is not refused for feet the pose model guesses at the bottom (`pvc overhead squat6`, 1 of 5); the feet read one way by the counter and by the tool that sets its numbers, the whole squat proof run again; and the deep squats the floor view cannot read (the Zercher squat, 0 of 4). Starts from 54k-i's trials (spec §12.5).
         - 54k-ii. [ ] **Overhead presses** (5): barbell, barbell strict, kettlebell, dumbbell standing, dumbbell strict.
         - 54k-iii. [ ] **Lunges and the step-up** (4): kettlebell and barbell forward lunge, dumbbell reverse lunge; the dumbbell step-up is a new movement.
