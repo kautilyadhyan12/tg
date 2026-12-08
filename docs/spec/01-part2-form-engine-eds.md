@@ -3494,7 +3494,8 @@ of straight counted his 5, but a squat jack drawn landing wide and a foot drawn 
 only as far as its heel and toes moved alike (a foot is rigid) counted his 5 and kept every drawn case out, but the squat's own
 people then read their feet so still that `movement-check` set "feet stay in place" at 0.04, which refuses two proper squats of
 the floor man's first set and an overhead squat: 54w reads the feet one way in the measuring run and the counter.
-**The phone's own reading** (the 26 new videos on Kd's phone, 21 minutes, kept in `test/phone-points`): every one of the 30 counts
+Try the camera has the seven new squats; the Library's Kettlebell Goblet Squat opens its own camera file, and its page shows that
+file's ten mistakes, in its order (§13.3's one list). **The phone's own reading** (the 26 new videos on Kd's phone, 21 minutes, kept in `test/phone-points`): every one of the 30 counts
 and says under the squat what the laptop's does (163 proof videos, 159 the same, the 4 others the cases written before).
 
 ### 12.6 The coach's voice (added to §11.8)

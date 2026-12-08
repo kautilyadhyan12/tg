@@ -61,20 +61,40 @@
           "says": "Knees fall inward as you lower. Push your knees out so they stay in line with your toes."
         },
         {
-          "id": "chest_drops",
-          "says": "Chest drops and you lean too far forward. Stay tall and let the kettlebell at your chest hold you upright."
+          "id": "heels_lift",
+          "says": "Heels lift off the floor. Keep your whole foot down and lower only as far as your heels stay flat."
         },
         {
-          "id": "bell_drifts_away",
+          "id": "lean_forward",
+          "says": "Leaning too far forward. Stay tall and let the kettlebell at your chest hold you upright."
+        },
+        {
+          "id": "upper_back_rounds",
+          "says": "Upper back rounds as you lower. Keep your chest proud and the kettlebell close to you."
+        },
+        {
+          "id": "back_rounds",
+          "says": "Lower back rounds at the bottom. Stop lowering just before your pelvis starts to tuck under."
+        },
+        {
+          "id": "bell_drifts",
           "says": "Kettlebell drifts away from your chest. Keep it held close against your chest with your elbows tucked in."
         },
         {
-          "id": "too_shallow",
-          "says": "Squat stops well above parallel. Lower until your thighs are at least parallel, as far as your back stays flat."
+          "id": "bell_bumps_chin",
+          "says": "Kettlebell bumps your chin or collarbone. Hold it a little lower, with your elbows tucked in."
         },
         {
-          "id": "rushed_reps",
+          "id": "drops_into_bottom",
+          "says": "Dropping into the bottom. Lower under control instead of bouncing out of the squat."
+        },
+        {
+          "id": "rushing",
           "says": "Reps are jerky or rushed. Lower and stand up at a steady, controlled pace."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Kettlebell is too heavy to keep your posture. Choose a weight that lets you keep your chest up on every rep."
         }
       ],
       "cautions": [
