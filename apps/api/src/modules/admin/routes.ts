@@ -16,7 +16,7 @@ import {
   adminSetLimitsRequestSchema,
   calendarDaySchema,
 } from "@app/shared";
-import { knownZones } from "../appMinutes/repo.js";
+import { knownTimeZone } from "../timeZones/repo.js";
 import type { AppConfig } from "../../config.js";
 import type { RedisLike } from "../../redis.js";
 import { accessClaimsOf } from "../auth/plugin.js";
@@ -214,9 +214,9 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps):
     return noStore(reply).status(200).send(await service.listPeople(deps, query));
   });
 
-  /** The admin's own zone, from the browser; one the database cannot read days in is read as UTC,
-   *  and the answer's `zone` says so. */
-  const readableZone = async (zone: string): Promise<string> => ((await knownZones(deps.sql)).has(zone) ? zone : "UTC");
+  /** The admin's own zone, from the browser, by today's name (item 42); one the database cannot read days in is read
+   *  as UTC, and the answer's `zone` says so. */
+  const readableZone = async (zone: string): Promise<string> => (await knownTimeZone(deps.sql, zone)) ?? "UTC";
   const notFound = async (req: FastifyRequest, reply: FastifyReply) =>
     await reply.status(404).send({ error: "not_found", message: "Person not found", requestId: req.id });
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -229,7 +229,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps):
     const days = await service.personDays(deps, {
       userId: req.params.id,
       zone: await readableZone(query.zone),
-      dayZone: query.dayZone !== undefined && (await knownZones(deps.sql)).has(query.dayZone) ? query.dayZone : null,
+      dayZone: await knownTimeZone(deps.sql, query.dayZone),
       before: query.before ?? null,
       now: (deps.now ?? (() => new Date()))(),
     });

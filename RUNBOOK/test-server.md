@@ -189,7 +189,7 @@ and the newest name in the bucket is a whole copy (tried 2026-11-09 with a dump 
 ```
 A="sudo docker run --rm -i --network host amazon/aws-cli:2.17.0@sha256:643507c10ada7964ca6157b3d799f030b90577643da9955d319a77399ed80d73 --region ap-southeast-2"
 $A s3 ls s3://kwazo-backups-8abb72/db/
-sudo docker run -d --name restore-test --network none -e POSTGRES_PASSWORD=x -e POSTGRES_USER=kwazo -e POSTGRES_DB=kwazo pgvector/pgvector:pg16
+sudo docker run -d --name restore-test --network none -e POSTGRES_PASSWORD=x -e POSTGRES_USER=kwazo -e POSTGRES_DB=kwazo pgvector/pgvector:pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
 $A s3 cp s3://kwazo-backups-8abb72/db/<day>.dump - > /tmp/r.dump
 sudo docker exec -i restore-test pg_restore -U kwazo -d kwazo --no-owner < /tmp/r.dump
 # ... compare counts with live, then leave no copy of everyone's data behind:

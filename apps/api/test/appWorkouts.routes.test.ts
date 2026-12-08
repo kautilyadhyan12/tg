@@ -194,6 +194,14 @@ d("gym workouts from a watch (real Postgres)", { timeout: 60_000 }, () => {
       expect(await keptOf(asha.id)).toBe(1);
     });
 
+    it("a zone sent by an old name is kept by the name every database knows, and the workout reads back (item 42)", async () => {
+      const asha = await makeUser();
+      const one = workout(yesterday10(), 45 * MIN, { timeZone: "Asia/Calcutta" });
+      expect(await send(asha.cookies, one)).toBe("added");
+      expect((await sql<{ time_zone: string | null }[]>`SELECT time_zone FROM app_workouts WHERE id = ${one.workoutId}`)[0]?.time_zone).toBe("Asia/Kolkata");
+      expect(await calendar(asha.cookies, dayOf(yesterday10()))).toMatchObject({ count: 1, fromApps: [one.workoutId] });
+    });
+
     it("the same workout sent again is answered 'had' and kept once", async () => {
       const asha = await makeUser();
       const one = workout(yesterday10(), 45 * MIN);

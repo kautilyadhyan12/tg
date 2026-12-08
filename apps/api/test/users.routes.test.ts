@@ -183,6 +183,16 @@ d("users routes (real Postgres)", () => {
     expect((JSON.parse(after.body) as { user: { emailVerified: boolean } }).user.emailVerified).toBe(true);
   });
 
+  it("a zone sent by an old name is kept by the name every database knows (item 42)", { timeout: 30_000 }, async () => {
+    const { userId, cookies } = await makeUser("p22u-old-zone@example.com");
+    for (const [sent, kept] of [["Asia/Calcutta", "Asia/Kolkata"], ["Europe/Kiev", "Europe/Kyiv"], ["US/Pacific", "America/Los_Angeles"]] as const) {
+      const res = await inject({ method: "PATCH", url: "/v1/users/me", cookies, body: { timezone: sent } });
+      expect(res.statusCode).toBe(200);
+      expect((JSON.parse(res.body) as { user: { timezone: string | null } }).user.timezone).toBe(kept);
+      expect((await sql<{ timezone: string | null }[]>`SELECT timezone FROM users WHERE id = ${userId}`)[0]?.timezone).toBe(kept);
+    }
+  });
+
   it("PATCH's weight becomes a self-reported measurement; the same number twice writes one row", { timeout: 30_000 }, async () => {
     const { userId, cookies } = await makeUser("p22u-patch@example.com");
     const res = await inject({

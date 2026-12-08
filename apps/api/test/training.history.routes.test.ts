@@ -343,7 +343,7 @@ d("history and records for each exercise (real Postgres)", () => {
         ]),
       );
       const seen = historyWorkoutSchema.parse((await get(a, `/v1/training/workouts/${id}`)).json());
-      expect(seen).toMatchObject({ workoutId: id, name: "Leg day", timeZone: "Asia/Calcutta", startedFrom: "none", effort: 3, platform: "android" });
+      expect(seen).toMatchObject({ workoutId: id, name: "Leg day", timeZone: "Asia/Kolkata", startedFrom: "none", effort: 3, platform: "android" });
       const [curl, plank] = [await libraryName("barbell_curl"), await libraryName("plank")];
       expect(seen.sets).toEqual([
         { position: 0, exercise: "barbell_curl", exerciseName: curl, measuredIn: "reps", target: 8, done: 6, weightGrams: 20_000, restSeconds: 90, durationMs: 30_000, counted: "hand", formScore: null, formCheck: null },

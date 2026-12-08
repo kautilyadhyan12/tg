@@ -596,6 +596,18 @@ d("the admin page (real Postgres)", () => {
     ]);
   });
 
+  it("a zone sent by an old name is kept, and read, by the name every database knows (item 42)", { timeout: 60_000 }, async () => {
+    const ivy = await session(`${PREFIX}days-ivy@example.com`, "A14i Ivy");
+    const ivyToday = todayIn("Asia/Kolkata");
+    expect((await sendMinutes(ivy, { days: [{ day: ivyToday, minutes: 12, zone: "Asia/Calcutta" }] })).json()).toEqual({ kept: 1, ignored: 0 });
+    expect(await sql`SELECT zone, minutes FROM app_minutes WHERE user_id = ${ivy.userId}`).toEqual([{ zone: "Asia/Kolkata", minutes: 12 }]);
+    expect(await daysOf(ivy)).toMatchObject({ zone: "Asia/Kolkata", zoneFromPhone: true, today: ivyToday });
+    // The admin's own browser may say "Asia/Calcutta" too: the page reads its days in that zone, not in UTC.
+    const kai = await session(`${PREFIX}days-kai@example.com`, "A14i Kai");
+    expect(await daysOf(kai, "zone=Asia/Calcutta")).toMatchObject({ zone: "Asia/Kolkata", zoneFromPhone: false, today: todayIn("Asia/Kolkata") });
+    expect((await dayPage(ivyToday, "zone=Asia/Calcutta")).people.find((p) => p.id === ivy.userId)).toMatchObject({ minutes: 12 });
+  });
+
   it("minutes: signed out is refused; a day sent twice, or a lower total, changes nothing; too old or too far ahead is ignored", { timeout: 60_000 }, async () => {
     const sam = await session(`${PREFIX}days-sam@example.com`, "A14i Sam");
     const today = todayIn("Asia/Kolkata");

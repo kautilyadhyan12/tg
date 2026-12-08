@@ -129,6 +129,10 @@ describe("streak machine (Part 7 §3)", () => {
     expect(safeTimeZone("not/a-zone")).toBe("UTC");
     expect(safeTimeZone(null)).toBe("UTC");
     expect(safeTimeZone("Asia/Kolkata")).toBe("Asia/Kolkata");
+    // By the name every database knows (item 42), wherever it came from.
+    expect(safeTimeZone("Asia/Calcutta")).toBe("Asia/Kolkata");
+    expect(safeTimeZone("Europe/Kiev")).toBe("Europe/Kyiv");
+    expect(safeTimeZone("US/Eastern")).toBe("America/New_York");
     expect(dayDiff("2026-07-10", "2026-07-12")).toBe(2);
     expect(dayDiff("2026-07-12", "2026-07-10")).toBe(-2);
   });

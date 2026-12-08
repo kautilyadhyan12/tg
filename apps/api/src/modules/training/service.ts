@@ -9,7 +9,7 @@
 // (after the commit) the streak and XP from history, which is what makes a second send give nothing
 // twice.
 import type { Sql } from "postgres";
-import { heartSums, setFormScore, trainedMsOf, workoutFormScore, type SavedSet, type WorkoutSave } from "@app/shared";
+import { currentZoneName, heartSums, setFormScore, trainedMsOf, workoutFormScore, type SavedSet, type WorkoutSave } from "@app/shared";
 import { onWorkoutSynced } from "../gamification/service.js";
 import { getUserSyncContext } from "../users/service.js";
 import { KCAL_CALC_VERSION_SAVE, kcalForSave } from "./calories.js";
@@ -41,18 +41,13 @@ export interface SaveDeps {
   now: () => Date;
 }
 
-/** The time zone's own name as the server spells it ("asia/kolkata" is "Asia/Calcutta"; "Etc/GMT-3"
- *  stays itself), or null for one the server cannot use: not a zone, or an offset such as "+05:30",
+/** The time zone by the name every database knows ("Asia/Calcutta" and "asia/kolkata" are "Asia/Kolkata", item 42;
+ *  "Etc/GMT-3" stays itself), or null for one the server cannot use: not a zone, or an offset such as "+05:30",
  *  which Postgres reads with the opposite sign. A null zone never refuses a workout: it is kept
  *  without one, and a day is then worked out in the person's own zone. */
 export function namedTimeZone(tz: string): string | null {
-  let name: string;
-  try {
-    name = new Intl.DateTimeFormat("en", { timeZone: tz }).resolvedOptions().timeZone;
-  } catch {
-    return null;
-  }
-  return /^[+-]/.test(name) ? null : name;
+  const name = currentZoneName(tz);
+  return name === null || /^[+-]/.test(name) ? null : name;
 }
 
 /** A workout's form score: its camera sets' alone (job 64b-i). A set by hand or by timer has none, whatever it carried. */

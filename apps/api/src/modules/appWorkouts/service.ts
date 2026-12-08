@@ -15,8 +15,7 @@ import {
 import type { FastifyBaseLogger } from "fastify";
 import type { Sql } from "postgres";
 import { onWorkoutSynced } from "../gamification/service.js";
-import { safeTimeZone } from "../gamification/streak.js";
-import { knownTimeZone } from "../geo/repo.js";
+import { knownTimeZone } from "../timeZones/repo.js";
 import { getUserSyncContext } from "../users/service.js";
 import * as repo from "./repo.js";
 
@@ -45,7 +44,7 @@ export const asAppWorkout = (r: repo.AppWorkoutRow): AppWorkout => ({
 });
 
 /** The person's zone, as the streak and the Calendar read it: one Postgres knows, else UTC. */
-const zoneOf = async (sql: Sql, zone: string | null): Promise<string> => (await knownTimeZone(sql, safeTimeZone(zone))) ?? "UTC";
+const zoneOf = async (sql: Sql, zone: string | null): Promise<string> => (await knownTimeZone(sql, zone)) ?? "UTC";
 
 /** The streak, and the badges and XP after it, worked out again from the person's history. */
 async function heal(deps: AppWorkoutDeps, userId: string): Promise<void> {
@@ -69,8 +68,7 @@ export async function saveAppWorkout(deps: AppWorkoutDeps, userId: string, input
   const pausedMs = cleanPauses(input.pauses, input.elapsedMs).reduce((sum, [from, to]) => sum + (to - from), 0);
   const movingS = Math.round(Math.max(0, input.elapsedMs - pausedMs) / 1000);
   const heart = heartSumsFrom(heartStretches(input.heart, input.pauses, input.elapsedMs));
-  const sent = input.timeZone !== undefined && safeTimeZone(input.timeZone) === input.timeZone ? input.timeZone : null;
-  const timeZone = (await knownTimeZone(deps.sql, sent)) ?? (await knownTimeZone(deps.sql, (await getUserSyncContext(deps.sql, userId)).timezone));
+  const timeZone = (await knownTimeZone(deps.sql, input.timeZone)) ?? (await knownTimeZone(deps.sql, (await getUserSyncContext(deps.sql, userId)).timezone));
   const saved = await repo.saveAppWorkout(deps.sql, userId, {
     id: input.workoutId,
     kind: input.kind,

@@ -1,18 +1,9 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { userProfileResponseSchema } from "@app/shared";
-import { phoneTimeZone } from "./phoneTimeZone";
+import { phoneTimeZone, zoneToSave } from "./phoneTimeZone";
 import { useSession } from "./SessionProvider";
 
 export { phoneTimeZone };
-
-/** The zone to save, or null to leave it, as the browser decides (`apps/web/src/api/userApi.js`):
- *  nothing when the phone does not say or already agrees; trimmed and within the server's 64. */
-export function zoneToSave(stored: string | null, phone: string | null): string | null {
-  if (phone === null) return null;
-  const zone = phone.trim();
-  if (zone === "" || zone.length > 64) return null;
-  return zone === (stored ?? "").trim() ? null : zone;
-}
 
 const ZoneSaved = createContext(0);
 

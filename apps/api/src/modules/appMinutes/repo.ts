@@ -3,10 +3,6 @@
 import type { Sql } from "postgres";
 import { APP_MINUTES_KEEP_DAYS, type AppMinutesDay } from "@app/shared";
 
-/** The time zones Postgres knows (its own module, shared with the steps): a day is kept only in a zone the admin
- *  page can read it back in. */
-export { knownZones } from "../timeZones/repo.js";
-
 const CLOCK_SLACK_MINUTES = 60;
 
 /** Keeps each day sent, as the higher of the total held and the total sent; a day older than

@@ -154,5 +154,8 @@ describe("each person's days, in words (14a-ii)", () => {
     expect(zoneWords({ zone: 'Asia/Kolkata', zoneFromPhone: true }, 'Europe/London', winter)).toBe("Each day is their own, in their phone's time zone (India Standard Time).");
     expect(zoneWords({ zone: 'Asia/Kolkata', zoneFromPhone: false }, 'Asia/Kolkata', winter)).toBe("Their phone hasn't sent its time zone yet, so these days are in yours (India Standard Time).");
     expect(zoneWords({ zone: 'UTC', zoneFromPhone: false }, '+05:30', winter)).toBe("Their phone hasn't sent its time zone yet, and yours could not be read, so these days are in UTC.");
+    // Item 42: the server answers today's name to a browser that says the old one; the days are still in the admin's zone.
+    expect(zoneWords({ zone: 'Asia/Kolkata', zoneFromPhone: false }, 'Asia/Calcutta', winter)).toBe("Their phone hasn't sent its time zone yet, so these days are in yours (India Standard Time).");
+    expect(zoneWords({ zone: 'Europe/Kyiv', zoneFromPhone: false }, 'Europe/Kiev', winter)).toBe("Their phone hasn't sent its time zone yet, so these days are in yours (Eastern European Standard Time).");
   });
 });

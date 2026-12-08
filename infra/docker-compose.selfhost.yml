@@ -61,7 +61,9 @@ services:
 
   postgres:
     <<: *logs
-    image: pgvector/pgvector:pg16
+    # Pinned (2026-12-08, item 42) to the Debian 12 image of that day: the tag's next image, on Debian 13, sorts words
+    # by a newer glibc (2.41, not 2.36), so a database made on the older one would have to be re-indexed first.
+    image: pgvector/pgvector:pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
     restart: unless-stopped
     env_file:
       - ./db.env

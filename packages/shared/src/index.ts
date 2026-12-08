@@ -1,6 +1,7 @@
 // @app/shared — Zod schemas, API types, constants (spec v1 §4).
 export * from "./auth.js";
 export * from "./time.js";
+export * from "./timeZones.js";
 export * from "./pose.js";
 export * from "./movement.js";
 export * from "./movementDefinition.js";
