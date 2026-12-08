@@ -372,7 +372,9 @@ export async function setLogo(deps: GymPageDeps, userId: string, gymId: string, 
       await lockGym(tx, gymId);
       const before = await repo.logoKeyOf(tx, gymId);
       await repo.setLogoKey(tx, gymId, key);
-      await insertAudit(tx, { actorUserId: userId, gymId, action: "org.page_logo_changed", targetType: "gym", targetId: gymId, meta: { logo: id } });
+      // A first logo is added; one in place of another is changed.
+      const action = before === null ? "org.page_logo_added" : "org.page_logo_changed";
+      await insertAudit(tx, { actorUserId: userId, gymId, action, targetType: "gym", targetId: gymId, meta: { logo: id } });
       return before;
     });
   } catch (err) {

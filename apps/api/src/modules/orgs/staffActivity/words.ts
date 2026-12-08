@@ -567,6 +567,7 @@ export const STAFF_LINES: Readonly<Record<string, (s: Said) => string>> = {
   "org.page_photo_added": (s) => `Added a photo to the ${s.words.it}'s page`,
   "org.page_photo_removed": (s) => `Removed a photo from the ${s.words.it}'s page`,
   "org.page_photos_ordered": (s) => `Changed the order of the photos on the ${s.words.it}'s page`,
+  "org.page_logo_added": (s) => `Added the ${s.words.it}'s logo`,
   "org.page_logo_changed": (s) => `Changed the ${s.words.it}'s logo`,
   "org.page_logo_removed": (s) => `Removed the ${s.words.it}'s logo`,
   "org.event_added": (s) => `Added the event${quoted(s.about)}`,

@@ -37,6 +37,11 @@ export function removeLogo(draft) {
   return { ...draft, logo: null };
 }
 
+/** A new logo chosen over the saved one, dropped: the saved one again, and nothing else in the draft changed. */
+export function keepSavedLogo(draft, page) {
+  return { ...draft, logo: pageDraft(page).logo };
+}
+
 /** What Save does about the logo: `set` a new one, `remove` the page's, or nothing. */
 export function logoPlan(draft, page) {
   if (draft.logo !== null && draft.logo.id === null) return 'set';

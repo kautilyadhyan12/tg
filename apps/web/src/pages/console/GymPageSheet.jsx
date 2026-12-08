@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, ExternalLink, ImagePlus, Loader2, Plus, Star, Trash2 } from 'lucide-react';
+import { Check, Copy, ExternalLink, ImagePlus, Loader2, Plus, Star, Trash2, Undo2 } from 'lucide-react';
 import { GYM_PAGE_MAX_ABOUT_CHARS, GYM_PAGE_MAX_OWN_FACILITY_CHARS, GYM_PAGE_MAX_PHOTOS } from '@app/shared';
 import { orgService, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../../api/orgsApi';
 import PhotoViewer from '../../components/common/PhotoViewer';
@@ -16,6 +16,7 @@ import {
   addPhotos,
   chooseLogo,
   fieldsChanged,
+  keepSavedLogo,
   keptLogo,
   logoPlan,
   liveMemberships,
@@ -148,6 +149,8 @@ export default function GymPageSheet({ gymId, gym, words, readOnly, onClose }) {
   const logoSrc = draft.logo === null ? null : draft.logo.id === null ? draft.logo.preview : gymLogoUrl({ gymId, logoId: draft.logo.id });
   const logoSize = draft.logo === null ? null : draft.logo.id === null ? draft.logo : loadedLogo?.src === logoSrc ? loadedLogo : null;
   const smallLogo = smallLogoLine(logoSize);
+  /** What Save will do to the logo: `set` a new one, `remove` the saved one, or nothing. */
+  const logoStepNow = page === null ? null : logoPlan(draft, page);
 
   /** A logo picked from the device, trimmed and shrunk, put in the draft (it goes on Save). */
   const pickLogo = async (file) => {
@@ -309,7 +312,7 @@ export default function GymPageSheet({ gymId, gym, words, readOnly, onClose }) {
                 <span className="c-label">Logo</span>
                 <span className="c-hint">
                   Shown above your {words.it}&rsquo;s name at the top of your page. A PNG with a see-through background looks best.
-                  {logoSrc !== null ? ' Tap your logo to see it full size.' : ''}
+                  {logoSrc !== null ? ' Select your logo to see it full size.' : ''}
                 </span>
                 <div className="flex flex-wrap items-center gap-3 pt-1">
                   {/* On the page's own background, so the owner sees it as visitors will: whole, never cropped or enlarged. */}
@@ -333,9 +336,13 @@ export default function GymPageSheet({ gymId, gym, words, readOnly, onClose }) {
                       </span>
                     )}
                   </div>
-                  {draft.logo !== null && draft.logo.id === null ? <span className="c-tag c-tag-plain">Not saved</span> : null}
+                  {logoStepNow !== null ? <span className="c-tag c-tag-plain">Not saved</span> : null}
                 </div>
-                {logoSrc === null ? <span className="c-s14 c-t2">No logo yet. Your page shows your name.</span> : null}
+                {logoSrc === null ? (
+                  <span className="c-s14 c-t2">
+                    {logoStepNow === 'remove' ? 'Your logo will be removed when you save. Your page will then show your name.' : 'No logo yet. Your page shows your name.'}
+                  </span>
+                ) : null}
                 {mayChange ? (
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     <input
@@ -354,6 +361,12 @@ export default function GymPageSheet({ gymId, gym, words, readOnly, onClose }) {
                       {preparingLogo ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : <ImagePlus aria-hidden="true" className="w-4 h-4" />}
                       {preparingLogo ? 'Getting your logo ready…' : draft.logo === null ? 'Choose logo' : 'Change logo'}
                     </button>
+                    {/* A new logo chosen over the saved one: going back to the saved one is its own button, never Remove's. */}
+                    {draft.logo !== null && draft.logo.id === null && page.logo ? (
+                      <button type="button" disabled={off} onClick={() => edit(keepSavedLogo(draft, page))} className="c-btn c-btn-sm c-btn-s">
+                        <Undo2 aria-hidden="true" className="w-4 h-4" /> Keep the saved logo
+                      </button>
+                    ) : null}
                     {draft.logo !== null ? (
                       <button type="button" disabled={off} onClick={() => edit(removeLogo(draft))} className="c-btn c-btn-sm c-btn-s">
                         <Trash2 aria-hidden="true" className="w-4 h-4" /> Remove logo

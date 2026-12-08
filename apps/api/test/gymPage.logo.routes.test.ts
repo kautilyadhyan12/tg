@@ -104,14 +104,6 @@ interface CreatedOrg {
   joinCode: { code: string; label: string };
 }
 
-let gate: { need: number; arrived: number; open: () => void; opened: Promise<void> } | null = null;
-const closeGate = (need: number): void => {
-  let open: () => void = () => undefined;
-  const opened = new Promise<void>((resolve) => {
-    open = resolve;
-  });
-  gate = { need, arrived: 0, open, opened };
-};
 
 d("a business's logo on its page (real Postgres, real disk)", () => {
   const sql = postgres(url ?? "", { prepare: false, max: 5 });
@@ -217,20 +209,7 @@ d("a business's logo on its page (real Postgres, real disk)", () => {
       redis,
       emailSender: { sendVerificationEmail: () => Promise.resolve(), sendPasswordResetEmail: () => Promise.resolve(), sendSignInCodeEmail: () => Promise.resolve() },
       robotCheck: passing,
-      // The disk store, with a gate a test can close: every write waits there until the number it names have arrived, so two
-      // saves are proved to be past the same point.
-      photoStore: {
-        put: async (key: string, bytes: Uint8Array) => {
-          if (gate !== null) {
-            gate.arrived += 1;
-            if (gate.arrived >= gate.need) gate.open();
-            await gate.opened;
-          }
-          await disk.put(key, bytes);
-        },
-        get: (key: string) => disk.get(key),
-        remove: (key: string) => disk.remove(key),
-      },
+      photoStore: disk,
     };
     app = await buildApp(loadConfig(baseEnv), overrides);
     await api().ready();
@@ -397,10 +376,10 @@ d("a business's logo on its page (real Postgres, real disk)", () => {
       expect((await get(publicLogoUrl(gym.org.slug, next.id))).statusCode).toBe(404);
       expect((await del(logoUrl(gym.org.id), owner.cookies)).statusCode).toBe(200);
 
-      // Each change is in the business's own record of who did what; a removal of nothing is not.
+      // Each change is in the business's own record of who did what, the first logo as added; a removal of nothing is not.
       const audit = await sql<{ action: string }[]>`
         SELECT action FROM audit_log WHERE gym_id = ${gym.org.id} AND action LIKE 'org.page_logo%' ORDER BY id`;
-      expect(audit.map((r) => r.action)).toEqual(["org.page_logo_changed", "org.page_logo_changed", "org.page_logo_removed"]);
+      expect(audit.map((r) => r.action)).toEqual(["org.page_logo_added", "org.page_logo_changed", "org.page_logo_removed"]);
     },
     TIMEOUT_MS,
   );
@@ -489,14 +468,38 @@ d("a business's logo on its page (real Postgres, real disk)", () => {
       await setLogo(gym, owner.cookies, IPHONE);
       const other = second;
       if (other === undefined) throw new Error("no second api");
-      // Both are held at the file write, each having read nothing yet, until both have got there: only the gym's lock can
-      // tell them apart.
-      closeGate(2);
-      const both = await Promise.all([
+      // The business's row is held, lightly, as another write would hold it, until both saves are waiting on it. With the
+      // gym's lock each waits before it reads which logo it replaces, so the second replaces the first's. Without it both would
+      // read the same old logo, and the first one's file would be left with nothing pointing at it.
+      let release: () => void = () => undefined;
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let holding: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        holding = resolve;
+      });
+      const holder = sql.begin(async (tx) => {
+        await tx`SELECT 1 FROM gyms WHERE id = ${gym.org.id} FOR NO KEY UPDATE`;
+        holding();
+        await released;
+      });
+      await held;
+      const sent = Promise.all([
         send(api(), "PUT", logoUrl(gym.org.id), { contentBase64: PNG_EXIF }, owner.cookies),
         send(other, "PUT", logoUrl(gym.org.id), { contentBase64: WEBP }, owner.cookies),
       ]);
-      gate = null;
+      const waiting = async () =>
+        (await sql<{ n: number }[]>`
+          SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`)[0]?.n ?? 0;
+      const until = Date.now() + 30_000;
+      while ((await waiting()) < 2) {
+        if (Date.now() > until) throw new Error("the two saves never both waited on the business's row");
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      release();
+      await holder;
+      const both = await sent;
       expect(both.map((r) => r.statusCode)).toEqual([200, 200]);
       const ids = both.map((r) => (JSON.parse(r.body) as { logo: GymPageLogo }).logo.id);
       const key = (await keyOf(gym.org.id)) ?? "";
