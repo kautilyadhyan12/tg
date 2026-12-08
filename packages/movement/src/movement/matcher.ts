@@ -276,7 +276,8 @@ function liftOfFrame(rise: readonly (number | null)[], deep: boolean): number | 
 }
 
 /** How far the feet moved from where they stood (`standing.feet`), metres against the body's size then: `any`, the most
- *  of either foot; `seen`, the lesser of the two where both are read, else the one read; each null when no foot is read.
+ *  of either foot; `seen`, the lesser of the two where both are read, else the one read; each null when no foot is read;
+ *  `lone`, whether only one foot was read.
  *  A foot moved only as far as it moved whole: a step or a stance carried out wide
  *  carries the whole foot, its heel and toes the same way and as far, while the model may slide one end alone, or the two
  *  apart (on a shiny floor, a man's toe point lay 9 cm down the picture on the floor's reflection while his heel point rose
@@ -284,12 +285,12 @@ function liftOfFrame(rise: readonly (number | null)[], deep: boolean): number | 
  *  foot's own knee folds its shin over it (`folded`, `SHIN_OVER_FOOT`), less how far the two ends moved apart beyond
  *  `FOOT_ENDS_AGREE`. A foot does not stretch: its ends move apart only where the model guesses them. From a phone low near
  *  the floor (Kd's pvc overhead squat6, 54w), as a man's shins fold over his feet at the bottom of each squat, his right
- *  foot reads as little as 0.47 of its standing length on the picture, its toe point up to 19 cm from where it stood and
- *  its heel 12, where both shoes are in plain view and planted. Not where the knee is less bent: there the parting of a
+ *  foot reads as little as 0.47 of its standing length on the picture, its toe point up to 21 cm from where it stood
+ *  before his first squat and its heel 14 (as the model gave them), where both shoes are in plain view and planted. Not where the knee is less bent: there the parting of a
  *  foot's ends is all the reading has of a kettlebell snatch's dip (its knees to 102 degrees, its one foot seen parting 9 to
  *  11 cm, seen from farther), which every other rule of the squat lets through. A foot with one end read decides nothing. */
-function feetMoved(feet: readonly Spot[], standing: { readonly size: number; readonly feet: readonly Spot[] }, folded: readonly boolean[]): { any: number | null; seen: number | null } {
-  if (!(standing.size > 0)) return { any: null, seen: null };
+function feetMoved(feet: readonly Spot[], standing: { readonly size: number; readonly feet: readonly Spot[] }, folded: readonly boolean[]): { any: number | null; seen: number | null; lone: boolean } {
+  if (!(standing.size > 0)) return { any: null, seen: null, lone: false };
   const moved = FOOT_ENDS.flatMap(([heel, toes], k) => {
     const a = feet[heel] ?? null;
     const b = feet[toes] ?? null;
@@ -308,7 +309,7 @@ function feetMoved(feet: readonly Spot[], standing: { readonly size: number; rea
     const apart = folded[k] === true ? Math.max(0, Math.hypot(bx - ax, by - ay) - FOOT_ENDS_AGREE * standing.size) : 0;
     return [Math.max(0, Math.min(ax * mx + ay * my, bx * mx + by * my) / m - apart) / standing.size];
   });
-  return moved.length === 0 ? { any: null, seen: null } : { any: Math.max(...moved), seen: Math.min(...moved) };
+  return moved.length === 0 ? { any: null, seen: null, lone: false } : { any: Math.max(...moved), seen: Math.min(...moved), lone: moved.length === 1 };
 }
 
 /** A knee bent to this inner angle or further, degrees, folds its shin over its foot, and the model guesses that foot's
@@ -548,8 +549,9 @@ interface Sample {
   readonly drop: number | null;
   readonly reads: Readonly<Record<string, number | null>>;
   /** For each rule on the feet's travel, how far every foot the camera reads moved: the lesser of the two where both are
-   *  read, else the one read (`feetMoved`, `travelAfter`). */
+   *  read, else the one read (`feetMoved`, `travelAfter`); `lone`, whether only one was read. */
   readonly seen: Readonly<Record<string, number | null>>;
+  readonly lone: Readonly<Record<string, boolean>>;
   /** Each foot point along "down" on the picture as the model gave it (picture heights); null when not seen, or lost
    *  for the rest of the rep (`Rep.lost`). */
   readonly feet: readonly (number | null)[];
@@ -1241,15 +1243,20 @@ export class MovementMatcher {
     const placed = feet.map((p, k) => (rep.placed[k] === true && along[k] !== null ? p : null));
     const reads: Record<string, number | null> = {};
     const seen: Record<string, number | null> = {};
+    const lone: Record<string, boolean> = {};
     for (const rule of this.movement.rules) {
       // Leaving the floor is worked out when the rep is judged (`liftOf`); a frame says only whether the feet were read.
       reads[rule.name] = rule.read.kind === "lift" ? (bothEnds(along) ? 0 : null) : this.read(rule.read, measured, rep.standing, placed, heights, rep.narrowest, rep.span);
-      if (rule.read.kind === "travel") seen[rule.name] = feetMoved(placed, rep.standing, foldedOf(measured)).seen;
+      if (rule.read.kind === "travel") {
+        const moved = feetMoved(placed, rep.standing, foldedOf(measured));
+        seen[rule.name] = moved.seen;
+        lone[rule.name] = moved.lone;
+      }
     }
     const side = this.movement.side === undefined ? null : (readingOf(measured, this.movement.side.measure) ?? null);
     const hips = this.driveOf(measured, "either");
     const dropEither = hips === null ? null : rep.standing.drive - hips;
-    return { t, drop, reads, seen, feet: along, form: this.mistakes.map((m) => mistakeReading(m, measured)), turn: turnOf(measured), side, dropEither };
+    return { t, drop, reads, seen, lone, feet: along, form: this.mistakes.map((m) => mistakeReading(m, measured)), turn: turnOf(measured), side, dropEither };
   }
 
   /** The longest break in a rep's readings that decides nothing: `gap`, or one and a half of the rep's own frame step
@@ -1488,7 +1495,11 @@ export class MovementMatcher {
    *  folded over it until then (the floor man's half-turned set: as he comes back up, his near foot's heel and toes still
    *  parted 4.5 cm past the model's own play). Both feet where both are read: with both in view, one foot moving as the rep
    *  ends is a step or a turn towards the phone, and the rep was done (the floor man turned 0.4 s after his last squat, a
-   *  foot 9 cm round); with one in view, the camera cannot tell, and a foot still out is read as moved. The middle, since
+   *  foot 9 cm round); with one in view, the camera cannot tell a step from a shift, so that foot counts only as far as it
+   *  had already moved as the person came back up (the furthest the rep read over the last break to `back`; the middle of
+   *  it took in the foot still coming out from under the shin, and let a drawn 8 cm shift through): a member who walks
+   *  to the phone as they stand from their last squat, side on with the far foot hidden, had that squat refused (round
+   *  one: a 15 cm step begun 0 to 0.1 s after back on the floor man's side-on and half-turned floor sets). The middle, since
    *  from a phone low near the floor the pose model threw both feet of a man standing still after a squat about 10 cm apart
    *  on the picture for a fifth of a second (Kd's pvc overhead squat6, 5.8 to 6.0 s: his feet planted in each of five
    *  pictures drawn from 5.6 to 6.2 s), which, read picture by picture, refused that squat. A jump from the top is the
@@ -1496,9 +1507,15 @@ export class MovementMatcher {
   private travelAfter(rule: MovementRule, rep: Rep): number | null {
     const back = rep.back;
     if (back === null) return null;
+    const span = this.longestBreak(rep);
+    const atBack = Math.max(0, ...rep.samples.flatMap((s) => {
+      const v = s.reads[rule.name] ?? null;
+      return s.t > back - span && s.t <= back && v !== null ? [v] : [];
+    }));
     return median(rep.samples.flatMap((s) => {
       const v = s.seen[rule.name] ?? null;
-      return s.t > back && v !== null ? [v] : [];
+      if (s.t <= back || v === null) return [];
+      return [s.lone[rule.name] === true ? Math.min(v, atBack) : v];
     }));
   }
 

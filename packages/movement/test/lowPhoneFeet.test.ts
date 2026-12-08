@@ -169,10 +169,41 @@ describe("a squat is no longer refused for what the camera misread of the feet n
   });
 });
 
+describe("a member who walks to the phone as they stand from their last squat keeps that squat", () => {
+  // Round one: side on and half turned on a phone on the floor the far foot is hidden, and the near foot alone read once
+  // back up; a step towards the phone begun as the member stood refused their last proper squat. Since, a lone foot counts
+  // after the rep only as far as it had already moved as the person came back up.
+  /** The set's near foot (the one the camera reads) stepping `metres` across the picture over 0.3 s, begun `from` ms after
+   *  the last counted squat is back up, and staying there to the end. */
+  const walked = (label: string, leg: "left" | "right", metres: number, from: number): Video => {
+    const { video } = videoOf(label);
+    const last = drawnReps(video, "at the bottom").at(-1);
+    if (last === undefined) throw new Error(label);
+    const frames = editPeople(video.frames, (p, f) => {
+      const s = Math.max(0, Math.min(1, (f.t - (last.end + from)) / 300));
+      const dx = (s * metres * last.size) / f.aspect;
+      return dx === 0 ? p : { ...p, points: p.points.map(([x, y, z, v, pr], i) => [x + ((LEGS[leg] as readonly number[]).includes(i) ? dx : 0), y, z, v, pr]) };
+    });
+    return { ...video, frames };
+  };
+
+  it.each([
+    ["floor_phone_test 0-12 s", "right"],
+    ["floor_phone_test 13.9-21.1 s", "left"],
+  ] as const)("%s, its %s foot stepping 15 cm from 0.1 s before back up to 0.1 s after, or 30 cm from back up: every squat counts", (label, leg) => {
+    const { reps } = videoOf(label);
+    const counts = [
+      ...[-100, 0, 100].map((from) => [0.15, from, runMovement(SQUAT, walked(label, leg, 0.15, from)).count]),
+      ...[0, 100].map((from) => [0.3, from, runMovement(SQUAT, walked(label, leg, 0.3, from)).count]),
+    ];
+    expect(counts).toEqual(counts.map(([m, from]) => [m, from, reps]));
+  });
+});
+
 describe("the limit, in plain sight: a foot moved only while the camera guesses at it is not seen moving", () => {
   // Moved out over the rep's first fifth and back over its last, a foot is out only while the shins fold over it at the
   // bottom; from a low phone the pose model distorts it then (his half-turned floor set: its heel and toes part 7 to 14 cm
-  // on the picture), and while its knee is bent to 90 degrees or more a foot is read only as far as it moved whole. Real feet that shift are still out when the person
+  // on the picture), and while its knee is bent to 90 degrees or deeper a foot is read only as far as it moved whole. Real feet that shift are still out when the person
   // stands (above); this is written so that what the camera cannot see stays in sight. Before 54w, read picture by picture
   // without the foot's shape, two of the same grid counted (his facing floor set's right foot and his raised pair's left,
   // 8 cm, one squat each), one feet that shift counted too (his facing floor set's right foot, 8 cm), and the low camera's
@@ -202,7 +233,7 @@ describe("the limit, in plain sight: a foot moved only while the camera guesses 
 describe("a deep squat from a low phone: the counter reads it, the floor view's redraw does not", () => {
   // The Zercher squat counts 0 of 4 under the floor view (shown, never held): its hips' height is not read at its bottoms.
   // Whether that is the counter's or the redraw's, a real low camera answers: the low camera's squats go deeper still.
-  /** Of the pictures with a knee bent to 90 degrees or more, those whose hips' height the picture gives, and all. */
+  /** Of the pictures with a knee bent to 90 degrees or deeper, those whose hips' height the picture gives, and all. */
   const deep = (frames: Video["frames"], label: string): [number, number] => {
     const { measured } = runOf(withLeadIn({ ...videoOf(label).video, frames }));
     const bent = measured.filter((m) => {

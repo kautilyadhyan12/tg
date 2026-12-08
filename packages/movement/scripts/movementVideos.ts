@@ -478,7 +478,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
         "man's first set. Read whole since 54w, his feet's travel holds under every replay.",
     },
     seen:
-      "2026-12-08 (54k-i), 16 frames drawn with the model's points: the one man followed in every one, half turned to the phone on a red platform, the camera low near the floor and looking up at him, the pipe overhead. He stands, then five squats (the bottoms at 1.3 to 1.6, 4.0 to 4.6, 6.6 to 7.3, 9.3 to 10.0 and 12.0 to 12.6 s), standing at 13.0 s as it ends at 13.5 s. From so low the model guesses his right foot's toe point up to 27 cm away at the bottom of each squat and its heel up to 12 cm, where the foot never moves and throws both feet 8 to 10 cm apart for 0.2 s just after he stands from his second.",
+      "2026-12-08 (54k-i), 16 frames drawn with the model's points: the one man followed in every one, half turned to the phone on a red platform, the camera low near the floor and looking up at him, the pipe overhead. He stands, then five squats (the bottoms at 1.3 to 1.6, 4.0 to 4.6, 6.6 to 7.3, 9.3 to 10.0 and 12.0 to 12.6 s), standing at 13.0 s as it ends at 13.5 s. From so low the model guesses his right foot's toe point up to 21 cm from where it first stood and its heel up to 14 cm (54w, read on every picture), where the foot never moves and throws both feet 8 to 10 cm apart for 0.2 s just after he stands from his second.",
   },
   // ── The squat jump (52c-i): Kd's four videos (squat/Squat Jump), each a different person, counted by eye from pictures
   //    at 4 a second; a rep is a dip and the jump out of it, so a dip begun before the video, or one it ends in, does not

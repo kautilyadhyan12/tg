@@ -3485,8 +3485,8 @@ filmed, nearer a split stance than the floor man's squat (14.2), and the line si
 (36.61); its two camera files are raised (the plate lunge 3, the Smith machine split squat 2), and every lunge and split squat
 counts as before. **Written in plain sight, each on its video:** a kettlebell goblet squat whose man is back up only in its last
 pictures, with pictures dropped unevenly, 0 of 1; and **the low camera**, `pvc overhead squat6`, a man on a platform filmed from
-near the floor, 1 of his 5 squats counted: the model guesses his right foot's toe point up to 27 cm away at each bottom and its
-heel up to 12 cm, so "feet stay in place" reads his planted feet 8.5 to 12.1 cm moved (its line 0.07). **Tried and not kept, each measured,
+near the floor, 1 of his 5 squats counted: the model guesses his right foot's toe point up to 21 cm from where it first stood and its
+heel up to 14 cm (as 54w measured them on every picture; 27 and 12 cm were written here first), so "feet stay in place" reads his planted feet 8.5 to 12.1 cm moved (its line 0.07). **Tried and not kept, each measured,
 for 54w (exercise folder 1's `reviews/54k-i-feet` keeps the three matchers):** setting the squat's numbers with him among the people
 put that line at 0.17 ("chest up" 54, "knees and hips together" -54), and under the replays that must hold a kettlebell snatch
 (farther) and two squat jumps (shaky; twice as slow) were counted; reading each foot only while its own knee is within 30 degrees
@@ -3502,11 +3502,11 @@ and says under the squat what the laptop's does (163 proof videos, 159 the same,
 **As built, a low phone's foot points (54w, 2026-12-08; `rulings/2026-12-08-54w.md`).** 54k-i's low camera, `pvc overhead
 squat6` (a man on a platform filmed from near the floor), counted 1 of his 5 proper squats. **Measured first, picture by
 picture:** as his shins fold over his feet at each bottom the pose model guesses his right foot, the shoes in plain view and
-planted: its length on the picture falls to 0.47 of what it was standing, its toe point up to 19 cm from where it stood and
-its heel 12; and 0.2 to 0.33 s after his second squat is back up it throws both his feet about 10 cm apart for a fifth of a
+planted: its length on the picture falls to 0.47 of what it was standing, its toe point up to 21 cm from where it stood
+before his first squat and its heel 14, as the model gave them, read on every picture; and 0.2 to 0.33 s after his second squat is back up it throws both his feet about 10 cm apart for a fifth of a
 second, while five pictures drawn from 5.6 to 6.2 s show them planted. Read as given, the first made four squats another
 movement ("feet stay in place"), the second the fourth. **Three rules in the matcher, every movement's; the squat's numbers set
-again by its own tool:** while a foot's own knee is bent to 90 degrees or more (`SHIN_OVER_FOOT`, the middle of a half squat's
+again by its own tool:** while a foot's own knee is bent to 90 degrees or deeper, its inner angle 90 or less (`SHIN_OVER_FOOT`, the middle of a half squat's
 80 to 100, which folds the shin over the foot) it is read only as far as it moved whole, its heel and toes taken along their
 mean move, the lesser, less how far they parted beyond the model's own play between them (`FOOT_ENDS_AGREE`, 3 cm: a foot does
 not stretch); less bent, as before, since there the parting of a foot's ends is all the reading has of a kettlebell snatch's
@@ -3518,7 +3518,10 @@ as he stood up from a raised-phone squat, where the laptop's read 2.3); and once
 moment after (0.4 s), of how far every foot the camera reads moved, both where both are read (one foot moving as the rep ends
 is a step or a turn towards the phone, and the rep was done), the one seen where only one is (a foot still out once the person
 stands is feet that shifted; from a floor phone it is often the first place they show, the shins having hidden them until
-then). Before, the moment after was read picture by picture and only with both feet seen. `movement-check` rounds the feet's
+then), counted only as far as it had already moved as the person came back up (the furthest the rep read over the last break:
+round one found a member who walks to the phone as they stand from their last squat, side on with the far foot hidden, had
+that squat refused; a 15 cm step begun from 0.1 s before back up to 0.1 s after, or 30 cm from back up, now leaves every squat
+of the floor man's side-on and half-turned floor sets counted). Before, the moment after was read picture by picture and only with both feet seen. `movement-check` rounds the feet's
 travel to half a centimetre, as a foot's own drive (54h): rounded towards the reps by a whole one, the room beyond the furthest
 rep lost most of itself. **"Feet stay in place" 0.06** (0.07), from the same nine people as filmed and under every replay that
 sets numbers, 430 reps (the furthest 0.0465, the floor man's dull-floor set with pictures dropped unevenly; the middle of the people's middles 0.0141; 0.0627 rounded towards the reps). **Measured:** the low camera counts 5 of 5 as filmed, nothing marked, its feet read 1.9 to 3.3 cm
