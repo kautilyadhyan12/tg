@@ -485,34 +485,34 @@ describe("what the lock changed on the proof, every case written", () => {
   // Measured 2026-11-25: every proof video under every movement the camera counts or times, as filmed and under each
   // replay (13,908 runs), the engine as before 52d-i against the lock: 16 differ, all on his own floor videos, where he
   // walks from the phone and is found again 1.3 to 1.8 times smaller, and the lock takes him afresh.
-  it("his sit-and-stand on a chair (usual_v08) counts its one chair squat as filmed, the squat's twin (open for 54), and under each replay as written", () => {
+  it("his sit-and-stand on a chair (usual_v08), the squat's twin (open for 54): since 54w no chair squat as filmed, and under each replay as written", () => {
     const squat = readMovement("squat");
     const v = VIDEOS.find((x) => x.video.label === "usual_v08");
     if (v === undefined) throw new Error("no usual_v08");
     const run = runMovement(squat, v.video);
-    expect(run.reps.filter((r) => r.verdict === "counted").map((r) => ((r.start - LEAD_IN - (v.video.frames[0]?.t ?? 0)) / 1000).toFixed(1))).toEqual(["13.8"]);
+    // His second sit-and-stand, 13.8 s, counted until 54w: read as given (his knees never past 90 degrees), his feet moved 6.8 cm.
+    expect(run.reps.filter((r) => r.verdict === "counted").map((r) => ((r.start - LEAD_IN - (v.video.frames[0]?.t ?? 0)) / 1000).toFixed(1))).toEqual([]);
     const rows = HELD.map((r) => {
       const row = replayed(squat, v, r);
       return [r.name, row.count, said(row.reps).map((x) => x.trim())] as const;
     });
     expect(rows).toEqual([
-      ["nearer", 1, ["counted"]],
-      ["farther", 1, ["counted"]],
-      ["tilted left", 1, ["counted"]],
-      // Since 54w, the feet read whole and held over a break: tilted right 1 (2 before), shaky, the chip's gap and twice as
-      // slow 1 each (0 before): his one chair squat.
-      ["tilted right", 1, ["counted"]],
+      // Since 54w: 0 under every replay but 15 a second (his chair squat: 1 or 2 before).
+      ["nearer", 0, []],
+      ["farther", 0, []],
+      ["tilted left", 0, []],
+      ["tilted right", 0, []],
       // Since 52e's numbers and its even "15 a second": 1 there (0 before), and silent at 8 a second (twice "Go lower" before).
       ["15 a second", 1, ["short Go lower to count.", "counted"]],
       ["8 a second", 0, []],
       ["uneven", 0, []],
-      ["shaky", 1, ["counted"]],
-      ["chip's gap", 1, ["counted"]],
-      ["passer-by", 1, ["unseen Keep your whole body in view.", "counted"]],
-      ["passer-by at the bottom", 0, ["unseen Keep your whole body in view."]],
+      ["shaky", 0, []],
+      ["chip's gap", 0, []],
+      ["passer-by", 0, ["unseen Keep your whole body in view."]],
+      ["passer-by at the bottom", 0, []],
       ["faster", 0, []],
       ["slower", 0, []],
-      ["twice as slow", 1, ["counted"]],
+      ["twice as slow", 0, []],
     ]);
   });
 });

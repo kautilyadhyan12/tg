@@ -9,7 +9,7 @@ import type { MovementFrame } from "@app/shared";
 import { describe, expect, it } from "vitest";
 import { runChecks, runSteady, type Video } from "../scripts/bodyCheck.js";
 import { runOf } from "../scripts/measureCheck.js";
-import { LEAD_IN, countedTimes, runMovement, withLeadIn } from "../scripts/movementCheck.js";
+import { LEAD_IN, countedTimes, replayed, runMovement, withLeadIn } from "../scripts/movementCheck.js";
 import { REPLAYS } from "../scripts/replays.js";
 import { editPeople } from "./helpers/body.js";
 import { SQUAT, VIDEOS } from "./helpers/replays.js";
@@ -122,6 +122,21 @@ describe("the worst thing: feet that truly moved in a rep are never read as a sq
     },
   );
 
+  it.each([
+    ["fresh_snatch_kettlebell", "farther", 3.3],
+    ["squat_jump_2 1.86-7.2 s", "twice as slow", 4.3],
+  ] as const)("%s seen %s: its dip at %s s passes every other rule of the squat, and its feet, read as given where no knee folds over them, refuse it", (label, name, at) => {
+    // A kettlebell snatch's dip bends the knees to 102 degrees, its chest 48 from upright; a squat jump done twice as slowly
+    // lifts its feet 3.2 cm in the moment after. Read only as far as each foot moved whole, as at a squat's bottom, their
+    // one foot's parting heel and toes, all the camera has of them, read 3.5 and 4.7 cm and both were counted as squats.
+    const v = VIDEOS.find((x) => x.video.label === label);
+    const replay = REPLAYS.find((r) => r.name === name);
+    if (v === undefined || replay === undefined) throw new Error(label);
+    const row = replayed(SQUAT, v, replay);
+    const dip = row.reps.find((r) => Math.abs((r.start - LEAD_IN) / 1000 - at) < 0.2);
+    expect([row.count, dip?.verdict, dip?.rule]).toEqual([0, "other", "feet stay in place"]);
+  });
+
   it("which feet the camera reads: each foot drawn is used in most pictures, and each left out in few", () => {
     // Of every 100 pictures, those in which the body check uses both the foot's heel and its toes (steady points).
     const used = (label: string, leg: "left" | "right"): number => {
@@ -157,12 +172,12 @@ describe("a squat is no longer refused for what the camera misread of the feet n
 describe("the limit, in plain sight: a foot moved only while the camera guesses at it is not seen moving", () => {
   // Moved out over the rep's first fifth and back over its last, a foot is out only while the shins fold over it at the
   // bottom; from a low phone the pose model distorts it then (his half-turned floor set: its heel and toes part 7 to 14 cm
-  // on the picture), and a foot is read only as far as it moved whole. Real feet that shift are still out when the person
+  // on the picture), and while its knee is bent to 90 degrees or more a foot is read only as far as it moved whole. Real feet that shift are still out when the person
   // stands (above); this is written so that what the camera cannot see stays in sight. Before 54w, read picture by picture
   // without the foot's shape, two of the same grid counted (his facing floor set's right foot and his raised pair's left,
   // 8 cm, one squat each), one feet that shift counted too (his facing floor set's right foot, 8 cm), and the low camera's
   // own proper squats counted 1 of 5 (spec §12.5).
-  it("of the grid above drawn so, the cases that count are these nine, every other none", () => {
+  it("of the grid above drawn so, the cases that count are these five, every other none", () => {
     const counted = SETS.flatMap(([label, , moves]) =>
       moves.flatMap((move) =>
         [0.08, 0.12].flatMap((metres) => {
@@ -172,18 +187,14 @@ describe("the limit, in plain sight: a foot moved only while the camera guesses 
       ),
     );
     expect(counted).toEqual([
-      // The low camera: its right foot distorted at every bottom (heel and toes up to 15 cm apart from their shape).
-      "overhead_squat_pvc_6: left foot 0.08 m, 1",
-      "overhead_squat_pvc_6: right foot 0.08 m, 4",
-      "overhead_squat_pvc_6: right foot 0.12 m, 1",
+      // The low camera's right foot, distorted at every bottom (heel and toes up to 15 cm apart from their shape).
+      "overhead_squat_pvc_6: right foot 0.08 m, 2",
       // His phone on the floor: side on, his near foot; half turned, his near foot, its heel and toes parting 7 to 14 cm
-      // at each bottom; facing it, either foot.
+      // at each bottom; facing it, his right foot.
       "floor_phone_test 0-12 s: right foot 0.08 m, 1",
       "floor_phone_test 13.9-21.1 s: left foot 0.08 m, 3",
-      "floor_phone_test 13.9-21.1 s: left foot 0.12 m, 3",
-      "floor_phone_test 22.3-31.4 s: left foot 0.08 m, 1",
+      "floor_phone_test 13.9-21.1 s: left foot 0.12 m, 2",
       "floor_phone_test 22.3-31.4 s: right foot 0.08 m, 1",
-      "floor_phone_test 22.3-31.4 s: both feet one way 0.08 m, 1",
     ]);
   });
 });

@@ -280,15 +280,17 @@ function liftOfFrame(rise: readonly (number | null)[], deep: boolean): number | 
  *  A foot moved only as far as it moved whole: a step or a stance carried out wide
  *  carries the whole foot, its heel and toes the same way and as far, while the model may slide one end alone, or the two
  *  apart (on a shiny floor, a man's toe point lay 9 cm down the picture on the floor's reflection while his heel point rose
- *  5 cm). So each end's move is taken along the foot's mean move, the lesser of the two, less how far the two ends moved
- *  apart beyond `FOOT_ENDS_AGREE`, never below 0. A foot does not stretch: its ends move apart only where the model guesses
- *  them. From a phone low near the floor (Kd's pvc overhead squat6, 54w), as a man's shins fold over his feet at the bottom
- *  of each squat, his right foot reads as little as 0.47 of its standing length on the picture, and up to 1.65 of it on the
- *  way down and up, its toe point up to 19 cm from where it stood and its heel 12, where both shoes are in plain view and
- *  planted. A foot with one end read decides nothing. */
-function feetMoved(feet: readonly Spot[], standing: { readonly size: number; readonly feet: readonly Spot[] }): { any: number | null; seen: number | null } {
+ *  5 cm). So each end's move is taken along the foot's mean move, and the lesser of the two, never below 0; and while the
+ *  foot's own knee folds its shin over it (`folded`, `SHIN_OVER_FOOT`), less how far the two ends moved apart beyond
+ *  `FOOT_ENDS_AGREE`. A foot does not stretch: its ends move apart only where the model guesses them. From a phone low near
+ *  the floor (Kd's pvc overhead squat6, 54w), as a man's shins fold over his feet at the bottom of each squat, his right
+ *  foot reads as little as 0.47 of its standing length on the picture, its toe point up to 19 cm from where it stood and
+ *  its heel 12, where both shoes are in plain view and planted. Not where the knee is less bent: there the parting of a
+ *  foot's ends is all the reading has of a kettlebell snatch's dip (its knees to 102 degrees, its one foot seen parting 9 to
+ *  11 cm, seen from farther), which every other rule of the squat lets through. A foot with one end read decides nothing. */
+function feetMoved(feet: readonly Spot[], standing: { readonly size: number; readonly feet: readonly Spot[] }, folded: readonly boolean[]): { any: number | null; seen: number | null } {
   if (!(standing.size > 0)) return { any: null, seen: null };
-  const moved = FOOT_ENDS.flatMap(([heel, toes]) => {
+  const moved = FOOT_ENDS.flatMap(([heel, toes], k) => {
     const a = feet[heel] ?? null;
     const b = feet[toes] ?? null;
     const a0 = standing.feet[heel] ?? null;
@@ -302,11 +304,25 @@ function feetMoved(feet: readonly Spot[], standing: { readonly size: number; rea
     const my = (ay + by) / 2;
     const m = Math.hypot(mx, my);
     if (!(m > 0)) return [0];
-    // How far the heel and the toes moved apart, beyond the model's own play between them.
-    const apart = Math.max(0, Math.hypot(bx - ax, by - ay) - FOOT_ENDS_AGREE * standing.size);
+    // How far the heel and the toes moved apart, beyond the model's own play between them, where the shin hides the foot.
+    const apart = folded[k] === true ? Math.max(0, Math.hypot(bx - ax, by - ay) - FOOT_ENDS_AGREE * standing.size) : 0;
     return [Math.max(0, Math.min(ax * mx + ay * my, bx * mx + by * my) / m - apart) / standing.size];
   });
   return moved.length === 0 ? { any: null, seen: null } : { any: Math.max(...moved), seen: Math.min(...moved) };
+}
+
+/** A knee bent to this inner angle or further, degrees, folds its shin over its foot, and the model guesses that foot's
+ *  points (`feetMoved`): a half squat bends the knees to 80 to 100 degrees (the squat's form standard, movements/squat.json),
+ *  the middle of it. The low camera's squats reach 20 to 58 at their bottoms; a kettlebell snatch's dip 102. */
+export const SHIN_OVER_FOOT = 90;
+
+/** For each foot, in `FOOT_ENDS`'s order, whether its own knee folds its shin over it this frame; false where the knee is
+ *  not read, so the foot is read as it is given. */
+function foldedOf(measured: MeasuredBody): boolean[] {
+  return ["left knee", "right knee"].map((name) => {
+    const a = either(readingOf(measured, name));
+    return a !== null && a <= SHIN_OVER_FOOT;
+  });
 }
 
 /** Where the feet's narrowest is looked for (`spreads`, "spread"), their width is read while the picture shows at least
@@ -1228,7 +1244,7 @@ export class MovementMatcher {
     for (const rule of this.movement.rules) {
       // Leaving the floor is worked out when the rep is judged (`liftOf`); a frame says only whether the feet were read.
       reads[rule.name] = rule.read.kind === "lift" ? (bothEnds(along) ? 0 : null) : this.read(rule.read, measured, rep.standing, placed, heights, rep.narrowest, rep.span);
-      if (rule.read.kind === "travel") seen[rule.name] = feetMoved(placed, rep.standing).seen;
+      if (rule.read.kind === "travel") seen[rule.name] = feetMoved(placed, rep.standing, foldedOf(measured)).seen;
     }
     const side = this.movement.side === undefined ? null : (readingOf(measured, this.movement.side.measure) ?? null);
     const hips = this.driveOf(measured, "either");
@@ -1400,7 +1416,7 @@ export class MovementMatcher {
         // Read over a rep only (`liftOf`): while standing ready there is no rep's way down to rise from.
         return null;
       case "travel":
-        return standing === null ? null : feetMoved(feet, standing).any;
+        return standing === null ? null : feetMoved(feet, standing, foldedOf(measured)).any;
       case "spread": {
         // Only the feet seen since the rep began (`placed`): a foot that shows for a frame at the bottom lies anywhere.
         const now = spreadOf(feet, this.flatDown, turnOf(measured));

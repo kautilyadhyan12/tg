@@ -67,8 +67,9 @@ describe("the worst thing: no other movement is ever counted as a squat", () => 
 
   it("one other video is open, his sit-and-stand on a chair, a chair squat (54); the kettlebell push press, counted 3 until the depth was set from the squat's form standard, counts 0", () => {
     // Since 52d-i his second sit-and-stand counts, a chair squat by eye, the squat's twin: scripts/movementVideos.ts.
-    // The low camera of 54k-i, 1 of its 5 squats counted then, counts 5 since 54w (lowPhoneFeet.test.ts).
-    expect(TABLE.rows.filter((r) => r.entry.open !== undefined).map((r) => [r.label, r.count])).toEqual([["usual_v08", 1]]);
+    // Since 54w it counts 0 as filmed: his knees never bent past 90 degrees, his feet read as given, 6.8 cm moved as he sat
+    // down facing the other way. The low camera of 54k-i, 1 of its 5 squats counted then, counts 5 (lowPhoneFeet.test.ts).
+    expect(TABLE.rows.filter((r) => r.entry.open !== undefined).map((r) => [r.label, r.count])).toEqual([["usual_v08", 0]]);
     expect(row("fresh_push_press_kettlebell").count).toBe(0);
   });
 

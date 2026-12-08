@@ -463,11 +463,20 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     seen: "2026-12-08 (54k-i), pictures 3 a second: pvc overhead squat5, the PVC overhead squat's reference: the one man in teal, facing the phone and turned to the picture's left, the pipe overhead, a dark wall. He stands, then three squats (the bottoms at 1.3 to 1.6, 3.6 to 4.0 and 6.0 to 6.3 s), standing at 7.0 s as it ends at 7.5 s." },
   {
     file: "movement-points/overhead_squat_pvc_6",
+    floor: true,
     movement: "squat",
     person: "man, pipe overhead, low camera",
     view: "between",
     reps: 5,
     sets: false,
+    replayOpen: {
+      replays: ["shaky", "chip's gap", "faster"],
+      why:
+        "53, where a phone on the floor is tried in front of a live person: from so low the model's foot points read his feet up to 4.0 cm off " +
+        "the floor in his proper squats as filmed, where \"feet stay down\" is 4 cm, held there by the jumps it must refuse (LIFT_CEILING); a " +
+        "centimetre of shake, the chip's gap or the same squats done faster put one or two of them past it (3, 4 and 4 of 5), as on the floor " +
+        "man's first set. Read whole since 54w, his feet's travel holds under every replay.",
+    },
     seen:
       "2026-12-08 (54k-i), 16 frames drawn with the model's points: the one man followed in every one, half turned to the phone on a red platform, the camera low near the floor and looking up at him, the pipe overhead. He stands, then five squats (the bottoms at 1.3 to 1.6, 4.0 to 4.6, 6.6 to 7.3, 9.3 to 10.0 and 12.0 to 12.6 s), standing at 13.0 s as it ends at 13.5 s. From so low the model guesses his right foot's toe point up to 27 cm away at the bottom of each squat and its heel up to 12 cm, where the foot never moves and throws both feet 8 to 10 cm apart for 0.2 s just after he stands from his second.",
   },
@@ -1360,18 +1369,21 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "54, where the chair squat is made on the squat: sitting down on a chair and getting up is a chair squat's movement, which this list " +
       "counts as a twin of the squat (chair_squat_reference). Drawn 2026-11-25 (52d-i), a picture a second: he walks from the phone, sits at " +
       "2 s, stands at 12 s turning the chair round, sits again facing the other way at 14 s and stands at 17 s, then walks to the phone. Under " +
-      "the squat his second sit-and-stand (13.8 to 17.1 s, the hips 0.24 of a leg down, the knees at 100 degrees) counts 1 as filmed, a chair " +
-      "squat by eye; the first, begun as he walks to the chair and ended turning it, is another movement. Before 52d-i nothing was counted: the " +
-      "standing taken while he was at the phone, found again 1.3 to 1.8 times smaller, was kept and no dip began; the lock now takes him afresh. " +
-      "Under the replays it counts 0 or 1 (onePerson.test.ts has each); at 8 pictures a second it tells two of his sits \"Go lower to count.\", " +
-      "false for a person on a chair, written down for 54 by Kd's choice (rulings/2026-11-25-52d-i.md).",
+      "the squat his second sit-and-stand (13.8 to 17.1 s, the hips 0.24 of a leg down, the knees at 100 degrees) counted 1 as filmed, a chair " +
+      "squat by eye, until 54w: his knees never bent past 90 degrees, his feet are read as the model gives them, 6.8 cm moved as he sits down " +
+      "facing the other way, past the squat's 6, and it counts 0, as the first, begun as he walks to the chair and ended turning it, always has. " +
+      "Before 52d-i nothing was counted: the standing taken while he was at the phone, found again 1.3 to 1.8 times smaller, was kept and no dip " +
+      "began; the lock now takes him afresh. Under the replays it counts 0, and 1 at 15 pictures a second (onePerson.test.ts has each), where " +
+      "it tells one of his sits \"Go lower to count.\", false for a person on a chair, written down for 54 by Kd's choice (rulings/2026-11-25-52d-i.md).",
     phoneOpen: {
       why:
         "54, where the chair squat is made: on the phone's reading his first sit, begun as he walks to the chair, is read as a chair squat " +
         "that stopped short and told to go lower, and his second sit-and-stand is judged 0.2 s later; the laptop reads the first as another movement. " +
-        "So the coach (53b-i) says on the phone what its screen says, and \"That one counts.\" at the second.",
+        "So the coach (53b-i) says on the phone what its screen says, and \"That one counts.\" at the second. Since 54w the laptop reads his " +
+        "feet in the second 6.8 cm moved, past the squat's 6, and the phone 4.9, so the laptop counts none and the phone that one.",
       differences: [
-        "the laptop says 13.8 s counted, the phone 2.9 s short (depth)",
+        "the laptop counts 0, the phone 1",
+        "the phone also says 2.9 s short (depth)",
         "the phone also says 14.0 s counted",
         'the coach says "" on the laptop, "Go lower to count. / That one counts." on the phone',
       ],

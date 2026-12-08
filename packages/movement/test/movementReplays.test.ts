@@ -73,21 +73,22 @@ describe("each squat video counts what a person counts by eye, however the world
   it("the floor man's first set, which sets no number, is judged with him left out too (52e): each replay's count pinned, his written case (`fewer`) never more", () => {
     // [replay, every person's numbers, his own left out]. 3 by eye; a passer-by at the bottom leaves 2 to 3. Fewer than
     // here with him left out is a proper squat from a floor phone refused: a fault, never a pass of "fewer".
+    // Since 54w, the feet read whole, his own left out counts as every person's numbers do under every replay.
     expect(ROWS.filter((r) => r.label === "floor_phone_test 0-12 s").map((r) => [r.replay.name, r.count, r.leftOut])).toEqual([
-      ["nearer", 3, 2],
-      ["farther", 3, 2],
-      ["tilted left", 3, 2],
-      ["tilted right", 3, 2],
-      ["15 a second", 3, 2],
+      ["nearer", 3, 3],
+      ["farther", 3, 3],
+      ["tilted left", 3, 3],
+      ["tilted right", 3, 3],
+      ["15 a second", 3, 3],
       ["8 a second", 2, 2],
       ["uneven", 2, 2],
-      ["shaky", 2, 1],
-      ["chip's gap", 2, 1],
-      ["passer-by", 3, 2],
-      ["passer-by at the bottom", 2, 1],
+      ["shaky", 2, 2],
+      ["chip's gap", 2, 2],
+      ["passer-by", 3, 3],
+      ["passer-by at the bottom", 2, 2],
       ["faster", 2, 2],
       ["slower", 3, 3],
-      ["twice as slow", 3, 2],
+      ["twice as slow", 3, 3],
     ]);
   });
 
@@ -105,9 +106,13 @@ describe("each squat video counts what a person counts by eye, however the world
       "goblet_squat_kettlebell_2: uneven",
       "floor_phone_test 0-12 s: shaky",
       "usual_v11 30-39 s: shaky",
+      // 54w: the low camera, its feet's lift at "feet stay down" as filmed.
+      "overhead_squat_pvc_6: shaky",
       "floor_phone_test 0-12 s: chip's gap",
       "usual_v11 30-39 s: chip's gap",
+      "overhead_squat_pvc_6: chip's gap",
       "floor_phone_test 0-12 s: faster",
+      "overhead_squat_pvc_6: faster",
       "floor_phone_test 13.9-21.1 s: slower",
       "usual_v11 30-39 s: slower",
       "floor_phone_test 13.9-21.1 s: twice as slow",
