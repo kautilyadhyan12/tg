@@ -3499,6 +3499,55 @@ Try the camera has the seven new squats; the Library's Kettlebell Goblet Squat o
 file's ten mistakes, in its order (§13.3's one list). **The phone's own reading** (the 26 new videos on Kd's phone, 21 minutes, kept in `test/phone-points`): every one of the 30 counts
 and says under the squat what the laptop's does (163 proof videos, 159 the same, the 4 others the cases written before).
 
+**As built, a low phone's foot points (54w, 2026-12-08; `rulings/2026-12-08-54w.md`).** 54k-i's low camera, `pvc overhead
+squat6` (a man on a platform filmed from near the floor), counted 1 of his 5 proper squats. **Measured first, picture by
+picture:** as his shins fold over his feet at each bottom the pose model guesses his right foot, the shoes in plain view and
+planted: its length on the picture falls to 0.47 of what it was standing, its toe point up to 19 cm from where it stood and
+its heel 12; and 0.2 to 0.33 s after his second squat is back up it throws both his feet about 10 cm apart for a fifth of a
+second, while five pictures drawn from 5.6 to 6.2 s show them planted. Read as given, the first made four squats another
+movement ("feet stay in place"), the second the fourth. **Three rules in the matcher, every movement's; the squat's numbers set
+again by its own tool:** while a foot's own knee is bent to 90 degrees or more (`SHIN_OVER_FOOT`, the middle of a half squat's
+80 to 100, which folds the shin over the foot) it is read only as far as it moved whole, its heel and toes taken along their
+mean move, the lesser, less how far they parted beyond the model's own play between them (`FOOT_ENDS_AGREE`, 3 cm: a foot does
+not stretch); less bent, as before, since there the parting of a foot's ends is all the reading has of a kettlebell snatch's
+dip (its knees at 102 degrees, its one foot seen) and of a squat jump done twice as slowly, each of which every other rule of
+the squat lets through (read whole everywhere, both were counted under the replays that must hold); inside the rep each
+picture's reading is the middle of the last break (0.2 s: a reading held for less than a break decides nothing, as a part
+hidden for less than one does not; on the phone's own reading the floor man's right foot was thrown 6.2 cm for two pictures
+as he stood up from a raised-phone squat, where the laptop's read 2.3); and once back up the feet are the middle, over the
+moment after (0.4 s), of how far every foot the camera reads moved, both where both are read (one foot moving as the rep ends
+is a step or a turn towards the phone, and the rep was done), the one seen where only one is (a foot still out once the person
+stands is feet that shifted; from a floor phone it is often the first place they show, the shins having hidden them until
+then). Before, the moment after was read picture by picture and only with both feet seen. `movement-check` rounds the feet's
+travel to half a centimetre, as a foot's own drive (54h): rounded towards the reps by a whole one, the room beyond the furthest
+rep lost most of itself. **"Feet stay in place" 0.06** (0.07), from the same nine people as filmed and under every replay that
+sets numbers, 430 reps (the furthest 0.0465, the floor man's dull-floor set with pictures dropped unevenly; the middle of the people's middles 0.0141; 0.0627 rounded towards the reps). **Measured:** the low camera counts 5 of 5 as filmed, nothing marked, its feet read 1.9 to 3.3 cm
+moved, and 5 of 5 on the phone's own reading (1.9 to 4.3); under shaky points, the chip's gap and the squats done faster, 3, 4 and 4 of 5,
+each squat lost to "feet stay down" (his feet read up to 4.0 cm off the floor as filmed, at the 4 cm line the jumps hold),
+written open on the video as on the floor man's first set. The floor man's first set counts 3 of 3 also with his own videos
+left out (2 before; its `leftOutOpen` closed), and under every held replay as many with him left out as with everyone (one
+fewer under ten of them before). Every other squat set as before, as filmed and under every held replay; every other movement
+0 with every set of numbers, as filmed and under every held replay; every jump test as before. **The worst thing first**
+(`lowPhoneFeet.test.ts`): on seven sets (the low camera; the floor man's three floor sets and his raised pair; a woman side on
+and a man facing the phone from hip height), every foot the camera reads there, one or both, apart or one way, 8 and 12 cm
+across the picture at the body's standing size: feet that shift out on the way down and are still out once back up are another
+movement in every drawn squat, nothing said (today's matcher counted one, the facing floor set's right foot at 8 cm); both
+feet thrown 10 cm apart for 0.15 s just after each squat refuse none (today's refused such a throw of 0.1 s on four of the
+seven sets). **Limits, in plain sight (pinned):** a foot moved out and back only while the camera guesses at it, at a bottom
+with the shin over it, is not seen moving: of the same grid so drawn, five count a squat (the low camera's right foot at 8 cm,
+2 squats; the floor man's half-turned near foot, its heel and toes parting 7 to 14 cm at each bottom, 3 at 8 cm and 2 at 12;
+his side-on near foot and his facing set's right foot at 8 cm, 1 each), where today's matcher counts two (his facing set's
+right foot and his raised pair's left, 8 cm, one squat each); a far foot hidden behind the near one side on (its heel and
+toes used in 0 to 10 pictures of 100 on three of the sets) is never seen to move, as before. His sit-and-stand on a chair
+(open, 54) counts 0 as filmed since its feet read 6.8 cm moved (1 before), and 0 under every held replay but 15 a second (1).
+**The floor view's Zercher squat (0 of 4) is the redraw's, not the counter's:** as filmed its hips' height is given in every
+one of its 152 pictures with a knee at 90 degrees or deeper; redrawn from the floor, in 20 of 159 (the picture and the
+hip-height phone's 3D points it keeps 0.15 to 0.22 of a leg apart); the low camera, its knees down to about 20 degrees, in all
+162. The low camera is marked filmed from the floor, so the floor view does not redraw it again. Through the floor view, shown
+only, more of the floor man's raised squats count with the floor's wander (8 to 10 of 10 with each floor set left out, 7 to 9
+before; 9 at 12.6 to 14.5 degrees with all five, 8 before), and from his dull floor's first set alone it would pass, the others
+not: it stays shown, never held. The thirteen camera files on the squat's movement are raised one version.
+
 ### 12.6 The coach's voice (added to §11.8)
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say
