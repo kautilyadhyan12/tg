@@ -642,7 +642,6 @@ describe("what the rewrite added is the code's own (15b)", () => {
       "app.ts",
       "db/schema/metering.ts",
       "modules/admin/repo.ts",
-      "modules/admin/routes.ts",
       "modules/appMinutes/repo.ts",
       "modules/appMinutes/routes.ts",
       "modules/privacy/exportRepo.ts",
