@@ -15,6 +15,9 @@ export const PICTURE = { w: 1080, h: 1920 } as const;
  *  *"the poster thing in middle not needed other two is suffiecient"*), nor a workout's card of every exercise (Kd,
  *  2026-12-07). */
 export type CardKind = "photo" | "sticker";
+/** A picture made from a card: the card itself, or, for an Instagram story from Your photo (39d), the photo as the card
+ *  draws it (whole, over its own blur, with its dark corners) and no words: the card's words go over it as a sticker. */
+export type PictureKind = CardKind | "backdrop";
 /** The cards to swipe, in the drawing's order. */
 export const CARD_KINDS_SHOWN: readonly CardKind[] = ["photo", "sticker"];
 
