@@ -7169,6 +7169,289 @@ seen in the browser, one press is followed by five reads, three of them on that 
 so about 200 people an hour can be dealt with one by one. Past that, staff tick people
 and act on them together, as the sign says.
 
+### 16.10 Ready-made messages (ROADMAP Stage 2 item 28; `rulings/2026-12-08-28-ready-made-messages.md`)
+
+*(ADDED 2026-12-08 as a plan. Nothing here is built yet: 28a, 28b and 28c build it, each in a fresh terminal.)*
+
+Kd asked how AI could save a business time. Most of what was offered was already built (At risk, the
+automatic messages, the lead follow-up emails, the weekly summary, the import), and what was left was the one
+empty box, **Send message** (16.8). His ruling: ready-made messages to pick from, with no AI, no outside
+company and no cost for each use. Read at the plan: gym software's advice on how often to write to members
+(one or two marketing messages a week at most, reminders and payment notices counted apart), and messaging
+tools' usual ceiling of three a week to one person. None of Mindbody, Glofox or PushPress was found to hold a
+gym to a number: unverified either way.
+
+**The worst thing it could do to a real person (28b):** a business's words with "[day]" still in them in 200
+inboxes; and an offer in the inbox of somebody who already had three that week. Both are 28b's first tests.
+
+**28a, the words.** The automatic messages (16.2), the come-back lines (16.4) and the three follow-up emails
+(16.3) read as the tables below word them; nothing else about them changes (who gets one, when, the gym's own
+line, the switches). The come-back lines become six: the two new ones are new presets
+(`GYM_NUDGE_PRESETS`, `GYM_COME_BACK_LINES`), and 28a's plan first reads what a phone on an OLDER build of
+the app shows for a preset it does not know; if that is nothing, the two new lines wait for a way that an
+older build can read, and the four are reworded only. The web folder cannot run the phone's tests: grep
+`apps/mobile` for every sentence that changes.
+
+**28b, ready-made messages in Send message.**
+- **The list.** The Send message box (16.8) has **Ready-made messages**: the groups below, each message by
+  its title. A press puts its words in the box, to be changed before sending; where the box already holds
+  words staff typed, it asks before replacing them. The words live in `packages/shared`, one list, with each
+  message's title, group, kind and countries.
+- **A blank is never sent.** What staff must type is in square brackets ("[day]"). A message with a
+  bracketed blank left in it is not sent: the box says which is left, and the server refuses it too, by the
+  same pure rule.
+- **Two kinds.** A **notice** is what a member needs to know (closed, a class cancelled or moved, a
+  different trainer, maintenance, lost property, fees due). Everything else is an **offer or greeting**
+  (`news`). A ready-made message carries its kind, and keeps it when its words are changed. A message typed
+  from an empty box asks one question, in the box: whether members need to know this today.
+- **Three offers or greetings a week to one member from one business** (Kd, 2026-12-08: *"3"*). Monday to
+  Sunday on the business's own calendar, counted from what was sent to that person. A notice is never
+  counted and always goes (Kd: *"wil essential messages be locked if that three limit is reached"*; no). The
+  automatic messages and At risk's come-back messages are outside it, with their own rules (16.2, 16.4).
+  Under "N won't get it" the box gains a reason, with the names as 16.8's other reasons have them: "Already
+  had 3 offers or greetings from you this week. They can get the next one from Monday." The count is asked
+  again with the gym's row held, at the send, as 16.8's `sendCount` is.
+- **The business's day.** Offers and greetings keep 16.8's three a day for a business
+  (`GYM_GROUP_MESSAGES_A_DAY`). Notices have a day's limit of their own, five (*the terminal's own, Kd's to
+  overrule*), so that three offers by noon never stop "Closed today".
+- **A business's own country's festivals** (Kd: *"in western world no one is going to say it for diwali eid
+  etc"*). Read from the country saved for the business (`gyms.country`): India, the United States and Canada
+  each have their own; every business has Happy New Year and Festival wishes, where staff type the
+  festival's name; a business in another country, or with none saved, has those two only.
+- **Save your card** is listed only at a business that takes cards through the app.
+- **Left out on purpose:** a price-change message. Raising a price is 18w's, with the notice the place's
+  law asks for; a ready-made line would read as that notice and is not one.
+- Messages sent before 28b count as offers or greetings. Sent messages (16.8) says each message's kind.
+- It reads a list of people: its cost at the biggest size the app allows is measured and said, as 16.8's was.
+- The phone app changes nothing: the inbox shows the words.
+
+**28c, a business's own ready-made messages.** In the Send message box, **Save as ready-made** keeps the
+words in the box under a title the business gives it, with its kind; the business's own are the list's first
+group, and each can be changed or removed (Remove asks first). A row of the business's own, fetched and
+changed with the business in the `WHERE`; a stranger's request is refused, and its test is written first.
+
+**The words.** In curly brackets, what the app fills in; in square brackets, what staff type. A message that
+opens "Hi {name}," opens with the next word, capital first, for somebody with no name saved, as today.
+
+| The automatic message (16.2) | Its words |
+|---|---|
+| Welcome | Welcome to {gym}, {name}. We're glad to have you with us. You'll find our messages here in your inbox. |
+| Birthday | Happy birthday, {name}! Wishing you a great day from all of us at {gym}. |
+| We miss you | Hi {name}, we haven't seen you at {gym} in a while and wanted to check in. We'd be glad to see you back whenever you're ready. |
+| Trial check-in | Hi {name}, how is your trial at {gym} going so far? If you have any questions or would like help getting started, just let us know. |
+| Class reminder, at the place | Hi {name}, a reminder that you're booked for {class} {when} at {gym}. See you there. |
+| Class reminder, an online class | Hi {name}, a reminder that you're booked for {class} {when} with {gym}. This class is online. |
+| Class reminder, a personal training session | Hi {name}, a reminder that you have a personal training session with {trainer} {when} at {gym}. See you there. |
+| Ask for a review | Hi {name}, thank you for being a member of {gym}. If you have a minute, a short review would mean a lot to us. |
+| Payment overdue, their own | Hi {name}, this is a reminder that your payment to {gym} is overdue. Please get in touch with us so we can help you settle it. |
+| Payment overdue, for people they pay for | Hi {name}, this is a reminder that the payment to {gym} for {names} is overdue. Please get in touch with us so we can help you settle it. |
+| Trial ending | Hi {name}, your trial at {gym} ends on {day}. We hope you've enjoyed it. If you'd like to continue, we'll be glad to help you choose a membership. |
+| Membership ending, a class pack | Hi {name}, your class pack at {gym} is valid until {day}. If you'd like another pack, just let us know. |
+| Membership ending, somebody who asked to stop | Hi {name}, a reminder that your membership at {gym} ends on {day}. Thank you for being a member. |
+| Membership ending, everybody else | Hi {name}, your membership at {gym} ends on {day}. We'd be glad to have you stay. Let us know if you'd like to renew and we'll take care of the rest. |
+| Milestone | Congratulations, {name}! You've now made {visits} visits to {gym}. Well done. |
+
+A personal training reminder with no trainer's name leaves out "with {trainer}". Payment overdue for more than
+one payment reads "the payments to {gym} for {names} are overdue". Somebody who asked to stop is told the day
+and never asked to stay. Milestone with no name opens "Congratulations!".
+
+| The come-back line (16.4), 60 characters at most | |
+|---|---|
+| 1 | We miss you. Hope to see you soon. |
+| 2 | The door is always open whenever you're ready. |
+| 3 | It's never too late to start again. We're here to help. |
+| 4 | Just checking in. How are you doing? |
+| 5 | No pressure. Come back whenever it suits you. |
+| 6 | We look forward to seeing you again. |
+
+| The follow-up email (16.3) | Subject | Its two lines |
+|---|---|---|
+| 1 | Thank you for your interest in {gym} | Thank you for getting in touch. We'd be glad to show you around {gym} and answer any questions. / You're welcome to visit during our opening hours, or reply to this email to arrange a time. |
+| 2 | Would you like to visit {gym}? | We're following up on your interest in joining. Would you like to come in for a tour or try a session? / Reply to this email with a day that suits you and we'll arrange it. |
+| 3 | Still interested in {gym}? | This is our last follow-up email, so we won't write again unless we hear from you. / If you'd like to join or have any questions, reply to this email at any time. We'd be glad to welcome you. |
+
+| Group | Title in the list | Kind | The ready-made message (28b) |
+|---|---|---|---|
+| Closed days | Closed for a holiday | notice | We're closed on [day] for [holiday]. We open again on [next day] at [time]. |
+| Closed days | Closing early | notice | We're closing early on [day], at [time]. Please plan your visit before then. Thank you for understanding. |
+| Closed days | Opening late | notice | We're opening late on [day], at [time]. We're sorry for any inconvenience and look forward to seeing you then. |
+| Closed days | Closed today | notice | We're closed today because of [reason]. We expect to open again [when]. We're sorry for the short notice. |
+| Timetable | Class cancelled | notice | [Class] on [day] at [time] is cancelled. We're sorry for the change. You can book another class in the app. |
+| Timetable | Class time changed | notice | [Class] on [day] has moved to [new time]. If you're booked and the new time doesn't suit you, you can cancel your booking in the app. |
+| Timetable | New class | offer or greeting | New class: [class] starts on [day] at [time]. Places are limited, so please book yours in the app. |
+| Timetable | Different trainer | notice | [Class] on [day] at [time] will be taken by [trainer]. The class goes ahead as planned. |
+| Timetable | Book before you come | offer or greeting | Classes are filling up quickly. Please book your place in the app before you come, so we can keep it for you. |
+| Offers | Membership offer | offer or greeting | This month's offer: [offer], until [day]. Ask us for details when you're next in. |
+| Offers | Bring a friend | offer or greeting | Bring a friend on [day] for a free session. Just give us their name at the front desk when you arrive. |
+| Offers | Renew early | offer or greeting | Renew your membership before [day] and get [offer]. Ask us when you're next in. |
+| Offers | Personal training | offer or greeting | Personal training is available with our trainers. To book a session or ask about packs, speak to us when you're next in. |
+| Offers | Offer ending soon | offer or greeting | A reminder that [offer] ends on [day]. If you'd like to take it up, please ask us before then. |
+| Festivals (every business) | Happy New Year | offer or greeting | Happy New Year from all of us. Our hours over the holiday: [hours]. We look forward to seeing you in the new year. |
+| Festivals (every business) | Festival wishes | offer or greeting | Happy [festival] from all of us. Wishing you and your family a wonderful celebration. |
+| Festivals (`IN`) | Happy Diwali | offer or greeting | Happy Diwali from all of us. Wishing you and your family a bright and joyful festival. |
+| Festivals (`IN`) | Happy Holi | offer or greeting | Happy Holi from all of us. Wishing you and your family a colourful and joyful day. |
+| Festivals (`IN`) | Eid Mubarak | offer or greeting | Eid Mubarak from all of us. Wishing you and your family a happy and peaceful Eid. |
+| Festivals (`IN`) | Merry Christmas | offer or greeting | Merry Christmas from all of us. Wishing you and your family a happy holiday. |
+| Festivals (`US`) | Happy Thanksgiving | offer or greeting | Happy Thanksgiving from all of us. Our hours over the holiday: [hours]. Enjoy the day with family and friends. |
+| Festivals (`US`) | Happy holidays | offer or greeting | Happy holidays from all of us. Wishing you and your family a wonderful season. |
+| Festivals (`US`) | Fourth of July | offer or greeting | Happy Fourth of July from all of us. Our hours for the holiday: [hours]. |
+| Festivals (`CA`) | Happy Thanksgiving | offer or greeting | Happy Thanksgiving from all of us. Our hours over the holiday: [hours]. Enjoy the day with family and friends. |
+| Festivals (`CA`) | Happy holidays | offer or greeting | Happy holidays from all of us. Wishing you and your family a wonderful season. |
+| Festivals (`CA`) | Canada Day | offer or greeting | Happy Canada Day from all of us. Our hours for the holiday: [hours]. |
+| Events and challenges | Event coming up | offer or greeting | Join us for [event] on [day] at [time]. Everyone is welcome. You'll find the details under Events in the app. |
+| Events and challenges | Challenge starting | offer or greeting | Our [challenge] challenge starts on [day]. Join it in the app and see how you do alongside other members. |
+| Events and challenges | Challenge results | offer or greeting | The [challenge] challenge has finished. Well done to everyone who took part. The results are in the app. |
+| Events and challenges | Workshop | offer or greeting | [Trainer] is running a [topic] workshop on [day] at [time]. Places are limited, so ask us to save you one. |
+| Around the place | Maintenance | notice | [Area] will be closed for maintenance from [first day] to [last day]. Everything else is open as usual. Thank you for your patience. |
+| Around the place | New equipment | offer or greeting | New equipment has arrived: [equipment]. Come and try it, and ask any of our team if you'd like to be shown how to use it. |
+| Around the place | House rule reminder | offer or greeting | A friendly reminder: [rule]. Thank you for helping us keep this a good place for everyone. |
+| Around the place | Lost property | notice | We found [item] left behind on [day]. If it's yours, please ask at the front desk. |
+| Payments and the app | Fees due | notice | A reminder that fees for [month] are due by [day]. Please pay before then to keep your membership active. Thank you. |
+| Payments and the app | Save your card | offer or greeting | You can save a card in the app so your membership renews by itself. Open My membership in the app to add it. |
+| Payments and the app | Check in with the app | offer or greeting | Please check in with the app when you arrive. Open your pass in the app and show it at the front desk. |
+
+Before 28b builds, each message that names something in the member's app (Events, booking a class, My
+membership, the pass) is read against the phone's own words, and the phone's word is used where they differ.
+
+### 16.11 A page people join from, and its card (ROADMAP Stage 2 item 29, Q1 to Q8; `rulings/2026-12-08-q-join-page-and-card.md`)
+
+*(ADDED 2026-12-08 as a plan. Nothing here is built yet. Each of Q1 to Q8 is built in a fresh terminal, and its
+own plan settles what this section leaves open.)*
+
+**Kd's idea.** Each business gets an attractive card with a QR code, to print and put up and to post on social
+media. Scanning it opens a page of ours that describes the business (what it offers, its memberships, its
+facilities) with an easy way to join. The page is designed by us, in several looks the business chooses from;
+the business only fills in its details.
+
+**What exists and is kept.** The business's public page, `/gyms/{slug}`, with its hours, About us, facilities,
+photos, the Get in touch form, its robot check and its limits (16.3, 20c-iv); a lead becoming a member through
+Add member (20e-ii-b-i); an invitation to an address as the only way into the app (§10); memberships and packs
+with **Sold in the app**, Square's own payment page, refunds and chargebacks (§14.8, 18k, 18d-iv). This section
+adds to that page; it builds no second page.
+
+**The rule that keeps it safe.** A QR and a link open a public page and nothing more. Nobody becomes a member
+by scanning, by sending a form, or by typing an address: only when staff add them, or when Square says their
+payment is complete. That is why this does not bring back join codes (RULINGS 2026-09-21: a code worked for
+whoever held it). The page's answers never say who a business has: a sent form always reads the same.
+
+**Paying.** Both ways, the business's choice for each membership (Kd, 2026-12-08). **Pay at the front desk**
+works for every business in every country, cash and UPI included, and is built first. **Pay online** is
+Square's own payment page, so cards, Apple Pay and Google Pay as today, with Cash App Pay added for the United
+States (Kd: *"only supporting card is insuffucuent"*); the button reads "Pay online", never "Pay by card". India
+pays online by UPI through Razorpay once 18f is built (Kd: *"moust people will use upi"*); until then an Indian
+business uses Pay at the front desk.
+
+**Q1, memberships on the page, Join, and a free trial.**
+- *The business.* In **Your page**, a list of its memberships and packs, each with a tick **Show on your page**;
+  a trial it ticks is offered as a free trial. What the page says about a membership (its price and period, a
+  joining fee, a minimum term, whether it renews) is worked out in ONE place, the one the phone's list of
+  memberships sold in the app reads (18k-i), so the page, the phone and the console give one answer.
+- *The visitor.* The page shows the memberships with **Join** on each, and **Try a free class** where the
+  business offers a trial. Join opens a box under the membership pressed: name, email, phone (optional), the
+  robot check and the form's own tick. Sent, it reads: "Done. Visit {business} to pay and start." Nothing is
+  emailed to the address typed.
+- *The server.* The form's own route and limits (16.3). The message kept on the lead carries what was asked
+  for (join or free trial, and which membership). A person staff already have is never renamed, moved or
+  re-contacted by a form (16.3's rule).
+- *Staff.* Leads tags the person **Wants to join** or **Wants a free trial**, with the membership; Overview
+  says how many are waiting, with a button to them. On the lead, **Add as member** opens Add member with the
+  name, the email and that membership already filled; the invitation goes as it does today.
+- *The worst thing:* a person made a member, or shown as one, by a form a stranger sent. Its first test sends
+  forms for a stranger, a lead, a member and another business's member, and reads that nobody's record changed
+  and every answer was the same.
+- Risky. Its plan reads the privacy policy against what the form now keeps, and settles what the page says
+  about the app being for people of 18 and over.
+
+**Q2, the business's logo.** One picture, uploaded in Your page through the photos' own checks (the first
+bytes, the size cap, the file rebuilt from what draws the picture, a key the server makes; 20c-iv-b), kept as
+`gyms.logo_key`, which exists and nothing writes yet. The page and the card show it; a business with none has
+its name in the logo's place. Risky (an upload). Where else the logo shows (the member's app, emails) is a
+later job's.
+
+**Q3, four looks and a colour.** The business picks one of four looks for its page and one colour from a fixed
+list, and sees its own page in that look before Save. Every colour in the list reads at 7 to 1 or more in
+every look, so no choice can make a page hard to read. The looks are drawn first, as pictures, with a real
+business's details at a phone's size and a laptop's, and Kd sees them before they are built (he asked for
+"very attractive"). `gym_pages` keeps the look and the colour, each text with a CHECK. More looks are added
+later as data, never as a new page. Screen or wording.
+
+**Q4, the card.**
+- **Get your card**, in Your page, offered only while the page is switched on; while it is off, the button that
+  switches it on is there instead. Four shapes: a poster (A4 in India; Letter in the United States and Canada),
+  a counter card, a square picture and a tall story picture. The card is drawn in the page's own look and
+  colour: the logo or the name biggest, one line ("Scan to see our memberships and join"), the QR, the page's
+  address in words under it for a phone that cannot scan, and KWAZO's name small. Downloaded as a picture at
+  print quality, made in the browser from what the console already reads.
+- **One QR on this card**, to the page (*the terminal's own, Kd's to overrule*). The older invite card, for
+  people who are already members, with a QR for each app store (RULINGS 2026-09-13; ROADMAP After launch),
+  stays a card of its own; its line "never shared on social media" was about the join code it carried, and this
+  card carries none.
+- **A printed QR is for good.** It holds the page's address on KWAZO's final website address, so Q4 waits for
+  that address (Stage 4 item 1, as Stage 5's 13b does). A business's `slug` is never changed after it is made:
+  nothing changes it today, and Q4 adds the test that keeps it so. A page switched off, or a business gone,
+  opens a plain page that says the page is not available, never an error.
+- **The QR is proved by reading it back**, as a phone does (`jsqr`, already the web's, in tests): each shape's
+  QR opens that business's exact address. It is drawn with `qrcode-generator` 2.0.4 (MIT, no dependencies of
+  its own, already the phone app's); adding it to the web needs Kd's yes at Q4's plan.
+- *The worst thing:* a printed card that opens another business's page, or nothing. Ordinary.
+
+**Q5, where people came from.** Each shape's QR and the copied link carry a short word (`?from=poster`, from a
+fixed list; anything else is ignored). Your page says, for the last 30 days, how many times the page was
+opened and how many asked to join, by where they came from ("Poster 14 · Instagram story 31"). Counted as a
+number a day for each business and source: no address, no device and nothing about a person is kept. Ordinary.
+
+**Q6, the link looks right when shared, and Google can read it.** The website is drawn in the browser, so a
+link pasted into WhatsApp, Instagram or Messages shows no name or picture, and a search engine reads an empty
+page. For `/gyms/{slug}` the server answers the page's own title, a description, a picture (the main photo or
+the logo) and the business's details in the form search engines read, for a page that is switched on, and the
+plain not-available page otherwise. Everything a business typed is escaped before it is written into the
+page. It changes how the website is served (`infra/Caddyfile`), so it is agreed with the folder that releases
+the server (Stage 5 item 21) before it is built. Risky.
+
+**Q7, pay online when joining.** For a membership or pack the business both shows on its page and sells in the
+app, Join offers **Pay online**.
+- The visitor gives a name and an email, and proves the email with a code sent to it (hashed, ten minutes, one
+  use, the entry points' own limits), so a paid membership never lands on a mistyped or a stranger's address;
+  reads the business's agreement and ticks it, as the phone's Buy does; then pays on Square's own page. The
+  server works out the first payment (the price, a joining fee, tax, a part month) with the code that works it
+  out for the phone (18k-iv), and nothing the browser sends sets an amount.
+- Only when Square says that order's one payment is COMPLETED for exactly that amount: the person is on Your
+  list, "Joined from your page", holding the membership with its bill paid, and the invitation to the app goes
+  to the proved address. A page closed unpaid adds nobody. The same press twice makes one page and one
+  payment; Square's message arriving twice changes nothing.
+- A membership that renews takes its first payment here. Its later bills are paid as any member's without a
+  saved card are, and the app asks them to save one (18d-vii): Square saves only a card typed for that purpose.
+- **Cash App Pay** is switched on for a business in the United States: the payment reads "Paid with Cash App",
+  and its refund is proved in Square's test area first. **Bank transfer stays off** (M11). Afterpay stays off.
+- *The worst thing:* money taken and no membership, or a membership given and no money. Risky, with the two
+  extra passes (CLAUDE.md §6) over Q1 and Q7 together before any real person pays. It waits for M11.
+
+**Q8, UPI in India.** Pay online through Razorpay's page for an Indian business, once 18f is built. Risky.
+
+**M11 (item 27), bank transfer switched off on Square's payment page** (Kd, 2026-12-08: *"ok bank transfer off"*).
+- *What was found, planning Q7.* The payment page the app makes says no to Cash App Pay and Afterpay and says
+  nothing about a bank transfer (`createPaymentLink`). Square's page on optional checkout settings, read
+  2026-12-08: "ACH defaults on for eligible sellers without a saved preference and for new eligible one-time USD
+  links when the seller accepts ACH", and "PENDING means the transfer is processing; FAILED means it didn't
+  complete. A checkout confirmation or redirect doesn't confirm payment completion." Its page on bank transfer
+  payments: only in the United States and in USD; "It can take up to two to three business days to complete the
+  payment". The app holds a payment page for 15 minutes and records a payment only once it is COMPLETED, so
+  today a member who chose a bank transfer could be told "Not paid" with the money on its way. Read, not yet
+  tried: M11 starts by trying it in Square's test area.
+- *The fix.* One more choice said out loud on every payment page, bank transfer off (`bank_account: false`),
+  with the test that reads it. Risky (money), and small.
+- *Why off, and not taken.* Kd first asked for it to be taken (*"i think it needs to be added if square allows
+  as many bysuness uses it"*). Read the same day: what PushPress, Zen Planner and ABC Fitness offer is a bank
+  account saved once and charged by itself every month, and Square's page gives only one payment at a time,
+  by hand, taking days. Square's own words: "Only credit cards and debit cards can be saved as cards on file",
+  and "ACH payments aren't available through the Subscriptions API because bank account sources cannot be
+  stored on file and charged later." So the one-at-a-time kind is left off, and **automatic monthly payment
+  from a bank account** is ROADMAP's After launch line: its plan first asks Square whether it allows that for
+  our app (18d-ii's note of 2026-10-20 says Square switches it on for an app when asked, in the United States
+  only: not confirmed since), and reads a bank-payment company such as GoCardless (§14.8's table) if not.
+- A member who pays the business from their own bank is recorded by staff as today: Record payment, Bank
+  transfer.
+
 ## 17. The console's look
 
 Kd, 2026-09-26: the LOOK of every console page redesigned — layout, sizes, fonts, text
