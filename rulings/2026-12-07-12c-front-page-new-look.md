@@ -43,6 +43,9 @@ What was done: `handoff/2026-12-07-12c-front-page-new-look.md`. Follows `rulings
   (first put under the first button; Kd: *"this should be in traing own section"*).
 - 2026-12-08 · **The console example's tab "Failed payments" is "Payments"** (Kd: *"instead of failed payments just payment is
   enough in the second section"*). Its example rows are unchanged.
+- 2026-12-08 · **The example meal scan shows what it found from the start** (Kd: *"Show scan overlay its alredy hdden by deafult
+  should not happen"*; then *"go"*): the button reads "Hide scan overlay" first. Where motion is on, the frame and labels
+  appear as the scan passes over the bowl.
 
 ## The terminal's own, Kd's to overrule
 

@@ -348,6 +348,24 @@ function pagesAndRoutes(path) {
   return path === '/login' || Object.values(LEGAL_PATHS).includes(path);
 }
 
+describe('the member pass', () => {
+  it('shows the whole KWAZO wordmark on both of its sides, not only the orange Z (Kd, 2026-12-08)', () => {
+    const hex = (rule, name) => {
+      const from = css.indexOf(rule + ' {');
+      expect(from, rule).toBeGreaterThan(-1);
+      const body = css.slice(from, css.indexOf('}', from));
+      const at = body.lastIndexOf(name + ': ');
+      expect(at, rule + ' ' + name).toBeGreaterThan(-1);
+      const value = body.slice(at + name.length + 2).split(';')[0].trim();
+      return value.slice(value.lastIndexOf('#'), value.lastIndexOf('#') + 7);
+    };
+    const light = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+    const ratio = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+    expect(ratio(hex('.pass-imprint', 'color'), hex('.pass-front', 'background'))).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(hex('.pass-booking .pass-imprint', 'color'), hex('.pass-booking', 'background'))).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
 describe('the example meal scan', () => {
   it("shows its allergens, and only foods its photo shows (Kd, 2026-12-08)", () => {
     // The words of each item in the list that starts with this tag.

@@ -109,17 +109,19 @@ describe('the member pass and the meal scan', () => {
     expect(turn.textContent.trim()).toBe('View class booking');
   });
 
-  it('shows and hides what the scan found on the meal', () => {
+  it('shows what the scan found on the meal from the start, and hides and shows it again (Kd, 2026-12-08)', () => {
     const scan = $('.scan-button');
     expect(scan.hidden).toBe(false);
-    expect($('#meal-overlay').hidden).toBe(true);
-    press(scan);
     expect($('#meal-overlay').hidden).toBe(false);
     expect(scan.getAttribute('aria-expanded')).toBe('true');
     expect(scan.textContent.trim()).toBe('Hide scan overlay');
     press(scan);
     expect($('#meal-overlay').hidden).toBe(true);
+    expect(scan.getAttribute('aria-expanded')).toBe('false');
     expect(scan.textContent.trim()).toBe('Show scan overlay');
+    press(scan);
+    expect($('#meal-overlay').hidden).toBe(false);
+    expect(scan.textContent.trim()).toBe('Hide scan overlay');
   });
 });
 
