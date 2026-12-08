@@ -475,23 +475,26 @@ d("a business's logo on its page (real Postgres, real disk)", () => {
       const released = new Promise<void>((resolve) => {
         release = resolve;
       });
-      let holding: () => void = () => undefined;
-      const held = new Promise<void>((resolve) => {
+      let holding: (pid: number) => void = () => undefined;
+      const held = new Promise<number>((resolve) => {
         holding = resolve;
       });
       const holder = sql.begin(async (tx) => {
-        await tx`SELECT 1 FROM gyms WHERE id = ${gym.org.id} FOR NO KEY UPDATE`;
-        holding();
+        const [me] = await tx<{ pid: number }[]>`
+          SELECT pg_backend_pid() AS pid FROM gyms WHERE id = ${gym.org.id} FOR NO KEY UPDATE`;
+        if (me === undefined) throw new Error("the business's row was not found");
+        holding(me.pid);
         await released;
       });
-      await held;
+      const holderPid = await held;
       const sent = Promise.all([
         send(api(), "PUT", logoUrl(gym.org.id), { contentBase64: PNG_EXIF }, owner.cookies),
         send(other, "PUT", logoUrl(gym.org.id), { contentBase64: WEBP }, owner.cookies),
       ]);
+      // Only the sessions this row holds up, never another test file's waits on the same database.
       const waiting = async () =>
         (await sql<{ n: number }[]>`
-          SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`)[0]?.n ?? 0;
+          SELECT count(*)::int AS n FROM pg_stat_activity WHERE ${holderPid}::int = ANY(pg_blocking_pids(pid))`)[0]?.n ?? 0;
       const until = Date.now() + 30_000;
       while ((await waiting()) < 2) {
         if (Date.now() > until) throw new Error("the two saves never both waited on the business's row");
