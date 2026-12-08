@@ -5,7 +5,7 @@
 -- leaves the old names to a package it does not install) refuse 113 of them, "Asia/Calcutta", "Europe/Kiev", "Asia/Saigon"
 -- and "US/Eastern" among them, and every day worked out in one is an error. The server keeps today's name from now on
 -- (`currentZoneName`, packages/shared/src/timeZones.ts); this rewrites the names already kept, in the eight places a zone is
--- kept, from the same list (`test/timeZones.migration.unit.test.ts` reads both). Only the spelling changes: each pair is
+-- kept, from the same list (`test/db.migration0270.test.ts` reads both). Only the spelling changes: each pair is
 -- one zone on one clock. A name in other letters ("asia/calcutta") is rewritten too.
 CREATE TEMP TABLE "zone_renames" ("old_name" text PRIMARY KEY, "new_name" text NOT NULL);
 --> statement-breakpoint

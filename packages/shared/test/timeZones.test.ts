@@ -59,20 +59,31 @@ describe("a time zone is kept by a name every database knows", () => {
     expect(wrong).toEqual([]);
   });
 
-  it("each old name comes out as the zone IANA links it to, or as the one Node itself names, which the newest database knows", () => {
-    const gone = older.filter((name) => !newest.has(name));
-    const wrong = gone.flatMap((name) => {
-      const now = currentZoneName(name) ?? "";
-      const ok = (linkedTo.get(name)?.has(now) ?? false) || now === resolved(name);
-      return ok && newest.has(now) ? [] : [`${name} -> ${now}`];
-    });
+  it("each old name comes out as the zone the list links it to, in any letters", () => {
+    const wrong = [...CURRENT_ZONE_NAMES].flatMap(([name, now]) =>
+      currentZoneName(name) === now && currentZoneName(name.toLowerCase()) === now ? [] : [`${name} -> ${String(currentZoneName(name))}`],
+    );
     expect(wrong).toEqual([]);
+  });
+
+  it("today's names stay as they are, in any letters, whatever this platform calls them (round one, L1)", () => {
+    const today = [...newest].filter((name) => resolved(name) !== null);
+    const moved = today.filter((name) => currentZoneName(name) !== name || currentZoneName(name.toLowerCase()) !== name);
+    expect(moved).toEqual([]);
+    expect(today.length).toBe(484);
+    // Names Node calls by another: kept as sent.
+    expect(["Etc/UTC", "America/Atikokan", "Europe/Nicosia", "Asia/Istanbul"].map((name) => [name, resolved(name), currentZoneName(name)])).toEqual([
+      ["Etc/UTC", "UTC", "Etc/UTC"],
+      ["America/Atikokan", "America/Coral_Harbour", "America/Atikokan"],
+      ["Europe/Nicosia", "Asia/Nicosia", "Europe/Nicosia"],
+      ["Asia/Istanbul", "Europe/Istanbul", "Asia/Istanbul"],
+    ]);
   });
 
   it("a renamed zone keeps the same clock, every fortnight from 2000 to 2036", () => {
     const renamed = [...new Set([...older, ...Intl.supportedValuesOf("timeZone")])].filter((name) => {
       const now = currentZoneName(name);
-      return now !== null && now !== resolved(name);
+      return now !== null && now !== name;
     });
     expect(renamed.length).toBeGreaterThanOrEqual(22);
     const moved: string[] = [];
@@ -112,6 +123,10 @@ describe("a time zone is kept by a name every database knows", () => {
       ["Pacific/Auckland", "Pacific/Auckland", "New Zealand, never renamed"],
       ["Etc/GMT-3", "Etc/GMT-3", "a fixed zone"],
       ["UTC", "UTC", "UTC"],
+      ["Etc/UTC", "Etc/UTC", "UTC by its other name, which Node calls UTC"],
+      ["America/Atikokan", "America/Atikokan", "Atikokan, which Node calls by its old name, Coral_Harbour"],
+      ["US/Pacific-New", "America/Los_Angeles", "a name only the platform knows, as the platform names it"],
+      ["IST", "Asia/Kolkata", "three letters only the platform knows"],
       ["+05:30", "+05:30", "an offset stays itself"],
       ["Mars/Olympus_Mons", null, "not a zone"],
       ["", null, "nothing"],

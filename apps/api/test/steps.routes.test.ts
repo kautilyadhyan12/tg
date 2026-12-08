@@ -218,6 +218,12 @@ d("a person's steps each day (real Postgres)", () => {
       expect(await sent(ivan.cookies, body([[0, 700]], Date.now(), "Europe/Kiev"))).toEqual({ kept: 1, ignored: 0 });
       expect((await sql<{ zone: string }[]>`SELECT zone FROM step_days WHERE user_id = ${ivan.id}`).map((r) => r.zone)).toEqual(["Europe/Kyiv"]);
     });
+
+    it("a zone the database cannot read days in, an offset such as +05:30, keeps nothing", async () => {
+      const asha = await makeUser();
+      expect(await sent(asha.cookies, body([[0, 500]], Date.now(), "+05:30"))).toEqual({ kept: 0, ignored: 1 });
+      expect(await daysOf(asha.id)).toEqual([]);
+    });
   });
 
   describe("what is refused", () => {

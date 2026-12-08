@@ -19,6 +19,7 @@ import {
   type EmailChangeUndoResponse,
   changeEmailCodeRequestSchema,
   changeEmailRequestSchema,
+  currentZoneName,
   dateOfBirthChangeSchema,
   dateOfBirthChangedSchema,
   onboardingQuerySchema,
@@ -38,7 +39,6 @@ import type { PhotoStore } from "../orgs/gymPage/photoStore.js";
 import { DPDP_RETENTION_DAYS } from "../../retention.js";
 import { onHealthAnswered } from "../gamification/service.js";
 import { keepTodaysTargetsAfterChange } from "../nutrition/service.js";
-import { safeTimeZone } from "../gamification/streak.js";
 import { createLogOnlyUsersEmailSender, type UsersEmailSender } from "./email.js";
 import { changeEmail, requestChangeEmailCode, type ChangeEmailDeps } from "./changeEmail.js";
 import { createLogOnlyChangeEmailSender, type ChangeEmailSender } from "./changeEmailSender.js";
@@ -87,7 +87,9 @@ function parseTimeZone(req: FastifyRequest, reply: FastifyReply): string | null 
   }
   const requested = parsed.data.timeZone;
   if (requested === undefined) return null;
-  if (safeTimeZone(requested) !== requested) {
+  // By the name every database knows (item 42): an old name, "Asia/Calcutta", is that zone and never refused.
+  const zone = currentZoneName(requested);
+  if (zone === null) {
     void reply.status(400).send({
       error: "unknown_time_zone",
       message: "That is not a time zone this server knows.",
@@ -95,7 +97,7 @@ function parseTimeZone(req: FastifyRequest, reply: FastifyReply): string | null 
     });
     return undefined;
   }
-  return requested;
+  return zone;
 }
 
 export function registerUserRoutes(

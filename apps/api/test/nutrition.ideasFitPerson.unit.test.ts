@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { CURRENT_ZONE_NAMES, dietAllows, type Diet, type MealIdea, type MealType } from "@app/shared";
+import { CURRENT_ZONE_NAMES, currentZoneName, dietAllows, type Diet, type MealIdea, type MealType } from "@app/shared";
 import { foodOf, tableName, tableText } from "./foodDietByTable.js";
 import { planDay } from "../src/modules/nutrition/dietPlan.js";
 import {
@@ -320,7 +320,15 @@ describe("where the person is (Kd, 2026-11-03): no beef or pork in India, no Ind
     for (const [zone, region] of cases) expect(regionOf(zone), String(zone)).toBe(region);
   });
 
-  it("a zone kept by today's name (item 42) never gains or loses India; an old name the list never had reads as its zone does", () => {
+  it("a zone kept by today's name (item 42) never gains or loses India; only an old name the list renames reads differently", () => {
+    // Every name Node gives, the list's, and every name the database before the newest knew, read from it on 2026-12-08.
+    const older = readFileSync(join(import.meta.dirname, "../../../packages/shared/test/fixtures/time-zones/postgres-debian-12.txt"), "utf8")
+      .split(/\r?\n/)
+      .filter((line) => line !== "" && !line.startsWith("#"));
+    const names = new Set([...Intl.supportedValuesOf("timeZone"), ...CURRENT_ZONE_NAMES.keys(), ...CURRENT_ZONE_NAMES.values(), ...older]);
+    expect(names.size).toBeGreaterThanOrEqual(600);
+    const changed = [...names].filter((name) => regionOf(name) !== regionOf(currentZoneName(name)));
+    expect(changed.filter((name) => !CURRENT_ZONE_NAMES.has(name))).toEqual([]);
     const moved = [...CURRENT_ZONE_NAMES].filter(([old, now]) => regionOf(old) !== regionOf(now));
     expect(moved.filter(([old, now]) => regionOf(old) === "india" || regionOf(now) === "india")).toEqual([]);
     expect(regionOf(CURRENT_ZONE_NAMES.get("Asia/Calcutta") ?? null)).toBe("india");
