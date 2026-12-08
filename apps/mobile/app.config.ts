@@ -298,6 +298,8 @@ function appConfig(build: Build): ExpoConfig {
       "@maplibre/maplibre-react-native",
       // Google's sign-in package on iPhone (41a): three of its parts set up as the package's own plugin does (its file).
       "./plugins/googleSignInPods.js",
+      // The pose library's hidden copy of Google's download helper, taken out so sign-in's own is the one (its file).
+      "./plugins/mediapipeFetcher.js",
     ],
     extra,
   };

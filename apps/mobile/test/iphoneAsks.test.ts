@@ -107,6 +107,35 @@ describe("Google's sign-in package on iPhone", () => {
   });
 });
 
+const fetcher = require("../plugins/mediapipeFetcher.js") as { withFetcherTakenOut: (podfile: string) => string; OBJECTS: string[] };
+
+describe("the pose library's hidden copy of Google's download helper", () => {
+  const podfile = ["target 'Feature2' do", "  post_install do |installer|", "    react_native_post_install(installer)", "  end", "end"].join("\n");
+
+  it("is the three files the iPhone check found twice", () => {
+    expect(fetcher.OBJECTS).toEqual(["GTMSessionFetcher.o", "GTMSessionFetcherService.o", "GTMSessionUploadFetcher.o"]);
+  });
+
+  it("is taken out first thing after the packages are fetched, once however often it runs, and only where both are", () => {
+    const once = fetcher.withFetcherTakenOut(podfile);
+    const lines = once.split("\n");
+    expect(lines[2]).toContain("# mediapipeFetcher");
+    expect(once).toContain("if graph_libraries.any? && installer.pod_targets.any? { |t| t.pod_name == 'GTMSessionFetcher' }");
+    expect(once).toContain("fetcher_objects = ['GTMSessionFetcher.o','GTMSessionFetcherService.o','GTMSessionUploadFetcher.o']");
+    expect(lines.indexOf("    react_native_post_install(installer)")).toBeGreaterThan(lines.indexOf("    # mediapipeFetcher end"));
+    expect(fetcher.withFetcherTakenOut(once)).toBe(once);
+  });
+
+  it("refuses a Podfile with no place to do it, rather than build an app that cannot be put together", () => {
+    expect(() => fetcher.withFetcherTakenOut("target 'Feature2' do\nend")).toThrow(/post_install/);
+  });
+
+  it("is in every build", () => {
+    expect(copy.plugins).toContain("./plugins/mediapipeFetcher.js");
+    expect(store.plugins).toContain("./plugins/mediapipeFetcher.js");
+  });
+});
+
 /** Expo's development launcher, in a folder's copy only, writes its own sentence for the local network. */
 const DEVELOPMENT_ONLY = ["NSLocalNetworkUsageDescription"];
 
