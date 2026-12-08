@@ -307,6 +307,8 @@ export function membershipSummary(type, discount, taxIncluded = false, memberGif
   const tax = typeTax(type, taxIncluded);
   // The joining fee is on the first bill alone, and no discount or gift comes off it.
   const fee = joiningFeeMinor > 0 ? joiningFeeMinor : 0;
+  // A fee the type has, left off this time: said as "Not charged", so unticking it changes one line, never the whole box.
+  const feeLeftOff = fee === 0 && (type.joiningFeeMinor ?? 0) > 0;
   const first = billAmounts(firstListed - giftOffMinor + fee, tax);
   const next = billAmounts(costs.payments === 'first' ? type.priceMinor : costs.heldPriceMinor, tax);
   if (!first.ok || !next.ok) return null;
@@ -318,18 +320,19 @@ export function membershipSummary(type, discount, taxIncluded = false, memberGif
     lines.push({ label: `Part month, ${billDays({ from: part.from, to: part.to })}`, value: money(partPrice) });
     if (costs.offMinor !== null) lines.push({ label: `Discount (${discount.name})`, value: `-${money(partPrice - firstListed)}` });
   } else {
-    if (costs.offMinor !== null || giftOffMinor > 0 || onTop || fee > 0) lines.push({ label: 'Price', value: money(type.priceMinor) });
+    if (costs.offMinor !== null || giftOffMinor > 0 || onTop || fee > 0 || feeLeftOff) lines.push({ label: 'Price', value: money(type.priceMinor) });
     if (costs.offMinor !== null) lines.push({ label: `Discount (${discount.name})`, value: `-${money(costs.offMinor)}` });
   }
   if (giftOffMinor > 0) lines.push({ label: MEMBER_GIFT_SALE_NAME, value: `-${money(giftOffMinor)}` });
   if (fee > 0) lines.push({ label: 'Joining fee', value: money(fee) });
+  else if (feeLeftOff) lines.push({ label: 'Joining fee', value: 'Not charged' });
   if (onTop) lines.push(...taxLines(tax, first, money, false));
   lines.push({ label: 'Total', value: money(first.totalMinor), strong: true });
   lines.push(...taxLines(tax, first, money, true));
   let later = null;
   if (part !== null) {
     later = `This pays for ${billDays({ from: part.from, to: part.to })}. From ${dayWords(part.fullFrom)}, each payment is ${money(next.totalMinor)}.`;
-  } else if (type.kind === 'recurring' && (costs.offMinor !== null || giftOffMinor > 0 || fee > 0)) {
+  } else if (type.kind === 'recurring' && (costs.offMinor !== null || giftOffMinor > 0 || fee > 0 || feeLeftOff)) {
     later =
       costs.payments === 'first' || giftOffMinor > 0 || fee > 0
         ? `This is the first payment. Every payment after it is ${money(next.totalMinor)}.`
@@ -343,7 +346,7 @@ export function membershipSummary(type, discount, taxIncluded = false, memberGif
     total: money(first.totalMinor),
     lines,
     later,
-    shows: costs.offMinor !== null || giftOffMinor > 0 || tax !== null || fee > 0 || part !== null,
+    shows: costs.offMinor !== null || giftOffMinor > 0 || tax !== null || fee > 0 || feeLeftOff || part !== null,
     // Its first bill is a part month (18y): a form that draws totals only for some things draws this one.
     part: part !== null,
   };

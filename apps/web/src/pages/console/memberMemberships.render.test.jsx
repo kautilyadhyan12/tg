@@ -2742,3 +2742,20 @@ describe('V2b-ii: the money questions ask in the middle', () => {
     expect(orgService.changeHeldMembership).not.toHaveBeenCalled();
   });
 });
+
+describe('the joining fee left off (Q1 click-through)', () => {
+  // Kd: "when i unticked the joing fee other payment details also disspaered". The box keeps the price and the total.
+  it('unticked, the price and the total stay and the fee reads Not charged; ticked again, it is added back', async () => {
+    const FEE = typeOf(4, { name: 'Gold Plus', priceMinor: 4500, joiningFeeMinor: 2000 });
+    orgService.getHeldMemberships.mockResolvedValue(answer([], false, { types: [FEE] }));
+    render(draw(ADA, 'Ada Lovelace', { addNow: true, addType: FEE.id }));
+    const form = within(await screen.findByTestId('held-add'));
+    const lines = () => form.getAllByRole('term').map((t) => `${t.textContent} ${t.nextSibling?.textContent ?? ''}`);
+    await waitFor(() => expect(lines()).toEqual(['Price £45.00', 'Joining fee £20.00', 'Total £65.00']));
+    fireEvent.click(form.getByRole('checkbox', { name: 'Charge the joining fee of £20.00' }));
+    expect(lines()).toEqual(['Price £45.00', 'Joining fee Not charged', 'Total £45.00']);
+    expect(form.getByText('Every payment is £45.00 while the membership lasts.')).toBeTruthy();
+    fireEvent.click(form.getByRole('checkbox', { name: 'Charge the joining fee of £20.00' }));
+    expect(lines()).toEqual(['Price £45.00', 'Joining fee £20.00', 'Total £65.00']);
+  });
+});
