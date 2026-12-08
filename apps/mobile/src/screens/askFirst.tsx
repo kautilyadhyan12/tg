@@ -38,8 +38,12 @@ interface AskFirstValue {
   version: number;
   /** Opens `kind`'s box when its answers are missing; true when it did. `then` runs once they are saved. */
   asks: (kind: AskKind, done: string, then: (() => void) | null) => boolean;
+  /** Opens `kind`'s box whatever the answers read here: the server said one is missing (a meal idea's "answer first"). */
+  open: (kind: AskKind, done: string, then: (() => void) | null) => void;
   /** The box opened to change answers already given. */
   change: (kind: AskKind) => void;
+  /** The kind whose box is open, or null: a page hides its own box meanwhile, so two are never on screen. */
+  opened: AskKind | null;
   /** Read the answers again: Your plan closed, or setup started again. */
   again: () => void;
 }
@@ -82,12 +86,16 @@ export function AskFirstProvider({ children }: { children: ReactNode }) {
         setOpen({ kind, done, then });
         return true;
       },
+      open: (kind, done, then) => {
+        setOpen({ kind, done, then });
+      },
       change: (kind) => {
         setOpen({ kind, done: "Done", then: null });
       },
+      opened: open?.kind ?? null,
       again,
     }),
-    [answers, version, again],
+    [answers, version, again, open],
   );
 
   const closed = (thenToo: boolean) => {
@@ -180,4 +188,28 @@ const styles = StyleSheet.create({
   words: { flex: 1 },
   lead: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20, color: colours.text },
   rest: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colours.textSoft },
+  unknown: { flexDirection: "row", alignItems: "center", gap: 8 },
 });
+
+/** Where a plan shows foods to somebody who has not said how they eat (a gym's plan, or a plan made before Start setup again):
+ *  its "Not in your diet" notes cannot be worked out, so it says so, with the box one press away (14f review, H2). */
+export function DietUnknown() {
+  const ask = useAskFirstContext();
+  if (ask === null || ask.answers === null || answeredFor("food", ask.answers)) return null;
+  return (
+    <View style={styles.unknown} testID="diet-unknown">
+      <Txt kind="small" colour="gold" style={styles.words}>
+        Say how you eat to see which foods aren’t in your diet.
+      </Txt>
+      <Button
+        label="Answer"
+        kind="link"
+        small
+        say="Say how you eat"
+        onPress={() => {
+          ask.open("food", "Done", null);
+        }}
+      />
+    </View>
+  );
+}

@@ -18,7 +18,6 @@ import { newGoalId } from "../goals/words";
 import { mealTypeName, startOfDay } from "./day";
 import { dayRows, useDayMeals } from "./dayRows";
 import { ideaName } from "./ideaRules";
-import { FoodAnswers } from "./FoodAnswers";
 import { FoodChoiceRow, shownOf, useFoodChoice, type Shown } from "./FoodChoice";
 import { GymFrom, GymPlanBox, NoGymPlan, UnderLine, useGymPlans, useNamedGym, type WeekAsk } from "./GymMealPlan";
 import { AllergyFoot, DayBar, FoodBox, foodsLine, FromRow, LoggedPill, MealThumb, nextMealWords, PlanMealCard } from "./MealCard";
@@ -26,7 +25,7 @@ import { GYM_NOTHING_TODAY, gymMeal, notCheckedFoods, notCheckedLine, type GymOf
 import { MealIdeas, NO_PLAN_YET, type PlannedNow } from "./MealIdeas";
 import { useMealOutbox } from "./MealOutbox";
 import { useLookOpen } from "../setupFirst";
-import { useAskFirstContext } from "../askFirst";
+import { DietUnknown, useAskFirstContext } from "../askFirst";
 import type { BasketFood, PlanMealTarget } from "./basket";
 import { dayWithMeal, foodsOfRow, hasMeals, loggedOfDay, planBasketFood, planDayName, planDayOf, planMealAsMeal, stepDay } from "./planRules";
 import { measuresWithoutServer } from "./rows";
@@ -69,11 +68,13 @@ export function WhatToEatNext({ foodsToday, fresh, onAnswered, todayFailed, retr
   const look = useLookOpen();
   // Every action that logs or adds food asks how the person eats first while it is not given (14f, Kd's click-through:
   // "when tapping log meal it still logs without answering questions").
-  const askFood = useAskFirstContext()?.asks;
+  const ask = useAskFirstContext();
+  const askFood = ask?.asks;
   const { session } = useSession();
   const { height } = useWindowDimensions();
-  const { read, again, begun, shownFrom } = useRead(PLAN_READ, dietPlanResponseSchema, fresh);
-  const gyms = useGymPlans(fresh);
+  // Read again whenever the food box closes, wherever it was opened from (14f review, H1).
+  const { read, again, begun, shownFrom } = useRead(PLAN_READ, dietPlanResponseSchema, fresh + (ask?.version ?? 0));
+  const gyms = useGymPlans(fresh + (ask?.version ?? 0));
   const { outbox } = useMealOutbox();
   // The plan as the server answered a change, until a read begun after that answer comes back.
   const [answered, setAnswered] = useState<{ data: DietPlanResponse; after: number } | null>(null);
@@ -95,7 +96,6 @@ export function WhatToEatNext({ foodsToday, fresh, onAnswered, todayFailed, retr
   const [removing, setRemoving] = useState<{ at: number; version: string } | null>(null);
   // The two food answers, asked first where the app would pick a meal for the person (14f): the box's button
   // says what it goes on to do, and does it.
-  const [foodAsk, setFoodAsk] = useState<{ done: string; then: () => void } | null>(null);
   const [opening, setOpening] = useState(false);
   const loggingNow = useRef(false);
   const sendingNow = useRef(false);
@@ -345,19 +345,19 @@ export function WhatToEatNext({ foodsToday, fresh, onAnswered, todayFailed, retr
   };
   const planned = hasMeals(plan);
   // The app picks no meal on a guessed diet (the server refuses it): a press that needs the food answers asks
-  // them first, in their own box, then goes on. Setup still to come (the look, 14d) comes before either.
+  // them first, in the one food box (askFirst.tsx), then goes on. Setup still to come (the look, 14d) comes first.
   const needsFood = plan.make.status === "needs_answers";
   const foodFirst = (done: string, then: () => void) => () => {
     if (look !== null) {
       look();
       return;
     }
-    if (!needsFood) {
+    if (!needsFood || ask === null) {
       then();
       return;
     }
     quiet();
-    setFoodAsk({ done, then });
+    ask.open("food", done, then);
   };
   const canMake = plan.make.status !== "needs_plan";
   // The gym named is in neither read: drawn as the server starts a choice without it.
@@ -378,24 +378,9 @@ export function WhatToEatNext({ foodsToday, fresh, onAnswered, todayFailed, retr
           {ideasOpen ? <MealIdeas bare fresh={fresh} onAnswered={onAnswered} /> : null}
         </ScrollView>
       </Sheet>
-      <FoodAnswers
-        open={foodAsk !== null}
-        done={foodAsk?.done ?? ""}
-        onClose={() => {
-          setFoodAsk(null);
-          // An answer given before the box was closed is kept.
-          again();
-          onAnswered();
-        }}
-        onDone={() => {
-          const ask = foodAsk;
-          setFoodAsk(null);
-          onAnswered();
-          ask?.then();
-        }}
-      />
+      {/* The week steps aside while the food box is open over it: one box on screen at a time (14f review, L1). */}
       <Sheet
-        open={week && editing === null && foodAsk === null}
+        open={week && editing === null && (ask?.opened ?? null) === null}
         title={asking ? "Make a new plan?" : choosing ? "Add a meal" : removingMeal !== undefined ? "Remove this meal?" : "Your meal plan"}
         onClose={() => {
           quiet();
@@ -431,6 +416,7 @@ export function WhatToEatNext({ foodsToday, fresh, onAnswered, todayFailed, retr
           </>
         ) : (
           <ScrollView style={{ maxHeight: height * 0.72 }} contentContainerStyle={styles.list}>
+            <DietUnknown />
             {!canMake ? null : planned ? (
               <Button label="Make a new plan" kind="link" compact style={styles.start} onPress={foodFirst("Continue", () => { quiet(); setAsking(true); })} />
             ) : (
@@ -621,6 +607,7 @@ export function WhatToEatNext({ foodsToday, fresh, onAnswered, todayFailed, retr
             <FromRow badge={{ icon: "calendar" }} title="Your plan" sub={planDayName(today)} />
             <PlanMealCard meal={next} eyebrow={nextMealWords(next)} />
             <OutsideDiet meal={next} />
+            <DietUnknown />
             <UnderLine under={plan.days[today - 1]?.under} />
             <View style={styles.actions}>
               <Button label="Log meal" compact disabled={held} say={`Log ${ideaName(next)}`} onPress={() => { void log(next, nextAt); }} />
@@ -642,8 +629,10 @@ export function WhatToEatNext({ foodsToday, fresh, onAnswered, todayFailed, retr
  *  logged: the Dashboard never logs one by itself (Kd, 2026-11-02). */
 export function Recommended({ onMore, onPlan, onLog }: { onMore: () => void; onPlan: (gymId: string | null) => void; onLog: () => void }) {
   const ownPlan = () => { onPlan(null); };
-  const { read, again, begun, shownFrom } = useRead(PLAN_READ, dietPlanResponseSchema);
-  const gyms = useGymPlans();
+  // Read again once the food box closes: a plan's "Not in your diet" notes follow the answer (14f review, H2).
+  const asked = useAskFirstContext()?.version ?? 0;
+  const { read, again, begun, shownFrom } = useRead(PLAN_READ, dietPlanResponseSchema, asked);
+  const gyms = useGymPlans(asked);
   const choice = useFoodChoice(read.kind === "ok" ? shownOf(read.data) : null, { begun, shownFrom, again });
   const named = useNamedGym(gyms, choice.shown?.choice === "gym" ? choice.shown.gymId : null);
   if (read.kind === "loading") return <MealIdeas onMore={onMore} onLog={onLog} planned="loading" />;

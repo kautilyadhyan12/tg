@@ -583,6 +583,11 @@ d("diet plan routes (real Postgres)", () => {
       const refusedPassed = await make(passed);
       expect(errorOf(refusedPassed)).toBe("needs_plan");
       expect(messageOf(refusedPassed)).toBe("Set a new goal to get a meal plan.");
+      // No calorie target AND no food answer: the target is said first, so the food questions are never asked only to be
+      // refused after (14f review, L3).
+      const neither = await makeUser("neither", { diet: null, mealsPerDay: null });
+      expect((await read(neither)).make).toEqual({ status: "needs_plan", reason: "setup" });
+      expect(errorOf(await make(neither))).toBe("needs_plan");
     });
 
     it("needs a signed-in person", async () => {

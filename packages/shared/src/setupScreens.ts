@@ -102,7 +102,7 @@ export const EQUIPMENT: readonly Row<Equipment>[] = [
   { value: "pull_up_bar", label: "Pull-up bar" },
   { value: "resistance_bands", label: "Resistance bands" },
   { value: "cable_machine", label: "Cable machine" },
-  { value: "machines", label: "Weight machines" },
+  { value: "machine", label: "Weight machines" },
   { value: "smith_machine", label: "Smith machine" },
   { value: "jump_rope", label: "Jump rope" },
   { value: "mat", label: "Exercise mat" },

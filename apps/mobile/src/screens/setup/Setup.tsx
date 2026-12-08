@@ -182,12 +182,17 @@ function SetupBody({
   const waiting = useWaiting();
   // Closed by any way (Done, ✕, Start, back), the questions asked where they are needed read the answers again (14f):
   // what was answered or cleared here (Start setup again clears them) is never asked as it stood before.
+  // Read once the saves still on their way have landed (14f review, L2): a ✕ pressed straight after a tap never reads
+  // the answer as still missing.
   const askFirst = useAskFirstContext();
   const readAgain = useRef(askFirst?.again);
   readAgain.current = askFirst?.again;
+  const settledNow = useRef(ob.settled);
+  settledNow.current = ob.settled;
   useEffect(
     () => () => {
-      readAgain.current?.();
+      const read = readAgain.current;
+      void settledNow.current().then(() => read?.(), () => read?.());
     },
     [],
   );

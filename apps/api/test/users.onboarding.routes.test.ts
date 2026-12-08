@@ -851,6 +851,8 @@ d("onboarding v2 routes (real Postgres)", () => {
     // The first answer after it begins a new round of setup, later than the one it cleared.
     const next = (await patchOk(cookies, { weightGoal: "lose" })).answers["startedAt"];
     expect(Date.parse(String(next))).toBeGreaterThan(Date.parse(String(before)));
+    // Within one round it never moves: a later answer (an Adjust on Your plan) keeps a tick made before it counting.
+    expect((await patchOk(cookies, { gender: "female", fitnessGoals: ["balance"] })).answers["startedAt"]).toBe(next);
 
   });
 
@@ -1084,10 +1086,17 @@ d("onboarding v2 routes (real Postgres)", () => {
     const own = await inject({
       method: "PUT",
       url: "/v1/nutrition/diet-plan/days/1",
-      body: { changeId: randomUUID(), meals: [{ mealType: "lunch", items: [{ canonical: "rice_white_cooked", grams: 200 }] }] },
+      body: { changeId: randomUUID(), meals: [{ mealType: "lunch", items: [{ canonical: "chicken_breast_grilled", grams: 150 }] }] },
       cookies,
     });
     expect(own.statusCode, own.body).toBe(200);
+    // With no diet nothing can say the chicken is outside it: no note is made up (the phone says the diet is not known,
+    // 14f review H2). Once a diet is given, the same meal carries its note.
+    const lunchNotes = async () => {
+      const read = await inject({ method: "GET", url: "/v1/nutrition/diet-plan", cookies });
+      return (JSON.parse(read.body) as { days: { day: number; meals: { outsideDiet: string[] }[] }[] }).days.find((d) => d.day === 1)?.meals[0]?.outsideDiet;
+    };
+    expect(await lunchNotes()).toEqual([]);
     await refusedFor("/v1/nutrition/diet-plan/days/1/swap", { changeId: randomUUID(), meal: 0 });
 
     // One of the two answers is not enough: the meals alone still suggest nothing.
@@ -1103,6 +1112,7 @@ d("onboarding v2 routes (real Postgres)", () => {
 
     // Said: the ideas come, every food of them inside the diet.
     await patchOk(cookies, { diet: "vegetarian" });
+    expect((await lunchNotes())?.length).toBe(1);
     const said = await ideas();
     expect(said.status).toBe("ok");
     const foods = (said.meals ?? []).flatMap((meal) => meal.ideas).flatMap((idea) => idea.items);

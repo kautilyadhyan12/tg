@@ -16,11 +16,10 @@ import { count } from "../dashboard/words";
 import { newGoalId } from "../goals/words";
 import { Setup } from "../setup/Setup";
 import { mealTypeName } from "./day";
-import { FoodAnswers } from "./FoodAnswers";
 import { ideaAmountWords, ideaAsMeal, ideaMealType, ideaName } from "./ideaRules";
 import { useMealOutbox } from "./MealOutbox";
 import { useLookOpen } from "../setupFirst";
-import { useAskFirstContext } from "../askFirst";
+import { DietUnknown, useAskFirstContext } from "../askFirst";
 import { useKindTabs } from "../dashboard/KindTabs";
 import { AllergyFoot, ART_SIZE, EmptyBox, Eyebrow, FoodBox, FoodLines, FromRow, NumberTiles, nextMealWords, PickedTop, planFoods } from "./MealCard";
 import { planDayName, planDayOf } from "./planRules";
@@ -83,14 +82,14 @@ export function MealIdeas({ onMore, onAnswered, fresh = 0, below = null, bare = 
   const look = useLookOpen();
   // Every action that logs or adds food asks how the person eats first while it is not given (14f, Kd's click-through:
   // "when tapping log meal it still logs without answering questions").
-  const askFood = useAskFirstContext()?.asks;
-  const { read, again, outbox, view, waiting, old, oldFailed } = useIdeas(fresh);
+  const ask = useAskFirstContext();
+  const askFood = ask?.asks;
+  // Read again whenever the food box closes, wherever it was opened from (14f review, H1): one box, one read.
+  const { read, again, outbox, view, waiting, old, oldFailed } = useIdeas(fresh + (ask?.version ?? 0));
   const onDashboard = onMore !== undefined;
   const [said, setSaid] = useState<{ words: string; meal: string | null } | null>(null);
   const [later, setLater] = useState(false);
   const [setupAt, setSetupAt] = useState<SetupScreenId | "where" | null>(null);
-  // The two food answers, asked here since setup stopped asking them (14f).
-  const [askingFood, setAskingFood] = useState(false);
   const [logging, setLogging] = useState(false);
   const loggingNow = useRef(false);
   const focused = useIsFocused();
@@ -136,8 +135,8 @@ export function MealIdeas({ onMore, onAnswered, fresh = 0, below = null, bare = 
       }}
     />
   );
-  /** "food": the two food answers, in their own box over this page. "where": setup, at what is still open. While
-   *  the person looks at the app before setup (14d), setup comes first either way. */
+  /** "food": the two food answers, in the one food box (askFirst.tsx), over this page. "where": setup, at what is still
+   *  open. While the person looks at the app before setup (14d), setup comes first either way. */
   const answerNow = (at: "food" | "where") => (
     <Button
       label="Answer now"
@@ -145,8 +144,11 @@ export function MealIdeas({ onMore, onAnswered, fresh = 0, below = null, bare = 
       small
       style={styles.start}
       onPress={() => {
-        if (at === "food" && look === null) setAskingFood(true);
-        else setSetupAt("where");
+        if (at === "food" && look === null && ask !== null) {
+          ask.open("food", "Show meal ideas", () => {
+            onAnswered?.();
+          });
+        } else setSetupAt("where");
       }}
     />
   );
@@ -205,6 +207,7 @@ export function MealIdeas({ onMore, onAnswered, fresh = 0, below = null, bare = 
               Not in your diet: {meal.outsideDiet.join(", ")}.
             </Txt>
           )}
+          <DietUnknown />
           {notChecked === null ? null : (
             <Txt kind="tiny" colour="textSoft">
               {notChecked}
@@ -342,39 +345,22 @@ export function MealIdeas({ onMore, onAnswered, fresh = 0, below = null, bare = 
         {said.words}
       </Txt>
     );
-  const setup = (
-    <>
-      {setupAt === null ? null : (
-        <Setup
-          open
-          at={setupAt === "where" ? null : setupAt}
-          onClose={() => {
-            setSetupAt(null);
-            again();
-            onAnswered?.();
-          }}
-          onSettled={() => {
-            again();
-            onAnswered?.();
-          }}
-        />
-      )}
-      <FoodAnswers
-        open={askingFood}
-        done="Show meal ideas"
+  const setup =
+    setupAt === null ? null : (
+      <Setup
+        open
+        at={setupAt === "where" ? null : setupAt}
         onClose={() => {
-          setAskingFood(false);
-          // An answer given before the box was closed is kept: the line under it names what is still open.
+          setSetupAt(null);
           again();
+          onAnswered?.();
         }}
-        onDone={() => {
-          setAskingFood(false);
+        onSettled={() => {
           again();
           onAnswered?.();
         }}
       />
-    </>
-  );
+    );
   const leadLine =
     lead === undefined ? null : (
       <View style={styles.lead}>

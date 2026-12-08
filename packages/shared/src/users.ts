@@ -203,8 +203,10 @@ export const fitnessGoalSchema = z.enum([
 /** What a person has to train with: things, never places (Kd, 2026-10-27: "is gym a
  *  equipment?"). A gym is one of the places below; migration 0168 moved every stored
  *  "gym" there. */
-/** Kd at 14f's click-through (2026-12-07): five home things were too few for somebody who trains at a gym. The
- *  exercise list's own kit words, cut to what people have; the five of before keep their values (migration 0269). */
+/** Kd at 14f's click-through (2026-12-07): five home things were too few for somebody who trains at a gym. Drawn from
+ *  the exercise list's kit (`EXERCISE_EQUIPMENT`), cut to what people have: the new ones are its own words, and "cardio_machines"
+ *  stands for its treadmill, rowing machine and bike; the five of before keep their values (migration 0269), so dumbbells,
+ *  kettlebells and resistance_bands stay plural where the list says dumbbell, kettlebell and resistance_band. */
 export const equipmentSchema = z.enum([
   "none",
   "dumbbells",
@@ -214,7 +216,7 @@ export const equipmentSchema = z.enum([
   "pull_up_bar",
   "resistance_bands",
   "cable_machine",
-  "machines",
+  "machine",
   "smith_machine",
   "jump_rope",
   "mat",

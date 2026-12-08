@@ -30,9 +30,10 @@ async function person(deps: Pick<NutritionDeps, "sql">, userId: string): Promise
   ]);
   const { targets, targetWrongSide } = await targetsForPlan(deps, userId, read);
   const missing = [...(diet === null ? ["diet" as const] : []), ...(mealsPerDay === null ? ["mealsPerDay" as const] : [])];
-  const make: DietPlanMake = missing.length > 0
-    ? { status: "needs_answers", missing }
-    : targets === null ? { status: "needs_plan", reason: targetWrongSide ? "new_goal" : "setup" } : { status: "ok" };
+  // No calorie target says so first (14f review, L3): the food questions asked before it would only lead to a refusal.
+  const make: DietPlanMake = targets === null
+    ? { status: "needs_plan", reason: targetWrongSide ? "new_goal" : "setup" }
+    : missing.length > 0 ? { status: "needs_answers", missing } : { status: "ok" };
   return {
     make, diet, mealsPerDay, targets, weightKg: read.answers.weightKg ?? null, region: regionOf(ctx.timezone),
     lowest: lowestKcalOf(read.plan.plan, read.noCutReasons),

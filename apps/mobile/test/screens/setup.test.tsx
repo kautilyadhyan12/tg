@@ -814,7 +814,7 @@ describe("setup on the phone", () => {
     expect(["Dumbbells", "Barbell", "Bench", "Cable machine", "Weight machines", "Cardio machines"].map(selected)).toEqual([true, true, true, true, true, true]);
     expect(selected("No equipment")).toBe(false);
     expect(saves().at(-1)).toEqual({
-      availableEquipment: ["dumbbells", "barbell", "kettlebells", "bench", "pull_up_bar", "resistance_bands", "cable_machine", "machines", "smith_machine", "jump_rope", "mat", "cardio_machines"],
+      availableEquipment: ["dumbbells", "barbell", "kettlebells", "bench", "pull_up_bar", "resistance_bands", "cable_machine", "machine", "smith_machine", "jump_rope", "mat", "cardio_machines"],
     });
     await press("Back to your plan");
     expect(await screen.findByText("Gym · Full gym")).toBeTruthy();

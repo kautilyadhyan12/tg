@@ -355,6 +355,30 @@ describe("why the box has no ideas", () => {
     expect(held.answers).toMatchObject({ diet: "vegetarian", mealsPerDay: 3 });
   });
 
+  // Review H1: the answers given in the ideas' box are the app's at once, so nothing asks them again.
+  it("answered from the ideas' box, Scan food asks nothing more, and What to eat says the answers", async () => {
+    const held = setupAnswers();
+    await open({ ideas: asksFirst(held), meals: [] }, "Food", files(), { [SETUP]: held.route });
+    await fireEvent.press(within(await screen.findByTestId("meal-ideas-box")).getByRole("button", { name: "Answer now" }));
+    const sheet = within(await screen.findByTestId("sheet"));
+    await waitFor(() => {
+      expect(isOff("2 meals a day")).toBe(false);
+    });
+    await fireEvent.press(sheet.getByRole("button", { name: /^Vegan\./ }));
+    await fireEvent.press(sheet.getByRole("button", { name: "4 meals a day" }));
+    await waitFor(() => {
+      expect(isOff("Show meal ideas")).toBe(false);
+    });
+    await fireEvent.press(sheet.getByRole("button", { name: "Show meal ideas" }));
+    expect(await logRice()).toBeTruthy();
+    // The answers line is there, read again with the rest.
+    const line = within(await screen.findByTestId("food-answers"));
+    expect(line.getByText("Vegan")).toBeTruthy();
+    expect(line.getByText(" · 4 meals a day")).toBeTruthy();
+    await fireEvent.press(await screen.findByRole("button", { name: "Scan food" }));
+    expect(screen.queryByRole("header", { name: "How do you eat?" })).toBeNull();
+  });
+
   it("the box closed with one answer given keeps it, and the line names only what is still open", async () => {
     const held = setupAnswers();
     const s = await open({ ideas: asksFirst(held), meals: [] }, "Food", files(), { [SETUP]: held.route });

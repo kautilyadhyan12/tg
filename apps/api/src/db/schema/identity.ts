@@ -285,7 +285,7 @@ export const userFitnessProfiles = pgTable(
     ),
     check(
       "user_fitness_profiles_available_equipment_check",
-      sql`${t.availableEquipment} <@ ARRAY['none','dumbbells','barbell','kettlebells','bench','pull_up_bar','resistance_bands','cable_machine','machines','smith_machine','jump_rope','mat','cardio_machines']::text[] AND NOT ('none' = ANY (${t.availableEquipment}) AND cardinality(${t.availableEquipment}) > 1)`,
+      sql`${t.availableEquipment} <@ ARRAY['none','dumbbells','barbell','kettlebells','bench','pull_up_bar','resistance_bands','cable_machine','machine','smith_machine','jump_rope','mat','cardio_machines']::text[] AND NOT ('none' = ANY (${t.availableEquipment}) AND cardinality(${t.availableEquipment}) > 1)`,
     ),
     check(
       "user_fitness_profiles_training_places_check",
