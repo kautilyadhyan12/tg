@@ -31,8 +31,12 @@ What was done: `handoff/2026-12-08-q-join-page-and-card.md`. The design: spec Pa
 
 ## Money
 
-- 2026-12-08 · **M11: bank transfer is switched off on Square's payment page; taking bank transfers properly is later, only if
-  businesses ask** (Kd's *"go"* to both the plan and this fix). Found while Kd asked why Cash App Pay was off (no reason was
-  ever written; 18k-ii-a chose cards, Apple Pay and Google Pay): Square offers a bank transfer by default to a business that
-  may take one, it takes days, and the app waits 15 minutes for a payment. Read in Square's documentation and the code, not
-  yet tried.
+- 2026-12-08 · **M11: a bank transfer on Square's payment page is taken properly, not switched off** (Kd, to the terminal's
+  recommendation to switch it off: *"i think it needs to be added if square allows as many bysuness uses it"*). Found while Kd
+  asked why Cash App Pay was off (no reason was ever written; 18k-ii-a chose cards, Apple Pay and Google Pay): Square offers a
+  bank transfer by default to a business in the United States that may take one, it takes up to three business days, and the
+  app waits 15 minutes for a payment, so a member could be told "Not paid" with the money on its way. Read in Square's
+  documentation and the code, not yet tried. The bill reads "Payment on its way" until Square says paid or failed.
+- 2026-12-08 · *The terminal's own, Kd's to overrule:* somebody joining online who pays by bank transfer is a member when the
+  money arrives, and the page says so before they choose · if M11 is not built before the first real member pays in the app,
+  bank transfer is switched off until it is.
