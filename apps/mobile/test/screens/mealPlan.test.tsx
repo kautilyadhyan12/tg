@@ -556,7 +556,7 @@ describe("the food answers, asked where the app would pick a meal", () => {
       expect(isOff("2 meals a day")).toBe(false);
     });
     expect(isOff(done)).toBe(true);
-    await fireEvent.press(sheet.getByRole("button", { name: /^Vegetarian\./ }));
+    await fireEvent.press(sheet.getByRole("button", { name: /^Vegetarian, no eggs\./ }));
     await fireEvent.press(sheet.getByRole("button", { name: "4 meals a day" }));
     await waitFor(() => {
       expect(isOff(done)).toBe(false);

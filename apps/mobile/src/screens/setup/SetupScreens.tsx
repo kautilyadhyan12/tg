@@ -11,6 +11,7 @@ import {
   DISCLAIMER_WORDINGS,
   EQUIPMENT,
   FINISH_HINT,
+  FULL_GYM,
   GENDERS,
   GOALS,
   HEALTH_QUESTION_ITEMS,
@@ -33,6 +34,7 @@ import {
   clampTarget,
   cleanEquipment,
   cmFromParts,
+  fullGym,
   healthyTargetLine,
   heightCmList,
   heightFeetList,
@@ -51,6 +53,7 @@ import {
   targetWholes,
   targetWrongSide,
   toggleEquipment,
+  toggleFullGym,
   toggleGoal,
   togglePlace,
   weightParts,
@@ -562,14 +565,28 @@ export function EquipmentScreen({ answers, save }: Pick<ScreenProps, "answers" |
       <Section title="What equipment do you have?" hint="Pick any">
         <Grid
           columns={2}
-          cells={EQUIPMENT.map((e) => ({
-            key: e.value,
-            label: e.label,
-            selected: shown.includes(e.value),
-            onPress: () => {
-              save({ availableEquipment: toggleEquipment(shown, e.value) });
-            },
-          }))}
+          cells={EQUIPMENT.flatMap((e) => {
+            const cell = {
+              key: e.value,
+              label: e.label,
+              selected: shown.includes(e.value),
+              onPress: () => {
+                save({ availableEquipment: toggleEquipment(shown, e.value) });
+              },
+            };
+            // Beside "No equipment", the one tap that ticks every piece (14f).
+            if (e.value !== "none") return [cell];
+            const all = {
+              key: "full-gym",
+              label: FULL_GYM,
+              say: `${FULL_GYM}: every piece below`,
+              selected: fullGym(shown),
+              onPress: () => {
+                save({ availableEquipment: toggleFullGym(shown) });
+              },
+            };
+            return [cell, all];
+          })}
         />
       </Section>
     </View>

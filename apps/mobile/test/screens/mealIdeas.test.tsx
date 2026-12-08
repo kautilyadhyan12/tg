@@ -331,11 +331,11 @@ describe("why the box has no ideas", () => {
       expect(isOff("2 meals a day")).toBe(false);
     });
     // Nothing is picked for the person, and the button waits for both answers.
-    for (const diet of [/^Vegetarian\./, /^Vegetarian with eggs\./, /^Non-vegetarian\./, /^Vegan\./]) {
+    for (const diet of [/^Vegetarian, no eggs\./, /^Vegetarian, eats eggs\./, /^No restrictions\./, /^Vegan\./]) {
       expect((sheet.getByRole("button", { name: diet }).props.accessibilityState as { selected: boolean }).selected).toBe(false);
     }
     expect(isOff("Show meal ideas")).toBe(true);
-    await fireEvent.press(sheet.getByRole("button", { name: /^Vegetarian\./ }));
+    await fireEvent.press(sheet.getByRole("button", { name: /^Vegetarian, no eggs\./ }));
     await waitFor(() => {
       expect(saved(s)).toEqual([{ diet: "vegetarian" }]);
     });
@@ -387,10 +387,10 @@ describe("why the box has no ideas", () => {
       expect((sheet.getByRole("button", { name: "3 meals a day" }).props.accessibilityState as { selected: boolean }).selected).toBe(true);
     });
     held.refuseNext = true;
-    await fireEvent.press(sheet.getByRole("button", { name: /^Non-vegetarian\./ }));
+    await fireEvent.press(sheet.getByRole("button", { name: /^No restrictions\./ }));
     expect(await sheet.findByText("Couldn’t save that answer. Check your connection and try again.")).toBeTruthy();
     await waitFor(() => {
-      expect((sheet.getByRole("button", { name: /^Non-vegetarian\./ }).props.accessibilityState as { selected: boolean }).selected).toBe(false);
+      expect((sheet.getByRole("button", { name: /^No restrictions\./ }).props.accessibilityState as { selected: boolean }).selected).toBe(false);
     });
     expect(isOff("Show meal ideas")).toBe(true);
     expect(held.answers["diet"]).toBeNull();
@@ -408,7 +408,7 @@ describe("why the box has no ideas", () => {
     expect(await sheet.findByText("Couldn’t load your answers. Check your connection and try again.")).toBeTruthy();
     down = false;
     await fireEvent.press(sheet.getByRole("button", { name: "Try again" }));
-    expect(await sheet.findByRole("button", { name: /^Vegetarian\./ })).toBeTruthy();
+    expect(await sheet.findByRole("button", { name: /^Vegetarian, no eggs\./ })).toBeTruthy();
   });
 
   it("while setup itself is still to come, the box asks for setup, never the food answers alone", async () => {

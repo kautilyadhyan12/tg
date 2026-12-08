@@ -3,6 +3,13 @@
 import { describe, expect, it } from "vitest";
 import {
   ASKED_LATER,
+  DIETS,
+  EQUIPMENT,
+  FULL_GYM,
+  equipmentSchema,
+  fullGym,
+  toggleEquipment,
+  toggleFullGym,
   NOT_ANSWERED,
   SCREENS,
   SCREEN_OF_MISSING,
@@ -150,9 +157,55 @@ describe("the shorter setup", () => {
     expect(answerRows(later, "metric", true).slice(5).map((r) => [r.title, r.value])).toEqual([
       ["Your training", "Beginner"],
       ["Equipment", "Gym · Dumbbells"],
-      ["Food", "Vegetarian · 3 meals a day"],
+      ["Food", "Vegetarian, no eggs · 3 meals a day"],
     ]);
     // Your week is one answer of three: with the day missing it reads as not answered, never as half a line.
     expect(answerRows({ ...SHORT, dayActivity: null }, "metric").find((r) => r.id === "week")?.value).toBe(NOT_ANSWERED);
+  });
+});
+
+describe("the equipment and the diets, after Kd's click-through (14f)", () => {
+  const PIECES = equipmentSchema.options.filter((v) => v !== "none");
+
+  it("offers every stored value, in one list, with the five of before kept as they were", () => {
+    expect(EQUIPMENT.map((e) => e.value).sort()).toEqual([...equipmentSchema.options].sort());
+    for (const kept of ["none", "dumbbells", "resistance_bands", "kettlebells", "pull_up_bar"] as const) {
+      expect(equipmentSchema.safeParse(kept).success, kept).toBe(true);
+    }
+    expect(EQUIPMENT.map((e) => e.label)).toEqual([
+      "No equipment", "Dumbbells", "Barbell", "Kettlebells", "Bench", "Pull-up bar", "Resistance bands",
+      "Cable machine", "Weight machines", "Smith machine", "Jump rope", "Exercise mat", "Cardio machines",
+    ]);
+  });
+
+  it("Full gym ticks every piece, and pressed again with all of them ticked, none; No equipment stands alone", () => {
+    expect(toggleFullGym([])).toEqual(PIECES);
+    expect(toggleFullGym(["none"])).toEqual(PIECES);
+    expect(toggleFullGym(["dumbbells", "bench"])).toEqual(PIECES);
+    expect(toggleFullGym(PIECES)).toEqual([]);
+    expect(fullGym(PIECES)).toBe(true);
+    // One piece taken out is no longer the full gym.
+    const less = toggleEquipment(PIECES, "mat");
+    expect(fullGym(less)).toBe(false);
+    expect(less).not.toContain("mat");
+    // No equipment clears every piece, and any piece clears it.
+    expect(toggleEquipment(PIECES, "none")).toEqual(["none"]);
+    expect(toggleEquipment(["none"], "barbell")).toEqual(["barbell"]);
+  });
+
+  it("a full gym reads as Full gym in Your plan, and anything less names its pieces", () => {
+    const row = (kit: readonly (typeof PIECES)[number][]) =>
+      answerRows({ ...SHORT, fitnessLevel: "beginner", trainingPlaces: ["gym"], availableEquipment: [...kit] }, "metric", true).find((r) => r.id === "equipment")?.value;
+    expect(row(PIECES)).toBe(`Gym · ${FULL_GYM}`);
+    expect(row(["dumbbells", "barbell", "bench"])).toBe("Gym · Dumbbells · Barbell · Bench");
+  });
+
+  it("names both vegetarians plainly, as the US and India both read them; what each allows is unchanged", () => {
+    expect(DIETS.map((d) => [d.value, d.label, d.desc])).toEqual([
+      ["vegetarian", "Vegetarian, no eggs", "No meat, fish or eggs. Milk and dairy are fine"],
+      ["vegetarian_eggs", "Vegetarian, eats eggs", "No meat or fish. Eggs and dairy are fine"],
+      ["non_vegetarian", "No restrictions", "Meat, fish, eggs and dairy"],
+      ["vegan", "Vegan", "No animal food"],
+    ]);
   });
 });

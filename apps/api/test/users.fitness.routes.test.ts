@@ -351,7 +351,7 @@ d("users fitness-profile routes (real Postgres)", () => {
       { fitnessGoals: ["weight_loss"] }, // a weight choice since 4a-iv, never a goal beside one
       { weightGoal: "keep" }, // the screen's word; the stored value is "maintain"
       { mainGoal: "posture" }, // the old one-goal field is gone
-      { availableEquipment: ["barbell"] }, // outside the enum
+      { availableEquipment: ["sofa"] }, // outside the enum
       { availableEquipment: ["none", "kettlebells"] }, // "no equipment" stands alone
       { availableEquipment: ["gym"] }, // a gym is a place since 0168, never equipment
       { trainingPlaces: ["spa"] }, // not a place on the list

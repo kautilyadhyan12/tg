@@ -655,7 +655,7 @@ d("onboarding v2 routes (real Postgres)", () => {
       { sessionMinutes: 4 },
       { sessionMinutes: 241 },
       { availableEquipment: ["dumbbells", "dumbbells"] }, // a set, not a list
-      { availableEquipment: ["barbell"] },
+      { availableEquipment: ["sofa"] },
       { availableEquipment: ["none", "dumbbells"] }, // "no equipment" stands alone
       { availableEquipment: ["none", "kettlebells"] }, // "No equipment" beside a thing
       { availableEquipment: ["gym"] }, // a gym is a place since 0168, never equipment
@@ -1015,7 +1015,7 @@ d("onboarding v2 routes (real Postgres)", () => {
     await sql`INSERT INTO user_fitness_profiles (user_id) VALUES (${userId}) ON CONFLICT DO NOTHING`;
     await refused(sql`UPDATE user_fitness_profiles SET weight_goal = 'keep' WHERE user_id = ${userId}`);
     await refused(sql`UPDATE user_fitness_profiles SET fitness_goals = ARRAY['weight_loss'] WHERE user_id = ${userId}`);
-    await refused(sql`UPDATE user_fitness_profiles SET available_equipment = ARRAY['barbell'] WHERE user_id = ${userId}`);
+    await refused(sql`UPDATE user_fitness_profiles SET available_equipment = ARRAY['sofa'] WHERE user_id = ${userId}`);
     await refused(sql`UPDATE user_fitness_profiles SET available_equipment = ARRAY['none', 'kettlebells'] WHERE user_id = ${userId}`);
     await refused(sql`UPDATE user_fitness_profiles SET pace = 'extreme' WHERE user_id = ${userId}`);
     await refused(sql`UPDATE user_fitness_profiles SET day_activity = 'lying_down' WHERE user_id = ${userId}`);

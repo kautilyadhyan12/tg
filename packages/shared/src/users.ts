@@ -203,7 +203,23 @@ export const fitnessGoalSchema = z.enum([
 /** What a person has to train with: things, never places (Kd, 2026-10-27: "is gym a
  *  equipment?"). A gym is one of the places below; migration 0168 moved every stored
  *  "gym" there. */
-export const equipmentSchema = z.enum(["none", "dumbbells", "resistance_bands", "kettlebells", "pull_up_bar"]);
+/** Kd at 14f's click-through (2026-12-07): five home things were too few for somebody who trains at a gym. The
+ *  exercise list's own kit words, cut to what people have; the five of before keep their values (migration 0269). */
+export const equipmentSchema = z.enum([
+  "none",
+  "dumbbells",
+  "barbell",
+  "kettlebells",
+  "bench",
+  "pull_up_bar",
+  "resistance_bands",
+  "cable_machine",
+  "machines",
+  "smith_machine",
+  "jump_rope",
+  "mat",
+  "cardio_machines",
+]);
 
 /** Where a person trains, any number of them (Kd, 2026-10-27, the setup's click-through:
  *  "yoga gym crossfit pilates, personal trainer"). Asked on the Equipment screen above

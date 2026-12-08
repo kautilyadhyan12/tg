@@ -190,7 +190,7 @@ describe("one screen's save", () => {
       // Every set is taken but "no equipment" beside something else.
       expect(a, JSON.stringify(availableEquipment)).toBe(!availableEquipment.includes("none") || availableEquipment.length === 1);
     }
-    for (const availableEquipment of [["dumbbells", "dumbbells"], ["barbell"]]) {
+    for (const availableEquipment of [["dumbbells", "dumbbells"], ["sofa"]]) {
       expect(putFitnessProfileRequestSchema.safeParse({ availableEquipment }).success).toBe(false);
       expect(patchOnboardingRequestSchema.safeParse({ availableEquipment }).success).toBe(false);
     }

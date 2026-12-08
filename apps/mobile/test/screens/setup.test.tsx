@@ -591,14 +591,14 @@ describe("the health note's tick, and Food from Your plan", () => {
     // No steps to count, and the way back is open with nothing answered: no page waits on this screen.
     expect(screen.queryByLabelText(/^Step \d+ of \d+$/)).toBeNull();
     expect(disabled("Back to your plan")).toBe(false);
-    await press(/^Vegetarian with eggs\./);
+    await press(/^Vegetarian, eats eggs\./);
     await press("4 meals a day");
     await waitFor(() => {
       expect(saves()).toEqual([{ diet: "vegetarian_eggs" }, { mealsPerDay: 4 }]);
     });
     await press("Back to your plan");
     expect(await screen.findByRole("header", { name: "Your plan" })).toBeTruthy();
-    expect(screen.getByText("Vegetarian with eggs · 4 meals a day")).toBeTruthy();
+    expect(screen.getByText("Vegetarian, eats eggs · 4 meals a day")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Adjust Food" })).toBeTruthy();
   });
 });
@@ -799,6 +799,30 @@ describe("setup on the phone", () => {
     await press("Back to your plan");
     expect(await screen.findByRole("header", { name: "Your plan" })).toBeTruthy();
     expect(screen.getByText("Gym · Yoga studio · No equipment")).toBeTruthy();
+  });
+
+  it("Full gym ticks every piece in one press, reads as Full gym on Your plan, and pressed again clears them", async () => {
+    const { saves } = await openSetup({ ...ALL, availableEquipment: [], trainingPlaces: ["gym"], onboardingCompleted: true }, { health: ANSWERED_NO, ticks: BOTH_TICKED });
+    await screen.findByRole("header", { name: "Your plan" });
+    // The place is given, so the line reads Adjust.
+    await press("Adjust Equipment");
+    await screen.findByRole("header", { name: "Equipment" });
+    await press("Full gym: every piece below");
+    await waitFor(() => {
+      expect(selected("Full gym: every piece below")).toBe(true);
+    });
+    expect(["Dumbbells", "Barbell", "Bench", "Cable machine", "Weight machines", "Cardio machines"].map(selected)).toEqual([true, true, true, true, true, true]);
+    expect(selected("No equipment")).toBe(false);
+    expect(saves().at(-1)).toEqual({
+      availableEquipment: ["dumbbells", "barbell", "kettlebells", "bench", "pull_up_bar", "resistance_bands", "cable_machine", "machines", "smith_machine", "jump_rope", "mat", "cardio_machines"],
+    });
+    await press("Back to your plan");
+    expect(await screen.findByText("Gym · Full gym")).toBeTruthy();
+    await press("Adjust Equipment");
+    await press("Full gym: every piece below");
+    await waitFor(() => {
+      expect(saves().at(-1)).toEqual({ availableEquipment: [] });
+    });
   });
 
   it("No equipment and a piece of equipment never go together", async () => {

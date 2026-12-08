@@ -630,6 +630,10 @@ The terminal's own choices, each a job's to better with a reason.
   server's finish needs the plan's own inputs and the health question; with a food answer missing no route picks a meal for the
   person (`needs_answers`), and after a workout the ideas are ones anybody eats. The notes' ticks count from when the round of
   setup began (the answers' `startedAt`), so Start setup again asks them again. Setup's words and scales read at 7 to 1 or more.
+  Every action that logs or adds food asks Food's two first, a plan's Log meal and Build my own included. The diets read
+  "Vegetarian, no eggs", "Vegetarian, eats eggs", "No restrictions" and "Vegan" (one meaning in the US and in India); the
+  equipment is the exercise list's kit cut to what people have (13 answers since migration 0269), with "Full gym" ticking every
+  piece and reading as one.
   **Built in 12d:** Google. "Continue with
   Google" under Continue, as the browser draws it, opens Google's own box from the bottom
   (Android's Credential Manager; `apps/mobile/src/session/google.ts` alone knows the

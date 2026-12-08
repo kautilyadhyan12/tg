@@ -1380,7 +1380,7 @@ describe("how the person eats, asked where Food needs it (14f)", () => {
       expect(off("2 meals a day")).toBe(false);
     });
     expect(off(last)).toBe(true);
-    await fireEvent.press(sheet.getByRole("button", { name: /^Vegetarian\./ }));
+    await fireEvent.press(sheet.getByRole("button", { name: /^Vegetarian, no eggs\./ }));
     await fireEvent.press(sheet.getByRole("button", { name: "3 meals a day" }));
     await waitFor(() => {
       expect(off(last)).toBe(false);

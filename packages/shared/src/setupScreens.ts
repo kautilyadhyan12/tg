@@ -96,10 +96,29 @@ type Equipment = OnboardingAnswers["availableEquipment"][number];
 export const EQUIPMENT: readonly Row<Equipment>[] = [
   { value: "none", label: "No equipment" },
   { value: "dumbbells", label: "Dumbbells" },
-  { value: "resistance_bands", label: "Resistance bands" },
+  { value: "barbell", label: "Barbell" },
   { value: "kettlebells", label: "Kettlebells" },
+  { value: "bench", label: "Bench" },
   { value: "pull_up_bar", label: "Pull-up bar" },
+  { value: "resistance_bands", label: "Resistance bands" },
+  { value: "cable_machine", label: "Cable machine" },
+  { value: "machines", label: "Weight machines" },
+  { value: "smith_machine", label: "Smith machine" },
+  { value: "jump_rope", label: "Jump rope" },
+  { value: "mat", label: "Exercise mat" },
+  { value: "cardio_machines", label: "Cardio machines" },
 ];
+
+/** "Full gym" ticks every piece at once (14f): it is no answer of its own, only all of them, and it reads as one
+ *  where all are ticked. */
+export const FULL_GYM = "Full gym";
+const EVERY_PIECE: readonly Equipment[] = EQUIPMENT.map((e) => e.value).filter((v) => v !== "none");
+
+/** Whether every piece is ticked: what "Full gym" shows as picked. */
+export const fullGym = (current: readonly string[]): boolean => EVERY_PIECE.every((v) => current.includes(v));
+
+/** One tap on "Full gym": every piece ticked, or, with all of them ticked already, none. */
+export const toggleFullGym = (current: readonly string[]): Equipment[] => (fullGym(current) ? [] : [...EVERY_PIECE]);
 
 type TrainingPlace = OnboardingAnswers["trainingPlaces"][number];
 /** Screen 7's first question: where the person trains, any number (Kd, 2026-10-27). */
@@ -116,9 +135,12 @@ export const PLACES: readonly Row<TrainingPlace>[] = [
 /** Screen 9's diet, in the order RULINGS 2026-09-10 names them. Each line says
  *  what the meal suggestions may offer; nothing here changes a calorie. */
 export const DIETS: readonly RowWithDesc<NonNullable<OnboardingAnswers["diet"]>>[] = [
-  { value: "vegetarian", label: "Vegetarian", desc: "No meat or fish. Milk and dairy are fine" },
-  { value: "vegetarian_eggs", label: "Vegetarian with eggs", desc: "No meat or fish. Eggs and dairy are fine" },
-  { value: "non_vegetarian", label: "Non-vegetarian", desc: "Anything — meat, fish, eggs and dairy" },
+  // Named so a vegetarian reads it alike in the US and in India, where "vegetarian" alone means eggs or no eggs (Kd, 14f's
+  // click-through: "vegetarian with egg is this some standard word really ? does western peole use thes words"). The values
+  // and what each allows are unchanged.
+  { value: "vegetarian", label: "Vegetarian, no eggs", desc: "No meat, fish or eggs. Milk and dairy are fine" },
+  { value: "vegetarian_eggs", label: "Vegetarian, eats eggs", desc: "No meat or fish. Eggs and dairy are fine" },
+  { value: "non_vegetarian", label: "No restrictions", desc: "Meat, fish, eggs and dairy" },
   { value: "vegan", label: "Vegan", desc: "No animal food" },
 ];
 
@@ -957,11 +979,13 @@ const joined = (parts: readonly (string | null | undefined)[]): string =>
   parts.filter((p): p is string => typeof p === "string" && p !== "").join(" · ");
 const labelOf = (table: Readonly<Record<string, string>>, value: string | null | undefined): string | undefined =>
   value === null || value === undefined ? undefined : table[value];
-const equipmentText = (a: SetupAnswers): string =>
-  joined([
+const equipmentText = (a: SetupAnswers): string => {
+  const kit = cleanEquipment(a.availableEquipment);
+  return joined([
     ...(Array.isArray(a.trainingPlaces) ? a.trainingPlaces : []).map((p) => PLACE_LABEL[p] ?? p),
-    ...cleanEquipment(a.availableEquipment).map((e) => EQUIPMENT_LABEL[e] ?? e),
+    ...(fullGym(kit) ? [FULL_GYM] : kit.map((e) => EQUIPMENT_LABEL[e] ?? e)),
   ]);
+};
 
 /** What one screen holds, in the words that screen uses. */
 export function answerValue(id: SetupScreenId, a: SetupAnswers, units: Units): string {
