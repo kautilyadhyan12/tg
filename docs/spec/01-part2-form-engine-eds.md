@@ -3462,8 +3462,8 @@ to him standing with the bells down: played to there, it counts 0 and says nothi
 person first stands, as a live set begins (the camera counts nothing and says "Hold still so the camera can find you." until
 it has seen them stand still, 54a), as the plate lunge's reference is (Kd, 2026-12-04): the overhead squat's reference from
 2.15 s and a PVC front squat from 1.75 s (each begins at the bottom of a squat and stands under a second before the first:
-played whole, 2 of 3); a side-on PVC overhead squat from 2.2 s (a play button over his legs in his first second, his first
-squat begun as it goes); an overhead squat to 9.4 s (its fourth squat still rising as the video ends). **Measured:** each judged
+played whole, 2 of 3); a side-on PVC overhead squat from 2.2 s (he stands under 0.7 s before
+his first squat, a play button over his legs for most of it); an overhead squat to 9.4 s (its fourth squat still rising as the video ends). **Measured:** each judged
 video, 22, counts by eye as filmed under its own file, nothing marked, the coach saying only the count and praise; every other
 movement counts 0 on all 30 and says nothing; each reference counts every squat under every replay that must hold, a passer-by
 hiding at most one, and from a phone on the floor, but the Zercher squat's (0 of 4, each told "Keep your whole body in
@@ -3493,7 +3493,8 @@ put that line at 0.17 ("chest up" 54, "knees and hips together" -54), and under 
 of straight counted his 5, but a squat jack drawn landing wide and a foot drawn stepping 12 cm in a rep counted too; a foot moved
 only as far as its heel and toes moved alike (a foot is rigid) counted his 5 and kept every drawn case out, but the squat's own
 people then read their feet so still that `movement-check` set "feet stay in place" at 0.04, which refuses two proper squats of
-the floor man's first set and an overhead squat: 54w reads the feet one way in the measuring run and the counter.
+the floor man's first set and an overhead squat: 54w reads the feet one way in the measuring run and the counter, and tries the
+Zercher squat's deep bottoms from a floor phone.
 Try the camera has the seven new squats; the Library's Kettlebell Goblet Squat opens its own camera file, and its page shows that
 file's ten mistakes, in its order (§13.3's one list). **The phone's own reading** (the 26 new videos on Kd's phone, 21 minutes, kept in `test/phone-points`): every one of the 30 counts
 and says under the squat what the laptop's does (163 proof videos, 159 the same, the 4 others the cases written before).

@@ -100,6 +100,13 @@
       "why": "From the front the picture gives the elbows overhead in almost every picture, proper reps reading 148 to 180 degrees (measured 2026-12-08). But a line is set from the people who set the squat's numbers, none of whom holds the arms overhead, and no overhead squat with bent elbows is filmed: checked once a line can be set from overhead squatters alone (job 54)."
     },
     {
+      "id": "shoulders_shrug",
+      "name": "Shrugging the shoulders",
+      "source": "Research file: \"Bent elbows or shrugged shoulders: poor shoulder stability.\"",
+      "camera": "cannot see",
+      "why": "A shrug lifts the shoulder blades and the shoulders a few centimetres towards the ears: the pose model gives the shoulder joints and the head's points, never the blades, and no body measure reads the head (spec Part 2 §12.2), so how high the shoulders sit under the ears is not in what it sees."
+    },
+    {
       "id": "shifts_side",
       "name": "Shifting to one side",
       "source": "Research file: \"Shifting to one side: hip or ankle mobility asymmetry.\"",

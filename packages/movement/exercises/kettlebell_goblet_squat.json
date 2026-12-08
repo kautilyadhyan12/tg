@@ -86,6 +86,13 @@
       "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
     },
     {
+      "id": "quarter_reps",
+      "name": "Quarter reps",
+      "source": "The Library's own line for the kettlebell goblet squat (NASM, ACE): \"Squat stops well above parallel.\" Research file, execution: \"Lower under control: Squat down slowly until your thighs are at least parallel to the floor\".",
+      "camera": "counting",
+      "rule": "knees bent"
+    },
+    {
       "id": "bell_drifts",
       "name": "Letting the bell drift away from the chest",
       "source": "Research file: \"Letting the bell drift away from your chest: This increases the load on your shoulders and back.\"",

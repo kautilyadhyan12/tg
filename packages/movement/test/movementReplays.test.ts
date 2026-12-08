@@ -101,6 +101,8 @@ describe("each squat video counts what a person counts by eye, however the world
     expect(ROWS.filter(openRow).map((r) => `${r.label}: ${r.replay.name}`)).toEqual([
       "floor_phone_test 0-12 s: 8 a second",
       "floor_phone_test 0-12 s: uneven",
+      // 54k-i: a kettlebell goblet squat whose man is back up only in its last pictures, its last one dropped.
+      "goblet_squat_kettlebell_2: uneven",
       "floor_phone_test 0-12 s: shaky",
       "usual_v11 30-39 s: shaky",
       "floor_phone_test 0-12 s: chip's gap",
@@ -110,7 +112,8 @@ describe("each squat video counts what a person counts by eye, however the world
       "usual_v11 30-39 s: slower",
       "floor_phone_test 13.9-21.1 s: twice as slow",
     ]);
-    expect(ROWS.filter(openRow).every((r) => /^53, /.test(r.entry.replayOpen?.why ?? ""))).toBe(true);
+    // Each names the job that closes it, or "none" where the video itself, never a live set, makes the row (54k-i).
+    expect(ROWS.filter(openRow).every((r) => /^(53, |none )/.test(r.entry.replayOpen?.why ?? ""))).toBe(true);
     // An open row only ever misses squats: never one more than by eye, with every person's numbers or with its own left out.
     expect(ROWS.filter(openRow).filter((r) => r.count > r.most || (r.leftOut ?? 0) > r.most).map((r) => `${r.label}: ${r.replay.name}`)).toEqual([]);
   });

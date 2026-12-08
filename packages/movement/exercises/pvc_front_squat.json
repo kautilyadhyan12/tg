@@ -107,6 +107,13 @@
       "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
     },
     {
+      "id": "shoulders_shrug",
+      "name": "Shrugging the shoulders",
+      "source": "Research file: \"Shrugging or pushing the head forward: relax the neck and keep the chin neutral.\"",
+      "camera": "cannot see",
+      "why": "A shrug lifts the shoulder blades and the shoulders a few centimetres towards the ears: the pose model gives the shoulder joints and the head's points, never the blades, and no body measure reads the head (spec Part 2 §12.2), so how high the shoulders sit under the ears is not in what it sees."
+    },
+    {
       "id": "head_forward",
       "name": "Pushing the head forward",
       "source": "Research file: \"Shrugging or pushing the head forward: relax the neck and keep the chin neutral.\"",

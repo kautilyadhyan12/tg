@@ -147,7 +147,8 @@ describe("what each one checks, and why the rest is not checked", () => {
 
 // Each research file's own list, as Kd's PDF writes it (read with pdftotext, 2026-12-08), against the id the camera file keeps
 // it under: one mistake has one id and one name in every exercise (squatFamily.test.ts). A heading that names two mistakes
-// is kept under both ("Chest dropping and hips rising first": the lean is checked, the hips rising first is not).
+// is kept under both, each its own row ("Chest dropping and hips rising first": the lean is checked, the hips rising first is
+// not; "Bent elbows or shrugged shoulders": the bend is not checked, the shrug cannot be seen).
 describe("every mistake of each research file is in its camera file, each marked", () => {
   it.each([
     ["barbell_back_squat", [
@@ -188,6 +189,8 @@ describe("every mistake of each research file is in its camera file, each marked
       ["Rounding the upper back or leaning forward", "lean_forward", "checked"],
       ["Rounding the upper back or leaning forward", "upper_back_rounds", "cannot see"],
       ["Lower back rounding at the bottom", "back_rounds", "cannot see"],
+      // Not in the research file's list: the Library's own line for it, the counting's (round one, L1).
+      ["Squat stops well above parallel", "quarter_reps", "counting"],
       ["Letting the bell drift away from your chest", "bell_drifts", "not checked"],
       ["Bell bumping your chin or collarbone", "bell_bumps_chin", "cannot see"],
       ["Dropping into the bottom", "drops_into_bottom", "not checked"],
@@ -216,6 +219,7 @@ describe("every mistake of each research file is in its camera file, each marked
       ["Gripping the bar tightly with the wrists in pain", "wrist_strain", "cannot see"],
       ["Butt wink", "back_rounds", "cannot see"],
       ["Arching the lower back and flaring the ribs", "rib_flare", "cannot see"],
+      ["Shrugging or pushing the head forward", "shoulders_shrug", "cannot see"],
       ["Shrugging or pushing the head forward", "head_forward", "cannot see"],
       ["Rushing the reps or holding your breath", "breath_held", "cannot see"],
       ["Rushing the reps or holding your breath", "rushing", "not checked"],
@@ -240,6 +244,7 @@ describe("every mistake of each research file is in its camera file, each marked
       ["Lower back arching or ribs flaring", "rib_flare", "cannot see"],
       ["Butt wink", "back_rounds", "cannot see"],
       ["Bent elbows or shrugged shoulders", "elbows_bend", "not checked"],
+      ["Bent elbows or shrugged shoulders", "shoulders_shrug", "cannot see"],
       ["Shifting to one side", "shifts_side", "not checked"],
       ["Head pushed forward", "head_forward", "cannot see"],
       ["Holding your breath or rushing the reps", "breath_held", "cannot see"],
@@ -268,11 +273,11 @@ describe("each camera file's version, which a saved set names, is raised wheneve
     ["barbell_back_squat", 1, "a5b32b0bcf67d4bb33a493d4c402c6f270fa4f6390f54ed4a123825ffd3ce414"],
     ["barbell_front_squat", 1, "ecff40f866edec906d268b56f4d274e133091a1c9ab955cfafd5e3eaf42ab7c8"],
     ["kettlebell_front_squat", 1, "d1f1eb8e32f24d15dc1ab055ef6e037acb4df00ca03049ef793aaeae4367897b"],
-    ["kettlebell_goblet_squat", 1, "433ec8b505089ef056326b85208a84854a78cf1dd28dd051ac1a06328915d841"],
+    ["kettlebell_goblet_squat", 1, "0af3d160d4538393f169060a3865aa3a2d3ff551368294c1ffb7ee4dccad43e6"],
     ["barbell_zercher_squat", 1, "fe2b3380717aa289d2f707309fdaa927de695100519c8dde78d54f0609ddf5ba"],
-    ["pvc_front_squat", 1, "725713f77b37169e3a21c976daaf8247bb09dd2077e76627f09a351d58f354df"],
+    ["pvc_front_squat", 1, "b53ac47330987a6d69baaeac65b01f8bc46f90db9ef1f2fcfde6c0319fd6cf44"],
     ["barbell_overhead_squat", 1, "6fd839e734124496ad3b2c20aa2bbc5c9a0a554c7353a1f093c0ee23a46c0a1a"],
-    ["pvc_overhead_squat", 1, "a09a5bcb7d700b7ca60c1a5471d810f704bcfa9491e17fd6dc9f68bc964c8d65"],
+    ["pvc_overhead_squat", 1, "1788546ed17271d8f649ed1dfa04bb62c78f9738441b07c2f24f99953477a833"],
   ] as const)("%s: its file and the squat's are what version %i was made from: change either and raise it here", (id, version, sha) => {
     const made = createHash("sha256").update(text(`exercises/${id}.json`)).update(text("movements/squat.json")).digest("hex");
     expect([FILES[id].version, made]).toEqual([version, sha]);

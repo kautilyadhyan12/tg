@@ -70,9 +70,9 @@ describe("where each squat with a weight's phone stands: exact under every repla
   });
 });
 
-/** The reps each loses under a replay: only ever one hidden by a passer-by at the bottom, whose legs hide that rep's bottom,
- *  so it is another movement and silent, as 54c's goblet squat loses its hidden squat; and, on the floor, what the floor's
- *  redraw cannot read (`FLOOR`). */
+/** The reps each loses under a replay: only ever one rep a passer-by hides, at the bottom or between reps where the reps run
+ *  with no pause, so it is another movement or unseen and silent, as 54c's goblet squat loses its hidden squat; and, on the
+ *  floor, what the floor's redraw cannot read (`FLOOR`). */
 const LOST: Record<(typeof PLACES)[number]["label"], string[]> = {
   back_squat_barbell_2: ["passer-by at the bottom 1"],
   front_squat_barbell_1: ["passer-by at the bottom 1"],
