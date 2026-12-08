@@ -1,0 +1,86 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { setting } from "./iphoneSetting";
+import { IPHONE_ASKS, configFor, copyFor, storeConfig } from "../app.config";
+
+// What an iPhone shows under its question before KWAZO may use the camera, location, motion, Bluetooth and photos
+// (ROADMAP Stage 5 41a). Each plugin that writes a sentence keeps one already written only when handed none, so every
+// one is handed the same sentence; the iPhone check then reads the app it built (IPHONE_INFO_PLIST) and fails on any
+// other sentence, a new package's own default among them.
+
+const copy = configFor(copyFor("feature2"));
+const store = storeConfig({ KWAZO_VERSION_CODE: "459876" }, ["com.kwazo.app"]);
+
+type PluginEntry = string | [string, Record<string, unknown>];
+function optionsOf(name: string): Record<string, unknown> {
+  const entry = (copy.plugins as PluginEntry[] | undefined)?.find((p) => Array.isArray(p) && p[0] === name);
+  if (!Array.isArray(entry)) throw new Error(`${name} is not handed options.`);
+  return entry[1];
+}
+
+describe("the iPhone's sentences", () => {
+  it("are written for each thing the app uses, and only those", () => {
+    expect(Object.keys(IPHONE_ASKS).sort()).toEqual([
+      "NSBluetoothAlwaysUsageDescription",
+      "NSCameraUsageDescription",
+      "NSLocationAlwaysAndWhenInUseUsageDescription",
+      "NSLocationWhenInUseUsageDescription",
+      "NSMotionUsageDescription",
+      "NSPhotoLibraryAddUsageDescription",
+      "NSPhotoLibraryUsageDescription",
+    ]);
+  });
+
+  it.each(Object.entries(IPHONE_ASKS))("%s is one short sentence that names KWAZO and says why", (_key, sentence) => {
+    expect(sentence).toMatch(/^KWAZO [a-z][^.]*\.$/);
+    expect(sentence.length).toBeLessThanOrEqual(140);
+    expect(sentence).not.toMatch(/PRODUCT_NAME|Allow|access your/);
+  });
+
+  it("are in every build's settings, the store's too", () => {
+    expect(copy.ios?.infoPlist).toEqual(IPHONE_ASKS);
+    expect(store.ios?.infoPlist).toEqual(IPHONE_ASKS);
+  });
+
+  it("are handed to every plugin that would write its own", () => {
+    expect(optionsOf("expo-camera")).toMatchObject({ cameraPermission: IPHONE_ASKS.NSCameraUsageDescription, microphonePermission: false });
+    expect(optionsOf("expo-image-picker")).toMatchObject({
+      photosPermission: IPHONE_ASKS.NSPhotoLibraryUsageDescription,
+      cameraPermission: IPHONE_ASKS.NSCameraUsageDescription,
+      microphonePermission: false,
+    });
+    expect(optionsOf("expo-location")).toMatchObject({
+      locationWhenInUsePermission: IPHONE_ASKS.NSLocationWhenInUseUsageDescription,
+      locationAlwaysAndWhenInUsePermission: IPHONE_ASKS.NSLocationAlwaysAndWhenInUseUsageDescription,
+      locationAlwaysPermission: false,
+      motionUsagePermission: IPHONE_ASKS.NSMotionUsageDescription,
+      isIosBackgroundLocationEnabled: false,
+    });
+    // The key store never asks for Face ID, so it has no sentence.
+    expect(optionsOf("expo-secure-store")).toEqual({ faceIDPermission: false });
+  });
+});
+
+describe("the iPhone app's id", () => {
+  it("is Android's: a folder's copy's, and the store's own", () => {
+    expect(copy.ios?.bundleIdentifier).toBe("com.aihomegym.dev.feature2");
+    expect(copy.ios?.bundleIdentifier).toBe(copy.android?.package);
+    expect(store.ios?.bundleIdentifier).toBe("com.kwazo.app");
+  });
+});
+
+/** Expo's development launcher, in a folder's copy only, writes its own sentence for the local network. */
+const DEVELOPMENT_ONLY = ["NSLocalNetworkUsageDescription"];
+
+const built = setting("IPHONE_INFO_PLIST");
+
+describe.runIf(built !== undefined)("the app the iPhone check built", () => {
+  it("asks in KWAZO's sentences alone", () => {
+    const plist = JSON.parse(readFileSync(built ?? "", "utf8")) as Record<string, unknown>;
+    const asks = Object.fromEntries(
+      Object.entries(plist).filter(([key]) => key.endsWith("UsageDescription") && !DEVELOPMENT_ONLY.includes(key)),
+    );
+    expect(asks).toEqual(IPHONE_ASKS);
+    expect(plist["CFBundleIdentifier"]).toBe("com.aihomegym.dev.feature2");
+  });
+});
