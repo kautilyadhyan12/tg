@@ -537,8 +537,9 @@ export async function archiveMembershipType(
       WHERE id = ${input.typeId} AND gym_id = ${input.gymId} AND archived_at IS NULL`;
     if (before === undefined) return { kind: "not_found" };
     if (await holdsLine(tx, input.gymId, input.typeId)) return { kind: "being_bought" };
+    // Off the business's page too: put back later, it waits for the owner to tick it again (Q1).
     await tx`
-      UPDATE gym_membership_types SET archived_at = ${input.now}, updated_at = ${input.now}
+      UPDATE gym_membership_types SET archived_at = ${input.now}, updated_at = ${input.now}, shown_on_page = false
       WHERE id = ${input.typeId} AND gym_id = ${input.gymId}`;
     await insertAudit(tx, {
       actorUserId: input.actorUserId,

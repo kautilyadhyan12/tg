@@ -34,7 +34,7 @@ export interface LeadRow {
   referredBy: string | null;
   referredAt: Date | null;
   /** What they last asked for with Join on the gym's page (Q1), and whether it waits for staff (`wantsWaitingSql`). */
-  wants: { kind: PageAsk; typeId: string | null; name: string; at: Date; waiting: boolean } | null;
+  wants: { kind: PageAsk; typeId: string | null; name: string; at: Date; askedAs: string; waiting: boolean } | null;
 }
 
 interface DbLead {
@@ -61,6 +61,7 @@ interface DbLead {
   wants_type_id: string | null;
   wants_name: string | null;
   wants_at: Date | null;
+  wants_full_name: string | null;
   wants_waiting: boolean;
 }
 
@@ -85,25 +86,32 @@ const toRow = (row: DbLead): LeadRow => ({
   referredBy: row.referred_by,
   referredAt: row.referred_at,
   wants:
-    row.wants === null || row.wants_name === null || row.wants_at === null
+    row.wants === null || row.wants_name === null || row.wants_at === null || row.wants_full_name === null
       ? null
       : // Parsed, not cast: the column's CHECK holds the same list.
-        { kind: pageAskSchema.parse(row.wants), typeId: row.wants_type_id, name: row.wants_name, at: row.wants_at, waiting: row.wants_waiting },
+        {
+          kind: pageAskSchema.parse(row.wants),
+          typeId: row.wants_type_id,
+          name: row.wants_name,
+          at: row.wants_at,
+          askedAs: row.wants_full_name,
+          waiting: row.wants_waiting,
+        },
 });
 
 /** THE RULE for a Join that waits for staff (Q1; spec Part 3 §16.11), for the lead `l`: one statement for Leads' tag, its
  *  chip and count, and Needs attention, so they never differ. It waits until staff answer it: a Join until the lead is
- *  Joined (and on the list) or Lost, a trial until staff change the lead's status after it. Asked again after Joined, Lost
- *  or a record taken off the list, it waits again. A member on the list who asks is the business's to see in their
- *  messages, never counted as somebody wanting to join. */
+ *  Joined (and on the list) or Lost, a trial until staff change the lead's status after it; a trial asked by somebody
+ *  already On trial is answered already. Asked again after Joined, Lost or a record taken off the list, it waits again. A
+ *  member on the list who asks is the business's to see in their messages, never counted as somebody wanting to join. */
 export const wantsWaitingSql = (sql: SqlOrTx) => sql`(l.wants IS NOT NULL AND (
-    (l.status IN ('new','contacted','on_trial') AND (l.wants = 'join' OR l.wants_at >= l.status_changed_at))
+    (l.status IN ('new','contacted','on_trial') AND (l.wants = 'join' OR (l.wants_at >= l.status_changed_at AND l.status <> 'on_trial')))
     OR (l.status = 'lost' AND l.wants_at >= l.status_changed_at)
     OR (l.status = 'joined' AND l.wants_at >= l.status_changed_at
         AND NOT EXISTS (SELECT 1 FROM gym_member_list_entries x WHERE x.gym_id = l.gym_id AND x.id = l.entry_id AND x.former_at IS NULL))))`;
 
 /** The row's own columns of a Join, for every read of a whole lead. */
-const WANTS = (sql: SqlOrTx) => sql`l.wants, l.wants_type_id, l.wants_name, l.wants_at, ${wantsWaitingSql(sql)} AS wants_waiting`;
+const WANTS = (sql: SqlOrTx) => sql`l.wants, l.wants_type_id, l.wants_name, l.wants_at, l.wants_full_name, ${wantsWaitingSql(sql)} AS wants_waiting`;
 
 export interface LeadValues {
   fullName: string;
@@ -197,7 +205,8 @@ export async function insertLead(
     RETURNING id, full_name, email, phone_e164, source, status, notes, email_ok_at, email_ok_by_page, entry_id, false AS on_list,
               created_at, status_changed_at, follow_ups_sent, follow_up_last_at, follow_up_due_on::text AS follow_up_due_on,
               enquired_at, referred_by, referred_at,
-              NULL::text AS wants, NULL::uuid AS wants_type_id, NULL::text AS wants_name, NULL::timestamptz AS wants_at, false AS wants_waiting`;
+              NULL::text AS wants, NULL::uuid AS wants_type_id, NULL::text AS wants_name, NULL::timestamptz AS wants_at,
+              NULL::text AS wants_full_name, false AS wants_waiting`;
   const row = rows[0];
   if (row === undefined) throw new Error("inserting a lead returned no row");
   return toRow(row);
@@ -655,7 +664,8 @@ export async function addEnquiry(
   else
     await tx`
       UPDATE gym_leads
-      SET enquired_at = ${at}, wants = ${values.ask.kind}, wants_type_id = ${values.ask.typeId}, wants_name = ${values.ask.name}, wants_at = ${at}
+      SET enquired_at = ${at}, wants = ${values.ask.kind}, wants_type_id = ${values.ask.typeId}, wants_name = ${values.ask.name}, wants_at = ${at},
+          wants_full_name = ${values.fullName}
       WHERE gym_id = ${gymId} AND id = ${leadId}`;
   await tx`
     DELETE FROM gym_lead_enquiries

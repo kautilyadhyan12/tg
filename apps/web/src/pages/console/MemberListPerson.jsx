@@ -438,9 +438,26 @@ function WaiverLine({ member, desk, timeZone }) {
   );
 }
 
-/** `startWith`: Add member opened from a lead who asked to join on the page (Q1): their name, email and phone filled in,
- *  and the membership they asked for picked once they are added. */
-export default function MemberListPerson({ gymId, gym, entryId, list, words, readOnly, canRemove = false, pair = null, addMembership = false, payNow = null, refundNow = null, checkNow = null, startWith = null, onClose, onChanged }) {
+/** `addType`: with `addMembership`, the line Add membership picks (a lead's ask, Q1), if the business still sells it.
+ *  `startNote`: what was done before the page opened, said at its top. */
+export default function MemberListPerson({
+  gymId,
+  gym,
+  entryId,
+  list,
+  words,
+  readOnly,
+  canRemove = false,
+  pair = null,
+  addMembership = false,
+  addType = null,
+  startNote = null,
+  payNow = null,
+  refundNow = null,
+  checkNow = null,
+  onClose,
+  onChanged,
+}) {
   const titleId = useId();
   const formId = useId();
   const dialogRef = useRef(null);
@@ -469,19 +486,13 @@ export default function MemberListPerson({ gymId, gym, entryId, list, words, rea
   const [mode, setMode] = useState(entryId === null ? 'edit' : pair !== null ? 'join' : 'view');
   /** The person in the app a "Not this person" box is about. */
   const [notThem, setNotThem] = useState(null);
-  /** As the panel opened: the membership is picked after the add, when the panel has the person's id. */
-  const [startedWith] = useState(entryId === null ? startWith : null);
-  const [form, setForm] = useState(() => {
-    const blank = formFrom(null, fields);
-    if (startedWith === null) return blank;
-    return { ...blank, fullName: startedWith.fullName, email: startedWith.email, phone: startedWith.phone };
-  });
+  const [form, setForm] = useState(() => formFrom(null, fields));
   /** Add member: the gym's next member number, filled in (5e-i); null until it is read. Left
    *  as it is, the number is the server's to give when the person is added, so two staff
    *  shown the same one are never given it twice. */
   const [offered, setOffered] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState(null);
+  const [notice, setNotice] = useState(startNote);
   /** A refusal: its sentence, and what can be done about it. */
   const [refusal, setRefusal] = useState(null);
   // The personal training sessions a Remove would cancel, once the server has named them
@@ -1642,7 +1653,7 @@ export default function MemberListPerson({ gymId, gym, entryId, list, words, rea
           managesTypes={canManageMemberships(viewerPrivileges(gym))}
           membershipsTo={placeFor(gym?.slug, viewerPrivileges(gym), 'memberships')}
           addNow={addMembership || (addNowFor !== null && addNowFor === p.entryId)}
-          addType={addNowFor !== null && addNowFor === p.entryId ? (startedWith?.typeId ?? null) : null}
+          addType={addMembership ? addType : null}
           payNow={payNow}
           refundNow={refundNow}
           checkNow={checkNow}

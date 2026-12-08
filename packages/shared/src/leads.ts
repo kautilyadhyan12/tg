@@ -260,7 +260,8 @@ export const pageAskSchema = z.enum(PAGE_ASKS);
 export type PageAsk = z.infer<typeof pageAskSchema>;
 
 /** What the person last asked for with Join on the gym's page (Q1): the membership's name as it was then, and the
- *  membership while the gym still has it. `waiting`: staff have not answered it yet (`wantsWaitingSql`), the rule
+ *  membership while the gym still has it. `askedAs`: the name typed with it, which may not be the lead's own (a Join is
+ *  matched to a lead by its email or phone). `waiting`: staff have not answered it yet (`wantsWaitingSql`), the rule
  *  Leads' tag and chip and Needs attention all read. */
 export const leadWantsSchema = z
   .object({
@@ -268,6 +269,7 @@ export const leadWantsSchema = z
     name: z.string().min(1),
     typeId: z.uuid().nullable(),
     at: z.iso.datetime({ offset: true }),
+    askedAs: z.string().min(1),
     waiting: z.boolean(),
   })
   .strict();

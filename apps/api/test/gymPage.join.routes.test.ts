@@ -252,6 +252,14 @@ d("Join on a business's own page (real Postgres)", () => {
       const messages = await sql<{ ask: string; ask_name: string }[]>`SELECT ask, ask_name FROM gym_lead_enquiries WHERE gym_id = ${gym.org.id}`;
       expect(messages).toHaveLength(4);
       expect(new Set(messages.map((m) => `${m.ask}:${m.ask_name}`))).toEqual(new Set(["join:Gold Monthly"]));
+      // What staff are shown (round one's H3): Leah's lead keeps her name, and says the Join was typed as "Not Leah".
+      const shown = (await leadsOf(gym.org.id, owner.cookies)).leads;
+      expect(shown.map((l) => [l.fullName, l.wants?.askedAs]).sort()).toEqual([
+        ["Leah Lead", "Not Leah"],
+        ["Mona Member", "Mona Member"],
+        ["Otto Other", "Otto Other"],
+        ["Sam Stranger", "Sam Stranger"],
+      ]);
     },
     TIMEOUT_MS,
   );
@@ -390,7 +398,7 @@ d("Join on a business's own page (real Postgres)", () => {
       const page = await leadsOf(gym.org.id, owner.cookies);
       const priya = page.leads.find((l) => l.fullName === "Priya Shah");
       const tom = page.leads.find((l) => l.fullName === "Tom Reid");
-      expect(priya?.wants).toMatchObject({ kind: "join", name: "Gold Monthly", typeId: gold, waiting: true });
+      expect(priya?.wants).toMatchObject({ kind: "join", name: "Gold Monthly", typeId: gold, askedAs: "Priya Shah", waiting: true });
       expect(tom?.wants).toMatchObject({ kind: "trial", name: "7-day trial", typeId: trial, waiting: true });
       expect(page.counts.wants).toBe(2);
       const enquiries = leadEnquiriesResponseSchema.parse(JSON.parse((await get(`/v1/orgs/${gym.org.id}/leads/${priya?.id ?? ""}/enquiries`, owner.cookies)).body)).enquiries;
@@ -412,6 +420,11 @@ d("Join on a business's own page (real Postgres)", () => {
       expect((await archive(gym.org.id, gold, owner.cookies)).statusCode).toBe(200);
       const kept = (await leadsOf(gym.org.id, owner.cookies)).leads.find((l) => l.fullName === "Priya Shah");
       expect(kept?.wants).toMatchObject({ name: "Gold Monthly", typeId: gold });
+      // Put back (round one's L1), it waits for the owner to tick it again: never on the page by itself.
+      expect((await post(`/v1/orgs/${gym.org.id}/membership-types/${gold}/restore`, {}, owner.cookies)).statusCode).toBe(200);
+      const back = gymMembershipTypesResponseSchema.parse(JSON.parse((await get(`/v1/orgs/${gym.org.id}/membership-types`, owner.cookies)).body));
+      expect(back.types.find((t) => t.id === gold)?.shownOnPage).toBe(false);
+      expect(publicGymPageResponseSchema.parse(JSON.parse((await get(publicUrl(gym.org.slug))).body)).page.memberships.map((m) => m.typeId)).toEqual([trial]);
     },
     TIMEOUT_MS,
   );
@@ -437,6 +450,8 @@ d("Join on a business's own page (real Postgres)", () => {
         ["contacted trial, asked after", "contacted", null, "trial", after, true],
         ["on trial join, given the trial after", "on_trial", null, "join", before, true],
         ["on trial trial, given the trial after", "on_trial", null, "trial", before, false],
+        ["on trial trial, asked again after", "on_trial", null, "trial", after, false],
+        ["on trial join, asked after", "on_trial", null, "join", after, true],
         ["lost join, lost after", "lost", null, "join", before, false],
         ["lost join, asked again after", "lost", null, "join", after, true],
         ["lost trial, asked again after", "lost", null, "trial", after, true],
@@ -450,9 +465,9 @@ d("Join on a business's own page (real Postgres)", () => {
       for (const [name, status, entry, kind, asked] of cases) {
         n += 1;
         await sql`
-          INSERT INTO gym_leads (gym_id, full_name, email, source, status, entry_id, status_changed_at, wants, wants_type_id, wants_name, wants_at)
+          INSERT INTO gym_leads (gym_id, full_name, email, source, status, entry_id, status_changed_at, wants, wants_type_id, wants_name, wants_at, wants_full_name)
           VALUES (${gym.org.id}, ${name}, ${`rule-${String(n)}-${RUN}@example.com`}, 'website', ${status}, ${entry}, ${changed},
-                  ${kind}, ${kind === null ? null : gold}, ${kind === null ? null : "Gold Monthly"}, ${kind === null ? null : asked})`;
+                  ${kind}, ${kind === null ? null : gold}, ${kind === null ? null : "Gold Monthly"}, ${kind === null ? null : asked}, ${kind === null ? null : name})`;
       }
       const all = await leadsOf(gym.org.id, owner.cookies);
       const waiting = await leadsOf(gym.org.id, owner.cookies, "?followUp=wants");
@@ -466,6 +481,138 @@ d("Join on a business's own page (real Postgres)", () => {
         const lead = all.leads.find((l) => l.fullName === name);
         expect(lead?.wants?.kind ?? null, name).toBe(kind);
       }
+    },
+    TIMEOUT_MS,
+  );
+  // Round one's test gap: the rule's table writes its times by hand. Here every time is stamped by the real presses.
+  it(
+    "the waiting rule through real presses: asked, answered, asked again, on trial, lost",
+    async () => {
+      const owner = await makeUser("press-a");
+      const gym = await makeOrg(owner.cookies, `Join Press ${RUN}`);
+      const gold = await addType(gym.org.id, owner.cookies);
+      const trial = await addType(gym.org.id, owner.cookies, TRIAL);
+      await showOnPage(gym, owner.cookies, [gold, trial]);
+      const email = `tess-${RUN}@example.com`;
+      let sent = 0;
+      // Each send says something new, so none is taken for a double tap.
+      const ask = async (kind: "join" | "trial") => {
+        sent += 1;
+        const res = await join(gym.org.slug, { fullName: "Tess Trial", email, message: `Send ${String(sent)}`, ask: { kind, typeId: kind === "join" ? gold : trial } });
+        expect(res.statusCode, res.body).toBe(202);
+      };
+      const mark = async (status: string) => {
+        const id = (await leadsOf(gym.org.id, owner.cookies)).leads[0]?.id ?? "";
+        expect((await patch(`/v1/orgs/${gym.org.id}/leads/${id}`, { status }, owner.cookies)).statusCode).toBe(200);
+      };
+      /** Waiting, as Leads' tag, its chip and Overview's Needs attention each say it. */
+      const waits = async (): Promise<boolean> => {
+        const tess = (await leadsOf(gym.org.id, owner.cookies)).leads[0];
+        const chip = (await leadsOf(gym.org.id, owner.cookies, "?followUp=wants")).leads.length === 1;
+        const attention = attentionResponseSchema.parse(JSON.parse((await get(`/v1/orgs/${gym.org.id}/attention`, owner.cookies)).body)).attention;
+        const counted = (attention.wantToJoin?.count ?? 0) === 1;
+        expect([chip, counted], "the tag, the chip and Needs attention agree").toEqual([tess?.wants?.waiting === true, tess?.wants?.waiting === true]);
+        return tess?.wants?.waiting === true;
+      };
+
+      await ask("trial");
+      expect(await waits(), "a new lead's trial").toBe(true);
+      await mark("contacted");
+      expect(await waits(), "contacted after the trial was asked").toBe(false);
+      await ask("trial");
+      expect(await waits(), "asked again after being contacted").toBe(true);
+      await mark("on_trial");
+      expect(await waits(), "given the trial").toBe(false);
+      await ask("trial");
+      expect(await waits(), "a trial asked while on trial is answered already").toBe(false);
+      await ask("join");
+      expect(await waits(), "joining while on trial").toBe(true);
+      await mark("lost");
+      expect(await waits(), "marked Lost after asking").toBe(false);
+      await ask("join");
+      expect(await waits(), "asked again after Lost").toBe(true);
+    },
+    TIMEOUT_MS,
+  );
+
+  // Round one's test gap: the page's save takes the gym's lock, as a Join's own check does, so a line unticked is never
+  // kept on a lead after the save commits. Run for real: the lock held, the save and a Join queued behind it.
+  it(
+    "a line unticked while a Join for it waits is refused to that Join, never kept on a lead",
+    async () => {
+      const owner = await makeUser("lock-a");
+      const gym = await makeOrg(owner.cookies, `Join Lock ${RUN}`);
+      const gold = await addType(gym.org.id, owner.cookies);
+      const trial = await addType(gym.org.id, owner.cookies, TRIAL);
+      await showOnPage(gym, owner.cookies, [gold, trial]);
+      const held = await sql.reserve();
+      /** Sessions queued behind the held lock: waiting on it, or on somebody who waits on it. */
+      const blockedBy = async (pid: number) =>
+        (
+          await sql<{ n: number }[]>`
+            SELECT count(*)::int AS n FROM pg_stat_activity a
+            WHERE ${pid} = ANY(pg_blocking_pids(a.pid))
+               OR EXISTS (SELECT 1 FROM unnest(pg_blocking_pids(a.pid)) b(p) WHERE ${pid} = ANY(pg_blocking_pids(b.p)))`
+        )[0]?.n ?? 0;
+      const until = async (what: () => Promise<boolean>, label: string) => {
+        const end = Date.now() + 20_000;
+        while (Date.now() < end) {
+          if (await what()) return;
+          await new Promise((r) => setTimeout(r, 10));
+        }
+        throw new Error(`never: ${label}`);
+      };
+      try {
+        await held`BEGIN`;
+        const [me] = await held<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+        const pid = me?.pid ?? 0;
+        await held`SELECT 1 FROM gyms WHERE id = ${gym.org.id} FOR UPDATE`;
+
+        let saved = false;
+        const saving = put(pageUrl(gym.org.id), { ...PAGE_ON, shownMemberships: [trial] }, owner.cookies).then((res) => {
+          saved = true;
+          return res;
+        });
+        // The save waits for the gym's lock: it has not unticked Gold while the lock is held.
+        await until(async () => saved || (await blockedBy(pid)) >= 1, "the save waits");
+        expect(saved, "the page's save went ahead without the gym's lock").toBe(false);
+        // A Join for Gold now passes the first look (Gold is still ticked) and queues behind the save.
+        const joining = join(gym.org.slug, { fullName: "Late Larry", email: `larry-${RUN}@example.com`, ask: { kind: "join", typeId: gold } });
+        await until(async () => (await blockedBy(pid)) >= 2, "the Join waits");
+        await held`ROLLBACK`;
+
+        expect((await saving).statusCode).toBe(200);
+        const joined = await joining;
+        expect(joined.statusCode, joined.body).toBe(409);
+        expect((JSON.parse(joined.body) as { message: string }).message).toBe(ENQUIRY_WORDS.not_offered);
+        const [count] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM gym_leads WHERE gym_id = ${gym.org.id}`;
+        expect(count?.n).toBe(0);
+      } finally {
+        await held`ROLLBACK`.catch(() => undefined);
+        held.release();
+      }
+    },
+    TIMEOUT_MS,
+  );
+
+  // Round one's test gap: a Join for a line no longer on the page is refused before the page's allowance is spent, so
+  // stale pages left open never make the page busy for real people.
+  it(
+    "Joins for a line no longer on the page spend none of the page's allowance",
+    async () => {
+      const owner = await makeUser("spend-a");
+      const gym = await makeOrg(owner.cookies, `Join Spend ${RUN}`);
+      const gold = await addType(gym.org.id, owner.cookies);
+      const gone = await addType(gym.org.id, owner.cookies, { name: "Gone Monthly" });
+      await showOnPage(gym, owner.cookies, [gold]);
+      // More than the page's 120 an hour, each from its own address, as many people with an old page open.
+      for (let i = 0; i < 121; i += 1) {
+        const res = await join(gym.org.slug, { fullName: `Old Page ${String(i)}`, email: `old${String(i)}-${RUN}@example.com`, ask: { kind: "join", typeId: gone } });
+        expect(res.statusCode, `stale ${String(i + 1)}`).toBe(409);
+      }
+      const real = await join(gym.org.slug, { fullName: "Real Rita", email: `rita-${RUN}@example.com`, ask: { kind: "join", typeId: gold } });
+      expect(real.statusCode, real.body).toBe(202);
+      expect((await leadsKept(gym.org.id)).map((l) => l.full_name)).toEqual(["Real Rita"]);
     },
     TIMEOUT_MS,
   );

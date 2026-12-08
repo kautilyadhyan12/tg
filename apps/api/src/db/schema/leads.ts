@@ -56,16 +56,18 @@ export const gymLeads = pgTable(
     referredAt: timestamp("referred_at", { withTimezone: true }),
     /** What the person last asked for with Join on the gym's page, and when (0270; Q1): `join` or `trial`, the
      *  membership's name then, and the membership while the gym still has it. The foreign key is `(gym_id,
-     *  wants_type_id)` → the type's `(gym_id, id)`, ON DELETE SET NULL (wants_type_id), written in the migration. */
+     *  wants_type_id)` → the type's `(gym_id, id)`, ON DELETE SET NULL (wants_type_id), written in the migration.
+     *  `wantsFullName`: the name typed with that Join, which may not be the lead's own. */
     wants: text("wants"),
     wantsTypeId: uuid("wants_type_id"),
     wantsName: text("wants_name"),
     wantsAt: timestamp("wants_at", { withTimezone: true }),
+    wantsFullName: text("wants_full_name"),
   },
   (t) => [
     check(
       "gym_leads_wants_check",
-      sql`(${t.wants} IS NULL AND ${t.wantsTypeId} IS NULL AND ${t.wantsName} IS NULL AND ${t.wantsAt} IS NULL) OR (${t.wants} IN ('join','trial') AND char_length(${t.wantsName}) BETWEEN 1 AND 80 AND ${t.wantsAt} IS NOT NULL)`,
+      sql`(${t.wants} IS NULL AND ${t.wantsTypeId} IS NULL AND ${t.wantsName} IS NULL AND ${t.wantsAt} IS NULL AND ${t.wantsFullName} IS NULL) OR (${t.wants} IN ('join','trial') AND char_length(${t.wantsName}) BETWEEN 1 AND 80 AND ${t.wantsAt} IS NOT NULL AND char_length(${t.wantsFullName}) BETWEEN 1 AND 120)`,
     ),
     index("gym_leads_wants_idx").on(t.gymId).where(sql`${t.wants} IS NOT NULL`),
     check("gym_leads_name_len_check", sql`char_length(${t.fullName}) BETWEEN 1 AND 120`),

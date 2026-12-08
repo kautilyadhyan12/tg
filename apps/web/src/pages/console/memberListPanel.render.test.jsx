@@ -8,8 +8,11 @@ import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom';
 import { memberListEntriesPageSchema, memberListViewSchema, MEMBER_INVITE_EMAIL_REASON_WORDS, MEMBER_LIST_QUERY_MAX_CHARS } from '@app/shared';
 
-// The person's Memberships box (17a-ii) has its own tests in `memberMemberships.render.test.jsx`.
-vi.mock('./MemberMemberships', () => ({ default: () => null }));
+// The person's Memberships box (17a-ii) has its own tests in `memberMemberships.render.test.jsx`. Here it says only whether
+// Add membership opens and which line it picks.
+vi.mock('./MemberMemberships', () => ({
+  default: ({ addNow, addType }) => <span hidden data-testid="memberships-probe" data-add-now={String(addNow === true)} data-add-type={addType ?? ''} />,
+}));
 // Their tags and staff notes (5d) have their own tests in `memberNotes.render.test.jsx`.
 vi.mock('./MemberNotes', () => ({ default: () => null }));
 // Who pays (18i) has its own tests in `memberPayer.render.test.jsx`.
@@ -111,6 +114,38 @@ beforeEach(() => {
 });
 
 afterEach(() => cleanup());
+
+// Q1, round one's H1: Leads adds the person through the record check, then opens their page here.
+describe('opened from Leads after Add as member (Q1)', () => {
+  const GOLD = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+  const detail = (e) => ({ ...e, extra: [], handEdited: [], members: [] });
+  const person = () => within(screen.getByTestId('member-person'));
+
+  it("their page opens, says what was done, and Add membership opens with the line they asked for", async () => {
+    const bea = entry('Bea Hart');
+    orgService.getMemberListEntry.mockResolvedValue({ data: { entry: detail(bea) } });
+    const taken = vi.fn();
+    draw({ startPerson: bea.entryId, startAddMembership: { entryId: bea.entryId, typeId: GOLD, note: 'Bea Hart is on your list of members now.' }, onStartPersonTaken: taken });
+    expect(await person().findByRole('heading', { name: 'Bea Hart' })).toBeTruthy();
+    expect(person().getByRole('status').textContent).toBe('Bea Hart is on your list of members now.');
+    const probe = await screen.findByTestId('memberships-probe');
+    expect(probe.dataset.addNow).toBe('true');
+    expect(probe.dataset.addType).toBe(GOLD);
+    expect(orgService.getMemberListEntry).toHaveBeenCalledWith(GYM, bea.entryId);
+    expect(taken).toHaveBeenCalled();
+  });
+
+  it("a membership carried for somebody else opens nothing on this person's page", async () => {
+    const bea = entry('Bea Hart');
+    orgService.getMemberListEntry.mockResolvedValue({ data: { entry: detail(bea) } });
+    draw({ startPerson: bea.entryId, startAddMembership: { entryId: 'ffffffff-ffff-4fff-8fff-ffffffffffff', typeId: GOLD, note: 'Somebody else is on your list now.' } });
+    expect(await person().findByRole('heading', { name: 'Bea Hart' })).toBeTruthy();
+    expect(person().queryByRole('status')).toBeNull();
+    const probe = await screen.findByTestId('memberships-probe');
+    expect(probe.dataset.addNow).toBe('false');
+    expect(probe.dataset.addType).toBe('');
+  });
+});
 
 // 21c-i: somebody who skipped the import's "Still to do" still reads why two people say
 // "Ended", and has the button, on the page where they look next.

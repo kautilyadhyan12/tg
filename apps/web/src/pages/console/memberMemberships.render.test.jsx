@@ -1265,52 +1265,45 @@ describe('Add member, then their membership on their page', () => {
       expect(await screen.findByText(/Bea Hart was in Leads and is now marked Joined\./)).toBeTruthy();
     });
 
-    it("opened from a lead who asked to join on the page (Q1): their details filled in, marked Joined, and the membership they asked for picked", async () => {
-      orgService.matchLead.mockResolvedValue(found({ invitedBy: null, friendGift: null }));
-      orgService.addMemberListEntry.mockResolvedValue({ data: { outcome: 'added', entry: bea(), version: 4, lead: { id: LEAD, fullName: 'Bea Hart' } } });
+    it('opened from a lead added in Leads (Q1): their page says what was done, with Add membership open and the membership they asked for picked', async () => {
       render(
         <MemberListPerson
           gymId={GYM}
           gym={{ ...IRON, privileges: ['members.confirm', 'billing.members'] }}
-          entryId={null}
+          entryId={BEA}
           list={{ fields: [] }}
           words={WORDS}
           readOnly={false}
-          startWith={{ fullName: 'Bea Hart', email: 'bea@members.example', phone: '', typeId: PACK.id }}
+          addMembership
+          addType={PACK.id}
+          startNote="Bea Hart is on your list of members now."
           onClose={() => {}}
           onChanged={() => {}}
         />,
       );
-      await priceListRead();
-      expect(screen.getByLabelText('Name').value).toBe('Bea Hart');
-      expect(screen.getByLabelText('Email').value).toBe('bea@members.example');
-      await screen.findByTestId('lead-found');
-      fireEvent.click(screen.getByRole('button', { name: 'Add member' }));
-      await waitFor(() => expect(orgService.addMemberListEntry).toHaveBeenCalledTimes(1));
-      expect(orgService.addMemberListEntry).toHaveBeenCalledWith(GYM, { fullName: 'Bea Hart', email: 'bea@members.example', leadId: LEAD });
+      expect(await screen.findByText('Bea Hart is on your list of members now.')).toBeTruthy();
       const form = within(await screen.findByTestId('held-add'));
-      expect(form.getByLabelText('Membership type').value).toBe(PACK.id);
-      // Picked, never given: staff still press Add membership.
+      await waitFor(() => expect(form.getByLabelText('Membership type').value).toBe(PACK.id));
+      // Picked, never given: staff still press Add membership. Nobody was added again from here.
       expect(orgService.giveHeldMembership).not.toHaveBeenCalled();
+      expect(orgService.addMemberListEntry).not.toHaveBeenCalled();
     });
 
     it('a membership the business no longer sells is not picked: staff choose', async () => {
-      orgService.addMemberListEntry.mockResolvedValue({ data: { outcome: 'added', entry: bea(), version: 4 } });
       render(
         <MemberListPerson
           gymId={GYM}
           gym={{ ...IRON, privileges: ['members.confirm', 'billing.members'] }}
-          entryId={null}
+          entryId={BEA}
           list={{ fields: [] }}
           words={WORDS}
           readOnly={false}
-          startWith={{ fullName: 'Bea Hart', email: 'bea@members.example', phone: '', typeId: 'ffffffff-ffff-4fff-8fff-ffffffffffff' }}
+          addMembership
+          addType="ffffffff-ffff-4fff-8fff-ffffffffffff"
           onClose={() => {}}
           onChanged={() => {}}
         />,
       );
-      await priceListRead();
-      fireEvent.click(screen.getByRole('button', { name: 'Add member' }));
       const form = within(await screen.findByTestId('held-add'));
       expect(form.getByLabelText('Membership type').value).toBe('');
     });

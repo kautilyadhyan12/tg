@@ -265,6 +265,28 @@ describe('memberships and Join (Q1)', () => {
     expect(within(line('7-day trial')).getByRole('button', { name: 'Book a free trial' })).toBeTruthy();
   });
 
+  // Round one's H2: a free membership never tells the person to pay, before or after they send.
+  it('a free membership says the business will be in touch, never to pay', async () => {
+    const COMMUNITY = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+    api.getPublicGymPage.mockResolvedValue({
+      data: { page: { ...PAGE, memberships: [{ typeId: COMMUNITY, name: 'Community', description: null, ask: 'join', free: true, price: 'Free', details: [] }] } },
+    });
+    draw();
+    await screen.findByRole('heading', { name: 'Memberships' });
+    await waitFor(() => expect(turnstile.render).toHaveBeenCalledTimes(1));
+    fireEvent.click(within(line('Community')).getByRole('button', { name: 'Join' }));
+    const box = within(line('Community')).getByTestId('join-box');
+    expect(box.textContent).toContain('Send your details and Canal Street Gym will be in touch to arrange it.');
+    expect(box.textContent).not.toMatch(/pay/i);
+    fireEvent.change(within(box).getByLabelText('Name'), { target: { value: 'Maya Patel' } });
+    fireEvent.change(within(box).getByLabelText('Email *'), { target: { value: 'maya@example.com' } });
+    await waitFor(() => expect(turnstile.render).toHaveBeenCalledTimes(2));
+    pass('tok-free');
+    fireEvent.click(within(box).getByRole('button', { name: 'Join' }));
+    await within(line('Community')).findByText('Done. Canal Street Gym will be in touch to get you started.');
+    expect(within(line('Community')).getByTestId('join-box').textContent).not.toMatch(/pay/i);
+  });
+
   it('a paid trial is never called free', async () => {
     api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [{ ...withLines.memberships[1], free: false, price: '£10.00' }] } } });
     draw();

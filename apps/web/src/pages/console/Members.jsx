@@ -29,7 +29,7 @@ import {
 } from './consoleView';
 import { canMakeRoomNow, consoleIsReadOnly, memberMeterText, readOnlyNote, seatMeter } from './billingView';
 import { initialsOf, shortWhen } from './memberListPeople';
-import { leadToAdd } from './leadsView';
+import { addMembershipFrom } from './leadsView';
 import { SidePanel } from '../../components/console/ConsoleBoxes';
 import { AGREEMENT_NOT_SIGNED_SHOW, NO_CARD_SHOW, PAST_PAYMENT_DUE_SHOW, PAST_SHOW, PAYMENT_DUE_SHOW } from './weekView';
 import { canManageStaff } from './staffView';
@@ -314,9 +314,6 @@ export default function Members() {
   const [openRecord, setOpenRecord] = useState(null);
   const [recordList, setRecordList] = useState(null);
   const clearAction = useCallback(() => setAction(null), []);
-  /** Add member's details from a lead who asked to join on the page (Q1), carried with the link, never in its address. */
-  const location = useLocation();
-  const [addFrom, setAddFrom] = useState(null);
   const gymId = org?.id ?? null;
   // §4.3's "Remove hidden" for a trainer, off the org row the screen already has.
   const canRemove = canRemoveMembers(viewerPrivileges(org));
@@ -523,8 +520,13 @@ export default function Members() {
   // (`?person=`), once, on the list.
   const personParam = searchParams.get('person');
   const [startPerson, setStartPerson] = useState(null);
+  /** A lead added as a member from Leads (Q1): their page opens with Add membership and the line they asked for picked,
+   *  carried with the link, never in its address. */
+  const location = useLocation();
+  const [startAddMembership, setStartAddMembership] = useState(null);
   useEffect(() => {
     if (personParam === null) return undefined;
+    const carried = canSeeList ? addMembershipFrom(location.state, personParam) : null;
     setSearchParams(
       (was) => {
         const params = new URLSearchParams(was);
@@ -536,9 +538,12 @@ export default function Members() {
       },
       { replace: true },
     );
-    if (canSeeList && /^[0-9a-f-]{36}$/i.test(personParam)) setStartPerson(personParam);
+    if (canSeeList && /^[0-9a-f-]{36}$/i.test(personParam)) {
+      setStartAddMembership(carried);
+      setStartPerson(personParam);
+    }
     return undefined;
-  }, [personParam, canSeeList, setSearchParams]);
+  }, [personParam, canSeeList, setSearchParams, location.state]);
 
   // Search's "See all in Members" (`?search=`) fills the list's box, and a staff member picked
   // in search (`?staff=`) opens their panel on the Staff tab, once each.
@@ -574,13 +579,10 @@ export default function Members() {
       },
       { replace: true },
     );
-    if ((opening === 'import' || opening === 'add') && canSeeList && !readOnly) {
-      setAddFrom(opening === 'add' ? leadToAdd(location.state) : null);
-      setAction(opening);
-    }
+    if ((opening === 'import' || opening === 'add') && canSeeList && !readOnly) setAction(opening);
     if (opening === 'invite' && view === 'staff' && managesStaff && !readOnly) setStaffInviteFor(org.id);
     return undefined;
-  }, [opening, view, org, canSeeList, managesStaff, readOnly, setSearchParams, location.state]);
+  }, [opening, view, org, canSeeList, managesStaff, readOnly, setSearchParams]);
 
   if (orgLoading) {
     return (
@@ -667,7 +669,6 @@ export default function Members() {
   const meterText = memberMeterText(meter, org?.orgType);
   const press = (what) => {
     showTab('list');
-    setAddFrom(null);
     setAction(what);
   };
 
@@ -751,8 +752,11 @@ export default function Members() {
           startShow={startShow}
           onStartTaken={() => setStartShow(null)}
           startPerson={startPerson}
-          startAdd={addFrom}
-          onStartPersonTaken={() => setStartPerson(null)}
+          startAddMembership={startAddMembership}
+          onStartPersonTaken={() => {
+            setStartPerson(null);
+            setStartAddMembership(null);
+          }}
           startSearch={startSearch}
           onStartSearchTaken={() => setStartSearch(null)}
           emptyExtra={

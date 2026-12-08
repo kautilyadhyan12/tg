@@ -102,8 +102,8 @@ const box = () => screen.getByTestId('delete-box');
 
 describe('people who asked to join on the page (Q1)', () => {
   const GOLD = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
-  const waiting = lead(RIYA, 'Riya Patel', { enquiredAt: '2026-12-08T10:00:00.000Z', wants: { kind: 'join', name: 'Gold Monthly', typeId: GOLD, at: '2026-12-08T10:00:00.000Z', waiting: true } });
-  const answered = lead(TOM, 'Tom Reid', { enquiredAt: '2026-12-08T09:00:00.000Z', status: 'on_trial', wants: { kind: 'trial', name: '7-day trial', typeId: null, at: '2026-12-08T09:00:00.000Z', waiting: false } });
+  const waiting = lead(RIYA, 'Riya Patel', { enquiredAt: '2026-12-08T10:00:00.000Z', wants: { kind: 'join', name: 'Gold Monthly', typeId: GOLD, at: '2026-12-08T10:00:00.000Z', askedAs: 'Riya Patel', waiting: true } });
+  const answered = lead(TOM, 'Tom Reid', { enquiredAt: '2026-12-08T09:00:00.000Z', status: 'on_trial', wants: { kind: 'trial', name: '7-day trial', typeId: null, at: '2026-12-08T09:00:00.000Z', askedAs: 'Tom Reid', waiting: false } });
 
   it("Overview's View opens Want to join, asking the server for those still waiting; each row names what they asked for", async () => {
     api.getLeads.mockResolvedValue({ data: { leads: [waiting], total: 1, cursor: null, counts: { ...COUNTS, wants: 1 } } });

@@ -179,10 +179,15 @@ export const joinButtonWords = (ask: PageAsk, free: boolean): string => (ask ===
 /** What the box under a pressed button says, and what it says once sent. Nothing is emailed to the address typed. */
 export const JOIN_WORDS = {
   heading: "Memberships",
-  intro: (gym: string, ask: PageAsk, free: boolean): string =>
-    ask === "trial" && free ? `Send your details and ${gym} will be in touch to arrange it.` : `Send your details, then pay when you visit ${gym}.`,
+  intro: (gym: string, _ask: PageAsk, free: boolean): string =>
+    free ? `Send your details and ${gym} will be in touch to arrange it.` : `Send your details, then pay when you visit ${gym}.`,
+  // A free line never asks anybody to pay: a free membership or pack as much as a free trial.
   done: (gym: string, ask: PageAsk, free: boolean): string =>
-    ask === "trial" && free ? `Done. ${gym} will be in touch to arrange your free trial.` : `Done. Visit ${gym} to pay and start.`,
+    !free
+      ? `Done. Visit ${gym} to pay and start.`
+      : ask === "trial"
+        ? `Done. ${gym} will be in touch to arrange your free trial.`
+        : `Done. ${gym} will be in touch to get you started.`,
 } as const;
 
 /** What staff read in Your page about its memberships. */

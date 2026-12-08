@@ -325,30 +325,41 @@ export const FROM_PAGE_TAG = 'From your page';
  *  row's tag, with the membership they asked for. The server says who is waiting. */
 export const WANTS_CHIP_LABEL = 'Want to join';
 
-/** The lead page's line over Add as member, naming what they asked for. */
+/** Two names are one when only case, spacing or accents differ ("maya  PATEL" is Maya Patel). */
+const nameKey = (name) =>
+  String(name ?? '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** The lead page's line over Add as member, naming what they asked for. A Join is matched to a lead by its email or phone,
+ *  so the name typed with it can be somebody else's: then the line names who typed it, never says the lead asked. */
 export function wantsLine(lead) {
   if (lead.wants === null || lead.wants === undefined) return null;
-  return lead.wants.kind === 'trial' ? `${lead.fullName} asked for a trial: ${lead.wants.name}.` : `${lead.fullName} asked to join: ${lead.wants.name}.`;
+  const asked = lead.wants.kind === 'trial' ? `asked for a trial: ${lead.wants.name}` : `asked to join: ${lead.wants.name}`;
+  const typed = lead.wants.askedAs ?? lead.fullName;
+  if (nameKey(typed) === nameKey(lead.fullName)) return `${lead.fullName} ${asked}.`;
+  return `${typed} ${asked}, with ${lead.fullName}'s contact details.`;
 }
 
-/** What Add as member carries to Members' Add member (Q1): in the link's state, never its address. */
-export function addMemberState(lead) {
-  return { addFrom: { fullName: lead.fullName, email: lead.email ?? '', phone: lead.phone ?? '', typeId: lead.wants?.typeId ?? null } };
+/** What Add as member carries to the person's page on Members (Q1), once they are on the list: in the link's state, never
+ *  its address. Their page opens with Add membership and the line they asked for picked, and says what was done. */
+export function addMembershipState(lead, entryId, note) {
+  return { addMembership: { entryId, typeId: lead.wants?.typeId ?? null, note } };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** Members reads it back as anything carried in a link is read: words only, the membership an id or none. */
-export function leadToAdd(state) {
-  const from = state?.addFrom;
-  if (from === null || typeof from !== 'object') return null;
-  const text = (value, max) => (typeof value === 'string' ? value.slice(0, max) : '');
-  const fullName = text(from.fullName, 200);
-  if (fullName.trim() === '') return null;
+/** Members reads it back as anything carried in a link is read: only for the person the address opens, ids or none, and
+ *  the note as words. */
+export function addMembershipFrom(state, personId) {
+  const from = state?.addMembership;
+  if (from === null || typeof from !== 'object' || typeof personId !== 'string' || from.entryId !== personId || !UUID.test(personId)) return null;
   return {
-    fullName,
-    email: text(from.email, 320),
-    phone: text(from.phone, 40),
+    entryId: personId,
     typeId: typeof from.typeId === 'string' && UUID.test(from.typeId) ? from.typeId : null,
+    note: typeof from.note === 'string' && from.note.trim() !== '' ? from.note.slice(0, 300) : null,
   };
 }
 export function wantsTag(lead) {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { forSaleItem, pageMembership, type ForSaleIncluded, type ForSaleType } from "../src/forSale.js";
+import { JOIN_WORDS, joinButtonWords } from "../src/gymPage.js";
 
 // A line of the price list as the business's own page shows it (ROADMAP Stage 2 item 29, Q1; spec Part 3 §16.11). The page,
 // the phone's list and the agreement give one answer: each price is checked against the Price line the phone's list and
@@ -87,5 +88,21 @@ describe("a line on the business's own page", () => {
   it("keeps the business's description, and none for one left blank", () => {
     expect(page(type({ description: "  Our most popular plan.  " })).description).toBe("Our most popular plan.");
     expect(page(type({ description: "   " })).description).toBeNull();
+  });
+});
+
+describe("what Join's box says, for every kind of line (round one's H2)", () => {
+  // A free membership said "pay when you visit": a free line never asks anybody to pay, and a paid one always says so.
+  const cases = [
+    { ask: "join", free: false, button: "Join", intro: "Send your details, then pay when you visit Iron House.", done: "Done. Visit Iron House to pay and start." },
+    { ask: "join", free: true, button: "Join", intro: "Send your details and Iron House will be in touch to arrange it.", done: "Done. Iron House will be in touch to get you started." },
+    { ask: "trial", free: false, button: "Book a trial", intro: "Send your details, then pay when you visit Iron House.", done: "Done. Visit Iron House to pay and start." },
+    { ask: "trial", free: true, button: "Book a free trial", intro: "Send your details and Iron House will be in touch to arrange it.", done: "Done. Iron House will be in touch to arrange your free trial." },
+  ] as const;
+  it.each(cases)("$ask, free $free", ({ ask, free, button, intro, done }) => {
+    expect(joinButtonWords(ask, free)).toBe(button);
+    expect(JOIN_WORDS.intro("Iron House", ask, free)).toBe(intro);
+    expect(JOIN_WORDS.done("Iron House", ask, free)).toBe(done);
+    for (const words of [JOIN_WORDS.intro("Iron House", ask, free), JOIN_WORDS.done("Iron House", ask, free)]) expect(/pay/i.test(words)).toBe(!free);
   });
 });

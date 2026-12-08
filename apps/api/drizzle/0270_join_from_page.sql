@@ -12,12 +12,15 @@ ALTER TABLE "gym_lead_enquiries"
   ADD CONSTRAINT "gym_lead_enquiries_ask_check"
     CHECK (("ask" IS NULL AND "ask_name" IS NULL) OR ("ask" IN ('join','trial') AND char_length("ask_name") BETWEEN 1 AND 80));
 --> statement-breakpoint
-ALTER TABLE "gym_leads" ADD COLUMN "wants" text, ADD COLUMN "wants_type_id" uuid, ADD COLUMN "wants_name" text, ADD COLUMN "wants_at" timestamp with time zone;
+-- `wants_full_name` is the name typed with that Join, which may not be the lead's own: staff are told when it differs.
+ALTER TABLE "gym_leads" ADD COLUMN "wants" text, ADD COLUMN "wants_type_id" uuid, ADD COLUMN "wants_name" text, ADD COLUMN "wants_at" timestamp with time zone,
+  ADD COLUMN "wants_full_name" text;
 --> statement-breakpoint
 ALTER TABLE "gym_leads"
   ADD CONSTRAINT "gym_leads_wants_check"
-    CHECK (("wants" IS NULL AND "wants_type_id" IS NULL AND "wants_name" IS NULL AND "wants_at" IS NULL)
-           OR ("wants" IN ('join','trial') AND char_length("wants_name") BETWEEN 1 AND 80 AND "wants_at" IS NOT NULL));
+    CHECK (("wants" IS NULL AND "wants_type_id" IS NULL AND "wants_name" IS NULL AND "wants_at" IS NULL AND "wants_full_name" IS NULL)
+           OR ("wants" IN ('join','trial') AND char_length("wants_name") BETWEEN 1 AND 80 AND "wants_at" IS NOT NULL
+               AND char_length("wants_full_name") BETWEEN 1 AND 120));
 --> statement-breakpoint
 -- The membership asked for, while the business still has it: its own, by the gym in the key.
 ALTER TABLE "gym_leads"
