@@ -1,0 +1,131 @@
+{
+  "format": 1,
+  "id": "pvc_overhead_squat",
+  "version": 1,
+  "movement": "squat",
+  "research": "Kd's research file, \"PVC Overhead Squat\" (his folder, crossfit/pvc overhead squat), its ten common mistakes; its reference video, the one members are shown, is filmed from the front, turned to the picture's left (\"pvc overhead squat5\") (54k-i's plan, Kd's go of 2026-12-08).",
+  "cue": {
+    "words": "Wide grip, pipe locked overhead in line with your ears. Push your hips back, chest up.",
+    "source": "Research file, \"PVC Overhead Squat\", correct procedure: a wide grip; press the bar overhead with arms fully locked, in line with your ears; push your hips back and keep your chest up."
+  },
+  "mistakes": [
+    {
+      "id": "heels_lift",
+      "name": "Heels lifting",
+      "source": "Research file: \"Heels lifting: usually tight calves or ankles.\"",
+      "camera": "cannot see",
+      "why": "On proper squats the heel point alone reads up to 11.5 cm above where it stood, its toes down, from a phone on the floor (5.3 in the middle), and up to 5.1 cm from hip height (4.2 in 95 of 100): a heel lifted less than that cannot be told from the pose model's own wander (measured 2026-11-22, 72 feet of 43 reps)."
+    },
+    {
+      "id": "knees_cave_in",
+      "name": "Knees caving inward",
+      "source": "Research file: \"Knees caving in: weak glutes or tight adductors.\" ACE: keep your knees in line with your second toes.",
+      "camera": "checked",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "knees apart"
+        ],
+        "less": [
+          "feet apart"
+        ]
+      },
+      "at": "rep",
+      "view": "front",
+      "against": "standing",
+      "atLeast": -0.11,
+      "standard": {
+        "at": 0,
+        "source": "ACE: keep your knees in line with your second toes; the research file: push your knees out in line with your toes. So the knees never come closer together, against the feet, than they stood."
+      },
+      "coach": {
+        "words": "Keep your knees in line with your toes."
+      },
+      "from": "The squat's own line (exercises/squat.json), read and judged the same way: set by form-check from the squat's people, whose reps this squat shares (spec §12.3, twins by declaration). Read facing the phone or half turned, never side on."
+    },
+    {
+      "id": "bar_drifts",
+      "name": "Bar drifting forward",
+      "source": "Research file: \"Arms falling forward or bar drifting ahead: tight lats or thoracic spine, or weak upper back.\"",
+      "camera": "not checked",
+      "why": "A bar drifting forward tips the arms forward, which side on shows as the upper arms' lean: the one overhead squatter filmed side on has his overhead arm given by the picture in 28 of 166 standing pictures and in none at the bottom (measured 2026-12-08); from the front, as both references are filmed, a forward drift points the arms at the phone (job 54)."
+    },
+    {
+      "id": "lean_forward",
+      "name": "Leaning too far forward",
+      "source": "Research file: \"Excessive forward lean: tight ankles or weak core and back.\"",
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "at": "bottom",
+      "view": "side",
+      "against": "nothing",
+      "atMost": 46,
+      "standard": {
+        "at": 45,
+        "source": "The squat's research file (\"Normal Squat\"), key angles: torso lean moderate, about 30 to 45 degrees forward from vertical. This squat's own file asks for a torso more upright, never a number past that, so the squat's range is the furthest it may lean."
+      },
+      "refused": {
+        "rule": "chest up",
+        "words": "Keep your chest up."
+      },
+      "coach": {
+        "silent": "No published source gives a fixed lean as a mistake: the research file's 30 to 45 degrees is a usual range, and Myer et al. 2014 (Strength Cond J), the trunk about parallel to the shins, reads proper squats of three people up to 20.8 degrees past it, its line 12 to 25 with one person left out (measured 2026-11-27). Spoken once Kd rules it or more side-on bodies set it (54)."
+      },
+      "from": "The squat's own line (exercises/squat.json), read and judged the same way: set by form-check from the squat's people. Read side on only."
+    },
+    {
+      "id": "rib_flare",
+      "name": "Arching the lower back and flaring the ribs",
+      "source": "Research file: \"Lower back arching or ribs flaring: poor core control.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file: \"Butt wink (pelvis tucking under at the bottom): going deeper than your hip mobility allows.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "elbows_bend",
+      "name": "Bending the elbows overhead",
+      "source": "Research file: \"Bent elbows or shrugged shoulders: poor shoulder stability.\"",
+      "camera": "not checked",
+      "why": "From the front the picture gives the elbows overhead in almost every picture, proper reps reading 148 to 180 degrees (measured 2026-12-08). But a line is set from the people who set the squat's numbers, none of whom holds the arms overhead, and no overhead squat with bent elbows is filmed: checked once a line can be set from overhead squatters alone (job 54)."
+    },
+    {
+      "id": "shifts_side",
+      "name": "Shifting to one side",
+      "source": "Research file: \"Shifting to one side: hip or ankle mobility asymmetry.\"",
+      "camera": "not checked",
+      "why": "A hip shifted to one side and a body turned a little from the phone move the same points on the picture, and no squat shifted to one side is filmed to set a line apart from the turn (job 54)."
+    },
+    {
+      "id": "head_forward",
+      "name": "Pushing the head forward",
+      "source": "Research file: \"Head pushed forward: tension in the neck.\"",
+      "camera": "cannot see",
+      "why": "No body measure reads the head: the body check cannot refuse a wrong head at a right distance from the shoulders (spec Part 2 §12.2), so where the head points is not trusted to judge anyone."
+    },
+    {
+      "id": "breath_held",
+      "name": "Holding your breath for the whole rep",
+      "source": "Research file: \"Holding your breath or rushing the reps.\"",
+      "camera": "cannot see",
+      "why": "Breathing is not a movement of the body's points."
+    },
+    {
+      "id": "rushing",
+      "name": "Rushing the reps",
+      "source": "Research file: \"Holding your breath or rushing the reps.\"",
+      "camera": "not checked",
+      "why": "Each counted rep's own time is measured and kept in the set's summary, but no source names a rep time that is too fast, so the camera says nothing about it."
+    }
+  ]
+}

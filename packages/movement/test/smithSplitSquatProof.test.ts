@@ -57,7 +57,7 @@ describe("each split squat judged by eye: exact under every replay that must hol
 
 // The worst thing's nearest case: Kd's own squat from a phone on the floor, the other movement whose shins read nearest a
 // split stance (14.2 degrees apart as filmed, up to 16.8 under the replays), "legs split" the only rule against it.
-describe("a squat is never counted as a split squat: the nearest one, Kd's floor-phone squat", () => {
+describe("a squat is never counted as a split squat: the nearest ones, Kd's floor-phone squat and a half-turned PVC front squat", () => {
   it("counts 0 and is told nothing as filmed, under every replay that must hold and from a phone on the floor", () => {
     const v = videoOf("floor_phone_test 13.9-21.1 s");
     const rows = replayTable(LUNGE, [v], REPLAYS.filter((r) => r.hold || r.name === "on the floor"), FILE);
@@ -76,12 +76,22 @@ describe("a squat is never counted as a split squat: the nearest one, Kd's floor
     expect(line - Math.max(...split)).toBeGreaterThan(9);
   });
 
-  it("\"legs split\" sits half way between the split squats' narrowest rep and that squat, where the usual room would have put it 0.2 degrees from it", () => {
+  // Since 54k-i a squat with a weight is nearer: a half-turned PVC front squat whose shins read 16 to 19.5 degrees apart as
+  // filmed, "legs split" again the only rule against it.
+  it("the nearest since 54k-i, a half-turned PVC front squat, counts 0 and is told nothing as filmed, under every replay that must hold and from a phone on the floor", () => {
+    const v = videoOf("front_squat_pvc_4");
+    const rows = replayTable(LUNGE, [v], REPLAYS.filter((r) => r.hold || r.name === "on the floor"), FILE);
+    expect(rows.length).toBe(15);
+    expect([runMovement(LUNGE, v.video, FILE).count, ...rows.map((r) => r.count)].every((n) => n === 0)).toBe(true);
+    expect(rows.flatMap((r) => said(r.reps))).toEqual([]);
+  });
+
+  it("\"legs split\" sits half way between the split squats' narrowest rep and the nearest squat, where the usual room would have put it far nearer it", () => {
     const setting = VIDEOS.filter((v) => v.entry.movement === "lunge" && v.video.sets);
     const also = alsoOf(LUNGE, VIDEOS);
     const usual = fit(LUNGE, setting, also).find((f) => f.rule === "legs split");
     const kept = fit(LUNGE, setting, also, VIDEOS).find((f) => f.rule === "legs split");
-    expect([usual?.bound, kept?.bound, kept?.keptOut?.toFixed(2), kept?.from.toFixed(2)]).toEqual([17, 26, "14.18", "36.61"]);
+    expect([usual?.bound, kept?.bound, kept?.keptOut?.toFixed(2), kept?.from.toFixed(2)]).toEqual([17, 29, "19.50", "36.61"]);
     expect(LUNGE.rules.find((r) => r.name === "legs split")?.atLeast).toBe(kept?.bound);
   });
 });

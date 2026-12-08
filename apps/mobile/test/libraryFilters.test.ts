@@ -129,7 +129,15 @@ describe("the rule, case by case", () => {
     const level = Object.fromEntries(CAMERA_EXERCISES.map((e) => [e.key, coaches(e) ? "coaches" : "counts"]));
     expect(level).toEqual({
       squat: "coaches",
-      goblet: "counts",
+      // 54k-i: the kettlebell goblet squat and the six other squats with a weight check what the squat checks.
+      goblet: "coaches",
+      "back-squat": "coaches",
+      "front-squat": "coaches",
+      "kettlebell-front-squat": "coaches",
+      "zercher-squat": "coaches",
+      "pvc-front-squat": "coaches",
+      "overhead-squat": "coaches",
+      "pvc-overhead-squat": "coaches",
       "plate-goblet-squat": "coaches",
       // 54f: the Smith machine squat checks what the squat checks; its hip thrust nothing yet.
       "smith-squat": "coaches",

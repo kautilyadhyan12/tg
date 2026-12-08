@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 10,
+  "version": 11,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -32,6 +32,14 @@
     { "id": "how_smith_calf_raise", "when": "rule", "wordings": ["Balls of your feet on the step, heels hanging off. Rise as high as you can, then lower slowly."] },
     { "id": "how_calf_raise", "when": "rule", "wordings": ["Hold a wall for balance if you need to. Rise onto your toes as high as you can, then lower slowly."] },
     { "id": "how_dumbbell_calf_raise", "when": "rule", "wordings": ["Dumbbells at your sides, legs straight. Rise onto your toes as high as you can, then lower slowly."] },
+    { "id": "how_back_squat", "when": "rule", "wordings": ["Bar across your upper back, feet shoulder-width. Push your hips back and keep your chest up."] },
+    { "id": "how_front_squat", "when": "rule", "wordings": ["Bar on the front of your shoulders, elbows high. Sit straight down, keeping your chest tall."] },
+    { "id": "how_kettlebell_front_squat", "when": "rule", "wordings": ["Bells at your chest, elbows tucked in. Push your hips back and bend your knees together."] },
+    { "id": "how_kettlebell_goblet_squat", "when": "rule", "wordings": ["Hold the bell close to your chest. Squat down with your elbows inside your knees."] },
+    { "id": "how_zercher_squat", "when": "rule", "wordings": ["Bar in the crooks of your elbows, hands together. Sit your hips down between your heels, chest up."] },
+    { "id": "how_pvc_front_squat", "when": "rule", "wordings": ["Pipe across the front of your shoulders, elbows up. Bend your knees and push your hips back together."] },
+    { "id": "how_overhead_squat", "when": "rule", "wordings": ["Wide grip, arms locked overhead. Sit down between your heels, keeping the bar over your feet."] },
+    { "id": "how_pvc_overhead_squat", "when": "rule", "wordings": ["Wide grip, pipe locked overhead in line with your ears. Push your hips back, chest up."] },
     {
       "id": "knees_out",
       "when": "rule",

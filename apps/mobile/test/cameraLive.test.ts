@@ -62,6 +62,14 @@ const FILES = [
   "movement-points/calf_raise",
   "movement-points/fresh_calf_raise_dumbbell_1",
   "movement-points/fresh_calf_raise_dumbbell_2",
+  "movement-points/goblet_squat_kettlebell_0",
+  "movement-points/back_squat_barbell_2",
+  "movement-points/front_squat_barbell_1",
+  "movement-points/front_squat_kettlebell_1",
+  "movement-points/zercher_squat_1",
+  "movement-points/front_squat_pvc_2",
+  "movement-points/overhead_squat_barbell_1",
+  "movement-points/overhead_squat_pvc_5",
   "movement-points/hip_thrust_dumbbell",
   "movement-points/l_sit_bars_1",
   "movement-points/deadlift_barbell",
@@ -118,6 +126,16 @@ describe("it counts what the engine's proof counts, and what a person counts by 
     ["smith-calf-raise", "calf_raise_smith_2"],
     ["calf-raise", "calf_raise"],
     ["dumbbell-calf-raise", "fresh_calf_raise_dumbbell_1"],
+    // 54k-i, each where its phone stands: its reference video, or for the back squat and the kettlebell front squat, whose
+    // clip sources cannot be judged (a moving camera; no whole squat), the video proven in its place.
+    ["goblet", "goblet_squat_kettlebell_0"],
+    ["back-squat", "back_squat_barbell_2"],
+    ["front-squat", "front_squat_barbell_1"],
+    ["kettlebell-front-squat", "front_squat_kettlebell_1"],
+    ["zercher-squat", "zercher_squat_1"],
+    ["pvc-front-squat", "front_squat_pvc_2"],
+    ["overhead-squat", "overhead_squat_barbell_1"],
+    ["pvc-overhead-squat", "overhead_squat_pvc_5"],
   ])("%s on %s", (key, file) => {
     const e = exercise(key);
     const v = video(file);
@@ -250,6 +268,16 @@ describe("what the coach says (53b-i)", () => {
     ["smith-calf-raise", "calf_raise_smith_2"],
     ["calf-raise", "calf_raise"],
     ["dumbbell-calf-raise", "fresh_calf_raise_dumbbell_1"],
+    // 54k-i, each where its phone stands: its reference video, or for the back squat and the kettlebell front squat, whose
+    // clip sources cannot be judged (a moving camera; no whole squat), the video proven in its place.
+    ["goblet", "goblet_squat_kettlebell_0"],
+    ["back-squat", "back_squat_barbell_2"],
+    ["front-squat", "front_squat_barbell_1"],
+    ["kettlebell-front-squat", "front_squat_kettlebell_1"],
+    ["zercher-squat", "zercher_squat_1"],
+    ["pvc-front-squat", "front_squat_pvc_2"],
+    ["overhead-squat", "overhead_squat_barbell_1"],
+    ["pvc-overhead-squat", "overhead_squat_pvc_5"],
   ])("%s on %s, a proper set with its count as the target: only the count, never a correction or a reason", (key, file) => {
     const v = video(file);
     const target = v.entry.reps ?? 0;
@@ -689,8 +717,13 @@ describe("the set's end", () => {
   });
 
   it("an exercise with no camera file of its own counts, and has no summary yet", () => {
-    const { set } = play(exercise("goblet"), video("goblet_squat_kettlebell"));
+    const { set } = play(exercise("lunge"), video("lunge_forward_kettlebell"));
     expect(set.end().summary).toBeNull();
+  });
+
+  it("the kettlebell goblet squat has its own camera file since 54k-i, and its set's summary with it", () => {
+    const { set } = play(exercise("goblet"), video("goblet_squat_kettlebell_0"));
+    expect(set.end().summary?.reps).toBe(1);
   });
 
   it("after the end nothing more is said, whatever the last picture said (round one, H1)", () => {
@@ -948,7 +981,13 @@ describe("the coach's how-to and encouragement (54a)", () => {
   });
 
   it("an exercise with no camera file has no how-to yet: its first set says nothing as it sets up", () => {
-    expect(heard("goblet", "goblet_squat_kettlebell", 1, null).some((x) => x.kind === "how to")).toBe(false);
+    expect(heard("lunge", "lunge_forward_kettlebell", 1, null).some((x) => x.kind === "how to")).toBe(false);
+  });
+
+  it("the kettlebell goblet squat says its how-to, in Kd's recorded words, as its first set sets up (54k-i)", () => {
+    expect(heard("goblet", "goblet_squat_kettlebell_0", 1, null).filter((x) => x.kind === "how to").map((x) => x.words)).toEqual([
+      "Hold the bell close to your chest. Squat down with your elbows inside your knees.",
+    ]);
   });
 
   it("three squats whose knees the camera saw right, no target: \"Good form. Keep it up.\" after the third, said and shown at the foot", () => {

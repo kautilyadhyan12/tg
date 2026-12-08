@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 10) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 11) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_go_lower_1 from "../../assets/voice/go_lower_1.m4a";
 import clip_go_lower_2 from "../../assets/voice/go_lower_2.m4a";
 import clip_go_lower_3 from "../../assets/voice/go_lower_3.m4a";
@@ -36,6 +36,14 @@ import clip_how_smith_split_squat_1 from "../../assets/voice/how_smith_split_squ
 import clip_how_smith_calf_raise_1 from "../../assets/voice/how_smith_calf_raise_1.m4a";
 import clip_how_calf_raise_1 from "../../assets/voice/how_calf_raise_1.m4a";
 import clip_how_dumbbell_calf_raise_1 from "../../assets/voice/how_dumbbell_calf_raise_1.m4a";
+import clip_how_back_squat_1 from "../../assets/voice/how_back_squat_1.m4a";
+import clip_how_front_squat_1 from "../../assets/voice/how_front_squat_1.m4a";
+import clip_how_kettlebell_front_squat_1 from "../../assets/voice/how_kettlebell_front_squat_1.m4a";
+import clip_how_kettlebell_goblet_squat_1 from "../../assets/voice/how_kettlebell_goblet_squat_1.m4a";
+import clip_how_zercher_squat_1 from "../../assets/voice/how_zercher_squat_1.m4a";
+import clip_how_pvc_front_squat_1 from "../../assets/voice/how_pvc_front_squat_1.m4a";
+import clip_how_overhead_squat_1 from "../../assets/voice/how_overhead_squat_1.m4a";
+import clip_how_pvc_overhead_squat_1 from "../../assets/voice/how_pvc_overhead_squat_1.m4a";
 import clip_knees_out_1 from "../../assets/voice/knees_out_1.m4a";
 import clip_knees_out_2 from "../../assets/voice/knees_out_2.m4a";
 import clip_knees_out_3 from "../../assets/voice/knees_out_3.m4a";
@@ -74,7 +82,7 @@ import clip_workout_complete_1 from "../../assets/voice/workout_complete_1.m4a";
 import clip_workout_complete_2 from "../../assets/voice/workout_complete_2.m4a";
 
 /** The lines file's version the clips were recorded for. */
-export const VOICE_CLIPS_VERSION = 10;
+export const VOICE_CLIPS_VERSION = 11;
 
 /** Each line's clips, one a wording, in the line's own order, by the line's id. */
 export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
@@ -103,6 +111,14 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   how_smith_calf_raise: [clip_how_smith_calf_raise_1],
   how_calf_raise: [clip_how_calf_raise_1],
   how_dumbbell_calf_raise: [clip_how_dumbbell_calf_raise_1],
+  how_back_squat: [clip_how_back_squat_1],
+  how_front_squat: [clip_how_front_squat_1],
+  how_kettlebell_front_squat: [clip_how_kettlebell_front_squat_1],
+  how_kettlebell_goblet_squat: [clip_how_kettlebell_goblet_squat_1],
+  how_zercher_squat: [clip_how_zercher_squat_1],
+  how_pvc_front_squat: [clip_how_pvc_front_squat_1],
+  how_overhead_squat: [clip_how_overhead_squat_1],
+  how_pvc_overhead_squat: [clip_how_pvc_overhead_squat_1],
   knees_out: [clip_knees_out_1, clip_knees_out_2, clip_knees_out_3],
   halfway: [clip_halfway_1, clip_halfway_2],
   two_more: [clip_two_more_1, clip_two_more_2],

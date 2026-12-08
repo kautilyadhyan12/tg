@@ -1,5 +1,5 @@
 {
-  "version": 10,
+  "version": 11,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -290,6 +290,70 @@
       "by": "ggml-base.en",
       "sha256": "24054edf408348bb6f57afcda986e5ce0f927736eff635f40bffdb3e27da7f39",
       "seconds": 6.5
+    },
+    {
+      "file": "how_back_squat_1.m4a",
+      "words": "Bar across your upper back, feet shoulder-width. Push your hips back and keep your chest up.",
+      "heard": "Bar across your upper back, feet shoulder width. Push your hips back and keep your chest up.",
+      "by": "ggml-base.en",
+      "sha256": "7965b70d04f5d7533b6c18c24501524a03e03a6fe8c17bebfcc23504776e0473",
+      "seconds": 5.94
+    },
+    {
+      "file": "how_front_squat_1.m4a",
+      "words": "Bar on the front of your shoulders, elbows high. Sit straight down, keeping your chest tall.",
+      "heard": "Bar on the front of your shoulders, elbows high. Sit straight down, keeping your chest tall.",
+      "by": "ggml-base.en",
+      "sha256": "9deb655f003d0f0c74a76bb85929bbe90687fd42955ef797393b109057f8b400",
+      "seconds": 5.53
+    },
+    {
+      "file": "how_kettlebell_front_squat_1.m4a",
+      "words": "Bells at your chest, elbows tucked in. Push your hips back and bend your knees together.",
+      "heard": "Bells at your chest, elbows tucked in. Push your hips back and bend your knees together.",
+      "by": "ggml-base.en",
+      "sha256": "14c6c5e68d59e4aab86175ad30d36e1c31f9ce173c8e32a365c36dc9b0bbc4a6",
+      "seconds": 5.42
+    },
+    {
+      "file": "how_kettlebell_goblet_squat_1.m4a",
+      "words": "Hold the bell close to your chest. Squat down with your elbows inside your knees.",
+      "heard": "Hold the bell close to your chest. Squat down with your elbows inside your knees.",
+      "by": "ggml-base.en",
+      "sha256": "f36c3e66027645906882570d22b4f52f000527b0dd3dd57b9d5fa3e7b0a1c803",
+      "seconds": 4.8
+    },
+    {
+      "file": "how_zercher_squat_1.m4a",
+      "words": "Bar in the crooks of your elbows, hands together. Sit your hips down between your heels, chest up.",
+      "heard": "Bar in the crooks of your elbows, hands together. Sit your hips down between your heels, chest up.",
+      "by": "ggml-base.en",
+      "sha256": "a6b99b02948a8cd3bf9482a61335255de00c860bf1724da4653c2430b0270562",
+      "seconds": 6.3
+    },
+    {
+      "file": "how_pvc_front_squat_1.m4a",
+      "words": "Pipe across the front of your shoulders, elbows up. Bend your knees and push your hips back together.",
+      "heard": "Pipe across the front of your shoulders, elbows up. Bend your knees and push your hips back together.",
+      "by": "ggml-base.en",
+      "sha256": "c113194f875e3bdc7de06b4af47645c39a3ef11605b732bd00c1311a9b64b080",
+      "seconds": 5.81
+    },
+    {
+      "file": "how_overhead_squat_1.m4a",
+      "words": "Wide grip, arms locked overhead. Sit down between your heels, keeping the bar over your feet.",
+      "heard": "Wide grip, arms locked overhead. Sit down between your heels, keeping the bar over your feet.",
+      "by": "ggml-base.en",
+      "sha256": "abd1acb505e197b22c5634e5683be35ad4d46d250121b10b1e85d29bf17f516d",
+      "seconds": 6.01
+    },
+    {
+      "file": "how_pvc_overhead_squat_1.m4a",
+      "words": "Wide grip, pipe locked overhead in line with your ears. Push your hips back, chest up.",
+      "heard": "Wide grip, pipe locked overhead in line with your ears. Push your hips back, chest up.",
+      "by": "ggml-base.en",
+      "sha256": "dea8944394bc2e3621c7696f9bd83b5648173138e8afa39cec0043205397038b",
+      "seconds": 5.98
     },
     {
       "file": "knees_out_1.m4a",

@@ -1,0 +1,124 @@
+{
+  "format": 1,
+  "id": "barbell_overhead_squat",
+  "version": 1,
+  "movement": "squat",
+  "research": "Kd's research file, \"Barbell Overhead Squat (OHS)\" (his folder, crossfit/Barbell Overhead Squat), its ten common mistakes; its reference video, the one members are shown, is filmed from the front, a little turned (\"Barbell Overhead Squat1\") (54k-i's plan, Kd's go of 2026-12-08).",
+  "cue": {
+    "words": "Wide grip, arms locked overhead. Sit down between your heels, keeping the bar over your feet.",
+    "source": "Research file, \"Barbell Overhead Squat (OHS)\", correct procedure: a snatch-width grip, arms locked out; sit down between your heels; keep the bar stacked over your midfoot the whole time."
+  },
+  "mistakes": [
+    {
+      "id": "bar_drifts",
+      "name": "Bar drifting forward",
+      "source": "Research file: \"Bar drifts forward: the arms or torso tip forward, so you lose balance.\"",
+      "camera": "not checked",
+      "why": "A bar drifting forward tips the arms forward, which side on shows as the upper arms' lean: the one overhead squatter filmed side on has his overhead arm given by the picture in 28 of 166 standing pictures and in none at the bottom (measured 2026-12-08); from the front, as both references are filmed, a forward drift points the arms at the phone (job 54)."
+    },
+    {
+      "id": "lean_forward",
+      "name": "Leaning too far forward",
+      "source": "Research file: \"Excessive forward lean: you fold into a good-morning pattern and the bar falls forward.\"",
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "at": "bottom",
+      "view": "side",
+      "against": "nothing",
+      "atMost": 46,
+      "standard": {
+        "at": 45,
+        "source": "The squat's research file (\"Normal Squat\"), key angles: torso lean moderate, about 30 to 45 degrees forward from vertical. This squat's own file asks for a torso more upright, never a number past that, so the squat's range is the furthest it may lean."
+      },
+      "refused": {
+        "rule": "chest up",
+        "words": "Keep your chest up."
+      },
+      "coach": {
+        "silent": "No published source gives a fixed lean as a mistake: the research file's 30 to 45 degrees is a usual range, and Myer et al. 2014 (Strength Cond J), the trunk about parallel to the shins, reads proper squats of three people up to 20.8 degrees past it, its line 12 to 25 with one person left out (measured 2026-11-27). Spoken once Kd rules it or more side-on bodies set it (54)."
+      },
+      "from": "The squat's own line (exercises/squat.json), read and judged the same way: set by form-check from the squat's people. Read side on only."
+    },
+    {
+      "id": "elbows_bend",
+      "name": "Bending the elbows overhead",
+      "source": "Research file: \"Elbows bending: this means the bar is too heavy or you lack shoulder stability.\"",
+      "camera": "not checked",
+      "why": "From the front the picture gives the elbows overhead in almost every picture, proper reps reading 148 to 180 degrees (measured 2026-12-08). But a line is set from the people who set the squat's numbers, none of whom holds the arms overhead, and no overhead squat with bent elbows is filmed: checked once a line can be set from overhead squatters alone (job 54)."
+    },
+    {
+      "id": "knees_cave_in",
+      "name": "Knees caving inward",
+      "source": "Research file: \"Knees caving inward (valgus): this stresses the knee ligaments.\" ACE: keep your knees in line with your second toes.",
+      "camera": "checked",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "knees apart"
+        ],
+        "less": [
+          "feet apart"
+        ]
+      },
+      "at": "rep",
+      "view": "front",
+      "against": "standing",
+      "atLeast": -0.11,
+      "standard": {
+        "at": 0,
+        "source": "ACE: keep your knees in line with your second toes; the research file: push your knees out in line with your toes. So the knees never come closer together, against the feet, than they stood."
+      },
+      "coach": {
+        "words": "Keep your knees in line with your toes."
+      },
+      "from": "The squat's own line (exercises/squat.json), read and judged the same way: set by form-check from the squat's people, whose reps this squat shares (spec §12.3, twins by declaration). Read facing the phone or half turned, never side on."
+    },
+    {
+      "id": "heels_lift",
+      "name": "Heels lifting",
+      "source": "Research file: \"Heels lifting off the floor: usually tight ankles or weight shifting forward.\"",
+      "camera": "cannot see",
+      "why": "On proper squats the heel point alone reads up to 11.5 cm above where it stood, its toes down, from a phone on the floor (5.3 in the middle), and up to 5.1 cm from hip height (4.2 in 95 of 100): a heel lifted less than that cannot be told from the pose model's own wander (measured 2026-11-22, 72 feet of 43 reps)."
+    },
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file: \"Lower back rounding or \"butt wink\": the pelvis tucks under at the bottom, stressing the lumbar spine.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "rib_flare",
+      "name": "Arching the lower back and flaring the ribs",
+      "source": "Research file: \"Rib flare and excessive lumbar arch: the ribs pop up and the lower back overarches to compensate for tight shoulders.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "shrug_lost",
+      "name": "Losing the shrug overhead",
+      "source": "Research file: \"Shoulder shrug lost: the bar sinks and the shoulders collapse.\"",
+      "camera": "cannot see",
+      "why": "A shrug lifts the shoulder blades a few centimetres under the shoulder points; the pose model gives the shoulder joint, never the blade under it, so a shrug held or lost is not in what it sees."
+    },
+    {
+      "id": "narrow_grip",
+      "name": "Grip too narrow",
+      "source": "Research file: \"Narrow grip: it forces the bar forward and strains the shoulders.\"",
+      "camera": "not checked",
+      "why": "The research file gives the grip as wide enough for the bar to sit in the crease of the hips standing tall, a width that follows the arms' own length; no source gives it in the body's measures, the picture gives the hands' width in 0 to 15 of 150 pictures on the two references (measured 2026-12-08), and no narrow grip is filmed (job 54)."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Going too heavy too soon: this is the most common cause of injury.\"",
+      "camera": "cannot see",
+      "why": "The camera sees the body, not the weight of the bar. What a weight too heavy does to the body, the knees caving in or the chest falling forward, is checked under its own name."
+    }
+  ]
+}

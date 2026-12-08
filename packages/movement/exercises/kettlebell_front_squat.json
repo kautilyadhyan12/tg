@@ -1,0 +1,131 @@
+{
+  "format": 1,
+  "id": "kettlebell_front_squat",
+  "version": 1,
+  "movement": "squat",
+  "research": "Kd's research file, \"Kettlebell Front Squat\" (his folder, Kettlebells/Kettlebell Front Squat), its ten common mistakes; its reference video, the one members are shown, is filmed from the front, a little turned (\"Kettlebell Front Squat2\") (54k-i's plan, Kd's go of 2026-12-08).",
+  "cue": {
+    "words": "Bells at your chest, elbows tucked in. Push your hips back and bend your knees together.",
+    "source": "Research file, \"Kettlebell Front Squat\", setup and execution: each bell against your chest, elbows tucked close to your ribs; push your hips back slightly and bend your knees at the same time."
+  },
+  "mistakes": [
+    {
+      "id": "knees_cave_in",
+      "name": "Knees caving inward",
+      "source": "Research file: \"Knees caving inward: This strains the knees and takes work away from the glutes.\" ACE: keep your knees in line with your second toes.",
+      "camera": "checked",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "knees apart"
+        ],
+        "less": [
+          "feet apart"
+        ]
+      },
+      "at": "rep",
+      "view": "front",
+      "against": "standing",
+      "atLeast": -0.11,
+      "standard": {
+        "at": 0,
+        "source": "ACE: keep your knees in line with your second toes; the research file: push your knees out in line with your toes. So the knees never come closer together, against the feet, than they stood."
+      },
+      "coach": {
+        "words": "Keep your knees in line with your toes."
+      },
+      "from": "The squat's own line (exercises/squat.json), read and judged the same way: set by form-check from the squat's people, whose reps this squat shares (spec §12.3, twins by declaration). Read facing the phone or half turned, never side on."
+    },
+    {
+      "id": "heels_lift",
+      "name": "Heels lifting",
+      "source": "Research file: \"Heels lifting off the floor: This usually means limited ankle mobility or leaning forward.\"",
+      "camera": "cannot see",
+      "why": "On proper squats the heel point alone reads up to 11.5 cm above where it stood, its toes down, from a phone on the floor (5.3 in the middle), and up to 5.1 cm from hip height (4.2 in 95 of 100): a heel lifted less than that cannot be told from the pose model's own wander (measured 2026-11-22, 72 feet of 43 reps)."
+    },
+    {
+      "id": "lean_forward",
+      "name": "Leaning too far forward",
+      "source": "Research file: \"Leaning forward or rounding the upper back: The bells pull you forward if you let them.\"",
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "at": "bottom",
+      "view": "side",
+      "against": "nothing",
+      "atMost": 46,
+      "standard": {
+        "at": 45,
+        "source": "The squat's research file (\"Normal Squat\"), key angles: torso lean moderate, about 30 to 45 degrees forward from vertical. This squat's own file asks for a torso more upright, never a number past that, so the squat's range is the furthest it may lean."
+      },
+      "refused": {
+        "rule": "chest up",
+        "words": "Keep your chest up."
+      },
+      "coach": {
+        "silent": "No published source gives a fixed lean as a mistake: the research file's 30 to 45 degrees is a usual range, and Myer et al. 2014 (Strength Cond J), the trunk about parallel to the shins, reads proper squats of three people up to 20.8 degrees past it, its line 12 to 25 with one person left out (measured 2026-11-27). Spoken once Kd rules it or more side-on bodies set it (54)."
+      },
+      "from": "The squat's own line (exercises/squat.json), read and judged the same way: set by form-check from the squat's people. Read side on only."
+    },
+    {
+      "id": "upper_back_rounds",
+      "name": "Rounding the upper back",
+      "source": "Research file: \"Leaning forward or rounding the upper back: The bells pull you forward if you let them.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine, only the shoulders and the hips: a rounded upper back moves no point it gives apart from the trunk's own lean, which is checked under its own name."
+    },
+    {
+      "id": "rack_elbows_flare",
+      "name": "Elbows flaring out or dropping",
+      "source": "Research file: \"Elbows flaring out or dropping: This lets the bells slide away from your body.\"",
+      "camera": "not checked",
+      "why": "Flared or dropped elbows move the upper arm out or down, and the three kettlebell front squatters' proper racks read 10 to 64 degrees from hanging on the picture, one man's two arms 14 to 47 degrees apart in the same picture (measured 2026-12-08): no line between tucked and flared stands on three people, with no flared rack filmed (job 54)."
+    },
+    {
+      "id": "bent_wrists",
+      "name": "Bent wrists",
+      "source": "Research file: \"Bent wrists: Letting the bells pull your wrists back strains the joints.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives the wrist and a few points of the hand, never how far the wrist bends back under the bell."
+    },
+    {
+      "id": "bells_bruise",
+      "name": "Bells resting on the wrong spot",
+      "source": "Research file: \"Bells bruising your forearms or wrists: Bells resting on the wrong spot pinch your skin and bone.\"",
+      "camera": "cannot see",
+      "why": "The bell is not one of the body's points: the camera sees only the body's own points."
+    },
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file: \"Lower back rounding at the bottom (\"butt wink\"): Reduce your depth to where you can keep your back neutral.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "drops_into_bottom",
+      "name": "Dropping into the bottom",
+      "source": "Research file: \"Dropping into the bottom: Control the descent instead of bouncing out of the hole.\"",
+      "camera": "not checked",
+      "why": "How fast the hips fall is a speed: the form judge reads where the body is at the bottom, on the way up or over the rep, never how fast it moved, and no source names a speed of descent that is a mistake."
+    },
+    {
+      "id": "bells_throat",
+      "name": "Pressing the bells against the throat",
+      "source": "Research file: \"Pressing the bells against your throat: Bells that sit too high or in the wrong position can restrict breathing.\"",
+      "camera": "cannot see",
+      "why": "The bell is not one of the body's points: the camera sees only the body's own points."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Going too heavy: The bells should never make you lose posture or the rack position.\"",
+      "camera": "cannot see",
+      "why": "The camera sees the body, not the weight of the bells. What a weight too heavy does to the body, the knees caving in or the chest falling forward, is checked under its own name."
+    }
+  ]
+}
