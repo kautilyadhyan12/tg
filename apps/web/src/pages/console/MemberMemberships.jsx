@@ -216,6 +216,9 @@ export default function MemberMemberships({
   managesTypes = true,
   membershipsTo = null,
   addNow = false,
+  /** With `addNow`: the line of the price list to pick already, where it is still sold (Q1: what a lead asked for on the
+   *  page). */
+  addType = null,
   /** Opened by Take payment on Failed payments (18d-iii-ii-b): { membershipId, feeBillId }, the
    *  bill whose Record payment is open already, once, when their memberships have loaded. */
   payNow = null,
@@ -473,12 +476,13 @@ export default function MemberMemberships({
       .slice(0, 1)
       .find((m) => shown.types.some((t) => t.id === m.typeId));
     const form = addForm(shown.types, shown.today, giftId(shown));
-    const picked = had === undefined || form.typeId !== '' ? form : { ...form, typeId: had.typeId };
+    const asked = addType !== null && shown.types.some((t) => t.id === addType) ? addType : null;
+    const picked = asked !== null ? { ...form, typeId: asked } : had === undefined || form.typeId !== '' ? form : { ...form, typeId: had.typeId };
     // What it opened with, so a change to it is asked about before the panel closes.
     setStartedAs(JSON.stringify(picked));
     setForm(picked);
     setOpen({ what: 'add' });
-  }, [addsNow, shown]);
+  }, [addsNow, shown, addType]);
   // Opened by Take payment on Failed payments: that bill's Record payment, as its own button
   // opens it, once their memberships have loaded, then brought into view.
   const [paidNow, setPaidNow] = useState(false);

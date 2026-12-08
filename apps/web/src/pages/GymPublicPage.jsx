@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { Check, Clock, Loader2, MapPin } from 'lucide-react';
-import { ENQUIRY_SOURCE_WORDS, ENQUIRY_WORDS, GYM_ENQUIRY_MAX_MESSAGE_CHARS, LEAD_SOURCES } from '@app/shared';
+import { ENQUIRY_SOURCE_WORDS, ENQUIRY_WORDS, GYM_ENQUIRY_MAX_MESSAGE_CHARS, JOIN_WORDS, LEAD_SOURCES, joinButtonWords } from '@app/shared';
 import { orgService, errorCode, errorStatus, errorText, gymPhotoUrl } from '../api/orgsApi';
 import { EMPTY_ENQUIRY, enquiryBody, enquiryProblem, facilityLines, hoursView } from './gymPublicView';
 import { useRobotCheck } from './useRobotCheck';
 import PhotoViewer from '../components/common/PhotoViewer';
 
 // A gym's own page, `/gyms/{slug}` (ROADMAP 20c-iv-a; spec Part 3 §16.3): the gym's
-// name, town, photos (20c-iv-b), opening hours, "About us" and facilities, and a form that makes the
-// person one of its leads. Public: no sign-in. `?embed=1` is the form alone, for the
+// name, town, photos (20c-iv-b), opening hours, "About us" and facilities, the memberships it shows with Join (Q1, §16.11),
+// and a form that makes the person one of its leads. Public: no sign-in. `?embed=1` is the form alone, for the
 // frame a gym puts in its own website. Whatever happened to the message, a sent form
 // says the same thanks.
 
@@ -41,8 +41,9 @@ function Field({ label, hint, children, htmlFor }) {
 
 /** The form: on the business's own page, and on a member's invite page (20e-ii-a), where
  *  `send` posts to that link and "How did you hear about us?" is not asked. `page` gives
- *  the business's name and the robot check's key. */
-export function EnquiryForm({ page, send: post, askSource = true, requireEmail = false, sendLabel = 'Send' }) {
+ *  the business's name and the robot check's key. Under a membership's Join (Q1) it asks no
+ *  message, and `doneText` is what it says once sent. `idPrefix` keeps two forms on one page apart. */
+export function EnquiryForm({ page, send: post, askSource = true, askMessage = true, requireEmail = false, sendLabel = 'Send', doneText = null, idPrefix = 'enq' }) {
   const [form, setForm] = useState(EMPTY_ENQUIRY);
   const [problem, setProblem] = useState(null);
   const [sending, setSending] = useState(false);
@@ -81,6 +82,13 @@ export function EnquiryForm({ page, send: post, askSource = true, requireEmail =
     }
   };
 
+  if (sentTo !== null && doneText !== null) {
+    return (
+      <p className="text-[15px] font-semibold py-2" role="status" style={{ color: INK }}>
+        {doneText}
+      </p>
+    );
+  }
   if (sentTo !== null) {
     return (
       <div className="flex flex-col gap-2 py-4" role="status">
@@ -97,13 +105,13 @@ export function EnquiryForm({ page, send: post, askSource = true, requireEmail =
   const noEmail = form.email.trim() === '';
   return (
     <form onSubmit={send} noValidate className="flex flex-col gap-4">
-      <Field label="Name" htmlFor="enq-name">
-        <input id="enq-name" autoComplete="name" maxLength={120} value={form.fullName} onChange={set('fullName')} className={inputClass} style={inputStyle} />
+      <Field label="Name" htmlFor={`${idPrefix}-name`}>
+        <input id={`${idPrefix}-name`} autoComplete="name" maxLength={120} value={form.fullName} onChange={set('fullName')} className={inputClass} style={inputStyle} />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={requireEmail ? 'Email *' : 'Email'} htmlFor="enq-email">
+        <Field label={requireEmail ? 'Email *' : 'Email'} htmlFor={`${idPrefix}-email`}>
           <input
-            id="enq-email"
+            id={`${idPrefix}-email`}
             type="email"
             aria-required={requireEmail || undefined}
             autoComplete="email"
@@ -114,8 +122,8 @@ export function EnquiryForm({ page, send: post, askSource = true, requireEmail =
             style={inputStyle}
           />
         </Field>
-        <Field label={requireEmail ? 'Phone (optional)' : 'Phone'} htmlFor="enq-phone">
-          <input id="enq-phone" type="tel" autoComplete="tel" maxLength={40} value={form.phone} onChange={set('phone')} className={inputClass} style={inputStyle} />
+        <Field label={requireEmail ? 'Phone (optional)' : 'Phone'} htmlFor={`${idPrefix}-phone`}>
+          <input id={`${idPrefix}-phone`} type="tel" autoComplete="tel" maxLength={40} value={form.phone} onChange={set('phone')} className={inputClass} style={inputStyle} />
         </Field>
       </div>
       {requireEmail ? null : (
@@ -124,8 +132,8 @@ export function EnquiryForm({ page, send: post, askSource = true, requireEmail =
         </p>
       )}
       {askSource ? (
-        <Field label="How did you hear about us?" htmlFor="enq-source">
-          <select id="enq-source" value={form.source} onChange={set('source')} className={inputClass} style={inputStyle}>
+        <Field label="How did you hear about us?" htmlFor={`${idPrefix}-source`}>
+          <select id={`${idPrefix}-source`} value={form.source} onChange={set('source')} className={inputClass} style={inputStyle}>
             <option value="">Choose one (optional)</option>
             {LEAD_SOURCES.map((source) => (
               <option key={source} value={source}>
@@ -135,18 +143,20 @@ export function EnquiryForm({ page, send: post, askSource = true, requireEmail =
           </select>
         </Field>
       ) : null}
-      <Field label="Message (optional)" htmlFor="enq-message">
-        <textarea
-          id="enq-message"
-          rows={4}
-          maxLength={GYM_ENQUIRY_MAX_MESSAGE_CHARS}
-          value={form.message}
-          onChange={set('message')}
-          placeholder="What would you like to know?"
-          className={inputClass}
-          style={inputStyle}
-        />
-      </Field>
+      {askMessage ? (
+        <Field label="Message (optional)" htmlFor={`${idPrefix}-message`}>
+          <textarea
+            id={`${idPrefix}-message`}
+            rows={4}
+            maxLength={GYM_ENQUIRY_MAX_MESSAGE_CHARS}
+            value={form.message}
+            onChange={set('message')}
+            placeholder="What would you like to know?"
+            className={inputClass}
+            style={inputStyle}
+          />
+        </Field>
+      ) : null}
       <label className="flex items-start gap-3 cursor-pointer">
         <input type="checkbox" checked={form.mayEmail} onChange={set('mayEmail')} className="mt-1 w-4 h-4 accent-current" style={{ color: ACCENT }} />
         <span className="text-[15px]" style={{ color: INK }}>
@@ -161,8 +171,8 @@ export function EnquiryForm({ page, send: post, askSource = true, requireEmail =
       {/* A field no person sees or fills; a robot filling every field fills it. */}
       <div aria-hidden="true" style={{ position: 'absolute', left: '-10000px', width: 1, height: 1, overflow: 'hidden' }}>
         {/* A name and label no autofill knows, so a browser never fills it for a person. */}
-        <label htmlFor="enq-hp">Leave this field empty</label>
-        <input id="enq-hp" name="enq_hp" tabIndex={-1} autoComplete="off" value={form.trap} onChange={set('trap')} />
+        <label htmlFor={`${idPrefix}-hp`}>Leave this field empty</label>
+        <input id={`${idPrefix}-hp`} name="enq_hp" tabIndex={-1} autoComplete="off" value={form.trap} onChange={set('trap')} />
       </div>
       <div ref={boxRef} data-testid="robot-check" />
       {problem !== null ? (
@@ -183,6 +193,87 @@ export function EnquiryForm({ page, send: post, askSource = true, requireEmail =
         Your details go only to {page.name}, so they can reply.
       </p>
     </form>
+  );
+}
+
+/** The memberships the business shows (Q1), each with its button; the one pressed opens its form under it. Sent, the
+ *  form says so in the same place. Nobody becomes a member by it: staff add them, and they pay at the front desk. */
+function Memberships({ slug, page }) {
+  const [open, setOpen] = useState(null);
+  const lines = page.memberships ?? [];
+  if (lines.length === 0) return null;
+  return (
+    <section className="rounded-2xl p-5 sm:p-6 flex flex-col gap-4" style={{ background: '#fff', border: `1px solid ${LINE}` }} aria-label={JOIN_WORDS.heading}>
+      <h2 className="text-lg font-bold" style={{ color: INK }}>
+        {JOIN_WORDS.heading}
+      </h2>
+      <ul className="flex flex-col gap-3">
+        {lines.map((m) => {
+          const opened = open === m.typeId;
+          return (
+            <li key={m.typeId} className="rounded-xl p-4 flex flex-col gap-3" style={{ border: `1px solid ${opened ? ACCENT : LINE}` }} data-testid="page-membership">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex flex-col gap-1 min-w-0">
+                  <h3 className="text-base font-bold" style={{ color: INK }}>
+                    {m.name}
+                  </h3>
+                  <p className="text-[15px] font-semibold" style={{ color: INK }}>
+                    {m.price}
+                  </p>
+                </div>
+                {opened ? null : (
+                  <button
+                    type="button"
+                    onClick={() => setOpen(m.typeId)}
+                    className="rounded-xl px-5 py-2.5 text-[15px] font-semibold"
+                    style={{ background: ACCENT, color: '#fff', minHeight: 44 }}
+                  >
+                    {joinButtonWords(m.ask, m.free)}
+                  </button>
+                )}
+              </div>
+              {m.details.length > 0 ? (
+                <ul className="grid gap-1.5 sm:grid-cols-2">
+                  {m.details.map((line) => (
+                    <li key={line} className="flex items-start gap-2 text-[15px]" style={{ color: INK }}>
+                      <Check aria-hidden="true" className="w-4 h-4 mt-0.5 flex-shrink-0" style={{ color: ACCENT }} />
+                      <span>{line}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {m.description !== null ? (
+                <p className="text-[15px] whitespace-pre-line" style={{ color: MUTED }}>
+                  {m.description}
+                </p>
+              ) : null}
+              {opened ? (
+                <div className="flex flex-col gap-3 pt-3" style={{ borderTop: `1px solid ${LINE}` }} data-testid="join-box">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="text-[15px]" style={{ color: MUTED }}>
+                      {JOIN_WORDS.intro(page.name, m.ask, m.free)}
+                    </p>
+                    <button type="button" onClick={() => setOpen(null)} className="text-[15px] font-semibold underline" style={{ color: INK }}>
+                      Cancel
+                    </button>
+                  </div>
+                  <EnquiryForm
+                    page={page}
+                    send={(body) => orgService.sendGymEnquiry(slug, { ...body, ask: { kind: m.ask, typeId: m.typeId } })}
+                    askSource={false}
+                    askMessage={false}
+                    requireEmail
+                    sendLabel={joinButtonWords(m.ask, m.free)}
+                    doneText={JOIN_WORDS.done(page.name, m.ask, m.free)}
+                    idPrefix={`join-${m.typeId}`}
+                  />
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -320,6 +411,8 @@ export default function GymPublicPage() {
           </p>
         </section>
       ) : null}
+
+      <Memberships slug={slug} page={page} />
 
       {facilities.length > 0 ? (
         <section className={card} style={cardStyle}>

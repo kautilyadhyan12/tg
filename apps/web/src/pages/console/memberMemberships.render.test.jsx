@@ -1265,6 +1265,56 @@ describe('Add member, then their membership on their page', () => {
       expect(await screen.findByText(/Bea Hart was in Leads and is now marked Joined\./)).toBeTruthy();
     });
 
+    it("opened from a lead who asked to join on the page (Q1): their details filled in, marked Joined, and the membership they asked for picked", async () => {
+      orgService.matchLead.mockResolvedValue(found({ invitedBy: null, friendGift: null }));
+      orgService.addMemberListEntry.mockResolvedValue({ data: { outcome: 'added', entry: bea(), version: 4, lead: { id: LEAD, fullName: 'Bea Hart' } } });
+      render(
+        <MemberListPerson
+          gymId={GYM}
+          gym={{ ...IRON, privileges: ['members.confirm', 'billing.members'] }}
+          entryId={null}
+          list={{ fields: [] }}
+          words={WORDS}
+          readOnly={false}
+          startWith={{ fullName: 'Bea Hart', email: 'bea@members.example', phone: '', typeId: PACK.id }}
+          onClose={() => {}}
+          onChanged={() => {}}
+        />,
+      );
+      await priceListRead();
+      expect(screen.getByLabelText('Name').value).toBe('Bea Hart');
+      expect(screen.getByLabelText('Email').value).toBe('bea@members.example');
+      await screen.findByTestId('lead-found');
+      fireEvent.click(screen.getByRole('button', { name: 'Add member' }));
+      await waitFor(() => expect(orgService.addMemberListEntry).toHaveBeenCalledTimes(1));
+      expect(orgService.addMemberListEntry).toHaveBeenCalledWith(GYM, { fullName: 'Bea Hart', email: 'bea@members.example', leadId: LEAD });
+      const form = within(await screen.findByTestId('held-add'));
+      expect(form.getByLabelText('Membership type').value).toBe(PACK.id);
+      // Picked, never given: staff still press Add membership.
+      expect(orgService.giveHeldMembership).not.toHaveBeenCalled();
+    });
+
+    it('a membership the business no longer sells is not picked: staff choose', async () => {
+      orgService.addMemberListEntry.mockResolvedValue({ data: { outcome: 'added', entry: bea(), version: 4 } });
+      render(
+        <MemberListPerson
+          gymId={GYM}
+          gym={{ ...IRON, privileges: ['members.confirm', 'billing.members'] }}
+          entryId={null}
+          list={{ fields: [] }}
+          words={WORDS}
+          readOnly={false}
+          startWith={{ fullName: 'Bea Hart', email: 'bea@members.example', phone: '', typeId: 'ffffffff-ffff-4fff-8fff-ffffffffffff' }}
+          onClose={() => {}}
+          onChanged={() => {}}
+        />,
+      );
+      await priceListRead();
+      fireEvent.click(screen.getByRole('button', { name: 'Add member' }));
+      const form = within(await screen.findByTestId('held-add'));
+      expect(form.getByLabelText('Membership type').value).toBe('');
+    });
+
     it('with another name: asks, and nobody is joined until staff tick that it is them', async () => {
       orgService.matchLead.mockResolvedValue(found({ fullName: 'Bea', sameName: false }));
       openAdd({ ...IRON, privileges: ['members.confirm', 'billing.members'] });

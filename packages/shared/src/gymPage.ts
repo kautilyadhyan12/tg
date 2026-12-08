@@ -8,7 +8,9 @@
 // lead already has their email or phone, a message on that lead. Off until the gym
 // switches it on. Up to ten photos of the gym (20c-iv-b).
 import { z } from "zod";
-import { leadSourceSchema, type LeadSource } from "./leads.js";
+import { pageMembershipSchema } from "./forSale.js";
+import { leadSourceSchema, pageAskSchema, type LeadSource, type PageAsk } from "./leads.js";
+import { MEMBERSHIP_TYPES_MAX } from "./memberships.js";
 import {
   MEMBER_LIST_MAX_EMAIL_CHARS,
   MEMBER_LIST_MAX_NAME_CHARS,
@@ -155,6 +157,39 @@ export const GYM_PAGE_PHOTO_WORDS = {
   not_found: "This photo has already been removed.",
 } as const;
 
+// ── MEMBERSHIPS ON THE PAGE, AND JOIN (ROADMAP Stage 2 item 29, Q1; spec Part 3 §16.11) ──
+//
+// The business ticks the lines of its price list its page shows; each has Join (a trial its own button). A sent Join is
+// a message on the business's leads like any other, saying what was asked for. Nobody becomes a member by it: staff add
+// them, and they pay at the front desk.
+
+/** A live line of the price list in Your page, for its "Show on your page" tick: its price as the page words it. */
+export const gymPageMembershipChoiceSchema = z
+  .object({ typeId: z.uuid(), name: z.string().min(1), price: z.string().min(1), ask: pageAskSchema, shown: z.boolean() })
+  .strict();
+export type GymPageMembershipChoice = z.infer<typeof gymPageMembershipChoiceSchema>;
+
+/** Join's own part of the form: what is asked for, and which line. */
+export const gymEnquiryAskSchema = z.object({ kind: pageAskSchema, typeId: z.uuid() }).strict();
+export type GymEnquiryAsk = z.infer<typeof gymEnquiryAskSchema>;
+
+/** A line's button on the page. */
+export const joinButtonWords = (ask: PageAsk, free: boolean): string => (ask === "join" ? "Join" : free ? "Book a free trial" : "Book a trial");
+
+/** What the box under a pressed button says, and what it says once sent. Nothing is emailed to the address typed. */
+export const JOIN_WORDS = {
+  heading: "Memberships",
+  intro: (gym: string, ask: PageAsk, free: boolean): string =>
+    ask === "trial" && free ? `Send your details and ${gym} will be in touch to arrange it.` : `Send your details, then pay when you visit ${gym}.`,
+  done: (gym: string, ask: PageAsk, free: boolean): string =>
+    ask === "trial" && free ? `Done. ${gym} will be in touch to arrange your free trial.` : `Done. Visit ${gym} to pay and start.`,
+} as const;
+
+/** What staff read in Your page about its memberships. */
+export const GYM_PAGE_MEMBERSHIP_WORDS = {
+  changed: "Your price list was changed somewhere else. Check the memberships ticked and press Save again.",
+} as const;
+
 /** The gym's page as its staff see it in the console. */
 export const gymPageSchema = z
   .object({
@@ -169,6 +204,8 @@ export const gymPageSchema = z
     slug: z.string().min(1),
     /** This person may change the page (the owner's `org.manage`); others see it. */
     mayChange: z.boolean(),
+    /** The price list's live lines, each with whether the page shows it (Q1), in the page's order. */
+    memberships: z.array(gymPageMembershipChoiceSchema).max(MEMBERSHIP_TYPES_MAX).default([]),
   })
   .strict();
 export type GymPage = z.infer<typeof gymPageSchema>;
@@ -187,6 +224,12 @@ export const setGymPageRequestSchema = z
       .array(ownFacilitySchema)
       .max(GYM_PAGE_MAX_OWN_FACILITIES)
       .refine((list) => new Set(list.map((name) => name.toLowerCase())).size === list.length, { message: "a facility twice" }),
+    /** The lines the page shows (Q1): every one named, none other. Left out, they stay as they are. */
+    shownMemberships: z
+      .array(z.uuid())
+      .max(MEMBERSHIP_TYPES_MAX)
+      .refine((ids) => new Set(ids).size === ids.length, { message: "a membership twice" })
+      .optional(),
   })
   .strict();
 export type SetGymPageRequest = z.infer<typeof setGymPageRequestSchema>;
@@ -204,6 +247,8 @@ export const publicGymPageSchema = z
     hours: gymHoursSchema,
     /** The robot check's public site key, for the widget. */
     robotCheckKey: z.string().min(1),
+    /** The lines the business shows, each with Join (Q1). */
+    memberships: z.array(pageMembershipSchema).max(MEMBERSHIP_TYPES_MAX).default([]),
   })
   .strict();
 export type PublicGymPage = z.infer<typeof publicGymPageSchema>;
@@ -222,6 +267,8 @@ export const gymEnquiryRequestSchema = z
     mayEmail: z.boolean().optional(),
     trap: z.string().max(200).optional(),
     robotToken: z.string().min(1).max(ROBOT_CHECK_TOKEN_MAX_CHARS),
+    /** Sent from Join (Q1); an email address is needed with it. */
+    ask: gymEnquiryAskSchema.optional(),
   })
   .strict();
 export type GymEnquiryRequest = z.infer<typeof gymEnquiryRequestSchema>;
@@ -251,6 +298,8 @@ export const leadEnquirySchema = z
     source: leadSourceSchema.nullable(),
     message: z.string(),
     mayEmail: z.boolean(),
+    /** Sent with Join (Q1): what was asked for, and the membership's name then. */
+    ask: z.object({ kind: pageAskSchema, name: z.string().min(1) }).strict().nullable().default(null),
     createdAt: z.iso.datetime({ offset: true }),
   })
   .strict();
@@ -276,4 +325,8 @@ export const ENQUIRY_WORDS = {
   too_many: "Too many messages have been sent from here. Please try again later.",
   /** The page's own hourly allowance, spent only by sends that passed the robot check. */
   page_busy: "This page is getting a lot of messages. Please try again in an hour, or contact them directly.",
+  /** Join for a line the business has stopped showing since the page was opened (Q1). */
+  not_offered: "This membership isn't offered here any more. Reload the page to see what is.",
+  /** Join needs an address: the business's invitation to the app goes to it. */
+  join_needs_email: "Add your email address.",
 } as const;

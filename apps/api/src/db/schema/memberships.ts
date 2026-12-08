@@ -73,6 +73,8 @@ export const gymMembershipTypes = pgTable(
     termReminderDays: integer("term_reminder_days"),
     /** Members may buy it in the app (0216; 18k-i): a membership or a pack with a price, never a trial. */
     soldInApp: boolean("sold_in_app").notNull().default(false),
+    /** Listed on the business's own page with Join (0270; Q1): any kind, a trial as a trial. */
+    shownOnPage: boolean("shown_on_page").notNull().default(false),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

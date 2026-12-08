@@ -7,7 +7,7 @@
 // them" sends exactly the record it sits beside.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { leadSchema } from '@app/shared';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
@@ -316,6 +316,64 @@ describe('adding and keeping a lead', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete lead' }));
     await waitFor(() => expect(orgService.deleteLead).toHaveBeenCalledWith(GYM, TOM));
     await waitFor(() => expect(closed).toHaveBeenCalled());
+  });
+});
+
+describe('a lead who asked to join on the page (Q1)', () => {
+  const GOLD = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+  const maya = lead(OWN, 'Maya Patel', {
+    phone: '+447700900123',
+    source: 'website',
+    wants: { kind: 'join', name: 'Gold Monthly', typeId: GOLD, at: '2026-12-08T10:00:00.000Z', waiting: true },
+  });
+  function MembersProbe() {
+    const where = useLocation();
+    return <p data-testid="members-probe">{`${where.pathname}${where.search} ${JSON.stringify(where.state)}`}</p>;
+  }
+  const drawWithMembers = () =>
+    render(
+      <MemoryRouter initialEntries={['/console/gym/leads']}>
+        <Routes>
+          <Route
+            path="/console/gym/leads"
+            element={<LeadSheet gymId={GYM} leadId={OWN} orgSlug="gym" words={WORDS} readOnly={false} onClose={() => undefined} onChanged={() => undefined} />}
+          />
+          <Route path="/console/gym/members" element={<MembersProbe />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+  it("says what they asked for, and Add as member opens Members' Add member with their details and that membership, in the link's state, never its address", async () => {
+    orgService.getLead.mockResolvedValue(answer({ lead: maya }));
+    drawWithMembers();
+    expect((await screen.findByTestId('wants-line')).textContent).toBe('Maya Patel asked to join: Gold Monthly.');
+    expect(screen.queryByRole('button', { name: 'Joined · add to your members' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add as member' }));
+    const probe = (await screen.findByTestId('members-probe')).textContent;
+    expect(probe).toBe(`/console/gym/members?open=add ${JSON.stringify({ addFrom: { fullName: 'Maya Patel', email: 'maya@example.com', phone: '+447700900123', typeId: GOLD } })}`);
+    // Nothing was changed on the lead: they are marked Joined when they are added on Members.
+    expect(orgService.joinLead).not.toHaveBeenCalled();
+    expect(orgService.updateLead).not.toHaveBeenCalled();
+  });
+
+  it('with changes not saved, Add as member asks first', async () => {
+    orgService.getLead.mockResolvedValue(answer({ lead: maya }));
+    drawWithMembers();
+    await screen.findByTestId('wants-line');
+    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'Called back' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add as member' }));
+    expect(screen.getByText('Your changes to Maya Patel are not saved.')).toBeTruthy();
+    expect(screen.queryByTestId('members-probe')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+    expect((await screen.findByTestId('members-probe')).textContent).toContain('/console/gym/members?open=add');
+  });
+
+  it('a lead already joined has no Add as member', async () => {
+    orgService.getLead.mockResolvedValue(answer({ lead: { ...maya, status: 'joined', entryId: MOTHER, onList: true } }));
+    drawWithMembers();
+    await screen.findByText('On your list of members.');
+    expect(screen.queryByRole('button', { name: 'Add as member' })).toBeNull();
+    expect(screen.queryByTestId('wants-line')).toBeNull();
   });
 });
 

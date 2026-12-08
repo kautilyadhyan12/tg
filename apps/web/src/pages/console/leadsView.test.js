@@ -21,6 +21,11 @@ import {
   showsEmailDue,
   statusChips,
   updateLeadRequest,
+  addMemberState,
+  enquiryLines,
+  leadToAdd,
+  wantsLine,
+  wantsTag,
 } from './leadsView';
 
 const WORDS = { people: 'members', person: 'member', peopleCap: 'Members' };
@@ -300,6 +305,37 @@ describe('the follow-up emails (20c-ii)', () => {
     expect(leadsQueryString({ status: 'all', query: '', due: true })).toBe('followUp=due');
     expect(leadsQueryString({ status: 'all', query: '', problem: true })).toBe('followUp=problem');
     expect(leadsQueryString({ status: 'new', query: 'pri', due: false })).toBe('status=new&q=pri');
+  });
+});
+
+describe('people who asked to join on the page (Q1)', () => {
+  const GOLD = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const maya = { fullName: 'Maya Patel', email: 'maya@example.com', phone: null, wants: { kind: 'join', name: 'Gold Monthly', typeId: GOLD, at: '2026-12-08T10:00:00.000Z', waiting: true } };
+
+  it('Want to join asks the server for those still waiting, and Select all means the same list', () => {
+    expect(leadsQueryString({ status: 'all', query: '', wants: true })).toBe('followUp=wants');
+    expect(leadsSelectionFilter({ status: 'all', query: '', wants: true })).toEqual({ followUp: 'wants' });
+  });
+
+  it('the row is tagged only while staff have not answered, with the membership they asked for', () => {
+    expect(wantsTag(maya)).toBe('Wants to join · Gold Monthly');
+    expect(wantsTag({ ...maya, wants: { ...maya.wants, kind: 'trial', name: '7-day trial' } })).toBe('Wants a trial · 7-day trial');
+    expect(wantsTag({ ...maya, wants: { ...maya.wants, waiting: false } })).toBeNull();
+    expect(wantsTag({ ...maya, wants: null })).toBeNull();
+    expect(wantsLine(maya)).toBe('Maya Patel asked to join: Gold Monthly.');
+  });
+
+  it('the message says what was asked for', () => {
+    const lines = enquiryLines({ createdAt: '2026-12-08T10:00:00.000Z', fullName: 'Maya Patel', email: 'maya@example.com', phone: null, source: null, mayEmail: false, message: '', ask: { kind: 'join', name: 'Gold Monthly' } });
+    expect(lines.said).toEqual(['Asked to join: Gold Monthly']);
+  });
+
+  it("Add as member carries the lead's details and membership, and Members reads back only words and an id", () => {
+    const state = addMemberState(maya);
+    expect(state).toEqual({ addFrom: { fullName: 'Maya Patel', email: 'maya@example.com', phone: '', typeId: GOLD } });
+    expect(leadToAdd(state)).toEqual({ fullName: 'Maya Patel', email: 'maya@example.com', phone: '', typeId: GOLD });
+    for (const bad of [null, undefined, 'x', {}, { addFrom: null }, { addFrom: { fullName: '  ' } }, { addFrom: { fullName: 5 } }]) expect(leadToAdd(bad)).toBeNull();
+    expect(leadToAdd({ addFrom: { fullName: 'Sam', email: { x: 1 }, typeId: "1' OR 1=1" } })).toEqual({ fullName: 'Sam', email: '', phone: '', typeId: null });
   });
 });
 

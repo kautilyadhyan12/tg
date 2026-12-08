@@ -192,6 +192,74 @@ describe("the gym's own facilities", () => {
   });
 });
 
+describe('memberships on the page (Q1)', () => {
+  const GOLD = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const TRIAL = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+  const LINES = [
+    { typeId: GOLD, name: 'Gold Monthly', price: '£45.00 every month', ask: 'join', shown: true },
+    { typeId: TRIAL, name: '7-day trial', price: 'Free', ask: 'trial', shown: false },
+  ];
+  const OWNER = { name: 'Canal Street Gym', slug: 'canal-street', privileges: ['org.manage', 'members.confirm', 'memberships.manage'] };
+
+  it("ticks are saved with Save, and only when they changed: a save of the words never sends them", async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: LINES } } });
+    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...PAGE, ...body, memberships: LINES } } }));
+    drawSheet({ gym: OWNER });
+    await screen.findByRole('checkbox', { name: 'Gold Monthly' });
+    expect(tick('Gold Monthly').getAttribute('aria-checked')).toBe('true');
+    expect(tick('7-day trial').getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByText('£45.00 every month')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('About us'), { target: { value: 'Open late.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved. Your page is off.');
+    expect(api.setGymPage.mock.calls[0][1]).not.toHaveProperty('shownMemberships');
+
+    cleanup();
+    api.setGymPage.mockClear();
+    drawSheet({ gym: OWNER });
+    await screen.findByRole('checkbox', { name: 'Gold Monthly' });
+    fireEvent.click(tick('7-day trial'));
+    fireEvent.click(tick('Gold Monthly'));
+    expect(api.setGymPage).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved. Your page is off.');
+    expect(api.setGymPage.mock.calls[0][1]).toEqual({ shown: false, about: '', facilities: [], ownFacilities: [], shownMemberships: [TRIAL] });
+  });
+
+  it('a line archived elsewhere: the save is refused in words, and the panel keeps only lines that still exist', async () => {
+    const changed = { response: { status: 409, data: { error: 'memberships_changed', message: 'Your price list was changed somewhere else. Check the memberships ticked and press Save again.' } } };
+    api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, memberships: LINES } } }).mockResolvedValue({ data: { page: { ...PAGE, memberships: [LINES[0]] } } });
+    api.setGymPage.mockRejectedValueOnce(Object.assign(new Error('409'), changed));
+    drawSheet({ gym: OWNER });
+    await screen.findByRole('checkbox', { name: '7-day trial' });
+    fireEvent.click(tick('7-day trial'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Your price list was changed somewhere else. Check the memberships ticked and press Save again.');
+    expect(screen.queryByRole('checkbox', { name: '7-day trial' })).toBeNull();
+    // Nothing left to save: the trial is gone, and Gold Monthly is as saved.
+    expect(screen.getByRole('button', { name: 'Save' }).disabled).toBe(true);
+  });
+
+  it('no memberships yet: a button to the place to add them, for whoever may; a line saying who can, for whoever may not', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [] } } });
+    drawSheet({ gym: OWNER });
+    expect(await screen.findByText('You have no memberships yet.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Add memberships' }).getAttribute('href')).toBe('/console/canal-street/memberships');
+    cleanup();
+    drawSheet({ gym: { name: 'Canal Street Gym', slug: 'canal-street', privileges: ['members.confirm'] } });
+    expect(await screen.findByText('The owner can add them.')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Add memberships' })).toBeNull();
+  });
+
+  it('a manager sees the ticks and cannot change them', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: LINES, mayChange: false } } });
+    drawSheet();
+    await screen.findByRole('checkbox', { name: 'Gold Monthly' });
+    expect(tick('Gold Monthly').disabled).toBe(true);
+    expect(tick('7-day trial').disabled).toBe(true);
+  });
+});
+
 describe('photos (20c-iv-b)', () => {
   const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';

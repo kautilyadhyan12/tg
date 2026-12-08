@@ -4,7 +4,7 @@
 // tell them something about who a gym already has. So the first test: the form goes to
 // the page's own address and nowhere else, and a sent form says only thanks.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 const api = { getPublicGymPage: vi.fn(), sendGymEnquiry: vi.fn() };
@@ -199,6 +199,84 @@ describe('the form', () => {
     pass('tok-2');
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Too many messages have been sent from here. Please try again later.'));
+  });
+});
+
+describe('memberships and Join (Q1)', () => {
+  const GOLD = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const TRIAL = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+  const withLines = {
+    ...PAGE,
+    memberships: [
+      { typeId: GOLD, name: 'Gold Monthly', description: 'Our most popular plan.', ask: 'join', free: false, price: '£45.00 every month', details: ['Unlimited classes', '£20.00 joining fee'] },
+      { typeId: TRIAL, name: '7-day trial', description: null, ask: 'trial', free: true, price: 'Free', details: ['Lasts 7 days'] },
+    ],
+  };
+  const line = (name) => screen.getAllByTestId('page-membership').find((li) => within(li).queryByRole('heading', { name }) !== null);
+
+  it('THE WORST THING: Join sends only an ask for that line, to this page, and says the person still has to visit; nobody is told they joined', async () => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: withLines } });
+    draw();
+    await screen.findByRole('heading', { name: 'Memberships' });
+    await waitFor(() => expect(turnstile.render).toHaveBeenCalledTimes(1));
+    fireEvent.click(within(line('Gold Monthly')).getByRole('button', { name: 'Join' }));
+    // The box opens under the line pressed, and the other line keeps its own button.
+    const box = within(line('Gold Monthly')).getByTestId('join-box');
+    expect(box.textContent).toContain('Send your details, then pay when you visit Canal Street Gym.');
+    expect(within(line('7-day trial')).getByRole('button', { name: 'Book a free trial' })).toBeTruthy();
+    expect(within(box).queryByLabelText('Message (optional)')).toBeNull();
+    expect(within(box).queryByLabelText('How did you hear about us?')).toBeNull();
+    fireEvent.change(within(box).getByLabelText('Name'), { target: { value: 'Maya Patel' } });
+    fireEvent.change(within(box).getByLabelText('Phone (optional)'), { target: { value: '07700 900123' } });
+    await waitFor(() => expect(turnstile.render).toHaveBeenCalledTimes(2));
+    pass('tok-join');
+    fireEvent.click(within(box).getByRole('button', { name: 'Join' }));
+    expect((await within(box).findByRole('alert')).textContent).toBe('Add your email address.');
+    expect(api.sendGymEnquiry).not.toHaveBeenCalled();
+    fireEvent.change(within(box).getByLabelText('Email *'), { target: { value: 'maya@example.com' } });
+    fireEvent.click(within(box).getByRole('button', { name: 'Join' }));
+    await within(line('Gold Monthly')).findByText('Done. Visit Canal Street Gym to pay and start.');
+    expect(api.sendGymEnquiry).toHaveBeenCalledTimes(1);
+    expect(api.sendGymEnquiry).toHaveBeenCalledWith('canal-street-gym', {
+      fullName: 'Maya Patel',
+      email: 'maya@example.com',
+      phone: '07700 900123',
+      robotToken: 'tok-join',
+      ask: { kind: 'join', typeId: GOLD },
+    });
+    expect(screen.queryByText(/you.re a member|welcome to|you have joined/i)).toBeNull();
+  });
+
+  it('shows each line with its price and what it gives; a free trial says they will be in touch, and Cancel closes the box', async () => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: withLines } });
+    draw();
+    await screen.findByRole('heading', { name: 'Memberships' });
+    for (const text of ['£45.00 every month', 'Unlimited classes', '£20.00 joining fee', 'Our most popular plan.', 'Free', 'Lasts 7 days']) expect(screen.getByText(text)).toBeTruthy();
+    fireEvent.click(within(line('7-day trial')).getByRole('button', { name: 'Book a free trial' }));
+    const box = within(line('7-day trial')).getByTestId('join-box');
+    expect(box.textContent).toContain('Send your details and Canal Street Gym will be in touch to arrange it.');
+    fireEvent.click(within(box).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByTestId('join-box')).toBeNull();
+    expect(within(line('7-day trial')).getByRole('button', { name: 'Book a free trial' })).toBeTruthy();
+  });
+
+  it('a paid trial is never called free', async () => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [{ ...withLines.memberships[1], free: false, price: '£10.00' }] } } });
+    draw();
+    await screen.findByRole('heading', { name: 'Memberships' });
+    expect(screen.getByRole('button', { name: 'Book a trial' })).toBeTruthy();
+    expect(screen.getByTestId('page-membership').textContent).not.toMatch(/free/i);
+  });
+
+  it("no lines shown, no Memberships section; inside a gym's own website, the form alone", async () => {
+    draw();
+    await screen.findByRole('heading', { name: 'Canal Street Gym' });
+    expect(screen.queryByRole('heading', { name: 'Memberships' })).toBeNull();
+    cleanup();
+    api.getPublicGymPage.mockResolvedValue({ data: { page: withLines } });
+    draw('/gyms/canal-street-gym?embed=1');
+    await screen.findByRole('heading', { name: 'Get in touch with Canal Street Gym' });
+    expect(screen.queryByRole('button', { name: 'Join' })).toBeNull();
   });
 });
 

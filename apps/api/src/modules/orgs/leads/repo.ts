@@ -1,7 +1,7 @@
 // A gym's leads in the database (ROADMAP 20c-i). Every statement has the gym in its
 // WHERE; a lead id is never looked up on its own.
 import type { Sql, TransactionSql } from "postgres";
-import type { LeadCounts, LeadSource, LeadStatus } from "@app/shared";
+import { pageAskSchema, type LeadCounts, type LeadSource, type LeadStatus, type PageAsk } from "@app/shared";
 import { emailHmac } from "../invites/address.js";
 import { staffDueCondition } from "./emailsRepo.js";
 import type { ListRecord } from "./joinRule.js";
@@ -33,6 +33,8 @@ export interface LeadRow {
   /** The member whose invite link brought the lead (20e-ii-a), or null. */
   referredBy: string | null;
   referredAt: Date | null;
+  /** What they last asked for with Join on the gym's page (Q1), and whether it waits for staff (`wantsWaitingSql`). */
+  wants: { kind: PageAsk; typeId: string | null; name: string; at: Date; waiting: boolean } | null;
 }
 
 interface DbLead {
@@ -55,6 +57,11 @@ interface DbLead {
   enquired_at: Date | null;
   referred_by: string | null;
   referred_at: Date | null;
+  wants: string | null;
+  wants_type_id: string | null;
+  wants_name: string | null;
+  wants_at: Date | null;
+  wants_waiting: boolean;
 }
 
 const toRow = (row: DbLead): LeadRow => ({
@@ -77,7 +84,26 @@ const toRow = (row: DbLead): LeadRow => ({
   enquiredAt: row.enquired_at,
   referredBy: row.referred_by,
   referredAt: row.referred_at,
+  wants:
+    row.wants === null || row.wants_name === null || row.wants_at === null
+      ? null
+      : // Parsed, not cast: the column's CHECK holds the same list.
+        { kind: pageAskSchema.parse(row.wants), typeId: row.wants_type_id, name: row.wants_name, at: row.wants_at, waiting: row.wants_waiting },
 });
+
+/** THE RULE for a Join that waits for staff (Q1; spec Part 3 §16.11), for the lead `l`: one statement for Leads' tag, its
+ *  chip and count, and Needs attention, so they never differ. It waits until staff answer it: a Join until the lead is
+ *  Joined (and on the list) or Lost, a trial until staff change the lead's status after it. Asked again after Joined, Lost
+ *  or a record taken off the list, it waits again. A member on the list who asks is the business's to see in their
+ *  messages, never counted as somebody wanting to join. */
+export const wantsWaitingSql = (sql: SqlOrTx) => sql`(l.wants IS NOT NULL AND (
+    (l.status IN ('new','contacted','on_trial') AND (l.wants = 'join' OR l.wants_at >= l.status_changed_at))
+    OR (l.status = 'lost' AND l.wants_at >= l.status_changed_at)
+    OR (l.status = 'joined' AND l.wants_at >= l.status_changed_at
+        AND NOT EXISTS (SELECT 1 FROM gym_member_list_entries x WHERE x.gym_id = l.gym_id AND x.id = l.entry_id AND x.former_at IS NULL))))`;
+
+/** The row's own columns of a Join, for every read of a whole lead. */
+const WANTS = (sql: SqlOrTx) => sql`l.wants, l.wants_type_id, l.wants_name, l.wants_at, ${wantsWaitingSql(sql)} AS wants_waiting`;
 
 export interface LeadValues {
   fullName: string;
@@ -122,6 +148,13 @@ export async function countNewLeads(sql: SqlOrTx, gymId: string): Promise<number
   return rows[0]?.n ?? 0;
 }
 
+/** Leads whose Join waits for staff (`wantsWaitingSql`, Q1): Leads' chip's own count. Read by the partial index on
+ *  `wants`, so only leads who ever pressed Join are looked at. */
+export async function countWantsWaiting(sql: SqlOrTx, gymId: string): Promise<number> {
+  const rows = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM gym_leads l WHERE l.gym_id = ${gymId} AND l.wants IS NOT NULL AND ${wantsWaitingSql(sql)}`;
+  return rows[0]?.n ?? 0;
+}
+
 /** Another lead of this gym with this email or phone. */
 export async function leadHolding(
   sql: SqlOrTx,
@@ -155,15 +188,16 @@ export async function insertLead(
   const rows = await tx<DbLead[]>`
     INSERT INTO gym_leads (gym_id, full_name, email, email_hmac, phone_e164, source, notes, email_ok_at, added_by,
                            follow_ups_sent, follow_up_last_at, follow_up_due_on, enquired_at, from_page, email_ok_by_page,
-                           referred_by, referred_at)
+                           referred_by, referred_at, status_changed_at)
     VALUES (${gymId}, ${values.fullName}, ${values.email}, ${leadEmailHmac(addressKey, values.email)}, ${values.phone}, ${values.source},
             ${values.notes}, ${values.emailOkAt}, ${addedBy},
             ${values.followUpsSent}, ${values.followUpLastAt}, ${values.followUpDueOn}::date, ${enquiredAt},
             ${fromPage}, ${fromPage && values.emailOkAt !== null},
-            ${referredBy}, ${referredBy === null ? null : enquiredAt})
+            ${referredBy}, ${referredBy === null ? null : enquiredAt}, coalesce(${enquiredAt}::timestamptz, now()))
     RETURNING id, full_name, email, phone_e164, source, status, notes, email_ok_at, email_ok_by_page, entry_id, false AS on_list,
               created_at, status_changed_at, follow_ups_sent, follow_up_last_at, follow_up_due_on::text AS follow_up_due_on,
-              enquired_at, referred_by, referred_at`;
+              enquired_at, referred_by, referred_at,
+              NULL::text AS wants, NULL::uuid AS wants_type_id, NULL::text AS wants_name, NULL::timestamptz AS wants_at, false AS wants_waiting`;
   const row = rows[0];
   if (row === undefined) throw new Error("inserting a lead returned no row");
   return toRow(row);
@@ -173,7 +207,8 @@ export async function leadFor(sql: SqlOrTx, gymId: string, leadId: string): Prom
   const rows = await sql<DbLead[]>`
     SELECT l.id, l.full_name, l.email, l.phone_e164, l.source, l.status, l.notes, l.email_ok_at, l.email_ok_by_page, l.entry_id,
            (e.id IS NOT NULL AND e.former_at IS NULL) AS on_list, l.created_at, l.status_changed_at,
-           l.follow_ups_sent, l.follow_up_last_at, l.follow_up_due_on::text AS follow_up_due_on, l.enquired_at, l.referred_by, l.referred_at
+           l.follow_ups_sent, l.follow_up_last_at, l.follow_up_due_on::text AS follow_up_due_on, l.enquired_at, l.referred_by, l.referred_at,
+           ${WANTS(sql)}
     FROM gym_leads l
     LEFT JOIN gym_member_list_entries e ON e.gym_id = l.gym_id AND e.id = l.entry_id
     WHERE l.gym_id = ${gymId} AND l.id = ${leadId}`;
@@ -186,7 +221,8 @@ export async function lockLead(tx: TransactionSql, gymId: string, leadId: string
   const rows = await tx<DbLead[]>`
     SELECT l.id, l.full_name, l.email, l.phone_e164, l.source, l.status, l.notes, l.email_ok_at, l.email_ok_by_page, l.entry_id,
            (e.id IS NOT NULL AND e.former_at IS NULL) AS on_list, l.created_at, l.status_changed_at,
-           l.follow_ups_sent, l.follow_up_last_at, l.follow_up_due_on::text AS follow_up_due_on, l.enquired_at, l.referred_by, l.referred_at
+           l.follow_ups_sent, l.follow_up_last_at, l.follow_up_due_on::text AS follow_up_due_on, l.enquired_at, l.referred_by, l.referred_at,
+           ${WANTS(tx)}
     FROM gym_leads l
     LEFT JOIN gym_member_list_entries e ON e.gym_id = l.gym_id AND e.id = l.entry_id
     WHERE l.gym_id = ${gymId} AND l.id = ${leadId}
@@ -226,11 +262,12 @@ export async function writeLead(
       WHERE gym_id = ${gymId} AND id = ${leadId}
       RETURNING *
     )
-    SELECT w.id, w.full_name, w.email, w.phone_e164, w.source, w.status, w.notes, w.email_ok_at, w.email_ok_by_page, w.entry_id,
-           (e.id IS NOT NULL AND e.former_at IS NULL) AS on_list, w.created_at, w.status_changed_at,
-           w.follow_ups_sent, w.follow_up_last_at, w.follow_up_due_on::text AS follow_up_due_on, w.enquired_at, w.referred_by, w.referred_at
-    FROM written w
-    LEFT JOIN gym_member_list_entries e ON e.gym_id = w.gym_id AND e.id = w.entry_id`;
+    SELECT l.id, l.full_name, l.email, l.phone_e164, l.source, l.status, l.notes, l.email_ok_at, l.email_ok_by_page, l.entry_id,
+           (e.id IS NOT NULL AND e.former_at IS NULL) AS on_list, l.created_at, l.status_changed_at,
+           l.follow_ups_sent, l.follow_up_last_at, l.follow_up_due_on::text AS follow_up_due_on, l.enquired_at, l.referred_by, l.referred_at,
+           ${WANTS(tx)}
+    FROM written l
+    LEFT JOIN gym_member_list_entries e ON e.gym_id = l.gym_id AND e.id = l.entry_id`;
   const row = rows[0];
   if (row === undefined) throw new Error(`lead ${leadId} vanished under its lock`);
   return toRow(row);
@@ -345,6 +382,8 @@ export interface LeadsFilterInput {
   dueBy: string | null;
   /** Only New leads with an email problem (`emailProblemCondition`). */
   problemOnly: boolean;
+  /** Only leads whose Join waits for staff (`wantsWaitingSql`, Q1). */
+  wantsOnly: boolean;
   app: { on: boolean; roomLeft: boolean; pageStopped: boolean };
 }
 
@@ -354,11 +393,13 @@ function filterCondition(sql: SqlOrTx, input: LeadsFilterInput) {
   const { gymId, status, like, digits, dueBy } = input;
   const due = dueBy === null ? sql`true` : staffDueCondition(sql, dueBy, input.app);
   const problem = input.problemOnly ? emailProblemCondition(sql, gymId) : sql`true`;
+  const wants = input.wantsOnly ? wantsWaitingSql(sql) : sql`true`;
   return sql`
     l.gym_id = ${gymId}
       AND (${status}::text IS NULL OR l.status = ${status}::text)
       AND ${due}
       AND ${problem}
+      AND ${wants}
       AND ((${like}::text IS NULL AND ${digits}::text IS NULL)
            OR l.full_name ILIKE ${like}::text
            OR l.email::text ILIKE ${like}::text
@@ -375,6 +416,7 @@ export async function leadsPage(
     SELECT l.id, l.full_name, l.email, l.phone_e164, l.source, l.status, l.notes, l.email_ok_at, l.email_ok_by_page, l.entry_id,
            (e.id IS NOT NULL AND e.former_at IS NULL) AS on_list, l.created_at, l.status_changed_at,
            l.follow_ups_sent, l.follow_up_last_at, l.follow_up_due_on::text AS follow_up_due_on, l.enquired_at, l.referred_by, l.referred_at,
+           ${WANTS(sql)},
            to_char(l.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at
     FROM gym_leads l
     LEFT JOIN gym_member_list_entries e ON e.gym_id = l.gym_id AND e.id = l.entry_id
@@ -444,15 +486,17 @@ export async function leadCounts(
   today: string,
   app: { on: boolean; roomLeft: boolean; pageStopped: boolean },
 ): Promise<LeadCounts> {
-  const rows = await sql<{ status: string; n: number; due: number; problems: number }[]>`
+  const rows = await sql<{ status: string; n: number; due: number; problems: number; wants: number }[]>`
     SELECT l.status, count(*)::int AS n, (count(*) FILTER (WHERE ${staffDueCondition(sql, today, app)}))::int AS due,
-           (count(*) FILTER (WHERE ${emailProblemCondition(sql, gymId)}))::int AS problems
+           (count(*) FILTER (WHERE ${emailProblemCondition(sql, gymId)}))::int AS problems,
+           (count(*) FILTER (WHERE ${wantsWaitingSql(sql)}))::int AS wants
     FROM gym_leads l WHERE l.gym_id = ${gymId} GROUP BY l.status`;
-  const counts: LeadCounts = { all: 0, new: 0, contacted: 0, on_trial: 0, joined: 0, lost: 0, followUpsDue: 0, emailProblems: 0 };
+  const counts: LeadCounts = { all: 0, new: 0, contacted: 0, on_trial: 0, joined: 0, lost: 0, followUpsDue: 0, emailProblems: 0, wants: 0 };
   for (const row of rows) {
     counts.all += row.n;
     counts.followUpsDue += row.due;
     counts.emailProblems += row.problems;
+    counts.wants += row.wants;
     if (row.status === "new") counts.new = row.n;
     else if (row.status === "contacted") counts.contacted = row.n;
     else if (row.status === "on_trial") counts.on_trial = row.n;
@@ -553,7 +597,8 @@ export async function lockLeadForContact(
   const rows = await tx<DbLead[]>`
     SELECT l.id, l.full_name, l.email, l.phone_e164, l.source, l.status, l.notes, l.email_ok_at, l.email_ok_by_page, l.entry_id,
            (e.id IS NOT NULL AND e.former_at IS NULL) AS on_list, l.created_at, l.status_changed_at,
-           l.follow_ups_sent, l.follow_up_last_at, l.follow_up_due_on::text AS follow_up_due_on, l.enquired_at, l.referred_by, l.referred_at
+           l.follow_ups_sent, l.follow_up_last_at, l.follow_up_due_on::text AS follow_up_due_on, l.enquired_at, l.referred_by, l.referred_at,
+           ${WANTS(tx)}
     FROM gym_leads l
     LEFT JOIN gym_member_list_entries e ON e.gym_id = l.gym_id AND e.id = l.entry_id
     WHERE l.gym_id = ${gymId}
@@ -573,6 +618,8 @@ export interface EnquiryValues {
   source: LeadSource | null;
   message: string;
   mayEmail: boolean;
+  /** Sent with Join (Q1): what was asked for, the line, and its name now. */
+  ask: { kind: PageAsk; typeId: string; name: string } | null;
 }
 
 /** Keeps a message on its lead, stamps the lead, and lets go of all but the newest
@@ -596,13 +643,20 @@ export async function addEnquiry(
       AND message = ${values.message} AND full_name = ${values.fullName}
       AND email IS NOT DISTINCT FROM ${values.email}::citext AND phone_e164 IS NOT DISTINCT FROM ${values.phone}
       AND may_email = ${values.mayEmail}
+      AND ask IS NOT DISTINCT FROM ${values.ask?.kind ?? null}::text AND ask_name IS NOT DISTINCT FROM ${values.ask?.name ?? null}::text
     LIMIT 1`;
   if (again.length > 0) return;
   await tx`
-    INSERT INTO gym_lead_enquiries (gym_id, lead_id, full_name, email, phone_e164, source, message, may_email, created_at)
+    INSERT INTO gym_lead_enquiries (gym_id, lead_id, full_name, email, phone_e164, source, message, may_email, ask, ask_name, created_at)
     VALUES (${gymId}, ${leadId}, ${values.fullName}, ${values.email}, ${values.phone}, ${values.source}, ${values.message},
-            ${values.mayEmail}, ${at})`;
-  await tx`UPDATE gym_leads SET enquired_at = ${at} WHERE gym_id = ${gymId} AND id = ${leadId}`;
+            ${values.mayEmail}, ${values.ask?.kind ?? null}, ${values.ask?.name ?? null}, ${at})`;
+  // A Join is the lead's newest ask: never their name, contact, status or tick (16.3's rule).
+  if (values.ask === null) await tx`UPDATE gym_leads SET enquired_at = ${at} WHERE gym_id = ${gymId} AND id = ${leadId}`;
+  else
+    await tx`
+      UPDATE gym_leads
+      SET enquired_at = ${at}, wants = ${values.ask.kind}, wants_type_id = ${values.ask.typeId}, wants_name = ${values.ask.name}, wants_at = ${at}
+      WHERE gym_id = ${gymId} AND id = ${leadId}`;
   await tx`
     DELETE FROM gym_lead_enquiries
     WHERE gym_id = ${gymId} AND lead_id = ${leadId}
@@ -621,6 +675,7 @@ export interface EnquiryRow {
   source: string | null;
   message: string;
   mayEmail: boolean;
+  ask: { kind: PageAsk; name: string } | null;
   createdAt: Date;
 }
 
@@ -635,10 +690,12 @@ export async function enquiriesFor(sql: SqlOrTx, gymId: string, leadId: string, 
       source: string | null;
       message: string;
       may_email: boolean;
+      ask: string | null;
+      ask_name: string | null;
       created_at: Date;
     }[]
   >`
-    SELECT id, full_name, email::text AS email, phone_e164, source, message, may_email, created_at
+    SELECT id, full_name, email::text AS email, phone_e164, source, message, may_email, ask, ask_name, created_at
     FROM gym_lead_enquiries
     WHERE gym_id = ${gymId} AND lead_id = ${leadId}
     ORDER BY created_at DESC, id DESC
@@ -651,6 +708,7 @@ export async function enquiriesFor(sql: SqlOrTx, gymId: string, leadId: string, 
     source: row.source,
     message: row.message,
     mayEmail: row.may_email,
+    ask: row.ask === null || row.ask_name === null ? null : { kind: pageAskSchema.parse(row.ask), name: row.ask_name },
     createdAt: row.created_at,
   }));
 }

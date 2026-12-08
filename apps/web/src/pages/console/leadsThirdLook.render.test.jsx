@@ -100,6 +100,38 @@ const tickBox = (label) => screen.getByRole('checkbox', { name: label });
 const row = (name) => screen.getAllByTestId('lead-row').find((r) => r.textContent.includes(name));
 const box = () => screen.getByTestId('delete-box');
 
+describe('people who asked to join on the page (Q1)', () => {
+  const GOLD = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+  const waiting = lead(RIYA, 'Riya Patel', { enquiredAt: '2026-12-08T10:00:00.000Z', wants: { kind: 'join', name: 'Gold Monthly', typeId: GOLD, at: '2026-12-08T10:00:00.000Z', waiting: true } });
+  const answered = lead(TOM, 'Tom Reid', { enquiredAt: '2026-12-08T09:00:00.000Z', status: 'on_trial', wants: { kind: 'trial', name: '7-day trial', typeId: null, at: '2026-12-08T09:00:00.000Z', waiting: false } });
+
+  it("Overview's View opens Want to join, asking the server for those still waiting; each row names what they asked for", async () => {
+    api.getLeads.mockResolvedValue({ data: { leads: [waiting], total: 1, cursor: null, counts: { ...COUNTS, wants: 1 } } });
+    render(
+      <MemoryRouter initialEntries={['/console/iron-house/leads?chip=wants']}>
+        <Routes>
+          <Route path="/console/:orgSlug/leads" element={<Leads />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    const chip = await screen.findByRole('button', { name: 'Want to join 1' });
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+    await waitFor(() => expect(api.getLeads).toHaveBeenCalled());
+    expect(String(api.getLeads.mock.calls[0][1])).toContain('followUp=wants');
+    expect(row('Riya Patel').textContent).toContain('Wants to join · Gold Monthly');
+    expect(row('Riya Patel').textContent).not.toContain('From your page');
+  });
+
+  it('an answered ask is tagged only From your page; no chip while nobody waits', async () => {
+    api.getLeads.mockResolvedValue({ data: { leads: [answered], total: 1, cursor: null, counts: { ...COUNTS, wants: 0 } } });
+    draw();
+    await screen.findByText('Tom Reid');
+    expect(row('Tom Reid').textContent).toContain('From your page');
+    expect(row('Tom Reid').textContent).not.toContain('Wants');
+    expect(screen.queryByRole('button', { name: /Want to join/ })).toBeNull();
+  });
+});
+
 describe('the worst thing: a lead nobody ticked, or the wrong person joined', () => {
   it('Delete, in the middle, names exactly the leads ticked and sends only those, from the bar on a computer or a phone', async () => {
     api.previewDeleteLeads.mockResolvedValue({

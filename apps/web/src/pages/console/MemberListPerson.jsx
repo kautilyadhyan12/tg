@@ -438,7 +438,9 @@ function WaiverLine({ member, desk, timeZone }) {
   );
 }
 
-export default function MemberListPerson({ gymId, gym, entryId, list, words, readOnly, canRemove = false, pair = null, addMembership = false, payNow = null, refundNow = null, checkNow = null, onClose, onChanged }) {
+/** `startWith`: Add member opened from a lead who asked to join on the page (Q1): their name, email and phone filled in,
+ *  and the membership they asked for picked once they are added. */
+export default function MemberListPerson({ gymId, gym, entryId, list, words, readOnly, canRemove = false, pair = null, addMembership = false, payNow = null, refundNow = null, checkNow = null, startWith = null, onClose, onChanged }) {
   const titleId = useId();
   const formId = useId();
   const dialogRef = useRef(null);
@@ -467,7 +469,13 @@ export default function MemberListPerson({ gymId, gym, entryId, list, words, rea
   const [mode, setMode] = useState(entryId === null ? 'edit' : pair !== null ? 'join' : 'view');
   /** The person in the app a "Not this person" box is about. */
   const [notThem, setNotThem] = useState(null);
-  const [form, setForm] = useState(() => formFrom(null, fields));
+  /** As the panel opened: the membership is picked after the add, when the panel has the person's id. */
+  const [startedWith] = useState(entryId === null ? startWith : null);
+  const [form, setForm] = useState(() => {
+    const blank = formFrom(null, fields);
+    if (startedWith === null) return blank;
+    return { ...blank, fullName: startedWith.fullName, email: startedWith.email, phone: startedWith.phone };
+  });
   /** Add member: the gym's next member number, filled in (5e-i); null until it is read. Left
    *  as it is, the number is the server's to give when the person is added, so two staff
    *  shown the same one are never given it twice. */
@@ -1634,6 +1642,7 @@ export default function MemberListPerson({ gymId, gym, entryId, list, words, rea
           managesTypes={canManageMemberships(viewerPrivileges(gym))}
           membershipsTo={placeFor(gym?.slug, viewerPrivileges(gym), 'memberships')}
           addNow={addMembership || (addNowFor !== null && addNowFor === p.entryId)}
+          addType={addNowFor !== null && addNowFor === p.entryId ? (startedWith?.typeId ?? null) : null}
           payNow={payNow}
           refundNow={refundNow}
           checkNow={checkNow}

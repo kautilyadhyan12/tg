@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { ROLE_PRIVILEGES } from '@app/shared';
 import { attentionLines, bellLabel, countText, menuCounts, moreCount, seesAnyPart } from './attentionView';
 
-const NONE = { chargebacks: null, failedPayments: null, paymentDue: null, refunds: null, appPayments: null, appCancels: null, newLeads: null, atRisk: null, reported: null };
+const NONE = { chargebacks: null, failedPayments: null, paymentDue: null, refunds: null, appPayments: null, appCancels: null, newLeads: null, wantToJoin: null, atRisk: null, reported: null };
 const ZERO = {
   chargebacks: { count: 0, lostCount: 0, needsReconnect: false, canReconnect: true },
   failedPayments: { count: 0, totals: [] },
@@ -16,6 +16,7 @@ const ZERO = {
   appPayments: { count: 0, more: false },
   appCancels: { count: 0 },
   newLeads: { count: 0 },
+  wantToJoin: { count: 0 },
   atRisk: { count: 0 },
   reported: { posts: 0, comments: 0 },
 };
@@ -57,6 +58,9 @@ describe('the bell: a line only for what the server sent and what waits', () => 
       [{ appCancels: { count: 1 } }, { key: 'app-cancels', tone: 'plain', note: 'Last 30 days', to: '/console/iron-house#app-cancels' }],
       [{ newLeads: { count: 5 } }, { key: 'new-leads', tone: 'plain', title: '5 new leads', note: 'Not contacted yet', to: '/console/iron-house/leads?status=new' }],
       [{ newLeads: { count: 1 } }, { title: '1 new lead' }],
+      [{ wantToJoin: { count: 3 } }, { key: 'want-to-join', tone: 'warn', title: '3 people want to join', note: 'From your page', button: 'View', to: '/console/iron-house/leads?chip=wants' }],
+      [{ wantToJoin: { count: 1 } }, { title: '1 person wants to join', count: 1 }],
+      [{ wantToJoin: { count: 1200 } }, { title: '1,200 people want to join' }],
     ];
     for (const [part, want] of table) expect(only(part), JSON.stringify(part)).toMatchObject(want);
   });
@@ -69,6 +73,7 @@ describe('the bell: a line only for what the server sent and what waits', () => 
   it('most urgent first: red, then gold, then plain', () => {
     const all = lines({
       newLeads: { count: 1 },
+      wantToJoin: { count: 1 },
       appCancels: { count: 1 },
       reported: { posts: 1, comments: 0 },
       atRisk: { count: 1 },
@@ -78,8 +83,8 @@ describe('the bell: a line only for what the server sent and what waits', () => 
       failedPayments: { count: 1, totals: [] },
       chargebacks: { count: 1, lostCount: 0 },
     });
-    expect(all.map((l) => l.key)).toEqual(['chargebacks', 'failed-payments', 'payment-due', 'refunds', 'app-payments', 'at-risk', 'reported', 'app-cancels', 'new-leads']);
-    expect(all.map((l) => l.tone)).toEqual(['bad', 'bad', 'warn', 'warn', 'warn', 'warn', 'warn', 'plain', 'plain']);
+    expect(all.map((l) => l.key)).toEqual(['chargebacks', 'failed-payments', 'payment-due', 'refunds', 'app-payments', 'at-risk', 'reported', 'want-to-join', 'app-cancels', 'new-leads']);
+    expect(all.map((l) => l.tone)).toEqual(['bad', 'bad', 'warn', 'warn', 'warn', 'warn', 'warn', 'warn', 'plain', 'plain']);
     // Failed payments with no money left owing shows no money, never "$0.00".
     expect(all[1].money).toBeNull();
   });

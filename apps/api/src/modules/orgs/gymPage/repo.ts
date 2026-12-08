@@ -154,3 +154,23 @@ export async function shownPageBySlug(sql: SqlOrTx, slug: string): Promise<Shown
     ownFacilities: row.own_facilities,
   };
 }
+
+// ── MEMBERSHIPS ON THE PAGE (Q1) ──
+
+/** Of these ids, the gym's own live lines of its price list. */
+export async function liveTypeIds(tx: TransactionSql, gymId: string, ids: readonly string[]): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const rows = await tx<{ id: string }[]>`
+    SELECT id FROM gym_membership_types WHERE gym_id = ${gymId} AND archived_at IS NULL AND id = ANY(${[...ids]}::uuid[])`;
+  return rows.map((r) => r.id);
+}
+
+/** The page shows exactly these live lines, and no other. A line's own \`updated_at\` is not touched: the tick is the page's,
+ *  not the price list form's. Returns how many lines changed. */
+export async function setShownOnPage(tx: TransactionSql, gymId: string, ids: readonly string[]): Promise<number> {
+  const rows = await tx<{ id: string }[]>`
+    UPDATE gym_membership_types SET shown_on_page = (id = ANY(${[...ids]}::uuid[]))
+    WHERE gym_id = ${gymId} AND archived_at IS NULL AND shown_on_page IS DISTINCT FROM (id = ANY(${[...ids]}::uuid[]))
+    RETURNING id`;
+  return rows.length;
+}

@@ -51,6 +51,8 @@ export interface MembershipTypeRow {
   termReminderDays: number | null;
   /** Members may buy it in the app (18k-i). */
   soldInApp: boolean;
+  /** The business's own page shows it (Q1). */
+  shownOnPage: boolean;
   archivedAt: Date | null;
   updatedAt: Date;
 }
@@ -101,6 +103,7 @@ interface RawType {
   renewal_reminder_days: number | null;
   term_reminder_days: number | null;
   sold_in_app: boolean;
+  shown_on_page: boolean;
   archived_at: Date | null;
   updated_at: Date;
 }
@@ -114,7 +117,7 @@ export async function readPriceList(sql: Sql, gymId: string): Promise<PriceListR
            pack_classes, pack_days, access, bookings_limit, bookings_period,
            covers_all_classes, includes_pt, pt_limit, pt_period, ${typeTaxRateIdsSql(sql)} AS tax_rate_ids, joining_fee_minor, agreement_document_id,
            contract_periods, contract_then, notice_days, leave_fee_minor, cooling_off_days,
-           renewal_reminder_days, term_reminder_days, sold_in_app, archived_at, updated_at
+           renewal_reminder_days, term_reminder_days, sold_in_app, shown_on_page, archived_at, updated_at
     FROM gym_membership_types t
     WHERE gym_id = ${gymId} AND (archived_at IS NOT NULL) = ${archived}
     ORDER BY ${archived ? sql`archived_at DESC, id` : sql`lower(name), id`}
@@ -184,6 +187,7 @@ export async function readPriceList(sql: Sql, gymId: string): Promise<PriceListR
     renewalReminderDays: r.renewal_reminder_days,
     termReminderDays: r.term_reminder_days,
     soldInApp: r.sold_in_app,
+    shownOnPage: r.shown_on_page,
     archivedAt: r.archived_at,
     updatedAt: r.updated_at,
   });

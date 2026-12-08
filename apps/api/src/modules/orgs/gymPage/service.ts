@@ -14,6 +14,12 @@ import { randomUUID } from "node:crypto";
 import {
   ENQUIRY_WORDS,
   GYM_ENQUIRIES_KEPT_PER_LEAD,
+  GYM_PAGE_MEMBERSHIP_WORDS,
+  pageMembership,
+  type GymEnquiryAsk,
+  type GymPageMembershipChoice,
+  type PageAsk,
+  type PageMembership,
   GYM_FACILITIES,
   GYM_PAGE_MAX_PHOTOS,
   GYM_PAGE_PHOTO_WORDS,
@@ -28,7 +34,7 @@ import {
   type PublicGymPage,
   type SetGymPageRequest,
 } from "@app/shared";
-import type { Sql } from "postgres";
+import type { Sql, TransactionSql } from "postgres";
 import { dayInTz } from "../../gamification/streak.js";
 import { getGymHours, gymHasLivePlan, insertAudit } from "../repo.js";
 import { OrgsError, requirePrivilege, requireWritablePrivilege, toGymHours } from "../service.js";
@@ -40,6 +46,8 @@ import { cleanPhoto, type PhotoProblem } from "./photoBytes.js";
 import { photoKey, type PhotoStore } from "./photoStore.js";
 import * as repo from "./repo.js";
 import * as referralsRepo from "../referrals/repo.js";
+import { priceListForPage, shownOnPage, shownOnPageLine, type SoldLine } from "../payments/forSaleRepo.js";
+import { taxIncludedOf } from "../register/taxRepo.js";
 import type { RobotCheck } from "./robotCheck.js";
 
 export interface GymPageDeps {
@@ -82,6 +90,38 @@ function facilitiesFrom(body: SetGymPageRequest): { facilities: GymFacility[]; o
   return { facilities: known([...ticked]), ownFacilities: own };
 }
 
+// ── MEMBERSHIPS ON THE PAGE (Q1; spec Part 3 §16.11) ──
+//
+// The owner ticks the price list's lines the page shows; each is worded by `pageMembership`, as the phone's list and the
+// agreement word it. A Join names one of them, and is kept on the business's leads like any other message.
+
+const worded = (line: SoldLine, taxIncluded: boolean): PageMembership =>
+  pageMembership({ type: line.type, included: line.included, taxes: line.taxes, taxIncluded });
+
+/** The lines the page shows, as anybody reads them. */
+async function pageMemberships(sql: Sql, gymId: string): Promise<PageMembership[]> {
+  const [lines, taxIncluded] = await Promise.all([shownOnPage(sql, gymId), taxIncludedOf(sql, gymId)]);
+  return taxIncluded === null ? [] : lines.map((line) => worded(line, taxIncluded));
+}
+
+/** Every live line, for Your page's "Show on your page" ticks. */
+async function membershipChoices(sql: Sql, gymId: string): Promise<GymPageMembershipChoice[]> {
+  const [lines, taxIncluded] = await Promise.all([priceListForPage(sql, gymId), taxIncludedOf(sql, gymId)]);
+  if (taxIncluded === null) return [];
+  return lines.map((line) => {
+    const m = worded(line, taxIncluded);
+    return { typeId: m.typeId, name: m.name, price: m.price, ask: m.ask, shown: line.shown };
+  });
+}
+
+/** The line a Join names, while the page shows it and it is of the kind asked (a trial for a trial, else a membership or a
+ *  pack), with its name now. Anything else is one refusal: the page changed since it was opened. */
+async function askedLine(sql: Sql | TransactionSql, gymId: string, ask: GymEnquiryAsk): Promise<{ kind: PageAsk; typeId: string; name: string }> {
+  const line = await shownOnPageLine(sql, gymId, ask.typeId);
+  if (line === null || (line.kind === "trial") !== (ask.kind === "trial")) throw new OrgsError(409, "not_offered", ENQUIRY_WORDS.not_offered);
+  return { kind: ask.kind, typeId: ask.typeId, name: line.name };
+}
+
 export async function getGymPage(deps: Pick<GymPageDeps, "sql">, userId: string, gymId: string, limit: Limit): Promise<GymPage | null> {
   const { org, privileges } = await requirePrivilege(deps, gymId, userId, "members.confirm");
   if (!(await limit())) return null;
@@ -94,6 +134,7 @@ export async function getGymPage(deps: Pick<GymPageDeps, "sql">, userId: string,
     photos: shownPhotos(await repo.photosFor(deps.sql, gymId)),
     slug: org.slug,
     mayChange: privileges.includes("org.manage"),
+    memberships: await membershipChoices(deps.sql, gymId),
   };
 }
 
@@ -113,7 +154,17 @@ export async function setGymPage(
   const { org } = await requireWritablePrivilege(deps, gymId, userId, "org.manage");
   if (!(await limit())) return null;
   const page: repo.PageRow = { shown: body.shown, about: body.about.trim(), ...facilitiesFrom(body) };
+  const shownMemberships = body.shownMemberships ?? null;
   await deps.sql.begin(async (tx) => {
+    let membershipsChanged = 0;
+    if (shownMemberships !== null) {
+      // The gym's lock, as a Join's own check takes it: a line unticked here is never added to a lead after this commits.
+      await lockGym(tx, gymId);
+      // Every line named is a live one of this gym's: one archived or added elsewhere since is refused, never guessed at.
+      const live = await repo.liveTypeIds(tx, gymId, shownMemberships);
+      if (live.length !== shownMemberships.length) throw new OrgsError(409, "memberships_changed", GYM_PAGE_MEMBERSHIP_WORDS.changed);
+      membershipsChanged = await repo.setShownOnPage(tx, gymId, shownMemberships);
+    }
     await repo.writePage(tx, gymId, page, deps.now());
     await insertAudit(tx, {
       actorUserId: userId,
@@ -121,10 +172,17 @@ export async function setGymPage(
       action: "org.page_changed",
       targetType: "gym",
       targetId: gymId,
-      meta: { shown: String(page.shown) },
+      meta: { shown: String(page.shown), ...(shownMemberships === null ? {} : { memberships: String(shownMemberships.length), membershipsChanged: String(membershipsChanged) }) },
     });
   });
-  return { ...page, facilities: known(page.facilities), photos: shownPhotos(await repo.photosFor(deps.sql, gymId)), slug: org.slug, mayChange: true };
+  return {
+    ...page,
+    facilities: known(page.facilities),
+    photos: shownPhotos(await repo.photosFor(deps.sql, gymId)),
+    slug: org.slug,
+    mayChange: true,
+    memberships: await membershipChoices(deps.sql, gymId),
+  };
 }
 
 // ── PHOTOS (20c-iv-b) ─────────────────────────────────────────────────────────
@@ -301,6 +359,7 @@ export async function publicPage(deps: Pick<GymPageDeps, "sql" | "robotCheck" | 
     // Only today's closure: the notes further ahead were written for members.
     hours: { ...gymHours, savedWeek: [], closures: gymHours.closures.filter((closure) => closure.day === today) },
     robotCheckKey: deps.robotCheck.siteKey,
+    memberships: await pageMemberships(deps.sql, page.gymId),
   };
 }
 
@@ -393,6 +452,11 @@ export async function takeEnquiry(
   if (holdsCard(message)) throw new OrgsError(400, "card_number", ENQUIRY_WORDS.card_number);
   const mayEmail = body.mayEmail === true;
   if (mayEmail && contact.email === null) throw new OrgsError(400, "needs_email", ENQUIRY_WORDS.needs_email);
+  // Join (Q1): the business's invitation to the app goes to an address, and the line must still be on the page. Checked
+  // before the page's allowance is spent, and again under the gym's lock below.
+  const ask = body.ask ?? null;
+  if (ask !== null && contact.email === null) throw new OrgsError(400, "join_needs_email", ENQUIRY_WORDS.join_needs_email);
+  if (ask !== null) await askedLine(deps.sql, target.gymId, ask);
   if (!(await limits.page())) throw new OrgsError(429, "page_busy", ENQUIRY_WORDS.page_busy);
   const source = target.referrerId === null ? (body.source ?? null) : "friend";
   const at = deps.now();
@@ -408,6 +472,7 @@ export async function takeEnquiry(
     ) {
       throw new OrgsError(409, "enquiries_full", ENQUIRY_WORDS.full);
     }
+    const asked = ask === null ? null : await askedLine(tx, target.gymId, ask);
     const lead = await leadsRepo.lockLeadForContact(tx, target.gymId, contact);
     let leadId: string;
     let referred = false;
@@ -435,14 +500,19 @@ export async function takeEnquiry(
       );
       leadId = inserted.id;
     }
-    await leadsRepo.addEnquiry(tx, target.gymId, leadId, { ...contact, source, message, mayEmail }, at, GYM_ENQUIRIES_KEPT_PER_LEAD);
+    await leadsRepo.addEnquiry(tx, target.gymId, leadId, { ...contact, source, message, mayEmail, ask: asked }, at, GYM_ENQUIRIES_KEPT_PER_LEAD);
     await insertAudit(tx, {
       actorUserId: null,
       gymId: target.gymId,
       action: "org.lead_enquiry",
       targetType: "lead",
       targetId: leadId,
-      meta: { lead: lead === null ? "new" : "existing", mayEmail: String(mayEmail), ...(target.referrerId === null ? {} : { invited: String(referred) }) },
+      meta: {
+        lead: lead === null ? "new" : "existing",
+        mayEmail: String(mayEmail),
+        ...(target.referrerId === null ? {} : { invited: String(referred) }),
+        ...(asked === null ? {} : { ask: asked.kind }),
+      },
     });
   });
   return "received";

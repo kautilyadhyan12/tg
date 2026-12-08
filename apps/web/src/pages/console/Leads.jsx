@@ -18,6 +18,7 @@ import {
   EMAIL_PROBLEM_TAG,
   FROM_PAGE_TAG,
   PROBLEM_CHIP_LABEL,
+  WANTS_CHIP_LABEL,
   addedDay,
   addedWords,
   candidateLine,
@@ -30,6 +31,7 @@ import {
   leadSourceLine,
   statusChips,
   statusWord,
+  wantsTag,
 } from './leadsView';
 
 // A gym's leads (ROADMAP 20c-i; spec Part 3 §16.3): people who asked about the gym and
@@ -38,6 +40,8 @@ import {
 // anyone else whatever this screen shows. The third look (the boards `Leads` and `PhoneLeads`;
 // spec Part 3 §17.11): a table on a computer, a row per lead on a phone, a status in plain words.
 // "Email due" (20c-ii) keeps the leads due a follow-up email today: a chip of its own, so it and a status chip are never on together.
+// "Want to join" (Q1) keeps those who pressed Join or Book a trial on the page and are waiting for staff; Overview opens it
+// (`?chip=wants`).
 // Import leads (20c-iii) reads a file and adds its people after staff have seen who.
 // "Your gym page" (20c-iv-a) opens the gym's own page, whose form adds people here.
 // A long list keeps its tools on screen: search and chips pinned, Back to top and Go to the
@@ -60,9 +64,13 @@ export default function Leads() {
   const readOnly = consoleIsReadOnly(org);
   const mayKeep = keepsMemberList(viewerPrivileges(org));
 
-  // The bell opens Leads already showing New (`?status=new`, V1-d); any other word is All.
+  // The bell opens Leads already showing New (`?status=new`, V1-d), or Want to join (`?chip=wants`, Q1); any other word is All.
   const [searchParams, setSearchParams] = useSearchParams();
-  const [filters, setFilters] = useState(() => ({ status: LEAD_STATUSES.includes(searchParams.get('status')) ? searchParams.get('status') : 'all', query: '', due: false, problem: false }));
+  const [filters, setFilters] = useState(() => {
+    const wants = searchParams.get('chip') === 'wants';
+    const status = !wants && LEAD_STATUSES.includes(searchParams.get('status')) ? searchParams.get('status') : 'all';
+    return { status, query: '', due: false, problem: false, wants };
+  });
   const [typed, setTyped] = useState('');
   const [page, setPage] = useState({ loading: true, error: null, refused: false, leads: [], total: 0, cursor: null, counts: null });
   const [loadingMore, setLoadingMore] = useState(false);
@@ -280,7 +288,7 @@ export default function Leads() {
   }
 
   const noLeads = page.counts !== null && page.counts.all === 0;
-  const searching = filters.query.trim() !== '' || filters.status !== 'all' || filters.due || filters.problem;
+  const searching = filters.query.trim() !== '' || filters.status !== 'all' || filters.due || filters.problem || filters.wants;
   // A lapsed gym's staff change nothing, so they tick nothing (§4.2).
   const canTick = !readOnly;
   const matchWord = searching ? ' that match' : '';
@@ -418,9 +426,9 @@ export default function Leads() {
                   <button
                     key={chip.key}
                     type="button"
-                    aria-pressed={!filters.due && !filters.problem && filters.status === chip.key}
-                    onClick={() => change({ ...filters, status: chip.key, due: false, problem: false })}
-                    className={!filters.due && !filters.problem && filters.status === chip.key ? 'c-chip c-chip-on' : 'c-chip'}
+                    aria-pressed={!filters.due && !filters.problem && !filters.wants && filters.status === chip.key}
+                    onClick={() => change({ ...filters, status: chip.key, due: false, problem: false, wants: false })}
+                    className={!filters.due && !filters.problem && !filters.wants && filters.status === chip.key ? 'c-chip c-chip-on' : 'c-chip'}
                   >
                     {chip.label} <span className="c-n">{count(chip.count)}</span>
                   </button>
@@ -429,7 +437,7 @@ export default function Leads() {
                   <button
                     type="button"
                     aria-pressed={filters.due}
-                    onClick={() => change({ ...filters, status: 'all', due: !filters.due, problem: false })}
+                    onClick={() => change({ ...filters, status: 'all', due: !filters.due, problem: false, wants: false })}
                     className={filters.due ? 'c-chip c-chip-on' : 'c-chip'}
                   >
                     {DUE_CHIP_LABEL} <span className="c-n">{count(page.counts.followUpsDue)}</span>
@@ -439,10 +447,20 @@ export default function Leads() {
                   <button
                     type="button"
                     aria-pressed={filters.problem}
-                    onClick={() => change({ ...filters, status: 'all', due: false, problem: !filters.problem })}
+                    onClick={() => change({ ...filters, status: 'all', due: false, problem: !filters.problem, wants: false })}
                     className={filters.problem ? 'c-chip c-chip-on' : 'c-chip'}
                   >
                     {PROBLEM_CHIP_LABEL} <span className="c-n">{count(page.counts.emailProblems ?? 0)}</span>
+                  </button>
+                ) : null}
+                {(page.counts.wants ?? 0) > 0 || filters.wants ? (
+                  <button
+                    type="button"
+                    aria-pressed={filters.wants}
+                    onClick={() => change({ ...filters, status: 'all', due: false, problem: false, wants: !filters.wants })}
+                    className={filters.wants ? 'c-chip c-chip-on' : 'c-chip'}
+                  >
+                    {WANTS_CHIP_LABEL} <span className="c-n">{count(page.counts.wants ?? 0)}</span>
                   </button>
                 ) : null}
               </div>
@@ -548,7 +566,11 @@ export default function Leads() {
                         <span className="c-s14 c-t1 whitespace-nowrap" data-testid="lead-status">{statusWord(lead.status)}</span>
                         {showsEmailDue(lead) ? <span className="c-tag c-tag-warn">{DUE_CHIP_LABEL}</span> : null}
                         {EMAIL_PROBLEM_TAG[lead.emailProblem] ? <span className="c-tag c-tag-bad">{EMAIL_PROBLEM_TAG[lead.emailProblem]}</span> : null}
-                        {lead.enquiredAt ? <span className="c-tag c-tag-plain">{FROM_PAGE_TAG}</span> : null}
+                        {wantsTag(lead) !== null ? (
+                          <span className="c-tag c-tag-warn">{wantsTag(lead)}</span>
+                        ) : lead.enquiredAt ? (
+                          <span className="c-tag c-tag-plain">{FROM_PAGE_TAG}</span>
+                        ) : null}
                       </span>
                       <ChevronRight aria-hidden="true" className="w-[18px] h-[18px] c-t3" style={{ gridArea: 'go' }} />
                     </button>

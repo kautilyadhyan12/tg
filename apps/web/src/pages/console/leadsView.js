@@ -22,11 +22,12 @@ export function statusChips(counts) {
 
 /** The page's query: a status of 'all' is no status; `due` keeps only leads due a
  *  follow-up email. */
-export function leadsQueryString({ status, query, due = false, problem = false }, cursor = null) {
+export function leadsQueryString({ status, query, due = false, problem = false, wants = false }, cursor = null) {
   const params = new URLSearchParams();
   if (status !== 'all') params.set('status', status);
   if (due) params.set('followUp', 'due');
   else if (problem) params.set('followUp', 'problem');
+  else if (wants) params.set('followUp', 'wants');
   const q = query.trim();
   if (q !== '') params.set('q', q);
   if (cursor !== null) params.set('cursor', cursor);
@@ -36,11 +37,12 @@ export function leadsQueryString({ status, query, due = false, problem = false }
 // ── The leads selected (20c-vii) ──
 
 /** What "Select all" means: the list's status, chip and search, without the page's place. */
-export function leadsSelectionFilter({ status, query, due = false, problem = false }) {
+export function leadsSelectionFilter({ status, query, due = false, problem = false, wants = false }) {
   const out = {};
   if (status !== 'all') out.status = status;
   if (due) out.followUp = 'due';
   else if (problem) out.followUp = 'problem';
+  else if (wants) out.followUp = 'wants';
   const q = query.trim();
   if (q !== '') out.q = q;
   return out;
@@ -319,11 +321,47 @@ export const EMAIL_PROBLEM_TAG = { bounced: 'Email bounces', refused: "Can't be 
 /** The tag on a lead who sent the form on the gym's own page (20c-iv-a). */
 export const FROM_PAGE_TAG = 'From your page';
 
+/** The chip for leads who pressed Join or Book a trial on the page and are still waiting for staff (Q1), and each such
+ *  row's tag, with the membership they asked for. The server says who is waiting. */
+export const WANTS_CHIP_LABEL = 'Want to join';
+
+/** The lead page's line over Add as member, naming what they asked for. */
+export function wantsLine(lead) {
+  if (lead.wants === null || lead.wants === undefined) return null;
+  return lead.wants.kind === 'trial' ? `${lead.fullName} asked for a trial: ${lead.wants.name}.` : `${lead.fullName} asked to join: ${lead.wants.name}.`;
+}
+
+/** What Add as member carries to Members' Add member (Q1): in the link's state, never its address. */
+export function addMemberState(lead) {
+  return { addFrom: { fullName: lead.fullName, email: lead.email ?? '', phone: lead.phone ?? '', typeId: lead.wants?.typeId ?? null } };
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Members reads it back as anything carried in a link is read: words only, the membership an id or none. */
+export function leadToAdd(state) {
+  const from = state?.addFrom;
+  if (from === null || typeof from !== 'object') return null;
+  const text = (value, max) => (typeof value === 'string' ? value.slice(0, max) : '');
+  const fullName = text(from.fullName, 200);
+  if (fullName.trim() === '') return null;
+  return {
+    fullName,
+    email: text(from.email, 320),
+    phone: text(from.phone, 40),
+    typeId: typeof from.typeId === 'string' && UUID.test(from.typeId) ? from.typeId : null,
+  };
+}
+export function wantsTag(lead) {
+  if (lead.wants?.waiting !== true) return null;
+  return `${lead.wants.kind === 'trial' ? 'Wants a trial' : 'Wants to join'} · ${lead.wants.name}`;
+}
+
 /** One message from the gym page's form, as the lead's panel lists it: when, then what
  *  the person typed that time, which may differ from the lead's own details. */
 export function enquiryLines(enquiry) {
   const contact = [enquiry.email, enquiry.phone].filter(Boolean).join(' · ');
   const said = [];
+  if (enquiry.ask) said.push(enquiry.ask.kind === 'trial' ? `Asked for a trial: ${enquiry.ask.name}` : `Asked to join: ${enquiry.ask.name}`);
   if (enquiry.source) said.push(`Heard of you from: ${sourceWord(enquiry.source)}`);
   if (enquiry.mayEmail) said.push('Happy to hear from you by email');
   return {

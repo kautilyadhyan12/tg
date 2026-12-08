@@ -17,7 +17,9 @@ import {
   detailsRequest,
   draftStarted,
   emptyLeadDraft,
+  addMemberState,
   enquiryLines,
+  wantsLine,
   followUpEmail,
   followUpState,
   joinedWords,
@@ -437,6 +439,9 @@ export default function LeadSheet({ gymId, gym, leadId, orgSlug, words, readOnly
   /** Leaving for Members asks first while something is not saved, with the panel's own question. */
   const panelRef = useRef(null);
   const toMembers = () => navigate(`/console/${orgSlug}/members`);
+  // A lead who asked to join on the page (Q1) is added from Members' Add member, their details and that membership filled.
+  const asksToJoin = lead !== null && lead.wants !== null && lead.wants !== undefined && !joined;
+  const toAddMember = () => navigate(`/console/${orgSlug}/members?open=add`, { state: addMemberState(lead) });
   // Closing or reloading the tab with changes not saved asks first, as the browser does.
   useEffect(() => {
     if (!unsaved) return undefined;
@@ -679,8 +684,22 @@ export default function LeadSheet({ gymId, gym, leadId, orgSlug, words, readOnly
 
           {/* Delete lead asks under its own button (the board `Boxes`, way 1). */}
           <div className="flex flex-col gap-3">
+            {asksToJoin && choice === null ? <p className="c-s15 c-w6 c-t1" data-testid="wants-line">{wantsLine(lead)}</p> : null}
             <div className="flex flex-wrap items-center gap-3">
-              {mayJoin && choice === null ? (
+              {asksToJoin && choice === null ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (unsaved) panelRef.current?.leave(toAddMember);
+                    else toAddMember();
+                  }}
+                  disabled={off}
+                  className="c-btn c-btn-p"
+                >
+                  <UserCheck aria-hidden="true" className="w-4 h-4" />
+                  {`Add as ${words.person}`}
+                </button>
+              ) : mayJoin && choice === null ? (
                 <button type="button" onClick={() => join({})} disabled={off} className="c-btn c-btn-soft">
                   <UserCheck aria-hidden="true" className="w-4 h-4" />
                   {joined && lead.entryId !== null ? `Put back on your list of ${words.people}` : `Joined · add to your ${words.people}`}

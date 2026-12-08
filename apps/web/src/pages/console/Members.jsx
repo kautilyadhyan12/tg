@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ChevronRight, Loader2, Search, Upload, UserMinus, UserPlus } from 'lucide-react';
 import { PtSessionsEndDialog } from '../../components/console/PtSessionsEnding';
 import { ptSessionsAsked } from './ptSessionsEndView';
@@ -29,6 +29,7 @@ import {
 } from './consoleView';
 import { canMakeRoomNow, consoleIsReadOnly, memberMeterText, readOnlyNote, seatMeter } from './billingView';
 import { initialsOf, shortWhen } from './memberListPeople';
+import { leadToAdd } from './leadsView';
 import { SidePanel } from '../../components/console/ConsoleBoxes';
 import { AGREEMENT_NOT_SIGNED_SHOW, NO_CARD_SHOW, PAST_PAYMENT_DUE_SHOW, PAST_SHOW, PAYMENT_DUE_SHOW } from './weekView';
 import { canManageStaff } from './staffView';
@@ -313,6 +314,9 @@ export default function Members() {
   const [openRecord, setOpenRecord] = useState(null);
   const [recordList, setRecordList] = useState(null);
   const clearAction = useCallback(() => setAction(null), []);
+  /** Add member's details from a lead who asked to join on the page (Q1), carried with the link, never in its address. */
+  const location = useLocation();
+  const [addFrom, setAddFrom] = useState(null);
   const gymId = org?.id ?? null;
   // §4.3's "Remove hidden" for a trainer, off the org row the screen already has.
   const canRemove = canRemoveMembers(viewerPrivileges(org));
@@ -570,10 +574,13 @@ export default function Members() {
       },
       { replace: true },
     );
-    if ((opening === 'import' || opening === 'add') && canSeeList && !readOnly) setAction(opening);
+    if ((opening === 'import' || opening === 'add') && canSeeList && !readOnly) {
+      setAddFrom(opening === 'add' ? leadToAdd(location.state) : null);
+      setAction(opening);
+    }
     if (opening === 'invite' && view === 'staff' && managesStaff && !readOnly) setStaffInviteFor(org.id);
     return undefined;
-  }, [opening, view, org, canSeeList, managesStaff, readOnly, setSearchParams]);
+  }, [opening, view, org, canSeeList, managesStaff, readOnly, setSearchParams, location.state]);
 
   if (orgLoading) {
     return (
@@ -660,6 +667,7 @@ export default function Members() {
   const meterText = memberMeterText(meter, org?.orgType);
   const press = (what) => {
     showTab('list');
+    setAddFrom(null);
     setAction(what);
   };
 
@@ -743,6 +751,7 @@ export default function Members() {
           startShow={startShow}
           onStartTaken={() => setStartShow(null)}
           startPerson={startPerson}
+          startAdd={addFrom}
           onStartPersonTaken={() => setStartPerson(null)}
           startSearch={startSearch}
           onStartSearchTaken={() => setStartSearch(null)}

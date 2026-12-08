@@ -415,6 +415,8 @@ export default function MemberListPanel({
   onStartTaken = () => undefined,
   startPerson = null,
   onStartPersonTaken = () => undefined,
+  /** Add member's details, filled in from a lead who asked to join on the page (Q1); with `action` 'add'. */
+  startAdd = null,
   startSearch = null,
   onStartSearchTaken = () => undefined,
 }) {
@@ -897,6 +899,7 @@ export default function MemberListPanel({
             list={list}
             words={words}
             readOnly={readOnly}
+            startWith={openId === null ? startAdd : null}
             onClose={() => setOpenId(undefined)}
             onChanged={() => {
               setTick((n) => n + 1);
@@ -1544,6 +1547,7 @@ export default function MemberListPanel({
           words={words}
           readOnly={readOnly}
           addMembership={addFor !== null && addFor === openId}
+          startWith={openId === null ? startAdd : null}
           onClose={() => {
             setOpenId(undefined);
             setAddFor(null);
