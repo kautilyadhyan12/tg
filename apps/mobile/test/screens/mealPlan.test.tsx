@@ -659,6 +659,16 @@ describe("the food answers, asked where the app would pick a meal", () => {
     });
   });
 
+  // Re-check N1: the diet alone decides the notes; with it given, the line would say something false.
+  it("with the diet given and the meals a day still open, the line is gone and the server's own notes stand", async () => {
+    const held = setupAnswers({ diet: "vegetarian" });
+    const noted = { ...SALMON, outsideDiet: ["Salmon"] };
+    const world = serverOf(() => ok(week([noted], { make: { status: "needs_answers", missing: ["mealsPerDay"] } })), { [SETUP]: held.route });
+    const box = await open(world);
+    expect(await box.findByText("Not in your diet: Salmon.")).toBeTruthy();
+    expect(box.queryByText("Say how you eat to see which foods aren’t in your diet.")).toBeNull();
+  });
+
   it("Log meal in the open week asks over it alone: the week steps aside and nothing is logged until both are saved", async () => {
     const held = setupAnswers();
     const world = serverOf(planOf(held, [RICE]), { [SETUP]: held.route });

@@ -34,7 +34,7 @@ interface Open {
 interface AskFirstValue {
   /** The answers as last read; null until read, or when the read failed (then nothing is asked, and nothing held up). */
   answers: OnboardingAnswers | null;
-  /** Grows each time a box closes, so a page reads again what the answers change (the meal ideas). */
+  /** Grows each time the food box closes, so a page reads again what its answers change (the meal ideas, the plans). */
   version: number;
   /** Opens `kind`'s box when its answers are missing; true when it did. `then` runs once they are saved. */
   asks: (kind: AskKind, done: string, then: (() => void) | null) => boolean;
@@ -102,7 +102,8 @@ export function AskFirstProvider({ children }: { children: ReactNode }) {
     const was = open;
     if (thenToo && was !== null) given.current.add(was.kind);
     setOpen(null);
-    setVersion((n) => n + 1);
+    // Only the food box's answers change what the food pages read (re-check N2).
+    if (was?.kind === "food") setVersion((n) => n + 1);
     again();
     if (thenToo) was?.then?.();
   };
@@ -195,7 +196,9 @@ const styles = StyleSheet.create({
  *  its "Not in your diet" notes cannot be worked out, so it says so, with the box one press away (14f review, H2). */
 export function DietUnknown() {
   const ask = useAskFirstContext();
-  if (ask === null || ask.answers === null || answeredFor("food", ask.answers)) return null;
+  // The diet alone decides these notes: with it given (the meals a day still open), the server's notes are already shown
+  // (re-check N1).
+  if (ask === null || ask.answers === null || ask.answers.diet !== null) return null;
   return (
     <View style={styles.unknown} testID="diet-unknown">
       <Txt kind="small" colour="gold" style={styles.words}>
