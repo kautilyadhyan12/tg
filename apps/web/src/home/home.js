@@ -45,7 +45,7 @@ const consoleViews = {
   },
   payments: {
     title: "Payments",
-    rows: [["Taylor L.", "Card declined"], ["Casey N.", "Payment failed"], ["Jamie P.", "Card declined"]],
+    rows: [["Taylor L.", "Paid"], ["Casey N.", "Card declined"], ["Jamie P.", "Paid"]],
   },
   training: {
     title: "Personal training",

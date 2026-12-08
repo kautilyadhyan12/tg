@@ -71,6 +71,8 @@ describe("the console example's tabs", () => {
       expect($('#console-list-title').textContent, name).toBe(title);
       expect(rows(), name).toHaveLength(3);
     }
+    press(tab('Payments'));
+    expect(rows()).toEqual(['Taylor L.Paid', 'Casey N.Card declined', 'Jamie P.Paid']);
 
     press(tab('Attendance'));
     expect($('#console-chart-view').hidden).toBe(false);
