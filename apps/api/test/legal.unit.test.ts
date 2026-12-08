@@ -401,6 +401,28 @@ describe("the privacy policy against the code", () => {
     expect(JSON.stringify(washingtonHealthDataPolicy())).toContain("the weighings brought in from it");
   });
 
+  it("a card the phone hands Instagram, with KWAZO's identifier at Meta, is named in both policies (39d, round one H1)", () => {
+    const manifest = readFileSync(new URL("../../mobile/modules/instagram-story/android/src/main/AndroidManifest.xml", import.meta.url), "utf8");
+    const story = readFileSync(new URL("../../mobile/modules/instagram-story/android/src/main/java/expo/modules/instagramstory/InstagramStoryModule.kt", import.meta.url), "utf8");
+    // What the phone does: the card goes to Instagram, and the app's own identifier goes with it.
+    expect(manifest).toContain('<package android:name="com.instagram.android" />');
+    expect(story).toContain('putExtra("source_application"');
+    // To Instagram alone: the story's intent names its package, so no other app answering to the same name is handed the
+    // card (39d's re-check, T1b); and no other intent is made in the module.
+    expect(story).toContain("Intent(ADD_TO_STORY).setPackage(INSTAGRAM)");
+    expect(story.match(/\bIntent\(/g)).toHaveLength(1);
+    const files = readFileSync(new URL("../../mobile/modules/instagram-story/android/src/main/java/expo/modules/instagramstory/StoryFiles.kt", import.meta.url), "utf8");
+    expect(files).toContain('const val INSTAGRAM = "com.instagram.android"');
+    const privacy = JSON.stringify(privacyPolicy());
+    const washington = JSON.stringify(washingtonHealthDataPolicy());
+    for (const words of ["Add to Instagram story", "KWAZO's application identifier at Meta", "which tells Instagram that the card came from KWAZO"]) {
+      expect(privacy).toContain(words);
+      expect(washington).toContain(words);
+    }
+    expect(privacy).toContain("KWAZO does not send the card to its servers or keep a copy of it.");
+    expect(washington).toContain("goes from your device only to the application or person you choose; KWAZO does not send it.");
+  });
+
   it("the three documents never call KWAZO a health app, and say it is a fitness and nutrition app", () => {
     const text = (d: LegalDocument) => JSON.stringify(d);
     const docs = [privacyPolicy(), termsOfUse(), washingtonHealthDataPolicy()];

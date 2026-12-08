@@ -12,7 +12,7 @@ import { colours } from "../../look/colours";
 import { fonts } from "../../look/Txt";
 import { FOODS_MOST_LINES, cardTitle, shownFoods, shownNumbers, shownRecord, type CardChoice, type CardFacts } from "./card";
 import { CardFigure, type CardBody } from "./CardFigure";
-import { CARD, KwazoMark, Words, type CardKind } from "./cardParts";
+import { CARD, KwazoMark, Words, type PictureKind } from "./cardParts";
 import { ROUTE_EDGE_WIDTH, ROUTE_LINE_WIDTH, ROUTE_PAD, type CardRoute } from "./shareRoute";
 
 /** The card's left side's width: the title, the record and a meal's foods wrap in it. */
@@ -21,7 +21,8 @@ const LEFT_W = 214;
 const BLUR_SHRINK = 10;
 
 export interface ShareCardProps {
-  kind: CardKind;
+  /** A card, or `backdrop`: Your photo's photo and its dark corners, with no words, for an Instagram story (39d). */
+  kind: PictureKind;
   facts: CardFacts;
   choice: CardChoice;
   /** The business the person is a member of, on a workout's card; null on a run's and a meal's, and for somebody who
@@ -66,7 +67,7 @@ export function ShareCard({ kind, facts, choice, business, route, figure, photo,
   };
   // `fadeDuration={0}` on each picture: Android fades a picture in once it has loaded, and a card made into a picture in
   // that moment kept a quarter of a photo (seen on Kd's phone, 39a's walk).
-  const hasPicture = kind === "photo" && photo !== null;
+  const hasPicture = (kind === "photo" || kind === "backdrop") && photo !== null;
   return (
     <View
       collapsable={false}
@@ -74,7 +75,7 @@ export function ShareCard({ kind, facts, choice, business, route, figure, photo,
       onLayout={hasPicture ? undefined : ready}
       style={[styles.card, { width: p(CARD.w), height: p(CARD.h), borderRadius: rounded ? p(14) : 0 }, kind === "sticker" ? styles.clear : null]}
     >
-      {kind === "photo" && photo !== null ? (
+      {hasPicture ? (
         <>
           {/* The whole photo, never cut, whatever its shape; the room round it filled with the same photo blurred, as a
               story does with a photo not shaped like the phone (Kd, 2026-12-06: "the photo was cuted"). */}
@@ -111,59 +112,64 @@ export function ShareCard({ kind, facts, choice, business, route, figure, photo,
           />
         </>
       ) : null}
-      {kind === "sticker" ? null : <CardShade k={k} />}
+      {/* Under an Instagram story's sticker too: without it the words were faint on a white photo (39d's walk). */}
+      {kind === "sticker" ? null : <CardShade k={k} testID={testID === undefined ? undefined : `${testID}-shade`} />}
 
-      {business === null ? null : (
-        // The app's carved capitals (Achievements' own, Kd's choice of 2026-11-05), at the drawing's size and place, with the
-        // card's dark edge on each letter and nothing behind it (Kd: "the business name is getting bigger", "there is a black
-        // background around the name").
-        <View testID="share-business" style={[styles.at, styles.row, { left: p(16), top: p(20), gap: p(8) }]}>
-          <View style={{ width: p(3), height: p(15), borderRadius: p(2), backgroundColor: colours.orange }} />
-          <Words k={k} lines={1} style={{ fontFamily: fonts.carved, fontSize: p(12), lineHeight: p(15), letterSpacing: p(1.6), textTransform: "uppercase", color: colours.onOrange, includeFontPadding: false, maxWidth: p(CARD.w - 48) }}>
-            {business}
-          </Words>
-        </View>
-      )}
-
-      <View style={[styles.at, styles.column, { right: p(16), bottom: p(20) }]}>
-        <Words k={k} style={[styles.number, { fontSize: p(42), lineHeight: p(44), letterSpacing: p(0.2) }]}>{facts.first.value}</Words>
-        <Words k={k} style={label}>{facts.first.word}</Words>
-        <View style={{ width: p(54), height: p(2), borderRadius: p(2), backgroundColor: colours.orange, marginTop: p(8), marginBottom: p(10) }} />
-        {numbers.map((n, i) => (
-          <View key={n.key} style={[styles.column, { marginBottom: i === numbers.length - 1 ? 0 : p(9) }]}>
-            <Words k={k} style={[styles.number, { fontSize: p(21), lineHeight: p(25), letterSpacing: p(0.2) }]}>{n.value}</Words>
-            <Words k={k} style={label}>{n.word}</Words>
-          </View>
-        ))}
-      </View>
-
-      <View style={[styles.at, { left: p(16), bottom: p(20), width: p(LEFT_W) }]}>
-        {route === null ? null : <RouteLine route={route} k={k} />}
-        {figure === null ? null : <CardFigure body={figure} k={k} />}
-        <Words k={k} lines={3} style={{ fontFamily: fonts.bold, fontSize: p(12), lineHeight: p(14.5), letterSpacing: p(1.5), textTransform: "uppercase", color: colours.onOrange, includeFontPadding: false }}>
-          {/* With its title emptied in Edit card, the day stands alone, in the title's own writing. */}
-          {title === "" ? (
-            facts.day
-          ) : (
-            <>
-              {title}
-              <Text allowFontScaling={false} style={{ fontFamily: fonts.semibold, color: colours.cardDay }}>{` · ${facts.day}`}</Text>
-            </>
+      {kind === "backdrop" ? null : (
+        <>
+          {business === null ? null : (
+            // The app's carved capitals (Achievements' own, Kd's choice of 2026-11-05), at the drawing's size and place, with the
+            // card's dark edge on each letter and nothing behind it (Kd: "the business name is getting bigger", "there is a black
+            // background around the name").
+            <View testID="share-business" style={[styles.at, styles.row, { left: p(16), top: p(20), gap: p(8) }]}>
+              <View style={{ width: p(3), height: p(15), borderRadius: p(2), backgroundColor: colours.orange }} />
+              <Words k={k} lines={1} style={{ fontFamily: fonts.carved, fontSize: p(12), lineHeight: p(15), letterSpacing: p(1.6), textTransform: "uppercase", color: colours.onOrange, includeFontPadding: false, maxWidth: p(CARD.w - 48) }}>
+                {business}
+              </Words>
+            </View>
           )}
-        </Words>
-        {record === null ? null : (
-          <Words k={k} gap={p(5)} style={{ fontFamily: fonts.semibold, fontSize: p(12), lineHeight: p(17), color: colours.onOrange, includeFontPadding: false }}>
-            <Text allowFontScaling={false} style={{ color: colours.gold }}>★ </Text>
-            {record}
-          </Words>
-        )}
-        {foods === null ? null : (
-          <Words k={k} gap={p(5)} lines={FOODS_MOST_LINES} style={foodsStyle(k)}>
-            {foods}
-          </Words>
-        )}
-        <KwazoMark height={p(13)} style={{ marginTop: p(11), marginLeft: p(-1) }} />
-      </View>
+
+          <View style={[styles.at, styles.column, { right: p(16), bottom: p(20) }]}>
+            <Words k={k} style={[styles.number, { fontSize: p(42), lineHeight: p(44), letterSpacing: p(0.2) }]}>{facts.first.value}</Words>
+            <Words k={k} style={label}>{facts.first.word}</Words>
+            <View style={{ width: p(54), height: p(2), borderRadius: p(2), backgroundColor: colours.orange, marginTop: p(8), marginBottom: p(10) }} />
+            {numbers.map((n, i) => (
+              <View key={n.key} style={[styles.column, { marginBottom: i === numbers.length - 1 ? 0 : p(9) }]}>
+                <Words k={k} style={[styles.number, { fontSize: p(21), lineHeight: p(25), letterSpacing: p(0.2) }]}>{n.value}</Words>
+                <Words k={k} style={label}>{n.word}</Words>
+              </View>
+            ))}
+          </View>
+
+          <View style={[styles.at, { left: p(16), bottom: p(20), width: p(LEFT_W) }]}>
+            {route === null ? null : <RouteLine route={route} k={k} />}
+            {figure === null ? null : <CardFigure body={figure} k={k} />}
+            <Words k={k} lines={3} style={{ fontFamily: fonts.bold, fontSize: p(12), lineHeight: p(14.5), letterSpacing: p(1.5), textTransform: "uppercase", color: colours.onOrange, includeFontPadding: false }}>
+              {/* With its title emptied in Edit card, the day stands alone, in the title's own writing. */}
+              {title === "" ? (
+                facts.day
+              ) : (
+                <>
+                  {title}
+                  <Text allowFontScaling={false} style={{ fontFamily: fonts.semibold, color: colours.cardDay }}>{` · ${facts.day}`}</Text>
+                </>
+              )}
+            </Words>
+            {record === null ? null : (
+              <Words k={k} gap={p(5)} style={{ fontFamily: fonts.semibold, fontSize: p(12), lineHeight: p(17), color: colours.onOrange, includeFontPadding: false }}>
+                <Text allowFontScaling={false} style={{ color: colours.gold }}>★ </Text>
+                {record}
+              </Words>
+            )}
+            {foods === null ? null : (
+              <Words k={k} gap={p(5)} lines={FOODS_MOST_LINES} style={foodsStyle(k)}>
+                {foods}
+              </Words>
+            )}
+            <KwazoMark height={p(13)} style={{ marginTop: p(11), marginLeft: p(-1) }} />
+          </View>
+        </>
+      )}
     </View>
   );
 }
@@ -198,11 +204,11 @@ export function FoodsFit({ words, scales, onFit }: { words: string; scales: read
 
 /** The dark in the card's two bottom corners and across its top, so white words read on a bright photo (the drawing's
  *  three gradients). */
-function CardShade({ k }: { k: number }) {
+function CardShade({ k, testID }: { k: number; testID?: string | undefined }) {
   const w = CARD.w;
   const h = CARD.h;
   return (
-    <Svg width={w * k} height={h * k} viewBox={`0 0 ${String(w)} ${String(h)}`} style={StyleSheet.absoluteFill} pointerEvents="none">
+    <Svg {...(testID === undefined ? {} : { testID })} width={w * k} height={h * k} viewBox={`0 0 ${String(w)} ${String(h)}`} style={StyleSheet.absoluteFill} pointerEvents="none">
       <Defs>
         <LinearGradient id="top" x1="0" y1="0" x2="0" y2={String(h * 0.13)} gradientUnits="userSpaceOnUse">
           <Stop offset="0" stopColor={colours.cardTop} stopOpacity={0.5} />

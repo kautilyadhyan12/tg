@@ -1,0 +1,20 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- A share card straight into an Instagram story (39d). Instagram is named so that Android lets the app see whether it
+       is on the phone (Android 11 and newer hide other apps otherwise); no permission is needed. -->
+  <queries>
+    <package android:name="com.instagram.android" />
+  </queries>
+  <application>
+    <!-- Hands Instagram the card's pictures, which are in this app's cache, one by one: never open to any app, and each
+         address is readable only by the app it is given to. -->
+    <provider
+      android:name=".InstagramStoryFileProvider"
+      android:authorities="${applicationId}.InstagramStoryFileProvider"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/instagram_story_paths" />
+    </provider>
+  </application>
+</manifest>

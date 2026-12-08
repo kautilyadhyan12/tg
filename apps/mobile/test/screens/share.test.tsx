@@ -1,11 +1,13 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { AppState, Platform } from "react-native";
+import { AppState, Platform, StyleSheet } from "react-native";
 import * as Sharing from "expo-sharing";
 import { encodePolyline, routeShape, type RunDetail } from "@app/shared";
 import { App } from "../../src/App";
 import { dayKey } from "../../src/screens/running/RunCalendar";
 import { resetMapSource } from "../../src/screens/running/mapSource";
 import { phoneRunFiles, resetRecorder } from "../../src/screens/running/recorder";
+import { sizes } from "../../src/look/colours";
+import { INSTAGRAM_APP_ID } from "../../src/screens/share/sharePicture";
 import type { Ask, AskInit } from "../../src/session/calls";
 import { RAVI, fakeServer, kept, memoryStore, tokens } from "../kit";
 
@@ -23,6 +25,9 @@ const { photos } = jest.requireMock<{ photos: { saved: string[]; granted: boolea
 const { picker } = jest.requireMock<{ picker: { next: unknown; opened: number; taken: unknown; cameraOpened: number; allowed: boolean } }>("expo-image-picker");
 const camera = jest.requireMock<{ camera: { permission: unknown; afterAsk: unknown; asked: number; pictures: number } }>("expo-camera").camera;
 const { drawing } = jest.requireMock<{ drawing: { fails: boolean } }>("expo-image-manipulator");
+const { instagram } = jest.requireMock<{
+  instagram: { there: boolean; asked: number; opened: { appId: string; sticker: string; backdrop: string | null; top: string; bottom: string }[]; opens: boolean; missing: boolean; fails: boolean; reset: () => void };
+}>("../../src/screens/share/instagramNative");
 const GRANTED = { granted: true, canAskAgain: true, status: "granted", expires: "never" };
 
 // Android's own answers (Kd's phone is Android 15): a test that is about an iPhone or an older Android says so.
@@ -56,6 +61,7 @@ beforeEach(async () => {
   camera.afterAsk = GRANTED;
   camera.pictures = 0;
   drawing.fails = false;
+  instagram.reset();
   await Promise.resolve();
 });
 
@@ -462,5 +468,235 @@ describe("Share and Save to phone: made on the phone, nothing sent to the server
     });
     expect(await screen.findByText("Couldn't add that photo. Choose another.")).toBeTruthy();
     expect(screen.queryByTestId("share-card-photo-art")).toBeNull();
+  });
+});
+
+// Straight into an Instagram story (ROADMAP Stage 5 39d): Instagram's own story screen, opened with the card's words as a
+// sticker the person moves and sizes there. The worst thing it could do to a real person: open Instagram with a picture
+// that is not the card on their screen (another photo, another run's numbers, words they turned off).
+describe("Add to Instagram story: the card on the screen, as a sticker (39d)", () => {
+  const STORY = "Add to Instagram story";
+
+  it("the worst thing: from the Sticker, Instagram is handed the sticker the card shows, as edited, and nothing before the press", async () => {
+    const s = shareServer(makeRun(), []);
+    await openShare(s);
+    await fireEvent.press(screen.getByRole("button", { name: "Edit card" }));
+    expect(await screen.findByText("On the card")).toBeTruthy();
+    await fireEvent(screen.getByLabelText("Calories"), "valueChange", false);
+    await fireEvent.changeText(screen.getByLabelText("Title"), "Sunrise 5K");
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    await swipeTo(1);
+    expect(await screen.findByText("Sticker")).toBeTruthy();
+    expect(instagram.opened).toEqual([]);
+    const before = s.requests.length;
+    await fireEvent.press(screen.getByRole("button", { name: STORY }));
+    // The picture drawn is the sticker on the page: its words, the title typed, the number turned off left off.
+    const made = within(await screen.findByTestId("share-picture"));
+    expect(screen.queryByTestId("share-picture-art")).toBeNull();
+    expect(made.getByText("5.20")).toBeTruthy();
+    expect(made.getByText(/^Sunrise 5K · /)).toBeTruthy();
+    expect(made.queryByText(/Morning Run/)).toBeNull();
+    expect(made.queryByText("338")).toBeNull();
+    expect(made.queryByText("Kcal")).toBeNull();
+    await pictureDrawn("sticker");
+    await waitFor(() => {
+      expect(instagram.opened).toHaveLength(1);
+    });
+    expect(shots.made).toHaveLength(1);
+    expect(shots.made[0]?.options).toMatchObject({ format: "png", width: 1080, height: 1920 });
+    // The file made from that drawing, and no photo: the app's own dark colour behind it.
+    const story = instagram.opened[0];
+    expect(story?.sticker).toMatch(/\/share-\d+\/KWAZO Sunrise 5K sticker\.png$/);
+    expect(story).toEqual({ appId: INSTAGRAM_APP_ID, sticker: story?.sticker, backdrop: null, top: "#0A0908", bottom: "#0A0908" });
+    expect(INSTAGRAM_APP_ID).toMatch(/^\d{15,16}$/);
+    // Nothing else: not the share list, not Photos, not the server; and the page says nothing over Instagram's.
+    expect(Sharing.shareAsync).not.toHaveBeenCalled();
+    expect(photos.saved).toEqual([]);
+    expect(s.requests.slice(before)).toEqual([]);
+    expect(screen.queryByText("Couldn't open Instagram. Try again.")).toBeNull();
+    expect(screen.queryByTestId("share-picture")).toBeNull();
+  });
+
+  it("from Your photo: the card's words as the sticker, then the photo on the card without its words behind them, never another photo", async () => {
+    const s = shareServer(makeRun(), []);
+    await openShare(s);
+    await choosePhoto("file:///photos/summit.jpg");
+    await photoShown();
+    await fireEvent.press(screen.getByRole("button", { name: STORY }));
+    // First the words, drawn as the sticker is: no photo under them.
+    const words = within(await screen.findByTestId("share-picture"));
+    expect(screen.queryByTestId("share-picture-art")).toBeNull();
+    expect(words.getByText("5.20")).toBeTruthy();
+    expect(words.getByText(/^Morning Run · /)).toBeTruthy();
+    expect(screen.queryByTestId("share-picture-shade")).toBeNull();
+    await pictureDrawn("sticker");
+    // Then the photo chosen, whole over its blur, with no word on it.
+    const art = await screen.findByTestId("share-picture-art");
+    expect(art.props.source).toEqual({ uri: "file:///photos/summit.jpg" });
+    expect(art.props.resizeMode).toBe("contain");
+    expect(screen.getByTestId("share-picture-blur").props.source).toEqual({ uri: "file:///photos/summit.jpg" });
+    // With the card's dark corners, so the words read over a white photo as they do on the card (39d's walk).
+    expect(screen.getByTestId("share-picture-shade")).toBeTruthy();
+    const photo = within(screen.getByTestId("share-picture"));
+    expect(photo.queryByText("5.20")).toBeNull();
+    expect(photo.queryByText(/Morning Run/)).toBeNull();
+    expect(instagram.opened).toEqual([]);
+    await pictureDrawn("photo");
+    await waitFor(() => {
+      expect(instagram.opened).toHaveLength(1);
+    });
+    expect(shots.made.map((m) => m.options.format)).toEqual(["png", "jpg"]);
+    const story = instagram.opened[0];
+    expect(story?.sticker).toMatch(/\/share-\d+\/KWAZO Morning Run sticker\.png$/);
+    expect(story?.backdrop).toMatch(/\/share-\d+\/KWAZO Morning Run photo\.jpg$/);
+    expect(story).toEqual({ appId: INSTAGRAM_APP_ID, sticker: story?.sticker, backdrop: story?.backdrop, top: "#0A0908", bottom: "#0A0908" });
+    expect(Sharing.shareAsync).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("share-picture")).toBeNull();
+  });
+
+  it("a story's two pictures stay while it may be open in Instagram: the next press leaves them (round one, L2)", async () => {
+    const { File } = jest.requireMock<{ File: new (uri: string) => { exists: boolean } }>("expo-file-system");
+    const s = shareServer(makeRun(), []);
+    await openShare(s);
+    await choosePhoto();
+    await photoShown();
+    await fireEvent.press(screen.getByRole("button", { name: STORY }));
+    await pictureDrawn("sticker");
+    await pictureDrawn("photo");
+    await waitFor(() => {
+      expect(instagram.opened).toHaveLength(1);
+    });
+    const story = instagram.opened[0];
+    // One folder for the press: both pictures in it.
+    expect(story?.sticker.slice(0, story.sticker.lastIndexOf("/"))).toBe(story?.backdrop?.slice(0, story.backdrop.lastIndexOf("/")));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await fireEvent.press(screen.getByRole("button", { name: "Save to phone" }));
+    await pictureDrawn("photo");
+    expect(await screen.findByText("Saved to your photos.")).toBeTruthy();
+    expect(new File(story?.sticker ?? "").exists).toBe(true);
+    expect(new File(story?.backdrop ?? "").exists).toBe(true);
+  });
+
+  it("each press hands Instagram the pictures it made, never an earlier press's", async () => {
+    const s = shareServer(makeRun(), []);
+    await openShare(s);
+    await swipeTo(1);
+    await fireEvent.press(screen.getByRole("button", { name: STORY }));
+    await pictureDrawn("sticker");
+    await waitFor(() => {
+      expect(instagram.opened).toHaveLength(1);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await fireEvent.press(screen.getByRole("button", { name: "Edit card" }));
+    await fireEvent.changeText(await screen.findByLabelText("Title"), "Second go");
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    await fireEvent.press(screen.getByRole("button", { name: STORY }));
+    await pictureDrawn("sticker");
+    await waitFor(() => {
+      expect(instagram.opened).toHaveLength(2);
+    });
+    expect(instagram.opened[1]?.sticker).toMatch(/\/KWAZO Second go sticker\.png$/);
+    expect(instagram.opened[1]?.sticker).not.toBe(instagram.opened[0]?.sticker);
+  });
+
+  it("offered only once the card can go: not on Your photo before it has a photo, the buttons not moving when it is", async () => {
+    const s = shareServer(makeRun(), []);
+    await openShare(s);
+    expect(screen.queryByRole("button", { name: STORY })).toBeNull();
+    // Its room, a finger's height, is there on the card with no photo, so Share and Save to phone stand in one place on both
+    // cards (round one, T2).
+    expect(StyleSheet.flatten(screen.getByTestId("share-story-room").props.style)).toMatchObject({ minHeight: sizes.press });
+    await swipeTo(1);
+    expect(await screen.findByRole("button", { name: STORY })).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByTestId("share-story-room").props.style)).toMatchObject({ minHeight: sizes.press });
+  });
+
+  it("not offered on a phone without Instagram, and never asked again while the page is open", async () => {
+    instagram.there = false;
+    const s = shareServer(makeRun(), []);
+    await openShare(s);
+    await swipeTo(1);
+    expect(await screen.findByText("Sticker")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: STORY })).toBeNull();
+    expect(screen.queryByTestId("share-story-room")).toBeNull();
+    expect(screen.getByRole("button", { name: "Share" })).toBeTruthy();
+    expect(instagram.asked).toBe(1);
+  });
+
+  it("not offered where the app has no such code: an iPhone, until item 41 brings it, or a copy built before it", async () => {
+    instagram.missing = true;
+    const s = shareServer(makeRun(), []);
+    await openShare(s);
+    await swipeTo(1);
+    expect(await screen.findByText("Sticker")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: STORY })).toBeNull();
+    expect(screen.getByRole("button", { name: "Share" })).toBeTruthy();
+  });
+
+  it("not offered where asking the phone fails, and the page is as it was", async () => {
+    instagram.fails = true;
+    const s = shareServer(makeRun(), []);
+    await openShare(s);
+    await swipeTo(1);
+    expect(await screen.findByText("Sticker")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: STORY })).toBeNull();
+    expect(screen.getByRole("button", { name: "Share" })).toBeTruthy();
+  });
+
+  it("Instagram gone since the page opened is said plainly, not offered again, and the page goes on working (round one, L3)", async () => {
+    instagram.opens = false;
+    const s = shareServer(makeRun(), []);
+    await openShare(s);
+    await swipeTo(1);
+    await fireEvent.press(screen.getByRole("button", { name: STORY }));
+    await pictureDrawn("sticker");
+    expect(await screen.findByText("Instagram isn't on this phone.")).toBeTruthy();
+    expect(screen.queryByText("Couldn't open Instagram. Try again.")).toBeNull();
+    expect(instagram.opened).toHaveLength(1);
+    // Never a Try again that cannot work: the button goes, its room stays, so nothing moves.
+    expect(screen.queryByRole("button", { name: STORY })).toBeNull();
+    expect(StyleSheet.flatten(screen.getByTestId("share-story-room").props.style)).toMatchObject({ minHeight: sizes.press });
+    // Share still works, and its press clears the line.
+    await fireEvent.press(screen.getByRole("button", { name: "Share" }));
+    expect(screen.queryByText("Instagram isn't on this phone.")).toBeNull();
+    await pictureDrawn("sticker");
+    await waitFor(() => {
+      expect(Sharing.shareAsync).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("a picture that cannot be made, or Instagram's code failing, is said the same way, and Instagram is handed nothing", async () => {
+    const s = shareServer(makeRun(), []);
+    await openShare(s);
+    await swipeTo(1);
+    shots.fails = true;
+    await fireEvent.press(screen.getByRole("button", { name: STORY }));
+    await pictureDrawn("sticker");
+    expect(await screen.findByText("Couldn't open Instagram. Try again.")).toBeTruthy();
+    expect(instagram.opened).toEqual([]);
+    shots.fails = false;
+    instagram.fails = true;
+    await fireEvent.press(screen.getByRole("button", { name: STORY }));
+    await pictureDrawn("sticker");
+    await waitFor(() => {
+      expect(screen.queryByTestId("share-picture")).toBeNull();
+    });
+    expect(screen.getByText("Couldn't open Instagram. Try again.")).toBeTruthy();
+    expect(instagram.opened).toEqual([]);
+  });
+
+  it("a photo gone from the phone before the press: Instagram is handed nothing, never the words over no photo", async () => {
+    const s = shareServer(makeRun(), []);
+    await openShare(s);
+    await choosePhoto();
+    await photoShown();
+    await fireEvent.press(screen.getByRole("button", { name: STORY }));
+    await pictureDrawn("sticker");
+    await act(async () => {
+      await fireEvent(await screen.findByTestId("share-picture-art"), "error");
+    });
+    expect(await screen.findByText("Couldn't make the card. Try again.")).toBeTruthy();
+    expect(shots.made).toHaveLength(1);
+    expect(instagram.opened).toEqual([]);
   });
 });
