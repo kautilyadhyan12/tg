@@ -584,6 +584,33 @@ jest.mock("../../src/screens/running/runBatteryNative", () => {
     },
   };
 });
+// A share card straight into an Instagram story (39d), modules/instagram-story's Android code. `there` is whether Instagram
+// is on the phone, `asked` counts the times the app asked, `opened` keeps each story handed to it (its pictures and colours as
+// given), `opens` is what Instagram's opening answers, `missing` stands for a phone with no such code (an iPhone, a copy
+// built before it), `fails` for one that throws.
+jest.mock("../../src/screens/share/instagramNative", () => {
+  const fresh = () => ({ there: true, asked: 0, opened: [], opens: true, missing: false, fails: false });
+  const instagram = { ...fresh() };
+  instagram.reset = () => Object.assign(instagram, fresh());
+  const native = {
+    available: () => {
+      instagram.asked += 1;
+      if (instagram.fails) throw new Error("instagram");
+      return instagram.there;
+    },
+    open: (pictures) => {
+      if (instagram.fails) return Promise.reject(new Error("instagram"));
+      instagram.opened.push(pictures);
+      return Promise.resolve(instagram.opens);
+    },
+  };
+  return {
+    instagram,
+    get instagramStoryNative() {
+      return instagram.missing ? null : native;
+    },
+  };
+});
 // The indoor run's service (37q-ii-b), modules/run-service's Android code. `on` is whether Android is running it with its
 // notification now, `tries` counts every call that asks for it (a call that throws included), `starts` and `stops` count
 // the calls that got through, `shown` keeps each notification's words and colour, `beat()`

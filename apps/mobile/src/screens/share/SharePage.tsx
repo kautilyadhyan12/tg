@@ -1,6 +1,7 @@
 // Share your run, your workout or your meal (ROADMAP Stage 5 39a, 39b and 39c; Kd's ninth drawing, `reviews/39-drawing/cards9.html`):
 // two cards to swipe, Your photo and Sticker (Kd: no Poster, and no card of a workout's every exercise); Change photo and
-// Edit card under them; Share, which opens the phone's own share list, and Save to phone. A photo is chosen from the phone's photos or taken with the app's own camera, never the phone's camera
+// Edit card under them; Share, which opens the phone's own share list, Save to phone, and, on an Android phone with Instagram,
+// Add to Instagram story (39d), the card's words as a sticker in Instagram's own story screen. A photo is chosen from the phone's photos or taken with the app's own camera, never the phone's camera
 // app: on Kd's phone Android closed the app while it was open and the photo was lost (39a's click-through). The card is drawn on the phone and made into a picture there: nothing new goes to the server.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Animated, PixelRatio, Pressable, StyleSheet, Switch, View, type LayoutChangeEvent, type ScrollView } from "react-native";
@@ -21,7 +22,7 @@ import { useKeptEntries, useSetupFacts } from "../library/useLibrary";
 import { namedFrom, workoutPath } from "../workout/pastWords";
 import { CARD_TITLE_MOST, cardBusiness, cardBusinesses, cardTitle, foodsWords, shortTitle, type CardBusiness, type CardChoice, type CardPart } from "./card";
 import type { CardBody } from "./CardFigure";
-import { CARD, CARD_KINDS_SHOWN, PICTURE, type CardKind } from "./cardParts";
+import { CARD, CARD_KINDS_SHOWN, PICTURE, type CardKind, type PictureKind } from "./cardParts";
 import { mealCardFacts, mealCardTitle, type MealShared } from "./mealCard";
 import { runCardFacts, runCardTitle } from "./runCard";
 import { FoodsFit, ShareCard } from "./ShareCard";
@@ -54,8 +55,11 @@ type Got = { kind: "run"; run: RunDetail } | { kind: "workout"; workout: History
 type Read = { kind: "loading" } | { kind: "ok"; got: Got } | { kind: "gone"; message: string } | { kind: "failed" };
 type PlacesRead = { kind: "loading" } | { kind: "ok"; businesses: CardBusiness[] } | { kind: "failed" };
 type Said = { tone: "good" | "bad"; words: string } | null;
-/** A card being made into a picture, and what then. */
-type Making = { kind: CardKind; then: "share" | "save"; started: number } | null;
+/** A card being made into a picture, and what then. An Instagram story is made of the card's sticker and, from Your photo,
+ *  the photo alone behind it (39d): `draw` is the picture being drawn now, `sticker` the sticker once it is made. */
+type Making = { kind: CardKind; then: "share" | "save" | "story"; started: number; draw: PictureKind; sticker: string | null } | null;
+/** Each picture of a press is made once. */
+const drawnKey = (job: NonNullable<Making>): string => `${String(job.started)}:${job.draw}`;
 
 /** `what` null: closed. */
 export function SharePage({ what, units, onClose }: { what: ShareWhat | null; units: Units; onClose: () => void }) {
@@ -86,7 +90,7 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
   const [fit, setFit] = useState<{ key: string; fits: boolean } | null>(null);
   const scroller = useRef<ScrollView>(null);
   const offscreen = useRef<View>(null);
-  const madeOnce = useRef(0);
+  const madeOnce = useRef("");
   const x = useRef(new Animated.Value(0)).current;
   // What is shared as the page it was opened from shows it, read as the page opens: a later change there does not redraw a
   // card being made.
@@ -97,6 +101,21 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
   const noun = shareKind ?? "run";
 
   const open = shareId !== null;
+  // Instagram's own story screen (39d): offered on an Android phone with Instagram, asked as the page opens.
+  const storyOffered = useMemo(() => {
+    if (!open) return false;
+    try {
+      return picture.storyOffered();
+    } catch {
+      return false;
+    }
+  }, [open, picture]);
+  // Instagram gone since the page opened (removed, or turned off): said once, and not offered again until the page opens
+  // again, never a "Try again" that cannot work (round one, L3).
+  const [storyGone, setStoryGone] = useState(false);
+  useEffect(() => {
+    if (open) setStoryGone(false);
+  }, [open]);
   useEffect(() => {
     if (shareId === null || shareKind === null) return undefined;
     let live = true;
@@ -265,33 +284,47 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
     );
   };
 
-  const start = (then: "share" | "save") => {
+  const start = (then: "share" | "save" | "story") => {
     if (!ready || making !== null || addingPhoto) return;
     setSaid(null);
-    madeOnce.current = 0;
-    setMaking({ kind, then, started: Date.now() });
+    madeOnce.current = "";
+    // A story's sticker first: the card's words as they are on the card shown.
+    setMaking({ kind, then, started: Date.now(), draw: then === "story" ? "sticker" : kind, sticker: null });
   };
 
-  // The card off the screen has drawn its picture: made into a file, then shared or saved. Once for each press.
+  // The card off the screen has drawn its picture: made into a file, then shared, saved or, for an Instagram story, handed
+  // to Instagram with the picture made before it. Once for each picture of each press.
   const cardReady = useCallback(() => {
-    if (making === null || madeOnce.current === making.started) return;
-    madeOnce.current = making.started;
+    if (making === null || madeOnce.current === drawnKey(making)) return;
+    madeOnce.current = drawnKey(making);
     const job = making;
-    const name = pictureName(cardTitle(choice), job.kind, noun);
+    const name = pictureName(cardTitle(choice), job.draw, noun);
     // One frame more, so what loaded is drawn before the picture is taken.
     requestAnimationFrame(() => {
       void (async () => {
+        let next: Making = null;
         try {
-          const uri = await picture.make(offscreen, job.kind, name);
+          const uri = await picture.make(offscreen, job.draw, name, job.started);
           if (job.then === "share") await picture.share(uri, job.kind, `Share your ${noun}`);
-          else {
+          else if (job.then === "save") {
             const done = await picture.save(uri);
             setSaid(done === "saved" ? { tone: "good", words: "Saved to your photos." } : { tone: "bad", words: "KWAZO can't save to your photos. Allow it in your phone's settings." });
+          } else if (job.kind === "photo" && job.draw === "sticker") {
+            // Your photo's words are made; the photo alone, to go behind them, next.
+            next = { ...job, draw: "backdrop", sticker: uri };
+          } else {
+            const sticker = job.draw === "sticker" ? uri : job.sticker;
+            if (sticker === null) throw new Error("no sticker");
+            const opened = await picture.story(sticker, job.draw === "backdrop" ? uri : null);
+            if (!opened) {
+              setStoryGone(true);
+              setSaid({ tone: "bad", words: "Instagram isn't on this phone." });
+            }
           }
         } catch {
-          setSaid({ tone: "bad", words: job.then === "share" ? "Couldn't share the card. Try again." : "Couldn't save the card. Try again." });
+          setSaid({ tone: "bad", words: job.then === "share" ? "Couldn't share the card. Try again." : job.then === "save" ? "Couldn't save the card. Try again." : "Couldn't open Instagram. Try again." });
         } finally {
-          setMaking(null);
+          setMaking(next);
         }
       })();
     });
@@ -300,8 +333,8 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
   // The card off the screen could not draw its photo (its file gone since it was chosen): the press ends, and says so,
   // never a picture with no photo (round one, L2).
   const madeWithoutPhoto = useCallback(() => {
-    if (making === null || madeOnce.current === making.started) return;
-    madeOnce.current = making.started;
+    if (making === null || madeOnce.current === drawnKey(making)) return;
+    madeOnce.current = drawnKey(making);
     setMaking(null);
     setSaid({ tone: "bad", words: "Couldn't make the card. Try again." });
   }, [making]);
@@ -309,8 +342,8 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
   useEffect(() => {
     if (making === null) return undefined;
     const wait = setTimeout(() => {
-      if (madeOnce.current === making.started) return;
-      madeOnce.current = making.started;
+      if (madeOnce.current === drawnKey(making)) return;
+      madeOnce.current = drawnKey(making);
       setMaking(null);
       setSaid({ tone: "bad", words: "Couldn't make the card. Try again." });
     }, READY_WAIT_MS);
@@ -463,6 +496,14 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
             </>
           )}
         </View>
+        {/* Its room is kept on every card, so nothing moves on a card with no photo yet, where it is not offered. */}
+        {storyOffered ? (
+          <View testID="share-story-room" style={styles.story}>
+            {needsPhoto || storyGone ? null : (
+              <Button kind="link" label="Add to Instagram story" disabled={!ready || addingPhoto || (making !== null && making.then !== "story")} busy={making?.then === "story"} style={styles.storyLink} onPress={() => { start("story"); }} />
+            )}
+          </View>
+        ) : null}
         {/* Its room is kept, so the buttons above never move when it is said. */}
         <View style={styles.said}>
           {said === null ? null : (
@@ -477,7 +518,7 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
       {making !== null && facts !== null ? (
         <View style={styles.offscreen} pointerEvents="none">
           <View ref={offscreen} collapsable={false}>
-            <ShareCard kind={making.kind} facts={facts} choice={choice} business={business?.name ?? null} route={route} figure={figure} photo={photo} foodsFit={foodsFit === true} scale={pictureScale} onReady={cardReady} onPhotoFailed={madeWithoutPhoto} testID="share-picture" />
+            <ShareCard kind={making.draw} facts={facts} choice={choice} business={business?.name ?? null} route={route} figure={figure} photo={photo} foodsFit={foodsFit === true} scale={pictureScale} onReady={cardReady} onPhotoFailed={madeWithoutPhoto} testID="share-picture" />
           </View>
         </View>
       ) : null}
@@ -592,6 +633,9 @@ const styles = StyleSheet.create({
   links: { flexDirection: "row", justifyContent: "center", gap: 28 },
   acts: { flexDirection: "row", alignItems: "center", gap: 18, paddingHorizontal: 20, marginTop: 8 },
   said: { minHeight: 36, justifyContent: "center", paddingHorizontal: sizes.edge },
+  story: { minHeight: sizes.press, alignItems: "center", justifyContent: "center" },
+  // A button holds itself to the left: in the middle, under Share and Save to phone.
+  storyLink: { alignSelf: "center" },
   switchRow: { flexDirection: "row", alignItems: "center", minHeight: 48, borderBottomWidth: 1, borderBottomColor: colours.line, gap: 12 },
   offscreen: { position: "absolute", left: -2 * PICTURE.w, top: 0 },
 });

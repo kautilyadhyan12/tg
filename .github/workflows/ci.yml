@@ -375,7 +375,10 @@ jobs:
         part: [1, 2, 3]
     services:
       postgres:
-        image: pgvector/pgvector:pg16
+        # Pinned (2026-12-08, 39d): the image of that morning. The next one, pushed the same day, no longer knows
+        # "Asia/Calcutta", the name Node and Android phones give India, and two workout tests failed on it; the server
+        # keeping a name its database knows is a job of its own (handoff/2026-12-07-39d.md).
+        image: pgvector/pgvector:pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres

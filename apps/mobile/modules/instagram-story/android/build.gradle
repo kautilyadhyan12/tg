@@ -1,0 +1,21 @@
+// A share card straight into an Instagram story (ROADMAP Stage 5 39d): this app's own Android code, linked by Expo from
+// apps/mobile/modules as any Expo package is.
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.instagramstory'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.instagramstory"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+dependencies {
+  implementation 'com.facebook.react:react-android'
+}
