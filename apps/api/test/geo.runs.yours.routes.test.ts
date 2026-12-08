@@ -479,6 +479,26 @@ d("your runs (real Postgres)", () => {
       for (const run of [...odd, none]) expect(zones.find((r) => r.id === run.runId)?.time_zone, run.timeZone).toBe("Europe/London");
     });
 
+    it("a zone sent by an old name is kept by the name every database knows, on every continent (item 42)", async () => {
+      const me = await makeUser("old-names", "Europe/London");
+      const sentAs = { "Asia/Calcutta": "Asia/Kolkata", "Europe/Kiev": "Europe/Kyiv", "US/Eastern": "America/New_York", "America/Buenos_Aires": "America/Argentina/Buenos_Aires" };
+      const runs = Object.keys(sentAs).map((timeZone) => body({ timeZone }));
+      for (const run of runs) expect((await save(me.cookies, run)).statusCode).toBe(201);
+      const zones = await sql<{ id: string; time_zone: string | null }[]>`SELECT id, time_zone FROM runs WHERE user_id = ${me.id}`;
+      expect(runs.map((run) => zones.find((r) => r.id === run.runId)?.time_zone)).toEqual(Object.values(sentAs));
+    });
+
+    it("an account whose zone was kept by an old name, before the change, still reads its runs on its own days", async () => {
+      // 18:45 UTC on 10 June: 00:15 on 11 June in Kolkata.
+      const me = await makeUser("old-account", "Asia/Calcutta");
+      const run = body({ startedAt: "2026-06-10T18:45:00.000Z" });
+      expect((await save(me.cookies, run)).statusCode).toBe(201);
+      expect((await sql<{ time_zone: string | null }[]>`SELECT time_zone FROM runs WHERE id = ${run.runId}`)[0]?.time_zone).toBe("Asia/Kolkata");
+      expect((await list(me.cookies)).items.find((r) => r.id === run.runId)?.day).toBe("2026-06-11");
+      const month = runDaysResponseSchema.parse(JSON.parse((await inject({ method: "GET", url: "/v1/geo/runs/days?month=2026-06", cookies: me.cookies })).body));
+      expect(month.days.map((d) => d.day)).toEqual(["2026-06-11"]);
+    });
+
     it("a run sent again with another zone is answered from its row, unchanged", async () => {
       const me = await makeUser("resent", "Europe/London");
       const run = body({ timeZone: "Asia/Kolkata" });

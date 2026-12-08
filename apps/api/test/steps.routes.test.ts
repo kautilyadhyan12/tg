@@ -209,13 +209,14 @@ d("a person's steps each day (real Postgres)", () => {
       expect(await sent(asha.cookies, body([[0, 500]], Date.now() + 3_600_000))).toEqual({ kept: 1, ignored: 0 });
     });
 
-    it("a time zone this platform knows but the database does not: nothing kept", async () => {
+    it("a zone sent by an old name is kept, by the name every database knows (item 42)", async () => {
       const asha = await makeUser();
-      const zones = new Set((await sql<{ name: string }[]>`SELECT name FROM pg_timezone_names`).map((r) => r.name));
-      const missing = Intl.supportedValuesOf("timeZone").find((zone) => !zones.has(zone));
-      if (missing === undefined) return;
-      expect(await sent(asha.cookies, body([[0, 500]], Date.now(), missing))).toEqual({ kept: 0, ignored: 1 });
-      expect(await daysOf(asha.id)).toEqual([]);
+      expect(await sent(asha.cookies, body([[0, 500]], Date.now(), "Asia/Calcutta"))).toEqual({ kept: 1, ignored: 0 });
+      expect(await daysOf(asha.id)).toEqual([[dayIn(0), 500]]);
+      expect((await sql<{ zone: string }[]>`SELECT zone FROM step_days WHERE user_id = ${asha.id}`).map((r) => r.zone)).toEqual(["Asia/Kolkata"]);
+      const ivan = await makeUser();
+      expect(await sent(ivan.cookies, body([[0, 700]], Date.now(), "Europe/Kiev"))).toEqual({ kept: 1, ignored: 0 });
+      expect((await sql<{ zone: string }[]>`SELECT zone FROM step_days WHERE user_id = ${ivan.id}`).map((r) => r.zone)).toEqual(["Europe/Kyiv"]);
     });
   });
 

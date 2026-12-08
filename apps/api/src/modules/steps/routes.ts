@@ -5,7 +5,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
 import { stepDaysRequestSchema, type StepDaysResponse } from "@app/shared";
 import type { RedisLike } from "../../redis.js";
-import { knownZones } from "../timeZones/repo.js";
+import { knownTimeZone } from "../timeZones/repo.js";
 import { createDualRateLimit } from "../auth/rateLimit.js";
 import { parseOr400 } from "../orgs/posts/routes.js";
 import { saveStepDays } from "./repo.js";
@@ -36,8 +36,10 @@ export function registerStepsRoutes(app: FastifyInstance, deps: StepsDeps): void
   app.put("/v1/me/step-days", { preHandler: [app.authenticate, limit], bodyLimit: 16 * 1024 }, async (req, reply) => {
     const body = parseOr400(stepDaysRequestSchema, req.body, req, reply);
     if (body === null) return;
-    const zones = await knownZones(deps.sql);
-    const kept = zones.has(body.zone) ? await saveStepDays(deps.sql, authedUserId(req), body, (deps.now ?? (() => new Date()))()) : 0;
+    // The days' zone by today's name (item 42: "Asia/Calcutta" is kept as "Asia/Kolkata"); one the database does not know
+    // keeps none.
+    const zone = await knownTimeZone(deps.sql, body.zone);
+    const kept = zone === null ? 0 : await saveStepDays(deps.sql, authedUserId(req), { ...body, zone }, (deps.now ?? (() => new Date()))());
     const answer: StepDaysResponse = { kept, ignored: body.days.length - kept };
     return reply.status(200).send(answer);
   });

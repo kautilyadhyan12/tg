@@ -3,11 +3,12 @@
 // handler. A person writes only their own days: the body names no person.
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
-import { appMinutesRequestSchema, type AppMinutesResponse } from "@app/shared";
+import { appMinutesRequestSchema, type AppMinutesDay, type AppMinutesResponse } from "@app/shared";
 import type { RedisLike } from "../../redis.js";
 import { createDualRateLimit } from "../auth/rateLimit.js";
 import { parseOr400 } from "../orgs/posts/routes.js";
-import { knownZones, saveMinutes } from "./repo.js";
+import { knownTimeZone } from "../timeZones/repo.js";
+import { saveMinutes } from "./repo.js";
 
 export interface AppMinutesDeps {
   sql: Sql;
@@ -35,8 +36,12 @@ export function registerAppMinutesRoutes(app: FastifyInstance, deps: AppMinutesD
   app.post("/v1/me/app-minutes", { preHandler: [app.authenticate, limit], bodyLimit: 16 * 1024 }, async (req, reply) => {
     const body = parseOr400(appMinutesRequestSchema, req.body, req, reply);
     if (body === null) return;
-    const zones = await knownZones(deps.sql);
-    const days = body.days.filter((d) => zones.has(d.zone));
+    // Each day in a zone the database knows, by today's name (item 42: "Asia/Calcutta" is kept as "Asia/Kolkata").
+    const days: AppMinutesDay[] = [];
+    for (const day of body.days) {
+      const zone = await knownTimeZone(deps.sql, day.zone);
+      if (zone !== null) days.push({ ...day, zone });
+    }
     const kept = await saveMinutes(deps.sql, authedUserId(req), days, (deps.now ?? (() => new Date()))());
     const answer: AppMinutesResponse = { kept, ignored: body.days.length - kept };
     return reply.status(200).send(answer);

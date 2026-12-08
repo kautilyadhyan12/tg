@@ -602,6 +602,25 @@ d("orgs routes (real Postgres)", () => {
     ).toBe(400);
   });
 
+  it("keeps a business's time zone by the name every database knows, on create and on a change (item 42)", { timeout: 30_000 }, async () => {
+    // Chrome and Node say "Asia/Calcutta" and "Europe/Kiev"; the newest Postgres knows only "Asia/Kolkata" and "Europe/Kyiv".
+    const owner = await makeUser("old-zone");
+    const res = await post(
+      "/v1/orgs",
+      { ...AGREED_TERMS, trainsHere: true, name: "Orgs Test Old Zone", city: "Pune", country: "IN", timezone: "Asia/Calcutta" },
+      { cookies: owner.cookies },
+    );
+    expect(res.statusCode).toBe(201);
+    const created = JSON.parse(res.body) as CreatedOrg;
+    expect(created.org.timezone).toBe("Asia/Kolkata");
+    const zoneOf = async () => (await sql<{ timezone: string }[]>`SELECT timezone FROM gyms WHERE id = ${created.org.id}`)[0]?.timezone;
+    expect(await zoneOf()).toBe("Asia/Kolkata");
+    const changed = await patch(`/v1/orgs/${created.org.id}`, { timezone: "Europe/Kiev" }, { cookies: owner.cookies });
+    expect(changed.statusCode, changed.body).toBe(200);
+    expect((JSON.parse(changed.body) as { org: CreatedOrg["org"] }).org.timezone).toBe("Europe/Kyiv");
+    expect(await zoneOf()).toBe("Europe/Kyiv");
+  });
+
   it("sets the currency from the gym's country, and refuses a country we are not open in", { timeout: 60_000 }, async () => {
     const { cookies } = await makeUser("currency");
     // CANADA, THE UK AND THE EURO AREA ARE BILLED IN US DOLLARS — Kd's ruling of

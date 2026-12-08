@@ -1,5 +1,6 @@
 // The admin page's words (ROADMAP Stage 2 item 14a-i), worked out here so the table test reads
 // them as the page shows them.
+import { sameZone } from '@app/shared';
 
 export const FEATURES = {
   meal_scan: { label: 'Meal scans', words: 'meal scans' },
@@ -144,7 +145,8 @@ export function zoneName(zone, now = new Date()) {
  *  server could not read the admin's. */
 export function zoneWords(days, mine, now = new Date()) {
   if (days.zoneFromPhone) return `Each day is their own, in their phone's time zone (${zoneName(days.zone, now)}).`;
-  if (days.zone !== mine) return "Their phone hasn't sent its time zone yet, and yours could not be read, so these days are in UTC.";
+  // However each spells it: the server answers "Asia/Kolkata" to a browser that says "Asia/Calcutta" (item 42).
+  if (days.zone !== mine && !sameZone(days.zone, mine)) return "Their phone hasn't sent its time zone yet, and yours could not be read, so these days are in UTC.";
   return `Their phone hasn't sent its time zone yet, so these days are in yours (${zoneName(days.zone, now)}).`;
 }
 

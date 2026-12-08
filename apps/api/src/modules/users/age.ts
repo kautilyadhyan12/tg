@@ -8,14 +8,14 @@
 // list is read on the business's own day, as the leaderboards always read it.
 import type { Sql, TransactionSql } from "postgres";
 import { ADULT_AGE, ageOn, isUnder18, under18On } from "@app/shared";
-import { dayInTz, safeTimeZone } from "../gamification/streak.js";
-import { knownTimeZone } from "../geo/repo.js";
+import { dayInTz } from "../gamification/streak.js";
+import { knownTimeZone } from "../timeZones/repo.js";
 
 type SqlOrTx = Sql | TransactionSql;
 
 /** Today on the person's own calendar: their zone where Postgres knows it, else UTC. */
 export async function personToday(sql: SqlOrTx, timezone: string | null, at: Date): Promise<string> {
-  const zone = (await knownTimeZone(sql, safeTimeZone(timezone))) ?? "UTC";
+  const zone = (await knownTimeZone(sql, timezone)) ?? "UTC";
   return dayInTz(at, zone);
 }
 
