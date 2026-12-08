@@ -245,8 +245,8 @@ describe("the squat and the squat jump never count a squat jack: their feet stay
   it.each([
     ["a squat facing the phone, its feet still: counted", 0, [COUNTED]],
     ["a squat facing the phone, its feet out just short of the line: counted", SQUAT_LINE - 0.03, [COUNTED]],
-    // Each foot out by less than "feet stay in place" lets a foot move (0.07), the two together past the line.
-    ["the feet out just past the line, each foot moved too little to leave its place: another movement, no word", SQUAT_LINE + 0.005, [["other", "feet stay in line", null]]],
+    // Each foot out by half of it: since 54w past what "feet stay in place" lets a foot move (0.06), which refuses it first.
+    ["the feet out just past the line, each foot past its place too: another movement, no word", SQUAT_LINE + 0.005, [["other", "feet stay in place", null]]],
     // Further out, each foot moves past its place first: no count and no word all the same.
     ["a squat jack's feet out wide: another movement, no word", 0.25, [["other", "feet stay in place", null]]],
   ] as const)("%s", (_name, wide, verdicts) => {

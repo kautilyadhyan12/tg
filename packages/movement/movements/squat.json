@@ -147,7 +147,7 @@
         "kind": "travel",
         "points": "feet"
       },
-      "atMost": 0.07,
+      "atMost": 0.06,
       "seen": "always",
       "unseen": "Keep your whole body in view.",
       "from": "Set by movement-check from 9 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 430 reps: beyond the furthest rep by half its distance from the middle rep (0.05; standing 0)."

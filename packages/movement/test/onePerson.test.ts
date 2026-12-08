@@ -499,18 +499,20 @@ describe("what the lock changed on the proof, every case written", () => {
       ["nearer", 1, ["counted"]],
       ["farther", 1, ["counted"]],
       ["tilted left", 1, ["counted"]],
-      ["tilted right", 2, ["counted", "counted"]],
+      // Since 54w, the feet read whole and held over a break: tilted right 1 (2 before), shaky, the chip's gap and twice as
+      // slow 1 each (0 before): his one chair squat.
+      ["tilted right", 1, ["counted"]],
       // Since 52e's numbers and its even "15 a second": 1 there (0 before), and silent at 8 a second (twice "Go lower" before).
       ["15 a second", 1, ["short Go lower to count.", "counted"]],
       ["8 a second", 0, []],
       ["uneven", 0, []],
-      ["shaky", 0, []],
-      ["chip's gap", 0, []],
+      ["shaky", 1, ["counted"]],
+      ["chip's gap", 1, ["counted"]],
       ["passer-by", 1, ["unseen Keep your whole body in view.", "counted"]],
       ["passer-by at the bottom", 0, ["unseen Keep your whole body in view."]],
       ["faster", 0, []],
       ["slower", 0, []],
-      ["twice as slow", 0, []],
+      ["twice as slow", 1, ["counted"]],
     ]);
   });
 });

@@ -240,7 +240,7 @@ export interface MatchFrame {
 const mustSee = (rule: MovementRule): boolean => rule.seen !== "when-seen";
 
 /** Whether a rule reads a rep's moment after with every frame: leaving the floor, the feet lifted or a height risen above
- *  standing. (The feet's travel reads it too, but only both feet together: `jointly`.) */
+ *  standing. (The feet's travel reads it too, as the middle of it: `travelAfter`.) */
 const afterToo = (rule: MovementRule): boolean => rule.read.kind === "lift" || rule.read.kind === "rise";
 
 /** A point on the picture, picture heights; null when not seen. */
@@ -276,13 +276,18 @@ function liftOfFrame(rise: readonly (number | null)[], deep: boolean): number | 
 }
 
 /** How far the feet moved from where they stood (`standing.feet`), metres against the body's size then: `any`, the most
- *  of either foot; `together`, the lesser of the two, null unless both are read. A foot moved as far as its heel AND its
- *  toes moved the same way: a step or a stance carried out wide carries the whole foot, while the model may slide one end
- *  alone, or the two apart (on a shiny floor, a man's toe point lay 9 cm down the picture on the floor's reflection while
- *  his heel point rose 5 cm). So each end's move is taken along the foot's mean move, and the lesser of the two, never
- *  below 0. A foot with one end read decides nothing. */
-function feetMoved(feet: readonly Spot[], standing: { readonly size: number; readonly feet: readonly Spot[] }): { any: number | null; together: number | null } {
-  if (!(standing.size > 0)) return { any: null, together: null };
+ *  of either foot; `seen`, the lesser of the two where both are read, else the one read; each null when no foot is read.
+ *  A foot moved only as far as it moved whole: a step or a stance carried out wide
+ *  carries the whole foot, its heel and toes the same way and as far, while the model may slide one end alone, or the two
+ *  apart (on a shiny floor, a man's toe point lay 9 cm down the picture on the floor's reflection while his heel point rose
+ *  5 cm). So each end's move is taken along the foot's mean move, the lesser of the two, less how far the two ends moved
+ *  apart beyond `FOOT_ENDS_AGREE`, never below 0. A foot does not stretch: its ends move apart only where the model guesses
+ *  them. From a phone low near the floor (Kd's pvc overhead squat6, 54w), as a man's shins fold over his feet at the bottom
+ *  of each squat, his right foot reads as little as 0.47 of its standing length on the picture, and up to 1.65 of it on the
+ *  way down and up, its toe point up to 19 cm from where it stood and its heel 12, where both shoes are in plain view and
+ *  planted. A foot with one end read decides nothing. */
+function feetMoved(feet: readonly Spot[], standing: { readonly size: number; readonly feet: readonly Spot[] }): { any: number | null; seen: number | null } {
+  if (!(standing.size > 0)) return { any: null, seen: null };
   const moved = FOOT_ENDS.flatMap(([heel, toes]) => {
     const a = feet[heel] ?? null;
     const b = feet[toes] ?? null;
@@ -297,9 +302,11 @@ function feetMoved(feet: readonly Spot[], standing: { readonly size: number; rea
     const my = (ay + by) / 2;
     const m = Math.hypot(mx, my);
     if (!(m > 0)) return [0];
-    return [Math.max(0, Math.min(ax * mx + ay * my, bx * mx + by * my) / m) / standing.size];
+    // How far the heel and the toes moved apart, beyond the model's own play between them.
+    const apart = Math.max(0, Math.hypot(bx - ax, by - ay) - FOOT_ENDS_AGREE * standing.size);
+    return [Math.max(0, Math.min(ax * mx + ay * my, bx * mx + by * my) / m - apart) / standing.size];
   });
-  return { any: moved.length === 0 ? null : Math.max(...moved), together: moved.length === FOOT_ENDS.length ? Math.min(...moved) : null };
+  return moved.length === 0 ? { any: null, seen: null } : { any: Math.max(...moved), seen: Math.min(...moved) };
 }
 
 /** Where the feet's narrowest is looked for (`spreads`, "spread"), their width is read while the picture shows at least
@@ -524,9 +531,9 @@ interface Sample {
   readonly t: number;
   readonly drop: number | null;
   readonly reads: Readonly<Record<string, number | null>>;
-  /** For each rule on the feet's travel, how far both feet moved together, the lesser of the two feet; null unless both
-   *  feet are read. */
-  readonly jointly: Readonly<Record<string, number | null>>;
+  /** For each rule on the feet's travel, how far every foot the camera reads moved: the lesser of the two where both are
+   *  read, else the one read (`feetMoved`, `travelAfter`). */
+  readonly seen: Readonly<Record<string, number | null>>;
   /** Each foot point along "down" on the picture as the model gave it (picture heights); null when not seen, or lost
    *  for the rest of the rep (`Rep.lost`). */
   readonly feet: readonly (number | null)[];
@@ -1217,16 +1224,16 @@ export class MovementMatcher {
     // Where the feet stand: only the points seen since the rep began, none lost to a hide longer than a break.
     const placed = feet.map((p, k) => (rep.placed[k] === true && along[k] !== null ? p : null));
     const reads: Record<string, number | null> = {};
-    const jointly: Record<string, number | null> = {};
+    const seen: Record<string, number | null> = {};
     for (const rule of this.movement.rules) {
       // Leaving the floor is worked out when the rep is judged (`liftOf`); a frame says only whether the feet were read.
       reads[rule.name] = rule.read.kind === "lift" ? (bothEnds(along) ? 0 : null) : this.read(rule.read, measured, rep.standing, placed, heights, rep.narrowest, rep.span);
-      if (rule.read.kind === "travel") jointly[rule.name] = feetMoved(placed, rep.standing).together;
+      if (rule.read.kind === "travel") seen[rule.name] = feetMoved(placed, rep.standing).seen;
     }
     const side = this.movement.side === undefined ? null : (readingOf(measured, this.movement.side.measure) ?? null);
     const hips = this.driveOf(measured, "either");
     const dropEither = hips === null ? null : rep.standing.drive - hips;
-    return { t, drop, reads, jointly, feet: along, form: this.mistakes.map((m) => mistakeReading(m, measured)), turn: turnOf(measured), side, dropEither };
+    return { t, drop, reads, seen, feet: along, form: this.mistakes.map((m) => mistakeReading(m, measured)), turn: turnOf(measured), side, dropEither };
   }
 
   /** The longest break in a rep's readings that decides nothing: `gap`, or one and a half of the rep's own frame step
@@ -1446,17 +1453,37 @@ export class MovementMatcher {
     // ends, or a next rep that begins, while the feet are hidden).
     if (mustSee(rule) && (samples[samples.length - 1]?.reads[rule.name] ?? null) === null) return null;
     if (rule.read.kind === "lift") return this.liftOf(rep, rule.atLeast !== undefined);
-    const values = read.map((r) => r.v);
-    // In the moment after, the feet's travel is a jump only when both feet moved: one foot stepping or turning as the
-    // person goes to the phone after their last rep is not a jump, and that rep was done (`samplesFor`).
-    const back = rep.back;
-    if (rule.read.kind === "travel" && back !== null) {
-      for (const s of rep.samples) {
-        const v = s.jointly[rule.name] ?? null;
-        if (s.t > back && v !== null) values.push(v);
-      }
+    // The feet's travel, picture by picture, is the middle of its readings over the last break: a reading held for less
+    // than a break decides nothing, as a part hidden for less than one does not (54w). On the phone's own reading of the
+    // floor man's raised squats his right foot was thrown 6.2 cm for two pictures as he stood up, where the laptop's
+    // reading of the same pictures moved it 2.3; feet that shift are out for most of a rep.
+    const span = this.longestBreak(rep);
+    const values = rule.read.kind === "travel" ? read.map((r) => median(read.filter((x) => x.t > r.t - span && x.t <= r.t).map((x) => x.v)) ?? r.v) : read.map((r) => r.v);
+    if (rule.read.kind === "travel") {
+      const after = this.travelAfter(rule, rep);
+      if (after !== null) values.push(after);
     }
     return rule.atLeast !== undefined ? Math.min(...values) : Math.max(...values);
+  }
+
+  /** Where the feet stand once the person is back up (54w): the middle, over the rep's moment after, of how far every foot
+   *  the camera reads moved (`Sample.seen`), never one picture. Feet that shift out on the way down are still out once the
+   *  person stands, and from a phone on the floor that is where they show, a foot squashed on the picture by the shins
+   *  folded over it until then (the floor man's half-turned set: as he comes back up, his near foot's heel and toes still
+   *  parted 4.5 cm past the model's own play). Both feet where both are read: with both in view, one foot moving as the rep
+   *  ends is a step or a turn towards the phone, and the rep was done (the floor man turned 0.4 s after his last squat, a
+   *  foot 9 cm round); with one in view, the camera cannot tell, and a foot still out is read as moved. The middle, since
+   *  from a phone low near the floor the pose model threw both feet of a man standing still after a squat about 10 cm apart
+   *  on the picture for a fifth of a second (Kd's pvc overhead squat6, 5.8 to 6.0 s: his feet planted in each of five
+   *  pictures drawn from 5.6 to 6.2 s), which, read picture by picture, refused that squat. A jump from the top is the
+   *  feet's lift's to read. Null with no reading there. */
+  private travelAfter(rule: MovementRule, rep: Rep): number | null {
+    const back = rep.back;
+    if (back === null) return null;
+    return median(rep.samples.flatMap((s) => {
+      const v = s.seen[rule.name] ?? null;
+      return s.t > back && v !== null ? [v] : [];
+    }));
   }
 
   /** Whether readings at these times break off anywhere from the rep's start to the last of the frames the rule reads

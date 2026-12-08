@@ -240,16 +240,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   //    pictures at 2 to 2.5 a second (exercise folder 1's reviews/floor-phone). Good-form squats: every one counts. ───
   { file: "movement-points/floor_phone_test", cut: [0, 12], floor: true, movement: "squat", person: FLOOR_PERSON, view: "side", reps: 3, sets: false,
     seen: "2026-11-20 (52a-ii-b-i), 16 frames of the set drawn with the model's points: the one man, followed in each. The phone on a shiny floor, upright; sandals. From the first picture, at the phone with his hands on the floor, as he walks back from it, then three squats side on. Judged, never setting a number: the model finds nobody in some of its first frames.",
-    leftOutOpen: {
-      count: 2,
-      fewer: true,
-      why:
-        "53, where a phone on the floor is tried in front of a live person: with his own videos left out, the numbers come from the eight people filmed from " +
-        "about hip height, and \"feet stay in place\" is 5 cm; side on, on the shiny floor, the slide of his foot points reads 5 to 6 cm on one of his proper squats. " +
-        "Tried with him left out under the replays too since 52e: 2 of 3 nearer, farther, tilted either way, at 15 a second and twice as slow, 1 where a " +
-        "passer-by hides a rep at the bottom (2 to 3 must count), and under the replays written open below 2, or 1 with shaky points and the chip's gap; " +
-        "each pinned in movementReplays.test.ts. To be mended with more bodies filmed from the floor (54).",
-    },
     replayOpen: {
       replays: ["8 a second", "uneven", "shaky", "chip's gap", "faster"],
       why:
@@ -413,9 +403,10 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   { file: "movement-points/fresh_front_squat_kettlebell", movement: "squat", person: "man, kettlebells in front", view: "front", reps: null, sets: false, seen: "Fresh: a kettlebell front squat facing the phone, three reps by eye; the camera tilts down in its first 0.6 s and moves later (the wall's foot and the bikes shift): reported, never judged." },
   // ── The squats with a weight (54k-i): Kd's eight folders of squats with a barbell, kettlebells or a pipe, twins of the squat,
   //    each counted by eye from pictures 3 a second, the person followed by the model in every picture measure-points drew.
-  //    One video filmed from a low camera sets the squat's numbers, as the floor man's do (52a-ii-b-i): the floor is the first
-  //    place a count must hold, and from it the pose model's foot points wander; the rest are filmed from about hip height,
-  //    where the squat's people already set them. The reference of each, its clip's source, is named in its `seen`. ──
+  //    One video is filmed from a low camera, judged as the floor man's first set is (the floor is the first place a count
+  //    must hold, and from it the pose model's foot points wander: 54w reads a foot only as far as it moved whole); the rest
+  //    are filmed from about hip height, where the squat's people already set them. The reference of each, its clip's
+  //    source, is named in its `seen`. ──
   { file: "movement-points/back_squat_barbell_1", movement: "squat", person: "man, barbell on the back, dark studio", view: "between", reps: null, sets: false,
     seen: "2026-12-08 (54k-i), pictures 3 a second: Barbell Back Squat1, the back squat's clip source: the one man, bare-chested, facing the phone and turned to the picture's left, the bar on his upper back. He stands, then two squats (the bottoms at 3.3 to 3.6 and 6.6 to 7.0 s), and a third ends at its bottom as the video does (10.9 s). Reported, never judged: the camera moves through each squat (the video check: it slides up to 33 cm a second at 1.7 to 2.7, 4.2 to 6.1 and 8.5 to 9.6 s), so his feet are read moving where they never moved (0 of 2); a member's phone stands still." },
   { file: "movement-points/back_squat_barbell_2", movement: "squat", person: "man, barbell on the back, red wall", view: "between", reps: 2, sets: false,
@@ -477,8 +468,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     view: "between",
     reps: 5,
     sets: false,
-    open:
-      "54w, a low phone's foot points: from so low the pose model guesses his right foot's toe point up to 27 cm away at the bottom of each squat and its heel up to 12 cm, so \"feet stay in place\" reads his planted feet 8.5 to 12.1 cm moved (the squat's line 0.07) and 4 of his 5 squats are another movement, silent. Set with him among the people the line moved to 0.17, and a kettlebell snatch and two squat jumps counted under the replays: so it is mended in the reading of the feet, never the line.",
     seen:
       "2026-12-08 (54k-i), 16 frames drawn with the model's points: the one man followed in every one, half turned to the phone on a red platform, the camera low near the floor and looking up at him, the pipe overhead. He stands, then five squats (the bottoms at 1.3 to 1.6, 4.0 to 4.6, 6.6 to 7.3, 9.3 to 10.0 and 12.0 to 12.6 s), standing at 13.0 s as it ends at 13.5 s. From so low the model guesses his right foot's toe point up to 27 cm away at the bottom of each squat and its heel up to 12 cm, where the foot never moves and throws both feet 8 to 10 cm apart for 0.2 s just after he stands from his second.",
   },
@@ -1374,7 +1363,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "the squat his second sit-and-stand (13.8 to 17.1 s, the hips 0.24 of a leg down, the knees at 100 degrees) counts 1 as filmed, a chair " +
       "squat by eye; the first, begun as he walks to the chair and ended turning it, is another movement. Before 52d-i nothing was counted: the " +
       "standing taken while he was at the phone, found again 1.3 to 1.8 times smaller, was kept and no dip began; the lock now takes him afresh. " +
-      "Under the replays it counts 0 to 2 (onePerson.test.ts has each); at 8 pictures a second it tells two of his sits \"Go lower to count.\", " +
+      "Under the replays it counts 0 or 1 (onePerson.test.ts has each); at 8 pictures a second it tells two of his sits \"Go lower to count.\", " +
       "false for a person on a chair, written down for 54 by Kd's choice (rulings/2026-11-25-52d-i.md).",
     phoneOpen: {
       why:
