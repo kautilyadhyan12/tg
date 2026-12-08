@@ -7313,6 +7313,131 @@ and never asked to stay. Milestone with no name opens "Congratulations!".
 Before 28b builds, each message that names something in the member's app (Events, booking a class, My
 membership, the pass) is read against the phone's own words, and the phone's word is used where they differ.
 
+### 16.11 A page people join from, and its card (ROADMAP Stage 2 item 29, Q1 to Q8; `rulings/2026-12-08-q-join-page-and-card.md`)
+
+*(ADDED 2026-12-08 as a plan. Nothing here is built yet. Each of Q1 to Q8 is built in a fresh terminal, and its
+own plan settles what this section leaves open.)*
+
+**Kd's idea.** Each business gets an attractive card with a QR code, to print and put up and to post on social
+media. Scanning it opens a page of ours that describes the business (what it offers, its memberships, its
+facilities) with an easy way to join. The page is designed by us, in several looks the business chooses from;
+the business only fills in its details.
+
+**What exists and is kept.** The business's public page, `/gyms/{slug}`, with its hours, About us, facilities,
+photos, the Get in touch form, its robot check and its limits (16.3, 20c-iv); a lead becoming a member through
+Add member (20e-ii-b-i); an invitation to an address as the only way into the app (§10); memberships and packs
+with **Sold in the app**, Square's own payment page, refunds and chargebacks (§14.8, 18k, 18d-iv). This section
+adds to that page; it builds no second page.
+
+**The rule that keeps it safe.** A QR and a link open a public page and nothing more. Nobody becomes a member
+by scanning, by sending a form, or by typing an address: only when staff add them, or when Square says their
+payment is complete. That is why this does not bring back join codes (RULINGS 2026-09-21: a code worked for
+whoever held it). The page's answers never say who a business has: a sent form always reads the same.
+
+**Paying.** Both ways, the business's choice for each membership (Kd, 2026-12-08). **Pay at the front desk**
+works for every business in every country, cash and UPI included, and is built first. **Pay online** is
+Square's own payment page, so cards, Apple Pay and Google Pay as today, with Cash App Pay added for the United
+States (Kd: *"only supporting card is insuffucuent"*); the button reads "Pay online", never "Pay by card". India
+pays online by UPI through Razorpay once 18f is built (Kd: *"moust people will use upi"*); until then an Indian
+business uses Pay at the front desk.
+
+**Q1, memberships on the page, Join, and a free trial.**
+- *The business.* In **Your page**, a list of its memberships and packs, each with a tick **Show on your page**;
+  a trial it ticks is offered as a free trial. What the page says about a membership (its price and period, a
+  joining fee, a minimum term, whether it renews) is worked out in ONE place, the one the phone's list of
+  memberships sold in the app reads (18k-i), so the page, the phone and the console give one answer.
+- *The visitor.* The page shows the memberships with **Join** on each, and **Try a free class** where the
+  business offers a trial. Join opens a box under the membership pressed: name, email, phone (optional), the
+  robot check and the form's own tick. Sent, it reads: "Done. Visit {business} to pay and start." Nothing is
+  emailed to the address typed.
+- *The server.* The form's own route and limits (16.3). The message kept on the lead carries what was asked
+  for (join or free trial, and which membership). A person staff already have is never renamed, moved or
+  re-contacted by a form (16.3's rule).
+- *Staff.* Leads tags the person **Wants to join** or **Wants a free trial**, with the membership; Overview
+  says how many are waiting, with a button to them. On the lead, **Add as member** opens Add member with the
+  name, the email and that membership already filled; the invitation goes as it does today.
+- *The worst thing:* a person made a member, or shown as one, by a form a stranger sent. Its first test sends
+  forms for a stranger, a lead, a member and another business's member, and reads that nobody's record changed
+  and every answer was the same.
+- Risky. Its plan reads the privacy policy against what the form now keeps, and settles what the page says
+  about the app being for people of 18 and over.
+
+**Q2, the business's logo.** One picture, uploaded in Your page through the photos' own checks (the first
+bytes, the size cap, the file rebuilt from what draws the picture, a key the server makes; 20c-iv-b), kept as
+`gyms.logo_key`, which exists and nothing writes yet. The page and the card show it; a business with none has
+its name in the logo's place. Risky (an upload). Where else the logo shows (the member's app, emails) is a
+later job's.
+
+**Q3, four looks and a colour.** The business picks one of four looks for its page and one colour from a fixed
+list, and sees its own page in that look before Save. Every colour in the list reads at 7 to 1 or more in
+every look, so no choice can make a page hard to read. The looks are drawn first, as pictures, with a real
+business's details at a phone's size and a laptop's, and Kd sees them before they are built (he asked for
+"very attractive"). `gym_pages` keeps the look and the colour, each text with a CHECK. More looks are added
+later as data, never as a new page. Screen or wording.
+
+**Q4, the card.**
+- **Get your card**, in Your page, offered only while the page is switched on; while it is off, the button that
+  switches it on is there instead. Four shapes: a poster (A4 in India; Letter in the United States and Canada),
+  a counter card, a square picture and a tall story picture. The card is drawn in the page's own look and
+  colour: the logo or the name biggest, one line ("Scan to see our memberships and join"), the QR, the page's
+  address in words under it for a phone that cannot scan, and KWAZO's name small. Downloaded as a picture at
+  print quality, made in the browser from what the console already reads.
+- **One QR on this card**, to the page (*the terminal's own, Kd's to overrule*). The older invite card, for
+  people who are already members, with a QR for each app store (RULINGS 2026-09-13; ROADMAP After launch),
+  stays a card of its own; its line "never shared on social media" was about the join code it carried, and this
+  card carries none.
+- **A printed QR is for good.** It holds the page's address on KWAZO's final website address, so Q4 waits for
+  that address (Stage 4 item 1, as Stage 5's 13b does). A business's `slug` is never changed after it is made:
+  nothing changes it today, and Q4 adds the test that keeps it so. A page switched off, or a business gone,
+  opens a plain page that says the page is not available, never an error.
+- **The QR is proved by reading it back**, as a phone does (`jsqr`, already the web's, in tests): each shape's
+  QR opens that business's exact address. It is drawn with `qrcode-generator` 2.0.4 (MIT, no dependencies of
+  its own, already the phone app's); adding it to the web needs Kd's yes at Q4's plan.
+- *The worst thing:* a printed card that opens another business's page, or nothing. Ordinary.
+
+**Q5, where people came from.** Each shape's QR and the copied link carry a short word (`?from=poster`, from a
+fixed list; anything else is ignored). Your page says, for the last 30 days, how many times the page was
+opened and how many asked to join, by where they came from ("Poster 14 · Instagram story 31"). Counted as a
+number a day for each business and source: no address, no device and nothing about a person is kept. Ordinary.
+
+**Q6, the link looks right when shared, and Google can read it.** The website is drawn in the browser, so a
+link pasted into WhatsApp, Instagram or Messages shows no name or picture, and a search engine reads an empty
+page. For `/gyms/{slug}` the server answers the page's own title, a description, a picture (the main photo or
+the logo) and the business's details in the form search engines read, for a page that is switched on, and the
+plain not-available page otherwise. Everything a business typed is escaped before it is written into the
+page. It changes how the website is served (`infra/Caddyfile`), so it is agreed with the folder that releases
+the server (Stage 5 item 21) before it is built. Risky.
+
+**Q7, pay online when joining.** For a membership or pack the business both shows on its page and sells in the
+app, Join offers **Pay online**.
+- The visitor gives a name and an email, and proves the email with a code sent to it (hashed, ten minutes, one
+  use, the entry points' own limits), so a paid membership never lands on a mistyped or a stranger's address;
+  reads the business's agreement and ticks it, as the phone's Buy does; then pays on Square's own page. The
+  server works out the first payment (the price, a joining fee, tax, a part month) with the code that works it
+  out for the phone (18k-iv), and nothing the browser sends sets an amount.
+- Only when Square says that order's one payment is COMPLETED for exactly that amount: the person is on Your
+  list, "Joined from your page", holding the membership with its bill paid, and the invitation to the app goes
+  to the proved address. A page closed unpaid adds nobody. The same press twice makes one page and one
+  payment; Square's message arriving twice changes nothing.
+- A membership that renews takes its first payment here. Its later bills are paid as any member's without a
+  saved card are, and the app asks them to save one (18d-vii): Square saves only a card typed for that purpose.
+- **Cash App Pay** is switched on for a business in the United States: the payment reads "Paid with Cash App",
+  and its refund is proved in Square's test area first. **Bank transfer stays off** (M11). Afterpay stays off.
+- *The worst thing:* money taken and no membership, or a membership given and no money. Risky, with the two
+  extra passes (CLAUDE.md §6) over Q1 and Q7 together before any real person pays. It waits for M11.
+
+**Q8, UPI in India.** Pay online through Razorpay's page for an Indian business, once 18f is built. Risky.
+
+**M11 (item 27), bank transfer switched off on Square's payment page.** Found while planning Q7. The payment
+page the app makes says no to Cash App Pay and Afterpay and says nothing about a bank transfer (`createPaymentLink`),
+and Square's page on optional checkout settings, read 2026-12-08, says: "ACH defaults on for eligible sellers without a saved
+preference and for new eligible one-time USD links when the seller accepts ACH", and "ACH payments are
+asynchronous ... PENDING means the transfer is processing". The app holds a payment page for 15 minutes and
+records a payment only once it is COMPLETED, so a member in the United States who chose a bank transfer could
+be told "Not paid" with the money on its way. Read, not yet tried: M11 starts by trying it in Square's test
+area. The fix is one more choice said out loud, bank transfer off, with the test that reads it. Taking bank
+transfers properly ("Payment on its way") is a later job, only if businesses ask.
+
 ## 17. The console's look
 
 Kd, 2026-09-26: the LOOK of every console page redesigned — layout, sizes, fonts, text
