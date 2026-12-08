@@ -19,6 +19,9 @@ import { ThisCopy } from "./ThisCopy";
 import { LibraryPart } from "./library/LibraryPart";
 import { MyWorkoutPart } from "./library/MyWorkoutPart";
 import { useMyWorkout } from "./library/useLibrary";
+import { useIsFocused } from "@react-navigation/native";
+import { AnswersLine, useAskFirstContext } from "./askFirst";
+import { useSetupComing } from "./setupFirst";
 
 // Each tab's page as the look draws it (docs/design/phone/pages). Its own picture runs edge to
 // edge from the top and into the page, never a box of its own, with the page's first words over it.
@@ -73,7 +76,30 @@ export function WorkoutScreen() {
     { value: "mine", label: "My Workout", count: mine?.list.length ?? 0 },
     { value: "running", label: "Running" },
   ] as const;
-  const parts = <Segments options={options} selected={part} onPick={setPart} />;
+  const switcher = <Segments options={options} selected={part} onPick={setPart} />;
+  // Exercises and My Workout ask the training questions while they are not given, each time either opens (14f; Kd: "when
+  // clicking exercises and in an exercise's Start the questions need to appear"). Not while setup is still to come, and
+  // never on Running: a run reads none of them, and START asks for itself.
+  const ask = useAskFirstContext();
+  const focused = useIsFocused();
+  const coming = useSetupComing();
+  const known = ask?.answers !== null && ask?.answers !== undefined;
+  const offer = ask?.asks;
+  useEffect(() => {
+    if (!focused || coming || !known || part === "running") return;
+    offer?.("training", "Done", null);
+    // Once each time the tab or the part opens; the answers' own changes ask nothing more.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focused, coming, known, part]);
+  const parts =
+    part === "running" ? (
+      switcher
+    ) : (
+      <View style={styles.parts}>
+        {switcher}
+        <AnswersLine kind="training" />
+      </View>
+    );
   // The three lie just under the picture, never over it (Kd, 37a's click-through: over it they cut it).
   return part === "running" ? (
     <RunningTab units={units} parts={parts} />
@@ -281,6 +307,7 @@ function SignOut() {
 }
 
 const styles = StyleSheet.create({
+  parts: { gap: 6 },
   two: { flexDirection: "row", gap: 10 },
   half: { flex: 1 },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },

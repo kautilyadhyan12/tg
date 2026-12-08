@@ -42,6 +42,7 @@ import { MuscleFigure, MuscleLeader } from "./MuscleFigure";
 import { Records } from "./Records";
 import { ProgressPage } from "../progress/ProgressPage";
 import { KEEPING_LAST } from "../workout/words";
+import { useAskFirst } from "../askFirst";
 import { useWorkoutLayer } from "../workout/WorkoutLayer";
 import { MyWorkoutFull } from "./MyWorkoutFull";
 import { SetUpSheet } from "./SetUpSheet";
@@ -379,6 +380,8 @@ function Foot({
   onFull: () => void;
 }) {
   const layer = useWorkoutLayer();
+  // Start asks the training questions first while they are not given (14f).
+  const askFirst = useAskFirst();
   // Start pressed while the last workout is still being kept on the phone, as My Workout's Start workout says it: that
   // workout's id, said only while it is still being kept (review L3).
   const [busyFor, setBusyFor] = useState<string | null>(null);
@@ -436,10 +439,10 @@ function Foot({
             kind="plain"
             icon="play"
             say={`Start ${entry.text.en.name} now`}
-            onPress={() => {
+            onPress={askFirst("training", "Start", () => {
               const result = layer?.start(one.name, one.exercises);
               setBusyFor(result === "busy" ? (layer?.keeping ?? null) : null);
-            }}
+            })}
           />
         ) : (
           <Button

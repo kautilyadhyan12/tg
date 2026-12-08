@@ -3,6 +3,7 @@ import {
   CURRENT_DISCLAIMER_VERSION,
   consentListResponseSchema,
   consentRecordResponseSchema,
+  type ConsentListResponse,
   deriveHealthFlags,
   healthScreeningResponseSchema,
   type HealthScreening,
@@ -26,37 +27,49 @@ export const TICK_FAILED = "Couldn’t record that just now. Please try again.";
 
 type Status = "loading" | "ready" | "failed";
 
+type Tick = Pick<ConsentListResponse["consents"][number], "purpose" | "wordingVersion" | "recordedAt">;
+
+/** Whether the log holds a tick on these words made in this round of setup (14f): `since` is when the round began, null
+ *  while no answer is kept (none counts: a tick before it belongs to an earlier round, cleared by Start setup again), and
+ *  undefined from a server that does not say (every tick counts, as before). */
+export function tickedSince(log: readonly Tick[], purpose: string, version: string, since: string | null | undefined): boolean {
+  if (since === null) return false;
+  const from = since === undefined ? null : Date.parse(since);
+  return log.some((c) => c.purpose === purpose && c.wordingVersion === version && (from === null || Date.parse(c.recordedAt) >= from));
+}
+
 interface State {
   status: Status;
   /** The answer as it stood when setup opened: where the person lands. */
   first: HealthScreening | null;
   screening: HealthScreening | null;
   saving: boolean;
-  /** The server holds this person's tick on today's words. */
-  ticked: boolean;
-  /** The tick as it stood when setup opened: where the person lands, so a tick never moves them on. */
-  firstTicked: boolean | null;
+  /** The consent log as it loaded: the ticks are read from it against the round's start. A log that does not load is empty,
+   *  which only asks for the ticks again. */
+  log: readonly Tick[];
+  /** Ticked here, on today's words: the server took it. */
+  tickedHere: boolean;
   /** Yes tapped and "Check first" not yet picked: nothing is saved, and the question is not answered. */
   pendingYes: boolean;
   ticking: boolean;
-  /** The server holds this person's tick on today's plan note. */
-  planTicked: boolean;
+  planTickedHere: boolean;
   planTicking: boolean;
   problem: string | null;
 }
 
-export function useHealthStep() {
+/** `since`: when this round of setup began (the setup answers' `startedAt`). */
+export function useHealthStep(since: string | null | undefined) {
   const { session } = useSession();
   const [state, setState] = useState<State>({
     status: "loading",
     first: null,
     screening: null,
     saving: false,
-    ticked: false,
-    firstTicked: null,
+    log: [],
+    tickedHere: false,
     pendingYes: false,
     ticking: false,
-    planTicked: false,
+    planTickedHere: false,
     planTicking: false,
     problem: null,
   });
@@ -72,11 +85,6 @@ export function useHealthStep() {
       setState((s) => ({ ...s, status: "failed" }));
       return;
     }
-    // A log that does not load only asks for the tick again.
-    const has = (purpose: string, version: string) =>
-      log.kind === "ok" && log.data.consents.some((c) => c.purpose === purpose && c.wordingVersion === version);
-    const ticked = has("health_step", NOTE_VERSION);
-    const planTicked = has("plan_screen", PLAN_NOTE_VERSION);
     const { healthScreening } = health.data;
     stored.current = healthScreening;
     setState((s) => ({
@@ -84,9 +92,7 @@ export function useHealthStep() {
       status: "ready",
       first: s.first ?? healthScreening,
       screening: healthScreening,
-      ticked: s.ticked || ticked,
-      firstTicked: s.firstTicked ?? ticked,
-      planTicked: s.planTicked || planTicked,
+      log: log.kind === "ok" ? log.data.consents : s.log,
     }));
   }, [session]);
 
@@ -135,7 +141,7 @@ export function useHealthStep() {
       { method: "POST", path: CONSENTS_PATH, body: { purpose: "health_step", wordingVersion: NOTE_VERSION, appVersion: appVersion() } },
       consentRecordResponseSchema,
     );
-    setState((s) => ({ ...s, ticking: false, ticked: s.ticked || reply.kind === "ok", problem: reply.kind === "ok" ? null : TICK_FAILED }));
+    setState((s) => ({ ...s, ticking: false, tickedHere: s.tickedHere || reply.kind === "ok", problem: reply.kind === "ok" ? null : TICK_FAILED }));
   }, [session]);
 
   /** The tick beside the plan's note, the same way. */
@@ -148,7 +154,7 @@ export function useHealthStep() {
     setState((s) => ({
       ...s,
       planTicking: false,
-      planTicked: s.planTicked || reply.kind === "ok",
+      planTickedHere: s.planTickedHere || reply.kind === "ok",
       problem: reply.kind === "ok" ? null : TICK_FAILED,
     }));
   }, [session]);
@@ -166,7 +172,23 @@ export function useHealthStep() {
     setState((s) => ({ ...s, screening: none, pendingYes: false }));
   }, []);
 
-  return { ...state, answer, tick, tickPlan, retry, openYes, forget };
+  const { log, tickedHere, planTickedHere, ...rest } = state;
+  /** The tick beside the health note, on today's words, made in this round of setup. */
+  const ticked = tickedHere || tickedSince(log, "health_step", NOTE_VERSION, since);
+  return {
+    ...rest,
+    ticked,
+    /** The tick as the log had it when setup opened: where the person lands, so a tick never moves them on. Null until loaded. */
+    firstTicked: state.status === "ready" ? tickedSince(log, "health_step", NOTE_VERSION, since) : null,
+    /** The tick beside the plan's note, the same way. */
+    planTicked: planTickedHere || tickedSince(log, "plan_screen", PLAN_NOTE_VERSION, since),
+    answer,
+    tick,
+    tickPlan,
+    retry,
+    openYes,
+    forget,
+  };
 }
 
 export type HealthStep = ReturnType<typeof useHealthStep>;

@@ -226,6 +226,8 @@ export interface FitnessProfileRow {
   diet: string | null;
   mealsPerDay: number | null;
   updatedAt: Date;
+  /** When this row was made: a setup started again begins a new row (14f: a note ticked before it is asked again). */
+  createdAt: Date;
 }
 
 interface FitnessProfileDbRow {
@@ -248,6 +250,7 @@ interface FitnessProfileDbRow {
   diet: string | null;
   meals_per_day: number | null;
   updated_at: Date;
+  created_at: Date;
 }
 
 const toFitnessProfile = (r: FitnessProfileDbRow): FitnessProfileRow => ({
@@ -270,6 +273,7 @@ const toFitnessProfile = (r: FitnessProfileDbRow): FitnessProfileRow => ({
   diet: r.diet,
   mealsPerDay: r.meals_per_day,
   updatedAt: r.updated_at,
+  createdAt: r.created_at,
 });
 
 /** The columns every fitness-profile read and RETURNING lists, in one place, so
@@ -295,6 +299,7 @@ const FITNESS_PROFILE_COLUMNS = [
   "diet",
   "meals_per_day",
   "updated_at",
+  "created_at",
 ] as const;
 
 /** Null when the user has not started onboarding (no row) — the common case;

@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import { Image, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
+  ASKED_LATER,
   SCREENS,
   SCREEN_OF_MISSING,
+  allScreens,
   cleanEquipment,
   defaultUnits,
   directionOf,
@@ -29,10 +31,10 @@ import { useSession } from "../../session/SessionProvider";
 import { invitationsPath } from "../Invitation";
 import { SignOutAsk } from "../SignOutAsk";
 import { useLookOpen } from "../setupFirst";
+import { useAskFirstContext } from "../askFirst";
 import { PlanBar } from "./PlanPanel";
 import {
   AboutScreen,
-  DayScreen,
   EquipmentScreen,
   FoodScreen,
   GoalScreen,
@@ -51,16 +53,20 @@ import { LOAD_FAILED, useSetupAnswers } from "./useSetupAnswers";
 // picture glowing behind it. Every answer is saved the moment it is given, and the server's daily
 // number sits on every screen from the moment it exists. In front of the tabs until it is finished
 // ("front"), with Sign out its only way out; opened from Me or a goal after that ("over"), with close.
+//
+// Shorter since 14f: in front of the tabs it asks only what the first plan needs (the goal, about
+// you, the target, the week and the health question). Opened after that it is "Your plan": every
+// answer in one list, the ones setup does not ask among them (your training, equipment, food), each
+// opening its own screen and coming straight back.
 
 const VIEWS: Record<SetupScreenId, (props: ScreenProps) => React.JSX.Element> = {
   goal: GoalScreen,
   about: AboutScreen,
   target: TargetScreen,
-  day: DayScreen,
-  training: TrainingScreen,
   week: WeekScreen,
-  equipment: EquipmentScreen,
   health: HealthScreen,
+  training: TrainingScreen,
+  equipment: EquipmentScreen,
   food: FoodScreen,
   gym: PlaceScreen,
   plan: PlanScreen,
@@ -171,8 +177,25 @@ function SetupBody({
       void session.keepName(saved.displayName);
     },
   });
-  const health = useHealthStep();
+  // The notes' ticks count from when this round of setup began (14f): Start setup again asks them again.
+  const health = useHealthStep(ob.first === null ? null : ob.answers.startedAt);
   const waiting = useWaiting();
+  // Closed by any way (Done, ✕, Start, back), the questions asked where they are needed read the answers again (14f):
+  // what was answered or cleared here (Start setup again clears them) is never asked as it stood before.
+  // Read once the saves still on their way have landed (14f review, L2): a ✕ pressed straight after a tap never reads
+  // the answer as still missing.
+  const askFirst = useAskFirstContext();
+  const readAgain = useRef(askFirst?.again);
+  readAgain.current = askFirst?.again;
+  const settledNow = useRef(ob.settled);
+  settledNow.current = ob.settled;
+  useEffect(
+    () => () => {
+      const read = readAgain.current;
+      void settledNow.current().then(() => read?.(), () => read?.());
+    },
+    [],
+  );
   const [picked, setPicked] = useState<SetupScreenId | null>(at);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
@@ -224,7 +247,13 @@ function SetupBody({
 
   // Screen 8's answer comes from its own route, laid beside the rest as the browser does.
   const answers: SetupAnswers = { ...ob.answers, health: health.screening };
-  const screens = visibleScreens(answers).filter((s) => s.id !== "gym" || (waiting ?? []).length > 0);
+  const setupDone = ob.answers.onboardingCompleted === true;
+  /** "Your plan": opened from a page once setup is finished. The plan screen is where it opens and where every
+   *  answer's screen comes back to; there are no steps to count. */
+  const hub = mode === "over" && setupDone;
+  const screens = hub
+    ? allScreens(answers).filter((s) => s.id !== "gym")
+    : visibleScreens(answers).filter((s) => s.id !== "gym" || (waiting ?? []).length > 0);
   /** The health screen is done with its answer saved, no Yes left waiting for "Check first", and its note ticked. */
   const done = (id: SetupScreenId, a: SetupAnswers, ticked: boolean = health.ticked): boolean =>
     screenAnswered(id, a) && (id !== "health" || (ticked && !health.pendingYes));
@@ -233,13 +262,14 @@ function SetupBody({
     screens.find((s) => s.id !== "plan" && !done(s.id, from, ticked))?.id ?? "plan";
   /** Where the person lands, from the answers and the tick as they stood on opening: a tick never moves them on. */
   const firstOpen = () => openIn(ob.first === null ? answers : { ...ob.first, health: health.first }, health.firstTicked === true);
-  const current = picked ?? (ob.first === null ? "goal" : firstOpen());
+  const current = picked ?? (hub ? "plan" : ob.first === null ? "goal" : firstOpen());
   const index = Math.max(0, screens.findIndex((s) => s.id === current));
   const screen = screens[index];
   const direction = directionOf(answers.weightGoal);
   const isPlan = screen?.id === "plan";
-  const nextId = adjusting ? openIn(answers, health.ticked) : (screens[index + 1]?.id ?? "plan");
-  const setupDone = ob.answers.onboardingCompleted === true;
+  const nextId = hub ? "plan" : adjusting ? openIn(answers, health.ticked) : (screens[index + 1]?.id ?? "plan");
+  /** A screen setup does not ask may be left with nothing answered. */
+  const askedLater = screen !== undefined && ASKED_LATER.includes(screen.id);
 
   const goTo = (id: SetupScreenId) => {
     setPicked(id);
@@ -288,7 +318,8 @@ function SetupBody({
     onClose();
     if (onSettled !== undefined) void ob.settled().then(onSettled, onSettled);
   };
-  const back = index > 0 ? screens[index - 1] : undefined;
+  const planScreen = screens.find((s) => s.id === "plan");
+  const back = hub ? (isPlan ? undefined : planScreen) : index > 0 ? screens[index - 1] : undefined;
   useEffect(() => {
     leave.current =
       mode === "over"
@@ -418,11 +449,11 @@ function SetupBody({
                 goTo(back.id);
               }
         }
-        step={index}
-        steps={screens.length}
+        {...(hub ? {} : { step: index, steps: screens.length })}
       />
       {signOutAsk}
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+      {/* A scroll of its own for each screen: one opened from a scrolled list, or after a long screen, starts at its top. */}
+      <ScrollView key={screen.id} testID={`setup-${screen.id}`} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <Txt kind="h1">{title}</Txt>
         <PlanBar plan={ob.plan} direction={direction} units={units} targetShown={targetShownValue(direction, answers, units)} />
         <View_
@@ -441,6 +472,7 @@ function SetupBody({
           }}
           invitations={waiting}
           adjust={adjust}
+          everyAnswer={hub}
           busy={busy || health.saving}
         />
         {isPlan && !setupDone && toAnswer.length > 0 ? (
@@ -477,10 +509,10 @@ function SetupBody({
           />
         ) : (
           <Button
-            label={isPlan ? "Done" : adjusting && nextId === "plan" ? "Back to your plan" : "Continue"}
-            kind={answered ? "main" : "plain"}
+            label={isPlan ? "Done" : hub || (adjusting && nextId === "plan") ? "Back to your plan" : "Continue"}
+            kind={answered || askedLater ? "main" : "plain"}
             style={styles.next}
-            disabled={!answered || health.saving}
+            disabled={(!answered && !askedLater) || health.saving}
             busy={busy}
             onPress={() => {
               void goOn(() => {

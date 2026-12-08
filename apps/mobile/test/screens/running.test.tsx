@@ -19,7 +19,7 @@ import { clock, distance, keptRunWhen, runName } from "../../src/screens/running
 import type { Ask, AskInit } from "../../src/session/calls";
 import { phoneTimeZone } from "../../src/session/phoneTimeZone";
 import { SIGNED_IN_ELSEWHERE } from "@app/shared";
-import { RAVI, fakeServer, kept, memoryStore, profile, refusal, tokens, type Reply } from "../kit";
+import { RAVI, fakeServer, kept, memoryStore, profile, refusal, setupAnswers, tokens, type Reply, type Route } from "../kit";
 import { realRuns, type RealPoint } from "../realRuns";
 
 // Record a run (ROADMAP Stage 5 37a), through the whole app. The worst thing on the phone's side:
@@ -99,7 +99,8 @@ beforeEach(async () => {
 });
 
 /** The server: the person's runs, a POST kept once for its id. `online` false is no signal. */
-function runServer(user = RAVI, map: MapSource = OPENFREEMAP) {
+/** `setup`: the setup answers' route; left out, the server has none to give, so nothing is asked (14f). */
+function runServer(user = RAVI, map: MapSource = OPENFREEMAP, setup?: Route) {
   const saved: SaveRunRequest[] = [];
   const posts: { body: unknown; key: string | undefined }[] = [];
   // `postHeld`: a save's answer waits for it; `postDown`: the server answers every save with a fault of its own.
@@ -117,6 +118,7 @@ function runServer(user = RAVI, map: MapSource = OPENFREEMAP) {
   };
   const climbAsks: unknown[] = [];
   const server = fakeServer({
+    ...(setup === undefined ? {} : { "/v1/users/me/onboarding": setup }),
     // The run's elevation gain, as the server's height map works it out (37b-ii).
     "/v1/geo/runs/climb": (body) => {
       climbAsks.push(body);
@@ -2362,4 +2364,46 @@ describe("the dot's beam follows the phone (37p)", () => {
       expect(compassMotion.compass.starts).toBe(phone === "none" ? 1 : 0);
     });
   }
+});
+
+describe("the training questions before the first run (14f)", () => {
+  it("START asks them first, its last button Start run; ✕ starts nothing; answered, the same START gets the run ready", async () => {
+    const held = setupAnswers({ fitnessLevel: null, availableEquipment: [], trainingPlaces: [] });
+    const s = runServer(RAVI, OPENFREEMAP, held.route);
+    await render(<App extra={extra} store={memoryStore(kept(1))} ask={s.ask} runStore={s.runStore} />);
+    await fireEvent.press(await screen.findByRole("tab", { name: "Workout" }));
+    // Exercises asks as it opens; left for now.
+    await fireEvent.press(within(await screen.findByTestId("sheet")).getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      expect(screen.queryByTestId("sheet")).toBeNull();
+    });
+    await fireEvent.press(await screen.findByRole("button", { name: "Running" }));
+    // Running itself asks nothing as it opens: a run reads none of it.
+    expect(await screen.findByRole("button", { name: "Start run" })).toBeTruthy();
+    expect(screen.queryByTestId("sheet")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Start run" }));
+    const sheet = within(await screen.findByTestId("sheet"));
+    expect(sheet.getByRole("header", { name: "Your training" })).toBeTruthy();
+    await fireEvent.press(sheet.getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      expect(screen.queryByTestId("sheet")).toBeNull();
+    });
+    expect(screen.queryByText("Get ready")).toBeNull();
+    expect(runNow()).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Start run" }));
+    const again = within(await screen.findByTestId("sheet"));
+    await waitFor(() => {
+      expect((again.getByRole("button", { name: /^Beginner\./ }).props.accessibilityState as { disabled: boolean }).disabled).toBe(false);
+    });
+    await fireEvent.press(again.getByRole("button", { name: /^Beginner\./ }));
+    await fireEvent.press(again.getByRole("button", { name: "Next" }));
+    await fireEvent.press(await again.findByRole("button", { name: "Outdoors" }));
+    await fireEvent.press(again.getByRole("button", { name: "No equipment" }));
+    await waitFor(() => {
+      expect((again.getByRole("button", { name: "Start run" }).props.accessibilityState as { disabled: boolean }).disabled).toBe(false);
+    });
+    await fireEvent.press(again.getByRole("button", { name: "Start run" }));
+    expect(await screen.findByText("Get ready")).toBeTruthy();
+    expect(held.answers).toMatchObject({ fitnessLevel: "beginner", trainingPlaces: ["outdoors"], availableEquipment: ["none"] });
+  });
 });
