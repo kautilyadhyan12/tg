@@ -253,6 +253,13 @@ describe('userService repoint (Card 6)', () => {
       expect(timezoneUpdate('Asia/Kolkata', 'Asia/Kolkata')).toBeNull();
     });
 
+    // Item 42: the server keeps a zone by the name every database knows, which the browser may spell the old way.
+    it('returns null when the server keeps the same zone by another name', () => {
+      expect(timezoneUpdate('Asia/Kolkata', 'Asia/Calcutta')).toBeNull();
+      expect(timezoneUpdate('Europe/Kyiv', 'Europe/Kiev')).toBeNull();
+      expect(timezoneUpdate('Asia/Kolkata', 'Asia/Dhaka')).toBe('Asia/Dhaka');
+    });
+
     it('returns the new zone when the user has moved', () => {
       expect(timezoneUpdate('Europe/London', 'Asia/Kolkata')).toBe('Asia/Kolkata');
     });

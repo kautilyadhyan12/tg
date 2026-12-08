@@ -10,6 +10,7 @@
 //   GET   /v1/users/me                   carries onboardingCompleted (the gate)
 // Shapes are @app/shared users.ts (putFitnessProfileRequestSchema,
 // updateProfileRequestSchema, userProfileSchema).
+import { sameZone } from '@app/shared';
 import authApi from './authApi';
 
 // Height/target-weight go onto the fitness profile in CM/KG; the API's
@@ -155,7 +156,8 @@ export function timezoneUpdate(stored, detected) {
   // profile response, so nothing upstream guarantees a string — and the caller
   // discards this promise, so a throw here became an unhandled rejection.
   const current = typeof stored === 'string' ? stored.trim() : '';
-  return zone === current ? null : zone;
+  // However each spells it: the server keeps "Asia/Kolkata" where the browser may say "Asia/Calcutta" (item 42).
+  return zone === current || sameZone(zone, current) ? null : zone;
 }
 
 // Guard against the DUPLICATE write Kd's smoke caught: login() and the

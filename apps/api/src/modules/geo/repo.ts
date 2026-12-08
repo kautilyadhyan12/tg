@@ -164,22 +164,6 @@ const runLocal = (sql: Sql, timeZone: string) => sql`(started_at AT TIME ZONE co
 const dayEarly = (sql: Sql, day: string, timeZone: string) => sql`((${day}::date - 2)::timestamp AT TIME ZONE ${timeZone})`;
 const monthLate = (sql: Sql, first: string, timeZone: string) => sql`((${first}::date + interval '1 month 2 days')::timestamp AT TIME ZONE ${timeZone})`;
 
-/** The time zones Postgres knows, read once for the process: their names by their names in small letters. */
-let zoneNames: Promise<Map<string, string>> | null = null;
-/** `zone` as Postgres names it, in its own letters; null for a name it does not know, or none (37o, round one L2: the
- *  list was read at every save, about 30 ms of a database connection). */
-export async function knownTimeZone(sql: Sql | TransactionSql, zone: string | null): Promise<string | null> {
-  if (zone === null || zone === "") return null;
-  zoneNames ??= sql<{ name: string }[]>`SELECT name FROM pg_timezone_names`.then(
-    (rows) => new Map(rows.map((r) => [r.name.toLowerCase(), r.name])),
-    (err: unknown) => {
-      zoneNames = null;
-      throw err;
-    },
-  );
-  return (await zoneNames).get(zone.toLowerCase()) ?? null;
-}
-
 /** A page of the person's runs, newest first, from the cursor, or from the end of the day `upTo` of
  *  their own time zone (`timeZone`, a safeTimeZone-validated IANA name, always a parameterized value). */
 export async function listRuns(

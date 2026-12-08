@@ -54,7 +54,7 @@ export const gymLeads = pgTable(
      *  only when the form makes a new lead. */
     referredBy: uuid("referred_by").references(() => users.id, { onDelete: "set null" }),
     referredAt: timestamp("referred_at", { withTimezone: true }),
-    /** What the person last asked for with Join on the gym's page, and when (0270; Q1): `join` or `trial`, the
+    /** What the person last asked for with Join on the gym's page, and when (0271; Q1): `join` or `trial`, the
      *  membership's name then, and the membership while the gym still has it. The foreign key is `(gym_id,
      *  wants_type_id)` → the type's `(gym_id, id)`, ON DELETE SET NULL (wants_type_id), written in the migration.
      *  `wantsFullName`: the name typed with that Join, which may not be the lead's own. */
@@ -216,7 +216,7 @@ export const gymLeadEnquiries = pgTable(
     source: text("source"),
     message: text("message").notNull().default(""),
     mayEmail: boolean("may_email").notNull().default(false),
-    /** Sent with Join on the gym's page (0270; Q1): `join` or `trial`, and the membership's name then. */
+    /** Sent with Join on the gym's page (0271; Q1): `join` or `trial`, and the membership's name then. */
     ask: text("ask"),
     askName: text("ask_name"),
     createdAt: createdAt(),

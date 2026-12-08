@@ -594,6 +594,16 @@ d("onboarding v2 routes (real Postgres)", () => {
     const bad = await inject({ method: "GET", url: path("Mars/Olympus_Mons"), cookies });
     expect(bad.statusCode).toBe(400);
     expect((JSON.parse(bad.body) as { error: string }).error).toBe("unknown_time_zone");
+    // A zone by an old name, or by a name Node spells another way, is that zone, never refused (item 42, round one H1):
+    // the same plan as by today's name, read and saved.
+    const kolkata = await get(cookies, "Asia/Kolkata");
+    for (const zone of ["Asia/Calcutta", "asia/calcutta", "Etc/UTC", "Europe/Kiev", "US/Eastern", "Asia/Saigon"]) {
+      const res = await inject({ method: "GET", url: path(zone), cookies });
+      expect(res.statusCode, `${zone}: ${res.body}`).toBe(200);
+    }
+    expect((await get(cookies, "Asia/Calcutta")).plan?.["finishDate"]).toBe(kolkata.plan?.["finishDate"]);
+    const saved = await patch(cookies, SCREENS.goal, "Asia/Calcutta");
+    expect(saved.statusCode, saved.body).toBe(200);
     // And an unknown query parameter is refused rather than ignored.
     expect((await inject({ method: "GET", url: "/v1/users/me/onboarding?tz=Asia/Kolkata", cookies })).statusCode).toBe(400);
   });

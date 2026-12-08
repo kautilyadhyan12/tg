@@ -27,7 +27,7 @@ import { dayInTz, safeTimeZone } from "../gamification/streak.js";
 import { planAnswersFor } from "../plan/answers.js";
 import { missingPlanInputs, noDeficitReasons, resolvePlan } from "../plan/maths.js";
 import type { UsersEmailSender } from "./email.js";
-import { knownTimeZone } from "../geo/repo.js";
+import { knownTimeZone } from "../timeZones/repo.js";
 import * as repo from "./repo.js";
 import { personToday } from "./age.js";
 import {
@@ -246,11 +246,12 @@ export async function updateProfile(
   patch: UpdateProfileRequest,
   onBefore?: (before: repo.ShownBefore) => void,
 ): Promise<UserProfile> {
-  // A zone is kept as the database names it, and one it does not know is not kept: every reader of a person's days
-  // hands it to the database, which refused it (37u, the second running hunt's G4). The zone they had stays.
+  // A zone is kept by today's name as the database names it (item 42), and one it does not know is not kept: every
+  // reader of a person's days hands it to the database, which refused it (37u, the second running hunt's G4). The zone
+  // they had stays.
   const kept = { ...patch };
   if (typeof patch.timezone === "string") {
-    const zone = safeTimeZone(patch.timezone) === patch.timezone ? await knownTimeZone(deps.sql, patch.timezone) : null;
+    const zone = await knownTimeZone(deps.sql, patch.timezone);
     if (zone === null) delete kept.timezone;
     else kept.timezone = zone;
   }
@@ -699,8 +700,7 @@ export async function startPerson(deps: UsersDeps, userId: string, body: StartRe
   if (row.dateOfBirth !== null && row.dateOfBirth !== body.dateOfBirth) {
     throw new UsersError(409, "date_set", START_REFUSALS.dateSet);
   }
-  const phoneZone =
-    body.timeZone !== null && safeTimeZone(body.timeZone) === body.timeZone ? await knownTimeZone(deps.sql, body.timeZone) : null;
+  const phoneZone = await knownTimeZone(deps.sql, body.timeZone);
   const now = deps.now?.() ?? new Date();
   const today = dayInTz(now, phoneZone ?? safeTimeZone(row.timezone));
   const age = ageOn(body.dateOfBirth, today);
@@ -755,8 +755,7 @@ export async function changeDateOfBirth(deps: UsersDeps, userId: string, body: D
   const row = await repo.getProfile(deps.sql, userId);
   if (row === null) throw new UsersError(401, "unauthorized", "authentication required");
   if (row.dateOfBirth === null) throw new UsersError(409, "not_started", DATE_CHANGE_REFUSALS.notStarted);
-  const phoneZone =
-    body.timeZone !== null && safeTimeZone(body.timeZone) === body.timeZone ? await knownTimeZone(deps.sql, body.timeZone) : null;
+  const phoneZone = await knownTimeZone(deps.sql, body.timeZone);
   const now = deps.now?.() ?? new Date();
   const today = dayInTz(now, phoneZone ?? safeTimeZone(row.timezone));
   const accountToday = await personToday(deps.sql, row.timezone ?? phoneZone, now);
