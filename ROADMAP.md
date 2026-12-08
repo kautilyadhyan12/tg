@@ -570,7 +570,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - 28c. [ ] **A business saves its own ready-made messages**: Save as ready-made, change, remove. After 28b. Ordinary; Opus xhigh.
 29. **A page people join from, and its card** (Kd, 2026-12-08, `rulings/2026-12-08-q-join-page-and-card.md`; spec Part 3 §16.11): the business's public page gains its memberships and Join, four looks and a logo, and a card with a QR to print and post. Nobody becomes a member by scanning: only when staff add them or their payment is complete. The web folder's next jobs, before item 28 (Kd, 2026-12-08), each in a fresh terminal.
    - Q1. [x] **Memberships on the page, Join, and a free trial** · merged 2026-12-08 · PR #774
-   - Q2. [ ] **The business's logo**: uploaded once, shown on its page and its card. Risky (an upload); Opus xhigh.
+   - Q2. [x] **The business's logo** · merged 2026-12-09 · PR #777
    - Q3. [ ] **Four looks and a colour for the page**: drawn first and shown to Kd, then built; the business sees its own page in a look before Save. Screen or wording; Opus high.
    - Q4. [ ] **The card with its QR**, in four shapes (poster, counter card, square, story). After Q2 and Q3; waits for the website's final address (Stage 4 item 1), since a printed QR is for good. Ordinary; Opus xhigh.
    - Q5. [ ] **Where people came from**: the page's visits and joins of the last 30 days, by poster, counter card, post, story or link; nothing about a person kept. After Q4. Ordinary; Opus high.

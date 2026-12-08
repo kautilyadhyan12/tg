@@ -2,20 +2,20 @@ import { useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { Check, Clock, Loader2, MapPin } from 'lucide-react';
 import { ENQUIRY_SOURCE_WORDS, ENQUIRY_WORDS, GYM_ENQUIRY_MAX_MESSAGE_CHARS, JOIN_WORDS, LEAD_SOURCES, joinButtonWords } from '@app/shared';
-import { orgService, errorCode, errorStatus, errorText, gymPhotoUrl } from '../api/orgsApi';
-import { EMPTY_ENQUIRY, enquiryBody, enquiryProblem, facilityLines, hoursView } from './gymPublicView';
+import { orgService, errorCode, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../api/orgsApi';
+import { EMPTY_ENQUIRY, PUBLIC_PAGE_BACKGROUND, PUBLIC_PAGE_INK, enquiryBody, enquiryProblem, facilityLines, hoursView } from './gymPublicView';
 import { useRobotCheck } from './useRobotCheck';
 import PhotoViewer from '../components/common/PhotoViewer';
 
 // A gym's own page, `/gyms/{slug}` (ROADMAP 20c-iv-a; spec Part 3 §16.3): the gym's
-// name, town, photos (20c-iv-b), opening hours, "About us" and facilities, the memberships it shows with Join (Q1, §16.11),
+// logo (Q2) and name, town, photos (20c-iv-b), opening hours, "About us" and facilities, the memberships it shows with Join (Q1, §16.11),
 // and a form that makes the person one of its leads. Public: no sign-in. `?embed=1` is the form alone, for the
 // frame a gym puts in its own website. Whatever happened to the message, a sent form
 // says the same thanks.
 
 // The public pages' own look (this page and a member's invite page): light, whatever the
 // app's look, as a business's website around it may be.
-export const INK = '#1A1916';
+export const INK = PUBLIC_PAGE_INK;
 export const MUTED = '#5E5A52';
 export const LINE = '#E4E1DA';
 export const ACCENT = '#E8590C';
@@ -361,7 +361,7 @@ export default function GymPublicPage() {
   const shell = (children) => (
     // Its own background in a frame too: the app's is dark, and the page behind a frame
     // is the gym's website, whatever colour that is.
-    <div className={embedded ? 'min-h-screen p-4' : 'min-h-screen px-4 py-8 sm:py-12'} style={{ background: embedded ? '#FFFFFF' : '#F6F5F2', color: INK }}>
+    <div className={embedded ? 'min-h-screen p-4' : 'min-h-screen px-4 py-8 sm:py-12'} style={{ background: embedded ? '#FFFFFF' : PUBLIC_PAGE_BACKGROUND, color: INK }}>
       <div className="mx-auto w-full max-w-2xl flex flex-col gap-6">{children}</div>
     </div>
   );
@@ -400,6 +400,15 @@ export default function GymPublicPage() {
   return shell(
     <>
       <header className="flex flex-col gap-2">
+        {/* The logo whole, at its own shape: never cropped, stretched or made bigger than it is. */}
+        {page.logo ? (
+          <img
+            src={gymLogoUrl({ slug, logoId: page.logo.id })}
+            alt={`${page.name} logo`}
+            className="self-start w-auto h-auto object-contain mb-2"
+            style={{ maxHeight: 80, maxWidth: 'min(100%, 320px)' }}
+          />
+        ) : null}
         <h1 className="text-3xl sm:text-4xl font-bold tracking-tight" style={{ color: INK }}>
           {page.name}
         </h1>

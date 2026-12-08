@@ -4,6 +4,11 @@
 import { ENQUIRY_WORDS, GYM_FACILITY_WORDS } from '@app/shared';
 import { WEEKDAYS, dayLine, gymToday, isoWeekdayOfDay } from './console/hoursView';
 
+/** The public page's own background and words' colour: light, whatever the console's look. Your page shows the logo on
+ *  them, as visitors will see it (Q2). */
+export const PUBLIC_PAGE_BACKGROUND = '#F6F5F2';
+export const PUBLIC_PAGE_INK = '#1A1916';
+
 /** The facilities the gym ticked, as words, then the ones it added itself: one list. */
 export function facilityLines(page) {
   const lines = (page?.facilities ?? []).map((facility) => GYM_FACILITY_WORDS[facility]).filter(Boolean);
