@@ -45,7 +45,7 @@ try {
   // The front page: the site's own address alone (a query string does not change the address, and Caddy reads `//` as `/`).
   for (const p of ["/", "/?utm_source=google", "//"]) {
     const r = await get(p); const html = await r.text();
-    check(`${p} is the front page`, r.status === 200 && html.includes("<title>KWAZO | Software for Fitness Businesses") && !html.includes(CONSOLE), String(r.status));
+    check(`${p} is the front page`, r.status === 200 && html.includes("Fitness business software and training app</title>") && !html.includes(CONSOLE), String(r.status));
     check(`${p} runs only its own script`, /(?:^|; )script-src 'self'(?:;|$)/.test(policyIn(html)) && !policyIn(html).includes("unsafe"), policyIn(html));
     check(`${p} may not be framed`, (r.headers.get("content-security-policy") ?? "") === "frame-ancestors 'none'", r.headers.get("content-security-policy") ?? "none");
     check(`${p} keeps to https, sniffs nothing, and is read again on every visit`, (r.headers.get("strict-transport-security") ?? "").includes("max-age=31536000") && r.headers.get("x-content-type-options") === "nosniff" && r.headers.get("cache-control") === "no-cache", `${r.headers.get("strict-transport-security")} ${r.headers.get("x-content-type-options")} ${r.headers.get("cache-control")}`);
@@ -71,14 +71,14 @@ try {
     const r = await get(p); check(`${p} is served`, r.status === 200 && !(await r.text()).includes(CONSOLE), `${r.status} ${r.headers.get("content-type")}`);
   }
 
-  // The front page's own files: kept for good (their names change with their content), clips streamable.
+  // The front page's own files: kept for good (their names change with their content), photos sent as they are.
   const assets = readdirSync(path.join(site, "assets"));
-  const css = assets.find((f) => /^home-.*\.css$/.test(f)); const clip = assets.find((f) => /^w1-clip-.*\.mp4$/.test(f));
+  const css = assets.find((f) => /^home-.*\.css$/.test(f)); const photo = assets.find((f) => /^reception-.*\.webp$/.test(f));
   const cssAnswer = await get(`/assets/${css}`);
   check("the front page's stylesheet is kept for good", cssAnswer.status === 200 && cssAnswer.headers.get("cache-control") === "public, max-age=31536000, immutable", cssAnswer.headers.get("cache-control") ?? "none");
-  const part = await get(`/assets/${clip}`, { headers: { Range: "bytes=0-99" } });
-  check("a clip can be read in parts (Safari needs it)", part.status === 206 && (part.headers.get("content-range") ?? "").startsWith("bytes 0-99/") && part.headers.get("content-type") === "video/mp4", `${part.status} ${part.headers.get("content-range")} ${part.headers.get("content-type")}`);
-  check("a clip is not compressed again", part.headers.get("content-encoding") === null, part.headers.get("content-encoding") ?? "none");
+  const pic = await get(`/assets/${photo}`, { headers: { "Accept-Encoding": "gzip, zstd" } });
+  check("the opening photo is kept for good, as a picture", pic.status === 200 && pic.headers.get("cache-control") === "public, max-age=31536000, immutable" && pic.headers.get("content-type") === "image/webp", `${pic.status} ${pic.headers.get("cache-control")} ${pic.headers.get("content-type")}`);
+  check("a photo is not compressed again", pic.headers.get("content-encoding") === null, pic.headers.get("content-encoding") ?? "none");
   // A built file that is not there (a visit in the middle of an update) is "not found" and kept by nobody,
   // never the console's page kept for a year in its place (12a's security pass, L1).
   for (const p of ["/assets/home-NOSUCHFILE.css", "/assets/no-such-chunk.js", "/assets/"]) {
