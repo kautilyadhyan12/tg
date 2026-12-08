@@ -7422,41 +7422,35 @@ app, Join offers **Pay online**.
 - A membership that renews takes its first payment here. Its later bills are paid as any member's without a
   saved card are, and the app asks them to save one (18d-vii): Square saves only a card typed for that purpose.
 - **Cash App Pay** is switched on for a business in the United States: the payment reads "Paid with Cash App",
-  and its refund is proved in Square's test area first. A bank transfer is taken as M11 builds it. Afterpay stays off.
+  and its refund is proved in Square's test area first. **Bank transfer stays off** (M11). Afterpay stays off.
 - *The worst thing:* money taken and no membership, or a membership given and no money. Risky, with the two
   extra passes (CLAUDE.md §6) over Q1 and Q7 together before any real person pays. It waits for M11.
 
 **Q8, UPI in India.** Pay online through Razorpay's page for an Indian business, once 18f is built. Risky.
 
-**M11 (item 27), a bank transfer on Square's payment page is taken properly** (Kd, 2026-12-08: *"i think it needs
-to be added if square allows as many bysuness uses it"*; the terminal had recommended switching it off).
+**M11 (item 27), bank transfer switched off on Square's payment page** (Kd, 2026-12-08: *"ok bank transfer off"*).
 - *What was found, planning Q7.* The payment page the app makes says no to Cash App Pay and Afterpay and says
   nothing about a bank transfer (`createPaymentLink`). Square's page on optional checkout settings, read
   2026-12-08: "ACH defaults on for eligible sellers without a saved preference and for new eligible one-time USD
   links when the seller accepts ACH", and "PENDING means the transfer is processing; FAILED means it didn't
   complete. A checkout confirmation or redirect doesn't confirm payment completion." Its page on bank transfer
   payments: only in the United States and in USD; "It can take up to two to three business days to complete the
-  payment"; such a payment "cannot be canceled or completed using the Payments API"; "An ACH transfer can only
-  be refunded after it's COMPLETED." The app holds a payment page for 15 minutes and records a payment only once
-  it is COMPLETED, so today a member who chose a bank transfer could be told "Not paid" with the money on its
-  way. Read, not yet tried: M11 starts by trying it in Square's test area.
-- *What is built.* The app says the choice out loud (`bank_account`), on for a business in the United States
-  that Square lets take one. A bill or a fee paid by a bank transfer reads **Payment on its way**, with the day
-  it began and "It can take up to 3 business days.", to the member and to staff alike; it is not overdue, Pay is
-  not offered on it again, the card on file is not charged for it, and no overdue notice goes for it (16.2).
-  When Square says COMPLETED for exactly that amount it reads Paid, "Bank transfer", with its receipt; when
-  Square says FAILED it is owed again from that day, the member is told in the app and staff read it on Failed
-  payments. The membership is held from other payments only while Square may still take the money. Refund goes
-  back to the bank account through Square, once the payment is complete. Square's message arriving twice, or
-  late, changes nothing twice.
-- *Somebody joining (Q7)* who pays by bank transfer is a member when the money arrives, never before, and the
-  page says so before they choose ("Your invitation comes when your bank transfer arrives, usually in 2 to 3
-  business days. To start today, pay another way."): *the terminal's own, Kd's to overrule*.
-- *The worst thing:* a member told "Not paid" for money that is on its way, who then pays twice; or a bill
-  reading Paid for a transfer that failed. Risky. A bank transfer pays one bill at a time: it is never a way to
-  be charged by itself each month (Square saves only cards).
-- **If M11 is not built before the first real member pays in the app, bank transfer is switched off until it
-  is**: one line, said in the launch list.
+  payment". The app holds a payment page for 15 minutes and records a payment only once it is COMPLETED, so
+  today a member who chose a bank transfer could be told "Not paid" with the money on its way. Read, not yet
+  tried: M11 starts by trying it in Square's test area.
+- *The fix.* One more choice said out loud on every payment page, bank transfer off (`bank_account: false`),
+  with the test that reads it. Risky (money), and small.
+- *Why off, and not taken.* Kd first asked for it to be taken (*"i think it needs to be added if square allows
+  as many bysuness uses it"*). Read the same day: what PushPress, Zen Planner and ABC Fitness offer is a bank
+  account saved once and charged by itself every month, and Square's page gives only one payment at a time,
+  by hand, taking days. Square's own words: "Only credit cards and debit cards can be saved as cards on file",
+  and "ACH payments aren't available through the Subscriptions API because bank account sources cannot be
+  stored on file and charged later." So the one-at-a-time kind is left off, and **automatic monthly payment
+  from a bank account** is ROADMAP's After launch line: its plan first asks Square whether it allows that for
+  our app (18d-ii's note of 2026-10-20 says Square switches it on for an app when asked, in the United States
+  only: not confirmed since), and reads a bank-payment company such as GoCardless (§14.8's table) if not.
+- A member who pays the business from their own bank is recorded by staff as today: Record payment, Bank
+  transfer.
 
 ## 17. The console's look
 

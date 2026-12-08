@@ -1,7 +1,7 @@
 # 2026-12-08 · Stage 2 item 29 (the web folder): a page people join from, and its card, the plan (branch `q-join-page-and-card-plan`)
 
 - **Why:** Kd's idea of a printable card with a QR that opens a page where people read about a business and join it.
-- **What this job is:** records only, no code. Spec Part 3 §16.11, ROADMAP item 29 (Q1 to Q8) and M11 under item 27 (a bank transfer taken properly, Kd's ruling),
+- **What this job is:** records only, no code. Spec Part 3 §16.11, ROADMAP item 29 (Q1 to Q8) and M11 under item 27 (bank transfer switched off, Kd's ruling) and an After launch line (automatic monthly payment from a bank account),
   `rulings/2026-12-08-q-join-page-and-card.md`.
 - **Read while planning, so the next terminal need not:** the page exists (`apps/web/src/pages/GymPublicPage.jsx`,
   `apps/api/src/modules/orgs/gymPage/routes.ts`, table `gym_pages`), with no memberships, no logo and one look ·
