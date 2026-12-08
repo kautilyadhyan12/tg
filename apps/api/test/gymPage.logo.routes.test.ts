@@ -491,10 +491,15 @@ d("a business's logo on its page (real Postgres, real disk)", () => {
         send(api(), "PUT", logoUrl(gym.org.id), { contentBase64: PNG_EXIF }, owner.cookies),
         send(other, "PUT", logoUrl(gym.org.id), { contentBase64: WEBP }, owner.cookies),
       ]);
-      // Only the sessions this row holds up, never another test file's waits on the same database.
+      // Only the sessions this row holds up, never another test file's waits on the same database. The first save waits on the
+      // holder; the second queues behind the first, so it is held up through it.
       const waiting = async () =>
         (await sql<{ n: number }[]>`
-          SELECT count(*)::int AS n FROM pg_stat_activity WHERE ${holderPid}::int = ANY(pg_blocking_pids(pid))`)[0]?.n ?? 0;
+          SELECT count(*)::int AS n FROM pg_stat_activity a
+          WHERE EXISTS (
+            SELECT 1 FROM unnest(pg_blocking_pids(a.pid)) AS b(pid)
+            WHERE b.pid = ${holderPid}::int OR ${holderPid}::int = ANY(pg_blocking_pids(b.pid))
+          )`)[0]?.n ?? 0;
       const until = Date.now() + 30_000;
       while ((await waiting()) < 2) {
         if (Date.now() > until) throw new Error("the two saves never both waited on the business's row");
