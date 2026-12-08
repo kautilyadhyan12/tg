@@ -34,6 +34,12 @@ What was done: `handoff/2026-12-07-12c-front-page-new-look.md`. Follows `rulings
 - 2026-12-08 · **The example meal scan shows what its photo shows, with its allergens** (Kd, asked at round one, which found
   "Avocado" listed for a bowl with none, and an empty allergen box: *"Match the photo"*): "Egg, Tomato, Chicken", and under
   Allergen information the tags "Egg" and "Milk" (the crumbled cheese).
+- 2026-12-08 · **People who train on their own are named in Google's result and on the first screen, businesses first**
+  (Kd, at his click-through: *"indivisual users can also use it which is not emphaside properly , when i search online it
+  only shows fimess business software"*; the words are ChatGPT's, given by Kd as written). Title "KWAZO – Fitness Business
+  Software & Fitness App"; description "Manage members, memberships, payments, check-ins and classes with KWAZO.
+  Individuals can also track workouts, nutrition, runs and fitness goals."; under the first button "Training on your own?
+  KWAZO works for you too. Track reps, check your form, scan meals and track your fitness goals."
 
 ## The terminal's own, Kd's to overrule
 
