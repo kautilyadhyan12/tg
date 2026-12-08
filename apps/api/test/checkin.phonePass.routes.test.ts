@@ -230,6 +230,11 @@ d("a pass the phone makes with no signal (real Postgres)", () => {
       ahead = 0;
       const asha = await member("asha", "Asha Walk");
       const keys = await phoneKeysOf(asha.phone);
+      // The desk's clock at the very start of a window, and never a day's first: a slow machine
+      // crossing into the next window would make the pass of the window before too old, and the
+      // window before must fall on a day the phones hold keys for.
+      ahead = windowEndsAt(now()).getTime() - Date.now();
+      if (passDay(now()) !== passDay(now() - 1)) ahead = windowEndsAt(now()).getTime() - Date.now();
       const w = now();
 
       // No signal: the phone signs this window's pass itself. In once; the same pass again,
