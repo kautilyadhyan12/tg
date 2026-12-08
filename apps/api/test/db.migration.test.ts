@@ -840,7 +840,7 @@ d("0001_init on a real database", () => {
       expect(nulls[0]?.n).toBe("1");
       await refused(sql`UPDATE user_fitness_profiles SET weight_goal = 'keep' WHERE user_id = ${ownerId}`);
       await refused(sql`UPDATE user_fitness_profiles SET fitness_goals = ARRAY['weight_loss'] WHERE user_id = ${ownerId}`);
-      await refused(sql`UPDATE user_fitness_profiles SET available_equipment = ARRAY['barbell'] WHERE user_id = ${ownerId}`);
+      await refused(sql`UPDATE user_fitness_profiles SET available_equipment = ARRAY['sofa'] WHERE user_id = ${ownerId}`);
       await refused(sql`UPDATE user_fitness_profiles SET available_equipment = ARRAY['none', 'kettlebells'] WHERE user_id = ${ownerId}`);
       // A gym is a place since 0168, never equipment.
       await refused(sql`UPDATE user_fitness_profiles SET available_equipment = ARRAY['gym'] WHERE user_id = ${ownerId}`);
@@ -851,6 +851,9 @@ d("0001_init on a real database", () => {
         SET weight_goal = 'maintain', fitness_goals = ARRAY['muscle_gain', 'balance'], available_equipment = ARRAY['kettlebells', 'dumbbells'],
             training_places = ARRAY['gym', 'yoga_studio', 'personal_trainer']
         WHERE user_id = ${ownerId}`;
+      // 0269's pieces are taken beside the five of before (14f).
+      await sql`UPDATE user_fitness_profiles SET available_equipment = ARRAY['barbell', 'bench', 'cable_machine', 'cardio_machines', 'dumbbells'] WHERE user_id = ${ownerId}`;
+      await refused(sql`UPDATE user_fitness_profiles SET available_equipment = ARRAY['none', 'barbell'] WHERE user_id = ${ownerId}`);
       await sql`UPDATE user_fitness_profiles SET available_equipment = ARRAY['none'] WHERE user_id = ${ownerId}`;
     } finally {
       await sql`DELETE FROM users WHERE id = ${ownerId}`;

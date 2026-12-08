@@ -23,6 +23,7 @@ import { StartProblemBox } from "./StartProblem";
 import { BATTERY_ON_WORDS, batteryLimited } from "./BatteryLimit";
 import { useRunOutbox } from "./RunOutbox";
 import { useLookOpen } from "../setupFirst";
+import { useAskFirstContext } from "../askFirst";
 import { RunPage } from "./RunPage";
 import { RunPlanAsk } from "./RunPlanAsk";
 import { useRunPlan } from "./RunChoice";
@@ -104,6 +105,7 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
   const layer = useRunLayer();
   // While the person looks at the app before setup (14d), a run waits for setup.
   const look = useLookOpen();
+  const ask = useAskFirstContext();
   const { view: outboxView } = useRunOutbox();
   // Runs from a watch (40a), and a map added to one (40a-ii), land as a sent run does: the lists read again.
   const { view: watchView } = useWatchRuns();
@@ -218,6 +220,8 @@ export function RunningTab({ units, parts }: { units: Units; parts: ReactNode })
       look();
       return;
     }
+    // START asks the training questions first while they are not given (14f), then starts this same run.
+    if (ask?.asks("training", "Start run", () => void start(guide, inBox, anyway, withoutSteps)) === true) return;
     setProblem(null);
     setBatteryOn(false);
     setFrom(guide);

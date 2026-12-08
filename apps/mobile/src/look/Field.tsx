@@ -90,7 +90,8 @@ const LINE = 21;
 
 const styles = StyleSheet.create({
   field: { gap: 8 },
-  label: { textTransform: "uppercase", letterSpacing: 0.9 },
+  // Read without leaning in (14f): the small capitals over a box at 7 to 1, as every word.
+  label: { textTransform: "uppercase", letterSpacing: 0.9, color: colours.textSoft },
   box: {
     height: sizes.button,
     borderRadius: 16,

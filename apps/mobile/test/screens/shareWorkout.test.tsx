@@ -60,8 +60,8 @@ async function keepLibrary() {
 
 const ANSWERS: OnboardingAnswers = {
   displayName: "Ravi", weightGoal: null, fitnessGoals: [], age: null, under18: false, gender: null, heightCm: null, weightKg: null, targetWeightKg: null,
-  pace: null, dayActivity: null, fitnessLevel: null, pushUpsMax: null, plankHoldSeconds: null, trainingDays: null, sessionMinutes: null,
-  availableEquipment: [], trainingPlaces: [], diet: null, mealsPerDay: null, onboardingCompleted: true, updatedAt: null,
+  pace: null, dayActivity: null, fitnessLevel: "beginner", pushUpsMax: null, plankHoldSeconds: null, trainingDays: null, sessionMinutes: null,
+  availableEquipment: ["dumbbells"], trainingPlaces: ["gym"], diet: null, mealsPerDay: null, onboardingCompleted: true, updatedAt: null,
 };
 
 type Counted = "camera" | "hand";

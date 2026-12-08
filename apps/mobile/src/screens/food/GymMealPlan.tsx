@@ -17,6 +17,7 @@ import { AllergyFoot, DayBar, FoodBox, foodsLine, FromRow, initialsOf, LoggedPil
 import { MealIdeas } from "./MealIdeas";
 import { useMealOutbox } from "./MealOutbox";
 import { useLookOpen } from "../setupFirst";
+import { DietUnknown, useAskFirstContext } from "../askFirst";
 import { loggedOfDay, planDayName, planDayOf, planMealAsMeal, stepDay } from "./planRules";
 
 // The plan a gym gave the person, on the Food page's What to eat (ROADMAP Stage 5 31g; spec Part 6
@@ -111,6 +112,10 @@ export interface WeekAsk { at: number; gymId: string | null }
 export function GymPlanBox({ gym, retry, choices, foodsToday, todayFailed, retryToday, openWeekAt, onWeekOpened, fresh, onAnswered }: GymPlanBoxProps) {
   // While the person looks at the app before setup (14d), a meal logged waits for setup, as on My plan.
   const look = useLookOpen();
+  // Every action that logs or adds food asks how the person eats first while it is not given (14f, Kd's click-through:
+  // "when tapping log meal it still logs without answering questions").
+  const ask = useAskFirstContext();
+  const askFood = ask?.asks;
   const { outbox } = useMealOutbox();
   const today = planDayOf(new Date());
   const [week, setWeek] = useState(false);
@@ -139,6 +144,7 @@ export function GymPlanBox({ gym, retry, choices, foodsToday, todayFailed, retry
       look();
       return;
     }
+    if (askFood?.("food", "Log meal", () => void log(meal)) === true) return;
     if (outbox === null || foodsToday === null || loggingNow.current) return;
     loggingNow.current = true;
     setLogging(true);
@@ -202,6 +208,7 @@ export function GymPlanBox({ gym, retry, choices, foodsToday, todayFailed, retry
           <>
             <PlanMealCard meal={next} eyebrow={nextMealWords(next)} />
             <NotInDiet foods={next.outsideDiet} />
+            <DietUnknown />
             <NotChecked foods={notCheckedFoods(next, plan.labelCaution)} gymName={gym.name} />
             <UnderLine under={day?.under} />
             <View style={styles.actions}>
@@ -223,7 +230,8 @@ export function GymPlanBox({ gym, retry, choices, foodsToday, todayFailed, retry
       </FoodBox>
       {plan === null || gym === null || gym === "failed" ? null : (
         <GymWeek
-          open={week}
+          // The week steps aside while the food box is open over it (14f review, L1).
+          open={week && (ask?.opened ?? null) === null}
           gymName={gym.name}
           plan={plan}
           today={today}
@@ -263,6 +271,7 @@ function GymWeek({ open, gymName, plan, today, foodsToday, held, said, trouble, 
   return (
     <Sheet open={open} title={`${gymName}’s meal plan`} onClose={onClose}>
       <ScrollView style={{ maxHeight: height * 0.72 }} contentContainerStyle={styles.list}>
+        <DietUnknown />
         <Txt kind="tiny" colour="textSoft">{writtenByLine(plan)}</Txt>
         <DayBar
           label={shownDay === today ? `Today · ${planDayName(shownDay)}` : planDayName(shownDay)}

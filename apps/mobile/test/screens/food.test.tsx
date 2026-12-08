@@ -5,7 +5,7 @@ import { mealTypeName } from "../../src/screens/food/day";
 import { App } from "../../src/App";
 import type { TextStore } from "../../src/screens/food/outbox";
 import type { Ask, AskInit } from "../../src/session/calls";
-import { RAVI, fakeServer, foodWeekReply, kept, lost, memoryStore, tokens, type Reply, type Route } from "../kit";
+import { RAVI, fakeServer, foodWeekReply, kept, lost, memoryStore, setupAnswers, tokens, type Reply, type Route } from "../kit";
 
 const extra = { copyName: "Feature 2", apiUrl: "http://localhost:3000" };
 const noWait = () => Promise.resolve();
@@ -1361,5 +1361,95 @@ describe("33g: the Food page's small faults (the food hunt, 2026-11-30)", () => 
     // Today is still today's own.
     await fireEvent.press(screen.getByRole("button", { name: "Next day" }));
     expect(await screen.findByLabelText("Calories, 0 of 2,300 kcal")).toBeTruthy();
+  });
+});
+
+// ── 14f: how the person eats, asked where Food needs it ─────────────────────────────────────────────────────────────
+
+describe("how the person eats, asked where Food needs it (14f)", () => {
+  const SETUP = "/v1/users/me/onboarding";
+  const saved = (server: ReturnType<typeof foodServer>) => server.asked.filter((a) => a.path === SETUP && a.body !== undefined).map((a) => a.body);
+  const off = (name: string | RegExp): unknown => {
+    const state: unknown = within(screen.getByTestId("sheet")).getByRole("button", { name }).props.accessibilityState;
+    return typeof state === "object" && state !== null && "disabled" in state ? state.disabled : undefined;
+  };
+  const answerBoth = async (last: string) => {
+    const sheet = within(await screen.findByTestId("sheet"));
+    expect(sheet.getByRole("header", { name: "How do you eat?" })).toBeTruthy();
+    await waitFor(() => {
+      expect(off("2 meals a day")).toBe(false);
+    });
+    expect(off(last)).toBe(true);
+    await fireEvent.press(sheet.getByRole("button", { name: /^Vegetarian, no eggs\./ }));
+    await fireEvent.press(sheet.getByRole("button", { name: "3 meals a day" }));
+    await waitFor(() => {
+      expect(off(last)).toBe(false);
+    });
+    await fireEvent.press(sheet.getByRole("button", { name: last }));
+  };
+
+  // The worst thing this job could do: somebody who eats no meat is suggested meat because setup no longer asked. Food's
+  // first actions ask how they eat before anything goes on, so the meal ideas and plans are never on a guess.
+  it("Add to Breakfast asks how the person eats first, and the food search opens only once both answers are saved", async () => {
+    const held = setupAnswers();
+    const server = await openFood({ meals: [] }, files().store, { [SETUP]: held.route });
+    await foodTab("Meals");
+    await fireEvent.press(await screen.findByRole("button", { name: "Add to Breakfast" }));
+    expect(screen.queryByLabelText("Search food")).toBeNull();
+    await answerBoth("Continue");
+    expect(await screen.findByLabelText("Search food")).toBeTruthy();
+    expect(saved(server)).toEqual([{ diet: "vegetarian" }, { mealsPerDay: 3 }]);
+  });
+
+  it("Search asks first too; ✕ opens nothing, and the next press asks again", async () => {
+    const held = setupAnswers();
+    await openFood({ meals: [] }, files().store, { [SETUP]: held.route });
+    await fireEvent.press(await screen.findByRole("button", { name: "Search" }));
+    const sheet = within(await screen.findByTestId("sheet"));
+    expect(sheet.getByRole("button", { name: "Search" })).toBeTruthy();
+    await fireEvent.press(sheet.getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      expect(screen.queryByTestId("sheet")).toBeNull();
+    });
+    expect(screen.queryByLabelText("Search food")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Search" }));
+    await answerBoth("Search");
+    expect(await screen.findByLabelText("Search food")).toBeTruthy();
+  });
+
+  it("Scan food asks first, its last button Scan food", async () => {
+    await openFood({ meals: [] }, files().store, { [SETUP]: setupAnswers().route });
+    await fireEvent.press(await screen.findByRole("button", { name: "Scan food" }));
+    const sheet = within(await screen.findByTestId("sheet"));
+    expect(sheet.getByRole("header", { name: "How do you eat?" })).toBeTruthy();
+    expect(sheet.getByRole("button", { name: "Scan food" })).toBeTruthy();
+  });
+
+  it("with both answers given nothing is asked: Add to Breakfast opens the food search at once", async () => {
+    await openFood({ meals: [] }, files().store, { [SETUP]: setupAnswers({ diet: "vegan", mealsPerDay: 4 }).route });
+    await foodTab("Meals");
+    await fireEvent.press(await screen.findByRole("button", { name: "Add to Breakfast" }));
+    expect(await screen.findByLabelText("Search food")).toBeTruthy();
+    expect(screen.queryByRole("header", { name: "How do you eat?" })).toBeNull();
+  });
+
+  it("What to eat says the answers with Change, which opens the same box on them", async () => {
+    await openFood({ meals: [] }, files().store, { [SETUP]: setupAnswers({ diet: "vegan", mealsPerDay: 4 }).route });
+    await foodTab("What to eat");
+    const line = within(await screen.findByTestId("food-answers"));
+    expect(line.getByText("Vegan")).toBeTruthy();
+    expect(line.getByText(" · 4 meals a day")).toBeTruthy();
+    await fireEvent.press(line.getByRole("button", { name: "Change how you eat" }));
+    const sheet = within(await screen.findByTestId("sheet"));
+    await waitFor(() => {
+      expect((sheet.getByRole("button", { name: /^Vegan\./ }).props.accessibilityState as { selected: boolean }).selected).toBe(true);
+    });
+    expect(sheet.getByRole("button", { name: "Done" })).toBeTruthy();
+  });
+
+  it("answers that do not load hold nothing up: Search opens at once", async () => {
+    await openFood({ meals: [] }, files().store, { [SETUP]: lost });
+    await fireEvent.press(await screen.findByRole("button", { name: "Search" }));
+    expect(await screen.findByLabelText("Search food")).toBeTruthy();
   });
 });

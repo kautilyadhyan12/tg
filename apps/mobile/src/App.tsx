@@ -23,6 +23,7 @@ import { TabBar } from "./look/TabBar";
 import { SignUpNoteGate } from "./screens/BeforeYouStart";
 import { InvitationsGate } from "./screens/InvitationsGate";
 import { SetupGate } from "./screens/SetupGate";
+import { AskFirstProvider } from "./screens/askFirst";
 import { SignInScreen } from "./screens/SignIn";
 import { TurnedAwayGate } from "./screens/TurnedAway";
 import { CopyContext, ThisCopy } from "./screens/ThisCopy";
@@ -159,7 +160,10 @@ function SignedInOrOut({ mealStore, bodyStore, runStore, minutesStore, lookMs, w
         <TimeZoneSync>
           <InvitationsGate>
             <SetupGate {...(lookMs === undefined ? {} : { lookMs })}>
-              <FiveTabs mealStore={mealStore} bodyStore={bodyStore} runStore={runStore} />
+              {/* The questions setup does not ask, asked by the first Food or Workout action that needs them (14f). */}
+              <AskFirstProvider>
+                <FiveTabs mealStore={mealStore} bodyStore={bodyStore} runStore={runStore} />
+              </AskFirstProvider>
             </SetupGate>
           </InvitationsGate>
         </TimeZoneSync>
