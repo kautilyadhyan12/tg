@@ -1039,13 +1039,6 @@ main section, .site-footer {
 .hero-copy .lede { max-width: 430px; font-size: 1.125rem; line-height: 1.62; color: #463b39; }
 .hero-actions { gap: 14px 22px; margin-top: 32px; }
 .hero-actions > span { font-size: .9375rem; }
-.hero-solo { max-width: 430px; margin: 22px 0 0; font-size: .9375rem; font-weight: 500; line-height: 1.55; color: #463b39; }
-@media (min-width: 761px) and (max-height: 860px) {
-  .hero-layout { padding-top: clamp(18px, 2vw, 26px); }
-  .hero-copy { padding-top: 0; }
-  .hero-actions { margin-top: 24px; }
-  .hero-solo { margin-top: 14px; }
-}
 :is(.business-copy, .member-copy, .feature-copy, .run-copy, .solo-copy) > p:not(.eyebrow) { max-width: 460px; font-size: 1.125rem; line-height: 1.62; }
 :is(.business-copy, .member-copy, .feature-copy, .run-copy, .solo-copy, .hero-copy, .questions-copy) { min-width: 0; }
 .run-copy { flex: 1 1 auto; }
@@ -1137,7 +1130,6 @@ main section, .site-footer {
   #hero-title .ln:nth-child(5) { animation-delay: .3s; }
   .hero .lede { animation: m-rise .9s var(--e-out) .5s backwards; }
   .hero-actions { animation: m-rise .9s var(--e-out) .6s backwards; }
-  .hero-solo { animation: m-rise .9s var(--e-out) .7s backwards; }
   .hero-shape { animation: m-blob 1.5s var(--e-out) .15s backwards; }
   .hero-image { animation: m-unveil 1.6s var(--e-out) .25s backwards; }
   .hero-track path { stroke-dasharray: 1 2; animation: m-draw 1.9s var(--e-out) .7s backwards; }

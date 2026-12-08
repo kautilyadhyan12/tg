@@ -66,7 +66,7 @@ describe("the console example's tabs", () => {
     expect(tab('Attendance').getAttribute('aria-selected')).toBe('false');
     expect($('#console-panel').getAttribute('aria-labelledby')).toBe('tab-risk');
 
-    for (const [name, title] of [['Members & staff', 'Members & staff'], ['Memberships', 'Memberships'], ['Sell', 'Sell'], ['Failed payments', 'Failed payments'], ['Personal training', 'Personal training']]) {
+    for (const [name, title] of [['Members & staff', 'Members & staff'], ['Memberships', 'Memberships'], ['Sell', 'Sell'], ['Payments', 'Payments'], ['Personal training', 'Personal training']]) {
       press(tab(name));
       expect($('#console-list-title').textContent, name).toBe(title);
       expect(rows(), name).toHaveLength(3);

@@ -280,7 +280,9 @@ describe('the front page keeps its own rules', () => {
     expect(page).toContain('<meta property="og:title" content="KWAZO – Fitness Business Software &amp; Fitness App">');
     expect(page).toContain('<meta name="description" content="Manage members, memberships, payments, check-ins and classes with KWAZO. Individuals can also track workouts, nutrition, runs and fitness goals.">');
     expect(page).toContain('<meta property="og:description" content="Manage members, memberships, payments, check-ins and classes with KWAZO. Individuals can also track workouts, nutrition, runs and fitness goals.">');
-    expect(page).toContain('<p class="hero-solo">Training on your own? KWAZO works for you too. Track reps, check your form, scan meals and track your fitness goals.</p>');
+    const solo = page.slice(page.indexOf('<section class="solo"'), page.indexOf('</section>', page.indexOf('<section class="solo"')));
+    expect(solo).toContain('<p>Training on your own? KWAZO works for you too. Track reps, check your form, scan meals and track your fitness goals.</p>');
+    expect(page.split('Training on your own? KWAZO works for you too. Track reps, check your form, scan meals and track your fitness goals.').length).toBe(2);
     expect(page.match(/<title>([^<]+)<\/title>/)[1].length).toBeLessThanOrEqual(60);
     const description = page.match(/<meta name="description" content="([^"]+)">/)[1];
     expect(description.length).toBeLessThanOrEqual(155);

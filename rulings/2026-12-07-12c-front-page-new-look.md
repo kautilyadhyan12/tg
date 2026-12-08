@@ -38,8 +38,11 @@ What was done: `handoff/2026-12-07-12c-front-page-new-look.md`. Follows `rulings
   (Kd, at his click-through: *"indivisual users can also use it which is not emphaside properly , when i search online it
   only shows fimess business software"*; the words are ChatGPT's, given by Kd as written). Title "KWAZO – Fitness Business
   Software & Fitness App"; description "Manage members, memberships, payments, check-ins and classes with KWAZO.
-  Individuals can also track workouts, nutrition, runs and fitness goals."; under the first button "Training on your own?
-  KWAZO works for you too. Track reps, check your form, scan meals and track your fitness goals."
+  Individuals can also track workouts, nutrition, runs and fitness goals."; and under the heading of "Train on your own terms."
+  "Training on your own? KWAZO works for you too. Track reps, check your form, scan meals and track your fitness goals."
+  (first put under the first button; Kd: *"this should be in traing own section"*).
+- 2026-12-08 · **The console example's tab "Failed payments" is "Payments"** (Kd: *"instead of failed payments just payment is
+  enough in the second section"*). Its example rows are unchanged.
 
 ## The terminal's own, Kd's to overrule
 

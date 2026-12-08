@@ -44,7 +44,7 @@ const consoleViews = {
     rows: [["Membership", "Monthly"], ["Class pass", "Single class"], ["Personal training", "Single session"]],
   },
   payments: {
-    title: "Failed payments",
+    title: "Payments",
     rows: [["Taylor L.", "Card declined"], ["Casey N.", "Payment failed"], ["Jamie P.", "Card declined"]],
   },
   training: {
