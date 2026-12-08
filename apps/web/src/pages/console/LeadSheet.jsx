@@ -554,6 +554,27 @@ export default function LeadSheet({ gymId, gym, leadId, orgSlug, words, readOnly
         </section>
       ) : null}
 
+      {/* Asked to join on the page (Q1): the first thing on their page, with the button that adds them. */}
+      {asksToJoin && choice === null ? (
+        <div className="c-inbox flex flex-col gap-3" data-testid="wants-box">
+          <p className="c-s15 c-w6 c-t1" data-testid="wants-line">
+            {wantsLine(lead)}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              if (unsaved) panelRef.current?.leave(toAddMember);
+              else toAddMember();
+            }}
+            disabled={off}
+            className="c-btn c-btn-p self-start"
+          >
+            <UserCheck aria-hidden="true" className="w-4 h-4" />
+            {`Add as ${words.person}`}
+          </button>
+        </div>
+      ) : null}
+
       {lead !== null ? (
         <div className="c-field">
           <span className="c-label">Status</span>
@@ -684,22 +705,8 @@ export default function LeadSheet({ gymId, gym, leadId, orgSlug, words, readOnly
 
           {/* Delete lead asks under its own button (the board `Boxes`, way 1). */}
           <div className="flex flex-col gap-3">
-            {asksToJoin && choice === null ? <p className="c-s15 c-w6 c-t1" data-testid="wants-line">{wantsLine(lead)}</p> : null}
             <div className="flex flex-wrap items-center gap-3">
-              {asksToJoin && choice === null ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (unsaved) panelRef.current?.leave(toAddMember);
-                    else toAddMember();
-                  }}
-                  disabled={off}
-                  className="c-btn c-btn-p"
-                >
-                  <UserCheck aria-hidden="true" className="w-4 h-4" />
-                  {`Add as ${words.person}`}
-                </button>
-              ) : mayJoin && choice === null ? (
+              {!asksToJoin && mayJoin && choice === null ? (
                 <button type="button" onClick={() => join({})} disabled={off} className="c-btn c-btn-soft">
                   <UserCheck aria-hidden="true" className="w-4 h-4" />
                   {joined && lead.entryId !== null ? `Put back on your list of ${words.people}` : `Joined · add to your ${words.people}`}

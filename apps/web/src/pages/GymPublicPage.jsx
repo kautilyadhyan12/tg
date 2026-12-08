@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { Check, Clock, Loader2, MapPin } from 'lucide-react';
 import { ENQUIRY_SOURCE_WORDS, ENQUIRY_WORDS, GYM_ENQUIRY_MAX_MESSAGE_CHARS, JOIN_WORDS, LEAD_SOURCES, joinButtonWords } from '@app/shared';
@@ -43,11 +43,18 @@ function Field({ label, hint, children, htmlFor }) {
  *  `send` posts to that link and "How did you hear about us?" is not asked. `page` gives
  *  the business's name and the robot check's key. Under a membership's Join (Q1) it asks no
  *  message, and `doneText` is what it says once sent. `idPrefix` keeps two forms on one page apart. */
-export function EnquiryForm({ page, send: post, askSource = true, askMessage = true, requireEmail = false, sendLabel = 'Send', doneText = null, idPrefix = 'enq' }) {
+export function EnquiryForm({ page, send: post, askSource = true, askMessage = true, requireEmail = false, sendLabel = 'Send', doneText = null, idPrefix = 'enq', onSent = () => undefined }) {
   const [form, setForm] = useState(EMPTY_ENQUIRY);
   const [problem, setProblem] = useState(null);
   const [sending, setSending] = useState(false);
   const [sentTo, setSentTo] = useState(null);
+  /** Sent, the form is replaced by a shorter line: it is brought into view, where a long form left the person below it. */
+  const doneRef = useRef(null);
+  useEffect(() => {
+    if (sentTo === null || doneRef.current === null) return;
+    doneRef.current.scrollIntoView?.({ block: 'center' });
+    doneRef.current.focus?.({ preventScroll: true });
+  }, [sentTo]);
   const { boxRef, token: robotToken, failed: robotFailed, blocked: robotBlocked, reset: resetRobot } = useRobotCheck(page.robotCheckKey);
   const set = (key) => (e) => {
     const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
@@ -72,6 +79,7 @@ export function EnquiryForm({ page, send: post, askSource = true, askMessage = t
     try {
       await post(enquiryBody(form, robotToken));
       setSentTo(form.fullName.trim().split(/\s+/)[0] ?? '');
+      onSent();
     } catch (err) {
       resetRobot();
       // The page's own allowance says so in its own words; the address's is "from here".
@@ -84,14 +92,14 @@ export function EnquiryForm({ page, send: post, askSource = true, askMessage = t
 
   if (sentTo !== null && doneText !== null) {
     return (
-      <p className="text-[15px] font-semibold py-2" role="status" style={{ color: INK }}>
+      <p ref={doneRef} tabIndex={-1} className="text-[15px] font-semibold py-2 outline-none" role="status" style={{ color: INK }}>
         {doneText}
       </p>
     );
   }
   if (sentTo !== null) {
     return (
-      <div className="flex flex-col gap-2 py-4" role="status">
+      <div ref={doneRef} tabIndex={-1} className="flex flex-col gap-2 py-4 outline-none" role="status">
         <p className="text-lg font-bold" style={{ color: INK }}>
           Thanks{sentTo === '' ? '' : `, ${sentTo}`}.
         </p>
@@ -200,6 +208,8 @@ export function EnquiryForm({ page, send: post, askSource = true, askMessage = t
  *  form says so in the same place. Nobody becomes a member by it: staff add them, and they pay at the front desk. */
 function Memberships({ slug, page }) {
   const [open, setOpen] = useState(null);
+  /** The line whose form was sent: its box keeps only the done line. */
+  const [sent, setSent] = useState(null);
   const lines = page.memberships ?? [];
   if (lines.length === 0) return null;
   return (
@@ -224,7 +234,10 @@ function Memberships({ slug, page }) {
                 {opened ? null : (
                   <button
                     type="button"
-                    onClick={() => setOpen(m.typeId)}
+                    onClick={() => {
+                      setSent(null);
+                      setOpen(m.typeId);
+                    }}
                     className="rounded-xl px-5 py-2.5 text-[15px] font-semibold"
                     style={{ background: ACCENT, color: '#fff', minHeight: 44 }}
                   >
@@ -249,14 +262,16 @@ function Memberships({ slug, page }) {
               ) : null}
               {opened ? (
                 <div className="flex flex-col gap-3 pt-3" style={{ borderTop: `1px solid ${LINE}` }} data-testid="join-box">
-                  <div className="flex items-start justify-between gap-3">
-                    <p className="text-[15px]" style={{ color: MUTED }}>
-                      {JOIN_WORDS.intro(page.name, m.ask, m.free)}
-                    </p>
-                    <button type="button" onClick={() => setOpen(null)} className="text-[15px] font-semibold underline" style={{ color: INK }}>
-                      Cancel
-                    </button>
-                  </div>
+                  {sent === m.typeId ? null : (
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="text-[15px]" style={{ color: MUTED }}>
+                        {JOIN_WORDS.intro(page.name, m.ask, m.free)}
+                      </p>
+                      <button type="button" onClick={() => setOpen(null)} className="text-[15px] font-semibold underline" style={{ color: INK }}>
+                        Cancel
+                      </button>
+                    </div>
+                  )}
                   <EnquiryForm
                     page={page}
                     send={(body) => orgService.sendGymEnquiry(slug, { ...body, ask: { kind: m.ask, typeId: m.typeId } })}
@@ -266,6 +281,7 @@ function Memberships({ slug, page }) {
                     sendLabel={joinButtonWords(m.ask, m.free)}
                     doneText={JOIN_WORDS.done(page.name, m.ask, m.free)}
                     idPrefix={`join-${m.typeId}`}
+                    onSent={() => setSent(m.typeId)}
                   />
                 </div>
               ) : null}

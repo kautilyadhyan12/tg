@@ -235,7 +235,12 @@ describe('memberships and Join (Q1)', () => {
     expect(api.sendGymEnquiry).not.toHaveBeenCalled();
     fireEvent.change(within(box).getByLabelText('Email *'), { target: { value: 'maya@example.com' } });
     fireEvent.click(within(box).getByRole('button', { name: 'Join' }));
-    await within(line('Gold Monthly')).findByText('Done. Visit Canal Street Gym to pay and start.');
+    const done = await within(line('Gold Monthly')).findByText('Done. Visit Canal Street Gym to pay and start.');
+    // Said where the box was, and taken to: a long form no longer leaves the person below it.
+    await waitFor(() => expect(document.activeElement).toBe(done));
+    // Sent, the box keeps only what happened: no form, no Cancel, no "Send your details".
+    const sentBox = within(line('Gold Monthly')).getByTestId('join-box');
+    expect(sentBox.textContent).toBe('Done. Visit Canal Street Gym to pay and start.');
     expect(api.sendGymEnquiry).toHaveBeenCalledTimes(1);
     expect(api.sendGymEnquiry).toHaveBeenCalledWith('canal-street-gym', {
       fullName: 'Maya Patel',
