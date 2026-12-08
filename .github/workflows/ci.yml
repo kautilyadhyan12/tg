@@ -375,7 +375,9 @@ jobs:
         part: [1, 2, 3]
     services:
       postgres:
-        image: pgvector/pgvector:pg16
+        # Pinned to the image of 2026-12-08 07:37, the last that knew the old zone names: the tag's next image (10:33 that day,
+        # sha256:e6d8e5e3...) refuses "Asia/Calcutta", the name Node 24 gives India's zone, and the time zone tests failed.
+        image: pgvector/pgvector:pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
