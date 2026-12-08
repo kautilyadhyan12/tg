@@ -3446,6 +3446,59 @@ camera counts the three and coaches none yet. The Library's Standing Dumbbell Ca
 shows the camera file's seven mistakes, in its order (§13.3's one list; 54h's review); the other two are in Try the camera
 until the Library holds them.
 
+**As built, the squats with a weight (54k-i, 2026-12-08; `rulings/2026-12-08-54k-i.md`).** Kd's eight folders of squats with a
+barbell, kettlebells or a pipe (§12.8 "The families"), each a twin of the squat on its movement and a camera file of its
+research file's every mistake, checked by the camera or marked with why (`exercises/barbell_back_squat.json`,
+`barbell_front_squat`, `kettlebell_front_squat`, `kettlebell_goblet_squat`, `barbell_zercher_squat`, `pvc_front_squat`,
+`barbell_overhead_squat`, `pvc_overhead_squat`), with its how-to (voice lines version 11, Kd's recording). The squat's numbers
+and lines do not move. **The videos:** 30 in his folders, 4 kept before; 26 measured, each counted by eye from pictures 3 a
+second and the person followed by the model in every picture `measure-points` drew. Reported, never judged, as a moving
+camera's video is: the back squat's clip source, `Barbell Back Squat1` (its camera slides up to 33 cm a second through each
+squat; 0 of 2), a Zercher squat of two takes and a fade, two overhead squats (a moving camera; three takes of two people) and
+the two fresh videos of 52a. **Where each phone stands**, proven hardest: each reference video, its clip's source; for the
+back squat `Barbell Back Squat2` (half turned, a still camera) and for the kettlebell front squat `Kettlebell Front Squat1`
+(facing the phone), its clip source holding no whole squat (it starts at the bottom and jumps, at 4.2 s, from his last bottom
+to him standing with the bells down: played to there, it counts 0 and says nothing under every replay). Played from where the
+person first stands, as a live set begins (the camera counts nothing and says "Hold still so the camera can find you." until
+it has seen them stand still, 54a), as the plate lunge's reference is (Kd, 2026-12-04): the overhead squat's reference from
+2.15 s and a PVC front squat from 1.75 s (each begins at the bottom of a squat and stands under a second before the first:
+played whole, 2 of 3); a side-on PVC overhead squat from 2.2 s (he stands under 0.7 s before
+his first squat, a play button over his legs for most of it); an overhead squat to 9.4 s (its fourth squat still rising as the video ends). **Measured:** each judged
+video, 22, counts by eye as filmed under its own file, nothing marked, the coach saying only the count and praise; every other
+movement counts 0 on all 30 and says nothing; each reference counts every squat under every replay that must hold, a passer-by
+hiding at most one, and from a phone on the floor, but the Zercher squat's (0 of 4, each told "Keep your whole body in
+view."): its knees fold to 47 degrees, the deepest of the eight, and through each bottom the redraw's picture and the
+hip-height phone's 3D points it keeps put the hips more than 0.15 of a leg apart for 0.8 s, as the barbell front squat's last
+(52a-ii-b-ii-a); the floor view is shown, not held. The lock (0.95 m, 1.35, from 1,105 sets) and the turn (50, from 1,224) do
+not move. **What the camera checks:** on each, what the squat checks, to its lines (knees caving inward, facing the phone or
+half turned; leaning too far forward, side on, silent), read where the place shows it: from the goblet squat's reference, side
+on, the lean; from the kettlebell front squat's, facing the phone, the knees; from the PVC overhead squat's, half turned,
+neither. **What it does not, measured (each on its page):** the front rack's elbows dropping (the upper arm points at the phone:
+proper racks read 18 to 92 degrees from hanging standing, 0.5 to 69 at the bottom, on five videos), the kettlebell rack's elbows
+flaring (10 to 64 on three people), the goblet's bell drifting (the one side-on goblet squatter's arms 33 to 44 at the bottom),
+the Zercher's elbows and a lean back at the top, the overhead bar drifting forward (side on, the overhead arm given by the
+picture in 28 of 166 pictures), the elbows bending overhead (proper reps 148 to 180 from the front, and no line can be set from
+the squat's people, none holding the arms overhead), a narrow grip (the hands' width given in 0 to 15 of 150 pictures), a
+shift to one side; heels, the back's shape, the wrists, the head, the breath and the weight, as for the squat. **The lunge's
+"legs split" moves from 26 to 29** by its own rule (`keptOut`): a half-turned PVC front squat's shins read 19.5 degrees apart as
+filmed, nearer a split stance than the floor man's squat (14.2), and the line sits half way to the split squats' narrowest
+(36.61); its two camera files are raised (the plate lunge 3, the Smith machine split squat 2), and every lunge and split squat
+counts as before. **Written in plain sight, each on its video:** a kettlebell goblet squat whose man is back up only in its last
+pictures, with pictures dropped unevenly, 0 of 1; and **the low camera**, `pvc overhead squat6`, a man on a platform filmed from
+near the floor, 1 of his 5 squats counted: the model guesses his right foot's toe point up to 27 cm away at each bottom and its
+heel up to 12 cm, so "feet stay in place" reads his planted feet 8.5 to 12.1 cm moved (its line 0.07). **Tried and not kept, each measured,
+for 54w (exercise folder 1's `reviews/54k-i-feet` keeps the three matchers):** setting the squat's numbers with him among the people
+put that line at 0.17 ("chest up" 54, "knees and hips together" -54), and under the replays that must hold a kettlebell snatch
+(farther) and two squat jumps (shaky; twice as slow) were counted; reading each foot only while its own knee is within 30 degrees
+of straight counted his 5, but a squat jack drawn landing wide and a foot drawn stepping 12 cm in a rep counted too; a foot moved
+only as far as its heel and toes moved alike (a foot is rigid) counted his 5 and kept every drawn case out, but the squat's own
+people then read their feet so still that `movement-check` set "feet stay in place" at 0.04, which refuses two proper squats of
+the floor man's first set and an overhead squat: 54w reads the feet one way in the measuring run and the counter, and tries the
+Zercher squat's deep bottoms from a floor phone.
+Try the camera has the seven new squats; the Library's Kettlebell Goblet Squat opens its own camera file, and its page shows that
+file's ten mistakes, in its order (§13.3's one list). **The phone's own reading** (the 26 new videos on Kd's phone, 21 minutes, kept in `test/phone-points`): every one of the 30 counts
+and says under the squat what the laptop's does (163 proof videos, 159 the same, the 4 others the cases written before).
+
 ### 12.6 The coach's voice (added to §11.8)
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say

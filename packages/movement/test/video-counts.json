@@ -3,17 +3,17 @@
   "counts": [
     {
       "name": "proof videos",
-      "count": 137,
+      "count": 163,
       "counts": "every video and set in the list, each a row of the proof"
     },
     {
       "name": "squat sets with a count by eye",
-      "count": 27,
+      "count": 49,
       "counts": "the squat's own sets with a count by eye, the moving cameras' left out"
     },
     {
       "name": "squat sets judged",
-      "count": 27,
+      "count": 48,
       "counts": "the squat's own sets it is judged on: a count by eye and no known wrong count"
     },
     {
@@ -23,12 +23,12 @@
     },
     {
       "name": "squat runs as filmed",
-      "count": 45,
+      "count": 66,
       "counts": "the squat's judged sets as filmed, and again with their person left out"
     },
     {
       "name": "squat sets the floor view tries",
-      "count": 22,
+      "count": 43,
       "counts": "the squat's judged sets not filmed from the floor (the floor view redraws a raised phone)"
     },
     {

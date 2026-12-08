@@ -1,0 +1,131 @@
+{
+  "format": 1,
+  "id": "kettlebell_goblet_squat",
+  "version": 1,
+  "movement": "squat",
+  "research": "Kd's research file, \"Kettlebell Goblet Squat\" (his folder, Kettlebells/Kettlebell Goblet Squat), its nine common mistakes; its reference video, the one members are shown, is filmed side on, a little turned (\"Kettlebell Goblet Squat\") (54k-i's plan, Kd's go of 2026-12-08).",
+  "cue": {
+    "words": "Hold the bell close to your chest. Squat down with your elbows inside your knees.",
+    "source": "Research file, \"Kettlebell Goblet Squat\", setup and execution: hold the bell against your upper chest, close to your body; at the bottom, let your elbows come down on the inside of your knees."
+  },
+  "mistakes": [
+    {
+      "id": "knees_cave_in",
+      "name": "Knees caving inward",
+      "source": "Research file: \"Knees caving inward: This strains the knees and takes work away from the glutes.\" ACE: keep your knees in line with your second toes.",
+      "camera": "checked",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "knees apart"
+        ],
+        "less": [
+          "feet apart"
+        ]
+      },
+      "at": "rep",
+      "view": "front",
+      "against": "standing",
+      "atLeast": -0.11,
+      "standard": {
+        "at": 0,
+        "source": "ACE: keep your knees in line with your second toes; the research file: push your knees out in line with your toes. So the knees never come closer together, against the feet, than they stood."
+      },
+      "coach": {
+        "words": "Keep your knees in line with your toes."
+      },
+      "from": "The squat's own line (exercises/squat.json), read and judged the same way: set by form-check from the squat's people, whose reps this squat shares (spec §12.3, twins by declaration). Read facing the phone or half turned, never side on."
+    },
+    {
+      "id": "heels_lift",
+      "name": "Heels lifting",
+      "source": "Research file: \"Heels lifting off the floor: This usually means limited ankle mobility or leaning forward.\"",
+      "camera": "cannot see",
+      "why": "On proper squats the heel point alone reads up to 11.5 cm above where it stood, its toes down, from a phone on the floor (5.3 in the middle), and up to 5.1 cm from hip height (4.2 in 95 of 100): a heel lifted less than that cannot be told from the pose model's own wander (measured 2026-11-22, 72 feet of 43 reps)."
+    },
+    {
+      "id": "lean_forward",
+      "name": "Leaning too far forward",
+      "source": "Research file: \"Rounding the upper back or leaning forward: The bell pulls you forward if you let it.\"",
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "at": "bottom",
+      "view": "side",
+      "against": "nothing",
+      "atMost": 46,
+      "standard": {
+        "at": 45,
+        "source": "The squat's research file (\"Normal Squat\"), key angles: torso lean moderate, about 30 to 45 degrees forward from vertical. This squat's own file asks for a torso more upright, never a number past that, so the squat's range is the furthest it may lean."
+      },
+      "refused": {
+        "rule": "chest up",
+        "words": "Keep your chest up."
+      },
+      "coach": {
+        "silent": "No published source gives a fixed lean as a mistake: the research file's 30 to 45 degrees is a usual range, and Myer et al. 2014 (Strength Cond J), the trunk about parallel to the shins, reads proper squats of three people up to 20.8 degrees past it, its line 12 to 25 with one person left out (measured 2026-11-27). Spoken once Kd rules it or more side-on bodies set it (54)."
+      },
+      "from": "The squat's own line (exercises/squat.json), read and judged the same way: set by form-check from the squat's people. Read side on only."
+    },
+    {
+      "id": "upper_back_rounds",
+      "name": "Rounding the upper back",
+      "source": "Research file: \"Rounding the upper back or leaning forward: The bell pulls you forward if you let it.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine, only the shoulders and the hips: a rounded upper back moves no point it gives apart from the trunk's own lean, which is checked under its own name."
+    },
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file: \"Lower back rounding at the bottom (\"butt wink\"): Reduce your depth to where you can keep your back neutral.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "quarter_reps",
+      "name": "Quarter reps",
+      "source": "The Library's own line for the kettlebell goblet squat (NASM, ACE): \"Squat stops well above parallel.\" Research file, execution: \"Lower under control: Squat down slowly until your thighs are at least parallel to the floor\".",
+      "camera": "counting",
+      "rule": "knees bent"
+    },
+    {
+      "id": "bell_drifts",
+      "name": "Letting the bell drift away from the chest",
+      "source": "Research file: \"Letting the bell drift away from your chest: This increases the load on your shoulders and back.\"",
+      "camera": "not checked",
+      "why": "The camera sees the arms, not the bell: side on, a bell drifting out swings the upper arms forward. A line is set from the movement's people, and the squat's hold their arms 11 to 102 degrees forward at the bottom; the one side-on kettlebell goblet squatter, the reference video, reads 33 to 44 (measured 2026-12-08). Checked once more side-on goblet squats are filmed (job 54)."
+    },
+    {
+      "id": "bell_bumps_chin",
+      "name": "Bell bumping the chin",
+      "source": "Research file: \"Bell bumping your chin or collarbone: Adjust your grip and hold it slightly lower.\"",
+      "camera": "cannot see",
+      "why": "The bell is not one of the body's points: the camera sees only the body's own points."
+    },
+    {
+      "id": "drops_into_bottom",
+      "name": "Dropping into the bottom",
+      "source": "Research file: \"Dropping into the bottom: Control the descent instead of bouncing out of the hole.\"",
+      "camera": "not checked",
+      "why": "How fast the hips fall is a speed: the form judge reads where the body is at the bottom, on the way up or over the rep, never how fast it moved, and no source names a speed of descent that is a mistake."
+    },
+    {
+      "id": "rushing",
+      "name": "Rushing the reps",
+      "source": "Research file: \"Rushing the reps: Slow, controlled reps build more strength and better technique.\"",
+      "camera": "not checked",
+      "why": "Each counted rep's own time is measured and kept in the set's summary, but no source names a rep time that is too fast, so the camera says nothing about it."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Going too heavy: The bell should never make you lose posture.\"",
+      "camera": "cannot see",
+      "why": "The camera sees the body, not the weight of the bell. What a weight too heavy does to the body, the knees caving in or the chest falling forward, is checked under its own name."
+    }
+  ]
+}

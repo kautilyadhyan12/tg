@@ -1,0 +1,96 @@
+{
+  "format": 1,
+  "id": "barbell_front_squat",
+  "version": 1,
+  "movement": "squat",
+  "research": "Kd's research file, \"Barbell Front Squat\" (his folder, Straight barbell (standard or Olympic)/Barbell Front Squat), its six common mistakes; its reference video, the one members are shown, is filmed from the front, turned to the picture's left (\"Barbell Front Squat1\") (54k-i's plan, Kd's go of 2026-12-08).",
+  "cue": {
+    "words": "Bar on the front of your shoulders, elbows high. Sit straight down, keeping your chest tall.",
+    "source": "Research file, \"Barbell Front Squat\", setup and execution: rest the bar on the front of your shoulders; elbows high; sit straight down between your legs, keeping your torso as upright as possible."
+  },
+  "mistakes": [
+    {
+      "id": "rack_elbows_drop",
+      "name": "Elbows dropping in the front rack",
+      "source": "Research file: \"Elbows dropping: The bar rolls forward and you may dump the weight.\"",
+      "camera": "not checked",
+      "why": "The elbows' height is the upper arm's lean from hanging, and in a front rack the upper arm points at the phone from the front and half turned: on the five clean-grip front squat videos the picture reads proper racks 18 to 92 degrees standing and 0.5 to 69 at the bottom, against about 90 for level arms (measured 2026-12-08). Tried again with racks filmed side on (job 54)."
+    },
+    {
+      "id": "lean_forward",
+      "name": "Leaning too far forward",
+      "source": "Research file: \"Torso leaning forward: This usually means the weight is too heavy or your ankles and thoracic spine are tight.\"",
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "at": "bottom",
+      "view": "side",
+      "against": "nothing",
+      "atMost": 46,
+      "standard": {
+        "at": 45,
+        "source": "The squat's research file (\"Normal Squat\"), key angles: torso lean moderate, about 30 to 45 degrees forward from vertical. This squat's own file asks for a torso more upright, never a number past that, so the squat's range is the furthest it may lean."
+      },
+      "refused": {
+        "rule": "chest up",
+        "words": "Keep your chest up."
+      },
+      "coach": {
+        "silent": "No published source gives a fixed lean as a mistake: the research file's 30 to 45 degrees is a usual range, and Myer et al. 2014 (Strength Cond J), the trunk about parallel to the shins, reads proper squats of three people up to 20.8 degrees past it, its line 12 to 25 with one person left out (measured 2026-11-27). Spoken once Kd rules it or more side-on bodies set it (54)."
+      },
+      "from": "The squat's own line (exercises/squat.json), read and judged the same way: set by form-check from the squat's people. Read side on only."
+    },
+    {
+      "id": "heels_lift",
+      "name": "Heels lifting",
+      "source": "Research file: \"Heels lifting: Try squat shoes or small plates under your heels, and work on ankle mobility.\"",
+      "camera": "cannot see",
+      "why": "On proper squats the heel point alone reads up to 11.5 cm above where it stood, its toes down, from a phone on the floor (5.3 in the middle), and up to 5.1 cm from hip height (4.2 in 95 of 100): a heel lifted less than that cannot be told from the pose model's own wander (measured 2026-11-22, 72 feet of 43 reps)."
+    },
+    {
+      "id": "knees_cave_in",
+      "name": "Knees caving inward",
+      "source": "Research file: \"Knees caving in: Push your knees out over your toes.\" ACE: keep your knees in line with your second toes.",
+      "camera": "checked",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "knees apart"
+        ],
+        "less": [
+          "feet apart"
+        ]
+      },
+      "at": "rep",
+      "view": "front",
+      "against": "standing",
+      "atLeast": -0.11,
+      "standard": {
+        "at": 0,
+        "source": "ACE: keep your knees in line with your second toes; the research file: push your knees out in line with your toes. So the knees never come closer together, against the feet, than they stood."
+      },
+      "coach": {
+        "words": "Keep your knees in line with your toes."
+      },
+      "from": "The squat's own line (exercises/squat.json), read and judged the same way: set by form-check from the squat's people, whose reps this squat shares (spec §12.3, twins by declaration). Read facing the phone or half turned, never side on."
+    },
+    {
+      "id": "upper_back_rounds",
+      "name": "Rounding the upper back",
+      "source": "Research file: \"Rounding the upper back: Keep your chest proud and brace hard.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine, only the shoulders and the hips: a rounded upper back moves no point it gives apart from the trunk's own lean, which is checked under its own name."
+    },
+    {
+      "id": "wrist_strain",
+      "name": "Straining the wrists",
+      "source": "Research file: \"Wrist pain: You don't need to hold the bar with your hands.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives the wrist and a few points of the hand, never how far the wrist is bent back under the bar nor whether it hurts."
+    }
+  ]
+}

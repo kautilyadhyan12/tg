@@ -78,18 +78,19 @@ describe("the chest drawn past chest up onto real squats: told to keep it up, or
 
   it("every side-on rep that reads the lean is drawn: past the line, each set's first left as filmed; short of it, all", () => {
     expect(chest).toBe(52);
-    expect([past.length, short.length]).toEqual([15, 26]);
+    // 54k-i: the side-on squats with a weight among them (a goblet squat, a drawn back squat, a PVC overhead squat).
+    expect([past.length, short.length]).toEqual([16, 29]);
   });
 
-  it("2 degrees past chest up: 13 reps not counted, each told \"Keep your chest up.\", the lean marked made", () => {
+  it("2 degrees past chest up: 14 reps not counted, each told \"Keep your chest up.\", the lean marked made", () => {
     const told = past.filter((r) => r.verdict === "refused");
-    expect(told.length).toBe(13);
+    expect(told.length).toBe(14);
     expect(told.filter((r) => r.rule !== "chest up" || r.reason !== "Keep your chest up." || r.made.join() !== "lean_forward" || r.reading === null || r.reading <= chest).map(at)).toEqual([]);
   });
 
   it("each set's first rep drawn past chest up is not counted and says nothing: no squat counted yet in that set", () => {
     const sets = GOOD.filter((v) => past.some((r) => r.label === v.video.label) || short.some((r) => r.label === v.video.label));
-    expect(sets.length).toBe(11);
+    expect(sets.length).toBe(13);
     const wrong = sets.flatMap((v) => {
       const first = counted(v)[0];
       if (first === undefined) return [`${v.video.label}: no rep`];
@@ -171,18 +172,30 @@ describe("each mistake drawn onto real squats is marked, and no other", () => {
   // again (`further`, metres). Each stays counted and unmarked where it could not be drawn, and is marked further.
   const none: readonly string[] = [];
   const cases = [
-    { id: "lean_forward", draw: leanForward, step: 2, most: 60, near: 0.5, reps: 26, edge: { past: none, short: none }, further: 0 },
+    { id: "lean_forward", draw: leanForward, step: 2, most: 60, near: 0.5, reps: 29, edge: { past: none, short: none }, further: 0 },
     {
       id: "knees_cave_in",
       draw: kneesIn,
       step: 0.03,
       most: 0.25,
       near: 0.01,
-      // 17 since 54c: one plate goblet squat facing the phone (goblet_squat_plate_2 at 5.1 s) reads the knees.
-      reps: 17,
+      // 17 since 54c: one plate goblet squat facing the phone (goblet_squat_plate_2 at 5.1 s) reads the knees; 35 since 54k-i,
+      // with the squats with a weight facing the phone or half turned.
+      reps: 35,
       // Until 52e's line (-0.11, -0.12 before) "just past" was -0.15, and sumo_squat_2b's rep at 7.7 s could not be drawn
-      // there; at -0.14 every rep is.
-      edge: { past: none, short: none },
+      // there; at -0.14 every rep is. 54k-i's squats with a weight facing the phone add six reps whose knees' width the picture
+      // shows too briefly to draw to the line, each first squats or a front-rack squat's or an overhead squat's.
+      edge: {
+        past: [
+          "front_squat_kettlebell_1 0.6 s",
+          "front_squat_pvc_3 1.75-9.15 s 2.4 s",
+          "front_squat_pvc_4 2.9 s",
+          "overhead_squat_pvc_3 0.4 s",
+          "overhead_squat_pvc_3 3.2 s",
+          "overhead_squat_pvc_3 6.2 s",
+        ],
+        short: ["front_squat_kettlebell_1 0.6 s", "front_squat_pvc_3 1.75-9.15 s 2.4 s", "overhead_squat_pvc_3 3.2 s", "overhead_squat_pvc_3 6.2 s"],
+      },
       further: 0.12,
     },
   ] as const;
@@ -237,12 +250,20 @@ describe("each mistake drawn onto real squats is marked, and no other", () => {
         expect(missed.map(at)).toEqual([...edges]);
       });
 
+      // A rep whose filmed reading lies past nothing by the line's own distance the other way (54k-i: knees pushed out over the
+      // toes, standing 0.12 to 0.37 of a trunk wider at the bottom than standing) cannot be drawn to the line before the
+      // knees' width leaves the picture: the drawing's last try may leave it past the line, marked, or unseen, never marked
+      // short of the line nor counted otherwise.
+      const wide = (r: (typeof missed)[number]): boolean => (up ? r.filmed <= -line : r.filmed >= -line);
+      const passes = (v: number | null): boolean => v !== null && (up ? v > line : v < line);
+
       it.runIf(edges.length > 0)(`${word}: each rep at the edge of sight, where it could not be drawn, is counted and unmarked, and drawn further is marked`, () => {
-        expect(missed.filter((r) => r.verdict !== "counted" || r.made.length > 0).map(at)).toEqual([]);
-        for (const label of [...new Set(missed.map((r) => r.label))]) {
+        expect(missed.filter((r) => !wide(r) && (r.verdict !== "counted" || r.made.length > 0)).map(at)).toEqual([]);
+        expect(missed.filter((r) => wide(r) && !(r.verdict === "unseen" || (r.verdict === "counted" && r.made.includes(id) === passes(r.reading)))).map(at)).toEqual([]);
+        for (const label of [...new Set(missed.filter((r) => !wide(r)).map((r) => r.label))]) {
           const v = GOOD.find((x) => x.video.label === label);
           if (v === undefined) throw new Error(`no ${label}`);
-          const mine = missed.filter((r) => r.label === label);
+          const mine = missed.filter((r) => r.label === label && !wide(r));
           const frames = draw(perRep(mine.map((r) => ({ ...r, size: further }))))(v.video.frames);
           const out = runMovement(SQUAT, { ...v.video, frames }, EXERCISE).reps.map((r) => ({ ...r, start: r.start - LEAD_IN, end: r.end - LEAD_IN }));
           for (const r of mine) {

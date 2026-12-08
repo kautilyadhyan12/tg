@@ -1,13 +1,21 @@
 import { checkedOf, parseExercise, parseMovementFile, type CameraCounts } from "@app/movement";
+import barbellBackSquatCamera from "@app/movement/exercises/barbell_back_squat.json";
+import barbellFrontSquatCamera from "@app/movement/exercises/barbell_front_squat.json";
+import barbellOverheadSquatCamera from "@app/movement/exercises/barbell_overhead_squat.json";
+import zercherSquatCamera from "@app/movement/exercises/barbell_zercher_squat.json";
 import calfRaiseCamera from "@app/movement/exercises/calf_raise.json";
+import kettlebellFrontSquatCamera from "@app/movement/exercises/kettlebell_front_squat.json";
+import kettlebellGobletCamera from "@app/movement/exercises/kettlebell_goblet_squat.json";
 import prisonerSquatCamera from "@app/movement/exercises/prisoner_squat.json";
+import pvcFrontSquatCamera from "@app/movement/exercises/pvc_front_squat.json";
+import pvcOverheadSquatCamera from "@app/movement/exercises/pvc_overhead_squat.json";
 import smithHipThrustCamera from "@app/movement/exercises/smith_machine_hip_thrust.json";
 import smithSplitSquatCamera from "@app/movement/exercises/smith_machine_split_squat.json";
 import smithSquatCamera from "@app/movement/exercises/smith_machine_squat.json";
 import smithCalfRaiseCamera from "@app/movement/exercises/smith_machine_standing_calf_raise.json";
+import squatCamera from "@app/movement/exercises/squat.json";
 import squatJackCamera from "@app/movement/exercises/squat_jack.json";
 import squatJumpCamera from "@app/movement/exercises/squat_jump.json";
-import squatCamera from "@app/movement/exercises/squat.json";
 import dumbbellCalfRaiseCamera from "@app/movement/exercises/standing_dumbbell_calf_raise.json";
 import sumoSquatCamera from "@app/movement/exercises/sumo_squat.json";
 import plateLungeCamera from "@app/movement/exercises/weight_plate_forward_lunge.json";
@@ -93,11 +101,29 @@ const smithSplitSquatWithCamera = withCamera(lunge, smithSplitSquatCamera);
 const smithCalfRaiseWithCamera = withCamera(calfRaise, smithCalfRaiseCamera);
 const calfRaiseWithCamera = withCamera(calfRaise, calfRaiseCamera);
 const dumbbellCalfRaiseWithCamera = withCamera(calfRaise, dumbbellCalfRaiseCamera);
+// The squats with a weight (54k-i), on the squat's movement, each with its own camera file: each checks what the squat checks,
+// to the squat's lines, wherever its phone place shows it. The kettlebell goblet squat, the squat's twin since 53a, is the
+// Library's own exercise of the same id.
+const kettlebellGobletWithCamera = withCamera(squat, kettlebellGobletCamera);
+const backSquatWithCamera = withCamera(squat, barbellBackSquatCamera);
+const frontSquatWithCamera = withCamera(squat, barbellFrontSquatCamera);
+const kettlebellFrontSquatWithCamera = withCamera(squat, kettlebellFrontSquatCamera);
+const zercherSquatWithCamera = withCamera(squat, zercherSquatCamera);
+const pvcFrontSquatWithCamera = withCamera(squat, pvcFrontSquatCamera);
+const overheadSquatWithCamera = withCamera(squat, barbellOverheadSquatCamera);
+const pvcOverheadSquatWithCamera = withCamera(squat, pvcOverheadSquatCamera);
 
 export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "squat", name: "Squat", ...squatWithCamera, libraryId: "squat", picture: "squat", measuredIn: "reps", target: 10 },
-  // The squat's twin by declaration (§12.3): counted by the squat's movement, its own mistakes not yet written (54).
-  { key: "goblet", name: "Kettlebell Goblet Squat", counts: counted(squat), camera: null, libraryId: "kettlebell_goblet_squat", picture: null, measuredIn: "reps", target: 10 },
+  // The squat's twins by declaration (§12.3), the squats with a weight (54k-i), each with its own camera file.
+  { key: "goblet", name: "Kettlebell Goblet Squat", ...kettlebellGobletWithCamera, libraryId: "kettlebell_goblet_squat", picture: null, measuredIn: "reps", target: 10 },
+  { key: "back-squat", name: "Barbell Back Squat", ...backSquatWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "front-squat", name: "Barbell Front Squat", ...frontSquatWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "kettlebell-front-squat", name: "Kettlebell Front Squat", ...kettlebellFrontSquatWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "zercher-squat", name: "Barbell Zercher Squat", ...zercherSquatWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "pvc-front-squat", name: "PVC Front Squat", ...pvcFrontSquatWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "overhead-squat", name: "Barbell Overhead Squat", ...overheadSquatWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "pvc-overhead-squat", name: "PVC Overhead Squat", ...pvcOverheadSquatWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "plate-goblet-squat", name: "Plate Goblet Squat", ...plateGobletWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "smith-squat", name: "Smith Machine Squat", ...smithSquatWithCamera, libraryId: "smith_machine_squat", picture: null, measuredIn: "reps", target: 10 },
   { key: "prisoner-squat", name: "Prisoner Squat", ...prisonerWithCamera, libraryId: "prisoner_squat", picture: null, measuredIn: "reps", target: 10 },

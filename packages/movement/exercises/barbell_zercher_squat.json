@@ -1,0 +1,131 @@
+{
+  "format": 1,
+  "id": "barbell_zercher_squat",
+  "version": 1,
+  "movement": "squat",
+  "research": "Kd's research file, \"Barbell Zercher Squat\" (his folder, crossfit/Barbell Zercher Squat), its eleven common mistakes; its reference video, the one members are shown, is filmed from the front, turned to the picture's left (\"Barbell Zercher Squat1\") (54k-i's plan, Kd's go of 2026-12-08).",
+  "cue": {
+    "words": "Bar in the crooks of your elbows, hands together. Sit your hips down between your heels, chest up.",
+    "source": "Research file, \"Barbell Zercher Squat\", correct procedure: slide the bar into the crooks of your elbows and clasp your hands together; sit the hips down and between the heels, keeping the torso upright."
+  },
+  "mistakes": [
+    {
+      "id": "lean_forward",
+      "name": "Leaning too far forward",
+      "source": "Research file: \"Chest collapsing forward: The bar drifts ahead and the lower back rounds.\"",
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "at": "bottom",
+      "view": "side",
+      "against": "nothing",
+      "atMost": 46,
+      "standard": {
+        "at": 45,
+        "source": "The squat's research file (\"Normal Squat\"), key angles: torso lean moderate, about 30 to 45 degrees forward from vertical. This squat's own file asks for a torso more upright, never a number past that, so the squat's range is the furthest it may lean."
+      },
+      "refused": {
+        "rule": "chest up",
+        "words": "Keep your chest up."
+      },
+      "coach": {
+        "silent": "No published source gives a fixed lean as a mistake: the research file's 30 to 45 degrees is a usual range, and Myer et al. 2014 (Strength Cond J), the trunk about parallel to the shins, reads proper squats of three people up to 20.8 degrees past it, its line 12 to 25 with one person left out (measured 2026-11-27). Spoken once Kd rules it or more side-on bodies set it (54)."
+      },
+      "from": "The squat's own line (exercises/squat.json), read and judged the same way: set by form-check from the squat's people. Read side on only."
+    },
+    {
+      "id": "bar_slides",
+      "name": "Bar sliding down the arms",
+      "source": "Research file: \"Bar sliding down the arms: This happens if the elbows aren't forward or the grip is loose.\"",
+      "camera": "cannot see",
+      "why": "The bar is not one of the body's points: the camera sees only the body's own points. A bar sliding down the forearms moves no point the model gives apart from the arms' own bend."
+    },
+    {
+      "id": "upper_back_rounds",
+      "name": "Rounding the upper back",
+      "source": "Research file: \"Rounded upper back: Common with heavy loads.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine, only the shoulders and the hips: a rounded upper back moves no point it gives apart from the trunk's own lean, which is checked under its own name."
+    },
+    {
+      "id": "hips_rise_first",
+      "name": "Hips rising before the chest",
+      "source": "Research file: \"Hips rising faster than chest: This turns the lift into a good morning and overloads the lower back.\"",
+      "camera": "not checked",
+      "why": "From a phone on the floor a man's own proper squats read the chest 3.1 to 4.2 degrees further forward half way out of the bottom than at it (once 12.6); a line set from the eight others alone, all filmed from hip height, lies at 3 degrees and marks his proper squats. Tried again with more floor bodies (job 54), as the squat's."
+    },
+    {
+      "id": "heels_lift",
+      "name": "Heels lifting",
+      "source": "Research file: \"Heels lifting: The weight shifts forward and puts stress on the knees.\"",
+      "camera": "cannot see",
+      "why": "On proper squats the heel point alone reads up to 11.5 cm above where it stood, its toes down, from a phone on the floor (5.3 in the middle), and up to 5.1 cm from hip height (4.2 in 95 of 100): a heel lifted less than that cannot be told from the pose model's own wander (measured 2026-11-22, 72 feet of 43 reps)."
+    },
+    {
+      "id": "knees_cave_in",
+      "name": "Knees caving inward",
+      "source": "Research file: \"Knees caving inward: This points to weak hips or poor control. Push the knees out over the toes.\" ACE: keep your knees in line with your second toes.",
+      "camera": "checked",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "knees apart"
+        ],
+        "less": [
+          "feet apart"
+        ]
+      },
+      "at": "rep",
+      "view": "front",
+      "against": "standing",
+      "atLeast": -0.11,
+      "standard": {
+        "at": 0,
+        "source": "ACE: keep your knees in line with your second toes; the research file: push your knees out in line with your toes. So the knees never come closer together, against the feet, than they stood."
+      },
+      "coach": {
+        "words": "Keep your knees in line with your toes."
+      },
+      "from": "The squat's own line (exercises/squat.json), read and judged the same way: set by form-check from the squat's people, whose reps this squat shares (spec §12.3, twins by declaration). Read facing the phone or half turned, never side on."
+    },
+    {
+      "id": "quarter_reps",
+      "name": "Quarter reps",
+      "source": "Research file: \"Squatting too shallow: This reduces the range of motion and the leg work.\"",
+      "camera": "counting",
+      "rule": "knees bent"
+    },
+    {
+      "id": "zercher_elbows",
+      "name": "Elbows pointing down or out",
+      "source": "Research file: \"Elbows pointing down or out: The bar loses its seat and the arms take the strain.\"",
+      "camera": "not checked",
+      "why": "Elbows that point down or out turn the forearms, which point at the phone from the front and half turned, as both judged Zercher videos are filmed; the upper arms stay near hanging in the hold (1 to 35 degrees on the picture) whichever way the elbows point (measured 2026-12-08). Tried again with a Zercher squat filmed side on (job 54)."
+    },
+    {
+      "id": "leans_back_top",
+      "name": "Leaning back at the top",
+      "source": "Research file: \"Leaning back at the top: This hyperextends the lower back.\"",
+      "camera": "not checked",
+      "why": "Leaning back at the top arches the lower back, and the pose model gives no point along the spine; the trunk's line from the hips to the shoulders tips back only a few degrees, inside how far a proper standing tall may lean (20 degrees from upright, the squat's standing ready). Tried again once a source gives a line (job 54)."
+    },
+    {
+      "id": "no_padding",
+      "name": "Using no padding",
+      "source": "Research file: \"Using no padding when needed: Bruising and elbow pain are common, so use a pad or sleeve.\"",
+      "camera": "cannot see",
+      "why": "The pad is not one of the body's points: the camera sees only the body's own points."
+    },
+    {
+      "id": "drops_bar",
+      "name": "Dropping the bar",
+      "source": "Research file: \"Dropping the bar to the floor: The bar has no easy escape route, and dropping it can cause injury.\"",
+      "camera": "cannot see",
+      "why": "A bar let go after the set is not one of the body's points, and a set the camera counts ends before it."
+    }
+  ]
+}

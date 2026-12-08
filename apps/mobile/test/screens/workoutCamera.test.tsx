@@ -57,11 +57,13 @@ function eventOf(f: MovementFrame): PoseEvent {
   };
 }
 
-// A real person's set: the living-room woman's three prisoner squats, facing the phone (spec §12.5, counted by eye 3), her
-// first and last pictures held a second each, as the camera screen's own tests play it.
-const SQUATS = ((): PoseEvent[] => {
-  const file = join(__dirname, "..", "..", "..", "..", "packages", "movement", "test", "movement-points", "prisoner_squat_1.bodypoints");
-  const { frames } = decodeBodyPoints(new Uint8Array(readFileSync(file)));
+/** A kept video's frames as the camera module sends them, from `from` to `to` ms of its own clock, its first and last
+ *  pictures held a second each, as the camera screen's own tests play it. */
+function eventsOf(name: string, from = 0, to = Number.POSITIVE_INFINITY): PoseEvent[] {
+  const file = join(__dirname, "..", "..", "..", "..", "packages", "movement", "test", "movement-points", `${name}.bodypoints`);
+  const all = decodeBodyPoints(new Uint8Array(readFileSync(file))).frames;
+  const t0 = all[0]?.t ?? 0;
+  const frames = all.filter((f) => f.t - t0 >= from && f.t - t0 <= to);
   const first = frames[0];
   const last = frames[frames.length - 1];
   const step = (frames[1]?.t ?? 0) - (first?.t ?? 0);
@@ -71,7 +73,12 @@ const SQUATS = ((): PoseEvent[] => {
   const body = frames.map((f) => ({ ...f, t: f.t + n * step }));
   const tail = Array.from({ length: n }, (_, k) => ({ ...last, t: last.t + (n + k + 1) * step }));
   return [...lead, ...body, ...tail].map(eventOf);
-})();
+}
+
+// A real person's set: the living-room woman's three prisoner squats, facing the phone (spec §12.5, counted by eye 3).
+const SQUATS = eventsOf("prisoner_squat_1");
+// And four squat jumps of one woman (spec §12.5, counted by eye 4), from the first picture of her upright on the floor.
+const JUMPS = eventsOf("squat_jump_1", 690, 6700);
 
 async function play(events: readonly PoseEvent[]) {
   for (const e of events) {
@@ -81,10 +88,10 @@ async function play(events: readonly PoseEvent[]) {
   }
 }
 
-/** The Library as the server publishes it: the squat (its camera file judges its form) and the kettlebell goblet squat (the
- *  camera counts it by the squat's movement, with no form rules of its own yet). */
+/** The Library as the server publishes it: the squat (its camera file judges its form), the kettlebell goblet squat (the
+ *  squat's twin, judging the squat's mistakes since 54k-i) and the squat jump (its camera file checks no mistake yet). */
 function download(change: (exercise: Record<string, unknown>) => Record<string, unknown> = (e) => e) {
-  const exercises = ["squat.json", "kettlebell_goblet_squat.json"].map((name) => change({ ...(JSON.parse(readFileSync(`${FOLDER}${name}`, "utf8")) as Record<string, unknown>), status: "live", met: 3 }));
+  const exercises = ["squat.json", "kettlebell_goblet_squat.json", "squat_jump.json"].map((name) => change({ ...(JSON.parse(readFileSync(`${FOLDER}${name}`, "utf8")) as Record<string, unknown>), status: "live", met: 3 }));
   return { fingerprint: "c".repeat(64), version: 1, list: { exercises, camera: [] } };
 }
 
@@ -101,6 +108,7 @@ function server(library = download()) {
     "/v1/auth/refresh": () => ({ status: 200, body: { tokens: tokens(2) } }),
     "/v1/training/exercises/squat/records": () => noRecords("squat"),
     "/v1/training/exercises/kettlebell_goblet_squat/records": () => noRecords("kettlebell_goblet_squat"),
+    "/v1/training/exercises/squat_jump/records": () => noRecords("squat_jump"),
   });
   const ask: Ask = async (url, init) => {
     const path = new URL(url).pathname;
@@ -253,7 +261,7 @@ describe("the worst thing first", () => {
 
 describe("the question", () => {
   it("in Kd's words, and never a form check for an exercise the camera only counts", async () => {
-    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }, { id: "kettlebell_goblet_squat", sets: 1, reps: 3, rest: null }]);
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }, { id: "squat_jump", sets: 1, reps: 3, rest: null }]);
     await start(server().ask);
     expect(await screen.findByText("SQUAT")).toBeTruthy();
     expect(screen.getByText("Live form check")).toBeTruthy();
@@ -263,8 +271,9 @@ describe("the question", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Set done · 3 reps" }));
     // The next exercise the camera counts is asked about afresh.
     const box = within(await screen.findByTestId("camera-ask"));
-    // No form rules of its own: its name heads the box, with no title, and never "Live form check".
-    expect(box.getByText("Kettlebell Goblet Squat")).toBeTruthy();
+    // No mistake its camera checks yet (the squat jump: every one marked, none checked; the kettlebell goblet squat checks the
+    // squat's since 54k-i): its name heads the box, with no title, and never "Live form check".
+    expect(box.getByText("Squat Jump")).toBeTruthy();
     expect(box.getByText("Use your camera for automatic rep counts and feedback.")).toBeTruthy();
     expect(screen.queryByText(/form check|rep count$/i)).toBeNull();
   });
@@ -709,15 +718,17 @@ describe("the form score after the workout (64b-ii-b)", () => {
     expect(screen.queryByText(/Form/)).toBeNull();
   });
 
-  it("the Kettlebell Goblet Squat counted by the camera, which has no form rules yet: no box", async () => {
-    keptWorkout([{ id: "kettlebell_goblet_squat", sets: 1, reps: 3, rest: null }]);
+  it("the Squat Jump counted by the camera, which checks no mistake yet: no box", async () => {
+    // Until 54k-i the Kettlebell Goblet Squat, with no camera file then; every exercise of the Library the camera counts has one
+    // now, and the squat jump's marks every mistake, checking none, so no rep has a score.
+    keptWorkout([{ id: "squat_jump", sets: 1, reps: 4, rest: null }]);
     const s = server();
     await start(s.ask);
     await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
-    await play(SQUATS);
+    await play(JUMPS);
     expect(await screen.findByText("Workout complete")).toBeTruthy();
     await settle(50);
-    expect(s.saves[0]?.sets[0]).toMatchObject({ counted: "camera", done: 3, camera: { summary: null } });
+    expect(s.saves[0]?.sets[0]).toMatchObject({ counted: "camera", done: 4, camera: { summary: { repScores: [] } } });
     expect(screen.queryByTestId("form-box")).toBeNull();
     expect(screen.queryByText(/Form score|Grade|Feedback/)).toBeNull();
   });
