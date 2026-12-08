@@ -101,7 +101,7 @@ describe("a low camera's feet: a known wrong count, written on its video, mended
   // From so low the pose model guesses his right foot's toe point up to 27 cm away at the bottom of each squat, its heel up
   // to 12 cm, where the shoes are in plain view: the floor's foot wander (52a-ii-b-i), worse. Set with him among the people,
   // "feet stay in place" moved to 0.17 and a kettlebell snatch and two squat jumps counted under the replays that must hold,
-  // so the line stays and the next job reads the feet.
+  // so the line stays and 54w reads the feet.
   const low = videoOf("overhead_squat_pvc_6");
   const travel = runMovement(SQUAT, low.video).reps.map((r) => Math.round((r.readings["feet stay in place"] ?? 0) * 1000) / 1000);
 
@@ -111,7 +111,7 @@ describe("a low camera's feet: a known wrong count, written on its video, mended
     expect(travel.every((t) => t >= 0.06 && t <= 0.13)).toBe(true);
     expect(travel.filter((t) => t > 0.07).length).toBe(4);
     expect([runMovement(SQUAT, low.video).count, low.entry.reps, low.entry.sets]).toEqual([1, 5, false]);
-    expect(low.entry.open).toMatch(/^54k-i's next job, a low phone's foot points: /);
+    expect(low.entry.open).toMatch(/^54w, a low phone's foot points: /);
   });
 });
 
