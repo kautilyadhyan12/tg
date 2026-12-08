@@ -19,6 +19,7 @@ export const PROOF_FILES = [
   "test/movementKindsReplaysFrontRaise.test.ts",
   "test/movementKindsReplaysOverheadPress.test.ts",
   "test/plateArmsProof.test.ts",
+  "test/overheadPressesProof.test.ts",
   "test/smithMachineProof.test.ts",
   "test/smithSplitSquatProof.test.ts",
   "test/calfRaiseProof.test.ts",
@@ -43,7 +44,7 @@ export const PROOF_PARTS: Record<string, string[]> = {
   "squat-jack": ["test/movementKindsReplaysSquatJack.test.ts", "test/movementKindsReplaysCalfRaise.test.ts", "test/calfRaiseProof.test.ts"],
   lunge: ["test/movementKindsReplaysLunge.test.ts", "test/weightPlatesProof.test.ts"],
   "floor-work": ["test/movementFloorWorkReplaysSitUp.test.ts", "test/movementFloorWorkReplaysHipThrust.test.ts"],
-  "front-raise": ["test/movementKindsReplaysFrontRaise.test.ts", "test/plateArmsProof.test.ts"],
+  "front-raise": ["test/movementKindsReplaysFrontRaise.test.ts", "test/plateArmsProof.test.ts", "test/overheadPressesProof.test.ts"],
   "overhead-press": ["test/movementKindsReplaysOverheadPress.test.ts", "test/smithMachineProof.test.ts", "test/smithSplitSquatProof.test.ts"],
   person: ["test/onePersonProof.test.ts", "test/movementCamera.test.ts", "test/phoneMovedProof.test.ts"],
 };

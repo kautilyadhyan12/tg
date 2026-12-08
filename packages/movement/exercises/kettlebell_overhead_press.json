@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "id": "kettlebell_overhead_press",
+  "version": 1,
+  "movement": "overhead-press",
+  "research": "Kd's research file \"Kettlebell Overhead Press\" (his folder, Kettlebells/Kettlebell Overhead Press), its eleven common mistakes; it covers the one-arm press, and its clip, from Kettlebell Overhead Press.mp4, filmed from the front, shows a bell in each hand pressed together: the camera counts both arms pressing together, never one arm alone (54k-ii).",
+  "cue": {
+    "words": "Bells at your shoulders, elbows tucked in. Press straight up until your arms are locked out.",
+    "source": "Research file, rack position and execution: the bell rests against your chest and upper arm, elbow tucked close to your ribs; drive the bell straight up; fully extend your elbow."
+  },
+  "mistakes": [
+    {
+      "id": "lean_back",
+      "name": "Leaning back or over-arching",
+      "source": "Research file: \"Leaning back or sideways: Bending away from the bell takes work away from your shoulder and strains your lower back.\"",
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "at": "bottom",
+      "view": "side",
+      "against": "nothing",
+      "atMost": 11,
+      "standard": {
+        "at": 10,
+        "source": "Research file (Barbell Strict Shoulder Press), technique angles: \"Torso angle: Vertical, with at most a few degrees of lean (ideally under about 5-10°)\": a lean past 10 degrees is past what it asks."
+      },
+      "coach": {
+        "silent": "The research file's 5 to 10 degrees is an ideal, not a fault line, and no other source gives one: the camera marks a lean past it and past every proper press of Kd's people, side on, in the rep's form score, and says nothing (54k-ii); spoken once Kd rules it."
+      },
+      "from": "Set by form-check: the further out of the form standard, 10 (its source beside it), and the furthest proper rep that reads it, as filmed and as each replay that sets numbers (6.71; 9 reps as filmed, 5 people), plus the camera's own room: the same rep's change from as filmed to each such replay, in 99 reps of 100 (81 reps): 0.2; rounded outward."
+    },
+    {
+      "id": "forward_arc",
+      "name": "Pressing forward in an arc",
+      "source": "Research file: \"Pressing the bell forward in an arc: The bell should travel in a straight line up, close to your face.\"",
+      "camera": "not checked",
+      "why": "The weight's path is the wrists' place against the shoulders and feet at each height of the press, which no measure reads yet; side on, where the path shows, a barbell's plate hides the near hand at the chest."
+    },
+    {
+      "id": "bent_wrists",
+      "name": "Bent wrists",
+      "source": "Research file: \"Bent wrist: Letting the bell pull your wrist back strains the joint.\"",
+      "camera": "cannot see",
+      "why": "A wrist's bend is a few degrees between the forearm and the hand, and the hand is round the bar, bell or handle: the pose model's hand points are not read well enough there to measure it."
+    },
+    {
+      "id": "bell_crash",
+      "name": "Bell crashing onto your forearm or wrist",
+      "source": "Research file: \"Bell crashing onto your forearm or wrist: This bruises the skin and bone.\"",
+      "camera": "cannot see",
+      "why": "The pose model reads the body, not the bell: the bell turning over onto the forearm is not a point it gives."
+    },
+    {
+      "id": "flared_elbows",
+      "name": "Flared elbows",
+      "source": "Research file: \"Flared elbow: Pressing with your elbow far out to the side strains your shoulder.\"",
+      "camera": "not checked",
+      "why": "Elbows out to the sides or forward is the upper arm turning towards the phone, which the picture does not show as an angle; and Kd's own proper dumbbell presses facing the phone press with the elbows out wide (Dumbbell Shoulder Press standing2, Dumbbell Strict Shoulder Press2, seen in their pictures 2026-12-08): a line from them would pass a flare."
+    },
+    {
+      "id": "soft_lockout",
+      "name": "Soft lockout",
+      "source": "Research file: \"Soft lockout: Fully extend your elbow and finish with your biceps by your ear for a stable shoulder.\"",
+      "camera": "not checked",
+      "why": "A soft lockout stops a few degrees short of straight, and proper lockouts of Kd's press people read 134 to 178 degrees at the elbow (29 presses, measured 2026-12-09; side on with a barbell, the plate hiding the near hand, the lowest): a line between would refuse proper presses. The camera refuses only a press stopped about halfway, elbows under 131: \"Straighten your arms overhead.\""
+    },
+    {
+      "id": "leg_drive",
+      "name": "Using leg drive",
+      "source": "Research file: \"Using leg drive unintentionally: Bouncing off your legs turns it into a push press. Keep your legs locked unless you're doing push presses on purpose.\"",
+      "camera": "counting",
+      "rule": "legs still"
+    },
+    {
+      "id": "shrugging_top",
+      "name": "Shrugging at the top",
+      "source": "Research file: \"Shrugging heavily at the top: Tilting your shoulder up toward your ear weakens your overhead position.\"",
+      "camera": "not checked",
+      "why": "A shrug lifts the shoulders a few centimetres towards the ears, and the research files themselves ask a light shrug at the top: a line would have to tell a heavy shrug from a light one, which no measure of the shoulders' height has been tried for yet (54)."
+    },
+    {
+      "id": "grip",
+      "name": "Loose or death grip",
+      "source": "Research file: \"Loose or death grip: A loose grip lets the bell shift, and a crushing grip tires your forearm.\"",
+      "camera": "cannot see",
+      "why": "How hard a hand grips the handle is not seen: the pose model gives where a hand is, never how hard it holds."
+    },
+    {
+      "id": "dropping_bell",
+      "name": "Dropping the bell on the way down",
+      "source": "Research file: \"Dropping the bell on the way down: Control the lowering phase, and don't let it fall onto your shoulder.\"",
+      "camera": "not checked",
+      "why": "The camera times a whole rep, not its way down alone, yet (54, with the time of a rep's lowering half)."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file: \"Going too heavy: A bell that's too heavy twists your torso and pulls your form apart.\"",
+      "camera": "cannot see",
+      "why": "The camera sees the body, not the bell's weight. What a bell too heavy does to the body, leaning back, is listed under its own name."
+    }
+  ]
+}

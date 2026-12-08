@@ -11,8 +11,8 @@ import { underEveryHeldReplay } from "./helpers/kindsReplays.js";
 
 underEveryHeldReplay(
   "overhead-press",
-  6,
+  18,
+  ["8 a second: push_press_barbell_3"],
   [],
-  ["nearer: overhead_press_plate_2", "nearer: overhead_press_kettlebell", "nearer: fresh_overhead_press_barbell"],
   ["twice as slow: calf_raise_smith_2 0-11.5 s"],
 );

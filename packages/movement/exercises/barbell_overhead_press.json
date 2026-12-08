@@ -1,0 +1,93 @@
+{
+  "format": 1,
+  "id": "barbell_overhead_press",
+  "version": 1,
+  "movement": "overhead-press",
+  "research": "Kd's research files \"Barbell Overhead Press (Standing Press)\" and \"Barbell Strict Shoulder Press (Standing Overhead Press)\", one exercise (Kd, 2026-12-08, his \"a\"), their mistakes together; its clip is made from Barbell Overhead Press.mp4, filmed from the front and a little turned (54k-ii).",
+  "cue": {
+    "words": "Bar on your upper chest, grip just outside your shoulders. Press straight up and lock out overhead.",
+    "source": "Research files, setup and execution: rest the bar on your front delts and upper chest; grip just outside shoulder width; drive the bar straight up; finish with your arms fully extended."
+  },
+  "mistakes": [
+    {
+      "id": "lean_back",
+      "name": "Leaning back or over-arching",
+      "source": "Research files: \"Leaning back or over-arching the lower back: Squeeze your glutes and keep your ribs down.\" (Barbell Overhead Press) and \"Excessive lower-back arch / leaning back: makes it an incline press\" (Strict Shoulder Press).",
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "at": "bottom",
+      "view": "side",
+      "against": "nothing",
+      "atMost": 11,
+      "standard": {
+        "at": 10,
+        "source": "Research file (Barbell Strict Shoulder Press), technique angles: \"Torso angle: Vertical, with at most a few degrees of lean (ideally under about 5-10°)\": a lean past 10 degrees is past what it asks."
+      },
+      "coach": {
+        "silent": "The research file's 5 to 10 degrees is an ideal, not a fault line, and no other source gives one: the camera marks a lean past it and past every proper press of Kd's people, side on, in the rep's form score, and says nothing (54k-ii); spoken once Kd rules it."
+      },
+      "from": "Set by form-check: the further out of the form standard, 10 (its source beside it), and the furthest proper rep that reads it, as filmed and as each replay that sets numbers (6.71; 9 reps as filmed, 5 people), plus the camera's own room: the same rep's change from as filmed to each such replay, in 99 reps of 100 (81 reps): 0.2; rounded outward."
+    },
+    {
+      "id": "forward_arc",
+      "name": "Pressing forward in an arc",
+      "source": "Research files: \"Pressing the bar forward in an arc: The bar should travel in a straight vertical line.\" and \"Bar drifts forward: the lift gets harder and you lose balance.\"",
+      "camera": "not checked",
+      "why": "The weight's path is the wrists' place against the shoulders and feet at each height of the press, which no measure reads yet; side on, where the path shows, a barbell's plate hides the near hand at the chest."
+    },
+    {
+      "id": "flared_elbows",
+      "name": "Flared elbows",
+      "source": "Research files: \"Flared elbows: Keep your elbows slightly forward rather than out to the sides.\" and \"Elbows flared out wide: puts stress on the shoulder joint.\"",
+      "camera": "not checked",
+      "why": "Elbows out to the sides or forward is the upper arm turning towards the phone, which the picture does not show as an angle; and Kd's own proper dumbbell presses facing the phone press with the elbows out wide (Dumbbell Shoulder Press standing2, Dumbbell Strict Shoulder Press2, seen in their pictures 2026-12-08): a line from them would pass a flare."
+    },
+    {
+      "id": "soft_lockout",
+      "name": "Soft lockout",
+      "source": "Research files: \"Soft lockout: Fully extend and shrug at the top for shoulder stability.\" and \"Incomplete lockout: wastes the top part of the range and lets the bar drift.\"",
+      "camera": "not checked",
+      "why": "A soft lockout stops a few degrees short of straight, and proper lockouts of Kd's press people read 134 to 178 degrees at the elbow (29 presses, measured 2026-12-09; side on with a barbell, the plate hiding the near hand, the lowest): a line between would refuse proper presses. The camera refuses only a press stopped about halfway, elbows under 131: \"Straighten your arms overhead.\""
+    },
+    {
+      "id": "leg_drive",
+      "name": "Using leg drive",
+      "source": "Research files: \"Using leg drive unintentionally: This turns it into a push press. Keep your legs locked unless you're doing push presses on purpose.\" and \"Using leg drive: dipping the knees or bouncing turns it into a push press.\"",
+      "camera": "counting",
+      "rule": "legs still"
+    },
+    {
+      "id": "head_through",
+      "name": "Not pushing the head through",
+      "source": "Research file (Strict Shoulder Press): \"Not pushing the head through: the bar is pushed forward around the head.\"",
+      "camera": "not checked",
+      "why": "The head's place against the arms at the top is a few centimetres forward or back, side on, where the near arm covers the head; no measure reads the head (spec §12.2)."
+    },
+    {
+      "id": "bent_wrists",
+      "name": "Bent wrists",
+      "source": "Research file (Strict Shoulder Press): \"Wrists bent back: the bar rolls into the fingers, straining the wrists.\"",
+      "camera": "cannot see",
+      "why": "A wrist's bend is a few degrees between the forearm and the hand, and the hand is round the bar, bell or handle: the pose model's hand points are not read well enough there to measure it."
+    },
+    {
+      "id": "grip_width",
+      "name": "Grip too wide or too narrow",
+      "source": "Research file (Strict Shoulder Press): \"Grip too wide or too narrow: a wide grip stresses the shoulders, and a narrow grip overloads the triceps.\" The fix: forearms vertical at the bottom.",
+      "camera": "not checked",
+      "why": "The hands' width is read only facing the phone, and Kd's barbell press people grip from just outside the shoulders to wide; vertical forearms at the bottom point at the phone from the front. A line from four people facing the phone could mark a proper grip (54)."
+    },
+    {
+      "id": "core_loose",
+      "name": "Glutes and core not engaged",
+      "source": "Research file (Strict Shoulder Press): \"Glutes and core not engaged: makes the lower back arch and wastes force.\"",
+      "camera": "cannot see",
+      "why": "Tight glutes and a braced core are inside the body; what a loose one does, leaning back, is listed under its own name."
+    }
+  ]
+}

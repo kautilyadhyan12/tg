@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 11,
+  "version": 12,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -40,6 +40,9 @@
     { "id": "how_pvc_front_squat", "when": "rule", "wordings": ["Pipe across the front of your shoulders, elbows up. Bend your knees and push your hips back together."] },
     { "id": "how_overhead_squat", "when": "rule", "wordings": ["Wide grip, arms locked overhead. Sit down between your heels, keeping the bar over your feet."] },
     { "id": "how_pvc_overhead_squat", "when": "rule", "wordings": ["Wide grip, pipe locked overhead in line with your ears. Push your hips back, chest up."] },
+    { "id": "how_barbell_overhead_press", "when": "rule", "wordings": ["Bar on your upper chest, grip just outside your shoulders. Press straight up and lock out overhead."] },
+    { "id": "how_kettlebell_overhead_press", "when": "rule", "wordings": ["Bells at your shoulders, elbows tucked in. Press straight up until your arms are locked out."] },
+    { "id": "how_dumbbell_shoulder_press", "when": "rule", "wordings": ["Dumbbells at your shoulders, elbows slightly forward. Press straight up and lock out overhead."] },
     {
       "id": "knees_out",
       "when": "rule",

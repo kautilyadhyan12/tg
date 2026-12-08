@@ -3551,6 +3551,54 @@ only, more of the floor man's raised squats count with the floor's wander (8 to 
 before; 9 at 12.6 to 14.5 degrees with all five, 8 before), and from his dull floor's first set alone it would pass, the others
 not: it stays shown, never held. The thirteen camera files on the squat's movement are raised one version.
 
+**As built, the overhead presses (54k-ii, 2026-12-09; `rulings/2026-12-08-54k-ii.md`).** Kd's five folders of presses are three
+exercises (his "a": each "strict" folder is the same exercise as its partner, as its research file says), each a camera file of
+its research files' every mistake (`exercises/barbell_overhead_press.json` 9, `kettlebell_overhead_press.json` 11,
+`dumbbell_shoulder_press.json` 12) with its how-to (voice lines version 12), on the press's movement with 54d's plate press
+(version 2). **The videos:** 17 in his folders, 2 kept by 54d; 15 measured, one of two takes side by side cut into its two halves on
+the laptop (never kept), and four of his 54s folders measured as other movements (three barbell push presses, a push jerk). Two
+cut at the hips with a moving camera are reported, never judged; a kettlebell press cut above the knees is never read standing and
+counts 0. Five that open with the weight overhead or mid-press are played from where the weight first rests at the start, as a live
+set begins (Kd, 2026-12-08, of 54k-i's). **The press mended, measured first:** as 54d left it, Kd's barbell push press filmed facing
+the phone counted 2 of 2, his barbell strict presses side on counted 0, and a half-turned man in a rack lost his presses at the top.
+- **A push press dips its knees before the arms rise**: on 12 dips (his push presses, the push jerk and two kettlebell presses driven
+  from the legs) the knees are bent deepest 0 to 0.33 s before the arms pass half way to a rep, where the rep begins. "Legs still"
+  now reads the half second before each rep too (`before`, 500 ms, a change over the whole rep only; never from before the person
+  was first found standing still), the middle over 0.1 s (at 8 pictures a second the middle of a 0.2 s break read the facing push
+  press's first dip 7.1 degrees, 14.5 as filmed; at 30 a second it is still the middle of three, so one picture's throw decides
+  nothing); knees unseen there longer than a break leave the rule unseen (a passer-by hid that dip, and it counted). Its line is
+  set from the people, **10 degrees** (furthest proper press 8.76; 54d's 20, set by hand from the squat's quarter squat, let the
+  facing push press through, its knees bending towards the phone read 14.5 and 19.5 on the picture; side on 36 to 52, the push
+  jerk 37 to 40, Kd's one-bell kettlebell press 19 to 32).
+- **A joint's resting angle carried** (every movement with a change rule): a watched angle a still moment did not read is taken
+  from where the same person last stood still, never a height and never across a turn: the rack man's right knee was read while
+  he stood still and only his left once he pressed, and "legs still" read neither.
+- **The arms read in 3D where the picture refuses them** (`drive.read` "either", the press alone): at the top the rack man's arms
+  and his 3D points disagreed by more than 30 degrees for 1.3 s. A rep begins and comes back only on the picture's reading (or by
+  standing still again), and where the person stands is read in 3D only while every condition of standing ready is read: read in
+  3D at the top, the side-on woman's first lowering from overhead counted a press, her near hand hidden.
+- **The elbows at the chest checked where seen** (`seen` "when-seen" on a ready condition): side on, a barbell's plate hides the
+  near hand. **The press's own stillness** (`still`, 8 degrees): proper pressers' arms move 0.1 to 7.1 degrees in their stillest
+  0.2 s at the chest (26 rests), and the shared 3 refused the first press of three of them.
+- "Arms straight" stays **131** by hand (from the people 119, and there a kettlebell halo's bent arms, 112, and the Smith calf raise's
+  hands at its bar, 113, would be told to straighten them; proper lockouts read 134.3 to 177.7, 29 presses); "hands level"
+  **0.28**, over the whole rep (over its upper half a kettlebell halo's hands read level and it was told).
+**Measured:** as filmed every press set counts by eye, nothing marked, the coach saying only the count and praise, but three written
+on their videos (the rack man's first take, his right hand misread 0.4 to 0.66 of a leg low behind a plate for four pictures, 1 of
+2; his second, a caption over his thighs, 0 of 1; a man side on from behind whose knees straighten 11 degrees as he presses, the
+small push from the legs his research file asks not to make, 1 of 2). Every push press, the push jerk, the kettlebell press driven
+from a dip and both halos count 0 under the press and are told nothing, with every person's numbers and with each left out; every
+other movement too. Under every replay that must hold the 29 judged sets count by eye but two rows written on their videos: the
+facing push press at 8 pictures a second (its first dip read 7.6, under the line: 1 of 2 refused) and a facing dumbbell take with
+pictures dropped unevenly (never still at the start, 0 of 1); from a phone on the floor (shown) every one counts. The small model's
+gap (the app does not use it) loses most presses to "legs still". Under the squat two push presses' dips, quarter squats, are told
+"Go lower to count." (`told`, as the kettlebell push press's). **What the camera checks:** leaning back, side on, on all four presses,
+at **11 degrees** (the strict press's research file, "ideally under about 5-10", moved by the camera's own room; proper presses lean
+up to 6.7), marked in the rep's form score and never spoken; leg drive, by "legs still". **What it does not, measured or seen (each
+on its page):** flared elbows (Kd's own proper dumbbell presses press with the elbows out), the soft lockout, the weight's path, the
+grip, the head, shrugging, the wrists, dropping, rushing, the weight and the core. The kettlebell press counts both arms together,
+never one arm (no video of one). Try the camera has the three new presses.
+
 ### 12.6 The coach's voice (added to §11.8)
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say

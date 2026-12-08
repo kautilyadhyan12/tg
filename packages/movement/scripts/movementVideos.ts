@@ -1080,6 +1080,264 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sets: false,
     seen: "2026-12-02 (54d), a twin of the plate press, never setting a number: a barbell, facing the phone and a little turned. The bar at his chest at the start; three presses to straight arms and back to the chest (the tops at 1.6, 4.1 and 6.6 s), at his chest as it ends at 8.6 s; the screen recorder's buttons appear over it.",
   },
+  // ── The overhead presses (54k-ii): Kd's barbell, kettlebell and dumbbell folders, three exercises on the press's movement
+  // (Kd, 2026-12-08: the two "strict" folders are the same exercise as their partners). Each counted by eye from pictures 3 a
+  // second; each that sets numbers drawn in 16 pictures with the model's points, the one person followed in each.
+  {
+    file: "movement-points/strict_press_barbell_1",
+    cut: [0, 7.33],
+    movement: "overhead-press",
+    person: "man, half turned, in a rack",
+    view: "between",
+    reps: 2,
+    sets: false,
+    under: {
+      "overhead-press": {
+        open:
+          "54k-ii, written: at the top of his second press his right hand passes behind a plate, and for four pictures (3.93 to 4.03 s) " +
+          "the pose model reads it 0.4 to 0.66 of a leg below his left before hiding it, so \"hands level\" makes that press another " +
+          "movement, with no word (1 of 2). Read over the press's upper half instead, a kettlebell halo's hands read level and it was " +
+          "told to straighten its arms.",
+      },
+    },
+    seen: "2026-12-08 (54k-ii), Barbell Strict Shoulder Press1, its first take: one man pressing in a rack, half turned to the phone, the rack's uprights and the plates across his arms. The bar at his chest at the start; two presses (the tops at 1.0 to 2.0 and 3.8 to 5.0 s), and a third reaches the top as the take changes at 7.37 s.",
+  },
+  {
+    file: "movement-points/strict_press_barbell_1",
+    cut: [7.37, 13],
+    movement: "overhead-press",
+    person: "man, half turned, in a rack",
+    view: "between",
+    reps: 1,
+    sets: false,
+    under: {
+      "overhead-press": {
+        open:
+          "54k-ii, written: the caption \"Barbell Strict Press\" lies across his thighs from 7.4 to 8.7 s, so his knees are not read and he " +
+          "is never standing ready for the one whole press (8.7 to 11.3 s); 0 of 1. A member's own camera has no caption.",
+      },
+    },
+    seen: "2026-12-08 (54k-ii), Barbell Strict Shoulder Press1, its second take, the clip's source (Kd's PROMPTS.md: from 8.5 s): the same man, more side on. The bar at his chest to 8.7 s, one press to the top and back (9.2 to 11.3 s), and a last press overhead as the video ends.",
+  },
+  {
+    file: "movement-points/strict_press_barbell_2",
+    movement: "overhead-press",
+    person: "woman, yellow shorts, from behind",
+    view: "between",
+    reps: 1,
+    sets: true,
+    sha256: "6adde79ea992b178b191620eb4f22cb19503de096651d2153d12d24c549b5307",
+    seen: "2026-12-08 (54k-ii), 16 frames drawn with the model's points: the one woman, from behind and to her right, in a rack. The bar at her chest at the start; one press (the top at 1.0 to 2.3 s) back to her chest by 3.0 s, and a second reaches the top as it ends at 4.0 s.",
+  },
+  {
+    file: "movement-points/strict_press_barbell_3",
+    cut: [0, 11],
+    movement: "overhead-press",
+    person: "man, shirtless, dark room",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "1456a5f3ba0baead4d7998c8823d6e2f578f9c7652c586750684882020a3b3c9",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54k-ii, 2026-12-09: a filmed camera that slowly zooms in on him (he grows about a tenth over 11 s; the rings behind him keep " +
+        "their place and stay level, seen in pictures at 0.4, 5 and 10.5 s). The press reads only angles of the arms, knees and trunk, " +
+        "which a zoom does not change: his knees read 2.3 and 2.7 degrees of change over his presses.",
+    },
+    seen: "2026-12-08 (54k-ii), 16 frames drawn with the model's points over 0 to 11 s: the one man, facing the phone in a dark room. The bar at his chest at the start; two presses held long at the top (0.5 to 3.1 and 5.3 to 7.7 s), each back to his chest, and a third overhead as the picture turns to the maker's name at 11.07 s.",
+  },
+  {
+    file: "movement-points/strict_press_barbell_4_front",
+    movement: "overhead-press",
+    person: "woman, blue shirt, two views",
+    view: "front",
+    reps: 3,
+    sets: true,
+    sha256: "5684f37357f64b163714e1a7ad295e3943f32b83e2c6fca26a0c194971b3e82b",
+    seen: "2026-12-08 (54k-ii), the left half of Barbell Strict Shoulder Press4 (two takes of her side by side; cut apart on the laptop, never kept), 16 frames drawn with the model's points: the one woman, facing the phone. The bar at her chin at the start; three presses (the tops at 0.3 to 1.7, 3.1 to 4.3 and 5.7 to 7.1 s), each back to her chest.",
+  },
+  {
+    file: "movement-points/strict_press_barbell_4_side",
+    cut: [1.5, 7.83],
+    movement: "overhead-press",
+    person: "woman, blue shirt, two views",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "67575c2b4b6d74799c60b506d2ed8a01e0cc439eeea8714542b42eac875f5f45",
+    seen: "2026-12-08 (54k-ii), the right half of the same video, 16 frames drawn with the model's points: the same woman side on, the plate hiding her near hand while the bar is at her chest. The bar overhead at the start, down to her chest by 1.5 s, played from there, where she first stands as a live set begins (Kd, 2026-12-08, of 54k-i's videos that start mid-squat); two presses (the tops at 2.9 to 3.6 and 5.8 to 6.4 s), each back to her chest.",
+  },
+  {
+    file: "movement-points/strict_press_barbell_5",
+    cut: [1.15, 6.85],
+    movement: "overhead-press",
+    person: "man, side on, home rack",
+    view: "side",
+    reps: 2,
+    sets: false,
+    under: {
+      "overhead-press": {
+        open:
+          "54k-ii, written: from behind his left, his knees stand bent about 11 degrees with the bar at his chest and straighten as it " +
+          "goes up (his right knee 167 to 179 on the picture), a small push from the legs the strict press's research file asks not " +
+          "to make (\"lock your knees\"); his second press reads 11.0 and is another movement, with no word (1 of 2). A line that let " +
+          "it through would sit within 3.5 degrees of the facing push press's dip.",
+      },
+    },
+    seen: "2026-12-08 (54k-ii), Barbell Strict Shoulder Press5: one man side on from behind his left, at home. The bar overhead at the start, at his chest by 1.15 s, played from there; two presses (the tops at 2.1 to 3.0 and 4.2 to 5.0 s), each back to his chest, no pause at the bottom.",
+  },
+  {
+    file: "movement-points/overhead_press_barbell_1",
+    movement: "overhead-press",
+    person: "man, bald, in a rack",
+    view: "between",
+    reps: null,
+    sets: false,
+    seen: "2026-12-08 (54k-ii), Barbell Overhead Press1: a camera that slides up to 31 cm a second and a picture that ends at his hips, so his knees are never seen: reported, never judged; the camera counts nothing and says nothing.",
+  },
+  other(
+    "movement-points/overhead_press_kettlebell_1",
+    "man, one kettlebell in both hands",
+    "front",
+    "2026-12-08 (54k-ii), Kettlebell Overhead Press1, from Kd's kettlebell press folder: one man facing the phone pressing one bell with both hands; before each press he dips both knees (seen at ten pictures a second, 0.8 to 1.3 s) and drives up from his legs, the research file's \"using leg drive\": a push press, never counted as a press.",
+  ),
+  {
+    file: "movement-points/overhead_press_kettlebell_2",
+    movement: "overhead-press",
+    person: "woman, green top, kettlebell",
+    view: "front",
+    reps: 0,
+    sets: false,
+    seen: "2026-12-08 (54k-ii), Kettlebell Overhead Press2: one woman pressing a bell with both hands, the picture cut off above her knees: with no knee in view she is never read standing, so the camera counts nothing and says nothing, as the plate press cut at the thighs (54d). Kept for her arms.",
+  },
+  {
+    file: "movement-points/shoulder_press_dumbbell_1",
+    cut: [2.2, 7],
+    movement: "overhead-press",
+    person: "woman, white top, gym windows",
+    view: "between",
+    reps: 1,
+    sets: true,
+    sha256: "ff204e28182bd6101ae4e83c54a96bee91e816a35f4d3dbbdf99341149c1a41c",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54k-ii, 2026-12-09: a phone held by a hand drifts 5 cm over the 4.8 s played, slowly. The press reads only angles, which a " +
+        "slow slide does not turn; as 54d's hand-held plate press, kept setting numbers on Kd's word (2026-12-03).",
+    },
+    seen: "2026-12-08 (54k-ii), Dumbbell Shoulder Press standing1 from 1.0 s, the clip's source (Kd's PROMPTS.md), to 7.0 s, before the camera turns round her; 16 frames drawn with the model's points: the one woman, half turned to the phone. The dumbbells overhead at 1.0 s, at her shoulders by 2.2 s, played from there; one press (the top at 4.2 to 5.4 s) back to her shoulders by 6.2 s.",
+  },
+  {
+    file: "movement-points/shoulder_press_dumbbell_2",
+    movement: "overhead-press",
+    person: "woman, pink top, dumbbells",
+    view: "front",
+    reps: null,
+    sets: false,
+    seen: "2026-12-08 (54k-ii), Dumbbell Shoulder Press standing2: a camera that slides and zooms, and a picture that ends at her hips: reported, never judged; with no knee in view she is never read standing.",
+  },
+  {
+    file: "movement-points/shoulder_press_dumbbell_3",
+    cut: [1.65, 7.96],
+    movement: "overhead-press",
+    person: "woman, grey top, dumbbells",
+    view: "between",
+    reps: 2,
+    sets: true,
+    sha256: "2780ce6ec4bdf1125c130ac971f34b3c07d83720123b5b393bfcd0d29d3d53dd",
+    seen: "2026-12-08 (54k-ii), 16 frames drawn with the model's points: the one woman, half turned, nearly side on, her hands at the picture's top edge overhead. The dumbbells overhead at the start, at her shoulders by 1.65 s, played from there; two presses (the tops at 2.9 to 4.5 and 5.6 to 7.3 s), each back to her shoulders.",
+  },
+  {
+    file: "movement-points/shoulder_press_dumbbell_4",
+    cut: [0, 6.5],
+    movement: "overhead-press",
+    person: "woman, mauve top, dumbbells",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "e44a04ea3a314f2ae0d7e4427e4641509ab9302f0c5a7ac7afbb9333f079d98e",
+    seen: "2026-12-08 (54k-ii), 16 frames drawn with the model's points over 0 to 6.5 s, before the video turns to her side on: the one woman, facing the phone. The dumbbells at her shoulders at the start; two presses (the tops at 0.6 to 2.2 and 3.6 to 5.3 s), each back to her shoulders.",
+  },
+  {
+    file: "movement-points/strict_press_dumbbell_1",
+    cut: [0, 3.1],
+    movement: "overhead-press",
+    person: "woman, black top, mirrors",
+    view: "side",
+    reps: 1,
+    sets: true,
+    sha256: "2ed5deb8bf9c3d830df5468ba42b999af8438e82c1ad19e0c8c6cbca0550cd70",
+    seen: "2026-12-08 (54k-ii), Dumbbell Strict Shoulder Press1, its side-on take to 3.1 s, as the picture begins to fade into the next take (Kd's side clip's source); 16 frames drawn with the model's points: the one woman side on. The dumbbells at her shoulders at the start; one press (the top at 0.7 to 1.9 s) back to her shoulders by 2.1 s, and a second begun as the fade begins.",
+  },
+  {
+    file: "movement-points/strict_press_dumbbell_1",
+    cut: [5.8, 9.2],
+    movement: "overhead-press",
+    person: "woman, black top, mirrors",
+    view: "front",
+    reps: 1,
+    sets: false,
+    under: {
+      "overhead-press": {
+        replayOpen: {
+          replays: ["uneven"],
+          why:
+            "54k-ii, written: at her shoulders before the press the dumbbells sink a few degrees a picture, and with pictures dropped as " +
+            "the phone's live mode drops them the camera never sees her still there, so the press never begins (0 of 1). A live set " +
+            "begins standing still, and is told \"Hold still so the camera can find you.\" until it does.",
+        },
+      },
+    },
+    seen: "2026-12-08 (54k-ii), the same video's facing take, 5.3 to 9.2 s (Kd's front clip's source, from 5.8 s): the dumbbells overhead at 5.3 s, at her shoulders from 5.8 s, played from there; one press (the top at 7.7 to 8.0 s) back to her shoulders by 8.7 s, before she turns at 9.3 s.",
+  },
+  {
+    file: "movement-points/strict_press_dumbbell_2",
+    movement: "overhead-press",
+    person: "man, black shirt, dumbbells",
+    view: "front",
+    reps: 1,
+    sets: true,
+    sha256: "26c0782d70ec9ed4d7f905c07f1aa6031b179adc0d70daf30d698305082d1a30",
+    seen: "2026-12-08 (54k-ii), 16 frames drawn with the model's points: the one man, facing the phone, a caption over his belly. The dumbbells at his shoulders at the start; one press held overhead for 3.5 s (0.8 to 5.1 s), back to his shoulders by 5.3 s.",
+  },
+  {
+    file: "movement-points/strict_press_dumbbell_3",
+    movement: "overhead-press",
+    person: "man, black shirt, dumbbells",
+    view: "side",
+    reps: 1,
+    sets: true,
+    sha256: "228272e3cc26e155146333c0542ee27f13d6274d2ea8d7197c821f7e1720bacf",
+    seen: "2026-12-08 (54k-ii), 16 frames drawn with the model's points: the same man side on. The dumbbells at his shoulders to 1.5 s; one press held overhead for 4.5 s (1.7 to 6.2 s), back to his shoulders by 6.5 s.",
+  },
+  {
+    ...other("movement-points/push_press_barbell_3", "woman, red top, push press", "front", "2026-12-08 (54k-ii), Kd's Barbell Push Press3: a woman facing the phone, a small dip of the knees before each press (her knees bend 14.5 and 19.5 degrees against her standing on the picture, the shallowest push press Kd's videos show)."),
+    under: {
+      "overhead-press": {
+        replayOpen: {
+          replays: ["8 a second"],
+          why:
+            "54k-ii, written: her first dip is past the press's \"legs still\" line for about 0.2 s, and at 8 pictures a second, the " +
+            "phone's slowest, the steadied knee in the pictures taken reads it 7.6 degrees, under the line: that push press counts (1 of " +
+            "2 refused). At 15 a second and the phone's usual 17 to 25, both are refused.",
+        },
+      },
+    },
+  },
+  {
+    ...other("movement-points/push_press_barbell_4", "woman, push press, side on", "side", "2026-12-08 (54k-ii), Kd's Barbell Push Press4: a woman side on, a dip of the knees before the press."),
+    told:
+      "54k-ii: a push press's dip is a quarter squat, her knees bent to 120 degrees side on: the squat tells it \"Go lower to count.\" " +
+      "and counts nothing, as it would a quarter squat.",
+  },
+  {
+    ...other("movement-points/push_press_barbell_5", "man, shirtless, dark room", "front", "2026-12-08 (54k-ii), Kd's Barbell Push Press5: the shirtless man of the strict press, facing the phone, a dip of the knees before each of three presses."),
+    told:
+      "54k-ii: a push press's dip is a quarter squat, his knees bent to about 128 degrees: the squat tells it \"Go lower to count.\" and " +
+      "counts nothing, as it would a quarter squat.",
+  },
+  other("movement-points/push_jerk_barbell_3", "man, push jerk", "front", "2026-12-08 (54k-ii), Kd's Barbell Push Jerk3: a man facing the phone, a dip and a drive, and a second dip to catch the bar overhead."),
   // ── Every other movement: 0 and silence ──────────────────────────────────────────────────────────────
   other("movement-points/deadlift_kettlebell", "kettlebell deadlift", "side", "A kettlebell deadlift."),
   other("movement-points/deadlift_barbell", "barbell deadlift", "side", "A conventional barbell deadlift."),

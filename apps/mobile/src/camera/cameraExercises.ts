@@ -1,11 +1,14 @@
 import { checkedOf, parseExercise, parseMovementFile, type CameraCounts } from "@app/movement";
 import barbellBackSquatCamera from "@app/movement/exercises/barbell_back_squat.json";
 import barbellFrontSquatCamera from "@app/movement/exercises/barbell_front_squat.json";
+import barbellOverheadPressCamera from "@app/movement/exercises/barbell_overhead_press.json";
 import barbellOverheadSquatCamera from "@app/movement/exercises/barbell_overhead_squat.json";
 import zercherSquatCamera from "@app/movement/exercises/barbell_zercher_squat.json";
 import calfRaiseCamera from "@app/movement/exercises/calf_raise.json";
+import dumbbellShoulderPressCamera from "@app/movement/exercises/dumbbell_shoulder_press.json";
 import kettlebellFrontSquatCamera from "@app/movement/exercises/kettlebell_front_squat.json";
 import kettlebellGobletCamera from "@app/movement/exercises/kettlebell_goblet_squat.json";
+import kettlebellOverheadPressCamera from "@app/movement/exercises/kettlebell_overhead_press.json";
 import prisonerSquatCamera from "@app/movement/exercises/prisoner_squat.json";
 import pvcFrontSquatCamera from "@app/movement/exercises/pvc_front_squat.json";
 import pvcOverheadSquatCamera from "@app/movement/exercises/pvc_overhead_squat.json";
@@ -87,6 +90,11 @@ const plateSitUpWithCamera = withCamera(sitUp, plateSitUpCamera);
 // reference videos are filmed; neither checks a mistake yet, so the camera counts them only.
 const plateFrontRaiseWithCamera = withCamera(frontRaise, plateFrontRaiseCamera);
 const plateOverheadPressWithCamera = withCamera(overheadPress, plateOverheadPressCamera);
+// The overhead presses (54k-ii), on the press's movement, each with its own camera file: the barbell's and the dumbbell's each
+// one exercise of Kd's two folders (his "a", 2026-12-08).
+const barbellOverheadPressWithCamera = withCamera(overheadPress, barbellOverheadPressCamera);
+const kettlebellOverheadPressWithCamera = withCamera(overheadPress, kettlebellOverheadPressCamera);
+const dumbbellShoulderPressWithCamera = withCamera(overheadPress, dumbbellShoulderPressCamera);
 // Kd's Smith machine exercises (54f) on movements already proven, each with its own camera file: the squat checks what the
 // squat checks; the hip thrust, counted by its hips opening since 54f, checks nothing yet, so the camera counts it only. Each
 // is the Library's own exercise of the same id (65b), as are the Smith machine and plain calf raises below.
@@ -137,6 +145,9 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "weighted-sit-up", name: "Weighted Sit-up", ...plateSitUpWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "plate-front-raise", name: "Plate Front Raise", ...plateFrontRaiseWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "plate-overhead-press", name: "Plate Overhead Press", ...plateOverheadPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "barbell-overhead-press", name: "Barbell Overhead Press", ...barbellOverheadPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "kettlebell-overhead-press", name: "Kettlebell Overhead Press", ...kettlebellOverheadPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "dumbbell-shoulder-press", name: "Dumbbell Shoulder Press", ...dumbbellShoulderPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "hip-thrust", name: "Hip Thrust", counts: counted(hipThrust), camera: null, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "smith-hip-thrust", name: "Smith Machine Hip Thrust", ...smithHipThrustWithCamera, libraryId: "smith_machine_hip_thrust", picture: null, measuredIn: "reps", target: 10 },
   { key: "smith-calf-raise", name: "Smith Machine Standing Calf Raise", ...smithCalfRaiseWithCamera, libraryId: "smith_machine_standing_calf_raise", picture: null, measuredIn: "reps", target: 10 },

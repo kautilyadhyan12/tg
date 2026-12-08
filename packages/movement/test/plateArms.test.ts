@@ -39,14 +39,13 @@ const goodOf = (movement: string) =>
 describe("the worst thing: a proper rep of each is never miscounted, nor told to change its form", () => {
   it.each([
     ["weight_plate_front_raise", RAISE, RAISE_FILE, 3],
-    ["weight_plate_overhead_press", PRESS, PRESS_FILE, 6],
+    ["weight_plate_overhead_press", PRESS, PRESS_FILE, 18],
   ] as const)("%s: each of its videos counts every rep counted by eye, and the coach says nothing", (_id, movement, file, n) => {
     const videos = goodOf(movement.name);
     expect(videos.length).toBe(n);
     for (const v of videos) {
       const run = runMovement(movement, v.video, file);
-      // Neither file checks a mistake yet ("what each one checks", below), so nothing can be marked; kept so the day one is
-      // checked, it is proven on these videos too.
+      // The press checks leaning back, side on (54k-ii; "what each one checks", below): no proper press of these is marked.
       const made = run.reps.flatMap((r) => r.form.filter((f) => f.status === "made").map((f) => f.mistake));
       const said = saidOf(run.reps, speaking(file, movement)).map((s) => s.words);
       const told = run.reps.filter((r) => r.reason !== null).map((r) => r.reason);
@@ -93,7 +92,7 @@ describe.each([RAISE, PRESS])("the worst thing next: no other movement is counte
 });
 
 describe("each counts every rep a person counts by eye", () => {
-  it.each([RAISE, PRESS].flatMap((m) => tableOf(m).rows.filter((r) => r.entry.movement === m.name && r.entry.reps !== null).map((r) => [m.name, r.label, r] as const)))(
+  it.each([RAISE, PRESS].flatMap((m) => tableOf(m).rows.filter((r) => r.entry.movement === m.name && r.entry.reps !== null && r.entry.open === undefined).map((r) => [m.name, r.label, r] as const)))(
     "%s: %s, with every person's numbers and with this one's left out",
     (_name, _label, r) => {
       expect(r.count).toBe(r.entry.reps);
@@ -105,15 +104,17 @@ describe("each counts every rep a person counts by eye", () => {
     expect(tableOf(m).fitted.map((f) => [f.rule, f.bound])).toEqual(m.rules.map((r) => [r.name, r.atLeast ?? r.atMost]));
   });
 
-  it("each from three people, side on, half turned and facing the phone; its twins (a kettlebell and a barbell press) counted too, never setting a number", () => {
-    for (const m of [RAISE, PRESS]) {
+  it("the raise from three people, the press from eleven (54k-ii), side on, half turned and facing the phone; the press's other videos counted too, never setting a number", () => {
+    for (const [m, people] of [[RAISE, 3], [PRESS, 11]] as const) {
       const setting = tableOf(m).rows.filter((r) => r.entry.movement === m.name && r.sets);
-      expect([m.name, new Set(setting.map((r) => r.entry.person)).size, new Set(setting.map((r) => r.entry.view))]).toEqual([m.name, 3, new Set(["side", "between", "front"].filter((v) => setting.some((r) => r.entry.view === v)))]);
+      expect([m.name, new Set(setting.map((r) => r.entry.person)).size]).toEqual([m.name, people]);
+      expect(new Set(setting.map((r) => r.entry.view))).toEqual(new Set(m === PRESS ? ["side", "between", "front"] : ["side", "between"]));
     }
-    const twins = tableOf(PRESS).rows.filter((r) => r.entry.movement === PRESS.name && !r.sets && (r.entry.reps ?? 0) > 0);
+    const twins = tableOf(PRESS).rows.filter((r) => r.entry.movement === PRESS.name && !r.sets && (r.entry.reps ?? 0) > 0 && r.entry.open === undefined);
     expect(twins.map((r) => [r.label, r.count])).toEqual([
       ["overhead_press_kettlebell", 3],
       ["fresh_overhead_press_barbell", 3],
+      ["strict_press_dumbbell_1 5.8-9.2 s", 1],
     ]);
   });
 });
@@ -238,9 +239,9 @@ describe("a rep made by hand: each rule refuses on its own, and only a rep that 
 });
 
 describe("what each one checks, and why the rest is not checked", () => {
-  it("neither checks a mistake yet: the camera counts and refuses, and coaches nothing (§12.3's second level)", () => {
+  it("the raise checks no mistake yet: the camera counts and refuses, and coaches nothing (§12.3's second level); the press checks leaning back, side on, and says nothing of it (54k-ii)", () => {
     expect(checkedOf(RAISE_FILE)).toEqual([]);
-    expect(checkedOf(PRESS_FILE)).toEqual([]);
+    expect(checkedOf(PRESS_FILE).map((m) => [m.id, m.view, "silent" in m.coach])).toEqual([["lean_back", "side", true]]);
   });
 
   it("what counting holds: a raise well past eye level and a press driven from the legs are never counted", () => {
@@ -249,9 +250,9 @@ describe("what each one checks, and why the rest is not checked", () => {
     expect(counting(PRESS_FILE)).toEqual([["leg_drive", "legs still"]]);
   });
 
-  it("a soft lockout is not checked, with why: a proper press's straight arms read 158 to 178 at the elbow, as low as a soft one", () => {
+  it("a soft lockout is not checked, with why: a proper press's straight arms read as low as 134 at the elbow (54k-ii), as low as a soft one", () => {
     const soft = PRESS_FILE.mistakes.find((m) => m.id === "soft_lockout");
-    expect([soft?.camera, soft !== undefined && "why" in soft ? soft.why.includes("158 to 178") : false]).toEqual(["not checked", true]);
+    expect([soft?.camera, soft !== undefined && "why" in soft ? soft.why.includes("134 to") : false]).toEqual(["not checked", true]);
   });
 });
 
@@ -274,7 +275,7 @@ describe("every mistake of each research file is in its camera file, each marked
     [
       PRESS_FILE,
       {
-        "Leaning back or over-arching the lower back": ["lean_back", "not checked"],
+        "Leaning back or over-arching the lower back": ["lean_back", "checked"],
         "Pressing the plate forward in an arc": ["forward_arc", "not checked"],
         "Flared elbows": ["flared_elbows", "not checked"],
         "Soft lockout": ["soft_lockout", "not checked"],
@@ -302,7 +303,7 @@ describe("each camera file's version, which a saved set names, is raised wheneve
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
     ["weight_plate_front_raise", "front-raise", 1, "f80ab8f92fad0c5c6139c932e7cba55a6709c645becf3b39f41c6db648fa3729"],
-    ["weight_plate_overhead_press", "overhead-press", 1, "6a235a45d9b463f9f5738b2d2db4b36fc11da755852b6b7fbac09418acd52fcf"],
+    ["weight_plate_overhead_press", "overhead-press", 2, "4ed242ae748d0df06f6755a9ac07af5cc61597aabc13f42b5dcb439c538b550d"],
   ] as const)("%s, on the %s: its file and its movement's are what version %i was made from: change either and raise it here", (id, movement, version, sha) => {
     const made = createHash("sha256").update(text(`exercises/${id}.json`)).update(text(`movements/${movement}.json`)).digest("hex");
     expect([readExercise(id).version, made]).toEqual([version, sha]);
