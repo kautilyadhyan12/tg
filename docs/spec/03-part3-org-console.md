@@ -7169,6 +7169,150 @@ seen in the browser, one press is followed by five reads, three of them on that 
 so about 200 people an hour can be dealt with one by one. Past that, staff tick people
 and act on them together, as the sign says.
 
+### 16.10 Ready-made messages (ROADMAP Stage 2 item 28; `rulings/2026-12-08-28-ready-made-messages.md`)
+
+*(ADDED 2026-12-08 as a plan. Nothing here is built yet: 28a, 28b and 28c build it, each in a fresh terminal.)*
+
+Kd asked how AI could save a business time. Most of what was offered was already built (At risk, the
+automatic messages, the lead follow-up emails, the weekly summary, the import), and what was left was the one
+empty box, **Send message** (16.8). His ruling: ready-made messages to pick from, with no AI, no outside
+company and no cost for each use. Read at the plan: gym software's advice on how often to write to members
+(one or two marketing messages a week at most, reminders and payment notices counted apart), and messaging
+tools' usual ceiling of three a week to one person. None of Mindbody, Glofox or PushPress was found to hold a
+gym to a number: unverified either way.
+
+**The worst thing it could do to a real person (28b):** a business's words with "[day]" still in them in 200
+inboxes; and an offer in the inbox of somebody who already had three that week. Both are 28b's first tests.
+
+**28a, the words.** The automatic messages (16.2), the come-back lines (16.4) and the three follow-up emails
+(16.3) read as the tables below word them; nothing else about them changes (who gets one, when, the gym's own
+line, the switches). The come-back lines become six: the two new ones are new presets
+(`GYM_NUDGE_PRESETS`, `GYM_COME_BACK_LINES`), and 28a's plan first reads what a phone on an OLDER build of
+the app shows for a preset it does not know; if that is nothing, the two new lines wait for a way that an
+older build can read, and the four are reworded only. The web folder cannot run the phone's tests: grep
+`apps/mobile` for every sentence that changes.
+
+**28b, ready-made messages in Send message.**
+- **The list.** The Send message box (16.8) has **Ready-made messages**: the groups below, each message by
+  its title. A press puts its words in the box, to be changed before sending; where the box already holds
+  words staff typed, it asks before replacing them. The words live in `packages/shared`, one list, with each
+  message's title, group, kind and countries.
+- **A blank is never sent.** What staff must type is in square brackets ("[day]"). A message with a
+  bracketed blank left in it is not sent: the box says which is left, and the server refuses it too, by the
+  same pure rule.
+- **Two kinds.** A **notice** is what a member needs to know (closed, a class cancelled or moved, a
+  different trainer, maintenance, lost property, fees due). Everything else is an **offer or greeting**
+  (`news`). A ready-made message carries its kind, and keeps it when its words are changed. A message typed
+  from an empty box asks one question, in the box: whether members need to know this today.
+- **Three offers or greetings a week to one member from one business** (Kd, 2026-12-08: *"3"*). Monday to
+  Sunday on the business's own calendar, counted from what was sent to that person. A notice is never
+  counted and always goes (Kd: *"wil essential messages be locked if that three limit is reached"*; no). The
+  automatic messages and At risk's come-back messages are outside it, with their own rules (16.2, 16.4).
+  Under "N won't get it" the box gains a reason, with the names as 16.8's other reasons have them: "Already
+  had 3 offers or greetings from you this week. They can get the next one from Monday." The count is asked
+  again with the gym's row held, at the send, as 16.8's `sendCount` is.
+- **The business's day.** Offers and greetings keep 16.8's three a day for a business
+  (`GYM_GROUP_MESSAGES_A_DAY`). Notices have a day's limit of their own, five (*the terminal's own, Kd's to
+  overrule*), so that three offers by noon never stop "Closed today".
+- **A business's own country's festivals** (Kd: *"in western world no one is going to say it for diwali eid
+  etc"*). Read from the country saved for the business (`gyms.country`): India, the United States and Canada
+  each have their own; every business has Happy New Year and Festival wishes, where staff type the
+  festival's name; a business in another country, or with none saved, has those two only.
+- **Save your card** is listed only at a business that takes cards through the app.
+- **Left out on purpose:** a price-change message. Raising a price is 18w's, with the notice the place's
+  law asks for; a ready-made line would read as that notice and is not one.
+- Messages sent before 28b count as offers or greetings. Sent messages (16.8) says each message's kind.
+- It reads a list of people: its cost at the biggest size the app allows is measured and said, as 16.8's was.
+- The phone app changes nothing: the inbox shows the words.
+
+**28c, a business's own ready-made messages.** In the Send message box, **Save as ready-made** keeps the
+words in the box under a title the business gives it, with its kind; the business's own are the list's first
+group, and each can be changed or removed (Remove asks first). A row of the business's own, fetched and
+changed with the business in the `WHERE`; a stranger's request is refused, and its test is written first.
+
+**The words.** In curly brackets, what the app fills in; in square brackets, what staff type. A message that
+opens "Hi {name}," opens with the next word, capital first, for somebody with no name saved, as today.
+
+| The automatic message (16.2) | Its words |
+|---|---|
+| Welcome | Welcome to {gym}, {name}. We're glad to have you with us. You'll find our messages here in your inbox. |
+| Birthday | Happy birthday, {name}! Wishing you a great day from all of us at {gym}. |
+| We miss you | Hi {name}, we haven't seen you at {gym} in a while and wanted to check in. We'd be glad to see you back whenever you're ready. |
+| Trial check-in | Hi {name}, how is your trial at {gym} going so far? If you have any questions or would like help getting started, just let us know. |
+| Class reminder, at the place | Hi {name}, a reminder that you're booked for {class} {when} at {gym}. See you there. |
+| Class reminder, an online class | Hi {name}, a reminder that you're booked for {class} {when} with {gym}. This class is online. |
+| Class reminder, a personal training session | Hi {name}, a reminder that you have a personal training session with {trainer} {when} at {gym}. See you there. |
+| Ask for a review | Hi {name}, thank you for being a member of {gym}. If you have a minute, a short review would mean a lot to us. |
+| Payment overdue, their own | Hi {name}, this is a reminder that your payment to {gym} is overdue. Please get in touch with us so we can help you settle it. |
+| Payment overdue, for people they pay for | Hi {name}, this is a reminder that the payment to {gym} for {names} is overdue. Please get in touch with us so we can help you settle it. |
+| Trial ending | Hi {name}, your trial at {gym} ends on {day}. We hope you've enjoyed it. If you'd like to continue, we'll be glad to help you choose a membership. |
+| Membership ending, a class pack | Hi {name}, your class pack at {gym} is valid until {day}. If you'd like another pack, just let us know. |
+| Membership ending, somebody who asked to stop | Hi {name}, a reminder that your membership at {gym} ends on {day}. Thank you for being a member. |
+| Membership ending, everybody else | Hi {name}, your membership at {gym} ends on {day}. We'd be glad to have you stay. Let us know if you'd like to renew and we'll take care of the rest. |
+| Milestone | Congratulations, {name}! You've now made {visits} visits to {gym}. Well done. |
+
+A personal training reminder with no trainer's name leaves out "with {trainer}". Payment overdue for more than
+one payment reads "the payments to {gym} for {names} are overdue". Somebody who asked to stop is told the day
+and never asked to stay. Milestone with no name opens "Congratulations!".
+
+| The come-back line (16.4), 60 characters at most | |
+|---|---|
+| 1 | We miss you. Hope to see you soon. |
+| 2 | The door is always open whenever you're ready. |
+| 3 | It's never too late to start again. We're here to help. |
+| 4 | Just checking in. How are you doing? |
+| 5 | No pressure. Come back whenever it suits you. |
+| 6 | We look forward to seeing you again. |
+
+| The follow-up email (16.3) | Subject | Its two lines |
+|---|---|---|
+| 1 | Thank you for your interest in {gym} | Thank you for getting in touch. We'd be glad to show you around {gym} and answer any questions. / You're welcome to visit during our opening hours, or reply to this email to arrange a time. |
+| 2 | Would you like to visit {gym}? | We're following up on your interest in joining. Would you like to come in for a tour or try a session? / Reply to this email with a day that suits you and we'll arrange it. |
+| 3 | Still interested in {gym}? | This is our last follow-up email, so we won't write again unless we hear from you. / If you'd like to join or have any questions, reply to this email at any time. We'd be glad to welcome you. |
+
+| Group | Title in the list | Kind | The ready-made message (28b) |
+|---|---|---|---|
+| Closed days | Closed for a holiday | notice | We're closed on [day] for [holiday]. We open again on [next day] at [time]. |
+| Closed days | Closing early | notice | We're closing early on [day], at [time]. Please plan your visit before then. Thank you for understanding. |
+| Closed days | Opening late | notice | We're opening late on [day], at [time]. We're sorry for any inconvenience and look forward to seeing you then. |
+| Closed days | Closed today | notice | We're closed today because of [reason]. We expect to open again [when]. We're sorry for the short notice. |
+| Timetable | Class cancelled | notice | [Class] on [day] at [time] is cancelled. We're sorry for the change. You can book another class in the app. |
+| Timetable | Class time changed | notice | [Class] on [day] has moved to [new time]. If you're booked and the new time doesn't suit you, you can cancel your booking in the app. |
+| Timetable | New class | offer or greeting | New class: [class] starts on [day] at [time]. Places are limited, so please book yours in the app. |
+| Timetable | Different trainer | notice | [Class] on [day] at [time] will be taken by [trainer]. The class goes ahead as planned. |
+| Timetable | Book before you come | offer or greeting | Classes are filling up quickly. Please book your place in the app before you come, so we can keep it for you. |
+| Offers | Membership offer | offer or greeting | This month's offer: [offer], until [day]. Ask us for details when you're next in. |
+| Offers | Bring a friend | offer or greeting | Bring a friend on [day] for a free session. Just give us their name at the front desk when you arrive. |
+| Offers | Renew early | offer or greeting | Renew your membership before [day] and get [offer]. Ask us when you're next in. |
+| Offers | Personal training | offer or greeting | Personal training is available with our trainers. To book a session or ask about packs, speak to us when you're next in. |
+| Offers | Offer ending soon | offer or greeting | A reminder that [offer] ends on [day]. If you'd like to take it up, please ask us before then. |
+| Festivals (every business) | Happy New Year | offer or greeting | Happy New Year from all of us. Our hours over the holiday: [hours]. We look forward to seeing you in the new year. |
+| Festivals (every business) | Festival wishes | offer or greeting | Happy [festival] from all of us. Wishing you and your family a wonderful celebration. |
+| Festivals (`IN`) | Happy Diwali | offer or greeting | Happy Diwali from all of us. Wishing you and your family a bright and joyful festival. |
+| Festivals (`IN`) | Happy Holi | offer or greeting | Happy Holi from all of us. Wishing you and your family a colourful and joyful day. |
+| Festivals (`IN`) | Eid Mubarak | offer or greeting | Eid Mubarak from all of us. Wishing you and your family a happy and peaceful Eid. |
+| Festivals (`IN`) | Merry Christmas | offer or greeting | Merry Christmas from all of us. Wishing you and your family a happy holiday. |
+| Festivals (`US`) | Happy Thanksgiving | offer or greeting | Happy Thanksgiving from all of us. Our hours over the holiday: [hours]. Enjoy the day with family and friends. |
+| Festivals (`US`) | Happy holidays | offer or greeting | Happy holidays from all of us. Wishing you and your family a wonderful season. |
+| Festivals (`US`) | Fourth of July | offer or greeting | Happy Fourth of July from all of us. Our hours for the holiday: [hours]. |
+| Festivals (`CA`) | Happy Thanksgiving | offer or greeting | Happy Thanksgiving from all of us. Our hours over the holiday: [hours]. Enjoy the day with family and friends. |
+| Festivals (`CA`) | Happy holidays | offer or greeting | Happy holidays from all of us. Wishing you and your family a wonderful season. |
+| Festivals (`CA`) | Canada Day | offer or greeting | Happy Canada Day from all of us. Our hours for the holiday: [hours]. |
+| Events and challenges | Event coming up | offer or greeting | Join us for [event] on [day] at [time]. Everyone is welcome. You'll find the details under Events in the app. |
+| Events and challenges | Challenge starting | offer or greeting | Our [challenge] challenge starts on [day]. Join it in the app and see how you do alongside other members. |
+| Events and challenges | Challenge results | offer or greeting | The [challenge] challenge has finished. Well done to everyone who took part. The results are in the app. |
+| Events and challenges | Workshop | offer or greeting | [Trainer] is running a [topic] workshop on [day] at [time]. Places are limited, so ask us to save you one. |
+| Around the place | Maintenance | notice | [Area] will be closed for maintenance from [first day] to [last day]. Everything else is open as usual. Thank you for your patience. |
+| Around the place | New equipment | offer or greeting | New equipment has arrived: [equipment]. Come and try it, and ask any of our team if you'd like to be shown how to use it. |
+| Around the place | House rule reminder | offer or greeting | A friendly reminder: [rule]. Thank you for helping us keep this a good place for everyone. |
+| Around the place | Lost property | notice | We found [item] left behind on [day]. If it's yours, please ask at the front desk. |
+| Payments and the app | Fees due | notice | A reminder that fees for [month] are due by [day]. Please pay before then to keep your membership active. Thank you. |
+| Payments and the app | Save your card | offer or greeting | You can save a card in the app so your membership renews by itself. Open My membership in the app to add it. |
+| Payments and the app | Check in with the app | offer or greeting | Please check in with the app when you arrive. Open your pass in the app and show it at the front desk. |
+
+Before 28b builds, each message that names something in the member's app (Events, booking a class, My
+membership, the pass) is read against the phone's own words, and the phone's word is used where they differ.
+
 ## 17. The console's look
 
 Kd, 2026-09-26: the LOOK of every console page redesigned — layout, sizes, fonts, text
