@@ -293,6 +293,11 @@ function appConfig(build: Build): ExpoConfig {
       "./plugins/noUsageReports.js",
       // Google's Health Connect library (runs from a watch, 40a) let into an app that runs from Android 7.
       "./plugins/healthConnect.js",
+      // The run's map (37a) on iPhone (41a): its setup adds the map library to the iPhone project, which has no other
+      // way to get it. Handed no Android settings, it changes nothing on Android.
+      "@maplibre/maplibre-react-native",
+      // Google's sign-in package on iPhone (41a): three of its parts set up as the package's own plugin does (its file).
+      "./plugins/googleSignInPods.js",
     ],
     extra,
   };

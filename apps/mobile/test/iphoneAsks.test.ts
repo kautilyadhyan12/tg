@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { setting } from "./iphoneSetting";
 import { IPHONE_ASKS, configFor, copyFor, storeConfig } from "../app.config";
@@ -66,6 +68,42 @@ describe("the iPhone app's id", () => {
     expect(copy.ios?.bundleIdentifier).toBe("com.aihomegym.dev.feature2");
     expect(copy.ios?.bundleIdentifier).toBe(copy.android?.package);
     expect(store.ios?.bundleIdentifier).toBe("com.kwazo.app");
+  });
+
+  it("has the run's map, whose own setup alone adds the map library to an iPhone project", () => {
+    expect(copy.plugins).toContain("@maplibre/maplibre-react-native");
+    expect(store.plugins).toContain("@maplibre/maplibre-react-native");
+  });
+});
+
+const require = createRequire(import.meta.url);
+const signInPods = require("../plugins/googleSignInPods.js") as { withModularPods: (podfile: string) => string; PODS: string[] };
+
+describe("Google's sign-in package on iPhone", () => {
+  const podfile = ["target 'Feature2' do", "  use_expo_modules!", "  config = use_native_modules!(config_command)", "end"].join("\n");
+
+  it("gets the three parts the package's own plugin sets up, as that plugin writes them", () => {
+    const pkg = dirname(require.resolve("react-native-nitro-google-signin/package.json"));
+    const theirs = readFileSync(join(pkg, "plugin", "withNitroGoogleSignIn.js"), "utf8");
+    for (const line of signInPods.PODS) expect(theirs).toContain(line);
+    expect(signInPods.PODS).toHaveLength(3);
+  });
+
+  it("puts them in the app's target, before its native modules, once however often it runs", () => {
+    const once = signInPods.withModularPods(podfile);
+    const lines = once.split("\n");
+    expect(lines.indexOf(signInPods.PODS[0] ?? "")).toBeGreaterThan(lines.indexOf("  use_expo_modules!"));
+    expect(lines.indexOf(signInPods.PODS[2] ?? "")).toBe(lines.findIndex((l) => l.includes("use_native_modules")) - 1);
+    expect(signInPods.withModularPods(once)).toBe(once);
+  });
+
+  it("refuses a Podfile it cannot place them in, rather than build without them", () => {
+    expect(() => signInPods.withModularPods("target 'Feature2' do\nend")).toThrow(/use_native_modules/);
+  });
+
+  it("is in every build", () => {
+    expect(copy.plugins).toContain("./plugins/googleSignInPods.js");
+    expect(store.plugins).toContain("./plugins/googleSignInPods.js");
   });
 });
 
