@@ -544,6 +544,11 @@ describe("the food answers, asked where the app would pick a meal", () => {
     const state: unknown = within(screen.getByTestId("sheet")).getByRole("button", { name }).props.accessibilityState;
     return typeof state === "object" && state !== null && "disabled" in state ? state.disabled : undefined;
   };
+  /** Presses `button`, then answers both questions in the box it opens. */
+  const answerBothFrom = async (button: Parameters<typeof fireEvent.press>[0], done: string) => {
+    await fireEvent.press(button);
+    await answerBoth(done);
+  };
   const answerBoth = async (done: string) => {
     const sheet = within(await screen.findByTestId("sheet"));
     expect(sheet.getByRole("header", { name: "How do you eat?" })).toBeTruthy();
@@ -614,6 +619,39 @@ describe("the food answers, asked where the app would pick a meal", () => {
     expect(screen.queryByRole("header", { name: "How do you eat?" })).toBeNull();
     // Nothing saved, nothing asked: the answers are only read.
     expect(world.s.asked.filter((a) => a.path === SETUP && a.body !== undefined)).toEqual([]);
+  });
+
+  // Kd's click-through: after Start setup again cleared how he eats, the plan made before still logged with no question.
+  it("Log meal on a plan made before asks first, and logs only once both answers are saved", async () => {
+    const held = setupAnswers();
+    const world = serverOf(planOf(held, [RICE, SALMON]), { [SETUP]: held.route });
+    const box = await open(world);
+    await fireEvent.press(await box.findByRole("button", { name: "Log Rice + Dal" }));
+    expect(await screen.findByRole("header", { name: "How do you eat?" })).toBeTruthy();
+    expect(posts(world, "/v1/nutrition/meals")).toHaveLength(0);
+    await answerBoth("Log meal");
+    await waitFor(() => {
+      expect(posts(world, "/v1/nutrition/meals")).toHaveLength(1);
+    });
+    expect(held.answers).toMatchObject({ diet: "vegetarian", mealsPerDay: 4 });
+  });
+
+  it("Build my own and Add a meal ask first too; ✕ adds nothing", async () => {
+    const held = setupAnswers();
+    const world = serverOf(planOf(held, [], { choice: "mine" }), { [SETUP]: held.route });
+    const box = await open(world);
+    await fireEvent.press(await box.findByRole("button", { name: "Build my own" }));
+    const sheet = within(await screen.findByTestId("sheet"));
+    expect(sheet.getByRole("header", { name: "How do you eat?" })).toBeTruthy();
+    expect(sheet.getByRole("button", { name: "Build my own" })).toBeTruthy();
+    await fireEvent.press(sheet.getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      expect(screen.queryByTestId("sheet")).toBeNull();
+    });
+    await answerBothFrom(await box.findByRole("button", { name: "Build my own" }), "Build my own");
+    // Answered, the week opens, and Add a meal asks nothing more.
+    await fireEvent.press(await screen.findByRole("button", { name: "Add a meal" }));
+    expect(screen.queryByRole("header", { name: "How do you eat?" })).toBeNull();
   });
 
   it("no calorie number yet: no Make my plan, as before", async () => {

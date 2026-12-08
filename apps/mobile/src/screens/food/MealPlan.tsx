@@ -26,6 +26,7 @@ import { GYM_NOTHING_TODAY, gymMeal, notCheckedFoods, notCheckedLine, type GymOf
 import { MealIdeas, NO_PLAN_YET, type PlannedNow } from "./MealIdeas";
 import { useMealOutbox } from "./MealOutbox";
 import { useLookOpen } from "../setupFirst";
+import { useAskFirstContext } from "../askFirst";
 import type { BasketFood, PlanMealTarget } from "./basket";
 import { dayWithMeal, foodsOfRow, hasMeals, loggedOfDay, planBasketFood, planDayName, planDayOf, planMealAsMeal, stepDay } from "./planRules";
 import { measuresWithoutServer } from "./rows";
@@ -66,6 +67,9 @@ interface WhatToEatNextProps {
 export function WhatToEatNext({ foodsToday, fresh, onAnswered, todayFailed, retryToday, openWeekAt, onWeekOpened, pickFoods }: WhatToEatNextProps) {
   // While the person looks at the app before setup (14d), a plan made, changed or logged waits for setup.
   const look = useLookOpen();
+  // Every action that logs or adds food asks how the person eats first while it is not given (14f, Kd's click-through:
+  // "when tapping log meal it still logs without answering questions").
+  const askFood = useAskFirstContext()?.asks;
   const { session } = useSession();
   const { height } = useWindowDimensions();
   const { read, again, begun, shownFrom } = useRead(PLAN_READ, dietPlanResponseSchema, fresh);
@@ -206,6 +210,7 @@ export function WhatToEatNext({ foodsToday, fresh, onAnswered, todayFailed, retr
       look();
       return;
     }
+    if (askFood?.("food", "Log meal", () => void log(meal, at)) === true) return;
     if (outbox === null || foodsToday === null || loggingNow.current) return;
     loggingNow.current = true;
     setLogging(true);
@@ -225,6 +230,7 @@ export function WhatToEatNext({ foodsToday, fresh, onAnswered, todayFailed, retr
   const openMeal = async (day: number, at: number, meal: DietPlanMeal) => {
     const shown = plan?.days[day - 1];
     if (opening || shown === undefined) return;
+    if (askFood?.("food", "Change meal", () => void openMeal(day, at, meal)) === true) return;
     quiet();
     setOpening(true);
     const answer = await session.signedIn({ method: "GET", path: `${PLAN_READ}/days/${String(day)}/meals/${String(at)}/measures` }, mealMeasuresResponseSchema);
@@ -276,8 +282,14 @@ export function WhatToEatNext({ foodsToday, fresh, onAnswered, todayFailed, retr
   };
   /** The week, on today, already asking which meal to add. */
   const addMeal = () => {
+    if (look === null && askFood?.("food", "Add a meal", addMeal) === true) return;
     openWeek();
     setChoosing(true);
+  };
+  /** A plan of the person's own, begun: the week, opened. */
+  const buildOwn = () => {
+    if (look === null && askFood?.("food", "Build my own", buildOwn) === true) return;
+    openWeek();
   };
 
   // Until today's meals are read, which planned meal is next isn't known.
@@ -467,7 +479,7 @@ export function WhatToEatNext({ foodsToday, fresh, onAnswered, todayFailed, retr
             {shown.meals.length >= MOST_PLAN_MEALS ? (
               <Txt kind="small">A day holds up to {String(MOST_PLAN_MEALS)} meals.</Txt>
             ) : (
-              <Button label="Add a meal" icon="plus" kind="soft" wide disabled={busy} onPress={() => { quiet(); setChoosing(true); }} />
+              <Button label="Add a meal" icon="plus" kind="soft" wide disabled={busy} onPress={() => { if (askFood?.("food", "Add a meal", () => { quiet(); setChoosing(true); }) === true) return; quiet(); setChoosing(true); }} />
             )}
             <Txt kind="tiny">{plan.caution}</Txt>
             {plan.labelCaution === null ? null : <Txt kind="tiny">{plan.labelCaution}</Txt>}
@@ -524,7 +536,7 @@ export function WhatToEatNext({ foodsToday, fresh, onAnswered, todayFailed, retr
           <Txt kind="small">{NO_PLAN_YET}</Txt>
           {week ? null : troubleLine}
           <View style={styles.actions}>
-            <Button label="Build my own" compact onPress={openWeek} />
+            <Button label="Build my own" compact onPress={buildOwn} />
             {canMake ? <Button label="Make my plan" kind="link" compact disabled={busy} onPress={foodFirst("Make my plan", () => { void make(); })} /> : null}
           </View>
         </FoodBox>
@@ -547,7 +559,7 @@ export function WhatToEatNext({ foodsToday, fresh, onAnswered, todayFailed, retr
               <View style={styles.actions}>
                 {/* With a food answer missing the ideas' own question, just above, is the one question asked. */}
                 {plan.make.status === "ok" ? <Button label="Make my plan" compact disabled={busy} onPress={() => { void make(); }} /> : null}
-                <Button label="Build my own" kind="link" compact onPress={openWeek} />
+                <Button label="Build my own" kind="link" compact onPress={buildOwn} />
               </View>
             </>
           }

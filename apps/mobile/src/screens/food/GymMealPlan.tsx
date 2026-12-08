@@ -17,6 +17,7 @@ import { AllergyFoot, DayBar, FoodBox, foodsLine, FromRow, initialsOf, LoggedPil
 import { MealIdeas } from "./MealIdeas";
 import { useMealOutbox } from "./MealOutbox";
 import { useLookOpen } from "../setupFirst";
+import { useAskFirstContext } from "../askFirst";
 import { loggedOfDay, planDayName, planDayOf, planMealAsMeal, stepDay } from "./planRules";
 
 // The plan a gym gave the person, on the Food page's What to eat (ROADMAP Stage 5 31g; spec Part 6
@@ -111,6 +112,9 @@ export interface WeekAsk { at: number; gymId: string | null }
 export function GymPlanBox({ gym, retry, choices, foodsToday, todayFailed, retryToday, openWeekAt, onWeekOpened, fresh, onAnswered }: GymPlanBoxProps) {
   // While the person looks at the app before setup (14d), a meal logged waits for setup, as on My plan.
   const look = useLookOpen();
+  // Every action that logs or adds food asks how the person eats first while it is not given (14f, Kd's click-through:
+  // "when tapping log meal it still logs without answering questions").
+  const askFood = useAskFirstContext()?.asks;
   const { outbox } = useMealOutbox();
   const today = planDayOf(new Date());
   const [week, setWeek] = useState(false);
@@ -139,6 +143,7 @@ export function GymPlanBox({ gym, retry, choices, foodsToday, todayFailed, retry
       look();
       return;
     }
+    if (askFood?.("food", "Log meal", () => void log(meal)) === true) return;
     if (outbox === null || foodsToday === null || loggingNow.current) return;
     loggingNow.current = true;
     setLogging(true);

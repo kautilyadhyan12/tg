@@ -20,6 +20,7 @@ import { FoodAnswers } from "./FoodAnswers";
 import { ideaAmountWords, ideaAsMeal, ideaMealType, ideaName } from "./ideaRules";
 import { useMealOutbox } from "./MealOutbox";
 import { useLookOpen } from "../setupFirst";
+import { useAskFirstContext } from "../askFirst";
 import { useKindTabs } from "../dashboard/KindTabs";
 import { AllergyFoot, ART_SIZE, EmptyBox, Eyebrow, FoodBox, FoodLines, FromRow, NumberTiles, nextMealWords, PickedTop, planFoods } from "./MealCard";
 import { planDayName, planDayOf } from "./planRules";
@@ -80,6 +81,9 @@ export type PlannedNow =
 export function MealIdeas({ onMore, onAnswered, fresh = 0, below = null, bare = false, planned, onLog, lead, choices = null }: MealIdeasProps) {
   // While the person looks at the app before setup (14d), a meal logged waits for setup.
   const look = useLookOpen();
+  // Every action that logs or adds food asks how the person eats first while it is not given (14f, Kd's click-through:
+  // "when tapping log meal it still logs without answering questions").
+  const askFood = useAskFirstContext()?.asks;
   const { read, again, outbox, view, waiting, old, oldFailed } = useIdeas(fresh);
   const onDashboard = onMore !== undefined;
   const [said, setSaid] = useState<{ words: string; meal: string | null } | null>(null);
@@ -106,6 +110,7 @@ export function MealIdeas({ onMore, onAnswered, fresh = 0, below = null, bare = 
       look();
       return;
     }
+    if (askFood?.("food", "Log meal", () => void keep(meal, type)) === true) return;
     if (outbox === null || loggingNow.current) return;
     loggingNow.current = true;
     setLogging(true);
