@@ -117,6 +117,8 @@ export interface ShownPageRow extends PageRow {
   orgType: string;
   country: string | null;
   timezone: string;
+  /** The business's logo in the photo store, or null (Q2). */
+  logoKey: string | null;
 }
 
 /** A page that is switched on, of a gym that is open, by the slug in its address. */
@@ -132,10 +134,11 @@ export async function shownPageBySlug(sql: SqlOrTx, slug: string): Promise<Shown
       about: string;
       facilities: string[];
       own_facilities: string[];
+      logo_key: string | null;
     }[]
   >`
     SELECT g.id AS gym_id, g.name, g.city, g.org_type, g.country, g.timezone,
-           p.about, p.facilities, p.own_facilities
+           p.about, p.facilities, p.own_facilities, g.logo_key
     FROM gyms g
     JOIN gym_pages p ON p.gym_id = g.id
     WHERE g.slug = ${slug} AND p.shown AND g.status = 'active'`;
@@ -152,7 +155,21 @@ export async function shownPageBySlug(sql: SqlOrTx, slug: string): Promise<Shown
     about: row.about,
     facilities: row.facilities,
     ownFacilities: row.own_facilities,
+    logoKey: row.logo_key,
   };
+}
+
+// ── THE LOGO (Q2) ──
+
+/** The business's logo in the photo store, or null when it has none. */
+export async function logoKeyOf(sql: SqlOrTx, gymId: string): Promise<string | null> {
+  const rows = await sql<{ logo_key: string | null }[]>`SELECT logo_key FROM gyms WHERE id = ${gymId}`;
+  return rows[0]?.logo_key ?? null;
+}
+
+/** The business's logo becomes this one (null: none). Called under the gym's lock, so the key read before it is the one replaced. */
+export async function setLogoKey(tx: TransactionSql, gymId: string, key: string | null): Promise<void> {
+  await tx`UPDATE gyms SET logo_key = ${key} WHERE id = ${gymId}`;
 }
 
 // ── MEMBERSHIPS ON THE PAGE (Q1) ──

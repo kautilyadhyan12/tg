@@ -157,6 +157,36 @@ export const GYM_PAGE_PHOTO_WORDS = {
   not_found: "This photo has already been removed.",
 } as const;
 
+// ── THE BUSINESS'S LOGO (ROADMAP Stage 2 item 29, Q2; spec Part 3 §16.11) ──
+//
+// One picture, through the photos' own checks, shown at the top of the page and on its card (Q4). A new logo has a new id,
+// so a browser never shows the old one from its cache.
+
+/** Longest side the browser sends a logo at: sharp on a printed poster. */
+export const GYM_LOGO_SEND_SIDE = 1200;
+/** Under this on its longest side, Your page says the logo may look blurry when printed. */
+export const GYM_LOGO_SHARP_SIDE = 500;
+
+/** The page's logo. Its picture is at `/v1/orgs/{gymId}/page/logo/{id}` for staff and `/v1/public/gyms/{slug}/logo/{id}` while
+ *  the page is on. */
+export const gymPageLogoSchema = z.object({ id: z.uuid() }).strict();
+export type GymPageLogo = z.infer<typeof gymPageLogoSchema>;
+
+/** A logo's bytes as base64, as a photo's are sent. A new one takes the old one's place. */
+export const setGymPageLogoRequestSchema = addGymPagePhotoRequestSchema.pick({ contentBase64: true }).strict();
+export type SetGymPageLogoRequest = z.infer<typeof setGymPageLogoRequestSchema>;
+export const gymPageLogoResponseSchema = z.object({ logo: gymPageLogoSchema.nullable() }).strict();
+export type GymPageLogoResponse = z.infer<typeof gymPageLogoResponseSchema>;
+
+/** What staff read when a logo cannot be saved or shown. */
+export const GYM_PAGE_LOGO_WORDS = {
+  too_big: "This logo is bigger than 2 MB. Choose a smaller file.",
+  not_a_photo: "Choose a logo saved as PNG, JPEG or WebP.",
+  damaged: "We couldn't read this logo. Choose another file, or save it again and choose it.",
+  too_many_pixels: "This logo is too large. Choose a smaller file.",
+  not_found: "This logo has been changed or removed. Close this panel and open it again.",
+} as const;
+
 // ── MEMBERSHIPS ON THE PAGE, AND JOIN (ROADMAP Stage 2 item 29, Q1; spec Part 3 §16.11) ──
 //
 // The business ticks the lines of its price list its page shows; each has Join (a trial its own button). A sent Join is
@@ -205,6 +235,8 @@ export const gymPageSchema = z
     ownFacilities: z.array(z.string()).max(GYM_PAGE_MAX_OWN_FACILITIES),
     /** The page's photos; the first is the large one. */
     photos: z.array(gymPageStaffPhotoSchema).max(GYM_PAGE_MAX_PHOTOS),
+    /** The business's logo (Q2), or null: the page shows its name alone. */
+    logo: gymPageLogoSchema.nullable().default(null),
     /** The page's address is `/gyms/{slug}`. */
     slug: z.string().min(1),
     /** This person may change the page (the owner's `org.manage`); others see it. */
@@ -249,6 +281,8 @@ export const publicGymPageSchema = z
     facilities: z.array(gymFacilitySchema),
     ownFacilities: z.array(z.string()),
     photos: z.array(gymPagePhotoSchema).max(GYM_PAGE_MAX_PHOTOS),
+    /** The business's logo (Q2), shown above its name; null shows the name alone. */
+    logo: gymPageLogoSchema.nullable().default(null),
     hours: gymHoursSchema,
     /** The robot check's public site key, for the widget. */
     robotCheckKey: z.string().min(1),

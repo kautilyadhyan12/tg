@@ -19,8 +19,8 @@ export interface PhotoStore {
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 /** `gym-page/…` is a gym page's photo, `gym-post/…` a photo on one of its posts (19b-i),
- *  `gym-event/…` an event's poster (19c-i). */
-const KEY = new RegExp(`^gym-(page|post|event)/${UUID}/${UUID}\\.(jpg|png|webp)$`);
+ *  `gym-event/…` an event's poster (19c-i), `gym-logo/…` the business's logo (Q2). */
+const KEY = new RegExp(`^gym-(page|post|event|logo)/${UUID}/${UUID}\\.(jpg|png|webp)$`);
 
 const EXTENSION = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as const;
 
@@ -41,6 +41,24 @@ export function eventPosterKey(gymId: string, posterId: string, type: keyof type
   const key = `gym-event/${gymId.toLowerCase()}/${posterId.toLowerCase()}.${EXTENSION[type]}`;
   if (!KEY.test(key)) throw new Error("photo key out of shape");
   return key;
+}
+
+export function logoKey(gymId: string, logoId: string, type: keyof typeof EXTENSION): string {
+  const key = `gym-logo/${gymId.toLowerCase()}/${logoId.toLowerCase()}.${EXTENSION[type]}`;
+  if (!KEY.test(key)) throw new Error("photo key out of shape");
+  return key;
+}
+
+const LOGO_KEY = new RegExp(`^gym-logo/${UUID}/(${UUID})\\.(jpg|png|webp)$`);
+const TYPE_OF_EXTENSION = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" } as const;
+
+/** A logo key's id and picture type, read back from the key the server made; null for anything else. */
+export function readLogoKey(key: string): { id: string; contentType: keyof typeof EXTENSION } | null {
+  const found = LOGO_KEY.exec(key);
+  const id = found?.[1];
+  const ext = found?.[2];
+  if (id === undefined || (ext !== "jpg" && ext !== "png" && ext !== "webp")) return null;
+  return { id, contentType: TYPE_OF_EXTENSION[ext] };
 }
 
 function pathFor(root: string, key: string): string {
