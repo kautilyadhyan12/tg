@@ -545,12 +545,45 @@ describe('the logo (Q2)', () => {
     expect(logoImg().getAttribute('src')).toContain(`/page/logo/${NEXT}`);
   });
 
+  it("a tap on the logo opens it full size on the page's own light colour, a new one before Save too (Kd, click-through)", async () => {
+    api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: { id: LOGO } } } });
+    drawSheet();
+    await waitFor(() => expect(logoImg()).toBeTruthy());
+    expect(screen.getByText(/Tap your logo to see it full size./)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Open your logo full size' }));
+    const big = screen.getByRole('dialog', { name: 'Canal Street Gym logo' });
+    expect(within(big).getByText('Your logo')).toBeTruthy();
+    const shown = within(big).getByRole('img', { name: 'Canal Street Gym logo' });
+    expect(shown.getAttribute('src')).toContain(`/page/logo/${LOGO}`);
+    // Never dark on dark: the light colour the page itself draws it on.
+    expect(shown.parentElement.style.background).not.toBe('');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Canal Street Gym logo' })).toBeNull();
+    // The panel is still open, the logo as it was.
+    expect(screen.getByRole('dialog', { name: 'Your gym page' })).toBeTruthy();
+
+    pickLogo('harbour.png');
+    await screen.findByText('Not saved');
+    fireEvent.click(screen.getByRole('button', { name: 'Open your logo full size' }));
+    expect(within(screen.getByRole('dialog', { name: 'Canal Street Gym logo' })).getByRole('img', { name: 'Canal Street Gym logo' }).getAttribute('src')).toBe('blob:harbour.png');
+  });
+
+  it('no logo: nothing to tap, and the line does not offer it', async () => {
+    api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: null } } });
+    drawSheet();
+    await screen.findByText('No logo yet. Your page shows your name.');
+    expect(screen.queryByRole('button', { name: 'Open your logo full size' })).toBeNull();
+    expect(screen.queryByText(/Tap your logo/)).toBeNull();
+  });
+
   it('a manager sees the logo and nothing to change it with', async () => {
     api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, logo: { id: LOGO }, mayChange: false } } });
     drawSheet();
     await waitFor(() => expect(logoImg()).toBeTruthy());
-    expect(screen.queryByRole('button', { name: /logo/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Choose logo|Change logo|Remove logo/ })).toBeNull();
     expect(screen.queryByLabelText('Choose a logo')).toBeNull();
+    // Seeing it full size is not a change: a manager may.
+    expect(screen.getByRole('button', { name: 'Open your logo full size' })).toBeTruthy();
   });
 });
 

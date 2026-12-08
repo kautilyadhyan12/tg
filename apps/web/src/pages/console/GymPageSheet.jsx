@@ -102,8 +102,9 @@ export default function GymPageSheet({ gymId, gym, words, readOnly, onClose }) {
   const [logoNote, setLogoNote] = useState(null);
   const [loadedLogo, setLoadedLogo] = useState(null);
   const logoPickerRef = useRef(null);
-  /** The photo open full size, by its place in the list, or null. */
+  /** The photo open full size, by its place in the list, or null; and whether the logo is open full size. */
   const [viewing, setViewing] = useState(null);
+  const [viewingLogo, setViewingLogo] = useState(false);
 
   useEffect(() => {
     let gone = false;
@@ -308,6 +309,7 @@ export default function GymPageSheet({ gymId, gym, words, readOnly, onClose }) {
                 <span className="c-label">Logo</span>
                 <span className="c-hint">
                   Shown above your {words.it}&rsquo;s name at the top of your page. A PNG with a see-through background looks best.
+                  {logoSrc !== null ? ' Tap your logo to see it full size.' : ''}
                 </span>
                 <div className="flex flex-wrap items-center gap-3 pt-1">
                   {/* On the page's own background, so the owner sees it as visitors will: whole, never cropped or enlarged. */}
@@ -316,13 +318,15 @@ export default function GymPageSheet({ gymId, gym, words, readOnly, onClose }) {
                     style={{ background: PUBLIC_PAGE_BACKGROUND, minHeight: 112, minWidth: 160, maxWidth: '100%' }}
                   >
                     {logoSrc !== null ? (
-                      <img
-                        src={logoSrc}
-                        alt={`${gym?.name ?? 'Your'} logo`}
-                        className="w-auto h-auto object-contain"
-                        style={{ maxHeight: 80, maxWidth: 'min(100%, 320px)' }}
-                        onLoad={(e) => setLoadedLogo({ src: logoSrc, width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })}
-                      />
+                      <button type="button" onClick={() => setViewingLogo(true)} aria-label="Open your logo full size" className="block rounded-md">
+                        <img
+                          src={logoSrc}
+                          alt={`${gym?.name ?? 'Your'} logo`}
+                          className="w-auto h-auto object-contain"
+                          style={{ maxHeight: 80, maxWidth: 'min(100%, 320px)' }}
+                          onLoad={(e) => setLoadedLogo({ src: logoSrc, width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })}
+                        />
+                      </button>
                     ) : (
                       <span className="text-2xl font-bold" style={{ color: PUBLIC_PAGE_INK }}>
                         {gym?.name ?? ''}
@@ -580,6 +584,14 @@ export default function GymPageSheet({ gymId, gym, words, readOnly, onClose }) {
           ) : null}
       {viewing !== null ? (
         <PhotoViewer photos={shownPhotos} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} />
+      ) : null}
+      {viewingLogo && logoSrc !== null ? (
+        <PhotoViewer
+          photos={[{ key: 'logo', src: logoSrc, alt: `${gym?.name ?? 'Your'} logo`, caption: 'Your logo', backdrop: PUBLIC_PAGE_BACKGROUND }]}
+          index={0}
+          onIndex={() => undefined}
+          onClose={() => setViewingLogo(false)}
+        />
       ) : null}
     </SidePanel>
   );
