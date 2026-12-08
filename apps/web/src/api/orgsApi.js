@@ -35,6 +35,7 @@ import {
   resendStaffInviteResponseSchema,
   staffInvitesResponseSchema,
   gymEnquiryResponseSchema,
+  gymPageLogoResponseSchema,
   gymPagePhotoResponseSchema,
   gymPagePhotosResponseSchema,
   gymPageResponseSchema,
@@ -245,6 +246,16 @@ export function gymPhotoUrl({ gymId = null, slug = null, photoId }) {
   return slug !== null
     ? `${base}/v1/public/gyms/${encodeURIComponent(slug)}/photos/${id}`
     : `${base}/v1/orgs/${encodeURIComponent(gymId)}/page/photos/${id}`;
+}
+
+/** Where the business's logo is shown from (Q2): the console's (staff, page on or off) or the public page's (anybody, page
+ *  on). Its id is in the address, so a new logo is never the old one from the browser's cache. */
+export function gymLogoUrl({ gymId = null, slug = null, logoId }) {
+  const base = authApi.defaults.baseURL ?? '';
+  const id = encodeURIComponent(logoId);
+  return slug !== null
+    ? `${base}/v1/public/gyms/${encodeURIComponent(slug)}/logo/${id}`
+    : `${base}/v1/orgs/${encodeURIComponent(gymId)}/page/logo/${id}`;
 }
 
 /** How many people's bookings the gym agreed to end, sent back after the server asked
@@ -1194,6 +1205,14 @@ export const orgService = {
       'your photos',
       authApi.delete(`/v1/orgs/${encodeURIComponent(gymId)}/page/photos/${encodeURIComponent(photoId)}`),
     ),
+
+  /** PUT …/page/logo — the business's logo, made ready by the browser (Q2); it takes the old one's place. */
+  setGymPageLogo: (gymId, contentBase64) =>
+    readThrough(gymPageLogoResponseSchema, 'your logo', authApi.put(`/v1/orgs/${encodeURIComponent(gymId)}/page/logo`, { contentBase64 })),
+
+  /** DELETE …/page/logo — no logo: the page shows the business's name alone. */
+  removeGymPageLogo: (gymId) =>
+    readThrough(gymPageLogoResponseSchema, 'your logo', authApi.delete(`/v1/orgs/${encodeURIComponent(gymId)}/page/logo`)),
 
   /** PUT …/page/photos/order — every photo the page has, in its new order. */
   orderGymPagePhotos: (gymId, photoIds) =>

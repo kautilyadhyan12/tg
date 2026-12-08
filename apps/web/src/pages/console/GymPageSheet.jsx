@@ -1,19 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, ExternalLink, ImagePlus, Loader2, Plus, Star, Trash2 } from 'lucide-react';
 import { GYM_PAGE_MAX_ABOUT_CHARS, GYM_PAGE_MAX_OWN_FACILITY_CHARS, GYM_PAGE_MAX_PHOTOS } from '@app/shared';
-import { orgService, errorStatus, errorText, gymPhotoUrl } from '../../api/orgsApi';
+import { orgService, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../../api/orgsApi';
 import PhotoViewer from '../../components/common/PhotoViewer';
 import { SidePanel } from '../../components/console/ConsoleBoxes';
 import PlaceLink from '../../components/console/PlaceLink';
 import { viewerPrivileges } from './consoleView';
 import { placeFor } from './consolePlaces';
-import { embedCode, gymPageUrl } from '../gymPublicView';
+import { PUBLIC_PAGE_BACKGROUND, PUBLIC_PAGE_INK, embedCode, gymPageUrl } from '../gymPublicView';
 import { pickProblem, preparePagePhoto } from './gymPagePhotos';
+import { logoProblem, prepareLogo, smallLogoLine } from './gymPageLogo';
 import {
   FACILITY_CHOICES,
   addFacility,
   addPhotos,
+  chooseLogo,
   fieldsChanged,
+  keptLogo,
+  logoPlan,
   liveMemberships,
   makeMainPhoto,
   orderedIds,
@@ -22,6 +26,7 @@ import {
   pageRequest,
   photoPlan,
   photosChanged,
+  removeLogo,
   removeOwnFacility,
   removePhoto,
   toggleFacility,
@@ -34,7 +39,7 @@ import {
 // gym's own website. Anybody with the link sees the page and its form; a person who
 // sends the form is added to Leads. The owner ticks the memberships it shows, each with Join (Q1). Only the owner changes it (the server's
 // `org.manage`); other staff who keep leads see it and copy the link. A gym adds its own
-// facilities to the same tick list. One Save for everything in the panel, pinned at its foot: the
+// facilities to the same tick list, and its logo (Q2). One Save for everything in the panel, pinned at its foot: the
 // console's panel from the right (the board GymPage; spec Part 3 §17.11).
 
 function Tick({ checked, label, hint = null, disabled, onChange }) {
@@ -92,6 +97,11 @@ export default function GymPageSheet({ gymId, gym, words, readOnly, onClose }) {
   const [preparing, setPreparing] = useState(false);
   const [photoProblem, setPhotoProblem] = useState(null);
   const pickerRef = useRef(null);
+  /** A logo being made ready, why a picked one could not be used, and the saved one's size once it has loaded (Q2). */
+  const [preparingLogo, setPreparingLogo] = useState(false);
+  const [logoNote, setLogoNote] = useState(null);
+  const [loadedLogo, setLoadedLogo] = useState(null);
+  const logoPickerRef = useRef(null);
   /** The photo open full size, by its place in the list, or null. */
   const [viewing, setViewing] = useState(null);
 
@@ -114,7 +124,7 @@ export default function GymPageSheet({ gymId, gym, words, readOnly, onClose }) {
 
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
   const mayChange = page?.mayChange === true && !readOnly;
-  const off = busy || preparing || !mayChange;
+  const off = busy || preparing || preparingLogo || !mayChange;
   const changed = page !== null && pageChanged(draft, page);
   const link = page === null ? '' : gymPageUrl(origin, page.slug);
   const code = page === null ? '' : embedCode(origin, page.slug, gym?.name ?? '');
@@ -131,6 +141,30 @@ export default function GymPageSheet({ gymId, gym, words, readOnly, onClose }) {
     setDone(null);
     setError(null);
     setDraft(next);
+  };
+
+  /** The logo as the panel shows it: the saved one from the server, a new one from the device until Save. */
+  const logoSrc = draft.logo === null ? null : draft.logo.id === null ? draft.logo.preview : gymLogoUrl({ gymId, logoId: draft.logo.id });
+  const logoSize = draft.logo === null ? null : draft.logo.id === null ? draft.logo : loadedLogo?.src === logoSrc ? loadedLogo : null;
+  const smallLogo = smallLogoLine(logoSize);
+
+  /** A logo picked from the device, trimmed and shrunk, put in the draft (it goes on Save). */
+  const pickLogo = async (file) => {
+    setLogoNote(null);
+    if (file.type === 'image/svg+xml') {
+      setLogoNote(logoProblem('unreadable', file.name));
+      return;
+    }
+    setPreparingLogo(true);
+    try {
+      const prepared = await prepareLogo(file);
+      if (draft.logo?.id === null) URL.revokeObjectURL?.(draft.logo.preview);
+      edit(chooseLogo(draft, prepared));
+    } catch (err) {
+      setLogoNote(logoProblem(err.message, file.name));
+    } finally {
+      setPreparingLogo(false);
+    }
   };
 
   /** Photos picked from the device, shrunk and added to the draft (they go on Save). */
@@ -178,8 +212,12 @@ export default function GymPageSheet({ gymId, gym, words, readOnly, onClose }) {
         idsByKey[photo.key] = (await orgService.addGymPagePhoto(gymId, photo.base64, photo.uploadKey)).data.photo.id;
       }
       if (plan.reorder) await orgService.orderGymPagePhotos(gymId, orderedIds(draft, idsByKey));
-      if (photosChanged(draft, page)) fresh = (await orgService.getGymPage(gymId)).data.page;
+      const logoStep = logoPlan(draft, page);
+      if (logoStep === 'remove') await orgService.removeGymPageLogo(gymId);
+      if (logoStep === 'set') await orgService.setGymPageLogo(gymId, draft.logo.base64);
+      if (photosChanged(draft, page) || logoStep !== null) fresh = (await orgService.getGymPage(gymId)).data.page;
       for (const photo of plan.add) URL.revokeObjectURL?.(photo.preview);
+      if (logoStep === 'set') URL.revokeObjectURL?.(draft.logo.preview);
       setPage(fresh);
       setDraft(pageDraft(fresh));
       setDone(fresh.shown ? 'Saved. Your page is on.' : 'Saved. Your page is off.');
@@ -190,7 +228,7 @@ export default function GymPageSheet({ gymId, gym, words, readOnly, onClose }) {
         const unsent = unsentPhotos(draft, fresh);
         const kept = liveMemberships(fieldsChanged(draft, fresh) ? draft : pageDraft(fresh), fresh);
         setPage(fresh);
-        setDraft({ ...kept, photos: [...pageDraft(fresh).photos, ...unsent] });
+        setDraft({ ...kept, photos: [...pageDraft(fresh).photos, ...unsent], logo: keptLogo(draft, fresh) });
       } catch {
         // The page could not be read again: the panel stays as it was, and Save tries all of it.
       }
@@ -264,6 +302,67 @@ export default function GymPageSheet({ gymId, gym, words, readOnly, onClose }) {
                   ) : null}
                 </div>
                 <span className="c-hint">Put it in your Instagram bio, a WhatsApp message or on your website.</span>
+              </div>
+
+              <div className="c-field">
+                <span className="c-label">Logo</span>
+                <span className="c-hint">
+                  Shown above your {words.it}&rsquo;s name at the top of your page. A PNG with a see-through background looks best.
+                </span>
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  {/* On the page's own background, so the owner sees it as visitors will: whole, never cropped or enlarged. */}
+                  <div
+                    className="flex items-center justify-center rounded-lg px-4 py-4"
+                    style={{ background: PUBLIC_PAGE_BACKGROUND, minHeight: 112, minWidth: 160, maxWidth: '100%' }}
+                  >
+                    {logoSrc !== null ? (
+                      <img
+                        src={logoSrc}
+                        alt={`${gym?.name ?? 'Your'} logo`}
+                        className="w-auto h-auto object-contain"
+                        style={{ maxHeight: 80, maxWidth: 'min(100%, 320px)' }}
+                        onLoad={(e) => setLoadedLogo({ src: logoSrc, width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })}
+                      />
+                    ) : (
+                      <span className="text-2xl font-bold" style={{ color: PUBLIC_PAGE_INK }}>
+                        {gym?.name ?? ''}
+                      </span>
+                    )}
+                  </div>
+                  {draft.logo !== null && draft.logo.id === null ? <span className="c-tag c-tag-plain">Not saved</span> : null}
+                </div>
+                {logoSrc === null ? <span className="c-s14 c-t2">No logo yet. Your page shows your name.</span> : null}
+                {mayChange ? (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <input
+                      ref={logoPickerRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      hidden
+                      aria-label="Choose a logo"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (file) void pickLogo(file);
+                      }}
+                    />
+                    <button type="button" onClick={() => logoPickerRef.current?.click()} disabled={off} className="c-btn c-btn-sm c-btn-s">
+                      {preparingLogo ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : <ImagePlus aria-hidden="true" className="w-4 h-4" />}
+                      {preparingLogo ? 'Getting your logo ready…' : draft.logo === null ? 'Choose logo' : 'Change logo'}
+                    </button>
+                    {draft.logo !== null ? (
+                      <button type="button" disabled={off} onClick={() => edit(removeLogo(draft))} className="c-btn c-btn-sm c-btn-s">
+                        <Trash2 aria-hidden="true" className="w-4 h-4" /> Remove logo
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+                {smallLogo !== null ? <span className="c-hint">{smallLogo}</span> : null}
+                {logoNote !== null ? (
+                  <span className="c-hint" role="alert" style={{ color: 'var(--bad)' }}>
+                    {logoNote}
+                  </span>
+                ) : null}
               </div>
 
               <label className="c-field">

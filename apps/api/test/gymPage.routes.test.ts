@@ -295,7 +295,9 @@ d("a gym's own page and its enquiry form (real Postgres)", () => {
         ownFacilities: ["Boxing ring"],
         robotCheckKey: "test-site-key",
       });
-      expect(Object.keys(page).sort()).toEqual(["about", "city", "facilities", "hours", "memberships", "name", "orgType", "ownFacilities", "photos", "robotCheckKey"]);
+      expect(Object.keys(page).sort()).toEqual(["about", "city", "facilities", "hours", "logo", "memberships", "name", "orgType", "ownFacilities", "photos", "robotCheckKey"]);
+      // No logo until the owner adds one (Q2): the page shows the name alone.
+      expect(page.logo).toBeNull();
       // Nothing of the price list until the business ticks a line (Q1).
       expect(page.memberships).toEqual([]);
 
@@ -625,6 +627,7 @@ d("a gym's own page and its enquiry form (real Postgres)", () => {
         facilities: [],
         ownFacilities: [],
         photos: [],
+        logo: null,
         slug: gym.org.slug,
         mayChange: true,
         memberships: [],
