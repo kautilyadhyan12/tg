@@ -17,10 +17,10 @@
 - **Not confirmed:** that a bank transfer really shows on our payment pages (M11 tries it first) · whether Square's page takes
   Interac e-Transfer in Canada (not looked up) · that Mindbody, Glofox or PushPress let a business choose pay online or at
   the desk for each membership (said from general knowledge, not read).
-- **Open for the jobs' own plans:** Q1, the page and the app being for people of 18 and over, and the privacy policy's words ·
+- **Open for the jobs' own plans:** Q1, the age the app is for (16 and over, 18 in India: `rulings/2026-12-05-14e-plan.md`), and the privacy policy's words ·
   Q4, Kd's yes to `qrcode-generator` on the web, and the website's final address · Q6, agreed with the folder that releases
   the server · Q7, whether one tick sells a membership both in the app and on the page.
-- **Next in this folder:** the job it has open, then 28a, 28b, 28c, then `Build M11`, then `Build Q1`.
+- **Next in this folder** (Kd, 2026-12-08: item 29 first): Q1, in a fresh terminal, by `build the next thing`; the order is in ROADMAP Stage 2's header and `FOLDER.md`. Item 28 after it.
 - **Also read for Kd on 2026-12-08:** PayPal cannot be taken through Square (its payment page's list is Apple Pay, Google
   Pay, Cash App Pay, Afterpay and bank transfer; "PayPal" is nowhere in Square's API definition); he did not ask for it to be
   planned. How people pay: the United States, credit cards 35 %, debit 30 %, cash 14 % (the Federal Reserve's diary, 2024);
