@@ -30,6 +30,8 @@ export const attentionSchema = z
     appCancels: z.object({ count: countSchema }).strict().nullable(),
     /** Leads whose status is New. */
     newLeads: z.object({ count: countSchema }).strict().nullable(),
+    /** Leads waiting for staff after asking to join or for a trial on the business's page (Q1): Leads' own chip. */
+    wantToJoin: z.object({ count: countSchema }).strict().nullable().default(null),
     /** The At risk page's count; null also where check-in is not in use yet. */
     atRisk: z.object({ count: countSchema }).strict().nullable(),
     /** Updates: posts and comments with a report nobody has answered. */

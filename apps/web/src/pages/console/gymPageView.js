@@ -20,7 +20,27 @@ export function pageDraft(page) {
     // A photo the page has is `{ key: its id, id }`; one added here and not yet saved
     // is `{ key, id: null, base64, preview }` (20c-iv-b).
     photos: (page?.photos ?? []).map((photo) => ({ key: photo.id, id: photo.id })),
+    // The price list's lines the page shows, by id (Q1).
+    memberships: (page?.memberships ?? []).filter((m) => m.shown).map((m) => m.typeId),
   };
+}
+
+// ── MEMBERSHIPS ON THE PAGE (Q1) ──────────────────────────────────────────────
+
+export function toggleMembership(draft, typeId) {
+  const on = draft.memberships.includes(typeId);
+  return { ...draft, memberships: on ? draft.memberships.filter((id) => id !== typeId) : [...draft.memberships, typeId] };
+}
+
+export function membershipsChanged(draft, page) {
+  const saved = pageDraft(page).memberships;
+  return draft.memberships.length !== saved.length || draft.memberships.some((id) => !saved.includes(id));
+}
+
+/** After a refused save, the ticks kept only for lines the price list still has. */
+export function liveMemberships(draft, page) {
+  const live = new Set((page?.memberships ?? []).map((m) => m.typeId));
+  return { ...draft, memberships: draft.memberships.filter((id) => live.has(id)) };
 }
 
 // ── PHOTOS (20c-iv-b) ─────────────────────────────────────────────────────────
@@ -101,18 +121,21 @@ export function removeOwnFacility(draft, name) {
   return { ...draft, ownFacilities: draft.ownFacilities.filter((own) => own !== name) };
 }
 
-export function pageRequest(draft) {
-  return {
+export function pageRequest(draft, page = null) {
+  const body = {
     shown: draft.shown,
     about: draft.about.trim(),
     facilities: inOrder(draft.facilities),
     ownFacilities: [...draft.ownFacilities],
   };
+  // The memberships go only when their ticks changed: a line archived elsewhere never refuses a save of "About us".
+  if (page !== null && membershipsChanged(draft, page)) body.shownMemberships = [...draft.memberships];
+  return body;
 }
 
 /** Whether the page's words, ticks or switch changed (what `setGymPage` saves). */
 export function fieldsChanged(draft, page) {
-  return JSON.stringify(pageRequest(draft)) !== JSON.stringify(pageRequest(pageDraft(page)));
+  return membershipsChanged(draft, page) || JSON.stringify(pageRequest(draft)) !== JSON.stringify(pageRequest(pageDraft(page)));
 }
 
 export function photosChanged(draft, page) {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ChevronRight, Loader2, Search, Upload, UserMinus, UserPlus } from 'lucide-react';
 import { PtSessionsEndDialog } from '../../components/console/PtSessionsEnding';
 import { ptSessionsAsked } from './ptSessionsEndView';
@@ -29,6 +29,7 @@ import {
 } from './consoleView';
 import { canMakeRoomNow, consoleIsReadOnly, memberMeterText, readOnlyNote, seatMeter } from './billingView';
 import { initialsOf, shortWhen } from './memberListPeople';
+import { addMembershipFrom } from './leadsView';
 import { SidePanel } from '../../components/console/ConsoleBoxes';
 import { AGREEMENT_NOT_SIGNED_SHOW, NO_CARD_SHOW, PAST_PAYMENT_DUE_SHOW, PAST_SHOW, PAYMENT_DUE_SHOW } from './weekView';
 import { canManageStaff } from './staffView';
@@ -519,8 +520,13 @@ export default function Members() {
   // (`?person=`), once, on the list.
   const personParam = searchParams.get('person');
   const [startPerson, setStartPerson] = useState(null);
+  /** A lead added as a member from Leads (Q1): their page opens with Add membership and the line they asked for picked,
+   *  carried with the link, never in its address. */
+  const location = useLocation();
+  const [startAddMembership, setStartAddMembership] = useState(null);
   useEffect(() => {
     if (personParam === null) return undefined;
+    const carried = canSeeList ? addMembershipFrom(location.state, personParam) : null;
     setSearchParams(
       (was) => {
         const params = new URLSearchParams(was);
@@ -532,9 +538,12 @@ export default function Members() {
       },
       { replace: true },
     );
-    if (canSeeList && /^[0-9a-f-]{36}$/i.test(personParam)) setStartPerson(personParam);
+    if (canSeeList && /^[0-9a-f-]{36}$/i.test(personParam)) {
+      setStartAddMembership(carried);
+      setStartPerson(personParam);
+    }
     return undefined;
-  }, [personParam, canSeeList, setSearchParams]);
+  }, [personParam, canSeeList, setSearchParams, location.state]);
 
   // Search's "See all in Members" (`?search=`) fills the list's box, and a staff member picked
   // in search (`?staff=`) opens their panel on the Staff tab, once each.
@@ -743,7 +752,11 @@ export default function Members() {
           startShow={startShow}
           onStartTaken={() => setStartShow(null)}
           startPerson={startPerson}
-          onStartPersonTaken={() => setStartPerson(null)}
+          startAddMembership={startAddMembership}
+          onStartPersonTaken={() => {
+            setStartPerson(null);
+            setStartAddMembership(null);
+          }}
           startSearch={startSearch}
           onStartSearchTaken={() => setStartSearch(null)}
           emptyExtra={

@@ -414,6 +414,9 @@ export default function MemberListPanel({
   startShow = null,
   onStartTaken = () => undefined,
   startPerson = null,
+  /** With `startPerson`: a lead just added as a member from Leads (Q1), whose page opens with Add membership, the line they
+   *  asked for picked and what was done said. */
+  startAddMembership = null,
   onStartPersonTaken = () => undefined,
   startSearch = null,
   onStartSearchTaken = () => undefined,
@@ -463,12 +466,19 @@ export default function MemberListPanel({
   const opensMemberships = canOpenPlace(viewerPrivileges(gym), 'memberships');
   /** undefined: no box open · null: adding somebody · an id: that person's page. */
   const [openId, setOpenId] = useState(undefined);
+  /** The person whose page was opened by a row's Renew, with the Add membership form open. */
+  const [addFor, setAddFor] = useState(null);
+  /** The membership asked for and what was done, for `addFor`'s page when Leads opened it (Q1). */
+  const [addAsked, setAddAsked] = useState(null);
   // A person asked for from another page (`?person=` on Members): their page opens, once.
   useEffect(() => {
     if (startPerson === null) return;
     setOpenId(startPerson);
+    const asked = startAddMembership !== null && startAddMembership.entryId === startPerson ? startAddMembership : null;
+    setAddFor(asked === null ? null : startPerson);
+    setAddAsked(asked);
     onStartPersonTaken();
-  }, [startPerson, onStartPersonTaken]);
+  }, [startPerson, startAddMembership, onStartPersonTaken]);
   const phone = usePhone();
   const [filtering, setFiltering] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -500,8 +510,6 @@ export default function MemberListPanel({
   useEffect(() => {
     if (tidyNote !== null) tidyNoteRef.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
   }, [tidyNote]);
-  /** The person whose page was opened by a row's Renew, with the Add membership form open. */
-  const [addFor, setAddFor] = useState(null);
   /** The gym's tags with their counts (5d-ii); none until they are read. */
   const [gymTags, setGymTags] = useState([]);
   const [tagsTick, setTagsTick] = useState(0);
@@ -1544,9 +1552,12 @@ export default function MemberListPanel({
           words={words}
           readOnly={readOnly}
           addMembership={addFor !== null && addFor === openId}
+          addType={addAsked !== null && addAsked.entryId === openId ? addAsked.typeId : null}
+          startNote={addAsked !== null && addAsked.entryId === openId ? addAsked.note : null}
           onClose={() => {
             setOpenId(undefined);
             setAddFor(null);
+            setAddAsked(null);
             // Their page can add a tag or take one off: the counts, and a list shown by a tag.
             setTagsTick((n) => n + 1);
             if (filters.tag !== null) {

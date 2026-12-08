@@ -21,6 +21,11 @@ import {
   showsEmailDue,
   statusChips,
   updateLeadRequest,
+  addMembershipState,
+  enquiryLines,
+  addMembershipFrom,
+  wantsLine,
+  wantsTag,
 } from './leadsView';
 
 const WORDS = { people: 'members', person: 'member', peopleCap: 'Members' };
@@ -300,6 +305,59 @@ describe('the follow-up emails (20c-ii)', () => {
     expect(leadsQueryString({ status: 'all', query: '', due: true })).toBe('followUp=due');
     expect(leadsQueryString({ status: 'all', query: '', problem: true })).toBe('followUp=problem');
     expect(leadsQueryString({ status: 'new', query: 'pri', due: false })).toBe('status=new&q=pri');
+  });
+});
+
+describe('people who asked to join on the page (Q1)', () => {
+  const GOLD = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const maya = { fullName: 'Maya Patel', email: 'maya@example.com', phone: null, wants: { kind: 'join', name: 'Gold Monthly', typeId: GOLD, at: '2026-12-08T10:00:00.000Z', askedAs: 'Maya Patel', waiting: true } };
+
+  it('Want to join asks the server for those still waiting, and Select all means the same list', () => {
+    expect(leadsQueryString({ status: 'all', query: '', wants: true })).toBe('followUp=wants');
+    expect(leadsSelectionFilter({ status: 'all', query: '', wants: true })).toEqual({ followUp: 'wants' });
+  });
+
+  it('the row is tagged only while staff have not answered, with the membership they asked for', () => {
+    expect(wantsTag(maya)).toBe('Wants to join · Gold Monthly');
+    expect(wantsTag({ ...maya, wants: { ...maya.wants, kind: 'trial', name: '7-day trial' } })).toBe('Wants a trial · 7-day trial');
+    expect(wantsTag({ ...maya, wants: { ...maya.wants, waiting: false } })).toBeNull();
+    expect(wantsTag({ ...maya, wants: null })).toBeNull();
+    expect(wantsLine(maya)).toBe('Maya Patel asked to join: Gold Monthly.');
+  });
+
+  it('the message says what was asked for', () => {
+    const lines = enquiryLines({ createdAt: '2026-12-08T10:00:00.000Z', fullName: 'Maya Patel', email: 'maya@example.com', phone: null, source: null, mayEmail: false, message: '', ask: { kind: 'join', name: 'Gold Monthly' } });
+    expect(lines.said).toEqual(['Asked to join: Gold Monthly']);
+  });
+
+  // Round one's H3: the line never says the lead asked when somebody else's name was typed with their email or phone.
+  it.each([
+    ['Maya Patel', 'Maya Patel asked to join: Gold Monthly.'],
+    ['maya  PATEL ', 'Maya Patel asked to join: Gold Monthly.'],
+    ['Máya Pátel', 'Maya Patel asked to join: Gold Monthly.'],
+    ['Mallory Other', "Mallory Other asked to join: Gold Monthly, with Maya Patel's contact details."],
+    ['Maya', "Maya asked to join: Gold Monthly, with Maya Patel's contact details."],
+  ])('typed as %j: %s', (askedAs, line) => {
+    expect(wantsLine({ ...maya, wants: { ...maya.wants, askedAs } })).toBe(line);
+  });
+
+  it('a trial says so, under either name', () => {
+    const trial = { ...maya.wants, kind: 'trial', name: '7-day trial' };
+    expect(wantsLine({ ...maya, wants: trial })).toBe('Maya Patel asked for a trial: 7-day trial.');
+    expect(wantsLine({ ...maya, wants: { ...trial, askedAs: 'Tom Reid' } })).toBe("Tom Reid asked for a trial: 7-day trial, with Maya Patel's contact details.");
+  });
+
+  it("Add as member carries the person and membership to their page, and Members reads back only ids and words, for that person only", () => {
+    const ENTRY = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+    const state = addMembershipState(maya, ENTRY, 'Maya Patel is on your list of members now.');
+    expect(state).toEqual({ addMembership: { entryId: ENTRY, typeId: GOLD, note: 'Maya Patel is on your list of members now.' } });
+    expect(addMembershipFrom(state, ENTRY)).toEqual({ entryId: ENTRY, typeId: GOLD, note: 'Maya Patel is on your list of members now.' });
+    // Another person's address, or nothing carried: nothing opens.
+    expect(addMembershipFrom(state, GOLD)).toBeNull();
+    for (const bad of [null, undefined, 'x', {}, { addMembership: null }, { addMembership: { entryId: 5 } }]) expect(addMembershipFrom(bad, ENTRY)).toBeNull();
+    expect(addMembershipFrom({ addMembership: { entryId: "1' OR 1=1" } }, "1' OR 1=1")).toBeNull();
+    expect(addMembershipFrom({ addMembership: { entryId: ENTRY, typeId: "1' OR 1=1", note: { x: 1 } } }, ENTRY)).toEqual({ entryId: ENTRY, typeId: null, note: null });
+    expect(addMembershipState({ ...maya, wants: null }, ENTRY, 'x').addMembership.typeId).toBeNull();
   });
 });
 

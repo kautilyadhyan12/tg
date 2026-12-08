@@ -138,6 +138,20 @@ export function attentionLines(attention, orgSlug, privileges, orgType) {
       to: `${base}/updates#${posts > 0 ? UPDATES_REPORTED.posts : UPDATES_REPORTED.comments}`,
     });
   }
+  // Pressed Join or Book a trial on the business's page and not yet answered (Q1): the same count as Leads' Want to join.
+  if (a.wantToJoin !== null && a.wantToJoin !== undefined && a.wantToJoin.count > 0) {
+    const waiting = a.wantToJoin.count;
+    lines.push({
+      key: 'want-to-join',
+      count: waiting,
+      tone: 'warn',
+      title: waiting === 1 ? '1 person wants to join' : `${n(waiting)} people want to join`,
+      note: 'From your page',
+      money: null,
+      button: 'View',
+      to: `${base}/leads?chip=wants`,
+    });
+  }
   if (a.appCancels !== null && a.appCancels.count > 0) {
     lines.push({
       key: 'app-cancels',

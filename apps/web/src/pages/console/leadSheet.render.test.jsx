@@ -7,7 +7,7 @@
 // them" sends exactly the record it sits beside.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { leadSchema } from '@app/shared';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
@@ -316,6 +316,112 @@ describe('adding and keeping a lead', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete lead' }));
     await waitFor(() => expect(orgService.deleteLead).toHaveBeenCalledWith(GYM, TOM));
     await waitFor(() => expect(closed).toHaveBeenCalled());
+  });
+});
+
+describe('a lead who asked to join on the page (Q1)', () => {
+  const GOLD = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+  const ENTRY = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+  const wants = (over = {}) => ({ kind: 'join', name: 'Gold Monthly', typeId: GOLD, at: '2026-12-08T10:00:00.000Z', askedAs: 'Maya Patel', waiting: true, ...over });
+  const maya = lead(OWN, 'Maya Patel', { phone: '+447700900123', source: 'website', wants: wants() });
+  function MembersProbe() {
+    const where = useLocation();
+    return <p data-testid="members-probe">{`${where.pathname}${where.search} ${JSON.stringify(where.state)}`}</p>;
+  }
+  const drawWithMembers = () =>
+    render(
+      <MemoryRouter initialEntries={['/console/gym/leads']}>
+        <Routes>
+          <Route
+            path="/console/gym/leads"
+            element={<LeadSheet gymId={GYM} leadId={OWN} orgSlug="gym" words={WORDS} readOnly={false} onClose={() => undefined} onChanged={() => undefined} />}
+          />
+          <Route path="/console/gym/members" element={<MembersProbe />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+  // Round one's H1, as the reviewer ran it: a stranger's Join with a member's email and another name. Add as member is the
+  // same request as Joined, so staff choose the record; nothing is added and nothing opens until they do.
+  it('THE WORST THING: a record that shares their email under another name is chosen first, under the button, never doubled', async () => {
+    const mallory = lead(OWN, 'Mallory', { email: 'mona@example.com', source: 'website', wants: wants({ askedAs: 'Mallory' }) });
+    orgService.getLead.mockResolvedValue(answer({ lead: mallory }));
+    orgService.joinLead
+      .mockRejectedValueOnce(
+        conflict({
+          error: 'lead_join_choose',
+          message: 'Somebody on your list has the same email or phone. Choose the record that is this person, or add them as someone new.',
+          candidates: [{ entryId: MOTHER, fullName: 'Mona Member', email: 'mona@example.com', phone: null, former: false }],
+          requestId: 'r1',
+        }),
+      )
+      .mockResolvedValueOnce({ data: { lead: { ...mallory, status: 'joined', entryId: MOTHER, onList: true }, outcome: 'linked' } });
+    drawWithMembers();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add as member' }));
+    const box = screen.getByTestId('wants-box');
+    const choose = await within(box).findByTestId('join-choose');
+    expect(orgService.joinLead).toHaveBeenLastCalledWith(GYM, OWN, {});
+    // Asked, nothing done: the line stays, no page opens.
+    expect(within(box).getByTestId('wants-line').textContent).toBe('Mallory asked to join: Gold Monthly.');
+    expect(screen.queryByTestId('members-probe')).toBeNull();
+    expect(within(choose).getByText('Mona Member')).toBeTruthy();
+    expect(within(choose).getByRole('button', { name: 'Add Mallory as someone new' })).toBeTruthy();
+    fireEvent.click(within(choose).getByRole('button', { name: 'This is them' }));
+    await waitFor(() => expect(orgService.joinLead).toHaveBeenLastCalledWith(GYM, OWN, { entryId: MOTHER }));
+    // Their page opens on the record chosen, with the membership asked for, and says what was done.
+    const probe = (await screen.findByTestId('members-probe')).textContent;
+    expect(probe).toBe(
+      `/console/gym/members?person=${MOTHER} ${JSON.stringify({ addMembership: { entryId: MOTHER, typeId: GOLD, note: 'Mallory is on your list of members, as the record that was already there.' } })}`,
+    );
+    expect(orgService.updateLead).not.toHaveBeenCalled();
+  });
+
+  it("says what they asked for; Add as member adds them as Joined does, then opens their page with that membership, in the link's state", async () => {
+    orgService.getLead.mockResolvedValue(answer({ lead: maya }));
+    orgService.joinLead.mockResolvedValue({ data: { lead: { ...maya, status: 'joined', entryId: ENTRY, onList: true }, outcome: 'added' } });
+    drawWithMembers();
+    expect((await screen.findByTestId('wants-line')).textContent).toBe('Maya Patel asked to join: Gold Monthly.');
+    expect(screen.queryByRole('button', { name: 'Joined · add to your members' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add as member' }));
+    const probe = (await screen.findByTestId('members-probe')).textContent;
+    expect(probe).toBe(`/console/gym/members?person=${ENTRY} ${JSON.stringify({ addMembership: { entryId: ENTRY, typeId: GOLD, note: 'Maya Patel is on your list of members now.' } })}`);
+    expect(orgService.joinLead).toHaveBeenCalledTimes(1);
+    expect(orgService.joinLead).toHaveBeenCalledWith(GYM, OWN, {});
+  });
+
+  // Round one's H3: a Join is matched to a lead by its email or phone, so the name typed can be somebody else's.
+  it('names who typed the Join when it is not the lead, and never says the lead asked', async () => {
+    const lisa = lead(OWN, 'Lisa Lead', { status: 'lost', wants: wants({ askedAs: 'Mallory Other' }) });
+    orgService.getLead.mockResolvedValue(answer({ lead: lisa }));
+    drawWithMembers();
+    expect((await screen.findByTestId('wants-line')).textContent).toBe("Mallory Other asked to join: Gold Monthly, with Lisa Lead's contact details.");
+  });
+
+  it('with changes not saved, Add as member says so in its own box and sends nothing', async () => {
+    orgService.getLead.mockResolvedValue(answer({ lead: maya }));
+    drawWithMembers();
+    await screen.findByTestId('wants-line');
+    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'Called back' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add as member' }));
+    expect(within(screen.getByTestId('wants-box')).getByTestId('wants-problem').textContent).toBe('Save or cancel your changes first.');
+    expect(orgService.joinLead).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('members-probe')).toBeNull();
+  });
+
+  // Round one's L2: once their ask is answered, the box goes and Joined is where it always is.
+  it('an ask already answered, or a lead already joined, has no Add as member', async () => {
+    orgService.getLead.mockResolvedValue(answer({ lead: { ...maya, status: 'lost', wants: wants({ waiting: false }) } }));
+    const view = drawWithMembers();
+    await screen.findByRole('button', { name: 'Joined · add to your members' });
+    expect(screen.queryByRole('button', { name: 'Add as member' })).toBeNull();
+    expect(screen.queryByTestId('wants-box')).toBeNull();
+    view.unmount();
+
+    orgService.getLead.mockResolvedValue(answer({ lead: { ...maya, status: 'joined', entryId: MOTHER, onList: true } }));
+    drawWithMembers();
+    await screen.findByText('On your list of members.');
+    expect(screen.queryByRole('button', { name: 'Add as member' })).toBeNull();
+    expect(screen.queryByTestId('wants-line')).toBeNull();
   });
 });
 

@@ -927,6 +927,15 @@ function TypeRow({ type, orgType, taxLine = null, agreementLine = null, agreemen
                 <span className="c-s14 c-t2">{sold.tag}</span>
               </>
             ) : null}
+            {/* Ticked in Your page (Q1): the page shows it with Join. */}
+            {type.shownOnPage === true && type.archivedAt === null ? (
+              <>
+                <span className="c-s14 c-t2" aria-hidden="true">
+                  ·
+                </span>
+                <span className="c-s14 c-t2">On your page</span>
+              </>
+            ) : null}
           </p>
           {type.description ? <p className="c-s14 c-t2 m-0 break-words">{type.description}</p> : null}
           {joiningFeeLine(type) !== null ? <p className="c-s14 c-t2 m-0">{joiningFeeLine(type)}</p> : null}

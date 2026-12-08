@@ -118,3 +118,35 @@ function lineOf(raw: unknown): SoldLine {
       },
     };
 }
+
+// ── THE BUSINESS'S OWN PAGE (Q1) ──
+
+/** The gym's live lines its own page shows, by name as the phone's list orders them. At most the price list's cap. */
+export async function shownOnPage(sql: Sql, gymId: string): Promise<SoldLine[]> {
+  const rows = await sql`
+    SELECT ${LINE(sql)}
+    FROM gym_membership_types t
+    WHERE t.gym_id = ${gymId} AND t.shown_on_page AND t.archived_at IS NULL
+    ORDER BY lower(t.name), t.id
+    LIMIT ${MEMBERSHIP_TYPES_MAX}`;
+  return rows.map(lineOf);
+}
+
+/** Every live line of the price list, with whether the page shows it, for Your page's ticks. */
+export async function priceListForPage(sql: Sql | TransactionSql, gymId: string): Promise<(SoldLine & { shown: boolean })[]> {
+  const rows = await sql`
+    SELECT ${LINE(sql)}, t.shown_on_page
+    FROM gym_membership_types t
+    WHERE t.gym_id = ${gymId} AND t.archived_at IS NULL
+    ORDER BY lower(t.name), t.id
+    LIMIT ${MEMBERSHIP_TYPES_MAX}`;
+  return rows.map((row) => ({ ...lineOf(row), shown: z.object({ shown_on_page: z.boolean() }).parse(row).shown_on_page }));
+}
+
+/** One line the page shows, for a Join sent from it: its kind and name; null where the page does not show it now. */
+export async function shownOnPageLine(sql: Sql | TransactionSql, gymId: string, typeId: string): Promise<{ kind: string; name: string } | null> {
+  const [row] = await sql<{ kind: string; name: string }[]>`
+    SELECT t.kind, t.name FROM gym_membership_types t
+    WHERE t.gym_id = ${gymId} AND t.id = ${typeId} AND t.shown_on_page AND t.archived_at IS NULL`;
+  return row ?? null;
+}

@@ -115,6 +115,14 @@ describe('the list', () => {
     // A type made while the gym was in another country keeps that money.
     expect(within(rows[2]).getByText('$20.00 every month')).toBeTruthy();
   });
+
+  it('a line ticked in Your page says On your page (Q1)', async () => {
+    open(listOf({ types: [type({ name: 'Gold Monthly', shownOnPage: true }), type({ name: 'Silver', shownOnPage: false })] }));
+    await screen.findByText('Silver', { selector: 'span.c-w6' });
+    const rows = screen.getAllByRole('listitem');
+    expect(within(rows[0]).getByText('On your page')).toBeTruthy();
+    expect(within(rows[1]).queryByText('On your page')).toBeNull();
+  });
 });
 
 describe('which agreement each line is signed with (18u-ii-a)', () => {

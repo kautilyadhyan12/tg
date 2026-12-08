@@ -14,6 +14,7 @@ import {
   addFacility,
   addPhotos,
   fieldsChanged,
+  liveMemberships,
   makeMainPhoto,
   orderedIds,
   pageChanged,
@@ -24,13 +25,14 @@ import {
   removeOwnFacility,
   removePhoto,
   toggleFacility,
+  toggleMembership,
   unsentPhotos,
 } from './gymPageView';
 
 // The gym's own page (ROADMAP 20c-iv-a; spec Part 3 §16.3), opened from Leads: switch it
 // on, write "About us", tick the facilities, and copy the link or the code for the
 // gym's own website. Anybody with the link sees the page and its form; a person who
-// sends the form is added to Leads. Only the owner changes it (the server's
+// sends the form is added to Leads. The owner ticks the memberships it shows, each with Join (Q1). Only the owner changes it (the server's
 // `org.manage`); other staff who keep leads see it and copy the link. A gym adds its own
 // facilities to the same tick list. One Save for everything in the panel, pinned at its foot: the
 // console's panel from the right (the board GymPage; spec Part 3 §17.11).
@@ -162,7 +164,7 @@ export default function GymPageSheet({ gymId, gym, words, readOnly, onClose }) {
     let fresh = page;
     const idsByKey = {};
     try {
-      if (fieldsChanged(draft, page)) fresh = (await orgService.setGymPage(gymId, pageRequest(draft))).data.page;
+      if (fieldsChanged(draft, page)) fresh = (await orgService.setGymPage(gymId, pageRequest(draft, page))).data.page;
       const plan = photoPlan(draft, page);
       for (const id of plan.remove) {
         try {
@@ -186,7 +188,7 @@ export default function GymPageSheet({ gymId, gym, words, readOnly, onClose }) {
       try {
         fresh = (await orgService.getGymPage(gymId)).data.page;
         const unsent = unsentPhotos(draft, fresh);
-        const kept = fieldsChanged(draft, fresh) ? draft : pageDraft(fresh);
+        const kept = liveMemberships(fieldsChanged(draft, fresh) ? draft : pageDraft(fresh), fresh);
         setPage(fresh);
         setDraft({ ...kept, photos: [...pageDraft(fresh).photos, ...unsent] });
       } catch {
@@ -368,6 +370,37 @@ export default function GymPageSheet({ gymId, gym, words, readOnly, onClose }) {
                     {photoProblem}
                   </span>
                 ) : null}
+              </div>
+
+              <div className="c-field">
+                <span className="c-label">Memberships</span>
+                <span className="c-hint">
+                  Ticked ones show on your page, each with a button to join or book a trial. People who press it are added to your leads. They
+                  pay when they visit.
+                </span>
+                {(page.memberships ?? []).length > 0 ? (
+                  <div className="flex flex-col" role="group" aria-label="Memberships">
+                    {page.memberships.map((m) => (
+                      <Tick
+                        key={m.typeId}
+                        checked={draft.memberships.includes(m.typeId)}
+                        label={m.name}
+                        hint={m.price}
+                        disabled={off}
+                        onChange={() => edit(toggleMembership(draft, m.typeId))}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="c-s14 c-t2">You have no memberships yet.</p>
+                )}
+                {(page.memberships ?? []).length === 0 && placeFor(gym?.slug, viewerPrivileges(gym), 'memberships') === null ? (
+                  <p className="c-s14 c-t2">The owner can add them.</p>
+                ) : (
+                  <PlaceLink to={placeFor(gym?.slug, viewerPrivileges(gym), 'memberships')} guard={changed}>
+                    {(page.memberships ?? []).length === 0 ? 'Add memberships' : 'Open Memberships'}
+                  </PlaceLink>
+                )}
               </div>
 
               <div className="c-field">

@@ -18,10 +18,19 @@ import { giveHeldMembership, heldMembershipView, periodListedMinor, periodStart,
 import { cardFormSchema, cardName } from "./memberCards.js";
 import { squareCardIdSchema } from "./square.js";
 import { dayWords } from "./paymentsDownload.js";
-import { agreementFactSchema, agreementFacts, factsKeySchema, type AgreementFact, type AgreementFactsInput } from "./membershipAgreement.js";
+import {
+  agreementFactSchema,
+  agreementFacts,
+  factsKeySchema,
+  membershipPriceWords,
+  membershipTaxWords,
+  type AgreementFact,
+  type AgreementFactsInput,
+} from "./membershipAgreement.js";
 import {
   MEMBERSHIP_TYPES_MAX,
   canSellInApp,
+  contractLengthWords,
   formatMinor,
   type MembershipAccess,
   type MembershipLimitPeriod,
@@ -34,6 +43,7 @@ import {
   type MembershipTermUnit,
 } from "./memberships.js";
 import { billAmounts } from "./register.js";
+import { pageAskSchema } from "./leads.js";
 import { waiverTextSchema } from "./waiver.js";
 
 const daySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -384,6 +394,55 @@ export function forSaleWorked(input: ForSaleInput): { item: ForSaleItem; given: 
 /** One line as a member reads it, without the reader's gifts unless they are given: `forSaleWorked`'s line. */
 export function forSaleItem(input: ForSaleInput): ForSaleItem | null {
   return forSaleWorked(input)?.item ?? null;
+}
+
+// ── THE BUSINESS'S OWN PAGE (ROADMAP Stage 2 item 29, Q1; spec Part 3 §16.11) ──
+//
+// A line ticked "Show on your page", as anybody with the page's link reads it: worded by the same steps as the phone's list
+// and the agreement (`membershipPriceWords`, `includedLines`, `contractLengthWords`), so the page, the phone and the console
+// give one answer. Lengths, never dates: the person joins at the front desk on a later day.
+
+export const pageMembershipSchema = z
+  .object({
+    typeId: z.uuid(),
+    name: z.string().min(1),
+    description: z.string().nullable(),
+    ask: pageAskSchema,
+    free: z.boolean(),
+    /** "$45.00 every month", "$90.00 for 10 classes", "Free". */
+    price: z.string().min(1),
+    /** What it gives, how long it lasts, its joining fee, minimum term and renewal, a line each. */
+    details: z.array(z.string().min(1).max(200)).max(10),
+  })
+  .strict();
+export type PageMembership = z.infer<typeof pageMembershipSchema>;
+
+const lengthWords = (count: number, unit: string): string => `${String(count)} ${unit}${count === 1 ? "" : "s"}`;
+
+/** One line of the price list as the business's own page shows it. */
+export function pageMembership(input: Pick<ForSaleInput, "type" | "included" | "taxes" | "taxIncluded">): PageMembership {
+  const { type: t, taxes, taxIncluded } = input;
+  const details = input.included == null ? [] : includedLines(input.included.lines, t, input.included.orgType);
+  if (t.kind === "pack" && t.packDays !== null) details.push(t.packDays === 1 ? "Use it on the day" : `Use within ${lengthWords(t.packDays, "day")}`);
+  if ((t.kind === "one_time" || t.kind === "trial") && t.termCount !== null && t.termUnit !== null) details.push(`Lasts ${lengthWords(t.termCount, t.termUnit)}`);
+  if (t.joiningFeeMinor > 0) details.push(`${formatMinor(t.joiningFeeMinor, t.currency)} joining fee${membershipTaxWords(taxes, taxIncluded)}`);
+  if (t.kind === "recurring" && t.termCount !== null && t.termUnit !== null) {
+    const renews = `every ${t.termCount === 1 ? t.termUnit : lengthWords(t.termCount, t.termUnit)}`;
+    const contract = t.contractPeriods !== null && t.contractThen !== null ? contractLengthWords(t.contractPeriods, t.termCount, t.termUnit) : null;
+    if (contract === null) details.push(`Renews ${renews} until you cancel`);
+    else if (t.contractThen === "ends") details.push(`Ends after ${contract}`);
+    else details.push(`Minimum term ${contract}, then renews ${renews} until you cancel`);
+  }
+  const description = t.description?.trim() ?? "";
+  return {
+    typeId: t.id,
+    name: t.name,
+    description: description === "" ? null : description,
+    ask: t.kind === "trial" ? "trial" : "join",
+    free: t.priceMinor === 0,
+    price: membershipPriceWords({ ...t, taxes: [...taxes] }, taxIncluded),
+    details: details.map((d) => d.slice(0, 200)).slice(0, 10),
+  };
 }
 
 const every = (e: { count: number; unit: string }): string => (e.count === 1 ? `every ${e.unit}` : `every ${String(e.count)} ${e.unit}s`);
