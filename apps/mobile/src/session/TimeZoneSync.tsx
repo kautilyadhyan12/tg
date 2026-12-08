@@ -1,20 +1,9 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { sameZone, userProfileResponseSchema } from "@app/shared";
-import { phoneTimeZone } from "./phoneTimeZone";
+import { userProfileResponseSchema } from "@app/shared";
+import { phoneTimeZone, zoneToSave } from "./phoneTimeZone";
 import { useSession } from "./SessionProvider";
 
 export { phoneTimeZone };
-
-/** The zone to save, or null to leave it, as the browser decides (`apps/web/src/api/userApi.js`):
- *  nothing when the phone does not say or already agrees, however each spells it (the server keeps
- *  "Asia/Kolkata" where a phone may say "Asia/Calcutta", item 42); trimmed and within the server's 64. */
-export function zoneToSave(stored: string | null, phone: string | null): string | null {
-  if (phone === null) return null;
-  const zone = phone.trim();
-  if (zone === "" || zone.length > 64) return null;
-  const kept = (stored ?? "").trim();
-  return zone === kept || sameZone(zone, kept) ? null : zone;
-}
 
 const ZoneSaved = createContext(0);
 

@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { dietAllows, type Diet, type MealIdea, type MealType } from "@app/shared";
+import { CURRENT_ZONE_NAMES, dietAllows, type Diet, type MealIdea, type MealType } from "@app/shared";
 import { foodOf, tableName, tableText } from "./foodDietByTable.js";
 import { planDay } from "../src/modules/nutrition/dietPlan.js";
 import {
@@ -318,6 +318,16 @@ describe("where the person is (Kd, 2026-11-03): no beef or pork in India, no Ind
       ["Asia/Tokyo", "other"], ["Asia/Karachi", "other"], ["Africa/Lagos", "other"], ["Etc/GMT-14", "other"], ["UTC", "other"], [null, "other"],
     ];
     for (const [zone, region] of cases) expect(regionOf(zone), String(zone)).toBe(region);
+  });
+
+  it("a zone kept by today's name (item 42) never gains or loses India; an old name the list never had reads as its zone does", () => {
+    const moved = [...CURRENT_ZONE_NAMES].filter(([old, now]) => regionOf(old) !== regionOf(now));
+    expect(moved.filter(([old, now]) => regionOf(old) === "india" || regionOf(now) === "india")).toEqual([]);
+    expect(regionOf(CURRENT_ZONE_NAMES.get("Asia/Calcutta") ?? null)).toBe("india");
+    // EST5EDT, Poland or Navajo read as "other" and now as New York, Warsaw and Denver do: as a phone sending today's
+    // name already did. Only American Samoa, read by its old "US/" as the US mainland, is no longer.
+    expect(moved.filter(([, now]) => regionOf(now) !== "west")).toEqual([["US/Samoa", "Pacific/Pago_Pago"]]);
+    expect(moved.length).toBeGreaterThan(1);
   });
 
   /** Words a food table uses for beef or pork, read from each food's own USDA entry and a dish's ingredients. */

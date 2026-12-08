@@ -615,6 +615,7 @@ d("orgs routes (real Postgres)", () => {
     expect(created.org.timezone).toBe("Asia/Kolkata");
     const zoneOf = async () => (await sql<{ timezone: string }[]>`SELECT timezone FROM gyms WHERE id = ${created.org.id}`)[0]?.timezone;
     expect(await zoneOf()).toBe("Asia/Kolkata");
+    await subscribeGym(created.org.id, LIVE_PLAN);
     const changed = await patch(`/v1/orgs/${created.org.id}`, { timezone: "Europe/Kiev" }, { cookies: owner.cookies });
     expect(changed.statusCode, changed.body).toBe(200);
     expect((JSON.parse(changed.body) as { org: CreatedOrg["org"] }).org.timezone).toBe("Europe/Kyiv");

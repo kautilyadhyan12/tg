@@ -47,16 +47,24 @@ export const CURRENT_ZONE_NAMES: ReadonlyMap<string, string> = new Map([
   ["WET", "Europe/Lisbon"], ["Zulu", "Etc/UTC"],
 ]);
 
+/** Names already worked out: asking the platform costs about 70 µs a name (measured 2026-12-08), and a request may
+ *  name one zone forty times. Never more than 1,000, whatever is sent. */
+const workedOut = new Map<string, string | null>();
+
 /** The zone's name as every database knows it ("Asia/Calcutta" and "asia/kolkata" are "Asia/Kolkata", "US/Eastern" is
  *  "America/New_York"); null for a name that is not a time zone. An offset ("+05:30") stays itself. */
 export function currentZoneName(zone: string): string | null {
-  let name: string;
+  const known = workedOut.get(zone);
+  if (known !== undefined) return known;
+  let name: string | null;
   try {
-    name = new Intl.DateTimeFormat("en", { timeZone: zone }).resolvedOptions().timeZone;
+    const own = new Intl.DateTimeFormat("en", { timeZone: zone }).resolvedOptions().timeZone;
+    name = CURRENT_ZONE_NAMES.get(own) ?? own;
   } catch {
-    return null;
+    name = null;
   }
-  return CURRENT_ZONE_NAMES.get(name) ?? name;
+  if (workedOut.size < 1000) workedOut.set(zone, name);
+  return name;
 }
 
 /** Whether two names are one zone, however each is spelled ("Asia/Calcutta" and "Asia/Kolkata"). */

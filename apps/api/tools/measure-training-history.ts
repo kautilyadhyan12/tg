@@ -45,7 +45,7 @@ async function make(from: number, people: number, workouts: number, sets: number
   await sql`INSERT INTO users (email, display_name) SELECT e, 'Measured' FROM unnest(${emails}::text[]) e`;
   await sql`
     INSERT INTO workouts (id, user_id, started_at, ended_at, platform, engine_version, sets_count, total_reps, duration_ms, name, time_zone, started_from)
-    SELECT gen_random_uuid(), u.id, t.at, t.at + interval '1 hour', 'android', '1.0.0', ${sets}, 0, 3600000, 'Measured', 'Asia/Calcutta', 'none'
+    SELECT gen_random_uuid(), u.id, t.at, t.at + interval '1 hour', 'android', '1.0.0', ${sets}, 0, 3600000, 'Measured', 'Asia/Kolkata', 'none'
     FROM users u CROSS JOIN LATERAL (
       SELECT now() - interval '5 years' + (g * interval '1 day' * 7 / 6) AS at FROM generate_series(1, ${workouts}) g) t
     WHERE u.email = ANY(${emails}::text[])`;
@@ -98,7 +98,7 @@ async function main(): Promise<void> {
   console.log(`made in ${ms(performance.now() - t0)}: the heavy person ${JSON.stringify(counts[0])}; ${String(all[0]?.n)} sets in the table`);
 
   const [newest] = await sql<{ id: string; day: string }[]>`
-    SELECT id, to_char(started_at AT TIME ZONE 'Asia/Calcutta', 'YYYY-MM-DD') AS day FROM workouts WHERE user_id = ${heavy.id} ORDER BY started_at DESC LIMIT 1`;
+    SELECT id, to_char(started_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS day FROM workouts WHERE user_id = ${heavy.id} ORDER BY started_at DESC LIMIT 1`;
   if (newest === undefined) throw new Error("no workout");
   await measure("a month", () => historyMonth(deps, heavy.id, newest.day.slice(0, 7)));
   // The calendar's year (64a-v): a free plan's, read back 90 days, and a plan with no limit's, all 365 days.
