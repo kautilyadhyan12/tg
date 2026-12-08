@@ -84,6 +84,9 @@ export const onboardingAnswersSchema = z
     mealsPerDay: z.number().int().nullable(),
     onboardingCompleted: z.boolean(),
     updatedAt: z.iso.datetime().nullable(),
+    /** When this round of setup began: the answers' row is made by the first answer, and Start setup again deletes
+     *  it (14f). A note ticked before it is asked again. Null before the first answer; absent from an older server. */
+    startedAt: z.iso.datetime().nullable().optional(),
   })
   .strict();
 export type OnboardingAnswers = z.infer<typeof onboardingAnswersSchema>;
@@ -147,21 +150,22 @@ export const onboardingResponseSchema = z
 export type OnboardingResponse = z.infer<typeof onboardingResponseSchema>;
 
 /** What still stands between a person and the end of setup: everything the PLAN
- *  needs, plus the three answers no number depends on and setup does.
+ *  needs, plus the one answer no number depends on and setup does.
  *
- *  `health` is the one question on screen 8, which the plan can do without (an
+ *  `health` is the one health question, which the plan can do without (an
  *  unanswered screening simply applies no condition rule, plan.ts) but setup
  *  cannot: it decides Safe mode and the calorie cut, so the training side never
  *  opens on a guess about it.
  *
- *  `diet` and `mealsPerDay` are screen 9's (4b-ii). The calorie number never
- *  reads them, and the meal suggestions (7a) cannot be made without them —
- *  guessing "non-vegetarian" would put meat in front of a vegetarian, which is
- *  the invented default RULINGS 2026-07-15 rules out. Every other screen is
- *  answered before a person may finish, and this one is too.
+ *  `diet` and `mealsPerDay` are NOT here since ROADMAP Stage 5 item 14f: setup
+ *  no longer asks them. The calorie number never reads them; the meal ideas and
+ *  the meal plan ask for them the first time they are wanted, and until then
+ *  suggest nothing (`foodAnswerSchema`, "needs_answers") — a guessed
+ *  "non-vegetarian" would put meat in front of a vegetarian, the invented
+ *  default RULINGS 2026-07-15 rules out.
  *
- *  Screen 11, the gym code, is NOT here and never will be: most people have no
- *  code, so there is nothing to answer.
+ *  The gym's invitation is not here either: most people have none, so there is
+ *  nothing to answer.
  *
  *  Written out rather than spread from `missingPlanInputSchema` so the enum
  *  stays a plain list; the shared test pins it to that schema's options plus
@@ -178,8 +182,6 @@ export const missingSetupAnswerSchema = z.enum([
   "trainingDays",
   "sessionMinutes",
   "health",
-  "diet",
-  "mealsPerDay",
 ]);
 export type MissingSetupAnswer = z.infer<typeof missingSetupAnswerSchema>;
 

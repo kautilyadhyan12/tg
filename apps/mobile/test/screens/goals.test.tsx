@@ -474,6 +474,22 @@ describe("a goal whose number is setup's opens setup on that answer", () => {
     });
   });
 
+  it("for somebody who finished setup, Set target opens that one answer of Your plan: no steps, and the way back to the plan", async () => {
+    const finished = {
+      "/v1/users/me/onboarding": ok({ answers: { ...answers, onboardingCompleted: true }, plan: null, missing: ["targetWeightKg", "pace"] }),
+      "/v1/users/me/health-screening": ok({ healthScreening: { answered: true, hasCondition: false, checkFirst: null, safeMode: false, noCalorieCut: false, updatedAt: "2026-12-07T09:00:00.000Z" } }),
+      "/v1/users/me/consents": ok({ consents: [], total: 0 }),
+    };
+    await openGoals({ list: [WANTS_TARGET] }, finished);
+    await fireEvent.press(await screen.findByRole("button", { name: "Set target" }));
+    const setupBox = within(await screen.findByTestId("setup"));
+    expect(await setupBox.findByRole("header", { name: "Your target" })).toBeTruthy();
+    expect(setupBox.queryByLabelText(/^Step d+ of d+$/)).toBeNull();
+    expect(setupBox.getByRole("button", { name: "Back to your plan" })).toBeTruthy();
+    await fireEvent.press(setupBox.getByRole("button", { name: "Back" }));
+    expect(await setupBox.findByRole("header", { name: "Your plan" })).toBeTruthy();
+  });
+
   it("adding Weight says the target is Your plan's, and Change target opens it there", async () => {
     await openGoals({ list: [] }, setup);
     await fireEvent.press(pageAdd());

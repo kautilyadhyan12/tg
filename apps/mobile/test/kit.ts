@@ -138,6 +138,32 @@ function savedWorkoutRoute(path: string, method: string): Route | undefined {
   return (body) => ({ status: 201, body: { id, status: "created", editedAt: (body as { editedAt?: string } | undefined)?.editedAt ?? null } });
 }
 
+/** The setup answers' own route (GET and PATCH /v1/users/me/onboarding) for somebody who finished the shorter
+ *  setup (14f): nothing answered that setup does not ask, the two food answers among them. What a save sends is kept
+ *  in `answers`; `refuseNext` refuses the next save. The pages that use it read no number from it, so its reply
+ *  carries no plan. */
+export function setupAnswers(start: Record<string, unknown> = {}): { answers: Record<string, unknown>; refuseNext: boolean; route: Route } {
+  const answers: Record<string, unknown> = {
+    displayName: "Ravi", weightGoal: null, fitnessGoals: [], age: null, under18: false, gender: null, heightCm: null, weightKg: null,
+    targetWeightKg: null, pace: null, dayActivity: null, fitnessLevel: null, pushUpsMax: null, plankHoldSeconds: null, trainingDays: null,
+    sessionMinutes: null, availableEquipment: [], trainingPlaces: [], diet: null, mealsPerDay: null, onboardingCompleted: true, updatedAt: null,
+    ...start,
+  };
+  const held = {
+    answers,
+    refuseNext: false,
+    route: (body: unknown): Reply => {
+      if (body !== undefined && held.refuseNext) {
+        held.refuseNext = false;
+        return refusal(400, "validation_failed", "Not saved.");
+      }
+      if (typeof body === "object" && body !== null) Object.assign(answers, body);
+      return { status: 200, body: { answers: { ...answers }, plan: null, missing: ["goal"] } };
+    },
+  };
+  return held;
+}
+
 export function fakeServer(routes: Record<string, Route>): { ask: Ask; asked: Asked[]; paths: () => string[] } {
   const asked: Asked[] = [];
   const all: Record<string, Route> = {

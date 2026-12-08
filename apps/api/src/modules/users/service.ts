@@ -184,7 +184,7 @@ export class UsersError extends Error {
  *  the questions come before the training side), on either route that can
  *  finish it — the onboarding PATCH and the profile PUT. Carries the list so the
  *  screen can send the person to the question that is open — the plan's own
- *  inputs, `health` (screen 8, 4b-i) and screen 9's two (4b-ii). */
+ *  inputs and `health` (4b-i). */
 export class OnboardingIncompleteError extends UsersError {
   readonly missing: readonly MissingSetupAnswer[];
   constructor(missing: readonly MissingSetupAnswer[]) {
@@ -373,6 +373,7 @@ const EMPTY_ONBOARDING_ANSWERS = {
   mealsPerDay: null,
   onboardingCompleted: false,
   updatedAt: null,
+  startedAt: null,
 };
 
 /** The two rows as one set of answers. Re-parsed through the shared contract so
@@ -417,6 +418,7 @@ function toOnboardingAnswers(row: repo.OnboardingRow): OnboardingAnswers {
     mealsPerDay: p.mealsPerDay,
     onboardingCompleted: p.onboardingCompleted,
     updatedAt: p.updatedAt.toISOString(),
+    startedAt: p.createdAt.toISOString(),
   });
 }
 
@@ -438,19 +440,19 @@ function missingOnboardingAnswers(row: repo.OnboardingRow, requestedTimeZone: st
   return missingPlanInputs(planAnswersFor({ answers: toOnboardingAnswers(row), health: null, today }));
 }
 
-/** What SETUP still needs: the plan's own inputs, the health question on
- *  screen 8 (4b-i), and screen 9's two food answers (4b-ii). The plan works
- *  without all three — an unanswered screening simply applies no condition
- *  rule, and no meal answer moves a calorie — but finishing must not: a health
- *  yes turns off the calorie cut and may turn on Safe mode, and a guessed diet
- *  would put meat in front of a vegetarian. The training side never opens on a
- *  guess about any of them.
+/** What SETUP still needs: the plan's own inputs and the health question
+ *  (4b-i). The plan works without the health answer — an unanswered screening
+ *  simply applies no condition rule — but finishing must not: a yes turns off
+ *  the calorie cut and may turn on Safe mode, so the training side never opens
+ *  on a guess about it.
+ *
+ *  The two food answers are not here since ROADMAP Stage 5 item 14f: setup no
+ *  longer asks them. No number reads them, and with either missing every route
+ *  that would pick a meal for the person answers `needs_answers` instead
+ *  (nutrition/service.ts, dietPlanService.ts), so a diet is never guessed.
  *
  *  The health row is read in the caller's transaction, so the check sees
- *  exactly the rows the save is about to commit; the food answers are on the
- *  profile row this save has just written, and are read from it.
- *
- *  Screen 11's gym code is not here: most people have no code (contract). */
+ *  exactly the rows the save is about to commit. */
 async function missingSetupAnswers(
   sql: repo.SqlOrTx,
   userId: string,
@@ -459,9 +461,6 @@ async function missingSetupAnswers(
 ): Promise<MissingSetupAnswer[]> {
   const missing: MissingSetupAnswer[] = missingOnboardingAnswers(row, requestedTimeZone);
   if ((await repo.getHealthScreening(sql, userId)) === null) missing.push("health");
-  const answers = toOnboardingAnswers(row);
-  if (answers.diet === null) missing.push("diet");
-  if (answers.mealsPerDay === null) missing.push("mealsPerDay");
   return missing;
 }
 

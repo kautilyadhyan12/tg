@@ -28,6 +28,7 @@ import { SavedPart } from "./SavedPart";
 import { SetUpSheet } from "./SetUpSheet";
 import { useKeeper } from "./useKeeper";
 import { useLibrary, useMyWorkout, useSetupFacts } from "./useLibrary";
+import { useAskFirst } from "../askFirst";
 
 /** Workout → My Workout (ROADMAP Stage 5 63c, 64a-i, as drawn): the workout's name, about how long and how many
  *  calories, and the exercises the person added from the Library, in their order, each with its sets in one line.
@@ -63,6 +64,8 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
   const settingPlan = settingItem === null ? null : planOf(settingItem, settingUp);
   const sum = estimate(items, liveOf, facts.weightKg);
   const layer = useWorkoutLayer();
+  // Start workout asks the training questions first while they are not given (14f).
+  const askFirst = useAskFirst();
   const going = layer?.run ?? null;
   const refused = layer?.waiting.refused ?? [];
   // What Start workout does: each exercise the Library still offers, with its sets as set up.
@@ -217,10 +220,10 @@ export function MyWorkoutPart({ parts, units, onBrowse, file }: { parts: ReactNo
                 wide
                 raised
                 disabled={layer === null || toDo.length === 0}
-                onPress={() => {
+                onPress={askFirst("training", "Start workout", () => {
                   const result = layer?.start(mine?.workout.name ?? "", toDo, fromSaved ? "saved" : "none");
                   setBusyFor(result === "busy" ? (layer?.keeping ?? null) : null);
-                }}
+                })}
               />
             ) : (
               <>

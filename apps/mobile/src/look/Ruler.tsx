@@ -14,7 +14,7 @@ import { fonts, Txt } from "./Txt";
 // A scale to slide, as a bathroom scale or a tape measure reads: ticks running sideways under a
 // fixed orange marker, the number above it changing as the scale moves (Kd, 2026-10-27: "the
 // scales should be horizontal ... and should actually look like a scale"). Until the person
-// slides it the scale rests, faint, on a row that is only shown, and the number reads "Not set":
+// slides it the scale rests on a row that is only shown, its marker grey, and the number reads "Not set":
 // nothing is saved until it is moved (Kd, 2026-09-10). Only the person's own slide picks; the
 // scale moving itself to a row (a units switch, an answer arriving) picks nothing. A screen
 // reader moves it a row at a time.
@@ -128,7 +128,6 @@ export function Ruler({ label, rows, index, isSet, shown, empty = "Not set", maj
           decelerationRate="fast"
           showsHorizontalScrollIndicator={false}
           scrollEventThrottle={32}
-          style={isSet || sliding !== null ? null : styles.resting}
           onScrollBeginDrag={() => {
             dragging.current = true;
           }}
@@ -154,14 +153,15 @@ const styles = StyleSheet.create({
   label: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 18, color: colours.textSoft },
   value: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 24 },
   valueOn: { color: colours.orangeLight },
-  valueOff: { color: colours.textFaint, fontFamily: fonts.medium, fontSize: 15 },
+  // Read without leaning in (Kd, 14f's click-through: "scales are too light"): every mark and word at 7 to 1 or more on
+  // the page, set or not; "Not set" and the grey marker say it is not set, never a faded scale.
+  valueOff: { color: colours.textSoft, fontFamily: fonts.medium, fontSize: 15 },
   track: { height: HEIGHT, overflow: "hidden" },
-  resting: { opacity: 0.45 },
   cell: { width: TICK, height: HEIGHT, alignItems: "center", overflow: "visible" },
-  tick: { width: 1.5, borderRadius: 1, backgroundColor: colours.textFaint },
-  short: { height: 12, opacity: 0.6 },
+  tick: { width: 1.5, borderRadius: 1, backgroundColor: colours.textSoft },
+  short: { height: 12 },
   middle: { height: 18 },
-  long: { height: 26, width: 2, backgroundColor: colours.textSoft },
+  long: { height: 26, width: 2, backgroundColor: colours.text },
   tickWords: {
     position: "absolute",
     top: 30,
@@ -169,10 +169,10 @@ const styles = StyleSheet.create({
     left: (TICK - 48) / 2,
     textAlign: "center",
     fontFamily: fonts.medium,
-    fontSize: 11,
-    lineHeight: 14,
-    color: colours.textFaint,
+    fontSize: 13,
+    lineHeight: 16,
+    color: colours.textSoft,
   },
-  marker: { position: "absolute", top: 0, width: 3, height: 34, borderRadius: 2, backgroundColor: colours.textFaint },
+  marker: { position: "absolute", top: 0, width: 3, height: 34, borderRadius: 2, backgroundColor: colours.textSoft },
   markerOn: { backgroundColor: colours.orange },
 });

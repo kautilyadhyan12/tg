@@ -45,6 +45,7 @@ import { dayRows, useDayMeals } from "./food/dayRows";
 import { WhatToEatNext } from "./food/MealPlan";
 import type { WeekAsk } from "./food/GymMealPlan";
 import { useSetupFirst } from "./setupFirst";
+import { AnswersLine, useAskFirst, useAskFirstContext } from "./askFirst";
 import { foodsOfRow } from "./food/planRules";
 import {
   MEAL_TYPES,
@@ -138,6 +139,9 @@ const MEAL_CHANGED_WORDS = "This meal was changed on another device. Close it an
 export function FoodScreen() {
   // While the person looks at the app before setup (14d), a meal logged or numbers set wait for setup.
   const first = useSetupFirst();
+  // Scan food, Search and a meal added ask how the person eats first, while it is not given (14f).
+  const askFirst = useAskFirst();
+  const askedFood = useAskFirstContext()?.version ?? 0;
   const [day, setDay] = useState(() => startOfDay(new Date()));
   const { outbox, view } = useMealOutbox();
   const settle = useCallback((upTo: number) => outbox?.settle(upTo), [outbox]);
@@ -284,7 +288,7 @@ export function FoodScreen() {
       onAll={(on) => { setAllOf(on ? type : null); }}
       said={said?.section === type ? said.words : null}
       share={said?.section === type && added !== null && addedRow !== null ? { say: `Share ${addedRow.name}`, onPress: () => { setSharing(added); } } : null}
-      onAdd={first(() => {
+      onAdd={askFirst("food", "Continue", () => {
         setSaid(null);
         setAdding(type);
       })}
@@ -325,13 +329,13 @@ export function FoodScreen() {
             title="Fuel Your Training"
             foot={
               <View style={styles.topButtons}>
-                <Button label={photoKept ? "Finish photo meal" : "Scan food"} icon="camera" raised onPress={first(() => { setSaid(null); setBarcodeFirst(false); setPhotoOpen(true); })} />
+                <Button label={photoKept ? "Finish photo meal" : "Scan food"} icon="camera" raised onPress={askFirst("food", photoKept ? "Finish photo meal" : "Scan food", () => { setSaid(null); setBarcodeFirst(false); setPhotoOpen(true); })} />
                 {/* Beside the scan (32c-i): the Add box for the meal that fits the hour, as the scan's own Search food instead opens. */}
                 <Button
                   label="Search"
                   icon="search"
                   kind="link"
-                  onPress={first(() => {
+                  onPress={askFirst("food", "Search", () => {
                     setSaid(null);
                     goTo(new Date());
                     setTab("meals");
@@ -355,7 +359,7 @@ export function FoodScreen() {
               Your photo meal isn’t saved yet.
             </Txt>
             <View style={styles.lineButtons}>
-              <Button label="Scan a barcode" kind="link" onPress={first(() => { setSaid(null); setBarcodeFirst(true); setPhotoOpen(true); })} />
+              <Button label="Scan a barcode" kind="link" onPress={askFirst("food", "Scan a barcode", () => { setSaid(null); setBarcodeFirst(true); setPhotoOpen(true); })} />
               <Button label="Discard" kind="quiet" onPress={() => { setDiscarding(true); }} />
             </View>
           </View>
@@ -442,6 +446,7 @@ export function FoodScreen() {
         ) : null}
         {today ? (
           <View style={tab === "eat" ? null : styles.hidden}>
+            <AnswersLine kind="food" />
             <WhatToEatNext
               pickFoods={(plan, onClose) => <AddFood type={plan.mealType} plan={plan} onClose={onClose} onAdded={onClose} />}
               foodsToday={rows === null ? null : rows.map((r) => foodsOfRow(r, view.waiting))}
@@ -451,7 +456,7 @@ export function FoodScreen() {
               onWeekOpened={() => {
                 setToWeek(null);
               }}
-              fresh={answers}
+              fresh={answers + askedFood}
               onAnswered={answered}
             />
           </View>

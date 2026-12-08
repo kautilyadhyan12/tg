@@ -19,6 +19,7 @@ import { mealTypeName } from "./day";
 import { ideaAmountWords, ideaAsMeal, ideaMealType, ideaName } from "./ideaRules";
 import { useMealOutbox } from "./MealOutbox";
 import { useLookOpen } from "../setupFirst";
+import { DietUnknown, useAskFirstContext } from "../askFirst";
 import { useKindTabs } from "../dashboard/KindTabs";
 import { AllergyFoot, ART_SIZE, EmptyBox, Eyebrow, FoodBox, FoodLines, FromRow, NumberTiles, nextMealWords, PickedTop, planFoods } from "./MealCard";
 import { planDayName, planDayOf } from "./planRules";
@@ -79,7 +80,12 @@ export type PlannedNow =
 export function MealIdeas({ onMore, onAnswered, fresh = 0, below = null, bare = false, planned, onLog, lead, choices = null }: MealIdeasProps) {
   // While the person looks at the app before setup (14d), a meal logged waits for setup.
   const look = useLookOpen();
-  const { read, again, outbox, view, waiting, old, oldFailed } = useIdeas(fresh);
+  // Every action that logs or adds food asks how the person eats first while it is not given (14f, Kd's click-through:
+  // "when tapping log meal it still logs without answering questions").
+  const ask = useAskFirstContext();
+  const askFood = ask?.asks;
+  // Read again whenever the food box closes, wherever it was opened from (14f review, H1): one box, one read.
+  const { read, again, outbox, view, waiting, old, oldFailed } = useIdeas(fresh + (ask?.version ?? 0));
   const onDashboard = onMore !== undefined;
   const [said, setSaid] = useState<{ words: string; meal: string | null } | null>(null);
   const [later, setLater] = useState(false);
@@ -103,6 +109,7 @@ export function MealIdeas({ onMore, onAnswered, fresh = 0, below = null, bare = 
       look();
       return;
     }
+    if (askFood?.("food", "Log meal", () => void keep(meal, type)) === true) return;
     if (outbox === null || loggingNow.current) return;
     loggingNow.current = true;
     setLogging(true);
@@ -128,14 +135,20 @@ export function MealIdeas({ onMore, onAnswered, fresh = 0, below = null, bare = 
       }}
     />
   );
-  const answerNow = (at: SetupScreenId | "where") => (
+  /** "food": the two food answers, in the one food box (askFirst.tsx), over this page. "where": setup, at what is still
+   *  open. While the person looks at the app before setup (14d), setup comes first either way. */
+  const answerNow = (at: "food" | "where") => (
     <Button
       label="Answer now"
       kind="soft"
       small
       style={styles.start}
       onPress={() => {
-        setSetupAt(at);
+        if (at === "food" && look === null && ask !== null) {
+          ask.open("food", "Show meal ideas", () => {
+            onAnswered?.();
+          });
+        } else setSetupAt("where");
       }}
     />
   );
@@ -194,6 +207,7 @@ export function MealIdeas({ onMore, onAnswered, fresh = 0, below = null, bare = 
               Not in your diet: {meal.outsideDiet.join(", ")}.
             </Txt>
           )}
+          <DietUnknown />
           {notChecked === null ? null : (
             <Txt kind="tiny" colour="textSoft">
               {notChecked}
@@ -237,14 +251,15 @@ export function MealIdeas({ onMore, onAnswered, fresh = 0, below = null, bare = 
         {tryAgain}
       </View>
     );
-  } else if (read.data.status === "needs_answers") {
+  } else if (read.data.status === "needs_answers" && look === null) {
     body = (
       <>
         <Txt kind="small">To see meal ideas, answer {missingText(read.data.missing)}.</Txt>
         {answerNow("food")}
       </>
     );
-  } else if (read.data.status === "needs_plan") {
+  } else if (read.data.status === "needs_plan" || read.data.status === "needs_answers") {
+    // No calorie number yet, or setup itself still to come (the look, 14d): setup is what is open, not a food answer.
     // The Food screen's rings, just above, already ask for it.
     if (!onDashboard && !bare) return null;
     body = (

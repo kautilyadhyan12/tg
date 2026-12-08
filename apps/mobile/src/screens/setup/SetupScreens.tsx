@@ -11,6 +11,7 @@ import {
   DISCLAIMER_WORDINGS,
   EQUIPMENT,
   FINISH_HINT,
+  FULL_GYM,
   GENDERS,
   GOALS,
   HEALTH_QUESTION_ITEMS,
@@ -19,6 +20,7 @@ import {
   HEIGHT_REST,
   LEVELS,
   MEALS_PER_DAY,
+  NOT_ANSWERED,
   PACES,
   PLACES,
   PLANK_REST,
@@ -32,6 +34,7 @@ import {
   clampTarget,
   cleanEquipment,
   cmFromParts,
+  fullGym,
   healthyTargetLine,
   heightCmList,
   heightFeetList,
@@ -50,6 +53,7 @@ import {
   targetWholes,
   targetWrongSide,
   toggleEquipment,
+  toggleFullGym,
   toggleGoal,
   togglePlace,
   weightParts,
@@ -109,6 +113,8 @@ export interface ScreenProps {
   invitations: MyInvitation[];
   /** The plan screen's way back to one answer; Continue there then comes straight back. */
   adjust: (id: SetupScreenId) => void;
+  /** The plan screen lists every answer, the ones setup does not ask among them: "Your plan" once setup is finished (14f). */
+  everyAnswer: boolean;
   /** A save or a finish is away: no way back to an answer opens meanwhile. */
   busy: boolean;
 }
@@ -124,7 +130,7 @@ const partsOf = (tenths: number): WeightParts => ({ whole: Math.floor(tenths / 1
 const wholeMark = (t: number): string | null => (t % 10 === 0 ? String(t / 10) : null);
 const halfMark = (t: number): boolean => t % 5 === 0;
 
-function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+export function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
     <View style={styles.section}>
       <View style={styles.sectionHead}>
@@ -408,29 +414,13 @@ export function TargetScreen({ answers, save, units, setUnits, direction, plan }
   );
 }
 
-// ── Screen 4 ────────────────────────────────────────────────────────────────
-
-export function DayScreen({ answers, save }: ScreenProps) {
-  return (
-    <Section title="A normal day, not counting workouts">
-      <Options
-        options={DAYS}
-        selected={answers.dayActivity}
-        onPick={(value) => {
-          if (answers.dayActivity !== value) save({ dayActivity: value });
-        }}
-      />
-    </Section>
-  );
-}
-
-// ── Screen 5 ────────────────────────────────────────────────────────────────
+// ── Your training (asked later: opened from "Your plan") ────────────────────
 
 type Check = "pushUpsMax" | "plankHoldSeconds";
 
 /** Two plain questions, a guess is fine, and "Not sure" for either (Kd, 2026-09-10). "Not sure"
  *  is this visit's word for an empty answer: the server keeps a number or nothing. */
-export function TrainingScreen({ answers, save }: ScreenProps) {
+export function TrainingScreen({ answers, save }: Pick<ScreenProps, "answers" | "save">) {
   const [unsure, setUnsure] = useState<Record<Check, boolean>>({ pushUpsMax: false, plankHoldSeconds: false });
   const pick = (key: Check, value: number) => {
     setUnsure((u) => ({ ...u, [key]: false }));
@@ -464,7 +454,7 @@ export function TrainingScreen({ answers, save }: ScreenProps) {
           }}
         />
       </Section>
-      <Txt style={styles.hint}>A guess is fine. It sets your first week’s workouts.</Txt>
+      <Txt style={styles.hint}>A guess is fine.</Txt>
       <View style={styles.measure}>
         <Ruler
           label="Push-ups in a row"
@@ -501,7 +491,7 @@ export function TrainingScreen({ answers, save }: ScreenProps) {
   );
 }
 
-// ── Screen 6 ────────────────────────────────────────────────────────────────
+// ── Your week: how often, for how long, and the day outside workouts (its own screen until 14f) ──
 
 export function WeekScreen({ answers, save }: ScreenProps) {
   // A length an older form stored (75, 105 minutes) is shown among the choices.
@@ -538,14 +528,23 @@ export function WeekScreen({ answers, save }: ScreenProps) {
           }))}
         />
       </Section>
+      <Section title="A normal day, not counting workouts">
+        <Options
+          options={DAYS}
+          selected={answers.dayActivity}
+          onPick={(value) => {
+            if (answers.dayActivity !== value) save({ dayActivity: value });
+          }}
+        />
+      </Section>
     </View>
   );
 }
 
-// ── Screen 7 ────────────────────────────────────────────────────────────────
+// ── Equipment (asked later: opened from "Your plan") ────────────────────────
 
 /** Where the person trains, then what they have (Kd, 2026-10-27: a gym is a place, not equipment). */
-export function EquipmentScreen({ answers, save }: ScreenProps) {
+export function EquipmentScreen({ answers, save }: Pick<ScreenProps, "answers" | "save">) {
   const shown = cleanEquipment(answers.availableEquipment);
   const places = Array.isArray(answers.trainingPlaces) ? answers.trainingPlaces : [];
   return (
@@ -566,21 +565,35 @@ export function EquipmentScreen({ answers, save }: ScreenProps) {
       <Section title="What equipment do you have?" hint="Pick any">
         <Grid
           columns={2}
-          cells={EQUIPMENT.map((e) => ({
-            key: e.value,
-            label: e.label,
-            selected: shown.includes(e.value),
-            onPress: () => {
-              save({ availableEquipment: toggleEquipment(shown, e.value) });
-            },
-          }))}
+          cells={EQUIPMENT.flatMap((e) => {
+            const cell = {
+              key: e.value,
+              label: e.label,
+              selected: shown.includes(e.value),
+              onPress: () => {
+                save({ availableEquipment: toggleEquipment(shown, e.value) });
+              },
+            };
+            // Beside "No equipment", the one tap that ticks every piece (14f).
+            if (e.value !== "none") return [cell];
+            const all = {
+              key: "full-gym",
+              label: FULL_GYM,
+              say: `${FULL_GYM}: every piece below`,
+              selected: fullGym(shown),
+              onPress: () => {
+                save({ availableEquipment: toggleFullGym(shown) });
+              },
+            };
+            return [cell, all];
+          })}
         />
       </Section>
     </View>
   );
 }
 
-// ── Screen 8 ────────────────────────────────────────────────────────────────
+// ── Health ──────────────────────────────────────────────────────────────────
 
 const healthNote = DISCLAIMER_WORDINGS.health_step[CURRENT_DISCLAIMER_VERSION.health_step];
 const CHECK_FIRST: readonly CheckFirst[] = ["cleared", "not_yet"];
@@ -670,7 +683,7 @@ export function HealthScreen({ health, healthSaved }: ScreenProps) {
   );
 }
 
-// ── Screen 9 ────────────────────────────────────────────────────────────────
+// ── Food (asked later: Food's own box asks it first, `FoodAnswers`; here from "Your plan") ──
 
 /** The diet and how many meals a day (RULINGS 2026-09-10). Neither moves a calorie; the meal
  *  ideas read both, so neither is ever guessed. */
@@ -720,7 +733,7 @@ const planNote = DISCLAIMER_WORDINGS.plan_screen[CURRENT_DISCLAIMER_VERSION.plan
 /** The week of workouts, or in Safe mode why there is none (RULINGS 2026-09-07); every answer with
  *  Adjust; the plan's note and its tick, which Finish waits for. No workout is named: those come
  *  with the weekly plan. */
-export function PlanScreen({ answers, units, health, adjust, busy }: ScreenProps) {
+export function PlanScreen({ answers, units, health, adjust, busy, everyAnswer }: ScreenProps) {
   const screening = health.screening;
   const safeMode = screening?.safeMode === true;
   const cleared = screening?.hasCondition === true && screening.checkFirst === "cleared";
@@ -748,15 +761,15 @@ export function PlanScreen({ answers, units, health, adjust, busy }: ScreenProps
       </Card>
       <Section title="Your answers">
         <View style={[styles.box, styles.rows]}>
-          {answerRows(answers, units).map((row, i) => (
+          {answerRows(answers, units, everyAnswer).map((row, i) => (
             <View key={row.id} style={[styles.answer, i === 0 ? null : styles.answerLine]}>
               <View accessible style={styles.answerWords}>
-                <Txt kind="tiny">{row.title}</Txt>
+                <Txt style={styles.answerTitle}>{row.title}</Txt>
                 <Txt style={styles.answerValue}>{row.value}</Txt>
               </View>
               <Button
-                label="Adjust"
-                say={`Adjust ${row.title}`}
+                label={row.value === NOT_ANSWERED ? "Answer" : "Adjust"}
+                say={`${row.value === NOT_ANSWERED ? "Answer" : "Adjust"} ${row.title}`}
                 kind="link"
                 small
                 disabled={busy}
@@ -789,7 +802,8 @@ const styles = StyleSheet.create({
   section: { gap: 10 },
   sectionHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 10 },
   sectionTitle: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colours.text },
-  hint: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colours.textFaint },
+  // Every word here at 7 to 1 or more on the page (Kd, 14f's click-through: "color is so dim"): textSoft, never textFaint.
+  hint: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colours.textSoft },
   problem: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: colours.badText, marginTop: 4 },
   unitRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   unitSwitch: { minWidth: 170 },
@@ -801,7 +815,7 @@ const styles = StyleSheet.create({
   item: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   bullet: { width: 6, height: 6, borderRadius: 3, marginTop: 7, backgroundColor: colours.orange },
   itemWords: { flex: 1, fontFamily: fonts.medium, fontSize: 15, lineHeight: 20, color: colours.text },
-  boxNote: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: colours.textFaint, marginTop: 4 },
+  boxNote: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colours.textSoft, marginTop: 4 },
   note: { gap: 10 },
   noteWords: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: colours.textSoft },
   warnWords: { flex: 1, fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: colours.gold },
@@ -811,5 +825,6 @@ const styles = StyleSheet.create({
   answerLine: { borderTopWidth: 1, borderTopColor: colours.line },
   answerWords: { flex: 1, gap: 2 },
   answerValue: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 19, color: colours.textSoft },
+  answerTitle: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 17, color: colours.textSoft },
   softWords: { flex: 1, fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colours.textSoft },
 });

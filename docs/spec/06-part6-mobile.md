@@ -618,7 +618,23 @@ The terminal's own choices, each a job's to better with a reason.
   `START_VERSION` once the server has said so. Setup's About you shows the age as a line, Settings'
   Account the date of birth with where to write if it is wrong, and the Updates box, for somebody
   under 18 by the one answer (their date of birth or a business's list), no photo buttons and the
-  line "You can add photos to posts once you're 18." The website's member pages ask the same. **Built in 12d:** Google. "Continue with
+  line "You can add photos to posts once you're 18." The website's member pages ask the same. **Built in 14f** (Kd, 2026-12-05 and
+  2026-12-07; `rulings/2026-12-07-14f.md`): a shorter setup. In front of the tabs it asks only what the first plan needs: Your goal,
+  About you, Your target (only for Lose or Gain), Your week (the days, the length and the normal day, which had a screen of its
+  own) and Health, then Your plan: six steps, five for somebody keeping their weight. Nothing is removed, and nothing waits to be
+  found: the rest is asked by the first action that needs it, in a box from the bottom whose last button says what was pressed and
+  then does it (`screens/askFirst.tsx`). Food's two (how you eat, meals a day) before Scan food, Search or a meal added, and by the
+  meal ideas, Make my plan and Swap; Workout's (level, push-ups, plank, then where and with what) as Exercises or My Workout opens
+  and before an exercise's Start, Start workout and the run's START. ✕ leaves it for now; the next such press asks again. What
+  to eat's first line and Workout's, under its switch, say the answers with Change; Me → Your plan lists every answer too. The
+  server's finish needs the plan's own inputs and the health question; with a food answer missing no route picks a meal for the
+  person (`needs_answers`), and after a workout the ideas are ones anybody eats. The notes' ticks count from when the round of
+  setup began (the answers' `startedAt`), so Start setup again asks them again. Setup's words and scales read at 7 to 1 or more.
+  Every action that logs or adds food asks Food's two first, a plan's Log meal and Build my own included. The diets read
+  "Vegetarian, no eggs", "Vegetarian, eats eggs", "No restrictions" and "Vegan" (one meaning in the US and in India); the
+  equipment is the exercise list's kit cut to what people have (13 answers since migration 0269), with "Full gym" ticking every
+  piece and reading as one.
+  **Built in 12d:** Google. "Continue with
   Google" under Continue, as the browser draws it, opens Google's own box from the bottom
   (Android's Credential Manager; `apps/mobile/src/session/google.ts` alone knows the
   package). The phone first asks the server for a one-time word and the client id, Google
@@ -795,7 +811,9 @@ ideas, and the app's own week, are drawn for the person:
    share for this meal".
 
 **Suggested: workout (item 36).** Built from setup's answers (fitness level, push-ups, plank, days,
-minutes, equipment, places) and the workouts done. Every major muscle group at least two days a week;
+minutes, equipment, places) and the workouts done. Since 14f setup no longer asks the level, the two checks, the places or the
+equipment: Workout asks them as Exercises or My Workout opens and before a Start, and this page asks whichever are still open
+the same way before it makes a week. Every major muscle group at least two days a week;
 about 10 sets a week for each to build muscle, 2–3 sets at heavier loads for strength (ACSM's 2026
 position stand on resistance training, *Medicine & Science in Sports & Exercise*, April 2026; read in its
 primary text at item 36's plan); 150–300 minutes of moderate activity a week or 75–150 vigorous, and an
