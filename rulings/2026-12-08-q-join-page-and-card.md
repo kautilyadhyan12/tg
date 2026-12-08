@@ -43,3 +43,6 @@ What was done: `handoff/2026-12-08-q-join-page-and-card.md`. The design: spec Pa
   was not build the monthly recuring one ? does square not support ?"*; told it was set aside on 2026-10-20,
   `rulings/2026-10-20-18d-ii.md`, and that Square's pages say a bank account cannot be saved and charged later). Its plan
   first asks Square whether it allows that for our app.
+- 2026-12-08 · **Bank transfer stays in Record payment** (Kd, who first said of it *"off as well"*, then, told it is only how
+  staff note a payment the business already has, with no money through the app, and that online transfers are 7 in 100 of
+  Canada's payments: *"keep"*).

@@ -21,3 +21,8 @@
   Q4, Kd's yes to `qrcode-generator` on the web, and the website's final address · Q6, agreed with the folder that releases
   the server · Q7, whether one tick sells a membership both in the app and on the page.
 - **Next in this folder:** the job it has open, then 28a, 28b, 28c, then `Build M11`, then `Build Q1`.
+- **Also read for Kd on 2026-12-08:** PayPal cannot be taken through Square (its payment page's list is Apple Pay, Google
+  Pay, Cash App Pay, Afterpay and bank transfer; "PayPal" is nowhere in Square's API definition); he did not ask for it to be
+  planned. How people pay: the United States, credit cards 35 %, debit 30 %, cash 14 % (the Federal Reserve's diary, 2024);
+  Canada, credit 33 %, debit 30 %, automatic bank payments 14 %, cash 11 %, online transfer 7 % (Payments Canada, 2024).
+- **Merged** 2026-12-08, PR #770.
