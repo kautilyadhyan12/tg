@@ -326,9 +326,12 @@ describe("limits, in plain sight", () => {
 
   it("as since 52d, a stranger of the member's size doing their reps at the member's very place is taken for them: here once the phone stands again, before the member is back", () => {
     const movement = readMovement("squat");
-    const plain = played(movement, pickedUp("sumo_squat_2a", nobodyFor("prisoner_squat_2"), movement).frames).run.count;
-    const taken = played(movement, pickedUp("sumo_squat_2a", nobodyFor("prisoner_squat_2"), movement, "judged", strangerAt("prisoner_squat_2", 6)).frames).run.count;
-    expect(taken).toBeGreaterThan(plain);
+    const plain = played(movement, pickedUp("sumo_squat_2a", nobodyFor("prisoner_squat_2"), movement).frames).run;
+    const taken = played(movement, pickedUp("sumo_squat_2a", nobodyFor("prisoner_squat_2"), movement, "judged", strangerAt("prisoner_squat_2", 6)).frames).run;
+    // The stranger's dip reaches the counter as the member's. Counted until 54w; since, refused, as it happens: the
+    // stranger's feet stand 6.3 cm from where the member's stood, past "feet stay in place" (0.06, 0.07 before).
+    expect(taken.reps.length).toBe(plain.reps.length + 1);
+    expect(taken.reps.filter((r) => r.verdict === "other").map((r) => r.rule)).toEqual(["feet stay in place"]);
   });
 
   it("as since 52d, a stranger of about the member's size within the 0.95 m the lock gives them (0.89 to 0.96 m, at 0.8 times) is taken for them after a Pause: exactly as before 53c", () => {

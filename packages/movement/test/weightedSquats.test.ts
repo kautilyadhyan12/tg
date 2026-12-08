@@ -97,21 +97,12 @@ describe("the worst thing: a proper rep of each is never miscounted, nor told to
   });
 });
 
-describe("a low camera's feet: a known wrong count, written on its video, mended in the reading of the feet", () => {
-  // From so low the pose model guesses his right foot's toe point up to 27 cm away at the bottom of each squat, its heel up
-  // to 12 cm, where the shoes are in plain view: the floor's foot wander (52a-ii-b-i), worse. Set with him among the people,
-  // "feet stay in place" moved to 0.17 and a kettlebell snatch and two squat jumps counted under the replays that must hold,
-  // so the line stays and 54w reads the feet.
-  const low = videoOf("overhead_squat_pvc_6");
-  const travel = runMovement(SQUAT, low.video).reps.map((r) => Math.round((r.readings["feet stay in place"] ?? 0) * 1000) / 1000);
-
-  it("his five proper squats read the feet 6 to 13 cm moved, four past the squat's 0.07: 1 of 5 counted, written open, never set from him", () => {
-    expect(SQUAT.rules.find((r) => r.name === "feet stay in place")?.atMost).toBe(0.07);
-    expect(travel.length).toBe(5);
-    expect(travel.every((t) => t >= 0.06 && t <= 0.13)).toBe(true);
-    expect(travel.filter((t) => t > 0.07).length).toBe(4);
-    expect([runMovement(SQUAT, low.video).count, low.entry.reps, low.entry.sets]).toEqual([1, 5, false]);
-    expect(low.entry.open).toMatch(/^54w, a low phone's foot points: /);
+describe("a low camera's feet, read as each foot moved whole (54w)", () => {
+  // From so low the pose model guesses his right foot as his shins fold over it at each bottom, and once threw both his
+  // feet apart just after a squat: 1 of his 5 squats counted until 54w. lowPhoneFeet.test.ts reads his feet.
+  it("his five proper squats count, nothing marked, the video no longer open", () => {
+    const low = videoOf("overhead_squat_pvc_6");
+    expect([runMovement(SQUAT, low.video).count, low.entry.reps, low.entry.sets, low.entry.open]).toEqual([5, 5, false, undefined]);
   });
 });
 
@@ -270,14 +261,14 @@ describe("every mistake of each research file is in its camera file, each marked
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
-    ["barbell_back_squat", 1, "a5b32b0bcf67d4bb33a493d4c402c6f270fa4f6390f54ed4a123825ffd3ce414"],
-    ["barbell_front_squat", 1, "ecff40f866edec906d268b56f4d274e133091a1c9ab955cfafd5e3eaf42ab7c8"],
-    ["kettlebell_front_squat", 1, "d1f1eb8e32f24d15dc1ab055ef6e037acb4df00ca03049ef793aaeae4367897b"],
-    ["kettlebell_goblet_squat", 1, "0af3d160d4538393f169060a3865aa3a2d3ff551368294c1ffb7ee4dccad43e6"],
-    ["barbell_zercher_squat", 1, "fe2b3380717aa289d2f707309fdaa927de695100519c8dde78d54f0609ddf5ba"],
-    ["pvc_front_squat", 1, "b53ac47330987a6d69baaeac65b01f8bc46f90db9ef1f2fcfde6c0319fd6cf44"],
-    ["barbell_overhead_squat", 1, "6fd839e734124496ad3b2c20aa2bbc5c9a0a554c7353a1f093c0ee23a46c0a1a"],
-    ["pvc_overhead_squat", 1, "1788546ed17271d8f649ed1dfa04bb62c78f9738441b07c2f24f99953477a833"],
+    ["barbell_back_squat", 2, "3177d9b0e9923bf315b99f579e6849ede75c5aea04a67dbe88d1decf9c9eeb48"],
+    ["barbell_front_squat", 2, "6a444ea61020f600080471bff960f50b2d55d7b00f92d163dfb5f66f1cfccf7a"],
+    ["kettlebell_front_squat", 2, "e01846e30725092cc6a2b5f0bcd34a1dccebb1204515d1bf036339fce87719d4"],
+    ["kettlebell_goblet_squat", 2, "63890ec4d303d0c162f6b8046754f7dfe4752d46cb647779845cf196e8f8a44a"],
+    ["barbell_zercher_squat", 2, "1b68651e3152ac8e2784656e9ab331a81733f0e17c6750d7d3853a634a299752"],
+    ["pvc_front_squat", 2, "a8dbd7878f6c61d147e9eb95c1519177fb13d2b68b0e29411cad2c246e2e3024"],
+    ["barbell_overhead_squat", 2, "784afbe10df6af0a34cc9b4661d2d9fb1f28166289fd8bf739f2359fbf365e69"],
+    ["pvc_overhead_squat", 2, "a321246cb4da421473a26cfb57ad23b0651cc2ad2199d74107a736e692a4b1fb"],
   ] as const)("%s: its file and the squat's are what version %i was made from: change either and raise it here", (id, version, sha) => {
     const made = createHash("sha256").update(text(`exercises/${id}.json`)).update(text("movements/squat.json")).digest("hex");
     expect([FILES[id].version, made]).toEqual([version, sha]);
