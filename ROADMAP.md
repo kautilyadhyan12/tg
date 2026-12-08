@@ -686,7 +686,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 14e-i-c. [x] **Change your date of birth in Settings, as Strava does** — merged 2026-12-07 (PR #757).
       - 14e-ii. [ ] **Businesses invite members of 16 and 17** (the web folder's): Invite, Send again, Join and the member list move from 18 to the age for the business's country; under 18 a parent still signs at the front desk (since 14e-i Join also refuses somebody under 18 by their own date of birth, `INVITATION_WORDS.under_18`, and the words "the app is for 18 and over" are no longer true). Merged straight after 14e-i.
       - 14e-iii. [ ] **Google Play's own age check, and the store says 16 and over**: where Play gives a person's age range, the app uses the younger of it and the date typed (a new package, in beta); Play Console's target ages, content rating and page words, Kd's clicks guided. Before production.
-    - 14f. [ ] **A shorter setup** (Kd, 2026-12-05, `rulings/2026-12-05-14e-i.md`: testers called setup too long): setup asks only what the first plan needs (about four screens: the goal, about you, your week, the health question) and every other question moves to the page that first needs it (equipment in Workout, food in Food); nothing removed; phone and website; planned with Kd first.
+    - 14f. [x] **A shorter setup** — merged 2026-12-08 (PR #766).
 15. **The pass** (spec Part 3 §12.2) and the days you came (split 2026-10-28 in three: the pass first).
     - 15a. [x] **Show my pass** — merged 2026-10-28 (PR #378).
     - 15b. [x] **Attendance (Days you came)** — merged 2026-10-28 (PR #381).
