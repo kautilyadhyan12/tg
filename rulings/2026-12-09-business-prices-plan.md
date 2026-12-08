@@ -42,6 +42,15 @@ What was done, and the plan for the jobs: `handoff/2026-12-09-business-prices-pl
   correct). *The terminal's own, his to overrule:* the extra scans are used only after the day's own 3, are kept until
   used, and nobody scans more than 15 times a day; it is sold through Google Play and the App Store, as the stores
   require for anything digital bought in an app, so it is built after 21e-i and 21e-ii.
+- 2026-12-09 · **India's price list is paid only from India: an Indian card, UPI or an Indian bank account** (Kd, told
+  that the rupee list is about a fifth of the dollar one and that the country is the owner's own choice: *"i agree with
+  you a forigner choosing indian [rice would be disaster"*). The price follows the payment, as Netflix and Spotify do
+  it. Built in 4b; how Razorpay marks a foreign card is read and proved on its test account in that plan.
+- 2026-12-09 · **The country is already filled in when a business is made, and the owner can change it** (Kd asked
+  *"can we make the application automaticlly detec user location instaed of them writing the location"*; told yes, as a
+  filled-in box and never a hidden decision, from the browser's own time zone, with no IP lookup, no GPS and nothing new
+  kept about anybody: his own ask, the way of it the terminal's, his to overrule). ROADMAP Stage 3 4d. Nothing changes on the phone: a person's own plan is
+  one price and the stores show it in the person's currency.
 
 ## The server
 
@@ -54,7 +63,7 @@ What was done, and the plan for the jobs: `handoff/2026-12-09-business-prices-pl
 ## Order of work
 
 - 2026-12-09 · **Recorded and planned here, built in new terminals** (Kd: *"record all the decisions we took in this
-  discussion , and make a plan propely for jobs with top notch engineering"*). ROADMAP: Stage 3 item 4 (4a, 4b, 4c),
+  discussion , and make a plan propely for jobs with top notch engineering"*). ROADMAP: Stage 3 item 4 (4a to 4d),
   Stage 4 item 30, Stage 5 item 21i.
 - 2026-12-09 · *Offered and not answered; nothing changes until Kd says:* setting the dollar list nearer the market
   with a founding price for the first businesses; counting every active member on a business's list and not only those
