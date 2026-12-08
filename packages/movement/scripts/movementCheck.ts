@@ -318,6 +318,12 @@ function step(rule: MovementRule, movement: Movement): number {
     case "drop":
       // A foot's own drive to a half hundredth of a leg (54h): its reps are a tenth of a squat's.
       return isAngleDrive(movement) ? 1 : FOOT_MEASURES.has(movement.drive.measure) ? 0.005 : 0.01;
+    case "travel":
+      // The feet's travel to a half hundredth of a metre (54w), as a foot's own drive is (54h): its reps read 1 to 4.4 cm,
+      // and rounded towards them by a whole hundredth the room beyond the furthest rep (1.5 cm) lost 0.9 cm of itself; a
+      // man's proper side-on squat from his phone on the floor, which sets no number (his first set), read 5.4 cm against
+      // a line of 5 there.
+      return 0.005;
     case "change":
       // A change of an angle (the sit-up's thighs) to a whole degree, of a height or a width to a hundredth.
       return rule.read.measures.every((n) => unit(n) === "degrees") ? 1 : 0.01;
