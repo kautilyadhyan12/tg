@@ -3,6 +3,7 @@
 // reconciliation with identical stored outcomes (DECISIONS P2.3 GAP-5).
 // Day = calendar day in the user's timezone (§3.1); fallback 'UTC' while
 // users.timezone is null (GAP-3).
+import { currentZoneName } from "@app/shared";
 
 export interface StreakState {
   current: number;
@@ -25,16 +26,11 @@ export const EMPTY_STREAK: StreakState = {
 export const FREEZE_EARN_EVERY = 7;
 export const FREEZE_CAP = 3;
 
-/** IANA zone the runtime actually knows, else 'UTC' — a user-supplied
- *  string must never throw out of date math (or SQL). */
+/** IANA zone the runtime actually knows, by the name every database knows (item 42: "Asia/Calcutta" is
+ *  "Asia/Kolkata"), else 'UTC' — a user-supplied string must never throw out of date math (or SQL). */
 export function safeTimeZone(tz: string | null): string {
   if (tz === null || tz === "") return "UTC";
-  try {
-    new Intl.DateTimeFormat("en-CA", { timeZone: tz });
-    return tz;
-  } catch {
-    return "UTC";
-  }
+  return currentZoneName(tz) ?? "UTC";
 }
 
 /** Calendar day of an instant in a timezone, as 'YYYY-MM-DD' (en-CA locale

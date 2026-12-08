@@ -9,6 +9,7 @@ import { GYM_CONTACT_EMAIL_MAX_CHARS, GYM_CONTACT_PHONE_MAX_CHARS } from "./gymC
 import { GYM_POSTAL_ADDRESS_MAX_CHARS } from "./memberInvites.js";
 import { confirmPtSessionsField } from "./ptSessionsEnding.js";
 import { instantSchema } from "./time.js";
+import { currentZoneName } from "./timeZones.js";
 import { MY_AGREEMENTS_TO_SIGN_MAX, myAgreementToSignSchema } from "./myAgreementState.js";
 
 /** The DB vocabulary (Part 4 §3.2's CHECK, widened by migrations `0024` and `0132`),
@@ -194,15 +195,21 @@ export function currencyForCountry(country: string): string | null {
  *  the IANA zone list changes (zones are added, renamed and merged), so any
  *  regular expression here would be wrong by next year. `Intl` throws
  *  `RangeError` on an unknown zone or a malformed locale tag, which is the
- *  check — a try/catch around a throw, not a guess. */
-function isValidTimeZone(zone: string): boolean {
-  try {
-    new Intl.DateTimeFormat(undefined, { timeZone: zone });
-    return true;
-  } catch {
-    return false; // RangeError: unknown zone
-  }
-}
+ *  check — a try/catch around a throw, not a guess. A business's zone is
+ *  PROVEN to name a real one, and handed on by the name every database knows
+ *  (item 42: "Asia/Calcutta" is "Asia/Kolkata"): every day of the business is
+ *  read in it, and the newest Postgres refuses the old names. */
+const businessZoneSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .transform((zone, ctx) => {
+    const name = currentZoneName(zone);
+    if (name !== null) return name;
+    ctx.addIssue({ code: "custom", message: "not a known IANA time zone" });
+    return z.NEVER;
+  });
 
 function isValidLocale(tag: string): boolean {
   try {
@@ -266,9 +273,7 @@ export const createOrgRequestSchema = z
      *  no user can see a wrong day today — but a junk zone written now is a
      *  permanent row, and the rollup that eventually reads it has no way to
      *  tell "Mars/Olympus" from a zone it simply does not know. */
-    timezone: z.string().trim().min(1).max(64).refine(isValidTimeZone, {
-      message: "not a known IANA time zone",
-    }),
+    timezone: businessZoneSchema,
     locale: z
       .string()
       .trim()
@@ -445,9 +450,7 @@ export const updateOrgRequestSchema = z
      *  refine create uses. A junk zone written here is a permanent row, and the
      *  rollup that eventually reads it cannot tell "Mars/Olympus" from a zone it
      *  simply does not know. */
-    timezone: z.string().trim().min(1).max(64).refine(isValidTimeZone, {
-      message: "not a known IANA time zone",
-    }),
+    timezone: businessZoneSchema,
     /** Sent on its own by the opening-hours panel's clock switch, never
      *  alongside a name or a country — it is a display choice with no money
      *  and no day boundary behind it, so it is bound by nothing the country

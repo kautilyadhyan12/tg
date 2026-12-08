@@ -197,7 +197,7 @@ d("saving a workout from the phone (real Postgres)", () => {
         // 3.0×70×40/3600 + 1.8×70×60/3600 + 3.5×70×30/3600 + 1.8×70×90/3600 + 2.8×70×30.5/3600 = 11.29
         kcal_point: 11,
         kcal_calc_version: 4,
-        time_zone: expect.stringMatching(/^Asia\/(Kolkata|Calcutta)$/) as unknown,
+        time_zone: "Asia/Kolkata",
         started_from: "none",
         effort: 4,
         heart_avg: null,
@@ -394,7 +394,7 @@ d("saving a workout from the phone (real Postgres)", () => {
       expect((await save(a, workout(ahead(4 * 60_000)))).statusCode).toBe(201);
     });
 
-    it("a time zone is kept by its own name, and one the server cannot use never refuses the workout", async () => {
+    it("a time zone is kept by the name every database knows, and one the server cannot use never refuses the workout", async () => {
       const a = await person();
       const zoneOf = async (timeZone: string): Promise<string | null> => {
         const body = workout({ timeZone });
@@ -403,9 +403,14 @@ d("saving a workout from the phone (real Postgres)", () => {
       };
       // Not a zone, and offsets, which Postgres reads with the opposite sign: kept with no zone.
       for (const timeZone of ["Mars/Olympus", "+05:30", "+0530"]) expect(await zoneOf(timeZone)).toBeNull();
-      // Node 24 spells it Asia/Calcutta, a newer one may say Asia/Kolkata; Postgres knows both as one zone.
+      // Node 24 and Chrome say Asia/Calcutta, Android Asia/Kolkata: kept as Asia/Kolkata, which the newest Postgres knows
+      // (item 42); and so for the other old names, on every continent.
       const kolkata = (await zoneOf("asia/kolkata")) ?? "";
-      expect(["Asia/Calcutta", "Asia/Kolkata"]).toContain(kolkata);
+      expect(kolkata).toBe("Asia/Kolkata");
+      expect(await zoneOf("Asia/Calcutta")).toBe("Asia/Kolkata");
+      expect(await zoneOf("Europe/Kiev")).toBe("Europe/Kyiv");
+      expect(await zoneOf("US/Eastern")).toBe("America/New_York");
+      expect(await zoneOf("America/Buenos_Aires")).toBe("America/Argentina/Buenos_Aires");
       // A zone some phones are set to, which the server's list of zones leaves out.
       const plusThree = (await zoneOf("Etc/GMT-3")) ?? "";
       expect(plusThree).toBe("Etc/GMT-3");

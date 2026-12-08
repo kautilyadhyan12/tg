@@ -355,8 +355,8 @@ jobs:
   # test DB is CLEAN by construction (migrate + seed only) — which also closes
   # the "CI branch clones dev data" flakiness question the card raised. The
   # image is pgvector/pgvector:pg16: migration 0001 needs the `vector` extension
-  # (§3.7) plus contrib citext/pgcrypto, all present in that image (it is the
-  # same image used for the local PROVE box). Only apps/api needs a DB (verified:
+  # (§3.7) plus contrib citext/pgcrypto, all present in that image (the laptop's
+  # is the Debian 12 build of it, pinned below). Only apps/api needs a DB (verified:
   # DATABASE_URL appears nowhere in packages/ or apps/web), hence --filter api.
   #
   # On three machines at once since 2026-11-25, a third of the test files on each (vitest's --shard, so no file is in
@@ -375,10 +375,12 @@ jobs:
         part: [1, 2, 3]
     services:
       postgres:
-        # Pinned (2026-12-08, 39d): the image of that morning. The next one, pushed the same day, no longer knows
-        # "Asia/Calcutta", the name Node and Android phones give India, and two workout tests failed on it; the server
-        # keeping a name its database knows is a job of its own (handoff/2026-12-07-39d.md).
-        image: pgvector/pgvector:pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
+        # Pinned (2026-12-08, item 42): the newest image that day, on Debian 13, which knows only the zone names IANA
+        # uses today ("Asia/Kolkata", never "Asia/Calcutta"): a server that keeps or reads an old name fails these
+        # checks. The laptop and the test server stay on the Debian 12 image their data was made with
+        # (infra/docker-compose.dev.yml, infra/docker-compose.selfhost.yml): this one sorts words by glibc 2.41, not
+        # 2.36, and a database made on the older one would have to be re-indexed first.
+        image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres

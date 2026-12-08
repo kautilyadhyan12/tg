@@ -18,6 +18,8 @@ vi.mock("../src/modules/geo/repo.js", () => ({
   getSavedRun: () => Promise.resolve(row),
   getSavedRunHeld: () => Promise.resolve(row),
   wasRunRemoved: () => Promise.resolve(false),
+}));
+vi.mock("../src/modules/timeZones/repo.js", () => ({
   // The zone as the database names it (37u, G4): the database knows the person's.
   knownTimeZone: (_sql: Sql, zone: string | null) => Promise.resolve(zone),
 }));

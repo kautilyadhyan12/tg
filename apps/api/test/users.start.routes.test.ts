@@ -264,6 +264,13 @@ d("Before you start: the date of birth and the agreement (real Postgres)", { tim
     expect((await profileOf(zoe)).dateOfBirth).toBe(bornAgo(30, KOLKATA));
   });
 
+  it("keeps a phone's zone sent by an old name by the name every database knows (item 42)", async () => {
+    const ian = await signedIn("Ian Old Zone");
+    expect(await startedAs(ian, startBody(bornAgo(30, KOLKATA), "Asia/Calcutta", "en-IN"))).toBe("started");
+    const [kept] = await sql<{ timezone: string | null }[]>`SELECT timezone FROM users WHERE id = ${ian.userId}`;
+    expect(kept?.timezone).toBe(KOLKATA);
+  });
+
   it("keeps the phone's zone for an account with none, so later reads take the same day; one already set stays", async () => {
     const nia = await signedIn("Nia Zone");
     expect(await startedAs(nia, startBody(bornAgo(30, KOLKATA), KOLKATA, "en-IN"))).toBe("started");

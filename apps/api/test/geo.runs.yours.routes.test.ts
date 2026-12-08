@@ -479,6 +479,26 @@ d("your runs (real Postgres)", () => {
       for (const run of [...odd, none]) expect(zones.find((r) => r.id === run.runId)?.time_zone, run.timeZone).toBe("Europe/London");
     });
 
+    it("a zone sent by an old name is kept by the name every database knows, on every continent (item 42)", async () => {
+      const me = await makeUser("old-names", "Europe/London");
+      const sentAs = { "Asia/Calcutta": "Asia/Kolkata", "Europe/Kiev": "Europe/Kyiv", "US/Eastern": "America/New_York", "America/Buenos_Aires": "America/Argentina/Buenos_Aires" };
+      const runs = Object.keys(sentAs).map((timeZone) => body({ timeZone }));
+      for (const run of runs) expect((await save(me.cookies, run)).statusCode).toBe(201);
+      const zones = await sql<{ id: string; time_zone: string | null }[]>`SELECT id, time_zone FROM runs WHERE user_id = ${me.id}`;
+      expect(runs.map((run) => zones.find((r) => r.id === run.runId)?.time_zone)).toEqual(Object.values(sentAs));
+    });
+
+    it("an account whose zone was kept by an old name, before the change, still reads its runs on its own days", async () => {
+      // 18:45 UTC on 10 June: 00:15 on 11 June in Kolkata.
+      const me = await makeUser("old-account", "Asia/Calcutta");
+      const run = body({ startedAt: "2026-06-10T18:45:00.000Z" });
+      expect((await save(me.cookies, run)).statusCode).toBe(201);
+      expect((await sql<{ time_zone: string | null }[]>`SELECT time_zone FROM runs WHERE id = ${run.runId}`)[0]?.time_zone).toBe("Asia/Kolkata");
+      expect((await list(me.cookies)).items.find((r) => r.id === run.runId)?.day).toBe("2026-06-11");
+      const month = runDaysResponseSchema.parse(JSON.parse((await inject({ method: "GET", url: "/v1/geo/runs/days?month=2026-06", cookies: me.cookies })).body));
+      expect(month.days.map((d) => d.day)).toEqual(["2026-06-11"]);
+    });
+
     it("a run sent again with another zone is answered from its row, unchanged", async () => {
       const me = await makeUser("resent", "Europe/London");
       const run = body({ timeZone: "Asia/Kolkata" });
@@ -495,8 +515,9 @@ d("your runs (real Postgres)", () => {
     });
   });
 
-  it("37u, the second running hunt's G4: an account zone Node knows and the database does not: every reader answers, in UTC", async () => {
-    // Node still takes "US/Pacific-New"; Postgres 16's list has dropped it, and AT TIME ZONE refuses it.
+  it("37u, the second running hunt's G4: an account zone Node knows and the database does not: every reader answers", async () => {
+    // Node still takes "US/Pacific-New"; Postgres 16's list has dropped it, and AT TIME ZONE refuses it. It is read as the
+    // zone Node names it, America/Los_Angeles (item 42).
     const me = await makeUser("pacific-new", "US/Pacific-New");
     const run = body({ startedAt: "2026-06-10T23:30:00.000Z" });
     expect((await save(me.cookies, run)).statusCode).toBe(201);
@@ -513,14 +534,17 @@ d("your runs (real Postgres)", () => {
     expect(changed.statusCode, changed.body).toBe(200);
     expect((await remove(me.cookies, run.runId)).statusCode).toBe(204);
 
-    // And no account takes such a zone from now on: the phone's zone is kept only where the database knows it, as
-    // the database names it; the zone the person had stays.
+    // And no account takes such a zone from now on: the phone's zone is kept only where the database knows it, by the
+    // name every database knows (item 42: "US/Pacific-New" is America/Los_Angeles); one that is no zone, or an offset,
+    // is not kept, and the zone the person had stays.
     const phone = await makeUser("pacific-new-phone", "Europe/London");
     const zoneNow = async () => (await sql<{ timezone: string | null }[]>`SELECT timezone FROM users WHERE id = ${phone.id}`)[0]?.timezone;
-    for (const odd of ["US/Pacific-New", "Mars/Olympus_Mons", "+05:30"]) {
+    for (const odd of ["Mars/Olympus_Mons", "+05:30"]) {
       expect((await inject({ method: "PATCH", url: "/v1/users/me", body: { timezone: odd }, cookies: phone.cookies })).statusCode, odd).toBe(200);
       expect(await zoneNow(), odd).toBe("Europe/London");
     }
+    expect((await inject({ method: "PATCH", url: "/v1/users/me", body: { timezone: "US/Pacific-New" }, cookies: phone.cookies })).statusCode).toBe(200);
+    expect(await zoneNow()).toBe("America/Los_Angeles");
     expect((await inject({ method: "PATCH", url: "/v1/users/me", body: { timezone: "asia/kolkata" }, cookies: phone.cookies })).statusCode).toBe(200);
     expect(await zoneNow()).toBe("Asia/Kolkata");
   });
