@@ -89,6 +89,8 @@ jobs:
           KWAZO_POSE_TRIAL: "1"
         run: pod install
 
+      # Signed "to run here" (the identity "-"), which needs no Apple account: an unsigned app gets no key store in the
+      # simulator (-34018, the check's third run), and the app keeps its sign-in there.
       - name: build for the simulator
         working-directory: apps/mobile/ios
         run: |
@@ -97,7 +99,8 @@ jobs:
           started=$(date +%s)
           if ! xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release -sdk iphonesimulator \
               -destination "generic/platform=iOS Simulator" -derivedDataPath build \
-              ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+              ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO \
+              CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
               build > "$OUT/xcodebuild.log" 2>&1; then
             grep -nE "error:|BUILD FAILED" "$OUT/xcodebuild.log" | head -60
             tail -40 "$OUT/xcodebuild.log"
@@ -158,6 +161,11 @@ jobs:
           xcrun simctl io "$DEVICE" screenshot "$OUT/opening.png"
           if ! kill -0 "$pid" 2>/dev/null; then echo "The app closed by itself within 30 s of opening."; exit 1; fi
           echo "The app is open after 30 s."
+          # -34018: the app may not use the phone's key store, where it keeps a person's sign-in.
+          xcrun simctl spawn "$DEVICE" log show --last 2m --style compact \
+            --predicate "process == \"$EXECUTABLE\"" > "$OUT/opening.log" 2>&1 || true
+          if grep -q -- "-34018" "$OUT/opening.log"; then echo "The app cannot use the key store in this build (-34018)."; exit 1; fi
+          echo "No key store error at opening."
 
       - name: the app's own log
         if: ${{ always() && env.DEVICE != '' }}
