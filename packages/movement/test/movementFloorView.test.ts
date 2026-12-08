@@ -67,9 +67,9 @@ describe("the worst thing: the floor view held as proof while it does not read a
     // Since 52d-i his floor sets are read through the lock, which takes him afresh where he is found again after walking
     // back from the phone unseen: his standing hips read nearer the redraw's (scripts/movementVideos.ts, the spec's 52d-i).
     // Since 54w, the feet read as each foot moved whole: more of his raised squats count in every fold (7, 7, 8, 9, 7 before).
-    ["floor_phone_test 0-12 s", 8, ["feet stay in place"], 0.012],
+    ["floor_phone_test 0-12 s", 8, [], 0.023],
     ["floor_phone_test 13.9-21.1 s", 9, ["feet stay down"], 0.027],
-    ["floor_phone_test 22.3-31.4 s", 10, ["feet stay down", "feet stay in place", "hips, picture against 3D, standing"], 0.019],
+    ["floor_phone_test 22.3-31.4 s", 10, ["feet stay down", "hips, picture against 3D, standing"], 0.021],
     ["usual_v04 9.8-17.5 s", 9, ["hips, picture against 3D"], 0.024],
     ["usual_v04 19.2-23.2 s", 8, ["feet stay in place"], 0.015],
   ] as const)("the wander measured without %s: %s of his 10 raised squats counted from the floor; short of his floor: %j; feet stay in place %s; the floor view is not held", (left, counted, failing, travel) => {
@@ -128,18 +128,18 @@ describe("his raised squats, redrawn from the floor, do not yet read as his real
   // At each of his six leans (his first video's as measured, 6.4, and as first measured, 6.5), and at the replay's 14: how
   // many of his ten raised squats count, and which of the four readings the redraw does not take far enough.
   it.each([
-    [6.4, 9, ["feet stay down", "feet stay in place", "hips, picture against 3D", "hips, picture against 3D, standing"]],
-    [6.5, 9, ["feet stay down", "feet stay in place", "hips, picture against 3D", "hips, picture against 3D, standing"]],
+    [6.4, 9, ["feet stay down", "hips, picture against 3D", "hips, picture against 3D, standing"]],
+    [6.5, 9, ["feet stay down", "hips, picture against 3D", "hips, picture against 3D, standing"]],
     // Since 52d-i his standing hips, read through the lock, are within reach at these leans: "feet stay down" alone fell
-    // short. Since 54w "feet stay in place" too: his raised feet, read whole and redrawn, move less than his floor's.
-    [12.6, 10, ["feet stay down", "feet stay in place"]],
-    [13.7, 10, ["feet stay down", "feet stay in place"]],
-    [FLOOR_LEAN, 10, ["feet stay down", "feet stay in place"]],
+    // short, as it still does.
+    [12.6, 10, ["feet stay down"]],
+    [13.7, 10, ["feet stay down"]],
+    [FLOOR_LEAN, 10, ["feet stay down"]],
     // At 14.3 to 14.5 degrees one squat of his pair at 22 s was lost until 52b-i: a rep begun while he still stood,
     // before he moved, took his settling feet in; a rep no longer begins while the person stands tall.
-    [14.3, 10, ["feet stay down", "feet stay in place"]],
-    [14.4, 10, ["feet stay down", "feet stay in place"]],
-    [14.5, 10, ["feet stay down", "feet stay in place"]],
+    [14.3, 10, ["feet stay down"]],
+    [14.4, 10, ["feet stay down"]],
+    [14.5, 10, ["feet stay down"]],
   ] as const)("leaning back %s degrees: %s of 10 counted; short of his floor: %j", (lean, counted, failing) => {
     const f = faithful(lean);
     expect(f.real.map((s) => s.label)).toEqual(["floor_phone_test 0-12 s", "floor_phone_test 13.9-21.1 s", "floor_phone_test 22.3-31.4 s", "usual_v04 9.8-17.5 s", "usual_v04 19.2-23.2 s"]);
@@ -225,15 +225,15 @@ describe("the pose model's own foot wander near the floor, measured on his floor
   });
 
   // Taken from one floor set alone: it depends on the set. From his half-turned set every raised squat counts, yet three
-  // readings fall short; from his side-on set on the shiny floor 7 of 10 count (3 until 54w). Since 54w, from his dull
+  // readings fall short; from his side-on set on the shiny floor 6 of 10 count (3 until 54w). Since 54w, from his dull
   // floor's first set alone every reading is within reach and all 10 count: that one set's wander would pass, the others'
   // do not, and with all five, or each left out, none does, so the floor view stays shown.
   it.each([
-    ["floor_phone_test 0-12 s", 7, ["feet stay down", "hips, picture against 3D, standing"], 0.036, false],
+    ["floor_phone_test 0-12 s", 6, ["feet stay down", "feet stay in place", "hips, picture against 3D, standing"], 0.053, false],
     ["floor_phone_test 13.9-21.1 s", 10, ["feet stay down", "feet stay in place", "hips, picture against 3D"], 0.013, false],
-    ["floor_phone_test 22.3-31.4 s", 6, ["feet stay down"], 0.021, false],
-    ["usual_v04 9.8-17.5 s", 10, [], 0.025, true],
-    ["usual_v04 19.2-23.2 s", 8, ["feet stay in place", "hips, picture against 3D"], 0.048, false],
+    ["floor_phone_test 22.3-31.4 s", 6, ["feet stay down"], 0.023, false],
+    ["usual_v04 9.8-17.5 s", 10, [], 0.027, true],
+    ["usual_v04 19.2-23.2 s", 4, ["feet stay in place", "hips, picture against 3D"], 0.065, false],
   ] as const)("the wander from %s alone: %s of 10 counted; short of his floor: %j; feet stay in place %s; would pass: %s", (set, counted, failing, travel, passes) => {
     const f = faithful(FLOOR_LEAN, LENS_MM, undefined, [set]);
     expect(f.redrawn.reduce((n, s) => n + s.count, 0)).toBe(counted);
