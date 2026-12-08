@@ -65,6 +65,9 @@ What was done, and the plan for the jobs: `handoff/2026-12-09-business-prices-pl
 - 2026-12-09 · **Recorded and planned here, built in new terminals** (Kd: *"record all the decisions we took in this
   discussion , and make a plan propely for jobs with top notch engineering"*). ROADMAP: Stage 3 item 4 (4a to 4d),
   Stage 4 item 30, Stage 5 item 21i.
+- 2026-12-09 · **4a to 4d are built in feature folder 1** (asked the web folder on the second laptop or this one, Kd:
+  *"in this folder is fine"*). For these four jobs only: that folder's rule against web jobs stands for everything else.
+  They are started by name ("build 4a"), since "build the next thing" there means items 10 to 21.
 - 2026-12-09 · *Offered and not answered; nothing changes until Kd says:* setting the dollar list nearer the market
   with a founding price for the first businesses; counting every active member on a business's list and not only those
   who use the app (RULINGS 2026-09-21); a yearly price for a business (ROADMAP Stage 4 item 5).

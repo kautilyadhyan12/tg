@@ -612,7 +612,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - 2g. [x] **A limit on creating gyms** — merged 2026-10-17 (PR #307).
    - 2h. [x] **The two extra passes' fixes** — merged 2026-10-17 (PR #310).
 3. ~~Gym-collects-from-members~~ **Re-planned 2026-09-22 as Stage 2 item 18** (18c is this line; 18a, 18b and the Connect buttons are new).
-4. **The price list of 2026-12-09** (Kd, `rulings/2026-12-09-business-prices-plan.md`; `handoff/2026-12-09-business-prices-plan.md` keeps the plan: read both before any plan). The web folder's.
+4. **The price list of 2026-12-09** (Kd, `rulings/2026-12-09-business-prices-plan.md`; `handoff/2026-12-09-business-prices-plan.md` keeps the plan: read both before any plan). Built in feature folder 1 (Kd, 2026-12-09), started by name.
    - 4a. [ ] **Two smaller sizes in dollars**: up to 50 members $39 and up to 100 $59 on Change size; a new business's free trial still holds 100 members. Risky.
    - 4b. [ ] **India's own price list**, after 4a: ₹799 · ₹1,099 · ₹1,499 · ₹3,499 · ₹6,499 for up to 50 · 100 · 200 · 500 · 1,000, more than 1,000 "Contact us"; a member of an Indian business gets 3 photo scans a day; the rupee list paid only by an Indian card, UPI or bank account; the old rupee sizes switched off, never deleted. Risky.
    - 4c. [ ] **The two extra passes over 4a and 4b**, before a business pays on the new list.
