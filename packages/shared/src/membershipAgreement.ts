@@ -266,17 +266,22 @@ const oneLine = (text: string): string => text.replace(/\s*\n\s*/g, ", ").replac
 const andList = (names: readonly string[]): string =>
   names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1] ?? ""}`;
 
-/** The taxes as the price says them (18b-v-b): ", GST 18% included" or ", plus GST 5% and QST 9.975%". */
-function taxWords(taxes: readonly { name: string; pcm: number }[], included: boolean): string {
+/** The taxes as the price says them (18b-v-b): ", GST 18% included" or ", plus GST 5% and QST 9.975%". The business's
+ *  own page says its joining fee with them too (Q1). */
+export function membershipTaxWords(taxes: readonly { name: string; pcm: number }[], included: boolean): string {
   if (taxes.length === 0) return "";
   const rates = andList(taxes.map((t) => `${t.name} ${pcmToTaxRateText(t.pcm)}%`));
   return included ? `, ${rates} included` : `, plus ${rates}`;
 }
 
-function priceWords(m: AgreementFactsInput["membership"], taxIncluded: boolean): string {
+/** The price as the agreement's Price line says it; the business's own page says it the same (Q1). */
+export function membershipPriceWords(
+  m: Pick<AgreementFactsInput["membership"], "priceMinor" | "currency" | "kind" | "termCount" | "termUnit" | "packClasses" | "taxes">,
+  taxIncluded: boolean,
+): string {
   if (m.priceMinor === 0) return "Free";
   const price = formatMinor(m.priceMinor, m.currency);
-  const tax = taxWords(m.taxes, taxIncluded);
+  const tax = membershipTaxWords(m.taxes, taxIncluded);
   if (m.kind === "recurring" && m.termCount !== null && m.termUnit !== null) return `${price} every ${plural(m.termCount, m.termUnit)}${tax}`;
   if (m.kind === "pack" && m.packClasses !== null) return `${price} for ${m.packClasses === 1 ? "1 class" : `${String(m.packClasses)} classes`}${tax}`;
   if (m.kind === "one_time") return `${price}, paid once${tax}`;
@@ -284,7 +289,7 @@ function priceWords(m: AgreementFactsInput["membership"], taxIncluded: boolean):
 }
 
 /** A renewing membership in one line, for the Terminal's card agreement (18d-vi-c). */
-export const renewingMembershipLine = (m: AgreementFactsInput["membership"], taxIncluded: boolean): string => `${oneLine(m.typeName)}: ${priceWords(m, taxIncluded)}. Renews until you cancel.`;
+export const renewingMembershipLine = (m: AgreementFactsInput["membership"], taxIncluded: boolean): string => `${oneLine(m.typeName)}: ${membershipPriceWords(m, taxIncluded)}. Renews until you cancel.`;
 
 /** The membership's details, in the order a person reads them. Worked out from the membership
  *  as stored, never from what a screen sends. */
@@ -298,7 +303,7 @@ export function agreementFacts(input: AgreementFactsInput): AgreementFact[] {
   const person = oneLine(input.personName);
   if (person !== "") facts.push({ label: "Member", value: person });
   facts.push({ label: "Membership", value: oneLine(m.typeName) });
-  facts.push({ label: "Price", value: priceWords(m, input.taxIncluded) });
+  facts.push({ label: "Price", value: membershipPriceWords(m, input.taxIncluded) });
   if (m.discount !== null) {
     const off = formatMinor(m.discount.offMinor, m.currency);
     facts.push({

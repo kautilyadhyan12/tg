@@ -254,6 +254,27 @@ export function leadMatchLine(lead: LeadMatch): string {
     : `${lead.fullName} in Leads has this email or phone${by}.`;
 }
 
+/** What Join on the gym's own page asks for (Q1): a membership or a pack, or a trial. */
+export const PAGE_ASKS = ["join", "trial"] as const;
+export const pageAskSchema = z.enum(PAGE_ASKS);
+export type PageAsk = z.infer<typeof pageAskSchema>;
+
+/** What the person last asked for with Join on the gym's page (Q1): the membership's name as it was then, and the
+ *  membership while the gym still has it. `askedAs`: the name typed with it, which may not be the lead's own (a Join is
+ *  matched to a lead by its email or phone). `waiting`: staff have not answered it yet (`wantsWaitingSql`), the rule
+ *  Leads' tag and chip and Needs attention all read. */
+export const leadWantsSchema = z
+  .object({
+    kind: pageAskSchema,
+    name: z.string().min(1),
+    typeId: z.uuid().nullable(),
+    at: z.iso.datetime({ offset: true }),
+    askedAs: z.string().min(1),
+    waiting: z.boolean(),
+  })
+  .strict();
+export type LeadWants = z.infer<typeof leadWantsSchema>;
+
 export const leadSchema = z
   .object({
     id: z.uuid(),
@@ -286,6 +307,8 @@ export const leadSchema = z
     emailProblem: z.enum(["bounced", "refused", "complained"]).nullable().default(null),
     /** The member whose invite link brought the lead (20e-ii-a), or null. */
     invitedBy: leadInvitedBySchema.nullable().default(null),
+    /** What they last asked for with Join on the gym's page (Q1), or null. */
+    wants: leadWantsSchema.nullable().default(null),
     /** Refer a friend's gift for a joined lead a member invited (20e-ii-b-i): given, why
      *  not, or where it will be filled in. Only on one lead's own read; null in the list. */
     friendGift: leadFriendGiftSchema.nullable().default(null),
@@ -310,8 +333,9 @@ export const leadsQuerySchema = z
     status: leadStatusSchema.optional(),
     q: z.string().max(LEAD_QUERY_MAX_CHARS).optional(),
     /** `due`: only leads due a follow-up email today or earlier. `problem`: only New
-     *  leads with an email problem (`emailProblem`). */
-    followUp: z.enum(["due", "problem"]).optional(),
+     *  leads with an email problem (`emailProblem`). `wants`: only those waiting for staff after asking to join or
+     *  for a trial on the gym's page (Q1). */
+    followUp: z.enum(["due", "problem", "wants"]).optional(),
     cursor: z.string().max(400).optional(),
   })
   .strict();
@@ -329,6 +353,8 @@ export const leadCountsSchema = z
     followUpsDue: z.number().int().nonnegative(),
     /** New leads with an email problem (20c-v-b). */
     emailProblems: z.number().int().nonnegative(),
+    /** Leads waiting for staff after asking to join or for a trial on the gym's page (Q1). */
+    wants: z.number().int().nonnegative().default(0),
   })
   .strict();
 export type LeadCounts = z.infer<typeof leadCountsSchema>;

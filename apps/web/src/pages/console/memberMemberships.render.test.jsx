@@ -1265,6 +1265,49 @@ describe('Add member, then their membership on their page', () => {
       expect(await screen.findByText(/Bea Hart was in Leads and is now marked Joined\./)).toBeTruthy();
     });
 
+    it('opened from a lead added in Leads (Q1): their page says what was done, with Add membership open and the membership they asked for picked', async () => {
+      render(
+        <MemberListPerson
+          gymId={GYM}
+          gym={{ ...IRON, privileges: ['members.confirm', 'billing.members'] }}
+          entryId={BEA}
+          list={{ fields: [] }}
+          words={WORDS}
+          readOnly={false}
+          addMembership
+          addType={PACK.id}
+          startNote="Bea Hart is on your list of members now."
+          onClose={() => {}}
+          onChanged={() => {}}
+        />,
+      );
+      expect(await screen.findByText('Bea Hart is on your list of members now.')).toBeTruthy();
+      const form = within(await screen.findByTestId('held-add'));
+      await waitFor(() => expect(form.getByLabelText('Membership type').value).toBe(PACK.id));
+      // Picked, never given: staff still press Add membership. Nobody was added again from here.
+      expect(orgService.giveHeldMembership).not.toHaveBeenCalled();
+      expect(orgService.addMemberListEntry).not.toHaveBeenCalled();
+    });
+
+    it('a membership the business no longer sells is not picked: staff choose', async () => {
+      render(
+        <MemberListPerson
+          gymId={GYM}
+          gym={{ ...IRON, privileges: ['members.confirm', 'billing.members'] }}
+          entryId={BEA}
+          list={{ fields: [] }}
+          words={WORDS}
+          readOnly={false}
+          addMembership
+          addType="ffffffff-ffff-4fff-8fff-ffffffffffff"
+          onClose={() => {}}
+          onChanged={() => {}}
+        />,
+      );
+      const form = within(await screen.findByTestId('held-add'));
+      expect(form.getByLabelText('Membership type').value).toBe('');
+    });
+
     it('with another name: asks, and nobody is joined until staff tick that it is them', async () => {
       orgService.matchLead.mockResolvedValue(found({ fullName: 'Bea', sameName: false }));
       openAdd({ ...IRON, privileges: ['members.confirm', 'billing.members'] });
@@ -2690,5 +2733,22 @@ describe('V2b-ii: the money questions ask in the middle', () => {
     expect(screen.queryByText(/Ada Lovelace/)).toBeNull();
     for (const d of screen.queryAllByRole('alertdialog')) expect(d.textContent).not.toContain('Ada');
     expect(orgService.changeHeldMembership).not.toHaveBeenCalled();
+  });
+});
+
+describe('the joining fee left off (Q1 click-through)', () => {
+  // Kd: "when i unticked the joing fee other payment details also disspaered". The box keeps the price and the total.
+  it('unticked, the price and the total stay and the fee reads Not charged; ticked again, it is added back', async () => {
+    const FEE = typeOf(4, { name: 'Gold Plus', priceMinor: 4500, joiningFeeMinor: 2000 });
+    orgService.getHeldMemberships.mockResolvedValue(answer([], false, { types: [FEE] }));
+    render(draw(ADA, 'Ada Lovelace', { addNow: true, addType: FEE.id }));
+    const form = within(await screen.findByTestId('held-add'));
+    const lines = () => form.getAllByRole('term').map((t) => `${t.textContent} ${t.nextSibling?.textContent ?? ''}`);
+    await waitFor(() => expect(lines()).toEqual(['Price £45.00', 'Joining fee £20.00', 'Total £65.00']));
+    fireEvent.click(form.getByRole('checkbox', { name: 'Charge the joining fee of £20.00' }));
+    expect(lines()).toEqual(['Price £45.00', 'Joining fee Not charged', 'Total £45.00']);
+    expect(form.getByText('Every payment is £45.00 while the membership lasts.')).toBeTruthy();
+    fireEvent.click(form.getByRole('checkbox', { name: 'Charge the joining fee of £20.00' }));
+    expect(lines()).toEqual(['Price £45.00', 'Joining fee £20.00', 'Total £65.00']);
   });
 });

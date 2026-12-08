@@ -286,6 +286,7 @@ export function toLead(
     enquiredAt: row.enquiredAt === null ? null : row.enquiredAt.toISOString(),
     emailProblem: sending.emailProblem,
     invitedBy: invitedBy(row, inviters),
+    wants: row.wants === null ? null : { ...row.wants, at: row.wants.at.toISOString() },
     // Read only for one lead's own page (`getLead`).
     friendGift: null,
     memberGift: null,
@@ -394,6 +395,7 @@ export function filterInput(gymId: string, filter: LeadsFilter, today: string, a
     digits: phoneDigits(typed),
     dueBy: filter.followUp === "due" ? today : null,
     problemOnly: filter.followUp === "problem",
+    wantsOnly: filter.followUp === "wants",
     app,
   };
 }
@@ -501,6 +503,7 @@ export async function listEnquiries(
     source: row.source === null ? null : leadSourceSchema.parse(row.source),
     message: row.message,
     mayEmail: row.mayEmail,
+    ask: row.ask,
     createdAt: row.createdAt.toISOString(),
   }));
 }

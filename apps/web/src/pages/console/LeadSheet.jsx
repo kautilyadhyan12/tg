@@ -17,7 +17,9 @@ import {
   detailsRequest,
   draftStarted,
   emptyLeadDraft,
+  addMembershipState,
   enquiryLines,
+  wantsLine,
   followUpEmail,
   followUpState,
   joinedWords,
@@ -381,27 +383,40 @@ export default function LeadSheet({ gymId, gym, leadId, orgSlug, words, readOnly
     return save(detailsRequest(lead, draft), 'Saved.', 'details');
   };
 
-  const join = (body) => {
-    // Joined puts the saved details on the list, so they must be the ones on screen.
-    if (changed) {
-      setError(UNSAVED);
+  /** Joined, from the button at the foot or from Add as member (`from` 'wants', Q1). Both are the one request, so a record
+   *  sharing the lead's email or phone under another name is chosen by staff first, never doubled. Add as member then
+   *  opens the person's page with Add membership and the line they asked for picked. */
+  const join = (body, from = null) => {
+    // Joined puts the saved details on the list, so they must be the ones on screen; Add as member leaves the page, so
+    // its notes too.
+    if (from === 'wants' ? unsaved : changed) {
+      if (from === 'wants') setWantsProblem(UNSAVED);
+      else setError(UNSAVED);
       return;
     }
+    setWantsProblem(null);
     const asked = lead.id;
+    const askedLead = lead;
     return run(async () => {
       try {
         const res = await orgService.joinLead(gymId, asked, body);
         if (!take(res.data.lead, 'joined')) return;
         setChoice(null);
         onChanged();
-        setDone(joinedWords(res.data.outcome, res.data.lead.fullName, words));
+        const said = joinedWords(res.data.outcome, res.data.lead.fullName, words);
+        const entryId = res.data.lead.entryId;
+        if (from === 'wants' && entryId !== null) {
+          navigate(`/console/${orgSlug}/members?person=${entryId}`, { state: addMembershipState(askedLead, entryId, said) });
+          return;
+        }
+        setDone(said);
       } catch (err) {
         const code = errorCode(err);
         if (code === LEAD_JOIN_CHOOSE_ERROR || code === LEAD_JOIN_STALE_ERROR) {
           const data = err.response.data;
           if (shown.current !== asked) return;
           if (Array.isArray(data.candidates) && data.candidates.length > 0) {
-            setChoice({ message: data.message, candidates: data.candidates });
+            setChoice({ message: data.message, candidates: data.candidates, from });
             return;
           }
           // Nothing shares the contact any more: ask the server again from the start.
@@ -437,6 +452,11 @@ export default function LeadSheet({ gymId, gym, leadId, orgSlug, words, readOnly
   /** Leaving for Members asks first while something is not saved, with the panel's own question. */
   const panelRef = useRef(null);
   const toMembers = () => navigate(`/console/${orgSlug}/members`);
+  // A lead whose Join on the page (Q1) still waits: Add as member, at the top of their page.
+  const asksToJoin = lead !== null && lead.wants?.waiting === true && !joined;
+  /** Add as member pressed with something not saved: said in its own box, only while it is so. */
+  const [wantsProblem, setWantsProblem] = useState(null);
+  const wantsSays = wantsProblem !== null && unsaved ? wantsProblem : null;
   // Closing or reloading the tab with changes not saved asks first, as the browser does.
   useEffect(() => {
     if (!unsaved) return undefined;
@@ -547,6 +567,39 @@ export default function LeadSheet({ gymId, gym, leadId, orgSlug, words, readOnly
             </Link>
           ) : null}
         </section>
+      ) : null}
+
+      {/* Asked to join on the page (Q1): the first thing on their page, with the button that adds them. Records that share
+          their email or phone are chosen here, under the button pressed. */}
+      {asksToJoin ? (
+        <div className="c-inbox flex flex-col gap-3" data-testid="wants-box">
+          <p className="c-s15 c-w6 c-t1" data-testid="wants-line">
+            {wantsLine(lead)}
+          </p>
+          {choice !== null && choice.from === 'wants' ? (
+            <ChooseRecord
+              name={lead.fullName}
+              choice={choice}
+              busy={busy}
+              words={words}
+              onPick={(entryId) => join({ entryId }, 'wants')}
+              onNew={() => join({ asNew: true }, 'wants')}
+              onCancel={() => setChoice(null)}
+            />
+          ) : (
+            <>
+              {wantsSays !== null ? (
+                <p className="c-s14 c-w5" role="alert" style={{ color: 'var(--bad)' }} data-testid="wants-problem">
+                  {wantsSays}
+                </p>
+              ) : null}
+              <button type="button" onClick={() => join({}, 'wants')} disabled={off} className="c-btn c-btn-p self-start">
+                <UserCheck aria-hidden="true" className="w-4 h-4" />
+                {`Add as ${words.person}`}
+              </button>
+            </>
+          )}
+        </div>
       ) : null}
 
       {lead !== null ? (
@@ -665,7 +718,7 @@ export default function LeadSheet({ gymId, gym, leadId, orgSlug, words, readOnly
             ) : null}
           </div>
 
-          {choice !== null ? (
+          {choice !== null && choice.from !== 'wants' ? (
             <ChooseRecord
               name={lead.fullName}
               choice={choice}
@@ -680,7 +733,7 @@ export default function LeadSheet({ gymId, gym, leadId, orgSlug, words, readOnly
           {/* Delete lead asks under its own button (the board `Boxes`, way 1). */}
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-3">
-              {mayJoin && choice === null ? (
+              {!asksToJoin && mayJoin && choice === null ? (
                 <button type="button" onClick={() => join({})} disabled={off} className="c-btn c-btn-soft">
                   <UserCheck aria-hidden="true" className="w-4 h-4" />
                   {joined && lead.entryId !== null ? `Put back on your list of ${words.people}` : `Joined · add to your ${words.people}`}

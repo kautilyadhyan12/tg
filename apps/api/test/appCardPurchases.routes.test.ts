@@ -260,7 +260,7 @@ d("Buy a repeating membership in the app: on their own card, once, given only fo
     const types = JSON.parse((await send("GET", `/v1/orgs/${gym.id}/membership-types`, gym.owner.cookies)).body) as GymMembershipTypesResponse;
     const t = types.types.find((x) => x.id === typeId);
     if (t === undefined) throw new Error("no type");
-    const notSent = new Set(["id", "currency", "archivedAt", "classTypes", "agreementId"]);
+    const notSent = new Set(["id", "currency", "archivedAt", "classTypes", "agreementId", "shownOnPage"]);
     return send("PUT", `/v1/orgs/${gym.id}/membership-types/${typeId}`, gym.owner.cookies, { ...Object.fromEntries(Object.entries(t).filter(([k]) => !notSent.has(k))), classTypeIds: null, ...over });
   };
   /** The tick as the server words it, from what the list shows of the line. */

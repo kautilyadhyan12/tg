@@ -640,7 +640,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("A participating business may use KWAZO to send an email invitation inviting an individual to use the Application."),
           h3("9.3. Business Enquiry Forms"),
           p("When an individual submits an enquiry through a participating business's enquiry form, the following information is sent to that business:"),
-          list("Name.", "Email address.", "Phone number.", "The message submitted through the enquiry form."),
+          list("Name.", "Email address.", "Phone number.", "The message submitted through the enquiry form.", "The membership or trial the individual asked to join, if any."),
           h3("9.4. Access, Correction, and Deletion Requests"),
           p("Individuals who wish to access, correct, or delete information that a participating business keeps about them should direct their request to the relevant business. They may also contact KWAZO for assistance."),
           p(emailNow(facts)),

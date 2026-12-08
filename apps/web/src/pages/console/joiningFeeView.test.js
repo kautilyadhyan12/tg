@@ -84,11 +84,20 @@ describe('the joining fee the desk is shown is the one the first bill charges', 
     });
   });
 
-  it('waived, nothing of it is shown, and the server is told it was left off', () => {
+  // Kd, Q1's click-through: unticking the fee made the price and the total vanish with it.
+  it('waived, the box stays and says the fee is not charged, and the server is told it was left off', () => {
     const fee = joiningFeeFor(GOLD, 'waive', true, false);
     const summary = membershipSummary(GOLD, null, false, null, fee.feeMinor);
-    expect(summary.shows).toBe(false);
+    expect(summary.shows).toBe(true);
+    expect(summary.lines).toEqual([
+      { label: 'Price', value: '$50.00' },
+      { label: 'Joining fee', value: 'Not charged' },
+      { label: 'Total', value: '$50.00', strong: true },
+    ]);
+    expect(summary.later).toBe('Every payment is $50.00 while the membership lasts.');
     expect(summary.totalMinor).toBe(5000);
+    // Left unticked because they already have a membership here: the same.
+    expect(membershipSummary(GOLD, null, false, null, joiningFeeFor(GOLD, 'auto', true, true).feeMinor).lines[1]).toEqual({ label: 'Joining fee', value: 'Not charged' });
     const body = giveBody('k-2', GOLD, { typeId: GOLD.id, startsOn: '2026-10-15', paid: false }, null, summary, null, fee.feeMinor);
     expect(body.joiningFeeMinor).toBe(0);
     expect(body.totalMinor).toBe(5000);

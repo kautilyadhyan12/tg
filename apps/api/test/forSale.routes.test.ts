@@ -439,7 +439,7 @@ d("what a gym sells in the app (real Postgres)", () => {
       if (zebra === undefined) throw new Error("no Zebra monthly");
       expect(zebra.soldInApp).toBe(true);
       // The line as the list gave it, less what a change does not send.
-      const notSent = new Set(["soldInApp", "id", "currency", "archivedAt", "classTypes", "agreementId"]);
+      const notSent = new Set(["soldInApp", "id", "currency", "archivedAt", "classTypes", "agreementId", "shownOnPage"]);
       const change = { ...Object.fromEntries(Object.entries(zebra).filter(([key]) => !notSent.has(key))), classTypeIds: null };
       expect((await send("PUT", `/v1/orgs/${gymId}/membership-types/${zebra.id}`, owner.cookies, change)).statusCode).toBe(400);
       const off = await send("PUT", `/v1/orgs/${gymId}/membership-types/${zebra.id}`, owner.cookies, { ...change, soldInApp: false });

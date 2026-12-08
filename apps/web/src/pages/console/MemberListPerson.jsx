@@ -438,7 +438,26 @@ function WaiverLine({ member, desk, timeZone }) {
   );
 }
 
-export default function MemberListPerson({ gymId, gym, entryId, list, words, readOnly, canRemove = false, pair = null, addMembership = false, payNow = null, refundNow = null, checkNow = null, onClose, onChanged }) {
+/** `addType`: with `addMembership`, the line Add membership picks (a lead's ask, Q1), if the business still sells it.
+ *  `startNote`: what was done before the page opened, said at its top. */
+export default function MemberListPerson({
+  gymId,
+  gym,
+  entryId,
+  list,
+  words,
+  readOnly,
+  canRemove = false,
+  pair = null,
+  addMembership = false,
+  addType = null,
+  startNote = null,
+  payNow = null,
+  refundNow = null,
+  checkNow = null,
+  onClose,
+  onChanged,
+}) {
   const titleId = useId();
   const formId = useId();
   const dialogRef = useRef(null);
@@ -473,7 +492,7 @@ export default function MemberListPerson({ gymId, gym, entryId, list, words, rea
    *  shown the same one are never given it twice. */
   const [offered, setOffered] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState(null);
+  const [notice, setNotice] = useState(startNote);
   /** A refusal: its sentence, and what can be done about it. */
   const [refusal, setRefusal] = useState(null);
   // The personal training sessions a Remove would cancel, once the server has named them
@@ -1634,6 +1653,7 @@ export default function MemberListPerson({ gymId, gym, entryId, list, words, rea
           managesTypes={canManageMemberships(viewerPrivileges(gym))}
           membershipsTo={placeFor(gym?.slug, viewerPrivileges(gym), 'memberships')}
           addNow={addMembership || (addNowFor !== null && addNowFor === p.entryId)}
+          addType={addMembership ? addType : null}
           payNow={payNow}
           refundNow={refundNow}
           checkNow={checkNow}

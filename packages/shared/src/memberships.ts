@@ -272,6 +272,8 @@ export const gymMembershipTypeSchema = z
     termReminderDays: renewalReminderDaysSchema.nullable().default(null),
     /** Members may buy it in the app (18k-i): a membership or a pack with a price, never a trial. */
     soldInApp: z.boolean().default(false),
+    /** The business's own page shows it, with Join (Q1); ticked in Your page. */
+    shownOnPage: z.boolean().default(false),
     archivedAt: z.iso.datetime({ offset: true }).nullable(),
     /** When it was last changed. A change sends it back, so a form opened before
      *  somebody else's change is refused, never saved over theirs. */

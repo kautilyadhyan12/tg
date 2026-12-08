@@ -205,6 +205,7 @@ d("What waits: the menu's counts and the bell, whose, to whom, and each its own 
     appPayments: ["/app-payment-checks"],
     appCancels: ["/app-cancels"],
     newLeads: ["/leads"],
+    wantToJoin: ["/leads"],
     atRisk: ["/at-risk"],
     reported: ["/posts/reported", "/post-comments/reported"],
   };
@@ -306,6 +307,7 @@ d("What waits: the menu's counts and the bell, whose, to whom, and each its own 
         return JSON.parse(res.body);
       };
       expect(mine.newLeads?.count).toBe(((await get("/leads")) as { counts: { new: number } }).counts.new);
+      expect(mine.wantToJoin?.count).toBe(((await get("/leads")) as { counts: { wants: number } }).counts.wants);
       expect(mine.atRisk?.count).toBe(atRiskResponseSchema.parse(await get("/at-risk")).total);
       expect(mine.paymentDue).toEqual(gymWeekResponseSchema.parse(await get("/week")).week.paymentDue);
       await expectAttentionMatchesPages((path) => inject("GET", path, gym.owner.cookies), gym.id, ["chargebacks", "refunds", "failedPayments", "appPayments", "appCancels", "reported"]);

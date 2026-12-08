@@ -231,7 +231,7 @@ d("Buy in the app: given once, on their own record, only for what Square took (r
     const types = JSON.parse((await send("GET", `/v1/orgs/${gym.id}/membership-types`, gym.owner.cookies)).body) as GymMembershipTypesResponse;
     const t = types.types.find((x) => x.id === typeId);
     if (t === undefined) throw new Error("no type");
-    const notSent = new Set(["id", "currency", "archivedAt", "classTypes", "agreementId"]);
+    const notSent = new Set(["id", "currency", "archivedAt", "classTypes", "agreementId", "shownOnPage"]);
     return send("PUT", `/v1/orgs/${gym.id}/membership-types/${typeId}`, gym.owner.cookies, { ...Object.fromEntries(Object.entries(t).filter(([k]) => !notSent.has(k))), classTypeIds: null, ...over });
   };
   const paymentsOf = (gymId: string) =>
