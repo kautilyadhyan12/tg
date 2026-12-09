@@ -267,9 +267,13 @@ jobs:
 
       - name: the walk's own database
         run: |
-          brew install --quiet pgvector
-          pg=$(brew deps pgvector | grep -E '^postgresql@[0-9]+$' | sort -V | tail -1)
-          brew install --quiet "$pg"
+          # Homebrew answers 1 after pouring on GitHub's Macs, for a broken package of the Mac's own (aws-c-compression):
+          # what was poured is checked instead. Postgres is the oldest that pgvector is built for, nearest the server's 16.
+          brew install --quiet pgvector || true
+          brew list --versions pgvector
+          pg=$(brew deps --include-build pgvector | grep -E '^postgresql@[0-9]+$' | sort -V | head -1)
+          brew install --quiet "$pg" || true
+          brew list --versions "$pg"
           bin="$(brew --prefix "$pg")/bin"
           "$bin/initdb" -D "$RUNNER_TEMP/pg" -U aihg --auth=trust > /dev/null
           "$bin/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -o "-p 5433" -w start

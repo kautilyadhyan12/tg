@@ -9,6 +9,21 @@ appId: ${APP_ID}
       id: "tab-Dashboard"
     timeout: 60000
 - runFlow: { file: tab.yaml, env: { TAB: Dashboard, NAME: 20-dashboard } }
+# Yesterday's workout, from the Dashboard's recent list, and its Share page with both cards.
+- scrollUntilVisible: { element: "Leg day", direction: DOWN, optional: true }
+- tapOn: { text: "Leg day", optional: true }
+- waitForAnimationToEnd
+- takeScreenshot: 21-dashboard-leg-day
+- tapOn: { text: "Share Leg day", optional: true }
+- waitForAnimationToEnd
+- takeScreenshot: 22-share-your-photo
+- tapOn: { text: "Sticker", optional: true }
+- waitForAnimationToEnd
+- takeScreenshot: 23-share-sticker
+- tapOn: { text: "Back|Close", optional: true }
+- waitForAnimationToEnd
+- tapOn: { text: "Back|Close", optional: true }
+- waitForAnimationToEnd
 
 - runFlow: { file: tab.yaml, env: { TAB: Workout, NAME: 30-workout-exercises } }
 - runFlow: { file: page.yaml, env: { OPEN: "My Workout", NAME: 31-workout-my-workout } }
@@ -35,4 +50,11 @@ appId: ${APP_ID}
 - runFlow: { file: page.yaml, env: { OPEN: "Your plan", NAME: 61-me-your-plan } }
 - runFlow: { file: page.yaml, env: { OPEN: "Progress", NAME: 62-me-progress } }
 - runFlow: { file: page.yaml, env: { OPEN: "Achievements", NAME: 63-me-achievements } }
-- runFlow: { file: page.yaml, env: { OPEN: "Settings", NAME: 64-me-settings } }
+- tapOn: { text: "Settings", optional: true }
+- waitForAnimationToEnd
+# The keyboard over a page: the name field pressed, nothing typed.
+- tapOn: { text: "Full name", optional: true }
+- waitForAnimationToEnd
+- takeScreenshot: 64-me-settings-keyboard
+- pressKey: Enter
+- runFlow: { file: long-page.yaml, env: { NAME: 65-me-settings } }
