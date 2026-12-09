@@ -1,0 +1,27 @@
+# The iPhone walk, part 1 (ROADMAP Stage 5 41b-i): a made-up walker signs in with the walk's own code. Its pictures are all
+# taken before the code is typed, and walk.mjs keeps none of this part's own record: no picture or line of the public
+# download ever holds a sign-in code.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    permissions:
+      all: allow
+- extendedWaitUntil:
+    visible: "Continue with Google"
+    timeout: 90000
+- takeScreenshot: 01-get-started
+- tapOn: "Email address"
+- inputText: ${EMAIL}
+- takeScreenshot: 02-email-and-keyboard
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Use a different email"
+    timeout: 30000
+- takeScreenshot: 03-code-step
+- inputText: ${CODE}
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Before you start"
+    timeout: 30000

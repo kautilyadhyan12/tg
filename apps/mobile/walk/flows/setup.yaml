@@ -1,0 +1,36 @@
+# The iPhone walk, part 3: setup, every screen. walk.mjs has answered each through the server first, so setup opens on its
+# last screen, Your plan: the walk pictures it, goes Back through every screen with a picture of each, then Continue to the
+# plan again and Finish setup.
+appId: ${APP_ID}
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Finish setup"
+    timeout: 60000
+- takeScreenshot: 10-setup-your-plan
+- scroll
+- takeScreenshot: 11-setup-your-plan-lower
+- evalScript: ${output.screen = 0}
+- repeat:
+    times: 15
+    while:
+      visible: "Back"
+    commands:
+      - tapOn: "Back"
+      - waitForAnimationToEnd
+      - evalScript: ${output.screen = output.screen + 1}
+      - takeScreenshot: ${'12-setup-back-' + output.screen}
+- repeat:
+    times: 15
+    while:
+      visible: "Continue"
+    commands:
+      - tapOn: "Continue"
+      - waitForAnimationToEnd
+- tapOn: "Finish setup"
+- waitForAnimationToEnd
+- takeScreenshot: 13-setup-finished
+- tapOn:
+    text: "Start"
+    optional: true

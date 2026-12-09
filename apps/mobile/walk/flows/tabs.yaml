@@ -1,0 +1,38 @@
+# The iPhone walk, part 4: the five tabs and the pages each opens, as the walker who trains at Harbour Strength and saved
+# a workout yesterday (walk.mjs made both through the server).
+appId: ${APP_ID}
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: "tab-Dashboard"
+    timeout: 60000
+- runFlow: { file: tab.yaml, env: { TAB: Dashboard, NAME: 20-dashboard } }
+
+- runFlow: { file: tab.yaml, env: { TAB: Workout, NAME: 30-workout-exercises } }
+- runFlow: { file: page.yaml, env: { OPEN: "My Workout", NAME: 31-workout-my-workout } }
+- tapOn: { id: "tab-Workout" }
+- tapOn: { text: "Running", optional: true }
+- waitForAnimationToEnd
+- takeScreenshot: 32-workout-running
+- scroll
+- takeScreenshot: 32-workout-running-lower
+
+- runFlow: { file: tab.yaml, env: { TAB: Food, NAME: 40-food } }
+
+- runFlow: { file: tab.yaml, env: { TAB: Gym, NAME: 50-gym } }
+- runFlow: { file: page.yaml, env: { OPEN: "Show my pass", NAME: 51-gym-pass } }
+- runFlow: { file: page.yaml, env: { OPEN: "Updates", NAME: 52-gym-updates } }
+- runFlow: { file: page.yaml, env: { OPEN: "Classes", NAME: 53-gym-classes } }
+- runFlow: { file: page.yaml, env: { OPEN: "Events", NAME: 54-gym-events } }
+- runFlow: { file: page.yaml, env: { OPEN: "Leaderboard", NAME: 55-gym-leaderboard } }
+- runFlow: { file: page.yaml, env: { OPEN: "Challenges", NAME: 56-gym-challenges } }
+- runFlow: { file: page.yaml, env: { OPEN: "Personal training", NAME: 57-gym-personal-training } }
+- runFlow: { file: page.yaml, env: { OPEN: "My membership", NAME: 58-gym-my-membership } }
+
+- runFlow: { file: tab.yaml, env: { TAB: Me, NAME: 60-me } }
+- runFlow: { file: page.yaml, env: { OPEN: "Your plan", NAME: 61-me-your-plan } }
+- runFlow: { file: page.yaml, env: { OPEN: "Progress", NAME: 62-me-progress } }
+- runFlow: { file: page.yaml, env: { OPEN: "Achievements", NAME: 63-me-achievements } }
+- runFlow: { file: page.yaml, env: { OPEN: "Settings", NAME: 64-me-settings } }

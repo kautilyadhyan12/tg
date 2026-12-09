@@ -2,6 +2,8 @@
 # simulator at every phone change, opens it there and keeps a picture of its first screen; Google's pose library reads
 # one clip there and must agree with the laptop's reading of it; and the sentences the built app shows before the camera,
 # location, motion, Bluetooth and photos must be the app's own (apps/mobile/app.config.ts, IPHONE_ASKS).
+# Since 41b-i: the iPhone half of Instagram's story is checked by itself first, the built app is kept between runs while
+# nothing it is built from changes, and the walk (below) pictures every screen on four pretend iPhones at once.
 #
 # Its own file, not a part of ci.yml: master does not require it yet (41a's plan), and a red iPhone check must not make
 # ci.yml's run red, which would make "what changed" judge from an older green run.
@@ -14,6 +16,7 @@ on:
   pull_request:
     paths:
       - "apps/mobile/**"
+      - "apps/api/tools/iphone-walk.ts"
       - "packages/shared/**"
       - "packages/movement/**"
       - "patches/**"
@@ -26,6 +29,7 @@ on:
     branches: [master]
     paths:
       - "apps/mobile/**"
+      - "apps/api/tools/iphone-walk.ts"
       - "packages/shared/**"
       - "packages/movement/**"
       - "patches/**"
@@ -50,11 +54,21 @@ jobs:
     timeout-minutes: 60
     env:
       OUT: ${{ github.workspace }}/iphone-check
+      BUILT: ${{ github.workspace }}/built-app
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
           persist-credentials: false
+
+      # The worst thing Instagram's story could do on an iPhone (41b-i): leave a person's photo on the clipboard for other
+      # apps or their Mac. The rules, compiled with the Mac's own Swift, no simulator (modules/instagram-story/check/ios).
+      - name: Instagram's story rules on iPhone
+        run: |
+          swiftc -o "$RUNNER_TEMP/story-check" apps/mobile/modules/instagram-story/ios/StoryHandOff.swift \
+            apps/mobile/modules/instagram-story/check/ios/main.swift
+          "$RUNNER_TEMP/story-check"
+
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -62,53 +76,46 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: this machine
+        id: machine
         run: |
+          echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
           sw_vers
           xcodebuild -version
           echo "cores $(sysctl -n hw.ncpu), memory $(( $(sysctl -n hw.memsize) / 1073741824 )) GB, CocoaPods $(pod --version)"
           mkdir -p "$OUT"
 
-      # Feature folder 2's copy: a copy talks to a laptop's server, so nothing here can reach a real person's data.
-      - name: the app's iPhone project
-        working-directory: apps/mobile
-        run: |
-          echo feature2 > .copy
-          pnpm exec expo prebuild --platform ios --no-install
+      # Everything the app is built from, the build's own recipe and the Mac's image included: the same key, the same app.
+      - name: the app already built, if nothing it is built from changed
+        id: built
+        uses: actions/cache/restore@v4
+        with:
+          path: built-app
+          key: iphone-app-${{ steps.machine.outputs.image }}-${{ hashFiles('apps/mobile/src/**', 'apps/mobile/modules/**', 'apps/mobile/plugins/**', 'apps/mobile/assets/**', 'apps/mobile/app.config.ts', 'apps/mobile/copies.json', 'apps/mobile/index.ts', 'apps/mobile/metro.config.js', 'apps/mobile/package.json', 'apps/mobile/scripts/iphone-build.sh', 'packages/shared/src/**', 'packages/movement/src/**', 'packages/engine/src/**', 'packages/engine/definitions/**', 'patches/**', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
 
       - name: CocoaPods' downloads, kept between runs
+        if: steps.built.outputs.cache-hit != 'true'
         uses: actions/cache@v4
         with:
           path: ~/Library/Caches/CocoaPods
           key: pods-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'apps/mobile/modules/*/ios/*.podspec') }}
           restore-keys: pods-${{ runner.os }}-
 
-      # KWAZO_POSE_TRIAL brings the pose trial into this build alone (apps/mobile/modules/phone-test/ios/PhoneTest.podspec).
-      - name: the packages for iPhone
-        working-directory: apps/mobile/ios
-        env:
-          KWAZO_POSE_TRIAL: "1"
-        run: pod install
-
-      # Signed "to run here" (the identity "-"), which needs no Apple account: an unsigned app gets no key store in the
-      # simulator (-34018, the check's third run), and the app keeps its sign-in there.
       - name: build for the simulator
-        working-directory: apps/mobile/ios
+        if: steps.built.outputs.cache-hit != 'true'
+        run: bash apps/mobile/scripts/iphone-build.sh
+
+      - name: keep the built app for the next run
+        if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: built-app
+          key: ${{ steps.built.outputs.cache-primary-key }}
+
+      - name: the app
         run: |
-          workspace=$(ls -d *.xcworkspace | head -1)
-          scheme="${workspace%.xcworkspace}"
-          started=$(date +%s)
-          if ! xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release -sdk iphonesimulator \
-              -destination "generic/platform=iOS Simulator" -derivedDataPath build \
-              ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO \
-              CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
-              build > "$OUT/xcodebuild.log" 2>&1; then
-            grep -nE "error:|BUILD FAILED" "$OUT/xcodebuild.log" | head -60
-            tail -40 "$OUT/xcodebuild.log"
-            exit 1
-          fi
-          echo "built in $(( $(date +%s) - started )) s"
-          app=$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)
-          echo "APP=$PWD/$app" >> "$GITHUB_ENV"
+          if [ "${{ steps.built.outputs.cache-hit }}" = "true" ]; then echo "Built by an earlier run from the same files."; fi
+          app=$(ls -d "$BUILT"/*.app | head -1)
+          echo "APP=$app" >> "$GITHUB_ENV"
           echo "BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" >> "$GITHUB_ENV"
           echo "EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")" >> "$GITHUB_ENV"
           du -sh "$app"
@@ -184,5 +191,173 @@ jobs:
         with:
           name: iphone-check
           path: iphone-check/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      # For the walk's four Macs, within this run only. A folder's copy for the simulator: no secret is in it.
+      - name: hand the app to the walk
+        run: ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/iphone-app.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iphone-app
+          path: ${{ runner.temp }}/iphone-app.zip
+          retention-days: 1
+
+  # The walk (41b-i): on four pretend iPhones at once, a made-up walker signs in on the walk's own server, made on that Mac
+  # and gone with it, and every screen is pictured (apps/mobile/walk). The iPhone Duo is the newer Mac's, which has it.
+  walk:
+    name: the walk on ${{ matrix.shape }}
+    needs: iphone
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shape: a small iPhone
+            key: small
+            runner: macos-26
+            devices: "iPhone SE (3rd generation)|iPhone 16e|iPhone 17e"
+            text: ""
+          - shape: a large iPhone
+            key: large
+            runner: macos-26
+            devices: "iPhone 17 Pro Max"
+            text: ""
+          - shape: the largest text
+            key: largest-text
+            runner: macos-26
+            devices: "iPhone 17"
+            text: accessibility-extra-extra-extra-large
+          - shape: the iPhone Duo
+            key: duo
+            runner: xcode-27
+            devices: "iPhone Duo"
+            text: ""
+    env:
+      PICS: ${{ github.workspace }}/iphone-walk
+      DATABASE_URL: postgres://aihg@localhost:5433/aihg_walk
+      WEB_ORIGIN: http://127.0.0.1:5174
+      PORT: "3001"
+      WALK_EMAIL: walker@example.com
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # Made for this run alone and masked in GitHub's log, so neither is ever printed: the server's own signing key and the
+      # walker's six-digit sign-in code (the server's REVIEW_CODE, which nobody is emailed).
+      - name: the walk's own keys
+        run: |
+          secret=$(openssl rand -hex 32)
+          code=$(( 100000 + $(od -An -N4 -tu4 /dev/urandom | tr -d ' ') % 900000 ))
+          echo "::add-mask::$secret"
+          echo "::add-mask::$code"
+          echo "JWT_SECRET=$secret" >> "$GITHUB_ENV"
+          echo "WALK_CODE=$code" >> "$GITHUB_ENV"
+
+      - name: the walk's own database
+        run: |
+          brew install --quiet pgvector
+          pg=$(brew deps pgvector | grep -E '^postgresql@[0-9]+$' | sort -V | tail -1)
+          brew install --quiet "$pg"
+          bin="$(brew --prefix "$pg")/bin"
+          "$bin/initdb" -D "$RUNNER_TEMP/pg" -U aihg --auth=trust > /dev/null
+          "$bin/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -o "-p 5433" -w start
+          "$bin/createdb" -h localhost -p 5433 -U aihg aihg_walk
+          echo "$pg, $("$bin/postgres" --version)"
+          cd apps/api
+          pnpm run migrate > "$RUNNER_TEMP/migrate.log" 2>&1 || { tail -30 "$RUNNER_TEMP/migrate.log"; exit 1; }
+          pnpm run seed > "$RUNNER_TEMP/seed.log" 2>&1 || { tail -30 "$RUNNER_TEMP/seed.log"; exit 1; }
+          echo "migrated and seeded"
+
+      # The local walks' server (tools/local-api.ts): a database on this Mac alone. Its log stays on the Mac.
+      - name: the walk's own server
+        working-directory: apps/api
+        run: |
+          REVIEW_EMAIL="$WALK_EMAIL" REVIEW_CODE="$WALK_CODE" nohup node --import tsx tools/local-api.ts > "$RUNNER_TEMP/api.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl -sf "http://localhost:$PORT/health" > /dev/null; then echo "The server answers."; exit 0; fi
+            sleep 2
+          done
+          echo "The server did not answer in 120 s."
+          grep -oE '"msg":"[^"]*"|Error: [^\\]*' "$RUNNER_TEMP/api.log" | tail -10
+          exit 1
+
+      # Maestro presses the buttons: free, open source, the tool Expo's own guide uses to drive a simulator. A version
+      # older than 14 days, checked by its SHA-256 before it runs.
+      - name: Maestro, kept between runs
+        id: maestro
+        uses: actions/cache@v4
+        with:
+          path: ~/maestro-cli-2.12.1.zip
+          key: maestro-cli-2.12.1
+      - name: Maestro
+        run: |
+          zip=~/maestro-cli-2.12.1.zip
+          if [ ! -f "$zip" ]; then
+            curl -sSfL -o "$zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.12.1/maestro.zip"
+          fi
+          echo "54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7  $zip" | shasum -a 256 -c -
+          unzip -q -o "$zip" -d "$RUNNER_TEMP/maestro"
+          echo "$RUNNER_TEMP/maestro/maestro/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/maestro/maestro/bin/maestro" --version
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: iphone-app
+          path: ${{ runner.temp }}
+      - name: ${{ matrix.shape }}
+        run: |
+          xcodebuild -version
+          ditto -x -k "$RUNNER_TEMP/iphone-app.zip" "$RUNNER_TEMP/app"
+          app=$(ls -d "$RUNNER_TEMP"/app/*.app | head -1)
+          type=""
+          device=""
+          IFS='|' read -ra wanted <<< "${{ matrix.devices }}"
+          for name in "${wanted[@]}"; do
+            if device=$(xcrun simctl create kwazo-walk "$name" 2> /dev/null); then type="$name"; break; fi
+          done
+          if [ -z "$type" ]; then echo "This Mac makes none of: ${{ matrix.devices }}"; xcrun simctl list devicetypes | grep -i iphone; exit 1; fi
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          if [ -n "${{ matrix.text }}" ]; then xcrun simctl ui "$device" content_size "${{ matrix.text }}"; fi
+          xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+          xcrun simctl install "$device" "$app"
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+          echo "APP_ID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" >> "$GITHUB_ENV"
+          echo "EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")" >> "$GITHUB_ENV"
+          echo "$type, $(xcrun simctl ui "$device" content_size)"
+          mkdir -p "$PICS"
+          echo "$type" > "$PICS/iphone.txt"
+
+      - name: the walk
+        run: node apps/mobile/walk/walk.mjs
+
+      - name: the app's own crash reports
+        if: ${{ always() && env.EXECUTABLE != '' }}
+        run: |
+          if ls ~/Library/Logs/DiagnosticReports/"$EXECUTABLE"-*.ips > /dev/null 2>&1; then
+            cp ~/Library/Logs/DiagnosticReports/"$EXECUTABLE"-*.ips "$PICS/"
+            echo "The app crashed during the walk."
+            exit 1
+          fi
+          echo "The app never crashed."
+
+      - name: keep the pictures
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: iphone-walk-${{ matrix.key }}
+          path: iphone-walk/
           retention-days: 14
           if-no-files-found: ignore

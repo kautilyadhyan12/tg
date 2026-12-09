@@ -1,0 +1,15 @@
+# One tab of the walk: pressed by its own id (look/TabBar.tsx), pictured at its top and twice scrolled.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: ${'tab-' + TAB}
+- waitForAnimationToEnd
+- takeScreenshot: ${NAME}
+- scroll
+- takeScreenshot: ${NAME + '-lower'}
+- scroll
+- takeScreenshot: ${NAME + '-lowest'}
+- swipe:
+    direction: DOWN
+- swipe:
+    direction: DOWN

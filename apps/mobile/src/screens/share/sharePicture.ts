@@ -31,7 +31,7 @@ export interface SharePicture {
   share: (uri: string, kind: CardKind, title: string) => Promise<void>;
   /** Into the phone's Photos. "refused": the person said no to the phone's question (an iPhone, or Android 10 and older). */
   save: (uri: string) => Promise<"saved" | "refused">;
-  /** Instagram is on the phone and takes a story from KWAZO: an Android phone with Instagram, never an iPhone yet. */
+  /** Instagram is on the phone and takes a story from KWAZO: a phone with Instagram, Android or iPhone (41b-i). */
   storyOffered: () => boolean;
   /** Instagram's own story screen, the sticker over the photo or, with none, the app's dark colour: false when Instagram
    *  did not open. */

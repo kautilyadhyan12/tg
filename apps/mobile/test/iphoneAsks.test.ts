@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { insideTheIphoneCheck, setting } from "./iphoneSetting";
-import { IPHONE_ASKS, configFor, copyFor, storeConfig } from "../app.config";
+import { IPHONE_ASKS, IPHONE_ASKS_ABOUT, configFor, copyFor, storeConfig } from "../app.config";
 
 // What an iPhone shows under its question before KWAZO may use the camera, location, motion, Bluetooth and photos
 // (ROADMAP Stage 5 41a). Each plugin that writes a sentence keeps one already written only when handed none, so every
@@ -40,8 +40,12 @@ describe("the iPhone's sentences", () => {
   });
 
   it("are in every build's settings, the store's too", () => {
-    expect(copy.ios?.infoPlist).toEqual(IPHONE_ASKS);
-    expect(store.ios?.infoPlist).toEqual(IPHONE_ASKS);
+    expect(copy.ios?.infoPlist).toEqual({ ...IPHONE_ASKS, LSApplicationQueriesSchemes: ["instagram-stories"] });
+    expect(store.ios?.infoPlist).toEqual({ ...IPHONE_ASKS, LSApplicationQueriesSchemes: ["instagram-stories"] });
+  });
+
+  it("ask the phone about Instagram's story screen alone (41b-i), never about any other app", () => {
+    expect(IPHONE_ASKS_ABOUT).toEqual(["instagram-stories"]);
   });
 
   it("are handed to every plugin that would write its own", () => {
@@ -155,5 +159,10 @@ describe.runIf(built !== undefined)("the app the iPhone check built", () => {
     );
     expect(asks).toEqual(IPHONE_ASKS);
     expect(plist["CFBundleIdentifier"]).toBe("com.aihomegym.dev.feature2");
+  });
+
+  it("may ask the phone about Instagram's story screen, and no other app", () => {
+    const plist = JSON.parse(readFileSync(built ?? "", "utf8")) as Record<string, unknown>;
+    expect(plist["LSApplicationQueriesSchemes"]).toEqual(["instagram-stories"]);
   });
 });

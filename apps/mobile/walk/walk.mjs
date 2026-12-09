@@ -1,0 +1,132 @@
+// THE IPHONE WALK (ROADMAP Stage 5 41b-i). On GitHub's Mac, after the iPhone check has built the app, a made-up walker signs
+// in on one pretend iPhone and every screen is pictured: Get started, Before you start, setup, the five tabs and the pages
+// each opens. Maestro presses the buttons (flows/); between its parts the walk's own server is told what a finger does
+// badly (apps/api/tools/iphone-walk.ts): setup's answers, a business the walker trains at, a workout.
+//
+// The repository is public, so the pictures and every line kept are published: the walker is made up, the server lives and
+// dies on that Mac, and the sign-in code is masked in GitHub's log (iphone.yml), typed only after the last picture of the
+// sign-in part, and that part's own record is never kept. Before the pictures are handed over, any kept text holding the
+// code is taken out and the walk fails.
+//
+// From the repository's root, on the Mac: node apps/mobile/walk/walk.mjs
+// Needs DEVICE, APP_ID, PICS, WALK_EMAIL and WALK_CODE, and the walk server's own DATABASE_URL, JWT_SECRET, WEB_ORIGIN, PORT.
+import { spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, extname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repo = join(here, "..", "..", "..");
+
+/** A picture the walk took itself: two digits, a dash, then its name ("05-date-of-birth-wheels.png"). Maestro's own pictures
+ *  of a failure are named otherwise. */
+export const isWalkPicture = (file) => /^\d{2}-[a-z0-9-]+\.png$/.test(basename(file));
+
+/** Kept files read as text, to be searched for the code before they are handed over. */
+const TEXT = new Set([".json", ".txt", ".log", ".xml", ".yaml", ".yml", ".html", ".md", ""]);
+
+/** Every file under `folder`, deepest included. */
+export function filesUnder(folder) {
+  const found = [];
+  for (const name of readdirSync(folder)) {
+    const path = join(folder, name);
+    if (statSync(path).isDirectory()) found.push(...filesUnder(path));
+    else found.push(path);
+  }
+  return found;
+}
+
+/** The kept text files that hold the code anywhere in them. An empty code is a mistake of the caller, never "none". */
+export function holdingTheCode(folder, code) {
+  if (!/^\d{6}$/.test(code)) throw new Error("The walk's code is six digits.");
+  return filesUnder(folder).filter((file) => TEXT.has(extname(file).toLowerCase()) && readFileSync(file, "latin1").includes(code));
+}
+
+function need(name) {
+  const value = process.env[name];
+  if (value === undefined || value === "") throw new Error(`walk.mjs needs ${name}.`);
+  return value;
+}
+
+function walk() {
+  const device = need("DEVICE");
+  const appId = need("APP_ID");
+  const pics = need("PICS");
+  const email = need("WALK_EMAIL");
+  const code = need("WALK_CODE");
+  const record = join(pics, "record");
+  mkdirSync(record, { recursive: true });
+  const unkept = mkdtempSync(join(tmpdir(), "walk-"));
+  const said = [];
+  const say = (line) => {
+    said.push(line);
+    console.log(line);
+  };
+
+  /** One part of the walk, Maestro pressing the buttons; its pictures go to PICS, its own record to PICS/record unless
+   *  `keep` is false (the sign-in part, whose record could hold the code). True when every step it must do was done. */
+  const part = (flow, keep, env = {}) => {
+    const out = join(keep ? record : unkept, flow.replace(/\.yaml$/, ""));
+    mkdirSync(out, { recursive: true });
+    const vars = { APP_ID: appId, ...env };
+    const args = ["--device", device, "test", "--test-output-dir", out, "--debug-output", out];
+    for (const [key, value] of Object.entries(vars)) args.push("--env", `${key}=${value}`);
+    args.push(join(here, "flows", flow));
+    const started = Date.now();
+    const run = spawnSync("maestro", args, { cwd: out, stdio: "inherit", timeout: 25 * 60_000 });
+    for (const file of filesUnder(out).filter(isWalkPicture)) copyFileSync(file, join(pics, basename(file)));
+    const ok = run.status === 0;
+    say(`${ok ? "done" : "NOT DONE"}  ${flow}  (${String(Math.round((Date.now() - started) / 1000))} s)`);
+    return ok;
+  };
+
+  /** The walk's server, told one thing as the walker (apps/api/tools/iphone-walk.ts). */
+  const server = (step) => {
+    const run = spawnSync("pnpm", ["--filter", "api", "exec", "node", "--import", "tsx", "tools/iphone-walk.ts", step, email], {
+      cwd: repo,
+      encoding: "utf8",
+    });
+    if (run.status !== 0) {
+      say(`NOT DONE  the server's ${step}: ${(run.stderr.match(/Error: .*/) ?? ["no error line"])[0]}`);
+      return null;
+    }
+    return run.stdout;
+  };
+  const state = () => {
+    const line = (server("state") ?? "").split("\n").find((l) => l.startsWith("{"));
+    return line === undefined ? { started: false, setUp: false } : JSON.parse(line);
+  };
+
+  let failed = false;
+  if (!part("sign-in.yaml", false, { EMAIL: email, CODE: code })) {
+    failed = true;
+    say("The walker could not sign in: nothing after it was walked.");
+  } else {
+    if (!part("before-you-start.yaml", true) || !state().started) {
+      failed = true;
+      if (server("start") !== null) say("Before you start was finished through the server.");
+    }
+    if (server("answers") === null) failed = true;
+    if (!part("setup.yaml", true) || !state().setUp) {
+      failed = true;
+      if (server("finish") !== null) say("Setup was finished through the server.");
+    }
+    if (server("gym") === null) failed = true;
+    if (!part("tabs.yaml", true)) failed = true;
+  }
+  rmSync(unkept, { recursive: true, force: true });
+
+  const pictures = readdirSync(pics).filter(isWalkPicture).sort();
+  say(`${String(pictures.length)} pictures: ${pictures.join(", ")}`);
+  const leaked = holdingTheCode(pics, code);
+  for (const file of leaked) rmSync(file, { force: true });
+  if (leaked.length > 0) {
+    failed = true;
+    say(`${String(leaked.length)} kept files held the sign-in code and were taken out of the download.`);
+  }
+  writeFileSync(join(pics, "walk.txt"), `${said.join("\n")}\n`);
+  return failed ? 1 : 0;
+}
+
+if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.argv[1]) process.exit(walk());

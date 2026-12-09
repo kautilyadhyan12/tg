@@ -1,0 +1,50 @@
+# The iPhone walk, part 2: Before you start, as a person meets it. The wheels are turned far into the past, so the walker
+# is an adult; Agree and continue is pressed only when no parent's tick is asked. Whatever is left undone here, walk.mjs
+# finishes through the server, so the rest of the walk still runs.
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible: "Before you start"
+    timeout: 30000
+- takeScreenshot: 04-before-you-start
+- tapOn:
+    id: "date-of-birth-box"
+- waitForAnimationToEnd
+- takeScreenshot: 05-date-of-birth-wheels
+- repeat:
+    times: 2
+    commands:
+      - swipe:
+          from:
+            id: "wheel-Day"
+          direction: UP
+          duration: 300
+- repeat:
+    times: 2
+    commands:
+      - swipe:
+          from:
+            id: "wheel-Month"
+          direction: UP
+          duration: 300
+- repeat:
+    times: 6
+    commands:
+      - swipe:
+          from:
+            id: "wheel-Year"
+          direction: UP
+          duration: 200
+- waitForAnimationToEnd
+- takeScreenshot: 06-date-of-birth-turned
+- tapOn: "Done"
+- waitForAnimationToEnd
+- takeScreenshot: 07-date-of-birth-picked
+- runFlow:
+    when:
+      notVisible: "My parent or guardian agrees"
+    commands:
+      - scrollUntilVisible:
+          element: "Agree and continue"
+          direction: DOWN
+      - tapOn: "Agree and continue"

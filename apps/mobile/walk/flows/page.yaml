@@ -1,0 +1,16 @@
+# One page of the walk: opened by its words (OPEN), pictured as it opens (NAME) and once scrolled (NAME-lower), then left
+# by its own Back or Close. Each step may fail without stopping the walk: a page the walk cannot open is missing from the
+# pictures, and walk.mjs lists every picture it expected and did not get.
+appId: ${APP_ID}
+---
+- tapOn:
+    text: ${OPEN}
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: ${NAME}
+- scroll
+- takeScreenshot: ${NAME + '-lower'}
+- tapOn:
+    text: "Back|Close"
+    optional: true
+- waitForAnimationToEnd
