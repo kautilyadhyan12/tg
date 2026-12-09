@@ -1,0 +1,20 @@
+# The training questions a member is asked the first time Exercises or My Workout opens (setup leaves them for then):
+# pictured as asked, answered by hand, pictured answered.
+appId: ${APP_ID}
+---
+- takeScreenshot: 33-workout-asks-training
+- tapOn: "Intermediate.*"
+- waitForAnimationToEnd
+- takeScreenshot: 33-workout-asks-training-answered
+- tapOn: "Next"
+- waitForAnimationToEnd
+- takeScreenshot: 34-workout-asks-equipment
+- tapOn: "Home.*"
+- scrollUntilVisible:
+    element: "Dumbbells.*"
+    direction: DOWN
+- tapOn: "Dumbbells.*"
+- waitForAnimationToEnd
+- takeScreenshot: 34-workout-asks-equipment-answered
+- tapOn: "Done"
+- waitForAnimationToEnd

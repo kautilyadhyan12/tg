@@ -127,7 +127,7 @@ describe("a screen the walk did not reach is named, never pictured under its nam
   });
 
   it("answers setup by hand, never through the server before its screens", () => {
-    expect(code(flows[4] ?? "")).toContain('- tapOn: "Lose"');
+    expect(code(flows[4] ?? "")).toContain('- tapOn: "Lose weight"');
     expect(code(flows[4] ?? "")).toContain('- tapOn: "I have read and understood this"');
     const order = [...walk.matchAll(/part\("([a-z-]+)\.yaml"|server\("([a-z]+)"\)/g)].map((m) => m[1] ?? m[2]);
     expect(order.indexOf("answers")).toBeGreaterThan(order.indexOf("setup"));

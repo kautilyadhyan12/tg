@@ -24,7 +24,7 @@ const repo = join(here, "..", "..", "..");
 export const isWalkPicture = (file) => /^\d{2}-[a-z0-9-]+\.png$/.test(basename(file));
 
 /** Pictures a walk takes only when the app asks: never missed when absent. */
-const ASKED_ONLY = new Set(["02-email-return-key-did-nothing", "15-setup-your-gym", "19-notifications-ask"]);
+const ASKED_ONLY = new Set(["02-email-return-key-did-nothing", "15-setup-your-gym", "19-notifications-ask", "41-food-asks", "41-food-asks-answered"]);
 
 /** What each shared part pictures, from the NAME it is handed (flows/tab.yaml, page.yaml, long-page.yaml). */
 const PART_PICTURES = {
