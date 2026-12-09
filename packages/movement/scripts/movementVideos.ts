@@ -609,7 +609,9 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       kinds: ["camera"],
       why:
         "54j, 2026-12-03: the camera follows him as he walks, up to 39 cm a second, the whole video, so where his feet land and how far he " +
-        "goes are not his own. Told Kd that day: he kept it setting numbers, and 54k-iii measures it beside the new lunge people.",
+        "goes are not his own. Told Kd that day: he kept it setting numbers, and 54k-iii measures it beside the new lunge people. " +
+        "54k-iii, 2026-12-09, measured: without the two moving-camera parts (Barbell Forward Lunge1 and the rooftop man's first take) only the lunge's \"knees bent\" moves, " +
+        "119 to 110 (the shallowest lunge, 103.84 degrees, is theirs), a joint's own angle, which a camera sliding along beside a person does not change; both keep setting numbers.",
     },
   },
   {
@@ -627,7 +629,9 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       kinds: ["camera"],
       why:
         "54j, 2026-12-03: in the part played the camera follows him for its first 1.5 s, up to 15 cm a second, then stands. Told Kd that day: " +
-        "he kept it setting numbers, and 54k-iii measures it beside the new lunge people.",
+        "he kept it setting numbers, and 54k-iii measures it beside the new lunge people. " +
+        "54k-iii, 2026-12-09, measured: without the two moving-camera parts (Barbell Forward Lunge1 and the rooftop man's first take) only the lunge's \"knees bent\" moves, " +
+        "119 to 110 (the shallowest lunge, 103.84 degrees, is theirs), a joint's own angle, which a camera sliding along beside a person does not change; both keep setting numbers.",
     },
   },
   {

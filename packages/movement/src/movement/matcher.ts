@@ -741,8 +741,8 @@ export class MovementMatcher {
   private readonly driveIsHeight: boolean;
   /** Whether standing ready waits for the feet on the floor line: a drive on a height above the floor does; the hips' place
    *  on the picture itself stands on no floor (54k-iii, a step-up: with one foot up on the box, the floor line settles
-   *  slowly, and Kd's reference woman stood still in her start position from 1.03 to 1.63 s read off it in all but one
-   *  picture, so her first step-up was never begun). */
+   *  slowly, and Kd's reference woman stood still in her start position from 1.03 to 1.67 s read off it in every picture,
+   *  so her first step-up was never begun). */
   private readonly waitsForFloor: boolean;
   /** Where the drive is read (`Movement.drive.read`): on the picture only, or on the picture where it gives it, else in 3D. */
   private readonly driveRead: "flat" | "either";

@@ -3607,6 +3607,56 @@ laptop does but the rack's first take, whose hand the phone misreads behind the 
 another movement, silent); under the squat a push press's dip is told "Go lower to count." on both, by the squat's depth on the
 laptop and its knees on the phone (`phoneOpen`).
 
+**As built, the lunges and the step-up (54k-iii, 2026-12-09; `rulings/2026-12-09-54k-iii.md`).** Kd's four folders: three lunges
+on the lunge's movement and the dumbbell step-up, a movement of its own (`movements/step-up.json`), each a camera file of its
+research file's every mistake with its how-to (voice lines version 13). **The lunges** (`exercises/kettlebell_forward_lunge.json` 10,
+`barbell_forward_lunge.json` 7, `dumbbell_reverse_lunge.json` 9): every video of their folders was the lunge's since 52c-i, so no
+video is new and no lunge number moves; each checks leaning too far forward side on, on the plate lunge's reading and line (47,
+silent; past "chest up" told "Keep your chest up."), and marks every other mistake with why (the step's length and the front knee
+as the plate lunge's; the kettlebell's bell drifting, the arms holding the bell at the chest or two at the sides on Kd's three
+videos; the reverse lunge's step too long and back heel). Their references, each its clip's source: Kettlebell Forward Lunge1, Barbell
+Forward Lunge2's second take, Dumbbell Reverse Lunge.mp4. Measured on Kd's two moving-camera barbell lunge parts, which 54j left
+setting numbers until this job: without them only "knees bent" moves (119 to 110; the shallowest lunge, 103.84 degrees, is
+theirs), a joint's own angle, which a camera sliding along beside a person does not change, so they keep setting numbers.
+**The step-up.** Two women (Dumbbell Step-Up1, the clip's source, and Step-Up2; the old copy's Dumbbell Step-Up.mp4 is mostly a
+one-arm dumbbell row and stays another movement), 2 step-ups each by eye, both side on. Measured first (`reviews/54k-iii` in exercise
+folder 1, outside git): the hips rise up the picture by about the box's own height, 0.37 to 0.46 of a leg on a box standing the
+working ankle 0.31 above the other, 0.50 to 0.55 on a bench at 0.45 to 0.51; the start position is one foot up on the box, and a woman
+may keep it there between step-ups or put it down. **The movement:** the drive is the hips' place on the picture (54h's measure) rising;
+**the start position**, every condition its own line, none fitted: one ankle at least 0.15 of a leg above the other (half the lower
+box), the thigh on the box raised 30 degrees more than the other (on the lowest box a thigh rises about 45; the women 44 and more),
+the straighter knee within 45 degrees of straight (the women 141 at the least), the trunk within 20 of upright, the hips 0.6 of a leg
+above the floor. The knee's and the thigh's were added for two traps found on the way: a facing squat's bottom reads the ankles 0.18
+of a leg apart (its straighter knee 121 at most), a kettlebell push press's dip 0.19 to 0.24 apart with one knee at 137 (its thighs 5
+to 16 apart), and standing up from either was a step-up. **All the way up** is a new reading, a share (`share` in the movement's
+file): the rise as a share of how far apart the ankles stood in the start position, read as the start position reads them (both
+readings), so a low step and a high bench are each all the way up at 1; the line is three quarters of 1, the share every count line
+takes of its shallowest rep (fitted from the two women it would be 0.81, and 0.81 to 0.97 with one left out); "Stand all the way up on
+the box to count." from three quarters of that. "Depth" 0.11, the least that allows on the lowest box, is the line a rep starts at (half
+of it) and comes back by. At the top the trunk within 20 degrees of upright ("chest up"), and the feet within a metre of where they
+stood, where the camera sees them ("feet stay by the box"; a trailing foot moved 0.62 m at most; a walk to the phone and back further).
+With two women no line is fitted (each from one woman: chest up 2 to 5 degrees, the feet 0.44 to 0.68 m), so each rests on its stated
+reason and the women's readings are written beside it. **The matcher, for this drive alone:** a drive on the hips' place on the
+picture waits for no floor line (54h's measure stands on none: the reference woman stood still in her start position from 1.03 to
+1.67 s read off the floor line in every picture, and her first step-up was never begun); and a movement whose start position is
+"left as the rep begins" begins a rep only within half a second of the person being in it (Kd's own `usual_v12`: a knee on a chair read
+as a foot up on a box, and seconds later his walk towards the raised phone, played 1.5 or 2 times as slowly, was a step-up lost from
+view, told "Keep your whole body in view."). The calf raise's "held all through the rep" was tried first and not kept: a foot put back
+on the box between step-ups lifted the hips past the line a rep starts at under three replays, that small "rep" was another movement,
+the start position was forgotten and the next step-up lost. **Which leg is not told:** the pose model swaps the second woman's legs
+from picture to picture while she stands split (her ankles' places on the picture change sides at 0.1, 0.5, 0.7, 3.0, 3.2 and 3.4 s), so
+the step-up is counted as plain reps. **Measured:** both women count 2 of 2 as filmed, with each left out, under every replay that must
+hold and every replay shown (the floor view included), nothing said; every other video of Kd's folders counts 0 under the step-up and
+is told nothing, as filmed, under every held replay and with every set of numbers; each lunge set counts by eye under each of the three
+lunge files, nothing marked or said; the four references count every rep under every held replay and from a phone on the floor (none
+lost); the phone's own reading of every lunge and step-up video counts, marks and says what the laptop's does. The lock (0.95 m,
+1.35) and the turn (50) do not move: the step-up is held inside the lock's room (its sets 0.37 m and 1.07 times at most) and never
+widens it; the turn's furthest set is still 31.2 degrees (1,426 sets). **What the step-up's camera file does not check** (each on its
+page, with why): pushing off the trailing leg, a box too high, leaning forward (a "slight hinge" gives no line, and two women set
+none), the knee caving in (both videos side on), part of the foot on the box, dropping down quickly (the women lower in under a
+second; the file's 2 to 3 seconds is a tempo), the dumbbells swinging, the hips shifting: the camera counts it and coaches none yet.
+Try the camera has the four.
+
 ### 12.6 The coach's voice (added to §11.8)
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say

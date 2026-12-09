@@ -222,17 +222,17 @@ describe("a drive on the hips' place on the picture waits for no floor line", ()
 describe("a share reads a height standing apart, of a drive on a height", () => {
   it("a share of a height that is not left against right is refused", () => {
     const wrong: Movement = { ...STEP_UP, rules: STEP_UP.rules.map((r) => (r.name === "all the way up" ? { ...r, read: { kind: "share", of: "hips height" } } : r)) };
-    expect(() => checkMovement(wrong)).toThrow(/not a height left against right/);
+    expect(() => { checkMovement(wrong); }).toThrow(/not a height left against right/);
   });
 
   it("a share of a width or an angle left against right is refused", () => {
     const wrong: Movement = { ...STEP_UP, rules: STEP_UP.rules.map((r) => (r.name === "all the way up" ? { ...r, read: { kind: "share", of: "knees, left against right" } } : r)) };
-    expect(() => checkMovement(wrong)).toThrow(/not a height left against right/);
+    expect(() => { checkMovement(wrong); }).toThrow(/not a height left against right/);
   });
 
   it("a share on a drive that is not a height is refused", () => {
     const wrong: Movement = { ...STEP_UP, drive: { measure: "trunk lean", toward: "lower" } };
-    expect(() => checkMovement(wrong)).toThrow(/the drive, trunk lean, is not one/);
+    expect(() => { checkMovement(wrong); }).toThrow(/the drive, trunk lean, is not one/);
   });
 });
 
