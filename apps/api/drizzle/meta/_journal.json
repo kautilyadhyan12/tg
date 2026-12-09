@@ -1898,6 +1898,13 @@
       "when": 1790985600271,
       "tag": "0271_join_from_page",
       "breakpoints": true
+    },
+    {
+      "idx": 271,
+      "version": "7",
+      "when": 1791072000272,
+      "tag": "0272_page_looks",
+      "breakpoints": true
     }
   ]
 }

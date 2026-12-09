@@ -8,6 +8,7 @@ import {
   GYM_PAGE_MAX_PHOTOS,
   typedFacility,
 } from '@app/shared';
+import { lookOf } from '../gymPageLooks';
 
 export const FACILITY_CHOICES = GYM_FACILITIES.map((key) => ({ key, label: GYM_FACILITY_WORDS[key] }));
 
@@ -24,6 +25,37 @@ export function pageDraft(page) {
     memberships: (page?.memberships ?? []).filter((m) => m.shown).map((m) => m.typeId),
     // The logo the page has is `{ id }`; one picked here and not yet saved is `{ id: null, base64, preview, width, height }` (Q2).
     logo: page?.logo ? { id: page.logo.id } : null,
+    // The page's look and colour (Q3).
+    ...lookOf(page),
+  };
+}
+
+// ── THE LOOK AND COLOUR (Q3) ──────────────────────────────────────────────────
+
+export function lookChanged(draft, page) {
+  const saved = lookOf(page);
+  return draft.look !== saved.look || draft.colour !== saved.colour;
+}
+
+/** The page as visitors would see it with the draft saved: what the preview draws. `photos` are the panel's, each
+ *  `{ key, src }`; `hours` the business's opening hours, or null while they load. */
+export function previewPage(draft, page, gym, hours) {
+  const ticked = new Set(draft.memberships);
+  return {
+    name: gym?.name ?? '',
+    city: gym?.city ?? null,
+    orgType: gym?.orgType ?? 'gym',
+    about: draft.about.trim(),
+    facilities: inOrder(draft.facilities),
+    ownFacilities: [...draft.ownFacilities],
+    hours,
+    // In the page's own order, as the server lists them.
+    memberships: (page?.memberships ?? [])
+      .filter((m) => ticked.has(m.typeId))
+      .map((m) => ({ typeId: m.typeId, name: m.name, description: m.description, ask: m.ask, free: m.free, price: m.price, amount: m.amount, per: m.per, details: m.details })),
+    look: draft.look,
+    colour: draft.colour,
+    robotCheckKey: null,
   };
 }
 
@@ -163,12 +195,19 @@ export function pageRequest(draft, page = null) {
   };
   // The memberships go only when their ticks changed: a line archived elsewhere never refuses a save of "About us".
   if (page !== null && membershipsChanged(draft, page)) body.shownMemberships = [...draft.memberships];
+  // The look and colour, likewise only when changed (Q3): the server keeps them when they are left out.
+  if (page !== null && lookChanged(draft, page)) {
+    body.look = draft.look;
+    body.colour = draft.colour;
+  }
   return body;
 }
 
-/** Whether the page's words, ticks or switch changed (what `setGymPage` saves). */
+/** Whether the page's words, ticks, look or switch changed (what `setGymPage` saves). */
 export function fieldsChanged(draft, page) {
-  return membershipsChanged(draft, page) || JSON.stringify(pageRequest(draft)) !== JSON.stringify(pageRequest(pageDraft(page)));
+  return (
+    membershipsChanged(draft, page) || lookChanged(draft, page) || JSON.stringify(pageRequest(draft)) !== JSON.stringify(pageRequest(pageDraft(page)))
+  );
 }
 
 export function photosChanged(draft, page) {

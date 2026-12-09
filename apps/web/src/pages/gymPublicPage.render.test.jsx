@@ -14,6 +14,7 @@ vi.mock('../api/orgsApi', async (importOriginal) => {
 });
 
 const GymPublicPage = (await import('./GymPublicPage')).default;
+const { PAGE_COLOURS, PAGE_LOOKS } = await import('./gymPageLooks');
 
 const PAGE = {
   name: 'Canal Street Gym',
@@ -208,8 +209,18 @@ describe('memberships and Join (Q1)', () => {
   const withLines = {
     ...PAGE,
     memberships: [
-      { typeId: GOLD, name: 'Gold Monthly', description: 'Our most popular plan.', ask: 'join', free: false, price: '£45.00 every month', details: ['Unlimited classes', '£20.00 joining fee'] },
-      { typeId: TRIAL, name: '7-day trial', description: null, ask: 'trial', free: true, price: 'Free', details: ['Lasts 7 days'] },
+      {
+        typeId: GOLD,
+        name: 'Gold Monthly',
+        description: 'Our most popular plan.',
+        ask: 'join',
+        free: false,
+        price: '£45.00 every month',
+        amount: '£45.00',
+        per: 'every month',
+        details: ['Unlimited classes', '£20.00 joining fee'],
+      },
+      { typeId: TRIAL, name: '7-day trial', description: null, ask: 'trial', free: true, price: 'Free', amount: 'Free', per: '', details: ['Lasts 7 days'] },
     ],
   };
   const line = (name) => screen.getAllByTestId('page-membership').find((li) => within(li).queryByRole('heading', { name }) !== null);
@@ -256,7 +267,10 @@ describe('memberships and Join (Q1)', () => {
     api.getPublicGymPage.mockResolvedValue({ data: { page: withLines } });
     draw();
     await screen.findByRole('heading', { name: 'Memberships' });
-    for (const text of ['£45.00 every month', 'Unlimited classes', '£20.00 joining fee', 'Our most popular plan.', 'Free', 'Lasts 7 days']) expect(screen.getByText(text)).toBeTruthy();
+    // The price as its amount, large, and what it is for beside it (Q3).
+    for (const text of ['£45.00', 'every month', 'Unlimited classes', '£20.00 joining fee', 'Our most popular plan.', 'Free', 'Lasts 7 days']) expect(screen.getByText(text)).toBeTruthy();
+    expect(screen.getByText('£45.00').closest('p').textContent).toBe('£45.00 every month');
+    expect(screen.getByText('£45.00').className).toBe('pg-amount');
     fireEvent.click(within(line('7-day trial')).getByRole('button', { name: 'Book a free trial' }));
     const box = within(line('7-day trial')).getByTestId('join-box');
     expect(box.textContent).toContain('Send your details and Canal Street Gym will be in touch to arrange it.');
@@ -269,7 +283,7 @@ describe('memberships and Join (Q1)', () => {
   it('a free membership says the business will be in touch, never to pay', async () => {
     const COMMUNITY = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
     api.getPublicGymPage.mockResolvedValue({
-      data: { page: { ...PAGE, memberships: [{ typeId: COMMUNITY, name: 'Community', description: null, ask: 'join', free: true, price: 'Free', details: [] }] } },
+      data: { page: { ...PAGE, memberships: [{ typeId: COMMUNITY, name: 'Community', description: null, ask: 'join', free: true, price: 'Free', amount: 'Free', per: '', details: [] }] } },
     });
     draw();
     await screen.findByRole('heading', { name: 'Memberships' });
@@ -288,7 +302,7 @@ describe('memberships and Join (Q1)', () => {
   });
 
   it('a paid trial is never called free', async () => {
-    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [{ ...withLines.memberships[1], free: false, price: '£10.00' }] } } });
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [{ ...withLines.memberships[1], free: false, price: '£10.00', amount: '£10.00' }] } } });
     draw();
     await screen.findByRole('heading', { name: 'Memberships' });
     expect(screen.getByRole('button', { name: 'Book a trial' })).toBeTruthy();
@@ -304,6 +318,82 @@ describe('memberships and Join (Q1)', () => {
     draw('/gyms/canal-street-gym?embed=1');
     await screen.findByRole('heading', { name: 'Get in touch with Canal Street Gym' });
     expect(screen.queryByRole('button', { name: 'Join' })).toBeNull();
+  });
+});
+
+describe('the look and colour the business picked (Q3)', () => {
+  const root = () => document.querySelector('.pg');
+
+  it('draws the page in its look, with the colour in the shade that look uses, and the robot check to match', async () => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, look: 'bold', colour: 'blue' } } });
+    draw();
+    await screen.findByRole('heading', { level: 1, name: 'Canal Street Gym' });
+    expect(root().firstElementChild.className).toContain('pg-bold');
+    expect(root().style.getPropertyValue('--pg-fill')).toBe(PAGE_COLOURS.blue.dark.fill);
+    expect(root().style.getPropertyValue('--pg-bg')).toBe(PAGE_LOOKS.bold.bg);
+    await waitFor(() => expect(turnstile.render).toHaveBeenCalled());
+    expect(turnstile.render.mock.calls[0][1]).toMatchObject({ theme: 'dark' });
+    cleanup();
+
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, look: 'calm', colour: 'teal' } } });
+    draw();
+    await screen.findByRole('heading', { level: 1, name: 'Canal Street Gym' });
+    expect(root().firstElementChild.className).toContain('pg-calm');
+    expect(root().style.getPropertyValue('--pg-fill')).toBe(PAGE_COLOURS.teal.light.fill);
+    await waitFor(() => expect(turnstile.render).toHaveBeenCalledTimes(2));
+    expect(turnstile.render.mock.calls[1][1]).toMatchObject({ theme: 'light' });
+  });
+
+  it('a page saved before looks existed is drawn as it always was: Clean, orange', async () => {
+    draw();
+    await screen.findByRole('heading', { level: 1, name: 'Canal Street Gym' });
+    expect(root().firstElementChild.className).toContain('pg-clean');
+    expect(root().style.getPropertyValue('--pg-fill')).toBe(PAGE_COLOURS.orange.light.fill);
+  });
+
+  it("the form inside a business's own website is in the page's look too", async () => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, look: 'photo', colour: 'green' } } });
+    draw('/gyms/canal-street-gym?embed=1');
+    await screen.findByRole('heading', { name: 'Get in touch with Canal Street Gym' });
+    expect(root().firstElementChild.className).toContain('pg-photo');
+    expect(root().style.getPropertyValue('--pg-fill')).toBe(PAGE_COLOURS.green.light.fill);
+  });
+
+  it('the menu bar names only the parts the page has, and its button goes to the memberships, or to the form when there are none', async () => {
+    api.getPublicGymPage.mockResolvedValue({
+      data: { page: { ...PAGE, memberships: [{ typeId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', name: 'Gold', description: null, ask: 'join', free: false, price: '£45.00 every month', amount: '£45.00', per: 'every month', details: [] }] } },
+    });
+    draw();
+    const menu = await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
+    const links = within(menu).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')]);
+    expect(links).toEqual([
+      ['Canal Street Gym', '#pg-top'],
+      ['About us', '#pg-about'],
+      ['Memberships', '#pg-memberships'],
+      ['Facilities', '#pg-facilities'],
+      ['Get in touch', '#pg-contact'],
+      ['Join', '#pg-memberships'],
+    ]);
+    // Every place a link goes to is on the page.
+    for (const [, href] of links) expect(document.getElementById(href.slice(1)), href).not.toBeNull();
+    cleanup();
+
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, about: '', facilities: [], ownFacilities: [] } } });
+    draw();
+    const bare = await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
+    expect(within(bare).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Canal Street Gym', '#pg-top'],
+      ['Get in touch', '#pg-contact'],
+    ]);
+  });
+
+  it("the foot of the page says the business's name, its town and today's hours", async () => {
+    draw();
+    await screen.findByRole('heading', { level: 1, name: 'Canal Street Gym' });
+    const foot = screen.getByRole('contentinfo');
+    expect(foot.textContent).toContain('Canal Street Gym');
+    expect(within(foot).getByText('Leeds · Open 24 hours')).toBeTruthy();
+    expect(within(foot).getByRole('link', { name: 'Back to top' }).getAttribute('href')).toBe('#pg-top');
   });
 });
 
@@ -329,15 +419,19 @@ describe('photos (20c-iv-b)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('no photo is cropped: each is shown whole, the main one at its own shape (Kd, click-through)', async () => {
+  it('each photo is trimmed to fit its box, and a tap shows the whole photo (Kd, 2026-12-09)', async () => {
     api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, photos: [{ id: ids[0], width: 1500, height: 2000 }, { id: ids[1], width: 2000, height: 1500 }] } } });
     draw();
     const main = await screen.findByRole('img', { name: 'Canal Street Gym, photo 1 of 2' });
-    for (const img of screen.getAllByRole('img')) {
-      expect(img.className).toContain('object-contain');
-      expect(img.className).not.toContain('object-cover');
-    }
-    expect(main.closest('button').style.aspectRatio).toBe('1500 / 2000');
+    // The main photo at the top, the rest under Photos: each in a box of the look's shape (gymPage.css trims it to fit).
+    expect(main.closest('button').className).toBe('pg-photo-main');
+    expect(main.closest('header')).not.toBeNull();
+    const second = screen.getByRole('img', { name: 'Canal Street Gym, photo 2 of 2' });
+    expect(within(screen.getByRole('region', { name: 'Photos' })).getByRole('img')).toBe(second);
+    fireEvent.click(second.closest('button'));
+    const whole = within(screen.getByRole('dialog', { name: 'Canal Street Gym, photo 2 of 2' })).getByRole('img');
+    expect(whole.className).toContain('object-contain');
+    expect(whole.className).not.toContain('object-cover');
   });
 
   it('one photo has no Previous or Next; no photos, no photo section', async () => {
@@ -354,14 +448,14 @@ describe('photos (20c-iv-b)', () => {
     expect(screen.queryAllByRole('img')).toHaveLength(0);
   });
 
-  it("the logo is above the name, whole, from this page's own address; with none, the name alone (Q2)", async () => {
+  it("the logo is in the menu bar above the name, whole, from this page's own address; with none, the name in its place (Q2, Q3)", async () => {
     const LOGO = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
     api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, logo: { id: LOGO } } } });
     draw();
     const logo = await screen.findByRole('img', { name: 'Canal Street Gym logo' });
     expect(logo.getAttribute('src')).toContain(`/v1/public/gyms/canal-street-gym/logo/${LOGO}`);
     expect(logo.className).toContain('object-contain');
-    expect(logo.style.maxHeight).toBe('80px');
+    expect(logo.closest('nav')).toBe(screen.getByRole('navigation', { name: 'Canal Street Gym menu' }));
     const name = screen.getByRole('heading', { level: 1, name: 'Canal Street Gym' });
     expect(logo.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     cleanup();
@@ -370,6 +464,7 @@ describe('photos (20c-iv-b)', () => {
     draw();
     await screen.findByRole('heading', { level: 1, name: 'Canal Street Gym' });
     expect(screen.queryByRole('img', { name: 'Canal Street Gym logo' })).toBeNull();
+    expect(within(screen.getByRole('navigation', { name: 'Canal Street Gym menu' })).getByText('Canal Street Gym')).toBeTruthy();
   });
 
   it("inside a gym's own website the form stays alone, with no photos", async () => {

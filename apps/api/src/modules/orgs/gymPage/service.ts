@@ -14,8 +14,14 @@ import { randomUUID } from "node:crypto";
 import {
   ENQUIRY_WORDS,
   GYM_ENQUIRIES_KEPT_PER_LEAD,
+  GYM_PAGE_DEFAULT_COLOUR,
+  GYM_PAGE_DEFAULT_LOOK,
   GYM_PAGE_MEMBERSHIP_WORDS,
+  gymPageColourSchema,
+  gymPageLookSchema,
   pageMembership,
+  type GymPageColour,
+  type GymPageLook,
   type GymEnquiryAsk,
   type GymPageMembershipChoice,
   type PageAsk,
@@ -112,7 +118,7 @@ async function membershipChoices(sql: Sql, gymId: string): Promise<GymPageMember
   if (taxIncluded === null) return [];
   return lines.map((line) => {
     const m = worded(line, taxIncluded);
-    return { typeId: m.typeId, name: m.name, price: m.price, ask: m.ask, shown: line.shown };
+    return { ...m, shown: line.shown };
   });
 }
 
@@ -138,8 +144,15 @@ export async function getGymPage(deps: Pick<GymPageDeps, "sql">, userId: string,
     slug: org.slug,
     mayChange: privileges.includes("org.manage"),
     memberships: await membershipChoices(deps.sql, gymId),
+    ...lookOf(page),
   };
 }
+
+/** The page's look and colour; one the lists no longer have is the first page's (Q3). */
+const lookOf = (page: { look: string; colour: string }): { look: GymPageLook; colour: GymPageColour } => ({
+  look: gymPageLookSchema.catch(GYM_PAGE_DEFAULT_LOOK).parse(page.look),
+  colour: gymPageColourSchema.catch(GYM_PAGE_DEFAULT_COLOUR).parse(page.colour),
+});
 
 /** The photos as staff see them, with each one's upload key. */
 const shownPhotos = (rows: readonly repo.PhotoRow[]): GymPageStaffPhoto[] =>
@@ -156,9 +169,9 @@ export async function setGymPage(
 ): Promise<GymPage | null> {
   const { org } = await requireWritablePrivilege(deps, gymId, userId, "org.manage");
   if (!(await limit())) return null;
-  const page: repo.PageRow = { shown: body.shown, about: body.about.trim(), ...facilitiesFrom(body) };
+  const page: repo.PageWrite = { shown: body.shown, about: body.about.trim(), ...facilitiesFrom(body), look: body.look ?? null, colour: body.colour ?? null };
   const shownMemberships = body.shownMemberships ?? null;
-  await deps.sql.begin(async (tx) => {
+  const saved = await deps.sql.begin(async (tx) => {
     let membershipsChanged = 0;
     if (shownMemberships !== null) {
       // The gym's lock, as a Join's own check takes it: a line unticked here is never added to a lead after this commits.
@@ -168,18 +181,27 @@ export async function setGymPage(
       if (live.length !== shownMemberships.length) throw new OrgsError(409, "memberships_changed", GYM_PAGE_MEMBERSHIP_WORDS.changed);
       membershipsChanged = await repo.setShownOnPage(tx, gymId, shownMemberships);
     }
-    await repo.writePage(tx, gymId, page, deps.now());
+    const written = await repo.writePage(tx, gymId, page, deps.now());
     await insertAudit(tx, {
       actorUserId: userId,
       gymId,
       action: "org.page_changed",
       targetType: "gym",
       targetId: gymId,
-      meta: { shown: String(page.shown), ...(shownMemberships === null ? {} : { memberships: String(shownMemberships.length), membershipsChanged: String(membershipsChanged) }) },
+      meta: {
+        shown: String(page.shown),
+        look: written.look,
+        colour: written.colour,
+        ...(shownMemberships === null ? {} : { memberships: String(shownMemberships.length), membershipsChanged: String(membershipsChanged) }),
+      },
     });
+    return written;
   });
   return {
-    ...page,
+    shown: page.shown,
+    about: page.about,
+    ownFacilities: page.ownFacilities,
+    ...lookOf(saved),
     facilities: known(page.facilities),
     photos: shownPhotos(await repo.photosFor(deps.sql, gymId)),
     logo: logoOf(await repo.logoKeyOf(deps.sql, gymId)),
@@ -456,6 +478,7 @@ export async function publicPage(deps: Pick<GymPageDeps, "sql" | "robotCheck" | 
     hours: { ...gymHours, savedWeek: [], closures: gymHours.closures.filter((closure) => closure.day === today) },
     robotCheckKey: deps.robotCheck.siteKey,
     memberships: await pageMemberships(deps.sql, page.gymId),
+    ...lookOf(page),
   };
 }
 

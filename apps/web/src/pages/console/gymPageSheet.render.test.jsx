@@ -20,6 +20,7 @@ const api = {
   orderGymPagePhotos: vi.fn(),
   setGymPageLogo: vi.fn(),
   removeGymPageLogo: vi.fn(),
+  getHours: vi.fn(),
 };
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -632,6 +633,138 @@ describe('the logo (Q2)', () => {
     expect(screen.queryByLabelText('Choose a logo')).toBeNull();
     // Seeing it full size is not a change: a manager may.
     expect(screen.getByRole('button', { name: 'Open your logo full size' })).toBeTruthy();
+  });
+});
+
+describe('the look and colour, and the preview (Q3)', () => {
+  const HOURS = { mode: 'open_24h', timezone: 'Europe/London', clockFormat: '24h', week: [], savedWeek: [], closures: [] };
+  const GOLD = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const LINES = [
+    { typeId: GOLD, name: 'Gold Monthly', description: null, ask: 'join', free: false, price: '£45.00 every month', amount: '£45.00', per: 'every month', details: [], shown: true },
+    { typeId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', name: 'Staff rate', description: null, ask: 'join', free: false, price: '£10.00 every month', amount: '£10.00', per: 'every month', details: [], shown: false },
+  ];
+  const look = (name, inside = document.body) => within(within(inside).getByRole('radiogroup', { name: 'Look' })).getByRole('radio', { name: new RegExp(`^${name}`) });
+  const colour = (name, inside = document.body) => within(within(inside).getByRole('radiogroup', { name: 'Colour' })).getByRole('radio', { name });
+
+  it('a look and colour picked wait for Save, are sent once with it, and a save of the words alone never sends them', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: PAGE } });
+    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...PAGE, ...body } } }));
+    drawSheet();
+    await screen.findByRole('checkbox', { name: 'Show my page' });
+    // A page never given a look shows the one it has: Clean, orange.
+    expect(look('Clean').getAttribute('aria-checked')).toBe('true');
+    expect(colour('Orange').getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText('Colour: Orange')).toBeTruthy();
+
+    fireEvent.click(look('Bold'));
+    fireEvent.click(colour('Blue'));
+    expect(look('Bold').getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText('Colour: Blue')).toBeTruthy();
+    expect(screen.getByText('Not saved')).toBeTruthy();
+    expect(api.setGymPage).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved. Your page is off.');
+    expect(api.setGymPage).toHaveBeenCalledTimes(1);
+    expect(api.setGymPage).toHaveBeenCalledWith(GYM, { shown: false, about: '', facilities: [], ownFacilities: [], look: 'bold', colour: 'blue' });
+    expect(screen.queryByText('Not saved')).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('About us'), { target: { value: 'Open late.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.setGymPage).toHaveBeenCalledTimes(2));
+    expect(api.setGymPage.mock.calls[1][1]).toEqual({ shown: false, about: 'Open late.', facilities: [], ownFacilities: [] });
+  });
+
+  it('Cancel puts back the saved look and colour', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, look: 'calm', colour: 'teal' } } });
+    drawSheet();
+    await screen.findByRole('checkbox', { name: 'Show my page' });
+    expect(look('Calm').getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(colour('Pink'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(colour('Teal').getAttribute('aria-checked')).toBe('true');
+    expect(api.setGymPage).not.toHaveBeenCalled();
+  });
+
+  it('the preview draws the page with what is in the panel, not saved yet, and sends nothing', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: LINES } } });
+    api.getHours.mockResolvedValue({ data: { hours: HOURS } });
+    drawSheet({ gym: { name: 'Canal Street Gym', city: 'Leeds', orgType: 'gym' } });
+    await screen.findByRole('checkbox', { name: 'Show my page' });
+    fireEvent.change(screen.getByLabelText('About us'), { target: { value: 'Open late, every day.' } });
+    fireEvent.click(tick('Showers'));
+    fireEvent.click(look('Big photo'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview my page' }));
+    const preview = await screen.findByRole('dialog', { name: 'Preview of your page' });
+    expect(within(preview).getByRole('heading', { level: 1, name: 'Canal Street Gym' })).toBeTruthy();
+    expect(within(preview).getByText('Open late, every day.')).toBeTruthy();
+    expect(within(preview).getByText('Showers')).toBeTruthy();
+    expect(within(preview).getByText('Not saved yet. Close the preview and press Save to put this on your page.')).toBeTruthy();
+    expect(preview.querySelector('.pg-in').className).toContain('pg-photo');
+    // Only the lines ticked to show, as visitors would see them.
+    expect(within(preview).getAllByTestId('page-membership').map((li) => within(li).getByRole('heading').textContent)).toEqual(['Gold Monthly']);
+    await within(preview).findByText('Open 24 hours');
+    expect(api.getHours).toHaveBeenCalledWith(GYM);
+
+    // The look and colour can be tried here too; the panel keeps them.
+    fireEvent.click(look('Calm', preview));
+    fireEvent.click(colour('Green', preview));
+    expect(preview.querySelector('.pg-in').className).toContain('pg-calm');
+
+    // Its form is checked as the page's is, and says nothing was sent.
+    fireEvent.change(within(preview).getByLabelText('Name'), { target: { value: 'Asha Rao' } });
+    fireEvent.change(within(preview).getByLabelText('Email'), { target: { value: 'asha@example.com' } });
+    fireEvent.click(within(preview).getByRole('button', { name: 'Send' }));
+    expect(within(preview).getByText('This is a preview, so nothing was sent.')).toBeTruthy();
+    fireEvent.click(within(preview).getByRole('button', { name: 'Join' }));
+    const join = within(preview).getByTestId('join-box');
+    fireEvent.change(within(join).getByLabelText('Name'), { target: { value: 'Asha Rao' } });
+    fireEvent.change(within(join).getByLabelText('Email *'), { target: { value: 'asha@example.com' } });
+    fireEvent.click(within(join).getByRole('button', { name: 'Join' }));
+    expect(within(join).getByText('This is a preview, so nothing was sent.')).toBeTruthy();
+
+    // Phone and computer.
+    expect(screen.getByTestId('preview-frame').dataset.size).toBe('computer');
+    fireEvent.click(within(preview).getByRole('radio', { name: 'Phone' }));
+    expect(screen.getByTestId('preview-frame').dataset.size).toBe('phone');
+
+    // Escape goes back to the panel, its changes kept; nothing was saved.
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Preview of your page' })).toBeNull();
+    expect(screen.getByTestId('gym-page-panel')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Keep editing' })).toBeNull();
+    expect(look('Calm').getAttribute('aria-checked')).toBe('true');
+    expect(colour('Green').getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByLabelText('About us').value).toBe('Open late, every day.');
+    expect(api.setGymPage).not.toHaveBeenCalled();
+  });
+
+  it('a manager sees the look and the preview, and nothing to change them with', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, mayChange: false, look: 'bold', colour: 'red' } } });
+    api.getHours.mockResolvedValue({ data: { hours: HOURS } });
+    drawSheet();
+    await screen.findByText('Only the owner can change this page. You can copy its link.');
+    expect(look('Bold').getAttribute('aria-checked')).toBe('true');
+    expect(look('Clean').disabled).toBe(true);
+    expect(colour('Blue').disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Preview my page' }));
+    const preview = await screen.findByRole('dialog', { name: 'Preview of your page' });
+    expect(within(preview).getByText('Your page as visitors see it.')).toBeTruthy();
+    expect(within(preview).queryByRole('radiogroup', { name: 'Look' })).toBeNull();
+    expect(within(preview).queryByRole('radiogroup', { name: 'Colour' })).toBeNull();
+    fireEvent.click(within(preview).getByRole('button', { name: 'Close preview' }));
+    expect(screen.queryByRole('dialog', { name: 'Preview of your page' })).toBeNull();
+  });
+
+  it('opening hours that cannot be read leave the preview without them, and say so', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: PAGE } });
+    api.getHours.mockRejectedValue(new Error('offline'));
+    drawSheet();
+    await screen.findByRole('checkbox', { name: 'Show my page' });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview my page' }));
+    const preview = await screen.findByRole('dialog', { name: 'Preview of your page' });
+    expect(await within(preview).findByText('Your opening hours could not be loaded, so this preview leaves them out.')).toBeTruthy();
+    expect(within(preview).getByRole('heading', { level: 1, name: 'Canal Street Gym' })).toBeTruthy();
   });
 });
 

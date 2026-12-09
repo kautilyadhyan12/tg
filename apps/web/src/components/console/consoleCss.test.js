@@ -470,6 +470,8 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     '../../pages/console/LeadsDelete.jsx',
     '../../pages/console/LeadFileImport.jsx',
     '../../pages/console/GymPageSheet.jsx',
+    // Q3: the look and colour of Your page, and its preview.
+    '../../pages/console/GymPageLook.jsx',
     '../../pages/console/AtRisk.jsx',
     // V7: Attendance and the front desk.
     '../../pages/console/Attendance.jsx',

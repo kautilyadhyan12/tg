@@ -1,0 +1,65 @@
+// The looks and colours of a business's own page (ROADMAP Stage 2 item 29, Q3).
+//
+// THE WORST THING THIS JOB COULD DO TO A REAL PERSON: a business picks a look and a colour, and its visitors cannot read
+// the price, the Join button or the form's words. So the first test measures every pair of words and background the page
+// draws, in every look and every colour, at 7 to 1 or more (Kd, 2026-11-19: never needing a magnifying glass).
+import { describe, expect, it } from 'vitest';
+import { GYM_PAGE_COLOURS, GYM_PAGE_LOOKS } from '@app/shared';
+import { COLOUR_CHOICES, LOOK_CHOICES, PAGE_COLOURS, PAGE_LOOKS, contrast, fieldEdges, lookOf, pageColours, robotCheckTheme, wordPairs } from './gymPageLooks';
+
+describe('the worst thing: words a visitor cannot read', () => {
+  it('every word on the page is 7 to 1 or more on what it sits on, in every look and every colour', () => {
+    const pairs = wordPairs();
+    // Four looks: words and grey words on 5 backgrounds, a problem on 3, and per colour 1 button and 3 page pairs.
+    expect(pairs).toHaveLength(4 * (10 + 3 + 9 * 4));
+    const low = pairs.filter(([, words, behind]) => contrast(words, behind) < 7).map(([what, words, behind]) => `${what}: ${contrast(words, behind).toFixed(2)}`);
+    expect(low).toEqual([]);
+  });
+
+  it('every box to type in has an edge a visitor can see, 3 to 1 or more inside and around it', () => {
+    const low = fieldEdges().filter(([, edge, behind]) => contrast(edge, behind) < 3).map(([what]) => what);
+    expect(low).toEqual([]);
+  });
+
+  it('measures as WCAG does: black on white is 21, a colour on itself is 1, the known grey is 4.54', () => {
+    expect(contrast('#000000', '#FFFFFF')).toBeCloseTo(21, 5);
+    expect(contrast('#1A46AE', '#1A46AE')).toBe(1);
+    expect(contrast('#767676', '#FFFFFF')).toBeCloseTo(4.54, 2);
+  });
+
+  it('the page draws its colours only from the measured lists: each variable is one of them', () => {
+    const measured = new Set([
+      ...Object.values(PAGE_LOOKS).flatMap((l) => [l.bg, l.surface, l.plan, l.field, l.footer, l.edge, l.fieldLine, l.ink, l.muted, l.bad]),
+      ...Object.values(PAGE_COLOURS).flatMap((c) => [c.light.fill, c.light.on, c.light.ink, c.dark.fill, c.dark.on, c.dark.ink]),
+    ]);
+    for (const look of GYM_PAGE_LOOKS) {
+      for (const colour of GYM_PAGE_COLOURS) {
+        for (const value of Object.values(pageColours(look, colour))) expect(measured.has(value), `${look} ${colour} ${value}`).toBe(true);
+      }
+    }
+  });
+});
+
+describe('the lists', () => {
+  it("has a look and a colour for every one the server keeps, and none it does not", () => {
+    expect(Object.keys(PAGE_LOOKS).sort()).toEqual([...GYM_PAGE_LOOKS].sort());
+    expect(Object.keys(PAGE_COLOURS).sort()).toEqual([...GYM_PAGE_COLOURS].sort());
+    expect(LOOK_CHOICES.map((c) => c.name)).toEqual(['Clean', 'Bold', 'Big photo', 'Calm']);
+    expect(COLOUR_CHOICES.map((c) => c.name)).toEqual(['Orange', 'Red', 'Pink', 'Purple', 'Blue', 'Teal', 'Green', 'Yellow', 'Black']);
+  });
+
+  it('Bold draws the dark shade of a colour, the light looks the light shade', () => {
+    expect(pageColours('bold', 'blue')['--pg-fill']).toBe(PAGE_COLOURS.blue.dark.fill);
+    for (const look of ['clean', 'photo', 'calm']) expect(pageColours(look, 'blue')['--pg-fill']).toBe(PAGE_COLOURS.blue.light.fill);
+    expect(robotCheckTheme('bold')).toBe('dark');
+    for (const look of ['clean', 'photo', 'calm']) expect(robotCheckTheme(look)).toBe('light');
+  });
+
+  it('a page with no look, or one this web does not know yet, is drawn as every page was before: Clean, orange', () => {
+    expect(lookOf({})).toEqual({ look: 'clean', colour: 'orange' });
+    expect(lookOf(null)).toEqual({ look: 'clean', colour: 'orange' });
+    expect(lookOf({ look: 'neon', colour: 'gold' })).toEqual({ look: 'clean', colour: 'orange' });
+    expect(lookOf({ look: 'toString', colour: 'constructor' })).toEqual({ look: 'clean', colour: 'orange' });
+    expect(lookOf({ look: 'calm', colour: 'teal' })).toEqual({ look: 'calm', colour: 'teal' });
+  });
+});

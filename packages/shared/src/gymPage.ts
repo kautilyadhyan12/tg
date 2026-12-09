@@ -193,10 +193,9 @@ export const GYM_PAGE_LOGO_WORDS = {
 // a message on the business's leads like any other, saying what was asked for. Nobody becomes a member by it: staff add
 // them, and they pay at the front desk.
 
-/** A live line of the price list in Your page, for its "Show on your page" tick: its price as the page words it. */
-export const gymPageMembershipChoiceSchema = z
-  .object({ typeId: z.uuid(), name: z.string().min(1), price: z.string().min(1), ask: pageAskSchema, shown: z.boolean() })
-  .strict();
+/** A live line of the price list in Your page, for its "Show on your page" tick: worded as the page words it, so the
+ *  preview (Q3) shows it as visitors will. */
+export const gymPageMembershipChoiceSchema = pageMembershipSchema.extend({ shown: z.boolean() }).strict();
 export type GymPageMembershipChoice = z.infer<typeof gymPageMembershipChoiceSchema>;
 
 /** Join's own part of the form: what is asked for, and which line. */
@@ -225,6 +224,34 @@ export const GYM_PAGE_MEMBERSHIP_WORDS = {
   changed: "Your price list was changed somewhere else. Check the memberships ticked and press Save again.",
 } as const;
 
+// ── THE PAGE'S LOOK AND COLOUR (ROADMAP Stage 2 item 29, Q3; spec Part 3 §16.11) ──
+//
+// The business picks one of four looks and one colour. Every colour reads at 7 to 1 or more in every look: the shades
+// themselves are the web's (`apps/web/src/pages/gymPageLooks.js`), measured by its test. More looks are added here as data.
+
+export const GYM_PAGE_LOOKS = ["clean", "bold", "photo", "calm"] as const;
+export const gymPageLookSchema = z.enum(GYM_PAGE_LOOKS);
+export type GymPageLook = z.infer<typeof gymPageLookSchema>;
+export const GYM_PAGE_LOOK_WORDS: Record<GymPageLook, string> = { clean: "Clean", bold: "Bold", photo: "Big photo", calm: "Calm" };
+
+export const GYM_PAGE_COLOURS = ["orange", "red", "pink", "purple", "blue", "teal", "green", "yellow", "black"] as const;
+export const gymPageColourSchema = z.enum(GYM_PAGE_COLOURS);
+export type GymPageColour = z.infer<typeof gymPageColourSchema>;
+export const GYM_PAGE_COLOUR_WORDS: Record<GymPageColour, string> = {
+  orange: "Orange",
+  red: "Red",
+  pink: "Pink",
+  purple: "Purple",
+  blue: "Blue",
+  teal: "Teal",
+  green: "Green",
+  yellow: "Yellow",
+  black: "Black",
+};
+/** A page never given a look: what every page looked like before Q3. */
+export const GYM_PAGE_DEFAULT_LOOK: GymPageLook = "clean";
+export const GYM_PAGE_DEFAULT_COLOUR: GymPageColour = "orange";
+
 /** The gym's page as its staff see it in the console. */
 export const gymPageSchema = z
   .object({
@@ -243,6 +270,9 @@ export const gymPageSchema = z
     mayChange: z.boolean(),
     /** The price list's live lines, each with whether the page shows it (Q1), in the page's order. */
     memberships: z.array(gymPageMembershipChoiceSchema).max(MEMBERSHIP_TYPES_MAX).default([]),
+    /** The page's look and colour (Q3). */
+    look: gymPageLookSchema.default(GYM_PAGE_DEFAULT_LOOK),
+    colour: gymPageColourSchema.default(GYM_PAGE_DEFAULT_COLOUR),
   })
   .strict();
 export type GymPage = z.infer<typeof gymPageSchema>;
@@ -267,6 +297,9 @@ export const setGymPageRequestSchema = z
       .max(MEMBERSHIP_TYPES_MAX)
       .refine((ids) => new Set(ids).size === ids.length, { message: "a membership twice" })
       .optional(),
+    /** The page's look and colour (Q3). Left out, they stay as they are. */
+    look: gymPageLookSchema.optional(),
+    colour: gymPageColourSchema.optional(),
   })
   .strict();
 export type SetGymPageRequest = z.infer<typeof setGymPageRequestSchema>;
@@ -288,6 +321,9 @@ export const publicGymPageSchema = z
     robotCheckKey: z.string().min(1),
     /** The lines the business shows, each with Join (Q1). */
     memberships: z.array(pageMembershipSchema).max(MEMBERSHIP_TYPES_MAX).default([]),
+    /** The look and colour the business picked (Q3). */
+    look: gymPageLookSchema.default(GYM_PAGE_DEFAULT_LOOK),
+    colour: gymPageColourSchema.default(GYM_PAGE_DEFAULT_COLOUR),
   })
   .strict();
 export type PublicGymPage = z.infer<typeof publicGymPageSchema>;

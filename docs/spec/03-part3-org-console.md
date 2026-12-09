@@ -7313,7 +7313,7 @@ and never asked to stay. Milestone with no name opens "Congratulations!".
 Before 28b builds, each message that names something in the member's app (Events, booking a class, My
 membership, the pass) is read against the phone's own words, and the phone's word is used where they differ.
 
-### 16.11 A page people join from, and its card (ROADMAP Stage 2 item 29, Q1 to Q8; `rulings/2026-12-08-q-join-page-and-card.md`)
+### 16.11 A page people join from, and its card (ROADMAP Stage 2 item 29, Q1 to Q12; `rulings/2026-12-08-q-join-page-and-card.md`, `rulings/2026-12-09-q3.md`)
 
 *(ADDED 2026-12-08 as a plan. Nothing here is built yet. Each of Q1 to Q8 is built in a fresh terminal, and its
 own plan settles what this section leaves open.)*
@@ -7374,7 +7374,14 @@ list, and sees its own page in that look before Save. Every colour in the list r
 every look, so no choice can make a page hard to read. The looks are drawn first, as pictures, with a real
 business's details at a phone's size and a laptop's, and Kd sees them before they are built (he asked for
 "very attractive"). `gym_pages` keeps the look and the colour, each text with a CHECK. More looks are added
-later as data, never as a new page. Screen or wording.
+later as data, never as a new page. Ordinary (it saves on the server).
+- *As built (2026-12-09):* the looks Clean, Bold, Big photo and Calm; the colours orange, red, pink, purple, blue,
+  teal, green, yellow and black; Clean and Orange until the business picks. Only the owner changes them, in Your
+  page, where they wait for Save, beside **Preview my page** (Phone and Computer on a laptop; its form sends
+  nothing). The page has a menu bar (the logo or the name, a link to each part the page has, Join) and a footer
+  with Back to top. A price comes to the page as its amount and its period, so the amount can be drawn big.
+- *Photos on the public page* are trimmed to fit their place and a tap opens the whole photo (Kd, 2026-12-09);
+  the logo is never trimmed, and Your page still shows each photo whole.
 
 **Q4, the card.**
 - **Get your card**, in Your page, offered only while the page is switched on; while it is off, the button that
@@ -7428,6 +7435,24 @@ app, Join offers **Pay online**.
   extra passes (CLAUDE.md §6) over Q1 and Q7 together before any real person pays. It waits for M11.
 
 **Q8, UPI in India.** Pay online through Razorpay's page for an Indian business, once 18f is built. Risky.
+
+**Q9 to Q12, what a professional site has** (Kd, 2026-12-09: *"yes add all nine also they should be able to publish
+photis of theur business , facilities , peoples, about them and other thing a professional site has"*). Built after
+Q3, in this order, then Q5 onwards. Each part shows on the page only when the business has filled it in, and its
+menu bar gains a link to it.
+- **Q9, the business's own words.** A headline under the name, up to four highlights, an offer with its end date
+  (gone from the page after it), questions and answers, and links to Instagram, Facebook, TikTok, YouTube and a
+  website; and the address, phone and email already in Settings, each with a **Show on your page** tick, the phone
+  with a "This number is on WhatsApp" tick. *The worst thing:* a link that sends visitors somewhere harmful: only a
+  proper https link to that service's own address is taken. Ordinary.
+- **Q10, photos in groups and sections of its own.** Up to 30 photos in groups (Our gym, Facilities, Classes, Our
+  people), a photo beside About us, and up to 6 sections of the business's own ("Kids classes"), each a title, words
+  and a photo. Risky (uploads).
+- **Q11, coaches.** A photo, a name, a role and a few lines each, linked to one of the business's staff or typed
+  for a coach with no account, shown only once a tick says the coach agreed to be on the page. Risky (a real
+  person's photo).
+- **Q12, classes and this week's timetable**, read from Classes; a coach's name shows only for a coach Q11 put on
+  the page. Ordinary.
 
 **M11 (item 27), bank transfer switched off on Square's payment page** (Kd, 2026-12-08: *"ok bank transfer off"*).
 - *What was found, planning Q7.* The payment page the app makes says no to Cash App Pay and Afterpay and says

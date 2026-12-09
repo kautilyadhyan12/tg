@@ -3,35 +3,51 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { Check, Clock, Loader2, MapPin } from 'lucide-react';
 import { ENQUIRY_SOURCE_WORDS, ENQUIRY_WORDS, GYM_ENQUIRY_MAX_MESSAGE_CHARS, JOIN_WORDS, LEAD_SOURCES, joinButtonWords } from '@app/shared';
 import { orgService, errorCode, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../api/orgsApi';
-import { EMPTY_ENQUIRY, PUBLIC_PAGE_BACKGROUND, PUBLIC_PAGE_INK, enquiryBody, enquiryProblem, facilityLines, hoursView } from './gymPublicView';
+import { EMPTY_ENQUIRY, PUBLIC_PAGE_INK, enquiryBody, enquiryProblem, facilityLines, hoursView } from './gymPublicView';
+import { lookOf, pageColours, robotCheckTheme } from './gymPageLooks';
 import { useRobotCheck } from './useRobotCheck';
 import PhotoViewer from '../components/common/PhotoViewer';
+import './gymPage.css';
 
-// A gym's own page, `/gyms/{slug}` (ROADMAP 20c-iv-a; spec Part 3 §16.3): the gym's
-// logo (Q2) and name, town, photos (20c-iv-b), opening hours, "About us" and facilities, the memberships it shows with Join (Q1, §16.11),
-// and a form that makes the person one of its leads. Public: no sign-in. `?embed=1` is the form alone, for the
-// frame a gym puts in its own website. Whatever happened to the message, a sent form
-// says the same thanks.
+// A gym's own page, `/gyms/{slug}` (ROADMAP 20c-iv-a; spec Part 3 §16.3): a menu bar with the gym's logo (Q2) or name, its
+// name, town and today's hours, its main photo, "About us", the memberships it shows with Join (Q1, §16.11), facilities,
+// the rest of its photos (20c-iv-b), the week's opening hours, and a form that makes the person one of its leads. Drawn in
+// the look and colour the business picked (Q3). Public: no sign-in. `?embed=1` is the form alone, for the frame a gym puts
+// in its own website. Whatever happened to the message, a sent form says the same thanks. `GymPageView` draws it, here and
+// in Your page's preview.
 
-// The public pages' own look (this page and a member's invite page): light, whatever the
-// app's look, as a business's website around it may be.
+// The public pages' own look (a member's invite page and the others that import these): light, whatever the app's look.
+// This page draws its look's colours instead, and the form takes them where it is put on this page.
 export const INK = PUBLIC_PAGE_INK;
 export const MUTED = '#5E5A52';
 export const LINE = '#E4E1DA';
 export const ACCENT = '#E8590C';
 
-const inputClass = 'w-full rounded-xl px-3.5 py-3 text-[15px] outline-none focus:ring-2';
-const inputStyle = { border: `1px solid ${LINE}`, background: '#fff', color: INK, '--tw-ring-color': ACCENT };
+/** The form's colours: the page's look where it sits on a gym's page, the public pages' own anywhere else. */
+const V = {
+  ink: `var(--pg-ink, ${INK})`,
+  muted: `var(--pg-muted, ${MUTED})`,
+  field: 'var(--pg-field, #fff)',
+  fieldLine: `var(--pg-field-line, ${LINE})`,
+  fill: `var(--pg-fill, ${ACCENT})`,
+  onFill: 'var(--pg-on-fill, #fff)',
+  accent: `var(--pg-accent, ${ACCENT})`,
+  bad: 'var(--pg-bad, #B42318)',
+  round: 'var(--pg-r-btn, 12px)',
+};
+
+const inputClass = 'w-full rounded-xl px-3.5 py-3 text-[16px] outline-none focus:ring-2';
+const inputStyle = { border: `1px solid ${V.fieldLine}`, background: V.field, color: V.ink, '--tw-ring-color': V.accent };
 
 function Field({ label, hint, children, htmlFor }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={htmlFor} className="text-sm font-semibold" style={{ color: INK }}>
+      <label htmlFor={htmlFor} className="text-[15px] font-semibold" style={{ color: V.ink }}>
         {label}
       </label>
       {children}
       {hint ? (
-        <p className="text-[13px]" style={{ color: MUTED }}>
+        <p className="text-[14px]" style={{ color: V.muted }}>
           {hint}
         </p>
       ) : null}
@@ -42,10 +58,23 @@ function Field({ label, hint, children, htmlFor }) {
 /** The form: on the business's own page, and on a member's invite page (20e-ii-a), where
  *  `send` posts to that link and "How did you hear about us?" is not asked. `page` gives
  *  the business's name and the robot check's key. Under a membership's Join (Q1) it asks no
- *  message, and `doneText` is what it says once sent. `idPrefix` keeps two forms on one page apart. */
-export function EnquiryForm({ page, send: post, askSource = true, askMessage = true, requireEmail = false, sendLabel = 'Send', doneText = null, idPrefix = 'enq', onSent = () => undefined }) {
+ *  message, and `doneText` is what it says once sent. `idPrefix` keeps two forms on one page apart.
+ *  `preview`: in Your page's preview (Q3), where the form is checked as visitors' is and nothing is sent. */
+export function EnquiryForm({
+  page,
+  send: post,
+  askSource = true,
+  askMessage = true,
+  requireEmail = false,
+  sendLabel = 'Send',
+  doneText = null,
+  idPrefix = 'enq',
+  onSent = () => undefined,
+  preview = false,
+}) {
   const [form, setForm] = useState(EMPTY_ENQUIRY);
   const [problem, setProblem] = useState(null);
+  const [previewSaid, setPreviewSaid] = useState(false);
   const [sending, setSending] = useState(false);
   const [sentTo, setSentTo] = useState(null);
   /** Sent, the form is replaced by a shorter line: it is brought into view, where a long form left the person below it. */
@@ -55,11 +84,18 @@ export function EnquiryForm({ page, send: post, askSource = true, askMessage = t
     doneRef.current.scrollIntoView?.({ block: 'center' });
     doneRef.current.focus?.({ preventScroll: true });
   }, [sentTo]);
-  const { boxRef, token: robotToken, failed: robotFailed, blocked: robotBlocked, reset: resetRobot } = useRobotCheck(page.robotCheckKey);
+  const {
+    boxRef,
+    token: robotToken,
+    failed: robotFailed,
+    blocked: robotBlocked,
+    reset: resetRobot,
+  } = useRobotCheck(preview ? null : page.robotCheckKey, { theme: robotCheckTheme(lookOf(page).look) });
   const set = (key) => (e) => {
     const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     setForm((f) => ({ ...f, [key]: value }));
     setProblem(null);
+    setPreviewSaid(false);
   };
 
   const send = async (e) => {
@@ -68,6 +104,10 @@ export function EnquiryForm({ page, send: post, askSource = true, askMessage = t
     const wrong = enquiryProblem(form, { requireEmail });
     if (wrong !== null) {
       setProblem(wrong);
+      return;
+    }
+    if (preview) {
+      setPreviewSaid(true);
       return;
     }
     if (robotToken === null) {
@@ -92,7 +132,7 @@ export function EnquiryForm({ page, send: post, askSource = true, askMessage = t
 
   if (sentTo !== null && doneText !== null) {
     return (
-      <p ref={doneRef} tabIndex={-1} className="text-[15px] font-semibold py-2 outline-none" role="status" style={{ color: INK }}>
+      <p ref={doneRef} tabIndex={-1} className="text-[16px] font-semibold py-2 outline-none" role="status" style={{ color: V.ink }}>
         {doneText}
       </p>
     );
@@ -100,10 +140,10 @@ export function EnquiryForm({ page, send: post, askSource = true, askMessage = t
   if (sentTo !== null) {
     return (
       <div ref={doneRef} tabIndex={-1} className="flex flex-col gap-2 py-4 outline-none" role="status">
-        <p className="text-lg font-bold" style={{ color: INK }}>
+        <p className="text-lg font-bold" style={{ color: V.ink }}>
           Thanks{sentTo === '' ? '' : `, ${sentTo}`}.
         </p>
-        <p className="text-[15px]" style={{ color: MUTED }}>
+        <p className="text-[16px]" style={{ color: V.muted }}>
           {page.name} will be in touch.
         </p>
       </div>
@@ -135,7 +175,7 @@ export function EnquiryForm({ page, send: post, askSource = true, askMessage = t
         </Field>
       </div>
       {requireEmail ? null : (
-        <p className="text-[13px] -mt-2" style={{ color: MUTED }}>
+        <p className="text-[14px] -mt-2" style={{ color: V.muted }}>
           An email address or a phone number, so they can reach you.
         </p>
       )}
@@ -166,11 +206,11 @@ export function EnquiryForm({ page, send: post, askSource = true, askMessage = t
         </Field>
       ) : null}
       <label className="flex items-start gap-3 cursor-pointer">
-        <input type="checkbox" checked={form.mayEmail} onChange={set('mayEmail')} className="mt-1 w-4 h-4 accent-current" style={{ color: ACCENT }} />
-        <span className="text-[15px]" style={{ color: INK }}>
+        <input type="checkbox" checked={form.mayEmail} onChange={set('mayEmail')} className="mt-1 w-4 h-4" style={{ accentColor: V.accent }} />
+        <span className="text-[16px]" style={{ color: V.ink }}>
           Happy to hear from {page.name} by email
           {form.mayEmail && noEmail ? (
-            <span className="block text-[13px]" style={{ color: MUTED }}>
+            <span className="block text-[14px]" style={{ color: V.muted }}>
               Add your email address above.
             </span>
           ) : null}
@@ -184,97 +224,100 @@ export function EnquiryForm({ page, send: post, askSource = true, askMessage = t
       </div>
       <div ref={boxRef} data-testid="robot-check" />
       {problem !== null ? (
-        <p className="text-sm font-medium" role="alert" style={{ color: '#B42318' }}>
+        <p className="text-[15px] font-medium" role="alert" style={{ color: V.bad }}>
           {problem}
+        </p>
+      ) : null}
+      {previewSaid ? (
+        <p className="text-[15px] font-semibold" role="status" style={{ color: V.ink }}>
+          This is a preview, so nothing was sent.
         </p>
       ) : null}
       <button
         type="submit"
         disabled={sending}
-        className="w-full rounded-xl py-3.5 text-[15px] font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
-        style={{ background: ACCENT, color: '#fff', minHeight: 48 }}
+        className="w-full py-3.5 text-[16px] font-semibold flex items-center justify-center gap-2 disabled:cursor-wait"
+        style={{ background: V.fill, color: V.onFill, minHeight: 48, borderRadius: V.round }}
       >
         {sending ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
         {sending ? 'Sending…' : sendLabel}
       </button>
-      <p className="text-[13px]" style={{ color: MUTED }}>
+      <p className="text-[14px]" style={{ color: V.muted }}>
         Your details go only to {page.name}, so they can reply.
       </p>
     </form>
   );
 }
 
+/** A link to a part of the page: it scrolls there, in the page or in the preview's frame, and leaves the address alone. */
+function Jump({ to, className, children }) {
+  return (
+    <a
+      href={`#${to}`}
+      className={className}
+      onClick={(e) => {
+        e.preventDefault();
+        document.getElementById(to)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
 /** The memberships the business shows (Q1), each with its button; the one pressed opens its form under it. Sent, the
  *  form says so in the same place. Nobody becomes a member by it: staff add them, and they pay at the front desk. */
-function Memberships({ slug, page }) {
+function Memberships({ page, send, preview }) {
   const [open, setOpen] = useState(null);
   /** The line whose form was sent: its box keeps only the done line. */
   const [sent, setSent] = useState(null);
   const lines = page.memberships ?? [];
   if (lines.length === 0) return null;
   return (
-    <section className="rounded-2xl p-5 sm:p-6 flex flex-col gap-4" style={{ background: '#fff', border: `1px solid ${LINE}` }} aria-label={JOIN_WORDS.heading}>
-      <h2 className="text-lg font-bold" style={{ color: INK }}>
-        {JOIN_WORDS.heading}
-      </h2>
-      <ul className="flex flex-col gap-3">
+    <section id="pg-memberships" className="pg-sec pg-open" aria-label={JOIN_WORDS.heading}>
+      <h2 className="pg-h2">{JOIN_WORDS.heading}</h2>
+      <ul className="pg-plans">
         {lines.map((m) => {
           const opened = open === m.typeId;
           return (
-            <li key={m.typeId} className="rounded-xl p-4 flex flex-col gap-3" style={{ border: `1px solid ${opened ? ACCENT : LINE}` }} data-testid="page-membership">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="flex flex-col gap-1 min-w-0">
-                  <h3 className="text-base font-bold" style={{ color: INK }}>
-                    {m.name}
-                  </h3>
-                  <p className="text-[15px] font-semibold" style={{ color: INK }}>
-                    {m.price}
-                  </p>
-                </div>
-                {opened ? null : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSent(null);
-                      setOpen(m.typeId);
-                    }}
-                    className="rounded-xl px-5 py-2.5 text-[15px] font-semibold"
-                    style={{ background: ACCENT, color: '#fff', minHeight: 44 }}
-                  >
-                    {joinButtonWords(m.ask, m.free)}
-                  </button>
-                )}
+            <li key={m.typeId} className={opened ? 'pg-plan pg-plan-open' : 'pg-plan'} data-testid="page-membership">
+              <div className="pg-plan-head">
+                <h3 className="pg-h3">{m.name}</h3>
+                <p className="pg-price">
+                  <span className="pg-amount">{m.amount}</span>
+                  {/* A space between, so the price is read out as one: the gap on screen is the layout's. */}
+                  {m.per !== '' ? (
+                    <>
+                      {' '}
+                      <span className="pg-per">{m.per}</span>
+                    </>
+                  ) : null}
+                </p>
               </div>
               {m.details.length > 0 ? (
-                <ul className="grid gap-1.5 sm:grid-cols-2">
+                <ul className="pg-ticks">
                   {m.details.map((line) => (
-                    <li key={line} className="flex items-start gap-2 text-[15px]" style={{ color: INK }}>
-                      <Check aria-hidden="true" className="w-4 h-4 mt-0.5 flex-shrink-0" style={{ color: ACCENT }} />
+                    <li key={line}>
+                      <Check aria-hidden="true" className="pg-ic" strokeWidth={2.6} />
                       <span>{line}</span>
                     </li>
                   ))}
                 </ul>
               ) : null}
-              {m.description !== null ? (
-                <p className="text-[15px] whitespace-pre-line" style={{ color: MUTED }}>
-                  {m.description}
-                </p>
-              ) : null}
+              {m.description !== null ? <p className="pg-text">{m.description}</p> : null}
               {opened ? (
-                <div className="flex flex-col gap-3 pt-3" style={{ borderTop: `1px solid ${LINE}` }} data-testid="join-box">
+                <div className="pg-join" data-testid="join-box">
                   {sent === m.typeId ? null : (
-                    <div className="flex items-start justify-between gap-3">
-                      <p className="text-[15px]" style={{ color: MUTED }}>
-                        {JOIN_WORDS.intro(page.name, m.ask, m.free)}
-                      </p>
-                      <button type="button" onClick={() => setOpen(null)} className="text-[15px] font-semibold underline" style={{ color: INK }}>
+                    <div className="pg-join-head">
+                      <p className="pg-text">{JOIN_WORDS.intro(page.name, m.ask, m.free)}</p>
+                      <button type="button" onClick={() => setOpen(null)} className="pg-link-btn">
                         Cancel
                       </button>
                     </div>
                   )}
                   <EnquiryForm
                     page={page}
-                    send={(body) => orgService.sendGymEnquiry(slug, { ...body, ask: { kind: m.ask, typeId: m.typeId } })}
+                    send={(body) => send({ ...body, ask: { kind: m.ask, typeId: m.typeId } })}
                     askSource={false}
                     askMessage={false}
                     requireEmail
@@ -282,9 +325,21 @@ function Memberships({ slug, page }) {
                     doneText={JOIN_WORDS.done(page.name, m.ask, m.free)}
                     idPrefix={`join-${m.typeId}`}
                     onSent={() => setSent(m.typeId)}
+                    preview={preview}
                   />
                 </div>
-              ) : null}
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSent(null);
+                    setOpen(m.typeId);
+                  }}
+                  className="pg-btn"
+                >
+                  {joinButtonWords(m.ask, m.free)}
+                </button>
+              )}
             </li>
           );
         })}
@@ -293,38 +348,188 @@ function Memberships({ slug, page }) {
   );
 }
 
-/** The gym's photos, each shown whole, never cropped: the main one at its own shape
- *  (up to most of a screen tall), the rest in a row of boxes with space around them. A
- *  tap opens one full size. */
-function Photos({ slug, page }) {
-  const [open, setOpen] = useState(null);
-  const photos = page.photos;
-  const count = photos.length;
-  if (count === 0) return null;
-  const alt = (i) => `${page.name}, photo ${i + 1} of ${count}`;
-  const shown = photos.map((photo, i) => ({ key: photo.id, src: gymPhotoUrl({ slug, photoId: photo.id }), alt: alt(i) }));
+/** The page in its look. `photos` are `{ key, src, alt }`, the main one first; `logoSrc` the logo or null; `send(body)`
+ *  posts the form. `preview`: Your page's preview of what is not saved yet, where nothing is sent. Every photo on it is
+ *  trimmed to its box, and a tap shows it whole (Kd, 2026-12-09). */
+export function GymPageView({ page, photos, logoSrc, send, preview = false }) {
+  const [viewing, setViewing] = useState(null);
+  const { look, colour } = lookOf(page);
+  const hours = hoursView(page.hours);
+  const facilities = facilityLines(page);
+  const lines = page.memberships ?? [];
+  const hasAbout = (page.about ?? '').trim() !== '';
+  const hasWeek = hours !== null && hours.week.length > 0;
   const [main, ...rest] = photos;
-  return (
-    <section aria-label="Photos" className="flex flex-col gap-2">
-      <button
-        type="button"
-        onClick={() => setOpen(0)}
-        className="flex items-center justify-center w-full rounded-2xl overflow-hidden"
-        style={{ background: LINE, maxHeight: '70vh', aspectRatio: `${main.width} / ${main.height}` }}
-      >
-        <img src={shown[0].src} alt={shown[0].alt} className="max-w-full max-h-full w-full h-full object-contain" />
-      </button>
-      {rest.length > 0 ? (
-        <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
-          {rest.map((photo, i) => (
-            <button key={photo.id} type="button" onClick={() => setOpen(i + 1)} className="block rounded-xl overflow-hidden p-1" style={{ aspectRatio: '1 / 1', background: LINE }}>
-              <img src={shown[i + 1].src} alt={shown[i + 1].alt} loading="lazy" className="w-full h-full object-contain" />
-            </button>
-          ))}
-        </div>
-      ) : null}
-      {open !== null ? <PhotoViewer photos={shown} index={open} onIndex={setOpen} onClose={() => setOpen(null)} /> : null}
+  // The menu's button: Join where a line can be joined, Book a trial where all are trials, else the form.
+  const offer = lines.some((m) => m.ask === 'join') ? 'Join' : lines.length > 0 ? 'Book a trial' : null;
+  const menu = [
+    hasAbout ? ['pg-about', 'About us'] : null,
+    lines.length > 0 ? ['pg-memberships', JOIN_WORDS.heading] : null,
+    facilities.length > 0 ? ['pg-facilities', 'Facilities'] : null,
+    rest.length > 0 ? ['pg-photos', 'Photos'] : null,
+    hasWeek ? ['pg-hours', 'Opening hours'] : null,
+    offer !== null ? ['pg-contact', 'Get in touch'] : null,
+  ].filter((item) => item !== null);
+  const contact = (
+    <section id="pg-contact" className={hasWeek ? 'pg-sec' : 'pg-sec pg-alone'}>
+      <h2 className="pg-h2">Get in touch</h2>
+      <EnquiryForm page={page} send={send} preview={preview} />
     </section>
+  );
+  const footLine = [page.city, hours?.headline].filter(Boolean).join(' · ');
+
+  return (
+    <div className="pg" style={pageColours(look, colour)}>
+      <div className={`pg-in pg-${look}${preview ? '' : ' pg-full'}`}>
+        <nav className="pg-nav" aria-label={`${page.name} menu`}>
+          <div className="pg-nav-in">
+            {/* The logo whole, at its own shape: never cropped, stretched or made bigger than it is. */}
+            <Jump to="pg-top" className="pg-nav-logo">
+              {logoSrc !== null ? (
+                <img src={logoSrc} alt={`${page.name} logo`} className="object-contain" />
+              ) : (
+                <span className="pg-nav-name">{page.name}</span>
+              )}
+            </Jump>
+            <div className="pg-nav-links">
+              {menu.map(([to, words]) => (
+                <Jump key={to} to={to}>
+                  {words}
+                </Jump>
+              ))}
+            </div>
+            <Jump to={offer !== null ? 'pg-memberships' : 'pg-contact'} className="pg-btn pg-btn-sm">
+              {offer ?? 'Get in touch'}
+            </Jump>
+          </div>
+        </nav>
+
+        <header id="pg-top" className="pg-top">
+          <div className={main !== undefined ? 'pg-hero pg-has-photo' : 'pg-hero'}>
+            <div className="pg-hero-text">
+              <h1 className="pg-name">{page.name}</h1>
+              {page.city || hours !== null ? (
+                <p className="pg-meta">
+                  {page.city ? (
+                    <span>
+                      <MapPin aria-hidden="true" className="pg-ic" /> {page.city}
+                    </span>
+                  ) : null}
+                  {hours !== null ? (
+                    <span>
+                      <Clock aria-hidden="true" className="pg-ic" /> {hours.headline}
+                    </span>
+                  ) : null}
+                </p>
+              ) : null}
+              <div className="pg-actions">
+                {lines.length > 0 ? (
+                  <>
+                    <Jump to="pg-memberships" className="pg-btn">
+                      See memberships
+                    </Jump>
+                    <Jump to="pg-contact" className="pg-btn pg-btn-2">
+                      Get in touch
+                    </Jump>
+                  </>
+                ) : (
+                  <Jump to="pg-contact" className="pg-btn">
+                    Get in touch
+                  </Jump>
+                )}
+              </div>
+            </div>
+            {main !== undefined ? (
+              <button type="button" onClick={() => setViewing(0)} className="pg-photo-main" aria-label={`Open ${main.alt} full size`}>
+                <img src={main.src} alt={main.alt} />
+              </button>
+            ) : null}
+          </div>
+        </header>
+
+        <main className="pg-wrap">
+          {hasAbout ? (
+            <section id="pg-about" className="pg-sec pg-about">
+              <h2 className="pg-h2">About us</h2>
+              <p className="pg-text">{page.about}</p>
+            </section>
+          ) : null}
+
+          <Memberships page={page} send={send} preview={preview} />
+
+          {facilities.length > 0 ? (
+            <section id="pg-facilities" className="pg-sec">
+              <h2 className="pg-h2">Facilities</h2>
+              <ul className="pg-facilities">
+                {facilities.map((line) => (
+                  <li key={line}>
+                    <Check aria-hidden="true" className="pg-ic" strokeWidth={2.6} />
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          {rest.length > 0 ? (
+            <section id="pg-photos" className="pg-sec pg-open" aria-label="Photos">
+              <h2 className="pg-h2">Photos</h2>
+              <ul className="pg-grid">
+                {rest.map((photo, i) => (
+                  <li key={photo.key}>
+                    <button type="button" onClick={() => setViewing(i + 1)} aria-label={`Open ${photo.alt} full size`}>
+                      <img src={photo.src} alt={photo.alt} loading="lazy" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          {hasWeek ? (
+            <div className="pg-two">
+              <section id="pg-hours" className="pg-sec">
+                <h2 className="pg-h2">Opening hours</h2>
+                <dl className="pg-hours">
+                  {hours.week.map((day) => (
+                    <div key={day.label} className="contents">
+                      <dt className={day.today ? 'pg-today' : undefined}>{day.label}</dt>
+                      <dd className={day.today ? 'pg-today' : undefined}>{day.line}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+              {contact}
+            </div>
+          ) : (
+            contact
+          )}
+        </main>
+
+        <footer className="pg-footer">
+          <div className="pg-footer-in">
+            <p className="pg-footer-name">
+              <b>{page.name}</b>
+              {footLine !== '' ? <span>{footLine}</span> : null}
+            </p>
+            <Jump to="pg-top">Back to top</Jump>
+          </div>
+        </footer>
+      </div>
+      {viewing !== null ? <PhotoViewer photos={photos} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} /> : null}
+    </div>
+  );
+}
+
+/** The page's own background around a line said before it loads, or in place of it. */
+function Plain({ children }) {
+  const { look, colour } = lookOf(null);
+  return (
+    <div className="pg" style={pageColours(look, colour)}>
+      <div className={`pg-in pg-${look} pg-full`}>
+        <div className="pg-wrap">{children}</div>
+      </div>
+    </div>
   );
 }
 
@@ -358,119 +563,41 @@ export default function GymPublicPage() {
     if (state.page !== null && typeof document !== 'undefined') document.title = state.page.name;
   }, [state.page]);
 
-  const shell = (children) => (
-    // Its own background in a frame too: the app's is dark, and the page behind a frame
-    // is the gym's website, whatever colour that is.
-    <div className={embedded ? 'min-h-screen p-4' : 'min-h-screen px-4 py-8 sm:py-12'} style={{ background: embedded ? '#FFFFFF' : PUBLIC_PAGE_BACKGROUND, color: INK }}>
-      <div className="mx-auto w-full max-w-2xl flex flex-col gap-6">{children}</div>
-    </div>
-  );
-
   if (state.loading) {
-    return shell(
-      <p className="flex items-center gap-2 text-sm" style={{ color: MUTED }}>
-        <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> Loading…
-      </p>,
+    return (
+      <Plain>
+        <p className="pg-text flex items-center gap-2">
+          <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> Loading…
+        </p>
+      </Plain>
     );
   }
   if (state.page === null) {
-    return shell(
-      <p className="text-[15px]" style={{ color: MUTED }}>
-        {state.error}
-      </p>,
+    return (
+      <Plain>
+        <p className="pg-text">{state.error}</p>
+      </Plain>
     );
   }
 
   const page = state.page;
+  const send = (body) => orgService.sendGymEnquiry(slug, body);
   if (embedded) {
-    return shell(
-      <section className="flex flex-col gap-4">
-        <h1 className="text-xl font-bold" style={{ color: INK }}>
-          Get in touch with {page.name}
-        </h1>
-        <EnquiryForm page={page} send={(body) => orgService.sendGymEnquiry(slug, body)} />
-      </section>,
+    // Inside the business's own website: the form alone, in the page's look.
+    const { look, colour } = lookOf(page);
+    return (
+      <div className="pg pg-embed" style={pageColours(look, colour)}>
+        <div className={`pg-in pg-${look}`}>
+          <section className="flex flex-col gap-4">
+            <h1 className="pg-h2">Get in touch with {page.name}</h1>
+            <EnquiryForm page={page} send={send} />
+          </section>
+        </div>
+      </div>
     );
   }
 
-  const hours = hoursView(page.hours);
-  const facilities = facilityLines(page);
-  const card = 'rounded-2xl p-5 sm:p-6 flex flex-col gap-3';
-  const cardStyle = { background: '#fff', border: `1px solid ${LINE}` };
-  return shell(
-    <>
-      <header className="flex flex-col gap-2">
-        {/* The logo whole, at its own shape: never cropped, stretched or made bigger than it is. */}
-        {page.logo ? (
-          <img
-            src={gymLogoUrl({ slug, logoId: page.logo.id })}
-            alt={`${page.name} logo`}
-            className="self-start w-auto h-auto object-contain mb-2"
-            style={{ maxHeight: 80, maxWidth: 'min(100%, 320px)' }}
-          />
-        ) : null}
-        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight" style={{ color: INK }}>
-          {page.name}
-        </h1>
-        <div className="flex flex-wrap gap-x-5 gap-y-1 text-[15px]" style={{ color: MUTED }}>
-          {page.city ? (
-            <span className="flex items-center gap-1.5">
-              <MapPin aria-hidden="true" className="w-4 h-4" /> {page.city}
-            </span>
-          ) : null}
-          {hours !== null ? (
-            <span className="flex items-center gap-1.5">
-              <Clock aria-hidden="true" className="w-4 h-4" /> {hours.headline}
-            </span>
-          ) : null}
-        </div>
-      </header>
-
-      <Photos slug={slug} page={page} />
-
-      {page.about.trim() !== '' ? (
-        <section className={card} style={cardStyle}>
-          <h2 className="text-lg font-bold" style={{ color: INK }}>About us</h2>
-          <p className="text-[15px] whitespace-pre-line" style={{ color: MUTED }}>
-            {page.about}
-          </p>
-        </section>
-      ) : null}
-
-      <Memberships slug={slug} page={page} />
-
-      {facilities.length > 0 ? (
-        <section className={card} style={cardStyle}>
-          <h2 className="text-lg font-bold" style={{ color: INK }}>Facilities</h2>
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {facilities.map((line) => (
-              <li key={line} className="flex items-start gap-2 text-[15px]">
-                <Check aria-hidden="true" className="w-4 h-4 mt-0.5 flex-shrink-0" style={{ color: ACCENT }} />
-                <span>{line}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {hours !== null && hours.week.length > 0 ? (
-        <section className={card} style={cardStyle}>
-          <h2 className="text-lg font-bold" style={{ color: INK }}>Opening hours</h2>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-[15px]">
-            {hours.week.map((day) => (
-              <div key={day.label} className="contents" style={day.today ? { fontWeight: 700 } : undefined}>
-                <dt style={{ color: day.today ? INK : MUTED }}>{day.label}</dt>
-                <dd style={{ color: INK }}>{day.line}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      ) : null}
-
-      <section className={card} style={cardStyle}>
-        <h2 className="text-lg font-bold" style={{ color: INK }}>Get in touch</h2>
-        <EnquiryForm page={page} send={(body) => orgService.sendGymEnquiry(slug, body)} />
-      </section>
-    </>,
-  );
+  const count = page.photos.length;
+  const photos = page.photos.map((photo, i) => ({ key: photo.id, src: gymPhotoUrl({ slug, photoId: photo.id }), alt: `${page.name}, photo ${i + 1} of ${count}` }));
+  return <GymPageView page={page} photos={photos} logoSrc={page.logo ? gymLogoUrl({ slug, logoId: page.logo.id }) : null} send={send} />;
 }

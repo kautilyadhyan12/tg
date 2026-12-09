@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, ExternalLink, ImagePlus, Loader2, Plus, Star, Trash2, Undo2 } from 'lucide-react';
+import { Check, Copy, ExternalLink, Eye, ImagePlus, Loader2, Plus, Star, Trash2, Undo2 } from 'lucide-react';
 import { GYM_PAGE_MAX_ABOUT_CHARS, GYM_PAGE_MAX_OWN_FACILITY_CHARS, GYM_PAGE_MAX_PHOTOS } from '@app/shared';
 import { orgService, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../../api/orgsApi';
 import PhotoViewer from '../../components/common/PhotoViewer';
@@ -10,6 +10,7 @@ import { placeFor } from './consolePlaces';
 import { PUBLIC_PAGE_BACKGROUND, PUBLIC_PAGE_INK, embedCode, gymPageUrl } from '../gymPublicView';
 import { pickProblem, preparePagePhoto } from './gymPagePhotos';
 import { logoProblem, prepareLogo, smallLogoLine } from './gymPageLogo';
+import GymPagePreview, { ColourPicker, LookPicker } from './GymPageLook';
 import {
   FACILITY_CHOICES,
   addFacility,
@@ -20,6 +21,7 @@ import {
   keptLogo,
   logoPlan,
   liveMemberships,
+  lookChanged,
   makeMainPhoto,
   orderedIds,
   pageChanged,
@@ -40,8 +42,9 @@ import {
 // gym's own website. Anybody with the link sees the page and its form; a person who
 // sends the form is added to Leads. The owner ticks the memberships it shows, each with Join (Q1). Only the owner changes it (the server's
 // `org.manage`); other staff who keep leads see it and copy the link. A gym adds its own
-// facilities to the same tick list, and its logo (Q2). One Save for everything in the panel, pinned at its foot: the
-// console's panel from the right (the board GymPage; spec Part 3 §17.11).
+// facilities to the same tick list, and its logo (Q2), and picks the page's look and colour, seen in a preview before
+// Save (Q3). One Save for everything in the panel, pinned at its foot: the console's panel from the right (the board
+// GymPage; spec Part 3 §17.11).
 
 function Tick({ checked, label, hint = null, disabled, onChange }) {
   return (
@@ -106,6 +109,8 @@ export default function GymPageSheet({ gymId, gym, words, readOnly, onClose }) {
   /** The photo open full size, by its place in the list, or null; and whether the logo is open full size. */
   const [viewing, setViewing] = useState(null);
   const [viewingLogo, setViewingLogo] = useState(false);
+  /** Whether the page's preview is open (Q3). */
+  const [previewing, setPreviewing] = useState(false);
 
   useEffect(() => {
     let gone = false;
@@ -309,9 +314,24 @@ export default function GymPageSheet({ gymId, gym, words, readOnly, onClose }) {
               </div>
 
               <div className="c-field">
+                <span className="c-label">Look</span>
+                <span className="c-hint">How your page looks to visitors. Press Preview my page to see it before you save.</span>
+                <LookPicker value={draft.look} colour={draft.colour} disabled={off} onChange={(look) => edit({ ...draft, look })} />
+                <span className="c-label pt-2">Colour</span>
+                <span className="c-hint">Used for your buttons and highlights.</span>
+                <ColourPicker value={draft.colour} look={draft.look} disabled={off} onChange={(colour) => edit({ ...draft, colour })} />
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <button type="button" onClick={() => setPreviewing(true)} className="c-btn c-btn-sm c-btn-s">
+                    <Eye aria-hidden="true" className="w-4 h-4" /> Preview my page
+                  </button>
+                  {lookChanged(draft, page) ? <span className="c-tag c-tag-plain">Not saved</span> : null}
+                </div>
+              </div>
+
+              <div className="c-field">
                 <span className="c-label">Logo</span>
                 <span className="c-hint">
-                  Shown above your {words.it}&rsquo;s name at the top of your page. A PNG with a see-through background looks best.
+                  Shown in the bar at the top of your page, in place of your name. A PNG with a see-through background looks best.
                   {logoSrc !== null ? ' Select your logo to see it full size.' : ''}
                 </span>
                 <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -597,6 +617,20 @@ export default function GymPageSheet({ gymId, gym, words, readOnly, onClose }) {
           ) : null}
       {viewing !== null ? (
         <PhotoViewer photos={shownPhotos} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} />
+      ) : null}
+      {previewing && page !== null ? (
+        <GymPagePreview
+          gymId={gymId}
+          gym={gym}
+          draft={draft}
+          page={page}
+          photos={shownPhotos}
+          logoSrc={logoSrc}
+          changed={changed}
+          mayChange={mayChange && !off}
+          onChange={(part) => edit({ ...draft, ...part })}
+          onClose={() => setPreviewing(false)}
+        />
       ) : null}
       {viewingLogo && logoSrc !== null ? (
         <PhotoViewer
