@@ -108,7 +108,13 @@ function walk() {
     for (const [key, value] of Object.entries(vars)) args.push("--env", `${key}=${value}`);
     args.push(join(here, "flows", flow));
     const started = Date.now();
-    const run = spawnSync("maestro", args, { cwd: out, stdio: "inherit", timeout: 25 * 60_000 });
+    let run = spawnSync("maestro", args, { cwd: out, stdio: "inherit", timeout: 25 * 60_000 });
+    // Maestro's helper inside the pretend iPhone did not start (no step was run, so it has no log of steps): once more,
+    // as the busy Mac of the walk's eighth run needed. A part that ran any step is never run twice.
+    if (run.status !== 0 && !filesUnder(out).some((f) => basename(f) === "maestro.log")) {
+      say(`Maestro's helper did not start for ${flow}: once more.`);
+      run = spawnSync("maestro", args, { cwd: out, stdio: "inherit", timeout: 25 * 60_000 });
+    }
     // The whole pretend iPhone's log, every process's: never the walk's, and tens of megabytes a part.
     for (const file of filesUnder(out).filter((f) => basename(f) === "device-simulator.log")) rmSync(file, { force: true });
     for (const file of filesUnder(out).filter(isWalkPicture)) {
