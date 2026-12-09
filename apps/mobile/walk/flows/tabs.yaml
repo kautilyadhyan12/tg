@@ -22,8 +22,9 @@ appId: ${APP_ID}
     timeout: 60000
 - runFlow: { file: tab.yaml, env: { TAB: Dashboard, NAME: 20-dashboard } }
 # Yesterday's workout, from the Dashboard's recent list, and its Share page with both cards.
-- scrollUntilVisible: { element: "Leg day", direction: DOWN, optional: true }
-- tapOn: { text: "Leg day", optional: true }
+# A row is read as one: its name, then what it holds.
+- scrollUntilVisible: { element: "Leg day.*", direction: DOWN, optional: true }
+- tapOn: { text: "Leg day.*", optional: true }
 - waitForAnimationToEnd
 - takeScreenshot: 21-dashboard-leg-day
 - tapOn: { text: "Share Leg day", optional: true }
@@ -38,6 +39,11 @@ appId: ${APP_ID}
 - waitForAnimationToEnd
 
 - runFlow: { file: tab.yaml, env: { TAB: Workout, NAME: 30-workout-exercises } }
+# The keyboard over a page: the search pressed, nothing typed.
+- tapOn: { text: "Search exercises", optional: true }
+- waitForAnimationToEnd
+- takeScreenshot: 30-workout-search-keyboard
+- pressKey: Enter
 - runFlow: { file: page.yaml, env: { OPEN: "My Workout", NAME: 31-workout-my-workout } }
 - tapOn: { id: "tab-Workout" }
 - tapOn: { text: "Running", optional: true }
@@ -50,13 +56,15 @@ appId: ${APP_ID}
 
 - runFlow: { file: tab.yaml, env: { TAB: Gym, NAME: 50-gym } }
 - runFlow: { file: page.yaml, env: { OPEN: "Show my pass", NAME: 51-gym-pass } }
-- runFlow: { file: page.yaml, env: { OPEN: "Updates", NAME: 52-gym-updates } }
-- runFlow: { file: page.yaml, env: { OPEN: "Classes", NAME: 53-gym-classes } }
-- runFlow: { file: page.yaml, env: { OPEN: "Events", NAME: 54-gym-events } }
-- runFlow: { file: page.yaml, env: { OPEN: "Leaderboard", NAME: 55-gym-leaderboard } }
-- runFlow: { file: page.yaml, env: { OPEN: "Challenges", NAME: 56-gym-challenges } }
-- runFlow: { file: page.yaml, env: { OPEN: "Personal training", NAME: 57-gym-personal-training } }
-- runFlow: { file: page.yaml, env: { OPEN: "My membership", NAME: 58-gym-my-membership } }
+# Each of the business's buttons is read with the business's name ("Updates at Harbour Strength").
+- runFlow: { file: page.yaml, env: { OPEN: "Inbox.*", NAME: 52-gym-inbox } }
+- runFlow: { file: page.yaml, env: { OPEN: "Updates.*", NAME: 52-gym-updates } }
+- runFlow: { file: page.yaml, env: { OPEN: "Classes.*", NAME: 53-gym-classes } }
+- runFlow: { file: page.yaml, env: { OPEN: "Events.*", NAME: 54-gym-events } }
+- runFlow: { file: page.yaml, env: { OPEN: "Leaderboard.*", NAME: 55-gym-leaderboard } }
+- runFlow: { file: page.yaml, env: { OPEN: "Challenges.*", NAME: 56-gym-challenges } }
+- runFlow: { file: page.yaml, env: { OPEN: "Personal training.*", NAME: 57-gym-personal-training } }
+- runFlow: { file: page.yaml, env: { OPEN: "My membership.*", NAME: 58-gym-my-membership } }
 
 - runFlow: { file: tab.yaml, env: { TAB: Me, NAME: 60-me } }
 - runFlow: { file: page.yaml, env: { OPEN: "Your plan", NAME: 61-me-your-plan } }
@@ -64,9 +72,4 @@ appId: ${APP_ID}
 - runFlow: { file: page.yaml, env: { OPEN: "Achievements", NAME: 63-me-achievements } }
 - tapOn: { text: "Settings", optional: true }
 - waitForAnimationToEnd
-# The keyboard over a page: the name field pressed, nothing typed.
-- tapOn: { text: "Full name", optional: true }
-- waitForAnimationToEnd
-- takeScreenshot: 64-me-settings-keyboard
-- pressKey: Enter
 - runFlow: { file: long-page.yaml, env: { NAME: 65-me-settings } }

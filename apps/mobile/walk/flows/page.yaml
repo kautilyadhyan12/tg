@@ -14,3 +14,8 @@ appId: ${APP_ID}
     text: "Back|Close"
     optional: true
 - waitForAnimationToEnd
+# A box over the page scrolls the page under it: back to the page's top for the next.
+- swipe:
+    direction: DOWN
+- swipe:
+    direction: DOWN
