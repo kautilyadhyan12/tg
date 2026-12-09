@@ -1,3 +1,6 @@
 {
-  "platforms": ["android"]
+  "platforms": ["android", "apple"],
+  "apple": {
+    "appDelegateSubscribers": ["PoseTrialAppDelegate"]
+  }
 }
