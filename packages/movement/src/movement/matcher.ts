@@ -729,6 +729,11 @@ export class MovementMatcher {
   /** The movement's start position holds all through its rep (`Movement.startPosition`): its drive alone says where a
    *  rep is (`standsTall`, `judgedAs`). */
   private readonly drivesAlone: boolean;
+  /** The movement's start position is left only as a rep begins (`Movement.startPosition` "left as the rep begins", a
+   *  step-up): a rep begins only within a moment of the person being in it (`beginsHere`). */
+  private readonly fromPosition: boolean;
+  /** When the person was last in the start position with the drive read (`MatchFrame.poised`), ms; null before. */
+  private poisedAt: number | null = null;
   /** The drive is the heels' lift (`HEEL_MEASURES`), which facing the phone squarely is not read (`FACING_HIDES_HEELS`). */
   private readonly heelDrive: boolean;
   /** Whether the drive is a height: only then does standing ready wait for the feet on the floor line (the floor under
@@ -769,6 +774,7 @@ export class MovementMatcher {
     this.stillBy = movement.still?.at ?? (this.driveIsHeight ? limits.still : limits.stillAngle);
     this.facingOnly = movement.rules.some((r) => (r.read.kind === "spread" || r.read.kind === "outward") && r.atLeast !== undefined);
     this.drivesAlone = movement.startPosition === "held all through the rep";
+    this.fromPosition = movement.startPosition === "left as the rep begins";
     this.heelDrive = HEEL_MEASURES.has(movement.drive.measure);
   }
 
@@ -840,6 +846,7 @@ export class MovementMatcher {
     const allRead = this.movement.ready.every((c) => c.seen !== "when-seen" || readPosition(c.read, measured) !== null);
     const standDrive = onPicture ?? (allRead ? drive : null);
     this.poisedNow = ready && standDrive !== null && !this.sideOnNow;
+    if (this.poisedNow) this.poisedAt = t;
     this.recent.push({ t, drive: standDrive, ready, heights, feet, size: body.size, measured, facing });
     if (this.leadFor > 0) this.leading = [...this.leading.filter((x) => t - x.t <= this.leadFor), { t, heights }];
     // The last `stillFor` of frames, and the newest one older than that, so the window always spans `stillFor` of seen
@@ -887,7 +894,7 @@ export class MovementMatcher {
         if ((dropOnPicture !== null && dropOnPicture <= Math.min(L.startShare * this.depth, L.endShare * Math.max(this.depth, this.deepest(rep)))) || this.standsTall()) {
           rep.back = t;
         }
-      } else if (dropOnPicture !== null && dropOnPicture >= L.startShare * this.depth + this.stillBy && !this.standsTall()) {
+      } else if (dropOnPicture !== null && dropOnPicture >= L.startShare * this.depth + this.stillBy && !this.standsTall() && this.beginsHere(t)) {
         // The next rep began before this one's moment after: judge this one on what it had, and start the next. Only once
         // the hips are clearly past the line a rep starts at, by the shake of standing: a person back up to just that line
         // would otherwise begin a "next rep" one picture later, and a jump in the moment after would never be judged
@@ -949,7 +956,7 @@ export class MovementMatcher {
     const standing = this.standing;
     // Never while the person stands tall (`standsTall`): a body standing tall with the drive below the line is a standing
     // that reads lower than the one first taken, never a rep begun (52b-i).
-    if (standing !== null && drive !== null && onPicture !== null && standing.drive - onPicture >= L.startShare * this.depth && !this.standsTall()) {
+    if (standing !== null && drive !== null && onPicture !== null && standing.drive - onPicture >= L.startShare * this.depth && !this.standsTall() && this.beginsHere(t)) {
       const origin = this.originOf(standing);
       const fresh: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest(), span: this.span(), lead: this.leadBefore(t), leadFrom: this.leadStart(t) };
       // The next rep's moment before is its own: never a picture from before this one began (round one).
@@ -1160,11 +1167,22 @@ export class MovementMatcher {
     this.hiddenNow = false;
     this.heelsHiddenNow = false;
     this.bottomSideOn = false;
+    this.poisedAt = null;
   }
 
   private end(t: number, result: RepResult): MatchFrame {
     this.rep = null;
     return this.frame(t, null, this.judgedAs(result));
+  }
+
+  /** Whether a rep may begin now: always, but for a movement whose start position is left as the rep begins (a step-up),
+   *  only within a moment (`lost`, half a second) of the person being in it: a rise from anywhere else is no rep of it,
+   *  however its standing was once taken. Kd's own floor video (usual_v12): a knee put on a chair read as a foot up on a box
+   *  and was taken as a standing; seconds later, stood up, he walked towards the raised phone, his hips rising up the
+   *  picture, and played 1.5 or 2 times as slowly that rise was a step-up lost from view, told "Keep your whole body in
+   *  view.". */
+  private beginsHere(t: number): boolean {
+    return !this.fromPosition || (this.poisedAt !== null && t - this.poisedAt <= this.limits.lost);
   }
 
   /** Keeps where the next rep's feet are read from (`sinceLowest`), as the rep just judged counted or not. */

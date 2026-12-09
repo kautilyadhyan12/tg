@@ -3,6 +3,7 @@
   "name": "step-up",
   "counting": "rep",
   "phone": "On the floor or a low stand, 2 to 3 metres away and side on to the box, the whole body and the box in the picture, with room above the head to stand on the box.",
+  "startPosition": "left as the rep begins",
   "drive": {
     "measure": "hips up the picture",
     "toward": "higher"

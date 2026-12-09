@@ -15,6 +15,8 @@ export const PROOF_FILES = [
   "test/movementKindsReplaysSquatJump.test.ts",
   "test/movementKindsReplaysSquatJack.test.ts",
   "test/movementKindsReplaysLunge.test.ts",
+  "test/movementKindsReplaysStepUp.test.ts",
+  "test/lungesStepUpProof.test.ts",
   "test/weightPlatesProof.test.ts",
   "test/movementKindsReplaysFrontRaise.test.ts",
   "test/movementKindsReplaysOverheadPress.test.ts",
@@ -43,7 +45,9 @@ export const PROOF_PARTS: Record<string, string[]> = {
   "squat-jump": ["test/movementKindsReplaysSquatJump.test.ts", "test/weightedSquatsProof.test.ts"],
   "squat-jack": ["test/movementKindsReplaysSquatJack.test.ts", "test/movementKindsReplaysCalfRaise.test.ts", "test/calfRaiseProof.test.ts"],
   lunge: ["test/movementKindsReplaysLunge.test.ts", "test/weightPlatesProof.test.ts"],
-  "floor-work": ["test/movementFloorWorkReplaysSitUp.test.ts", "test/movementFloorWorkReplaysHipThrust.test.ts"],
+  // 54k-iii: the step-up's replays and the lunges' and step-up's references beside them (3.4 and 2 minutes on the laptop; this
+  // machine took 8.0 minutes on master's run of 2026-12-09, the longest, the lunge's, 20.2).
+  "floor-work": ["test/movementFloorWorkReplaysSitUp.test.ts", "test/movementFloorWorkReplaysHipThrust.test.ts", "test/movementKindsReplaysStepUp.test.ts", "test/lungesStepUpProof.test.ts"],
   "front-raise": ["test/movementKindsReplaysFrontRaise.test.ts", "test/plateArmsProof.test.ts", "test/overheadPressesProof.test.ts"],
   "overhead-press": ["test/movementKindsReplaysOverheadPress.test.ts", "test/smithMachineProof.test.ts", "test/smithSplitSquatProof.test.ts"],
   person: ["test/onePersonProof.test.ts", "test/movementCamera.test.ts", "test/phoneMovedProof.test.ts"],

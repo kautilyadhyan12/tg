@@ -51,6 +51,9 @@ const FILES = [
   "movement-points/squat_jack_2",
   "movement-points/lunge_forward_kettlebell",
   "movement-points/fresh_lunge_forward_plate",
+  "movement-points/fresh_lunge_forward_barbell_2",
+  "movement-points/lunge_reverse_dumbbell",
+  "movement-points/fresh_step_up_dumbbell_1",
   "movement-points/fresh_goblet_squat_plate",
   "movement-points/sit_up_plate_1",
   "movement-points/front_raise_plate_2",
@@ -78,8 +81,9 @@ const FILES = [
   "movement-points/deadlift_barbell",
 ];
 const VIDEOS: ProofVideo[] = proofVideos(MOVEMENT_VIDEOS.filter((e) => FILES.includes(e.file)));
+/** A video by its proof label (one take of a video that holds two: `fresh_lunge_forward_barbell_2 4.33-11.3 s`), else by its file. */
 const video = (file: string): ProofVideo => {
-  const v = VIDEOS.find((x) => x.entry.file === `movement-points/${file}`);
+  const v = VIDEOS.find((x) => x.video.label === file) ?? VIDEOS.find((x) => x.entry.file === `movement-points/${file}`);
   if (v === undefined) throw new Error(file);
   return v;
 };
@@ -123,6 +127,11 @@ describe("it counts what the engine's proof counts, and what a person counts by 
     ["barbell-overhead-press", "fresh_overhead_press_barbell"],
     ["kettlebell-overhead-press", "overhead_press_kettlebell"],
     ["dumbbell-shoulder-press", "shoulder_press_dumbbell_1"],
+    // 54k-iii, each where its phone stands: the video its clip is made from (the barbell's, its second take).
+    ["kettlebell-forward-lunge", "lunge_forward_kettlebell"],
+    ["barbell-forward-lunge", "fresh_lunge_forward_barbell_2 4.33-11.3 s"],
+    ["dumbbell-reverse-lunge", "lunge_reverse_dumbbell"],
+    ["dumbbell-step-up", "fresh_step_up_dumbbell_1"],
     // 54f, each on its reference video (Kd, 2026-12-03): the squat half turned, the hip thrust facing the phone.
     ["smith-squat", "smith_squat_3"],
     ["smith-hip-thrust", "hip_thrust_smith_1"],
@@ -269,6 +278,11 @@ describe("what the coach says (53b-i)", () => {
     ["barbell-overhead-press", "fresh_overhead_press_barbell"],
     ["kettlebell-overhead-press", "overhead_press_kettlebell"],
     ["dumbbell-shoulder-press", "shoulder_press_dumbbell_1"],
+    // 54k-iii, each where its phone stands: the video its clip is made from (the barbell's, its second take).
+    ["kettlebell-forward-lunge", "lunge_forward_kettlebell"],
+    ["barbell-forward-lunge", "fresh_lunge_forward_barbell_2 4.33-11.3 s"],
+    ["dumbbell-reverse-lunge", "lunge_reverse_dumbbell"],
+    ["dumbbell-step-up", "fresh_step_up_dumbbell_1"],
     // 54f, each on its reference video (Kd, 2026-12-03): the squat half turned, the hip thrust facing the phone.
     ["smith-squat", "smith_squat_3"],
     ["smith-hip-thrust", "hip_thrust_smith_1"],

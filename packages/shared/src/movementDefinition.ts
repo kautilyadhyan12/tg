@@ -192,8 +192,11 @@ export const movementSchema = z
     /** The start position holds all through the rep (54h, a calf raise: the knees straight and the trunk upright from the
      *  heels' lowest to their highest), so standing tall tells nothing of where the rep is: it neither ends a rep nor
      *  stops one beginning (the matcher's `standsTall`, 52b-i), and the drive alone does. Without it, standing tall again
-     *  is back up: a squat's start position is left at its bottom. */
-    startPosition: z.literal("held all through the rep").optional(),
+     *  is back up: a squat's start position is left at its bottom. "Left as the rep begins" (54k-iii, a step-up: one foot up
+     *  on the box until the person steps up onto it): a rep begins only within a moment of the person being in the start
+     *  position, never against a standing taken before they last left it (Kd's own floor video: he put a knee on a chair,
+     *  stood, then walked towards the phone, his hips rising up the picture as he came nearer). */
+    startPosition: z.enum(["held all through the rep", "left as the rep begins"]).optional(),
     /** How still the drive must stay to be still, in its own unit, over the matcher's still moment (`MatchLimits.stillFor`):
      *  where a person stands ready before a set's first rep. Left out, the matcher's own (`still`, 0.03 of a leg for a
      *  height; `stillAngle`, 3 degrees for an angle). Set from the movement's own people (54k-ii: proper pressers' arms
