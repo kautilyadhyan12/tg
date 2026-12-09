@@ -570,7 +570,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - 28c. [ ] **A business saves its own ready-made messages**: Save as ready-made, change, remove. After 28b. Ordinary; Opus xhigh.
 29. **A page people join from, and its card** (Kd, 2026-12-08, `rulings/2026-12-08-q-join-page-and-card.md`; spec Part 3 §16.11): the business's public page gains its memberships and Join, four looks and a logo, and a card with a QR to print and post. Nobody becomes a member by scanning: only when staff add them or their payment is complete. The web folder's next jobs, before item 28 (Kd, 2026-12-08), each in a fresh terminal.
    - Q1. [x] **Memberships on the page, Join, and a free trial** · merged 2026-12-08 · PR #774
-   - Q2. [ ] **The business's logo**: uploaded once, shown on its page and its card. Risky (an upload); Opus xhigh.
+   - Q2. [x] **The business's logo** · merged 2026-12-09 · PR #777
    - Q3. [ ] **Four looks and a colour for the page**: drawn first and shown to Kd, then built; the business sees its own page in a look before Save. Screen or wording; Opus high.
    - Q4. [ ] **The card with its QR**, in four shapes (poster, counter card, square, story). After Q2 and Q3; waits for the website's final address (Stage 4 item 1), since a printed QR is for good. Ordinary; Opus xhigh.
    - Q5. [ ] **Where people came from**: the page's visits and joins of the last 30 days, by poster, counter card, post, story or link; nothing about a person kept. After Q4. Ordinary; Opus high.
@@ -612,6 +612,11 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - 2g. [x] **A limit on creating gyms** — merged 2026-10-17 (PR #307).
    - 2h. [x] **The two extra passes' fixes** — merged 2026-10-17 (PR #310).
 3. ~~Gym-collects-from-members~~ **Re-planned 2026-09-22 as Stage 2 item 18** (18c is this line; 18a, 18b and the Connect buttons are new).
+4. **The price list of 2026-12-09** (Kd, `rulings/2026-12-09-business-prices-plan.md`; `handoff/2026-12-09-business-prices-plan.md` keeps the plan: read both before any plan). Built in feature folder 1 (Kd, 2026-12-09), started by name.
+   - 4a. [ ] **Two smaller sizes in dollars**: up to 50 members $39 and up to 100 $59 on Change size; a new business's free trial still holds 100 members. Risky.
+   - 4b. [ ] **India's own price list**, after 4a: ₹799 · ₹1,099 · ₹1,499 · ₹3,499 · ₹6,499 for up to 50 · 100 · 200 · 500 · 1,000, more than 1,000 "Contact us"; a member of an Indian business gets 3 photo scans a day; the rupee list paid only by an Indian card, UPI or bank account; the old rupee sizes switched off, never deleted. Risky.
+   - 4c. [ ] **The two extra passes over 4a and 4b**, before a business pays on the new list.
+   - 4d. [ ] **The country already filled in when a business is made**, from the browser's time zone; the owner can change it. A screen job; needs nothing.
 
 ## Stage 4 — Launch readiness
 
@@ -667,6 +672,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 29. **The member pages leave the website** (Kd, 2026-12-07, `rulings/2026-12-07-member-web-off-1.md`): members use the phone app; the console and the kept pages stay. Two parts, then the feature's two extra passes:
     - 29a. [x] **Sign-in opens the console only** — merged 2026-12-07 (PR #758).
     - 29b. [x] **The member-only files deleted** — merged 2026-12-07 (PR #762).
+30. [ ] **The server moves to Hetzner** (Kd, 2026-12-09, `rulings/2026-12-09-business-prices-plan.md`; the plan in `handoff/2026-12-09-business-prices-plan.md`): once KWAZO is live in both stores and before any business is approached. Stage 4 item 2 first; the region and the machine settled in its plan. Risky.
 
 ## Stage 5 — The phone app
 
@@ -784,6 +790,9 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 21h-i. [ ] **The store version's code shrunk and scrambled** (Google's deadline Feb 2027), with its deobfuscation file; every native feature walked on the store version.
       - 21h-ii. [ ] **No old Android 15 window settings**: ours changed, a library's patched until it ships its own fix.
       - 21h-iii. [ ] **KWAZO on big screens**: every screen sideways on a tablet and an opened folding phone, then no upright lock there.
+    - 21i. **Extra photo scans for a member of an Indian business** (Kd, 2026-12-09, `rulings/2026-12-09-business-prices-plan.md`; the plan in `handoff/2026-12-09-business-prices-plan.md`): 100 scans for ₹49, paid once through the store. After 21e-i, 21e-ii and Stage 3's 4b; its two extra passes ride 21e-v if that has not run.
+      - 21i-i. [ ] **A pack bought on Google Play reaches the server**: 100 scans added once; used after the day's own 3, kept until used, never more than 15 a day; a refund takes the unused ones back. Server only. Risky.
+      - 21i-ii. [ ] **Buy more scans on the phone**: where the day's scans run out, a box with the price, Buy and Not now; the extra scans left show beside today's. Risky.
 
 **Feature folder 2 — `D:\Projects\ai-home-gym-b`: the member's own day.**
 

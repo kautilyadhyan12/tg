@@ -21,8 +21,10 @@ import {
   type PageAsk,
   type PageMembership,
   GYM_FACILITIES,
+  GYM_PAGE_LOGO_WORDS,
   GYM_PAGE_MAX_PHOTOS,
   GYM_PAGE_PHOTO_WORDS,
+  type GymPageLogo,
   type GymPagePhoto,
   type GymPageStaffPhoto,
   LEADS_MAX_PER_GYM,
@@ -43,7 +45,7 @@ import { lockGym } from "../memberList/repo.js";
 import * as leadsRepo from "../leads/repo.js";
 import { cleanContact, followUpValues } from "../leads/service.js";
 import { cleanPhoto, type PhotoProblem } from "./photoBytes.js";
-import { photoKey, type PhotoStore } from "./photoStore.js";
+import { logoKey, photoKey, readLogoKey, type PhotoStore } from "./photoStore.js";
 import * as repo from "./repo.js";
 import * as referralsRepo from "../referrals/repo.js";
 import { priceListForPage, shownOnPage, shownOnPageLine, type SoldLine } from "../payments/forSaleRepo.js";
@@ -132,6 +134,7 @@ export async function getGymPage(deps: Pick<GymPageDeps, "sql">, userId: string,
     facilities: known(page.facilities),
     ownFacilities: page.ownFacilities,
     photos: shownPhotos(await repo.photosFor(deps.sql, gymId)),
+    logo: logoOf(await repo.logoKeyOf(deps.sql, gymId)),
     slug: org.slug,
     mayChange: privileges.includes("org.manage"),
     memberships: await membershipChoices(deps.sql, gymId),
@@ -179,6 +182,7 @@ export async function setGymPage(
     ...page,
     facilities: known(page.facilities),
     photos: shownPhotos(await repo.photosFor(deps.sql, gymId)),
+    logo: logoOf(await repo.logoKeyOf(deps.sql, gymId)),
     slug: org.slug,
     mayChange: true,
     memberships: await membershipChoices(deps.sql, gymId),
@@ -332,6 +336,97 @@ export async function publicPhoto(deps: GymPageDeps, slug: string, photoId: stri
   return file;
 }
 
+// ── THE LOGO (Q2; spec Part 3 §16.11) ─────────────────────────────────────────
+//
+// One picture, through a photo's own cleaning, kept as `gyms.logo_key`. Only the owner's `org.manage` changes it; staff with
+// the Leads gate see it. A new logo is written under a new key, swapped in under the gym's lock, and the old file goes after the
+// commit, so two saves at once leave one logo and no file that nothing points at.
+
+const LOGO_PROBLEM_STATUS: Record<PhotoProblem, { code: string; message: string }> = {
+  too_big: { code: "photo_too_big", message: GYM_PAGE_LOGO_WORDS.too_big },
+  not_a_photo: { code: "photo_not_a_photo", message: GYM_PAGE_LOGO_WORDS.not_a_photo },
+  damaged: { code: "photo_damaged", message: GYM_PAGE_LOGO_WORDS.damaged },
+  too_many_pixels: { code: "photo_too_large", message: GYM_PAGE_LOGO_WORDS.too_many_pixels },
+};
+
+/** The logo as the page's readers see it: its id, nothing else. */
+function logoOf(key: string | null): GymPageLogo | null {
+  const read = key === null ? null : readLogoKey(key);
+  return read === null ? null : { id: read.id };
+}
+
+export async function setLogo(deps: GymPageDeps, userId: string, gymId: string, bytes: Uint8Array, limit: Limit): Promise<GymPageLogo | null> {
+  await requireWritablePrivilege(deps, gymId, userId, "org.manage");
+  if (!(await limit())) return null;
+  const read = cleanPhoto(bytes);
+  if (!read.ok) {
+    const problem = LOGO_PROBLEM_STATUS[read.problem];
+    throw new OrgsError(400, problem.code, problem.message);
+  }
+  const id = randomUUID();
+  const key = logoKey(gymId, id, read.type);
+  await deps.photos.put(key, read.bytes);
+  let replaced: string | null;
+  try {
+    replaced = await deps.sql.begin(async (tx) => {
+      await lockGym(tx, gymId);
+      const before = await repo.logoKeyOf(tx, gymId);
+      await repo.setLogoKey(tx, gymId, key);
+      // A first logo is added; one in place of another is changed.
+      const action = before === null ? "org.page_logo_added" : "org.page_logo_changed";
+      await insertAudit(tx, { actorUserId: userId, gymId, action, targetType: "gym", targetId: gymId, meta: { logo: id } });
+      return before;
+    });
+  } catch (err) {
+    await removeFiles(deps, [key]);
+    throw err;
+  }
+  if (replaced !== null) await removeFiles(deps, [replaced]);
+  return { id };
+}
+
+/** No logo: the page shows the business's name alone. Removing a logo already gone is what was asked, and changes nothing. */
+export async function removeLogo(deps: GymPageDeps, userId: string, gymId: string, limit: Limit): Promise<"removed" | null> {
+  await requireWritablePrivilege(deps, gymId, userId, "org.manage");
+  if (!(await limit())) return null;
+  const removed = await deps.sql.begin(async (tx) => {
+    await lockGym(tx, gymId);
+    const before = await repo.logoKeyOf(tx, gymId);
+    if (before === null) return null;
+    await repo.setLogoKey(tx, gymId, null);
+    await insertAudit(tx, { actorUserId: userId, gymId, action: "org.page_logo_removed", targetType: "gym", targetId: gymId, meta: {} });
+    return before;
+  });
+  if (removed !== null) await removeFiles(deps, [removed]);
+  return "removed";
+}
+
+/** The logo's file while it is this gym's logo under that id; null otherwise. */
+async function logoFile(deps: Pick<GymPageDeps, "photos">, key: string | null, logoId: string): Promise<PhotoFile | null> {
+  const read = key === null ? null : readLogoKey(key);
+  if (key === null || read === null || read.id !== logoId.toLowerCase()) return null;
+  const bytes = await deps.photos.get(key);
+  return bytes === null ? null : { contentType: read.contentType, bytes };
+}
+
+/** The logo for staff, whether the page is on or off. */
+export async function staffLogo(deps: GymPageDeps, userId: string, gymId: string, logoId: string, limit: Limit): Promise<PhotoFile | null> {
+  await requirePrivilege(deps, gymId, userId, "members.confirm");
+  if (!(await limit())) return null;
+  const file = await logoFile(deps, await repo.logoKeyOf(deps.sql, gymId), logoId);
+  if (file === null) throw new OrgsError(404, "logo_not_found", GYM_PAGE_LOGO_WORDS.not_found);
+  return file;
+}
+
+/** The logo on a page that is on: the same 404 as the page for anything else. */
+export async function publicLogo(deps: GymPageDeps, slug: string, logoId: string): Promise<PhotoFile> {
+  const page = await livePage(deps.sql, slug);
+  if (page === null) throw notFound();
+  const file = await logoFile(deps, page.logoKey, logoId);
+  if (file === null) throw notFound();
+  return file;
+}
+
 /** A page switched on, of an open gym on a trial or a paid plan; null otherwise. */
 export async function livePage(sql: Sql, slug: string): Promise<repo.ShownPageRow | null> {
   const page = await repo.shownPageBySlug(sql, slug);
@@ -354,6 +449,7 @@ export async function publicPage(deps: Pick<GymPageDeps, "sql" | "robotCheck" | 
     facilities: known(page.facilities),
     ownFacilities: page.ownFacilities,
     photos: publicPhotos(await repo.photosFor(deps.sql, page.gymId)),
+    logo: logoOf(page.logoKey),
     // The week as the gym's members see it; the week a gym open all day keeps
     // aside for later is the console's alone.
     // Only today's closure: the notes further ahead were written for members.

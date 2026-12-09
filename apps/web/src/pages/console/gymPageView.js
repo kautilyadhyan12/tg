@@ -22,7 +22,40 @@ export function pageDraft(page) {
     photos: (page?.photos ?? []).map((photo) => ({ key: photo.id, id: photo.id })),
     // The price list's lines the page shows, by id (Q1).
     memberships: (page?.memberships ?? []).filter((m) => m.shown).map((m) => m.typeId),
+    // The logo the page has is `{ id }`; one picked here and not yet saved is `{ id: null, base64, preview, width, height }` (Q2).
+    logo: page?.logo ? { id: page.logo.id } : null,
   };
+}
+
+// ── THE LOGO (Q2) ─────────────────────────────────────────────────────────────
+
+export function chooseLogo(draft, prepared) {
+  return { ...draft, logo: { id: null, base64: prepared.base64, preview: prepared.preview, width: prepared.width, height: prepared.height } };
+}
+
+export function removeLogo(draft) {
+  return { ...draft, logo: null };
+}
+
+/** A new logo chosen over the saved one, dropped: the saved one again, and nothing else in the draft changed. */
+export function keepSavedLogo(draft, page) {
+  return { ...draft, logo: pageDraft(page).logo };
+}
+
+/** What Save does about the logo: `set` a new one, `remove` the page's, or nothing. */
+export function logoPlan(draft, page) {
+  if (draft.logo !== null && draft.logo.id === null) return 'set';
+  if (draft.logo === null && page?.logo) return 'remove';
+  return null;
+}
+
+export function logoChanged(draft, page) {
+  return logoPlan(draft, page) !== null;
+}
+
+/** After a refused save: a logo picked or removed here waits for the next Save; one left as it was is the server's now. */
+export function keptLogo(draft, serverPage) {
+  return draft.logo === null || draft.logo.id === null ? draft.logo : pageDraft(serverPage).logo;
 }
 
 // ── MEMBERSHIPS ON THE PAGE (Q1) ──────────────────────────────────────────────
@@ -143,5 +176,5 @@ export function photosChanged(draft, page) {
 }
 
 export function pageChanged(draft, page) {
-  return fieldsChanged(draft, page) || photosChanged(draft, page);
+  return fieldsChanged(draft, page) || photosChanged(draft, page) || logoChanged(draft, page);
 }

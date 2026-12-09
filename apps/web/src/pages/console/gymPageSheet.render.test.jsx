@@ -8,6 +8,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { leadSchema } from '@app/shared';
+import { PUBLIC_PAGE_BACKGROUND } from '../gymPublicView';
 
 const api = {
   getGymPage: vi.fn(),
@@ -17,6 +18,8 @@ const api = {
   addGymPagePhoto: vi.fn(),
   removeGymPagePhoto: vi.fn(),
   orderGymPagePhotos: vi.fn(),
+  setGymPageLogo: vi.fn(),
+  removeGymPageLogo: vi.fn(),
 };
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -29,6 +32,19 @@ vi.mock('./gymPagePhotos', async (importOriginal) => {
     ...actual,
     preparePagePhoto: vi.fn((file) =>
       file.name.endsWith('.heic') ? Promise.reject(new Error('unreadable')) : Promise.resolve({ key: `new-${file.name}`, uploadKey: `key-${file.name}`, base64: `b64-${file.name}`, preview: `blob:${file.name}` }),
+    ),
+  };
+});
+
+// A picked logo is ready at once (its trimming and shrinking: gymPageLogo.test.js); "tiny.png" is a small one.
+vi.mock('./gymPageLogo', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    prepareLogo: vi.fn((file) =>
+      file.name.startsWith('broken')
+        ? Promise.reject(new Error('unreadable'))
+        : Promise.resolve({ base64: `b64-${file.name}`, preview: `blob:${file.name}`, width: file.name === 'tiny.png' ? 160 : 1200, height: file.name === 'tiny.png' ? 40 : 300 }),
     ),
   };
 });
@@ -421,6 +437,201 @@ describe('photos (20c-iv-b)', () => {
     expect(screen.queryByRole('button', { name: 'Add photos' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Remove photo/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /main photo/ })).toBeNull();
+  });
+});
+
+describe('the logo (Q2)', () => {
+  const LOGO = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const NEXT = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+  const pickLogo = (name, type = 'image/png') => fireEvent.change(screen.getByLabelText('Choose a logo'), { target: { files: [new File(['x'], name, { type })] } });
+  const logoImg = () => screen.queryByRole('img', { name: 'Canal Street Gym logo' });
+
+  it('no logo: the name in its place; a picked logo waits for Save, then is sent once and shown from the server', async () => {
+    api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: null } } });
+    api.setGymPageLogo.mockResolvedValue({ data: { logo: { id: LOGO } } });
+    drawSheet();
+    await screen.findByText('No logo yet. Your page shows your name.');
+    expect(screen.getAllByText('Canal Street Gym')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Remove logo' })).toBeNull();
+
+    pickLogo('harbour.png');
+    await screen.findByText('Not saved');
+    expect(logoImg().getAttribute('src')).toBe('blob:harbour.png');
+    expect(screen.getByRole('button', { name: 'Change logo' })).toBeTruthy();
+    expect(api.setGymPageLogo).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Save' }).disabled).toBe(false);
+
+    api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: { id: LOGO } } } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved. Your page is off.');
+    expect(api.setGymPageLogo).toHaveBeenCalledTimes(1);
+    expect(api.setGymPageLogo).toHaveBeenCalledWith(GYM, 'b64-harbour.png');
+    expect(api.setGymPage).not.toHaveBeenCalled();
+    expect(api.removeGymPageLogo).not.toHaveBeenCalled();
+    expect(screen.queryByText('Not saved')).toBeNull();
+    expect(logoImg().getAttribute('src')).toContain(`/v1/orgs/${GYM}/page/logo/${LOGO}`);
+    expect(screen.getByRole('button', { name: 'Save' }).disabled).toBe(true);
+  });
+
+  it('Remove logo takes it off on Save, and the name shows in its place', async () => {
+    api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: { id: LOGO } } } });
+    api.removeGymPageLogo.mockResolvedValue({ data: { logo: null } });
+    drawSheet();
+    await waitFor(() => expect(logoImg()).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Remove logo' }));
+    expect(logoImg()).toBeNull();
+    // The page still shows it until Save, so the panel says what Save will do, never "No logo yet".
+    expect(screen.getByText('Not saved')).toBeTruthy();
+    expect(screen.getByText('Your logo will be removed when you save. Your page will then show your name.')).toBeTruthy();
+    expect(screen.queryByText('No logo yet. Your page shows your name.')).toBeNull();
+    expect(api.removeGymPageLogo).not.toHaveBeenCalled();
+
+    api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: null } } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved. Your page is off.');
+    expect(api.removeGymPageLogo).toHaveBeenCalledWith(GYM);
+    expect(api.setGymPageLogo).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Choose logo' })).toBeTruthy();
+    expect(screen.queryByText('Not saved')).toBeNull();
+    expect(screen.getByText('No logo yet. Your page shows your name.')).toBeTruthy();
+  });
+
+  it('a new logo chosen over the saved one can be dropped for the saved one, the rest of the panel kept; Remove then removes the saved one', async () => {
+    api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: { id: LOGO } } } });
+    drawSheet();
+    await waitFor(() => expect(logoImg()).toBeTruthy());
+    // Nothing chosen yet: nothing to go back to.
+    expect(screen.queryByRole('button', { name: 'Keep the saved logo' })).toBeNull();
+    fireEvent.change(screen.getByLabelText(/About us/), { target: { value: 'Open early.' } });
+    pickLogo('harbour.png');
+    await screen.findByText('Not saved');
+    expect(logoImg().getAttribute('src')).toBe('blob:harbour.png');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Keep the saved logo' }));
+    expect(logoImg().getAttribute('src')).toContain(`/page/logo/${LOGO}`);
+    expect(screen.queryByText('Not saved')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Keep the saved logo' })).toBeNull();
+    expect(screen.getByLabelText(/About us/).value).toBe('Open early.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove logo' }));
+    expect(screen.getByText('Your logo will be removed when you save. Your page will then show your name.')).toBeTruthy();
+    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...PAGE, ...body } } }));
+    api.removeGymPageLogo.mockResolvedValue({ data: { logo: null } });
+    api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, about: 'Open early.', logo: null } } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved. Your page is off.');
+    expect(api.setGymPage).toHaveBeenCalledWith(GYM, expect.objectContaining({ about: 'Open early.' }));
+    expect(api.removeGymPageLogo).toHaveBeenCalledWith(GYM);
+    expect(api.setGymPageLogo).not.toHaveBeenCalled();
+  });
+
+  it('a new logo on a page with none has no Keep the saved logo: Remove drops the choice', async () => {
+    api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: null } } });
+    drawSheet();
+    await screen.findByText('No logo yet. Your page shows your name.');
+    pickLogo('harbour.png');
+    await screen.findByText('Not saved');
+    expect(screen.queryByRole('button', { name: 'Keep the saved logo' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove logo' }));
+    expect(screen.queryByText('Not saved')).toBeNull();
+    expect(screen.getByText('No logo yet. Your page shows your name.')).toBeTruthy();
+  });
+
+  it('a small logo says it may print blurry; a big one says nothing', async () => {
+    api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: null } } });
+    drawSheet();
+    await screen.findByRole('button', { name: 'Choose logo' });
+    pickLogo('tiny.png');
+    await screen.findByText('This logo is small (160 × 40 pixels), so it may look blurry when printed. Use a bigger file if you have one.');
+    pickLogo('big.png');
+    await waitFor(() => expect(logoImg().getAttribute('src')).toBe('blob:big.png'));
+    expect(screen.queryByText(/may look blurry/)).toBeNull();
+  });
+
+  it('a saved logo too small to print sharply says so once it has loaded', async () => {
+    api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: { id: LOGO } } } });
+    drawSheet();
+    await waitFor(() => expect(logoImg()).toBeTruthy());
+    Object.defineProperty(logoImg(), 'naturalWidth', { value: 120 });
+    Object.defineProperty(logoImg(), 'naturalHeight', { value: 120 });
+    fireEvent.load(logoImg());
+    await screen.findByText('This logo is small (120 × 120 pixels), so it may look blurry when printed. Use a bigger file if you have one.');
+  });
+
+  it('a logo that cannot be used is named and said why; what was there stays', async () => {
+    api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: { id: LOGO } } } });
+    drawSheet();
+    await waitFor(() => expect(logoImg()).toBeTruthy());
+    pickLogo('logo.svg', 'image/svg+xml');
+    await screen.findByText('We couldn\'t open “logo.svg”. Choose a PNG, JPEG or WebP logo.');
+    pickLogo('broken.png');
+    await screen.findByText('We couldn\'t open “broken.png”. Choose a PNG, JPEG or WebP logo.');
+    expect(logoImg().getAttribute('src')).toContain(`/page/logo/${LOGO}`);
+    expect(screen.getByRole('button', { name: 'Save' }).disabled).toBe(true);
+  });
+
+  it('a refused save says why and keeps the picked logo, to send again with the next Save', async () => {
+    api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: { id: LOGO } } } });
+    api.setGymPageLogo
+      .mockRejectedValueOnce({ response: { status: 400, data: { error: 'photo_damaged', message: "We couldn't read this logo. Choose another file, or save it again and choose it." } } })
+      .mockResolvedValueOnce({ data: { logo: { id: NEXT } } });
+    drawSheet();
+    await waitFor(() => expect(logoImg()).toBeTruthy());
+    pickLogo('harbour.png');
+    await screen.findByText('Not saved');
+    api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: { id: LOGO } } } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText("We couldn't read this logo. Choose another file, or save it again and choose it.");
+    expect(screen.getByText('Not saved')).toBeTruthy();
+    expect(logoImg().getAttribute('src')).toBe('blob:harbour.png');
+
+    api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: { id: NEXT } } } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved. Your page is off.');
+    expect(api.setGymPageLogo).toHaveBeenCalledTimes(2);
+    expect(logoImg().getAttribute('src')).toContain(`/page/logo/${NEXT}`);
+  });
+
+  it("a tap on the logo opens it full size on the page's own light colour, a new one before Save too (Kd, click-through)", async () => {
+    api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: { id: LOGO } } } });
+    drawSheet();
+    await waitFor(() => expect(logoImg()).toBeTruthy());
+    expect(screen.getByText(/Select your logo to see it full size./)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Open your logo full size' }));
+    const big = screen.getByRole('dialog', { name: 'Canal Street Gym logo' });
+    expect(within(big).getByText('Your logo')).toBeTruthy();
+    const shown = within(big).getByRole('img', { name: 'Canal Street Gym logo' });
+    expect(shown.getAttribute('src')).toContain(`/page/logo/${LOGO}`);
+    // Never dark on dark: the light colour the page itself draws it on.
+    expect(shown.parentElement.style.background).toBe('rgb(246, 245, 242)');
+    expect(PUBLIC_PAGE_BACKGROUND).toBe('#F6F5F2');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Canal Street Gym logo' })).toBeNull();
+    // The panel is still open, the logo as it was.
+    expect(screen.getByRole('dialog', { name: 'Your gym page' })).toBeTruthy();
+
+    pickLogo('harbour.png');
+    await screen.findByText('Not saved');
+    fireEvent.click(screen.getByRole('button', { name: 'Open your logo full size' }));
+    expect(within(screen.getByRole('dialog', { name: 'Canal Street Gym logo' })).getByRole('img', { name: 'Canal Street Gym logo' }).getAttribute('src')).toBe('blob:harbour.png');
+  });
+
+  it('no logo: nothing to tap, and the line does not offer it', async () => {
+    api.getGymPage.mockResolvedValueOnce({ data: { page: { ...PAGE, logo: null } } });
+    drawSheet();
+    await screen.findByText('No logo yet. Your page shows your name.');
+    expect(screen.queryByRole('button', { name: 'Open your logo full size' })).toBeNull();
+    expect(screen.queryByText(/Select your logo/)).toBeNull();
+  });
+
+  it('a manager sees the logo and nothing to change it with', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, logo: { id: LOGO }, mayChange: false } } });
+    drawSheet();
+    await waitFor(() => expect(logoImg()).toBeTruthy());
+    expect(screen.queryByRole('button', { name: /Choose logo|Change logo|Remove logo/ })).toBeNull();
+    expect(screen.queryByLabelText('Choose a logo')).toBeNull();
+    // Seeing it full size is not a change: a manager may.
+    expect(screen.getByRole('button', { name: 'Open your logo full size' })).toBeTruthy();
   });
 });
 
