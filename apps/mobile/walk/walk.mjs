@@ -99,6 +99,15 @@ function walk() {
     console.log(line);
   };
 
+  let installed = false;
+  /** What Maestro leaves running after a part: Xcode's runner of its helper, which, once the next part cuts the helper
+   *  off, gathers a whole diagnostic report of the pretend iPhone for up to ten minutes. Several at once held GitHub's
+   *  3-core Mac so busy that the walk's server took over 15 s to answer and the app gave up (the line, 2026-12-09). */
+  const stopLeftovers = () => {
+    spawnSync("pkill", ["-KILL", "-f", "xcodebuild test-without-building"]);
+    spawnSync("pkill", ["-KILL", "-f", "simctl diagnose"]);
+  };
+
   /** One part of the walk (a flow, or a folder of flows run in its config's order), Maestro pressing the buttons; its
    *  pictures go to PICS, its own record to PICS/record unless `keep` is false (the part that types the code, whose record
    *  could hold it). True when every step it must do was done. */
@@ -106,17 +115,23 @@ function walk() {
     const out = join(keep ? record : unkept, flow.replace(/\.yaml$/, ""));
     mkdirSync(out, { recursive: true });
     const vars = { APP_ID: appId, ...env };
-    const args = ["--device", device, "test", "--test-output-dir", out, "--debug-output", out];
+    // Maestro's helper inside the pretend iPhone is installed by the first part and kept: installing it again took 30 to 50
+    // s a part on GitHub's Mac (measured on the line, 2026-12-09).
+    const args = ["--device", device, "test", ...(installed ? ["--no-reinstall-driver"] : []), "--test-output-dir", out, "--debug-output", out];
     for (const [key, value] of Object.entries(vars)) args.push("--env", `${key}=${value}`);
     args.push(join(here, "flows", flow));
     const started = Date.now();
-    let run = spawnSync("maestro", args, { cwd: out, stdio: "inherit", timeout: 25 * 60_000 });
+    // bin/xcrun first: Maestro's live copy of the pretend iPhone's whole log, deleted unread below, is never made.
+    const options = { cwd: out, stdio: "inherit", timeout: 25 * 60_000, env: { ...process.env, PATH: `${join(here, "bin")}:${process.env["PATH"] ?? ""}` } };
+    let run = spawnSync("maestro", args, options);
     // Maestro's helper inside the pretend iPhone did not start (no step was run, so it has no log of steps): once more,
     // as the busy Mac of the walk's eighth run needed. A part that ran any step is never run twice.
     if (run.status !== 0 && !filesUnder(out).some((f) => basename(f) === "maestro.log")) {
       say(`Maestro's helper did not start for ${flow}: once more.`);
-      run = spawnSync("maestro", args, { cwd: out, stdio: "inherit", timeout: 25 * 60_000 });
+      run = spawnSync("maestro", args, options);
     }
+    if (run.status === 0 || filesUnder(out).some((f) => basename(f) === "maestro.log")) installed = true;
+    stopLeftovers();
     // The whole pretend iPhone's log, every process's: never the walk's, and tens of megabytes a part.
     for (const file of filesUnder(out).filter((f) => basename(f) === "device-simulator.log")) rmSync(file, { force: true });
     for (const file of filesUnder(out).filter(isWalkPicture)) {

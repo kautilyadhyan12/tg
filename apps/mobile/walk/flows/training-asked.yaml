@@ -13,6 +13,7 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element: "Dumbbells.*"
     direction: DOWN
+    centerElement: true
 - tapOn: "Dumbbells.*"
 - waitForAnimationToEnd
 - takeScreenshot: 34-workout-asks-equipment-answered

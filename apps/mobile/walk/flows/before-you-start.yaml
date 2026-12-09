@@ -63,4 +63,5 @@ appId: ${APP_ID}
       - scrollUntilVisible:
           element: "Agree and continue"
           direction: DOWN
+          centerElement: true
       - tapOn: "Agree and continue"

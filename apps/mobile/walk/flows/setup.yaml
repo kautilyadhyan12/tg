@@ -26,6 +26,7 @@ appId: ${APP_ID}
     element:
       id: "Height scale"
     direction: DOWN
+    centerElement: true
 - swipe:
     from:
       id: "Height scale"
@@ -35,6 +36,7 @@ appId: ${APP_ID}
     element:
       id: "Weight scale"
     direction: DOWN
+    centerElement: true
 - swipe:
     from:
       id: "Weight scale"
@@ -58,6 +60,7 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element: "Steady.*"
     direction: DOWN
+    centerElement: true
 - tapOn: "Steady.*"
 - waitForAnimationToEnd
 - takeScreenshot: 12-setup-target-answered
@@ -73,6 +76,7 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element: "Mostly sitting.*"
     direction: DOWN
+    centerElement: true
 - tapOn: "Mostly sitting.*"
 - waitForAnimationToEnd
 - takeScreenshot: 13-setup-week-answered
@@ -87,6 +91,7 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element: "I have read and understood this"
     direction: DOWN
+    centerElement: true
 - tapOn: "I have read and understood this"
 - waitForAnimationToEnd
 - takeScreenshot: 14-setup-health-answered
@@ -109,6 +114,7 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element: "I have read and understood this"
     direction: DOWN
+    centerElement: true
 - takeScreenshot: 16-setup-your-plan-lower
 - tapOn: "I have read and understood this"
 - tapOn: "Finish setup"

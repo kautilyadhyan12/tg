@@ -4,7 +4,7 @@ appId: ${APP_ID}
 - runFlow: leave.yaml
 - tapOn:
     id: ${'tab-' + TAB}
-- waitForAnimationToEnd
+- runFlow: loaded.yaml
 - takeScreenshot: ${NAME}
 - scroll
 - takeScreenshot: ${NAME + '-lower'}

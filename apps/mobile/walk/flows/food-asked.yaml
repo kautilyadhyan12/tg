@@ -7,6 +7,7 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element: "3 meals a day"
     direction: DOWN
+    centerElement: true
 - tapOn: "3 meals a day"
 - waitForAnimationToEnd
 - takeScreenshot: 41-food-asks-answered

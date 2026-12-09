@@ -5,8 +5,8 @@ appId: ${APP_ID}
 - runFlow: ../start.yaml
 - tapOn:
     id: "tab-Dashboard"
-- waitForAnimationToEnd
-- scrollUntilVisible: { element: "Leg day.*", direction: DOWN }
+- runFlow: ../loaded.yaml
+- scrollUntilVisible: { element: "Leg day.*", direction: DOWN, centerElement: true, timeout: 60000 }
 - tapOn: "Leg day.*"
 - waitForAnimationToEnd
 - extendedWaitUntil:

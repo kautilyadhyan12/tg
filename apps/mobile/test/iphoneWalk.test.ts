@@ -151,6 +151,30 @@ describe("what the walk keeps and talks to", () => {
     expect(tool).toContain('if (host !== "localhost" && host !== "127.0.0.1" && host !== "[::1]") {');
   });
 
+  it("installs Maestro's helper once, and stops what Maestro leaves running after every part", () => {
+    expect(walk).toContain('...(installed ? ["--no-reinstall-driver"] : [])');
+    const part = walk.slice(walk.indexOf("const part = "), walk.indexOf("/** The walk's server"));
+    expect(part.indexOf("stopLeftovers();")).toBeGreaterThan(part.indexOf("spawnSync(\"maestro\""));
+    expect(walk).toContain('spawnSync("pkill", ["-KILL", "-f", "xcodebuild test-without-building"]);');
+    expect(walk).toContain('spawnSync("pkill", ["-KILL", "-f", "simctl diagnose"]);');
+  });
+
+  it("spares the Mac Maestro's live copy of the iPhone's whole log, and hands every other request to Apple's xcrun", () => {
+    const stand = text("apps", "mobile", "walk", "bin", "xcrun");
+    expect(stand).toContain('if [ "${1:-}" = simctl ] && [ "${2:-}" = spawn ] && [ "${4:-}" = log ] && [ "${5:-}" = stream ]; then');
+    expect(stand.trimEnd().endsWith('exec /usr/bin/xcrun "$@"')).toBe(true);
+    expect(walk).toContain('PATH: `${join(here, "bin")}:${process.env["PATH"] ?? ""}`');
+    expect([...walk.matchAll(/spawnSync\("maestro", args, options\)/g)]).toHaveLength(2);
+  });
+
+  it("waits for a tab as a person does, and presses its own Try again when a box could not load", () => {
+    const loaded = code(text("apps", "mobile", "walk", "flows", "loaded.yaml"));
+    expect(loaded).toContain('visible: ".*couldn.t load.*"');
+    expect(loaded).toContain('- tapOn: "Try again"');
+    const tab = code(text("apps", "mobile", "walk", "flows", "tab.yaml"));
+    expect(tab.indexOf("- runFlow: loaded.yaml")).toBeLessThan(tab.indexOf("takeScreenshot"));
+  });
+
   it("runs Maestro pinned to a version checked by its SHA-256 before it runs", () => {
     expect(walkJob).toContain('curl -sSfL -o "$zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.12.1/maestro.zip"');
     expect(walkJob).toContain('echo "54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7  $zip" | shasum -a 256 -c -');

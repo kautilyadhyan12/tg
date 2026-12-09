@@ -1,0 +1,10 @@
+#!/bin/bash
+# Put before Apple's xcrun for Maestro alone (walk.mjs). Maestro copies the pretend iPhone's whole log, every process's,
+# live, for every part (`xcrun simctl spawn <device> log stream`), and walk.mjs deletes that copy unread. On GitHub's
+# 3-core Mac the copying took one to two cores (the line, 2026-12-09: the iPhone's log service 72 to 88%, the copy 59 to
+# 71%, the Mac's log service 47 to 59%), and the walk's server answered after the app had given up. That one request
+# waits here, copying nothing, until Maestro stops it; every other is Apple's.
+if [ "${1:-}" = simctl ] && [ "${2:-}" = spawn ] && [ "${4:-}" = log ] && [ "${5:-}" = stream ]; then
+  exec sleep 86400
+fi
+exec /usr/bin/xcrun "$@"
