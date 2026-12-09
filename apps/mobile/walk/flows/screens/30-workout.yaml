@@ -12,6 +12,10 @@ appId: ${APP_ID}
     file: ../training-asked.yaml
 - runFlow: { file: ../tab.yaml, env: { TAB: Workout, NAME: 30-workout-exercises } }
 - tapOn: "Search exercises"
-- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Dictate"
+    timeout: 10000
+    optional: true
 - takeScreenshot: 30-workout-search-keyboard
-- pressKey: Enter
+# The keyboard is put away by its own return key, as a thumb does (Maestro's Enter pressed nothing there).
+- runFlow: ../iphone-asks.yaml

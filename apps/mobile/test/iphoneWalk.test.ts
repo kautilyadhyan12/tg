@@ -193,6 +193,22 @@ describe("what the walk keeps and talks to", () => {
     expect([...walk.matchAll(/spawnSync\("maestro", args, options\)/g)]).toHaveLength(2);
   });
 
+  // The line, 2026-12-09, the small iPhone: Maestro's Enter pressed nothing, the keyboard stayed over the tabs, a press
+  // meant for a tab landed on its Dictate key, and the iPhone's "Enable Dictation?" then covered every screen.
+  it("puts a keyboard away by its own return key and answers the iPhone's own question, before any tab or page is pressed", () => {
+    const asks = code(text("apps", "mobile", "walk", "flows", "iphone-asks.yaml"));
+    expect(asks).toContain('      visible: "Enable Dictation.*"\n    commands:\n      - tapOn: "Not Now"');
+    expect(asks).toContain('      visible: "Dictate"\n    commands:\n      - tapOn: "return"');
+    expect(code(text("apps", "mobile", "walk", "flows", "leave.yaml"))).toMatch(/---\n- runFlow: iphone-asks\.yaml\n- repeat:/);
+    const search = code(text("apps", "mobile", "walk", "flows", "screens", "30-workout.yaml"));
+    expect(search.indexOf("- runFlow: ../iphone-asks.yaml")).toBeGreaterThan(search.indexOf("takeScreenshot: 30-workout-search-keyboard"));
+    // No part trusts Maestro's own Enter to put a keyboard away.
+    for (const flow of ["sign-in-email.yaml", "sign-in-code.yaml", "before-you-start.yaml", "setup.yaml", ...screens.map((name) => `screens/${name}.yaml`)]) {
+      const steps = code(text("apps", "mobile", "walk", "flows", flow));
+      if (flow !== "sign-in-email.yaml") expect(steps).not.toContain("pressKey: Enter");
+    }
+  });
+
   it("waits for a tab as a person does, and presses its own Try again when a box could not load", () => {
     const loaded = code(text("apps", "mobile", "walk", "flows", "loaded.yaml"));
     expect(loaded).toContain('visible: ".*couldn.t load.*"');

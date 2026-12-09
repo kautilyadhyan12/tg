@@ -3,6 +3,7 @@
 # walk.mjs finishes it through the server only so that the rest of the app can still be pictured.
 appId: ${APP_ID}
 ---
+- runFlow: iphone-asks.yaml
 - extendedWaitUntil:
     visible: "Before you start"
     timeout: 30000

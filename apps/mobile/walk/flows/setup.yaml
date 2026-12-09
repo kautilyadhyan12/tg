@@ -3,6 +3,7 @@
 # pressed by what a screen reader says of it ("Lose weight" for the button reading "Lose").
 appId: ${APP_ID}
 ---
+- runFlow: iphone-asks.yaml
 - launchApp:
     stopApp: true
 

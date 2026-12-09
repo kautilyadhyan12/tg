@@ -1,6 +1,8 @@
-# Whatever page or box is still open over the tabs is left by its own Back or Close, as a person would, until the tabs show.
+# Whatever page or box is still open over the tabs is left by its own Back or Close, as a person would, until the tabs show;
+# a question of the iPhone's own over the app (iphone-asks.yaml) is answered first.
 appId: ${APP_ID}
 ---
+- runFlow: iphone-asks.yaml
 - repeat:
     times: 4
     while:

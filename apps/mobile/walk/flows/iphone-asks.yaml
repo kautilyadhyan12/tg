@@ -1,0 +1,18 @@
+# What stands over the app and is not the app's own, answered as a person would before anything under it is pressed.
+# A keyboard left up covers the tabs: a press meant for a tab lands on its Dictate key, and the iPhone asks "Enable
+# Dictation?" over every screen, even when the app is opened again (the line, 2026-12-09, the small iPhone: seven of ten
+# screen parts never saw the tabs). The keyboard goes by its own return key; the question by its Not Now.
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      visible: "Enable Dictation.*"
+    commands:
+      - tapOn: "Not Now"
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: "Dictate"
+    commands:
+      - tapOn: "return"
+      - waitForAnimationToEnd

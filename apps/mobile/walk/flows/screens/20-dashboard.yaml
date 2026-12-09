@@ -3,6 +3,7 @@ appId: ${APP_ID}
 ---
 - launchApp:
     stopApp: true
+- runFlow: ../iphone-asks.yaml
 - extendedWaitUntil:
     visible: "Turn on notifications?"
     timeout: 60000
