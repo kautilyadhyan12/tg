@@ -1338,7 +1338,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
           why:
             "54k-ii, written: her first dip is past the press's \"legs still\" line for about 0.2 s, and at 8 pictures a second, the " +
             "phone's slowest, the steadied knee in the pictures taken reads it 7.6 degrees, under the line: that push press counts (1 of " +
-            "2 refused). At 15 a second and the phone's usual 17 to 25, both are refused.",
+            "2 refused). At 15 a second and the phone's usual 17 to 25, both are refused. Accepted as a known case, Kd's \"a\" (2026-12-09).",
         },
       },
     },
