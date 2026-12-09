@@ -50,6 +50,7 @@ appId: ${APP_ID}
             - waitForAnimationToEnd
             - takeScreenshot: 23-share-sticker
 
+- runFlow: leave.yaml
 - tapOn: { id: "tab-Workout" }
 - waitForAnimationToEnd
 - runFlow:

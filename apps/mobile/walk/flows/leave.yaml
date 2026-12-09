@@ -1,0 +1,13 @@
+# Whatever page or box is still open over the tabs is left by its own Back or Close, as a person would, until the tabs show.
+appId: ${APP_ID}
+---
+- repeat:
+    times: 4
+    while:
+      notVisible:
+        id: "tab-Dashboard"
+    commands:
+      - tapOn:
+          text: "Back|Close"
+          optional: true
+      - waitForAnimationToEnd
