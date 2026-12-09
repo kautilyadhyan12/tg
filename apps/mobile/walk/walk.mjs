@@ -4,8 +4,8 @@
 // badly (apps/api/tools/iphone-walk.ts): setup's answers, a business the walker trains at, a workout.
 //
 // The repository is public, so the pictures and every line kept are published: the walker is made up, the server lives and
-// dies on that Mac, and the sign-in code is masked in GitHub's log (iphone.yml), typed only after the last picture of the
-// sign-in part, and that part's own record is never kept. Before the pictures are handed over, any kept text holding the
+// dies on that Mac, and the sign-in code is masked in GitHub's log (iphone.yml), typed in a part of its own that takes no
+// picture and whose record is never kept. Before the pictures are handed over, any kept text holding the
 // code is taken out and the walk fails.
 //
 // From the repository's root, on the Mac: node apps/mobile/walk/walk.mjs
@@ -65,7 +65,7 @@ function walk() {
   };
 
   /** One part of the walk, Maestro pressing the buttons; its pictures go to PICS, its own record to PICS/record unless
-   *  `keep` is false (the sign-in part, whose record could hold the code). True when every step it must do was done. */
+   *  `keep` is false (the part that types the code, whose record could hold it). True when every step it must do was done. */
   const part = (flow, keep, env = {}) => {
     const out = join(keep ? record : unkept, flow.replace(/\.yaml$/, ""));
     mkdirSync(out, { recursive: true });
@@ -75,7 +75,11 @@ function walk() {
     args.push(join(here, "flows", flow));
     const started = Date.now();
     const run = spawnSync("maestro", args, { cwd: out, stdio: "inherit", timeout: 25 * 60_000 });
-    for (const file of filesUnder(out).filter(isWalkPicture)) copyFileSync(file, join(pics, basename(file)));
+    for (const file of filesUnder(out).filter(isWalkPicture)) {
+      copyFileSync(file, join(pics, basename(file)));
+      // Maestro's own copy, once the walk has it: the download holds each picture once.
+      if (basename(dirname(file)) === "takeScreenshot") rmSync(file, { force: true });
+    }
     const ok = run.status === 0;
     say(`${ok ? "done" : "NOT DONE"}  ${flow}  (${String(Math.round((Date.now() - started) / 1000))} s)`);
     return ok;
@@ -99,7 +103,8 @@ function walk() {
   };
 
   let failed = false;
-  if (!part("sign-in.yaml", false, { EMAIL: email, CODE: code })) {
+  // The code is typed in a part of its own, whose record is never kept.
+  if (!part("sign-in-email.yaml", true, { EMAIL: email }) || !part("sign-in-code.yaml", false, { CODE: code })) {
     failed = true;
     say("The walker could not sign in: nothing after it was walked.");
   } else {
@@ -116,6 +121,16 @@ function walk() {
     if (!part("tabs.yaml", true)) failed = true;
   }
   rmSync(unkept, { recursive: true, force: true });
+
+  // The app's own lines from the walk, searched for the code below with everything else kept.
+  const executable = process.env["EXECUTABLE"];
+  if (executable !== undefined && executable !== "") {
+    const log = spawnSync("xcrun", ["simctl", "spawn", device, "log", "show", "--last", "60m", "--style", "compact", "--predicate", `process == "${executable}"`], {
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+    });
+    writeFileSync(join(record, "app.log"), log.stdout ?? "");
+  }
 
   const pictures = readdirSync(pics).filter(isWalkPicture).sort();
   say(`${String(pictures.length)} pictures: ${pictures.join(", ")}`);

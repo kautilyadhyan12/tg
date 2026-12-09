@@ -12,7 +12,8 @@ const repo = join(__dirname, "..", "..", "..");
 const text = (...path: string[]): string => readFileSync(join(repo, ...path), "utf8").replace(/\r\n/g, "\n");
 const workflow = text(".github", "workflows", "iphone.yml");
 const walk = text("apps", "mobile", "walk", "walk.mjs");
-const signIn = text("apps", "mobile", "walk", "flows", "sign-in.yaml");
+const askForCode = text("apps", "mobile", "walk", "flows", "sign-in-email.yaml");
+const typeCode = text("apps", "mobile", "walk", "flows", "sign-in-code.yaml");
 const tool = text("apps", "api", "tools", "iphone-walk.ts");
 const code = (yaml: string): string =>
   yaml
@@ -47,15 +48,15 @@ describe("the walk's sign-in code never reaches the public download (the worst t
     expect(walkJob).not.toMatch(/api\.log"? "?\$PICS|cp [^\n]*api\.log/);
   });
 
-  it("is typed only after the sign-in part's last picture", () => {
-    const steps = code(signIn).split("\n");
-    const typed = steps.indexOf("- inputText: ${CODE}");
-    expect(typed).toBeGreaterThan(0);
-    expect(steps.slice(typed).some((line) => line.includes("takeScreenshot"))).toBe(false);
+  it("is typed in a part of its own that takes no picture, after the part that asked for it", () => {
+    expect(code(typeCode)).toContain("- inputText: ${CODE}");
+    expect(code(typeCode)).not.toContain("takeScreenshot");
+    expect(code(askForCode)).not.toContain("CODE");
   });
 
   it("is in no kept record of the sign-in part, and the walk fails if any kept file holds it", () => {
-    expect(walk).toContain('part("sign-in.yaml", false, { EMAIL: email, CODE: code })');
+    expect(walk).toContain('part("sign-in-email.yaml", true, { EMAIL: email }) || !part("sign-in-code.yaml", false, { CODE: code })');
+    expect([...walk.matchAll(/CODE: code/g)]).toHaveLength(1);
     expect(walk).toContain("const leaked = holdingTheCode(pics, code);");
     expect(walkJob).toMatch(/name: iphone-walk-\$\{\{ matrix\.key \}\}\n\s+path: iphone-walk\//);
   });

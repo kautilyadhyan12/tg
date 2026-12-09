@@ -240,6 +240,8 @@ jobs:
       WEB_ORIGIN: http://127.0.0.1:5174
       PORT: "3001"
       WALK_EMAIL: walker@example.com
+      # Maestro's helper inside the pretend iPhone takes longer to start than Maestro waits for on GitHub's older Mac.
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: "600000"
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HOMEBREW_NO_INSTALL_CLEANUP: "1"
     steps:
