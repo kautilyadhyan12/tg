@@ -1,7 +1,8 @@
 // THE IPHONE WALK (ROADMAP Stage 5 41b-i). On GitHub's Mac, after the iPhone check has built the app, a made-up walker signs
 // in on one pretend iPhone and every screen is pictured: Get started, Before you start, setup, the five tabs and the pages
-// each opens. Maestro presses the buttons (flows/); between its parts the walk's own server is told what a finger does
-// badly (apps/api/tools/iphone-walk.ts): setup's answers, a business the walker trains at, a workout.
+// each opens. Maestro presses the buttons (flows/); between its parts the walk's own server makes what a member never makes
+// by hand (apps/api/tools/iphone-walk.ts): a business the walker trains at, a workout of yesterday's. The screens after
+// setup are small parts of their own (flows/screens), run by one start of Maestro: one that fails never stops the next.
 //
 // The repository is public, so the pictures and every line kept are published: the walker is made up, the server lives and
 // dies on that Mac, and the sign-in code is masked in GitHub's log (iphone.yml), typed in a part of its own that takes no
@@ -39,7 +40,7 @@ export function expectedPictures(flows) {
   const names = new Set();
   for (const text of flows) {
     for (const m of text.matchAll(/takeScreenshot: (\d{2}-[a-z0-9-]+)\s*$/gm)) names.add(m[1]);
-    for (const m of text.matchAll(/file: ([a-z-]+\.yaml),[^\n]*NAME: (\d{2}-[a-z0-9-]+)/g)) {
+    for (const m of text.matchAll(/file: (?:\.\.\/)?([a-z-]+\.yaml),[^\n]*NAME: (\d{2}-[a-z0-9-]+)/g)) {
       for (const end of PART_PICTURES[m[1]] ?? [""]) names.add(`${m[2]}${end}`);
     }
   }
@@ -98,8 +99,9 @@ function walk() {
     console.log(line);
   };
 
-  /** One part of the walk, Maestro pressing the buttons; its pictures go to PICS, its own record to PICS/record unless
-   *  `keep` is false (the part that types the code, whose record could hold it). True when every step it must do was done. */
+  /** One part of the walk (a flow, or a folder of flows run in its config's order), Maestro pressing the buttons; its
+   *  pictures go to PICS, its own record to PICS/record unless `keep` is false (the part that types the code, whose record
+   *  could hold it). True when every step it must do was done. */
   const part = (flow, keep, env = {}) => {
     const out = join(keep ? record : unkept, flow.replace(/\.yaml$/, ""));
     mkdirSync(out, { recursive: true });
@@ -168,7 +170,7 @@ function walk() {
       if (server("answers") !== null && server("finish") !== null) say("Setup was finished through the server.");
     }
     if (server("gym") === null) failed = true;
-    if (!part("tabs.yaml", true)) failed = true;
+    if (!part("screens", true)) failed = true;
   }
   rmSync(unkept, { recursive: true, force: true });
 
@@ -184,7 +186,9 @@ function walk() {
 
   const pictures = readdirSync(pics).filter(isWalkPicture).sort();
   say(`${String(pictures.length)} pictures: ${pictures.join(", ")}`);
-  const flows = readdirSync(join(here, "flows")).map((name) => readFileSync(join(here, "flows", name), "utf8"));
+  const flows = filesUnder(join(here, "flows"))
+    .filter((file) => extname(file) === ".yaml")
+    .map((file) => readFileSync(file, "utf8"));
   const missed = expectedPictures(flows).filter((name) => !pictures.includes(`${name}.png`));
   if (missed.length > 0) {
     failed = true;

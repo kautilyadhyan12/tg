@@ -1,0 +1,17 @@
+# Where every screen part and page starts: the tabs. Whatever page or box is still open is left by its own Back or Close,
+# as a person would; if the tabs still do not show, the app is closed and opened again, as a person would. So a screen
+# the walk could not leave never costs the screens after it.
+appId: ${APP_ID}
+---
+- runFlow: leave.yaml
+- runFlow:
+    when:
+      notVisible:
+        id: "tab-Dashboard"
+    commands:
+      - launchApp:
+          stopApp: true
+      - extendedWaitUntil:
+          visible:
+            id: "tab-Dashboard"
+          timeout: 60000

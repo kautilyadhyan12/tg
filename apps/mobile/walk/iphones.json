@@ -1,0 +1,30 @@
+[
+  {
+    "key": "small",
+    "shape": "a small iPhone",
+    "runner": "macos-26",
+    "devices": "iPhone SE (3rd generation)|iPhone 16e|iPhone 17e",
+    "text": ""
+  },
+  {
+    "key": "large",
+    "shape": "a large iPhone",
+    "runner": "macos-26",
+    "devices": "iPhone 17 Pro Max",
+    "text": ""
+  },
+  {
+    "key": "largest-text",
+    "shape": "the largest text",
+    "runner": "macos-26",
+    "devices": "iPhone 17",
+    "text": "accessibility-extra-extra-extra-large"
+  },
+  {
+    "key": "duo",
+    "shape": "the iPhone Duo",
+    "runner": "xcode-27",
+    "devices": "iPhone Duo",
+    "text": ""
+  }
+]

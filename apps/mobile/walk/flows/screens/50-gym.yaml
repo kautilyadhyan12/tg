@@ -1,0 +1,13 @@
+# The Gym tab, and the pass: a box over the tab, pictured once it shows.
+appId: ${APP_ID}
+---
+- runFlow: ../start.yaml
+- runFlow: { file: ../tab.yaml, env: { TAB: Gym, NAME: 50-gym } }
+- tapOn: "Show my pass"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Your pass"
+    timeout: 15000
+- takeScreenshot: 51-gym-pass
+- tapOn: "Close"
+- waitForAnimationToEnd

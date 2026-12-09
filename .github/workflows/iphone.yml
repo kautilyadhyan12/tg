@@ -5,6 +5,12 @@
 # Since 41b-i: the iPhone half of Instagram's story is checked by itself first, the built app is kept between runs while
 # nothing it is built from changes, and the walk (below) pictures every screen on four pretend iPhones at once.
 #
+# When each part runs. The checks of the built app: at every phone change. The walk, which takes about 40 minutes and on
+# whose Macs Maestro sometimes fails to start by itself: when asked by hand and once at the merge, never at every push,
+# so a change elsewhere is never made red by it. Asked by hand (Run workflow): `everything`, the checks and the walk;
+# `walk`, the walk alone, with the app already built; `line`, a line to one pretend iPhone that the terminal on the
+# laptop drives itself over SSH (apps/mobile/walk/line.sh), for putting the walk right a press at a time.
+#
 # Its own file, not a part of ci.yml: master does not require it yet (41a's plan), and a red iPhone check must not make
 # ci.yml's run red, which would make "what changed" judge from an older green run.
 #
@@ -39,12 +45,26 @@ on:
       - ".github/workflows/iphone.yml"
       - "!**/*.md"
   workflow_dispatch:
+    inputs:
+      what:
+        description: "everything: the checks and the walk. walk: the walk alone. line: a line to one pretend iPhone."
+        type: choice
+        options: [everything, walk, line]
+        default: everything
+      iphone:
+        description: "Only this pretend iPhone: small, large, largest-text or duo (apps/mobile/walk/iphones.json). Empty: all; a line takes small."
+        type: string
+        default: ""
+      key:
+        description: "A line only: the one SSH public key it lets in (ssh-ed25519 ...)."
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: iphone-${{ github.event.pull_request.number || github.ref }}
+  group: iphone-${{ github.event.pull_request.number || github.ref }}-${{ inputs.what || 'check' }}
   cancel-in-progress: true
 
 jobs:
@@ -55,6 +75,10 @@ jobs:
     env:
       OUT: ${{ github.workspace }}/iphone-check
       BUILT: ${{ github.workspace }}/built-app
+      # A walk or a line asked for by hand needs only the built app: the checks run at every other start.
+      CHECKS: ${{ github.event_name != 'workflow_dispatch' || inputs.what == 'everything' }}
+    outputs:
+      iphones: ${{ steps.iphones.outputs.list }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -64,17 +88,12 @@ jobs:
       # The worst thing Instagram's story could do on an iPhone (41b-i): leave a person's photo on the clipboard for other
       # apps or their Mac. The rules, compiled with the Mac's own Swift, no simulator (modules/instagram-story/check/ios).
       - name: Instagram's story rules on iPhone
+        if: env.CHECKS == 'true'
         run: |
           swiftc -o "$RUNNER_TEMP/story-check" apps/mobile/modules/instagram-story/ios/StoryHandOff.swift \
             apps/mobile/modules/instagram-story/check/ios/main.swift
           "$RUNNER_TEMP/story-check"
 
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
       - name: this machine
         id: machine
         run: |
@@ -84,6 +103,18 @@ jobs:
           echo "cores $(sysctl -n hw.ncpu), memory $(( $(sysctl -n hw.memsize) / 1073741824 )) GB, CocoaPods $(pod --version)"
           mkdir -p "$OUT"
 
+      # The pretend iPhones the walk takes (all, or the one asked for), each on a Mac of its own.
+      - name: which pretend iPhones walk
+        id: iphones
+        env:
+          ONLY: ${{ inputs.what == 'line' && (inputs.iphone || 'small') || inputs.iphone }}
+        run: |
+          all=apps/mobile/walk/iphones.json
+          list=$(jq -c --arg only "$ONLY" 'map(select($only == "" or .key == $only))' "$all")
+          if [ "$list" = "[]" ]; then echo "No pretend iPhone is called \"$ONLY\": $(jq -r 'map(.key) | join(", ")' "$all")."; exit 1; fi
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+          jq -r '.[].shape' <<< "$list"
+
       # Everything the app is built from, the build's own recipe and the Mac's image included: the same key, the same app.
       - name: the app already built, if nothing it is built from changed
         id: built
@@ -91,6 +122,16 @@ jobs:
         with:
           path: built-app
           key: iphone-app-${{ steps.machine.outputs.image }}-${{ hashFiles('apps/mobile/src/**', 'apps/mobile/modules/**', 'apps/mobile/plugins/**', 'apps/mobile/assets/**', 'apps/mobile/app.config.ts', 'apps/mobile/copies.json', 'apps/mobile/index.ts', 'apps/mobile/metro.config.js', 'apps/mobile/package.json', 'apps/mobile/scripts/iphone-build.sh', 'packages/shared/src/**', 'packages/movement/src/**', 'packages/engine/src/**', 'packages/engine/definitions/**', 'patches/**', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
+
+      - uses: pnpm/action-setup@v4
+        if: env.CHECKS == 'true' || steps.built.outputs.cache-hit != 'true'
+      - uses: actions/setup-node@v4
+        if: env.CHECKS == 'true' || steps.built.outputs.cache-hit != 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: env.CHECKS == 'true' || steps.built.outputs.cache-hit != 'true'
 
       - name: CocoaPods' downloads, kept between runs
         if: steps.built.outputs.cache-hit != 'true'
@@ -121,12 +162,14 @@ jobs:
           du -sh "$app"
 
       - name: what the built app asks before the camera, location, motion, Bluetooth and photos
+        if: env.CHECKS == 'true'
         working-directory: apps/mobile
         run: |
           plutil -convert json -o "$OUT/Info.json" "$APP/Info.plist"
           IPHONE_INFO_PLIST="$OUT/Info.json" pnpm exec vitest run test/iphoneAsks.test.ts
 
       - name: a pretend iPhone
+        if: env.CHECKS == 'true'
         run: |
           device=$(xcrun simctl create kwazo-check "iPhone 17")
           xcrun simctl boot "$device"
@@ -137,6 +180,7 @@ jobs:
 
       # The phone's own model, as modules/pose-camera/android/build.gradle fetches it: its address, size and SHA-256.
       - name: the pose library reads one clip
+        if: env.CHECKS == 'true'
         run: |
           model="$RUNNER_TEMP/pose_landmarker_full.task"
           curl -sSfL -o "$model" "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task"
@@ -160,6 +204,7 @@ jobs:
           IPHONE_POSE_TRIAL="$OUT/pose-trial.json" pnpm exec vitest run test/poseTrial.test.ts
 
       - name: the app opens
+        if: env.CHECKS == 'true'
         run: |
           launched=$(xcrun simctl launch "$DEVICE" "$BUNDLE")
           echo "$launched"
@@ -196,29 +241,28 @@ jobs:
 
       # For the walk's four Macs, within this run only. A folder's copy for the simulator: no secret is in it.
       - name: hand the app to the walk
+        if: github.event_name != 'pull_request'
         run: ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/iphone-app.zip"
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
           name: iphone-app
           path: ${{ runner.temp }}/iphone-app.zip
           retention-days: 1
 
-  # The walk (41b-i): on four pretend iPhones at once, a made-up walker signs in on the walk's own server, made on that Mac
-  # and gone with it, and every screen is pictured (apps/mobile/walk). The iPhone Duo is the newer Mac's, which has it.
+  # The walk (41b-i): on four pretend iPhones at once (apps/mobile/walk/iphones.json), a made-up walker signs in on the
+  # walk's own server, made on that Mac and gone with it, and every screen is pictured (apps/mobile/walk). The iPhone Duo
+  # is the newer Mac's, which has it. Asked for as a line, the same Mac is made ready and the laptop drives it instead.
   walk:
-    name: the walk on ${{ matrix.shape }}
+    name: the ${{ inputs.what == 'line' && 'line to' || 'walk on' }} ${{ matrix.shape }}
     needs: iphone
+    if: github.event_name != 'pull_request'
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 50
+    timeout-minutes: ${{ inputs.what == 'line' && 200 || 50 }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - shape: a small iPhone
-            key: small
-            runner: macos-26
-            devices: "iPhone SE (3rd generation)|iPhone 16e|iPhone 17e"
-            text: ""
+        include: ${{ fromJSON(needs.iphone.outputs.iphones) }}
     env:
       PICS: ${{ github.workspace }}/iphone-walk
       DATABASE_URL: postgres://aihg@localhost:5433/aihg_walk
@@ -229,11 +273,32 @@ jobs:
       MAESTRO_DRIVER_STARTUP_TIMEOUT: "600000"
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      LINE: ${{ inputs.what == 'line' }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
           persist-credentials: false
+
+      # The pretend iPhone takes minutes to start: started first, and made ready beside everything else.
+      - name: ${{ matrix.shape }} starts
+        env:
+          DEVICES: ${{ matrix.devices }}
+        run: |
+          xcodebuild -version
+          type=""
+          device=""
+          IFS='|' read -ra wanted <<< "$DEVICES"
+          for name in "${wanted[@]}"; do
+            if device=$(xcrun simctl create kwazo-walk "$name" 2> /dev/null); then type="$name"; break; fi
+          done
+          if [ -z "$type" ]; then echo "This Mac makes none of: $DEVICES"; xcrun simctl list devicetypes | grep -i iphone; exit 1; fi
+          xcrun simctl boot "$device"
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+          mkdir -p "$PICS"
+          echo "$type" > "$PICS/iphone.txt"
+          echo "$type, starting"
+
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -307,32 +372,70 @@ jobs:
         with:
           name: iphone-app
           path: ${{ runner.temp }}
-      - name: ${{ matrix.shape }}
+      - name: ${{ matrix.shape }} is ready
+        env:
+          TEXT: ${{ matrix.text }}
         run: |
-          xcodebuild -version
+          xcrun simctl bootstatus "$DEVICE" -b
+          if [ -n "$TEXT" ]; then xcrun simctl ui "$DEVICE" content_size "$TEXT"; fi
+          xcrun simctl status_bar "$DEVICE" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
           ditto -x -k "$RUNNER_TEMP/iphone-app.zip" "$RUNNER_TEMP/app"
           app=$(ls -d "$RUNNER_TEMP"/app/*.app | head -1)
-          type=""
-          device=""
-          IFS='|' read -ra wanted <<< "${{ matrix.devices }}"
-          for name in "${wanted[@]}"; do
-            if device=$(xcrun simctl create kwazo-walk "$name" 2> /dev/null); then type="$name"; break; fi
-          done
-          if [ -z "$type" ]; then echo "This Mac makes none of: ${{ matrix.devices }}"; xcrun simctl list devicetypes | grep -i iphone; exit 1; fi
-          xcrun simctl boot "$device"
-          xcrun simctl bootstatus "$device" -b
-          if [ -n "${{ matrix.text }}" ]; then xcrun simctl ui "$device" content_size "${{ matrix.text }}"; fi
-          xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
-          xcrun simctl install "$device" "$app"
-          echo "DEVICE=$device" >> "$GITHUB_ENV"
+          xcrun simctl install "$DEVICE" "$app"
           echo "APP_ID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" >> "$GITHUB_ENV"
           echo "EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")" >> "$GITHUB_ENV"
-          echo "$type, $(xcrun simctl ui "$device" content_size)"
-          mkdir -p "$PICS"
-          echo "$type" > "$PICS/iphone.txt"
+          echo "$(cat "$PICS/iphone.txt"), $(xcrun simctl ui "$DEVICE" content_size)"
 
       - name: the walk
+        if: env.LINE != 'true'
         run: node apps/mobile/walk/walk.mjs
+
+      # The line (apps/mobile/walk/line.sh): a door for the one key handed in, then a relay address for 60 minutes at a
+      # time, read by the laptop from the iphone-line download while the job runs, three times at most.
+      - name: the line's door
+        if: env.LINE == 'true'
+        env:
+          LINE_KEY: ${{ inputs.key }}
+        run: bash apps/mobile/walk/line.sh door
+      - name: the line opens (1 of 3)
+        if: env.LINE == 'true' && env.LINE_DONE != 'true'
+        run: bash apps/mobile/walk/line.sh open
+      - uses: actions/upload-artifact@v4
+        if: env.LINE == 'true' && env.LINE_DONE != 'true'
+        with:
+          name: iphone-line
+          path: ${{ runner.temp }}/line/line.txt
+          retention-days: 1
+          overwrite: true
+      - name: the line held open (1 of 3)
+        if: env.LINE == 'true' && env.LINE_DONE != 'true'
+        run: bash apps/mobile/walk/line.sh hold
+      - name: the line opens (2 of 3)
+        if: env.LINE == 'true' && env.LINE_DONE != 'true'
+        run: bash apps/mobile/walk/line.sh open
+      - uses: actions/upload-artifact@v4
+        if: env.LINE == 'true' && env.LINE_DONE != 'true'
+        with:
+          name: iphone-line
+          path: ${{ runner.temp }}/line/line.txt
+          retention-days: 1
+          overwrite: true
+      - name: the line held open (2 of 3)
+        if: env.LINE == 'true' && env.LINE_DONE != 'true'
+        run: bash apps/mobile/walk/line.sh hold
+      - name: the line opens (3 of 3)
+        if: env.LINE == 'true' && env.LINE_DONE != 'true'
+        run: bash apps/mobile/walk/line.sh open
+      - uses: actions/upload-artifact@v4
+        if: env.LINE == 'true' && env.LINE_DONE != 'true'
+        with:
+          name: iphone-line
+          path: ${{ runner.temp }}/line/line.txt
+          retention-days: 1
+          overwrite: true
+      - name: the line held open (3 of 3)
+        if: env.LINE == 'true' && env.LINE_DONE != 'true'
+        run: bash apps/mobile/walk/line.sh hold
 
       - name: the app's own crash reports
         if: ${{ always() && env.EXECUTABLE != '' }}

@@ -1,7 +1,12 @@
-# A long page of the walk: opened by its words (OPEN), pictured at its top and at each of four scrolls (NAME, NAME-2 to
-# NAME-5) once it has opened, which it shows by covering a word of the tab under it (HIDES), then left by its Back or Close.
+# A long page of the walk: from the tabs (start.yaml) and its own tab (TAB), opened by its words (OPEN), pictured at its top
+# and at each of four scrolls (NAME, NAME-2 to NAME-5) once it has opened, which it shows by covering a word of the tab
+# under it (HIDES), then left by its Back or Close.
 appId: ${APP_ID}
 ---
+- runFlow: start.yaml
+- tapOn:
+    id: ${'tab-' + TAB}
+- waitForAnimationToEnd
 - tapOn:
     text: ${OPEN}
     optional: true

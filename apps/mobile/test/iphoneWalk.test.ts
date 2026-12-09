@@ -15,6 +15,9 @@ const walk = text("apps", "mobile", "walk", "walk.mjs");
 const askForCode = text("apps", "mobile", "walk", "flows", "sign-in-email.yaml");
 const typeCode = text("apps", "mobile", "walk", "flows", "sign-in-code.yaml");
 const tool = text("apps", "api", "tools", "iphone-walk.ts");
+const line = text("apps", "mobile", "walk", "line.sh");
+const iphones = JSON.parse(text("apps", "mobile", "walk", "iphones.json")) as { key: string; shape: string; devices: string; text: string }[];
+const screens = ["20-dashboard", "21-share", "30-workout", "31-my-workout", "32-running", "40-food", "50-gym", "52-gym-pages", "60-me", "61-me-pages"];
 const code = (yaml: string): string =>
   yaml
     .split("\n")
@@ -105,7 +108,7 @@ describe("the walk's sign-in code never reaches the public download (the worst t
 
 describe("a screen the walk did not reach is named, never pictured under its name", () => {
   // The walk's third run pictured the Gym tab seven times under seven pages' names, green, its presses being optional.
-  const flows = ["tab.yaml", "page.yaml", "long-page.yaml", "tabs.yaml", "setup.yaml"].map((name) =>
+  const flows = ["tab.yaml", "page.yaml", "long-page.yaml", "setup.yaml", ...screens.map((name) => `screens/${name}.yaml`)].map((name) =>
     text("apps", "mobile", "walk", "flows", name),
   );
 
@@ -123,12 +126,12 @@ describe("a screen the walk did not reach is named, never pictured under its nam
       expect(steps.indexOf("notVisible: ${HIDES}")).toBeGreaterThan(-1);
       expect(steps.indexOf("notVisible: ${HIDES}")).toBeLessThan(steps.indexOf("takeScreenshot"));
     }
-    expect(code(flows[3] ?? "")).not.toMatch(/file: (page|long-page)\.yaml(?![^\n]*HIDES)/);
+    for (const screen of flows.slice(4)) expect(code(screen)).not.toMatch(/file: (\.\.\/)?(page|long-page)\.yaml(?![^\n]*HIDES)/);
   });
 
   it("answers setup by hand, never through the server before its screens", () => {
-    expect(code(flows[4] ?? "")).toContain('- tapOn: "Lose weight"');
-    expect(code(flows[4] ?? "")).toContain('- tapOn: "I have read and understood this"');
+    expect(code(flows[3] ?? "")).toContain('- tapOn: "Lose weight"');
+    expect(code(flows[3] ?? "")).toContain('- tapOn: "I have read and understood this"');
     const order = [...walk.matchAll(/part\("([a-z-]+)\.yaml"|server\("([a-z]+)"\)/g)].map((m) => m[1] ?? m[2]);
     expect(order.indexOf("answers")).toBeGreaterThan(order.indexOf("setup"));
   });
@@ -154,14 +157,59 @@ describe("what the walk keeps and talks to", () => {
   });
 
   it("walks a small iPhone, a large one, the largest text and the iPhone Duo, each on its own Mac", () => {
-    expect([...walkJob.matchAll(/^ {10}- shape: (.+)$/gm)].map((m) => m[1])).toEqual([
-      "a small iPhone",
-      "a large iPhone",
-      "the largest text",
-      "the iPhone Duo",
-    ]);
-    expect(walkJob).toContain("text: accessibility-extra-extra-extra-large");
-    expect(walkJob).toMatch(/devices: "iPhone Duo"/);
+    expect(iphones.map((iphone) => iphone.shape)).toEqual(["a small iPhone", "a large iPhone", "the largest text", "the iPhone Duo"]);
+    expect(iphones.find((iphone) => iphone.key === "largest-text")?.text).toBe("accessibility-extra-extra-extra-large");
+    expect(iphones.find((iphone) => iphone.key === "duo")?.devices).toBe("iPhone Duo");
+    expect(walkJob).toContain("include: ${{ fromJSON(needs.iphone.outputs.iphones) }}");
+    expect(code(workflow)).toContain(`list=$(jq -c --arg only "$ONLY" 'map(select($only == "" or .key == $only))' "$all")`);
+  });
+
+  it("walks when asked and at the merge, never at every push, while the built app's checks run at every phone change", () => {
+    expect(walkJob).toMatch(/^ {4}if: github\.event_name != 'pull_request'$/m);
+    expect(code(workflow)).toContain("CHECKS: ${{ github.event_name != 'workflow_dispatch' || inputs.what == 'everything' }}");
+    expect(code(workflow).match(/^ {8}if: env\.CHECKS == 'true'$/gm)).toHaveLength(5);
+  });
+
+  it("runs the screens after setup as parts of their own, in order, each from the tabs, carrying on past one that fails", () => {
+    const config = text("apps", "mobile", "walk", "flows", "screens", "config.yaml");
+    expect(config).toContain("continueOnFailure: true");
+    expect([...config.matchAll(/^ {4}- ([a-z0-9-]+)$/gm)].map((m) => m[1])).toEqual(screens);
+    for (const name of screens.slice(1)) {
+      const steps = code(text("apps", "mobile", "walk", "flows", "screens", `${name}.yaml`));
+      expect(steps).toMatch(/---\n- runFlow: (\.\.\/start\.yaml|\{ file: \.\.\/(tab|page|long-page)\.yaml)/);
+    }
+    for (const part of ["tab.yaml", "page.yaml", "long-page.yaml"]) {
+      expect(code(text("apps", "mobile", "walk", "flows", part))).toMatch(/---\n- runFlow: (leave|start)\.yaml/);
+    }
+    expect(walk).toContain('part("screens", true)');
+  });
+});
+
+describe("the line to a pretend iPhone (the laptop drives it over SSH)", () => {
+  it("opens only when asked for by hand, as a line, and never on a pull request", () => {
+    expect(walkJob).toContain("LINE: ${{ inputs.what == 'line' }}");
+    expect(walkJob.match(/bash apps\/mobile\/walk\/line\.sh (door|open|hold)/g)).toHaveLength(7);
+    for (const step of walkJob.split("\n      - ").filter((s) => s.includes("line.sh") || s.includes("name: iphone-line"))) {
+      expect(step).toMatch(/if: env\.LINE == 'true'/);
+    }
+  });
+
+  it("lets in the one public key it is handed, never a password, on this Mac alone", () => {
+    expect(walkJob).toContain("LINE_KEY: ${{ inputs.key }}");
+    expect(line).toContain("=~ ^ssh-ed25519\\ [A-Za-z0-9+/]+=*(\\ [A-Za-z0-9@._-]+)?$ ]]");
+    for (const rule of ["ListenAddress 127.0.0.1", "PasswordAuthentication no", "KbdInteractiveAuthentication no", "PermitRootLogin no", "AllowUsers $(whoami)"]) {
+      expect(line).toContain(rule);
+    }
+    // The key reaches the script through the step's settings, never written into a command by GitHub.
+    expect(code(workflow)).not.toMatch(/run:[^\n]*inputs\.key/);
+  });
+
+  it("publishes only the relay's address and this Mac's public key, and keeps the walk's settings for this user alone", () => {
+    expect(walkJob).toMatch(/name: iphone-line\n\s+path: \$\{\{ runner\.temp \}\}\/line\/line\.txt/);
+    expect(line).toContain(`echo "host $(cut -d' ' -f1-2 "$door/host_key.pub")"`);
+    const settings = /umask 077\n([\s\S]*?)> "\$HOME\/walk\.env"/.exec(line)?.[1] ?? "";
+    expect(settings).toContain("WALK_CODE");
+    expect(line).not.toMatch(/PICS[^\n]*walk\.env|walk\.env[^\n]*PICS/);
   });
 });
 
