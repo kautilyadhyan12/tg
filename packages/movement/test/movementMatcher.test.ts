@@ -67,9 +67,9 @@ describe("the worst thing: no other movement is ever counted as a squat", () => 
 
   it("one other video is open, his sit-and-stand on a chair, a chair squat (54); the kettlebell push press, counted 3 until the depth was set from the squat's form standard, counts 0", () => {
     // Since 52d-i his second sit-and-stand counts, a chair squat by eye, the squat's twin: scripts/movementVideos.ts.
-    // And one of the squat's own (54k-i): a man filmed from a low camera, 1 of his 5 squats counted, its feet's reading 54w's
-    // (weightedSquats.test.ts).
-    expect(TABLE.rows.filter((r) => r.entry.open !== undefined).map((r) => [r.label, r.count])).toEqual([["overhead_squat_pvc_6", 1], ["usual_v08", 1]]);
+    // Since 54w it counts 0 as filmed: his knees never bent past 90 degrees, his feet read as given, 6.8 cm moved as he sat
+    // down facing the other way. The low camera of 54k-i, 1 of its 5 squats counted then, counts 5 (lowPhoneFeet.test.ts).
+    expect(TABLE.rows.filter((r) => r.entry.open !== undefined).map((r) => [r.label, r.count])).toEqual([["usual_v08", 0]]);
     expect(row("fresh_push_press_kettlebell").count).toBe(0);
   });
 
@@ -179,10 +179,11 @@ describe("the squat's own videos count what a person counts by eye", () => {
     expect([r.count, r.leftOut]).toEqual([r.entry.reps, r.entry.leftOutOpen?.count ?? r.entry.reps]);
   });
 
-  it("the counts wrong with their person left out stay in the table in plain sight, the job that closes each named", () => {
-    const open = TABLE.rows.filter((r) => r.entry.leftOutOpen !== undefined);
-    expect(open.map((r) => [r.label, r.count, r.leftOut])).toEqual([["floor_phone_test 0-12 s", 3, 2]]);
-    expect(open.every((r) => /^53, /.test(r.entry.leftOutOpen?.why ?? ""))).toBe(true);
+  it("no count is wrong with its person left out: since 54w the floor man's first set counts 3 of 3 without his videos too (2 before)", () => {
+    // Read as each foot moved whole, the eight people filmed from about hip height set "feet stay in place" where his near
+    // foot's slide on the shiny floor (5.4 cm, side on) no longer reaches it.
+    expect(TABLE.rows.filter((r) => r.entry.leftOutOpen !== undefined).map((r) => [r.label, r.count, r.leftOut])).toEqual([]);
+    expect([row("floor_phone_test 0-12 s").count, row("floor_phone_test 0-12 s").leftOut]).toEqual([3, 3]);
   });
 
   it("the shallowest man of the nine counts his 3 with his own videos left out: the depth is set from the form standard, never from him", () => {

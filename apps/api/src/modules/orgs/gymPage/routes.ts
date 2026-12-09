@@ -18,6 +18,7 @@ import {
   orderGymPagePhotosRequestSchema,
   REFERRAL_WORDS,
   referralCodeSchema,
+  setGymPageLogoRequestSchema,
   setGymPageRequestSchema,
 } from "@app/shared";
 import type { RedisLike } from "../../../redis.js";
@@ -95,6 +96,8 @@ const inviteNotFound = (req: FastifyRequest, reply: FastifyReply): FastifyReply 
 
 const photoParamsSchema = z.object({ gymId: z.uuid(), photoId: z.uuid() }).strict();
 const publicPhotoParamsSchema = slugParamsSchema.extend({ photoId: z.uuid() }).strict();
+const logoParamsSchema = z.object({ gymId: z.uuid(), logoId: z.uuid() }).strict();
+const publicLogoParamsSchema = slugParamsSchema.extend({ logoId: z.uuid() }).strict();
 
 /** A photo's base64 and JSON's own punctuation; the app's default body limit is small
  *  on purpose, so this door alone takes a photo. */
@@ -343,6 +346,45 @@ export function registerGymPageRoutes(app: FastifyInstance, deps: GymPageRouteDe
     const file = await service.publicPhoto(pageDeps, parsed.data.slug, parsed.data.photoId);
     // A few minutes in a browser's cache: a page switched off takes its photos with it
     // soon after, not only for the next visitor.
+    return sendPhoto(reply, file, "public, max-age=300");
+  });
+
+  // ── THE LOGO (Q2) ──
+
+  /** A new logo: through the photos' own door, gate and allowance, settled before its bytes are read. */
+  app.put("/v1/orgs/:gymId/page/logo", { bodyLimit: PHOTO_BODY_LIMIT, onRequest: [app.authenticate, mayAddPhoto] }, async (req, reply) => {
+    const params = parseOr400(orgParamsSchema, req.params, req, reply);
+    if (params === null) return;
+    const body = parseOr400(setGymPageLogoRequestSchema, req.body, req, reply);
+    if (body === null) return;
+    const bytes = new Uint8Array(Buffer.from(body.contentBase64, "base64"));
+    const logo = await service.setLogo(pageDeps, requireUserId(req), params.gymId, bytes, spentBeforeTheBody);
+    if (logo === null) return;
+    return reply.status(200).send({ logo });
+  });
+
+  app.delete("/v1/orgs/:gymId/page/logo", signedIn, async (req, reply) => {
+    const params = parseOr400(orgParamsSchema, req.params, req, reply);
+    if (params === null) return;
+    const done = await service.removeLogo(pageDeps, requireUserId(req), params.gymId, gate(photoWriteLimit)(req, reply));
+    if (done === null) return;
+    return reply.status(200).send({ logo: null });
+  });
+
+  app.get("/v1/orgs/:gymId/page/logo/:logoId", signedIn, async (req, reply) => {
+    const params = parseOr400(logoParamsSchema, req.params, req, reply);
+    if (params === null) return;
+    const file = await service.staffLogo(pageDeps, requireUserId(req), params.gymId, params.logoId, gate(readLimit)(req, reply));
+    if (file === null) return;
+    return sendPhoto(reply, file, "private, no-store");
+  });
+
+  app.get("/v1/public/gyms/:slug/logo/:logoId", async (req, reply) => {
+    await publicPhotoLimit(req, reply);
+    if (reply.sent) return;
+    const parsed = publicLogoParamsSchema.safeParse(req.params);
+    if (!parsed.success) return notFound(req, reply);
+    const file = await service.publicLogo(pageDeps, parsed.data.slug, parsed.data.logoId);
     return sendPhoto(reply, file, "public, max-age=300");
   });
 

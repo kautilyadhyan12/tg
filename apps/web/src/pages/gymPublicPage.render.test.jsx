@@ -354,6 +354,24 @@ describe('photos (20c-iv-b)', () => {
     expect(screen.queryAllByRole('img')).toHaveLength(0);
   });
 
+  it("the logo is above the name, whole, from this page's own address; with none, the name alone (Q2)", async () => {
+    const LOGO = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, logo: { id: LOGO } } } });
+    draw();
+    const logo = await screen.findByRole('img', { name: 'Canal Street Gym logo' });
+    expect(logo.getAttribute('src')).toContain(`/v1/public/gyms/canal-street-gym/logo/${LOGO}`);
+    expect(logo.className).toContain('object-contain');
+    expect(logo.style.maxHeight).toBe('80px');
+    const name = screen.getByRole('heading', { level: 1, name: 'Canal Street Gym' });
+    expect(logo.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    cleanup();
+
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, logo: null } } });
+    draw();
+    await screen.findByRole('heading', { level: 1, name: 'Canal Street Gym' });
+    expect(screen.queryByRole('img', { name: 'Canal Street Gym logo' })).toBeNull();
+  });
+
   it("inside a gym's own website the form stays alone, with no photos", async () => {
     api.getPublicGymPage.mockResolvedValue({ data: { page: withPhotos(ids) } });
     draw('/gyms/canal-street-gym?embed=1');
