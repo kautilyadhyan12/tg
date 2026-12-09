@@ -19,9 +19,11 @@ import {
   GYM_PAGE_MEMBERSHIP_WORDS,
   gymPageColourSchema,
   gymPageLookSchema,
+  gymPagePartSchema,
   pageMembership,
   type GymPageColour,
   type GymPageLook,
+  type GymPagePart,
   type GymEnquiryAsk,
   type GymPageMembershipChoice,
   type PageAsk,
@@ -133,8 +135,10 @@ async function askedLine(sql: Sql | TransactionSql, gymId: string, ask: GymEnqui
 export async function getGymPage(deps: Pick<GymPageDeps, "sql">, userId: string, gymId: string, limit: Limit): Promise<GymPage | null> {
   const { org, privileges } = await requirePrivilege(deps, gymId, userId, "members.confirm");
   if (!(await limit())) return null;
-  const page = (await repo.pageFor(deps.sql, gymId)) ?? repo.EMPTY_PAGE;
+  const saved = await repo.pageFor(deps.sql, gymId);
+  const page = saved ?? repo.EMPTY_PAGE;
   return {
+    setUp: saved !== null,
     shown: page.shown,
     about: page.about,
     facilities: known(page.facilities),
@@ -148,11 +152,22 @@ export async function getGymPage(deps: Pick<GymPageDeps, "sql">, userId: string,
   };
 }
 
-/** The page's look and colour; one the lists no longer have is the first page's (Q3). */
-const lookOf = (page: { look: string; colour: string }): { look: GymPageLook; colour: GymPageColour } => ({
+/** The page's look, colour and parts; a look or colour the lists no longer have is the first page's, and a part they no
+ *  longer have, or one named twice, is left out (Q3). */
+const lookOf = (page: { look: string; colour: string; parts: readonly string[] }): { look: GymPageLook; colour: GymPageColour; parts: GymPagePart[] } => ({
   look: gymPageLookSchema.catch(GYM_PAGE_DEFAULT_LOOK).parse(page.look),
   colour: gymPageColourSchema.catch(GYM_PAGE_DEFAULT_COLOUR).parse(page.colour),
+  parts: knownParts(page.parts),
 });
+
+function knownParts(stored: readonly string[]): GymPagePart[] {
+  const parts: GymPagePart[] = [];
+  for (const one of stored) {
+    const read = gymPagePartSchema.safeParse(one);
+    if (read.success && !parts.includes(read.data)) parts.push(read.data);
+  }
+  return parts;
+}
 
 /** The photos as staff see them, with each one's upload key. */
 const shownPhotos = (rows: readonly repo.PhotoRow[]): GymPageStaffPhoto[] =>
@@ -169,7 +184,7 @@ export async function setGymPage(
 ): Promise<GymPage | null> {
   const { org } = await requireWritablePrivilege(deps, gymId, userId, "org.manage");
   if (!(await limit())) return null;
-  const page: repo.PageWrite = { shown: body.shown, about: body.about.trim(), ...facilitiesFrom(body), look: body.look ?? null, colour: body.colour ?? null };
+  const page: repo.PageWrite = { shown: body.shown, about: body.about.trim(), ...facilitiesFrom(body), look: body.look ?? null, colour: body.colour ?? null, parts: body.parts ?? null };
   const shownMemberships = body.shownMemberships ?? null;
   const saved = await deps.sql.begin(async (tx) => {
     let membershipsChanged = 0;
@@ -192,6 +207,7 @@ export async function setGymPage(
         shown: String(page.shown),
         look: written.look,
         colour: written.colour,
+        parts: written.parts.join(" "),
         ...(shownMemberships === null ? {} : { memberships: String(shownMemberships.length), membershipsChanged: String(membershipsChanged) }),
       },
     });
@@ -202,6 +218,7 @@ export async function setGymPage(
     about: page.about,
     ownFacilities: page.ownFacilities,
     ...lookOf(saved),
+    setUp: true,
     facilities: known(page.facilities),
     photos: shownPhotos(await repo.photosFor(deps.sql, gymId)),
     logo: logoOf(await repo.logoKeyOf(deps.sql, gymId)),
@@ -353,6 +370,8 @@ export async function staffPhoto(deps: GymPageDeps, userId: string, gymId: strin
 export async function publicPhoto(deps: GymPageDeps, slug: string, photoId: string): Promise<PhotoFile> {
   const page = await livePage(deps.sql, slug);
   if (page === null) throw notFound();
+  // Photos hidden (Q3): only the main photo, the top's, is the page's to show.
+  if (!lookOf(page).parts.includes("photos") && (await repo.photosFor(deps.sql, page.gymId))[0]?.id !== photoId) throw notFound();
   const file = await fileFor(deps, page.gymId, photoId);
   if (file === null) throw notFound();
   return file;
@@ -463,22 +482,29 @@ export async function publicPage(deps: Pick<GymPageDeps, "sql" | "robotCheck" | 
   if (hours === null) throw notFound();
   const gymHours = toGymHours(hours);
   const today = dayInTz(deps.now(), page.timezone);
+  // A part the business hid is not sent at all, only left out of the drawing (Q3). The main photo is the top's, so it
+  // stays when Photos is hidden; the opening hours give the top its "Open today" line.
+  const { look, colour, parts } = lookOf(page);
+  const showing = (part: GymPagePart): boolean => parts.includes(part);
+  const photos = publicPhotos(await repo.photosFor(deps.sql, page.gymId));
   return {
     name: page.name,
     city: page.city,
     orgType: orgTypeSchema.parse(page.orgType),
-    about: page.about,
-    facilities: known(page.facilities),
-    ownFacilities: page.ownFacilities,
-    photos: publicPhotos(await repo.photosFor(deps.sql, page.gymId)),
+    about: showing("about") ? page.about : "",
+    facilities: showing("facilities") ? known(page.facilities) : [],
+    ownFacilities: showing("facilities") ? page.ownFacilities : [],
+    photos: showing("photos") ? photos : photos.slice(0, 1),
     logo: logoOf(page.logoKey),
     // The week as the gym's members see it; the week a gym open all day keeps
     // aside for later is the console's alone.
     // Only today's closure: the notes further ahead were written for members.
     hours: { ...gymHours, savedWeek: [], closures: gymHours.closures.filter((closure) => closure.day === today) },
     robotCheckKey: deps.robotCheck.siteKey,
-    memberships: await pageMemberships(deps.sql, page.gymId),
-    ...lookOf(page),
+    memberships: showing("memberships") ? await pageMemberships(deps.sql, page.gymId) : [],
+    look,
+    colour,
+    parts,
   };
 }
 

@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { Check, Clock, Loader2, MapPin } from 'lucide-react';
-import { ENQUIRY_SOURCE_WORDS, ENQUIRY_WORDS, GYM_ENQUIRY_MAX_MESSAGE_CHARS, JOIN_WORDS, LEAD_SOURCES, joinButtonWords } from '@app/shared';
+import { ENQUIRY_SOURCE_WORDS, ENQUIRY_WORDS, GYM_ENQUIRY_MAX_MESSAGE_CHARS, GYM_PAGE_PART_WORDS, JOIN_WORDS, LEAD_SOURCES, joinButtonWords } from '@app/shared';
 import { orgService, errorCode, errorStatus, errorText, gymLogoUrl, gymPhotoUrl } from '../api/orgsApi';
 import { EMPTY_ENQUIRY, PUBLIC_PAGE_INK, enquiryBody, enquiryProblem, facilityLines, hoursView } from './gymPublicView';
-import { lookOf, pageColours, robotCheckTheme } from './gymPageLooks';
+import { lookOf, pageColours, pageParts, robotCheckTheme } from './gymPageLooks';
 import { useRobotCheck } from './useRobotCheck';
 import PhotoViewer from '../components/common/PhotoViewer';
 import './gymPage.css';
@@ -348,48 +348,165 @@ function Memberships({ page, send, preview }) {
   );
 }
 
+/** Each part's heading, as the menu and the part both say it. */
+const PART_TITLES = { ...GYM_PAGE_PART_WORDS, memberships: JOIN_WORDS.heading };
+
+/** What Your page says in a part with nothing in it yet: visitors never see the part until it has something (Q3). */
+const EMPTY_PART = {
+  about: 'Nothing written yet. Visitors don’t see this part until you write something.',
+  memberships: 'No memberships ticked. Visitors don’t see this part until you tick one.',
+  facilities: 'No facilities ticked. Visitors don’t see this part until you tick one.',
+  photos: 'Your first photo is the big one at the top. Visitors see this part once you add a second photo.',
+  hours: 'There are no opening hours to show here.',
+};
+
 /** The page in its look. `photos` are `{ key, src, alt }`, the main one first; `logoSrc` the logo or null; `send(body)`
- *  posts the form. `preview`: Your page's preview of what is not saved yet, where nothing is sent. Every photo on it is
- *  trimmed to its box, and a tap shows it whole (Kd, 2026-12-09). */
-export function GymPageView({ page, photos, logoSrc, send, preview = false }) {
+ *  posts the form. `preview`: Your page's drawing of what is not saved yet, where nothing is sent. `editor`: on Your page,
+ *  `{ part(name, node, empty), top(node), contact(node), add() }`, which put each part's Edit bar around it; a part with
+ *  nothing in it is drawn there with a line saying so, never on the page visitors see. The parts come in the business's
+ *  order, a hidden one not at all (Q3). Every photo on it is trimmed to its box, and a tap shows it whole (Kd, 2026-12-09). */
+export function GymPageView({ page, photos, logoSrc, send, preview = false, editor = null }) {
   const [viewing, setViewing] = useState(null);
   const { look, colour } = lookOf(page);
   const hours = hoursView(page.hours);
   const facilities = facilityLines(page);
-  const lines = page.memberships ?? [];
+  // A part the business hid is drawn nowhere: not its section, not the menu, not the top's buttons (Q3).
+  const shows = pageParts(page);
+  const lines = shows.includes('memberships') ? (page.memberships ?? []) : [];
   const hasAbout = (page.about ?? '').trim() !== '';
   const hasWeek = hours !== null && hours.week.length > 0;
   const [main, ...rest] = photos;
+  const has = { about: hasAbout, memberships: lines.length > 0, facilities: facilities.length > 0, photos: rest.length > 0, hours: hasWeek };
+  const drawn = shows.filter((part) => has[part] || editor !== null);
   // The menu's button: Join where a line can be joined, Book a trial where all are trials, else the form.
   const offer = lines.some((m) => m.ask === 'join') ? 'Join' : lines.length > 0 ? 'Book a trial' : null;
   const menu = [
-    hasAbout ? ['pg-about', 'About us'] : null,
-    lines.length > 0 ? ['pg-memberships', JOIN_WORDS.heading] : null,
-    facilities.length > 0 ? ['pg-facilities', 'Facilities'] : null,
-    rest.length > 0 ? ['pg-photos', 'Photos'] : null,
-    hasWeek ? ['pg-hours', 'Opening hours'] : null,
-    offer !== null ? ['pg-contact', 'Get in touch'] : null,
-  ].filter((item) => item !== null);
-  const contact = (
-    <section id="pg-contact" className={hasWeek ? 'pg-sec' : 'pg-sec pg-alone'}>
+    ...shows
+      .filter((part) => has[part])
+      .map((part) => [`pg-${part}`, PART_TITLES[part]]),
+    ...(offer !== null ? [['pg-contact', 'Get in touch']] : []),
+  ];
+  const empty = (part) => (
+    <section id={`pg-${part}`} className="pg-sec">
+      <h2 className="pg-h2">{PART_TITLES[part]}</h2>
+      <p className="pg-text">{EMPTY_PART[part]}</p>
+    </section>
+  );
+  const sections = {
+    about: hasAbout ? (
+      <section id="pg-about" className="pg-sec pg-about">
+        <h2 className="pg-h2">About us</h2>
+        <p className="pg-text">{page.about}</p>
+      </section>
+    ) : null,
+    memberships: <Memberships page={page} send={send} preview={preview} />,
+    facilities:
+      facilities.length > 0 ? (
+        <section id="pg-facilities" className="pg-sec">
+          <h2 className="pg-h2">Facilities</h2>
+          <ul className="pg-facilities">
+            {facilities.map((line) => (
+              <li key={line}>
+                <Check aria-hidden="true" className="pg-ic" strokeWidth={2.6} />
+                <span>{line}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null,
+    photos:
+      rest.length > 0 ? (
+        <section id="pg-photos" className="pg-sec pg-open" aria-label="Photos">
+          <h2 className="pg-h2">Photos</h2>
+          <ul className="pg-grid">
+            {rest.map((photo, i) => (
+              <li key={photo.key}>
+                <button type="button" onClick={() => setViewing(i + 1)} aria-label={`Open ${photo.alt} full size`}>
+                  <img src={photo.src} alt={photo.alt} loading="lazy" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null,
+    hours: hasWeek ? (
+      <section id="pg-hours" className="pg-sec">
+        <h2 className="pg-h2">Opening hours</h2>
+        <dl className="pg-hours">
+          {hours.week.map((day) => (
+            <div key={day.label} className="contents">
+              <dt className={day.today ? 'pg-today' : undefined}>{day.label}</dt>
+              <dd className={day.today ? 'pg-today' : undefined}>{day.line}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    ) : null,
+  };
+  const part = (name) => (editor === null ? sections[name] : editor.part(name, has[name] ? sections[name] : empty(name), !has[name]));
+  // The week's hours, when they are the last part, sit beside Get in touch.
+  const paired = drawn[drawn.length - 1] === 'hours';
+  const contactSection = (
+    <section id="pg-contact" className={paired ? 'pg-sec' : 'pg-sec pg-alone'}>
       <h2 className="pg-h2">Get in touch</h2>
       <EnquiryForm page={page} send={send} preview={preview} />
     </section>
   );
+  const contact = editor === null ? contactSection : editor.contact(contactSection);
   const footLine = [page.city, hours?.headline].filter(Boolean).join(' · ');
+  const top = (
+    <header id="pg-top" className="pg-top">
+      <div className={main !== undefined ? 'pg-hero pg-has-photo' : 'pg-hero'}>
+        <div className="pg-hero-text">
+          <h1 className="pg-name">{page.name}</h1>
+          {page.city || hours !== null ? (
+            <p className="pg-meta">
+              {page.city ? (
+                <span>
+                  <MapPin aria-hidden="true" className="pg-ic" /> {page.city}
+                </span>
+              ) : null}
+              {hours !== null ? (
+                <span>
+                  <Clock aria-hidden="true" className="pg-ic" /> {hours.headline}
+                </span>
+              ) : null}
+            </p>
+          ) : null}
+          <div className="pg-actions">
+            {lines.length > 0 ? (
+              <>
+                <Jump to="pg-memberships" className="pg-btn">
+                  See memberships
+                </Jump>
+                <Jump to="pg-contact" className="pg-btn pg-btn-2">
+                  Get in touch
+                </Jump>
+              </>
+            ) : (
+              <Jump to="pg-contact" className="pg-btn">
+                Get in touch
+              </Jump>
+            )}
+          </div>
+        </div>
+        {main !== undefined ? (
+          <button type="button" onClick={() => setViewing(0)} className="pg-photo-main" aria-label={`Open ${main.alt} full size`}>
+            <img src={main.src} alt={main.alt} />
+          </button>
+        ) : null}
+      </div>
+    </header>
+  );
 
   return (
     <div className="pg" style={pageColours(look, colour)}>
-      <div className={`pg-in pg-${look}${preview ? '' : ' pg-full'}`}>
+      <div className={`pg-in pg-${look}${preview ? '' : ' pg-full'}${editor !== null ? ' pg-editing' : ''}`}>
         <nav className="pg-nav" aria-label={`${page.name} menu`}>
           <div className="pg-nav-in">
             {/* The logo whole, at its own shape: never cropped, stretched or made bigger than it is. */}
             <Jump to="pg-top" className="pg-nav-logo">
-              {logoSrc !== null ? (
-                <img src={logoSrc} alt={`${page.name} logo`} className="object-contain" />
-              ) : (
-                <span className="pg-nav-name">{page.name}</span>
-              )}
+              {logoSrc !== null ? <img src={logoSrc} alt={`${page.name} logo`} className="object-contain" /> : <span className="pg-nav-name">{page.name}</span>}
             </Jump>
             <div className="pg-nav-links">
               {menu.map(([to, words]) => (
@@ -404,101 +521,16 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false }) {
           </div>
         </nav>
 
-        <header id="pg-top" className="pg-top">
-          <div className={main !== undefined ? 'pg-hero pg-has-photo' : 'pg-hero'}>
-            <div className="pg-hero-text">
-              <h1 className="pg-name">{page.name}</h1>
-              {page.city || hours !== null ? (
-                <p className="pg-meta">
-                  {page.city ? (
-                    <span>
-                      <MapPin aria-hidden="true" className="pg-ic" /> {page.city}
-                    </span>
-                  ) : null}
-                  {hours !== null ? (
-                    <span>
-                      <Clock aria-hidden="true" className="pg-ic" /> {hours.headline}
-                    </span>
-                  ) : null}
-                </p>
-              ) : null}
-              <div className="pg-actions">
-                {lines.length > 0 ? (
-                  <>
-                    <Jump to="pg-memberships" className="pg-btn">
-                      See memberships
-                    </Jump>
-                    <Jump to="pg-contact" className="pg-btn pg-btn-2">
-                      Get in touch
-                    </Jump>
-                  </>
-                ) : (
-                  <Jump to="pg-contact" className="pg-btn">
-                    Get in touch
-                  </Jump>
-                )}
-              </div>
-            </div>
-            {main !== undefined ? (
-              <button type="button" onClick={() => setViewing(0)} className="pg-photo-main" aria-label={`Open ${main.alt} full size`}>
-                <img src={main.src} alt={main.alt} />
-              </button>
-            ) : null}
-          </div>
-        </header>
+        {editor === null ? top : editor.top(top)}
 
         <main className="pg-wrap">
-          {hasAbout ? (
-            <section id="pg-about" className="pg-sec pg-about">
-              <h2 className="pg-h2">About us</h2>
-              <p className="pg-text">{page.about}</p>
-            </section>
-          ) : null}
-
-          <Memberships page={page} send={send} preview={preview} />
-
-          {facilities.length > 0 ? (
-            <section id="pg-facilities" className="pg-sec">
-              <h2 className="pg-h2">Facilities</h2>
-              <ul className="pg-facilities">
-                {facilities.map((line) => (
-                  <li key={line}>
-                    <Check aria-hidden="true" className="pg-ic" strokeWidth={2.6} />
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
-          {rest.length > 0 ? (
-            <section id="pg-photos" className="pg-sec pg-open" aria-label="Photos">
-              <h2 className="pg-h2">Photos</h2>
-              <ul className="pg-grid">
-                {rest.map((photo, i) => (
-                  <li key={photo.key}>
-                    <button type="button" onClick={() => setViewing(i + 1)} aria-label={`Open ${photo.alt} full size`}>
-                      <img src={photo.src} alt={photo.alt} loading="lazy" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
-          {hasWeek ? (
+          {(paired ? drawn.slice(0, -1) : drawn).map((name) => (
+            <Fragment key={name}>{part(name)}</Fragment>
+          ))}
+          {editor === null ? null : editor.add()}
+          {paired ? (
             <div className="pg-two">
-              <section id="pg-hours" className="pg-sec">
-                <h2 className="pg-h2">Opening hours</h2>
-                <dl className="pg-hours">
-                  {hours.week.map((day) => (
-                    <div key={day.label} className="contents">
-                      <dt className={day.today ? 'pg-today' : undefined}>{day.label}</dt>
-                      <dd className={day.today ? 'pg-today' : undefined}>{day.line}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </section>
+              {part('hours')}
               {contact}
             </div>
           ) : (

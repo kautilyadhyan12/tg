@@ -1,14 +1,15 @@
-// The gym page's panel in the console (ROADMAP 20c-iv-a): what staff typed, whether it
-// changed, and the request that saves it. Everything in the panel waits for Save.
+// Your page in the console (ROADMAP 20c-iv-a; Q3): what staff typed, whether it changed, and the request that saves it.
+// Everything on Your page waits for Save.
 import {
   GYM_FACILITIES,
   GYM_FACILITY_WORDS,
+  GYM_PAGE_PARTS,
   GYM_PAGE_MAX_OWN_FACILITIES,
   GYM_PAGE_MAX_OWN_FACILITY_CHARS,
   GYM_PAGE_MAX_PHOTOS,
   typedFacility,
 } from '@app/shared';
-import { lookOf } from '../gymPageLooks';
+import { lookOf, pageParts } from '../gymPageLooks';
 
 export const FACILITY_CHOICES = GYM_FACILITIES.map((key) => ({ key, label: GYM_FACILITY_WORDS[key] }));
 
@@ -27,7 +28,53 @@ export function pageDraft(page) {
     logo: page?.logo ? { id: page.logo.id } : null,
     // The page's look and colour (Q3).
     ...lookOf(page),
+    // The parts the page shows, in its order (Q3).
+    parts: partsOf(page),
   };
+}
+
+/** Your page's first steps start from the page as it is, switched on, with every live membership ticked when none is:
+ *  what a business setting its page up for the first time wants, and changes in the steps if not (Q3). */
+export function setupDraft(page) {
+  const draft = pageDraft(page);
+  const memberships = draft.memberships.length > 0 ? draft.memberships : (page?.memberships ?? []).map((m) => m.typeId);
+  return { ...draft, shown: true, memberships };
+}
+
+// ── THE PAGE'S PARTS (Q3) ─────────────────────────────────────────────────────
+
+/** The page's parts in its order (`pageParts`, which the public page draws by). */
+export const partsOf = pageParts;
+
+export function partsChanged(draft, page) {
+  return draft.parts.join() !== partsOf(page).join();
+}
+
+/** The part moved one place up (`by` -1) or down (1); at an end it stays. */
+export function movePart(draft, part, by) {
+  const at = draft.parts.indexOf(part);
+  const to = at + by;
+  if (at < 0 || to < 0 || to >= draft.parts.length) return draft;
+  const parts = [...draft.parts];
+  [parts[at], parts[to]] = [parts[to], parts[at]];
+  return { ...draft, parts };
+}
+
+export function hidePart(draft, part) {
+  return { ...draft, parts: draft.parts.filter((p) => p !== part) };
+}
+
+/** A hidden part put back where Add section stands: at the end of the page's parts, or just above Opening hours when they
+ *  end the page, since the page draws them there beside Get in touch. */
+export function showPart(draft, part) {
+  if (draft.parts.includes(part) || !GYM_PAGE_PARTS.includes(part)) return draft;
+  const parts = [...draft.parts];
+  parts.splice(parts[parts.length - 1] === 'hours' ? parts.length - 1 : parts.length, 0, part);
+  return { ...draft, parts };
+}
+
+export function hiddenParts(draft) {
+  return GYM_PAGE_PARTS.filter((part) => !draft.parts.includes(part));
 }
 
 // ── THE LOOK AND COLOUR (Q3) ──────────────────────────────────────────────────
@@ -37,8 +84,8 @@ export function lookChanged(draft, page) {
   return draft.look !== saved.look || draft.colour !== saved.colour;
 }
 
-/** The page as visitors would see it with the draft saved: what the preview draws. `photos` are the panel's, each
- *  `{ key, src }`; `hours` the business's opening hours, or null while they load. */
+/** The page as visitors would see it with the draft saved: what Your page draws. `hours` are the business's opening
+ *  hours, or null while they load. */
 export function previewPage(draft, page, gym, hours) {
   const ticked = new Set(draft.memberships);
   return {
@@ -55,6 +102,7 @@ export function previewPage(draft, page, gym, hours) {
       .map((m) => ({ typeId: m.typeId, name: m.name, description: m.description, ask: m.ask, free: m.free, price: m.price, amount: m.amount, per: m.per, details: m.details })),
     look: draft.look,
     colour: draft.colour,
+    parts: [...draft.parts],
     robotCheckKey: null,
   };
 }
@@ -200,13 +248,18 @@ export function pageRequest(draft, page = null) {
     body.look = draft.look;
     body.colour = draft.colour;
   }
+  // The parts and their order, likewise (Q3).
+  if (page !== null && partsChanged(draft, page)) body.parts = [...draft.parts];
   return body;
 }
 
-/** Whether the page's words, ticks, look or switch changed (what `setGymPage` saves). */
+/** Whether the page's words, ticks, look, parts or switch changed (what `setGymPage` saves). */
 export function fieldsChanged(draft, page) {
   return (
-    membershipsChanged(draft, page) || lookChanged(draft, page) || JSON.stringify(pageRequest(draft)) !== JSON.stringify(pageRequest(pageDraft(page)))
+    membershipsChanged(draft, page) ||
+    lookChanged(draft, page) ||
+    partsChanged(draft, page) ||
+    JSON.stringify(pageRequest(draft)) !== JSON.stringify(pageRequest(pageDraft(page)))
   );
 }
 

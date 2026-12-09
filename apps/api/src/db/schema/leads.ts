@@ -193,15 +193,17 @@ export const gymPages = pgTable(
     about: text("about").notNull().default(""),
     facilities: text("facilities").array().notNull().default(sql`'{}'`),
     ownFacilities: text("own_facilities").array().notNull().default(sql`'{}'`),
-    /** The page's look and colour, picked from fixed lists (0272; Q3). */
+    /** The page's look and colour, picked from fixed lists, and the parts it shows in its order (0272; Q3). */
     look: text("look").notNull().default("clean"),
     colour: text("colour").notNull().default("orange"),
+    parts: text("parts").array().notNull().default(sql`'{about,memberships,facilities,photos,hours}'`),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     check("gym_pages_about_len_check", sql`char_length(${t.about}) <= 1000`),
     check("gym_pages_look_check", sql`${t.look} IN ('clean','bold','photo','calm')`),
     check("gym_pages_colour_check", sql`${t.colour} IN ('orange','red','pink','purple','blue','teal','green','yellow','black')`),
+    check("gym_pages_parts_check", sql`${t.parts} <@ ARRAY['about','memberships','facilities','photos','hours']::text[] AND cardinality(${t.parts}) <= 5`),
     check("gym_pages_facilities_check", sql`cardinality(${t.facilities}) <= 40`),
     check("gym_pages_own_facilities_check", sql`cardinality(${t.ownFacilities}) <= 10`),
   ],

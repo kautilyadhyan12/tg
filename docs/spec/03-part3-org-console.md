@@ -7376,10 +7376,23 @@ business's details at a phone's size and a laptop's, and Kd sees them before the
 "very attractive"). `gym_pages` keeps the look and the colour, each text with a CHECK. More looks are added
 later as data, never as a new page. Ordinary (it saves on the server).
 - *As built (2026-12-09):* the looks Clean, Bold, Big photo and Calm; the colours orange, red, pink, purple, blue,
-  teal, green, yellow and black; Clean and Orange until the business picks. Only the owner changes them, in Your
-  page, where they wait for Save, beside **Preview my page** (Phone and Computer on a laptop; its form sends
-  nothing). The page has a menu bar (the logo or the name, a link to each part the page has, Join) and a footer
-  with Back to top. A price comes to the page as its amount and its period, so the amount can be drawn big.
+  teal, green, yellow and black; Clean and Orange until the business picks. Only the owner changes them, on Your
+  page, where they wait for Save. The page has a menu bar (the logo or the name, a link to each part the page has,
+  Join) and a footer with Back to top. A price comes to the page as its amount and its period, so the amount can be
+  drawn big.
+- **Your page, set up on the page itself** (Kd, 2026-12-09, at Q3's click-through). **Your page** has its own line in
+  the menu, under People, for whoever keeps leads; Leads' **Your gym page** opens it. A page never saved starts with
+  six short steps, one at a time, each with Back, Skip and Next: Pick a look (and colour), Add your logo, Tell people
+  about you, Choose the memberships to show (all ticked), Tick your facilities, Add photos; then **See my page**, and
+  **Skip to my page** at any step. From then on Your page opens on the page itself, as visitors see it, at a
+  computer's width or a phone's: each part under a bar with **Edit** (its box opens under the bar), **Up**, **Down**
+  and **Hide**; **Add section** puts a hidden part back where the button stands. Show my page, the link, the look and
+  the colour sit above the page. Everything waits for Save, pinned at the foot; leaving with changes asks first. Staff
+  who keep leads but are not the owner see the page and its link, nothing to change. The parts are About us,
+  Memberships, Facilities, Photos and Opening hours; the top (logo, name, main photo) and Get in touch are always
+  there. `gym_pages.parts` keeps which are shown and in what order (text array with a CHECK; every part until the
+  business changes them); a hidden part is sent to visitors empty (its photos refused except the main one, its
+  memberships refused a Join) and drawn nowhere, not in the menu and not in the top's buttons.
 - *Photos on the public page* are trimmed to fit their place and a tap opens the whole photo (Kd, 2026-12-09);
   the logo is never trimmed, and Your page still shows each photo whole.
 
@@ -7619,7 +7632,7 @@ are kept. A box that sends staff to Memberships reads again when they come back 
 |---|---|---|
 | Invite, and a person's page: the gym has no postal address | none: **Postal address** and **Save address**, there | nothing; the count is read again |
 | Memberships: the country is not set | Set your country | Settings, Gym details open, at the country |
-| Leads → Your gym page: its opening hours | Change opening hours (asks first while the page has changes not saved) | Settings, When we're open, open |
+| Your page → Opening hours → Edit | Change opening hours (asks first while the page has changes not saved) | Settings, When we're open, open |
 | A lead's follow-up: where replies go | Change reply address (asks first while the lead has typing not saved) | Settings, Follow-up emails to leads, open |
 | Settings → Follow-up emails: the rest wait on Leads | Open Leads (asks first while a change there is not saved) | Leads |
 | A person's Memberships box (a name with no price here; a type not given; no types to pick) | Open Memberships | Memberships |

@@ -14,35 +14,55 @@ export interface PageRow {
   /** The page's look and colour as stored (Q3); the service keeps only the ones it knows. */
   look: string;
   colour: string;
+  /** The parts the page shows, in its order, as stored (Q3). */
+  parts: string[];
 }
 
-export const EMPTY_PAGE: PageRow = { shown: false, about: "", facilities: [], ownFacilities: [], look: "clean", colour: "orange" };
+export const EMPTY_PAGE: PageRow = {
+  shown: false,
+  about: "",
+  facilities: [],
+  ownFacilities: [],
+  look: "clean",
+  colour: "orange",
+  parts: ["about", "memberships", "facilities", "photos", "hours"],
+};
 
 /** The gym's page, or null when it has never been saved. */
 export async function pageFor(sql: SqlOrTx, gymId: string): Promise<PageRow | null> {
-  const rows = await sql<{ shown: boolean; about: string; facilities: string[]; own_facilities: string[]; look: string; colour: string }[]>`
-    SELECT shown, about, facilities, own_facilities, look, colour FROM gym_pages WHERE gym_id = ${gymId}`;
+  const rows = await sql<{ shown: boolean; about: string; facilities: string[]; own_facilities: string[]; look: string; colour: string; parts: string[] }[]>`
+    SELECT shown, about, facilities, own_facilities, look, colour, parts FROM gym_pages WHERE gym_id = ${gymId}`;
   const row = rows[0];
   return row === undefined
     ? null
-    : { shown: row.shown, about: row.about, facilities: row.facilities, ownFacilities: row.own_facilities, look: row.look, colour: row.colour };
+    : {
+        shown: row.shown,
+        about: row.about,
+        facilities: row.facilities,
+        ownFacilities: row.own_facilities,
+        look: row.look,
+        colour: row.colour,
+        parts: row.parts,
+      };
 }
 
-/** What Save writes: a look or colour of null stays as it is (a new page's: the column's own). */
-export type PageWrite = Omit<PageRow, "look" | "colour"> & { look: string | null; colour: string | null };
+/** What Save writes: a look, colour or list of parts of null stays as it is (a new page's: the column's own). */
+export type PageWrite = Omit<PageRow, "look" | "colour" | "parts"> & { look: string | null; colour: string | null; parts: string[] | null };
 
-/** Writes the page and answers its look and colour as they now are. */
-export async function writePage(tx: TransactionSql, gymId: string, page: PageWrite, at: Date): Promise<{ look: string; colour: string }> {
-  const rows = await tx<{ look: string; colour: string }[]>`
-    INSERT INTO gym_pages (gym_id, shown, about, facilities, own_facilities, look, colour, updated_at)
+/** Writes the page and answers its look, colour and parts as they now are. */
+export async function writePage(tx: TransactionSql, gymId: string, page: PageWrite, at: Date): Promise<{ look: string; colour: string; parts: string[] }> {
+  const rows = await tx<{ look: string; colour: string; parts: string[] }[]>`
+    INSERT INTO gym_pages (gym_id, shown, about, facilities, own_facilities, look, colour, parts, updated_at)
     VALUES (${gymId}, ${page.shown}, ${page.about}, ${page.facilities}::text[], ${page.ownFacilities}::text[],
-            COALESCE(${page.look}::text, 'clean'), COALESCE(${page.colour}::text, 'orange'), ${at})
+            COALESCE(${page.look}::text, 'clean'), COALESCE(${page.colour}::text, 'orange'),
+            COALESCE(${page.parts}::text[], '{about,memberships,facilities,photos,hours}'::text[]), ${at})
     ON CONFLICT (gym_id) DO UPDATE
     SET shown = EXCLUDED.shown, about = EXCLUDED.about, facilities = EXCLUDED.facilities,
         own_facilities = EXCLUDED.own_facilities,
         look = COALESCE(${page.look}::text, gym_pages.look), colour = COALESCE(${page.colour}::text, gym_pages.colour),
+        parts = COALESCE(${page.parts}::text[], gym_pages.parts),
         updated_at = EXCLUDED.updated_at
-    RETURNING look, colour`;
+    RETURNING look, colour, parts`;
   const row = rows[0];
   if (row === undefined) throw new Error("gym_pages: the write answered no row");
   return row;
@@ -153,10 +173,11 @@ export async function shownPageBySlug(sql: SqlOrTx, slug: string): Promise<Shown
       logo_key: string | null;
       look: string;
       colour: string;
+      parts: string[];
     }[]
   >`
     SELECT g.id AS gym_id, g.name, g.city, g.org_type, g.country, g.timezone,
-           p.about, p.facilities, p.own_facilities, g.logo_key, p.look, p.colour
+           p.about, p.facilities, p.own_facilities, g.logo_key, p.look, p.colour, p.parts
     FROM gyms g
     JOIN gym_pages p ON p.gym_id = g.id
     WHERE g.slug = ${slug} AND p.shown AND g.status = 'active'`;
@@ -176,6 +197,7 @@ export async function shownPageBySlug(sql: SqlOrTx, slug: string): Promise<Shown
     logoKey: row.logo_key,
     look: row.look,
     colour: row.colour,
+    parts: row.parts,
   };
 }
 

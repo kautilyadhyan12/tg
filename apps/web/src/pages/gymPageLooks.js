@@ -8,6 +8,7 @@ import {
   GYM_PAGE_DEFAULT_LOOK,
   GYM_PAGE_LOOKS,
   GYM_PAGE_LOOK_WORDS,
+  GYM_PAGE_PARTS,
 } from '@app/shared';
 
 /** Each colour in two shades: `light` for the three light looks, `dark` for Bold. `fill` is a button's colour and `on` its
@@ -95,6 +96,13 @@ export function lookOf(page) {
     look: Object.hasOwn(PAGE_LOOKS, page?.look ?? '') ? page.look : GYM_PAGE_DEFAULT_LOOK,
     colour: Object.hasOwn(PAGE_COLOURS, page?.colour ?? '') ? page.colour : GYM_PAGE_DEFAULT_COLOUR,
   };
+}
+
+/** The page's parts in the business's order: the ones the list knows, each once; a page never given an order shows every
+ *  part (Q3). */
+export function pageParts(page) {
+  const stored = Array.isArray(page?.parts) ? page.parts : GYM_PAGE_PARTS;
+  return stored.filter((part, i) => GYM_PAGE_PARTS.includes(part) && stored.indexOf(part) === i);
 }
 
 /** The page root's colours, as CSS variables. */

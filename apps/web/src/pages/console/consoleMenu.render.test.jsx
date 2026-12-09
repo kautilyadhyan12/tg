@@ -50,7 +50,7 @@ function openableToday(privileges) {
     // Payments overview (V1-f): for whoever may open one of its lines: Sell, the payment lists
     // and Reports' money (`billing.members`), the price list, Settings' Payments, or the plan.
     ...(has('billing.members') || has('memberships.manage') || has('org.manage') || has('billing.manage') ? [`${BASE}/payments`] : []),
-    ...(has('members.confirm') ? [`${BASE}/leads`] : []),
+    ...(has('members.confirm') ? [`${BASE}/leads`, `${BASE}/page`] : []),
     ...(has('attendance.read') ? [`${BASE}/attendance`] : []),
     // At risk (20d-i): its own page, for whoever may see the gym's people.
     ...(has('members.read') ? [`${BASE}/at-risk`] : []),
@@ -204,7 +204,7 @@ describe('the menu in five groups (spec Part 3 §17.10 rule 7)', () => {
     await openMore('owner', [...ROLE_PRIVILEGES.owner]);
     expect(railGroups()).toEqual([
       ['Today', ['Attendance', 'Classes', 'Personal training']],
-      ['People', ['Members & staff', 'Leads', 'At risk']],
+      ['People', ['Members & staff', 'Leads', 'Your page', 'At risk']],
       ['Money', ['Payments overview', 'Sell', 'Memberships', 'Failed payments']],
       ['Community', ['Updates', 'Events', 'Fitness plans', 'Challenges', 'Leaderboard']],
       ['Manage', ['Reports', 'Settings']],

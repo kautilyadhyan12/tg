@@ -2,7 +2,9 @@
 //
 // THE WORST THING THIS SCREEN COULD DO: send a person's message to the wrong gym, or
 // tell them something about who a gym already has. So the first test: the form goes to
-// the page's own address and nowhere else, and a sent form says only thanks.
+// the page's own address and nowhere else, and a sent form says only thanks. Since Q3, also:
+// show a part the business hid. The server sends a hidden part empty; the page draws only the
+// parts it is told to show, whatever else arrives.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -62,6 +64,43 @@ const draw = (path = '/gyms/canal-street-gym') =>
   );
 
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+describe('the worst thing (Q3): a part the business hid', () => {
+  const GOLD = { typeId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', name: 'Gold Monthly', description: null, ask: 'join', free: false, price: '£45.00 every month', amount: '£45.00', per: 'every month', details: [] };
+  const photos = ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'].map((id) => ({ id, width: 2000, height: 1500 }));
+  const ids = () => [...document.querySelectorAll('section[id^="pg-"]')].map((s) => s.id);
+
+  it('is drawn nowhere, its words present or not: not its section, not the menu, not the top’s buttons', async () => {
+    // About us, Memberships and Facilities hidden, and their words sent anyway.
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [GOLD], photos, parts: ['photos'] } } });
+    draw();
+    const menu = await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
+    expect(within(menu).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Canal Street Gym', '#pg-top'],
+      ['Photos', '#pg-photos'],
+      // The menu's own button: to the form, since no membership is shown.
+      ['Get in touch', '#pg-contact'],
+    ]);
+    expect(screen.queryByText('Friendly gym by the canal.')).toBeNull();
+    expect(screen.queryByText('Boxing ring')).toBeNull();
+    expect(screen.queryByText('Showers')).toBeNull();
+    expect(screen.queryByText('Gold Monthly')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'See memberships' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Join' })).toBeNull();
+    expect(ids()).not.toContain('pg-about');
+    expect(ids()).not.toContain('pg-memberships');
+    expect(ids()).not.toContain('pg-facilities');
+    // The form is still there: a visitor can always get in touch.
+    expect(ids()).toContain('pg-contact');
+  });
+
+  it('nothing hidden: every part, in the order the business gave', async () => {
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [GOLD], photos, parts: ['facilities', 'photos', 'memberships', 'about', 'hours'] } } });
+    draw();
+    await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
+    expect(ids().filter((id) => id !== 'pg-top' && id !== 'pg-contact')).toEqual(['pg-facilities', 'pg-photos', 'pg-memberships', 'pg-about']);
+  });
+});
 
 describe('the worst thing: the wrong gym, or telling who a gym has', () => {
   it('sends the form to the page it was filled on, and then says only thanks', async () => {

@@ -3983,3 +3983,55 @@ button.c-ov-money-who {
 @media (max-width: 767px) {
   .c-dp-cal { scroll-margin: 72px 0 84px; }
 }
+
+/* ── Your page (Q3): the business's page drawn as visitors see it, each part under its Edit bar ── */
+.c-pged-frame {
+  width: 100%;
+  margin: 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.c-pged-frame[data-size='phone'] { max-width: 390px; }
+.c-pged-part { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+/* The bar and the box are the console's, on the console's own colours, whatever the page's look. */
+.c-pged-bar,
+.c-pged-box {
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  letter-spacing: -0.006em;
+  text-align: left;
+  color: var(--t1);
+  background: var(--sheet);
+}
+.c-pged-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px dashed var(--ctl-line);
+}
+.c-pged-box {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+}
+/* What is set once for the whole page, in one short box: the tick and link beside the look and colour. */
+.c-pged-set { display: grid; gap: 20px; }
+@media (min-width: 1200px) {
+  .c-pged-set { grid-template-columns: minmax(0, 1fr) auto; column-gap: 32px; }
+}
+/* Where a bar is narrow (a phone, or Opening hours beside Get in touch), a part's name sits on its own line over its
+   buttons, and the arrows carry no word: each still says Move ... up or down to a screen reader. */
+.c-pged-barwrap { container: pged-bar / inline-size; }
+@container pged-bar (max-width: 520px) {
+  .c-pged-bar > .c-pged-name { flex-basis: 100%; }
+  .c-pged-bar .c-pged-word { display: none; }
+}
+@media (pointer: coarse) {
+  .c-pged .c-btn-sm { height: 44px; }
+}

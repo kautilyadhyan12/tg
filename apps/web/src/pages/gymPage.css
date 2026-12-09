@@ -221,3 +221,6 @@
   .pg-calm .pg-about { max-width: 760px; width: 100%; margin: 0 auto; text-align: center; background: transparent; box-shadow: none; }
   .pg-calm .pg-about .pg-text { margin: 0 auto; }
 }
+
+/* Your page (Q3): the page's menu bar stays at its top there, under the console's own bar. */
+.pg-editing .pg-nav { position: static; }

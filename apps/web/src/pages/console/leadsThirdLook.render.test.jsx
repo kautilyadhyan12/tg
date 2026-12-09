@@ -228,14 +228,11 @@ describe('the boxes open where the board draws them', () => {
     expect(screen.getByText('2 leads added.')).toBeTruthy();
   });
 
-  it('Your gym page opens from the right, its Save pinned at the foot', async () => {
-    api.getGymPage.mockResolvedValue({ data: { page: { shown: false, about: '', facilities: [], ownFacilities: [], photos: [], slug: 'iron-house', mayChange: true } } });
+  it('Your gym page goes to Your page, where the page is set up and changed (Q3)', async () => {
     draw();
     await screen.findAllByTestId('lead-row');
-    fireEvent.click(screen.getByRole('button', { name: 'Your gym page' }));
-    const panel = await screen.findByRole('dialog', { name: 'Your gym page' });
-    expect(panel.className).toContain('c-panel');
-    await within(panel).findByRole('checkbox', { name: 'Show my page' });
-    expect(within(panel.querySelector('.c-panel-f')).getByRole('button', { name: 'Save' })).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'Your gym page' });
+    expect(link.getAttribute('href')).toMatch(/^\/console\/[^/]+\/page$/);
+    expect(api.getGymPage).not.toHaveBeenCalled();
   });
 });

@@ -252,6 +252,28 @@ export const GYM_PAGE_COLOUR_WORDS: Record<GymPageColour, string> = {
 export const GYM_PAGE_DEFAULT_LOOK: GymPageLook = "clean";
 export const GYM_PAGE_DEFAULT_COLOUR: GymPageColour = "orange";
 
+// ── THE PAGE'S PARTS (Q3) ──────────────────────────────────────────────────────
+//
+// The parts a business moves up and down its page, or hides, in the order it chose. The top (the name, the main photo)
+// and Get in touch stay where they are. A part not in the list is hidden. Later jobs add their parts here (Q9 to Q12).
+
+export const GYM_PAGE_PARTS = ["about", "memberships", "facilities", "photos", "hours"] as const;
+export const gymPagePartSchema = z.enum(GYM_PAGE_PARTS);
+export type GymPagePart = z.infer<typeof gymPagePartSchema>;
+export const GYM_PAGE_PART_WORDS: Record<GymPagePart, string> = {
+  about: "About us",
+  memberships: "Memberships",
+  facilities: "Facilities",
+  photos: "Photos",
+  hours: "Opening hours",
+};
+/** A page never given an order: every part, as the page drew them before Q3. */
+export const GYM_PAGE_DEFAULT_PARTS: readonly GymPagePart[] = GYM_PAGE_PARTS;
+export const gymPagePartsSchema = z
+  .array(gymPagePartSchema)
+  .max(GYM_PAGE_PARTS.length)
+  .refine((list) => new Set(list).size === list.length, { message: "a part twice" });
+
 /** The gym's page as its staff see it in the console. */
 export const gymPageSchema = z
   .object({
@@ -273,6 +295,10 @@ export const gymPageSchema = z
     /** The page's look and colour (Q3). */
     look: gymPageLookSchema.default(GYM_PAGE_DEFAULT_LOOK),
     colour: gymPageColourSchema.default(GYM_PAGE_DEFAULT_COLOUR),
+    /** The parts the page shows, in its order (Q3). */
+    parts: gymPagePartsSchema.default([...GYM_PAGE_DEFAULT_PARTS]),
+    /** Whether the page has ever been saved: until it has, Your page starts with its first steps (Q3). */
+    setUp: z.boolean().default(true),
   })
   .strict();
 export type GymPage = z.infer<typeof gymPageSchema>;
@@ -300,6 +326,8 @@ export const setGymPageRequestSchema = z
     /** The page's look and colour (Q3). Left out, they stay as they are. */
     look: gymPageLookSchema.optional(),
     colour: gymPageColourSchema.optional(),
+    /** The parts the page shows, in its order (Q3). Left out, they stay as they are. */
+    parts: gymPagePartsSchema.optional(),
   })
   .strict();
 export type SetGymPageRequest = z.infer<typeof setGymPageRequestSchema>;
@@ -324,6 +352,8 @@ export const publicGymPageSchema = z
     /** The look and colour the business picked (Q3). */
     look: gymPageLookSchema.default(GYM_PAGE_DEFAULT_LOOK),
     colour: gymPageColourSchema.default(GYM_PAGE_DEFAULT_COLOUR),
+    /** The parts the page shows, in the business's order (Q3); one it hid is not here. */
+    parts: gymPagePartsSchema.default([...GYM_PAGE_DEFAULT_PARTS]),
   })
   .strict();
 export type PublicGymPage = z.infer<typeof publicGymPageSchema>;

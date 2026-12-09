@@ -295,7 +295,22 @@ d("a gym's own page and its enquiry form (real Postgres)", () => {
         ownFacilities: ["Boxing ring"],
         robotCheckKey: "test-site-key",
       });
-      expect(Object.keys(page).sort()).toEqual(["about", "city", "facilities", "hours", "logo", "memberships", "name", "orgType", "ownFacilities", "photos", "robotCheckKey"]);
+      expect(Object.keys(page).sort()).toEqual([
+        "about",
+        "city",
+        "colour",
+        "facilities",
+        "hours",
+        "logo",
+        "look",
+        "memberships",
+        "name",
+        "orgType",
+        "ownFacilities",
+        "parts",
+        "photos",
+        "robotCheckKey",
+      ]);
       // No logo until the owner adds one (Q2): the page shows the name alone.
       expect(page.logo).toBeNull();
       // Nothing of the price list until the business ticks a line (Q1).
@@ -631,6 +646,10 @@ d("a gym's own page and its enquiry form (real Postgres)", () => {
         slug: gym.org.slug,
         mayChange: true,
         memberships: [],
+        look: "clean",
+        colour: "orange",
+        parts: ["about", "memberships", "facilities", "photos", "hours"],
+        setUp: false,
       });
 
       const saved = await put(pageUrl(gym.org.id), { ...PAGE_ON, about: "  Open late.  " }, owner.cookies);

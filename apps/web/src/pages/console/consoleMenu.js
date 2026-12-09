@@ -63,6 +63,8 @@ export function consoleMenu(orgSlug, privileges, orgType) {
     // People. `tabLabel`: the phone's bottom bar has room for one word.
     { key: 'members', to: `${base}/members`, end: false, label: membersPageName(privileges, orgType), tabLabel: orgWords(orgType).peopleCap, phone: 'tab', group: 'people' },
     has('members.confirm') && { key: 'leads', to: `${base}/leads`, end: false, label: 'Leads', phone: 'more', group: 'people' },
+    // The business's own page, which brings it leads (Q3).
+    has('members.confirm') && { key: 'page', to: `${base}/page`, end: false, label: 'Your page', phone: 'more', group: 'people' },
     // Who has stopped coming (20d-i).
     canSeeAtRisk(privileges) && { key: 'at-risk', to: `${base}/at-risk`, end: false, label: 'At risk', phone: 'more', group: 'people' },
     // Money: Payments overview first, a line to every payment page and setting (V1-f), the

@@ -147,6 +147,8 @@ export async function priceListForPage(sql: Sql | TransactionSql, gymId: string)
 export async function shownOnPageLine(sql: Sql | TransactionSql, gymId: string, typeId: string): Promise<{ kind: string; name: string } | null> {
   const [row] = await sql<{ kind: string; name: string }[]>`
     SELECT t.kind, t.name FROM gym_membership_types t
-    WHERE t.gym_id = ${gymId} AND t.id = ${typeId} AND t.shown_on_page AND t.archived_at IS NULL`;
+    WHERE t.gym_id = ${gymId} AND t.id = ${typeId} AND t.shown_on_page AND t.archived_at IS NULL
+      -- Not while the business has hidden its page's Memberships (Q3).
+      AND NOT EXISTS (SELECT 1 FROM gym_pages p WHERE p.gym_id = t.gym_id AND NOT ('memberships' = ANY (p.parts)))`;
   return row ?? null;
 }
