@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 13,
+  "version": 14,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -48,6 +48,9 @@
     { "id": "how_barbell_forward_lunge", "when": "rule", "wordings": ["Bar across your upper back. Step forward and lower your hips straight down, chest up."] },
     { "id": "how_dumbbell_reverse_lunge", "when": "rule", "wordings": ["Dumbbells at your sides. Step back and lower straight down, your front shin upright."] },
     { "id": "how_dumbbell_step_up", "when": "rule", "wordings": ["Plant your whole foot on the box. Drive through your heel and stand tall on top."] },
+    { "id": "how_barbell_hip_thrust", "when": "rule", "wordings": ["Upper back on the bench, bar in your hip crease. Drive your hips up until your body is level."] },
+    { "id": "how_dumbbell_hip_thrust", "when": "rule", "wordings": ["Dumbbell in your hip crease, upper back on the bench. Drive your hips up until your body is level."] },
+    { "id": "how_decline_sit_up", "when": "rule", "wordings": ["Hook your feet under the pads, knees bent. Curl up until your torso is upright, then lower slowly."] },
     {
       "id": "knees_out",
       "when": "rule",

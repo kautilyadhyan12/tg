@@ -3659,6 +3659,34 @@ none), the knee caving in (both videos side on), part of the foot on the box, dr
 second; the file's 2 to 3 seconds is a tempo), the dumbbells swinging, the hips shifting: the camera counts it and coaches none yet.
 Try the camera has the four.
 
+**As built, the hip thrusts and the decline sit-up (54k-iv, 2026-12-09; `rulings/2026-12-09-54k-iv.md`).** Kd's three folders, each an
+exercise on a movement already proven, each a camera file of its research file's every mistake with its how-to (voice lines version
+14, Kd's recording): the Barbell Hip Thrust and the Dumbbell Hip Thrust on the hip thrust's movement (`exercises/barbell_hip_thrust.json`
+7, `dumbbell_hip_thrust.json` 7), the Decline Sit-Up on the sit-up's (`exercises/decline_sit_up.json` 14). Every video of their folders
+was measured in 52c-ii, and all but the second decline video judged since, so no video is new and no movement or number moves. Their references, each its clip's
+source: Barbell Hip Thrust.mp4 (from in front of his feet and above, 3 thrusts), dumbbell Hip Thrust.mp4 (side on, 3) and decline sit
+up1.mp4 (side on, played from where he first lies back, 2). **Measured:** each reference counts every rep as filmed, under every
+replay that must hold and from a phone on the floor, nothing marked and nothing said, but the dumbbell thrust a passer-by at the bottom
+hides, which is told "Keep your whole body in view." as any rep hidden from the camera is; under the new files every judged hip thrust
+(three people, 8 thrusts) and every judged sit-up (six people, 16 sit-ups, Kd's own straight-leg floor sit-ups among them) counts by eye,
+nothing marked, the coach saying only the count; every other video of Kd's folders counts 0 and is told nothing under each; the phone's
+own reading of every hip thrust and sit-up video counts, marks and says what the laptop's does. **Kd's second decline video** (reported,
+never judged; Kd: "LEAVE IT"): by the video's own drawn line he comes up about 60 degrees from lying, two whole sit-ups, but the pose
+model puts his shoulders low, near his ribs, so the engine's depth reads 31.6 and 32.7, under three quarters of the sit-up's 45: each
+rise is a dip that never tried, with no count and no word. **A decline crunch:** a rise the engine reads from 33.75 to 45 is told "Sit
+up higher to count." once (drawn crunches in `hipThrustsSitUp.test.ts`), and twice when it pauses about 0.4 s at a top that still reads
+as lying back, the trunk 60 degrees or more from upright: the pause ends the rise and the way down reads as a second short rise (the
+sit-up's own counting since 52c-ii; written, open). **What the
+camera does not check** (each on its page, with why): the hip thrusts' arched back, feet too close or too far (their knees read 87 to
+127 degrees near the top on Kd's three people, each thrust's frames within 5 degrees of its most open hips, where the research file asks about 90, and no source gives a line), pushing through the
+toes, the knees caving in, looking up, and the bar, dumbbell or bench moving; short of lockout is the count's own rule ("Push your hips
+higher to count."). The decline sit-up's fourteen: the neck and the head, momentum, rising as one stiff block, dropping back (the
+reference lowers in 0.9 s, the file asks 2 to 3), the bench's slope, the weight, the foot pads, straight legs (the reference's knees 104
+to 122 degrees near the top, its frames within 10 degrees of its most upright trunk, Kd's own straight-leg sit-ups 155 to 180, but no source gives the line and one person sets none), the lower
+back, bouncing, the breath, rushing and the arms: the camera counts the three and coaches none yet. A calf raise filmed about 35 degrees
+from straight in front, 54h's untried place, is in none of Kd's folders (none added since 2026-12-04): still untried. Try the camera has
+the three.
+
 ### 12.6 The coach's voice (added to §11.8)
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say

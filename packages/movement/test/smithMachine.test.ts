@@ -122,7 +122,7 @@ describe("what each one checks, and why the rest is not checked", () => {
   });
 
   it("the Smith machine hip thrust checks nothing yet: the camera counts it only (§12.3's second level), and a thrust short of the top is not counted", () => {
-    expect(exercisesOf(HIP_THRUST).map((f) => f.id)).toEqual(["smith_machine_hip_thrust"]);
+    expect(exercisesOf(HIP_THRUST).map((f) => f.id)).toEqual(["barbell_hip_thrust", "dumbbell_hip_thrust", "smith_machine_hip_thrust"]);
     expect(checkedOf(HIP_THRUST_FILE)).toEqual([]);
     const lockout = HIP_THRUST_FILE.mistakes.find((m) => m.id === "lockout_short");
     expect(lockout !== undefined && "rule" in lockout ? lockout.rule : null).toBe("hips open");
