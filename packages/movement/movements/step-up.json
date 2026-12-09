@@ -1,0 +1,135 @@
+{
+  "format": 1,
+  "name": "step-up",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away and side on to the box, the whole body and the box in the picture, with room above the head to stand on the box.",
+  "drive": {
+    "measure": "hips up the picture",
+    "toward": "higher"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "apart",
+        "measure": "ankle heights, left against right"
+      },
+      "atLeast": 0.15,
+      "from": "One foot up on the box: its ankle at least 0.15 of a leg above the other, half the lower of Kd's two boxes (his step-up videos stand the working ankle 0.31 and 0.45 to 0.51 of a leg above the other; measured 2026-12-09). Not fitted."
+    },
+    {
+      "read": {
+        "kind": "apart",
+        "measure": "thighs, left against right"
+      },
+      "atLeast": 30,
+      "from": "The leg on the box raised: its thigh at least 30 degrees nearer level than the other (on the lowest box the start position takes a thigh rises about 45). Kd's step-up women stand so 44 degrees apart and more; a kettlebell push press's dip, its ankles read 0.19 to 0.24 of a leg apart and one knee at 137, reads its thighs 5 to 16 apart (measured 2026-12-09). Not fitted."
+    },
+    {
+      "read": {
+        "kind": "most",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atLeast": 135,
+      "from": "Standing on the floor leg: the straighter knee within 45 degrees of straight. Kd's two step-up women stand on it at 141 degrees at the least; a squat held at its bottom reads its straighter knee 121 at the most (prisoner_squat_2), a push press dip 127 (52a-i): there a false foot up on a box, the model reading the ankles apart, began a step-up as the person stood (measured 2026-12-09). Not fitted."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 20,
+      "from": "Standing tall: the trunk within 20 degrees of upright (the usual definition; not fitted)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "hips height"
+        ]
+      },
+      "atLeast": 0.6,
+      "from": "Standing: the hips more than half a leg above the floor (not fitted), as the front raise's: a person sitting with one foot up on a step is never ready, and standing up from the seat is never a step-up."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 0.11,
+      "seen": "always",
+      "standard": {
+        "at": 0.11,
+        "room": "none",
+        "source": "The least rise \"all the way up\" allows on the lowest box the start position takes: 0.75 of its 0.15, rounded down. It is the line a rep starts at (half of it) and comes back by; how high a step-up must go is \"all the way up\"'s."
+      },
+      "short": "Stand all the way up on the box to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 0.11 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 0.39."
+    },
+    {
+      "name": "all the way up",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "share",
+        "of": "ankle heights, left against right"
+      },
+      "atLeast": 0.75,
+      "seen": "always",
+      "standard": {
+        "at": 0.75,
+        "room": "none",
+        "source": "Standing tall on the box lifts the hips by the box's own height (the leg on the box straightens as the floor leg stood), a share of 1: three quarters of it is the forgiving share every count line takes of its shallowest rep (movementCheck.ts COUNT_SHARE). Not fitted from the two women: fitted it would be 0.81, and with one left out from 0.81 to 0.97 (measured 2026-12-09)."
+      },
+      "short": "Stand all the way up on the box to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 0.75 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 1.09."
+    },
+    {
+      "name": "chest up",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 20,
+      "seen": "always",
+      "standard": {
+        "at": 20,
+        "room": "none",
+        "source": "Standing tall on the box: the trunk within 20 degrees of upright (the usual definition). Not fitted from the two women: fitted it would be 5, and with one left out from 2 to 5 degrees, under their own 4.6 (measured 2026-12-09)."
+      },
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from its standard, 20 (its source beside it), used as it is. The people's furthest rep reads 4.60."
+    },
+    {
+      "name": "feet stay by the box",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "travel",
+        "points": "feet"
+      },
+      "atMost": 1,
+      "seen": "when-seen",
+      "standard": {
+        "at": 1,
+        "room": "none",
+        "source": "A step-up moves the trailing foot up onto the box and back, 0.62 m at the most on Kd's two step-up videos; a walk to a phone 2 to 3 metres away and back moves the feet further. Not fitted from the two women: fitted it would be 0.69, and with one left out from 0.44 to 0.68 (measured 2026-12-09). Read where the feet are seen: the box hides one as it passes."
+      },
+      "from": "Set by movement-check from its standard, 1 (its source beside it), used as it is. The people's furthest rep reads 0.62."
+    }
+  ]
+}

@@ -59,6 +59,11 @@ export const movementReadSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("outward"), points: z.literal("feet") }).strict(),
   /** How long the rep took, from passing half its depth on the way down to back up, seconds. Read over the rep. */
   z.object({ kind: z.literal("time") }).strict(),
+  /** How far the drive went from where the person stood ready, as a share of how far apart this left-against-right height
+   *  stood then, either way (54k-iii, a step-up: the hips rise as high as the box the working foot stood on, whatever the
+   *  box, so a low step and a high bench are each all the way up at 1). Read on the picture, as the drive is; none while
+   *  that height was not read standing. */
+  z.object({ kind: z.literal("share"), of: measureName }).strict(),
 ]);
 
 /** Where a number came from, in a line: which videos and which rule, or which source. */
