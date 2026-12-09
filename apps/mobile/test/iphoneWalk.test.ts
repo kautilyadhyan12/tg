@@ -16,7 +16,7 @@ const askForCode = text("apps", "mobile", "walk", "flows", "sign-in-email.yaml")
 const typeCode = text("apps", "mobile", "walk", "flows", "sign-in-code.yaml");
 const tool = text("apps", "api", "tools", "iphone-walk.ts");
 const line = text("apps", "mobile", "walk", "line.sh");
-const iphones = JSON.parse(text("apps", "mobile", "walk", "iphones.json")) as { key: string; shape: string; devices: string; text: string }[];
+const iphones = JSON.parse(text("apps", "mobile", "walk", "iphones.json")) as { key: string; shape: string; devices: string; text: string; owed: string }[];
 const screens = ["20-dashboard", "21-share", "30-workout", "31-my-workout", "32-running", "40-food", "50-gym", "52-gym-pages", "60-me", "61-me-pages"];
 const code = (yaml: string): string =>
   yaml
@@ -62,6 +62,21 @@ describe("the walk's sign-in code never reaches the public download (the worst t
     expect([...walk.matchAll(/CODE: code/g)]).toHaveLength(1);
     expect(walk).toContain("const leaked = holdingTheCode(pics, code);");
     expect(walkJob).toMatch(/name: iphone-walk-\$\{\{ matrix\.key \}\}\n\s+path: iphone-walk\//);
+  });
+
+  // Round one, L1: a line never runs the walk, and the crash reports are copied in after the walk has searched.
+  it("is searched for in the kept folder in every run, a line's too, after the crash reports and just before it is published", () => {
+    const steps = walkJob.split("\n      - ").map((step) => step.split("\n")[0] ?? "");
+    const search = steps.indexOf("name: no kept file holds the walk's code");
+    expect(search).toBeGreaterThan(steps.indexOf("name: the app's own crash reports"));
+    expect(steps[search + 1]).toBe("name: keep the pictures");
+    expect(walkJob).toContain("if: ${{ always() && env.WALK_CODE != '' }}\n        run: node apps/mobile/walk/walk.mjs kept");
+    expect(walk).toContain('process.exit(process.argv[2] === "kept" ? kept() : walk());');
+    const kept = mkdtempSync(join(tmpdir(), "walk-kept-"));
+    writeFileSync(join(kept, "Feature2-2026-12-09.ips"), '{"note":"typed 482913 here"}');
+    writeFileSync(join(kept, "20-dashboard.png"), "482913");
+    expect(holdingTheCode(kept, "482913").map((file) => file.slice(kept.length + 1))).toEqual(["Feature2-2026-12-09.ips"]);
+    rmSync(kept, { recursive: true, force: true });
   });
 
   const folder = mkdtempSync(join(tmpdir(), "walk-test-"));
@@ -120,12 +135,23 @@ describe("a screen the walk did not reach is named, never pictured under its nam
     expect(expected).not.toContain("19-notifications-ask");
   });
 
-  it("pictures a page only once it has opened, by what it covers", () => {
+  // Round one, H1: a tab still loading draws neither the page's button nor the word it is said to cover, so "a word is
+  // gone" alone pictured the tab under a page's name. The opened page's own Back or Close must be on the screen as well.
+  it("pictures a page only once it has opened: its own Back or Close shows and it covers the tab, after the tab has loaded", () => {
     for (const part of ["page.yaml", "long-page.yaml"]) {
       const steps = code(text("apps", "mobile", "walk", "flows", part));
-      expect(steps.indexOf("notVisible: ${HIDES}")).toBeGreaterThan(-1);
-      expect(steps.indexOf("notVisible: ${HIDES}")).toBeLessThan(steps.indexOf("takeScreenshot"));
+      const open = steps.indexOf("text: ${OPEN}");
+      const gate = steps.indexOf('    when:\n      visible: "Back|Close"\n      notVisible: ${HIDES}\n    commands:');
+      expect(steps.indexOf("- runFlow: loaded.yaml")).toBeGreaterThan(steps.indexOf("id: ${'tab-' + TAB}"));
+      expect(steps.indexOf("- runFlow: loaded.yaml")).toBeLessThan(open);
+      expect(gate).toBeGreaterThan(open);
+      // Every picture is inside the gate: none before it, and the gate's commands run to the part's last picture.
+      expect(steps.indexOf("takeScreenshot")).toBeGreaterThan(gate);
+      expect(steps.slice(0, gate)).toContain('- extendedWaitUntil:\n    visible: "Back|Close"');
+      for (const line of steps.slice(gate).split("\n").filter((l) => l.includes("takeScreenshot"))) expect(line.startsWith("      - ")).toBe(true);
     }
+    // No tab draws a Back or a Close of its own for the gate to mistake: a tab's page is left by neither.
+    expect(code(text("apps", "mobile", "walk", "flows", "tab.yaml"))).not.toMatch(/Back|Close/);
     for (const screen of flows.slice(4)) expect(code(screen)).not.toMatch(/file: (\.\.\/)?(page|long-page)\.yaml(?![^\n]*HIDES)/);
   });
 
@@ -185,6 +211,13 @@ describe("what the walk keeps and talks to", () => {
     expect(iphones.find((iphone) => iphone.key === "largest-text")?.text).toBe("accessibility-extra-extra-extra-large");
     expect(iphones.find((iphone) => iphone.key === "duo")?.devices).toBe("iPhone Duo");
     expect(walkJob).toContain("include: ${{ fromJSON(needs.iphone.outputs.iphones) }}");
+    // Two Macs at a time: the account has five, and every other folder's iPhone check needs one.
+    expect(walkJob).toContain("      fail-fast: false\n      max-parallel: 2\n");
+    // Only the Duo is owed (41b-ii): walked and pictured, named as owed, its red not the run's.
+    expect(iphones.filter((iphone) => iphone.owed !== "").map((iphone) => iphone.key)).toEqual(["duo"]);
+    expect(iphones.find((iphone) => iphone.key === "duo")?.owed.startsWith("41b-ii: ")).toBe(true);
+    expect(workflow).toContain("continue-on-error: ${{ matrix.owed != '' }}");
+    expect(workflow).toContain("${{ matrix.owed != '' && ' (owed)' || '' }}");
     expect(code(workflow)).toContain(`list=$(jq -c --arg only "$ONLY" 'map(select($only == "" or .key == $only))' "$all")`);
   });
 
@@ -261,5 +294,9 @@ describe("Instagram's story on an iPhone", () => {
     expect(swift).toContain("options: [.expirationDate: Date().addingTimeInterval(handOff.seconds), .localOnly: handOff.localOnly])");
     expect(swift).toContain("if !opened { pasteboard.items = [] }");
     expect(swift.match(/setItems\(/g)).toHaveLength(1);
+    // Round one: the clipboard is written nowhere else, by any road (items, a string, an image, a URL, data, a value).
+    const writes = swift.match(/pasteboard\.(items|strings?|images?|urls?|colors?)\s*=[^=][^\n]*|\.(addItems|setData|setValue|setObjects)\(/gi) ?? [];
+    expect(writes).toEqual(["pasteboard.items = [] }"]);
+    expect(swift.match(/UIPasteboard/g)).toHaveLength(1);
   });
 });

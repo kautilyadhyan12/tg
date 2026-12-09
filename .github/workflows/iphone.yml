@@ -254,13 +254,18 @@ jobs:
   # walk's own server, made on that Mac and gone with it, and every screen is pictured (apps/mobile/walk). The iPhone Duo
   # is the newer Mac's, which has it. Asked for as a line, the same Mac is made ready and the laptop drives it instead.
   walk:
-    name: the ${{ inputs.what == 'line' && 'line to' || 'walk on' }} ${{ matrix.shape }}
+    name: the ${{ inputs.what == 'line' && 'line to' || 'walk on' }} ${{ matrix.shape }}${{ matrix.owed != '' && ' (owed)' || '' }}
     needs: iphone
     if: github.event_name != 'pull_request'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ inputs.what == 'line' && 200 || 50 }}
+    # A pretend iPhone marked owed (iphones.json) is walked and pictured, and its job's name says what it waits for:
+    # its walk going red does not make the run red.
+    continue-on-error: ${{ matrix.owed != '' }}
     strategy:
       fail-fast: false
+      # Two Macs at a time, never the account's five: a full walk once left none for any other folder's check.
+      max-parallel: 2
       matrix:
         include: ${{ fromJSON(needs.iphone.outputs.iphones) }}
     env:
@@ -446,6 +451,11 @@ jobs:
             exit 1
           fi
           echo "The app never crashed."
+
+      # Every run, a line's too, and after the crash reports are in the folder (walk.mjs, kept).
+      - name: no kept file holds the walk's code
+        if: ${{ always() && env.WALK_CODE != '' }}
+        run: node apps/mobile/walk/walk.mjs kept
 
       - name: keep the pictures
         if: ${{ always() }}

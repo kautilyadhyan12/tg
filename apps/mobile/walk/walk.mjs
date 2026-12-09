@@ -12,7 +12,7 @@
 // From the repository's root, on the Mac: node apps/mobile/walk/walk.mjs
 // Needs DEVICE, APP_ID, PICS, WALK_EMAIL and WALK_CODE, and the walk server's own DATABASE_URL, JWT_SECRET, WEB_ORIGIN, PORT.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,7 +25,17 @@ const repo = join(here, "..", "..", "..");
 export const isWalkPicture = (file) => /^\d{2}-[a-z0-9-]+\.png$/.test(basename(file));
 
 /** Pictures a walk takes only when the app asks: never missed when absent. */
-const ASKED_ONLY = new Set(["02-email-return-key-did-nothing", "15-setup-your-gym", "19-notifications-ask", "41-food-asks", "41-food-asks-answered"]);
+const ASKED_ONLY = new Set([
+  "02-email-return-key-did-nothing",
+  "15-setup-your-gym",
+  "19-notifications-ask",
+  "33-workout-asks-training",
+  "33-workout-asks-training-answered",
+  "34-workout-asks-equipment",
+  "34-workout-asks-equipment-answered",
+  "41-food-asks",
+  "41-food-asks-answered",
+]);
 
 /** What each shared part pictures, from the NAME it is handed (flows/tab.yaml, page.yaml, long-page.yaml). */
 const PART_PICTURES = {
@@ -48,7 +58,7 @@ export function expectedPictures(flows) {
 }
 
 /** Kept files read as text, to be searched for the code before they are handed over. */
-const TEXT = new Set([".json", ".txt", ".log", ".xml", ".yaml", ".yml", ".html", ".md", ""]);
+const TEXT = new Set([".json", ".txt", ".log", ".xml", ".yaml", ".yml", ".html", ".md", ".ips", ""]);
 
 /** Every file under `folder`, deepest included. */
 export function filesUnder(folder) {
@@ -219,4 +229,22 @@ function walk() {
   return failed ? 1 : 0;
 }
 
-if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.argv[1]) process.exit(walk());
+/** The last look before the kept folder is published, in every run, a line's and a failed walk's too, and after the
+ *  crash reports are copied in: any kept text holding the code is taken out, and the step fails.
+ *  node apps/mobile/walk/walk.mjs kept */
+function kept() {
+  const pics = need("PICS");
+  if (!existsSync(pics)) return 0;
+  const leaked = holdingTheCode(pics, need("WALK_CODE"));
+  for (const file of leaked) rmSync(file, { force: true });
+  if (leaked.length === 0) {
+    console.log("No kept file holds the sign-in code.");
+    return 0;
+  }
+  console.log(`${String(leaked.length)} kept files held the sign-in code and were taken out of the download.`);
+  return 1;
+}
+
+if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.argv[1]) {
+  process.exit(process.argv[2] === "kept" ? kept() : walk());
+}

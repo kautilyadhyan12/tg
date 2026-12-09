@@ -6,7 +6,9 @@
 # The door is an SSH server of the runner's own user that listens on this Mac alone and lets in the one public key it was
 # handed, never a password. Pinggy's free relay carries the connection to it; it is encrypted from the laptop to this Mac,
 # and the laptop checks this Mac's own key (published in line.txt, which the relay cannot change), so the relay can neither
-# read it nor pose as this Mac. What the walk's own server knows stays on this Mac, which GitHub wipes when the job ends.
+# read it nor pose as this Mac. The laptop's half of the key is made for one line and deleted when that line is closed:
+# whoever held it while a line was open would be this Mac's runner. What the walk's own server knows stays on this Mac,
+# which GitHub wipes when the job ends.
 #
 #   line.sh door   the SSH server, and the walk's settings for the laptop's commands (~/walk.env, for this user alone)
 #   line.sh open   a relay address for 60 minutes (Pinggy's free limit), written to $RUNNER_TEMP/line/line.txt

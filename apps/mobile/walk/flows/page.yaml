@@ -1,19 +1,24 @@
-# One page of the walk: from the tabs (start.yaml) and its own tab (TAB), opened by its words (OPEN) and pictured as it
-# opens (NAME) and once scrolled (NAME-lower), then left by its own Back or Close. Pictured only when it did open, which it
-# shows by covering a word of the tab under it (HIDES): a page the walk could not open has no picture under its name, and
-# walk.mjs names it as missed.
+# One page of the walk: from the tabs (start.yaml) and its own tab (TAB), once the tab has loaded (loaded.yaml), opened by
+# its words (OPEN) and pictured as it opens (NAME) and once scrolled (NAME-lower), then left by its own Back or Close.
+# Pictured only when it did open, shown by both: the opened page's own Back or Close is on the screen, which no tab has,
+# and a word of the tab under it (HIDES) is covered. A tab still loading, where neither OPEN nor HIDES is drawn yet, is
+# never pictured under a page's name: walk.mjs names the page as missed.
 appId: ${APP_ID}
 ---
 - runFlow: start.yaml
 - tapOn:
     id: ${'tab-' + TAB}
-- waitForAnimationToEnd
+- runFlow: loaded.yaml
 - tapOn:
     text: ${OPEN}
     optional: true
-- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Back|Close"
+    timeout: 15000
+    optional: true
 - runFlow:
     when:
+      visible: "Back|Close"
       notVisible: ${HIDES}
     commands:
       - takeScreenshot: ${NAME}
