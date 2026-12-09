@@ -80,7 +80,7 @@
       "why": "None of the engine's body measures reads the head: a head the pose model places wrongly at the right distance from the shoulders cannot be told from a right one (spec §12.2)."
     },
     {
-      "id": "bounce",
+      "id": "bounce_off_bench",
       "name": "Bouncing off the bench",
       "source": "Research file: \"Bouncing off the bench: Loses tension and jars the spine.\"",
       "camera": "not checked",

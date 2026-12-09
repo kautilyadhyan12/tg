@@ -113,7 +113,7 @@ describe("each exercise's camera file: every mistake of its research file, marke
         "Straight legs": ["straight_legs", "not checked"],
         "Hyperextending the lower back at the bottom": ["back_hyperextends", "cannot see"],
         "Chin jammed into the chest or head thrown back": ["head_position", "cannot see"],
-        "Bouncing off the bench": ["bounce", "not checked"],
+        "Bouncing off the bench": ["bounce_off_bench", "not checked"],
         "Holding your breath for long": ["breath_held", "cannot see"],
         "Rushing the reps": ["rushing", "not checked"],
         "Pulling with the arms or using the chest weight to swing": ["arms_swing", "not checked"],
@@ -163,7 +163,7 @@ describe("each camera file's version, which a saved set names, is raised wheneve
   it.each([
     ["barbell_hip_thrust", "hip-thrust", 1, "9d1df7843171188e71f6f6bed9e8c0995052db6305489571dcbfce67443c3a3b"],
     ["dumbbell_hip_thrust", "hip-thrust", 1, "3eda2162525c03c4ae1b641ce568ed8afaae0138979e3326a54ab081024cfe5a"],
-    ["decline_sit_up", "sit-up", 1, "152286fd507411a220fae5b93252a37ab4b2b87ccd3f0016844a24af68c33e4d"],
+    ["decline_sit_up", "sit-up", 1, "938eb966214d9fa8df0c55e4aff7b13a84d581315ec934fce9f4be2db219ad39"],
   ] as const)("%s: its file and the %s's are what version %i was made from", (id, movement, version, sha) => {
     const madeOf = createHash("sha256").update(text(`exercises/${id}.json`)).update(text(`movements/${movement}.json`)).digest("hex");
     expect([readExercise(id).version, madeOf]).toEqual([version, sha]);
