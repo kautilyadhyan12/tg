@@ -1,5 +1,5 @@
 {
-  "version": 13,
+  "version": 14,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -426,6 +426,30 @@
       "by": "ggml-base.en",
       "sha256": "d52d7c978905758cb85d57eb326a0ac7d210a101fb155d042ecf85064f47ba3f",
       "seconds": 4.94
+    },
+    {
+      "file": "how_barbell_hip_thrust_1.m4a",
+      "words": "Upper back on the bench, bar in your hip crease. Drive your hips up until your body is level.",
+      "heard": "Upper back on the bench, bar in your hip crease. Drive your hips up until your body is level.",
+      "by": "ggml-small.en",
+      "sha256": "fc2b53ff05cec663e12f11d0eeea97ba48fb0659575061497f842f05266fca5c",
+      "seconds": 5.99
+    },
+    {
+      "file": "how_dumbbell_hip_thrust_1.m4a",
+      "words": "Dumbbell in your hip crease, upper back on the bench. Drive your hips up until your body is level.",
+      "heard": "Dumbbell in your hip crease, upper back on the bench. Drive your hips up until your body is level.",
+      "by": "ggml-base.en",
+      "sha256": "de71934b9b3d88f13936cdbfdb7cbabe34b23725bec86ca1ab511806701b1a47",
+      "seconds": 6.13
+    },
+    {
+      "file": "how_decline_sit_up_1.m4a",
+      "words": "Hook your feet under the pads, knees bent. Curl up until your torso is upright, then lower slowly.",
+      "heard": "Hook your feet under the pads, knees bent. Curl up until your torso is upright, then lower slowly.",
+      "by": "ggml-base.en",
+      "sha256": "dfc62465edd35d14cbf33fb10535c50487f8e2f05170013f99be6667251c9384",
+      "seconds": 6.75
     },
     {
       "file": "knees_out_1.m4a",

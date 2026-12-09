@@ -77,6 +77,8 @@ const FILES = [
   "movement-points/overhead_squat_barbell_1",
   "movement-points/overhead_squat_pvc_5",
   "movement-points/hip_thrust_dumbbell",
+  "movement-points/hip_thrust_barbell",
+  "movement-points/decline_sit_up_1",
   "movement-points/l_sit_bars_1",
   "movement-points/deadlift_barbell",
 ];
@@ -132,6 +134,10 @@ describe("it counts what the engine's proof counts, and what a person counts by 
     ["barbell-forward-lunge", "fresh_lunge_forward_barbell_2 4.33-11.3 s"],
     ["dumbbell-reverse-lunge", "lunge_reverse_dumbbell"],
     ["dumbbell-step-up", "fresh_step_up_dumbbell_1"],
+    // 54k-iv, each where its phone stands: the video its clip is made from (the decline sit-up's from where he first lies back).
+    ["barbell-hip-thrust", "hip_thrust_barbell"],
+    ["dumbbell-hip-thrust", "hip_thrust_dumbbell"],
+    ["decline-sit-up", "decline_sit_up_1 2.9-9 s"],
     // 54f, each on its reference video (Kd, 2026-12-03): the squat half turned, the hip thrust facing the phone.
     ["smith-squat", "smith_squat_3"],
     ["smith-hip-thrust", "hip_thrust_smith_1"],
@@ -283,6 +289,10 @@ describe("what the coach says (53b-i)", () => {
     ["barbell-forward-lunge", "fresh_lunge_forward_barbell_2 4.33-11.3 s"],
     ["dumbbell-reverse-lunge", "lunge_reverse_dumbbell"],
     ["dumbbell-step-up", "fresh_step_up_dumbbell_1"],
+    // 54k-iv, each where its phone stands: the video its clip is made from (the decline sit-up's from where he first lies back).
+    ["barbell-hip-thrust", "hip_thrust_barbell"],
+    ["dumbbell-hip-thrust", "hip_thrust_dumbbell"],
+    ["decline-sit-up", "decline_sit_up_1 2.9-9 s"],
     // 54f, each on its reference video (Kd, 2026-12-03): the squat half turned, the hip thrust facing the phone.
     ["smith-squat", "smith_squat_3"],
     ["smith-hip-thrust", "hip_thrust_smith_1"],

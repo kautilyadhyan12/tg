@@ -1,11 +1,14 @@
 import { checkedOf, parseExercise, parseMovementFile, type CameraCounts } from "@app/movement";
 import barbellBackSquatCamera from "@app/movement/exercises/barbell_back_squat.json";
 import barbellForwardLungeCamera from "@app/movement/exercises/barbell_forward_lunge.json";
+import barbellHipThrustCamera from "@app/movement/exercises/barbell_hip_thrust.json";
 import barbellFrontSquatCamera from "@app/movement/exercises/barbell_front_squat.json";
 import barbellOverheadPressCamera from "@app/movement/exercises/barbell_overhead_press.json";
 import barbellOverheadSquatCamera from "@app/movement/exercises/barbell_overhead_squat.json";
 import zercherSquatCamera from "@app/movement/exercises/barbell_zercher_squat.json";
 import calfRaiseCamera from "@app/movement/exercises/calf_raise.json";
+import declineSitUpCamera from "@app/movement/exercises/decline_sit_up.json";
+import dumbbellHipThrustCamera from "@app/movement/exercises/dumbbell_hip_thrust.json";
 import dumbbellReverseLungeCamera from "@app/movement/exercises/dumbbell_reverse_lunge.json";
 import dumbbellShoulderPressCamera from "@app/movement/exercises/dumbbell_shoulder_press.json";
 import dumbbellStepUpCamera from "@app/movement/exercises/dumbbell_step_up.json";
@@ -132,6 +135,11 @@ const kettlebellForwardLungeWithCamera = withCamera(lunge, kettlebellForwardLung
 const barbellForwardLungeWithCamera = withCamera(lunge, barbellForwardLungeCamera);
 const dumbbellReverseLungeWithCamera = withCamera(lunge, dumbbellReverseLungeCamera);
 const dumbbellStepUpWithCamera = withCamera(stepUp, dumbbellStepUpCamera);
+// The hip thrusts and the decline sit-up (54k-iv), on the hip thrust's and the sit-up's movements, each with its own camera file:
+// none checks a mistake yet (the thrust's lockout is its count's own rule), so the camera counts them only.
+const barbellHipThrustWithCamera = withCamera(hipThrust, barbellHipThrustCamera);
+const dumbbellHipThrustWithCamera = withCamera(hipThrust, dumbbellHipThrustCamera);
+const declineSitUpWithCamera = withCamera(sitUp, declineSitUpCamera);
 
 export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "squat", name: "Squat", ...squatWithCamera, libraryId: "squat", picture: "squat", measuredIn: "reps", target: 10 },
@@ -159,12 +167,15 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "dumbbell-step-up", name: "Dumbbell Step-Up", ...dumbbellStepUpWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "sit-up", name: "Sit-up", counts: counted(sitUp), camera: null, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "weighted-sit-up", name: "Weighted Sit-up", ...plateSitUpWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "decline-sit-up", name: "Decline Sit-Up", ...declineSitUpWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "plate-front-raise", name: "Plate Front Raise", ...plateFrontRaiseWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "plate-overhead-press", name: "Plate Overhead Press", ...plateOverheadPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "barbell-overhead-press", name: "Barbell Overhead Press", ...barbellOverheadPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "kettlebell-overhead-press", name: "Kettlebell Overhead Press", ...kettlebellOverheadPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "dumbbell-shoulder-press", name: "Dumbbell Shoulder Press", ...dumbbellShoulderPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "hip-thrust", name: "Hip Thrust", counts: counted(hipThrust), camera: null, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "barbell-hip-thrust", name: "Barbell Hip Thrust", ...barbellHipThrustWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
+  { key: "dumbbell-hip-thrust", name: "Dumbbell Hip Thrust", ...dumbbellHipThrustWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10 },
   { key: "smith-hip-thrust", name: "Smith Machine Hip Thrust", ...smithHipThrustWithCamera, libraryId: "smith_machine_hip_thrust", picture: null, measuredIn: "reps", target: 10 },
   { key: "smith-calf-raise", name: "Smith Machine Standing Calf Raise", ...smithCalfRaiseWithCamera, libraryId: "smith_machine_standing_calf_raise", picture: null, measuredIn: "reps", target: 10 },
   { key: "calf-raise", name: "Calf Raise", ...calfRaiseWithCamera, libraryId: "calf_raise", picture: null, measuredIn: "reps", target: 10 },

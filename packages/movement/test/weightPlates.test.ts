@@ -102,7 +102,7 @@ describe("what each one checks, and why the rest is not checked", () => {
   });
 
   it("the weighted sit-up checks nothing yet: the camera counts it only (§12.3's second level)", () => {
-    expect(exercisesOf(SIT_UP).map((f) => f.id)).toEqual(["weight_plate_sit_up"]);
+    expect(exercisesOf(SIT_UP).map((f) => f.id)).toEqual(["decline_sit_up", "weight_plate_sit_up"]);
     expect(checkedOf(fileOf("weight_plate_sit_up"))).toEqual([]);
   });
 

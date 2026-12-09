@@ -30,6 +30,7 @@ export const PROOF_FILES = [
   "test/movementKindsReplaysWholes.test.ts",
   "test/movementFloorWorkReplaysSitUp.test.ts",
   "test/movementFloorWorkReplaysHipThrust.test.ts",
+  "test/hipThrustsSitUpProof.test.ts",
   "test/movementHoldReplays.test.ts",
   "test/onePersonProof.test.ts",
   "test/movementCamera.test.ts",
@@ -37,7 +38,7 @@ export const PROOF_FILES = [
 ];
 
 /** GitHub runs the proof on ten machines at once (.github/workflows/ci.yml, PROOF_PART): the squat jump's (beside the squats with a weight's references, 54k-i), the squat
- *  jack's (54b), the lunge's, the step-up's (54k-iii), the front raise's and the overhead press's (54d) tables each alone (the press's beside the Smith machine's references, 54f and 54g), the sit-up's and the hip thrust's side by side ("floor-work", 52c-ii), the lock's numbers
+ *  jack's (54b), the lunge's, the step-up's (54k-iii), the front raise's and the overhead press's (54d) tables each alone (the press's beside the Smith machine's references, 54f and 54g), the sit-up's and the hip thrust's side by side, with their exercises' references ("floor-work", 52c-ii and 54k-iv), the lock's numbers
  *  set from every counted set and its replays, the proof's run against the camera's own, and every set under a still
  *  phone's real readings ("person", 52d-i and 53c; about 4, 3.5 and 1.5 minutes on the laptop, "rest" already 18 on GitHub, where a part past 25 is red), and "rest", every other proof file. "rest" is whatever the named parts leave, and a part named here has
  *  to be in ci.yml's matrix, or the proof refuses to start (vitest.proof.config.ts). */
@@ -45,7 +46,9 @@ export const PROOF_PARTS: Record<string, string[]> = {
   "squat-jump": ["test/movementKindsReplaysSquatJump.test.ts", "test/weightedSquatsProof.test.ts"],
   "squat-jack": ["test/movementKindsReplaysSquatJack.test.ts", "test/movementKindsReplaysCalfRaise.test.ts", "test/calfRaiseProof.test.ts"],
   lunge: ["test/movementKindsReplaysLunge.test.ts", "test/weightPlatesProof.test.ts"],
-  "floor-work": ["test/movementFloorWorkReplaysSitUp.test.ts", "test/movementFloorWorkReplaysHipThrust.test.ts"],
+  // 54k-iv: the hip thrusts' and the decline sit-up's references beside their movements' replays (this machine 10.4 minutes on
+  // GitHub before them).
+  "floor-work": ["test/movementFloorWorkReplaysSitUp.test.ts", "test/movementFloorWorkReplaysHipThrust.test.ts", "test/hipThrustsSitUpProof.test.ts"],
   // 54k-iii: the step-up's replays and the lunges' and step-up's references, a machine of their own: beside the sit-up's and the
   // hip thrust's they took that machine past its 25 minutes (10.2 and 5.1 minutes on GitHub, where nothing read is kept).
   "step-up": ["test/movementKindsReplaysStepUp.test.ts", "test/lungesStepUpProof.test.ts"],

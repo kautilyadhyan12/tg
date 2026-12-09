@@ -157,6 +157,8 @@ describe("the rule, case by case", () => {
       "dumbbell-step-up": "counts",
       "sit-up": "counts",
       "weighted-sit-up": "counts",
+      // 54k-iv: the decline sit-up and the two hip thrusts check nothing yet, so the camera counts them only.
+      "decline-sit-up": "counts",
       // 54d and 54k-ii: the plate front raise and the four presses check nothing yet, so the camera counts them only.
       "plate-front-raise": "counts",
       "plate-overhead-press": "counts",
@@ -164,6 +166,8 @@ describe("the rule, case by case", () => {
       "kettlebell-overhead-press": "counts",
       "dumbbell-shoulder-press": "counts",
       "hip-thrust": "counts",
+      "barbell-hip-thrust": "counts",
+      "dumbbell-hip-thrust": "counts",
       "smith-hip-thrust": "counts",
       // 54h: the three calf raises check nothing yet, so the camera counts them only.
       "smith-calf-raise": "counts",
