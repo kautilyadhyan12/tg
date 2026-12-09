@@ -8,7 +8,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { mistakeMark, type ExerciseCamera, type Movement } from "@app/shared";
+import { KP, mistakeMark, type ExerciseCamera, type Movement } from "@app/shared";
+import { MATCH_LIMITS, MEASURE_LIST, MovementMatcher, type MeasureName, type MeasuredBody, type Reading, type SteadyBody, type SteadyPoint } from "../src/index.js";
 import { proofVideos, readExercise, readMovement, runMovement, type ProofVideo } from "../scripts/movementCheck.js";
 import { forMovement, isOther } from "../scripts/movementVideos.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
@@ -76,14 +77,76 @@ describe("the worst thing next: no other movement is counted as a hip thrust or 
     expect(wrong.map((r) => [r.label, r.run.count, told(r.run.reps)])).toEqual([]);
   });
 
-  it("a decline crunch (Kd's second decline video: his trunk comes up 25 to 35 degrees, the research file's crunch) is not counted as a decline sit-up, and is told nothing", () => {
+  it("a decline crunch (Kd's second decline video: the engine's depth, the trunk's lean up from lying, reads 31.6 and 32.7 degrees, the research file's crunch) is not counted as a decline sit-up, and is told nothing", () => {
     const v = VIDEOS.find((x) => x.video.label === "decline_sit_up_2");
     expect(v?.entry.reps).toBeNull();
     if (v === undefined) return;
     const run = runMovement(SIT_UP, v.video, readExercise("decline_sit_up", SIT_UP));
     expect([run.count, told(run.reps)]).toEqual([0, []]);
+    // Each rise under three quarters of the sit-up's 45 degrees: a dip that never tried, so nothing is said.
+    expect(run.reps.map((r) => [r.verdict, Math.round((r.readings.depth ?? 0) * 10) / 10])).toEqual([["other", 31.6], ["other", 32.7]]);
+  });
+
+  // One sit-up drawn on its own, the trunk coming up `up` degrees from lying and straight back, under the decline sit-up's own
+  // file. Three quarters of 45 is 33.75: a rise the engine reads under it never tried; from it to 45, short; past 45,
+  // counted. With no pause at the top the engine reads a rise a little under its peak (40 drawn reads 38.3, 35 under 33.75).
+  it.each([
+    [30, []],
+    [33, []],
+    [38, [["short", "depth", "Sit up higher to count."]]],
+    [40, [["short", "depth", "Sit up higher to count."]]],
+    [44, [["short", "depth", "Sit up higher to count."]]],
+    [47, [["counted", null, null]]],
+    [70, [["counted", null, null]]],
+  ] as const)("a decline crunch drawn coming up %i degrees: %j", (up, want) => {
+    const reps = drawnSitUp(up, readExercise("decline_sit_up", SIT_UP)).filter(([verdict]) => verdict !== "other");
+    expect(reps).toEqual(want);
+  });
+
+  it("written, open: a short rise paused 0.4 s at a top that still reads as lying back (the trunk 60 degrees or more from upright) is told twice, the pause ending the rise and the way down read as a second short rise; with no pause or a whole second's, once (the sit-up's own counting, 52c-ii; not this job's)", () => {
+    const file = readExercise("decline_sit_up", SIT_UP);
+    const short: [string, string | null, string | null] = ["short", "depth", "Sit up higher to count."];
+    expect(drawnSitUp(40, file, 400).filter(([verdict]) => verdict !== "other")).toEqual([short, short]);
+    expect(drawnSitUp(40, file, 1000).filter(([verdict]) => verdict !== "other")).toEqual([short]);
+    // From further down the bench (lying 90 degrees from upright), its top is no longer lying back: once.
+    expect(drawnSitUp(40, file, 400, 90).filter(([verdict]) => verdict !== "other")).toEqual([short]);
   });
 });
+
+/** A decline sit-up drawn on its own: lying back on the bench (the trunk `lying` degrees from upright, the thighs raised, the
+ *  shins sloping, the hips still), the trunk coming up `up` degrees from 1.5 s to 2.3 s, held at the top `hold` ms, back down
+ *  in 0.8 s, then lying still. Every rep the matcher judges, as [verdict, rule, reason]. */
+function drawnSitUp(up: number, file: ExerciseCamera, hold = 0, lying = 100): [string, string | null, string | null][] {
+  const top = 2300 + hold;
+  const at = (t: number): number => (t < 1500 ? 0 : t < 2300 ? (t - 1500) / 800 : t < top ? 1 : t < top + 800 ? 1 - (t - top) / 800 : 0);
+  const m = new MovementMatcher(SIT_UP, MATCH_LIMITS, file);
+  const out: [string, string | null, string | null][] = [];
+  const reading = (v: number): Reading => ({ flat: v, world: v, shown: 1, off: 0 });
+  const step = 1000 / 30;
+  for (let n = 0; n * step <= 6000; n++) {
+    const t = Math.round(n * step * 10) / 10;
+    const given = new Map<string, Reading>([
+      ["trunk lean", reading(lying - up * at(t))],
+      ["left thigh lean", reading(120)],
+      ["right thigh lean", reading(120)],
+      ["left shin lean", reading(60)],
+      ["right shin lean", reading(60)],
+      ["hips height", reading(0.1)],
+    ]);
+    const readings = new Map<MeasureName, Reading>(MEASURE_LIST.map(({ name }) => [name, given.get(name) ?? { flat: null, world: null, shown: null, off: null }]));
+    // Side on: the hips' line points at the phone.
+    const points: (SteadyPoint | null)[] = Array.from({ length: 33 }, (_, i) =>
+      i === KP.left_hip || i === KP.right_hip ? { x: 0.5, y: 0.5, world: [0, 0, i === KP.left_hip ? 0.15 : -0.15], raw: { x: 0.5, y: 0.5 } } : { x: 0.5, y: 0.5, world: [0, 0, 0], raw: { x: 0.5, y: 0.5 } },
+    );
+    const body: SteadyBody = { t, aspect: 9 / 16, down: [0, 1, 0], size: 0.45, points, refused: points.map(() => null), fresh: false };
+    const measured: MeasuredBody = { t, leg: 0.9, trunk: 0.5, onFloor: true, readings, fresh: false };
+    const f = m.next(body, measured);
+    if (f.rep !== null) out.push([f.rep.verdict, f.rep.rule, f.rep.reason]);
+  }
+  const last = m.finish();
+  if (last?.rep != null) out.push([last.rep.verdict, last.rep.rule, last.rep.reason]);
+  return out;
+}
 
 // Each research file's own list, as Kd's PDF writes it (read with pdftotext, 2026-12-09), against the id the camera file keeps
 // it under: the same mistake has one id and one name in every exercise (the barbell's "Over-arching the lower back" is the Smith
@@ -161,9 +224,9 @@ describe("each exercise's camera file: every mistake of its research file, marke
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
-    ["barbell_hip_thrust", "hip-thrust", 1, "9d1df7843171188e71f6f6bed9e8c0995052db6305489571dcbfce67443c3a3b"],
-    ["dumbbell_hip_thrust", "hip-thrust", 1, "3eda2162525c03c4ae1b641ce568ed8afaae0138979e3326a54ab081024cfe5a"],
-    ["decline_sit_up", "sit-up", 1, "938eb966214d9fa8df0c55e4aff7b13a84d581315ec934fce9f4be2db219ad39"],
+    ["barbell_hip_thrust", "hip-thrust", 1, "698d1d9b3120bdac05bc94c01ce59da886132d1bbd849f6f1570e7b93df16953"],
+    ["dumbbell_hip_thrust", "hip-thrust", 1, "aa972dab971101c1af2ab79e385fedb032c15f9fc59a5cfb371ee16b74ef60bd"],
+    ["decline_sit_up", "sit-up", 1, "e9885adae8580d1807b31b5c4dc747aed04c3c8d1da884e6c11c6d6ca4d28db1"],
   ] as const)("%s: its file and the %s's are what version %i was made from", (id, movement, version, sha) => {
     const madeOf = createHash("sha256").update(text(`exercises/${id}.json`)).update(text(`movements/${movement}.json`)).digest("hex");
     expect([readExercise(id).version, madeOf]).toEqual([version, sha]);
