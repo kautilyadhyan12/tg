@@ -37,10 +37,21 @@ export function filesUnder(folder) {
   return found;
 }
 
-/** The kept text files that hold the code anywhere in them. An empty code is a mistake of the caller, never "none". */
+/** The code as it would be written down: six digits standing alone, never six inside a longer number, a hex address or a time's
+ *  part of a second ("07:15:42.964434"), which a log holds by the hundred thousand. */
+const written = (code) => new RegExp(`(?<![0-9A-Za-z.:_])${code}(?![0-9A-Za-z])`);
+
+/** The kept text files that hold the code. An empty code is a mistake of the caller, never "none". */
 export function holdingTheCode(folder, code) {
   if (!/^\d{6}$/.test(code)) throw new Error("The walk's code is six digits.");
-  return filesUnder(folder).filter((file) => TEXT.has(extname(file).toLowerCase()) && readFileSync(file, "latin1").includes(code));
+  const pattern = written(code);
+  return filesUnder(folder).filter((file) => TEXT.has(extname(file).toLowerCase()) && pattern.test(readFileSync(file, "latin1")));
+}
+
+/** A failed part's own words with the code put out of sight, for the part whose record is never kept. */
+export function withoutTheCode(text, code) {
+  if (!/^\d{6}$/.test(code)) throw new Error("The walk's code is six digits.");
+  return text.replace(new RegExp(written(code).source, "g"), "******");
 }
 
 function need(name) {
@@ -75,12 +86,22 @@ function walk() {
     args.push(join(here, "flows", flow));
     const started = Date.now();
     const run = spawnSync("maestro", args, { cwd: out, stdio: "inherit", timeout: 25 * 60_000 });
+    // The whole pretend iPhone's log, every process's: never the walk's, and tens of megabytes a part.
+    for (const file of filesUnder(out).filter((f) => basename(f) === "device-simulator.log")) rmSync(file, { force: true });
     for (const file of filesUnder(out).filter(isWalkPicture)) {
       copyFileSync(file, join(pics, basename(file)));
       // Maestro's own copy, once the walk has it: the download holds each picture once.
       if (basename(dirname(file)) === "takeScreenshot") rmSync(file, { force: true });
     }
     const ok = run.status === 0;
+    if (!ok && !keep) {
+      // What Maestro said it did, the code put out of sight; never its pictures or its reading of the screen.
+      const said = join(record, `${flow.replace(/\.yaml$/, "")}-failed`);
+      mkdirSync(said, { recursive: true });
+      for (const file of filesUnder(out).filter((f) => ["maestro.log", "commands.json"].includes(basename(f)))) {
+        writeFileSync(join(said, basename(file)), withoutTheCode(readFileSync(file, "utf8"), vars.CODE ?? ""));
+      }
+    }
     say(`${ok ? "done" : "NOT DONE"}  ${flow}  (${String(Math.round((Date.now() - started) / 1000))} s)`);
     return ok;
   };

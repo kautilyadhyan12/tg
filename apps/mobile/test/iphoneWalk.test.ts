@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { holdingTheCode, isWalkPicture } from "../walk/walk.mjs";
+import { holdingTheCode, isWalkPicture, withoutTheCode } from "../walk/walk.mjs";
 
 // The iPhone walk (ROADMAP Stage 5 41b-i): GitHub's Mac signs a made-up walker in on four pretend iPhones and pictures every
 // screen. The repository is public, so the pictures and every line kept are published: a sign-in code must never be in one.
@@ -80,6 +80,26 @@ describe("the walk's sign-in code never reaches the public download (the worst t
   it("refuses to search for a code that is not six digits, rather than find nothing", () => {
     expect(() => holdingTheCode(folder, "")).toThrow(/six digits/);
     expect(() => holdingTheCode(folder, "48291")).toThrow(/six digits/);
+    expect(() => withoutTheCode("x", "")).toThrow(/six digits/);
+  });
+
+  // A simulator's log holds a time to the millionth of a second on every line: 262,602 different six-digit runs in one
+  // part's log of the walk's third run, so a code matched anywhere inside a number was found by chance in two of four walks.
+  it("finds the code as it is written down, never as the end of a longer number or a time's part of a second", () => {
+    const written = mkdtempSync(join(tmpdir(), "walk-written-"));
+    writeFileSync(join(written, "a.log"), "2026-12-09 07:15:42.482913+0000 SpringBoard[3734]: 1482913 at 0x482913\n");
+    writeFileSync(join(written, "b.log"), 'text: "482913"\n');
+    writeFileSync(join(written, "c.log"), "Input text 482913\n");
+    writeFileSync(join(written, "d.log"), "code=482913&x\n");
+    const found = holdingTheCode(written, "482913").map((file) => file.slice(written.length + 1));
+    rmSync(written, { recursive: true, force: true });
+    expect(found.sort()).toEqual(["b.log", "c.log", "d.log"]);
+  });
+
+  it("puts the code out of sight in a failed part's own words, and leaves every other number as it was", () => {
+    expect(withoutTheCode('07:15:42.482913 Input text 482913, "482913" again; 1482913', "482913")).toBe(
+      '07:15:42.482913 Input text ******, "******" again; 1482913',
+    );
   });
 });
 
