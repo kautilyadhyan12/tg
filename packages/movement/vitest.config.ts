@@ -19,6 +19,7 @@ export const PROOF_FILES = [
   "test/movementKindsReplaysFrontRaise.test.ts",
   "test/movementKindsReplaysOverheadPress.test.ts",
   "test/plateArmsProof.test.ts",
+  "test/overheadPressesProof.test.ts",
   "test/smithMachineProof.test.ts",
   "test/smithSplitSquatProof.test.ts",
   "test/calfRaiseProof.test.ts",
@@ -33,7 +34,7 @@ export const PROOF_FILES = [
   "test/phoneMovedProof.test.ts",
 ];
 
-/** GitHub runs the proof on eight machines at once (.github/workflows/ci.yml, PROOF_PART): the squat jump's (beside the squats with a weight's references, 54k-i), the squat
+/** GitHub runs the proof on nine machines at once (.github/workflows/ci.yml, PROOF_PART): the squat jump's (beside the squats with a weight's references, 54k-i), the squat
  *  jack's (54b), the lunge's, the front raise's and the overhead press's (54d) tables each alone (the press's beside the Smith machine's references, 54f and 54g), the sit-up's and the hip thrust's side by side ("floor-work", 52c-ii), the lock's numbers
  *  set from every counted set and its replays, the proof's run against the camera's own, and every set under a still
  *  phone's real readings ("person", 52d-i and 53c; about 4, 3.5 and 1.5 minutes on the laptop, "rest" already 18 on GitHub, where a part past 25 is red), and "rest", every other proof file. "rest" is whatever the named parts leave, and a part named here has
@@ -43,9 +44,12 @@ export const PROOF_PARTS: Record<string, string[]> = {
   "squat-jack": ["test/movementKindsReplaysSquatJack.test.ts", "test/movementKindsReplaysCalfRaise.test.ts", "test/calfRaiseProof.test.ts"],
   lunge: ["test/movementKindsReplaysLunge.test.ts", "test/weightPlatesProof.test.ts"],
   "floor-work": ["test/movementFloorWorkReplaysSitUp.test.ts", "test/movementFloorWorkReplaysHipThrust.test.ts"],
-  "front-raise": ["test/movementKindsReplaysFrontRaise.test.ts", "test/plateArmsProof.test.ts"],
+  "front-raise": ["test/movementKindsReplaysFrontRaise.test.ts", "test/plateArmsProof.test.ts", "test/overheadPressesProof.test.ts"],
   "overhead-press": ["test/movementKindsReplaysOverheadPress.test.ts", "test/smithMachineProof.test.ts", "test/smithSplitSquatProof.test.ts"],
   person: ["test/onePersonProof.test.ts", "test/movementCamera.test.ts", "test/phoneMovedProof.test.ts"],
+  // 54k-ii: "rest" ran past its 25 minutes once 22 more videos joined every table (18 to 19 minutes before, then 25), so the
+  // holds' replays and the floor view, its two longest files (5.2 and 4.2 minutes), run on a machine of their own.
+  "holds-floor": ["test/movementHoldReplays.test.ts", "test/movementFloorView.test.ts"],
 };
 
 export default defineConfig({

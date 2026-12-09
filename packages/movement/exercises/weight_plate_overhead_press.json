@@ -1,7 +1,7 @@
 {
   "format": 1,
   "id": "weight_plate_overhead_press",
-  "version": 1,
+  "version": 2,
   "movement": "overhead-press",
   "research": "Kd's research file, \"Weight-Plate Overhead Press\" (his folder, Weight plates/Weight-Plate Overhead Press), its eight common mistakes; its reference video, the one members are shown, is filmed side on (Overhead Press3; Kd, 2026-12-02).",
   "cue": {
@@ -14,7 +14,7 @@
       "name": "Leaning back or over-arching",
       "source": "Research file: \"Leaning back or over-arching the lower back: This is the most common fault and strains the spine. Squeeze your glutes and keep your ribs down.\"",
       "camera": "not checked",
-      "why": "A lean back is read side on, as the reference is filmed, and only one of Kd's three press people is filmed so: a line set from one person could mark a proper press of the next. Checked once more people are filmed side on (54)."
+      "why": "The camera's lean of the trunk has no direction yet: side on, a lean forward at the top of a press would read as a lean back. Kd's side-on proper presses lean up to 6.7 degrees from upright at the top, and the strict press's research file asks under about 5 to 10; checked once the camera reads which way the trunk leans (54)."
     },
     {
       "id": "forward_arc",
@@ -28,14 +28,14 @@
       "name": "Flared elbows",
       "source": "Research file: \"Flared elbows: Keep your elbows slightly forward rather than out to the sides.\"",
       "camera": "not checked",
-      "why": "Elbows out to the sides show only facing the phone (side on, their width points at it), and only one of Kd's plate press people faces it: a line set from one person could mark a proper press of the next (54)."
+      "why": "Elbows out to the sides or forward is the upper arm turning towards the phone, which the picture does not show as an angle; and Kd's own proper dumbbell presses facing the phone press with the elbows out wide (Dumbbell Shoulder Press standing2, Dumbbell Strict Shoulder Press2, seen in their pictures 2026-12-08): a line from them would pass a flare."
     },
     {
       "id": "soft_lockout",
       "name": "Soft lockout",
       "source": "Research file: \"Soft lockout: Fully extend your arms at the top for shoulder stability.\"",
       "camera": "not checked",
-      "why": "A soft lockout stops a few degrees short of straight, and Kd's people's fully extended presses read 158 to 178 degrees at the elbow as filmed, 156 from the floor (measured 2026-12-03): a line between would refuse proper presses. The camera refuses only a press stopped about halfway, elbows under 131, and says \"Straighten your arms overhead.\""
+      "why": "A soft lockout stops a few degrees short of straight, and proper lockouts of Kd's press people read 134 to 178 degrees at the elbow (29 presses, measured 2026-12-09; side on with a barbell, the plate hiding the near hand, the lowest): a line between would refuse proper presses. The camera refuses only a press stopped about halfway, elbows under 131: \"Straighten your arms overhead.\""
     },
     {
       "id": "leg_drive",

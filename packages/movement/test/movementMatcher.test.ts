@@ -156,12 +156,15 @@ describe("the worst thing: no other movement is ever counted as a squat", () => 
     }
   });
 
-  it("the one told: the push press's dips, a quarter squat to the camera, are told to go lower as a quarter squat is, and none counts", () => {
+  it("the ones told: the push presses' dips, a quarter squat to the camera, are told to go lower as a quarter squat is, and none counts", () => {
     const told = others.filter((r) => r.entry.told !== undefined);
-    expect(told.map((r) => r.label)).toEqual(["fresh_push_press_kettlebell"]);
+    expect(told.map((r) => r.label)).toEqual(["push_press_barbell_4", "push_press_barbell_5", "fresh_push_press_kettlebell"]);
     for (const r of told) {
       expect(r.count).toBe(0);
-      expect([...new Set(r.reps.filter((x) => x.verdict === "short").map((x) => `${x.rule ?? ""}: ${x.reason ?? ""}`))]).toEqual(["knees bent: Go lower to count."]);
+      // The squat's own words for a dip too shallow, by its depth or its knees, never another line.
+      const shorts = r.reps.filter((x) => x.verdict === "short");
+      expect(shorts.length).toBeGreaterThan(0);
+      expect(shorts.filter((x) => !["depth", "knees bent"].includes(x.rule ?? "") || x.reason !== "Go lower to count.").map((x) => [r.label, x.rule, x.reason])).toEqual([]);
     }
   });
 });

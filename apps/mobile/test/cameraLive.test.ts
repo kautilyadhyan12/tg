@@ -55,6 +55,9 @@ const FILES = [
   "movement-points/sit_up_plate_1",
   "movement-points/front_raise_plate_2",
   "movement-points/overhead_press_plate_3",
+  "movement-points/fresh_overhead_press_barbell",
+  "movement-points/overhead_press_kettlebell",
+  "movement-points/shoulder_press_dumbbell_1",
   "movement-points/smith_squat_3",
   "movement-points/hip_thrust_smith_1",
   "movement-points/fresh_split_squat_smith_2",
@@ -116,6 +119,10 @@ describe("it counts what the engine's proof counts, and what a person counts by 
     // 54d, each on its reference video, filmed side on.
     ["plate-front-raise", "front_raise_plate_2"],
     ["plate-overhead-press", "overhead_press_plate_3"],
+    // 54k-ii, each where its phone stands: the video its clip is made from (the dumbbell's from where she first stands).
+    ["barbell-overhead-press", "fresh_overhead_press_barbell"],
+    ["kettlebell-overhead-press", "overhead_press_kettlebell"],
+    ["dumbbell-shoulder-press", "shoulder_press_dumbbell_1"],
     // 54f, each on its reference video (Kd, 2026-12-03): the squat half turned, the hip thrust facing the phone.
     ["smith-squat", "smith_squat_3"],
     ["smith-hip-thrust", "hip_thrust_smith_1"],
@@ -206,7 +213,7 @@ describe("what the screen says, and for how long", () => {
 
   it("a rep that tried and fell short says why, for 4 s, then the line goes", () => {
     // The kettlebell push press: its dips go three quarters of a squat's depth (spec §12.5, 52b-i: told "Go lower to count.").
-    const press = proofVideos(MOVEMENT_VIDEOS.filter((e) => e.file.includes("push_press")))[0];
+    const press = proofVideos(MOVEMENT_VIDEOS.filter((e) => e.file.endsWith("/fresh_push_press_kettlebell")))[0];
     expect(press).toBeDefined();
     if (press === undefined) return;
     const e = exercise("squat");
@@ -258,6 +265,10 @@ describe("what the coach says (53b-i)", () => {
     // 54d, each on its reference video, filmed side on.
     ["plate-front-raise", "front_raise_plate_2"],
     ["plate-overhead-press", "overhead_press_plate_3"],
+    // 54k-ii, each where its phone stands: the video its clip is made from (the dumbbell's from where she first stands).
+    ["barbell-overhead-press", "fresh_overhead_press_barbell"],
+    ["kettlebell-overhead-press", "overhead_press_kettlebell"],
+    ["dumbbell-shoulder-press", "shoulder_press_dumbbell_1"],
     // 54f, each on its reference video (Kd, 2026-12-03): the squat half turned, the hip thrust facing the phone.
     ["smith-squat", "smith_squat_3"],
     ["smith-hip-thrust", "hip_thrust_smith_1"],
@@ -317,7 +328,7 @@ describe("what the coach says (53b-i)", () => {
   });
 
   it("a rep that fell short: \"Go lower to count.\" on the first, then every other one while it comes back", () => {
-    const press = proofVideos(MOVEMENT_VIDEOS.filter((e) => e.file.includes("push_press")))[0];
+    const press = proofVideos(MOVEMENT_VIDEOS.filter((e) => e.file.endsWith("/fresh_push_press_kettlebell")))[0];
     if (press === undefined) throw new Error("no push press");
     const set = new LiveSet(exercise("squat").counts, exercise("squat").camera, LATER);
     const shown: string[] = [];

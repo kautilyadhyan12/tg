@@ -1,5 +1,5 @@
 {
-  "version": 11,
+  "version": 12,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -354,6 +354,30 @@
       "by": "ggml-base.en",
       "sha256": "dea8944394bc2e3621c7696f9bd83b5648173138e8afa39cec0043205397038b",
       "seconds": 5.98
+    },
+    {
+      "file": "how_barbell_overhead_press_1.m4a",
+      "words": "Bar on your upper chest, grip just outside your shoulders. Press straight up and lock out overhead.",
+      "heard": "Bar on your upper chest, grip just outside your shoulders. Press straight up and lock out overhead.",
+      "by": "ggml-base.en",
+      "sha256": "2b918c95446afbcf5161713949dd04185bef659c79aecfd93037639640c3a708",
+      "seconds": 6.5
+    },
+    {
+      "file": "how_kettlebell_overhead_press_1.m4a",
+      "words": "Bells at your shoulders, elbows tucked in. Press straight up until your arms are locked out.",
+      "heard": "Bells at your shoulders, elbows tucked in. Press straight up until your arms are locked out.",
+      "by": "ggml-base.en",
+      "sha256": "85f6e6c62f163c685803b8d627d9bb43e6a2bce43756a9cf971682f68ae5df86",
+      "seconds": 5.64
+    },
+    {
+      "file": "how_dumbbell_shoulder_press_1.m4a",
+      "words": "Dumbbells at your shoulders, elbows slightly forward. Press straight up and lock out overhead.",
+      "heard": "Dumbbells at your shoulders, elbows slightly forward. Press straight up and lock out overhead.",
+      "by": "ggml-base.en",
+      "sha256": "e47defacbc1e1b5641f0ae864b3c66f2b9b48a980e433ffe499ccbd7911928d1",
+      "seconds": 6.09
     },
     {
       "file": "knees_out_1.m4a",
